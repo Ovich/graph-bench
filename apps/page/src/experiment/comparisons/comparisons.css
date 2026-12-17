@@ -1284,6 +1284,20 @@
 .day-line.rubric b {
 	color: var(--wait);
 }
+/* opened, its head stays readable under the day's while its table goes by */
+.day-line.rubric[aria-expanded="true"] {
+	position: sticky;
+	top: 22px;
+	/* over the rubric table's sticky first column */
+	z-index: 2;
+}
+.cp-whose summary {
+	color: var(--mute);
+	cursor: pointer;
+}
+.cp-whose p {
+	margin: 4px 0 0;
+}
 .tip p {
 	margin: 0 0 3px;
 }
@@ -1729,7 +1743,7 @@
 	display: inline-flex;
 	align-items: center;
 }
-.cp-dot {
+i.cp-dot {
 	display: inline-block;
 	flex: none;
 	width: 8px;
@@ -1737,16 +1751,16 @@
 	border-radius: 50%;
 	box-shadow: inset 0 0 0 1.5px var(--line2);
 }
-.cp-dot.is-won {
+i.cp-dot.is-won {
 	background: var(--ok);
 	box-shadow: none;
 }
-.cp-dot.is-lost {
+i.cp-dot.is-lost {
 	background: var(--err);
 	box-shadow: none;
 }
-.cp-dot.is-tied,
-.cp-dot.is-no-pick {
+i.cp-dot.is-tied,
+i.cp-dot.is-no-pick {
 	box-shadow: inset 0 0 0 1.5px var(--faint);
 }
 .cp-first h3 {

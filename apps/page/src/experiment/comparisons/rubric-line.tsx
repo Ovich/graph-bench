@@ -230,9 +230,27 @@ function Opened({
 	);
 }
 
-/** By a human, or proposed by the agent and agreed by a human; each in their own words. */
+/** By a human, or proposed by the agent and agreed by a human; each in their own words. Once agreed, the agent's words
+ * fold behind who agreed it (criterion-verdicts#D7): no fixed text above the table. */
 function WhoseChange(props: { rubric: Shown; before?: Shown }) {
 	const { n, why, humanWords, at } = props.rubric;
+	if (why && n !== undefined)
+		return (
+			<details className="cp-whose" data-testid="rubric-change">
+				<summary>
+					the agent's why <Moment at={at} what="agreed" />
+				</summary>
+				<p>
+					proposed by agent: <q>{why}</q>
+					{humanWords && (
+						<>
+							{" "}
+							· agreed by human: <q>{humanWords}</q>
+						</>
+					)}
+				</p>
+			</details>
+		);
 	return (
 		<p data-testid="rubric-change">
 			{why ? (
@@ -242,7 +260,6 @@ function WhoseChange(props: { rubric: Shown; before?: Shown }) {
 			) : (
 				`${props.before ? "changed" : "agreed"} by human`
 			)}
-			{why && n !== undefined && "agreed by human"}
 			{humanWords && (
 				<>
 					: <q>{humanWords}</q>
