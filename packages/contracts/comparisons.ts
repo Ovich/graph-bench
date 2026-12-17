@@ -247,7 +247,6 @@ export interface RubricWhole {
 /** A step of starting an experiment, in order; `parts` are the five the person agrees to. */
 export type SetupStep =
 	| "question"
-	| "baseline"
 	| "cases"
 	| "rubric"
 	| "budget"
@@ -261,8 +260,16 @@ export interface ExperimentSetup {
 	steps: { step: SetupStep; state: "done" | "current" | "missing" }[];
 	/** The parts still missing before the person's yes, in words. */
 	missing: string[];
-	baseline?: { name: string; why?: string };
-	cases?: { count: number; held: number; source?: string; why?: string };
+	/** The baseline, by definition the cases' current requests: drawn after the yes, never a part to agree. */
+	baseline?: { name: string };
+	cases?: {
+		count: number;
+		held: number;
+		source?: string;
+		of?: string;
+		heldOf?: string;
+		why?: string;
+	};
 	rubric?: RubricWhole & { why?: string };
 	budget?: { dollars: number; estimate?: number; why?: string };
 	involve?: { words: string; why?: string };
@@ -704,6 +711,106 @@ export interface ComparisonDetail extends Comparison {
 	pairs: ComparedPair[];
 	/** By case. */
 	facts: Record<string, CaseFacts>;
+	/** What each side's samples were sent with, and what an answer cost. */
+	sent: Record<Side, SideSent>;
+}
+
+/** A side's request settings over its samples: each the distinct values, more than one when its samples mix them. */
+export interface SideSent {
+	model: string[];
+	/** `output_config.effort`, else the thinking setting; `default` when the request sets none. */
+	effort: string[];
+	maxTokens: string[];
+	temperature: string[];
+	/** `none`, or `json schema <hash>`: two hashes, two schemas. */
+	schema: string[];
+	/** Samples whose request is not on record. */
+	unrecorded: number;
+	/** Per answer, over the samples with a price and usage. */
+	cost?: number;
+	outputTokens?: number;
+}
+
+const SENT_SETTINGS = [
+	["model", "model", true],
+	["effort", "effort", true],
+	["maxTokens", "max tokens", false],
+	["temperature", "temperature", false],
+	["schema", "output schema", false],
+] as const;
+
+const settingWords = (values: string[]): string =>
+	values.length === 0
+		? "not recorded"
+		: values.length > 1
+			? `mixed: ${values.join(", ")}`
+			: (values[0] as string);
+
+export interface SentRow {
+	label: string;
+	words: string;
+	differs?: true;
+}
+
+/**
+ * The comparison's request settings and its judges, page and CLI alike: model and effort always, the rest only when the
+ * two sides differ; what an answer cost, for length moves grades. `names` are the versions' as the pane says them.
+ */
+export function sentRows(
+	detail: Pick<ComparisonDetail, "sent" | "kind" | "imported">,
+	names: Record<Side, string>,
+): SentRow[] {
+	const { a, b } = detail.sent;
+	const settings = SENT_SETTINGS.flatMap(([key, label, always]): SentRow[] => {
+		const [mine, theirs] = [settingWords(a[key]), settingWords(b[key])];
+		if (mine === theirs) return always ? [{ label, words: mine }] : [];
+		return [
+			{
+				label,
+				words: `${names.a} ${mine} · ${names.b} ${theirs}`,
+				differs: true as const,
+			},
+		];
+	});
+	const perAnswer = (side: SideSent) =>
+		[
+			side.cost !== undefined ? dollarsText(side.cost) : undefined,
+			side.outputTokens !== undefined
+				? `${Math.round(side.outputTokens).toLocaleString("en-US")} output tokens`
+				: undefined,
+		]
+			.filter(Boolean)
+			.join(", ") || "not recorded";
+	const unrecorded = a.unrecorded + b.unrecorded;
+	return [
+		...settings,
+		...(unrecorded
+			? [
+					{
+						label: "requests",
+						words: `${unrecorded} samples sent before requests were kept`,
+					},
+				]
+			: []),
+		{
+			label: "per answer",
+			words: `${names.a} ${perAnswer(a)} · ${names.b} ${perAnswer(b)}`,
+		},
+		{ label: "judged by", words: judgesWords(detail) },
+	];
+}
+
+/** Who judged: what the records hold, and what the skill instructs but nothing records. */
+function judgesWords({
+	kind,
+	imported,
+}: Pick<ComparisonDetail, "kind" | "imported">): string {
+	if (imported)
+		return `imported, ${imported.judge}, ${imported.blind ? "blind" : "not blind"}`;
+	const who = "subagents, blind; model not recorded";
+	return kind === "look"
+		? `${who}; a pilot: a kept judge allowed`
+		: `${who}; fresh each file as instructed, not recorded`;
 }
 
 /** @deprecated The names before the human's word of 2026-12-15, for 0.1.x readers: calibration, self-check. */
@@ -714,3 +821,25 @@ export type BlindJudging = CalibrationPairs;
 export type BlindAct = CalibrationAct;
 /** @deprecated `CalibrationRefusal`. */
 export type BlindRefusal = CalibrationRefusal;
+
+/** A pair's criteria where its two grades differ, as `specific 8 vs 6`; none differing, `same on every criterion`; ungraded, undefined. Page and CLI say it alike. */
+export function criteriaDiffering(pair: {
+	a: { grades?: Record<string, number> };
+	b: { grades?: Record<string, number> };
+}):
+	| { words: string; differ: { name: string; a: number; b: number }[] }
+	| undefined {
+	const { a, b } = { a: pair.a.grades, b: pair.b.grades };
+	if (!a || !b) return undefined;
+	const differ = Object.entries(a).flatMap(([name, grade]) =>
+		b[name] !== undefined && b[name] !== grade
+			? [{ name, a: grade, b: b[name] }]
+			: [],
+	);
+	return {
+		differ,
+		words: differ.length
+			? differ.map((each) => `${each.name} ${each.a} vs ${each.b}`).join(", ")
+			: "same on every criterion",
+	};
+}

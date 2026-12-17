@@ -13,7 +13,9 @@ import type {
 import {
 	type CasePairs,
 	caseResultOf,
+	criteriaDiffering,
 	pairsByCase,
+	sentRows,
 	sharePercent,
 	signedGrade,
 	worseFirst,
@@ -84,11 +86,15 @@ export function ComparisonPane(props: {
 					<p className="cp-none">
 						<VerdictWord comparison={comparison} /> {progressOf(comparison)}
 					</p>
+					<SentWith {...props} />
 					{/* its samples, read while the judges are at work; what they found comes at the end */}
 					{kind !== "selfCheck" && <Pairs {...props} />}
 				</>
 			) : kind === "selfCheck" ? (
-				<SelfCheck held={held} comparison={comparison} />
+				<>
+					<SelfCheck held={held} comparison={comparison} />
+					<SentWith {...props} />
+				</>
 			) : (
 				<>
 					<VerdictHead
@@ -106,11 +112,57 @@ export function ComparisonPane(props: {
 						checks={props.checks}
 					/>
 					<HowSure {...{ held, comparison, numbers }} />
+					<SentWith {...props} />
 					<WhatChanged {...props} />
 					<Pairs {...props} />
 				</>
 			)}
 		</div>
+	);
+}
+
+/** What both sides were sent with, and who judged: none of it is in the message diff. Model and effort in sight; a setting the sides differ on is marked. */
+function SentWith(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+}) {
+	const { held, comparison } = props;
+	const reading = useComparisonDetail(comparison);
+	if (!reading || !("value" in reading)) return null;
+	const rows = sentRows(reading.value, {
+		a: numberOf(held, comparison.a),
+		b: numberOf(held, comparison.b),
+	});
+	const head = rows.filter(
+		(row) => row.label === "model" || row.label === "effort",
+	);
+	const differ = rows.filter((row) => row.differs).length;
+	return (
+		<details className="cp-sure cp-sent" data-testid="sent-with">
+			<summary>
+				sent with{" "}
+				{head.map((row, at) => (
+					<span key={row.label} className={row.differs ? "differs" : undefined}>
+						{at > 0 && " · "}
+						{row.label === "effort" ? `effort ${row.words}` : row.words}
+					</span>
+				))}
+				{differ > 0 && (
+					<b className="differs">
+						{" "}
+						{differ === 1 ? "1 setting differs" : `${differ} settings differ`}
+					</b>
+				)}
+			</summary>
+			<dl>
+				{rows.map(({ label, words, differs }) => (
+					<div key={label} className={differs ? "differs" : undefined}>
+						<dt>{label}</dt>
+						<dd>{words}</dd>
+					</div>
+				))}
+			</dl>
+		</details>
 	);
 }
 
@@ -231,8 +283,8 @@ export const ComparisonTitle = (props: {
 	comparison: Comparison;
 }) => (
 	<span className="cp-title">
-		Comparison between <VersionNumber held={props.held} of={props.comparison.a} />{" "}
-		and{" "}
+		Comparison between{" "}
+		<VersionNumber held={props.held} of={props.comparison.a} /> and{" "}
 		{props.comparison.kind === "selfCheck" ? (
 			"itself"
 		) : (
@@ -494,13 +546,16 @@ function PairSection(props: {
 							judging
 						</em>
 					)}
-					<span>
-						sample {pair.nth}
-					</span>
-					{!open && pair.a.grade !== undefined && (
+					<span>sample {pair.nth}</span>
+					{pair.a.grade !== undefined && (
 						<span>
 							<b>{pair.a.grade}</b> vs <b>{pair.b.grade}</b>
 						</span>
+					)}
+					{pair.a.grade !== undefined && (
+						<small className="cp-crit" data-testid="pair-criteria">
+							{criteriaDiffering(pair)?.words}
+						</small>
 					)}
 				</button>
 			</div>

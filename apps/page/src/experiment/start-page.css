@@ -62,7 +62,8 @@
 .start-parts .picked {
 	background: var(--hov);
 }
-.start-parts .missing {
+.start-parts .missing,
+.start-step .missing {
 	color: var(--faint);
 	font-style: italic;
 }
@@ -88,11 +89,47 @@
 	font: 12px var(--mono, monospace);
 	white-space: pre-wrap;
 }
-.start-parts h4 {
+.start-parts h4,
+.start-step h4 {
 	margin: 8px 0 2px;
 	font: 600 12px var(--sans);
 	color: var(--mute);
 }
 .start-parts h4:first-child {
 	margin-top: 0;
+}
+/* the wizard: one part at a time */
+.stepper.wizard .step button small {
+	color: var(--faint);
+	font: 11px var(--mono, monospace);
+}
+.start-step {
+	display: grid;
+	align-content: start;
+	gap: 6px;
+	min-height: 160px;
+	padding: 12px 0;
+	border-top: 1px solid var(--line);
+	max-width: 960px;
+}
+.start-step h3 {
+	margin: 0 0 4px;
+	font: 600 13px var(--sans);
+}
+.start-nav {
+	display: flex;
+	justify-content: space-between;
+	max-width: 960px;
+}
+.start-nav button {
+	padding: 3px 9px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--mute);
+	font: 12px var(--sans);
+	cursor: pointer;
+}
+.start-nav button:disabled {
+	visibility: hidden;
 }

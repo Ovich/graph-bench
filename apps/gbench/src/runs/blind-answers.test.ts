@@ -25,6 +25,12 @@ function bench() {
 		return new Date(now);
 	};
 	const records = Records.open(folder, { home, clock });
+	// the experiment's cases: a lab recorded before it opens
+	records.labs.create({
+		name: "w",
+		source: { from: "new" },
+		folder: join(folder, "w"),
+	});
 	const context = { folder, clock, authHeader: undefined, records } as never;
 	const run = (
 		verb: (context: never, request: never) => unknown,
@@ -53,8 +59,7 @@ function bench() {
 			JSON.stringify({
 				good,
 				read: ["response.text"],
-				baseline: "w",
-				cases: 1,
+				cases: "w",
 				self_check: false,
 				budget: 5,
 				involve,

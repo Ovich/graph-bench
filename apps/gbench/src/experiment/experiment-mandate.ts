@@ -180,8 +180,9 @@ export function rubricOf(
 
 /** The parts a setup file gives, each checked; the rest left as they are. */
 export interface SetupGiven {
-	baseline?: string;
 	cases?: NonNullable<Mandate["cases"]>;
+	/** The cases as typed, counted against the labs once read. */
+	casesTyped?: CasesTyped;
 	rubric?: Good;
 	budget?: number;
 	involve?: InvolveMode;
@@ -195,27 +196,42 @@ export interface SetupGiven {
 }
 
 export const SETUP_PARTS: readonly SetupPart[] = [
-	"baseline",
 	"cases",
 	"rubric",
 	"budget",
 	"involve",
 ];
 
-/** `--cases`: a count above 0, the held-out ones fewer. */
-export function casesOf(
-	count: unknown,
-	held: unknown = 0,
+/** `--cases <tag:<tag>|lab> [--held <tag:<tag>|lab>]`: the cases named, counted later against the labs. */
+export interface CasesTyped {
+	of: string;
+	heldOf?: string;
+	source?: string;
+}
+
+export const CASES_FORM =
+	"cases: name them: --cases tag:<tag> [--held tag:<tag>] (or one lab); send or import their labs first (outside the experiment)";
+
+/** The names typed for the cases, before their labs are counted: a tag, or one lab; never a count. */
+export function casesTyped(
+	cases: unknown,
+	held?: unknown,
 	source?: unknown,
-): NonNullable<Mandate["cases"]> | MandateRefusal {
-	const [n, out] = [Number(count), Number(held)];
-	if (!Number.isInteger(n) || n < 1)
-		return refusal("cases: a count, 1 or more");
-	if (!Number.isInteger(out) || out < 0 || out >= n)
-		return refusal("cases: held out, 0 or more and fewer than the count");
+): CasesTyped | MandateRefusal {
+	const nameOf = (typed: unknown) => {
+		const name = typeof typed === "string" ? typed.trim() : "";
+		return name && !/^\d+$/.test(name) && !/\s/.test(name) ? name : undefined;
+	};
+	const of = nameOf(cases);
+	if (!of) return refusal(CASES_FORM);
+	const typedHeld = held === undefined || held === "" ? undefined : held;
+	const heldOf = typedHeld === undefined ? undefined : nameOf(typedHeld);
+	if (typedHeld !== undefined && !heldOf) return refusal(CASES_FORM);
+	if (heldOf === of)
+		return refusal("cases: the held-out ones differ from the cases");
 	return {
-		count: n,
-		held: out,
+		of,
+		...(heldOf ? { heldOf } : {}),
 		...(typeof source === "string" && source.trim()
 			? { source: source.trim() }
 			: {}),
@@ -252,18 +268,20 @@ export function setupFileOf(
 		given.whys[part] =
 			typeof why === "string" && why.trim() ? why.trim() : fileWhy;
 	};
-	if (parsed.baseline !== undefined) {
-		if (typeof parsed.baseline !== "string" || !parsed.baseline.trim())
-			return refusal("baseline: a lab, tag:<tag> or v:<variant>");
-		given.baseline = parsed.baseline.trim();
-		said("baseline");
-	}
+	if (parsed.baseline !== undefined)
+		return refusal(
+			"baseline: not a part: it is the cases' current requests, drawn after the yes",
+		);
 	if (parsed.cases !== undefined) {
 		const cases = isRecord(parsed.cases)
-			? casesOf(parsed.cases.count, parsed.cases.held, parsed.cases.source)
-			: casesOf(parsed.cases);
+			? casesTyped(
+					parsed.cases.of ?? parsed.cases.tag,
+					parsed.cases.held,
+					parsed.cases.source,
+				)
+			: casesTyped(parsed.cases);
 		if ("refused" in cases) return cases;
-		given.cases = cases;
+		given.casesTyped = cases;
 		said("cases");
 	}
 	const rubric = isRecord(parsed.rubric)

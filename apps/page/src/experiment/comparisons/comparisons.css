@@ -280,6 +280,16 @@
 	grid-template-columns: 150px minmax(0, 1fr);
 	gap: 12px;
 }
+/* the request settings: in sight as ink, a setting the two sides differ on in the waiting colour */
+.cp-sent summary span {
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+.cp-sent .differs,
+.cp-sent summary span.differs,
+.cp-sent dl > .differs dt {
+	color: var(--wait);
+}
 .cp-sure .cp-share {
 	display: inline-block;
 	margin-right: 10px;
@@ -296,7 +306,7 @@
 	position: absolute;
 	right: 2px;
 	bottom: 0;
-	color: var(--faint);
+	color: var(--mute);
 	font-style: normal;
 }
 .cp-line {
@@ -887,7 +897,7 @@
 	position: absolute;
 	left: -20px;
 	top: -8px;
-	color: var(--faint);
+	color: var(--mute);
 	font: normal 11px / 16px var(--sans);
 }
 .cp-scroll {
@@ -1615,7 +1625,6 @@
 }
 /* a pair's word in its colour, quieter than its case's */
 .cp-case .cp-pair:not(.open) .cp-row em {
-	opacity: 0.75;
 }
 .cp-pane .cp-case .cp-row > button:first-child {
 	grid-template-columns: 40px max-content auto;
@@ -1648,4 +1657,24 @@
 	font-size: var(--t2);
 	text-decoration: underline dotted;
 	cursor: pointer;
+}
+/* a pair row's criteria where its grades differ: quiet, after the two whole grades */
+.cp-row .cp-crit {
+	color: var(--mute);
+	font-variant-numeric: tabular-nums;
+}
+.cp-grades thead td,
+.cp-grades thead th {
+	border-top: 0;
+	color: var(--mute);
+}
+/* an open pair's grades by criterion: a narrow table on the replies' left edge */
+.cp-pair .cp-grades {
+	width: auto;
+	min-width: 260px;
+	margin: 4px 0 12px 50px;
+	font: var(--t2) / 18px var(--sans);
+}
+.cp-pair .cp-grades td.up {
+	color: var(--ok);
 }

@@ -7,12 +7,14 @@ import {
 	type ComparisonNumbers,
 	type Count,
 	casesOutOf,
+	criteriaDiffering,
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	FINDING_WORDS,
 	LEANS_FROM,
 	type MandateCheck,
 	pairsByCase,
+	sentRows,
 	sharePercent,
 	signedGrade,
 	worseFirst,
@@ -264,7 +266,7 @@ export function pairRows(
 				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}  ${each.won} W · ${each.lost} L · ${each.tied} T${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
 				...each.pairs.map(
 					(pair) =>
-						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade}`}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
 				),
 			];
 		}),
@@ -291,10 +293,22 @@ export function paneLines(
 				...parts.diff.map((line) => `  ${line}`),
 			]
 		: [];
+	// what both sides were sent with and who judged: the diff shows neither
+	const sent = [
+		"sent with:",
+		...sentRows(detail, {
+			a: numberOf(held, comparison.a),
+			b: numberOf(held, comparison.b),
+		}).map(
+			({ label, words, differs }) =>
+				`  ${label.padEnd(14)}${words}${differs ? "  differs" : ""}`,
+		),
+	];
 	if (!numbers)
 		return [
 			head,
 			verdictWords(comparison),
+			...sent,
 			...diff,
 			...pairRows(held, detail, parts.labOf),
 		];
@@ -302,6 +316,7 @@ export function paneLines(
 		return [
 			head,
 			...selfCheckLines(comparison, numbers),
+			...sent,
 			...pairRows(held, detail, parts.labOf),
 		];
 	return [
@@ -311,6 +326,7 @@ export function paneLines(
 		...diff,
 		...rubricTable(held, comparison, numbers, parts.scripts),
 		...howSureLines(held, comparison, numbers),
+		...sent,
 		...pairRows(held, detail, parts.labOf),
 	];
 }

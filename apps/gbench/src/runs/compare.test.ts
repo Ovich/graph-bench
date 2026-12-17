@@ -132,14 +132,16 @@ test("the lot: each side first as often as the other, in each file and over all,
 	expect(Math.abs(first - (record.length - first))).toBeLessThanOrEqual(1);
 });
 
-test("a look: one file, no verdict, the side it leans to; then a full comparison reads other answers first", async () => {
+test("a look: every case drawn, no verdict, the side it leans to; then a full comparison reads other answers first", async () => {
 	const { bench, send } = await made(26, { n: "2" });
 	await send("shorter");
 	const look = await bench.compare(["v:c0x-2"], { pairs: "1" });
-	const [path = "", ...others] = filesOf(look);
-	expect(others).toEqual([]);
-	// 26 cases: as many as one judge reads
-	expect(judgeFileRead(path).pairs.length).toBeLessThanOrEqual(24);
+	// 26 cases, more than one file holds: every file kept, no case dropped (exp:20's compare:20 judged 5 of 10)
+	const paths = filesOf(look);
+	expect(paths.length).toBe(2);
+	expect(
+		paths.reduce((sum, path) => sum + judgeFileRead(path).pairs.length, 0),
+	).toBe(26);
 	judged(look, holds("shorter"));
 	const said = await bench.compare(["v:c0x-2"], { pairs: "1" });
 	expect(said.text).toContain("pilot, leans improved");

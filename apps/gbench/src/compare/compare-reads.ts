@@ -17,9 +17,10 @@ import {
 import { Lab } from "../lab";
 import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
 import { calibrationOf, translationsOf } from "./calibration";
-import { correctedOf } from "./corrections";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf, casesUnread, commonCases } from "./compare-pairs";
+import { sentOf } from "./compare-sent";
+import { correctedOf } from "./corrections";
 
 const wordsIn = (text: string): number =>
 	text.split(/\s+/).filter(Boolean).length;
@@ -141,7 +142,7 @@ function casesIn(
 							? "no pick"
 							: leftOut?.why.length
 								? `left out: ${leftOut.why.join("; ")}`
-								: "no answer of both to pair",
+								: "not in this comparison's draw",
 					})),
 				}
 			: {}),
@@ -320,6 +321,7 @@ export function comparisonDetail(
 			a: namesOf(context, record.experiment, record.a).name,
 			b: namesOf(context, record.experiment, record.b).name,
 		},
+		sent: sentOf(context, pairs),
 		pairs: pairs.map((pair): ComparedPair => {
 			const held = byCase.get(pair.case) ?? [];
 			const pick = theirs.get(pair.n);

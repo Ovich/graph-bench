@@ -40,18 +40,32 @@ export function Block(props: {
 	);
 }
 
-/** Each criterion's two grades on one pair. */
-export function PairGrades(props: { pair: ComparedPair }) {
+/** Each criterion's two grades on one pair, the higher one marked, under the two versions' names. */
+export function PairGrades(props: {
+	pair: ComparedPair;
+	names: { a: string; b: string };
+}) {
 	const { a, b } = props.pair;
 	if (!a.grades || !b.grades) return null;
+	const mark = (own: number, other: number | undefined) =>
+		other !== undefined && own > other ? "up" : undefined;
 	return (
-		<table className="cp-grades">
+		<table className="cp-grades" data-testid="pair-grades">
+			<thead>
+				<tr>
+					<th>by criterion</th>
+					<td>{props.names.a}</td>
+					<td>{props.names.b}</td>
+				</tr>
+			</thead>
 			<tbody>
 				{Object.entries(a.grades).map(([name, grade]) => (
 					<tr key={name}>
 						<th>{name}</th>
-						<td>{grade}</td>
-						<td>{b.grades?.[name]}</td>
+						<td className={mark(grade, b.grades?.[name])}>{grade}</td>
+						<td className={b.grades?.[name] === undefined ? undefined : mark(b.grades[name], grade)}>
+							{b.grades?.[name]}
+						</td>
 					</tr>
 				))}
 			</tbody>
@@ -59,7 +73,7 @@ export function PairGrades(props: { pair: ComparedPair }) {
 	);
 }
 
-/** The judge's sentence; pressed, what was asked, the grades by criterion and what the judge was shown. */
+/** The judge's sentence; pressed, what was asked and what the judge was shown. */
 export function PairJudgment(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
@@ -83,6 +97,7 @@ export function PairJudgment(props: {
 		);
 	const undecided = pair.result === "tied" || pair.result === "no pick";
 	return (
+		<>
 		<Block
 			className="one"
 			lines={
@@ -105,12 +120,19 @@ export function PairJudgment(props: {
 			}
 		>
 			<CaseAsked facts={props.facts} />
-			<PairGrades pair={pair} />
 			<p>
 				the judge was shown “{nameOf(props.held, props.comparison[pair.first])}”
 				first; {pair.a.words} words against {pair.b.words}
 			</p>
 		</Block>
+		<PairGrades
+			pair={pair}
+			names={{
+				a: numberOf(props.held, props.comparison.a),
+				b: numberOf(props.held, props.comparison.b),
+			}}
+		/>
+		</>
 	);
 }
 

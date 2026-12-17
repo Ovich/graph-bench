@@ -40,6 +40,12 @@ async function bench(involve: string, options: Options = {}) {
 		return new Date(now);
 	};
 	const records = Records.open(folder, { home, clock });
+	// the experiment's cases: a lab recorded before it opens
+	records.labs.create({
+		name: "w",
+		source: { from: "new" },
+		folder: join(folder, "w"),
+	});
 	const context = { folder, clock, authHeader: undefined, records };
 	const ask = (
 		verb: VerbRequest["verb"],
@@ -65,8 +71,7 @@ async function bench(involve: string, options: Options = {}) {
 				JSON.stringify({
 					good,
 					read: ["response.text"],
-					baseline: "w",
-					cases: 1,
+					cases: "w",
 					self_check: false,
 					budget: 5,
 					involve,

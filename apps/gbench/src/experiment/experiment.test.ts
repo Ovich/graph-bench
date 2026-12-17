@@ -29,8 +29,7 @@ function projectWith(involve: string, budget = 0.05) {
 	const mandate = JSON.stringify({
 		good: "every fact kept, shorter",
 		read: ["response.content[0].text"],
-		baseline: "w",
-		cases: 1,
+		cases: "w",
 		self_check: false,
 		budget,
 		involve,

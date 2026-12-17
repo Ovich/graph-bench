@@ -202,7 +202,7 @@ test("show compare:<n>: the verdict, then every pair under its case, the worse c
 		/^ {2}c\dx {2}\d W · [1-9] L · \d T {2}(0\.0|[−+]\d\.\d)$/,
 	);
 	expect(rows[0]).toMatch(
-		/^ {4}compare:1\/\d+ {2}\d of \d {2}lost {2}6 vs 8 {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d( reused)? {2}by the rule: \d$/,
+		/^ {4}compare:1\/\d+ {2}\d of \d {2}lost {2}6 vs 8 \(clear 6 vs 8, answers them 6 vs 8\) {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d( reused)? {2}by the rule: \d$/,
 	);
 	const [pair = ""] = /compare:1\/\d+/.exec(rows[0] ?? "") ?? [];
 	const one = await bench.show(pair);

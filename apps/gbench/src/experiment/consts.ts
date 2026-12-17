@@ -5,8 +5,6 @@ export const WAIT_DEFAULT_S = 90;
 export const WAIT_MOST_S = 600;
 /** How often `wait '@exp'` reads the records while it waits. */
 export const WAIT_POLL_MS = 250;
-/** The AI bench's habit, a suggestion in `--help`, never applied (D3, D10). */
-export const BUDGET_SUGGESTED = 0.15;
 /** A reply in `--brief`, cut to this many characters (D18). */
 export const BRIEF_REPLY_CHARS = 600;
 /** The tries a brief shows per variant: the failed and differing first, so a cut never hides the odd one out. */
