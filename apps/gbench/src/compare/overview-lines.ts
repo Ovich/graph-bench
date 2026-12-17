@@ -12,7 +12,6 @@ import {
 	type Rubric,
 	recordedWords,
 	sharePercent,
-	signedGrade,
 	type VersionDecision,
 	type VersionKey,
 } from "@graph-bench/contracts";
@@ -101,7 +100,7 @@ export function comparisonRow(
 		isSelf
 			? numbers?.consistency &&
 				`consistency ${sharePercent(numbers.consistency.count / numbers.consistency.of)} %`
-			: numbers?.grades && `Δ ${signedGrade(numbers.grades.value)}`,
+			: undefined,
 		!isSelf && pairs && plural(pairs, "case"),
 		numbers && judgesWord(comparison),
 		decision && decidedWords(decision),
@@ -160,11 +159,10 @@ export function versionRow(
 	const newest = newestOf(held, version.key);
 	const inForce = held.rubrics.at(-1)?.n;
 	const decision = decisionOf(held, version.key);
-	const step = newest?.numbers?.grades;
 	const cells = [
 		numberOf(held, version.key),
 		newest &&
-			`${step ? `Δ ${signedGrade(step.value)}${step.clear ? "" : " n.s."} ` : ""}vs ${numberOf(held, newest.b)}${newest.rubric !== inForce ? `, rubric ${newest.rubric}` : ""}`,
+			`vs ${numberOf(held, newest.b)}${newest.rubric !== inForce ? `, rubric ${newest.rubric}` : ""}`,
 		judgedWords(held, version, isEnded),
 		held.comparisons.length > 0 &&
 			`${version.answersJudged}/${version.answers} judged`,
@@ -285,8 +283,7 @@ const metLine = (
 	const decision = held.decisions.findLast(
 		(each) => each.comparison === comparison.n,
 	);
-	const step = comparison.numbers?.grades;
-	return `  ${other === "b" ? "vs " : ""}${numberOf(held, comparison[other])}  compare:${comparison.n}  ${verdictWords(comparison)}${step ? `  Δ ${signedGrade(step.value)}` : ""}${decision ? `  ${decidedWords(decision)}` : ""}${comparison.fresh ? "  fresh samples" : ""}${inForce !== undefined && comparison.rubric !== inForce ? `  rubric ${comparison.rubric}` : ""}`;
+	return `  ${other === "b" ? "vs " : ""}${numberOf(held, comparison[other])}  compare:${comparison.n}  ${verdictWords(comparison)}${decision ? `  ${decidedWords(decision)}` : ""}${comparison.fresh ? "  fresh samples" : ""}${inForce !== undefined && comparison.rubric !== inForce ? `  rubric ${comparison.rubric}` : ""}`;
 };
 
 /** `show baseline`: why it is the one, how it came there, what was tried against it since, where it is weakest. */
@@ -327,7 +324,7 @@ export function baselineLines(held: ExperimentComparisons): string[] {
 	};
 	const stepOf = (each: (typeof path)[number]) => {
 		const step = held.comparisons.find(({ n }) => n === restsOn(each.decision));
-		return `${numberOf(held, each.version)}${step?.numbers?.grades ? ` ${signedGrade(step.numbers.grades.value)}` : ""}${step && step.rubric !== rubric?.n ? ` rubric ${step.rubric}` : ""}`;
+		return `${numberOf(held, each.version)}${step && step.rubric !== rubric?.n ? ` rubric ${step.rubric}` : ""}`;
 	};
 	return [
 		baselineLine(held),

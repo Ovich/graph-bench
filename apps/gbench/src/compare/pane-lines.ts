@@ -43,27 +43,22 @@ function verdictLines(
 	comparison: Comparison,
 	numbers: ComparisonNumbers,
 ): string[] {
-	const { grades, cases, caveat } = numbers;
+	const { caveat } = numbers;
 	const inForce = held.rubrics.at(-1)?.n;
 	const { leftOut, earlier = [] } = comparison;
 	return [
 		[
 			verdictWords(comparison),
-			grades &&
-				`Δ ${signedGrade(grades.value)} · ${grades.a.toFixed(1)} vs ${grades.b.toFixed(1)} of 10`,
 			casesOutOf(comparison),
 			inForce !== undefined &&
 				comparison.rubric < inForce &&
 				`under rubric ${comparison.rubric}`,
-			grades &&
-				grades.cases < cases &&
-				`graded in ${grades.cases} of ${cases} cases`,
 		]
 			.filter(Boolean)
 			.join("  "),
 		...(comparison.imported
 			? [
-					`imported · judged outside the bench · ${comparison.imported.judge}${comparison.imported.blind ? "" : ", not blind"}${grades ? "" : " · picks only"}${numbers.consistency ? ` · consistency ${ofAll(numbers.consistency)}` : ""}`,
+					`imported · judged outside the bench · ${comparison.imported.judge}${comparison.imported.blind ? "" : ", not blind"}${numbers.criteria.length ? "" : " · picks only"}${numbers.consistency ? ` · consistency ${ofAll(numbers.consistency)}` : ""}`,
 				]
 			: []),
 		...(comparison.again
@@ -259,7 +254,7 @@ function howSureLines(
 ): string[] {
 	const { judges, failed, selfCheck, choseBy, messagesLeftOut, sourced } =
 		comparison;
-	const { words, longer, alike, second, pairs, answersEach, grades } = numbers;
+	const { words, longer, alike, second, pairs, answersEach } = numbers;
 	const bias = second && second.count / second.of;
 	const instructions = held.rubrics.find(
 		(each) => each.n === comparison.rubric,
@@ -285,7 +280,7 @@ function howSureLines(
 			`the samples of ${labelOf(held, comparison[choseBy.side])} are those that chose it (compare:${choseBy.n}): its luck is in this`,
 	];
 	return [
-		`how sure: per criterion, win rate on cases with its 95 % CI, a tie as half, 50 is even${grades ? `; Δ ${signedGrade(grades.value)}, 95 % CI ${signedGrade(grades.low)} to ${signedGrade(grades.high)}` : ""}`,
+		`how sure: per criterion, win rate on cases with its 95 % CI, a tie as half, 50 is even`,
 		...lines.flatMap((line) => (line ? [`  ${line}`] : [])),
 	];
 }

@@ -63,7 +63,7 @@ function numberLines(
 ) {
 	const { numbers, kind } = said;
 	if (!numbers) return ["no judge gave a pick: nothing to say"];
-	const { cases, pairs, grades, criteria, longer, second, evidence } = numbers;
+	const { cases, pairs, criteria, longer, second, evidence } = numbers;
 	const leans = [
 		...(longer
 			? [`length bias ${outOf(longer)} (wins of the longer reply)`]
@@ -79,7 +79,6 @@ function numberLines(
 			`self-check, a version against itself, per criterion near 50 is good${numbers.identicalCases ? ` (${numbers.identicalCases} identical cases, ties)` : ""}: ${numbers.evidenceLine} · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} picks` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
 		];
 	const rows = [
-		...(grades ? [{ name: "Δ grade", sure: "", ...grades }] : []),
 		// several criteria, several chances of a false one: each is asked more
 		...criteria.map((each) => ({
 			...each,
@@ -96,7 +95,7 @@ function numberLines(
 				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} vs ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ` : ""}`,
 		),
 		[
-			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "picks only"}${numbers.consistency ? `, consistency ${outOf(numbers.consistency)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
+			`${said.imported ? `judged outside the bench, ${criteria.length ? "grades given" : "picks only"}${numbers.consistency ? `, consistency ${outOf(numbers.consistency)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
 			...(numbers.alike
 				? [
 						`win rate at equal length ${sharePercent(numbers.alike.share)} % (${numbers.alike.pairs} pairs)`,
@@ -227,7 +226,7 @@ function blockLines(
 	const versions = Experiment.versions(context, experiment);
 	const [a, b] = [versions.get(record.a), versions.get(record.b)];
 	if (!numbers || !a || !b || said.kind !== "full" || said.fromStart) return [];
-	const { grades, criteria, evidence, evidenceLine } = numbers;
+	const { criteria, evidence, evidenceLine } = numbers;
 	const isBaseline =
 		Experiment.reference(context, experiment).version === b.key;
 	const isAsked =
@@ -274,7 +273,7 @@ function blockLines(
 	return [
 		"for the human, as it stands:",
 		`exp:${experiment.id}${isAsked ? ` · keep ${a.address}?` : ""}`,
-		`${a.address} vs ${b.address}${isBaseline ? " (baseline)" : ""}   ${evidenceLine}${grades ? `  Δ ${signedGrade(grades.value)}` : ""}`,
+		`${a.address} vs ${b.address}${isBaseline ? " (baseline)" : ""}   ${evidenceLine}`,
 		...evidenceRows(evidence),
 		...Object.entries(rows).flatMap(([name, row]) =>
 			row ? [`${name.padEnd(12)}  ${row}`] : [],

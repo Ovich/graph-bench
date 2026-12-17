@@ -93,9 +93,7 @@ export function VersionsList(props: {
 							open={row.key === props.opened}
 							testId="version-row"
 							pointing={
-								newest?.numbers?.grades
-									? pointed(props.pointing, newest.n)
-									: undefined
+								newest?.numbers ? pointed(props.pointing, newest.n) : undefined
 							}
 							component="experiment-version-row"
 							tip={<VersionTip held={held} row={row} version={version} />}

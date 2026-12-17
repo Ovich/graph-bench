@@ -292,8 +292,6 @@ export interface ComparisonNumbers {
 	equal?: number;
 	/** A self-check's cases whose replies are all identical: left out of its `share`, which is over the others. */
 	identicalCases?: number;
-	/** Absent when every pair was a tie no judge read. */
-	grades?: GradeStep;
 	criteria: CriterionStep[];
 	/** What the bench's scripts found on the pairs; absent when the rubric runs none. */
 	checks?: CheckStep[];

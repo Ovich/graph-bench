@@ -30,7 +30,6 @@ interface Finished {
 export function VerdictHead({ held, comparison, numbers }: Finished) {
 	const inForce = held.rubrics.at(-1)?.n;
 	const { kind } = comparison;
-	const { grades } = numbers;
 	return (
 		<div className="cp-head" data-testid="verdict">
 			<p className="cp-big">
@@ -50,7 +49,6 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 			{comparison.imported && (
 				<p data-testid="imported">
 					{importedWords(comparison.imported)}
-					{!grades && " · picks only"}
 					{/* where its pairs were read both ways round, as the CLI says it on the same line */}
 					{numbers.consistency && (
 						<>

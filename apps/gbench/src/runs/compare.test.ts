@@ -285,7 +285,6 @@ test("--replies: the judge reads the reader's text; a reply without a line, and 
 	const done = await bench.compare(["v:c0x-2"], flags, lines.join("\n"));
 	expect(done.exit).toBe(EXIT.done);
 	expect(numbersIn(done).evidence[0]).toMatchObject({ wins: 6, cases: 6 });
-	expect(numbersIn(done).grades).toBeUndefined();
 	expect(done.text).toMatch(/as-shown@[0-9a-f]{4}/);
 	expect(detailOf(bench, 1).pairs[0]).toMatchObject({
 		why: "the other reply is empty: not judged",

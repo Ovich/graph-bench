@@ -76,16 +76,12 @@ const graded = (at: number, a: [number, number], b: [number, number]) =>
 		},
 	});
 
-test("grades: a reply's is the mean of its criteria; the difference has its interval over the cases", () => {
+test("grades: each criterion's difference has its interval over the cases", () => {
 	const numbers = of([
 		graded(1, [8, 6], [6, 6]), // 7 against 6: +1
 		graded(2, [8, 8], [5, 7]), // 8 against 6: +2
 		graded(3, [9, 9], [6, 6]), // 9 against 6: +3
 	]);
-	expect(numbers.grades).toMatchObject({ value: 2, a: 8, b: 6 });
-	// spread 1, t 4.303 for 2 degrees
-	expect(numbers.grades?.low).toBeCloseTo(2 - 4.303 / Math.sqrt(3), 10);
-	expect(numbers.grades?.clear).toBe(false);
 	const [clarity, voice] = numbers.criteria;
 	// clarity +2, +3, +3: spread 0.57735, and t 9.925 at 99 %
 	expect(clarity).toMatchObject({ name: "clarity", a: 25 / 3, b: 17 / 3 });
@@ -102,15 +98,12 @@ test("two equal replies are no difference in the grades too; an empty one is in 
 	const won = [...Array(7)].map((_, at) => graded(at, [8, 8], [6, 6]));
 	const equal = [...Array(14)].map((_, at) => pair(`e${at}`, "tie", unread));
 	const numbers = of([...won, ...equal]);
-	// 7 cases at +2 and 14 at 0: two thirds of a point, not two
-	expect(numbers.grades).toMatchObject({ cases: 21, a: 8, b: 6, clear: true });
-	expect(numbers.grades?.value).toBeCloseTo(2 / 3, 10);
+	expect(numbers.cases).toBe(21);
 	const empty = [...Array(8)].map((_, at) =>
 		pair(`m${at}`, "a", { grades: undefined }),
 	);
 	expect(of([...won, ...empty])).toMatchObject({
 		cases: 15,
-		grades: { cases: 7, value: 2 },
 	});
 });
 
@@ -364,24 +357,13 @@ test.each([
 	["a5", [0.55, -0.41, 1.51]],
 	["b20", [-0.04, -0.61, 0.52]],
 	["b5", [-0.28, -0.94, 0.39]],
-] as const)(
-	"the proof's %s: its grade difference as the other program found, and evidence on every criterion",
-	(part, grades) => {
-		const numbers = proofOf(part);
-		const { value, low, high } = numbers.grades ?? {
-			value: 0,
-			low: 0,
-			high: 0,
-		};
-		expect([value, low, high].map((each) => Number(each.toFixed(2)))).toEqual([
-			...grades,
-		]);
-		expect(numbers.evidence.map(({ criterion }) => criterion)).toEqual(FOUR);
-		expect(numbers.evidence.every(({ cases }) => cases === numbers.cases)).toBe(
-			true,
-		);
-	},
-);
+] as const)("the proof's %s: evidence on every criterion", (part) => {
+	const numbers = proofOf(part);
+	expect(numbers.evidence.map(({ criterion }) => criterion)).toEqual(FOUR);
+	expect(numbers.evidence.every(({ cases }) => cases === numbers.cases)).toBe(
+		true,
+	);
+});
 
 test("the proof's criterion steps, as the other program found", () => {
 	const { criteria } = proofOf("a20");

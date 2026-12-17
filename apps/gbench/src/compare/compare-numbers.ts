@@ -403,7 +403,6 @@ export function numbersOf(
 		},
 		options.trust,
 	);
-	const graded = pairs.filter((pair) => pair.grades);
 	const isLook = options.kind === "look";
 	// how the judge leans: each pairwise pick on a criterion is one witness; a judge outside the bench gives a pair's pick alone
 	const leansOn = pairs.flatMap((pair) =>
@@ -460,7 +459,6 @@ export function numbersOf(
 			: {}),
 		pairs: { noPick },
 		...(equal ? { equal } : {}),
-		...(graded.length ? { grades: stepOf(pairs, wholeOf, T_95, isLook) } : {}),
 		criteria: byCriterion.some((pair) => pair.grades)
 			? options.criteria.map((name) => ({
 					name,

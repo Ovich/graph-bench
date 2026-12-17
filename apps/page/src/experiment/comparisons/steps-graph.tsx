@@ -1,27 +1,22 @@
-// The grades over the experiment: how far each version stood from the one it was compared with. Every step starts at 0
-// again, for steps do not add up; the diamond is the kept one measured against the original. Each mark keeps the room it is
-// read in: where there are too many the chart scrolls in its own frame, and the scale stays.
-import {
-	type Comparison,
-	type ExperimentComparisons,
-	signedGrade,
-	type VersionKey,
+// The comparisons over the experiment, as dots on a neutral line (criterion-verdicts#D1, D7): no grade, no side above the
+// other; a dot is coloured only by its guardrails, held or breached, and its evidence line is on hover. Each mark keeps the
+// room it is read in: where there are too many the chart scrolls in its own frame.
+import type {
+	Comparison,
+	ExperimentComparisons,
+	VersionKey,
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Explained, Tip, type TipPlace, useTip } from "../../lib/explained";
 import { Waits } from "../../lib/pulse";
-import { VerdictWord } from "./comparison-words";
 import { nameOf, ORIGINAL, waitingOf } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf, useOpenVersion, VersionName } from "./version-name";
 
-const HEIGHT = 119;
-const TOP = 1.6;
-/** A bar may stand a little out of the field, over what is written there; further out it is cut. */
-const CUT = 1.8;
-const yOf = (points: number) =>
-	((TOP - Math.max(-CUT, Math.min(CUT, points))) / (2 * TOP)) * HEIGHT;
+const HEIGHT = 44;
+/** Every dot on the one line: no value sets it higher or lower. */
+const LINE = HEIGHT / 2;
 /** A mark and its value, read without touching the next; and between the plots of two rubrics. */
 const ROOM = 48;
 const GAP = 22;
@@ -55,7 +50,7 @@ export function StepsGraph(props: GraphProps) {
 	const { held, pointing } = props;
 	const openRubric = useOpenRubric();
 	const marked = held.comparisons
-		.filter((each) => each.kind !== "selfCheck" && each.numbers?.grades)
+		.filter((each) => each.kind !== "selfCheck" && each.numbers)
 		.reverse();
 	const plots = held.rubrics
 		.map((rubric) => ({
@@ -72,7 +67,7 @@ export function StepsGraph(props: GraphProps) {
 	return (
 		<section
 			className={unfolded ? "cp-over unfolded" : "cp-over"}
-			aria-label="grades over the experiment"
+			aria-label="comparisons over the experiment"
 			data-testid="steps-graph"
 		>
 			<button
@@ -84,15 +79,7 @@ export function StepsGraph(props: GraphProps) {
 				chart {unfolded ? "▾" : "▸"}
 			</button>
 			<div className={plots.length > 1 ? "cp-frame named" : "cp-frame"}>
-				{[1, 0, -1].map((points) => (
-					<span
-						key={points}
-						className={points ? "cp-tick" : "cp-tick zero"}
-						style={{ top: yOf(points) }}
-					>
-						<i>{points ? signedGrade(points).replace(".0", "") : "0"}</i>
-					</span>
-				))}
+				<span className="cp-tick zero" style={{ top: LINE }} />
 				<section
 					className="cp-scroll"
 					ref={frame}
@@ -269,7 +256,6 @@ function Mark(props: {
 }) {
 	const { held, comparison, isKept } = props;
 	const { n, a, b, kind, numbers, fromStart } = comparison;
-	const step = numbers?.grades;
 	const on = pointed(props.pointing, n);
 	const { at, show, hide } = useTip<TipPlace>();
 	const open = (event: { currentTarget: HTMLElement }) => {
@@ -291,38 +277,25 @@ function Mark(props: {
 				data-mark={n}
 				className={[
 					"cp-dot",
-					step?.clear && (step.value > 0 ? "better" : "worse"),
-					(kind === "look" || !step) && "look",
+					guardOf(comparison),
+					kind === "look" && "look",
 					fromStart && "start",
 					props.className,
 				]
 					.filter(Boolean)
 					.join(" ")}
 				style={{ left: props.left }}
-				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${step ? signedGrade(step.value) : "judging"}`}
+				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${numbers?.evidenceLine ?? "judging"}`}
 				onMouseEnter={open}
 				onMouseLeave={leave}
 				onFocus={open}
 				onBlur={leave}
 				onClick={props.onOpen}
 			>
-				{step && (
-					<u
-						style={{
-							top: yOf(step.high),
-							height: yOf(step.low) - yOf(step.high),
-						}}
-					/>
-				)}
-				<b style={{ top: yOf(step?.value ?? 0) }} />
-				{step?.clear && (
-					<span style={{ top: yOf(step.value) - 9 }}>
-						{signedGrade(step.value)}
-					</span>
-				)}
-				{step && isKept && <em style={{ top: yOf(0) + 3 }}>kept</em>}
+				<b style={{ top: LINE }} />
+				{isKept && <em style={{ top: LINE + 3 }}>kept</em>}
 				{props.waits && (
-					<s className="cp-waits" style={{ top: yOf(step?.value ?? 0) + 6 }}>
+					<s className="cp-waits" style={{ top: LINE + 6 }}>
 						<Waits />
 					</s>
 				)}
@@ -332,12 +305,7 @@ function Mark(props: {
 					<p>
 						{n} · <VersionName held={held} of={a} /> vs {numberOf(held, b)}
 					</p>
-					{step && (
-						<p>
-							<VerdictWord comparison={comparison} />, {signedGrade(step.value)}
-							, between {signedGrade(step.low)} and {signedGrade(step.high)}
-						</p>
-					)}
+					{numbers?.evidenceLine && <p>{numbers.evidenceLine}</p>}
 					{fromStart && <p className="f">{SAYS.start}</p>}
 					{isKept && <p className="f">{SAYS.kept}</p>}
 				</Tip>
@@ -345,6 +313,15 @@ function Mark(props: {
 		</>
 	);
 }
+
+/** A dot's colour: its guardrails breached or held; none, no colour. */
+const guardOf = ({ numbers }: Comparison): string | undefined => {
+	const guarded = (numbers?.evidence ?? []).filter((each) => each.guardrail);
+	if (guarded.some((each) => each.guardrail === "breached")) return "worse";
+	if (guarded.length && guarded.every((each) => each.guardrail === "held"))
+		return "better";
+	return undefined;
+};
 
 /** Under the marks, what they were compared with: one stretch for each, as long as it was. */
 function Against(props: { held: ExperimentComparisons; marks: Comparison[] }) {

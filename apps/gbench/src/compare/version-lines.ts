@@ -3,7 +3,6 @@
 import {
 	DECISION_WORDS,
 	type ExperimentComparisons,
-	signedGrade,
 	type VersionKey,
 } from "@graph-bench/contracts";
 import {
@@ -110,10 +109,10 @@ function comparedLine(held: ExperimentComparisons, key: VersionKey): string[] {
 		const { numbers, kind } = each;
 		if (!numbers) return "judging";
 		if (kind === "look") return "pilot";
-		// its evidence is said of `a`: as `b`, only a clear grade difference turns round
-		if (each.a === key) return numbers.evidenceLine;
-		if (!numbers.grades?.clear) return "n.s.";
-		return signedGrade(-numbers.grades.value);
+		// its evidence is said of `a`; as `b`, the line read the other way round is its other side's
+		return each.a === key
+			? numbers.evidenceLine
+			: `(as ${numberOf(held, each.a)}) ${numbers.evidenceLine}`;
 	};
 	return [
 		`compared: ${met
