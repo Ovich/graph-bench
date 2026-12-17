@@ -439,6 +439,25 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "confirm",
 	},
 	{
+		verb: "calibrate",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: [
+			"gbench calibrate   after the self-check: the person labels 30 baseline pairs on the page, A / tie / B per criterion, blind; run again for how far they are, then each criterion's agreement and Cohen's κ (trusted from 0.6)",
+			"  a rubric, judge-model or judge-brief change asks for it again; labels never reach a judge",
+			"  --disagreements <criterion>   the pairs labelled otherwise on a criterion: ask the person why in the chat, then propose a rubric fix",
+			"  --verify <criterion>   after a rubric fix: 20 fresh pairs on that criterion, none labelled before",
+			"  --skip '<their words>'   the person chose not to calibrate: recorded, the rubric shows not calibrated",
+			"  --judge-model <name>   the judges' model, given with the draw: another one later asks for it again",
+		].join("\n"),
+		flags: {
+			skip: "text",
+			verify: "text",
+			disagreements: "text",
+			"judge-model": "text",
+		},
+		answeredBy: "calibrate",
+	},
+	{
 		verb: "decide",
 		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [

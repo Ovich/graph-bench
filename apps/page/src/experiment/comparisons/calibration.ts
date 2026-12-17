@@ -1,11 +1,54 @@
-// A human as judge of a comparison, as the page asks the bench: the pairs to judge, which name no side, and each pick as it
-// is made. The bench keeps the picks; until they finish or give up it tells nobody how the comparison ended.
+// The person's calibration of the graders, as the page asks the bench (criterion-verdicts#D4): the view of the rubric in
+// force, and each label as it is made. The bench keeps the labels and works out every figure.
 import type {
 	CalibrationAct,
+	CalibrationLabelAct,
 	CalibrationPairs,
 	CalibrationRefusal,
+	CalibrationView,
 	Comparison,
 } from "@graph-bench/contracts";
+
+const viewPathOf = (experiment: string): string =>
+	`/api/experiments/${experiment}/calibration`;
+
+type ViewAnswer = { value: CalibrationView } | { problem: string };
+
+/** Where it stands now; a problem when the bench does not answer or the experiment has no judged rubric. */
+export async function readCalibrationView(
+	experiment: string,
+): Promise<ViewAnswer> {
+	try {
+		const response = await fetch(viewPathOf(experiment));
+		return response.ok
+			? { value: (await response.json()) as CalibrationView }
+			: { problem: await response.text() };
+	} catch {
+		return { problem: "the bench does not answer" };
+	}
+}
+
+/** One label, kept at once; refused when another tab changed it meanwhile. */
+export async function sendLabel(
+	experiment: string,
+	act: Omit<CalibrationLabelAct, "act">,
+): Promise<ViewAnswer> {
+	try {
+		const response = await fetch(viewPathOf(experiment), {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ act: "label", ...act }),
+		});
+		const said = (await response.json()) as
+			| CalibrationView
+			| { refused: string };
+		return "refused" in said ? { problem: said.refused } : { value: said };
+	} catch {
+		return { problem: "the bench does not answer" };
+	}
+}
+
+// ── the correction of compare:N, until its readers move to the calibration above ──
 
 const pathOf = (n: number): string => `/api/comparisons/${n}/calibration`;
 

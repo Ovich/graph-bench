@@ -1,71 +1,259 @@
-// Which pairs the human corrects the judges on: 18 a rubric, mostly close calls, 4 clear ones; all of them when fewer.
+// The person's calibration of the graders, per criterion (criterion-verdicts#D4–D8): the draw, the agreement, the trust
+// bar, the verification on fresh pairs, the reasons it is due again, and the skip. Records held in memory.
 import { expect, test } from "bun:test";
-import type { PairRecord } from "../records";
-import { drawn } from "./calibration";
+import type {
+	CalibrationLabel,
+	CalibrationSet,
+	Rubric,
+} from "@graph-bench/contracts";
+import type { ExperimentContext } from "../experiment";
+import type {
+	CalibrationRecord,
+	ComparisonRecord,
+	ExperimentRecord,
+	PairRecord,
+} from "../records";
+import {
+	agreement,
+	draw,
+	kappaOf,
+	label,
+	needsRecalibration,
+	skip,
+	standingOf,
+	trustOf,
+	verify,
+} from "./calibration";
 
-const side = { variant: "v", n: 1, text: "a reply" } as PairRecord["a"];
-const grades = (a: number, b: number) => ({ a: { clear: a }, b: { clear: b } });
+const RUBRIC: Rubric = {
+	n: 1,
+	criteria: [
+		{ name: "clear", asks: "Is it understood at a glance?" },
+		{ name: "plain", asks: "Is it in plain words?" },
+	],
+	at: "2026-12-17T00:00:00Z",
+};
 
-/** A pair a judge read: `better` with its grades, alone on its case unless `case` says otherwise. */
-const pair = (
-	n: number,
-	better: PairRecord["better"],
-	graded: [number, number],
-	more: Partial<PairRecord> = {},
-): PairRecord => ({
+const side = (variant: string) =>
+	({ variant, n: 1, text: `${variant} reply` }) as PairRecord["a"];
+
+/** Pair `n`: graded so the grader picks `a` on clear and plain; `close` grades them within 1, where the judges split. */
+const pairOf = (n: number, close: boolean): PairRecord => ({
 	n,
 	blindId: `p-${n}`,
 	case: `c${n}`,
-	a: side,
-	b: side,
+	a: side("v"),
+	b: side("o"),
 	first: "a",
 	file: 1,
-	better,
-	grades: grades(...graded),
-	...more,
+	better: "a",
+	grades: close
+		? { a: { clear: 7, plain: 7 }, b: { clear: 6, plain: 6 } }
+		: { a: { clear: 9, plain: 9 }, b: { clear: 3, plain: 3 } },
 });
 
-const KINDS = {
-	within1: (n: number) => pair(n, "a", [7, 6]),
-	againstGrades: (n: number) => pair(n, "a", [5, 8]),
-	twice: (n: number) => pair(n, "a", [9, 4], { twice: true }),
-	clear: (n: number) => pair(n, "a", [9, 4]),
-};
-
-test("mostly close calls: graded within 1, against the judge's own grades, picked twice, split on their case; then 4 clear", () => {
-	const pairs = [
-		...Array.from({ length: 6 }, (_, at) => KINDS.within1(at + 1)),
-		...Array.from({ length: 6 }, (_, at) => KINDS.againstGrades(at + 7)),
-		...Array.from({ length: 6 }, (_, at) => KINDS.twice(at + 13)),
-		// split among the judges on one case
-		pair(19, "a", [9, 4], { case: "split" }),
-		pair(20, "b", [4, 9], { case: "split" }),
-		...Array.from({ length: 20 }, (_, at) => KINDS.clear(at + 21)),
-		// no judge read it: never asked
-		pair(41, "tie", [5, 5], { file: undefined }),
+/** An experiment with `count` baseline pairs, half of them close calls, and one comparison of two versions. */
+function benchOf(count = 80) {
+	const experiment = {
+		id: 1,
+		state: "agreed",
+		rubrics: [],
+	} as unknown as ExperimentRecord;
+	const comparison = (id: number, a: string, b: string): ComparisonRecord =>
+		({
+			id,
+			experiment: 1,
+			a,
+			b,
+			at: "",
+			ended: "x",
+			setup: { rubric: 1, facts: {} },
+		}) as unknown as ComparisonRecord;
+	const comparisons = [
+		comparison(1, "v1", "original"),
+		comparison(2, "v1", "v2"),
 	];
-	const { pairs: asked, unseen } = drawn(pairs, []);
-	const ns = asked.map(({ n }) => n);
-	expect(ns).toHaveLength(18);
-	expect(new Set(ns).size).toBe(18);
-	expect(ns).not.toContain(41);
-	expect(unseen).toBeUndefined();
-	const isClear = (n: number) => n > 20 && n < 41;
-	expect(ns.filter(isClear)).toHaveLength(4);
-	expect(ns.filter((n) => n <= 20)).toHaveLength(14);
+	const pairs = new Map<number, PairRecord[]>([
+		[1, Array.from({ length: count }, (_, at) => pairOf(at + 1, at % 2 === 0))],
+		[2, Array.from({ length: 10 }, (_, at) => pairOf(at + 1, false))],
+	]);
+	const held: CalibrationRecord[] = [];
+	let clock = 0;
+	const context = {
+		clock: () => new Date(),
+		records: {
+			experiments: { current: () => experiment, get: () => experiment },
+			comparisons: {
+				of: () => comparisons,
+				get: (id: number) => comparisons.find((each) => each.id === id),
+				pairsOf: (id: number) => pairs.get(id) ?? [],
+			},
+			calibrations: {
+				of: () => held.map((each) => structuredClone(each)),
+				add: (_: number, kind: string, body: object) => {
+					clock += 1;
+					held.push({
+						...body,
+						n: clock,
+						experiment: 1,
+						kind,
+						at: `t${clock}`,
+					} as CalibrationRecord);
+					return clock;
+				},
+				label: (
+					n: number,
+					id: string,
+					criterion: string,
+					pick: CalibrationLabel,
+				) => {
+					const set = held.find((each) => each.n === n) as CalibrationSet;
+					const pair = set.pairs.find((each) => each.id === id);
+					if (pair) pair.labels[criterion] = pick;
+				},
+			},
+		},
+	} as unknown as ExperimentContext;
+	return { context, experiment, held };
+}
+
+/** Every pair labelled: as the grader on the first `agree`, the other side on the rest. */
+function labelled(
+	context: ExperimentContext,
+	set: CalibrationSet,
+	agree: number,
+	criteria = set.criteria,
+) {
+	for (const [at, pair] of set.pairs.entries())
+		for (const criterion of criteria) {
+			const graderSide = pair.first === "a" ? "A" : "B";
+			const pick: CalibrationLabel =
+				at < agree ? graderSide : graderSide === "A" ? "B" : "A";
+			label(context, set, pair.id, criterion, pick);
+		}
+}
+
+const drawn = (context: ExperimentContext) =>
+	draw(context, RUBRIC) as CalibrationSet;
+
+test("draw: 30 baseline pairs, 15 by lot and 15 where the judges split, marked; never a pair of two versions", () => {
+	const { context } = benchOf();
+	const set = drawn(context);
+	expect(set.pairs).toHaveLength(30);
+	expect(set.pairs.filter(({ half }) => half === "split")).toHaveLength(15);
+	expect(set.pairs.filter(({ half }) => half === "random")).toHaveLength(15);
+	expect(new Set(set.pairs.map(({ comparison }) => comparison))).toEqual(
+		new Set([1]),
+	);
+	// split pairs are the close calls (odd n here)
+	for (const pair of set.pairs.filter(({ half }) => half === "split"))
+		expect(pair.n % 2).toBe(1);
+	expect(set.criteria).toEqual(["clear", "plain"]);
 });
 
-test("few close calls: the rest clear; fewer pairs than 18, all of them; those opened never", () => {
-	const some = [
-		...Array.from({ length: 3 }, (_, at) => KINDS.within1(at + 1)),
-		...Array.from({ length: 30 }, (_, at) => KINDS.clear(at + 4)),
-	];
-	const ns = drawn(some, []).pairs.map(({ n }) => n);
-	expect(ns).toHaveLength(18);
-	expect(ns.filter((n) => n <= 3)).toHaveLength(3);
-	const few = Array.from({ length: 10 }, (_, at) => KINDS.clear(at + 1));
-	expect(drawn(few, []).pairs).toHaveLength(10);
-	const opened = drawn(few, [1, 2]);
-	expect(opened.pairs.map(({ n }) => n)).not.toContain(1);
-	expect(opened).toMatchObject({ unseen: 8 });
+test("κ and agreement without ties on a known table; the confusion counts", () => {
+	// person and grader: 20 agree (10 A, 10 B), 5 person tie vs grader A, 5 person B vs grader A
+	const both = [
+		...Array.from({ length: 10 }, () => ({ person: "A", grader: "A" })),
+		...Array.from({ length: 10 }, () => ({ person: "B", grader: "B" })),
+		...Array.from({ length: 5 }, () => ({ person: "tie", grader: "A" })),
+		...Array.from({ length: 5 }, () => ({ person: "B", grader: "A" })),
+	].map((each) => ({ ...each, half: "random" })) as Parameters<
+		typeof kappaOf
+	>[0];
+	// observed 20/30; chance: person A 10/30·grader A 20/30 + B 15/30·10/30 + tie 5/30·0 = 0.2222 + 0.1667 = 0.3889
+	expect(kappaOf(both)).toBeCloseTo((2 / 3 - 0.388889) / (1 - 0.388889), 4);
+	const { context } = benchOf();
+	const set = drawn(context);
+	labelled(context, set, 24);
+	const [now] = agreement(
+		context,
+		context.records.calibrations.of(1)[0] as CalibrationSet,
+	);
+	expect(now?.n).toBe(30);
+	expect(now?.agreement).toBeCloseTo(0.8, 5);
+	expect(now?.agreementNoTies).toBeCloseTo(0.8, 5);
+	expect((now?.confusion.A.A ?? 0) + (now?.confusion.B.B ?? 0)).toBe(24);
+	expect(now?.kappaCi[0]).toBeLessThanOrEqual(now?.kappa ?? 0);
+	expect(now?.kappaCi[1]).toBeGreaterThanOrEqual(now?.kappa ?? 1);
+	expect((now?.half.random.n ?? 0) + (now?.half.split.n ?? 0)).toBe(30);
+});
+
+test("trust at the 0.6 bar: trusted at κ 0.6 and over, not trusted under, not calibrated before", () => {
+	const { context, experiment } = benchOf();
+	expect(trustOf(context, experiment, RUBRIC, "clear")).toBe("not calibrated");
+	const set = drawn(context);
+	// all agree: κ 1
+	labelled(context, set, 30);
+	expect(trustOf(context, experiment, RUBRIC, "clear")).toBe("trusted");
+	const { context: other, experiment: held } = benchOf();
+	const low = drawn(other);
+	labelled(other, low, 18);
+	const [row] = agreement(
+		other,
+		other.records.calibrations.of(1)[0] as CalibrationSet,
+	);
+	expect(row?.kappa).toBeLessThan(0.6);
+	expect(trustOf(other, held, RUBRIC, "clear")).toBe("not trusted");
+});
+
+test("verify draws 20 pairs on one criterion, none labelled before", () => {
+	const { context } = benchOf();
+	const first = drawn(context);
+	labelled(context, first, 30);
+	const again = verify(context, RUBRIC, "clear") as CalibrationSet;
+	expect(again.kind).toBe("verify");
+	expect(again.criteria).toEqual(["clear"]);
+	expect(again.pairs).toHaveLength(20);
+	const seen = new Set(first.pairs.map(({ n }) => n));
+	expect(again.pairs.some(({ n }) => seen.has(n))).toBe(false);
+	expect(verify(context, RUBRIC, "no such")).toMatchObject({
+		refused: expect.any(String),
+	});
+});
+
+test("needsRecalibration: on a rubric change, a judge-model change and a brief change; not before any draw", () => {
+	const { context } = benchOf();
+	expect(needsRecalibration(context, RUBRIC)).toBeUndefined();
+	const set = draw(context, RUBRIC, "opus") as CalibrationSet;
+	labelled(context, set, 30);
+	expect(needsRecalibration(context, RUBRIC, "opus")).toBeUndefined();
+	const fixed: Rubric = {
+		...RUBRIC,
+		n: 2,
+		criteria: [
+			{ name: "clear", asks: "One idea a line?" },
+			RUBRIC.criteria[1] as Rubric["criteria"][number],
+		],
+	};
+	expect(needsRecalibration(context, fixed)).toContain(
+		"rubric changed on clear",
+	);
+	expect(needsRecalibration(context, RUBRIC, "sonnet")).toContain(
+		"judge model changed",
+	);
+	expect(
+		needsRecalibration(context, { ...RUBRIC, judge: "coach@3f2a" }),
+	).toContain("judge brief changed");
+});
+
+test("skip records the person's words; the rubric stays not calibrated", () => {
+	const { context, experiment, held } = benchOf();
+	expect(skip(context, RUBRIC, "  ")).toMatchObject({
+		refused: expect.any(String),
+	});
+	const skipped = skip(
+		context,
+		RUBRIC,
+		"skip it, I trust these graders for now",
+	);
+	expect(skipped).toMatchObject({
+		kind: "skip",
+		words: "skip it, I trust these graders for now",
+	});
+	expect(held.at(-1)?.kind).toBe("skip");
+	expect(standingOf(context, experiment).skipped?.words).toBe(
+		"skip it, I trust these graders for now",
+	);
+	expect(trustOf(context, experiment, RUBRIC, "clear")).toBe("not calibrated");
 });

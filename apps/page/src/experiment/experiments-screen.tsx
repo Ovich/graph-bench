@@ -2,6 +2,7 @@
 // decided, and the versions with their replies; what is opened stands beside the list. Read-only but for Pause and Continue
 // (PD12, PD94).
 import {
+	type CalibrationSummary,
 	type ComparisonDetail,
 	type ExperimentComparisons,
 	type ExperimentDetail,
@@ -81,6 +82,8 @@ import "./comparisons/comparisons.css";
 /** A version, by one of its rounds; or a comparison, and the pair of it read over the whole window. */
 interface ExperimentPlace {
 	choose?: number;
+	/** The person's calibration of its graders. */
+	calibration?: true;
 	round?: Pick<ExperimentRound, "variant" | "round"> & {
 		try?: number;
 		case?: true;
@@ -531,7 +534,10 @@ function OpenedExperiment(
 						unread={props.unread}
 						choose={place.choose}
 						onHuman={
-							held && humanTargetOf(held, openComparison, calibrate, openRubric)
+							held &&
+							humanTargetOf(held, openComparison, calibrate, openRubric, () =>
+								goTo({ calibration: true }),
+							)
 						}
 					/>
 				)}
@@ -743,6 +749,12 @@ function OpenedExperiment(
 																rubric {held.rubrics.at(-1)?.n}
 															</Explained>
 														</span>
+													)}
+													{held.calibration && (
+														<CalibrationLink
+															calibration={held.calibration}
+															onOpen={() => goTo({ calibration: true })}
+														/>
 													)}
 													{words && foundIn ? (
 														<FoundWords
@@ -957,7 +969,9 @@ function humanTargetOf(
 	openComparison: (n: number) => void,
 	calibrate: (n: number) => void,
 	openRubric: (key: RubricKey) => void,
+	openCalibration: () => void,
 ): (() => void) | undefined {
+	if (held.calibration?.state === "labelling") return () => openCalibration();
 	const calibrating = held.comparisons.find(
 		(each) => each.calibration && !each.calibration.found,
 	);
@@ -966,4 +980,37 @@ function humanTargetOf(
 	if (n !== undefined) return () => openComparison(n);
 	if (held.rubricProposed) return () => openRubric("proposed");
 	return undefined;
+}
+
+/** The calibration in a word beside the rubric: how far the labelling is, or what it found; it opens the calibration. */
+function CalibrationLink(props: {
+	calibration: CalibrationSummary;
+	onOpen: () => void;
+}) {
+	const { state, labelled, trust, due } = props.calibration;
+	const untrusted = Object.values(trust).filter(
+		(each) => each === "not trusted",
+	).length;
+	const [word, kind] =
+		state === "labelling" && labelled
+			? [`${labelled.count} of ${labelled.of}`, "wait"]
+			: state === "done"
+				? untrusted
+					? [`${untrusted} not trusted`, "bad"]
+					: ["trusted", "ok"]
+				: ["not calibrated", "wait"];
+	return (
+		<button
+			type="button"
+			className="cp-link cal-link"
+			data-testid="calibration-button"
+			title={due ? `due again: ${due}` : undefined}
+			onClick={props.onOpen}
+		>
+			calibration{" "}
+			<span className={`cal-tag ${due ? "wait" : kind}`}>
+				{due ? "due again" : word}
+			</span>
+		</button>
+	);
 }

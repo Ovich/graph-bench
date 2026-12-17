@@ -16,6 +16,7 @@ test("every VerbName is in VERB_NAMES", () => {
 		experiment: true,
 		compare: true,
 		confirm: true,
+		calibrate: true,
 		decide: true,
 		human: true,
 		verdict: true,

@@ -38,6 +38,18 @@ export function humanWaitsOf(
 	const calibrating = context.records.comparisons
 		.of(experiment.id)
 		.filter((each) => now.includes(each.id));
+	// the person's calibration labels: a draw not labelled whole waits for them (criterion-verdicts#D4)
+	const labelling = context.records.calibrations
+		.of(experiment.id)
+		.flatMap((each) =>
+			each.kind !== "skip" &&
+			each.pairs.some((pair) =>
+				each.criteria.some((criterion) => !pair.labels[criterion]),
+			)
+				? [each]
+				: [],
+		)
+		.at(-1);
 	// what the mandate's involvement makes due, the verdicts apart: they are named below
 	const due = dueStops({ ...stopFactsOf(context, experiment), waiting: [] });
 	return [
@@ -50,5 +62,8 @@ export function humanWaitsOf(
 			: []),
 		...(proposal ? [`a change of the rubric: ${proposal.why}`] : []),
 		...calibrating.map((each) => `correcting the judges on compare:${each.id}`),
+		...(labelling
+			? [`labelling ${labelling.pairs.length} pairs on the Calibration page`]
+			: []),
 	];
 }

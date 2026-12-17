@@ -19,6 +19,10 @@ import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { type Blocks, blocksOf, forgetRecentBlocks } from "./blocks";
+import {
+	calibrationReadsOf,
+	calibrationWritesOf,
+} from "./calibrations-records";
 import { callReadsOf, callWritesOf } from "./calls-records";
 import {
 	capturedCallReadsOf,
@@ -41,6 +45,10 @@ import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { summaryAt } from "./summary-at";
 
+export type {
+	CalibrationRecord,
+	CalibrationSkipRecord,
+} from "./calibrations-records";
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
 export type {
 	CapturedCallCreation,
@@ -241,6 +249,7 @@ const RECORDS_PURGED_TABLES = [
 	"comparisons",
 	"comparison_pairs",
 	"experiment_versions",
+	"calibrations",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -769,6 +778,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		...labReadsOf(database),
 		...experimentReadsOf(database),
 		...comparisonReadsOf(database),
+		...calibrationReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1101,6 +1111,7 @@ function open(folder: string, options: RecordsOptions) {
 		...labWritesOf(database, now),
 		...experimentWritesOf(database, now),
 		...comparisonWritesOf(database, now),
+		...calibrationWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
@@ -1220,7 +1231,10 @@ function gatesAsGuardrails(database: Database) {
 		return Object.fromEntries(
 			Object.entries(value).map(([key, inner]) =>
 				key === "gate"
-					? ["guardrail", typeof inner === "string" ? (STATES[inner] ?? inner) : inner]
+					? [
+							"guardrail",
+							typeof inner === "string" ? (STATES[inner] ?? inner) : inner,
+						]
 					: key === "isGate"
 						? ["isGuardrail", inner]
 						: [key, renamed(inner)],

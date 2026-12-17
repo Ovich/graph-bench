@@ -114,6 +114,9 @@ CREATE TABLE IF NOT EXISTS experiment_versions (
 CREATE TABLE IF NOT EXISTS comparison_pairs (
 	comparison INTEGER NOT NULL, n INTEGER NOT NULL, pair TEXT NOT NULL, PRIMARY KEY (comparison, n)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS calibrations (
+	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
+);
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

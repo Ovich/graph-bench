@@ -1,360 +1,544 @@
-// A human judges a comparison, blind: a place of its own, the only thing drawn while they are in it. Nothing here names a
-// side or says how it ended: no version, length, grade, hour, address or result. Each pick is kept by the bench as it is made.
+// The person's calibration of the graders (criterion-verdicts#D4, D7; the prototype of doc 1324): blind baseline pairs
+// labelled A / tie / B per criterion, no overall pick; then per criterion its agreement and κ, trusted from 0.6, with the
+// disagreements of a criterion not trusted; or the skip in their words. Key indicators only; help in tooltips.
 import {
-	type BlindPair,
 	type BlindReply,
-	type CalibrationAct,
-	type CalibrationPairs,
-	CORRECTION_PAIRS,
-	type ComparisonDetail,
+	CALIBRATION_TRUSTED_FROM,
+	type CalibrationCriterion,
+	type CalibrationLabel,
+	type CalibrationView,
+	type CriterionAgreement,
 } from "@graph-bench/contracts";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { readJson } from "../../lib/read-json";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isTextField } from "../../lib/text-field";
-import {
-	endCalibration,
-	keepWhys,
-	readCalibration,
-	sendPick,
-	startCalibration,
-	whysOf,
-} from "./calibration";
+import { readCalibrationView, sendLabel } from "./calibration";
 import { CaseAsked } from "./case-asked";
-import { comparisonPathOf } from "./comparisons-reading";
 
-type Better = Extract<CalibrationAct, { act: "pick" }>["better"];
-const CHOICES: [key: string, better: Better, words: string][] = [
-	["a", "1", "A"],
-	["0", "tie", "no real difference"],
-	["b", "2", "B"],
-];
+const LABELS: readonly CalibrationLabel[] = ["A", "tie", "B"];
+const KEYS: Record<string, CalibrationLabel> = { a: "A", t: "tie", b: "B" };
+const KEYS_HELP =
+	"A · T tie · B, then the next row · ↑ ↓ move · ← → pairs · enter next pair";
 
 interface CalibrationPageProps {
-	n: number;
-	/** The bench has something new: another tab may have picked. */
+	/** `exp:<n>`. */
+	experiment: string;
+	/** The bench has something new: another tab may have labelled. */
 	liveSeq: number;
 	onLeft: () => void;
 }
 
 export function CalibrationPage(props: CalibrationPageProps) {
-	const { n } = props;
-	const [drawn, setDrawn] = useState<CalibrationPairs>();
+	const { experiment, liveSeq } = props;
+	const [view, setView] = useState<CalibrationView>();
 	const [problem, setProblem] = useState<string>();
-	/** How many pairs it will ask, before anything is drawn; none, it was started before and goes on. */
-	const [cases, setCases] = useState<number | "started">();
-	useEffect(() => {
-		let isLeft = false;
-		readCalibration(n).then(async (going) => {
-			if (going) {
-				if (!isLeft) setDrawn(going);
-				return;
-			}
-			const read = await readJson<ComparisonDetail>(comparisonPathOf(n));
-			if (isLeft) return;
-			if ("problem" in read) setProblem(read.problem);
-			else setCases(Math.min(read.value.pairs.length, CORRECTION_PAIRS));
-		});
-		return () => {
-			isLeft = true;
-		};
-	}, [n]);
-	const start = async () => {
-		setCases("started");
-		const answer = await startCalibration(n);
+	const read = useCallback(async () => {
+		const answer = await readCalibrationView(experiment);
 		if ("problem" in answer) setProblem(answer.problem);
-		else setDrawn(answer.value);
-	};
-	// nothing is drawn before they say so: a press that opened this by mistake leaves no trace
-	if (typeof cases === "number" && !drawn && !problem)
-		return (
-			<div className="cp-pairs calibration-page" data-testid="calibration-page">
-				<main className="calibration-first">
-					<h2>Correct the judges: {cases} pairs</h2>
-					<p>
-						Mostly pairs the judges found close, a few clear ones, the two in an
-						order drawn for you. Which version wrote which, and what the judges
-						found, stay hidden until you finish; your picks are kept beside
-						theirs, never in their numbers.
-					</p>
-					<p>
-						<button type="button" className="cp-go" onClick={start}>
-							start
-						</button>
-						<button type="button" onClick={props.onLeft}>
-							← back
-						</button>
-					</p>
-				</main>
-			</div>
-		);
-	if (drawn?.pairs.length)
-		return <Calibrating {...props} pairs={drawn.pairs} unseen={drawn.unseen} />;
+		else {
+			setView(answer.value);
+			setProblem(undefined);
+		}
+	}, [experiment]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads again.
+	useEffect(() => {
+		read();
+	}, [read, liveSeq]);
 	return (
-		<div className="cp-pairs calibration-page" data-testid="calibration-page">
-			<main>
-				<p>
-					{problem
-						? `The judges cannot be corrected on it now: ${problem}`
-						: drawn
-							? "You have opened every pair already: none is left to judge."
-							: "reading the pairs…"}
-				</p>
-				{(problem || drawn) && (
-					<button type="button" onClick={props.onLeft}>
-						← back
-					</button>
+		<div
+			className="cal-page"
+			data-testid="calibration-page"
+			data-component="calibration-page"
+		>
+			<div className="cal-pane">
+				{!view ? (
+					<p className="cal-faint">{problem ?? "reading…"}</p>
+				) : view.state === "labelling" ? (
+					<Labelling
+						view={view}
+						experiment={experiment}
+						onView={setView}
+						onLeft={props.onLeft}
+					/>
+				) : (
+					<Standing view={view} onLeft={props.onLeft} />
 				)}
-			</main>
+			</div>
 		</div>
 	);
 }
 
-function Calibrating(
-	props: CalibrationPageProps & Pick<CalibrationPairs, "pairs" | "unseen">,
-) {
-	const { n, liveSeq } = props;
-	const [pairs, setPairs] = useState(props.pairs);
+const Head = (props: {
+	title: string;
+	sub: string;
+	children?: React.ReactNode;
+	onLeft: () => void;
+}) => (
+	<div className="cal-head">
+		<button
+			type="button"
+			className="cal-back"
+			title="back"
+			aria-label="back"
+			onClick={props.onLeft}
+		>
+			←
+		</button>
+		<h2>{props.title}</h2>
+		<span className="cal-sub">{props.sub}</span>
+		<div className="cal-right">{props.children}</div>
+	</div>
+);
+
+const Tag = (props: {
+	kind?: "ok" | "bad" | "wait" | "ghost";
+	title?: string;
+	children: React.ReactNode;
+}) => (
+	<span
+		className={props.kind ? `cal-tag ${props.kind}` : "cal-tag"}
+		title={props.title}
+	>
+		{props.children}
+	</span>
+);
+
+const graderOf = (criterion: CalibrationCriterion | undefined) =>
+	criterion?.own ? "LLM grader · single" : "LLM grader · pairwise";
+
+const CriterionName = (props: { criterion: CalibrationCriterion }) => (
+	<>
+		<b title={props.criterion.asks}>{props.criterion.name}</b>
+		{props.criterion.guardrail && (
+			<>
+				{" "}
+				<Tag kind="ghost">guardrail</Tag>
+			</>
+		)}
+	</>
+);
+
+// ── labelling ────────────────────────────────────────────────────────────
+
+function Labelling(props: {
+	view: CalibrationView;
+	experiment: string;
+	onView: (view: CalibrationView) => void;
+	onLeft: () => void;
+}) {
+	const { view, experiment } = props;
+	const set = view.set as NonNullable<CalibrationView["set"]>;
+	const { pairs, criteria } = set;
+	const isDone = (at: number) =>
+		criteria.every(({ name }) => pairs[at]?.labels[name]);
 	const [place, setPlace] = useState(() =>
 		Math.max(
 			0,
-			pairs.findIndex((pair) => !pair.better),
+			pairs.findIndex((_, at) => !isDone(at)),
 		),
 	);
-	// a reason goes with its pick; until then what is written stays with its pair
-	const [whys, setWhys] = useState(() => whysOf(n));
-	const [isStopping, setStopping] = useState(false);
+	const [row, setRow] = useState(0);
 	const [problem, setProblem] = useState<string>();
-	/** The pair another tab judged while it stood here, or that it ended there. */
-	const [elsewhere, setElsewhere] = useState<string | "ended">();
-	const reading = useRef<HTMLElement>(null);
-	const said = useRef<HTMLSpanElement>(null);
-	/** Picks sent and answered: a read begun before one of them is older than it. */
-	const acts = useRef(0);
-	const pair = pairs[place] as BlindPair;
-	const picked = pairs.filter((each) => each.better).length;
-	const why = whys[pair.id] ?? pair.why ?? "";
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each pair is read from its top, and the keys are its own.
+	const pair = pairs[Math.min(place, pairs.length - 1)];
+	const top = useRef<HTMLDivElement>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each pair is read from its top.
 	useEffect(() => {
-		reading.current?.focus();
-		reading.current?.scrollTo(0, 0);
+		top.current?.scrollIntoView({ block: "start" });
+		setRow(0);
 	}, [place]);
 
-	// the last one picked, Tab goes to the end that is next
-	useEffect(() => {
-		if (picked === pairs.length) said.current?.focus();
-	}, [picked, pairs.length]);
-
-	const turn = (to: number) => pairs[to] && setPlace(to);
-	/** What the bench has now, where another tab picked too. */
-	const take = (newest: CalibrationPairs) => {
-		const now = newest.pairs.find((each) => each.id === pair.id);
-		if (now?.better && now.better !== pair.better) setElsewhere(pair.id);
-		setPairs(newest.pairs);
-		setProblem(undefined);
-	};
-	const readAgain = useRef<() => void>(() => undefined);
-	readAgain.current = async () => {
-		if (elsewhere === "ended") return;
-		const began = acts.current;
-		const newest = await readCalibration(n).catch(() => "silent" as const);
-		if (newest === "silent" || began !== acts.current) return;
-		if (newest) take(newest);
-		else setElsewhere("ended");
-	};
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads again.
-	useEffect(() => {
-		readAgain.current();
-	}, [liveSeq]);
-
-	const keep = async (better: Better, at: BlindPair, reason: string) => {
-		acts.current++;
-		const answer = await sendPick(n, {
-			id: at.id,
-			better,
-			...(reason.trim() ? { why: reason.trim() } : {}),
-			...(at.better ? { was: at.better } : {}),
+	const choose = async (criterion: string, pick: CalibrationLabel) => {
+		if (!pair) return;
+		const was = pair.labels[criterion];
+		const answer = await sendLabel(experiment, {
+			id: pair.id,
+			criterion,
+			pick,
+			...(was ? { was } : {}),
 		});
-		acts.current++;
-		if ("problem" in answer) {
-			if (answer.now) take(answer.now);
-			else {
-				setProblem(answer.problem);
-				// refused for another tab ended it: that is said then
-				readAgain.current();
-			}
-			return false;
-		}
+		if ("problem" in answer) return setProblem(answer.problem);
 		setProblem(undefined);
-		setPairs((was) =>
-			was.map((each) =>
-				each.id === at.id ? { ...each, better, why: reason } : each,
-			),
-		);
-		return true;
+		props.onView(answer.value);
 	};
-	const choose = async (better: Better) => {
-		setElsewhere(undefined);
-		if (await keep(better, pair, why)) turn(place + 1);
-	};
-	const writeWhy = (words: string) => {
-		const next = { ...whys, [pair.id]: words };
-		setWhys(next);
-		keepWhys(n, next);
-	};
-	/** Out of the reason: one that was written after the pick goes to the bench too. */
-	const onReasonLeft = () => {
-		if (pair.better && why.trim() !== (pair.why ?? "").trim())
-			keep(pair.better, pair, why);
-	};
-	const leave = async (how?: "finish" | "giveUp") => {
-		const answer = how && (await endCalibration(n, how));
-		if (answer && "problem" in answer) return setProblem(answer.problem);
-		props.onLeft();
-	};
-
 	const onKey = useRef<(event: KeyboardEvent) => void>(() => undefined);
 	onKey.current = (event) => {
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (isTextField(event.target)) return;
 		const { key } = event;
-		if (isTextField(event.target)) {
-			// the text stays
-			if (key === "Escape") reading.current?.focus();
-			return;
-		}
-		const choice = CHOICES.find(([each]) => each === key.toLowerCase());
-		if (choice) choose(choice[1]);
-		else if (key === "ArrowLeft") turn(place - 1);
-		else if (key === "ArrowRight" && pair.better) turn(place + 1);
-		else if (key === "Escape") setStopping(!isStopping);
+		const pick = KEYS[key.toLowerCase()];
+		const criterion = criteria[row]?.name;
+		if (pick && criterion) {
+			choose(criterion, pick);
+			setRow(Math.min(row + 1, criteria.length - 1));
+		} else if (key === "ArrowDown")
+			setRow(Math.min(row + 1, criteria.length - 1));
+		else if (key === "ArrowUp") setRow(Math.max(row - 1, 0));
+		else if (key === "ArrowLeft") setPlace(Math.max(place - 1, 0));
+		else if (key === "ArrowRight" || key === "Enter")
+			setPlace(Math.min(place + 1, pairs.length - 1));
 		else return;
 		event.preventDefault();
 	};
-	// before it is drawn: a key pressed at the first sight of a pair is a pick
-	useLayoutEffect(() => {
+	useEffect(() => {
 		const listen = (event: KeyboardEvent) => onKey.current(event);
 		window.addEventListener("keydown", listen);
 		return () => window.removeEventListener("keydown", listen);
 	}, []);
-
-	const left = pairs.length - picked;
-	if (elsewhere === "ended")
-		return (
-			<div className="cp-pairs calibration-page" data-testid="calibration-page">
-				<main>
-					<p>You finished it, or gave it up, in another tab.</p>
-					<button type="button" onClick={props.onLeft}>
-						← back
-					</button>
-				</main>
-			</div>
-		);
+	if (!pair) return null;
+	const { count, of } = set.labelled;
 	return (
-		<div
-			className="cp-pairs calibration-page"
-			data-testid="calibration-page"
-			data-component="calibration-page"
-		>
-			<header>
-				<b>You are correcting the judges</b>
-				<progress value={picked} max={pairs.length} />
-				<span data-testid="calibration-left" ref={said} tabIndex={-1}>
-					{left ? `${left}\u00a0left` : "all picked: finish to see the result"}
+		<section data-component="CalibrationLabel" ref={top}>
+			<Head
+				title="Calibration"
+				sub={`rubric ${view.rubric}${set.kind === "verify" ? ` · verifying ${criteria.map(({ name }) => name).join(", ")}` : ""}`}
+				onLeft={props.onLeft}
+			>
+				<span data-testid="calibration-progress">
+					{count} of {of}
 				</span>
-				{props.unseen !== undefined && !isStopping && (
-					<span>
-						only{" "}
-						{props.unseen === 1 ? "1 pair was" : `${props.unseen} pairs were`}{" "}
-						left that you had not seen
+				<div className="cal-bar">
+					<i style={{ width: `${(count / Math.max(of, 1)) * 100}%` }} />
+				</div>
+			</Head>
+			<div className="cal-meta">
+				<span className="cal-cid">
+					pair {place + 1} of {pairs.length}
+				</span>
+				{problem && (
+					<span className="cal-problem" role="status">
+						not kept: {problem}
 					</span>
 				)}
-				{problem && <span role="status">not kept: {problem}</span>}
-				<span className="cp-grow" />
-				{isStopping ? (
-					<>
-						<span>
-							{picked ? "Your picks are kept." : "You have picked none yet."}
-						</span>
-						<button type="button" onClick={() => leave()}>
-							go on later
-						</button>
-						<button type="button" onClick={() => leave("giveUp")}>
-							give up, drop my picks
-						</button>
-						<button type="button" onClick={() => setStopping(false)}>
-							stay
-						</button>
-					</>
-				) : left ? (
-					<button type="button" onClick={() => setStopping(true)}>
-						stop
-					</button>
-				) : (
-					<button
-						type="button"
-						className="cp-end"
-						onClick={() => leave("finish")}
-					>
-						finish, show the versions
-					</button>
-				)}
-			</header>
-			{/* the keys that scroll go to what has the focus */}
-			<main key={pair.id} ref={reading} tabIndex={-1}>
-				{elsewhere === pair.id && (
-					<p className="cp-differ" role="status">
-						You judged this pair in another tab: your pick there is marked
-						below.
-					</p>
-				)}
-				<CaseAsked facts={pair.facts} />
-				<h2>Which one would you rather receive?</h2>
-				<div className="cp-two">
-					{pair.replies.map((reply, side) => (
-						<Reply
-							key={side === 0 ? "A" : "B"}
-							name={side === 0 ? "A" : "B"}
-							reply={reply}
-						/>
+			</div>
+			<CaseAsked facts={pair.facts} />
+			<div className="cal-answers">
+				{pair.replies.map((reply, side) => (
+					<Reply
+						key={side === 0 ? "A" : "B"}
+						name={side === 0 ? "A" : "B"}
+						reply={reply}
+					/>
+				))}
+			</div>
+			<table className="cal-grades">
+				<thead>
+					<tr>
+						<th>better on</th>
+						<th />
+					</tr>
+				</thead>
+				<tbody>
+					{criteria.map((criterion, at) => (
+						<tr
+							key={criterion.name}
+							className={at === row ? "cur" : undefined}
+							onFocus={() => setRow(at)}
+						>
+							<td className="cal-crit">
+								<CriterionName criterion={criterion} />
+							</td>
+							<td>
+								<fieldset className="cal-seg" aria-label={criterion.name}>
+									{LABELS.map((label) => (
+										<button
+											type="button"
+											key={label}
+											aria-pressed={pair.labels[criterion.name] === label}
+											onClick={() => {
+												setRow(at);
+												choose(criterion.name, label);
+											}}
+										>
+											{label}
+										</button>
+									))}
+								</fieldset>
+							</td>
+						</tr>
 					))}
-				</div>
-			</main>
-			<footer>
+				</tbody>
+			</table>
+			<div className="cal-foot">
+				<span className="cal-kbd" title={KEYS_HELP}>
+					?
+				</span>
 				<button
 					type="button"
 					className="plain"
 					disabled={place === 0}
-					onClick={() => turn(place - 1)}
+					onClick={() => setPlace(place - 1)}
 				>
-					← the one before
+					←
 				</button>
-				<input
-					value={why}
-					placeholder="why, if you like"
-					aria-label="why"
-					onChange={(event) => writeWhy(event.target.value)}
-					onBlur={onReasonLeft}
-				/>
-				{CHOICES.map(([key, better, words]) => (
-					<button
-						type="button"
-						key={better}
-						aria-pressed={pair.better === better}
-						onClick={() => choose(better)}
-					>
-						<kbd>{key}</kbd> {words}
-					</button>
-				))}
-			</footer>
-		</div>
+				<button
+					type="button"
+					className="cal-go"
+					disabled={place === pairs.length - 1}
+					onClick={() => setPlace(place + 1)}
+				>
+					next
+				</button>
+			</div>
+		</section>
 	);
 }
 
 const Reply = (props: { name: string; reply: BlindReply }) => (
-	<section>
-		<h5>{props.name}</h5>
-		<div>{props.reply.text}</div>
+	<div className="cal-ans">
+		<h4>{props.name}</h4>
+		<div className="cal-text">{props.reply.text}</div>
 		{props.reply.translation && (
-			<div className="cp-translated">{props.reply.translation}</div>
+			<div className="cal-translated">{props.reply.translation}</div>
 		)}
-	</section>
+	</div>
+);
+
+// ── where it stands ──────────────────────────────────────────────────────
+
+const percent = (share: number | undefined) =>
+	share === undefined ? "—" : `${Math.round(share * 100)} %`;
+const kappaText = (kappa: number) => kappa.toFixed(2);
+const dayOf = (at: string) =>
+	new Date(at).toLocaleString(undefined, {
+		day: "numeric",
+		month: "short",
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+
+function Standing(props: { view: CalibrationView; onLeft: () => void }) {
+	const { view } = props;
+	const untrusted = (view.agreement ?? []).filter(
+		({ trust }) => trust === "not trusted",
+	).length;
+	const due = view.due && (
+		<Tag kind="wait" title={view.due}>
+			due again
+		</Tag>
+	);
+	if (view.state === "done")
+		return (
+			<section data-component="CalibrationResult">
+				<Head
+					title="Calibration"
+					sub={`rubric ${view.rubric}${view.set ? ` · ${view.set.labelled.of} pairs · ${dayOf(view.set.at)}` : ""}`}
+					onLeft={props.onLeft}
+				>
+					{due}
+					{untrusted ? (
+						<Tag kind="bad">
+							{untrusted} {untrusted === 1 ? "criterion" : "criteria"} not
+							trusted
+						</Tag>
+					) : (
+						<Tag kind="ok">trusted</Tag>
+					)}
+				</Head>
+				<AgreementTable view={view} />
+				{(view.disagreements ?? []).map(({ criterion, pairs }) => (
+					<div
+						className="cal-dis"
+						key={criterion}
+						data-component="Disagreements"
+					>
+						<h3>
+							Disagreements on {criterion} · {pairs.length}
+						</h3>
+						{pairs.map((pair) => (
+							<details key={pair.id} className="cal-dis-row">
+								<summary>
+									<span>you {pair.person}</span>
+									<span className="cal-faint">grader {pair.grader}</span>
+								</summary>
+								<div className="cal-answers">
+									{pair.replies.map((reply, side) => (
+										<Reply
+											key={side === 0 ? "A" : "B"}
+											name={side === 0 ? "A" : "B"}
+											reply={reply}
+										/>
+									))}
+								</div>
+							</details>
+						))}
+					</div>
+				))}
+			</section>
+		);
+	return (
+		<section
+			data-component={
+				view.state === "skipped" ? "CalibrationSkipped" : "CalibrationNone"
+			}
+		>
+			<Head
+				title={`Rubric ${view.rubric}`}
+				sub={`${view.criteria.length} LLM-graded`}
+				onLeft={props.onLeft}
+			>
+				{due}
+				<Tag kind="wait" title="gbench calibrate">
+					not calibrated
+				</Tag>
+			</Head>
+			{view.skipped && (
+				<p className="cal-quote">
+					“{view.skipped.words}” · {dayOf(view.skipped.at)}
+				</p>
+			)}
+			<table className="cal-table" data-component="RubricCalibrationColumn">
+				<thead>
+					<tr>
+						<th>criterion</th>
+						<th>grader</th>
+						<th>calibration</th>
+					</tr>
+				</thead>
+				<tbody>
+					{view.criteria.map((criterion) => (
+						<tr key={criterion.name}>
+							<td>
+								<CriterionName criterion={criterion} />
+							</td>
+							<td>
+								<Tag>{graderOf(criterion)}</Tag>
+							</td>
+							<td>
+								<Tag kind="wait">not calibrated</Tag>
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</section>
+	);
+}
+
+function AgreementTable(props: { view: CalibrationView }) {
+	const [opened, setOpened] = useState<string>();
+	const byName = new Map(props.view.criteria.map((each) => [each.name, each]));
+	return (
+		<table className="cal-table" data-component="AgreementTable">
+			<thead>
+				<tr>
+					<th>criterion</th>
+					<th>grader</th>
+					<th className="n" title="same label, of the pairs both labelled">
+						agreement
+					</th>
+					<th
+						className="n"
+						title="Cohen's κ on A / tie / B, its 95 % range by bootstrap"
+					>
+						Cohen's κ
+					</th>
+					<th title={`trusted at κ ≥ ${CALIBRATION_TRUSTED_FROM}`} />
+					<th />
+				</tr>
+			</thead>
+			{(props.view.agreement ?? []).map((row) => {
+				const criterion = byName.get(row.criterion);
+				const isOpen = opened === row.criterion;
+				const isBad = row.trust === "not trusted";
+				return (
+					<tbody key={row.criterion}>
+						<tr
+							className={isBad ? "bad cal-row" : "cal-row"}
+							onClick={() => setOpened(isOpen ? undefined : row.criterion)}
+							aria-expanded={isOpen}
+						>
+							<td>
+								{criterion ? (
+									<CriterionName criterion={criterion} />
+								) : (
+									<b>{row.criterion}</b>
+								)}
+							</td>
+							<td>
+								<Tag>{graderOf(criterion)}</Tag>
+							</td>
+							<td className="n">{percent(row.agreement)}</td>
+							<td
+								className="n"
+								title={`95 % range ${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])}`}
+							>
+								{kappaText(row.kappa)}{" "}
+								<span className="cal-faint">
+									{kappaText(row.kappaCi[0])}–{kappaText(row.kappaCi[1])}
+								</span>
+							</td>
+							<td>
+								<div className={isBad ? "cal-meter low" : "cal-meter"}>
+									<i
+										style={{
+											width: `${Math.max(0, Math.min(1, row.kappa)) * 100}%`,
+										}}
+									/>
+								</div>
+							</td>
+							<td>
+								<Tag kind={isBad ? "bad" : "ok"}>{row.trust}</Tag>
+							</td>
+						</tr>
+						{isOpen && (
+							<tr className="cal-detail">
+								<td colSpan={6}>
+									<Detail row={row} />
+								</td>
+							</tr>
+						)}
+					</tbody>
+				);
+			})}
+		</table>
+	);
+}
+
+/** The confusion table, the agreement without ties, and the two halves. */
+const Detail = ({ row }: { row: CriterionAgreement }) => (
+	<div className="cal-detail-body" data-component="ConfusionTable">
+		<table className="cal-confusion">
+			<thead>
+				<tr>
+					<th title="your label, then the grader's">you \ grader</th>
+					{LABELS.map((label) => (
+						<th key={label} className="n">
+							{label}
+						</th>
+					))}
+				</tr>
+			</thead>
+			<tbody>
+				{LABELS.map((person) => (
+					<tr key={person}>
+						<th>{person}</th>
+						{LABELS.map((grader) => (
+							<td key={grader} className={person === grader ? "n same" : "n"}>
+								{row.confusion[person][grader]}
+							</td>
+						))}
+					</tr>
+				))}
+			</tbody>
+		</table>
+		<dl className="cal-kpis">
+			<div>
+				<dt title="of the pairs neither called a tie">without ties</dt>
+				<dd>{percent(row.agreementNoTies)}</dd>
+			</div>
+			<div>
+				<dt title="pairs drawn by lot">random · {row.half.random.n}</dt>
+				<dd>
+					{percent(row.half.random.agreement)} · κ{" "}
+					{kappaText(row.half.random.kappa)}
+				</dd>
+			</div>
+			<div>
+				<dt title="pairs where the judges split">split · {row.half.split.n}</dt>
+				<dd>
+					{percent(row.half.split.agreement)} · κ{" "}
+					{kappaText(row.half.split.kappa)}
+				</dd>
+			</div>
+		</dl>
+	</div>
 );

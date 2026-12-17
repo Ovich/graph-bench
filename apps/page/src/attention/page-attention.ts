@@ -32,6 +32,8 @@ export interface FromClient {
 export interface LabPlace {
 	lab: string;
 	experiment?: string;
+	/** The person's calibration of the experiment's graders, a place of its own (criterion-verdicts#D4). */
+	calibration?: true;
 	/** The picker opened on it, when it was pressed: several wait for the human. */
 	choose?: number;
 	/** `try`: one of its replies, by its number. */

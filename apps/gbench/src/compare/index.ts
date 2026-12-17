@@ -4,7 +4,10 @@
 
 import {
 	blindActed,
+	calibrationLabelled,
 	calibrationPairsOf,
+	calibrationView,
+	trustOf,
 	withoutJudged,
 	withoutWords,
 } from "./calibration";
@@ -17,6 +20,7 @@ import {
 	shownVersion,
 } from "./compare-show";
 
+export { calibrateVerb } from "./calibrate-verb";
 export { compareVerb } from "./compare-verb";
 export { confirmVerb } from "./confirm-verb";
 
@@ -35,4 +39,8 @@ export const Compare = {
 	judge: blindActed,
 	hidden: withoutJudged,
 	hiddenRow: withoutWords,
+	/** The person's calibration of the graders, per criterion: the page's view, one label, and a criterion's trust. */
+	calibration: calibrationView,
+	label: calibrationLabelled,
+	trust: trustOf,
 };

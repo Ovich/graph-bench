@@ -25,6 +25,8 @@ export function historyKeyOf(place: HistoryPlace): string {
 		return JSON.stringify(place);
 	if (address.comparison?.reads)
 		return `${labScreenAddressOf(address)}/${address.comparison.reads}`;
+	if (address.calibration && address.experiment)
+		return `${address.experiment}/calibration`;
 	// which is judged, and nothing that tells its sides
 	if (address.comparison?.calibrating)
 		return `calibrate:${address.comparison.n}`;
@@ -38,6 +40,9 @@ export function historyKeyOf(place: HistoryPlace): string {
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (/^exp:\d+$/.test(key)) return { address: { lab: "", experiment: key } };
+	const calibrated = /^(exp:\d+)\/calibration$/.exec(key)?.[1];
+	if (calibrated)
+		return { address: { lab: "", experiment: calibrated, calibration: true } };
 	const version = /^(exp:\d+)\/v:([^/]+)\/r:(\d+)(?:\/t:(\d+))?(\/case)?$/.exec(
 		key,
 	);

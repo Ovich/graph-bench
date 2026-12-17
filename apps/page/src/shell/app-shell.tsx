@@ -311,15 +311,16 @@ export function AppShell() {
 		show(runPlace());
 		setTool("state");
 	};
-	// nothing else is drawn while a human judges: the rail, the list and Activity name versions and say how they did
-	if (labPlace?.comparison?.calibrating) {
-		const { n } = labPlace.comparison;
+	// nothing else is drawn while the person labels: the rail, the list and Activity name versions and say how they did
+	const calibrated = labPlace?.experiment ?? openExperiment?.id;
+	if (labPlace?.calibration && calibrated) {
+		const { calibration: _, ...left } = labPlace;
 		return (
 			<CalibrationPage
-				key={n}
-				n={n}
+				key={calibrated}
+				experiment={calibrated}
 				liveSeq={liveSeq}
-				onLeft={() => show({ ...labPlace, comparison: { n } })}
+				onLeft={() => show(left)}
 			/>
 		);
 	}

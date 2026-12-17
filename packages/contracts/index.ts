@@ -16,6 +16,7 @@ export type VerbName =
 	| "experiment"
 	| "compare"
 	| "confirm"
+	| "calibrate"
 	| "decide"
 	| "human"
 	| "verdict"
@@ -38,6 +39,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"experiment",
 	"compare",
 	"confirm",
+	"calibrate",
 	"decide",
 	"human",
 	"verdict",

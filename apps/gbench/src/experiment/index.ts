@@ -11,10 +11,10 @@ import {
 	afterKeep,
 	confirmationOf,
 	dueLine,
+	measuredFrom,
 	measuresKeep,
 	shortOfConfirming,
 	spentBy,
-	measuredFrom,
 	startOf,
 } from "./experiment-confirmation";
 import { drawOf, drawsOf, firstDraw } from "./experiment-draws";
@@ -103,6 +103,7 @@ import {
 	givenKept,
 	partsSet,
 	selfCheckHolds,
+	selfCheckOf,
 	setupOf,
 	setupShown,
 	stepOk,
@@ -462,6 +463,8 @@ export const Experiment = {
 	showDraft: setupShown,
 	/** Whether a finished self-check holds. */
 	selfCheckHolds,
+	/** The newest finished self-check under the rubric in force, and whether it held. */
+	selfCheck: selfCheckOf,
 	gate,
 	/** A batch's sends, before the first one leaves. */
 	gateAll,

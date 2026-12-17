@@ -26,6 +26,8 @@ import {
 	comparisonsResponse,
 	copyResponse,
 	costResponse,
+	experimentCalibrationLabelledResponse,
+	experimentCalibrationResponse,
 	experimentFoundResponse,
 	experimentResponse,
 	experimentsResponse,
@@ -211,6 +213,21 @@ export function servePage(options: PageServerOptions) {
 					calibratedResponse(
 						options.verbContext,
 						request.params.n ?? "",
+						request,
+					),
+				),
+			},
+			"/api/experiments/:id/calibration": {
+				GET: forPage((request: Bun.BunRequest<string>) =>
+					experimentCalibrationResponse(
+						options.verbContext,
+						request.params.id ?? "",
+					),
+				),
+				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+					experimentCalibrationLabelledResponse(
+						options.verbContext,
+						request.params.id ?? "",
 						request,
 					),
 				),

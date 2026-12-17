@@ -14,6 +14,7 @@ import {
 	ORIGINAL,
 } from "../experiment";
 import type { ExperimentRecord } from "../records";
+import { calibrationSummaryOf } from "./calibration";
 import { addressOf } from "./compare-pairs";
 import { comparisonOf } from "./compare-reads";
 
@@ -43,6 +44,7 @@ function readComparisonsIn(
 		reference.version,
 	)?.by.at(-1)?.n;
 	const proposed = Experiment.rubricProposed(experiment);
+	const calibration = calibrationSummaryOf(context, experiment);
 	return {
 		reference,
 		...(fromStart ? { fromStart } : {}),
@@ -52,6 +54,7 @@ function readComparisonsIn(
 		versionsCompared: Experiment.compared(context, experiment),
 		rubrics: Experiment.rubrics(experiment),
 		...(proposed ? { rubricProposed: proposed } : {}),
+		...(calibration ? { calibration } : {}),
 	};
 }
 

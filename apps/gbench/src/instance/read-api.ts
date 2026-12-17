@@ -3,6 +3,7 @@ import type {
 	ActivityRow,
 	AgentServerState,
 	CalibrationAct,
+	CalibrationLabelAct,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
@@ -486,6 +487,27 @@ export async function calibratedResponse(
 ): Promise<Response> {
 	const act = (await request.json().catch(() => ({}))) as CalibrationAct;
 	const answer = Compare.judge(context, Number(n), act);
+	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
+}
+
+/** `GET /api/experiments/:id/calibration`: the person's calibration of its rubric in force. */
+export const experimentCalibrationResponse = (
+	context: ExperimentContext,
+	id: string,
+): Response =>
+	found(
+		Compare.calibration(context, id),
+		`no experiment ${id} with a judged rubric`,
+	);
+
+/** `POST /api/experiments/:id/calibration`: one label, kept at once; 409 when it cannot be. */
+export async function experimentCalibrationLabelledResponse(
+	context: ExperimentContext,
+	id: string,
+	request: Request,
+): Promise<Response> {
+	const act = (await request.json().catch(() => ({}))) as CalibrationLabelAct;
+	const answer = Compare.label(context, id, act);
 	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
 }
 

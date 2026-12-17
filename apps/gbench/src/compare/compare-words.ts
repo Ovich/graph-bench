@@ -25,6 +25,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
+import { calibrationNext } from "./calibration";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
 import { correctionLines, correctionNext, untrustedWords } from "./corrections";
@@ -364,7 +365,10 @@ function nextOf(
 		: new Map<string, HeldVersion>();
 	const version = versions.get(record.a);
 	if (said.kind === "selfCheck" || !said.numbers || !version)
-		return ["gbench show '@exp'"];
+		return [
+			(experiment && calibrationNext(context, experiment)) ??
+				"gbench show '@exp'",
+		];
 	// the rubric changed since: its verdict is of what was asked before
 	if (experiment && said.rubric < Experiment.rubrics(experiment).length)
 		return [

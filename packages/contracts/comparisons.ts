@@ -777,6 +777,17 @@ export interface ExperimentComparisons {
 	rubrics: Rubric[];
 	/** One that waits for the human's yes; nothing stops for it. */
 	rubricProposed?: Omit<Rubric, "n">;
+	/** The person's calibration of the rubric in force; absent without a judged rubric. */
+	calibration?: CalibrationSummary;
+}
+
+/** Where the person's calibration stands, in a word, and each judged criterion's trust (criterion-verdicts#D4). */
+export interface CalibrationSummary {
+	state: CalibrationView["state"];
+	due?: string;
+	/** While labelling. */
+	labelled?: Count;
+	trust: Record<string, Trust>;
 }
 
 export type PairResult = "won" | "lost" | "tied" | "no pick";
@@ -1058,4 +1069,135 @@ export function guardrailsWords(
 				: `${name} ${state === "no worse" ? "not clearly worse" : state}`,
 		)
 		.join(" · ")}`;
+}
+
+// ── calibration: the person's own labels, per criterion, against the graders (criterion-verdicts#D4–D9) ──
+
+/** The person's label on one criterion of a pair, as the page shows it: the reply shown first is A. */
+export type CalibrationLabel = "A" | "B" | "tie";
+/** How a pair came into a draw: by lot, or because the judges split on it. */
+export type CalibrationHalf = "random" | "split";
+/** Pairs a calibration asks, half by lot and half where the judges split (criterion-verdicts#D4). */
+export const CALIBRATION_PAIRS = 30;
+/** Fresh pairs a rubric fix is verified on, never one asked before (criterion-verdicts#D5). */
+export const VERIFY_PAIRS = 20;
+/** Cohen's κ from which a criterion's grader is trusted (criterion-verdicts#D4). */
+export const CALIBRATION_TRUSTED_FROM = 0.6;
+
+/** What the graders were told when a set was drawn: a change to any of it asks for a calibration again (criterion-verdicts#D8). */
+export interface CalibrationBasis {
+	rubric: number;
+	/** By criterion, a fingerprint of its question, anchors and brief. */
+	criteria: Record<string, string>;
+	/** The judge brief's name, `coach@3f2a`. */
+	judgeBrief?: string;
+	/** The judges' model, as the agent named it. */
+	judgeModel?: string;
+}
+
+/** One pair of a draw: a comparison's pair, the side shown as A, and the person's labels by criterion. */
+export interface CalibrationSetPair {
+	id: string;
+	comparison: number;
+	n: number;
+	first: Side;
+	half: CalibrationHalf;
+	labels: Record<string, CalibrationLabel>;
+}
+
+/** A draw the person labels: a calibration of every judged criterion, or a fix verified on one. */
+export interface CalibrationSet {
+	n: number;
+	experiment: number;
+	kind: "calibrate" | "verify";
+	criteria: string[];
+	basis: CalibrationBasis;
+	pairs: CalibrationSetPair[];
+	at: string;
+}
+
+/** Agreement on part of a criterion's pairs. */
+export interface HalfAgreement {
+	n: number;
+	agreement: number;
+	kappa: number;
+}
+
+/** How far a criterion's grader agrees with the person (criterion-verdicts#D4); never shown to a judge. */
+export interface CriterionAgreement {
+	criterion: string;
+	/** Pairs both labelled. */
+	n: number;
+	/** Share of them with the same label. */
+	agreement: number;
+	/** The same, on the pairs neither called a tie; undefined with none. */
+	agreementNoTies?: number;
+	/** Cohen's κ on A / tie / B, and its 95 % range by bootstrap. */
+	kappa: number;
+	kappaCi: [low: number, high: number];
+	/** Counts by the person's label, then the grader's. */
+	confusion: Record<CalibrationLabel, Record<CalibrationLabel, number>>;
+	/** The same on the pairs drawn by lot and on those where the judges split. */
+	half: Record<CalibrationHalf, HalfAgreement>;
+	trust: Trust;
+}
+
+/** A criterion as the person labels it. */
+export interface CalibrationCriterion {
+	name: string;
+	asks: string;
+	scale?: string[];
+	guardrail?: true;
+	/** Graded by a single grader, each reply alone; else the pairwise judge. */
+	own?: true;
+}
+
+/** A pair to label: its facts, both replies blind, the labels so far. */
+export interface CalibrationLabelPair {
+	id: string;
+	facts: CaseFacts;
+	replies: [BlindReply, BlindReply];
+	labels: Record<string, CalibrationLabel>;
+}
+
+/** A pair the person and the grader labelled otherwise, on a criterion not trusted. */
+export interface CalibrationDisagreement {
+	id: string;
+	replies: [BlindReply, BlindReply];
+	person: CalibrationLabel;
+	grader: CalibrationLabel;
+}
+
+/** `GET /api/experiments/:id/calibration`: the person's calibration of the rubric in force. */
+export interface CalibrationView {
+	experiment: number;
+	rubric: number;
+	state: "not calibrated" | "labelling" | "done" | "skipped";
+	/** The rubric's judged criteria; a programmatic grader needs no calibration. */
+	criteria: CalibrationCriterion[];
+	/** Why it is to be done again: the rubric, the judge model or the brief changed. */
+	due?: string;
+	/** The draw being labelled, or the newest one labelled. */
+	set?: {
+		n: number;
+		kind: CalibrationSet["kind"];
+		at: string;
+		criteria: CalibrationCriterion[];
+		labelled: Count;
+		/** While labelling only. */
+		pairs: CalibrationLabelPair[];
+	};
+	/** Once labelled: every criterion calibrated, the newest verification of each standing. */
+	agreement?: CriterionAgreement[];
+	disagreements?: { criterion: string; pairs: CalibrationDisagreement[] }[];
+	skipped?: { words: string; at: string };
+}
+
+/** `POST /api/experiments/:id/calibration`: one label, kept at once; 409 with `{refused}` when it cannot be. `was`: the label the page showed. */
+export interface CalibrationLabelAct {
+	act: "label";
+	id: string;
+	criterion: string;
+	pick: CalibrationLabel;
+	was?: CalibrationLabel;
 }
