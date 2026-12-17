@@ -66,8 +66,9 @@ test("lacking samples: it says what to draw and the confirm line after, every li
 	const bench = await keptBench();
 	const asked = await bench.confirm(["v1"], { samples: "3" });
 	expect(asked.exit).toBe(EXIT.done);
+	// v2-F10: the header names the two short, the version's why left to its own show
 	expect(asked.text).toMatch(
-		/3 new samples a case on all \d+ cases, the tuning set and the test set/,
+		/^confirm v1 against original: 3 new samples a case on all \d+ cases, the tuning set and the test set/m,
 	);
 	expect(asked.next.at(-1)).toBe("gbench confirm v1 --samples 3");
 	for (const line of asked.next.slice(0, -1))

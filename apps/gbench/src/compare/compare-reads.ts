@@ -196,7 +196,7 @@ function casesIn(
 	if (fresh && fresh.length < numbers.cases) return {};
 	const on = fresh ?? (a && b ? commonCases(a, b) : []);
 	const picked = new Set(
-		pairs.flatMap((pair) => (pair.better ? [pair.case] : [])),
+		pairs.flatMap((pair) => (isJudged(pair) ? [pair.case] : [])),
 	);
 	const unpaired = on.filter((each) => !picked.has(each));
 	const missing = (fresh?.length ?? setup.casesShared) - numbers.cases;

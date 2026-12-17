@@ -44,12 +44,23 @@ export function againstOf(
 	if (typed !== undefined)
 		return (
 			byAddress(typed) ??
-			`--diff takes original, parent or a version such as v7, not ${typed}`
+			`no ${typed}: --diff takes ${diffChoices(versions, key).join(", ")}`
 		);
 	const other = newestOf(held, key)?.b ?? version?.from ?? ORIGINAL;
 	return (
 		versions.get(other) ?? versions.get(ORIGINAL) ?? "nothing to set it against"
 	);
+}
+
+/** What `--diff` takes for this version: original, parent, then each other version on record, by number (v2-F6). */
+export function diffChoices(
+	versions: ReadonlyMap<VersionKey, HeldVersion>,
+	key: VersionKey,
+): string[] {
+	const others = [...versions.values()]
+		.filter((each) => each.key !== key && each.key !== ORIGINAL)
+		.map((each) => each.address);
+	return [ORIGINAL, "parent", ...others];
 }
 
 /** The two on one case both have, file by file; none where they share no case. */
@@ -99,8 +110,11 @@ function headLine(
 		.join(" · ");
 }
 
-/** `compared: v7 +0.8 (compare:12) · original n.s. (compare:3) · v11 judging (compare:14)`, as the other one stood. */
-function comparedLine(held: ExperimentComparisons, key: VersionKey): string[] {
+/**
+ * `compared:`, then a line per comparison: `  with original: v6 better on clear 77 % (59–95) · same on plain (compare:49)`.
+ * The evidence is said of the comparison's `a`, so `a` is its subject, whichever of the two this version is (v2-F5).
+ */
+function comparedLines(held: ExperimentComparisons, key: VersionKey): string[] {
 	const met = held.comparisons.filter(
 		(each) => each.kind !== "selfCheck" && (each.a === key || each.b === key),
 	);
@@ -109,18 +123,14 @@ function comparedLine(held: ExperimentComparisons, key: VersionKey): string[] {
 		const { numbers, kind } = each;
 		if (!numbers) return "judging";
 		if (kind === "look") return "pilot";
-		// its evidence is said of `a`; as `b`, the line read the other way round is its other side's
-		return each.a === key
-			? numbers.evidenceLine
-			: `(as ${numberOf(held, each.a)}) ${numbers.evidenceLine}`;
+		return `${numberOf(held, each.a)} ${numbers.evidenceLine}`;
 	};
 	return [
-		`compared: ${met
-			.map(
-				(each) =>
-					`${numberOf(held, each.a === key ? each.b : each.a)} ${stood(each)} (compare:${each.n})`,
-			)
-			.join(" · ")}`,
+		"compared:",
+		...met.map(
+			(each) =>
+				`  with ${numberOf(held, each.a === key ? each.b : each.a)}: ${stood(each)} (compare:${each.n})`,
+		),
 	];
 }
 
@@ -147,6 +157,7 @@ export function versionLines(
 	held: ExperimentComparisons,
 	version: HeldVersion,
 	against: HeldVersion,
+	versions: ReadonlyMap<VersionKey, HeldVersion>,
 ): string[] {
 	const decision = decisionOf(held, version.key);
 	const isBaseline = version.key === held.reference.version;
@@ -169,11 +180,11 @@ export function versionLines(
 			(opinion) =>
 				`peer ${opinion.by}: ${DECISION_WORDS[opinion.kind]}, "${opinion.words}"`,
 		),
-		...comparedLine(held, version.key),
+		...comparedLines(held, version.key),
 		...(version.key === against.key
 			? []
 			: [
-					`diff against ${against.address}${diff.case ? `, on ${diff.case}` : ""} (--diff original|parent|v7 for another):`,
+					`diff against ${against.address}${diff.case ? `, on ${diff.case}` : ""} (--diff ${diffChoices(versions, version.key).join("|")} for another):`,
 					...(diff.lines.length
 						? diff.lines.map((line) => `  ${line}`)
 						: ["  they share no case"]),

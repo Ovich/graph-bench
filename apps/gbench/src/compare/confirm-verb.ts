@@ -85,7 +85,8 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 	const against = Experiment.measuredFrom(context, experiment, kept.key);
 	const other = versions.get(against);
 	const sides = [kept, ...(other ? [other] : [])];
-	const head = `confirm ${kept.label} against ${other?.label ?? against}`;
+	// short names: the version's why is said once, by its own show (v2-F10)
+	const head = `confirm ${kept.address} against ${other?.address ?? against}`;
 	// its own comparison, with the judges or read: run again, it says that comparison's result and draws nothing
 	if (confirmation?.open !== undefined && !again) {
 		const read = await compareVerb(context, {
@@ -191,7 +192,7 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 				"confirm",
 				[
 					...(reopenedText ? [reopenedText] : []),
-					`confirm ${kept.label} against ${other?.label ?? against}: ${samples} new samples a case on all ${labs.length} cases, the tuning set and the test set, about ${moneyText(dollars)}`,
+					`${head}: ${samples} new samples a case on all ${labs.length} cases, the tuning set and the test set, about ${moneyText(dollars)}`,
 					"draw them, then run this line again: it compares them, blind, under the rubric in force",
 				].join("\n"),
 				[
@@ -217,7 +218,7 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 		...compared,
 		text: [
 			...(reopenedText ? [reopenedText] : []),
-			`confirm ${kept.label} against ${other?.label ?? against}: ${samples} new samples a case, all cases`,
+			`${head}: ${samples} new samples a case, all cases`,
 			compared.text,
 		].join("\n"),
 	} satisfies VerbAnswer;

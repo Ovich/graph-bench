@@ -79,6 +79,9 @@ export function judgeFilesStatus(
 		return files.map((path): JudgeFileStatus => {
 			const answers = answersPathOf(path);
 			const lines = existsSync(answers) ? linesOf(answers) : [];
+			// A judge's file removed from disk (compare:44 of a live project) is failed, never a read that throws.
+			if (!existsSync(path))
+				return { path, kind: "own", state: "failed", why: "its file is gone" };
 			const asked = new Set(
 				readFileSync(path, "utf8").match(/\br-[0-9a-f]{8}\b/g) ?? [],
 			).size;

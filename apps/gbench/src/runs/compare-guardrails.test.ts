@@ -42,9 +42,7 @@ test("a version clearly worse on a script guardrail: the guardrail breached, the
 	const shown = await bench.show("compare:1");
 	expect(shown.text).toContain("guardrail breached on short");
 	expect(shown.text).toMatch(/guardrails: short worse for /);
-	expect(shown.text).toMatch(
-		/scripts: short v1 .* 0\/12 · the original 12\/12/,
-	);
+	expect(shown.text).toMatch(/scripts: short v1 0\/12 · original 12\/12/);
 	const [setup] = bench.context.records.comparisons
 		.of(1)
 		.map((each) => each.setup);
@@ -65,9 +63,7 @@ test("the same script with no guardrail: evidence alone, the pass rates beside i
 	await bench.compare(["v:c0x-2"], { pairs: "2" });
 	const shown = await bench.show("compare:1");
 	expect(shown.text).not.toContain("guardrail breached");
-	expect(shown.text).toMatch(
-		/scripts: short v1 .* 0\/12 · the original 12\/12/,
-	);
+	expect(shown.text).toMatch(/scripts: short v1 0\/12 · original 12\/12/);
 });
 
 test("--checks-only: the scripts on the samples a comparison would read, failing examples, nothing recorded", async () => {

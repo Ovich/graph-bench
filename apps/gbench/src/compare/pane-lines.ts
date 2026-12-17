@@ -84,8 +84,8 @@ function verdictLines(
 					`scripts: ${numbers.checks
 						.map((step) =>
 							checkWords(step, {
-								a: labelOf(held, comparison.a),
-								b: labelOf(held, comparison.b),
+								a: numberOf(held, comparison.a),
+								b: numberOf(held, comparison.b),
 							}),
 						)
 						.join("; ")}`,

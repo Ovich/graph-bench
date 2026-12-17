@@ -1,6 +1,7 @@
 // What the page shows, the agent gets from the CLI under the same names and in the same order: the experiment, a
 // comparison's pane, a version, the baseline, the rubrics' history, calibration pairs being labelled.
 import { afterEach, expect, test } from "bun:test";
+import { Compare } from "../compare";
 import { draw } from "../compare/calibration";
 import { Experiment } from "../experiment";
 import { comparedBench, holds, judged, RUBRIC } from "./compare-bench";
@@ -95,8 +96,13 @@ test("show v1 as the page's version: head, compared, its diff against what it wa
 	inOrder(shown.text, [
 		'baseline v1 "shorter" · made from original · 6 cases · 18 samples',
 		"the baseline: gbench show baseline",
-		"compared: v2 judging (compare:3) · original better on clear 100 % (54–100), answers them 100 % (54–100) (compare:2) · original pilot (compare:1)",
-		"diff against original, on c0x",
+		// v2-F5: the version that is better is the subject; v2-F10: short names
+		"compared:",
+		"  with v2: judging (compare:3)",
+		"  with original: v1 better on clear 100 % (54–100), answers them 100 % (54–100) (compare:2)",
+		"  with original: pilot (compare:1)",
+		// v2-F6: the hint names only versions on record
+		"diff against original, on c0x (--diff original|parent|v2 for another):",
 		"  +shorter",
 		"cases, 6 cases; one case's samples: gbench show v1/<case>",
 		"  c0x  v:c0x-2  3 answered",
@@ -104,6 +110,15 @@ test("show v1 as the page's version: head, compared, its diff against what it wa
 	expect(shown.next[0]).toBe("gbench show v1/c0x");
 	const v2 = await bench.show("v2", { diff: true });
 	expect(v2.text).toContain("diff against v1, on c0x");
+	// v2-F6: a version not on record is refused by its name, the ones there are listed
+	const experiment = bench.context.records.experiments.get(1);
+	if (!experiment) throw new Error("no experiment");
+	const versions = Experiment.versions(bench.context as never, experiment);
+	const v1 = [...versions.values()].find((each) => each.address === "v1");
+	if (!v1) throw new Error("no v1");
+	expect(
+		Compare.version(bench.context as never, experiment, v1, "v7").text,
+	).toBe("no v7: --diff takes original, parent, v2");
 	expect((await bench.show("v1/c0x")).text).toMatch(
 		/^v1 "shorter", case c0x: v:c0x-2\nv:c0x-2 {2}lab:c0x/,
 	);

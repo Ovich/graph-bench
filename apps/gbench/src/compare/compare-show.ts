@@ -242,7 +242,9 @@ export function shownVersion(
 	return answerOf(
 		context,
 		"show",
-		versionLines(context, experiment, held, version, against).join("\n"),
+		versionLines(context, experiment, held, version, against, versions).join(
+			"\n",
+		),
 		[
 			...(firstCase === undefined
 				? []
