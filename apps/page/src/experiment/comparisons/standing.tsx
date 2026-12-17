@@ -57,9 +57,8 @@ export function Standing(props: {
 					<h3>
 						<Explained says={SAYS.baseline}>baseline</Explained>
 					</h3>
-					{reference.version !== ORIGINAL && (
-						<VersionNumber held={held} of={reference.version} named />
-					)}
+					{/* always which version, the original too: as the versions list and `show baseline` say it */}
+					<VersionNumber held={held} of={reference.version} named />
 					<p>
 						{reference.version !== ORIGINAL && kept && (
 							<Confirmed held={held} decision={kept} />

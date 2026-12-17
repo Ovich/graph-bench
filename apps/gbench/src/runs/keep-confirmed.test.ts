@@ -434,3 +434,25 @@ test("a keep over another baseline than the original is confirmed against that o
 	);
 	expect(stateOf(bench, "why:better")).toMatchObject({ state: "confirmed" });
 });
+
+test("a confirmed keep, the baseline named back to the original: show '@exp', show baseline and the read say the same baseline", async () => {
+	const { bench } = await kept();
+	await drawAgain(bench, 8);
+	await found(bench, ["original", "v1"], holds("shorter"), {
+		fresh: true,
+	});
+	expect(stateOf(bench)?.state).toBe("confirmed");
+	await bench.experimentVerb({ baseline: "original" });
+	const read = Compare.in(
+		bench.context as never,
+		bench.context.records.experiments.get(1) as ExperimentRecord,
+	);
+	expect(read.reference).toMatchObject({ version: "original", by: "against" });
+	const line = "baseline the original · named the baseline";
+	expect((await bench.show("@exp")).text).toContain(`\n${line}\n`);
+	expect((await bench.show("baseline")).text.split("\n")[0]).toBe(line);
+	// the kept version stays kept and confirmed, the original the baseline in the list too
+	const listed = await shown(bench);
+	expect(listed).toContain("Confirmed: v1 \"shorter\" is kept");
+	expect(listed).toMatch(/\n  v1 .*kept human\n  original .*baseline\n/);
+}, 30_000);
