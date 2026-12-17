@@ -6,19 +6,21 @@
 //  5. grades explain and never decide: their differences are worked out the same way, case by case. Two equal replies are
 //     a difference of nothing; a pair with an empty reply has no grade and is in none of them;
 //  6. what says how a judge leans counts only the pairs a judge read;
-//  7. a gate holds the winner: paired by case, a side is worse on it when its cases go down clearly more often than up
-//     (a two-sided sign test at 5 %); a winner worse on a gate is no verdict. A gate nothing could be read for is not
+//  7. a guardrail holds the winner: paired by case, a side is worse on it when its cases go down clearly more often than up
+//     (a two-sided sign test at 5 %); a winner worse on a guardrail is no verdict. A guardrail nothing could be read for is not
 //     checked, never passed.
 import {
+	type Bar,
 	type CheckStep,
 	type ComparisonNumbers,
 	type ComparisonVerdict,
 	type Count,
-	type GateWord,
+	type GuardrailWord,
 	type GradeStep,
 	type Interval,
 	leanOf,
 	type Side,
+	type Threshold,
 } from "@graph-bench/contracts";
 
 /** One pair as it was judged. */
@@ -165,6 +167,35 @@ const countOf = (held: readonly boolean[]): Count | undefined =>
 		? { count: held.filter(Boolean).length, of: held.length }
 		: undefined;
 
+/** Each side against a bar: met when its share at the bar reaches the bar's share. */
+const barOf = (threshold: Threshold, a: Count, b: Count): Bar => ({
+	threshold,
+	a,
+	b,
+	met: {
+		a: a.of > 0 && a.count / a.of >= threshold.share,
+		b: b.of > 0 && b.count / b.of >= threshold.share,
+	},
+});
+
+/** A criterion's bar: each side's replies graded `min` or more, of those graded. */
+function criterionBar(
+	pairs: readonly Pick<JudgedPair, "grades">[],
+	name: string,
+	threshold: Threshold | undefined,
+): { bar?: Bar } {
+	if (!threshold || threshold.min === undefined) return {};
+	const { min } = threshold;
+	const countOn = (side: Side): Count => {
+		const grades = pairs.flatMap((pair) => {
+			const grade = pair.grades?.[side][name];
+			return grade === undefined ? [] : [grade];
+		});
+		return { count: grades.filter((grade) => grade >= min).length, of: grades.length };
+	};
+	return { bar: barOf(threshold, countOn("a"), countOn("b")) };
+}
+
 /** Too many pairs without a pick for any verdict. */
 export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
 	all.filter((pair) => !pair.better).length > all.length * NO_PICK_MOST;
@@ -196,7 +227,7 @@ function worseOf(byCase: readonly number[]): Side | undefined {
 /** A script's pass or fail on both sides, and the side clearly worse on it. */
 export function checkStepOf(
 	all: readonly Pick<JudgedPair, "case" | "checks">[],
-	{ name, gate }: { name: string; gate?: true },
+	{ name, guardrail }: { name: string; guardrail?: true },
 ): CheckStep {
 	const marks = all.map((pair) => ({
 		pair,
@@ -218,7 +249,7 @@ export function checkStepOf(
 		name,
 		a: countOn("a"),
 		b: countOn("b"),
-		...(gate ? { gate } : {}),
+		...(guardrail ? { guardrail } : {}),
 		...(worse ? { worse } : {}),
 		byCase: {
 			of: byCase.length,
@@ -232,14 +263,14 @@ export function checkStepOf(
 	};
 }
 
-/** Each gate in a word: a judged criterion's per-case grades, or a script's per-case passes. */
-function gatesOf(
+/** Each guardrail in a word: a judged criterion's per-case grades, or a script's per-case passes. */
+function guardrailsOf(
 	pairs: readonly JudgedPair[],
-	criteria: readonly { name: string; gate?: true }[],
+	criteria: readonly { name: string; guardrail?: true }[],
 	checks: readonly CheckStep[],
-): GateWord[] {
-	const judged = criteria.flatMap(({ name, gate }): GateWord[] => {
-		if (!gate) return [];
+): GuardrailWord[] {
+	const judged = criteria.flatMap(({ name, guardrail }): GuardrailWord[] => {
+		if (!guardrail) return [];
 		const byCase = byCaseOf(pairs, ({ grades, isEqual }) =>
 			isEqual
 				? 0
@@ -253,8 +284,8 @@ function gatesOf(
 				: { name, by: "judge", state: "no worse" },
 		];
 	});
-	const scripted = checks.flatMap(({ name, gate, worse, a, b }): GateWord[] =>
-		!gate
+	const scripted = checks.flatMap(({ name, guardrail, worse, a, b }): GuardrailWord[] =>
+		!guardrail
 			? []
 			: !a.of || !b.of
 				? [{ name, by: "script", state: "not checked" }]
@@ -271,14 +302,20 @@ export function numbersOf(
 	options: {
 		kind: "full" | "look" | "selfCheck" | "imported";
 		criteria: readonly string[];
-		/** The rubric's gates among its criteria. */
-		gates?: readonly string[];
+		/** The rubric's guardrails among its criteria. */
+		guardrails?: readonly string[];
 		/** Its criteria graded by a judge of their own. */
 		own?: readonly string[];
 		/** A criterion's top grade where it is not 10: 5, by anchors. */
 		tops?: Readonly<Record<string, number>>;
 		/** The scripts the bench ran on the pairs. */
-		scripts?: readonly { name: string; gate?: true }[];
+		scripts?: readonly {
+			name: string;
+			guardrail?: true;
+			threshold?: { share: number };
+		}[];
+		/** A criterion's bar, by name. */
+		thresholds?: Readonly<Record<string, Threshold>>;
 		isShort: boolean;
 		/** Too many samples of one side were left out. */
 		isCut?: boolean;
@@ -319,8 +356,13 @@ export function numbersOf(
 					? "few cases"
 					: undefined;
 	const isVerdict = options.kind === "full" || options.kind === "imported";
-	const checks = (options.scripts ?? []).map((each) => checkStepOf(all, each));
-	// a criterion's numbers read its own judge's grades where it has one, the picking judge's otherwise
+	const checks = (options.scripts ?? []).map((each) => {
+		const step = checkStepOf(all, each);
+		return each.threshold
+			? { ...step, bar: barOf(each.threshold, step.a, step.b) }
+			: step;
+	});
+	// a criterion's numbers read its dedicated judge's grades where it has one, the picking judge's otherwise
 	const byCriterion = pairs.map((pair) =>
 		pair.ownGrades
 			? {
@@ -332,20 +374,20 @@ export function numbersOf(
 				}
 			: pair,
 	);
-	const gates = gatesOf(
+	const guardrails = guardrailsOf(
 		byCriterion,
 		options.criteria.map((name) => ({
 			name,
-			...(options.gates?.includes(name) ? { gate: true as const } : {}),
+			...(options.guardrails?.includes(name) ? { guardrail: true as const } : {}),
 		})),
 		checks,
 	);
-	// the winner worse on a gate: no verdict
+	// the winner worse on a guardrail: no verdict
 	const winner = found === "better" ? "a" : found === "worse" ? "b" : undefined;
-	const gateBroken = gates.some(
-		(gate) => gate.state === "worse" && gate.worse === winner,
+	const guardrailBreached = guardrails.some(
+		(guardrail) => guardrail.state === "worse" && guardrail.worse === winner,
 	);
-	const openFor = gateBroken && winner ? "worse on a gate" : openBefore;
+	const openFor = guardrailBreached && winner ? "worse on a guardrail" : openBefore;
 	const isOpen = !isVerdict || openFor !== undefined;
 	const verdict = isOpen ? "not certain" : found;
 
@@ -403,9 +445,10 @@ export function numbersOf(
 			graded.length || byCriterion.some((pair) => pair.grades)
 				? options.criteria.map((name) => ({
 						name,
-						...(options.gates?.includes(name) ? { gate: true as const } : {}),
+						...(options.guardrails?.includes(name) ? { guardrail: true as const } : {}),
 						...(options.own?.includes(name) ? { own: true as const } : {}),
 						...(options.tops?.[name] ? { top: options.tops[name] } : {}),
+						...criterionBar(byCriterion, name, options.thresholds?.[name]),
 						...stepOf(
 							byCriterion,
 							(grades) => grades[name] as number,
@@ -415,7 +458,7 @@ export function numbersOf(
 					}))
 				: [],
 		...(checks.length ? { checks } : {}),
-		...(gates.length ? { gates } : {}),
+		...(guardrails.length ? { guardrails } : {}),
 		words: {
 			a: mean(byCaseOf(pairs, (pair) => pair.words.a)),
 			b: mean(byCaseOf(pairs, (pair) => pair.words.b)),

@@ -1077,14 +1077,14 @@ function writeMissing(
 	}
 }
 
-/** The criteria these own judges' files grade, named once each. */
+/** The criteria these dedicated judges' files grade, named once each. */
 const ownNames = (setup: ComparisonSetup, files: readonly string[]): string =>
 	(setup.own ?? [])
 		.filter((each) => each.files.some((path) => files.includes(path)))
 		.map((each) => each.criterion)
 		.join(", ");
 
-/** Every own judge's file of a comparison, in order. */
+/** Every dedicated judge's file of a comparison, in order. */
 const ownPaths = (setup: Pick<ComparisonSetup, "own">): string[] =>
 	(setup.own ?? []).flatMap(({ files }) => files);
 
@@ -1127,7 +1127,7 @@ function judgesAnswer(
 					: []),
 				...(ownOut.length
 					? [
-							`${plural(ownOut.length, "own judge")}: ${ownNames(record.setup, ownOut)}, each reply alone`,
+							`${plural(ownOut.length, "single grader")}: ${ownNames(record.setup, ownOut)}, each reply alone`,
 						]
 					: []),
 				"not: the judge kept on for pilots",
@@ -1294,17 +1294,17 @@ const hasSources = (facts: Record<string, { source?: string }>): boolean =>
 	Object.values(facts).some((each) => Boolean(each?.source));
 
 /**
- * A gate in the dry run, for the version tried (the first side): `gate: holds`, or `gate: broken (worse on 4 of 10 cases)`;
- * nothing read on both sides of a case, `gate: not checked`.
+ * A guardrail in the dry run, for the version tried (the first side): `guardrail held`, or `guardrail breached (worse on 4 of 10 cases)`;
+ * nothing read on both sides of a case, `guardrail not checked`.
  */
-const gateOf = (step: CheckStep): "holds" | "broken" | "not checked" =>
-	!step.byCase?.of ? "not checked" : step.worse === "a" ? "broken" : "holds";
+const guardrailOf = (step: CheckStep): "held" | "breached" | "not checked" =>
+	!step.byCase?.of ? "not checked" : step.worse === "a" ? "breached" : "held";
 
-function gateState(step: CheckStep, label: Record<"a" | "b", string>): string {
+function guardrailState(step: CheckStep, label: Record<"a" | "b", string>): string {
 	const { of = 0, aLower = 0 } = step.byCase ?? {};
-	const state = gateOf(step);
-	return state === "broken"
-		? `broken (${label.a} worse on ${aLower} of ${of} cases)`
+	const state = guardrailOf(step);
+	return state === "breached"
+		? `breached (${label.a} worse on ${aLower} of ${of} cases)`
 		: state;
 }
 
@@ -1312,7 +1312,7 @@ function gateState(step: CheckStep, label: Record<"a" | "b", string>): string {
 function keepDryRun(
 	asked: Asked,
 	ran: {
-		ran: { name: string; script: string; gate?: boolean };
+		ran: { name: string; script: string; guardrail?: boolean };
 		step: CheckStep;
 	}[],
 ): void {
@@ -1328,10 +1328,10 @@ function keepDryRun(
 		checks: ran.map(({ ran, step }) => ({
 			name: ran.name,
 			script: ran.script,
-			...(ran.gate ? { isGate: true as const } : {}),
+			...(ran.guardrail ? { isGuardrail: true as const } : {}),
 			a: { count: step.a.count, of: step.a.of },
 			b: { count: step.b.count, of: step.b.of },
-			...(ran.gate ? { gate: gateOf(step) } : {}),
+			...(ran.guardrail ? { guardrail: guardrailOf(step) } : {}),
 		})),
 	};
 	// read again: the same run may have kept a reader or sources on it a moment ago
@@ -1377,10 +1377,10 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 				})
 				.slice(0, EXAMPLES_MOST),
 		);
-		// a plain check states its counts; only a gate is read as holding or broken
-		const tail = ran.gate ? `  gate: ${gateState(step, label)}` : "";
+		// a plain check states its counts; only a guardrail is read as holding or broken
+		const tail = ran.guardrail ? `  guardrail ${guardrailState(step, label)}` : "";
 		return [
-			`${checkWords(step, label)}  (${ran.script}, ${ran.hash}${ran.gate ? ", gate" : ""})${tail}`,
+			`${checkWords(step, label)}  (${ran.script}, ${ran.hash}${ran.guardrail ? ", guardrail" : ""})${tail}`,
 			...failing,
 		];
 	});

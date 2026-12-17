@@ -18,6 +18,7 @@ import {
 } from "./compare-show";
 
 export { compareVerb } from "./compare-verb";
+export { confirmVerb } from "./confirm-verb";
 
 export const Compare = {
 	/** The read API: an experiment's versions, comparisons and decisions; one comparison with its pairs. */

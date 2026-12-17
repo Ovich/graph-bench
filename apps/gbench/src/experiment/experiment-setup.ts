@@ -93,7 +93,7 @@ const stepOfPart = (part: SetupPart): WizardStep =>
 /** What the agent asks the person, the step on the page before them; their answer is the ok. */
 const ASKS: Record<WizardStep, string> = {
 	cases:
-		"The cases are on the page, step 1. Are these the right cases to tune on, and to test on at the end?",
+		"The cases are on the page, step 1. Are these the right tuning set, and test set for the end?",
 	rubric: "The rubric is on the page, step 2. Does it grade what matters?",
 	mandate:
 		"The budget and when I ask you are on the page, step 3. Are they right?",
@@ -463,7 +463,7 @@ const wholeOf = (
 						(each) =>
 							each.name === check.name &&
 							each.script === check.script &&
-							Boolean(each.isGate) === Boolean(check.gate),
+							Boolean(each.isGuardrail) === Boolean(check.guardrail),
 					)
 				: undefined;
 		return dry && ran
@@ -471,7 +471,7 @@ const wholeOf = (
 					dryRun: {
 						a: { name: dry.a, ...ran.a },
 						b: { name: dry.b, ...ran.b },
-						...(ran.gate ? { gate: ran.gate } : {}),
+						...(ran.guardrail ? { guardrail: ran.guardrail } : {}),
 					},
 				}
 			: {};
@@ -483,7 +483,8 @@ const wholeOf = (
 			.map((check) => ({
 				name: check.name,
 				passesWhen: check.passesWhen,
-				...(check.gate ? { gate: check.gate } : {}),
+				...(check.guardrail ? { guardrail: check.guardrail } : {}),
+				...(check.threshold ? { threshold: check.threshold } : {}),
 				...(check.script
 					? {
 							script: check.script,
@@ -580,8 +581,8 @@ export function setupOf(
 /** The cases in words: named, the tuning and test counts with their names; of before, as they were given. */
 function casesWords(cases: NonNullable<Mandate["cases"]>): string {
 	const said = cases.of
-		? `${cases.count - cases.testCount} to tune on (${cases.of}), ${cases.testCount} test${cases.testOf ? ` (${cases.testOf})` : ""}`
-		: `${cases.count}, ${cases.testCount} test`;
+		? `tuning set ${cases.count - cases.testCount} (${cases.of}), test set ${cases.testCount}${cases.testOf ? ` (${cases.testOf})` : ""}`
+		: `${cases.count}, test set ${cases.testCount}`;
 	const named = `${cases.of}${cases.testOf ? `, test ${cases.testOf}` : ""}`;
 	return cases.source && cases.source !== named
 		? `${said}, ${cases.source}`
@@ -612,11 +613,11 @@ export function setupMarkdown(
 					...(rubric.why ? [rubric.why, ""] : []),
 					`Judged (${rubric.criteria.length} of at most 5):`,
 					"",
-					"| name | question | graded by | gate |",
+					"| name | question | graded by | guardrail |",
 					"| --- | --- | --- | --- |",
 					...rubric.criteria.map(
-						({ name, asks, gate, own, scale }) =>
-							`| ${cell(name)} | ${cell(asks)} | ${own ? "own judge" : "judge"}, ${scale ? `1-${scale.length}` : "1-10"} | ${gate ? "gate" : ""} |`,
+						({ name, asks, guardrail, own, scale }) =>
+							`| ${cell(name)} | ${cell(asks)} | ${own ? "LLM grader, single" : "LLM grader, pairwise"}, ${scale ? `1-${scale.length}` : "1-10"} | ${guardrail ? "guardrail" : ""} |`,
 					),
 					...rubric.criteria.flatMap(({ name, scale, brief }) =>
 						scale || brief
@@ -633,11 +634,11 @@ export function setupMarkdown(
 					"",
 					`Checks (${rubric.checks.length}):`,
 					"",
-					"| name | passes when | graded by | gate | baseline |",
+					"| name | passes when | graded by | guardrail | baseline |",
 					"| --- | --- | --- | --- | --- |",
 					...rubric.checks.map(
-						({ name, passesWhen, gate, script, baseline }) =>
-							`| ${cell(name)} | ${cell(passesWhen)} | ${script ? `script \`${cell(script)}\`` : "you, with gbench grade"} | ${gate ? "gate" : ""} | ${baseline ? `${baseline.count}/${baseline.of}` : ""} |`,
+						({ name, passesWhen, guardrail, script, baseline }) =>
+							`| ${cell(name)} | ${cell(passesWhen)} | ${script ? `script \`${cell(script)}\`` : "you, with gbench grade"} | ${guardrail ? "guardrail" : ""} | ${baseline ? `${baseline.count}/${baseline.of}` : ""} |`,
 					),
 					"",
 					rubric.judge
@@ -709,12 +710,12 @@ function partWords(
 			{
 				const checks = rubric.checks.filter((each) => each.by === "script");
 				const run = checks.filter((each) => each.script).length;
-				const gates = rubric.checks.filter((each) => each.gate).length;
+				const guardrails = rubric.checks.filter((each) => each.guardrail).length;
 				const own = rubric.checks.filter((each) => each.own);
-				return `${criteriaOf(rubric).length} judged of at most 5${own.length ? ` (${plural(own.length, "own judge")}: ${own.map((each) => each.name).join(", ")})` : ""}, ${plural(checks.length, "check")}${run ? ` (${run} run by the bench)` : ""}${
-					gates
-						? `, ${plural(gates, "gate")}: ${rubric.checks
-								.filter((each) => each.gate)
+				return `${criteriaOf(rubric).length} judged of at most 5${own.length ? ` (${plural(own.length, "single grader")}: ${own.map((each) => each.name).join(", ")})` : ""}, ${plural(checks.length, "check")}${run ? ` (${run} run by the bench)` : ""}${
+					guardrails
+						? `, ${plural(guardrails, "guardrail")}: ${rubric.checks
+								.filter((each) => each.guardrail)
 								.map((each) => each.name)
 								.join(", ")}`
 						: ""
@@ -768,10 +769,15 @@ export function flagsGiven(
 			refused: `--mandate is step 3: budget, involve (and read, peers, self_check); ${file.casesTyped ? "the cases are step 1's" : "the rubric is step 2's"}`,
 			next: file.casesTyped ? STEP_LINES.cases : STEP_LINES.rubric,
 		};
-	if (flags.mandate && file.budget === undefined && file.involve === undefined)
+	if (
+		flags.mandate &&
+		file.budget === undefined &&
+		file.involve === undefined &&
+		file.confirm === undefined
+	)
 		return {
 			refused:
-				'--mandate: { "budget": <dollars>, "involve": "<mode>", "why": "<why>" }',
+				'--mandate: { "budget": <dollars>, "involve": "<mode>", "confirm": { "mode": "ask" | "auto" | "off", "samples": 5 }, "why": "<why>" }',
 		};
 	const given: SetupGiven = file;
 	const typed: SetupPart[] = [];
@@ -953,6 +959,7 @@ export function partsSet(
 		...(given.read ? { read: given.read } : {}),
 		...(given.peers ? { peers: given.peers } : {}),
 		...(given.selfCheck === false ? { selfCheck: false as const } : {}),
+		...(given.confirm ? { confirm: given.confirm } : {}),
 		...(given.given ? { given: { ...mandate.given, ...given.given } } : {}),
 		parts: said,
 		...(parts.length ? { touched: parts.at(-1) } : {}),

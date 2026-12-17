@@ -78,11 +78,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 	expect(yes.text).toContain(
 		'v1 "shorter" is kept. Part of its win may be luck: of versions no better than the original, about 1 in 40 looks improved. To check: fresh samples from both, about $',
 	);
-	expect(yes.next.slice(0, 3)).toEqual([
-		"gbench resend --tag t --version v1 --n 3",
-		"gbench resend --tag t --version original --n 3",
-		"gbench compare v1 original --fresh",
-	]);
+	expect(yes.next[0]).toBe("gbench confirm v1 --samples 5");
 	const lucky = await next("kinder", "v2");
 	expect(lucky.text).toContain(
 		'the samples of v1 "shorter" are those that chose it (compare:1)',
@@ -94,7 +90,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 	const early = await keep(bench, "v2");
 	expect(early.exit).toBe(EXIT.refused);
 	expect(early.text).toContain("That comes before the next keep");
-	expect(early.next.at(-1)).toBe("gbench compare v1 original --fresh");
+	expect(early.next.at(-1)).toBe("gbench confirm v1 --samples 5");
 	await drawAgain(bench, 8);
 	const borne = await found(bench, ["v1", "original"], holds("shorter"), {
 		fresh: true,
@@ -122,7 +118,7 @@ test("less than most shared cases with two new pairs, answers a keep rests on, a
 	expect(few.text).toContain(
 		"it confirms nothing of the keep: on 1 of 21 cases that the keep rests on, with 2 fresh samples of both",
 	);
-	expect(few.next.at(-1)).toBe("gbench compare v1 original --fresh");
+	expect(few.next.at(-1)).toBe("gbench confirm v1 --samples 5");
 	expect(stateOf(bench)).toMatchObject({ state: "waiting", by: [] });
 	await next("kinder", "v2");
 	expect(await isRefused(keep(bench, "v2"))).toBe(true);
@@ -306,7 +302,7 @@ test("the original kept needs none; never sent, the first one compared with is t
 	expect(versions.map(({ key }) => key)).not.toContain("original");
 	await found(bare, ["v2", "v1"], holds("shorter"));
 	const yes = await keep(bare, "v2", "yes");
-	expect(yes.next.at(-2)).toBe("gbench compare v2 v1 --fresh");
+	expect(yes.next.at(-2)).toBe("gbench confirm v2 --samples 5");
 });
 
 test("a version against itself never answers with another's files; another rule for the replies is a look", async () => {
@@ -418,11 +414,7 @@ test("a keep over another baseline than the original is confirmed against that o
 	await bench.experimentVerb({ against: "v1" });
 	await found(bench, ["v2"], holds("better"));
 	const yes = await keep(bench, "v2", "ok i agree");
-	expect(yes.next.slice(0, 3)).toEqual([
-		"gbench resend --tag t --version v2 --n 3",
-		"gbench resend --tag t --version v1 --n 3",
-		"gbench compare v2 v1 --fresh",
-	]);
+	expect(yes.next[0]).toBe("gbench confirm v2 --samples 5");
 	expect(stateOf(bench, "why:better")).toMatchObject({
 		state: "waiting",
 		against: "why:plain",

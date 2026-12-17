@@ -77,7 +77,7 @@ function changesOf(
 	};
 }
 
-/** A criterion kept whose gate or script changed, in words; nothing when none did. */
+/** A criterion kept whose guardrail or script changed, in words; nothing when none did. */
 function regradedOf(
 	old: Map<string, MandateCheck>,
 	now: Map<string, MandateCheck>,
@@ -86,13 +86,13 @@ function regradedOf(
 		const was = old.get(name);
 		if (!was) return [];
 		return [
-			!was.gate !== !check.gate && `gate ${check.gate ? "on" : "off"} ${name}`,
+			!was.guardrail !== !check.guardrail && `guardrail ${check.guardrail ? "on" : "off"} ${name}`,
 			was.script !== check.script &&
 				(check.script
 					? `${name} now script ${check.script}`
 					: `${name} no longer a script`),
 			!was.own !== !check.own &&
-				`${name} ${check.own ? "now by its own judge" : "back to the judge that picks"}`,
+				`${name} ${check.own ? "now by a single grader" : "back to the pairwise grader"}`,
 			(was.scale ?? []).join("\n") !== (check.scale ?? []).join("\n") &&
 				(check.scale
 					? `${name} graded 1-${check.scale.length} by anchors`
@@ -103,19 +103,19 @@ function regradedOf(
 	return regraded.length ? { regraded } : {};
 }
 
-/** How a criterion is graded, after its words: ` (gate)`, ` (script words 45-65, gate)`, ` (own judge, 1-5, gate)`. */
+/** How a criterion is graded, after its words: ` (guardrail)`, ` (script words 45-65, guardrail)`, ` (dedicated judge, 1-5, guardrail)`. */
 export const gradedMark = ({
 	by,
 	script,
-	gate,
+	guardrail,
 	own,
 	scale,
-}: Pick<MandateCheck, "by" | "script" | "gate" | "own" | "scale">): string => {
+}: Pick<MandateCheck, "by" | "script" | "guardrail" | "own" | "scale">): string => {
 	const marks = [
 		script ? `script ${script}` : by === "script" ? "a check" : "",
-		own ? "own judge" : "",
+		own ? "single grader" : "",
 		scale ? `1-${scale.length}` : "",
-		gate ? "gate" : "",
+		guardrail ? "guardrail" : "",
 	].filter(Boolean);
 	return marks.length ? ` (${marks.join(", ")})` : "";
 };
@@ -126,13 +126,16 @@ const shownOf = (
 ): Omit<Rubric, "n"> => ({
 	at: rubric.at,
 	criteria: criteriaOf(rubric),
-	...(rubric.checks?.length
+	...(rubric.checks?.some((check) => check.by !== "judge")
 		? {
-				checks: rubric.checks.map(({ name, passesWhen, script, gate }) => ({
+				checks: rubric.checks
+					.filter((check) => check.by !== "judge")
+					.map(({ name, passesWhen, script, guardrail, threshold }) => ({
 					name,
 					passesWhen,
+					...(threshold ? { threshold } : {}),
 					...(script ? { script } : {}),
-					...(gate ? { gate } : {}),
+					...(guardrail ? { guardrail } : {}),
 				})),
 			}
 		: {}),
@@ -156,17 +159,17 @@ export const rubricsOf = (experiment: ExperimentRecord): Rubric[] => {
 /** Each rubric's checks, a program's pass or fail, numbered as `rubricsOf` numbers the rubrics. */
 export const rubricChecksOf = (
 	experiment: ExperimentRecord,
-): { name: string; passesWhen: string; script?: string; gate?: true }[][] =>
+): { name: string; passesWhen: string; script?: string; guardrail?: true }[][] =>
 	heldOf(experiment)
 		.filter((each) => criteriaOf(each).length)
 		.map((each) =>
 			(each.checks ?? [])
 				.filter((check) => check.by === "script")
-				.map(({ name, passesWhen, script, gate }) => ({
+				.map(({ name, passesWhen, script, guardrail }) => ({
 					name,
 					passesWhen,
 					...(script ? { script } : {}),
-					...(gate ? { gate } : {}),
+					...(guardrail ? { guardrail } : {}),
 				})),
 		);
 

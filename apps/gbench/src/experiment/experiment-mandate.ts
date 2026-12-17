@@ -81,27 +81,32 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	'rubric: { "judged": [{ name, asks, gate?, scale?, by?, brief? }], at most 5, "checks": [{ name, passes_when, script?, gate? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; script: "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; gate: true, the winner must not be clearly worse on it; scale: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by them; by: "own judge", graded by a judge of its own, each reply alone, told brief';
+	'rubric: { "judged": [{ name, asks, grader?, guardrail?, scale?, brief?, threshold? }], at most 5, "checks": [{ name, passes_when, script, guardrail?, threshold? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; grader: "pairwise" (default: an LLM reads both answers and picks) or "single" (an LLM grades each answer alone, told brief); a check is a programmatic grader, deterministic: script "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; guardrail: true, the winner must not be clearly worse on it; scale: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by them; threshold: { "min": 4, "share": 0.9 } (a check: { "share": 0.9 }), a bar read beside the verdict, never blocking';
 /** Judged criteria a rubric holds at most; a script's checks, any number. */
 export const JUDGED_MOST = 5;
 
 /** What is wrong with one criterion or check of a rubric, naming the field; or nothing. */
 function checkError(check: unknown): string | undefined {
 	if (!isRecord(check)) return `each criterion an object: ${CHECKS_FORM}`;
-	const kind = check.by === "script" ? "check" : "judged";
+	const kind = check[CHECK] ? "check" : "judged";
 	const name = typeof check.name === "string" ? check.name : "";
 	if (!/^[\w-]+( [\w-]+)*$/.test(name))
 		return `${kind} ${JSON.stringify(check.name ?? null)}: name: words, letters, digits or -`;
 	const said = check.asks ?? check.passes_when;
 	if (typeof said !== "string" || !said.trim())
 		return `${kind} ${name}: ${kind === "check" ? "passes_when" : "asks"}: the question, one line`;
+	if (check.by !== undefined)
+		return `${kind} ${name}: by is now grader: "grader": "pairwise" or "single"; a check is graded by its script`;
 	if (
-		check.by !== undefined &&
-		check.by !== "judge" &&
-		check.by !== "script" &&
-		check.by !== OWN_JUDGE
+		check.grader !== undefined &&
+		(kind === "check" ||
+			(check.grader !== PAIRWISE && check.grader !== SINGLE))
 	)
-		return `${kind} ${name}: by: "judge" or "${OWN_JUDGE}"`;
+		return kind === "check"
+			? `check ${name}: grader: a check is a programmatic grader, its script names it`
+			: `judged ${name}: grader: "${PAIRWISE}" or "${SINGLE}"`;
+	if (check.threshold !== undefined && !thresholdOf(check.threshold, kind))
+		return `${kind} ${name}: threshold: ${kind === "check" ? '{ "share": 0.9 }, a pass rate 0 to 1' : '{ "min": 4, "share": 0.9 }, a grade and a share 0 to 1'}`;
 	if (
 		kind === "check" &&
 		(check.scale !== undefined || check.brief !== undefined)
@@ -113,11 +118,13 @@ function checkError(check: unknown): string | undefined {
 		check.brief !== undefined &&
 		(typeof check.brief !== "string" || !check.brief.trim())
 	)
-		return `judged ${name}: brief: what its own judge is told, text`;
-	if (check.brief !== undefined && check.by !== OWN_JUDGE)
-		return `judged ${name}: brief is told to a criterion's own judge: add "by": "${OWN_JUDGE}"`;
-	if (check.gate !== undefined && typeof check.gate !== "boolean")
-		return `${kind} ${name}: gate: true or false`;
+		return `judged ${name}: brief: what its dedicated judge is told, text`;
+	if (check.brief !== undefined && check.grader !== SINGLE)
+		return `judged ${name}: brief is told to a single grader: add "grader": "${SINGLE}"`;
+	if ("gate" in check)
+		return `${kind} ${name}: gate is now guardrail: "guardrail": true`;
+	if (check.guardrail !== undefined && typeof check.guardrail !== "boolean")
+		return `${kind} ${name}: guardrail: true or false`;
 	if (check.script !== undefined) {
 		if (kind !== "check")
 			return `judged ${name}: a script is a check's, not a judged criterion's: move it to "checks"`;
@@ -130,7 +137,24 @@ function checkError(check: unknown): string | undefined {
 }
 
 /** A judged criterion graded by a judge of its own, as the rubric file says it. */
-const OWN_JUDGE = "own judge";
+/** The rubric file's graders of a judged criterion; a check's is its script. */
+const PAIRWISE = "pairwise";
+const SINGLE = "single";
+/** Marks a check while one list holds both; never read from the file. */
+const CHECK = "\u0000check";
+
+/** A bar: `{ min, share }` for a grade, `{ share }` for a check's pass rate; else none. */
+function thresholdOf(
+	value: unknown,
+	kind: "check" | "judged",
+): { min?: number; share: number } | undefined {
+	if (!isRecord(value)) return undefined;
+	const { min, share } = value;
+	if (typeof share !== "number" || share < 0 || share > 1) return undefined;
+	if (kind === "check") return min === undefined ? { share } : undefined;
+	if (typeof min !== "number" || min < 1 || min > 10) return undefined;
+	return { min, share };
+}
 
 /** Anchors, grade 1 first: `{ "1": …, "5": … }` or a list of five; else none. */
 function scaleOf(value: unknown): string[] | undefined {
@@ -159,9 +183,17 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 		(check): MandateCheck => ({
 			name: String(check.name),
 			passesWhen: String(check.asks ?? check.passes_when).trim(),
-			by: check.by === "script" ? "script" : "judge",
-			...(check.gate ? { gate: true as const } : {}),
-			...(check.by === OWN_JUDGE ? { own: true as const } : {}),
+			by: check[CHECK] ? "script" : "judge",
+			...(check.guardrail ? { guardrail: true as const } : {}),
+			...(check.grader === SINGLE ? { own: true as const } : {}),
+			...(check.threshold !== undefined
+				? {
+						threshold: thresholdOf(
+							check.threshold,
+							check[CHECK] ? "check" : "judged",
+						) as { min?: number; share: number },
+					}
+				: {}),
 			...(check.scale !== undefined
 				? { scale: scaleOf(check.scale) as string[] }
 				: {}),
@@ -214,10 +246,21 @@ function goodOf(
 			? [
 					...(Array.isArray(judged) ? judged : []),
 					...(Array.isArray(scripts) ? scripts : []).map((each) =>
-						isRecord(each) ? { ...each, by: "script" } : each,
+						isRecord(each) ? { ...each, [CHECK]: true } : each,
 					),
 				]
-			: typedGood;
+			: Array.isArray(typedGood)
+				? // the one-list form marks a check by `by: "script"`, as before the two lists
+					typedGood.map((each) => {
+						if (!isRecord(each) || each.by === undefined) return each;
+						const { by, ...rest } = each;
+						return by === "script"
+							? { ...rest, [CHECK]: true }
+							: by === "judge"
+								? rest
+								: each;
+					})
+				: typedGood;
 	const checks = Array.isArray(good) ? checksOf(good) : undefined;
 	if (checks && "refused" in checks) return checks;
 	const said = checks
@@ -259,6 +302,7 @@ export interface SetupGiven {
 	read?: string[];
 	peers?: Mandate["peers"];
 	selfCheck?: false;
+	confirm?: Mandate["confirm"];
 	/** The reader and sources folder every compare reads, as typed: checked once the project's folders are known. */
 	given?: { replies?: string; sources?: string };
 	/** Each part's why, the file's `why` for those it names none for. */
@@ -300,7 +344,7 @@ export function casesTyped(
 	const testOf = typedTest === undefined ? undefined : nameOf(typedTest);
 	if (typedTest !== undefined && !testOf) return refusal(CASES_FORM);
 	if (testOf === of)
-		return refusal("cases: the test cases differ from the tuning ones");
+		return refusal("cases: the test set differs from the tuning set");
 	return {
 		of,
 		...(testOf ? { testOf } : {}),
@@ -400,6 +444,24 @@ export function setupFileOf(
 		given.peers = peers;
 	}
 	if (parsed.self_check === false) given.selfCheck = false;
+	if (parsed.confirm !== undefined) {
+		const { mode = "ask", samples = 5 } = isRecord(parsed.confirm)
+			? parsed.confirm
+			: {};
+		if (
+			!["ask", "auto", "off"].includes(String(mode)) ||
+			!Number.isInteger(samples) ||
+			(samples as number) < 1 ||
+			(samples as number) > 20
+		)
+			return refusal(
+				'confirm: { "mode": "ask" | "auto" | "off", "samples": 1 to 20 }: kept versions confirmed, asked after each keep, run by you, or not',
+			);
+		given.confirm = {
+			mode: mode as "ask" | "auto" | "off",
+			samples: samples as number,
+		};
+	}
 	for (const key of ["replies", "sources"] as const) {
 		const value = parsed[key];
 		if (value === undefined) continue;
@@ -459,7 +521,7 @@ export function mandateLines(
 					"good:",
 					...rubric.checks.map(
 						(check) =>
-							`  ${check.name}: ${check.passesWhen} (${[check.script ? `script ${check.script}` : check.by === "script" ? "a check" : "the judge", ...(check.gate ? ["gate"] : [])].join(", ")})`,
+							`  ${check.name}: ${check.passesWhen} (${[check.script ? `script ${check.script}` : check.by === "script" ? "a check" : "the judge", ...(check.guardrail ? ["guardrail"] : [])].join(", ")})`,
 					),
 				]
 			: rubric

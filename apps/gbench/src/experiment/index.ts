@@ -14,6 +14,7 @@ import {
 	measuresKeep,
 	shortOfConfirming,
 	spentBy,
+	measuredFrom,
 	startOf,
 } from "./experiment-confirmation";
 import { drawOf, drawsOf, firstDraw } from "./experiment-draws";
@@ -65,11 +66,13 @@ import {
 	ended,
 	flagged,
 	listed,
+	mandateChanged,
 	paused,
 	pricedAs,
 	reopened,
 	said,
 	setAgainst,
+	testUsedAt,
 } from "./experiment-verbs";
 import { filedVerdict, isDropped } from "./experiment-verdicts";
 import {
@@ -316,6 +319,8 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 	if (target.state === "draft") return onDraft(target);
 	const isGiven =
 		text(flags.replies) !== undefined || text(flags.sources) !== undefined;
+	if (isMandate && step === undefined)
+		return mandateChanged(context, target, given(), ok);
 	if (ok !== undefined || step !== undefined)
 		return refused(
 			context,
@@ -488,6 +493,7 @@ export const Experiment = {
 	afterKeep,
 	/** Where every version is measured from; a comparison of a kept one with it, and why it may confirm nothing. */
 	start: startOf,
+	measuredFrom,
 	measuresKeep,
 	shortOfConfirming,
 	/** What is no new answer for two versions. */
@@ -510,6 +516,9 @@ export const Experiment = {
 	criteria: criteriaOf,
 	/** The cases the versions were tried on, of all. */
 	caseCounts: caseCountsOf,
+	/** An ended experiment running again as it was. */
+	reopen: reopened,
+	testUsedAt,
 	/** Every rubric a judge could read, the one in force last; one that waits for the human. */
 	rubrics: rubricsOf,
 	/** Each rubric's checks, by the same numbers. */

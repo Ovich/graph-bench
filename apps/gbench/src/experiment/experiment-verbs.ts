@@ -10,6 +10,7 @@ import {
 import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import type { SetupGiven } from "./experiment-mandate";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -58,7 +59,7 @@ export const MANDATE_EXAMPLE = [
 	"one step at a time: 1 cases, 2 rubric, 3 mandate, 4 start; set the open one, ask the person to look at it on the page, record their answer with --ok",
 	"step 1, the draft created: gbench experiment 'Can the report be shorter, every fact kept?' --cases tag:<tuning> --test tag:<test> --why '<one line>'",
 	"step 2, the rubric file (--rubric <file|-> --why '<one line>'):",
-	'  { "judged": [{ "name": "true", "asks": "Is every fact in the sources?", "gate": true },',
+	'  { "judged": [{ "name": "true", "asks": "Is every fact in the sources?", "guardrail": true },',
 	'               { "name": "clear", "asks": "Does it read clearly at a glance?" }],',
 	'    "checks": [{ "name": "length", "passes_when": "45 to 65 words", "script": "words 45-65" },',
 	'               { "name": "tone", "passes_when": "no first person" }], "judge": "judges/editor.md" }',
@@ -68,11 +69,12 @@ export const MANDATE_EXAMPLE = [
 	"  a check with script is run by the bench, pass or fail; without one, your agent marks it. built-ins: words 45-65 (or 45-, -65, 65 at most),",
 	'    numbers-in-sources [ignore <regex>], the regex matched against each number and the up to 3 words after it ("10 years of career"); else <name> runs <name>.mjs in the scripts folder every draft prints (scripts: <path>): export default ({ reply, sources, case, arg }) =>',
 	"    ({ pass, why }), or null when it has nothing to read; 10 s a reply; a throw or another shape is reported, never a pass",
-	"  gate: true on a criterion or check: the winner must not be clearly worse on it, case by case; else the verdict is inconclusive",
+	"  guardrail: true on a criterion or check: the winner must not be clearly worse on it, case by case; else the verdict is inconclusive",
 	'  scale on a judged criterion: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by these anchors instead of 1 to 10',
-	'  "by": "own judge" on a judged criterion: a judge of its own grades it, each reply alone, told "brief": "<what to flag>"; the picking judge no longer grades it, its files come with the others',
+	'  "grader" on a judged criterion: "pairwise" (default: the LLM that reads both replies and picks) or "single" (an LLM grades it alone, each reply, told "brief": "<what to flag>"; its files come with the others); a check is a programmatic grader, deterministic',
+	'  threshold on a criterion or check: { "min": 4, "share": 0.9 } (a check: { "share": 0.9 }), each side meets bar or below bar; never blocks a keep',
 	'    reply: a string, the answer as the judges would read it without --replies, e.g. "He led 4 teams over 13 years." (a JSON answer pretty-printed)',
-	"  --checks-only: gbench compare <version> [<other>] --checks-only tries the scripts before they gate, free, nothing recorded; in a draft, on the samples its cases already hold",
+	"  --checks-only: gbench compare <version> [<other>] --checks-only tries the scripts before they are guardrails, free, nothing recorded; in a draft, on the samples its cases already hold",
 	'  readers: --replies <name> is <name>.mjs in the readers folder every draft prints, export default ({ reply, case }) => text; with sources "<folder>" (or --sources), kept: every compare reads them, no flag',
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
 	"  cases: 20 or more (fewer is warned, not refused), test ones optional; the baseline, drawn after the yes: 3 samples of each tuning case's current request, the test ones left out",
@@ -566,9 +568,11 @@ export function reopened(
 			`reopened ${experimentAddress(id)}: ${now.question}`,
 			...headLines(context, now),
 			"rubric, mandate, cases, reader, sources and keeps as they were",
-			...(used ? [`test cases already used at ${used}`] : []),
+			...(used ? [`test set already used at ${used}`] : []),
 			...(spent >= now.mandate.budget
-				? ["budget reached: no send goes until the budget is raised"]
+				? [
+						"budget reached: no send goes until the budget is raised: gbench experiment --mandate <file> --ok '<their words>'",
+					]
 				: []),
 		].join("\n"),
 		["gbench show '@exp'"],
@@ -732,6 +736,55 @@ export function setAgainst(
 			context,
 			experiment.id,
 			`${experimentAddress(experiment.id)}: baseline set to ${version.label}: the next versions are compared with it`,
+			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/**
+ * `--mandate <file> --ok '<their words>'` on a running experiment: its budget or involvement changed, as the person said,
+ * recorded in its history. Nothing else of it moves.
+ */
+export function mandateChanged(
+	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
+	given: SetupGiven | { refused: string },
+	words: string | undefined,
+): VerbAnswer {
+	if ("refused" in given)
+		return refused(context, "experiment", given.refused, [
+			"gbench experiment --help",
+		]);
+	if (!words?.trim())
+		return refused(
+			context,
+			"experiment",
+			`${experimentAddress(experiment.id)} is running: a changed mandate needs the person's words`,
+			["gbench experiment --mandate <file> --ok '<their words>'"],
+		);
+	const mandate = {
+		...experiment.mandate,
+		...(given.budget !== undefined ? { budget: given.budget } : {}),
+		...(given.involve !== undefined ? { involve: given.involve } : {}),
+		...(given.confirm !== undefined ? { confirm: given.confirm } : {}),
+	};
+	context.records.experiments.update(experiment.id, { mandate });
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "mandate changed",
+		text: words.trim(),
+		by: "agent",
+		round: roundsOf(context, experiment.id).length,
+	});
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`${experimentAddress(experiment.id)}: mandate changed, as they said: "${words.trim()}"`,
+				`budget ${moneyText(mandate.budget)}, ${mandate.involve.mode}, confirm kept versions: ${mandate.confirm?.mode ?? "ask"}, ${mandate.confirm?.samples ?? 5} samples a case`,
+			].join("\n"),
 			["gbench show '@exp'"],
 		),
 		acted: true,

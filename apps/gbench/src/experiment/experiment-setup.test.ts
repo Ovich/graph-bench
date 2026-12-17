@@ -82,7 +82,7 @@ test("a draft is created with its question and cases by tag; each answer says wh
 	expect(made.exit).toBe(EXIT.done);
 	expect(made.text).toContain(`exp:1 (draft) created: ${QUESTION}`);
 	expect(made.text).toContain(
-		"cases set to 1 to tune on (tag:dev), 1 test (tag:held)",
+		"cases set to tuning set 1 (tag:dev), test set 1 (tag:held)",
 	);
 	expect(made.text).toContain(
 		'step 1 cases is on the page: ask the person "The cases are on the page, step 1.',

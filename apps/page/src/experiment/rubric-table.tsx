@@ -1,0 +1,223 @@
+// A rubric as the standard analytic grid, the same in the start page and under a comparison: each LLM-graded criterion
+// a row, its levels 1 to 5 the columns; the programmatic graders a table of their own, deterministic; the instructions
+// folded. The words a newcomer needs sit on hover.
+import type { Criterion, RubricWhole } from "@graph-bench/contracts";
+import "./start-page.css";
+
+export const RUBRIC_HELP = {
+	pairwise:
+		"An LLM reads both versions' answers to a case, blind, and picks the better one while grading this criterion. A judgement: it can vary between runs.",
+	single:
+		"An LLM grades this criterion alone, each answer on its own. A judgement: it can vary between runs.",
+	programmatic:
+		"A script passes or fails each answer on a fixed rule. Deterministic: the same answer always gets the same result.",
+	guardrail:
+		"Guardrail: a version clearly worse on it, case by case, is never better, whatever it wins.",
+	agent:
+		"The agent marks each answer pass or fail on this rule. A judgement, not deterministic.",
+	threshold:
+		"A bar each side is read against: met or below. It never blocks a keep.",
+} as const;
+const HELP = RUBRIC_HELP;
+
+export const GuardrailChip = () => (
+	<span className="sp-guardrail" title={HELP.guardrail}>
+		guardrail
+	</span>
+);
+
+/** Deterministic or an LLM's judgement: what the person must see at a glance on every criterion and result. */
+export const GraderTag = (props: {
+	grader: "pairwise" | "single" | "programmatic" | "agent";
+	scale?: string;
+}) => (
+	<span
+		className={`sp-kind ${props.grader === "programmatic" ? "det" : "llm"}`}
+		title={HELP[props.grader]}
+	>
+		{props.grader === "programmatic"
+			? "programmatic grader · deterministic"
+			: props.grader === "agent"
+				? "agent grader"
+				: `LLM grader · ${props.grader}${props.scale ? ` · ${props.scale}` : ""}`}
+	</span>
+);
+
+type Check = RubricWhole["checks"][number];
+
+const LEVELS = [1, 2, 3, 4, 5] as const;
+
+const thresholdWords = (threshold: Criterion["threshold"]) =>
+	threshold
+		? `bar: ${threshold.min !== undefined ? `≥ ${threshold.min} on ` : ""}${Math.round(threshold.share * 100)} %`
+		: undefined;
+
+function CriterionRow({ criterion }: { criterion: Criterion }) {
+	const { name, asks, guardrail, own, scale, threshold } = criterion;
+	const bar = thresholdWords(threshold);
+	return (
+		<tr data-component="rubric-criterion">
+			<th scope="row" className="rt-crit">
+				<b>{name}</b>
+				<span className="rt-q">{asks}</span>
+				<span className="rt-meta">
+					<GraderTag
+						grader={own ? "single" : "pairwise"}
+						scale={scale ? "anchored 1–5 scale" : "1–10"}
+					/>
+					{guardrail && <GuardrailChip />}
+					{bar && (
+						<span className="sp-tag" title={HELP.threshold}>
+							{bar}
+						</span>
+					)}
+				</span>
+			</th>
+			{scale ? (
+				LEVELS.map((level) => <td key={level}>{scale[level - 1]}</td>)
+			) : (
+				<td colSpan={LEVELS.length} className="rt-none">
+					1–10, no levels described
+				</td>
+			)}
+		</tr>
+	);
+}
+
+function CheckRow({ check }: { check: Check }) {
+	const { name, passesWhen, guardrail, script, baseline, dryRun, threshold } =
+		check;
+	const bar = thresholdWords(threshold);
+	return (
+		<tr data-component="rubric-check">
+			<th scope="row" className="rt-crit">
+				<b>{name}</b>
+				<span className="rt-meta">
+					<GraderTag grader={script ? "programmatic" : "agent"} />
+					{guardrail && <GuardrailChip />}
+					{bar && (
+						<span className="sp-tag" title={HELP.threshold}>
+							{bar}
+						</span>
+					)}
+				</span>
+			</th>
+			<td>{passesWhen}</td>
+			<td>{script && <code>{script}</code>}</td>
+			<td className="rt-fig">
+				{baseline && (
+					<span title="Its pass rate on the baseline, as the self-check ran it">
+						baseline {baseline.count}/{baseline.of}
+					</span>
+				)}
+				{dryRun && (
+					<span title="Its pass rates in the last dry run, on answers the cases already held">
+						{dryRun.a.name} {dryRun.a.count}/{dryRun.a.of} · {dryRun.b.name}{" "}
+						{dryRun.b.count}/{dryRun.b.of}
+						{dryRun.guardrail && (
+							<b
+								className={`sp-guardrail-state ${dryRun.guardrail.replace(" ", "-")}`}
+							>
+								{" "}
+								· guardrail {dryRun.guardrail}
+							</b>
+						)}
+					</span>
+				)}
+			</td>
+		</tr>
+	);
+}
+
+/** The rubric whole: LLM-graded criteria as a levels grid, then the programmatic graders, then what the LLMs are told. */
+export function RubricTable(props: {
+	criteria: Criterion[];
+	checks: RubricWhole["checks"];
+	/** Its text, when it is known here. */
+	judge?: { name: string; text?: string };
+}) {
+	const { criteria, checks, judge } = props;
+	const briefs = criteria.filter((each) => each.brief);
+	const figures = checks.some((each) => each.baseline || each.dryRun);
+	return (
+		<div className="rt" data-component="RubricTable">
+			{criteria.length > 0 && (
+				<div className="rt-scroll">
+					<table className="rt-grid">
+						<thead>
+							<tr>
+								<th scope="col" className="rt-crit">
+									LLM-graded <span className="rt-n">{criteria.length}</span>
+								</th>
+								{LEVELS.map((level) => (
+									<th scope="col" key={level} className="rt-lv">
+										{level}
+									</th>
+								))}
+							</tr>
+						</thead>
+						<tbody>
+							{criteria.map((criterion) => (
+								<CriterionRow key={criterion.name} criterion={criterion} />
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+			{checks.length > 0 && (
+				<div className="rt-scroll">
+					<table className="rt-checks">
+						<thead>
+							<tr>
+								<th scope="col" className="rt-crit">
+									Checks <span className="rt-n">{checks.length}</span>
+								</th>
+								<th scope="col">passes when</th>
+								<th scope="col">script</th>
+								<th scope="col">{figures ? "pass rates" : ""}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{checks.map((check) => (
+								<CheckRow key={check.name} check={check} />
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+			{briefs.map((each) => (
+				<details key={each.name} className="sp-brief">
+					<summary>{each.name}: what its single grader is told</summary>
+					<pre>{each.brief}</pre>
+				</details>
+			))}
+			{judge?.text && (
+				<details className="sp-brief" data-component="judge-brief">
+					<summary>What the pairwise grader is told</summary>
+					<pre>{judge.text}</pre>
+				</details>
+			)}
+		</div>
+	);
+}
+
+/** What a rubric holds, counted: `3 deterministic · 5 LLM-graded · 2 guardrails`. */
+export function rubricCount(rubric: {
+	criteria: Criterion[];
+	checks?: { guardrail?: true; script?: string }[];
+}): string {
+	const checks = rubric.checks ?? [];
+	const deterministic = checks.filter((each) => each.script).length;
+	const judged = rubric.criteria.length + checks.length - deterministic;
+	const guardrails = [...rubric.criteria, ...checks].filter(
+		(each) => each.guardrail,
+	).length;
+	return [
+		deterministic && `${deterministic} deterministic`,
+		judged && `${judged} LLM-graded`,
+		guardrails &&
+			`${guardrails} ${guardrails === 1 ? "guardrail" : "guardrails"}`,
+	]
+		.filter(Boolean)
+		.join(" · ");
+}

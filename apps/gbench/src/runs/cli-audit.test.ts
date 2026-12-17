@@ -200,15 +200,11 @@ test("labs with no tag in common: a keep's check sends every case of both, and t
 	const kept = await bench.decide(["v1", "keep", "clear +2"], {
 		agreed: "yes",
 	});
-	expect(kept.next.slice(0, 3)).toEqual([
-		"gbench resend --version v1 --n 3",
-		"gbench resend --version original --n 3",
-		"gbench compare v1 original --fresh",
-	]);
+	expect(kept.next[0]).toBe("gbench confirm v1 --samples 5");
 	const before = bench.total();
-	for (const line of kept.next.slice(0, 2))
+	for (const version of ["v1", "original"])
 		expect(
-			(await bench.resend({ version: line.split(" ")[3] as string, n: "3" }))
+			(await bench.resend({ version, n: "3" }))
 				.exit,
 		).toBe(EXIT.done);
 	expect(bench.total() - before).toBe(2 * cases.length * 3);

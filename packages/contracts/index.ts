@@ -15,6 +15,7 @@ export type VerbName =
 	| "resend"
 	| "experiment"
 	| "compare"
+	| "confirm"
 	| "decide"
 	| "human"
 	| "verdict"
@@ -1244,15 +1245,17 @@ export interface MandateCheck {
 	passesWhen: string;
 	by: "judge" | "script";
 	/** Must not get worse: a comparison's winner clearly worse on it is never better. */
-	gate?: true;
+	guardrail?: true;
 	/** A script gbench runs on every pair it draws, `<name>` of the project's checks folder or a built-in, with its argument. */
 	script?: string;
 	/** A judged criterion's anchors, grade 1 first: graded 1 to 5 by them. */
 	scale?: string[];
-	/** Graded by a judge of its own, each reply alone (`"by": "own judge"`). */
+	/** Graded by a judge of its own, each reply alone (`"by": "dedicated judge"`). */
 	own?: true;
-	/** What its own judge is told beside the question. */
+	/** What its dedicated judge is told beside the question. */
 	brief?: string;
+	/** A bar read beside the verdict, never blocking a keep. */
+	threshold?: { min?: number; share: number };
 }
 
 /** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */
@@ -1276,6 +1279,8 @@ export interface Mandate {
 	/** Dollars, across the question's experiments (experiments#D3, #D14); 0 while a draft has none. */
 	budget: number;
 	involve: InvolveMode;
+	/** Kept versions confirmed: asked after each keep (default), run by the agent, or not; samples a case each side. */
+	confirm?: { mode: "ask" | "auto" | "off"; samples: number };
 	peers: MandatePeer[];
 	/** What versions are compared with: in a draft, the cases' own name (`of`), never set apart; running, a kept version. */
 	baseline?: string;
@@ -1297,7 +1302,7 @@ export interface Mandate {
 	 */
 	given?: { replies?: string; sources?: string };
 	/**
-	 * The last `--checks-only` run on this experiment's rubric: each script's pass counts, the two versions named, a gate's
+	 * The last `--checks-only` run on this experiment's rubric: each script's pass counts, the two versions named, a guardrail's
 	 * state. Only these figures, never a comparison: the start page shows them on the rubric's cards.
 	 */
 	dryRun?: DryRun;
@@ -1307,7 +1312,7 @@ export interface Mandate {
 	oks?: StepOk[];
 }
 
-/** The last dry run's figures: `a` and `b` as the versions were named, a gate's state beside its counts. */
+/** The last dry run's figures: `a` and `b` as the versions were named, a guardrail's state beside its counts. */
 export interface DryRun {
 	at: string;
 	/** The rubric's number it ran under: a card shows the figures only while that rubric is the one shown. */
@@ -1318,10 +1323,10 @@ export interface DryRun {
 		name: string;
 		/** The check as it ran, script with its argument and whether it gated: a changed check shows no figures. */
 		script: string;
-		isGate?: true;
+		isGuardrail?: true;
 		a: { count: number; of: number };
 		b: { count: number; of: number };
-		gate?: "holds" | "broken" | "not checked";
+		guardrail?: "held" | "breached" | "not checked";
 	}[];
 }
 
@@ -1367,7 +1372,9 @@ export type ExperimentEventKind =
 	| "rubric"
 	| "ended"
 	/** `exp:<n> --reopen`: an ended one running again. */
-	| "reopened";
+	| "reopened"
+	/** A running experiment's budget or involvement raised or changed, with the person's words. */
+	| "mandate changed";
 
 /** Who wrote an event or a verdict: the agent, the page (Pause, Continue) or a peer by its name. */
 export type ExperimentActor = "agent" | "page" | { peer: string };

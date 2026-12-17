@@ -53,7 +53,7 @@ function stateOf(
 	return { state: "failed", why: said.join(", ") };
 }
 
-/** The state of every judge file of a comparison: picking judges first, then each criterion's own judges. */
+/** The state of every judge file of a comparison: picking judges first, then each criterion's dedicated judges. */
 export function judgeFilesStatus(
 	record: ComparisonRecord,
 	pairs: readonly PairRecord[],

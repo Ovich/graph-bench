@@ -1,6 +1,6 @@
 // One judged pair as it is read: a quiet row (its outcome as a dot, its two grades, the criteria that differ), and opened,
 // the judge's reason in the versions' names, the two answers side by side (the picked one's edge lit, the words that differ
-// tinted, an own judge's flags underlined where they are), the grades that differ, and the case's sources one press away.
+// tinted, an dedicated judge's flags underlined where they are), the grades that differ, and the case's sources one press away.
 import type {
 	CaseFacts,
 	ComparedPair,
@@ -281,15 +281,12 @@ function Answers(props: {
 							{reply.checks?.map((check) => (
 								<span
 									key={check.name}
-									className={`cp-chip ${check.pass === null ? "" : check.pass ? "is-pass" : "is-fail"}`}
-									title={
-										check.why ??
-										(check.pass === null ? "could not run" : undefined)
-									}
+									className={`cp-chip det ${check.pass === null ? "" : check.pass ? "is-pass" : "is-fail"}`}
+									title={`deterministic · programmatic grader${check.why ? `: ${check.why}` : check.pass === null ? ": could not run" : ""}`}
 								>
 									{check.pass === null ? "–" : check.pass ? "✓" : "✗"}{" "}
 									{check.name}
-									{check.gate && <span className="cp-sr"> (gate)</span>}
+									{check.guardrail && <span className="cp-sr"> (guardrail)</span>}
 								</span>
 							))}
 							{flags.length > 0 && (

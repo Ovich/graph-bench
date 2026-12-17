@@ -73,7 +73,8 @@ export function checkedPairs<Pair extends Drawn>(
 			script: check.script,
 			hash: scriptHash(recordsFolder, check.script),
 			reads,
-			...(check.gate ? { gate: true as const } : {}),
+			...(check.guardrail ? { guardrail: true as const } : {}),
+			...(check.threshold ? { threshold: { share: check.threshold.share } } : {}),
 		})),
 		failed,
 	};

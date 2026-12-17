@@ -428,6 +428,17 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "compare",
 	},
 	{
+		verb: "confirm",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench confirm v12 [--samples 5]   confirm a keep: new samples of it and of what it was kept over, on every case (tuning set and test set), then one blind comparison under the rubric and guardrails in force; it records, decides nothing",
+			"  missing samples: it gives the resend lines and their price, then run it again; an ended experiment that kept it reopens",
+			"  --samples <1-20>   a case, each side; else the mandate's (confirm.samples), else 5",
+		].join("\n"),
+		flags: { samples: "text" },
+		answeredBy: "confirm",
+	},
+	{
 		verb: "decide",
 		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [

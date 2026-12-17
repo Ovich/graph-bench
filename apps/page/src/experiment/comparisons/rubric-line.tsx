@@ -5,7 +5,7 @@ import type { ExperimentComparisons, Rubric } from "@graph-bench/contracts";
 import { createContext, useContext } from "react";
 import { Waits } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
-import { RubricCards, rubricCount } from "../rubric-cards";
+import { RubricTable, rubricCount } from "../rubric-table";
 import type { ComparisonRow } from "./comparisons-reading";
 
 /** Its `n`, or the one that waits for the human. */
@@ -181,7 +181,7 @@ function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 			{!!rubric.changes?.regraded?.length && (
 				<p className="cp-regraded">{rubric.changes.regraded.join(" · ")}</p>
 			)}
-			<RubricCards
+			<RubricTable
 				criteria={rubric.criteria}
 				checks={rubric.checks ?? []}
 				{...(rubric.judge

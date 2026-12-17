@@ -210,10 +210,11 @@ export const criteriaOf = (
 ): Criterion[] =>
 	(rubric?.checks ?? [])
 		.filter((check) => check.by === "judge")
-		.map(({ name, passesWhen, gate, scale, own, brief }) => ({
+		.map(({ name, passesWhen, guardrail, scale, own, brief, threshold }) => ({
 			name,
 			asks: passesWhen,
-			...(gate ? { gate } : {}),
+			...(guardrail ? { guardrail } : {}),
+			...(threshold ? { threshold } : {}),
 			...(scale ? { scale } : {}),
 			...(own ? { own } : {}),
 			...(brief ? { brief } : {}),

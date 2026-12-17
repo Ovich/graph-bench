@@ -886,6 +886,7 @@ function open(folder: string, options: RecordsOptions) {
 	rubricsOutOfMandates(database);
 	baselinesIntoCases(database);
 	heldCasesAsTest(database);
+	gatesAsGuardrails(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1206,6 +1207,42 @@ function heldCasesAsTest(database: Database) {
 				JSON.stringify(next),
 				row.id,
 			]);
+		}
+	})();
+}
+
+/** A rubric's "gate" is a "guardrail": stored keys renamed once, in place, a dry run's "holds"/"broken" as "held"/"breached". */
+function gatesAsGuardrails(database: Database) {
+	const STATES: Record<string, string> = { holds: "held", broken: "breached" };
+	const renamed = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(renamed);
+		if (value === null || typeof value !== "object") return value;
+		return Object.fromEntries(
+			Object.entries(value).map(([key, inner]) =>
+				key === "gate"
+					? ["guardrail", typeof inner === "string" ? (STATES[inner] ?? inner) : inner]
+					: key === "isGate"
+						? ["isGuardrail", inner]
+						: [key, renamed(inner)],
+			),
+		);
+	};
+	const tables = [
+		["experiments", "mandate"],
+		["comparisons", "setup"],
+	] as const;
+	database.transaction(() => {
+		for (const [table, column] of tables) {
+			const rows = database
+				.query<{ id: number; text: string }, []>(
+					`SELECT id, ${column} AS text FROM ${table} WHERE ${column} LIKE '%"gate"%' OR ${column} LIKE '%"isGate"%'`,
+				)
+				.all();
+			for (const row of rows)
+				database.run(`UPDATE ${table} SET ${column} = ? WHERE id = ?`, [
+					JSON.stringify(renamed(JSON.parse(row.text))),
+					row.id,
+				]);
 		}
 	})();
 }

@@ -27,7 +27,7 @@ export interface ComparisonSetup
 		| "lastPickAt"
 	> {
 	criteria: Criterion[];
-	/** Each criterion's own judge files, in order: a criterion graded by a judge of its own, each reply alone. */
+	/** Each criterion's dedicated judge files, in order: a criterion graded by a judge of its own, each reply alone. */
 	own?: OwnFiles[];
 	/** The rubric's scripts the bench ran on every pair as it drew them: which, its file's hash, and what reply it read. */
 	scripts?: RanScript[];
@@ -124,20 +124,20 @@ export interface PairRecord {
 	/** Its judge wrote another pick for it too. */
 	twice?: true;
 	grades?: Record<Side, Record<string, number>>;
-	/** What each criterion's own judge said of each side, by criterion. */
+	/** What each criterion's dedicated judge said of each side, by criterion. */
 	own?: Record<Side, Record<string, OwnGrade>>;
 	/** What the bench's scripts found on each side, by check; null where one could not run (nothing it reads). */
 	checks?: Record<Side, Record<string, CheckMark | null>>;
 	why?: string;
 }
 
-/** A criterion's own judges: their files, each a share of the comparison's replies. */
+/** A criterion's dedicated judges: their files, each a share of the comparison's replies. */
 export interface OwnFiles {
 	criterion: string;
 	files: string[];
 }
 
-/** What a criterion's own judge said of one reply: its grade, and what it flagged. */
+/** What a criterion's dedicated judge said of one reply: its grade, and what it flagged. */
 export interface OwnGrade {
 	grade: number;
 	flags?: { text: string; why: string }[];
@@ -158,7 +158,8 @@ export interface RanScript {
 	hash: string;
 	/** The reply as the judges read it (`--replies`), or as the model wrote it. */
 	reads: "replies" | "raw";
-	gate?: true;
+	guardrail?: true;
+	threshold?: { share: number };
 }
 
 interface Row {

@@ -186,12 +186,7 @@ test("after a keep: its answers again with the price, then how far from the orig
 	expect(yes.text).toMatch(
 		/is kept\. Part of .* To check: fresh samples from both, about \$0\.\d+, judged again/,
 	);
-	expect(yes.next).toEqual([
-		"gbench resend --tag t --version v1 --n 3",
-		"gbench resend --tag t --version original --n 3",
-		"gbench compare v1 original --fresh",
-		"gbench show '@exp'",
-	]);
+	expect(yes.next).toEqual(["gbench confirm v1 --samples 5", "gbench show '@exp'"]);
 	// a new version against answers that chose the reference: said
 	await send("shorter and kinder", "2");
 	const lucky = await compared(bench, ["v:c0x-3"], { pairs: "2" });

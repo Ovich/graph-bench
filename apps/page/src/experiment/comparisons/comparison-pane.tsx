@@ -382,18 +382,18 @@ function Pairs(props: PairsProps) {
 	);
 }
 
-/** A pair's sides that an own judge flagged. */
+/** A pair's sides that an dedicated judge flagged. */
 const isFlagged = (pair: ComparedPair) =>
 	Boolean(pair.a.flags?.length || pair.b.flags?.length);
 
-/** A pair where a gate's two sides differ: its grade, or its script's answer. */
-const onGate = (pair: ComparedPair, gates: ReadonlySet<string>) =>
-	[...gates].some(
-		(gate) =>
-			(pair.a.grades?.[gate] !== undefined &&
-				pair.a.grades[gate] !== pair.b.grades?.[gate]) ||
-			pair.a.checks?.find((each) => each.name === gate)?.pass !==
-				pair.b.checks?.find((each) => each.name === gate)?.pass,
+/** A pair where a guardrail's two sides differ: its grade, or its script's answer. */
+const onGuardrail = (pair: ComparedPair, guardrails: ReadonlySet<string>) =>
+	[...guardrails].some(
+		(guardrail) =>
+			(pair.a.grades?.[guardrail] !== undefined &&
+				pair.a.grades[guardrail] !== pair.b.grades?.[guardrail]) ||
+			pair.a.checks?.find((each) => each.name === guardrail)?.pass !==
+				pair.b.checks?.find((each) => each.name === guardrail)?.pass,
 	);
 
 type Flagged = "all" | "flagged" | "unflagged";
@@ -403,7 +403,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	const [chosen, setChosen] = useState<PairGroup>();
 	const [criterion, setCriterion] = useState("");
 	const [flagged, setFlagged] = useState<Flagged>("all");
-	const [gateOnly, setGateOnly] = useState(false);
+	const [guardrailOnly, setGuardrailOnly] = useState(false);
 	const [opened, setOpened] = useState<number | null>();
 	// entered fresh, every case starts folded: only a pair linked to is open, and its case with it
 	const linked = pairs.find(
@@ -417,8 +417,8 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	/** Gone to by the pane's arrows: its head comes under the title. */
 	const [gone, setGone] = useState<number>();
 	const of = (group: PairGroup) => pairs.filter((pair) => isIn(pair, group));
-	const gates = new Set(
-		(props.comparison.numbers?.gates ?? []).map((gate) => gate.name),
+	const guardrails = new Set(
+		(props.comparison.numbers?.guardrails ?? []).map((guardrail) => guardrail.name),
 	);
 	const criteria = [
 		...new Set(pairs.flatMap((pair) => Object.keys(pair.a.grades ?? {}))),
@@ -429,7 +429,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 			(pair.a.grades?.[criterion] !== undefined &&
 				pair.a.grades[criterion] !== pair.b.grades?.[criterion])) &&
 		(flagged === "all" || isFlagged(pair) === (flagged === "flagged")) &&
-		(!gateOnly || onGate(pair, gates));
+		(!guardrailOnly || onGuardrail(pair, guardrails));
 	const read = pairs.find(
 		({ n, a, b }) =>
 			n === props.pair ||
@@ -499,7 +499,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 					))}
 				</div>
 			</div>
-			{(criteria.length > 0 || pairs.some(isFlagged) || gates.size > 0) && (
+			{(criteria.length > 0 || pairs.some(isFlagged) || guardrails.size > 0) && (
 				<div className="cp-filters">
 					{criteria.length > 0 && (
 						<label>
@@ -527,19 +527,19 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 									aria-pressed={flagged === each}
 									onClick={() => setFlagged(each)}
 								>
-									{each === "all" ? "flagged or not" : each}
+									{{ all: "all", flagged: "with flags", unflagged: "no flags" }[each]}
 								</button>
 							))}
 						</div>
 					)}
-					{gates.size > 0 && (
+					{guardrails.size > 0 && (
 						<button
 							type="button"
-							className="cp-gate-filter"
-							aria-pressed={gateOnly}
-							onClick={() => setGateOnly(!gateOnly)}
+							className="cp-guardrail-filter"
+							aria-pressed={guardrailOnly}
+							onClick={() => setGuardrailOnly(!guardrailOnly)}
 						>
-							where a gate differs
+							where a guardrail differs
 						</button>
 					)}
 				</div>

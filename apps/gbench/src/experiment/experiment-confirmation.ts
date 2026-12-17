@@ -9,6 +9,7 @@ import {
 	type VersionKey,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { moneyText } from "../lib/money-text";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { ANSWERS_LEAST, drawsOf } from "./experiment-draws";
 import { keepsOn } from "./experiment-reference";
@@ -330,6 +331,31 @@ export function afterKeep(
 	const confirmation = confirmationOf(context, experiment, kept.key);
 	if (!confirmation) return { text: [], next: [] };
 	const { state, against } = confirmation;
+	const { mode = "ask", samples = 5 } = experiment.mandate.confirm ?? {};
+	// a keep waiting for new samples: confirm is the one way, asked first unless the mandate says the agent runs it
+	if (
+		state === "waiting" &&
+		confirmation.open === undefined &&
+		confirmation.older === undefined
+	) {
+		const line = gbenchLine("confirm", kept.address, "--samples", `${samples}`);
+		const cost = confirmation.dollars
+			? `, about ${moneyText(confirmation.dollars)}`
+			: "";
+		return {
+			text: [
+				keepWords(kept.label, confirmation),
+				...(mode === "ask"
+					? [
+							`ask the person "Confirm ${kept.label} on ${samples} new samples per case${cost}?", then run it on their yes`,
+						]
+					: mode === "auto"
+						? [`confirm it now, within the budget${cost}`]
+						: []),
+			],
+			next: mode === "off" ? [] : [line],
+		};
+	}
 	return {
 		text: [keepWords(kept.label, confirmation)],
 		next:

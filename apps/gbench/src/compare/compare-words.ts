@@ -44,7 +44,7 @@ const OPEN_FOR = {
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many samples failed on one side",
 	"samples left out": "too many samples of one side were left out",
-	"worse on a gate": "the winner is worse on a gate",
+	"worse on a guardrail": "the winner is worse on a guardrail",
 } as const;
 
 function foundWords(said: Comparison): string {

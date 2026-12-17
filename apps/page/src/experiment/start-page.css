@@ -190,21 +190,18 @@
 }
 .sp-why {
 	max-width: 62ch;
-	margin: 0;
-	padding: 2px 0 2px 14px;
-	border-left: 2px solid var(--line2);
 	color: var(--mute);
+	font-size: var(--t2);
+}
+.sp-why summary {
+	cursor: pointer;
 }
 .sp-why p {
-	margin: 0;
+	margin: 4px 0 0;
+	padding-left: 12px;
+	border-left: 2px solid var(--line2);
+	color: var(--ink);
 	font-style: italic;
-}
-.sp-why cite {
-	display: block;
-	margin-top: 2px;
-	color: var(--faint);
-	font-size: var(--t1);
-	font-style: normal;
 }
 .sp-caution {
 	max-width: 62ch;
@@ -359,10 +356,6 @@
 	border-radius: var(--rc);
 	background: var(--card);
 }
-.sp-card.gated {
-	padding-left: 10px;
-	border-left: 3px solid var(--acc);
-}
 .sp-card-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -378,7 +371,7 @@
 	line-height: 1.45;
 }
 .sp-tag,
-.sp-gate {
+.sp-guardrail {
 	padding: 1px 7px;
 	border-radius: 999px;
 	background: var(--hov);
@@ -386,7 +379,7 @@
 	font-size: var(--t1);
 	white-space: nowrap;
 }
-.sp-gate {
+.sp-guardrail {
 	display: inline-flex;
 	gap: 4px;
 	align-items: center;
@@ -416,10 +409,10 @@
 	color: var(--mute);
 	font-size: var(--t1);
 }
-.sp-gate-state.holds {
+.sp-guardrail-state.held {
 	color: var(--ok);
 }
-.sp-gate-state.broken {
+.sp-guardrail-state.breached {
 	color: var(--err);
 }
 .sp-brief {
@@ -490,4 +483,104 @@
 	.sp-figures {
 		gap: 24px;
 	}
+}
+
+/* The rubric as an analytic grid: criteria rows, levels 1 to 5 the columns; checks a table of their own. */
+.rt {
+	display: grid;
+	gap: 16px;
+}
+.rt-scroll {
+	overflow-x: auto;
+}
+.rt table {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--t2);
+}
+.rt-grid {
+	min-width: 880px;
+	table-layout: fixed;
+}
+.rt th,
+.rt td {
+	padding: 8px;
+	border-bottom: 1px solid var(--line);
+	line-height: 1.45;
+	text-align: left;
+	vertical-align: top;
+}
+.rt thead th {
+	border-bottom-color: var(--line2);
+	background: var(--card);
+	color: var(--mute);
+	font-weight: 600;
+}
+.rt-lv {
+	width: 15%;
+}
+.rt-crit {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	width: 25%;
+	background: var(--card);
+}
+th.rt-crit b {
+	display: block;
+	font-size: var(--t3);
+}
+.rt-q {
+	display: block;
+	margin: 2px 0 8px;
+	color: var(--mute);
+	font-weight: 400;
+}
+.rt-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	font-weight: 400;
+}
+.rt-none {
+	color: var(--faint);
+	font-style: italic;
+}
+.rt-n {
+	margin-left: 4px;
+	color: var(--faint);
+	font-weight: 400;
+}
+.rt code {
+	color: var(--mute);
+	font: var(--t1) var(--mono);
+}
+.rt-fig {
+	color: var(--mute);
+	font-size: var(--t1);
+}
+.rt-fig span {
+	display: block;
+}
+.rt tbody tr:hover > td,
+.rt tbody tr:hover > th {
+	background: var(--hov);
+}
+/* Deterministic or an LLM's judgement, told apart at a glance: solid for a programmatic grader, outlined for an LLM. */
+.sp-kind {
+	padding: 0 7px;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	font-size: var(--t1);
+	line-height: 18px;
+	white-space: nowrap;
+}
+.sp-kind.det {
+	background: var(--ok-bg, var(--hov));
+	color: var(--ok);
+}
+.sp-kind.llm {
+	border-color: var(--line2);
+	color: var(--mute);
 }

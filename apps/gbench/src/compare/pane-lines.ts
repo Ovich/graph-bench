@@ -5,6 +5,7 @@ import {
 	type Comparison,
 	type ComparisonDetail,
 	type ComparisonNumbers,
+	type CriterionStep,
 	type Count,
 	casesOutOf,
 	checkWords,
@@ -12,7 +13,7 @@ import {
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	FINDING_WORDS,
-	gatesWords,
+	guardrailsWords,
 	LEANS_FROM,
 	type MandateCheck,
 	pairsByCase,
@@ -103,7 +104,7 @@ function verdictLines(
 			: []),
 		...(openFor ? [`inconclusive because ${OPEN_FOR[openFor]}`] : []),
 		...[
-			gatesWords(numbers.gates, {
+			guardrailsWords(numbers.guardrails, {
 				a: labelOf(held, comparison.a),
 				b: labelOf(held, comparison.b),
 			}),
@@ -120,6 +121,10 @@ function verdictLines(
 						.join("; ")}`,
 				]
 			: []),
+		...barLines(numbers, {
+			a: labelOf(held, comparison.a),
+			b: labelOf(held, comparison.b),
+		}),
 		...(leftOut
 			? [
 					`left out: ${leftOut.a} of ${labelOf(held, comparison.a)}, ${leftOut.b} of ${labelOf(held, comparison.b)}: ${leftOut.why.join("; ")}`,
@@ -144,7 +149,7 @@ const OPEN_FOR = {
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many samples failed on one side",
 	"samples left out": "too many samples of one side were left out",
-	"worse on a gate": "the winner is worse on a gate",
+	"worse on a guardrail": "the winner is worse on a guardrail",
 } as const;
 
 /** What was decided on it, by whom and why; the peers' opinions of its version. */
@@ -169,13 +174,13 @@ function decidedLines(
 	];
 }
 
-/** How a criterion was graded, after its name: ` (own judge, 1-5, gate)`; nothing for the picking judge's 1 to 10. */
+/** How a criterion was graded, after its name: ` (dedicated judge, 1-5, guardrail)`; nothing for the picking judge's 1 to 10. */
 const criterionMark = ({
 	own,
 	top,
-	gate,
-}: Pick<ComparisonNumbers["criteria"][number], "own" | "top" | "gate">) => {
-	const marks = [own && "own judge", top && `1-${top}`, gate && "gate"].filter(
+	guardrail,
+}: Pick<ComparisonNumbers["criteria"][number], "own" | "top" | "guardrail">) => {
+	const marks = [own && "single grader", top && `1-${top}`, guardrail && "guardrail"].filter(
 		Boolean,
 	);
 	return marks.length ? ` (${marks.join(", ")})` : "";
@@ -220,10 +225,10 @@ function rubricTable(
 		]),
 		// the bench's scripts on these very pairs
 		...(numbers.checks ?? []).map((step) => [
-			`  ${step.name} (script${step.gate ? ", gate" : ""})`,
+			`  ${step.name} (script${step.guardrail ? ", guardrail" : ""})`,
 			`${step.a.count} of ${step.a.of}`,
 			`${step.b.count} of ${step.b.of}`,
-			step.gate && step.worse ? `worse for ${step.worse === "a" ? a : b}` : "",
+			step.guardrail && step.worse ? `worse for ${step.worse === "a" ? a : b}` : "",
 			scripts.find((each) => each.name === step.name)?.script ?? "",
 		]),
 		// the checks are rows of the same table: a program's pass or fail beside the judges' grades
@@ -248,6 +253,28 @@ function rubricTable(
 			.join("  ")
 			.trimEnd(),
 	);
+}
+
+/** Each bar of the rubric, each side met or below: read beside the verdict, never deciding it. */
+export function barLines(
+	numbers: Pick<ComparisonNumbers, "criteria" | "checks">,
+	label: Record<"a" | "b", string>,
+): string[] {
+	const steps = [...numbers.criteria, ...(numbers.checks ?? [])].filter(
+		(step) => step.bar,
+	);
+	if (!steps.length) return [];
+	const side = (bar: NonNullable<CriterionStep["bar"]>, which: "a" | "b") =>
+		`${label[which]} ${bar.met[which] ? "meets bar" : "below bar"} (${bar[which].count}/${bar[which].of})`;
+	return [
+		`bars: ${steps
+			.map((step) => {
+				const bar = step.bar as NonNullable<CriterionStep["bar"]>;
+				const at = `${bar.threshold.min !== undefined ? `≥ ${bar.threshold.min} on ` : ""}${Math.round(bar.threshold.share * 100)} %`;
+				return `${step.name} ${at}: ${side(bar, "a")} · ${side(bar, "b")}`;
+			})
+			.join("; ")}`,
+	];
 }
 
 /** How far to trust it: the win rate, then what could make it doubtful. */
@@ -290,7 +317,7 @@ function howSureLines(
 	];
 }
 
-/** How many passages own judges flagged on each side: `  flagged 3 vs 0`; nothing when none. */
+/** How many passages dedicated judges flagged on each side: `  flagged 3 vs 0`; nothing when none. */
 const flagsCount = ({ a, b }: ComparedPair): string =>
 	a.flags?.length || b.flags?.length
 		? `  flagged ${a.flags?.length ?? 0} vs ${b.flags?.length ?? 0}`

@@ -1,4 +1,4 @@
-// Grading v2, phase 1: the bench's own scripts, and gates that hold a comparison's winner, paired by case.
+// Grading v2, phase 1: the bench's own scripts, and guardrails that hold a comparison's winner, paired by case.
 import { expect, test } from "bun:test";
 import type { Side } from "@graph-bench/contracts";
 import { rubricOf } from "../experiment/experiment-mandate";
@@ -51,10 +51,10 @@ test("numbers-in-sources ignore: the regex reads each number with the up to 3 wo
 	);
 });
 
-test("the rubric takes gate and script, and refuses a script it cannot run", () => {
+test("the rubric takes guardrail and script, and refuses a script it cannot run", () => {
 	const read = (rubric: unknown) => rubricOf(JSON.stringify(rubric), () => "");
 	const good = read({
-		judged: [{ name: "true", asks: "is every fact right?", gate: true }],
+		judged: [{ name: "true", asks: "is every fact right?", guardrail: true }],
 		checks: [
 			{ name: "short", passes_when: "45 to 65 words", script: "words 45-65" },
 		],
@@ -66,7 +66,7 @@ test("the rubric takes gate and script, and refuses a script it cannot run", () 
 			name: "true",
 			passesWhen: "is every fact right?",
 			by: "judge",
-			gate: true,
+			guardrail: true,
 		},
 		{
 			name: "short",
@@ -108,48 +108,48 @@ const pair = (
 	},
 	answers: `pair ${made++}`,
 });
-const numbers = (pairs: JudgedPair[], gate: boolean) =>
+const numbers = (pairs: JudgedPair[], guardrail: boolean) =>
 	numbersOf(pairs, {
 		kind: "full",
 		criteria: ["clear", "true"],
-		scripts: [{ name: "years", ...(gate ? { gate: true as const } : {}) }],
+		scripts: [{ name: "years", ...(guardrail ? { guardrail: true as const } : {}) }],
 		isShort: false,
 	});
 
-test("a winner clearly worse on a script gate is no verdict; the same script, no gate, changes nothing", () => {
+test("a winner clearly worse on a script guardrail is no verdict; the same script, no guardrail, changes nothing", () => {
 	const pairs = Array.from({ length: 8 }, (_, at) =>
 		pair(`c${at}`, "a", { a: false, b: true }),
 	);
 	const gated = numbers(pairs, true);
 	expect(gated?.verdict).toBe("not certain");
-	expect(gated?.openFor).toBe("worse on a gate");
+	expect(gated?.openFor).toBe("worse on a guardrail");
 	expect(gated?.checks?.[0]).toMatchObject({
 		name: "years",
 		a: { count: 0, of: 8 },
 		b: { count: 8, of: 8 },
 		worse: "a",
 	});
-	expect(gated?.gates).toEqual([
+	expect(gated?.guardrails).toEqual([
 		{ name: "years", by: "script", state: "worse", worse: "a" },
 	]);
 	expect(numbers(pairs, false)?.verdict).toBe("better");
 });
 
-test("a gate no worse lets the verdict stand; one nothing could be read for is not checked", () => {
+test("a guardrail no worse lets the verdict stand; one nothing could be read for is not checked", () => {
 	const even = Array.from({ length: 8 }, (_, at) =>
 		pair(`c${at}`, "a", at % 2 ? { a: false, b: true } : { a: true, b: false }),
 	);
 	expect(numbers(even, true)?.verdict).toBe("better");
-	expect(numbers(even, true)?.gates?.[0]?.state).toBe("no worse");
+	expect(numbers(even, true)?.guardrails?.[0]?.state).toBe("no worse");
 	const unread = Array.from({ length: 8 }, (_, at) =>
 		pair(`c${at}`, "a", { a: null, b: null }),
 	);
-	expect(numbers(unread, true)?.gates?.[0]?.state).toBe("not checked");
+	expect(numbers(unread, true)?.guardrails?.[0]?.state).toBe("not checked");
 	expect(numbers(unread, true)?.checks?.[0]?.unchecked).toBe(16);
 	expect(numbers(unread, true)?.verdict).toBe("better");
 });
 
-test("a judged gate holds the winner by its per-case grades", () => {
+test("a judged guardrail holds the winner by its per-case grades", () => {
 	const worseOnTrue = Array.from({ length: 8 }, (_, at) =>
 		pair(
 			`c${at}`,
@@ -164,14 +164,14 @@ test("a judged gate holds the winner by its per-case grades", () => {
 	const found = numbersOf(worseOnTrue, {
 		kind: "full",
 		criteria: ["clear", "true"],
-		gates: ["true"],
+		guardrails: ["true"],
 		isShort: false,
 	});
 	expect(found?.verdict).toBe("not certain");
-	expect(found?.gates).toEqual([
+	expect(found?.guardrails).toEqual([
 		{ name: "true", by: "judge", state: "worse", worse: "a" },
 	]);
-	expect(found?.criteria.find((each) => each.name === "true")?.gate).toBe(true);
+	expect(found?.criteria.find((each) => each.name === "true")?.guardrail).toBe(true);
 });
 
 test("the bench runs a rubric's scripts on both sides of every pair, and records each with its hash and the reply it read", () => {
@@ -183,7 +183,7 @@ test("the bench runs a rubric's scripts on both sides of every pair, and records
 				passesWhen: "short",
 				by: "script",
 				script: "words -3",
-				gate: true,
+				guardrail: true,
 			},
 		],
 		[
@@ -207,7 +207,7 @@ test("the bench runs a rubric's scripts on both sides of every pair, and records
 			script: "words -3",
 			hash: "built-in",
 			reads: "replies",
-			gate: true,
+			guardrail: true,
 		},
 	]);
 });
@@ -272,10 +272,10 @@ test("a rubric's refusal names the field at fault", () => {
 	);
 	expect(
 		refusedOf({
-			judged: [{ name: "true", asks: "right?", gate: "yes" }],
+			judged: [{ name: "true", asks: "right?", guardrail: "yes" }],
 			checks: [{ name: "short", passes_when: "short" }],
 		}),
-	).toStartWith("judged true: gate: true or false;");
+	).toStartWith("judged true: guardrail: true or false;");
 	expect(
 		refusedOf({
 			judged: [{ name: "true", asks: "right?" }],

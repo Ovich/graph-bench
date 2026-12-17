@@ -24,7 +24,7 @@ test("after the yes, the next line draws the experiment's own cases, and --missi
 		rubric: {
 			judged: [
 				{ name: "clear", asks: "is it clear?" },
-				{ name: "true", asks: "is it right?", gate: true },
+				{ name: "true", asks: "is it right?", guardrail: true },
 			],
 		},
 	});

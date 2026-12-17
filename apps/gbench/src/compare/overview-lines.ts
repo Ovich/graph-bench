@@ -384,7 +384,7 @@ export function rubricLines(
 		name: string;
 		passesWhen: string;
 		script?: string;
-		gate?: true;
+		guardrail?: true;
 	}[][] = [],
 ): string[] {
 	const one = (rubric: Rubric | Omit<Rubric, "n">, title: string) => {
@@ -409,11 +409,11 @@ export function rubricLines(
 			`${title} · ${rubric.at.slice(0, 16).replace("T", " ")}${rubric.why ? ` · proposed by the agent: ${rubric.why}` : "n" in rubric && rubric.n === 1 && !rubric.changes ? " · the mandate's" : " · asked by the human"}${rubric.humanWords ? ` · the human: "${rubric.humanWords}"` : ""}`,
 			...(changed.length ? [`  ${changed.join(" · ")}`] : []),
 			...rubric.criteria.map(
-				({ name, asks, gate }) => `  ${name}: ${asks}${gate ? " (gate)" : ""}`,
+				({ name, asks, guardrail }) => `  ${name}: ${asks}${guardrail ? " (guardrail)" : ""}`,
 			),
 			...scripts.map(
-				({ name, passesWhen, script, gate }) =>
-					`  ${name}: ${passesWhen} (${[script ? `script ${script}` : "a check", ...(gate ? ["gate"] : [])].join(", ")})`,
+				({ name, passesWhen, script, guardrail }) =>
+					`  ${name}: ${passesWhen} (${[script ? `script ${script}` : "a check", ...(guardrail ? ["guardrail"] : [])].join(", ")})`,
 			),
 			...(rubric.judge ? [`  judge instructions: ${rubric.judge}`] : []),
 			...(judged.length

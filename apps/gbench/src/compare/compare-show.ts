@@ -127,6 +127,8 @@ function overviewOf(
 		failed,
 		isEnded: experiment.ended !== undefined,
 	});
+	const testUsed = Experiment.testUsedAt(context, experiment);
+	if (testUsed) counts.push(`test set already used at ${testUsed}`);
 	// decisions of before had not to say what they rest on; the original is nobody's to judge
 	const tried = held.versions.filter(({ number }) => number);
 	const alone = tried.filter(

@@ -25,23 +25,31 @@ export const ANCHORED_MOST = 5;
 export interface Criterion {
 	name: string;
 	asks: string;
-	/** A gate of the rubric: the winner must not be clearly worse on it. */
-	gate?: true;
+	/** A guardrail of the rubric: the winner must not be clearly worse on it. */
+	guardrail?: true;
 	/** Its anchors, grade 1 first: graded 1 to 5 by them; absent, 1 to 10 by the bench's scale. */
 	scale?: string[];
 	/** Graded by a judge of its own, each reply alone, never by the judge that picks. */
 	own?: true;
-	/** What its own judge is told beside the question. */
+	/** What its dedicated judge is told beside the question. */
 	brief?: string;
+	/** A bar each side is read against, never blocking a keep: a share of its cases graded `min` or more. */
+	threshold?: Threshold;
+}
+
+/** A bar: `share` of the cases at `min` or more (a grade), or passing (a programmatic grader, no `min`). */
+export interface Threshold {
+	min?: number;
+	share: number;
 }
 
 /** The grades a criterion takes: `1-5` with anchors, else `1-10`. */
 export const gradesTaken = ({ scale }: Pick<Criterion, "scale">): string =>
 	scale ? `1-${scale.length}` : "1-10";
 
-/** Who grades it, in a word: `judge`, `own judge`. */
+/** Who grades it, in a word: `judge`, `dedicated judge`. */
 export const gradedBy = ({ own }: Pick<Criterion, "own">): string =>
-	own ? "own judge" : "judge";
+	own ? "dedicated judge" : "judge";
 
 /** A mean over the cases and where it lies, at 95 % unless said. */
 export interface Interval {
@@ -65,12 +73,22 @@ export interface GradeStep extends Interval {
 /** A criterion's interval is at 99 %, since up to five are read at once. */
 export interface CriterionStep extends GradeStep {
 	name: string;
-	/** A gate of the rubric: the winner must not be clearly worse on it. */
-	gate?: true;
+	/** A guardrail of the rubric: the winner must not be clearly worse on it. */
+	guardrail?: true;
 	/** Graded by a judge of its own, each reply alone. */
 	own?: true;
 	/** Its highest grade where it is not 10: 5, by anchors. */
 	top?: number;
+	/** Each side read against the rubric's bar; never a verdict's. */
+	bar?: Bar;
+}
+
+/** Each side against a bar: the replies at it of those graded, and whether the share was met. */
+export interface Bar {
+	threshold: Threshold;
+	a: Count;
+	b: Count;
+	met: Record<Side, boolean>;
 }
 
 /** A script's pass or fail on both sides of a comparison's pairs, run by the bench as it drew them. */
@@ -79,17 +97,19 @@ export interface CheckStep {
 	/** Samples it passed on each side, of those it could run on. */
 	a: Count;
 	b: Count;
-	gate?: true;
+	guardrail?: true;
 	/** The side clearly worse on it, paired by case: even lies outside the 95 % interval of the per-case pass rates. */
 	worse?: Side;
 	/** Samples it could not run on, for lack of what it reads (sources). */
 	unchecked: number;
-	/** Cases read on both sides, and those where each side passed less often: what a gate's state rests on. */
+	/** Cases read on both sides, and those where each side passed less often: what a guardrail's state rests on. */
 	byCase?: { of: number; aLower: number; bLower: number };
+	/** Each side's pass rate against the rubric's bar. */
+	bar?: Bar;
 }
 
-/** A gate in a word: the side clearly worse on it, or that it could not be told. */
-export interface GateWord {
+/** A guardrail in a word: the side clearly worse on it, or that it could not be told. */
+export interface GuardrailWord {
 	name: string;
 	by: "judge" | "script";
 	state: "no worse" | "worse" | "not checked";
@@ -230,7 +250,7 @@ export interface ComparisonNumbers {
 		| "pairs without a pick"
 		| "failed sends"
 		| "samples left out"
-		| "worse on a gate";
+		| "worse on a guardrail";
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
 	share: Interval;
 	cases: number;
@@ -249,8 +269,8 @@ export interface ComparisonNumbers {
 	criteria: CriterionStep[];
 	/** What the bench's scripts found on the pairs; absent when the rubric runs none. */
 	checks?: CheckStep[];
-	/** Each gate of the rubric, the winner held to it. */
-	gates?: GateWord[];
+	/** Each guardrail of the rubric, the winner held to it. */
+	guardrails?: GuardrailWord[];
 	/** Mean length of the replies, in words. */
 	words: Record<Side, number>;
 	/** Picks whose winner the same judge graded lower. */
@@ -277,7 +297,7 @@ export interface Rubric {
 	n: number;
 	criteria: Criterion[];
 	/** What is checked pass or fail: by the bench's scripts, or by the agent. */
-	checks?: Pick<RubricWhole["checks"][number], "name" | "passesWhen" | "script" | "gate">[];
+	checks?: Pick<RubricWhole["checks"][number], "name" | "passesWhen" | "script" | "guardrail" | "threshold">[];
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
 	/** In words, as the CLI prints them: `coach@3f2a, 1,240 characters, changed, 14 lines`. The text whole is in the mandate. */
@@ -296,7 +316,7 @@ export interface RubricChanges {
 	added: string[];
 	dropped: string[];
 	reworded: string[];
-	/** Who grades it or whether it gates, changed, in words: `gate on clear`, `short now script words -3`. */
+	/** Who grades it or whether it guardrails, changed, in words: `guardrail on clear`, `short now script words -3`. */
 	regraded?: string[];
 }
 
@@ -306,16 +326,17 @@ export interface RubricWhole {
 	checks: {
 		name: string;
 		passesWhen: string;
-		gate?: true;
+		guardrail?: true;
+		threshold?: Threshold;
 		/** The script the bench runs, `words 45-65`; absent, the agent runs it and files its grades. */
 		script?: string;
 		/** On the baseline, as the self-check under this rubric ran it. */
 		baseline?: Count;
-		/** The last `--checks-only`: each version's count, named, and a gate's state. */
+		/** The last `--checks-only`: each version's count, named, and a guardrail's state. */
 		dryRun?: {
 			a: { name: string } & Count;
 			b: { name: string } & Count;
-			gate?: "holds" | "broken" | "not checked";
+			guardrail?: "held" | "breached" | "not checked";
 		};
 	}[];
 	judge?: { name: string; text: string };
@@ -740,7 +761,7 @@ export interface ComparedReply {
 	grades?: Record<string, number>;
 	/** Their mean, rounded by the bench to one decimal (6, 7.3): shown as it is. Absent with them. */
 	grade?: number;
-	/** What a criterion's own judge flagged in it: the words, and why. */
+	/** What a criterion's dedicated judge flagged in it: the words, and why. */
 	flags?: ReplyFlag[];
 	/** The rubric's scripts on it, in the rubric's order: passed, failed, or `null` where it could not run. */
 	checks?: ReplyCheck[];
@@ -751,10 +772,10 @@ export interface ReplyCheck {
 	name: string;
 	pass: boolean | null;
 	why?: string;
-	gate?: true;
+	guardrail?: true;
 }
 
-/** A passage an own judge flagged in a reply. */
+/** A passage an dedicated judge flagged in a reply. */
 export interface ReplyFlag {
 	criterion: string;
 	text: string;
@@ -983,13 +1004,13 @@ export const checkWords = (
 ): string =>
 	`${name} ${names.a} ${a.count}/${a.of} · ${names.b} ${b.count}/${b.of}${unchecked ? `, ${unchecked} not checked` : ""}`;
 
-/** The gates in one line, each named with its state: `gates: true not clearly worse · career-years worse for v7`. */
-export function gatesWords(
-	gates: readonly GateWord[] | undefined,
+/** The guardrails in one line, each named with its state: `guardrails: true not clearly worse · career-years worse for v7`. */
+export function guardrailsWords(
+	guardrails: readonly GuardrailWord[] | undefined,
 	names: Record<Side, string>,
 ): string | undefined {
-	if (!gates?.length) return undefined;
-	return `gates: ${gates
+	if (!guardrails?.length) return undefined;
+	return `guardrails: ${guardrails
 		.map(({ name, state, worse }) =>
 			state === "worse" && worse
 				? `${name} worse for ${names[worse]}`

@@ -60,7 +60,7 @@ const isReused = (context: ExperimentContext, { id }: ComparisonRecord) => {
 		);
 };
 
-/** An own judge's grades by side and criterion, the numbers alone. */
+/** An dedicated judge's grades by side and criterion, the numbers alone. */
 const ownGradesOf = (
 	own: NonNullable<PairRecord["own"]>,
 ): Record<Side, Record<string, number>> => ({
@@ -88,7 +88,7 @@ export const numbersIn = (
 		{
 			kind: setup.kind,
 			criteria: setup.criteria.map(({ name }) => name),
-			gates: setup.criteria.flatMap(({ name, gate }) => (gate ? [name] : [])),
+			guardrails: setup.criteria.flatMap(({ name, guardrail }) => (guardrail ? [name] : [])),
 			own: setup.criteria.flatMap(({ name, own }) => (own ? [name] : [])),
 			tops: Object.fromEntries(
 				setup.criteria.flatMap(({ name, scale }) =>
@@ -96,6 +96,11 @@ export const numbersIn = (
 				),
 			),
 			scripts: setup.scripts ?? [],
+			thresholds: Object.fromEntries(
+				setup.criteria.flatMap(({ name, threshold }) =>
+					threshold ? [[name, threshold]] : [],
+				),
+			),
 			isShort: setup.isShort,
 			isCut: setup.leftOut?.tooMany,
 		},
@@ -336,7 +341,7 @@ export function comparisonDetail(
 				name: ran.name,
 				pass: mark ? mark.pass : null,
 				...(mark?.why ? { why: mark.why } : {}),
-				...(ran.gate ? { gate: true as const } : {}),
+				...(ran.guardrail ? { guardrail: true as const } : {}),
 			};
 		});
 		return {
@@ -352,7 +357,7 @@ export function comparisonDetail(
 						grades: { ...grades, ...ownGradesOf({ a: own ?? {}, b: {} }).a },
 					}
 				: {}),
-			// the mean is the picking judge's alone: an own judge's grade is on its own scale, read apart
+			// the mean is the picking judge's alone: an dedicated judge's grade is on its own scale, read apart
 			...(grades && Object.keys(grades).length
 				? { grade: Math.round(wholeOf(grades) * 10) / 10 }
 				: {}),

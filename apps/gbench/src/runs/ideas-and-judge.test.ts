@@ -517,7 +517,7 @@ test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each,
 		["a", "b", "c", "d", "e", "f"].map(check),
 	])
 		expect((await (await bench("at-end")).open("q", good)).text).toContain(
-			'rubric: { "judged": [{ name, asks, gate?, scale?, by?, brief? }], at most 5',
+			'rubric: { "judged": [{ name, asks, grader?, guardrail?, scale?, brief?, threshold? }], at most 5',
 		);
 	const b = await bench("at-end", { good: RUBRIC });
 	expect((await b.open()).text).toContain(

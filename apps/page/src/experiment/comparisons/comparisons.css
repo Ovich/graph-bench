@@ -594,7 +594,7 @@
 .cp-grades td.down {
 	font-weight: 600;
 }
-/* an own judge's flags: the words quoted, its reason muted, one line each */
+/* an dedicated judge's flags: the words quoted, its reason muted, one line each */
 .cp-flags {
 	display: grid;
 	gap: 6px;
@@ -1694,8 +1694,8 @@
 	color: var(--ok);
 }
 
-/* a gate: the winner must not be clearly worse on it; the same chip as the start page's */
-.gate-chip {
+/* a guardrail: the winner must not be clearly worse on it; the same chip as the start page's */
+.guardrail-chip {
 	margin-left: 6px;
 	padding: 1px 7px;
 	border-radius: 999px;
@@ -1705,10 +1705,10 @@
 	white-space: nowrap;
 	vertical-align: middle;
 }
-.cp-table tr.gate-worse > * {
+.cp-table tr.guardrail-worse > * {
 	background: color-mix(in srgb, var(--err) 8%, transparent);
 }
-.cp-table tr.gate-worse .gate-chip {
+.cp-table tr.guardrail-worse .guardrail-chip {
 	background: color-mix(in srgb, var(--err) 16%, transparent);
 	color: var(--err);
 }
@@ -1770,7 +1770,7 @@
 	gap: 4px;
 }
 .cp-tally button,
-.cp-gate-filter {
+.cp-guardrail-filter {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
@@ -1783,7 +1783,7 @@
 	cursor: pointer;
 }
 .cp-tally button[aria-pressed="true"],
-.cp-gate-filter[aria-pressed="true"] {
+.cp-guardrail-filter[aria-pressed="true"] {
 	border-color: var(--acc);
 	color: var(--ink);
 }
@@ -2112,4 +2112,20 @@ mark.cp-flag {
 	width: auto;
 	min-width: 220px;
 	font: var(--t2) / 18px var(--sans);
+}
+
+/* A side against the rubric's bar: met or below, small beside its figure. */
+.bar-mark {
+	margin-left: 6px;
+	font-size: var(--t1);
+}
+.bar-mark.met {
+	color: var(--ok);
+}
+.bar-mark.below {
+	color: var(--wait);
+}
+/* A programmatic grader's result: deterministic, drawn square where an LLM's grade is round. */
+.cp-chip.det {
+	border-radius: 3px;
 }

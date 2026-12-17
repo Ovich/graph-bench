@@ -11,7 +11,7 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
 import { Pulse, Waits } from "../lib/pulse/pulse";
-import { RubricCards } from "./rubric-cards";
+import { RUBRIC_HELP, RubricTable, rubricCount } from "./rubric-table";
 import "./start-page.css";
 
 /** Where the person's word is needed: their yes, or a rubric to revise after a failed self-check. */
@@ -63,12 +63,9 @@ const HELP = {
 	tuning:
 		"Cases recorded from the app. Each new version of the prompt answers them and is compared with the current prompt's answers.",
 	test: "Never used to tune the prompt. Checked once at the end, to see that the gain holds on cases the agent has not seen.",
-	judges:
-		"Language models that compare a new version's answers with the current ones, blind, on each question.",
-	own: "A judge of its own grades this question alone, each answer on its own.",
-	code: "A small script that passes or fails each answer on a fixed rule.",
-	agent: "The agent marks each answer pass or fail on this rule.",
-	gate: "Must not get worse: a version clearly worse on it is never better, whatever it wins.",
+	llm: RUBRIC_HELP.pairwise,
+	programmatic: RUBRIC_HELP.programmatic,
+	guardrail: RUBRIC_HELP.guardrail,
 	baseline:
 		"The current prompt answers each case 3 times: what every version is compared with.",
 	selfCheck:
@@ -83,13 +80,13 @@ const Term = (props: { help: string; children: React.ReactNode }) => (
 
 const NotSet = () => <p className="sp-notset">Not set yet.</p>;
 
-/** The agent's reason, in its words, set apart from the data. */
+/** The agent's reason, in its words, folded: the page shows data, the reason on demand. */
 const AgentWhy = (props: { why?: string }) =>
 	props.why ? (
-		<blockquote className="sp-why" data-component="agent-why">
+		<details className="sp-why" data-component="agent-why">
+			<summary>the agent's reason</summary>
 			<p>{props.why}</p>
-			<cite>the agent</cite>
-		</blockquote>
+		</details>
 	) : null;
 
 /** Technical details, folded: tags, files, folders. */
@@ -193,11 +190,11 @@ function CasesStep(props: { setup: ExperimentSetup }) {
 				<div className="sp-figures">
 					<div className="sp-figure">
 						<b>{tuning}</b>
-						<Term help={HELP.tuning}>tuning cases</Term>
+						<Term help={HELP.tuning}>tuning set</Term>
 					</div>
 					<div className="sp-figure test">
 						<b>{cases.testCount}</b>
-						<Term help={HELP.test}>test cases</Term>
+						<Term help={HELP.test}>test set</Term>
 					</div>
 				</div>
 			</div>
@@ -208,12 +205,12 @@ function CasesStep(props: { setup: ExperimentSetup }) {
 			)}
 			<AgentWhy why={cases.why} />
 			<CaseList
-				title="Tuning cases"
+				title="Tuning set"
 				help={HELP.tuning}
 				rows={list.filter((row) => !row.isTest)}
 			/>
 			<CaseList
-				title="Test cases"
+				title="Test set"
 				help={HELP.test}
 				rows={list.filter((row) => row.isTest)}
 			/>
@@ -236,7 +233,7 @@ function RubricStep(props: { setup: ExperimentSetup }) {
 	return (
 		<div className="sp-rubric" data-testid="start-rubric">
 			<AgentWhy why={rubric.why} />
-			<RubricCards
+			<RubricTable
 				criteria={rubric.criteria}
 				checks={rubric.checks}
 				{...(rubric.judge ? { judge: rubric.judge } : {})}
@@ -282,8 +279,8 @@ const named = (items: { name: string }[]) =>
 function StartStep(props: { experiment: ExperimentDetail; isOpen: boolean }) {
 	const { setup, question } = props.experiment;
 	const { cases, rubric, budget, involve } = setup;
-	const gates = rubric
-		? [...rubric.criteria, ...rubric.checks].filter((each) => each.gate)
+	const guardrails = rubric
+		? [...rubric.criteria, ...rubric.checks].filter((each) => each.guardrail)
 		: [];
 	return (
 		<>
@@ -293,25 +290,35 @@ function StartStep(props: { experiment: ExperimentDetail; isOpen: boolean }) {
 				<dt>Cases</dt>
 				<dd>
 					{cases ? (
-						`${cases.count - cases.testCount} tuning, ${cases.testCount} test`
+						`tuning set ${cases.count - cases.testCount} · test set ${cases.testCount}`
 					) : (
 						<NotYet />
 					)}
 				</dd>
-				<dt>Graded by AI judges</dt>
-				<dd>{rubric ? named(rubric.criteria) : <NotYet />}</dd>
+				<dt>Rubric</dt>
+				<dd>{rubric ? rubricCount(rubric) : <NotYet />}</dd>
+				{rubric && rubric.criteria.length > 0 && (
+					<>
+						<dt>
+							<Term help={HELP.llm}>LLM-graded</Term>
+						</dt>
+						<dd>{named(rubric.criteria)}</dd>
+					</>
+				)}
 				{rubric && rubric.checks.length > 0 && (
 					<>
-						<dt>Checked by code</dt>
+						<dt>
+							<Term help={HELP.programmatic}>Checks</Term>
+						</dt>
 						<dd>{named(rubric.checks)}</dd>
 					</>
 				)}
-				{gates.length > 0 && (
+				{guardrails.length > 0 && (
 					<>
 						<dt>
-							<Term help={HELP.gate}>Must not get worse</Term>
+							<Term help={HELP.guardrail}>Guardrails</Term>
 						</dt>
-						<dd>{named(gates)}</dd>
+						<dd>{named(guardrails)}</dd>
 					</>
 				)}
 				<dt>Budget</dt>

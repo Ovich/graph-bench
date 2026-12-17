@@ -1,12 +1,13 @@
 // What a finished comparison found, in the order it is asked about: which is better, where it gained and lost, and how sure
 // that is. Every figure has its label beside it, and the label explains it.
 import {
+	type Bar,
 	type Comparison,
 	type ComparisonNumbers,
 	type Count,
 	DECISION_WORDS,
 	type ExperimentComparisons,
-	gatesWords,
+	guardrailsWords,
 	type MandateCheck,
 	sharePercent,
 	signedGrade,
@@ -20,6 +21,7 @@ import { importedWords, nameOf, ORIGINAL } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf } from "./version-name";
+import { GraderTag } from "../rubric-table";
 
 interface Finished {
 	held: ExperimentComparisons;
@@ -102,9 +104,9 @@ export function VerdictHead({
 				</p>
 			)}
 			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
-			{numbers.gates?.length ? (
-				<p data-testid="gates">
-					{gatesWords(numbers.gates, {
+			{numbers.guardrails?.length ? (
+				<p data-testid="guardrails">
+					{guardrailsWords(numbers.guardrails, {
 						a: numberOf(held, comparison.a),
 						b: numberOf(held, comparison.b),
 					})}
@@ -138,7 +140,7 @@ const OPEN_FOR = {
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many samples failed on one side",
 	"samples left out": "too many samples of one side were left out",
-	"worse on a gate": "the winner is worse on a gate",
+	"worse on a guardrail": "the winner is worse on a guardrail",
 } as const;
 
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
@@ -198,10 +200,10 @@ export function ByCriterion(
 						<tr
 							key={step.name}
 							className={
-								numbers.gates?.some(
-									(gate) => gate.name === step.name && gate.state === "worse",
+								numbers.guardrails?.some(
+									(guardrail) => guardrail.name === step.name && guardrail.state === "worse",
 								)
-									? "gate-worse"
+									? "guardrail-worse"
 									: undefined
 							}
 						>
@@ -210,11 +212,18 @@ export function ByCriterion(
 									says={`${asked?.criteria.find(({ name }) => name === step.name)?.asks ?? ""} The difference lies between ${signedGrade(step.low)} and ${signedGrade(step.high)}.`}
 								>
 									{step.name}
-								</Explained>
-								{step.gate && <span className="gate-chip">gate</span>}
+								</Explained>{" "}
+								<GraderTag grader={step.own ? "single" : "pairwise"} />
+								{step.guardrail && <span className="guardrail-chip">guardrail</span>}
 							</th>
-							<td>{step.a.toFixed(1)}</td>
-							<td>{step.b.toFixed(1)}</td>
+							<td>
+								{step.a.toFixed(1)}
+								<BarMark bar={step.bar} side="a" />
+							</td>
+							<td>
+								{step.b.toFixed(1)}
+								<BarMark bar={step.bar} side="b" />
+							</td>
 							<td>
 								{step.clear ? (
 									<Delta step={step} />
@@ -234,17 +243,19 @@ export function ByCriterion(
 						<tr
 							key={`script ${step.name}`}
 							data-testid="script-row"
-							className={step.gate && step.worse ? "gate-worse" : undefined}
+							className={step.guardrail && step.worse ? "guardrail-worse" : undefined}
 						>
 							<th>
-								{step.name} <small>script</small>
-								{step.gate && <span className="gate-chip">gate</span>}
+								{step.name} <GraderTag grader="programmatic" />
+								{step.guardrail && <span className="guardrail-chip">guardrail</span>}
 							</th>
 							<td>
 								{step.a.count} of {step.a.of}
+								<BarMark bar={step.bar} side="a" />
 							</td>
 							<td>
 								{step.b.count} of {step.b.of}
+								<BarMark bar={step.bar} side="b" />
 							</td>
 							<td>
 								{step.worse && (
@@ -412,5 +423,20 @@ export function Peers({ opinions }: { opinions: VersionOpinion[] }) {
 			))}
 			{kinds.size > 1 && <p className="cp-differ">they disagree</p>}
 		</div>
+	);
+}
+
+/** A side against the rubric's bar: met or below, read beside the verdict, never deciding it. */
+function BarMark(props: { bar?: Bar; side: "a" | "b" }) {
+	const { bar, side } = props;
+	if (!bar) return null;
+	const at = `${bar.threshold.min !== undefined ? `${bar.threshold.min} or more on ` : ""}${Math.round(bar.threshold.share * 100)} % of replies`;
+	return (
+		<span
+			className={`bar-mark ${bar.met[side] ? "met" : "below"}`}
+			title={`Bar: ${at}. ${bar[side].count} of ${bar[side].of}. Never blocks a keep.`}
+		>
+			{bar.met[side] ? "meets bar" : "below bar"}
+		</span>
 	);
 }

@@ -1,4 +1,4 @@
-// Grading v2, phase 1, through the verbs: the bench runs a rubric's script on every pair it draws, and a gate the winner
+// Grading v2, phase 1, through the verbs: the bench runs a rubric's script on every pair it draws, and a guardrail the winner
 // is clearly worse on leaves no verdict; `--checks-only` runs the scripts alone.
 
 import { afterEach, expect, test } from "bun:test";
@@ -17,21 +17,20 @@ afterEach(() => {
 const SHORT = {
 	name: "short",
 	passes_when: "at most 3 words",
-	by: "script",
 	script: "words -3",
 };
-async function made(gate: boolean) {
+async function made(guardrail: boolean) {
 	const all = await comparedBench(6, {
 		n: "2",
-		good: [...RUBRIC, { ...SHORT, ...(gate ? { gate: true } : {}) }],
+		good: [...RUBRIC, { ...SHORT, by: "script", ...(guardrail ? { guardrail: true } : {}) }],
 	});
 	benches.push(all.bench);
-	// "much shorter answer N": 4 words, over the gate; the original's "original answer N", 3
+	// "much shorter answer N": 4 words, over the guardrail; the original's "original answer N", 3
 	await all.send("much shorter", "2");
 	return all;
 }
 
-test("the winner clearly worse on a script gate: inconclusive, the gate and the pass rates said", async () => {
+test("the winner clearly worse on a script guardrail: inconclusive, the guardrail and the pass rates said", async () => {
 	const { bench } = await made(true);
 	const asked = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	judged(asked, holds("shorter"));
@@ -39,9 +38,9 @@ test("the winner clearly worse on a script gate: inconclusive, the gate and the 
 	expect(read.exit).toBe(EXIT.done);
 	const shown = await bench.show("compare:1");
 	expect(shown.text).toContain(
-		"inconclusive because the winner is worse on a gate",
+		"inconclusive because the winner is worse on a guardrail",
 	);
-	expect(shown.text).toMatch(/gates: short worse for /);
+	expect(shown.text).toMatch(/guardrails: short worse for /);
 	expect(shown.text).toMatch(
 		/scripts: short v1 .* 0\/12 · the original 12\/12/,
 	);
@@ -54,17 +53,17 @@ test("the winner clearly worse on a script gate: inconclusive, the gate and the 
 			script: "words -3",
 			hash: "built-in",
 			reads: "raw",
-			gate: true,
+			guardrail: true,
 		},
 	]);
 });
 
-test("the same script with no gate: the verdict stands, the pass rates beside it", async () => {
+test("the same script with no guardrail: the verdict stands, the pass rates beside it", async () => {
 	const { bench } = await made(false);
 	judged(await bench.compare(["v:c0x-2"], { pairs: "2" }), holds("shorter"));
 	await bench.compare(["v:c0x-2"], { pairs: "2" });
 	const shown = await bench.show("compare:1");
-	expect(shown.text).not.toContain("worse on a gate");
+	expect(shown.text).not.toContain("worse on a guardrail");
 	expect(shown.text).toMatch(
 		/scripts: short v1 .* 0\/12 · the original 12\/12/,
 	);
@@ -78,7 +77,7 @@ test("--checks-only: the scripts on the samples a comparison would read, failing
 		"scripts only, rubric 1, in force, on 12 pairs of 6 cases",
 	);
 	expect(dry.text).toMatch(
-		/short v1 0\/12 · original 12\/12 .*gate\) {2}gate: broken \(v1 worse on 6 of 6 cases\)/,
+		/short v1 0\/12 · original 12\/12 .*guardrail\) {2}guardrail breached \(v1 worse on 6 of 6 cases\)/,
 	);
 	expect(dry.text).toContain("no sources: scripts see none");
 	expect(dry.text).toContain("4 words, -3 asked");
@@ -109,7 +108,7 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 	await verb([], { ok: "these cases" });
 	const rubric = JSON.stringify({
 		judged: [{ name: "clear", asks: "Is it clear?" }],
-		checks: [{ ...SHORT, gate: true }],
+		checks: [{ ...SHORT, guardrail: true }],
 	});
 	await verb([], { rubric: "r.json", why: "short" }, rubric);
 	const dry = await bench.compare(["v:c0x-2"], { "checks-only": true });
@@ -129,10 +128,10 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 		{
 			name: "short",
 			script: "words -3",
-			isGate: true,
+			isGuardrail: true,
 			a: { count: 0, of: 12 },
 			b: { count: 12, of: 12 },
-			gate: "broken",
+			guardrail: "breached",
 		},
 	]);
 	const card = () =>
@@ -140,11 +139,11 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 			bench.context as unknown as Parameters<typeof setupOf>[0],
 			bench.context.records.experiments.get(2)!,
 		).rubric?.checks.find((each) => each.name === "short");
-	expect(card()?.dryRun?.gate).toBe("broken");
+	expect(card()?.dryRun?.guardrail).toBe("breached");
 	// the check changed: its old figures no longer show on its card
 	const changed = JSON.stringify({
 		judged: [{ name: "clear", asks: "Is it clear?" }],
-		checks: [{ ...SHORT, script: "words -5", gate: true }],
+		checks: [{ ...SHORT, script: "words -5", guardrail: true }],
 	});
 	await verb([], { rubric: "r.json", why: "longer" }, changed);
 	expect(card()?.script).toBe("words -5");
@@ -191,7 +190,7 @@ test("a rubric step set with a script: the free dry run comes before its ok; the
 	await verb([], { ok: "these cases" });
 	const rubric = JSON.stringify({
 		judged: [{ name: "clear", asks: "Is it clear?" }],
-		checks: [{ ...SHORT, gate: true }],
+		checks: [{ ...SHORT, guardrail: true }],
 	});
 	const complete = await verb([], { rubric: "r.json", why: "short" }, rubric);
 	expect(complete.next[0]).toMatch(

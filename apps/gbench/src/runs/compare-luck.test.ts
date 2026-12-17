@@ -249,12 +249,10 @@ test("while a keep waits for new answers, what is sent leads to them", async () 
 	await found(bench, ["v1"], holds("shorter"));
 	await bench.decide(["v1", "keep", "better"], { agreed: "yes" });
 	const first = await bench.resend({ tag: "t", version: "v1", n: "3" });
-	expect(first.next).toEqual([
-		"gbench resend --tag t --version original --n 3",
-	]);
+	expect(first.next).toEqual(["gbench confirm v1 --samples 5"]);
 	expect(first.text).toContain('sent: v1 "shorter"');
 	const second = await bench.resend({ tag: "t", version: "original", n: "3" });
-	expect(second.next).toEqual(["gbench compare v1 original --fresh"]);
+	expect(second.next).toEqual(["gbench confirm v1 --samples 5"]);
 	const again = await found(bench, ["v1", "original"], holds("shorter"), {
 		fresh: true,
 	});
