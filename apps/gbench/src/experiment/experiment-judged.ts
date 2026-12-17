@@ -6,7 +6,6 @@ import {
 	type Finding,
 	NO_OTHER_JUDGE,
 	recordedWords,
-	STANDING_WORDS,
 	type VerdictKind,
 	type VersionJudgment,
 	type VersionKey,
@@ -33,6 +32,16 @@ import {
 	versionOfVariant,
 } from "./experiment-versions";
 import { gradesByVariantOf } from "./round-grades";
+
+/** A comparison's standing on the version's targets, in words (criterion-verdicts#D3): no overall pick is said. */
+const STANDING_WORDS: Record<Finding, string> = {
+	better: "better on its targets",
+	worse: "worse on a target or a guardrail",
+	"not certain": "not settled on its targets",
+	"leans better": "leans better on its targets",
+	"leans worse": "leans worse on a target",
+	"leans neither way": "not settled on its targets",
+};
 
 /** What scripts counted on a version's answers, per check of the rubric. */
 export function countsOf(

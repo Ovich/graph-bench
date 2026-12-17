@@ -241,19 +241,20 @@ export interface Count {
 	of: number;
 }
 
-export type ComparisonVerdict = "better" | "worse" | "not certain";
 /** A verdict, or where a look leans: what stands beside a basis. */
 export type Finding =
-	| ComparisonVerdict
+	| "better"
+	| "worse"
+	| "not certain"
 	| "leans better"
 	| "leans worse"
 	| "leans neither way";
 
 /** A dozen cases move by as much from one answer to the next. */
-export const LEANS_FROM = 0.6;
+const LEANS_FROM = 0.6;
 
 /** Which way a look of this share leans; a hair of rounding under the limit is the limit. */
-export const leanOf = (share: number): Finding =>
+const leanOf = (share: number): Finding =>
 	Math.abs(share - 0.5) < LEANS_FROM - 0.5 - 1e-9
 		? "leans neither way"
 		: share > 0.5
@@ -459,16 +460,6 @@ export type VersionJudgment =
 	| { on: "no answer" };
 
 /** What a finding and a decision are called wherever they are printed (the human, 2026-12-15); records and `--json` keep theirs. */
-/** A comparison's standing on the version's targets, in words (criterion-verdicts#D3): no overall pick is said. */
-export const STANDING_WORDS: Record<Finding, string> = {
-	better: "better on its targets",
-	worse: "worse on a target or a guardrail",
-	"not certain": "not settled on its targets",
-	"leans better": "leans better on its targets",
-	"leans worse": "leans worse on a target",
-	"leans neither way": "not settled on its targets",
-};
-
 export const DECISION_WORDS: Record<"go on" | "keep" | "drop", string> = {
 	"go on": "continue",
 	keep: "keep",
