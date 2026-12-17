@@ -128,6 +128,8 @@ function shortOf({ state, by, open, older }: KeepConfirmation): string {
 			return "failed confirmation, and kept";
 		case "unchecked":
 			return "unconfirmed: no criterion for a judge";
+		case "guardrail not checked":
+			return "unconfirmed: a guardrail not read";
 	}
 }
 

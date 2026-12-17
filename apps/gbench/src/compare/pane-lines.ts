@@ -287,7 +287,7 @@ function howSureLines(
 /** A criterion's pick for `a`, as a pair row says it. */
 const PICK_WORDS = { a: "won", b: "lost", tie: "tied" } as const;
 
-/** A pair's picks, `clear won, plain tied`; its result as a whole; nothing once read with no pick owed (no picking judge). */
+/** A pair's picks, `clear won, plain tied`; its result as a whole; nothing once read with no pick owed (no picking judge), or stopped. */
 const pickWords = (pair: ComparedPair, isRead: boolean): string =>
 	pair.criteria
 		? Object.entries(pair.criteria)
@@ -319,7 +319,10 @@ export function pairRows(
 				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}${each.share === undefined ? "" : `  ${each.won} W · ${each.lost} L · ${each.tied} T`}`,
 				...each.pairs.map(
 					(pair) =>
-						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pickWords(pair, detail.numbers !== undefined)}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pickWords(
+							pair,
+							detail.numbers !== undefined || detail.stopped !== undefined,
+						)}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
 				),
 			];
 		}),

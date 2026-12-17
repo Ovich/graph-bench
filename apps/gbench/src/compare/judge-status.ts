@@ -7,6 +7,9 @@ import { type ComparisonRecord, isJudged, type PairRecord } from "../records";
 import { pairsPicked, picksPathOf } from "./judge-files";
 import { answersPathOf, ownGradesRead } from "./own-judges";
 
+/** Why a judge file is failed when the file itself was removed from disk. */
+export const JUDGE_FILE_GONE = "its file is gone";
+
 /** A file that has not grown for this long, answers missing, is taken as failed. */
 export const QUIET_MS = 90_000;
 
@@ -81,7 +84,7 @@ export function judgeFilesStatus(
 			const lines = existsSync(answers) ? linesOf(answers) : [];
 			// A judge's file removed from disk (compare:44 of a live project) is failed, never a read that throws.
 			if (!existsSync(path))
-				return { path, kind: "own", state: "failed", why: "its file is gone" };
+				return { path, kind: "own", state: "failed", why: JUDGE_FILE_GONE };
 			const asked = new Set(
 				readFileSync(path, "utf8").match(/\br-[0-9a-f]{8}\b/g) ?? [],
 			).size;

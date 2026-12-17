@@ -1,5 +1,6 @@
 // A comparison as it is read, by `compare` and `show compare:<n>`, and by the page: its setup, how far its judges are, and
 // its numbers, worked out again from the picks at each read.
+import { existsSync } from "node:fs";
 import type {
 	ComparedPair,
 	ComparedReply,
@@ -219,6 +220,26 @@ function casesIn(
 	};
 }
 
+/**
+ * While unfinished: its judges' state, or that it is stopped, no judge at work (v1-F26): its experiment ended, or
+ * every judge file is gone from disk.
+ */
+function stoppedOf(
+	record: ComparisonRecord,
+	experiment: { ended?: string } | undefined,
+	pairs: readonly PairRecord[],
+): Pick<Comparison, "judgesIn" | "stopped"> {
+	if (record.ended || record.setup.imported) return {};
+	if (experiment?.ended) return { stopped: "experiment ended" };
+	const files = [
+		...record.setup.files,
+		...(record.setup.own ?? []).flatMap((each) => each.files),
+	];
+	if (files.length > 0 && files.every((path) => !existsSync(path)))
+		return { stopped: "judge files gone" };
+	return { judgesIn: judgesInLines(judgeFilesStatus(record, pairs)) };
+}
+
 function readComparison(
 	context: ExperimentContext,
 	record: ComparisonRecord,
@@ -226,6 +247,14 @@ function readComparison(
 	const { setup } = record;
 	const experiment = context.records.experiments.get(record.experiment);
 	const pairs = context.records.comparisons.pairsOf(record.id);
+	const singleFiles = (setup.own ?? []).flatMap(({ files }) => files);
+	const singleIn = new Set(
+		record.ended
+			? []
+			: judgeFilesStatus(record, pairs)
+					.filter((each) => each.kind === "own" && each.state === "in")
+					.map((each) => each.path),
+	);
 	const isDone = (file: number) =>
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
 	const numbers = record.ended
@@ -274,14 +303,14 @@ function readComparison(
 		...casesIn(context, record, pairs, numbers),
 		rubric: setup.rubric ?? 1,
 		...(setup.again ? { again: setup.again } : {}),
+		// the picking judges and the single graders alike: a rubric may have no picking judge
 		judges: {
-			count: setup.files.filter((_, at) => record.ended || isDone(at + 1))
-				.length,
-			of: setup.files.length,
+			count:
+				setup.files.filter((_, at) => record.ended || isDone(at + 1)).length +
+				singleFiles.filter((path) => record.ended || singleIn.has(path)).length,
+			of: setup.files.length + singleFiles.length,
 		},
-		...(!record.ended && !setup.imported
-			? { judgesIn: judgesInLines(judgeFilesStatus(record, pairs)) }
-			: {}),
+		...stoppedOf(record, experiment, pairs),
 		...(setup.lastPickAt && !record.ended
 			? { lastPickAt: setup.lastPickAt }
 			: {}),

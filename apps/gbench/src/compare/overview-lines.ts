@@ -44,10 +44,19 @@ const DONE = { keep: "kept", drop: "dropped", "go on": "continue" } as const;
 export const decidedWords = (decision: VersionDecision): string =>
 	`${decision.waits ? `${DECISION_WORDS[decision.kind]}?` : DONE[decision.kind]} ${decision.waits || decision.humanWords ? "human" : "agent"}`;
 
+/** `stopped: 0 of 6 judges answered` when no judge is at work (v1-F26), else `judging 2/3`. */
+export const stoppedOrJudging = ({
+	stopped,
+	judges,
+}: Pick<Comparison, "stopped" | "judges">): string =>
+	stopped
+		? `stopped: ${judges.count} of ${judges.of} judges answered`
+		: `judging ${judges.count}/${judges.of}`;
+
 /** `judging 2/3`, `pilot, better on clear 70 % (55–82)`, the evidence line, `self-check`. */
 export function verdictWords(comparison: Comparison): string {
-	const { numbers, kind, judges } = comparison;
-	if (!numbers) return `judging ${judges.count}/${judges.of}`;
+	const { numbers, kind } = comparison;
+	if (!numbers) return stoppedOrJudging(comparison);
 	if (kind === "selfCheck") return "self-check";
 	return kind === "look"
 		? `pilot, ${numbers.evidenceLine}`
@@ -141,7 +150,11 @@ export function judgedWords(
 		)
 		.sort((one, other) => other.judges.of - one.judges.of)[0];
 	if (read) return judgesWord(read);
-	if (held.comparisons.some((each) => each.a === version.key && !each.numbers))
+	if (
+		held.comparisons.some(
+			(each) => each.a === version.key && !each.numbers && !each.stopped,
+		)
+	)
 		return "judging";
 	const { judged } = version;
 	if (judged?.on === "peer") return `${judged.by}'s decision`;
@@ -257,6 +270,7 @@ export const CONFIRMATION_WORDS = {
 	worse: "failed confirmation",
 	overruled: "failed confirmation, kept by the human",
 	unchecked: "unconfirmed, nothing can confirm it",
+	"guardrail not checked": "unconfirmed, a guardrail not read",
 } as const;
 
 /** Each version that was the baseline, in order, with the decision that made it so; the original first. */

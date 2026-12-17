@@ -52,9 +52,11 @@ const comparisonOf = (minute: number, answers: number[], fresh = false) => ({
 			better: "a" as const,
 			why: "It keeps every date, in the order they come.",
 			grades: {
-				a: Object.fromEntries([...CRITERIA, SINGLE].map((each) => [each, 4])),
-				b: Object.fromEntries([...CRITERIA, SINGLE].map((each) => [each, 3])),
+				a: Object.fromEntries(CRITERIA.map((each) => [each, 4])),
+				b: Object.fromEntries(CRITERIA.map((each) => [each, 3])),
 			},
+			// the guardrail is its single grader's, each reply alone: read, so it can hold (v1-F27)
+			own: { a: { [SINGLE]: 5 }, b: { [SINGLE]: 4 } },
 		})),
 	),
 });

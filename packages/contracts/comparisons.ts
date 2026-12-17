@@ -502,7 +502,9 @@ export interface KeepConfirmation {
 		| "not settled"
 		| "worse"
 		| "overruled"
-		| "unchecked";
+		| "unchecked"
+		/** Its targets held up on fresh samples, but a guardrail was never read there: not confirmed (v1-F27). */
+		| "guardrail not checked";
 	against: VersionKey;
 	/** Every comparison that could tell, oldest first. */
 	by: { n: number; found: Finding }[];
@@ -516,6 +518,8 @@ export interface KeepConfirmation {
 	evidence?: CriterionEvidence[];
 	/** The criteria the version targets: what `confirmed` held up on. */
 	targets?: string[];
+	/** `guardrail not checked`: the guardrails the fresh comparison could not read, what is missing to confirm. */
+	unchecked?: string[];
 }
 
 const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
@@ -528,7 +532,15 @@ const CONFIRMED_WORDS: Partial<Record<Finding, string>> = {
 /** A keep in a sentence, the same on the page, in the CLI and at the end; `label` is the version as it is said. */
 export function keepWords(
 	label: string,
-	{ state, against, by, dollars, open, older }: KeepConfirmation,
+	{
+		state,
+		against,
+		by,
+		dollars,
+		open,
+		older,
+		unchecked = [],
+	}: KeepConfirmation,
 ): string {
 	const start = versionWords(against);
 	// the comparison that tells first, then the others: each one's evidence is its own line (criterion-verdicts#D1)
@@ -556,6 +568,8 @@ export function keepWords(
 			return `Failed confirmation: ${label} is worse on a target or a guardrail on fresh samples (${on}), and the human keeps it.`;
 		case "unchecked":
 			return `Unconfirmed: ${label} is kept; the rubric has no criterion for a judge, so nothing can confirm it.`;
+		case "guardrail not checked":
+			return `Unconfirmed: ${label} is kept; on fresh samples its targets held up, but ${unchecked.length === 1 ? "the guardrail" : "the guardrails"} ${unchecked.join(", ")} ${unchecked.length === 1 ? "was" : "were"} not read on any case (${on}): a comparison that reads ${unchecked.length === 1 ? "it" : "them"} confirms it.`;
 	}
 }
 
@@ -651,6 +665,11 @@ export interface Comparison {
 	again?: number;
 	/** Those that judged all their pairs, of those asked. */
 	judges: Count;
+	/**
+	 * Unfinished with no judge at work: its experiment ended, or every judge file is gone (v1-F26). Served as stopped,
+	 * `stopped: 0 of 6 judges answered`, never as judging.
+	 */
+	stopped?: "experiment ended" | "judge files gone";
 	/** When the bench last read a judge's picks; absent before the first, and once it is finished. */
 	lastPickAt?: string;
 	/** The rule of `--replies`, `turn-as-shown@91bc`; absent when the replies are as the API gave them. */

@@ -189,7 +189,13 @@ export function confirmationOf(
 		worseAt !== undefined &&
 		!keeps.some(({ agreedWords, at }) => agreedWords && at > worseAt);
 	const last = isOpen ? "open" : (by.at(-1)?.found ?? "none");
-	const state = STATES[last] ?? "not settled";
+	// a guardrail never read on the fresh samples confirms nothing: held only where read (v1-F27)
+	const unchecked = (held.at(-1)?.setup.evidence ?? [])
+		.filter((each) => each.guardrail === "not checked")
+		.map((each) => each.criterion);
+	const found = STATES[last] ?? "not settled";
+	const state =
+		found === "confirmed" && unchecked.length ? "guardrail not checked" : found;
 	const past = state === "waiting" ? told.at(-1) : undefined;
 	const older = past && {
 		n: past.id,
@@ -208,6 +214,7 @@ export function confirmationOf(
 		...{ state, against, by },
 		...(evidence ? { evidence } : {}),
 		...(targets.length ? { targets } : {}),
+		...(state === "guardrail not checked" ? { unchecked } : {}),
 		...(older ? { older } : {}),
 		...(dollars ? { dollars } : {}),
 		...(open ? { open } : {}),

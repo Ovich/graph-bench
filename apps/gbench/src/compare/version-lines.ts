@@ -23,6 +23,7 @@ import {
 	labelOf,
 	newestOf,
 	numberOf,
+	stoppedOrJudging,
 } from "./overview-lines";
 
 /** The version the diff is against: the one it was compared with last, else what it was made from, else the original. */
@@ -121,7 +122,7 @@ function comparedLines(held: ExperimentComparisons, key: VersionKey): string[] {
 	if (met.length === 0) return [];
 	const stood = (each: (typeof met)[number]) => {
 		const { numbers, kind } = each;
-		if (!numbers) return "judging";
+		if (!numbers) return each.stopped ? stoppedOrJudging(each) : "judging";
 		if (kind === "look") return "pilot";
 		return `${numberOf(held, each.a)} ${numbers.evidenceLine}`;
 	};
