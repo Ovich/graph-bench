@@ -30,7 +30,7 @@ const linesOf = (
 					a: `v:${of}-2/t:1`,
 					b: `v:${of}/t:1`,
 					first,
-					pick: pickOf(at, first),
+					criteria: { dates: pickOf(at, first) },
 					why: "1: dates kept; 2: one lost",
 					judge: "sonnet-judge-v5",
 					blind: true,
@@ -57,6 +57,14 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	expect(refused.exit).toBe(EXIT.refused);
 	expect(refused.text).toContain('line 7: "a" is no sample of v1');
 	expect(bench.context.records.comparisons.of(1)).toHaveLength(before);
+	// a pick for the pair as a whole is refused, the per-criterion line shown
+	const whole = await give(
+		linesOf(cases, () => "a").replace(/"criteria":\{"dates":("[ab]")\}/g, '"pick":$1'),
+	);
+	expect(whole.exit).toBe(EXIT.refused);
+	expect(whole.text).toContain('a pick for the pair as a whole ("pick") is not read');
+	expect(whole.text).toContain('"criteria":{"<criterion>":"a"}');
+	expect(bench.context.records.comparisons.of(1)).toHaveLength(before);
 	// v1 wins 9 cases both ways round, ties 1, loses 2; the judge agrees with itself but on one case
 	const text = linesOf(cases, (at, first) =>
 		at < 9
@@ -77,8 +85,7 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	expect(head).toMatch(
 		/^compare:\d+ {2}v1 "shorter" vs the original \(baseline\)$/,
 	);
-	// a file of before gives a pick alone: one criterion, the judge's pick
-	expect(lines[1]).toMatch(/^better on the judge's pick \d+ % /);
+	expect(lines[1]).toMatch(/^better on dates \d+ % /);
 	expect(done.text).toContain("cases 12");
 	// its judge named, its biases given whatever they are
 	expect(done.text).toContain(
@@ -94,7 +101,7 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 		numbers: {
 			evidence: [
 				{
-					criterion: "the judge's pick",
+					criterion: "dates",
 					wins: 9,
 					ties: 2,
 					losses: 1,

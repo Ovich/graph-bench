@@ -161,11 +161,12 @@ test("a comparison of before, its single grader's files named own-*: still read 
 	);
 });
 
-/** Every picking judge of an answer gives these grades, reply 1 better. */
+/** Every picking judge of an answer picks by these grades, criterion by criterion; `before`: in the old format. */
 function gradedAs(
 	answer: VerbAnswer,
 	one: Record<string, number>,
 	two: Record<string, number>,
+	before = false,
 ) {
 	for (const path of answer.text
 		.split("\n")
@@ -177,20 +178,34 @@ function gradedAs(
 			picks,
 			pairs
 				.map((pair) =>
-					JSON.stringify({
-						pair: pair.id,
-						grades_1: one,
-						grades_2: two,
-						better: "1",
-						why: "1",
-					}),
+					JSON.stringify(
+						before
+							? { pair: pair.id, grades_1: one, grades_2: two, why: "1" }
+							: {
+									pair: pair.id,
+									criteria: Object.fromEntries(
+										Object.keys(one).map((name) => [
+											name,
+											{
+												why: "1",
+												pick:
+													(one[name] ?? 0) > (two[name] ?? 0)
+														? "A"
+														: (one[name] ?? 0) < (two[name] ?? 0)
+															? "B"
+															: "tie",
+											},
+										]),
+									),
+								},
+					),
 				)
 				.join("\n"),
 		);
 	}
 }
 
-test("anchors under the pairwise judge: picked by them; a line of before graded 6 on them is no pick", async () => {
+test("anchors under the pairwise judge: picked by them; a line of the old format written late fails its judge, to run again", async () => {
 	const anchored = async () => {
 		const all = await comparedBench(6, {
 			n: "2",
@@ -217,18 +232,25 @@ test("anchors under the pairwise judge: picked by them; a line of before graded 
 	);
 	const read = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(read.exit).toBe(EXIT.done);
-	const shown = await bench.show("compare:1");
-	expect(shown.text).toMatch(/answers them \(1-5\)/);
-	// a 6 on a criterion graded 1 to 5 is no pick: its pairs go to a fresh judge
+	expect((await bench.show("compare:1")).text).toMatch(
+		/\n {2}answers them +\d+ % .* on 6 cases · pairwise\n/,
+	);
+	// grades of before, written after the open rewrote such files: never a silent gap, the judge is run again
 	const other = await anchored();
 	const again = await other.compare(["v:c0x-2"], { pairs: "2" });
 	gradedAs(
 		again,
-		{ clear: 7, "answers them": 6 },
+		{ clear: 7, "answers them": 4 },
 		{ clear: 7, "answers them": 3 },
+		true,
 	);
 	const unread = await other.compare(["v:c0x-2"], { pairs: "2" });
 	expect(unread.exit).toBe(EXIT.stillRunning);
+	expect(unread.text).toMatch(
+		/judge file .*judge-1\.txt failed: \d+ lines? (is|are) in the old format .*; run its judge again on the same file/,
+	);
+	expect(unread.text).toMatch(/ {2}Read .*judge-1\.txt, whole, and do exactly what it says\./);
+	expect(unread.next[0]).toMatch(/^gbench compare /);
 });
 
 test("the rubric refuses anchors on a check, a brief without an dedicated judge, and four anchors", async () => {

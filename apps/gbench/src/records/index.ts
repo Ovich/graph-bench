@@ -34,7 +34,7 @@ import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { gradesOf } from "./grades-records";
 import { broughtForward, changeMarkOf, keptUntilWrite } from "./kept-readings";
 import { labReadsOf, labWritesOf } from "./labs-records";
-import { pairsByCriterion } from "./pairs-by-criterion";
+import { judgeLinesByCriterion, pairsByCriterion } from "./pairs-by-criterion";
 import { projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
@@ -900,6 +900,7 @@ function open(folder: string, options: RecordsOptions) {
 	correctionsDropped(database);
 	gradersNamed(database);
 	pairsByCriterion(database);
+	judgeLinesByCriterion(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();

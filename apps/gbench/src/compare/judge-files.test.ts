@@ -1,4 +1,4 @@
-// A pairwise judge's lines (criterion-verdicts#D2): a pick per criterion, reason first; a file of before still reads.
+// A pairwise judge's lines (criterion-verdicts#D2): a pick per criterion, reason first; a line of before reads only once rewritten (records/pairs-by-criterion.ts).
 import { expect, test } from "bun:test";
 import type { PairRecord } from "../records";
 import { pairsPicked } from "./judge-files";
@@ -45,22 +45,12 @@ test("a pick per criterion, as shown: A is the reply shown first; every criterio
 	expect(pairsPicked(wrong, [held], criteria)).toEqual([]);
 });
 
-test("a file of before: its grades become a pick by comparison, criterion by criterion; its pick as a whole is read nowhere", () => {
+test("a line of before is no pick: the records' open rewrote such files, a late one fails its judge", () => {
 	const line = JSON.stringify({
 		pair: "p-1",
 		why: "1: dates",
 		grades_1: { clear: 8, fits: 5 },
 		grades_2: { clear: 6, fits: 5 },
-		better: "2",
 	});
-	const [picked] = pairsPicked(line, [held], criteria);
-	expect(picked?.criteria).toEqual({
-		clear: { pick: "b" },
-		fits: { pick: "tie" },
-	});
-	expect(picked?.grades).toEqual({
-		b: { clear: 8, fits: 5 },
-		a: { clear: 6, fits: 5 },
-	});
-	expect(picked).not.toHaveProperty("better");
+	expect(pairsPicked(line, [held], criteria)).toEqual([]);
 });

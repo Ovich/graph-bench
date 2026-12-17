@@ -3,7 +3,7 @@
 // replies' texts shortened; its setup still says `own: true`, as stored then.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
@@ -121,4 +121,60 @@ test("compare:42 of before: a pick per pairwise criterion from the grades, the w
 	const again = Records.open(folder, options);
 	expect(again.comparisons.pairsOf(42)).toEqual(migrated);
 	again.close();
+});
+
+test("a judge's answer file of before is rewritten on disk once at the open: a pick per pairwise criterion, A shown first", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-lines-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const options = { home, clock: () => new Date("2026-12-17T10:00:00.000Z") };
+	Records.open(folder, options).close();
+	const judge = join(home, "judge-1.txt");
+	const answers = join(home, "picks-1.jsonl");
+	writeFileSync(judge, "told");
+	const now = JSON.stringify({
+		pair: "p-2",
+		criteria: { clear: { why: "w", pick: "B" } },
+	});
+	writeFileSync(
+		answers,
+		[
+			JSON.stringify({
+				pair: "p-1",
+				why: "1: dates",
+				grades_1: { "fits the posting": 2, plain: 4, clear: 4, "no BS": 1 },
+				grades_2: { "fits the posting": 4, plain: 4, clear: 1, "no BS": 5 },
+				better: "1",
+			}),
+			now,
+		].join("\n"),
+	);
+	const before = new Database(
+		join(home, ".graph-bench", "projects", folderHash(folder), "records.sqlite"),
+	);
+	before.run(
+		"INSERT INTO comparisons (id, experiment, a, b, at, setup) VALUES (7, 1, 'why:x', 'original', ?, ?)",
+		[
+			"2026-12-17T19:00:00.000Z",
+			JSON.stringify({ kind: "full", criteria: CRITERIA, files: [judge] }),
+		],
+	);
+	before.close();
+	Records.open(folder, options).close();
+	const migrated = readFileSync(answers, "utf8");
+	// "no BS" has a judge of its own: not the picking judge's
+	expect(migrated.split("\n")).toEqual([
+		JSON.stringify({
+			pair: "p-1",
+			criteria: {
+				"fits the posting": { why: "1: dates", pick: "B" },
+				plain: { why: "1: dates", pick: "tie" },
+				clear: { why: "1: dates", pick: "A" },
+			},
+		}),
+		now,
+	]);
+	// once: a second open leaves it as it is
+	Records.open(folder, options).close();
+	expect(readFileSync(answers, "utf8")).toBe(migrated);
 });

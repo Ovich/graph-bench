@@ -16,13 +16,7 @@ const pair = (n: number, file: number): PairRecord => ({
 	file,
 });
 const pick = (id: string) =>
-	JSON.stringify({
-		pair: id,
-		better: "1",
-		grades_1: { clear: 6 },
-		grades_2: { clear: 5 },
-		why: "w",
-	});
+	JSON.stringify({ pair: id, criteria: { clear: { why: "w", pick: "A" } } });
 
 test("a judge file is in once every pair has a pick; half written is writing, then failed once quiet; absent is out", () => {
 	const folder = mkdtempSync(join(tmpdir(), "judge-status-"));

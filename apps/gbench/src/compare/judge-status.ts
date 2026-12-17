@@ -39,6 +39,12 @@ const unreadable = (lines: readonly string[]) =>
 		}
 	}).length;
 
+/** Lines of the format of before (`grades_1`, `grades_2`), written after the records' open rewrote those on disk. */
+const ofBefore = (lines: readonly string[]) =>
+	lines.filter(
+		(line) => line.includes('"grades_1"') && !line.includes('"criteria"'),
+	).length;
+
 function stateOf(
 	answers: string,
 	got: number,
@@ -70,6 +76,15 @@ export function judgeFilesStatus(
 		const read = pairsPicked(lines.join("\n"), own, setup.criteria).filter(
 			isJudged,
 		).length;
+		const old = ofBefore(lines);
+		// never a silent gap: a judge still writing the old format is run again on its file
+		if (old)
+			return {
+				path,
+				kind: "picking",
+				state: "failed",
+				why: `${old} ${old === 1 ? "line is" : "lines are"} in the old format (grades_1, grades_2): a pick per criterion is asked`,
+			};
 		return {
 			path,
 			kind: "picking",

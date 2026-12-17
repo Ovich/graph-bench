@@ -138,10 +138,6 @@ export const judgesFolderOf = (
 interface SaidPick {
 	pair?: unknown;
 	criteria?: unknown;
-	/** Files of before (criterion-verdicts#D2): grades for each reply and a pick as a whole, read as picks by comparison. */
-	grades_1?: unknown;
-	grades_2?: unknown;
-	why?: unknown;
 }
 
 const WHY_MOST = 300;
@@ -151,7 +147,7 @@ function picksSaid(
 	said: SaidPick,
 	criteria: JudgeBrief["criteria"],
 ): Record<string, { pick: "1" | "2" | "tie"; why?: string }> | undefined {
-	if (said.criteria && typeof said.criteria === "object") {
+	if (!said.criteria || typeof said.criteria !== "object") return undefined;
 		const told = said.criteria as Record<
 			string,
 			{ pick?: unknown; why?: unknown }
@@ -179,20 +175,6 @@ function picksSaid(
 					])[],
 				)
 			: undefined;
-	}
-	const [one, two] = [said.grades_1, said.grades_2].map((grades) =>
-		gradesOf(grades, criteria),
-	);
-	if (!one || !two) return undefined;
-	return Object.fromEntries(
-		criteria.map(({ name }) => {
-			const [first, second] = [one[name] as number, two[name] as number];
-			return [
-				name,
-				{ pick: first > second ? "1" : first < second ? "2" : "tie" },
-			];
-		}),
-	);
 }
 
 /** The pairs these lines pick, whole lines only: a line that is no pick, or of no pair here, is as if not written. */
@@ -240,45 +222,7 @@ export function pairsPicked(
 			if (differs) keep({ ...pair, twice: true });
 			continue;
 		}
-		const [one, two] = [said.grades_1, said.grades_2].map((grades) =>
-			gradesOf(grades, pickers),
-		);
-		keep({
-			...pair,
-			criteria: picked,
-			...(one && two
-				? {
-						grades: { [pair.first]: one, [second]: two } as Record<
-							Side,
-							Record<string, number>
-						>,
-						why: String(said.why ?? "").slice(0, WHY_MOST),
-					}
-				: {}),
-		});
+		keep({ ...pair, criteria: picked });
 	}
 	return [...read.values()];
-}
-
-/** Every criterion's grade, whole and from 1 to its top (10, or 5 by anchors); else none. */
-function gradesOf(
-	said: unknown,
-	criteria: JudgeBrief["criteria"],
-): Record<string, number> | undefined {
-	const grades = criteria.map(
-		({ name, scale }) =>
-			[
-				name,
-				(said as Record<string, unknown>)?.[name],
-				scale?.length ?? 10,
-			] as const,
-	);
-	return grades.every(
-		([, grade, top]) =>
-			Number.isInteger(grade) && Number(grade) >= 1 && Number(grade) <= top,
-	)
-		? (Object.fromEntries(
-				grades.map(([name, grade]) => [name, grade]),
-			) as Record<string, number>)
-		: undefined;
 }

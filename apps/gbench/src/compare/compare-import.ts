@@ -12,8 +12,9 @@ import { commonCases } from "./compare-pairs";
 import { numbersIn } from "./compare-reads";
 import { comparisonAnswer } from "./compare-words";
 
-/** The one criterion of an import of before that gives a pick alone. */
-const IMPORTED_PICK = "the judge's pick";
+/** A line as imported: a pick per criterion, never one for the pair as a whole. */
+const LINE_EXAMPLE =
+	'{"a":"v:<variant>/t:1","b":"v:<variant>/t:1","criteria":{"<criterion>":"a"},"why":"...","judge":"<name>"}';
 
 /** A line's picks by criterion, every one a side or a tie; else none. */
 function picksOf(said: unknown): PairRecord["criteria"] | undefined {
@@ -66,18 +67,16 @@ export function importedComparison(
 				sampleOf(context, sides[side], said[side]),
 			);
 			const picks = picksOf(said.criteria);
-			const isPick =
-				picks !== undefined || ["a", "b", "tie"].includes(String(said.pick));
 			const isFirst = ["a", "b", undefined].includes(said.first as string);
 			if (
 				!one ||
 				!other ||
-				!isPick ||
+				!picks ||
 				!isFirst ||
 				typeof said.judge !== "string"
 			) {
 				wrong.push(
-					`line ${at + 1}: ${!one ? `"a" is no sample of ${a.address}` : !other ? `"b" is no sample of ${b.address}` : 'it needs "criteria": {"<name>": a|b|tie} (or "pick": a|b|tie, of before), "judge", and "first" a|b when given'}`,
+					`line ${at + 1}: ${!one ? `"a" is no sample of ${a.address}` : !other ? `"b" is no sample of ${b.address}` : `${said.pick === undefined ? "it" : 'a pick for the pair as a whole ("pick") is not read: it'} needs "criteria": {"<name>": a|b|tie}, "judge", and "first" a|b when given; a line: ${LINE_EXAMPLE}`}`,
 				);
 				return [];
 			}
@@ -88,9 +87,7 @@ export function importedComparison(
 					a: one.side,
 					b: other.side,
 					first: (said.first ?? "a") as "a" | "b",
-					...(picks
-						? { criteria: picks }
-						: { better: said.pick as "a" | "b" | "tie" }),
+					criteria: picks,
 					why: String(said.why ?? ""),
 					...(grades ? { grades } : {}),
 					judge: said.judge,
@@ -104,10 +101,8 @@ export function importedComparison(
 	if (wrong.length || !pairs.length)
 		return refused(firstOf(wrong.length ? wrong : ["no line"]).join("\n"));
 	const held = pairs as (PairRecord & { judge: string; blind: boolean })[];
-	// by criterion as the file names them; a file of before with a pick alone stands as one criterion, the judge's pick
-	const criteria = Object.keys(
-		held[0]?.criteria ?? held[0]?.grades?.a ?? { [IMPORTED_PICK]: 0 },
-	);
+	// by criterion as the file names them
+	const criteria = Object.keys(held[0]?.criteria ?? {});
 	const setup = {
 		kind: "imported" as const,
 		criteria: criteria.map((name) => ({

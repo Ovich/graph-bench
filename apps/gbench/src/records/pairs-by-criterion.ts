@@ -3,6 +3,7 @@
 // side its grade is higher on, a tie where equal, the pair's why kept as each criterion's why. `better` and the pair's
 // `why` go; the grades stay (a criterion's bar and a calibration read them). Imported comparisons keep their whole pick.
 import type { Database } from "bun:sqlite";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 type Side = "a" | "b";
 type CriterionPicks = Record<string, { pick: Side | "tie"; why?: string }>;
@@ -40,6 +41,72 @@ export function pairByCriterion(
 	return { ...rest, criteria };
 }
 
+const pairwiseOf = (criteria: readonly StoredCriterion[] = []) =>
+	new Set(
+		criteria
+			.filter((each) => (each.grader ?? "pairwise") === "pairwise")
+			.map((each) => each.name),
+	);
+
+/** A judge's answer line of the old format (`grades_1`, `grades_2`, one `why`) as the line asked now; else undefined. */
+export function judgeLineByCriterion(
+	line: string,
+	pairwise: ReadonlySet<string>,
+): string | undefined {
+	let said: {
+		pair?: unknown;
+		criteria?: unknown;
+		grades_1?: Record<string, number>;
+		grades_2?: Record<string, number>;
+		why?: string;
+	};
+	try {
+		said = JSON.parse(line);
+	} catch {
+		return undefined;
+	}
+	if (!said || said.criteria || !said.grades_1 || !said.grades_2)
+		return undefined;
+	const picked = pairByCriterion(
+		{ grades: { a: said.grades_1, b: said.grades_2 }, why: said.why },
+		pairwise,
+	)?.criteria as CriterionPicks;
+	const criteria = Object.fromEntries(
+		Object.entries(picked).map(([name, { pick, why }]) => [
+			name,
+			{ ...(why ? { why } : {}), pick: { a: "A", b: "B", tie: "tie" }[pick] },
+		]),
+	);
+	return JSON.stringify({ pair: said.pair, criteria });
+}
+
+/** Every picking judge's answer file of the old format, rewritten on disk once; a later open finds none. */
+export function judgeLinesByCriterion(database: Database) {
+	const comparisons = database
+		.query<{ setup: string }, []>(
+			`SELECT setup FROM comparisons WHERE json_array_length(json_extract(setup, '$.files')) > 0`,
+		)
+		.all();
+	for (const comparison of comparisons) {
+		const setup = JSON.parse(comparison.setup) as {
+			criteria?: StoredCriterion[];
+			files: string[];
+		};
+		const pairwise = pairwiseOf(setup.criteria);
+		for (const file of setup.files) {
+			// beside the judge's file, as the compare module names it: `judge-1.txt`, `picks-1.jsonl`
+			const answers = file.replace(/judge-(\d+)\.txt$/, "picks-$1.jsonl");
+			if (answers === file || !existsSync(answers)) continue;
+			const text = readFileSync(answers, "utf8");
+			if (!text.includes('"grades_1"')) continue;
+			const lines = text
+				.split("\n")
+				.map((line) => judgeLineByCriterion(line, pairwise) ?? line);
+			writeFileSync(answers, lines.join("\n"));
+		}
+	}
+}
+
 /** Every stored pair of the old format, rewritten in place; a second open finds none. */
 export function pairsByCriterion(database: Database) {
 	const comparisons = database
@@ -52,11 +119,7 @@ export function pairsByCriterion(database: Database) {
 			const setup = JSON.parse(comparison.setup) as {
 				criteria?: StoredCriterion[];
 			};
-			const pairwise = new Set(
-				(setup.criteria ?? [])
-					.filter((each) => (each.grader ?? "pairwise") === "pairwise")
-					.map((each) => each.name),
-			);
+			const pairwise = pairwiseOf(setup.criteria);
 			const rows = database
 				.query<{ n: number; pair: string }, [number]>(
 					"SELECT n, pair FROM comparison_pairs WHERE comparison = ?",
