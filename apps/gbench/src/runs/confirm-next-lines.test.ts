@@ -77,6 +77,11 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 	expect(confirmLine).toBe("gbench confirm v1 --samples 2");
 	const compared = await run(bench, confirmLine);
 	expect(compared.exit).not.toBe(EXIT.refused);
+	// with the judges: its next: is confirm again, never compare (v2-F15)
+	expect(compared.next.some((line) => line.startsWith("gbench compare"))).toBe(
+		false,
+	);
+	expect(compared.next).toContain(confirmLine);
 	expect(compared.text).not.toContain("new samples a case on all");
 	// the judges read; the same line again prints the comparison's result, and draws nothing
 	judged(compared, holds("shorter"));

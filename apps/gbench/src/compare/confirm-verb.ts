@@ -87,6 +87,17 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 	const sides = [kept, ...(other ? [other] : [])];
 	// short names: the version's why is said once, by its own show (v2-F10)
 	const head = `confirm ${kept.address} against ${other?.address ?? against}`;
+	// while the confirm is open, its line is the way back to its comparison, never compare (v2-F15)
+	const confirmLine = gbenchLine(
+		"confirm",
+		kept.address,
+		...(samplesFlag === undefined ? [] : ["--samples", `${samples}`]),
+	);
+	const backToConfirm = (next: string[]) => [
+		...new Set(
+			next.map((line) => (line.startsWith("gbench compare") ? confirmLine : line)),
+		),
+	];
 	// its own comparison, with the judges or read: run again, it says that comparison's result and draws nothing
 	if (confirmation?.open !== undefined && !again) {
 		const read = await compareVerb(context, {
@@ -97,6 +108,7 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 		} as typeof request);
 		return {
 			...read,
+			next: backToConfirm(read.next),
 			text: [
 				...(reopenedText ? [reopenedText] : []),
 				`${head}: compare:${confirmation.open}`,
@@ -216,6 +228,7 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 	} as typeof request);
 	return {
 		...compared,
+		next: backToConfirm(compared.next),
 		text: [
 			...(reopenedText ? [reopenedText] : []),
 			`${head}: ${samples} new samples a case, all cases`,
