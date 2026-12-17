@@ -22,9 +22,16 @@ export function refusalAnswer(
 	};
 }
 
-/** A `next:` line that only repeats the command that just failed teaches nothing (v3-F9). */
-function nextLinesBeyond(answer: VerbAnswer, typedCommand: string): string[] {
-	if (answer.exit === EXIT.done) return answer.next;
+/**
+ * A `next:` line that only repeats the command that just failed teaches nothing (v3-F9); one still running is no failure:
+ * its repeat is how its result is read once in, never a dead end (v2-F15).
+ */
+export function nextLinesBeyond(
+	answer: VerbAnswer,
+	typedCommand: string,
+): string[] {
+	if (answer.exit === EXIT.done || answer.exit === EXIT.stillRunning)
+		return answer.next;
 	return answer.next.filter((line) => line.trim() !== typedCommand.trim());
 }
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { VerbAnswer } from "@graph-bench/contracts";
-import { envelopeText, plainMarks } from "./cli-output";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { envelopeText, nextLinesBeyond, plainMarks } from "./cli-output";
 
 test("GBENCH_ASCII=1: the answers' marks become ASCII, other text is kept", () => {
 	expect(
@@ -120,4 +120,18 @@ const piped = (env: Record<string, string>) => {
 test("piped, the marks stay UTF-8, so the block for the human reaches the chat as the page shows it; ASCII only when asked", () => {
 	expect(piped({ GBENCH_ASCII: "" })).toContain("Δ +0.8   30 W · 8 L");
 	expect(piped({ GBENCH_ASCII: "1" })).toContain("delta +0.8   30 W | 8 L");
+});
+
+test("the typed line again is kept while it still runs, dropped once it failed (v3-F9, v2-F15)", () => {
+	const answer = (exit: VerbAnswer["exit"]): VerbAnswer => ({
+		kind: "confirm",
+		address: "a",
+		text: "",
+		data: {},
+		truncated: false,
+		next: ["gbench confirm v7"],
+		exit,
+	});
+	expect(nextLinesBeyond(answer(EXIT.stillRunning), "gbench confirm v7")).toEqual(["gbench confirm v7"]);
+	expect(nextLinesBeyond(answer(EXIT.failed), "gbench confirm v7")).toEqual([]);
 });

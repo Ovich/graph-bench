@@ -82,6 +82,10 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 		false,
 	);
 	expect(compared.next).toContain(confirmLine);
+	// run again while the judges read: the same line, never a dead end (v2-F15)
+	const still = await run(bench, confirmLine);
+	expect(still.exit).toBe(EXIT.stillRunning);
+	expect([still.text.includes("same comparison") || still.text.includes("judges still out"), still.next]).toEqual([true, [confirmLine]]);
 	expect(compared.text).not.toContain("new samples a case on all");
 	// the judges read; the same line again prints the comparison's result, and draws nothing
 	judged(compared, holds("shorter"));
