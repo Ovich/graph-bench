@@ -11,11 +11,11 @@ import {
 	signedGrade,
 	type VersionDecision,
 } from "@graph-bench/contracts";
-import { percentOf } from "../../lib/amount-words";
 import { Pulse } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
 import { calibrationWords, isCalibrating } from "./calibration";
 import { BEING_JUDGED } from "./comparisons-reading";
+import { evidenceWords } from "./criterion-evidence";
 
 export function VerdictWord(props: { comparison: Comparison }) {
 	const { kind, numbers } = props.comparison;
@@ -34,11 +34,9 @@ export function VerdictWord(props: { comparison: Comparison }) {
 	if (kind === "selfCheck")
 		return <span className="cp-verdict look">self-check</span>;
 	return (
-		<span
-			className={`cp-verdict ${kind === "look" ? "look" : numbers.verdict.replace(" ", "-")}`}
-		>
+		<span className={`cp-verdict ${kind === "look" ? "look" : "evidence"}`}>
 			{kind === "look" && "pilot: "}
-			{FINDING_WORDS[numbers.found]}
+			{evidenceWords(numbers.evidence ?? []) || "judged"}
 		</span>
 	);
 }
@@ -92,26 +90,6 @@ export const Delta = (props: {
 
 const lookOf = (step: GradeStep) =>
 	!step.clear ? "faint" : step.value > 0 ? "up" : "down";
-
-/** The share of the picks on a line whose middle is even. */
-export function ShareLine(props: { numbers: ComparisonNumbers }) {
-	const { share, verdict } = props.numbers;
-	return (
-		<span
-			className={`cp-share ${verdict.replace(" ", "-")}`}
-			role="img"
-			aria-label={`${percentOf(share.value)}, between ${percentOf(share.low)} and ${percentOf(share.high)}; even is 50%`}
-		>
-			<u
-				style={{
-					left: `${share.low * 100}%`,
-					width: `${(share.high - share.low) * 100}%`,
-				}}
-			/>
-			<b style={{ left: `${share.value * 100}%` }} />
-		</span>
-	);
-}
 
 const DONE = { keep: "kept", drop: "dropped", "go on": "continue" } as const;
 /** `keep?` while it waits for the human. */

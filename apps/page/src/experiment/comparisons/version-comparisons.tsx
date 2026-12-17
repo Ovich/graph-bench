@@ -24,6 +24,7 @@ import {
 	judgedSoFarOf,
 	versionOfRow,
 } from "./comparisons-reading";
+import { EvidenceLead } from "./criterion-evidence";
 import { Confirmed } from "./standing";
 import { numberOf } from "./version-name";
 
@@ -51,6 +52,15 @@ export function VersionComparisons(props: {
 						<p>
 							<Confirmed held={held} decision={decision} />
 						</p>
+						{decision.confirmation?.evidence?.length ? (
+							<div className="cp-confirmation" data-testid="confirmation">
+								<h4>confirmation</h4>
+								<EvidenceLead
+									evidence={decision.confirmation.evidence}
+									targets={decision.confirmation.targets}
+								/>
+							</div>
+						) : null}
 					</div>
 				)
 			)}

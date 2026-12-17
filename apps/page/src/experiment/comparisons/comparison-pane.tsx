@@ -12,8 +12,6 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	type CasePairs,
-	caseResultOf,
-	criteriaDiffering,
 	pairsByCase,
 	sentRows,
 	sharePercent,
@@ -28,7 +26,6 @@ import { isTextField } from "../../lib/text-field";
 import { usePaneSteps } from "../../lib/tool-page";
 import { labOfVariant } from "../idea-pane";
 import {
-	calibrationWords,
 	endCalibration,
 	isCalibrating,
 	leftToCalibrate,
@@ -418,7 +415,9 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	const [gone, setGone] = useState<number>();
 	const of = (group: PairGroup) => pairs.filter((pair) => isIn(pair, group));
 	const guardrails = new Set(
-		(props.comparison.numbers?.guardrails ?? []).map((guardrail) => guardrail.name),
+		(props.comparison.numbers?.guardrails ?? []).map(
+			(guardrail) => guardrail.name,
+		),
 	);
 	const criteria = [
 		...new Set(pairs.flatMap((pair) => Object.keys(pair.a.grades ?? {}))),
@@ -499,7 +498,9 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 					))}
 				</div>
 			</div>
-			{(criteria.length > 0 || pairs.some(isFlagged) || guardrails.size > 0) && (
+			{(criteria.length > 0 ||
+				pairs.some(isFlagged) ||
+				guardrails.size > 0) && (
 				<div className="cp-filters">
 					{criteria.length > 0 && (
 						<label>
@@ -527,7 +528,13 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 									aria-pressed={flagged === each}
 									onClick={() => setFlagged(each)}
 								>
-									{{ all: "all", flagged: "with flags", unflagged: "no flags" }[each]}
+									{
+										{
+											all: "all",
+											flagged: "with flags",
+											unflagged: "no flags",
+										}[each]
+									}
 								</button>
 							))}
 						</div>

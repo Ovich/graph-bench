@@ -1,7 +1,7 @@
 // A rubric as the standard analytic grid, the same in the start page and under a comparison: each LLM-graded criterion
 // a row, its levels 1 to 5 the columns; the programmatic graders a table of their own, deterministic; the instructions
 // folded. The words a newcomer needs sit on hover.
-import type { Criterion, RubricWhole } from "@graph-bench/contracts";
+import type { Criterion, RubricWhole, Trust } from "@graph-bench/contracts";
 import "./start-page.css";
 
 export const RUBRIC_HELP = {
@@ -19,6 +19,24 @@ export const RUBRIC_HELP = {
 		"A bar each side is read against: met or below. It never blocks a keep.",
 } as const;
 const HELP = RUBRIC_HELP;
+
+/** Whether a criterion's grader agreed with the person's own labels (criterion-verdicts#D4). */
+export const TRUST_HELP: Record<Trust, string> = {
+	trusted: "Its grader agreed with your own labels.",
+	"not trusted":
+		"Its grader disagreed with your own labels: read its figures with care.",
+	"not calibrated": "Its grader was not checked against your own labels.",
+};
+
+export const TrustChip = ({ trust }: { trust: Trust }) => (
+	<span
+		className={`ev-trust ${trust.replace(" ", "-")}`}
+		title={TRUST_HELP[trust]}
+		data-testid="trust"
+	>
+		{trust}
+	</span>
+);
 
 export const GuardrailChip = () => (
 	<span className="sp-guardrail" title={HELP.guardrail}>
@@ -52,7 +70,13 @@ const thresholdWords = (threshold: Criterion["threshold"]) =>
 		? `bar: ${threshold.min !== undefined ? `≥ ${threshold.min} on ` : ""}${Math.round(threshold.share * 100)} %`
 		: undefined;
 
-function CriterionRow({ criterion }: { criterion: Criterion }) {
+function CriterionRow({
+	criterion,
+	trust,
+}: {
+	criterion: Criterion;
+	trust?: Trust;
+}) {
 	const { name, asks, guardrail, own, scale, threshold } = criterion;
 	const bar = thresholdWords(threshold);
 	return (
@@ -78,6 +102,11 @@ function CriterionRow({ criterion }: { criterion: Criterion }) {
 			) : (
 				<td colSpan={LEVELS.length} className="rt-none">
 					1–10, no levels described
+				</td>
+			)}
+			{trust !== undefined && (
+				<td className="rt-trust">
+					<TrustChip trust={trust} />
 				</td>
 			)}
 		</tr>
@@ -135,8 +164,11 @@ export function RubricTable(props: {
 	checks: RubricWhole["checks"];
 	/** Its text, when it is known here. */
 	judge?: { name: string; text?: string };
+	/** Each criterion's trust, where a comparison under it said: a column of its own. */
+	trust?: Record<string, Trust>;
 }) {
-	const { criteria, checks, judge } = props;
+	const { criteria, checks, judge, trust } = props;
+	const isTrustShown = trust !== undefined && Object.keys(trust).length > 0;
 	const briefs = criteria.filter((each) => each.brief);
 	const figures = checks.some((each) => each.baseline || each.dryRun);
 	return (
@@ -154,11 +186,24 @@ export function RubricTable(props: {
 										{level}
 									</th>
 								))}
+								{isTrustShown && (
+									<th scope="col" className="rt-lv">
+										trust
+									</th>
+								)}
 							</tr>
 						</thead>
 						<tbody>
 							{criteria.map((criterion) => (
-								<CriterionRow key={criterion.name} criterion={criterion} />
+								<CriterionRow
+									key={criterion.name}
+									criterion={criterion}
+									trust={
+										isTrustShown
+											? (trust[criterion.name] ?? "not calibrated")
+											: undefined
+									}
+								/>
 							))}
 						</tbody>
 					</table>

@@ -1694,7 +1694,7 @@
 	color: var(--ok);
 }
 
-/* a guardrail: the winner must not be clearly worse on it; the same chip as the start page's */
+/* a guardrail: a version must not be clearly worse on it; the same chip as the start page's */
 .guardrail-chip {
 	margin-left: 6px;
 	padding: 1px 7px;
@@ -2128,4 +2128,51 @@ mark.cp-flag {
 /* A programmatic grader's result: deterministic, drawn square where an LLM's grade is round. */
 .cp-chip.det {
 	border-radius: 3px;
+}
+
+/* per-criterion evidence (criterion-verdicts#D1, D7): chips, the targets first, the guardrails' state last */
+.ev-lead {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 6px 0;
+}
+.ev-chip,
+.ev-guard,
+.ev-trust,
+.ev-target {
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: var(--line2);
+	font: var(--t2) / 18px var(--sans);
+	color: var(--mute);
+}
+.ev-chip b {
+	color: var(--ink);
+}
+.ev-chip.better {
+	color: var(--ok);
+}
+.ev-chip.worse,
+.ev-guard.breached,
+.ev-trust.not-trusted {
+	color: var(--err);
+}
+.ev-chip.target {
+	box-shadow: inset 0 0 0 1px var(--acc);
+}
+.ev-guard.held,
+.ev-trust.trusted {
+	color: var(--ok);
+}
+.ev-target {
+	color: var(--acc);
+}
+.ev-rows td {
+	white-space: nowrap;
+}
+.cp-confirmation h4 {
+	margin: 6px 0 0;
+	font: 600 var(--t2) / 18px var(--sans);
+	color: var(--mute);
 }

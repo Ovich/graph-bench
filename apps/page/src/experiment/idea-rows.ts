@@ -71,7 +71,7 @@ export function triesOf(lab: LabDetail, rounds: ExperimentRound[]): LabTry[] {
 
 type Grader = { by: string; pass: number; graded: number };
 
-/** Each check's graders over some rounds, the one that graded most first. An overall grade is the check "passed". */
+/** Each check's graders over some rounds, the one that graded most first. The grade of the whole reply is the check "passed". */
 function gradersOf(rounds: ExperimentRound[]): Map<string, Grader[]> {
 	const byCheck = Map.groupBy(
 		rounds.flatMap((round) => round.grades ?? []),

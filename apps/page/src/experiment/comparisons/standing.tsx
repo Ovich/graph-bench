@@ -80,7 +80,7 @@ export function Standing(props: {
 						{reference.at && (
 							<span className="quiet">
 								{reference.by === "keep" ? keptBy(kept) : "named by agent"}
-								{kept && isKeptUncertain(held, kept) && ", inconclusive"}{" "}
+								{kept && isKeptUncertain(held, kept) && ", not certain"}{" "}
 								<Moment at={reference.at} what="since" />
 							</span>
 						)}
@@ -118,14 +118,14 @@ function shortOf({ state, by, open, older }: KeepConfirmation): string {
 	switch (state) {
 		case "waiting":
 			if (older)
-				return `unconfirmed under rubric ${older.now} · ${older.found === "better" ? "confirmed" : older.found === "worse" ? "failed confirmation" : "inconclusive"} under rubric ${older.rubric}`;
+				return `unconfirmed under rubric ${older.now} · ${older.found === "better" ? "confirmed" : older.found === "worse" ? "failed confirmation" : "not certain"} under rubric ${older.rubric}`;
 			return open ? "unconfirmed, being judged" : "unconfirmed";
 		case "confirmed":
 			return by.length > 1
 				? `confirmed, but only the ${TIMES[by.length] ?? `${by.length}th`} time`
 				: "confirmed";
 		case "not settled":
-			return "unconfirmed, inconclusive";
+			return "unconfirmed, not certain";
 		case "worse":
 			return "failed confirmation: human needed";
 		case "overruled":

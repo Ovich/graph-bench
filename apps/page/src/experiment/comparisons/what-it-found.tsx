@@ -1,27 +1,24 @@
 // What a finished comparison found, in the order it is asked about: which is better, where it gained and lost, and how sure
 // that is. Every figure has its label beside it, and the label explains it.
 import {
-	type Bar,
 	type Comparison,
 	type ComparisonNumbers,
 	type Count,
 	DECISION_WORDS,
 	type ExperimentComparisons,
-	guardrailsWords,
 	type MandateCheck,
 	sharePercent,
-	signedGrade,
 	type VersionOpinion,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
-import { Delta, Picks, ShareLine, VerdictWord } from "./comparison-words";
-import { importedWords, nameOf, ORIGINAL } from "./comparisons-reading";
+import { VerdictWord } from "./comparison-words";
+import { importedWords } from "./comparisons-reading";
+import { EvidenceLead, EvidenceRows, targetsOf } from "./criterion-evidence";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf } from "./version-name";
-import { GraderTag } from "../rubric-table";
 
 interface Finished {
 	held: ExperimentComparisons;
@@ -38,11 +35,11 @@ export function VerdictHead({
 }: Finished & { onCalibrate?: () => void }) {
 	const inForce = held.rubrics.at(-1)?.n;
 	const { kind, calibration, corrected } = comparison;
-	const { verdict, grades, openFor } = numbers;
+	const { grades } = numbers;
 	return (
 		<div className="cp-head" data-testid="verdict">
 			<p className="cp-big">
-				<Explained says={kind === "look" ? SAYS.look : SAYS[verdict]}>
+				<Explained says={kind === "look" ? SAYS.look : SAYS.evidence}>
 					<VerdictWord comparison={comparison} />
 				</Explained>
 				{corrected?.untrusted && (
@@ -50,28 +47,6 @@ export function VerdictHead({
 						judges not trusted on this rubric yet
 					</small>
 				)}
-				{grades && (
-					<Explained
-						says={
-							<>
-								{SAYS.delta}
-								<br />
-								{grades.a.toFixed(1)} against {grades.b.toFixed(1)}.
-							</>
-						}
-					>
-						<Delta step={grades} verdict={verdict} />
-					</Explained>
-				)}
-				{grades && (
-					<span className="cp-of">
-						· {grades.a.toFixed(1)} vs {grades.b.toFixed(1)}{" "}
-						<small>of 10</small>
-					</span>
-				)}
-				<Explained says={SAYS.pairs}>
-					<Picks pairs={numbers.pairs} />
-				</Explained>
 				{/* beside the judges' picks: the human checks them, blind, in words a new reader follows (not a button off to the side) */}
 				{onCalibrate && !comparison.calibration && (
 					<button
@@ -89,6 +64,10 @@ export function VerdictHead({
 					</Explained>
 				)}
 			</p>
+			<EvidenceLead
+				evidence={numbers.evidence ?? []}
+				targets={targetsOf(held, comparison)}
+			/>
 			{comparison.imported && (
 				<p data-testid="imported">
 					{importedWords(comparison.imported)}
@@ -103,15 +82,6 @@ export function VerdictHead({
 					)}
 				</p>
 			)}
-			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
-			{numbers.guardrails?.length ? (
-				<p data-testid="guardrails">
-					{guardrailsWords(numbers.guardrails, {
-						a: numberOf(held, comparison.a),
-						b: numberOf(held, comparison.b),
-					})}
-				</p>
-			) : null}
 			{(calibration?.found || corrected) && (
 				<p data-testid="calibration-found">
 					{calibration?.found && (
@@ -135,14 +105,6 @@ export function VerdictHead({
 	);
 }
 
-const OPEN_FOR = {
-	"few cases": "fewer than 6 cases had a winner",
-	"pairs without a pick": "too many pairs have no pick",
-	"failed sends": "too many samples failed on one side",
-	"samples left out": "too many samples of one side were left out",
-	"worse on a guardrail": "the winner is worse on a guardrail",
-} as const;
-
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
 export function ByCriterion(
 	props: Finished & {
@@ -153,7 +115,6 @@ export function ByCriterion(
 	const { held, comparison, numbers } = props;
 	const openRubric = useOpenRubric();
 	const { a, b } = comparison;
-	const asked = held.rubrics.find((each) => each.n === comparison.rubric);
 	const checksOf = (key: string) =>
 		held.versions.find((version) => version.key === key)?.checks ?? [];
 	const ranHere = new Set((numbers.checks ?? []).map(({ name }) => name));
@@ -168,147 +129,70 @@ export function ByCriterion(
 			: [];
 	});
 	const differ = checks.filter(({ shares }) => shares[0] !== shares[1]);
-	const column = (key: string) => (
-		<th>
-			<Explained
-				says={`${key === ORIGINAL ? "The request as it was recorded" : `“${nameOf(held, key)}”`}: its mean grade on each, from 1 to 10.`}
-			>
-				{numberOf(held, key)}
-			</Explained>
-		</th>
-	);
 	return (
 		<div className="cp-by">
-			<table className="cp-table" data-testid="by-criterion">
-				<thead>
-					<tr>
-						<th>
-							<Explained
-								says={SAYS.rubric}
-								onPress={() => openRubric(comparison.rubric)}
-							>
-								rubric {comparison.rubric}
-							</Explained>
-						</th>
-						{column(a)}
-						{column(b)}
-						<th aria-label="difference" />
-					</tr>
-				</thead>
-				<tbody>
-					{numbers.criteria.map((step) => (
-						<tr
-							key={step.name}
-							className={
-								numbers.guardrails?.some(
-									(guardrail) => guardrail.name === step.name && guardrail.state === "worse",
-								)
-									? "guardrail-worse"
-									: undefined
-							}
-						>
-							<th>
-								<Explained
-									says={`${asked?.criteria.find(({ name }) => name === step.name)?.asks ?? ""} The difference lies between ${signedGrade(step.low)} and ${signedGrade(step.high)}.`}
-								>
-									{step.name}
-								</Explained>{" "}
-								<GraderTag grader={step.own ? "single" : "pairwise"} />
-								{step.guardrail && <span className="guardrail-chip">guardrail</span>}
-							</th>
-							<td>
-								{step.a.toFixed(1)}
-								<BarMark bar={step.bar} side="a" />
-							</td>
-							<td>
-								{step.b.toFixed(1)}
-								<BarMark bar={step.bar} side="b" />
-							</td>
-							<td>
-								{step.clear ? (
-									<Delta step={step} />
-								) : (
+			<p className="quiet">
+				<Explained
+					says={SAYS.rubric}
+					onPress={() => openRubric(comparison.rubric)}
+				>
+					rubric {comparison.rubric}
+				</Explained>{" "}
+				· {numberOf(held, a)} against {numberOf(held, b)}
+			</p>
+			<EvidenceRows
+				evidence={numbers.evidence ?? []}
+				targets={targetsOf(held, comparison)}
+			/>
+			{checks.length > 0 && (
+				<table className="cp-table" data-testid="version-checks">
+					<tbody>
+						{differ.map(({ check, other, shares, rule }) => (
+							<tr key={check.name}>
+								<th>
 									<Explained
-										says={`n.s., not significant: ${signedGrade(step.value)}. ${SAYS["not certain"]}`}
+										says={
+											<>
+												{rule && <p>Passes: {rule}.</p>}
+												{SAYS.checks}
+											</>
+										}
 									>
-										<span className="faint">
-											{signedGrade(step.value)} n.s.
-										</span>
-									</Explained>
-								)}
-							</td>
-						</tr>
-					))}
-					{(numbers.checks ?? []).map((step) => (
-						<tr
-							key={`script ${step.name}`}
-							data-testid="script-row"
-							className={step.guardrail && step.worse ? "guardrail-worse" : undefined}
-						>
-							<th>
-								{step.name} <GraderTag grader="programmatic" />
-								{step.guardrail && <span className="guardrail-chip">guardrail</span>}
-							</th>
-							<td>
-								{step.a.count} of {step.a.of}
-								<BarMark bar={step.bar} side="a" />
-							</td>
-							<td>
-								{step.b.count} of {step.b.of}
-								<BarMark bar={step.bar} side="b" />
-							</td>
-							<td>
-								{step.worse && (
-									<b className="down">
-										worse for {numberOf(held, comparison[step.worse])}
+										{check.name}
+									</Explained>{" "}
+									<small>check</small>
+								</th>
+								<td>
+									{check.count} of {check.of}
+								</td>
+								<td>
+									{other.count} of {other.of}
+								</td>
+								<td>
+									<b
+										className={rule && (shares[1] > shares[0] ? "up" : "down")}
+									>
+										{shares[0]}% → {shares[1]}%
 									</b>
-								)}
-							</td>
-						</tr>
-					))}
-					{differ.map(({ check, other, shares, rule }) => (
-						<tr key={check.name}>
-							<th>
-								<Explained
-									says={
-										<>
-											{rule && <p>Passes: {rule}.</p>}
-											{SAYS.checks}
-										</>
-									}
-								>
-									{check.name}
-								</Explained>{" "}
-								<small>check</small>
-							</th>
-							<td>
-								{check.count} of {check.of}
-							</td>
-							<td>
-								{other.count} of {other.of}
-							</td>
-							<td>
-								<b className={rule && (shares[1] > shares[0] ? "up" : "down")}>
-									{shares[0]}% → {shares[1]}%
-								</b>
-							</td>
-						</tr>
-					))}
-					{checks.length > differ.length && (
-						<tr>
-							<th colSpan={3}>
-								<Explained says={SAYS.checks}>checks</Explained>
-								{differ.length > 0 &&
-									`: ${checks
-										.filter((each) => !differ.includes(each))
-										.map(({ check }) => check.name)
-										.join(", ")}`}
-							</th>
-							<td>equal</td>
-						</tr>
-					)}
-				</tbody>
-			</table>
+								</td>
+							</tr>
+						))}
+						{checks.length > differ.length && (
+							<tr>
+								<th colSpan={3}>
+									<Explained says={SAYS.checks}>checks</Explained>
+									{differ.length > 0 &&
+										`: ${checks
+											.filter((each) => !differ.includes(each))
+											.map(({ check }) => check.name)
+											.join(", ")}`}
+								</th>
+								<td>equal</td>
+							</tr>
+						)}
+					</tbody>
+				</table>
+			)}
 		</div>
 	);
 }
@@ -321,7 +205,7 @@ export const sharesOf = (count: Count, other: Count): [number, number] => [
 /** How far to trust it: the win rate in sight, and opened what would make it doubtful. */
 export function HowSure({ held, comparison, numbers }: Finished) {
 	const { judges, failed, selfCheck, choseBy, messagesLeftOut } = comparison;
-	const { share, words, longer, alike, second, pairs, answersEach } = numbers;
+	const { words, longer, alike, second, pairs, answersEach } = numbers;
 	// the bench gives `alike` wherever the longer one wins over 60 % and any pair is about as long
 	const isLongerAlone = longer && longer.count > 0.6 * longer.of && !alike;
 	const bias = second && second.count / second.of;
@@ -384,13 +268,11 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 	return (
 		<details className="cp-sure" data-testid="how-sure">
 			<summary>
-				<Explained says={SAYS.winRate}>win rate</Explained>{" "}
-				<b>{sharePercent(share.value)}%</b>{" "}
+				how sure{" "}
 				<span>
-					95% CI {sharePercent(share.low)}–{sharePercent(share.high)}
+					{countOf(numbers.cases, "case")}
 					{isLongerAlone && `, length bias ${ofAll(longer)}`}
-				</span>{" "}
-				<ShareLine numbers={numbers} />
+				</span>
 			</summary>
 			<dl>
 				{lines
@@ -423,20 +305,5 @@ export function Peers({ opinions }: { opinions: VersionOpinion[] }) {
 			))}
 			{kinds.size > 1 && <p className="cp-differ">they disagree</p>}
 		</div>
-	);
-}
-
-/** A side against the rubric's bar: met or below, read beside the verdict, never deciding it. */
-function BarMark(props: { bar?: Bar; side: "a" | "b" }) {
-	const { bar, side } = props;
-	if (!bar) return null;
-	const at = `${bar.threshold.min !== undefined ? `${bar.threshold.min} or more on ` : ""}${Math.round(bar.threshold.share * 100)} % of replies`;
-	return (
-		<span
-			className={`bar-mark ${bar.met[side] ? "met" : "below"}`}
-			title={`Bar: ${at}. ${bar[side].count} of ${bar[side].of}. Never blocks a keep.`}
-		>
-			{bar.met[side] ? "meets bar" : "below bar"}
-		</span>
 	);
 }

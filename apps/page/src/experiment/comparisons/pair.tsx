@@ -68,6 +68,8 @@ export const namesOf = (
 
 /** The criteria whose two grades differ, as chips: `clear 3·4`; a pair with none says so. */
 export function DiffChips(props: { pair: ComparedPair }) {
+	const picks = Object.entries(props.pair.criteria ?? {});
+	if (picks.length) return <PickChips picks={picks} />;
 	const differing = criteriaDiffering(props.pair);
 	if (!differing) return null;
 	return (
@@ -81,6 +83,27 @@ export function DiffChips(props: { pair: ComparedPair }) {
 			) : (
 				<span className="cp-chip">same grades</span>
 			)}
+		</span>
+	);
+}
+
+const PICK = {
+	a: ["up", "+"],
+	b: ["down", "−"],
+	tie: ["", "="],
+} as const;
+
+/** Each criterion's pick on the pair (criterion-verdicts#D2): `clear +` for the first version, `−` the other, `=` a tie; its reason on hover. */
+function PickChips(props: {
+	picks: [string, NonNullable<ComparedPair["criteria"]>[string]][];
+}) {
+	return (
+		<span className="cp-chips" data-testid="pair-criteria">
+			{props.picks.map(([name, { pick, why }]) => (
+				<span key={name} className={`cp-chip ${PICK[pick][0]}`} title={why}>
+					{name} <b>{PICK[pick][1]}</b>
+				</span>
+			))}
 		</span>
 	);
 }
@@ -286,7 +309,9 @@ function Answers(props: {
 								>
 									{check.pass === null ? "–" : check.pass ? "✓" : "✗"}{" "}
 									{check.name}
-									{check.guardrail && <span className="cp-sr"> (guardrail)</span>}
+									{check.guardrail && (
+										<span className="cp-sr"> (guardrail)</span>
+									)}
 								</span>
 							))}
 							{flags.length > 0 && (

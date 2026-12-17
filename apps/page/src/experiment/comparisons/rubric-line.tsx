@@ -1,12 +1,17 @@
 // What a grade is given on, as a line of the list: it stands under the comparisons it judged, and unfolds under itself. A
 // rubric changes only by a human, or proposed by the agent and agreed by a human. Unfolded, first what changed.
 
-import type { ExperimentComparisons, Rubric } from "@graph-bench/contracts";
+import type {
+	ExperimentComparisons,
+	Rubric,
+	Trust,
+} from "@graph-bench/contracts";
 import { createContext, useContext } from "react";
 import { Waits } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
 import { RubricTable, rubricCount } from "../rubric-table";
 import type { ComparisonRow } from "./comparisons-reading";
+import { trustOf } from "./criterion-evidence";
 
 /** Its `n`, or the one that waits for the human. */
 export type RubricKey = number | "proposed";
@@ -76,7 +81,9 @@ export const OpensRubric = Opens.Provider;
 export const useOpenRubric = () => useContext(Opens);
 
 export function RubricLine(props: {
-	held: Pick<ExperimentComparisons, "rubrics">;
+	held: Pick<ExperimentComparisons, "rubrics"> & {
+		comparisons?: ExperimentComparisons["comparisons"];
+	};
 	rubric: Shown;
 	isOpen: boolean;
 	onToggle: () => void;
@@ -109,7 +116,13 @@ export function RubricLine(props: {
 					<span>{rubric.why ? "agent, agreed by human" : "human"}</span>
 				)}
 			</button>
-			{isOpen && <Opened rubric={rubric} before={before} />}
+			{isOpen && (
+				<Opened
+					rubric={rubric}
+					before={before}
+					trust={trustUnder(props.held.comparisons, rubric.n)}
+				/>
+			)}
 		</section>
 	);
 }
@@ -147,7 +160,26 @@ const JudgeTexts = createContext<(n?: number) => string | undefined>(
 );
 export const OpensJudgeTexts = JudgeTexts.Provider;
 
-function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
+/** Each criterion's trust, from the newest comparison judged under this rubric that carries evidence. */
+const trustUnder = (
+	comparisons: ExperimentComparisons["comparisons"] = [],
+	n?: number,
+) =>
+	trustOf(
+		comparisons.findLast(
+			(each) => each.rubric === n && each.numbers?.evidence?.length,
+		)?.numbers?.evidence,
+	);
+
+function Opened({
+	rubric,
+	before,
+	trust,
+}: {
+	rubric: Shown;
+	before?: Shown;
+	trust?: Record<string, Trust>;
+}) {
 	const judgeText = useContext(JudgeTexts)(rubric.n);
 	const rows: RubricRow[] = before
 		? changeRowsOf(rubric, before).filter((row) => row.what !== "the same")
@@ -184,6 +216,7 @@ function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 			<RubricTable
 				criteria={rubric.criteria}
 				checks={rubric.checks ?? []}
+				trust={trust}
 				{...(rubric.judge
 					? {
 							judge: {
