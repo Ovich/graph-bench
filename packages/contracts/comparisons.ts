@@ -715,7 +715,7 @@ export interface CalibrationSummary {
 /** What a criterion's trust rests on: κ, its range, the pairs it was read on, or why κ tells nothing. */
 export type TrustFigures = Pick<
 	CriterionAgreement,
-	"n" | "kappa" | "kappaCi" | "kappaNa"
+	"n" | "kappa" | "kappaCi" | "kappaNa" | "fromRubric"
 >;
 
 export type PairResult = "won" | "lost" | "tied" | "no pick";
@@ -998,6 +998,20 @@ export interface CalibrationSet {
 	basis: CalibrationBasis;
 	pairs: CalibrationSetPair[];
 	at: string;
+	/** When the person confirmed their labels: none can change after. */
+	confirmed?: string;
+	/** Each label the person changed after giving it, oldest first. */
+	changes?: CalibrationChange[];
+}
+
+/** A label changed after it was given: by whom, when, from what to what. */
+export interface CalibrationChange {
+	pair: string;
+	criterion: string;
+	from: CalibrationLabel;
+	to: CalibrationLabel;
+	by: "person";
+	at: string;
 }
 
 /** Agreement on part of a criterion's pairs. */
@@ -1010,6 +1024,8 @@ export interface HalfAgreement {
 /** How far a criterion's grader agrees with the person (criterion-verdicts#D4); never shown to a judge. */
 export interface CriterionAgreement {
 	criterion: string;
+	/** The rubric its labels were given under, when older than the one in force: its definition has not changed since. */
+	fromRubric?: number;
 	/** Pairs both labelled. */
 	n: number;
 	/** Share of them with the same label. */
@@ -1084,11 +1100,16 @@ export interface CalibrationView {
 		at: string;
 		criteria: CalibrationCriterion[];
 		labelled: Count;
-		/** While labelling only. */
+		/** While the person may still change a label: until they confirm, under the rubric's words then in force. */
 		pairs: CalibrationLabelPair[];
+		/** When the person confirmed their labels. */
+		confirmed?: string;
+		/** How many labels they changed after giving them. */
+		changes: number;
 	};
 	/** Once labelled: every criterion calibrated, the newest verification of each standing. */
 	agreement?: CriterionAgreement[];
+	/** Per criterion with any: the pairs the person and its grader labelled otherwise. */
 	disagreements?: { criterion: string; pairs: CalibrationDisagreement[] }[];
 	skipped?: { words: string; at: string };
 }
@@ -1100,4 +1121,11 @@ export interface CalibrationLabelAct {
 	criterion: string;
 	pick: CalibrationLabel;
 	was?: CalibrationLabel;
+}
+
+/** `POST /api/experiments/:id/calibration`: the person confirms every label of the draw; none changes after. */
+export interface CalibrationConfirmAct {
+	act: "confirm";
+	/** The draw's number, as the page showed it. */
+	n: number;
 }

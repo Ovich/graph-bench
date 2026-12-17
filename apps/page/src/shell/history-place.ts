@@ -26,7 +26,7 @@ export function historyKeyOf(place: HistoryPlace): string {
 	if (address.comparison?.reads)
 		return `${labScreenAddressOf(address)}/${address.comparison.reads}`;
 	if (address.calibration && address.experiment)
-		return `${address.experiment}/calibration`;
+		return `${address.experiment}/calibration${address.disagreements !== undefined ? `/disagreements/${encodeURIComponent(address.disagreements)}` : ""}`;
 	// a version's says its experiment too: the variant alone does not
 	const { round } = address;
 	return round && address.experiment
@@ -37,9 +37,22 @@ export function historyKeyOf(place: HistoryPlace): string {
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (/^exp:\d+$/.test(key)) return { address: { lab: "", experiment: key } };
-	const calibrated = /^(exp:\d+)\/calibration$/.exec(key)?.[1];
-	if (calibrated)
-		return { address: { lab: "", experiment: calibrated, calibration: true } };
+	const calibrated = /^(exp:\d+)\/calibration(?:\/disagreements\/(.+))?$/.exec(
+		key,
+	);
+	if (calibrated?.[1]) {
+		const criterion = calibrated[2];
+		return {
+			address: {
+				lab: "",
+				experiment: calibrated[1],
+				calibration: true,
+				...(criterion !== undefined
+					? { disagreements: decodeURIComponent(criterion) }
+					: {}),
+			},
+		};
+	}
 	const version = /^(exp:\d+)\/v:([^/]+)\/r:(\d+)(?:\/t:(\d+))?(\/case)?$/.exec(
 		key,
 	);

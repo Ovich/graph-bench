@@ -493,6 +493,7 @@ export function serveInstance(canonical: string): void {
 		folder: canonical,
 		clock,
 		authHeader: process.env[AUTH_ENV] || undefined,
+		pageUrl: pageUrlOf(record),
 		records: Records.open(canonical, { clock }),
 		holdFor: (work) => lifetime.holdFor(work),
 	};

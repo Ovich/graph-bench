@@ -9,6 +9,8 @@ export interface VerbContext<R> {
 	clock: () => Date;
 	/** `GBENCH_ATTACH_AUTHORIZATION` as the instance read it at its start (see-graph#D13); never stored or printed. */
 	authHeader: string | undefined;
+	/** The page's address, `http://localhost:<port>/`; absent outside an instance. */
+	pageUrl?: string;
 	/** The folder's records; the instance is their only writer (see-graph#D10). */
 	records: R;
 	/** key-per-send#1251: a `resend`'s key from the calling shell and its command as typed, for that act only; never stored. */

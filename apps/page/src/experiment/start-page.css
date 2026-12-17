@@ -47,9 +47,9 @@
 .stepper .step.picked button {
 	background: var(--hov);
 }
-/* the draft's wizard: four steps, data first */
+/* the draft's wizard: four steps, data first; wide enough for the rubric grid's five levels (v1-F30) */
 .start-page {
-	max-width: 800px;
+	max-width: min(1200px, 100%);
 }
 .sp-head {
 	display: flex;
@@ -542,10 +542,6 @@ th.rt-crit b {
 	flex-wrap: wrap;
 	gap: 6px;
 	font-weight: 400;
-}
-/* a guardrail: the accent inset on its row head, as 1323 */
-.rt-gated > th.rt-crit {
-	box-shadow: inset 3px 0 0 var(--acc);
 }
 .rt-none {
 	color: var(--faint);

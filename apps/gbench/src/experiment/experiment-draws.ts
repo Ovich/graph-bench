@@ -1,9 +1,9 @@
 // A version's answers drawn again (the compare spec §3, "Fresh answers"): the line that does it and its price. A version
 // kept because its answers won carries their luck into every later comparison, until it has others.
 import { gbenchLine } from "../lib/command-lines";
-import { BASELINE_TRIES } from "./consts";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
+import { BASELINE_TRIES } from "./consts";
 import type { ExperimentContext } from "./experiment-rounds";
 import { type HeldVersion, requestOf } from "./experiment-versions";
 

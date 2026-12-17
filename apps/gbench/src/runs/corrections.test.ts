@@ -80,19 +80,12 @@ test("after the self-check: drawn and asked; labelled, one criterion not trusted
 	expect(done.next).toEqual([`gbench calibrate --disagreements '${two}'`]);
 	const read = await call(flagsOf(done.next[0] ?? ""));
 	expect(read.text).toMatch(/\d+ pairs labelled otherwise on answers them/);
+	// a fix first: unchanged, the criterion is not due, and nothing is verified on it
 	expect(read.next).toEqual([
 		"gbench experiment --rubric '<file>' --why '<why>'",
-		`gbench calibrate --verify '${two}'`,
 	]);
-	const verified = await call(flagsOf(read.next[1] ?? ""));
-	expect(verified.text).toContain("20 fresh baseline pairs drawn to verify");
-	const fresh = standingOf(bench.context as never, experiment).open;
-	const seen = new Set(
-		set.pairs.map(({ comparison, n }) => `${comparison}/${n}`),
-	);
-	expect(
-		fresh?.pairs.some(({ comparison, n }) => seen.has(`${comparison}/${n}`)),
-	).toBe(false);
+	const notDue = await call({ verify: two ?? "" });
+	expect(notDue.text).toContain("not due: nothing to verify");
 });
 
 test("a skip in the person's words; refused with no words", async () => {

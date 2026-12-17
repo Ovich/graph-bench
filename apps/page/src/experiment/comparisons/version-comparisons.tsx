@@ -22,10 +22,7 @@ import {
 	judgedSoFarOf,
 	versionOfRow,
 } from "./comparisons-reading";
-import {
-	betterSideWords,
-	EvidenceLead,
-} from "./criterion-evidence";
+import { betterSideWords, EvidenceLead } from "./criterion-evidence";
 import { Confirmed } from "./standing";
 import { numberOf } from "./version-name";
 

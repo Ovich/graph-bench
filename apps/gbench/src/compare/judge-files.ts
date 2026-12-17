@@ -148,33 +148,33 @@ function picksSaid(
 	criteria: JudgeBrief["criteria"],
 ): Record<string, { pick: "1" | "2" | "tie"; why?: string }> | undefined {
 	if (!said.criteria || typeof said.criteria !== "object") return undefined;
-		const told = said.criteria as Record<
-			string,
-			{ pick?: unknown; why?: unknown }
-		>;
-		const picks = criteria.map(({ name }) => {
-			const pick = { A: "1", B: "2", tie: "tie" }[String(told[name]?.pick)] as
-				| "1"
-				| "2"
-				| "tie"
-				| undefined;
-			const why = told[name]?.why;
-			return [
-				name,
-				pick && {
-					pick,
-					...(why ? { why: String(why).slice(0, WHY_MOST) } : {}),
-				},
-			] as const;
-		});
-		return picks.every(([, pick]) => pick)
-			? Object.fromEntries(
-					picks as (readonly [
-						string,
-						{ pick: "1" | "2" | "tie"; why?: string },
-					])[],
-				)
-			: undefined;
+	const told = said.criteria as Record<
+		string,
+		{ pick?: unknown; why?: unknown }
+	>;
+	const picks = criteria.map(({ name }) => {
+		const pick = { A: "1", B: "2", tie: "tie" }[String(told[name]?.pick)] as
+			| "1"
+			| "2"
+			| "tie"
+			| undefined;
+		const why = told[name]?.why;
+		return [
+			name,
+			pick && {
+				pick,
+				...(why ? { why: String(why).slice(0, WHY_MOST) } : {}),
+			},
+		] as const;
+	});
+	return picks.every(([, pick]) => pick)
+		? Object.fromEntries(
+				picks as (readonly [
+					string,
+					{ pick: "1" | "2" | "tie"; why?: string },
+				])[],
+			)
+		: undefined;
 }
 
 /** The pairs these lines pick, whole lines only: a line that is no pick, or of no pair here, is as if not written. */

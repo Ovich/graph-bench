@@ -79,9 +79,46 @@ export function calibrationWritesOf(database: Database, now: () => string) {
 						)
 						.get(n);
 					if (!row) return;
-					const body = JSON.parse(row.body) as Pick<CalibrationSet, "pairs">;
-					for (const pair of body.pairs)
-						if (pair.id === id) pair.labels[criterion] = pick;
+					const body = JSON.parse(row.body) as Pick<
+						CalibrationSet,
+						"pairs" | "changes"
+					>;
+					for (const pair of body.pairs) {
+						if (pair.id !== id) continue;
+						const was = pair.labels[criterion];
+						if (was && was !== pick)
+							body.changes = [
+								...(body.changes ?? []),
+								{
+									pair: id,
+									criterion,
+									from: was,
+									to: pick,
+									by: "person",
+									at: now(),
+								},
+							];
+						pair.labels[criterion] = pick;
+					}
+					database.run("UPDATE calibrations SET body = ? WHERE n = ?", [
+						JSON.stringify(body),
+						n,
+					]);
+				})(),
+			/** The person confirms the draw's labels: none changes after. */
+			confirm: (n: number): void =>
+				database.transaction(() => {
+					const row = database
+						.query<{ body: string }, [number]>(
+							"SELECT body FROM calibrations WHERE n = ?",
+						)
+						.get(n);
+					if (!row) return;
+					const body = JSON.parse(row.body) as Pick<
+						CalibrationSet,
+						"confirmed"
+					>;
+					body.confirmed ??= now();
 					database.run("UPDATE calibrations SET body = ? WHERE n = ?", [
 						JSON.stringify(body),
 						n,

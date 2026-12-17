@@ -132,6 +132,8 @@ test("the typed line again is kept while it still runs, dropped once it failed (
 		next: ["gbench confirm v7"],
 		exit,
 	});
-	expect(nextLinesBeyond(answer(EXIT.stillRunning), "gbench confirm v7")).toEqual(["gbench confirm v7"]);
+	expect(
+		nextLinesBeyond(answer(EXIT.stillRunning), "gbench confirm v7"),
+	).toEqual(["gbench confirm v7"]);
 	expect(nextLinesBeyond(answer(EXIT.failed), "gbench confirm v7")).toEqual([]);
 });

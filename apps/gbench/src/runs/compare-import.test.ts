@@ -59,10 +59,15 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	expect(bench.context.records.comparisons.of(1)).toHaveLength(before);
 	// a pick for the pair as a whole is refused, the per-criterion line shown
 	const whole = await give(
-		linesOf(cases, () => "a").replace(/"criteria":\{"dates":("[ab]")\}/g, '"pick":$1'),
+		linesOf(cases, () => "a").replace(
+			/"criteria":\{"dates":("[ab]")\}/g,
+			'"pick":$1',
+		),
 	);
 	expect(whole.exit).toBe(EXIT.refused);
-	expect(whole.text).toContain('a pick for the pair as a whole ("pick") is not read');
+	expect(whole.text).toContain(
+		'a pick for the pair as a whole ("pick") is not read',
+	);
 	expect(whole.text).toContain('"criteria":{"<criterion>":"a"}');
 	expect(bench.context.records.comparisons.of(1)).toHaveLength(before);
 	// v1 wins 9 cases both ways round, ties 1, loses 2; the judge agrees with itself but on one case

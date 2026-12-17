@@ -45,6 +45,26 @@ export async function sendLabel(
 	}
 }
 
+/** The person confirms the draw's labels: none changes after, and the result is shown. */
+export async function sendConfirm(
+	experiment: string,
+	n: number,
+): Promise<ViewAnswer> {
+	try {
+		const response = await fetch(viewPathOf(experiment), {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ act: "confirm", n }),
+		});
+		const said = (await response.json()) as
+			| CalibrationView
+			| { refused: string };
+		return "refused" in said ? { problem: said.refused } : { value: said };
+	} catch {
+		return { problem: "the bench does not answer" };
+	}
+}
+
 /** A criterion's grader as the page names it, from what the bench says grades it. */
 export const graderWordsOf = (grader: CalibrationCriterion["grader"]): string =>
 	`LLM grader · ${grader}`;

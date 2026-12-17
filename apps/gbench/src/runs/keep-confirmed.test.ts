@@ -453,6 +453,6 @@ test("a confirmed keep, the baseline named back to the original: show '@exp', sh
 	expect((await bench.show("baseline")).text.split("\n")[0]).toBe(line);
 	// the kept version stays kept and confirmed, the original the baseline in the list too
 	const listed = await shown(bench);
-	expect(listed).toContain("Confirmed: v1 \"shorter\" is kept");
-	expect(listed).toMatch(/\n  v1 .*kept human\n  original .*baseline\n/);
+	expect(listed).toContain('Confirmed: v1 "shorter" is kept');
+	expect(listed).toMatch(/\n {2}v1 .*kept human\n {2}original .*baseline\n/);
 }, 30_000);

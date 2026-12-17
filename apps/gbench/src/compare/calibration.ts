@@ -9,6 +9,7 @@ import {
 	CALIBRATION_PAIRS,
 	CALIBRATION_TRUSTED_FROM,
 	type CalibrationBasis,
+	type CalibrationConfirmAct,
 	type CalibrationCriterion,
 	type CalibrationDisagreement,
 	type CalibrationHalf,
@@ -73,6 +74,68 @@ function basisOf(
 		...(rubric.judge ? { judgeBrief: rubric.judge } : {}),
 		...(judgeModel ? { judgeModel } : {}),
 	};
+}
+
+/**
+ * A criterion's own calibration under the rubric in force: the newest labels given while its definition (question,
+ * anchors, brief, grader) was the same as now; it carries across a rubric that changed only other criteria.
+ */
+export function carriedOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	rubric: Rubric,
+	criterion: string,
+): CalibrationSet | undefined {
+	const now = basisOf(rubric, undefined).criteria[criterion];
+	const sets = context.records.calibrations
+		.of(experiment.id)
+		.filter(isCalibrationSet)
+		.filter(isLabelled);
+	return sets
+		.filter(
+			(set) =>
+				set.criteria.includes(criterion) &&
+				set.basis.criteria[criterion] === now,
+		)
+		.at(-1);
+}
+
+/** A criterion's labels given under rubric `n`, the newest; for `--rubric <n>`. */
+export function labelledUnder(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	criterion: string,
+	n: number,
+): CalibrationSet | undefined {
+	return context.records.calibrations
+		.of(experiment.id)
+		.filter(isCalibrationSet)
+		.filter(isLabelled)
+		.filter((set) => set.criteria.includes(criterion) && set.basis.rubric === n)
+		.at(-1);
+}
+
+/** The criteria a new draw asks about: all when the judge's brief or model changed, else those not carried. */
+export function dueCriteria(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	rubric: Rubric,
+	judgeModel?: string,
+): string[] {
+	const names = rubric.criteria.map(({ name }) => name);
+	const newest = context.records.calibrations
+		.of(experiment.id)
+		.filter(isCalibrationSet)
+		.at(-1);
+	const now = basisOf(rubric, judgeModel);
+	const isJudgeChanged =
+		newest !== undefined &&
+		((judgeModel !== undefined &&
+			newest.basis.judgeModel !== undefined &&
+			judgeModel !== newest.basis.judgeModel) ||
+			(newest.basis.judgeBrief ?? "") !== (now.judgeBrief ?? ""));
+	if (isJudgeChanged) return names;
+	return names.filter((name) => !carriedOf(context, experiment, rubric, name));
 }
 
 /** Their mean grade, by side; undefined where the judge gave none. */
@@ -249,10 +312,23 @@ export const draw = (
 		context,
 		rubric,
 		"calibrate",
-		rubric.criteria.map(({ name }) => name),
+		dueOrAll(context, rubric, judgeModel),
 		CALIBRATION_PAIRS,
 		judgeModel,
 	);
+
+/** The due criteria of the running experiment; every criterion when none is (a first draw, or one asked for anyway). */
+function dueOrAll(
+	context: ExperimentContext,
+	rubric: Rubric,
+	judgeModel?: string,
+): string[] {
+	const experiment = context.records.experiments.current();
+	const due = experiment
+		? dueCriteria(context, experiment, rubric, judgeModel)
+		: [];
+	return due.length ? due : rubric.criteria.map(({ name }) => name);
+}
 
 /** 20 pairs never asked before, on the criterion a rubric fix changed (criterion-verdicts#D5). */
 export const verify = (
@@ -260,9 +336,25 @@ export const verify = (
 	rubric: Rubric,
 	criterion: string,
 ): CalibrationSet | CalibrationRefused =>
-	rubric.criteria.some(({ name }) => name === criterion)
-		? drawnSet(context, rubric, "verify", [criterion], VERIFY_PAIRS)
-		: { refused: `${criterion} is no judged criterion of rubric ${rubric.n}` };
+	!rubric.criteria.some(({ name }) => name === criterion)
+		? { refused: `${criterion} is no judged criterion of rubric ${rubric.n}` }
+		: carriedFrom(context, rubric, criterion) !== undefined
+			? {
+					refused: `${criterion} is calibrated on rubric ${carriedFrom(context, rubric, criterion)} and not due: nothing to verify`,
+				}
+			: drawnSet(context, rubric, "verify", [criterion], VERIFY_PAIRS);
+
+/** The rubric a criterion's calibration carries from, when its definition is unchanged since; for the running experiment. */
+function carriedFrom(
+	context: ExperimentContext,
+	rubric: Rubric,
+	criterion: string,
+): number | undefined {
+	const experiment = context.records.experiments.current();
+	return experiment
+		? carriedOf(context, experiment, rubric, criterion)?.basis.rubric
+		: undefined;
+}
 
 /** One label of the person's; refused for a pair or a criterion not in the set. */
 export function label(
@@ -535,17 +627,18 @@ export function trustOf(
 }
 
 /** A criterion's agreement with the person under the rubric in force; undefined when its labels were under other words. */
-function agreementOf(
+export function agreementOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	rubric: Rubric,
 	criterion: string,
 ): CriterionAgreement | undefined {
-	const { byCriterion } = standingOf(context, experiment);
-	const set = byCriterion.get(criterion);
-	const now = basisOf(rubric, undefined).criteria[criterion];
-	if (!set || set.basis.criteria[criterion] !== now) return undefined;
-	return agreement(context, { ...set, criteria: [criterion] })[0];
+	const set = carriedOf(context, experiment, rubric, criterion);
+	if (!set) return undefined;
+	const [row] = agreement(context, { ...set, criteria: [criterion] });
+	return row && set.basis.rubric !== rubric.n
+		? { ...row, fromRubric: set.basis.rubric }
+		: row;
 }
 
 /**
@@ -576,7 +669,7 @@ export function needsRecalibration(
 			return held?.criteria[name] !== now.criteria[name];
 		});
 	if (changed.length && (newest.kind === "skip" || byCriterion.size))
-		return `the rubric changed on ${changed.join(", ")}`;
+		return `${changed.join(", ")} not calibrated under rubric ${rubric.n}`;
 	return undefined;
 }
 
@@ -638,9 +731,15 @@ export function calibrationSummaryOf(
 		...(agreed.length
 			? {
 					agreement: Object.fromEntries(
-						agreed.map(([name, { n, kappa, kappaCi, kappaNa }]) => [
+						agreed.map(([name, { n, kappa, kappaCi, kappaNa, fromRubric }]) => [
 							name,
-							{ n, kappa, kappaCi, ...(kappaNa ? { kappaNa } : {}) },
+							{
+								n,
+								kappa,
+								kappaCi,
+								...(kappaNa ? { kappaNa } : {}),
+								...(fromRubric ? { fromRubric } : {}),
+							},
 						]),
 					),
 				}
@@ -788,8 +887,10 @@ export function calibrationView(
 		at: shownSet.at,
 		criteria: criteriaShown(shownSet.criteria),
 		labelled: { count: labelledCount(shownSet), of: shownSet.pairs.length },
-		pairs: standing.open
-			? standing.open.pairs.flatMap(({ id: pairId, labels, ...pair }) => {
+		...(shownSet.confirmed ? { confirmed: shownSet.confirmed } : {}),
+		changes: shownSet.changes?.length ?? 0,
+		pairs: labelledSetOf(context, experiment, rubric)
+			? shownSet.pairs.flatMap(({ id: pairId, labels, ...pair }) => {
 					const shown = shownPair(context, { id: pairId, labels, ...pair });
 					return shown
 						? [
@@ -806,21 +907,19 @@ export function calibrationView(
 			: [],
 	};
 	const rows = rubric.criteria.flatMap(({ name }) => {
-		const labelledSet = standing.byCriterion.get(name);
-		return labelledSet
-			? agreement(context, { ...labelledSet, criteria: [name] })
-			: [];
+		const found = agreementOf(context, experiment, rubric, name);
+		return found ? [found] : [];
 	});
 	const disagreements = rows
-		.filter(({ trust }) => trust === "not trusted")
 		.map(({ criterion }) => ({
 			criterion,
 			pairs: disagreementRowsOf(
 				context,
-				standing.byCriterion.get(criterion) as CalibrationSet,
+				carriedOf(context, experiment, rubric, criterion) as CalibrationSet,
 				criterion,
 			),
-		}));
+		}))
+		.filter(({ pairs }) => pairs.length > 0);
 	const state: CalibrationView["state"] = standing.open
 		? "labelling"
 		: standing.skipped
@@ -847,23 +946,53 @@ export function calibrationView(
 	};
 }
 
+/**
+ * The draw a label goes to: the one being labelled, or else the newest one labelled while its words still hold, so the
+ * person can go back and change a label after finishing; the agreement is worked out again on each read.
+ */
+function labelledSetOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	rubric: Rubric,
+): CalibrationSet | undefined {
+	const { open, newest } = standingOf(context, experiment);
+	if (open) return open;
+	if (!newest || newest.kind === "skip") return undefined;
+	const set = newest as CalibrationSet;
+	if (set.confirmed) return undefined;
+	const now = basisOf(rubric, undefined).criteria;
+	return set.criteria.every((name) => set.basis.criteria[name] === now[name])
+		? set
+		: undefined;
+}
+
 /** `POST /api/experiments/:id/calibration`: one label of the person's on the draw open now. */
 export function calibrationLabelled(
 	context: ExperimentContext,
 	id: string,
-	act: CalibrationLabelAct,
+	act: CalibrationLabelAct | CalibrationConfirmAct,
 ): CalibrationView | CalibrationRefused {
 	const held = experimentRubricOf(context, id);
 	if (!held) return { refused: `no experiment ${id} with a judged rubric` };
-	const { open } = standingOf(context, held.experiment);
-	if (act?.act !== "label" || !open)
+	const target = labelledSetOf(context, held.experiment, held.rubric);
+	if (act?.act === "confirm") {
+		if (!target || target.n !== act.n)
+			return { refused: "no draw to confirm: it was confirmed or replaced" };
+		if (!isLabelled(target))
+			return {
+				refused: `${target.pairs.length - labelledCount(target)} pairs still to label`,
+			};
+		context.records.calibrations.confirm(target.n);
+		return calibrationView(context, id) as CalibrationView;
+	}
+	if (act?.act !== "label" || !target)
 		return { refused: "no draw is being labelled" };
-	const now = open.pairs.find((pair) => pair.id === act.id)?.labels[
+	const now = target.pairs.find((pair) => pair.id === act.id)?.labels[
 		act.criterion
 	];
 	if (now !== act.was)
 		return { refused: "this label changed meanwhile, in another tab" };
-	const refusal = label(context, open, act.id, act.criterion, act.pick);
+	const refusal = label(context, target, act.id, act.criterion, act.pick);
 	return refusal ?? (calibrationView(context, id) as CalibrationView);
 }
 

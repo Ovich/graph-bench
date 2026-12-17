@@ -91,9 +91,8 @@ export function RubricLine(props: {
 	onToggle: () => void;
 }) {
 	const { rubric, isOpen } = props;
-	const before = rubric.n
-		? props.held.rubrics.find((each) => each.n === (rubric.n ?? 0) - 1)
-		: props.held.rubrics.at(-1);
+	// an agreed rubric stands alone; only a proposal waiting for the yes is set against the one in force
+	const before = rubric.n ? undefined : props.held.rubrics.at(-1);
 	return (
 		<section
 			data-rubric={rubric.n ?? "proposed"}
@@ -108,13 +107,11 @@ export function RubricLine(props: {
 			>
 				<i aria-hidden="true">{isOpen ? "▾" : "▸"}</i>
 				{!rubric.n && <Waits />}
-				<b>{rubric.n ? nameOf(rubric) : "human needed: change the rubric?"}</b>
-				{before ? (
-					<RubricChanges rubric={rubric} />
-				) : (
-					<span>{rubricCount(rubric)}</span>
-				)}
-				{before && rubric.n && (
+				<b>
+					{rubric.n ? nameOf(rubric) : `${nameOf(before)} · change proposed`}
+				</b>
+				{rubric.n !== undefined && <span>{rubricCount(rubric)}</span>}
+				{rubric.n !== undefined && rubric.n > 1 && (
 					<span>{rubric.why ? "agent, agreed by human" : "human"}</span>
 				)}
 			</button>
@@ -125,8 +122,7 @@ export function RubricLine(props: {
 					trust={trustUnder(props.held.comparisons, rubric.n)}
 					// the calibration's figures are of the rubric in force only
 					figures={
-						rubric.n !== undefined &&
-						rubric.n === props.held.rubrics.at(-1)?.n
+						rubric.n !== undefined && rubric.n === props.held.rubrics.at(-1)?.n
 							? props.held.calibration?.agreement
 							: undefined
 					}
@@ -214,31 +210,73 @@ function Opened({
 									{row.name}
 									<small>{row.what}</small>
 								</th>
-								<td>{row.what !== "the same" && row.before}</td>
-								<td>{row.now}</td>
+								<td>
+									{row.what === "reworded" && row.before && row.now ? (
+										<Marked text={row.before} other={row.now} kind="was" />
+									) : (
+										row.what !== "the same" && row.before
+									)}
+								</td>
+								<td>
+									{row.what === "reworded" && row.before && row.now ? (
+										<Marked text={row.now} other={row.before} kind="now" />
+									) : (
+										row.now
+									)}
+								</td>
 							</tr>
 						))}
 					</tbody>
 				</table>
 			)}
-			{!!rubric.changes?.regraded?.length && (
-				<p className="cp-regraded">{rubric.changes.regraded.join(" · ")}</p>
+			{rubric.n === undefined ? (
+				<details className="cp-whole">
+					<summary>the proposed rubric whole</summary>
+					<WholeTable
+						rubric={rubric}
+						trust={trust}
+						figures={figures}
+						judgeText={judgeText}
+					/>
+				</details>
+			) : (
+				<WholeTable
+					rubric={rubric}
+					trust={trust}
+					figures={figures}
+					judgeText={judgeText}
+				/>
 			)}
-			<RubricTable
-				criteria={rubric.criteria}
-				checks={rubric.checks ?? []}
-				trust={trust}
-				figures={figures}
-				{...(rubric.judge
-					? {
-							judge: {
-								name: rubric.judge,
-								...(judgeText ? { text: judgeText } : {}),
-							},
-						}
-					: {})}
-			/>
 		</div>
+	);
+}
+
+function WholeTable({
+	rubric,
+	trust,
+	figures,
+	judgeText,
+}: {
+	rubric: Shown;
+	trust?: Record<string, Trust>;
+	figures?: Record<string, TrustFigures>;
+	judgeText?: string;
+}) {
+	return (
+		<RubricTable
+			criteria={rubric.criteria}
+			checks={rubric.checks ?? []}
+			trust={trust}
+			figures={figures}
+			{...(rubric.judge
+				? {
+						judge: {
+							name: rubric.judge,
+							...(judgeText ? { text: judgeText } : {}),
+						},
+					}
+				: {})}
+		/>
 	);
 }
 
@@ -246,11 +284,12 @@ function Opened({
  * fold behind who agreed it (criterion-verdicts#D7): no fixed text above the table. */
 function WhoseChange(props: { rubric: Shown; before?: Shown }) {
 	const { n, why, humanWords, at } = props.rubric;
-	if (why && n !== undefined)
+	if (why)
 		return (
 			<details className="cp-whose" data-testid="rubric-change">
 				<summary>
-					the agent's why <Moment at={at} what="agreed" />
+					the agent's why{" "}
+					<Moment at={at} what={n === undefined ? "proposed" : "agreed"} />
 				</summary>
 				<p>
 					proposed by agent: <q>{why}</q>
@@ -277,14 +316,37 @@ function WhoseChange(props: { rubric: Shown; before?: Shown }) {
 					: <q>{humanWords}</q>
 				</>
 			)}{" "}
-			<Moment at={at} what={n === undefined ? "proposed" : "agreed"} />
-			{n === undefined && (
-				<>
-					<br />
-					Say yes or no to your agent in the chat. Until then{" "}
-					{nameOf(props.before)} holds.
-				</>
-			)}
+			<span
+				title={
+					n === undefined
+						? `say yes or no to your agent in the chat; until then ${nameOf(props.before)} holds`
+						: undefined
+				}
+			>
+				<Moment at={at} what={n === undefined ? "proposed" : "agreed"} />
+			</span>
 		</p>
+	);
+}
+
+/** A criterion's words, those the other side lacks marked: what the proposal would change, at a glance. */
+function Marked(props: { text: string; other: string; kind: "was" | "now" }) {
+	const theirs = new Set(
+		props.other.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [],
+	);
+	return (
+		<>
+			{props.text.split(/(\s+)/).map((part, at) => {
+				const word = part.toLowerCase().match(/[\p{L}\p{N}']+/u)?.[0];
+				return word && !theirs.has(word) ? (
+					// biome-ignore lint/suspicious/noArrayIndexKey: the words keep their order.
+					<mark key={at} className={`cp-mark ${props.kind}`}>
+						{part}
+					</mark>
+				) : (
+					part
+				);
+			})}
+		</>
 	);
 }

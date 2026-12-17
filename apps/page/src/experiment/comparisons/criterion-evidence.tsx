@@ -38,9 +38,7 @@ export function evidenceWords(
 ): string {
 	const ordered = targetsFirst(evidence, targets);
 	const on = (standing: Standing) =>
-		ordered.filter(
-			(each) => !each.guardrail && standingOf(each) === standing,
-		);
+		ordered.filter((each) => !each.guardrail && standingOf(each) === standing);
 	const apart = (["better", "worse"] as const).flatMap((standing) =>
 		on(standing).length
 			? [
@@ -143,7 +141,8 @@ export function EvidenceLead(props: {
 						data-testid="guardrails"
 						title={`guardrails: ${guardedNames}`}
 					>
-						{GUARD_WORDS[state]} on {on.map((each) => each.criterion).join(", ")}
+						{GUARD_WORDS[state]} on{" "}
+						{on.map((each) => each.criterion).join(", ")}
 					</span>
 				) : null;
 			})}

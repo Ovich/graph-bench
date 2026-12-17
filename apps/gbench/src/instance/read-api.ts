@@ -2,6 +2,7 @@
 import type {
 	ActivityRow,
 	AgentServerState,
+	CalibrationConfirmAct,
 	CalibrationLabelAct,
 	InstanceState,
 	LanggraphConfigState,
@@ -480,7 +481,9 @@ export async function experimentCalibrationLabelledResponse(
 	id: string,
 	request: Request,
 ): Promise<Response> {
-	const act = (await request.json().catch(() => ({}))) as CalibrationLabelAct;
+	const act = (await request.json().catch(() => ({}))) as
+		| CalibrationLabelAct
+		| CalibrationConfirmAct;
 	const answer = Compare.label(context, id, act);
 	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
 }

@@ -6,9 +6,10 @@
 	color: var(--ink);
 	cursor: pointer;
 	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	text-align: left;
+	/* the question whole, wrapped: never cut */
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 .xq .xpk {
 	color: var(--faint);

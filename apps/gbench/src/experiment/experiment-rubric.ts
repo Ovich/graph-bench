@@ -150,10 +150,10 @@ const shownOf = (
 
 /** Those a judge can read, from 1: a comparison names the one it was judged by. */
 export const rubricsOf = (experiment: ExperimentRecord): Rubric[] => {
-	const held = heldOf(experiment);
-	return held
-		.flatMap((each, at) =>
-			criteriaOf(each).length ? [shownOf(each, held[at - 1])] : [],
+	return heldOf(experiment)
+		.flatMap((each) =>
+			// an agreed rubric stands alone: what changed is shown only while a proposal waits for the yes
+			criteriaOf(each).length ? [shownOf(each, undefined)] : [],
 		)
 		.map((each, at) => ({ n: at + 1, ...each }));
 };
@@ -211,14 +211,16 @@ export function rubricLines(
 		...(before && !before.checks
 			? [`  before, one sentence: ${before.good}`]
 			: []),
-		...(after.checks ?? []).map((check) => {
+		...(after.checks ?? []).flatMap((check) => {
 			const { name, passesWhen } = check;
 			const asks = `${passesWhen}${gradedMark(check)}`;
+			if (!before) return [`  ${name}: ${asks}`];
 			const was = old.get(name);
-			if (was === undefined) return `  added    ${name}: ${asks}`;
+			if (was === undefined) return [`  added    ${name}: ${asks}`];
+			// while it waits for the yes, only what the yes would change
 			return was === passesWhen
-				? `  as it is ${name}: ${asks}`
-				: `  reworded ${name}: "${was}" is now "${asks}"`;
+				? []
+				: [`  reworded ${name}: "${was}" is now "${asks}"`];
 		}),
 		...dropped.map((name) => `  dropped  ${name}: ${old.get(name)}`),
 		...regraded.map((words) => `  regraded ${words}`),
@@ -255,7 +257,8 @@ export function rubricAgreed(
 			experiment.id,
 			[
 				`rubric ${rubricsOf(held).length} of ${experimentAddress(experiment.id)} holds from the next comparison on: "${words}"`,
-				...rubricLines(before, now),
+				// agreed, it stands alone: no rubric before it is named
+				...rubricLines(undefined, now),
 			].join("\n"),
 			nextAfterRubric(context, held, before === undefined),
 		),

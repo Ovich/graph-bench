@@ -1,7 +1,7 @@
 // The comparisons over the experiment, as dots on a neutral line (criterion-verdicts#D1, D7): no grade, no side above the
 // other; a dot is coloured only by its guardrails, held or breached, and its evidence line is on hover. Each mark keeps the
 // room it is read in: where there are too many the chart scrolls in its own frame.
-import { unfinishedWord } from "./comparison-words";
+
 import type {
 	Comparison,
 	ExperimentComparisons,
@@ -10,6 +10,7 @@ import type {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Explained, Tip, type TipPlace, useTip } from "../../lib/explained";
 import { Waits } from "../../lib/pulse";
+import { unfinishedWord } from "./comparison-words";
 import { nameOf, ORIGINAL, waitingOf } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { numberOf, useOpenVersion, VersionName } from "./version-name";
@@ -339,15 +340,18 @@ function Against(props: { held: ExperimentComparisons; marks: Comparison[] }) {
 	return (
 		<div className="cp-against">
 			{runs.map(({ first, count }) => (
-				<span
+				// what the run was compared against: in its tip, not printed under every run
+				<button
+					type="button"
 					key={first.n}
-					className={first.fromStart && "start"}
+					className={
+						first.fromStart ? "cp-against-run start" : "cp-against-run"
+					}
 					style={{ flexGrow: count }}
-				>
-					<Explained says={named(first.b)} onPress={() => open(first.b)}>
-						{numberOf(held, first.b)}
-					</Explained>
-				</span>
+					title={`against ${numberOf(held, first.b)}: ${named(first.b)}`}
+					aria-label={`against ${numberOf(held, first.b)}`}
+					onClick={() => open(first.b)}
+				/>
 			))}
 		</div>
 	);

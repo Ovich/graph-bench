@@ -314,13 +314,22 @@ export function AppShell() {
 	// nothing else is drawn while the person labels: the rail, the list and Activity name versions and say how they did
 	const calibrated = labPlace?.experiment ?? openExperiment?.id;
 	if (labPlace?.calibration && calibrated) {
-		const { calibration: _, ...left } = labPlace;
+		const { calibration: _, disagreements, ...left } = labPlace;
 		return (
 			<CalibrationPage
 				key={calibrated}
 				experiment={calibrated}
 				liveSeq={liveSeq}
 				onLeft={() => show(left)}
+				disagreements={disagreements}
+				onDisagreements={(criterion) => {
+					const { disagreements: __, ...here } = labPlace;
+					show(
+						criterion === undefined
+							? here
+							: { ...here, disagreements: criterion },
+					);
+				}}
 			/>
 		);
 	}

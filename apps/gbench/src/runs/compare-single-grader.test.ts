@@ -249,7 +249,9 @@ test("anchors under the pairwise judge: picked by them; a line of the old format
 	expect(unread.text).toMatch(
 		/judge file .*judge-1\.txt failed: \d+ lines? (is|are) in the old format .*; run its judge again on the same file/,
 	);
-	expect(unread.text).toMatch(/ {2}Read .*judge-1\.txt, whole, and do exactly what it says\./);
+	expect(unread.text).toMatch(
+		/ {2}Read .*judge-1\.txt, whole, and do exactly what it says\./,
+	);
 	expect(unread.next[0]).toMatch(/^gbench compare /);
 });
 

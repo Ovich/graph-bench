@@ -63,28 +63,17 @@ test("as the human asked: one command, at once, with their words, and old and ne
 	expect(answer.text).toContain(
 		'rubric 2 of exp:1 holds from the next comparison on: "ask for the dates too"',
 	);
-	expect(answer.text).toContain(
-		'  reworded clear: "Is it understood on one reading?" is now "Does a child understand it?"',
-	);
-	expect(answer.text).toContain("  added    dates: Is every date right?");
-	expect(answer.text).toContain(
-		"  dropped  answers them: Does it meet what was asked?",
-	);
+	// agreed, a rubric stands alone: its own words, no rubric before it named
+	expect(answer.text).toContain("  clear: Does a child understand it?");
+	expect(answer.text).toContain("  dates: Is every date right?");
+	expect(answer.text).not.toMatch(/reworded|dropped|added/);
 	expect(read(bench)).toMatchObject({
 		rubrics: [
 			{ n: 1, criteria: RUBRIC, humanWords: "go" },
-			{
-				n: 2,
-				criteria: CHANGED,
-				humanWords: "ask for the dates too",
-				changes: {
-					added: ["dates"],
-					dropped: ["answers them"],
-					reworded: ["clear"],
-				},
-			},
+			{ n: 2, criteria: CHANGED, humanWords: "ask for the dates too" },
 		],
 	});
+	expect(read(bench).rubrics[1]).not.toHaveProperty("changes");
 	expect((await bench.show("exp:1")).text).toContain(
 		'): "ask for the dates too"',
 	);
@@ -182,7 +171,7 @@ test("good in one sentence: a decision and a comparison lead to a rubric; a prop
 		"rubric refused: rubric:",
 	);
 	const answer = await changed(bench, { agreed: "yes, like this" });
-	expect(answer.text).toContain("  before, one sentence: it reads well");
+	expect(answer.text).not.toContain("before, one sentence");
 	expect(read(bench).rubrics).toMatchObject([{ n: 1, criteria: CHANGED }]);
 	expect(filesOf(await bench.compare(["v1"]))).toHaveLength(3);
 });
@@ -288,7 +277,7 @@ test("the judge's own instructions are said with the criteria: new, changed by h
 	const first = await give("You read as a coach.\nBe strict.", {
 		agreed: "yes",
 	});
-	expect(first.text).toMatch(/judge {4}coach@\w{4}, 31 characters, new; whole/);
+	expect(first.text).toMatch(/judge {4}coach@\w{4}, 31 characters; whole/);
 	const shown = (await bench.show("exp:1")).text;
 	expect(shown).toMatch(/^judge: coach@\w{4}, 31 characters; whole/m);
 	expect(shown).not.toContain("You read as a coach.");
@@ -304,5 +293,5 @@ test("the judge's own instructions are said with the criteria: new, changed by h
 		/^coach@\w{4}, 38 characters, changed, 3 lines$/,
 	);
 	const dropped = await changed(bench, { agreed: "no coach" });
-	expect(dropped.text).toMatch(/judge {4}none, coach@\w{4} dropped$/m);
+	expect(dropped.text).toMatch(/judge {4}none$/m);
 });

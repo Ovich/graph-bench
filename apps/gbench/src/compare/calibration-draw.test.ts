@@ -209,7 +209,17 @@ test("verify draws 20 pairs on one criterion, none labelled before", () => {
 	const { context } = benchOf();
 	const first = drawn(context);
 	labelled(context, first, 30);
-	const again = verify(context, RUBRIC, "clear") as CalibrationSet;
+	// a rubric fix on clear (its baseline pairs judged under it): only a criterion due again is verified
+	const fixed: Rubric = {
+		...RUBRIC,
+		criteria: RUBRIC.criteria.map((each) =>
+			each.name === "clear" ? { ...each, asks: "One idea a line?" } : each,
+		),
+	};
+	expect(verify(context, RUBRIC, "clear")).toMatchObject({
+		refused: expect.stringContaining("not due"),
+	});
+	const again = verify(context, fixed, "clear") as CalibrationSet;
 	expect(again.kind).toBe("verify");
 	expect(again.criteria).toEqual(["clear"]);
 	expect(again.pairs).toHaveLength(20);
@@ -235,7 +245,7 @@ test("needsRecalibration: on a rubric change, a judge-model change and a brief c
 		],
 	};
 	expect(needsRecalibration(context, fixed)).toContain(
-		"rubric changed on clear",
+		"clear not calibrated under rubric 2",
 	);
 	expect(needsRecalibration(context, RUBRIC, "sonnet")).toContain(
 		"judge model changed",
@@ -276,7 +286,13 @@ test("the draw takes tuning cases only: a test-set case is never drawn nor shown
 	};
 	const shown = disagreementsOf(context, before, "clear");
 	expect(shown.some(({ pair }) => pair.n === 2)).toBe(false);
-	const again = verify(context, RUBRIC, "clear") as CalibrationSet;
+	const reworded: Rubric = {
+		...RUBRIC,
+		criteria: RUBRIC.criteria.map((each) =>
+			each.name === "clear" ? { ...each, asks: "One idea a line?" } : each,
+		),
+	};
+	const again = verify(context, reworded, "clear") as CalibrationSet;
 	expect(again.pairs.some(({ n }) => n === 2)).toBe(false);
 	const { context: fresh, experiment: named } = benchOf(40);
 	(named as unknown as { mandate: object }).mandate = {

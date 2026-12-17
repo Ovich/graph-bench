@@ -85,7 +85,11 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 	// run again while the judges read: the same line, never a dead end (v2-F15)
 	const still = await run(bench, confirmLine);
 	expect(still.exit).toBe(EXIT.stillRunning);
-	expect([still.text.includes("same comparison") || still.text.includes("judges still out"), still.next]).toEqual([true, [confirmLine]]);
+	expect([
+		still.text.includes("same comparison") ||
+			still.text.includes("judges still out"),
+		still.next,
+	]).toEqual([true, [confirmLine]]);
 	expect(compared.text).not.toContain("new samples a case on all");
 	// the judges read; the same line again prints the comparison's result, and draws nothing
 	judged(compared, holds("shorter"));
@@ -102,7 +106,9 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 	// only --again draws anew
 	const anew = await bench.confirm(["v1"], { samples: "2", again: true });
 	// both sides drawn anew, the original too (v2-F3)
-	const anewDraws = anew.next.filter((line) => line.startsWith("gbench resend"));
+	const anewDraws = anew.next.filter((line) =>
+		line.startsWith("gbench resend"),
+	);
 	expect(anewDraws.some((line) => line.includes("--version v1"))).toBe(true);
 	expect(anewDraws.some((line) => line.includes("--version original"))).toBe(
 		true,

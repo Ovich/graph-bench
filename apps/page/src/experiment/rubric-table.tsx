@@ -36,9 +36,10 @@ export const TRUST_HELP: Record<Trust, string> = {
 
 /** The served figures a trust rests on, as 1323: `κ 0.41 (0.18–0.63) on 30 pairs, bar 0.6`; no figure worked out here. */
 export const trustFiguresWords = (figures: TrustFigures): string =>
-	figures.kappaNa
+	(figures.kappaNa
 		? `κ n/a: ${figures.kappaNa}; on ${figures.n} pairs`
-		: `κ ${figures.kappa.toFixed(2)} (${figures.kappaCi[0].toFixed(2)}–${figures.kappaCi[1].toFixed(2)}) on ${figures.n} pairs, bar ${CALIBRATION_TRUSTED_FROM}`;
+		: `κ ${figures.kappa.toFixed(2)} (${figures.kappaCi[0].toFixed(2)}–${figures.kappaCi[1].toFixed(2)}) on ${figures.n} pairs, bar ${CALIBRATION_TRUSTED_FROM}`) +
+	(figures.fromRubric ? `; calibrated on rubric ${figures.fromRubric}` : "");
 
 export const TrustChip = ({
 	trust,

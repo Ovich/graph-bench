@@ -314,8 +314,10 @@ test("--verify with no baseline pair left points to a fresh self-check, runnable
 	const { call, held, context, rubric, bench } = await calling();
 	try {
 		// every baseline pair asked once already
+		let last: ReturnType<typeof draw> | undefined;
 		for (let left = true; left; ) {
 			const set = draw(context, rubric);
+			last = set;
 			left = !("refused" in set);
 			if ("refused" in set) break;
 			for (const pair of set.pairs)
@@ -327,11 +329,16 @@ test("--verify with no baseline pair left points to a fresh self-check, runnable
 						"tie",
 					);
 		}
+		expect(last).toMatchObject({
+			refused: expect.stringContaining("no baseline pair"),
+			next: ["gbench compare baseline baseline --fresh"],
+		});
+		// a criterion unchanged since its labels carries them: there is nothing to verify on it
 		const told = await call({ verify: rubric.criteria[0]?.name ?? "" });
 		expect(told.data).toMatchObject({
-			refused: expect.stringContaining("no baseline pair"),
+			refused: expect.stringContaining("not due: nothing to verify"),
 		});
-		expect(told.next).toEqual(["gbench compare baseline baseline --fresh"]);
+		expect(told.next).toEqual(["gbench calibrate"]);
 	} finally {
 		held.mockRestore();
 	}

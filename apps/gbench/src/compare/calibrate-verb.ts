@@ -13,10 +13,12 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import {
-	agreement,
+	agreementOf,
+	carriedOf,
 	disagreementRowsOf,
 	draw,
 	labelledCount,
+	labelledUnder,
 	needsRecalibration,
 	skip,
 	standingOf,
@@ -56,6 +58,15 @@ const askLine = (set: CalibrationSet) =>
 			: `Label ${set.pairs.length} pairs on the Calibration page, about ${Math.ceil(set.pairs.length / 3)} minutes`,
 	);
 
+/** The page's view of a criterion's disagreements, on a phone too; none outside an instance. */
+export const disagreementsLinkOf = (
+	pageUrl: string | undefined,
+	experiment: number,
+	criterion: string,
+): string | undefined =>
+	pageUrl &&
+	`${pageUrl}#exp:${experiment}/calibration/disagreements/${encodeURIComponent(criterion)}`;
+
 export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 	const experiment = context.records.experiments.current();
 	const named = request.args.find((each) => /^exp:\d+$/.test(each));
@@ -70,6 +81,84 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 				? [gbenchLine("calibrate", `exp:${experiment.id}`)]
 				: [SHOW_LINE],
 		);
+	const disagreeing = text(request.flags.disagreements);
+	if (disagreeing !== undefined) {
+		// a read of the labels: any experiment, ended too, as the person asks about it in the chat
+		const read = named
+			? context.records.experiments.get(Number(named.replace("exp:", "")))
+			: experiment;
+		const readRubric = read ? Experiment.rubrics(read).at(-1) : undefined;
+		if (!read || !readRubric)
+			return refused(
+				context,
+				KIND,
+				`no experiment with a judged rubric to read: ${named ?? "none is running"}`,
+				[SHOW_LINE],
+			);
+		const asked = text(request.flags.rubric);
+		const under = asked === undefined ? undefined : Number(asked);
+		const set =
+			under === undefined
+				? carriedOf(context, read, readRubric, disagreeing)
+				: labelledUnder(context, read, disagreeing, under);
+		if (!set) {
+			const older = standingOf(context, read).byCriterion.get(disagreeing);
+			return refused(
+				context,
+				KIND,
+				under !== undefined
+					? `${disagreeing} has no finished labels under rubric ${under}`
+					: older
+						? `${disagreeing} is due a new calibration under rubric ${readRubric.n}; its last labels were on rubric ${older.basis.rubric}`
+						: `${disagreeing} has no finished labels under rubric ${readRubric.n}`,
+				older && under === undefined
+					? [
+							gbenchLine(
+								"calibrate",
+								"--disagreements",
+								disagreeing,
+								"--rubric",
+								String(older.basis.rubric),
+							),
+						]
+					: [gbenchLine("calibrate", `exp:${read.id}`)],
+			);
+		}
+		const pairs = disagreementRowsOf(context, set, disagreeing);
+		const from =
+			set.basis.rubric !== readRubric.n
+				? ` (calibrated on rubric ${set.basis.rubric})`
+				: "";
+		const indented = (text: string) => text.replace(/\n/g, "\n     ");
+		const lines = pairs.map(({ case: of, person, grader, replies, why }) =>
+			[
+				`${of} · person ${person} · grader ${grader}`,
+				`  A: ${indented(replies[0].text)}`,
+				`  B: ${indented(replies[1].text)}`,
+				...(why ? [`  grader ${grader}: ${indented(why)}`] : []),
+			].join("\n"),
+		);
+		const link = disagreementsLinkOf(context.pageUrl, read.id, disagreeing);
+		return answerOf(
+			context,
+			KIND,
+			[
+				`${pairs.length} pairs labelled otherwise on ${disagreeing}${from}: ask the person why in the chat, then propose a rubric fix`,
+				...(link ? [`the person sees them side by side: ${link}`] : []),
+				...lines,
+			].join("\n"),
+			// a fix first: the criterion is due, and verified, only once its words change
+			set.basis.rubric === readRubric.n &&
+				carriedOf(context, read, readRubric, disagreeing)
+				? [gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>")]
+				: [
+						gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
+						gbenchLine("calibrate", "--verify", disagreeing),
+					],
+			EXIT.done,
+			{ disagreements: pairs.length, ...(link ? { link } : {}) },
+		);
+	}
 	const rubric: Rubric | undefined = experiment
 		? Experiment.rubrics(experiment).at(-1)
 		: undefined;
@@ -131,41 +220,6 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 			{ set: { n: set.n, pairs: set.pairs.length, criteria: set.criteria } },
 		);
 	}
-	const disagreeing = text(flags.disagreements);
-	if (disagreeing !== undefined) {
-		const set = standing.byCriterion.get(disagreeing);
-		if (!set)
-			return refused(
-				context,
-				KIND,
-				`${disagreeing} has no finished labels under rubric ${rubric.n}`,
-				[gbenchLine("calibrate")],
-			);
-		const pairs = disagreementRowsOf(context, set, disagreeing);
-		const indented = (text: string) => text.replace(/\n/g, "\n     ");
-		const lines = pairs.map(({ case: of, person, grader, replies, why }) =>
-			[
-				`${of} · person ${person} · grader ${grader}`,
-				`  A: ${indented(replies[0].text)}`,
-				`  B: ${indented(replies[1].text)}`,
-				...(why ? [`  grader ${grader}: ${indented(why)}`] : []),
-			].join("\n"),
-		);
-		return answerOf(
-			context,
-			KIND,
-			[
-				`${pairs.length} pairs labelled otherwise on ${disagreeing}: ask the person why in the chat, then propose a rubric fix`,
-				...lines,
-			].join("\n"),
-			[
-				gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
-				gbenchLine("calibrate", "--verify", disagreeing),
-			],
-			EXIT.done,
-			{ disagreements: pairs.length },
-		);
-	}
 	if (standing.open && judgeModel !== undefined)
 		return refused(
 			context,
@@ -198,15 +252,15 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 		return answerOf(
 			context,
 			KIND,
-			`${due ? `calibration due again: ${due}. ` : ""}${set.pairs.length} baseline pairs drawn (${set.pairs.length - split} by lot, ${split} where the judges split), blind; ask the person to label them on the page, A / tie / B per criterion`,
+			`${due ? `calibration due again: ${due}. ` : ""}${set.pairs.length} baseline pairs drawn (${set.pairs.length - split} by lot, ${split} where the judges split), blind; ask the person to label them on the page, A / tie / B on ${set.criteria.length === rubric.criteria.length ? "each criterion" : `${set.criteria.join(", ")} (the others are calibrated already)`}`,
 			[askLine(set)],
 			EXIT.waitingOnHuman,
 			{ set: { n: set.n, pairs: set.pairs.length, criteria: set.criteria } },
 		);
 	}
 	const rows = rubric.criteria.flatMap(({ name }) => {
-		const set = standing.byCriterion.get(name);
-		return set ? agreement(context, { ...set, criteria: [name] }) : [];
+		const found = agreementOf(context, experiment, rubric, name);
+		return found ? [found] : [];
 	});
 	const untrusted = rows.filter(({ trust }) => trust === "not trusted");
 	return answerOf(

@@ -24,7 +24,7 @@ import {
 	waitingOf,
 	withNoOtherJudge,
 } from "./comparisons-reading";
-import { RubricChanges, useOpenRubric } from "./rubric-line";
+import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf, VersionNumber } from "./version-name";
 
@@ -89,15 +89,13 @@ export function Standing(props: {
 			{held.rubricProposed && (
 				<section className="waits" data-testid="rubric-waits">
 					<h3>human decision</h3>
-					<button type="button" onClick={() => openRubric("proposed")}>
+					<button
+						type="button"
+						title="say yes or no to your agent in the chat"
+						onClick={() => openRubric("proposed")}
+					>
 						Change the rubric?
 					</button>
-					<p>
-						<RubricChanges rubric={held.rubricProposed} />
-						<span className="quiet">
-							say yes or no to your agent in the chat
-						</span>
-					</p>
 				</section>
 			)}
 		</div>
@@ -110,11 +108,10 @@ export const keptBy = (kept: VersionDecision | undefined) =>
 
 const TIMES = ["", "", "second", "third", "fourth", "fifth"];
 /** What fresh samples said of a kept version, short; the whole sentence on its tip. */
-function shortOf({ state, by, open, older }: KeepConfirmation): string {
+function shortOf({ state, by, open }: KeepConfirmation): string {
 	switch (state) {
 		case "waiting":
-			if (older)
-				return `unconfirmed under rubric ${older.now} · ${older.found === "better" ? "confirmed" : older.found === "worse" ? "failed confirmation" : "not settled"} under rubric ${older.rubric}`;
+			// under the rubric in force only: what an older rubric said is in the tip
 			return open ? "unconfirmed, being judged" : "unconfirmed";
 		case "confirmed":
 			return by.length > 1

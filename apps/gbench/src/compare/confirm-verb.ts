@@ -95,7 +95,9 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 	);
 	const backToConfirm = (next: string[]) => [
 		...new Set(
-			next.map((line) => (line.startsWith("gbench compare") ? confirmLine : line)),
+			next.map((line) =>
+				line.startsWith("gbench compare") ? confirmLine : line,
+			),
 		),
 	];
 	// its own comparison, with the judges or read: run again, it says that comparison's result and draws nothing
@@ -209,12 +211,7 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 				].join("\n"),
 				[
 					...lines,
-					gbenchLine(
-						"confirm",
-						kept.address,
-						"--samples",
-						`${samples}`,
-					),
+					gbenchLine("confirm", kept.address, "--samples", `${samples}`),
 				],
 				EXIT.done,
 			),

@@ -30,13 +30,7 @@ import {
 	rowsOf,
 	useComparisonDetail,
 } from "./comparisons-reading";
-import {
-	DiffChips,
-	namesOf,
-	Outcome,
-	PairCase,
-	PairOpen,
-} from "./pair";
+import { DiffChips, namesOf, Outcome, PairCase, PairOpen } from "./pair";
 import { SAYS } from "./says";
 import { numberOf, VersionNumber } from "./version-name";
 import { ByCriterion, HowSure, Peers, VerdictHead } from "./what-it-found";
@@ -84,7 +78,13 @@ export function ComparisonPane(props: {
 			) : kind === "selfCheck" ? (
 				<>
 					<SelfCheck held={held} comparison={comparison} />
+					{/* as the CLI: each criterion's grades and the guardrails, then the pairs (a rubric of single graders has no picks) */}
+					<ByCriterion
+						{...{ held, comparison, numbers }}
+						checks={props.checks}
+					/>
 					<SentWith {...props} />
+					<Pairs {...props} />
 				</>
 			) : (
 				<>
@@ -530,7 +530,10 @@ function PairSection(props: {
 					)}
 					<span className="cp-nth">sample {pair.nth}</span>
 					{(pair.result || props.comparison.numbers) && !open && (
-						<DiffChips pair={pair} names={namesOf(props.held, props.comparison)} />
+						<DiffChips
+							pair={pair}
+							names={namesOf(props.held, props.comparison)}
+						/>
 					)}
 				</button>
 			</div>

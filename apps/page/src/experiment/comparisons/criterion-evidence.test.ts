@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import type { CriterionEvidence } from "@graph-bench/contracts";
+import { trustFiguresWords } from "../rubric-table";
 import {
 	betterSideWords,
 	evidenceWords,
 	targetsFirst,
 	trustOf,
 } from "./criterion-evidence";
-import { trustFiguresWords } from "../rubric-table";
 import { whyNamed } from "./pair";
 
 const of = (
@@ -72,9 +72,9 @@ test("a judge's 1: is the side it was shown first, 2: the other (v1-F21, F24)", 
 });
 
 test("a trust's tooltip gives the served κ, its range, the pairs and the bar (v1-F28)", () => {
-	expect(
-		trustFiguresWords({ n: 30, kappa: 0.41, kappaCi: [0.18, 0.63] }),
-	).toBe("κ 0.41 (0.18–0.63) on 30 pairs, bar 0.6");
+	expect(trustFiguresWords({ n: 30, kappa: 0.41, kappaCi: [0.18, 0.63] })).toBe(
+		"κ 0.41 (0.18–0.63) on 30 pairs, bar 0.6",
+	);
 	expect(
 		trustFiguresWords({
 			n: 12,

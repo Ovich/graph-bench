@@ -142,7 +142,7 @@ test("show baseline: why, path, challengers, weakest", async () => {
 	);
 });
 
-test("show '@exp' --rubrics: each rubric, whose and why, its words, what changed, what it judged", async () => {
+test("show '@exp' --rubrics: each rubric, whose and why, its words, what it judged; no rubric set against another", async () => {
 	const { bench } = await walked();
 	await bench.experimentVerb(
 		{ rubric: "r.json", agreed: "dates too" },
@@ -156,9 +156,9 @@ test("show '@exp' --rubrics: each rubric, whose and why, its words, what changed
 		"  clear: Is it understood on one reading?",
 		"  judged: compare:1, compare:2, compare:3",
 		"rubric 2, in force · ",
-		"  added dates · dropped answers them",
 		"  dates: Is every date right?",
 	]);
+	expect(text).not.toMatch(/added dates|dropped answers them/);
 	expect(text).toContain('· asked by the human · the human: "dates too"');
 });
 

@@ -72,3 +72,20 @@ test("an experiment's and a comparison's address are the words a human says, and
 		historyPlaceOfKey('{"address":{"lab":"","experiment":"exp:1"}}'),
 	).toEqual({ address: { lab: "", experiment: "exp:1" } });
 });
+
+test("a criterion's calibration disagreements are an address of their own, read back", () => {
+	const place = {
+		address: {
+			lab: "",
+			experiment: "exp:24",
+			calibration: true as const,
+			disagreements: "no BS",
+		},
+	};
+	const key = historyKeyOf(place);
+	expect(key).toBe("exp:24/calibration/disagreements/no%20BS");
+	expect(historyPlaceOfKey(key)).toEqual(place);
+	expect(historyPlaceOfKey("exp:24/calibration")).toEqual({
+		address: { lab: "", experiment: "exp:24", calibration: true },
+	});
+});
