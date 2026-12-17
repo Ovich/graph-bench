@@ -9,7 +9,10 @@ import { otherOf } from "./compare-pairs";
 
 /** What every judge of a comparison is given beside its pairs. */
 export interface JudgeBrief {
-	criteria: Pick<Criterion, "name" | "asks" | "scale" | "grader">[];
+	criteria: Pick<
+		Criterion,
+		"name" | "asks" | "scale" | "grader" | "examples"
+	>[];
 	/** The project's own instructions. */
 	instructions?: string;
 	facts: Record<string, CaseFacts>;
@@ -37,6 +40,21 @@ export const pickersCriteria = (
 /** A criterion's anchors, said under it: `    1  <what a 1 is>`. */
 export const anchorLines = (scale: readonly string[], by: string): string[] =>
 	scale.map((line, at) => `${by}${at + 1}  ${line}`);
+
+/** A criterion's examples of a level, as its judges read them (golden-set). */
+export const exampleLines = (
+	examples: readonly { text: string; grade: number; why: string }[] | undefined,
+	by: string,
+): string[] =>
+	examples?.length
+		? [
+				`${by}examples:`,
+				...examples.flatMap(({ text, grade, why }) => [
+					`${by}  graded ${grade}: ${why}`,
+					...text.split("\n").map((line) => `${by}    ${line}`),
+				]),
+			]
+		: [];
 
 const toldTo = (criteria: JudgeBrief["criteria"], picks: string): string => {
 	const example = JSON.stringify({
@@ -83,9 +101,10 @@ export function judgeFileOf(
 		toldTo(criteria, picks),
 		"",
 		"criteria:",
-		...criteria.flatMap(({ name, asks, scale }) => [
+		...criteria.flatMap(({ name, asks, scale, examples }) => [
 			`  ${name}: ${asks}`,
 			...(scale ? anchorLines(scale, "    ") : []),
+			...exampleLines(examples, "    "),
 		]),
 		...(brief.instructions ? ["", brief.instructions.trim()] : []),
 		"",

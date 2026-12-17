@@ -17,6 +17,7 @@ export type VerbName =
 	| "compare"
 	| "confirm"
 	| "calibrate"
+	| "golden"
 	| "decide"
 	| "human"
 	| "verdict"
@@ -40,6 +41,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"compare",
 	"confirm",
 	"calibrate",
+	"golden",
 	"decide",
 	"human",
 	"verdict",
@@ -1258,6 +1260,8 @@ export interface MandateCheck {
 	brief?: string;
 	/** A bar read beside the verdict, never blocking a keep. */
 	threshold?: { min?: number; share: number };
+	/** A judged criterion's examples of a level, shown to its judges. */
+	examples?: { text: string; grade: number; why: string }[];
 }
 
 /** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */

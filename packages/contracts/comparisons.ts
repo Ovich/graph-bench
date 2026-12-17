@@ -38,6 +38,15 @@ export interface Criterion {
 	brief?: string;
 	/** A bar each side is read against, never blocking a keep: a share of its cases graded `min` or more. */
 	threshold?: Threshold;
+	/** Replies shown to its judges as examples of a level, beside the anchors (golden-set). */
+	examples?: CriterionExample[];
+}
+
+/** A reply its judges are shown as an example of a grade on the criterion. */
+export interface CriterionExample {
+	text: string;
+	grade: number;
+	why: string;
 }
 
 /** A bar: `share` of the cases at `min` or more (a grade), or passing (a programmatic grader, no `min`). */
@@ -710,6 +719,70 @@ export interface CalibrationSummary {
 	trust: Record<string, Trust>;
 	/** By calibrated criterion, the figures its trust rests on: what the trust's tooltip says (v1-F28). */
 	agreement?: Record<string, TrustFigures>;
+	/** By criterion, how its judges graded the golden samples, under its definition in force (golden-set). */
+	golden?: Record<string, GoldenFigures>;
+}
+
+// ── golden set: samples with known grades, graded blind like real ones ──
+
+/** A sample of the project's golden set: a reply whose grade on some criteria the person agreed to. */
+export interface GoldenSample {
+	id: string;
+	/** What the person reads in the chat list: "Three-way split". */
+	title?: string;
+	/** The reply as the judges read it; or `reply`, a raw answer the experiment's reader reads. */
+	text?: string;
+	reply?: string;
+	/** The lab whose messages it answers, as a real case's; else `heading`, one message. */
+	case?: string;
+	heading?: string;
+	/** Its facts; else the experiment's sources folder's `<case>.txt`. */
+	sources?: string;
+	/** By criterion, its grade. */
+	expect: Record<string, number>;
+	why?: string;
+	/** A note: what it was made from. */
+	derivedFrom?: string;
+}
+
+/** The project's golden set, and the person's ok on it as it is. */
+export interface GoldenSet {
+	samples: GoldenSample[];
+	why?: string;
+	at: string;
+	/** The person's words, on the set as fingerprinted: a change asks for them again. */
+	ok?: { words: string; at: string; fingerprint: string };
+	fingerprint: string;
+}
+
+/** How a criterion's judges graded its golden samples: each judge's grade counts once. */
+export interface GoldenFigures {
+	/** Grades given; the same as expected; one off at most. */
+	n: number;
+	matched: number;
+	withinOne: number;
+	samples: number;
+	/** Samples whose judges were 2 or more apart. */
+	split: number;
+	/** Judges still out. */
+	waiting?: number;
+}
+
+/** A golden sample a judge graded otherwise than expected, or its judges split on. */
+export interface GoldenMiss {
+	sample: string;
+	title?: string;
+	text: string;
+	expected: number;
+	grades: number[];
+	whys: string[];
+}
+
+/** `GET /api/golden/:criterion`: its figures and misses under the experiment's rubric in force. */
+export interface GoldenCriterionView {
+	criterion: string;
+	figures: GoldenFigures;
+	misses: GoldenMiss[];
 }
 
 /** What a criterion's trust rests on: κ, its range, the pairs it was read on, or why κ tells nothing. */
@@ -1111,6 +1184,8 @@ export interface CalibrationView {
 	agreement?: CriterionAgreement[];
 	/** Per criterion with any: the pairs the person and its grader labelled otherwise. */
 	disagreements?: { criterion: string; pairs: CalibrationDisagreement[] }[];
+	/** By criterion graded on the approved golden set under its definition in force: figures and misses (golden-set). */
+	golden?: GoldenCriterionView[];
 	skipped?: { words: string; at: string };
 }
 

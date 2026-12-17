@@ -24,6 +24,7 @@ import {
 	standingOf,
 	verify,
 } from "./calibration";
+import { calibrateGolden } from "./golden-verb";
 
 const KIND = "calibrate";
 const SHOW_LINE = "gbench show '@exp'";
@@ -170,6 +171,15 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 			[SHOW_LINE],
 		);
 	const { flags } = request;
+	if (flags.golden !== undefined)
+		return calibrateGolden(
+			context,
+			experiment,
+			rubric,
+			text(flags.golden) ??
+				request.args.find((each) => !/^exp:\d+$/.test(each)),
+			text(flags.misses),
+		);
 	const judgeModel = text(flags["judge-model"]);
 	const skipWords = text(flags.skip);
 	if (skipWords !== undefined) {

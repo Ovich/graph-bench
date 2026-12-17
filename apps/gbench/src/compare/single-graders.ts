@@ -13,7 +13,7 @@ import {
 } from "@graph-bench/contracts";
 import type { PairRecord, SingleGrade, SingleGraderFiles } from "../records";
 import { LETTERS_MOST, PAIRS_MOST, settledPick } from "./compare-pairs";
-import { anchorLines } from "./judge-files";
+import { anchorLines, exampleLines } from "./judge-files";
 
 /** Replies a file holds at most: each is graded alone, so twice a picking judge's sides; the letters bound it too. */
 const REPLIES_MOST = PAIRS_MOST * 4;
@@ -22,7 +22,7 @@ const FLAGS_MOST = 20;
 const FLAG_LETTERS_MOST = 300;
 
 /** A reply as its dedicated judge reads it: blind, one id for the same words on the same case. */
-interface SingleGraderReply {
+export interface SingleGraderReply {
 	id: string;
 	case: string;
 	text: string;
@@ -33,11 +33,11 @@ export const singleCriteria = (criteria: readonly Criterion[]): Criterion[] =>
 	criteria.filter((each) => each.grader === "single");
 
 /** In a file's name: `no BS` → `no-bs`. */
-const slugOf = (name: string): string =>
+export const slugOf = (name: string): string =>
 	name.toLowerCase().replace(/[^\w-]+/g, "-");
 
 /** What its judge calls a reply: from the criterion, the case and the words, so the same words are read once. */
-const idOf = (criterion: string, of: string, text: string): string =>
+export const idOf = (criterion: string, of: string, text: string): string =>
 	`r-${createHash("sha256").update(`${criterion}\n${of}\n${text.trim()}`).digest("hex").slice(0, 8)}`;
 
 export const answersPathOf = (file: string): string =>
@@ -113,7 +113,7 @@ const gradesSaid = ({ scale }: Criterion): string[] =>
 			];
 
 /** One dedicated judge's file, whole. */
-function singleGraderFileOf(
+export function singleGraderFileOf(
 	criterion: Criterion,
 	replies: readonly SingleGraderReply[],
 	facts: Record<string, CaseFacts>,
@@ -129,6 +129,7 @@ function singleGraderFileOf(
 		"",
 		`Grade each reply by this criterion alone, a whole number from 1 to ${top}:`,
 		...gradesSaid(criterion),
+		...exampleLines(criterion.examples, "   "),
 		"Read it against what its case gives, never against the other replies. Flag every passage that lowers its grade:",
 		"the words as the reply has them, at most 160 characters, and why in one line. A reply that earns the top grade has no flags.",
 		"Reason first, then grade: write the flags and a one-line why before the grade.",

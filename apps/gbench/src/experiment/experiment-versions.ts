@@ -209,7 +209,16 @@ export const criteriaOf = (
 	rubric: Pick<MandateRubric, "checks"> | undefined,
 ): Criterion[] =>
 	(rubric?.checks ?? []).flatMap(
-		({ name, passesWhen, guardrail, scale, grader, brief, threshold }) =>
+		({
+			name,
+			passesWhen,
+			guardrail,
+			scale,
+			grader,
+			brief,
+			threshold,
+			examples,
+		}) =>
 			grader === "script"
 				? []
 				: [
@@ -221,6 +230,7 @@ export const criteriaOf = (
 							grader,
 							...(scale ? { scale } : {}),
 							...(brief ? { brief } : {}),
+							...(examples ? { examples } : {}),
 						},
 					],
 	);

@@ -8,6 +8,7 @@ import {
 	type CalibrationLabel,
 	type CalibrationView,
 	type CriterionAgreement,
+	type GoldenCriterionView,
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTextField } from "../../lib/text-field";
@@ -615,6 +616,9 @@ function Standing(props: {
 	onDisagreements: (criterion: string) => void;
 }) {
 	const { view } = props;
+	const golden = new Map(
+		(view.golden ?? []).map((each) => [each.criterion, each]),
+	);
 	const untrusted = (view.agreement ?? []).filter(
 		({ trust }) => trust === "not trusted",
 	).length;
@@ -681,11 +685,23 @@ function Standing(props: {
 						<th>criterion</th>
 						<th>grader</th>
 						<th>calibration</th>
+						{golden.size > 0 && (
+							<th
+								className="n"
+								title="golden samples: graded as expected · within one, of the grades given"
+							>
+								golden
+							</th>
+						)}
 					</tr>
 				</thead>
 				<tbody>
 					{view.criteria.map((criterion) => (
-						<tr key={criterion.name}>
+						<GoldenRows
+							key={criterion.name}
+							golden={golden.get(criterion.name)}
+							isShown={golden.size > 0}
+						>
 							<td>
 								<CriterionName criterion={criterion} />
 							</td>
@@ -695,7 +711,7 @@ function Standing(props: {
 							<td>
 								<Tag kind="plain">not calibrated</Tag>
 							</td>
-						</tr>
+						</GoldenRows>
 					))}
 					{(view.checks ?? []).map((check) => (
 						<tr key={check.name}>
@@ -725,11 +741,102 @@ function Standing(props: {
 	);
 }
 
+/** A criterion's golden figure, `11/12 · 12/12` (matched · within one, of the grades given); `—` when not graded. */
+function GoldenCell(props: {
+	golden?: GoldenCriterionView;
+	isOpen: boolean;
+	onToggle: () => void;
+}) {
+	const { golden } = props;
+	if (!golden)
+		return (
+			<td className="n cal-faint" title="no golden samples graded on it">
+				—
+			</td>
+		);
+	const { n, matched, withinOne, split, waiting } = golden.figures;
+	return (
+		<td className="n">
+			<button
+				type="button"
+				className="cal-link"
+				data-testid="calibration-golden"
+				aria-expanded={props.isOpen}
+				title={`golden samples: ${matched} of ${n} grades as expected, ${withinOne} within one${split ? `; ${split} split` : ""}${waiting ? `; ${waiting} judges still out` : ""}`}
+				onClick={(event) => {
+					event.stopPropagation();
+					props.onToggle();
+				}}
+			>
+				{matched}/{n} · {withinOne}/{n}
+			</button>
+		</td>
+	);
+}
+
+/** What a criterion's judges graded otherwise on the golden samples, or split on. */
+const GoldenMisses = ({ golden }: { golden: GoldenCriterionView }) =>
+	golden.misses.length ? (
+		<div className="cal-golden" data-component="GoldenMisses">
+			{golden.misses.map((miss) => (
+				<div key={miss.sample} className="cal-golden-miss">
+					<div className="cal-golden-top">
+						<b>{miss.title ?? miss.sample}</b>
+						<span className="cal-faint">expected {miss.expected}</span>
+						<span>judges {miss.grades.join(" · ") || "—"}</span>
+					</div>
+					<p className="cal-golden-text">{miss.text}</p>
+					{miss.whys.map((why) => (
+						<p key={why} className="cal-faint cal-golden-why">
+							{why}
+						</p>
+					))}
+				</div>
+			))}
+		</div>
+	) : (
+		<p className="cal-faint">every judge gave the grade expected</p>
+	);
+
+/** A criterion's row with its golden cell, and its misses below once opened. */
+function GoldenRows(props: {
+	golden?: GoldenCriterionView;
+	isShown: boolean;
+	children: React.ReactNode;
+}) {
+	const [isOpen, setOpen] = useState(false);
+	return (
+		<>
+			<tr>
+				{props.children}
+				{props.isShown && (
+					<GoldenCell
+						golden={props.golden}
+						isOpen={isOpen}
+						onToggle={() => setOpen(!isOpen)}
+					/>
+				)}
+			</tr>
+			{isOpen && props.golden && (
+				<tr className="cal-detail">
+					<td colSpan={4}>
+						<GoldenMisses golden={props.golden} />
+					</td>
+				</tr>
+			)}
+		</>
+	);
+}
+
 function AgreementTable(props: {
 	view: CalibrationView;
 	onDisagreements: (criterion: string) => void;
 }) {
 	const [opened, setOpened] = useState<string>();
+	const [goldenOpen, setGoldenOpen] = useState<string>();
+	const goldenBy = new Map(
+		(props.view.golden ?? []).map((each) => [each.criterion, each]),
+	);
 	const disagreeing = new Map(
 		(props.view.disagreements ?? []).map(({ criterion, pairs }) => [
 			criterion,
@@ -752,6 +859,14 @@ function AgreementTable(props: {
 					>
 						Cohen's κ
 					</th>
+					{goldenBy.size > 0 && (
+						<th
+							className="n"
+							title="golden samples: graded as expected · within one, of the grades given"
+						>
+							golden
+						</th>
+					)}
 					<th title={`trusted at κ ≥ ${CALIBRATION_TRUSTED_FROM}`} />
 					<th />
 					<th className="n" title="pairs you and the grader labelled otherwise">
@@ -796,6 +911,17 @@ function AgreementTable(props: {
 									n/a
 								</td>
 							)}
+							{goldenBy.size > 0 && (
+								<GoldenCell
+									golden={goldenBy.get(row.criterion)}
+									isOpen={goldenOpen === row.criterion}
+									onToggle={() =>
+										setGoldenOpen(
+											goldenOpen === row.criterion ? undefined : row.criterion,
+										)
+									}
+								/>
+							)}
 							<td>
 								<div className={isBad ? "cal-meter low" : "cal-meter"}>
 									<i
@@ -837,8 +963,17 @@ function AgreementTable(props: {
 						</tr>
 						{isOpen && (
 							<tr className="cal-detail">
-								<td colSpan={7}>
+								<td colSpan={8}>
 									<Detail row={row} />
+								</td>
+							</tr>
+						)}
+						{goldenOpen === row.criterion && goldenBy.get(row.criterion) && (
+							<tr className="cal-detail">
+								<td colSpan={8}>
+									<GoldenMisses
+										golden={goldenBy.get(row.criterion) as GoldenCriterionView}
+									/>
 								</td>
 							</tr>
 						)}

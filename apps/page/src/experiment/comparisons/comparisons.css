@@ -2707,3 +2707,27 @@ fieldset.cal-seg {
 .cp-mark.now {
 	background: color-mix(in srgb, var(--ok, #2e7d32) 20%, transparent);
 }
+
+/* golden samples: a criterion's misses, opened from its golden figure (golden-set) */
+.cal-golden {
+	display: grid;
+	gap: 10px;
+}
+.cal-golden-miss {
+	border-bottom: 1px solid var(--line);
+	padding-bottom: 8px;
+}
+.cal-golden-top {
+	display: flex;
+	gap: 14px;
+	align-items: baseline;
+}
+.cal-golden-text {
+	margin: 4px 0;
+	padding-left: 10px;
+	border-left: 2px solid var(--line2);
+	white-space: pre-line;
+}
+.cal-golden-why {
+	margin: 2px 0 0;
+}

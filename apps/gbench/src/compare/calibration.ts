@@ -41,6 +41,16 @@ import type {
 	PairRecord,
 } from "../records";
 import { addressOf, otherOf, shuffled } from "./compare-pairs";
+import { goldenFiguresOf, goldenViewsOf } from "./golden";
+
+/** The golden views worth serving: none when nothing was graded. */
+const goldenOf = (
+	recordsFolder: string,
+	criteria: Rubric["criteria"],
+): { golden?: ReturnType<typeof goldenViewsOf> } => {
+	const golden = goldenViewsOf(recordsFolder, criteria);
+	return golden.length ? { golden } : {};
+};
 
 const LABELS: readonly CalibrationLabel[] = ["A", "tie", "B"];
 const BOOTSTRAP_RESAMPLES = 1000;
@@ -58,6 +68,22 @@ const isCalibrationSet = (
 const fingerprint = (value: unknown): string =>
 	createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 
+/** What a criterion's graders are told: its question, anchors, brief, grader and examples; examples only when it has some. */
+export const criterionFingerprint = ({
+	asks,
+	scale,
+	brief,
+	grader,
+	examples,
+}: Rubric["criteria"][number]): string =>
+	fingerprint({
+		asks,
+		scale,
+		brief,
+		grader,
+		...(examples ? { examples } : {}),
+	});
+
 /** What the graders are told now: a set drawn under another basis is due again. */
 function basisOf(
 	rubric: Rubric,
@@ -66,9 +92,9 @@ function basisOf(
 	return {
 		rubric: rubric.n,
 		criteria: Object.fromEntries(
-			rubric.criteria.map(({ name, asks, scale, brief, grader }) => [
-				name,
-				fingerprint({ asks, scale, brief, grader }),
+			rubric.criteria.map((criterion) => [
+				criterion.name,
+				criterionFingerprint(criterion),
 			]),
 		),
 		...(rubric.judge ? { judgeBrief: rubric.judge } : {}),
@@ -715,7 +741,12 @@ export function calibrationSummaryOf(
 			agreed.find(([each]) => each === name)?.[1].trust ?? "not calibrated",
 		]),
 	);
+	const golden = goldenFiguresOf(
+		context.records.project.recordsFolder,
+		rubric.criteria,
+	);
 	return {
+		...(golden ? { golden } : {}),
 		state: open
 			? "labelling"
 			: skipped
@@ -940,6 +971,7 @@ export function calibrationView(
 		...(set ? { set } : {}),
 		...(rows.length && !standing.open ? { agreement: rows } : {}),
 		...(disagreements.length && !standing.open ? { disagreements } : {}),
+		...goldenOf(context.records.project.recordsFolder, rubric.criteria),
 		...(standing.skipped
 			? { skipped: { words: standing.skipped.words, at: standing.skipped.at } }
 			: {}),

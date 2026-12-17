@@ -81,7 +81,7 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	'rubric: { "judged": [{ name, asks, grader?, guardrail?, scale?, brief?, threshold? }], at most 5, "checks": [{ name, passes_when, script, guardrail?, threshold? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; grader: "pairwise" (default: an LLM reads both answers and picks) or "single" (an LLM grades each answer alone, told brief); a check is a programmatic grader, deterministic: script "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; guardrail: true, the version must not be clearly worse on it; scale: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by them; threshold: { "min": 4, "share": 0.9 } (a check: { "share": 0.9 }), a bar read beside the evidence, never blocking';
+	'rubric: { "judged": [{ name, asks, grader?, guardrail?, scale?, brief?, threshold?, examples? }], at most 5, "checks": [{ name, passes_when, script, guardrail?, threshold? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; grader: "pairwise" (default: an LLM reads both answers and picks) or "single" (an LLM grades each answer alone, told brief); a check is a programmatic grader, deterministic: script "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; guardrail: true, the version must not be clearly worse on it; scale: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by them; threshold: { "min": 4, "share": 0.9 } (a check: { "share": 0.9 }), a bar read beside the evidence, never blocking; examples: [{ "text", "grade", "why" }], replies its judges are shown as examples of a level, never a golden sample';
 /** Judged criteria a rubric holds at most; a script's checks, any number. */
 export const JUDGED_MOST = 5;
 
@@ -120,6 +120,12 @@ function checkError(check: unknown): string | undefined {
 		return `judged ${name}: brief: what its dedicated judge is told, text`;
 	if (check.brief !== undefined && check.grader !== SINGLE)
 		return `judged ${name}: brief is told to a single grader: add "grader": "${SINGLE}"`;
+	if (check.examples !== undefined) {
+		if (kind === "check")
+			return `check ${name}: examples are a judged criterion's: a check passes or fails`;
+		if (!examplesOf(check.examples, check.scale))
+			return `judged ${name}: examples: [{ "text": "<a reply>", "grade": 1-${check.scale !== undefined ? ANCHORED_MOST : 10}, "why": "<one line>" }], at most ${EXAMPLES_MOST}`;
+	}
 	if ("gate" in check)
 		return `${kind} ${name}: gate is now guardrail: "guardrail": true`;
 	if (check.guardrail !== undefined && typeof check.guardrail !== "boolean")
@@ -153,6 +159,38 @@ function thresholdOf(
 	if (kind === "check") return min === undefined ? { share } : undefined;
 	if (typeof min !== "number" || min < 1 || min > 10) return undefined;
 	return { min, share };
+}
+
+/** Examples a judged criterion shows its judges at most. */
+export const EXAMPLES_MOST = 6;
+
+/** `[{ text, grade, why }]`, each grade within the criterion's scale; else none. */
+function examplesOf(
+	value: unknown,
+	scale: unknown,
+): { text: string; grade: number; why: string }[] | undefined {
+	if (!Array.isArray(value) || !value.length || value.length > EXAMPLES_MOST)
+		return undefined;
+	const top = scale !== undefined ? ANCHORED_MOST : 10;
+	const read = value.map((each) =>
+		isRecord(each) &&
+		typeof each.text === "string" &&
+		each.text.trim() &&
+		Number.isInteger(each.grade) &&
+		(each.grade as number) >= 1 &&
+		(each.grade as number) <= top &&
+		typeof each.why === "string" &&
+		each.why.trim()
+			? {
+					text: each.text.trim(),
+					grade: each.grade as number,
+					why: each.why.trim(),
+				}
+			: undefined,
+	);
+	return read.every(Boolean)
+		? (read as { text: string; grade: number; why: string }[])
+		: undefined;
 }
 
 /** Anchors, grade 1 first: `{ "1": …, "5": … }` or a list of five; else none. */
@@ -200,6 +238,15 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 				? { scale: scaleOf(check.scale) as string[] }
 				: {}),
 			...(typeof check.brief === "string" ? { brief: check.brief.trim() } : {}),
+			...(check.examples !== undefined
+				? {
+						examples: examplesOf(check.examples, check.scale) as {
+							text: string;
+							grade: number;
+							why: string;
+						}[],
+					}
+				: {}),
 			...(typeof check.script === "string"
 				? { script: check.script.trim() }
 				: {}),

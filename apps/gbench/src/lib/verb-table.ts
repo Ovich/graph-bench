@@ -451,8 +451,12 @@ const verbTable: VerbEntry[] = [
 			"  --verify <criterion>   after a rubric fix: 20 fresh pairs on that criterion, none labelled before",
 			"  --skip '<their words>'   the person chose not to calibrate: recorded, the rubric shows not calibrated",
 			"  --judge-model <name>   the judges' model, given with the draw: another one later asks for it again",
+			"  --golden [<criterion>]   the approved golden set (gbench golden) graded blind by fresh judges, shaped as real samples, 3 a sample (1 from 10 samples); run again for each criterion's matched and within-one counts",
+			"  --golden --misses <criterion>   the samples its judges graded otherwise or split on, with their whys",
 		].join("\n"),
 		flags: {
+			golden: "switch",
+			misses: "text",
 			skip: "text",
 			verify: "text",
 			disagreements: "text",
@@ -460,6 +464,19 @@ const verbTable: VerbEntry[] = [
 			"judge-model": "text",
 		},
 		answeredBy: "calibrate",
+	},
+	{
+		verb: "golden",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: [
+			"gbench golden <file> --why '<why>'   store golden samples: replies with the grade each earns on a criterion, [{ id, title?, text (or reply, read by the experiment's reader), case? or heading?, sources?, expect: { <criterion>: <grade> }, why }]; a sample of the same id is replaced; prints the list to show the person in the chat",
+			"  gbench golden   the set, its state, the list again",
+			"  --ok '<their words>'   the person's ok on the set as it is: a change asks for it again; only an approved set is graded (calibrate --golden)",
+			"  --drop <id> --why '<why>'   take a sample out",
+			"  a sample is never a rubric example: its judges would have seen it",
+		].join("\n"),
+		flags: { ok: "text", drop: "text", why: "text" },
+		answeredBy: "golden",
 	},
 	{
 		verb: "decide",

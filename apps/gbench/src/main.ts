@@ -385,6 +385,9 @@ async function instanceAnswer(
 			for (const name of ["out", "sources"])
 				if (typeof flags[name] === "string") flags[name] = resolve(flags[name]);
 		}
+		// `golden <file|->`: the samples read here, the instance handed their text
+		if (verb === "golden" && command.args[0])
+			request.inputText = await readGivenText(command.args[0]);
 		// the folder the experiment keeps for every compare, by its real path
 		if (verb === "experiment" && typeof flags.sources === "string")
 			flags.sources = resolve(flags.sources);

@@ -18,6 +18,7 @@ import {
 } from "./compare-show";
 
 export { calibrateVerb } from "./calibrate-verb";
+export { goldenVerb } from "./golden-verb";
 export { compareVerb } from "./compare-verb";
 export { confirmVerb } from "./confirm-verb";
 

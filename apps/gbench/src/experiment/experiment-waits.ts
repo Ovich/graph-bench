@@ -2,6 +2,7 @@
 // same things the page marks. A keep under `at-end` stops no send, yet it waits for them all the same.
 import { type CalibrationSet, waitingOf } from "@graph-bench/contracts";
 import type { ExperimentRecord } from "../records";
+import { goldenSetOf, isApproved } from "../records/golden-records";
 import { isKeepInDoubt, lastKept } from "./experiment-confirmation";
 import {
 	type ExperimentContext,
@@ -49,7 +50,17 @@ export function humanWaitsOf(
 		...(labelling
 			? [`labelling ${labelling.pairs.length} pairs on the Calibration page`]
 			: []),
+		...goldenWaits(context),
 	];
+}
+
+/** Golden samples stored but not approved as they are: they wait for the person's ok in the chat (golden-set). */
+function goldenWaits(context: ExperimentContext): string[] {
+	const folder = context.records.project?.recordsFolder;
+	const set = folder ? goldenSetOf(folder) : undefined;
+	return set?.samples.length && !isApproved(set)
+		? [`${set.samples.length} golden samples wait for the person's ok`]
+		: [];
 }
 
 /** The person's calibration draw not labelled whole: it waits for them (criterion-verdicts#D4). */
