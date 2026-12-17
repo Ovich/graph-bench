@@ -83,11 +83,17 @@ export const spentBy = (
 	experiment: ExperimentRecord,
 	a: VersionKey,
 	b: VersionKey,
+	/** A comparison drawn again: what it read is not spent by it. */
+	except?: number,
 ): ReadonlySet<string> =>
 	readIn(context, [
 		...context.records.comparisons
 			.of(experiment.id)
-			.filter((each) => [a, b].every((key) => key === each.a || key === each.b))
+			.filter(
+				(each) =>
+					each.id !== except &&
+					[a, b].every((key) => key === each.a || key === each.b),
+			)
 			.map(({ id }) => id),
 		...keptOnAll(context, experiment),
 	]);

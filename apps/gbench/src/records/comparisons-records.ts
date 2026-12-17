@@ -36,6 +36,8 @@ export interface ComparisonSetup
 	freshCases?: string[];
 	/** `--import`: the file's name by its text, the judge, blind or not. */
 	imported?: { file: string; judge: string; blind: boolean };
+	/** `--sources`: the folder, as given; a `--fresh` one after it reads it too. */
+	sources?: string;
 	/** The judges' files, in order: the pair at `file` 1 is in the first. */
 	files: string[];
 	/** `Rubric.n`, and what its judges are told beside the criteria: a rubric that changes meanwhile changes neither. */
@@ -239,6 +241,18 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 					);
 					keep(id, pairs, setupOf(id));
 					return id;
+				})(),
+			/** One no judge has picked on yet, drawn again under its own number: its pairs and setup replaced whole. */
+			rebuild: (
+				id: number,
+				pairs: PairRecord[],
+				setup: ComparisonSetup,
+			): void =>
+				database.transaction(() => {
+					database.run("DELETE FROM comparison_pairs WHERE comparison = ?", [
+						id,
+					]);
+					keep(id, pairs, setup);
 				})(),
 			/** What the judges said, and what became of the comparison with it. */
 			pick: (
