@@ -101,6 +101,8 @@ export async function comparedBench(
 		good?: unknown;
 		more?: Record<string, unknown>;
 		budget?: number;
+		/** Labs of the test set, tagged `h`: the versions are sent on the tuning set alone. */
+		test?: string[];
 	} = {},
 ): Promise<{
 	bench: TagBench;
@@ -134,6 +136,8 @@ export async function comparedBench(
 	);
 	const n = options.n ?? "3";
 	for (const name of cases) await bench.lab(name, "t", "what is asked");
+	for (const name of options.test ?? [])
+		await bench.lab(name, "h", "what is asked");
 	await bench.experiment(
 		options.budget ?? 50,
 		"at-end",

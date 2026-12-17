@@ -93,6 +93,8 @@ export interface PlannedVariant {
 	checks: boolean;
 	/** The baseline unchanged within its free tries (call-labs#D19). */
 	free: boolean;
+	/** The why of the version it carries to a lab it was never sent on (lab/version-carried.ts); its send records it. */
+	why?: string;
 }
 
 /** A reply's first line, for a try's row. */
@@ -427,7 +429,7 @@ function blockRangeOf(
 }
 
 /** What a resend of the lab's files sends (call-labs#D14). */
-function plannedVariants(
+export function plannedVariants(
 	context: LabContext,
 	lab: LabRecord,
 	index: LabIndex,
@@ -883,6 +885,7 @@ export function launchedPlan(
 	inRoom = false,
 ): { round: number; done: Promise<RoundOutcome> } {
 	const lab = send.lab;
+	why = plan.why ?? why;
 	// ideas-and-judge#1265: a re-imported variant takes the why of its first send, the gate passed
 	if (!plan.isNew && why && triesOfVariant(context, plan.name) === 0)
 		context.records.variants.update(plan.name, { why });

@@ -43,6 +43,7 @@ import {
 } from "./lab-sending";
 import { estimateOf, type RoundOutcome } from "./lab-tries";
 import { dollarsInFlight, roomOf } from "./send-room";
+import { carriedPlanOf } from "./version-carried";
 
 /** A lab's current variant: its index's base, else its recorded baseline (named as the lab, never sent). */
 export const currentVariantOf = (lab: LabRecord): string =>
@@ -77,6 +78,8 @@ interface Target {
 	version?: HeldVersion;
 	/** The tagged labs that never had it. */
 	leftOut?: string[];
+	/** Why each of them could not have it carried over from its edit: what to send instead. */
+	notCarried?: string[];
 }
 const wordsOf = ({ tag, version }: Target): string =>
 	[tag ? `tag ${tag}` : "", version?.address ?? ""].filter(Boolean).join(" ");
@@ -109,6 +112,14 @@ function plannedOf(
 	}
 }
 
+/** The open experiment's original, the version a carried edit is applied to. */
+const originalOf = (context: LabContext): HeldVersion | undefined => {
+	const experiment = context.records.experiments.current();
+	return experiment
+		? Experiment.versions(context, experiment).get(ORIGINAL)
+		: undefined;
+};
+
 /** Built from what the lab stored, never from its folder's files. */
 function storedPlanOf(
 	context: LabContext,
@@ -117,6 +128,8 @@ function storedPlanOf(
 ): Planned | string {
 	const index = readIndex(lab.folder);
 	const variant = version ? Experiment.request(version, lab.name) : index.base;
+	if (version && !variant)
+		return carriedPlanOf(context, lab, version, originalOf(context));
 	// a lab's own request a dry look named its original, never stored: its recorded body is what would go
 	const isStored = !!variant && !!context.records.variants.get(variant);
 	if (variant && (isStored || variant !== lab.name)) {
@@ -713,6 +726,7 @@ function tagAnswer(
 			...(of.leftOut
 				? [
 						`left out, with no request of ${of.version?.address}: ${of.leftOut.join(", ")}`,
+						...(of.notCarried ?? []),
 					]
 				: []),
 			...rowLines(said.rows, said.stop),
@@ -812,15 +826,22 @@ function askedOf(
 	const tries = n ?? TRIES_DEFAULT;
 	if (typed === undefined)
 		return { n: tries, labs, of: { ...(tag ? { tag } : {}) } };
+	// a lab never sent this version gets its edit carried over, when the edited text is the same there
+	const carried = (lab: LabRecord) =>
+		version && !Experiment.request(version, lab.name)
+			? carriedPlanOf(context, lab, version, originalOf(context))
+			: undefined;
 	const having = version
-		? labs.filter((lab) => Experiment.request(version, lab.name))
+		? labs.filter((lab) => typeof carried(lab) !== "string")
 		: [];
+	const notCarried = labs.map(carried).find((each) => typeof each === "string");
 	if (!version || having.length === 0)
 		return refused(
 			context,
 			"resend",
 			version
-				? `no lab${tag ? ` tagged ${tag}` : ""} has a request of ${version.label}`
+				? (notCarried ??
+						`no lab${tag ? ` tagged ${tag}` : ""} has a request of ${version.label}`)
 				: experiment && typed === ORIGINAL
 					? `the original was never sent under exp:${experiment.id}, samples from before it are none of its: send it once first`
 					: experiment && /^v\d+$/.test(typed)
@@ -837,6 +858,10 @@ function askedOf(
 	const leftOut = labs
 		.filter((lab) => !having.includes(lab))
 		.map((lab) => lab.name);
+	const reasons = labs.flatMap((lab) => {
+		const each = carried(lab);
+		return typeof each === "string" ? [each] : [];
+	});
 	return {
 		n: tries,
 		labs: having,
@@ -844,6 +869,7 @@ function askedOf(
 			...(tag ? { tag } : {}),
 			version,
 			...(leftOut.length ? { leftOut } : {}),
+			...(reasons.length ? { notCarried: reasons } : {}),
 		},
 	};
 }
