@@ -6,6 +6,8 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 
 `tests/conventions/parity.test.ts` checks this file: every `data-component` name in `apps/page/src` is a row, and every row that is not chrome names a command whose verb and flags `gbench <verb> --help` lists.
 
+Checking a row on a copy of real records: run with `GBENCH_HOME` set to a test home and `GBENCH_NO_HUB=1 GBENCH_NO_DISCOVER=1`. The second keeps the instance from trying the default graph server addresses (`127.0.0.1:2024`, `[::1]:2024`) by itself; it reaches only a server attached by name.
+
 | Component               | What data                                                                                     | CLI command                                          | `--json` path                                             |
 | ----------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
 | `graph-bar`             | no data (chrome)                                                                              | —                                                    | —                                                         |

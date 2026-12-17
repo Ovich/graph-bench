@@ -20,3 +20,11 @@ export const BRIEF_NOTICES_MAX = 50;
 export const SCHEMA_DEPTH_MOST = 8;
 /** How many of a graph's newest runs are read for an input to reuse (D16). */
 export const RECORDED_INPUTS_SCAN = 50;
+
+/**
+ * GBENCH_NO_DISCOVER: no default address is tried by itself, so a test home never probes a graph server (port 2024)
+ * unless one is attached by name.
+ */
+export function discoveryOff(env: Record<string, string | undefined> = process.env): boolean {
+	return Boolean(env.GBENCH_NO_DISCOVER);
+}

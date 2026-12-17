@@ -337,3 +337,21 @@ test("detach <url> takes the server and every graph row, gone ones too; detach <
 	expect(records.graphs.list()).toEqual([]);
 	expect(records.servers.list()).toEqual([]);
 });
+
+test("GBENCH_NO_DISCOVER: the default addresses are never tried", async () => {
+	const before = process.env.GBENCH_NO_DISCOVER;
+	process.env.GBENCH_NO_DISCOVER = "1";
+	try {
+		const discovery = new AttachedServers(recordsInMemory(), {}, () => 0);
+		const tried: string[] = [];
+		discovery.attach = (async (address: string) => {
+			tried.push(address);
+			return undefined;
+		}) as unknown as typeof discovery.attach;
+		expect(await discovery.attachDefaultServers()).toBe(false);
+		expect(tried).toEqual([]);
+	} finally {
+		if (before === undefined) delete process.env.GBENCH_NO_DISCOVER;
+		else process.env.GBENCH_NO_DISCOVER = before;
+	}
+});

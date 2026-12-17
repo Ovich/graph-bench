@@ -11,7 +11,7 @@ import {
 } from "@graph-bench/langgraph";
 import { COMMAND_SAFE_GRAPH_ID } from "../lib/command-lines";
 import type { AttachSource } from "../records";
-import { DEFAULT_SERVERS } from "./consts";
+import { DEFAULT_SERVERS, discoveryOff } from "./consts";
 import {
 	nextReachability,
 	type ProbeOutcome,
@@ -734,6 +734,7 @@ export class AttachedServers {
 	 * Whether any attached.
 	 */
 	async attachDefaultServers(): Promise<boolean> {
+		if (discoveryOff()) return false;
 		const outcomes = await Promise.all(
 			DEFAULT_SERVERS.map((address) =>
 				this.attach(address, "probe").catch(() => undefined),
