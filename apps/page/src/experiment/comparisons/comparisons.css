@@ -451,12 +451,6 @@
 	color: var(--mute);
 	font-style: normal;
 }
-.cp-row em.is-won {
-	color: var(--ok);
-}
-.cp-row em.is-lost {
-	color: var(--err);
-}
 .cp-row b,
 .cp-pair.open .cp-row span {
 	font-weight: 600;
@@ -476,10 +470,6 @@
 	padding: 10px 12px;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
-}
-.cp-two section.is-won {
-	border-color: var(--ok);
-	box-shadow: 0 0 0 1px var(--ok);
 }
 .cp-two h5 {
 	display: flex;
@@ -1512,20 +1502,14 @@
 	font: var(--t3) / 20px var(--sans);
 }
 .cp-picks .up,
-.cp-two h5 em,
-.dt-chip.is-won {
+.cp-two h5 em {
 	color: var(--ok);
 }
-.cp-picks .down,
-.cp-two h5 em.is-lost,
-.dt-chip.is-lost {
+.cp-picks .down {
 	color: var(--err);
 }
 .cp-picks b {
 	font-weight: inherit;
-}
-.cp-two h5 em.is-lost {
-	font-style: normal;
 }
 .cp-met .c-did {
 	display: inline;
@@ -1660,12 +1644,6 @@
 	font-style: normal;
 	color: var(--mute);
 }
-.cp-pane .cp-case-row em.is-won {
-	color: var(--ok);
-}
-.cp-pane .cp-case-row em.is-lost {
-	color: var(--err);
-}
 .cp-pane .cp-case-row small {
 	color: var(--mute);
 	font-variant-numeric: tabular-nums;
@@ -1693,12 +1671,6 @@
 }
 .cp-case .cp-pair.open:last-child {
 	padding-bottom: 14px;
-}
-.cp-pane .cp-case-row small .is-won {
-	color: var(--ok);
-}
-.cp-pane .cp-case-row small .is-lost {
-	color: var(--err);
 }
 /* the human's check of the judge, as a word on the verdict line */
 .cp-pane .cp-calibrate {
@@ -1768,14 +1740,6 @@ i.cp-dot {
 	height: 8px;
 	border-radius: 50%;
 	box-shadow: inset 0 0 0 1.5px var(--line2);
-}
-i.cp-dot.is-won {
-	background: var(--ok);
-	box-shadow: none;
-}
-i.cp-dot.is-lost {
-	background: var(--err);
-	box-shadow: none;
 }
 i.cp-dot.is-tied,
 i.cp-dot.is-no-pick {
@@ -1965,10 +1929,6 @@ i.cp-dot.is-no-pick {
 	box-shadow: none;
 }
 /* the picked one: the same border, only green */
-.cp-open .cp-two section.is-won {
-	border-color: var(--ok);
-	box-shadow: none;
-}
 .cp-open .cp-two h5 {
 	align-items: baseline;
 	gap: 8px;
