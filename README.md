@@ -1,6 +1,8 @@
 # graph-bench
 
-A local bench for eval-driven development of LangGraph projects: see every model call exactly, and keep a prompt change only when an experiment on your own recorded cases, graded under a rubric you approve, shows it is better. Simple to run, on any project with LangGraph in it, with no coupling to the project. See [VISION.md](VISION.md).
+A local bench for eval-driven development of LangGraph projects: see every model call exactly, and keep a prompt change only when an experiment on your own recorded cases, graded under a rubric you approve, shows it is better. Simple to run, on any project with LangGraph in it, with no coupling to the project.
+
+The idea is eval-driven development: no prompt change is kept on impression. Every change is an experiment, run on the application's own recorded cases, judged under a rubric the person approved, and kept only when the evidence says it is better. A coding agent runs the loop; the person approves the rubric and every keep. Everything stays on your machine except the model calls you agree to. See [VISION.md](VISION.md).
 
 It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a human watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
 
