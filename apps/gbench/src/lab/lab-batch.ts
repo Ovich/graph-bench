@@ -623,16 +623,23 @@ const answersOf = (
 const missingLine = (of: Target, n: number): string =>
 	gbenchLine("resend", ...argsOf(of), "--n", String(n), "--missing");
 
+/** The confirm a draw serves, asked for as many samples a case as the draw sent (v2-F7). */
+const confirmDrawn = (line: string | undefined, n: number) =>
+	line?.startsWith("gbench confirm ")
+		? line.replace(/--samples \d+/, `--samples ${n}`)
+		: line;
+
 /** What a confirmation needs next while one is due; else the rates once something was graded, else the answers. */
 const afterLine = (
 	context: LabContext,
 	{ tag, version }: Target,
 	[lab]: LabRecord[],
+	n: number,
 ): string => {
 	const variant = lab && heldVariantOf(lab, version);
 	const isGraded = variant && context.records.grades.list({ variant }).length;
 	return (
-		Experiment.dueLine(context) ??
+		confirmDrawn(Experiment.dueLine(context), n) ??
 		(isGraded && !version && tag
 			? gbenchLine("rates", "--tag", tag)
 			: tag
@@ -941,7 +948,7 @@ export async function sentTagged(
 			? [waitLineOf(batch)]
 			: toGo && total
 				? [missingLine(of, total)]
-				: [afterLine(context, of, labs)],
+				: [afterLine(context, of, labs, n)],
 		exit: !batch.ended
 			? EXIT.stillRunning
 			: (batch.stopped?.exit ?? (short ? EXIT.failed : EXIT.done)),
@@ -1074,7 +1081,7 @@ export async function finishedTagged(
 		lines: left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
 			? [NOT_FINISHED_SO]
 			: [],
-		next: [isSending ? missingLine(of, n) : afterLine(context, of, labs)],
+		next: [isSending ? missingLine(of, n) : afterLine(context, of, labs, n)],
 		exit: isSending
 			? EXIT.stillRunning
 			: stop && left.some(isLeftOut)

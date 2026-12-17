@@ -65,6 +65,8 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 	for (const line of draws) {
 		const ran = await run(bench, line);
 		expect([line, ran.exit, ran.text]).toEqual([line, EXIT.done, ran.text]);
+		// inside the confirm, a draw leads back to it (v2-F7)
+		expect(ran.next[0]).toBe("gbench confirm v1 --samples 2");
 	}
 	// the test labs hold v1 now, with its why: the same version, not a new one
 	const v1 = bench.context.records.variants
@@ -90,13 +92,26 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 	}
 	// only --again draws anew
 	const anew = await bench.confirm(["v1"], { samples: "2", again: true });
-	expect(anew.next.some((line) => line.startsWith("gbench resend"))).toBe(true);
-	for (const line of anew.next.slice(0, -1))
-		expect((await run(bench, line)).exit).toBe(EXIT.done);
-	expect(anew.next.at(-1)).toBe("gbench confirm v1 --samples 2 --again");
+	// both sides drawn anew, the original too (v2-F3)
+	const anewDraws = anew.next.filter((line) => line.startsWith("gbench resend"));
+	expect(anewDraws.some((line) => line.includes("--version v1"))).toBe(true);
+	expect(anewDraws.some((line) => line.includes("--version original"))).toBe(
+		true,
+	);
+	for (const line of anew.next.slice(0, -1)) {
+		const ran = await run(bench, line);
+		expect(ran.exit).toBe(EXIT.done);
+	}
+	// drawn since the newest comparison, both sides: the plain line compares them
+	expect(anew.next.at(-1)).toBe("gbench confirm v1 --samples 2");
 	const second = await run(bench, anew.next.at(-1) as string);
 	expect(second.text).not.toContain("new samples a case on all");
 	expect(filesOf(second).length).toBeGreaterThan(0);
+	// its rerun while the judges read: back to confirm, never compare (v2-F7)
+	const waiting = await run(bench, "gbench confirm v1 --samples 2");
+	expect(waiting.next.some((line) => line.startsWith("gbench compare"))).toBe(
+		false,
+	);
 }, 30_000);
 
 test("a version never sent on a lab is carried there from its edit; on other text, the reason says what to send", async () => {

@@ -82,22 +82,6 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 		]);
 	const confirmation = Experiment.confirmation(context, experiment, kept.key);
 	const again = request.flags.again === true;
-	if (confirmation && confirmation.state !== "waiting" && !again)
-		return {
-			...answerOf(
-				context,
-				"confirm",
-				[
-					...(reopenedText ? [reopenedText] : []),
-					keepWords(kept.label, confirmation),
-					...(confirmation.evidence
-						? [evidenceLine(confirmation.evidence, confirmation.targets)]
-						: []),
-				].join("\n"),
-				["gbench show '@exp'"],
-				EXIT.done,
-			),
-		};
 	const against = Experiment.measuredFrom(context, experiment, kept.key);
 	const other = versions.get(against);
 	const sides = [kept, ...(other ? [other] : [])];
@@ -123,8 +107,18 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 	const labs = casesNamed(experiment).flatMap((name) =>
 		labsOf(context.records, name),
 	);
+	// the newest comparison of the two: after --again, only samples sent since count, both sides drawn anew (v2-F3)
+	const newest = context.records.comparisons
+		.of(experiment.id)
+		.filter(
+			(each) =>
+				(each.a === kept.key && each.b === against) ||
+				(each.a === against && each.b === kept.key),
+		)
+		.map((each) => Date.parse(each.at))
+		.at(-1);
 	// the new samples a side holds on a lab: answered, read by no comparison of the two, nor by a keep
-	const freshOn = (key: string, lab: string): number => {
+	const freshOn = (key: string, lab: string, since?: number): number => {
 		const version = versions.get(key);
 		const request = version?.cases.get(version.caseOfLab.get(lab) ?? "")?.name;
 		return request
@@ -134,12 +128,37 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 						(each) =>
 							each.kind === "try" &&
 							each.status === "answered" &&
-							!spent.has(`v:${request}/t:${each.n}`),
+							!spent.has(`v:${request}/t:${each.n}`) &&
+							(since === undefined || (each.sentMs ?? 0) > since),
 					).length
 			: 0;
 	};
+	// both sides drawn on every case since the newest comparison: an --again's draws, compared on the next run (v2-F3)
+	const drawnSince =
+		newest !== undefined &&
+		sides.every((side) =>
+			labs.every((lab) => freshOn(side.key, lab, newest) >= samples),
+		);
+	const redo = again || drawnSince;
+	const since = redo ? newest : undefined;
+	if (confirmation && confirmation.state !== "waiting" && !redo)
+		return {
+			...answerOf(
+				context,
+				"confirm",
+				[
+					...(reopenedText ? [reopenedText] : []),
+					keepWords(kept.label, confirmation),
+					...(confirmation.evidence
+						? [evidenceLine(confirmation.evidence, confirmation.targets)]
+						: []),
+				].join("\n"),
+				["gbench show '@exp'"],
+				EXIT.done,
+			),
+		};
 	const lacking = sides.filter((side) =>
-		labs.some((lab) => freshOn(side.key, lab) < samples),
+		labs.some((lab) => freshOn(side.key, lab, since) < samples),
 	);
 	if (lacking.length) {
 		const lines = lacking.flatMap((side) =>
@@ -182,8 +201,6 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 						kept.address,
 						"--samples",
 						`${samples}`,
-						// drawn on purpose again: the line after the draws compares them, though a comparison was made
-						...(again ? ["--again"] : []),
 					),
 				],
 				EXIT.done,
