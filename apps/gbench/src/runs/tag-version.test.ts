@@ -59,13 +59,18 @@ test("each lab's request of that version goes once, at the price said; what the 
 	expect(answersOf("-2")).toEqual(Array(7).fill(2));
 });
 
-test("a lab without that version is named and left out, and nothing of it is sent", async () => {
+// a lab without the version has it carried from its edit when the edited text is the same (confirm-next-lines.test.ts);
+// here its system differs, so it is left out, the reason said
+test("a lab without that version, its edit not carried there, is named and left out, and nothing of it is sent", async () => {
 	const { bench, answersOf } = await made(4);
-	await bench.lab("late", "t", "what is asked");
+	await bench.lab("late", "t", "what is asked", "another system");
 	const total = bench.total();
 	const sent = await bench.resend({ tag: "t", version: "v1", n: "2" });
 	expect(sent.exit).toBe(EXIT.done);
 	expect(sent.text).toContain("left out, with no request of v1: late");
+	expect(sent.text).toContain(
+		"v1's edit of system[0].system.md was made on other text than late's",
+	);
 	expect(bench.total()).toBe(total + 8);
 	expect(bench.asked.get("late")).toBeUndefined();
 	expect(answersOf("-2")).toEqual(Array(4).fill(3));
@@ -231,7 +236,8 @@ test("a failure is told once whichever line asks, never paid again untold, and h
 
 test("the price said for a draw is of every lab it sends; --json names those left out", async () => {
 	const { bench } = await made(3);
-	await bench.lab("twin", "t", "what is asked");
+	// its system apart: v1's edit is not carried to it
+	await bench.lab("twin", "t", "what is asked", "another system");
 	bench.context.records.labs.setCase("twin", "c0x");
 	await bench.resend({ n: "1" }, ["twin"]);
 	const { records } = bench.context;
