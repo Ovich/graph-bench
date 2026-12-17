@@ -530,6 +530,8 @@ function PairSection(props: {
 								Object.keys(pair.criteria ?? {}).length ? "tied" : "no pick"
 							}
 						/>
+					) : props.comparison.stopped ? (
+						<em>stopped</em>
 					) : (
 						<em title="its judges are at work; what they found comes at the end">
 							judging

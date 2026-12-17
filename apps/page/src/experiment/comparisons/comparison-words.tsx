@@ -12,8 +12,22 @@ import { Moment } from "../idea-parts";
 import { BEING_JUDGED } from "./comparisons-reading";
 import { evidenceWords } from "./criterion-evidence";
 
+/** An unfinished comparison no judge works on, as the bench serves it (v1-F26): `stopped: 0 of 6 judges answered`. */
+export const stoppedWords = ({ judges }: Comparison) =>
+	`stopped: ${judges.count} of ${judges.of} judges answered`;
+
+/** Unfinished: stopped when no judge is at work, else judging. */
+export const unfinishedWord = (comparison: Comparison) =>
+	comparison.stopped ? stoppedWords(comparison) : "judging";
+
 export function VerdictWord(props: { comparison: Comparison }) {
 	const { kind, numbers } = props.comparison;
+	if (!numbers && props.comparison.stopped)
+		return (
+			<span className="cp-verdict stopped">
+				{stoppedWords(props.comparison)}
+			</span>
+		);
 	if (!numbers)
 		return (
 			<span className="cp-verdict running">

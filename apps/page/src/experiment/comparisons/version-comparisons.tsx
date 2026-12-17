@@ -14,7 +14,7 @@ import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Baseline } from "./baseline";
 import { CalibrationWarning } from "./calibration-warning";
-import { Decided } from "./comparison-words";
+import { Decided, unfinishedWord } from "./comparison-words";
 import { RowTip, shortJudge } from "./comparisons-list";
 import {
 	decisionOf,
@@ -166,7 +166,7 @@ function StoodOf(props: {
 	comparison: Comparison;
 }) {
 	const { kind, numbers, a, b } = props.comparison;
-	if (!numbers) return <i>judging</i>;
+	if (!numbers) return <i>{unfinishedWord(props.comparison)}</i>;
 	if (kind === "look") return <i>pilot</i>;
 	const names = { a: numberOf(props.held, a), b: numberOf(props.held, b) };
 	return <i>{betterSideWords(numbers.evidence ?? [], names) || "judged"}</i>;

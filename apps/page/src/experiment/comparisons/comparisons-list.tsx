@@ -14,7 +14,7 @@ import { countOf } from "../../lib/amount-words";
 import { momentOf, momentWordsOf } from "../../lib/local-time";
 import { Waits } from "../../lib/pulse";
 import type { IdeaRow } from "../idea-rows";
-import { decidedWord, Earlier } from "./comparison-words";
+import { decidedWord, Earlier, unfinishedWord } from "./comparison-words";
 import {
 	type ComparisonRow,
 	earlierDecisionsOf,
@@ -144,11 +144,11 @@ function ComparisonCells(props: {
 				{kind === "selfCheck" ? "itself" : numberOf(held, b)}
 			</span>
 			<span
-				className={`c-verdict ${numbers ? `evidence ${toneOf(comparison)}` : "running"}`}
+				className={`c-verdict ${numbers ? `evidence ${toneOf(comparison)}` : comparison.stopped ? "stopped" : "running"}`}
 				title={numbers?.evidenceLine}
 			>
 				{!numbers
-					? "judging"
+					? unfinishedWord(comparison)
 					: kind === "selfCheck"
 						? "self-check"
 						: `${kind === "look" ? "pilot, " : ""}${numbers.evidenceLine}`}

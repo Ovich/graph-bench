@@ -1,6 +1,7 @@
 // The comparisons over the experiment, as dots on a neutral line (criterion-verdicts#D1, D7): no grade, no side above the
 // other; a dot is coloured only by its guardrails, held or breached, and its evidence line is on hover. Each mark keeps the
 // room it is read in: where there are too many the chart scrolls in its own frame.
+import { unfinishedWord } from "./comparison-words";
 import type {
 	Comparison,
 	ExperimentComparisons,
@@ -286,7 +287,7 @@ function Mark(props: {
 					.filter(Boolean)
 					.join(" ")}
 				style={{ left: props.left }}
-				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${numbers?.evidenceLine ?? "judging"}`}
+				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${numbers?.evidenceLine ?? unfinishedWord(comparison)}`}
 				onMouseEnter={open}
 				onMouseLeave={leave}
 				onFocus={open}
