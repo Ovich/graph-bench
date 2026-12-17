@@ -66,10 +66,22 @@ export const namesOf = (
 });
 
 /** The pair's picks per criterion, as chips; none while its judges are out (criterion-verdicts#D2). */
-export function DiffChips(props: { pair: ComparedPair }) {
+export function DiffChips(props: {
+	pair: ComparedPair;
+	names: { a: string; b: string };
+}) {
 	const picks = Object.entries(props.pair.criteria ?? {});
-	return picks.length ? <PickChips picks={picks} /> : null;
+	return picks.length ? <PickChips picks={picks} names={props.names} /> : null;
 }
+
+/** A judge's why numbers the sides `1:` and `2:`, the pair's first side 1: each said by its version's name instead. */
+export const whyNamed = (
+	why: string | undefined,
+	names: { a: string; b: string },
+) =>
+	why
+		?.replace(/(^|[;.]\s*)1:/g, `$1${names.a}:`)
+		.replace(/(^|[;.]\s*)2:/g, `$1${names.b}:`);
 
 const PICK = {
 	a: ["up", "+"],
@@ -80,11 +92,16 @@ const PICK = {
 /** Each criterion's pick on the pair (criterion-verdicts#D2): `clear +` for the first version, `−` the other, `=` a tie; its reason on hover. */
 function PickChips(props: {
 	picks: [string, NonNullable<ComparedPair["criteria"]>[string]][];
+	names: { a: string; b: string };
 }) {
 	return (
 		<span className="cp-chips" data-testid="pair-criteria">
 			{props.picks.map(([name, { pick, why }]) => (
-				<span key={name} className={`cp-chip ${PICK[pick][0]}`} title={why}>
+				<span
+					key={name}
+					className={`cp-chip ${PICK[pick][0]}`}
+					title={whyNamed(why, props.names)}
+				>
 					{name} <b>{PICK[pick][1]}</b>
 				</span>
 			))}
@@ -260,7 +277,7 @@ function PicksBySide(props: {
 					<tr
 						key={name}
 						className={pick === "tie" ? "is-same" : ""}
-						title={why}
+						title={whyNamed(why, props.names)}
 					>
 						<th>{name}</th>
 						<td className={pick === "a" ? "hi" : ""}>

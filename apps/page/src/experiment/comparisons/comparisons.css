@@ -439,6 +439,14 @@
 	gap: 10px;
 	padding: 6px 0;
 }
+/* an ended pair's picks on one line beside it, wrapping only when the pane is narrow */
+.cp-row .cp-chips {
+	grid-column: 3 / -1;
+}
+/* dark: a dot with no guardrail colour stands out from the line unhovered (v1-Q4) */
+[data-theme="dark"] .cp-dot:not(.better, .worse, .look) > b {
+	background: var(--ink);
+}
 .cp-row em {
 	color: var(--mute);
 	font-style: normal;
@@ -2533,23 +2541,29 @@ fieldset.cal-seg {
 }
 
 /* the evidence line in a list row: whole while there is room, cut only at the row's end, whole on hover (v1-F5) */
-.cp-item > .c-verdict.evidence {
-	flex: 1 1 auto;
+/* basis 0 in every state (judging too), so the columns after it sit at the same x on every row (v1-F22) */
+.cp-item > .c-verdict {
+	flex: 1 1 0;
 	width: auto;
-	min-width: 0;
+	min-width: 160px;
 	white-space: nowrap;
 	overflow: hidden;
 }
 .cp-item > .c-step {
-	flex: 1 1 auto;
+	flex: 1 1 0;
 	width: auto;
 	min-width: 200px;
 	white-space: nowrap;
 	overflow: hidden;
 }
 .cp-item > .c-checks {
-	flex: 0 1 250px;
+	flex: 0 0 250px;
 	min-width: 0;
+}
+.cp-item > .c-note {
+	flex: 0 1 260px;
+	min-width: 0;
+	text-overflow: ellipsis;
 }
 .cal-facts {
 	margin-top: 10px;

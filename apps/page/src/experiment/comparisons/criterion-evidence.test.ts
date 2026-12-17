@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import type { CriterionEvidence } from "@graph-bench/contracts";
-import { evidenceWords, targetsFirst, trustOf } from "./criterion-evidence";
+import {
+	betterSideWords,
+	evidenceWords,
+	targetsFirst,
+	trustOf,
+} from "./criterion-evidence";
+import { whyNamed } from "./pair";
 
 const of = (
 	criterion: string,
@@ -40,4 +46,21 @@ test("in words: per criterion, no pick across criteria", () => {
 
 test("trust by criterion", () => {
 	expect(trustOf(evidence).short).toBe("trusted");
+});
+
+test("the better side is the subject, a guardrail never better on (v1-F18, F23)", () => {
+	const names = { a: "v1", b: "original" };
+	expect(betterSideWords(evidence, names)).toBe(
+		"v1 better on clear · original better on plain · guardrail breached",
+	);
+	const held = [of("short", [0.9, 1], { guardrail: "held" })];
+	expect(betterSideWords(held, names)).not.toMatch(/better on short/);
+	expect(evidenceWords(held)).not.toMatch(/better on short/);
+});
+
+test("a judge's 1: and 2: are the pair's sides by name (v1-F21)", () => {
+	expect(
+		whyNamed("1: drops offer title; 2: offer title", { a: "v2", b: "original" }),
+	).toBe("v2: drops offer title; original: offer title");
+	expect(whyNamed("tight", { a: "v2", b: "original" })).toBe("tight");
 });

@@ -22,7 +22,10 @@ import {
 	judgedSoFarOf,
 	versionOfRow,
 } from "./comparisons-reading";
-import { EvidenceLead, evidenceWords } from "./criterion-evidence";
+import {
+	betterSideWords,
+	EvidenceLead,
+} from "./criterion-evidence";
 import { Confirmed } from "./standing";
 import { numberOf } from "./version-name";
 
@@ -118,7 +121,7 @@ function SamplesOf(props: {
 }
 
 const SHOWN = 8;
-/** `v7 +0.8 · v7 n.s. · v11 judging`: the newest first, how far it stood from each; pressed, the comparison itself. */
+/** `with original: v7 better on clear · with v11: judging`: the newest first, the better side the subject; pressed, the comparison itself. */
 function Compared(props: {
 	held: ExperimentComparisons;
 	of: VersionKey;
@@ -144,8 +147,8 @@ function Compared(props: {
 					}
 					onPress={() => props.onOpen(each.n)}
 				>
-					{numberOf(held, each.a === of ? each.b : each.a)}{" "}
-					<StoodOf comparison={each} />
+					with {numberOf(held, each.a === of ? each.b : each.a)}:{" "}
+					<StoodOf held={held} comparison={each} />
 				</Explained>
 			))}
 			{!all && met.length > SHOWN && (
@@ -158,9 +161,13 @@ function Compared(props: {
 }
 
 /** What it found, in the compared version's words (criterion-verdicts#D1): no grade step, no side above the other. */
-function StoodOf({ comparison }: { comparison: Comparison }) {
-	const { kind, numbers } = comparison;
+function StoodOf(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+}) {
+	const { kind, numbers, a, b } = props.comparison;
 	if (!numbers) return <i>judging</i>;
 	if (kind === "look") return <i>pilot</i>;
-	return <i>{evidenceWords(numbers.evidence ?? []) || "judged"}</i>;
+	const names = { a: numberOf(props.held, a), b: numberOf(props.held, b) };
+	return <i>{betterSideWords(numbers.evidence ?? [], names) || "judged"}</i>;
 }

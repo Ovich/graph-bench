@@ -30,7 +30,14 @@ import {
 	rowsOf,
 	useComparisonDetail,
 } from "./comparisons-reading";
-import { DiffChips, Outcome, PairCase, PairOpen, RESULTS } from "./pair";
+import {
+	DiffChips,
+	namesOf,
+	Outcome,
+	PairCase,
+	PairOpen,
+	RESULTS,
+} from "./pair";
 import { SAYS } from "./says";
 import { numberOf, VersionNumber } from "./version-name";
 import { ByCriterion, HowSure, Peers, VerdictHead } from "./what-it-found";
@@ -516,13 +523,22 @@ function PairSection(props: {
 				<button type="button" aria-expanded={open} onClick={props.onToggle}>
 					{pair.result ? (
 						<Outcome result={pair.result} />
+					) : props.comparison.numbers ? (
+						/* ended, yet no result on the pair (a migrated record): judged when it carries picks */
+						<Outcome
+							result={
+								Object.keys(pair.criteria ?? {}).length ? "tied" : "no pick"
+							}
+						/>
 					) : (
 						<em title="its judges are at work; what they found comes at the end">
 							judging
 						</em>
 					)}
 					<span className="cp-nth">sample {pair.nth}</span>
-					{pair.result && !open && <DiffChips pair={pair} />}
+					{(pair.result || props.comparison.numbers) && !open && (
+						<DiffChips pair={pair} names={namesOf(props.held, props.comparison)} />
+					)}
 				</button>
 			</div>
 			{open && <PairOpen {...props} />}

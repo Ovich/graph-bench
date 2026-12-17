@@ -84,8 +84,10 @@ export function ComparisonsList(props: {
 							tip={<RowTip held={held} row={row} />}
 							onOpen={() => props.onOpen(row)}
 						>
-							{comparison && (
+							{comparison ? (
 								<ComparisonCells held={held} comparison={comparison} />
+							) : (
+								<EmptyCells />
 							)}
 							<DecisionCell decision={decision} />
 							<span className="c-note">
@@ -167,6 +169,17 @@ function ComparisonCells(props: {
 		</>
 	);
 }
+
+/** A decision with no comparison keeps every column, so its decision sits where the others' do (v1-F22). */
+const EmptyCells = () => (
+	<>
+		<span className="c-id" />
+		<span className="c-of" />
+		<span className="c-verdict" />
+		<span className="c-pairs" />
+		<span className="c-judges" />
+	</>
+);
 
 /** Who judged it, in a word or two; whole on the tip. */
 export const shortJudge = (judged: string): string =>
@@ -271,8 +284,11 @@ function EarlierDecisions(props: {
 	const earlier = earlierDecisionsOf(props.held);
 	return earlier.length ? (
 		<p className="cp-none" data-testid="earlier-decisions">
-			{countOf(earlier.length, "earlier decision")} without comparison, in{" "}
-			{props.experiment}'s records: your agent shows them when you ask
+			<span
+				title={`taken before there were comparisons, in ${props.experiment}'s records: your agent shows them when you ask`}
+			>
+				{countOf(earlier.length, "earlier decision")}
+			</span>
 		</p>
 	) : null;
 }

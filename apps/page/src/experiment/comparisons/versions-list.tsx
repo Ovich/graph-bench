@@ -113,7 +113,7 @@ export function VersionsList(props: {
 									"original"
 								)}
 							</span>
-							{held && version && (
+							{held && version ? (
 								<>
 									<span className="c-step">
 										{newest && (
@@ -140,6 +140,14 @@ export function VersionsList(props: {
 											</span>
 										))}
 									</span>
+								</>
+							) : (
+								// the original and a lab's tries keep every column, so cost and decision align (v1-F22)
+								<>
+									<span className="c-step" />
+									<span className="c-judges" />
+									<span className="c-judged" />
+									<span className="c-checks" />
 								</>
 							)}
 							<span className="c-cost">

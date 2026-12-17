@@ -104,16 +104,18 @@ export function StepsGraph(props: GraphProps) {
 									<button
 										type="button"
 										className="cp-band"
+										title={
+											index > 0
+												? rubric.why
+													? "proposed by agent, agreed by human"
+													: "changed by human"
+												: undefined
+										}
 										onClick={() => openRubric(rubric.n)}
 									>
 										rubric {rubric.n}{" "}
-										{index > 0 && (
-											<em>
-												{rubric.why
-													? "proposed by agent, agreed by human"
-													: "changed by human"}
-											</em>
-										)}
+										{/* short, so the head is whole over a narrow stretch (v1-F22); whole on hover */}
+										{index > 0 && <em>{rubric.why ? "agent" : "human"}</em>}
 									</button>
 								)}
 								<Marks {...props} marks={marks} lit={lit} />

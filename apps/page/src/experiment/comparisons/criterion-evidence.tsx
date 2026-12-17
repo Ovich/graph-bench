@@ -37,7 +37,9 @@ export function evidenceWords(
 ): string {
 	const ordered = targetsFirst(evidence, targets);
 	const on = (standing: Standing) =>
-		ordered.filter((each) => standingOf(each) === standing);
+		ordered.filter(
+			(each) => !each.guardrail && standingOf(each) === standing,
+		);
 	const apart = (["better", "worse"] as const).flatMap((standing) =>
 		on(standing).length
 			? [
@@ -46,6 +48,29 @@ export function evidenceWords(
 						.join(", ")}`,
 				]
 			: [],
+	);
+	const breached = evidence.some((each) => each.guardrail === "breached");
+	return [
+		...(apart.length ? apart : on("same").length ? ["same on all"] : []),
+		...(breached ? ["guardrail breached"] : []),
+	].join(" · ");
+}
+
+/** Its subject the better side, as the CLI says it: `v6 better on clear · original better on plain`, or `same on all`. */
+export function betterSideWords(
+	evidence: readonly CriterionEvidence[],
+	names: { a: string; b: string },
+): string {
+	const on = (standing: Standing) =>
+		evidence
+			.filter((each) => !each.guardrail && standingOf(each) === standing)
+			.map((each) => each.criterion);
+	const sides: [string, string[]][] = [
+		[names.a, on("better")],
+		[names.b, on("worse")],
+	];
+	const apart = sides.flatMap(([name, criteria]) =>
+		criteria.length ? [`${name} better on ${criteria.join(", ")}`] : [],
 	);
 	const breached = evidence.some((each) => each.guardrail === "breached");
 	return [
@@ -77,9 +102,12 @@ export function EvidenceLead(props: {
 	evidence: readonly CriterionEvidence[];
 	targets?: readonly string[];
 }) {
-	const ordered = targetsFirst(props.evidence, props.targets);
-	const guarded = ordered.filter((each) => each.guardrail);
+	const all = targetsFirst(props.evidence, props.targets);
+	// a guardrail says held or breached, never a side better on it
+	const ordered = all.filter((each) => !each.guardrail);
+	const guarded = all.filter((each) => each.guardrail);
 	const breached = guarded.filter((each) => each.guardrail === "breached");
+	const guardedNames = guarded.map((each) => each.criterion).join(", ");
 	return (
 		<p className="ev-lead" data-testid="evidence-line">
 			{ordered.map((each) => (
@@ -102,12 +130,13 @@ export function EvidenceLead(props: {
 				<span
 					className={`ev-guard ${breached.length ? "breached" : "held"}`}
 					data-testid="guardrails"
+					title={`guardrails: ${guardedNames}`}
 				>
 					{breached.length
 						? `guardrail breached on ${breached.map((each) => each.criterion).join(", ")}`
 						: guarded.some((each) => each.guardrail === "not checked")
 							? "guardrails not checked"
-							: "guardrails held"}
+							: `held on ${guardedNames}`}
 				</span>
 			)}
 		</p>
