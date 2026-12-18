@@ -25,7 +25,7 @@ const RUBRIC = JSON.stringify({
 			name: "no foreign facts",
 			asks: "Does every fact come from the offer?",
 			grader: "single",
-			nodes: ["question_bank"],
+			nodes: ["summarize"],
 			scale: ["many", "several", "one", "none, vague", "none"],
 			brief: "Read the offer first.",
 			threshold: { min: 4, share: 0.9 },
@@ -51,7 +51,7 @@ function bench(price = 0.01) {
 			name,
 			tag: "qb",
 			graph: "app",
-			node: "question_bank",
+			node: "summarize",
 			namespace: "",
 			sourceRun: "r1",
 			taskId: `t-${name}`,
@@ -94,10 +94,10 @@ function bench(price = 0.01) {
 				version,
 				commit: records.versions.get(version)?.commit ?? "",
 				sources: found.input,
-				nodes: [{ node: "question_bank", output: {} }],
+				nodes: [{ node: "summarize", output: {} }],
 				calls: [
 					{
-						node: "question_bank",
+						node: "summarize",
 						usage: {},
 						cost: price,
 						cache: { read: 0, write: 0 },
@@ -195,8 +195,8 @@ test("the wizard: one step at a time, each closed by the person's ok in their wo
 	const rubric = made.records.experiments.get(1)?.setup.rubric;
 	expect(rubric?.criteria[0]).toMatchObject({
 		grader: "single",
-		nodes: ["question_bank"],
-		guardrail: ["question_bank"],
+		nodes: ["summarize"],
+		guardrail: ["summarize"],
 		threshold: { min: 4, share: 0.9 },
 	});
 	expect(rubric?.criteria[1]).toMatchObject({
@@ -445,7 +445,7 @@ test("NEW-2 · a criterion's or guardrail's node not in the cases' graph is a fa
 		JSON.stringify({
 			criteria: [
 				{ name: "tone", asks: "Warm?", nodes: ["nope"] },
-				{ name: "kept", asks: "Kept?", nodes: ["question_bank", "gone"] },
+				{ name: "kept", asks: "Kept?", nodes: ["summarize", "gone"] },
 				{ name: "all", asks: "All?", nodes: "*" },
 			],
 		}),
@@ -453,7 +453,7 @@ test("NEW-2 · a criterion's or guardrail's node not in the cases' graph is a fa
 	expect(bad.exit).toBe(EXIT.refused);
 	expect(bad.text).toContain("2 faults");
 	expect(bad.text).toContain(
-		"criterion tone: nodes: nope not in app (as recorded in the cases' runs); its nodes: question_bank",
+		"criterion tone: nodes: nope not in app (as recorded in the cases' runs); its nodes: summarize",
 	);
 	expect(bad.text).toContain("criterion kept: nodes: gone not in app");
 	const good = await made.ask([], { rubric: "r.json" }, RUBRIC);

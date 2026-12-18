@@ -15,7 +15,7 @@ export const labelsOfCall = (params: unknown): string[] => {
 		: [];
 };
 
-/** `*.settle` as a whole-label pattern: `*` any run of characters. */
+/** `*.draft` as a whole-label pattern: `*` any run of characters. */
 const patternOf = (wanted: string) =>
 	new RegExp(
 		`^${wanted
@@ -26,7 +26,7 @@ const patternOf = (wanted: string) =>
 
 /**
  * `--call` names a node or a call label, exact or as a prefix (`section-review` takes `section-review.rewrite`), or a
- * pattern with `*` (`*.settle`).
+ * pattern with `*` (`*.draft`).
  */
 export const callMatches = (
 	call: string,

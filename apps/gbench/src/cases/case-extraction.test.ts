@@ -12,7 +12,7 @@ const run = {
 	graphId: "app",
 	name: "r4",
 	startedAt: "2026-12-18T10:00:00.000Z",
-	config: { profile: "p1" },
+	config: { user_id: "u1" },
 } as unknown as RunRow;
 
 const checkpoint = (
@@ -44,45 +44,45 @@ const modelCall = (node: string, taskId: string, labels: string[] = []) =>
 		params: { taskId, labels },
 	}) as unknown as CallRecord;
 
-// gather → settle (2 calls) → rewrite; settle's input is the checkpoint gather wrote at step 1
+// gather → draft (2 calls) → rewrite; draft's input is the checkpoint gather wrote at step 1
 const flat = {
 	run,
 	checkpoints: [
 		checkpoint("", 0, ["gather"], { msg: "" }),
-		checkpoint("", 1, ["settle"], { msg: "hi" }),
+		checkpoint("", 1, ["draft"], { msg: "hi" }),
 		checkpoint("", 2, ["rewrite"], { msg: "hi", offer: "x" }),
 	],
 	tasks: [
 		task("", "gather", 1, "t-gather"),
-		task("", "settle", 2, "t-settle"),
+		task("", "draft", 2, "t-draft"),
 		task("", "rewrite", 3, "t-rewrite"),
 	],
 	calls: [
-		modelCall("settle", "t-settle", ["offer.settle"]),
-		modelCall("settle", "t-settle", ["brief.settle"]),
+		modelCall("draft", "t-draft", ["offer.draft"]),
+		modelCall("draft", "t-draft", ["brief.draft"]),
 		modelCall("rewrite", "t-rewrite"),
 	],
 };
 
 test("a top-level node's case: the state before it, written as the node that wrote it", () => {
 	const { cases, refused } = casesOfRun(flat, {
-		node: "settle",
-		tag: "qb",
-		requires: ["configurable.profile"],
+		node: "draft",
+		tag: "review",
+		requires: ["configurable.user_id"],
 	});
 	expect(refused).toEqual([]);
 	expect(cases).toEqual([
 		{
-			tag: "qb",
+			tag: "review",
 			graph: "app",
-			node: "settle",
+			node: "draft",
 			namespace: "",
 			sourceRun: "r4",
-			taskId: "t-settle",
+			taskId: "t-draft",
 			step: 2,
 			input: { msg: "hi" },
 			asNode: "gather",
-			configurable: { profile: "p1" },
+			configurable: { user_id: "u1" },
 			startedAt: "2026-12-18T10:00:00.000Z",
 			calls: 2,
 			set: "tuning",
@@ -91,8 +91,8 @@ test("a top-level node's case: the state before it, written as the node that wro
 });
 
 test("--call keeps only the inputs whose node made a call of that label, a pattern too", () => {
-	const asked = { node: "settle", tag: "qb", requires: [] };
-	expect(casesOfRun(flat, { ...asked, call: "*.settle" }).cases).toHaveLength(
+	const asked = { node: "draft", tag: "review", requires: [] };
+	expect(casesOfRun(flat, { ...asked, call: "*.draft" }).cases).toHaveLength(
 		1,
 	);
 	expect(casesOfRun(flat, { ...asked, call: "offer" }).cases).toHaveLength(1);
@@ -172,13 +172,13 @@ test("a JS server's subgraph namespace names no task id: the parent's one task o
 test("refused, one line each: a missing requires key, two levels down, a fan-out, no state", () => {
 	const missing = casesOfRun(
 		{ ...flat, run: { ...run, config: {} } },
-		{ node: "settle", tag: "qb", requires: ["configurable.profile"] },
+		{ node: "draft", tag: "review", requires: ["configurable.user_id"] },
 	).refused;
 	expect(missing).toEqual([
 		{
-			source: "qb-r4-s2",
-			why: "recorded run lacks configurable.profile (replay.app.requires)",
-			next: "record the run again with configurable.profile in its config: gbench run app --config-file <file>",
+			source: "review-r4-s2",
+			why: "recorded run lacks configurable.user_id (replay.app.requires)",
+			next: "record the run again with configurable.user_id in its config: gbench run app --config-file <file>",
 		},
 	]);
 	const deep = casesOfRun(
@@ -194,18 +194,18 @@ test("refused, one line each: a missing requires key, two levels down, a fan-out
 	const fanOut = casesOfRun(
 		{
 			run,
-			checkpoints: [checkpoint("", 1, ["settle", "settle"], {})],
-			tasks: [task("", "settle", 2, "a"), task("", "settle", 2, "b")],
+			checkpoints: [checkpoint("", 1, ["draft", "draft"], {})],
+			tasks: [task("", "draft", 2, "a"), task("", "draft", 2, "b")],
 			calls: [],
 		},
-		{ node: "settle", tag: "f", requires: [] },
+		{ node: "draft", tag: "f", requires: [] },
 	).refused;
 	expect(fanOut[0]?.why).toContain("Send fan-out");
 	const noState = casesOfRun(
-		{ run, checkpoints: [], tasks: [task("", "settle", 2, "a")], calls: [] },
-		{ node: "settle", tag: "s", requires: [] },
+		{ run, checkpoints: [], tasks: [task("", "draft", 2, "a")], calls: [] },
+		{ node: "draft", tag: "s", requires: [] },
 	).refused[0]?.why;
 	expect(noState).toBe(
-		"not replayable: no recorded state before settle (step 1)",
+		"not replayable: no recorded state before draft (step 1)",
 	);
 });
