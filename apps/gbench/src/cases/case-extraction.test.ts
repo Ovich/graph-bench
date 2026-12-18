@@ -92,9 +92,7 @@ test("a top-level node's case: the state before it, written as the node that wro
 
 test("--call keeps only the inputs whose node made a call of that label, a pattern too", () => {
 	const asked = { node: "draft", tag: "review", requires: [] };
-	expect(casesOfRun(flat, { ...asked, call: "*.draft" }).cases).toHaveLength(
-		1,
-	);
+	expect(casesOfRun(flat, { ...asked, call: "*.draft" }).cases).toHaveLength(1);
 	expect(casesOfRun(flat, { ...asked, call: "offer" }).cases).toHaveLength(1);
 	expect(casesOfRun(flat, { ...asked, call: "other" }).cases).toHaveLength(0);
 });
