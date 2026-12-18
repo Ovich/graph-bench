@@ -364,6 +364,7 @@ const verbTable: VerbEntry[] = [
 			"gbench rates <graph_id> [--by <grader>] [--case <c>] [--version <A>[,<B>]]   counts only, per node: n pass / m graded / k calls reached (in r runs)",
 			"  call grades count per call; run grades per run; --version takes a commit prefix, two at most",
 			"gbench rates --tag <t> [--by <grader>] [--bar <0-1>]   per tagged lab: pass / graded / samples of its current variant; exit 1 when a row is under the bar, not graded or not sent",
+			"gbench rates exp:<n>|'@exp' [--tag <t>]   each comparison of the experiment, per criterion: win rate or difference with its 95 % interval, then every case's paired delta, lowest first; --tag reads only that tag's cases",
 		].join("\n"),
 		flags: {
 			by: "text",
@@ -378,9 +379,10 @@ const verbTable: VerbEntry[] = [
 		verb: "find",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			'gbench find "<text>" [--in <recording> | <graph_id>/<run>]   the calls whose answer holds the text, else whose request does; the newest recording by default',
+			'gbench find "<text>" [--in <recording> | <graph_id>/<run>] [--node <n>]   the calls whose answer holds the text, else whose request does; the newest recording by default; then the samples whose node (its name or its output) holds it',
+			"  --node <n>   only that node's calls and sample outputs",
 		].join("\n"),
-		flags: { in: "text" },
+		flags: { in: "text", node: "text" },
 		answeredBy: "find",
 	},
 	{
@@ -426,6 +428,7 @@ const verbTable: VerbEntry[] = [
 			"  4 --budget <dollars> --why '<why>' | --mandate <file|->   dollars across the samples, both sides",
 			"  --ok <step>   the person's ok on the open step   --step <step>   open a closed step again; the later ones need a new ok",
 			"  running: --budget <dollars> --why '<their words>'   --pause   --continue   --end   --list   every experiment",
+			"  exp:<n> --reopen   an ended experiment running again, its samples, comparisons and decisions kept (one open at a time)",
 		].join("\n"),
 		flags: {
 			cases: "text",
@@ -440,6 +443,7 @@ const verbTable: VerbEntry[] = [
 			pause: "switch",
 			continue: "switch",
 			end: "switch",
+			reopen: "switch",
 			list: "switch",
 		},
 		answeredBy: "experiment",
@@ -489,8 +493,9 @@ const verbTable: VerbEntry[] = [
 			"  labels carry to a rubric that left a criterion's words alone; one whose words changed is due again",
 			"gbench calibrate --disagreements <criterion> [exp:<n>]   the pairs the person and the grader labelled otherwise, both outputs and the grader's reason: ask the person why, then propose a rubric fix",
 			"gbench calibrate --verify <criterion>   after a fix: 20 fresh pairs, none labelled before, on that criterion",
+			"gbench calibrate --golden [<criterion>]   the approved golden set (gbench golden) graded blind by fresh judges, read by the experiment's reader as real samples; run again for each criterion's matched and within-one counts, each sample passing within one",
 		].join("\n"),
-		flags: { disagreements: "text", verify: "text" },
+		flags: { disagreements: "text", verify: "text", golden: "switch" },
 		answeredBy: "calibrate",
 	},
 	{
@@ -513,6 +518,48 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: { group: "switch", type: "text" },
 		answeredBy: "notes",
+	},
+	{
+		verb: "decide",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench decide <v> continue|keep|drop '<reason>'   a decision on a version of the running experiment, resting on its comparison with the original (never on your judgment alone: without one it is refused, and says what to run)",
+			"  keep: on a comparison its judges answered whole; it stands only once confirmed (gbench confirm <v>), and while it waits no other version is kept; a later continue or drop on the version withdraws it",
+			"  --why-file <file|->   read '<reason>' from a file or stdin, out of the shell's quoting",
+		].join("\n"),
+		flags: { why: "text" },
+		answeredBy: "decide",
+	},
+	{
+		verb: "verdict",
+		isOldName: true,
+		exits: [EXIT.done, EXIT.refused],
+		usage: "gbench verdict is gbench decide now: gbench decide --help",
+		flags: { why: "text" },
+		answeredBy: "verdict",
+	},
+	{
+		verb: "confirm",
+		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.waitingOnHuman],
+		usage: [
+			"gbench confirm <v> [--n <k>] [--dry]   bear out a keep: fresh samples of <v> and the original on the experiment's test cases, through its rounds (gated by the mandate, priced), compared blind on the criteria of the comparison the keep rested on",
+			"  --dry   the round checked and priced, nothing sent   --n <k>   samples a case and version (default 3; only the missing ones are sent)",
+			"  run again while its comparison waits for its judges; once they are in, it records confirmed (a criterion the keep rested on better again, none worse, no guardrail breached) or not confirmed, with why",
+		].join("\n"),
+		flags: { n: "text", dry: "switch", for: "text" },
+		answeredBy: "confirm",
+	},
+	{
+		verb: "golden",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench golden <file|-> --why '<why>'   store golden samples in the sample shape: [{ id, case?, nodes: [{ node, output }], sources?, expect: { <criterion>: 1-5 }, why }]; a sample of the same id is replaced; prints the list to show the person in the chat",
+			"gbench golden <sample-id> --expect '{\"<criterion>\":5}' --why '<why>'   a recorded sample (exp:<n>/<case>/<v>/<k>) as a golden one",
+			"  gbench golden   the set, its state, the list again   --ok '<their words>'   the person's ok on the set as it is: a change asks for it again   --drop <id> --why '<why>'",
+			"  gbench calibrate --golden [<criterion>]   the approved set graded blind by fresh judges, read by the experiment's reader as real samples; run again for each criterion's matched and within-one counts, each sample passing within one",
+		].join("\n"),
+		flags: { why: "text", expect: "text", ok: "text", drop: "text" },
+		answeredBy: "golden",
 	},
 	{
 		verb: "projects",

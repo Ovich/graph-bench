@@ -30,8 +30,13 @@ import {
 import { caseReadsOf, caseWritesOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
 import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
+
+export type { GoldenSampleRecord } from "./golden-records";
+
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
+import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
+import { goldenReadsOf, goldenWritesOf } from "./golden-records";
 import { gradesOf } from "./grades-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
@@ -267,6 +272,9 @@ const RECORDS_PURGED_TABLES = [
 	"judgements",
 	"calibration_draws",
 	"note_types",
+	"decisions",
+	"golden_samples",
+	"golden_oks",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -770,6 +778,8 @@ function readsOf(database: Database, folder: string, path: string) {
 		...experimentReadsOf(database),
 		...comparisonReadsOf(database),
 		...calibrationReadsOf(database),
+		...decisionReadsOf(database),
+		...goldenReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1102,6 +1112,8 @@ function open(folder: string, options: RecordsOptions) {
 		...experimentWritesOf(database, now),
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
+		...decisionWritesOf(database, now),
+		...goldenWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

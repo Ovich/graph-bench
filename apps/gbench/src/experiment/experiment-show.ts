@@ -93,6 +93,10 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 			(each) =>
 				`${bullet}asked: ${each.question}${each.answer ? ` · answered: "${each.answer}"` : " · waiting for the person"}`,
 		),
+		...state.keeps.map(
+			(each) =>
+				`${bullet}keep ${each.version}: ${each.state === "confirmed" ? "kept, confirmed on the test set" : each.state}${each.found ? ` (${each.found})` : ""} · ${each.reason}`,
+		),
 	];
 }
 

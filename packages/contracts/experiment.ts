@@ -1,5 +1,6 @@
 // An experiment as the page and `show '@exp' --json` read it (node-replay §3 experiment/): the wizard's steps, its
 // cases, versions, rubric and mandate, what it spent, the questions waiting on the person.
+import type { Decision, VersionKeep } from "./decision";
 import type { Rubric } from "./rubric";
 
 /** The wizard's steps, in their fixed order: each set by the agent, closed by the person's ok; the ok on start is the yes. */
@@ -63,4 +64,7 @@ export interface ExperimentState {
 	/** Its samples: replayed under it, and reused (the original's, from an earlier experiment at the same commit). */
 	samples: { own: number; reused: number };
 	asks: HumanAsk[];
+	/** The decisions on its versions, oldest first; and each version's keep as they leave it (it stands once confirmed). */
+	decisions: Decision[];
+	keeps: VersionKeep[];
 }

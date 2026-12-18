@@ -1,0 +1,225 @@
+// `gbench confirm <v> [--n <k>] [--dry]` (node-replay §3 experiment/: a keep stands only once confirmed): fresh samples of
+// the kept version and the original on the experiment's test cases, through the experiment's rounds (gated by its
+// mandate, priced, `--dry` sends nothing), compared blind on the criteria the keep rested on. Run again while the judges
+// answer; once they are in, what it found is recorded: confirmed, or not, with why. Labs never reach here (node-replay#D8).
+import {
+	type ConfirmationFound,
+	type CriterionVerdict,
+	EXIT,
+	keepsOf,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext, VerbHandler } from "../lib/verb-handler";
+import type { ComparisonRecord, Records } from "../records";
+import {
+	askedOf,
+	comparisonFor,
+	type ExperimentReads,
+	type JudgedExperiment,
+} from "./compare-verb";
+import { comparisonLines, comparisonState } from "./comparison-state";
+import { isJudgedWhole, originalOf } from "./decide-verb";
+
+/** Samples a case and version are confirmed on, unless `--n` says otherwise. */
+const CONFIRM_SAMPLES = 3;
+
+type Context = VerbContext<Records>;
+
+/** The experiment's rounds, as experiment/ sends them (`resend --tag <t> --versions … --n <k> --missing`). */
+export type RoundSend = (
+	context: Context,
+	request: VerbRequest,
+) => Promise<VerbAnswer>;
+
+const refusedConfirm = (context: Context, why: string, next: string[]) =>
+	refused(context, "confirm", why, next);
+
+/**
+ * What the test samples found of the keep, on the criteria it rested on (those better in its comparison; all, when none
+ * was): confirmed when one of them is better again, none worse, and no guardrail breached.
+ */
+export function confirmationOf(
+	kept: readonly CriterionVerdict[],
+	fresh: readonly CriterionVerdict[],
+): { found: ConfirmationFound; why: string } {
+	const better = kept.filter((each) => each.standing === "better");
+	const restedOn = (better.length ? better : kept).map((each) => each.reading);
+	const onFresh = fresh.filter((each) => restedOn.includes(each.reading));
+	const breached = fresh.filter((each) => each.guardrail === "breached");
+	const worse = onFresh.filter((each) => each.standing === "worse");
+	const again = onFresh.filter((each) => each.standing === "better");
+	const named = (verdicts: readonly CriterionVerdict[]) =>
+		verdicts.map((each) => each.reading).join(", ");
+	if (breached.length)
+		return {
+			found: "not confirmed",
+			why: `guardrail breached: ${named(breached)}`,
+		};
+	if (worse.length)
+		return {
+			found: "not confirmed",
+			why: `worse on the test set: ${named(worse)}`,
+		};
+	return again.length
+		? {
+				found: "confirmed",
+				why: `better again on the test set: ${named(again)}`,
+			}
+		: {
+				found: "not confirmed",
+				why: `no clear difference on the test set on ${restedOn.join(", ")}`,
+			};
+}
+
+const verdictsOf = (records: Records, comparison: ComparisonRecord) =>
+	comparisonState(records, comparison).verdicts;
+
+/** The node the keep's samples were replayed through, so the test samples are the same shape. */
+const throughOf = (records: Records, comparison: ComparisonRecord) => {
+	const [pair] = comparison.setup.pairs;
+	return pair ? records.samples.get(pair.a)?.through : undefined;
+};
+
+function keptComparison(
+	context: Context,
+	experiment: JudgedExperiment,
+	version: string,
+): ComparisonRecord | undefined {
+	const keep = context.records.decisions
+		.of(experiment.n)
+		.findLast((each) => each.version === version && each.kind === "keep");
+	return keep?.comparison === undefined
+		? undefined
+		: context.records.comparisons.get(keep.comparison);
+}
+
+export function confirmVerbOf(
+	experiments: ExperimentReads,
+	sendRound: RoundSend,
+): VerbHandler<Records> {
+	return async (context, request) => {
+		const [version] = request.args;
+		const experiment = experiments.judged(context.records);
+		if (!experiment || !version)
+			return refusedConfirm(
+				context,
+				experiment
+					? "confirm takes the kept version"
+					: "no experiment is running",
+				["gbench confirm v2 --dry"],
+			);
+		const keep = keepsOf(context.records.decisions.of(experiment.n)).find(
+			(each) => each.version === version,
+		);
+		const kept = keptComparison(context, experiment, version);
+		const original = originalOf(experiment);
+		if (keep?.state !== "to confirm" || !kept || !original)
+			return refusedConfirm(
+				context,
+				keep
+					? `${version}'s keep is ${keep.state} already`
+					: `${version} is not kept: confirm bears out a keep`,
+				["gbench decide --help"],
+			);
+		const test = experiment.cases?.test?.tag;
+		if (!test)
+			return refusedConfirm(
+				context,
+				`exp:${experiment.n} has no test cases: a keep is confirmed on cases it was not chosen on`,
+				["gbench experiment --help"],
+			);
+		const through = throughOf(context.records, kept);
+		const round = await sendRound(context, {
+			...request,
+			verb: "resend",
+			args: [],
+			flags: {
+				tag: test,
+				versions: `${original},${version}`,
+				n: String(request.flags.n ?? CONFIRM_SAMPLES),
+				missing: true,
+				...(through ? { through } : {}),
+				...(request.flags.dry === true ? { dry: true } : {}),
+				...(request.flags.for !== undefined ? { for: request.flags.for } : {}),
+			},
+		});
+		if (request.flags.dry === true || round.exit !== EXIT.done)
+			return {
+				...round,
+				kind: "confirm",
+				text: `confirm ${version} on the test cases (${test}), against ${original}:\n${round.text}`,
+				next:
+					request.flags.dry === true && round.exit === EXIT.done
+						? [gbenchLine("confirm", version)]
+						: round.next,
+			};
+		const asked = askedOf(
+			context,
+			{
+				...request,
+				verb: "compare",
+				args: [original, version],
+				flags: {
+					targets: kept.setup.criteria.map((each) => each.name).join(","),
+				},
+			},
+			experiments,
+			"test",
+		);
+		if ("exit" in asked) return asked;
+		const found = comparisonFor(context, asked, false);
+		if ("exit" in found) return found;
+		return confirmationAnswer(context, experiment, version, kept, found.record);
+	};
+}
+
+function confirmationAnswer(
+	context: Context,
+	experiment: JudgedExperiment,
+	version: string,
+	kept: ComparisonRecord,
+	fresh: ComparisonRecord,
+): VerbAnswer {
+	const { records } = context;
+	const isWhole = isJudgedWhole(records, fresh);
+	const lines = comparisonLines(comparisonState(records, fresh));
+	if (!isWhole)
+		return answerOf(
+			context,
+			"confirm",
+			[
+				`confirm ${version}: compare:${fresh.n} on the test cases waits for its judges`,
+				...lines,
+			].join("\n"),
+			[gbenchLine("confirm", version)],
+			EXIT.done,
+			{ comparison: fresh.n },
+		);
+	const { found, why } = confirmationOf(
+		verdictsOf(records, kept),
+		verdictsOf(records, fresh),
+	);
+	const recorded = records.decisions
+		.of(experiment.n)
+		.some((each) => each.comparison === fresh.n && each.kind === found);
+	if (!recorded)
+		records.decisions.add(experiment.n, {
+			version,
+			kind: found,
+			reason: why,
+			comparison: fresh.n,
+		});
+	return answerOf(
+		context,
+		"confirm",
+		[`${version}'s keep ${found} on compare:${fresh.n}: ${why}`, ...lines].join(
+			"\n",
+		),
+		[gbenchLine("show", `exp:${experiment.n}`)],
+		EXIT.done,
+		{ found, why, comparison: fresh.n },
+	);
+}

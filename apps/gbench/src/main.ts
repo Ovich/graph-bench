@@ -328,6 +328,9 @@ async function instanceAnswer(
 		delete flags["state-file"];
 		if (typeof stateFile === "string")
 			request.stateText = await readGivenText(stateFile);
+		// `golden <file|->`: the samples read here, the instance handed their text (a sample id takes --expect instead)
+		if (verb === "golden" && command.args[0] && flags.expect === undefined)
+			request.inputText = await readGivenText(command.args[0]);
 		// run-config#1254: `--config-file <path|->` read here, the instance handed its text
 		const configFile = flags["config-file"];
 		delete flags["config-file"];

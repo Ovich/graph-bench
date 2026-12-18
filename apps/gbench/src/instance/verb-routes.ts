@@ -4,6 +4,9 @@ import type { VerbName } from "@graph-bench/contracts";
 import {
 	calibrateVerbOf,
 	compareVerbOf,
+	confirmVerbOf,
+	decideVerbOf,
+	goldenVerb,
 	labelRowsOf,
 	verdictRowsOf,
 } from "../compare";
@@ -15,6 +18,7 @@ import {
 	humanVerb,
 	notesVerb,
 	noteVerb,
+	roundVerb,
 } from "../experiment";
 import type {
 	VerbContext,
@@ -23,10 +27,11 @@ import type {
 import { recordVerb } from "../recording";
 import type { Records } from "../records";
 import { replayVerb } from "../replay";
-import { findVerb, gradeVerb, ratesVerb, resumeVerb, runVerb } from "../runs";
+import { findVerb, gradeVerb, resumeVerb, runVerb } from "../runs";
 import { purgeVerb } from "./purge-verb";
 import {
 	labOrCasesVerb,
+	ratesOrExperimentVerb,
 	resendOrRoundVerb,
 	showOrSampleVerb,
 	versionOrDraftVerb,
@@ -50,7 +55,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	purge: purgeVerb,
 	record: recordVerb,
 	grade: gradeVerb,
-	rates: ratesVerb,
+	rates: ratesOrExperimentVerb,
 	find: findVerb,
 	version: versionOrDraftVerb,
 	replay: replayVerb,
@@ -61,4 +66,10 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	calibrate: calibrateVerbOf(Experiment),
 	export: exportVerbOf({ verdictRowsOf, labelRowsOf }),
 	notes: notesVerb,
+	decide: decideVerbOf(Experiment),
+	verdict: decideVerbOf(Experiment),
+	confirm: confirmVerbOf(Experiment, (context, request) =>
+		roundVerb(context, request),
+	),
+	golden: goldenVerb,
 };

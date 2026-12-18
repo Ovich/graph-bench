@@ -1,0 +1,128 @@
+// `gbench decide <v> continue|keep|drop '<reason>'` (node-replay §3 experiment/: decide/keep, `gbench verdict` its old
+// name): a decision on a version of the running experiment, resting on its comparison with the original. A keep rests on
+// one its judges answered whole, stands only once `confirm` bears it out on the test set, and while it waits no other
+// version is kept.
+import {
+	type DecisionKind,
+	EXIT,
+	keepsOf,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext, VerbHandler } from "../lib/verb-handler";
+import type { ComparisonRecord, Records } from "../records";
+import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
+import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+
+const KINDS: readonly DecisionKind[] = ["continue", "keep", "drop"];
+
+type Context = VerbContext<Records>;
+
+const refusedDecide = (context: Context, why: string, next: string[]) =>
+	refused(context, "decide", why, next);
+
+/** The version every other is measured from: the pinned original. */
+export const originalOf = (experiment: JudgedExperiment): string | undefined =>
+	experiment.versions?.find((each) => each.original)?.name;
+
+/** The newest comparison of the original and `version` on the tuning cases: what a decision on it rests on. */
+export const restingComparison = (
+	records: Records,
+	experiment: JudgedExperiment,
+	version: string,
+): ComparisonRecord | undefined =>
+	records.comparisons
+		.of(experiment.n)
+		.findLast(
+			({ setup }) =>
+				setup.a === originalOf(experiment) &&
+				setup.b === version &&
+				setup.set !== "test",
+		);
+
+/** Whether every judge of the comparison answered whole. */
+export function isJudgedWhole(
+	records: Records,
+	comparison: ComparisonRecord,
+): boolean {
+	judgesRead(records, comparison);
+	return !filesWaiting(comparisonState(records, comparison)).length;
+}
+
+function whyNotKept(
+	context: Context,
+	experiment: JudgedExperiment,
+	version: string,
+	comparison: ComparisonRecord,
+): string | undefined {
+	if (!isJudgedWhole(context.records, comparison))
+		return `compare:${comparison.n} still waits for its judges: a keep rests on a comparison judged whole`;
+	const waiting = keepsOf(context.records.decisions.of(experiment.n)).find(
+		(each) => each.version !== version && each.state === "to confirm",
+	);
+	return waiting
+		? `${waiting.version}'s keep waits for its confirmation: no other version is kept before it is confirmed or withdrawn`
+		: undefined;
+}
+
+export function decideVerbOf(
+	experiments: ExperimentReads,
+): VerbHandler<Records> {
+	return async (context, request): Promise<VerbAnswer> => {
+		const [version, kind, typed] = request.args;
+		const reason =
+			typed ??
+			(typeof request.flags.why === "string" ? request.flags.why : undefined);
+		const usage = ["gbench decide v2 keep '<what the comparison showed>'"];
+		if (!version || !KINDS.includes(kind as DecisionKind) || !reason?.trim())
+			return refusedDecide(
+				context,
+				"decide takes a version, continue|keep|drop and a reason",
+				usage,
+			);
+		const experiment = experiments.judged(context.records);
+		if (!experiment)
+			return refusedDecide(context, "no experiment is running", [
+				"gbench experiment --help",
+			]);
+		const original = originalOf(experiment);
+		const names = (experiment.versions ?? []).map((each) => each.name);
+		if (!names.includes(version) || version === original)
+			return refusedDecide(
+				context,
+				`${version}: decide on a version of exp:${experiment.n} other than its original (${names.filter((each) => each !== original).join(", ") || "none"})`,
+				usage,
+			);
+		const comparison = restingComparison(context.records, experiment, version);
+		if (!comparison || !original)
+			return refusedDecide(
+				context,
+				`no comparison of ${original ?? "the original"} and ${version} to rest on: a decision rests on the judges, never on its author alone`,
+				[gbenchLine("compare", original ?? "original", version)],
+			);
+		const isKeep = kind === "keep";
+		const notKept =
+			isKeep && whyNotKept(context, experiment, version, comparison);
+		if (notKept)
+			return refusedDecide(context, notKept, [
+				gbenchLine("compare", original, version),
+			]);
+		context.records.decisions.add(experiment.n, {
+			version,
+			kind: kind as DecisionKind,
+			reason: reason.trim(),
+			comparison: comparison.n,
+		});
+		return answerOf(
+			context,
+			"decide",
+			`${version}: ${kind} on compare:${comparison.n} · ${reason.trim()}${isKeep ? "\n  kept once confirmed: fresh samples on the test set, compared blind" : ""}`,
+			isKeep
+				? [gbenchLine("confirm", version, "--dry")]
+				: [gbenchLine("show", `exp:${experiment.n}`)],
+			EXIT.done,
+			{ decisions: context.records.decisions.of(experiment.n) },
+		);
+	};
+}

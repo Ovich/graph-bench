@@ -40,6 +40,8 @@ export interface ComparisonSetup {
 	a: string;
 	b: string;
 	selfCheck: boolean;
+	/** The experiment's test cases (a keep confirmed on them); absent: its tuning cases. */
+	set?: "test";
 	/** The criteria judged (`--targets`), all of the rubric's by default, as the rubric held them then. */
 	criteria: RubricCriterion[];
 	/** The project's own brief to the judges, as the rubric held it then. */

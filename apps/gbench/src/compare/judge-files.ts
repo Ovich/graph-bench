@@ -13,17 +13,18 @@ const LINE_MOST = 1_500;
 const SOURCES_SHOWN_CHARS = 8_000;
 const WHY_MOST = 300;
 
-/** The folder of a comparison's files, under the home's one folder for judges. */
+/** The project's folder under the home's one folder for judges, which holds nothing else. */
+export const judgesHomeOf = (project: {
+	id: string;
+	recordsFolder: string;
+}): string =>
+	join(dirname(dirname(project.recordsFolder)), "judges", project.id);
+
+/** The folder of a comparison's files. */
 export const judgesFolderOf = (
 	project: { id: string; recordsFolder: string },
 	comparison: number,
-): string =>
-	join(
-		dirname(dirname(project.recordsFolder)),
-		"judges",
-		project.id,
-		`compare-${comparison}`,
-	);
+): string => join(judgesHomeOf(project), `compare-${comparison}`);
 
 /** Answers stand beside their file: `pairwise-tone-1.txt`, `pairwise-tone-1.jsonl`. */
 export const answersPathOf = (file: string): string =>

@@ -12,7 +12,11 @@ export {
 } from "./calibration";
 export { compareVerbOf, type ExperimentReads } from "./compare-verb";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
+export { confirmVerbOf } from "./confirm-verb";
+export { decideVerbOf } from "./decide-verb";
+export { experimentRatesAnswer } from "./experiment-rates";
 export { labelRowsOf, verdictRowsOf } from "./export-rows";
+export { goldenCheckOf, goldenVerb } from "./golden";
 
 /** How many of the newest comparisons the instance's watch reads. */
 const WATCHED_COMPARISONS = 20;

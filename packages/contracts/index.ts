@@ -26,7 +26,11 @@ export type VerbName =
 	| "compare"
 	| "calibrate"
 	| "export"
-	| "notes";
+	| "notes"
+	| "decide"
+	| "verdict"
+	| "confirm"
+	| "golden";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -52,6 +56,10 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"calibrate",
 	"export",
 	"notes",
+	"decide",
+	"verdict",
+	"confirm",
+	"golden",
 ];
 
 export interface VerbRequest {
@@ -1643,5 +1651,7 @@ export * from "./amounts";
 export * from "./calibration";
 export * from "./client-events";
 export * from "./comparison";
+export * from "./decision";
 export * from "./experiment";
+export * from "./golden";
 export * from "./rubric";

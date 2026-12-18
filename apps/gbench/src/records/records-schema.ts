@@ -141,6 +141,14 @@ CREATE TABLE IF NOT EXISTS calibration_draws (
 CREATE TABLE IF NOT EXISTS note_types (
 	experiment INTEGER NOT NULL, name TEXT NOT NULL, notes TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (experiment, name)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS decisions (
+	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, version TEXT NOT NULL, kind TEXT NOT NULL,
+	reason TEXT NOT NULL, comparison INTEGER, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS golden_samples (
+	id TEXT PRIMARY KEY, sample TEXT NOT NULL, why TEXT NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS golden_oks (words TEXT NOT NULL, fingerprint TEXT NOT NULL, at TEXT NOT NULL);
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

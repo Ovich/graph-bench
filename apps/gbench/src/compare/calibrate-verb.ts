@@ -1,6 +1,7 @@
 // `gbench calibrate` (node-replay#D14, the tag's criterion-verdicts#D4–D8): the agent's side of the person's calibration.
 // It draws the pairs the person labels on the page, says how far they are, then per criterion how far its grader agrees;
 // `--disagreements` reads the pairs labelled otherwise for the chat, `--verify` draws 20 fresh pairs after a rubric fix.
+
 import {
 	CALIBRATION_TRUSTED_FROM,
 	type CriterionAgreement,
@@ -24,6 +25,7 @@ import {
 	openDrawOf,
 	verify,
 } from "./calibration";
+import { goldenCheckOf } from "./golden";
 
 /** What calibrate reads of experiment/: the open experiment, and any by its number. */
 export interface CalibrationReads {
@@ -155,6 +157,9 @@ function standingAnswer(
 
 export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 	return async (context, request: VerbRequest) => {
+		// `--golden [<criterion>]`: the golden set graded blind (golden.ts, node-replay T7)
+		if (request.flags.golden !== undefined)
+			return goldenCheckOf(reads)(context, request);
 		const named = request.args.find((each) => /^exp:\d+$/.test(each));
 		const disagreeing = textFlag(request.flags.disagreements);
 		if (disagreeing !== undefined) {

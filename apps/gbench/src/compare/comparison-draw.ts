@@ -28,6 +28,7 @@ const OUTPUTS_PER_FILE = 30;
 
 export interface DrawAsked {
 	experiment: number;
+	set: "tuning" | "test";
 	a: string;
 	b: string;
 	criteria: RubricCriterion[];
@@ -281,6 +282,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			a: asked.a,
 			b: asked.b,
 			selfCheck: isSelfCheck,
+			...(asked.set === "test" ? { set: "test" as const } : {}),
 			criteria: asked.criteria,
 			...(asked.judge ? { judge: asked.judge } : {}),
 			...(asked.reader ? { reader: asked.reader } : {}),

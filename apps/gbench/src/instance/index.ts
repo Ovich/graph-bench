@@ -326,7 +326,10 @@ function verbHoldMs(request: VerbRequest): number {
 	// a version's install and ready wait are bounded by versions/ itself (node-replay §3)
 	if (request.verb === "version")
 		return (versionHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
-	if (request.verb === "resend" && request.flags.versions !== undefined)
+	if (
+		request.verb === "confirm" ||
+		(request.verb === "resend" && request.flags.versions !== undefined)
+	)
 		return (roundHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
 	if (request.verb === "replay")
 		return (replayHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;

@@ -3,6 +3,7 @@
 import {
 	type ExperimentPhase,
 	type ExperimentState,
+	keepsOf,
 	WIZARD_STEPS,
 	type WizardStep,
 } from "@graph-bench/contracts";
@@ -79,6 +80,7 @@ export function stateOf(
 	const { setup } = experiment;
 	const spend = spendOf(records, experiment);
 	const asks = records.experiments.asks(experiment.n);
+	const decisions = records.decisions.of(experiment.n);
 	const open = openStepOf(setup);
 	const tagged = (tag: string) => ({
 		tag,
@@ -127,6 +129,8 @@ export function stateOf(
 		spent: spend.spent,
 		samples: { own: spend.own, reused: spend.reused },
 		asks,
+		decisions,
+		keeps: keepsOf(decisions),
 	};
 }
 

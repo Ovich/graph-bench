@@ -4,7 +4,11 @@
 // open draft's step. Every other form stays the lab's, the versions' and runs/'s.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { casesFromRunsVerb, showCaseAnswer } from "../cases";
-import { isComparisonAddress, showComparisonAnswer } from "../compare";
+import {
+	experimentRatesAnswer,
+	isComparisonAddress,
+	showComparisonAnswer,
+} from "../compare";
 import {
 	Experiment,
 	roundVerb,
@@ -13,7 +17,7 @@ import {
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { showSampleAnswer } from "../replay";
-import { showVerb, waitVerb } from "../runs";
+import { ratesVerb, showVerb, waitVerb } from "../runs";
 import { versionVerb } from "../versions";
 import type { VerbHandler } from "./verb-routes";
 
@@ -78,3 +82,9 @@ export const waitOrHumanVerb: VerbHandler = (context, request) =>
 	request.args[0] === "@exp" || /^exp:\d+$/.test(request.args[0] ?? "")
 		? waitForHuman(context, request)
 		: waitVerb(context, request);
+
+/** `rates exp:<n>|'@exp' [--tag <t>]`: an experiment's comparisons rated; every other form stays runs/'s. */
+export const ratesOrExperimentVerb: VerbHandler = async (context, request) =>
+	request.args[0] === "@exp" || /^exp:\d+$/.test(request.args[0] ?? "")
+		? experimentRatesAnswer(context, request, Experiment)
+		: ratesVerb(context, request);

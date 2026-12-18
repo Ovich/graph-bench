@@ -31,8 +31,13 @@ import { readerError } from "./sample-reading";
 export interface JudgedExperiment {
 	n: number;
 	rubric?: Rubric;
-	versions?: { name: string }[];
+	versions?: { name: string; original?: boolean }[];
+	/** Its cases by tag: compare reads the tuning ones, confirm the test ones. */
+	cases?: { tuning: { tag: string }; test?: { tag: string } };
 }
+
+/** Which of the experiment's cases a comparison reads. */
+export type CaseSet = "tuning" | "test";
 
 /** What compare reads of experiment/ (node-replay T4/T5 seam): the open experiment and its samples on a version. */
 export interface ExperimentReads {
@@ -43,7 +48,8 @@ export interface ExperimentReads {
 type Context = VerbContext<Records>;
 
 /** What the line asks, read and checked against the experiment. */
-interface Asked {
+export interface Asked {
+	set: CaseSet;
 	experiment: JudgedExperiment;
 	a: string;
 	b: string;
@@ -86,10 +92,37 @@ function criteriaAsked(
 		: "--checks-only: none of these criteria is programmatic";
 }
 
-function askedOf(
+/**
+ * The reader a comparison reads by: the line's `--reader`, else the first one any comparison of the experiment was given,
+ * kept as it is for every later compare and confirm.
+ */
+const keptReaderOf = (records: Records, experiment: number) =>
+	records.comparisons.of(experiment).find(({ setup }) => setup.reader)?.setup
+		.reader;
+
+/** The samples of a version on the set's cases; an experiment that names no cases reads them all. */
+function samplesOn(
+	context: Context,
+	experiments: ExperimentReads,
+	experiment: JudgedExperiment,
+	version: string,
+	set: CaseSet,
+): SampleRecord[] {
+	const samples = experiments.samplesOf(context.records, experiment.n, version);
+	const tag = experiment.cases?.[set]?.tag;
+	if (!experiment.cases) return samples;
+	return samples.filter(
+		(sample) =>
+			tag !== undefined &&
+			context.records.cases.get(sample.caseName)?.tag === tag,
+	);
+}
+
+export function askedOf(
 	context: Context,
 	request: VerbRequest,
 	experiments: ExperimentReads,
+	set: CaseSet = "tuning",
 ): Asked | VerbAnswer {
 	const [a, b] = request.args;
 	if (!a || !b)
@@ -118,7 +151,9 @@ function askedOf(
 	if (typeof criteria === "string")
 		return refusedCompare(context, criteria, [gbenchLine("compare", a, b)]);
 	const { recordsFolder } = context.records.project;
-	const reader = textFlag(request.flags.reader);
+	const reader =
+		textFlag(request.flags.reader) ??
+		keptReaderOf(context.records, experiment.n);
 	const wrong = [
 		reader && readerError(recordsFolder, reader),
 		...criteria.map(
@@ -130,17 +165,18 @@ function askedOf(
 	if (wrong)
 		return refusedCompare(context, wrong, [gbenchLine("compare", a, b)]);
 	const samples = {
-		a: experiments.samplesOf(context.records, experiment.n, a),
-		b: experiments.samplesOf(context.records, experiment.n, b),
+		a: samplesOn(context, experiments, experiment, a, set),
+		b: samplesOn(context, experiments, experiment, b, set),
 	};
 	const none = [a, b].find((name) => !samples[name === a ? "a" : "b"].length);
 	if (none)
 		return refusedCompare(
 			context,
-			`exp:${experiment.n} has no sample of ${none}`,
+			`exp:${experiment.n} has no sample of ${none} on its ${set} cases`,
 			[gbenchLine("resend", "--help")],
 		);
 	return {
+		set,
 		experiment,
 		a,
 		b,
@@ -211,7 +247,7 @@ function drawnAgain(
 	return context.records.comparisons.get(open.n) as ComparisonRecord;
 }
 
-function answerFor(
+export function answerFor(
 	context: Context,
 	record: ComparisonRecord,
 	said: string[],
@@ -233,40 +269,60 @@ function answerFor(
 	);
 }
 
+/**
+ * The comparison the line asks for: the open one of the same versions, cases and kind as it stands, drawn again while no
+ * judge answered it, or a new one (`--again`, or none yet); refused when its judges answered and its samples changed.
+ */
+export function comparisonFor(
+	context: Context,
+	asked: Asked,
+	isAgain: boolean,
+): { record: ComparisonRecord; said: string[] } | VerbAnswer {
+	const open = context.records.comparisons
+		.of(asked.experiment.n)
+		.findLast(
+			({ setup }) =>
+				setup.a === asked.a &&
+				setup.b === asked.b &&
+				(setup.set ?? "tuning") === asked.set &&
+				Boolean(setup.checksOnly) === asked.isChecksOnly,
+		);
+	if (isAgain || !open)
+		return {
+			record: drawnNew(context, asked),
+			said: open
+				? [
+						`compare:${open.n} stays as it was; judged again as a new comparison`,
+					]
+				: [],
+		};
+	if (isAsDrawn(asked, open)) return { record: open, said: [] };
+	if (isAnswered(context.records, open))
+		return refusedCompare(
+			context,
+			`compare:${open.n} has answers from its judges: it is read as it is, never drawn again; the samples changed since, judge them with --again`,
+			[
+				gbenchLine("show", `compare:${open.n}`),
+				gbenchLine("compare", asked.a, asked.b, "--again"),
+			],
+		);
+	return {
+		record: drawnAgain(context, asked, open),
+		said: [
+			`compare:${open.n} drawn again: no judge had answered, and its samples, criteria or reader changed`,
+		],
+	};
+}
+
 export function compareVerbOf(
 	experiments: ExperimentReads,
 ): VerbHandler<Records> {
 	return async (context, request) => {
 		const asked = askedOf(context, request, experiments);
 		if ("exit" in asked) return asked;
-		const open = context.records.comparisons
-			.of(asked.experiment.n)
-			.findLast(
-				({ setup }) =>
-					setup.a === asked.a &&
-					setup.b === asked.b &&
-					Boolean(setup.checksOnly) === asked.isChecksOnly,
-			);
-		if (request.flags.again === true || !open)
-			return answerFor(context, drawnNew(context, asked), [
-				...(open
-					? [
-							`compare:${open.n} stays as it was; judged again as a new comparison`,
-						]
-					: []),
-			]);
-		if (isAsDrawn(asked, open)) return answerFor(context, open, []);
-		if (isAnswered(context.records, open))
-			return refusedCompare(
-				context,
-				`compare:${open.n} has answers from its judges: it is read as it is, never drawn again; the samples changed since, judge them with --again`,
-				[
-					gbenchLine("show", `compare:${open.n}`),
-					gbenchLine("compare", asked.a, asked.b, "--again"),
-				],
-			);
-		return answerFor(context, drawnAgain(context, asked, open), [
-			`compare:${open.n} drawn again: no judge had answered, and its samples, criteria or reader changed`,
-		]);
+		const found = comparisonFor(context, asked, request.flags.again === true);
+		return "exit" in found
+			? found
+			: answerFor(context, found.record, found.said);
 	};
 }

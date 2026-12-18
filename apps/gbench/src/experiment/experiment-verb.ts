@@ -87,6 +87,7 @@ function experimentAnswer(
 		return draftAnswer(context, first, request);
 	const experiment = addressedExperiment(context.records, first);
 	const address = experimentAddress(experiment.n);
+	if (flags.reopen === true) return reopened(context, experiment);
 	if (experiment.state === "ended")
 		throw new ExperimentRefused(`${address} ended ${experiment.ended}`, [
 			`gbench show ${address}`,
@@ -439,6 +440,26 @@ function runningChanged(
 	return stateAnswer(context, experiment, "");
 }
 
+/** `--reopen`: an ended experiment running again, its samples, comparisons and decisions kept; one open at a time. */
+function reopened(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): VerbAnswer {
+	const address = experimentAddress(experiment.n);
+	if (experiment.state !== "ended")
+		throw new ExperimentRefused(
+			`${address} is ${experiment.state}: only an ended one reopens`,
+			nextOf(context, experiment),
+		);
+	const open = context.records.experiments.open();
+	if (open)
+		throw new ExperimentRefused(
+			`${experimentAddress(open.n)} is open: one experiment at a time; end it first`,
+			[`gbench experiment ${experimentAddress(open.n)} --end`],
+		);
+	return moved(context, experiment, "running");
+}
+
 function moved(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -449,7 +470,7 @@ function moved(
 	const words = {
 		ended: "ended",
 		paused: "paused: nothing is sent until --continue",
-		running: "continues",
+		running: experiment.state === "ended" ? "reopened" : "continues",
 	}[state];
 	return stateAnswer(context, now, `${experimentAddress(now.n)} ${words}`);
 }

@@ -1,0 +1,495 @@
+// From a comparison to a kept version (node-replay T7): the reader kept on the experiment, decide → confirm on the test
+// set → confirmed or not, a keep refused while another waits, reopen; rates with intervals and paired deltas; golden
+// samples in the sample shape and their blind check; find a node. Judges and rounds are stubbed: $0.
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	type ComparisonState,
+	EXIT,
+	type Rubric,
+	type RubricCriterion,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { experimentVerb } from "../experiment/experiment-verb";
+import { answerOf } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import { Records, type SampleRecord } from "../records";
+import { findVerb } from "../runs/find-verb";
+import { compareVerbOf } from "./compare-verb";
+import { confirmVerbOf } from "./confirm-verb";
+import { decideVerbOf } from "./decide-verb";
+import { experimentRatesAnswer } from "./experiment-rates";
+import { goldenCheckOf, goldenVerb } from "./golden";
+
+const clock = () => new Date("2026-12-18T12:00:00Z");
+
+const tone: RubricCriterion = {
+	name: "tone",
+	asks: "Which reads warmer?",
+	grader: "pairwise",
+	nodes: ["write"],
+};
+const facts: RubricCriterion = {
+	name: "facts",
+	asks: "Is every fact backed?",
+	grader: "single",
+	nodes: ["write"],
+	scale: ["none", "few", "half", "most", "all"],
+};
+
+function benchOf(criteria: RubricCriterion[] = [tone]) {
+	const home = mkdtempSync(join(tmpdir(), "gbench-deciding-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const records = Records.open(folder, { home, clock });
+	const rubric: Rubric = { criteria, at: clock().toISOString() };
+	const samples: SampleRecord[] = [];
+	const caseOf = (name: string, tag: string) =>
+		records.cases.add({
+			name,
+			tag,
+			graph: "agent_js",
+			node: "write",
+			namespace: "",
+			sourceRun: `r-${name}`,
+			taskId: `t-${name}`,
+			step: 1,
+			input: {},
+			asNode: "plan",
+			configurable: {},
+			startedAt: clock().toISOString(),
+			calls: 1,
+			set: tag === "x" ? "test" : "tuning",
+		});
+	const add = (id: string, output: string) => {
+		const [, caseName = "", version = ""] = id.split("/");
+		const sample: SampleRecord = {
+			id,
+			caseName,
+			version,
+			commit: "abc1234",
+			nodes: [{ node: "write", output }],
+			sources: { topic: caseName },
+			calls: [],
+			cost: 0,
+			cache: { read: 0, write: 0 },
+			ms: 1,
+			at: clock().toISOString(),
+		};
+		samples.push(sample);
+		records.samples.add(sample);
+	};
+	const experiments = {
+		judged: () => ({
+			n: 1,
+			rubric,
+			versions: [{ name: "original", original: true }, { name: "v2" }],
+			cases: { tuning: { tag: "t" }, test: { tag: "x" } },
+		}),
+		samplesOf: (_: Records, __: number, version: string) =>
+			samples.filter((each) => each.version === version),
+	};
+	const context = {
+		folder,
+		clock,
+		authHeader: undefined,
+		records,
+	} as VerbContext<Records>;
+	const ask = (
+		verb: VerbRequest["verb"],
+		args: string[],
+		flags: VerbRequest["flags"] = {},
+	) => ({
+		verb,
+		args,
+		flags,
+		folder,
+	});
+	for (const of of ["c1", "c2", "c3", "c4", "c5", "c6"]) {
+		caseOf(of, "t");
+		add(`exp:1/${of}/original/1`, `plain ${of}`);
+		add(`exp:1/${of}/v2/1`, `warm ${of}`);
+	}
+	for (const of of ["x1", "x2", "x3", "x4", "x5", "x6"]) caseOf(of, "x");
+	/** A round on the test cases: each case one sample of each version, `warm` or `cold` on v2. */
+	let rounds = 0;
+	const roundOf =
+		(v2Says: string) =>
+		async (_: VerbContext<Records>, request: VerbRequest) => {
+			rounds++;
+			if (request.flags.dry === true)
+				return answerOf(
+					context,
+					"resend",
+					"12 samples · est. $0.0010/sample · nothing sent",
+					[],
+					EXIT.done,
+				);
+			for (const of of ["x1", "x2", "x3", "x4", "x5", "x6"])
+				if (!samples.some((each) => each.id === `exp:1/${of}/v2/1`)) {
+					add(`exp:1/${of}/original/1`, `plain ${of}`);
+					add(`exp:1/${of}/v2/1`, `${v2Says} ${of}`);
+				}
+			return answerOf(context, "resend", "12 samples · $0", [], EXIT.done);
+		};
+	return {
+		home,
+		records,
+		context,
+		experiments,
+		ask,
+		compare: compareVerbOf(experiments),
+		decide: decideVerbOf(experiments),
+		roundOf,
+		rounds: () => rounds,
+	};
+}
+
+const stateOf = (answer: VerbAnswer) =>
+	(answer.data as { comparison: ComparisonState }).comparison;
+
+/** How a stub judge ranks an output: warm over plain over cold. */
+const RANK = ["cold", "plain", "warm"];
+const rankOf = (text: string | undefined) =>
+	RANK.findIndex((word) => text?.toLowerCase().startsWith(word));
+
+/** Every pairwise judge picks the higher-ranked output (tie when equal); every single grader grades `warm` 5, else 3. */
+function judgeAll(files: { path: string; answers: string }[]) {
+	for (const file of files) {
+		const text = readFileSync(file.path, "utf8");
+		const pairs = [
+			...text.matchAll(
+				/^(p-[0-9a-f]{8})\n {2}output A:\n {4}(.*)\n {2}output B:\n {4}(.*)$/gm,
+			),
+		].map(([, id, a, b]) => {
+			const apart = rankOf(a) - rankOf(b);
+			return JSON.stringify({
+				pair: id,
+				why: "stub",
+				pick: apart > 0 ? "A" : apart < 0 ? "B" : "tie",
+			});
+		});
+		const replies = [
+			...text.matchAll(/^(r-[0-9a-f]{8})\n {2}output:\n {4}(.*)$/gm),
+		].map(([, id, shown]) =>
+			JSON.stringify({
+				reply: id,
+				why: "stub",
+				grade: shown?.startsWith("warm") ? 5 : 3,
+			}),
+		);
+		writeFileSync(file.answers, [...pairs, ...replies].join("\n"));
+	}
+}
+
+test("the first reader given is kept for every later compare; a compare's flag overrides it for that compare", async () => {
+	const bench = benchOf();
+	const readers = join(bench.records.project.recordsFolder, "readers");
+	mkdirSync(readers, { recursive: true });
+	writeFileSync(
+		join(readers, "lines.mjs"),
+		"export default ({ nodes }) => nodes.map((n) => n.output).join('\\n');",
+	);
+	writeFileSync(
+		join(readers, "upper.mjs"),
+		"export default ({ nodes }) => nodes.map((n) => n.output.toUpperCase()).join('\\n');",
+	);
+	const first = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"], { reader: "lines" }),
+	);
+	expect(stateOf(first).n).toBe(1);
+	const kept = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"], { again: true }),
+	);
+	expect(bench.records.comparisons.get(stateOf(kept).n)?.setup.reader).toBe(
+		"lines",
+	);
+	const over = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"], { again: true, reader: "upper" }),
+	);
+	expect(bench.records.comparisons.get(stateOf(over).n)?.setup.reader).toBe(
+		"upper",
+	);
+	expect(readFileSync(stateOf(over).files[0]?.path ?? "", "utf8")).toContain(
+		"WARM C1",
+	);
+	const after = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"], { again: true }),
+	);
+	expect(bench.records.comparisons.get(stateOf(after).n)?.setup.reader).toBe(
+		"lines",
+	);
+});
+
+test("decide keep rests on a comparison judged whole; confirm on the test set records confirmed; another keep waits for it", async () => {
+	const bench = benchOf([tone, facts]);
+	const noComparison = await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "keep", "warmer"]),
+	);
+	expect(noComparison.exit).toBe(2);
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	const early = await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "keep", "warmer"]),
+	);
+	expect(early.text).toContain("still waits for its judges");
+	judgeAll(stateOf(drawn).files);
+	const confirm = confirmVerbOf(bench.experiments, bench.roundOf("warm"));
+	const notKept = await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	expect(notKept.text).toContain("v2 is not kept");
+	const kept = await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "keep", "warmer, facts backed"]),
+	);
+	expect(kept.exit).toBe(0);
+	expect(kept.next).toEqual(["gbench confirm v2 --dry"]);
+	const dry = await confirm(
+		bench.context,
+		bench.ask("confirm", ["v2"], { dry: true }),
+	);
+	expect(dry.text).toContain("nothing sent");
+	expect(bench.records.comparisons.of(1)).toHaveLength(1);
+	const waiting = await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	expect(waiting.text).toContain("waits for its judges");
+	const fresh = bench.records.comparisons.of(1).at(-1);
+	expect(fresh?.setup.set).toBe("test");
+	expect(fresh?.setup.pairs.map((pair) => pair.case)).toEqual([
+		"x1",
+		"x2",
+		"x3",
+		"x4",
+		"x5",
+		"x6",
+	]);
+	judgeAll(fresh?.setup.files ?? []);
+	const done = await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	expect(done.text).toContain("v2's keep confirmed");
+	expect(bench.records.decisions.of(1).map((each) => each.kind)).toEqual([
+		"keep",
+		"confirmed",
+	]);
+	const again = await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	expect(again.text).toContain("confirmed already");
+});
+
+test("a keep the test set does not bear out is not confirmed; a drop after it withdraws the keep", async () => {
+	const bench = benchOf();
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(drawn).files);
+	await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "keep", "warmer"]),
+	);
+	const confirm = confirmVerbOf(bench.experiments, bench.roundOf("cold"));
+	await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	judgeAll(bench.records.comparisons.of(1).at(-1)?.setup.files ?? []);
+	const found = await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	expect(found.text).toContain("v2's keep not confirmed");
+	expect(found.text).toContain("worse on the test set: tone");
+	const drop = await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "drop", "cold on the test set"]),
+	);
+	expect(drop.exit).toBe(0);
+	expect(bench.records.decisions.of(1).map((each) => each.kind)).toEqual([
+		"keep",
+		"not confirmed",
+		"drop",
+	]);
+});
+
+test("a keep waiting for its confirmation refuses a keep of another version", async () => {
+	const bench = benchOf();
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(drawn).files);
+	await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "keep", "warmer"]),
+	);
+	bench.records.decisions.add(1, {
+		version: "v3",
+		kind: "continue",
+		reason: "x",
+	});
+	const withV3 = {
+		...bench.experiments,
+		judged: () => ({
+			...bench.experiments.judged(),
+			versions: [
+				{ name: "original", original: true },
+				{ name: "v2" },
+				{ name: "v3" },
+			],
+		}),
+		samplesOf: (records: Records, n: number, version: string) =>
+			bench.experiments.samplesOf(
+				records,
+				n,
+				version === "v3" ? "v2" : version,
+			),
+	};
+	const compareV3 = compareVerbOf(withV3);
+	const v3 = await compareV3(
+		bench.context,
+		bench.ask("compare", ["original", "v3"]),
+	);
+	judgeAll(stateOf(v3).files);
+	const refused = await decideVerbOf(withV3)(
+		bench.context,
+		bench.ask("decide", ["v3", "keep", "also warm"]),
+	);
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("v2's keep waits for its confirmation");
+});
+
+test("an ended experiment reopens; one open at a time", async () => {
+	const bench = benchOf();
+	const ended = bench.records.experiments.add({
+		question: "q1",
+		setup: { oks: [] },
+	});
+	bench.records.experiments.state(ended.n, "ended");
+	const reopened = await experimentVerb(
+		bench.context,
+		bench.ask("experiment", [`exp:${ended.n}`], { reopen: true }),
+	);
+	expect(reopened.text).toContain(`exp:${ended.n} reopened`);
+	expect(bench.records.experiments.get(ended.n)?.state).toBe("running");
+	const other = bench.records.experiments.add({
+		question: "q2",
+		setup: { oks: [] },
+	});
+	bench.records.experiments.state(other.n, "ended");
+	const refused = await experimentVerb(
+		bench.context,
+		bench.ask("experiment", [`exp:${other.n}`], { reopen: true }),
+	);
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("one experiment at a time");
+});
+
+test("rates: per criterion the win rate with its interval, then every case's paired delta, lowest first; --tag", async () => {
+	const bench = benchOf();
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(drawn).files);
+	const rates = experimentRatesAnswer(
+		bench.context,
+		bench.ask("rates", ["exp:1"]),
+		bench.experiments,
+	);
+	expect(rates.text).toContain(
+		"tone (pairwise): v2 wins 100 % [54 %, 100 %] · 6 cases",
+	);
+	expect(rates.text).toContain("paired Δ, lowest first: c1 +1.00, c2 +1.00");
+	const none = experimentRatesAnswer(
+		bench.context,
+		bench.ask("rates", ["exp:1"], { tag: "x" }),
+		bench.experiments,
+	);
+	expect(none.text).toContain("cases tagged x · 0 pairs");
+});
+
+test("golden samples in the sample shape: stored and approved, a wrong one refused; graded blind, each passing within one or failing", async () => {
+	const bench = benchOf([facts]);
+	const wrong = await goldenVerb(bench.context, {
+		...bench.ask("golden", ["in.json"], { why: "set" }),
+		inputText: JSON.stringify([
+			{
+				id: "g1",
+				nodes: [{ node: "write", output: "x" }],
+				expect: { facts: 7 },
+				why: "w",
+			},
+		]),
+	});
+	expect(wrong.exit).toBe(2);
+	expect(wrong.text).toContain("sample g1: expect");
+	const stored = await goldenVerb(bench.context, {
+		...bench.ask("golden", ["in.json"], { why: "set" }),
+		inputText: JSON.stringify([
+			{
+				id: "g-warm",
+				nodes: [{ node: "write", output: "warm and backed" }],
+				expect: { facts: 5 },
+				why: "all backed",
+			},
+			{
+				id: "g-plain",
+				nodes: [{ node: "write", output: "plain claims" }],
+				expect: { facts: 1 },
+				why: "nothing backed",
+			},
+		]),
+	});
+	expect(stored.text).toContain("2 stored");
+	const fromSample = await goldenVerb(
+		bench.context,
+		bench.ask("golden", ["exp:1/c1/v2/1"], {
+			expect: '{"facts":5}',
+			why: "a real one",
+		}),
+	);
+	expect(fromSample.text).toContain("exp-1-c1-v2-1 (c1): facts 5");
+	const check = goldenCheckOf(bench.experiments);
+	const unapproved = await check(
+		bench.context,
+		bench.ask("golden", [], { golden: true }),
+	);
+	expect(unapproved.text).toContain("not approved");
+	await goldenVerb(
+		bench.context,
+		bench.ask("golden", [], { ok: "looks right" }),
+	);
+	const files = await check(
+		bench.context,
+		bench.ask("golden", [], { golden: true }),
+	);
+	expect(files.text).toContain("0/3 graded");
+	const folder = readdirOf(files.text);
+	judgeAll([{ path: folder, answers: folder.replace(/\.txt$/, ".jsonl") }]);
+	const graded = await check(
+		bench.context,
+		bench.ask("golden", [], { golden: true }),
+	);
+	expect(graded.text).toContain("facts: matched 2/3 · within one 2/3");
+	expect(graded.text).toContain("g-plain fails: graded 3, earns 1");
+});
+
+const readdirOf = (text: string) => /judge file (\S+)/.exec(text)?.[1] ?? "";
+
+test("find: a sample's node holding the text, by output or name; --node keeps that node's", async () => {
+	const bench = benchOf();
+	const found = await findVerb(bench.context, bench.ask("find", ["warm c3"]));
+	expect(found.text).toContain('1 sample node holds "warm c3"');
+	expect(found.text).toContain("exp:1/c3/v2/1  write  warm c3");
+	const byName = await findVerb(
+		bench.context,
+		bench.ask("find", ["write"], { node: "write" }),
+	);
+	expect(byName.text).toContain("12 sample nodes hold");
+	const other = await findVerb(
+		bench.context,
+		bench.ask("find", ["warm c3"], { node: "plan" }),
+	);
+	expect(other.text).not.toContain("sample node");
+});

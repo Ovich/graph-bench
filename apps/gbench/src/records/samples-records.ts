@@ -154,6 +154,17 @@ export function sampleReadsOf(database: Database) {
 							.all(...ids)
 							.map(headOf)
 					: [],
+			/** The newest samples whose nodes (a name or an output) hold the text, case ignored: their ids and nodes. */
+			holding: (
+				text: string,
+				most: number,
+			): { id: string; nodes: SampleRecord["nodes"] }[] =>
+				database
+					.query<{ id: string; nodes: string }, [string, number]>(
+						"SELECT id, nodes FROM samples WHERE instr(lower(nodes), ?) > 0 ORDER BY at DESC LIMIT ?",
+					)
+					.all(text.toLowerCase(), most)
+					.map((row) => ({ id: row.id, nodes: JSON.parse(row.nodes) })),
 			/** How many samples' ids start with the prefix (`scratch/<case>/<version>/`). */
 			countWithPrefix: (prefix: string): number =>
 				database
