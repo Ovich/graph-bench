@@ -472,3 +472,14 @@ fieldset.cal-seg {
 	color: var(--mute);
 	font-style: italic;
 }
+/* the case's input, for the person alone, behind a fold (GUI-2, PO) */
+.cal-input summary {
+	width: fit-content;
+	cursor: pointer;
+	color: var(--faint);
+}
+.cal-input pre {
+	max-height: 300px;
+	overflow: auto;
+	white-space: pre-wrap;
+}

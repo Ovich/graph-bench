@@ -34,6 +34,8 @@ export interface CalibrationPairShown {
 	outputs: Record<string, [string, string]>;
 	/** The agent's translations of both samples, A first, for the person alone; none unless both are translated. */
 	translations?: [string, string];
+	/** The case's recorded input, for the person alone behind a fold; never shown to a judge (GUI-2, PO). */
+	input?: unknown;
 	labels: Record<string, CalibrationLabel>;
 }
 

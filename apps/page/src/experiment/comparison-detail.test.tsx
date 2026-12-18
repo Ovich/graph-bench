@@ -301,3 +301,59 @@ test("FIX8: one code a version: the older samples left out and a mixed draw said
 	expect(pair).toContain(">a41c9e2<");
 	expect(pair).toContain(">6f20621<");
 });
+
+test("GUI-2, GUI-4: each side shows what the judges read, its raw output behind a toggle; its id and calls open its run; the case's input behind a fold", () => {
+	const sampleOf = (version: string) => ({
+		id: `exp:1/c1/${version}/1`,
+		case: "c1",
+		version,
+		commit: "a41c9e2",
+		nodes: [
+			{
+				node: "write",
+				output: { messages: [{ type: "ai", content: "raw" }], extra: 1 },
+			},
+		],
+		calls: [
+			{
+				node: "write",
+				model: "claude-haiku-5-5",
+				cost: 0,
+				cache: { read: 0, write: 0 },
+			},
+		],
+		cost: 0,
+		cache: { read: 0, write: 0 },
+		ms: 1,
+		at: "2026-12-18T11:00:00.000Z",
+	});
+	const html = renderToStaticMarkup(
+		<PairView
+			pair={{
+				id: "p1",
+				case: "c1",
+				sources: { topic: "what the node was given" },
+				a: sampleOf("original"),
+				b: sampleOf("v2"),
+				read: {
+					a: [{ readings: ["tone"], text: "the original as read" }],
+					b: [{ readings: ["tone"], text: "v2 as read" }],
+				},
+				judgements: [],
+			}}
+			a="original"
+			b="v2"
+			node="write"
+			onSample={() => {}}
+		/>,
+	);
+	expect(html).toContain("the original as read");
+	expect(html).toContain("v2 as read");
+	expect(html).not.toContain("additional_kwargs");
+	expect(html).not.toContain("&quot;extra&quot;");
+	expect(html).toContain('data-testid="raw-output-toggle"');
+	expect(html.match(/data-testid="sample-run-link"/g)).toHaveLength(2);
+	expect(html.match(/data-testid="call-run-link"/g)).toHaveLength(2);
+	expect(html).toMatch(/<details[^>]*data-testid="case-input"/);
+	expect(html).toContain("what the node was given");
+});

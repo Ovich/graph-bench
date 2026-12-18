@@ -125,6 +125,12 @@ export interface PairJudgement {
 	settled?: true;
 }
 
+/** A sample's text as its judges read it on some readings (GUI-2): the reader's, else the default reader's. */
+export interface ReadText {
+	readings: string[];
+	text: string;
+}
+
 /** `GET /api/comparisons/:n/pairs/:pair`: one pair whole, both samples and every answer on it. */
 export interface PairDetail {
 	id: string;
@@ -133,6 +139,8 @@ export interface PairDetail {
 	sources: unknown;
 	a?: SampleView;
 	b?: SampleView;
+	/** Each side's text as the judges read it, kept at the draw; absent for a comparison drawn before it was kept. */
+	read?: { a: ReadText[]; b: ReadText[] };
 	judgements: PairJudgement[];
 }
 

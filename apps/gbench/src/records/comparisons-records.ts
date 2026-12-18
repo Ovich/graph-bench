@@ -54,6 +54,8 @@ export interface ComparisonSetup {
 	files: JudgeFileRecord[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
+	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
+	readTexts?: { sample: string; readings: string[]; text: string }[];
 	/** Per version, its samples of an older commit left out of the draw (node-replay FIX8). */
 	olderLeftOut?: { version: string; commit: string; samples: number }[];
 }

@@ -15,6 +15,7 @@ import {
 	pairAnswersOf,
 	pairRowsOf,
 	readingTalliesOf,
+	readTextsOf,
 } from "../compare";
 import { Experiment } from "../experiment";
 import type { Records, SampleCallRecord, SampleRecord } from "../records";
@@ -174,6 +175,14 @@ export function pairDetailResponse(
 		sources: (a ?? b)?.sources ?? null,
 		...(a ? { a: sampleViewOf(a) } : {}),
 		...(b ? { b: sampleViewOf(b) } : {}),
+		...(record.setup.readTexts
+			? {
+					read: {
+						a: readTextsOf(record.setup, pair.a),
+						b: readTextsOf(record.setup, pair.b),
+					},
+				}
+			: {}),
 		judgements,
 	};
 	return Response.json(detail);

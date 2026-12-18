@@ -694,6 +694,7 @@ export function ComparisonScreen(props: {
 								a={detail.comparison.a}
 								b={detail.comparison.b}
 								node={detail.node?.name}
+								onSample={props.onLab}
 							/>
 						) : (
 							<div className="xd-col-empty faint">No pair to show.</div>

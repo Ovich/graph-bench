@@ -22,6 +22,15 @@ export { labelRowsOf, verdictRowsOf } from "./export-rows";
 export { goldenCheckOf, goldenVerb } from "./golden";
 export { pairAnswersOf, pairRowsOf } from "./pair-answers";
 
+/** A sample's texts as the comparison's judges read them, kept at its draw (GUI-2); none for a draw from before. */
+export const readTextsOf = (
+	setup: { readTexts?: { sample: string; readings: string[]; text: string }[] },
+	sample: string,
+): { readings: string[]; text: string }[] =>
+	(setup.readTexts ?? [])
+		.filter((each) => each.sample === sample)
+		.map(({ readings, text }) => ({ readings, text }));
+
 /** What the rubric step reads of compare/ (SH-1): a programmatic criterion's check, wrong how, in this project. */
 export const rubricChecks = {
 	faultOf: (recordsFolder: string, check: string): string | undefined =>

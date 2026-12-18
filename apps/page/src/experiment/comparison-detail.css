@@ -982,3 +982,22 @@
 	font: var(--t1) / 1.5 var(--mono);
 	color: var(--mute);
 }
+/* GUI-2, GUI-4: a side's text as the judges read it; a sample's run reached from its id and calls */
+.xd .plines pre.xd-output {
+	white-space: pre-wrap;
+}
+.xd .plines .faint {
+	font-size: var(--t1);
+}
+.xd button.linkish {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc, inherit);
+	font: inherit;
+	cursor: pointer;
+	text-align: left;
+}
+.xd button.linkish:hover {
+	text-decoration: underline;
+}

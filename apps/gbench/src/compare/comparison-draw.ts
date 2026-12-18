@@ -65,9 +65,24 @@ interface DrawState {
 	byId: Map<string, SampleRecord>;
 	files: JudgeFileRecord[];
 	texts: Map<string, string>;
+	/** Each sample's texts as read, the readings that read each (GUI-2: the page shows what the judges read). */
+	readTexts: Map<string, Map<string, string[]>>;
 	judgements: JudgementRecord[];
 	leftOut: ComparisonSetup["leftOut"];
 	checksFailed: string[];
+}
+
+function keepReadText(
+	state: DrawState,
+	sample: string,
+	reading: string,
+	text: string,
+) {
+	const bySample = state.readTexts.get(sample) ?? new Map<string, string[]>();
+	state.readTexts.set(sample, bySample);
+	const readings = bySample.get(text) ?? [];
+	if (!readings.includes(reading)) readings.push(reading);
+	bySample.set(text, readings);
 }
 
 /** Each pair's two texts on this reading; a pair with an output left out is not judged, and said. */
@@ -86,7 +101,10 @@ function readablePairs(
 	const said = new Set<string>();
 	const textOf = (id: string): string | undefined => {
 		const text: SampleText = read.get(id) ?? { leftOut: "no sample" };
-		if (typeof text === "string") return text;
+		if (typeof text === "string") {
+			keepReadText(state, id, reading.key, text);
+			return text;
+		}
 		if (!said.has(id))
 			state.leftOut.push({
 				sample: id,
@@ -267,6 +285,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 		),
 		files: [],
 		texts: new Map(),
+		readTexts: new Map(),
 		judgements: [],
 		leftOut: [],
 		checksFailed: [],
@@ -289,6 +308,9 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			files: state.files,
 			leftOut: state.leftOut,
 			checksFailed: state.checksFailed,
+			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
+				[...byText].map(([text, readings]) => ({ sample, readings, text })),
+			),
 			...(asked.olderLeftOut?.length
 				? { olderLeftOut: asked.olderLeftOut }
 				: {}),

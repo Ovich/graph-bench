@@ -4,6 +4,7 @@
 import type {
 	PairDetail,
 	PairJudgement,
+	ReadText,
 	SampleCallView,
 	SampleView,
 } from "@graph-bench/contracts";
@@ -31,8 +32,8 @@ const nodesOf = (pair: PairDetail): string[] => [
 const textOf = (value: unknown): string =>
 	typeof value === "string" ? value : JSON.stringify(value, null, 2);
 
-/** A node's output as the person reads it: an object field by field, each a text; anything else whole. */
-function OutputOf(props: { output: unknown }) {
+/** A value as the person reads it: an object field by field, each a text; anything else whole. */
+export function OutputOf(props: { output: unknown }) {
 	const { output } = props;
 	if (typeof output !== "object" || output === null || Array.isArray(output))
 		return <pre className="xd-output">{textOf(output)}</pre>;
@@ -58,7 +59,11 @@ const cacheShare = (calls: readonly SampleCallView[]) => {
 	return sent ? `cache ${Math.round((read / sent) * 100)} %` : "";
 };
 
-export function CallRows(props: { calls: SampleCallView[] }) {
+export function CallRows(props: {
+	calls: SampleCallView[];
+	/** Opens the sample's run, where each call is shown (GUI-4). */
+	onRun?: () => void;
+}) {
 	if (!props.calls.length)
 		return <p className="faint xd-empty-line">No model call.</p>;
 	return (
@@ -67,7 +72,19 @@ export function CallRows(props: { calls: SampleCallView[] }) {
 				// biome-ignore lint/suspicious/noArrayIndexKey: a sample's calls never move
 				<div key={at}>
 					<span className="xd-call-name">
-						<code>{call.label ?? call.node}</code>
+						{props.onRun ? (
+							<button
+								type="button"
+								className="linkish"
+								data-testid="call-run-link"
+								title="this call in the sample's run"
+								onClick={props.onRun}
+							>
+								<code>{call.label ?? call.node}</code>
+							</button>
+						) : (
+							<code>{call.label ?? call.node}</code>
+						)}
 						{call.label && <span className="faint"> · {call.node}</span>}
 					</span>
 					<span className="faint">
@@ -113,6 +130,22 @@ function JudgementLine(props: { judgement: PairJudgement; other?: number }) {
 	);
 }
 
+/** What the judges read of this side, each text once with the criteria that read it (GUI-2). */
+function ReadLines(props: { read: ReadText[] }) {
+	return (
+		<div className="plines" data-testid="read-text">
+			{props.read.map((each) => (
+				<div key={each.readings.join(",")}>
+					{props.read.length > 1 && (
+						<span className="faint">{each.readings.join(", ")}</span>
+					)}
+					<pre className="xd-output">{each.text}</pre>
+				</div>
+			))}
+		</div>
+	);
+}
+
 function PairSide(props: {
 	sample?: SampleView;
 	side: "a" | "b";
@@ -120,8 +153,12 @@ function PairSide(props: {
 	node: string;
 	judgements: PairJudgement[];
 	isWinner: boolean;
+	/** The side's text as the judges read it, when the draw kept it. */
+	read?: ReadText[];
+	onSample?: (id: string) => void;
 }) {
 	const { sample, side, node, judgements } = props;
+	const [isRawShown, setRawShown] = useState(false);
 	if (!sample)
 		return (
 			<article className="side" data-component="PairSide">
@@ -153,15 +190,40 @@ function PairSide(props: {
 				<code className="meta" data-testid="sample-commit" title="its code">
 					{sample.commit.slice(0, 7)}
 				</code>
-				<code className="meta" title="the sample">
-					{sample.id}
-				</code>
+				{props.onSample ? (
+					<button
+						type="button"
+						className="linkish meta"
+						data-testid="sample-run-link"
+						title="the sample's run: every node and call"
+						onClick={() => props.onSample?.(sample.id)}
+					>
+						<code>{sample.id}</code>
+					</button>
+				) : (
+					<code className="meta" title="the sample">
+						{sample.id}
+					</code>
+				)}
 			</div>
-			{output ? (
+			{props.read?.length && !isRawShown ? (
+				<ReadLines read={props.read} />
+			) : output ? (
 				<OutputOf output={output.output} />
 			) : (
 				<p className="faint xd-empty-line">{node} did not run on this side.</p>
 			)}
+			{props.read?.length ? (
+				<button
+					type="button"
+					className="linkish faint"
+					data-testid="raw-output-toggle"
+					aria-pressed={isRawShown}
+					onClick={() => setRawShown(!isRawShown)}
+				>
+					{isRawShown ? "as the judges read it" : `${node}'s raw output`}
+				</button>
+			) : null}
 			{mine.map((each, at) => (
 				<JudgementLine
 					// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
@@ -170,7 +232,12 @@ function PairSide(props: {
 					other={otherValue(each)}
 				/>
 			))}
-			<CallRows calls={sample.calls} />
+			<CallRows
+				calls={sample.calls}
+				{...(props.onSample
+					? { onRun: () => props.onSample?.(sample.id) }
+					: {})}
+			/>
 			<div className="pmeta">
 				{sample.calls.length} {sample.calls.length === 1 ? "call" : "calls"} ·{" "}
 				{dollars(sample.cost)}
@@ -253,6 +320,8 @@ export function PairView(props: {
 	b: string;
 	/** The case's node: the one shown first. */
 	node?: string;
+	/** Opens a sample's run screen (GUI-4). */
+	onSample?: (id: string) => void;
 }) {
 	const { pair, a, b } = props;
 	const [chosen, setChosen] = useState<string>();
@@ -309,6 +378,8 @@ export function PairView(props: {
 					node={node}
 					judgements={pair.judgements}
 					isWinner={total("a") > total("b")}
+					{...(pair.read ? { read: pair.read.a } : {})}
+					{...(props.onSample ? { onSample: props.onSample } : {})}
 				/>
 				<PairSide
 					sample={pair.b}
@@ -317,12 +388,17 @@ export function PairView(props: {
 					node={node}
 					judgements={pair.judgements}
 					isWinner={total("b") > total("a")}
+					{...(pair.read ? { read: pair.read.b } : {})}
+					{...(props.onSample ? { onSample: props.onSample } : {})}
 				/>
 			</div>
 			<ContextDiffs a={pair.a} b={pair.b} />
-			<details className="xd-sources">
-				<summary>sources</summary>
-				<pre className="src">{JSON.stringify(pair.sources, null, 2)}</pre>
+			<details className="xd-sources" data-testid="case-input">
+				<summary>the case's input</summary>
+				<p className="faint">
+					what the node was given, for you: the judges read the outputs only
+				</p>
+				<OutputOf output={pair.sources} />
 			</details>
 		</>
 	);

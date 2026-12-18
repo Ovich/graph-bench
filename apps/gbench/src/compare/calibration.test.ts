@@ -258,9 +258,11 @@ test("a draw is blind and shuffled: 30 pairs, half where the judges split, outpu
 	const view = calibrationView(records, experiment);
 	expect(view.state).toBe("labelling");
 	expect(view.agreement).toBeUndefined();
+	// GUI-2 (PO): the case's input for the person, behind a fold; never the grader's
 	expect(Object.keys(view.set?.pairs[0] ?? {}).sort()).toEqual([
 		"case",
 		"id",
+		"input",
 		"labels",
 		"outputs",
 	]);

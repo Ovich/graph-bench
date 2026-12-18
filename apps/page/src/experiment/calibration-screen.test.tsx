@@ -177,3 +177,14 @@ test("a skip shows the person's words and not calibrated, no agreement", () => {
 	expect(html).toContain("not calibrated");
 	expect(html).not.toContain("AgreementTable");
 });
+
+test("GUI-2 (PO): the case's input stands behind a fold, for the person alone", () => {
+	const view = viewOf(false);
+	for (const pair of view.set?.pairs ?? [])
+		pair.input = { topic: "the case's own topic" };
+	const html = render(view, "pairs");
+	expect(html).toContain('data-testid="case-input"');
+	expect(html).toMatch(/<details[^>]*data-testid="case-input"/);
+	expect(html).toContain("the case&#x27;s input");
+	expect(html).toContain("the case&#x27;s own topic");
+});

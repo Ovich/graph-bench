@@ -23,6 +23,7 @@ import { Records, type SampleRecord } from "../records";
 import { marksOf } from "./checks";
 import { compareVerbOf } from "./compare-verb";
 import { showComparisonAnswer } from "./comparison-show";
+import { readTextsOf } from "./index";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
 import { mixedCommitsOf } from "./version-codes";
@@ -304,6 +305,23 @@ test("FIX8: a comparison drawn before the rule over two commits of one version i
 	expect(
 		mixedCommitsOf(bench.records, { a: "original", b: "v2", pairs }),
 	).toEqual([{ version: "v2", commits: ["4dce053", "6f20621"] }]);
+});
+
+test("GUI-2: the draw keeps each sample's text as its judges read it, the same text its judge file holds", async () => {
+	const bench = benchWith([pairwise]);
+	withSixCases(bench);
+	const drawn = await bench.compare(["original", "v2"]);
+	const setup = bench.records.comparisons.get(stateOf(drawn).n)?.setup;
+	const [file] = stateOf(drawn).files;
+	const judged = readFileSync(file?.path ?? "", "utf8");
+	const sample = "exp:1/c1/v2/1";
+	const read = readTextsOf(setup ?? {}, sample);
+	expect(read).toEqual([{ readings: ["tone"], text: "warm reply c1" }]);
+	const shown = (read[0]?.text ?? "")
+		.split("\n")
+		.map((line) => `    ${line}`)
+		.join("\n");
+	expect(judged).toContain(shown);
 });
 
 test("pairwise both ways round, its win rate's interval and per-case deltas; single grades against the threshold; checks", async () => {

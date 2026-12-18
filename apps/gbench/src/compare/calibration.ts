@@ -748,9 +748,18 @@ const criterionShown = (criterion: LlmCriterion): CalibrationCriterion => ({
 	...(criterion.guardrail ? { guardrail: criterion.guardrail } : {}),
 });
 
+/** The case's recorded input, as the pair's first sample was replayed from it: for the person, never a judge. */
+function caseInputOf(
+	records: Pick<Records, "samples">,
+	{ samples }: CalibrationPairRecord,
+): { input?: unknown } {
+	const sources = records.samples.get(samples.a)?.sources;
+	return sources === undefined || sources === null ? {} : { input: sources };
+}
+
 /** `GET /api/experiments/:n/calibration`. While a draw is labelled no figure of the grader is shown. */
 export function calibrationView(
-	records: Pick<Records, "calibrations" | "translations">,
+	records: Pick<Records, "calibrations" | "translations" | "samples">,
 	experiment: CalibratedExperiment,
 ): CalibrationView {
 	const criteria = (experiment.rubric?.criteria ?? []).filter(isLlmGraded);
@@ -809,6 +818,7 @@ export function calibrationView(
 										case: pair.case,
 										outputs: pair.outputs,
 										...translationsOf(pair),
+										...caseInputOf(records, pair),
 										labels: pair.labels,
 									}))
 								: [],
@@ -822,7 +832,7 @@ export function calibrationView(
 
 /** `POST /api/experiments/:n/calibration`: one label on the editable draw, or its confirm (only once wholly labelled). */
 export function calibrationActed(
-	records: Pick<Records, "calibrations" | "translations">,
+	records: Pick<Records, "calibrations" | "translations" | "samples">,
 	experiment: CalibratedExperiment,
 	act: CalibrationAct,
 ): CalibrationView | CalibrationRefused {
