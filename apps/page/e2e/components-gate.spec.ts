@@ -3,6 +3,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	realpathSync,
 	writeFileSync,
 } from "node:fs";
@@ -33,6 +34,8 @@ const PLACES = {
 		"all-projects-link",
 		"record-toggle",
 		"experiments-nav",
+		"Rail",
+		"SpendingCap",
 		"server-row",
 		"capture-status",
 		"graph-row",
@@ -105,20 +108,35 @@ const PLACES = {
 		"call-cache",
 	],
 	experiments: [
-		"experiment-head",
-		"experiment-picker",
-		"experiment-state",
-		"experiment-mandate",
-		"experiment-rubric",
-		"pause-toggle",
-		"experiments-bar",
-		"experiments-facts",
-		"experiment-comparison-row",
-		"experiment-version-row",
-		"experiment-idea",
-		"experiment-baseline",
-		"experiment-call",
-		"lab-round-context",
+		"Overview",
+		"GraphStrip",
+		"MainChart",
+		"NodeCell",
+		"MandateMenu",
+		"LevelBar",
+		"ComparisonDetail",
+		"ExperimentHeader",
+		"VersionLine",
+		"ComparisonHead",
+		"Decision",
+		"RubricTable",
+		"DiffSummary",
+		"NodeCases",
+		"CaseOrder",
+		"CaseFilters",
+		"CasePick",
+		"PairView",
+		"PairPicks",
+		"AtlasPair",
+		"PairSide",
+		"CallList",
+		"ContextDiff",
+		"VersionsTab",
+		"StartWizard",
+		"Stepper",
+		"StartStep",
+		"CalibrationScreen",
+		"CalibrationLabel",
 	],
 	noGraph: ["no-graph-yet", "start-command"],
 	emptyState: ["empty-state"],
@@ -175,7 +193,7 @@ function seedRecords(scratch: string) {
 		[
 			"-e",
 			`const { Records } = await import(${JSON.stringify(recordsEntry)});
-const records = Records.open(process.cwd(), { home: ${JSON.stringify(scratch)}, clock: () => new Date() });
+const records = Records.open(process.cwd(), { ${process.env.GBENCH_HOME ? "" : `home: ${JSON.stringify(scratch)}, `}clock: () => new Date() });
 records.servers.upsert({ url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
 records.graphs.upsert({ graphId: ${JSON.stringify(FIXTURE_GRAPH)}, url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
 const graph = ${JSON.stringify(FIXTURE_GRAPH)};
@@ -190,12 +208,31 @@ records.state.setTaskResult(linked, { taskId: "task-1", namespace: "", node: "wr
 records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c0", step: 0, source: "input", next: ["writer"], values: {}, createdAt: "2026-12-06T12:00:00Z" });
 records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c1", parentId: "c0", step: 1, source: "loop", next: [], values: { report: "done" }, createdAt: "2026-12-06T12:00:01Z" });
 records.runs.create({ ...base, name: "waiting", threadId: "t-waiting", runId: "lg-waiting", status: "running", threadStatus: "interrupted", interrupt: { kind: "dynamic", node: "approve", payload: "Publish this draft?" } });
+${seededExperiment}
 records.close();`,
 		],
 		{ cwd: scratch, encoding: "utf8", timeout: 30_000, windowsHide: true },
 	);
 	expect(seeded.status, seeded.stderr).toBe(0);
 }
+
+/**
+ * What experiment 1 replays, seeded as its rounds would leave it (node-replay T10/T11/T13, FIX4): six cases of agent_js's
+ * callModel from the recorded run \`ok\`, the original and v2, and a sample of each version per case, held by the
+ * experiment the walk opens. No version server is started: the screens read the records alone.
+ */
+const seededExperiment = `const at = new Date().toISOString();
+const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
+for (const [k, name] of cases.entries())
+	records.cases.add({ name, tag: "gate", graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1, set: "tuning" });
+records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", worktree: "", original: true, madeWorktree: true, changes: [] });
+records.versions.put({ name: "v2", ref: "shorter", commit: "7d02b11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", worktree: "", why: "a shorter answer", original: false, madeWorktree: false, changes: [{ path: "src/agent/graph.ts", added: 1, removed: 1 }] });
+for (const name of cases)
+	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]]) {
+		const id = "exp:1/" + name + "/" + version + "/1";
+		records.samples.add({ id, caseName: name, version, commit: version === "v2" ? "7d02b11" : "a41c9e2", nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300, at });
+		records.experiments.hold(1, { caseName: name, version, k: 1, sampleId: id });
+	}`;
 
 test.describe.configure({ mode: "serial" });
 
@@ -232,14 +269,6 @@ async function seen(page: Page, place: Place) {
 	);
 }
 const namesOf = async (page: Page) => new Set(await namesOn(page));
-
-/** The pane beside the list shows a row: it is opened already, or the first row of `rows` opens it. */
-async function openedPane(page: Page, rows: string) {
-	await page.waitForTimeout(500);
-	if (!(await page.getByTestId("inspector").isVisible()))
-		await page.locator(rows).first().click();
-	await expect(page.getByTestId("inspector")).toBeVisible();
-}
 
 /** Opens an address with the address bar's field (a tool with a filter takes `/` for itself), until the address bar says it (the page may still be reading when the key is pressed). */
 async function goTo(page: Page, address: string) {
@@ -307,6 +336,8 @@ test.beforeAll(async () => {
 	expect(attached.exit, attached.said).toBe(0);
 	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
 	expect(gbench("record", "on").exit).toBe(0);
+	// node-replay#D17: a run priced as its graph's last one needs the project's cap; the stand-in's calls cost nothing real
+	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.
 	for (const [graph, ...args] of [
 		[
@@ -343,66 +374,71 @@ test.beforeAll(async () => {
 		0,
 	);
 	expect(gbench("resend", "cold", "--n", "1").exit).toBe(0);
-	// An experiment on research's write call, two versions, a peer and a decision (experiments US4, US5); a comparison with its
-	// pairs is comparisons.spec.ts's.
-	expect(gbench("lab", "research_js/research/0004", "--as", "warm").exit).toBe(
-		0,
-	);
-	const mandate = join(scratch, "mandate.json");
-	writeFileSync(
-		mandate,
-		JSON.stringify({
-			good: [
-				{ name: "facts", passes_when: "every fact kept" },
-				{ name: "length", passes_when: "under 80 words", grader: "script" },
-			],
-			read: ["response.content[0].text"],
-			budget: 0.05,
-			baseline: "w",
-			cases: 1,
-			self_check: false,
-			involve: "on [keep]",
-			peers: [{ name: "editor", looks_for: "a terse editor" }],
-		}),
-	);
+	// Experiment 1 on the seeded cases (node-replay T10/T11/T13): its wizard closed step by step in the person's words, a
+	// comparison whose judges answer from files written here, checks, a decision and a calibration drawn.
 	const step = (...args: string[]) => {
 		const ran = gbench(...args);
 		expect(ran.exit, ran.said).toBe(0);
+		return ran;
 	};
+	const rubric = join(scratch, "rubric.json");
+	writeFileSync(
+		rubric,
+		JSON.stringify({
+			criteria: [
+				{
+					name: "clear",
+					asks: "Which answers more plainly?",
+					nodes: ["callModel"],
+				},
+				{
+					name: "short",
+					asks: "At most 12 words?",
+					grader: "programmatic",
+					check: "words 1-12 --node callModel",
+					nodes: ["callModel"],
+				},
+			],
+		}),
+	);
 	step(
 		"experiment",
-		"Can write give a shorter report that keeps every fact?",
-		"--mandate",
-		mandate,
-		"--agreed",
-		"yes, go",
-	);
-	step("resend", "warm", "--n", "1");
-	step(
-		"resend",
-		"warm",
-		"--set",
-		"params.json:max_tokens=123",
+		"Does a shorter answer read as plainly?",
+		"--cases",
+		"gate",
 		"--why",
-		"a shorter report",
-		"--n",
-		"1",
+		"the components gate",
 	);
-	step("resend", "v:warm-2/t:1", "--ask", "why so short?");
-	step(
-		"grade",
-		"v:warm-2/t:1",
-		"pass",
-		"--check",
-		"length",
-		"--why",
-		"62 words",
-		"--by",
-		"words",
-	);
-	step("human", "--answer", "look at the long reports");
-	step("decide", "v1", "drop", "drops the date", "--by", "editor");
-	step("decide", "v1", "go-on", "shorter, one date lost", "--on", "peer");
+	step("experiment", "--ok", "cases, yes");
+	step("experiment", "--versions", "original,v2");
+	step("experiment", "--ok", "versions, yes");
+	step("experiment", "--rubric", rubric, "--why", "plain and short");
+	step("experiment", "--ok", "rubric, yes");
+	step("experiment", "--budget", "0", "--why", "seeded samples only");
+	step("experiment", "--ok", "mandate, yes");
+	step("experiment", "--ok", "start it");
+	const drawn = JSON.parse(step("compare", "original", "v2", "--json").out) as {
+		data: { comparison: { files: { path: string; answers: string }[] } };
+	};
+	// each file names its pairs `p-<id>`, blind; answered so that the two orders split on the first two pairs
+	for (const file of drawn.data.comparison.files) {
+		const pairs = [
+			...new Set(readFileSync(file.path, "utf8").match(/\bp-[0-9a-f]{6,}\b/g)),
+		];
+		writeFileSync(
+			file.answers,
+			pairs
+				.map((pair, at) =>
+					JSON.stringify({ pair, why: "plainer", pick: at < 2 ? "A" : "B" }),
+				)
+				.join("\n"),
+		);
+	}
+	step("compare", "original", "v2");
+	step("decide", "v2", "continue", "plainer on most cases, judged once");
+	// a draw waits on the person's labels (exit 7): drawn is what the screen needs
+	const calibration = gbench("calibrate");
+	expect(calibration.said).toContain("pairs drawn");
 });
 
 test.afterAll(() => {
@@ -485,48 +521,32 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
-	// the seeded experiment has decisions and no comparison: one being judged stands in for a row to open
-	await page.route(/\/api\/experiments\/[^/]+\/comparisons$/, async (route) => {
-		const held = await (await route.fetch()).json();
-		const version = held.versions.find(
-			(each: { key: string }) => each.key !== "original",
-		);
-		if (held.comparisons.length === 0 && version)
-			held.comparisons.push({
-				n: 1,
-				at: version.at,
-				a: version.key,
-				b: "original",
-				kind: "full",
-				rubric: 1,
-				judges: { count: 0, of: 3 },
-				failed: { a: 0, b: 0 },
-				casesShared: version.cases,
-				messagesLeftOut: 0,
-			});
-		await route.fulfill({ json: held });
-	});
-	await page.getByTestId("experiments-entry").click();
-	await expect(page.getByTestId("baseline")).toBeVisible();
+	// The Experiments screens on experiment 1: the overview, a comparison with its cases and a pair, its versions, the
+	// start wizard, the calibration (node-replay T10, T11, T13).
+	await goTo(page, "experiments");
+	await expect(page.locator('[data-component="Overview"]')).toBeVisible();
 	await seen(page, "experiments");
-	await openedPane(page, '[data-testid="comparison-row"]');
-	// what was changed is read once the pane is open
+	await goTo(page, "exp:1/compare:1");
 	await expect(
-		page.locator('[data-component="lab-round-context"]').first(),
+		page.locator('[data-component="ComparisonDetail"]'),
 	).toBeVisible();
 	await seen(page, "experiments");
-	// the baseline opened from its card
-	await page.getByTestId("baseline").locator(".cp-v").click();
+	await goTo(page, "exp:1/compare:1/p1");
+	await expect(page.locator('[data-component="PairView"]')).toBeVisible();
+	await page.waitForTimeout(800);
+	await seen(page, "experiments");
+	await page.getByRole("tab", { name: /versions/i }).click();
+	await expect(page.locator('[data-component="VersionsTab"]')).toBeVisible();
+	await seen(page, "experiments");
+	await goTo(page, "exp:1/wizard");
+	// the wizard reads its experiment first ("Reading exp:1…"): its steps are the page to see
+	await expect(page.getByTestId("start-wizard")).toBeVisible();
+	await page.waitForTimeout(800);
+	await seen(page, "experiments");
+	await goTo(page, "exp:1/calibration");
 	await expect(
-		page.locator('[data-component="experiment-baseline"]'),
+		page.locator('[data-component="CalibrationScreen"]'),
 	).toBeVisible();
-	await seen(page, "experiments");
-	// A lab outside any experiment: its versions and the same pane.
-	await page.getByTestId("experiment-picker").click();
-	await page.getByRole("button", { name: "cold", exact: true }).click();
-	await expect(page.getByTestId("lab-head")).toBeVisible();
-	await seen(page, "experiments");
-	await openedPane(page, '[data-testid="version-row"]');
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 });
@@ -538,7 +558,7 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
 	// with an experiment, and no run, the page would open on that
 	await page.route("**/api/experiments", (route) =>
-		route.fulfill({ json: { experiments: [], labsOutside: [] } }),
+		route.fulfill({ json: { nodes: [] } }),
 	);
 	await page.route("**/api/state", async (route) => {
 		const real = await (await route.fetch()).json();
