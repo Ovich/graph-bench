@@ -258,8 +258,8 @@ export function CallLabScreen(props: {
 				<div className="lab-empty" data-testid="lab-missing">
 					<b>No lab {props.name}</b>
 					<span className="faint">
-						{reading.problem.replace(/^404 /, "")}: pick one from the call labs,
-						or ask your agent to make one from a recorded call
+						Pick one from the call labs, or ask your agent to make one from a
+						recorded call.
 					</span>
 				</div>
 			) : "problem" in reading ? (

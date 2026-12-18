@@ -475,19 +475,20 @@
 	font-size: var(--t2);
 }
 .xd .rtab th:nth-child(1) {
-	width: 19%;
-}
-.xd .rtab th:nth-child(2) {
 	width: 16%;
 }
-.xd .rtab th:nth-child(3) {
-	width: 10%;
-}
-.xd .rtab th:nth-child(5) {
+.xd .rtab th:nth-child(2) {
 	width: 15%;
 }
+.xd .rtab th:nth-child(3) {
+	width: 9%;
+}
+/* the verdict's words whole at 1440 ("no clear difference"), cut with an ellipsis in a narrower split (GP1 pass) */
+.xd .rtab th:nth-child(5) {
+	width: 22%;
+}
 .xd .rtab th:nth-child(6) {
-	width: 10%;
+	width: 11%;
 }
 .xd .rtab caption {
 	caption-side: top;
@@ -1041,6 +1042,13 @@
 .xd .rtab td,
 .xd .rtab td:nth-child(5) .xd-tag {
 	white-space: nowrap;
+	vertical-align: middle;
+}
+.xd .rtab td .xd-tag {
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	vertical-align: middle;
 }
 /* GP1 GUI-10: a visible focus ring on the split line and every control */

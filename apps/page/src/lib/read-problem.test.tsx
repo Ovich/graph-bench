@@ -43,7 +43,7 @@ test("a comparison that failed to read has a retry; one not there says the next 
 		/>,
 	);
 	expect(missing).toContain("No comparison compare:3");
-	expect(missing).toContain("ask your agent to compare two");
+	expect(missing).toContain("Ask your agent to compare two");
 	expect(missing).not.toContain("try again");
 });
 

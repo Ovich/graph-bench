@@ -68,7 +68,8 @@ const shareOn = (value: number, low: number, high: number) =>
 /** The figure's interval as a band, the figure as a tick, the even point as a line. */
 export function IntervalBar(props: { verdict: CriterionVerdict }) {
 	const scale = scaleOf(props.verdict);
-	if (!scale) return <span className="xd-cd empty" />;
+	// `unscaled`, never `empty`: the shell's `.empty` is a whole screen's empty state, 200 px tall (GP1 GUI-8)
+	if (!scale) return <span className="xd-cd unscaled" />;
 	const { interval, low, high, even } = scale;
 	const from = shareOn(interval.low, low, high);
 	const to = shareOn(interval.high, low, high);

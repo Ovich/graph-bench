@@ -27,7 +27,7 @@ import {
 	pairWidthAtPointer,
 } from "./pair-split";
 import { PairView } from "./pair-view";
-import { figureWords } from "./verdict-parts";
+import { figureWords, IntervalBar } from "./verdict-parts";
 
 const experiment = {
 	n: 1,
@@ -463,4 +463,13 @@ test("GP1 GUI-19: a code diff's long lines wrap in the split, never cut", async 
 		)?.[1];
 	expect(rule).toContain("white-space: pre-wrap");
 	expect(rule).toContain("overflow-wrap: anywhere");
+});
+
+test("GP1 GUI-8: a criterion not judged yet draws its bar without the shell's whole-screen `.empty` class", () => {
+	const html = renderToStaticMarkup(
+		<IntervalBar
+			verdict={{ standing: "not judged yet", grader: "pairwise" } as never}
+		/>,
+	);
+	expect(html).toBe('<span class="xd-cd unscaled"></span>');
 });

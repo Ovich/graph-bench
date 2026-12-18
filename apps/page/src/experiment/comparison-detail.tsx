@@ -414,7 +414,7 @@ function VerdictRow(props: {
 			<td>
 				<Tag
 					tone={STANDING_TONE[verdict.standing]}
-					title={`${verdict.n} cases${verdict.standing === "too few cases" ? ", 5 needed for a verdict" : ""}`}
+					title={`${verdict.standing} · ${verdict.n} cases${verdict.standing === "too few cases" ? ", 5 needed for a verdict" : ""}`}
 				>
 					{verdict.standing}
 				</Tag>
@@ -601,8 +601,8 @@ export function ComparisonEmpty(props: {
 				<>
 					<b>No comparison compare:{props.comparison}</b>
 					<span className="faint">
-						{props.problem.replace(/^404 /, "")}: ask your agent to compare two
-						versions; the comparison opens from the experiments overview
+						Ask your agent to compare two versions; each comparison opens from
+						the experiments overview.
 					</span>
 				</>
 			) : (
