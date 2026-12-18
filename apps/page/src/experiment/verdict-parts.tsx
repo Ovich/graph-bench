@@ -41,6 +41,7 @@ export const STANDING_TONE: Record<CriterionStanding, TagTone> = {
 	better: "ok",
 	worse: "err",
 	"no clear difference": "plain",
+	"too few cases": "wait",
 	"not judged yet": "wait",
 };
 

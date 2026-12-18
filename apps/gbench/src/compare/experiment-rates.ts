@@ -12,13 +12,13 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import type { ExperimentReads } from "./compare-verb";
-import { comparisonState, judgesRead } from "./comparison-state";
+import { comparisonState, judgesRead, standingText } from "./comparison-state";
 
 const pct = (share: number) => `${Math.round(share * 100)} %`;
 const signed = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}`;
 const bound = (value: number) => (Number.isFinite(value) ? signed(value) : "?");
 
-/** `clear: v2 wins 83 % [52 %, 100 %]` or `facts: v2 − original +0.80 [+0.10, +1.50]`. */
+/** `clear: v2 wins 83 % [44 %, 97 %] · no clear difference · 6 cases` or `facts: v2 − original +0.80 [+0.10, +1.50] · better · 6 cases`. */
 function rateLine(b: string, a: string, verdict: CriterionVerdict): string {
 	const { winRate, difference } = verdict;
 	const figure = winRate
@@ -26,7 +26,7 @@ function rateLine(b: string, a: string, verdict: CriterionVerdict): string {
 		: difference
 			? `${b} − ${a} ${signed(difference.value)} [${bound(difference.low)}, ${bound(difference.high)}]`
 			: "not judged yet";
-	return `  ${verdict.reading} (${verdict.grader}): ${figure} · ${verdict.deltas.length} cases`;
+	return `  ${verdict.reading} (${verdict.grader}): ${figure} · ${standingText(verdict)} · ${verdict.n} cases`;
 }
 
 /** The comparison read on one tag's cases only. */

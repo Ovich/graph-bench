@@ -22,6 +22,7 @@ import {
 } from "./compare-verb";
 import { comparisonLines, comparisonState } from "./comparison-state";
 import { isJudgedWhole, originalOf } from "./decide-verb";
+import { LEAST_CASES } from "./intervals";
 
 /** Samples a case and version are confirmed on, unless `--n` says otherwise. */
 const CONFIRM_SAMPLES = 3;
@@ -39,7 +40,7 @@ const refusedConfirm = (context: Context, why: string, next: string[]) =>
 
 /**
  * What the test samples found of the keep, on the criteria it rested on (those better in its comparison; all, when none
- * was): confirmed when one of them is better again, none worse, and no guardrail breached.
+ * was): confirmed when one of them is better again, none worse or on too few cases, and no guardrail breached.
  */
 export function confirmationOf(
 	kept: readonly CriterionVerdict[],
@@ -51,6 +52,7 @@ export function confirmationOf(
 	const breached = fresh.filter((each) => each.guardrail === "breached");
 	const worse = onFresh.filter((each) => each.standing === "worse");
 	const again = onFresh.filter((each) => each.standing === "better");
+	const tooFew = onFresh.filter((each) => each.standing === "too few cases");
 	const named = (verdicts: readonly CriterionVerdict[]) =>
 		verdicts.map((each) => each.reading).join(", ");
 	if (breached.length)
@@ -62,6 +64,11 @@ export function confirmationOf(
 		return {
 			found: "not confirmed",
 			why: `worse on the test set: ${named(worse)}`,
+		};
+	if (tooFew.length)
+		return {
+			found: "not confirmed",
+			why: `too few cases on the test set: ${tooFew.map((each) => `${each.reading} (${each.n} of ${LEAST_CASES})`).join(", ")}`,
 		};
 	return again.length
 		? {

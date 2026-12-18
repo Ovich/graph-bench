@@ -2,18 +2,19 @@
 // judged on the same cases, criterion by criterion, with no overall winner.
 import type { CriterionGrader, NodesNamed, ThresholdStanding } from "./rubric";
 
-/** A mean over the cases and its 95 % interval; unbounded (±Infinity) on one case. */
+/** A mean over the cases and its 95 % interval, never zero-width; a difference's is unbounded (±Infinity) on one case. */
 export interface CaseInterval {
 	value: number;
 	low: number;
 	high: number;
 }
 
-/** How the second version stands against the first on one criterion. */
+/** How the second version stands against the first on one criterion; under 5 cases, "too few cases" (node-replay#D16). */
 export type CriterionStanding =
 	| "better"
 	| "worse"
 	| "no clear difference"
+	| "too few cases"
 	| "not judged yet";
 
 /** A guardrail's state: breached when the second version is clearly worse on it (sign test, 5 %). */
@@ -36,9 +37,11 @@ export interface CriterionVerdict {
 	nodes: NodesNamed;
 	/** Judged items answered, of those given. */
 	answered: { count: number; of: number };
-	/** Pairwise: the second version's win rate over the cases. */
+	/** The cases the verdict is read on: those with an answer on both sides. */
+	n: number;
+	/** Pairwise: the second version's win rate over the cases, its Wilson interval. */
 	winRate?: CaseInterval;
-	/** Single: grade points, second minus first; programmatic: pass rate, second minus first. */
+	/** Single: grade points, second minus first; programmatic: pass rate, second minus first; a t interval, variance floored. */
 	difference?: CaseInterval;
 	/** Each side's mean grade (single) or pass rate (programmatic). */
 	sides?: { a: number; b: number };

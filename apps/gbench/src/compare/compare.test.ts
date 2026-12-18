@@ -244,7 +244,8 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 	expect(tone?.answered).toEqual({ count: 12, of: 12 });
 	expect(tone?.standing).toBe("better");
 	expect(tone?.winRate?.value).toBe(1);
-	expect(tone?.winRate?.low).toBeCloseTo(0.025 ** (1 / 6));
+	// Wilson 6 of 6
+	expect(tone?.winRate?.low).toBeCloseTo(0.6097, 3);
 	expect(tone?.guardrail).toBe("held");
 	expect(tone?.deltas).toHaveLength(6);
 	expect(facts?.difference?.value).toBe(2);
