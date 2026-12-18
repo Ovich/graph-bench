@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { folderWith } from "../calls/capture-fixture-files";
 import { originOf, originWords, unrecordedOf } from "../experiment/case-origin";
 import type { Records } from "../records";
-import { labsFromRuns } from "./lab-from-runs";
+import { callMatches, labsFromRuns } from "./lab-from-runs";
 
 const clock = () => new Date("2026-12-18T10:00:00.000Z");
 
@@ -98,4 +98,45 @@ test("a lab written by hand or imported is not from the graph; a variant of a re
 	expect(
 		unrecordedOf(records, [recorded, typed, imported]).map((lab) => lab.name),
 	).toEqual(["typed", "imported"]);
+});
+
+test("--call matches a node's label or prefix across graphs, and '*' or recording:<n> need no graph", () => {
+	expect(callMatches("section-review.rewrite", "section-review › rewrite")).toBe(true);
+	expect(callMatches("section-review", "section-review › rewrite")).toBe(true);
+	expect(callMatches("section", "section-review › rewrite")).toBe(false);
+	expect(callMatches("rewrite", "section-review › rewrite")).toBe(false);
+	const { records, folder } = folderWith();
+	batch(records, ["r1"]);
+	records.runs.create({
+		graphId: "app",
+		name: "a1",
+		threadId: "ta",
+		runId: "app-a1",
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: clock().toISOString(),
+	});
+	records.calls.add(
+		{ graphId: "app", name: "a1" },
+		{
+			kind: "model",
+			n: 1,
+			node: "section-review › rewrite",
+			path: ["section-review", "rewrite"],
+			step: 1,
+			model: "claude-haiku-5-5",
+			params: { model: "claude-haiku-5-5", max_tokens: 64 },
+			context: [{ role: "user", parts: [{ type: "text", text: "rewrite" }] }],
+			state: "ended",
+			source: "live",
+		},
+	);
+	const context = { folder, clock, authHeader: undefined, records };
+	const answer = labsFromRuns(context, "*", "section-review.rewrite", ["cv"]);
+	expect(answer.exit).toBe(0);
+	expect(answer.text).toContain("1 labs opened");
+	expect(records.labs.tagged("cv").length).toBe(1);
+	expect(labsFromRuns(context, "*", "2", ["x"]).exit).not.toBe(0);
 });

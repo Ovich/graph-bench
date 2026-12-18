@@ -12,6 +12,21 @@ import { openedLab } from "./lab-opening";
 
 const RUNS_READ = 500;
 
+/** A call's node as one dotted label: `section-review › rewrite`, `section-review/rewrite` and `section-review.rewrite` read alike. */
+const labelOf = (node: string) =>
+	node
+		.trim()
+		.toLowerCase()
+		.replace(/\s*[›/.]\s*/g, ".");
+
+/** `--call` names a node (exact) or a label prefix (`section-review` takes its nested nodes); a number, the call's n. */
+export const callMatches = (call: string, node: string | undefined) => {
+	if (!node) return false;
+	const wanted = labelOf(call);
+	const have = labelOf(node);
+	return have === wanted || have.startsWith(`${wanted}.`);
+};
+
 /** A lab name from the run's case (or name) and the call's node, kept to the names a lab may take. */
 const labNameOf = (base: string, node: string, n?: number) =>
 	`${base}-${node}${n === undefined ? "" : `-${n}`}`
@@ -26,18 +41,29 @@ export function labsFromRuns(
 	call: string | undefined,
 	tags: string[],
 ): VerbAnswer {
-	const match = /^([^/]+)(?:\/recording:(\d+))?$/.exec(typed);
-	if (!match?.[1] || !call || !tags.length)
+	// `<graph_id>`, `<graph_id>/recording:<n>`, `recording:<n>`, or `*`: every graph (app-captured runs included)
+	const match =
+		/^(?:recording:(\d+)|(\*|[^/*]+?)(?:\/recording:(\d+))?)$/.exec(typed);
+	if (!match || !call || !tags.length)
 		return refused(
 			context,
 			"lab",
-			"--from-runs takes <graph_id> or <graph_id>/recording:<n>, with --call <node|n> and --tag <t>",
+			"--from-runs takes <graph_id>, <graph_id>/recording:<n>, recording:<n> or '*', with --call <node|label|n> and --tag <t>",
 			["gbench lab --help"],
 		);
-	const graphId = match[1];
-	const recording = match[2] ? Number(match[2]) : undefined;
+	const graphId = match[2] && match[2] !== "*" ? match[2] : undefined;
+	const recordingText = match[1] ?? match[3];
+	const recording = recordingText ? Number(recordingText) : undefined;
+	const byNumber = /^\d+$/.test(call) ? Number(call) : undefined;
+	if (byNumber !== undefined && !graphId)
+		return refused(
+			context,
+			"lab",
+			"a call number needs its graph: --from-runs <graph_id> --call <n>; or name the call's node or label",
+			["gbench lab --help"],
+		);
 	const runs = context.records.runs.list({
-		graphId,
+		...(graphId ? { graphId } : {}),
 		...(recording !== undefined ? { recording } : {}),
 		limit: RUNS_READ,
 	});
@@ -48,7 +74,6 @@ export function labsFromRuns(
 			`no recorded run of ${typed}: record a batch first (gbench record on, then run the graph)`,
 			[gbenchLine("record", "on")],
 		);
-	const byNumber = /^\d+$/.test(call) ? Number(call) : undefined;
 	// a call's lab already open: the newest lab opened from that address
 	const openFrom = new Map<string, string>();
 	for (const lab of context.records.labs.list())
@@ -67,11 +92,11 @@ export function labsFromRuns(
 					record.n !== undefined &&
 					(byNumber !== undefined
 						? record.n === byNumber
-						: record.node === call),
+						: callMatches(call, record.node)),
 			);
 		for (const record of calls) {
 			const n = record.n as number;
-			const address = `${graphId}/${run.name}/${callNumber(n)}`;
+			const address = `${run.graphId}/${run.name}/${callNumber(n)}`;
 			const existing = openFrom.get(address);
 			if (existing) {
 				context.records.labs.addTags(existing, tags);
@@ -102,7 +127,7 @@ export function labsFromRuns(
 			context,
 			"lab",
 			`no model call ${call} in ${runs.length} recorded runs of ${typed}${failed.length ? `; ${failed.slice(0, 3).join("; ")}` : ""}`,
-			[gbenchLine("show", graphId)],
+			[graphId ? gbenchLine("show", graphId) : gbenchLine("record")],
 		);
 	return answerOf(
 		context,
