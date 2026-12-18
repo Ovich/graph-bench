@@ -163,8 +163,7 @@ export function SampleRunScreen(props: { id: string }) {
 			<div className="run-empty" data-testid="sample-run-empty">
 				<b>No sample {props.id}</b>
 				<span className="faint">
-					a sample is made by gbench resend, or gbench replay outside an
-					experiment
+					a sample is made when the agent replays a case on a version
 				</span>
 			</div>
 		);

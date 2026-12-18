@@ -410,8 +410,8 @@ export function ComparisonEmpty(props: {
 				<>
 					<b>No comparison compare:{props.comparison}</b>
 					<span className="faint">
-						{props.problem.replace(/^404 /, "")}: gbench compare original v2
-						draws one
+						{props.problem.replace(/^404 /, "")}: the agent draws one when it
+						compares two versions
 					</span>
 				</>
 			) : (

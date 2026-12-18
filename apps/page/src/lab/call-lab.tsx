@@ -46,8 +46,7 @@ export function LabsList(props: {
 			<div className="lab-empty" data-testid="labs-empty">
 				<b>No call lab yet</b>
 				<span className="faint">
-					gbench lab &lt;graph&gt;/&lt;run&gt;/&lt;call&gt; makes one from a
-					recorded call
+					the agent makes one from a recorded model call
 				</span>
 			</div>
 		);
@@ -155,10 +154,7 @@ function AskWhy(props: { lab: LabDetail }) {
 					))}
 				</div>
 			) : (
-				<p className="faint lab-line">
-					No question asked: gbench lab --ask '&lt;why…&gt;' asks the model
-					about its answer.
-				</p>
+				<p className="faint lab-line">No question asked of this answer yet.</p>
 			)}
 		</section>
 	);

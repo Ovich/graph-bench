@@ -138,7 +138,6 @@ export function Rail(props: {
 				className={props.onCallLabsShown ? "rail-x on" : "rail-x"}
 				title="Call labs: a scratch pad, never part of an experiment"
 				data-testid="call-labs-entry"
-				data-component="call-labs-nav"
 				onClick={props.onCallLabs}
 			>
 				<CallLabsIcon />
