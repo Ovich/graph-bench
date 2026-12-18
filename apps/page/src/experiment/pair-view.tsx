@@ -10,7 +10,7 @@ import type {
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { denseDollarsOf } from "../lib/amount-words";
-import { callNameOf } from "../lib/call-name";
+import { callLabelOf, callNameOf } from "../lib/call-name";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { ReadableOutput } from "./readable-output";
 import { Tag } from "./verdict-parts";
@@ -45,49 +45,109 @@ const cacheShare = (calls: readonly SampleCallView[]) => {
 	return sent ? `cache ${Math.round((read / sent) * 100)} %` : "";
 };
 
+const tokens = (n: number) => n.toLocaleString("en");
+
+/** A model as said in a dense place: `claude-haiku-5-5` → `haiku-5-5`. */
+const shortModel = (model?: string) =>
+	model ? model.replace(/^claude-/, "") : "model unknown";
+
+/** One word for a set of values: the value when they share it, else "mixed" with each in the tooltip. */
+const sharedOf = (values: string[]): { shown: string; title?: string } => {
+	const each = [...new Set(values.filter(Boolean))];
+	if (each.length === 0) return { shown: "" };
+	if (each.length === 1) return { shown: each[0] ?? "" };
+	return { shown: "mixed", title: each.join(", ") };
+};
+
+/** The nodes the calls ran in, in order, each with its calls. */
+const stepsOf = (calls: readonly SampleCallView[]) => {
+	const steps: {
+		node: string;
+		calls: { call: SampleCallView; at: number }[];
+	}[] = [];
+	calls.forEach((call, at) => {
+		const last = steps.at(-1);
+		if (last && last.node === call.node) last.calls.push({ call, at });
+		else steps.push({ node: call.node, calls: [{ call, at }] });
+	});
+	return steps;
+};
+
+/**
+ * A side's calls, on demand: folded, the path the calls took with their totals and model · effort; opened, the path
+ * node by node, each call by its label with cost, model and effort, cache muted.
+ */
 export function CallRows(props: {
 	calls: SampleCallView[];
+	cost: number | null;
+	ms: number;
 	/** Opens the sample's run, where each call is shown (GUI-4). */
 	onRun?: () => void;
 }) {
 	if (!props.calls.length)
-		return <p className="faint xd-empty-line">No model call.</p>;
+		return <p className="faint xd-empty-line pmeta">No model call.</p>;
+	const steps = stepsOf(props.calls);
+	const path = steps
+		.map((step) =>
+			step.calls.length > 1 ? `${step.node} ×${step.calls.length}` : step.node,
+		)
+		.join(" → ");
+	const model = sharedOf(props.calls.map((call) => shortModel(call.model)));
+	const effort = sharedOf(props.calls.map((call) => call.effort ?? ""));
+	const named = (call: SampleCallView, at: number) => {
+		const name = callLabelOf(call) ?? `call ${at + 1}`;
+		return props.onRun ? (
+			<button
+				type="button"
+				className="linkish"
+				data-testid="call-run-link"
+				title="this call in the sample's run"
+				onClick={props.onRun}
+			>
+				<code>{name}</code>
+			</button>
+		) : (
+			<code>{name}</code>
+		);
+	};
 	return (
-		<div className="xd-calls" data-component="CallList">
-			{props.calls.map((call, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a sample's calls never move
-				<div key={at}>
-					<span className="xd-call-name">
-						{props.onRun ? (
-							<button
-								type="button"
-								className="linkish"
-								data-testid="call-run-link"
-								title="this call in the sample's run"
-								onClick={props.onRun}
-							>
-								<code>{callNameOf(call, at)}</code>
-							</button>
-						) : (
-							<code>{callNameOf(call, at)}</code>
-						)}
-					</span>
-					<span className="faint">
-						{call.model ?? "model unknown"}
-						{call.effort ? ` · ${call.effort}` : ""}
-					</span>
-					<span className="num">{dollars(call.cost)}</span>
-					<span
-						className="num faint"
-						title={`cache read ${call.cache.read} · written ${call.cache.write} tokens`}
-					>
-						{call.cache.read || call.cache.write
-							? `↺ ${call.cache.read} · ✎ ${call.cache.write}`
-							: "no cache"}
-					</span>
-				</div>
-			))}
-		</div>
+		<details className="xd-calls pmeta" data-component="CallList">
+			<summary title="the model calls behind this output">
+				{path} · {dollars(props.cost)}
+				{model.shown && <span title={model.title}> · {model.shown}</span>}
+				{effort.shown && <span title={effort.title}> · {effort.shown}</span>}
+			</summary>
+			<ol className="calls-path">
+				{steps.map((step, n) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a sample's path never moves
+					<li key={n}>
+						<code className="calls-node">{step.node}</code>
+						<ul>
+							{step.calls.map(({ call, at }) => (
+								<li key={at}>
+									{named(call, at)}
+									<span className="num">{dollars(call.cost)}</span>
+									<span>
+										{shortModel(call.model)}
+										{call.effort ? ` · ${call.effort}` : ""}
+									</span>
+									<span className="faint">
+										{call.cache.read || call.cache.write
+											? `cache read ${tokens(call.cache.read)} · written ${tokens(call.cache.write)}`
+											: "no cache"}
+									</span>
+								</li>
+							))}
+						</ul>
+					</li>
+				))}
+			</ol>
+			<div className="faint calls-total">
+				{props.calls.length} {props.calls.length === 1 ? "call" : "calls"}
+				{cacheShare(props.calls) ? ` · ${cacheShare(props.calls)}` : ""} ·{" "}
+				{seconds(props.ms)}
+			</div>
+		</details>
 	);
 }
 
@@ -211,16 +271,12 @@ function PairSide(props: {
 			))}
 			<CallRows
 				calls={sample.calls}
+				cost={sample.cost}
+				ms={sample.ms}
 				{...(props.onSample
 					? { onRun: () => props.onSample?.(sample.id) }
 					: {})}
 			/>
-			<div className="pmeta">
-				{sample.calls.length} {sample.calls.length === 1 ? "call" : "calls"} ·{" "}
-				{dollars(sample.cost)}
-				{cacheShare(sample.calls) ? ` · ${cacheShare(sample.calls)}` : ""} ·{" "}
-				{seconds(sample.ms)}
-			</div>
 		</article>
 	);
 }
@@ -259,65 +315,98 @@ interface CallChange {
 	change: ReturnType<typeof contextChangeOf>;
 }
 
-function ChangedCall(props: { each: CallChange }) {
-	const { at, call, change } = props.each;
-	return (
-		<details className="ctx-call" data-testid="ctx-changed-call">
-			<summary>
-				<code>{callNameOf(call, at)}</code>
-				{call.model && <span className="faint">{call.model}</span>}
-				<span className="ctx-count">
-					<span className="a">+{change.added}</span>{" "}
-					<span className="d">−{change.removed}</span>
-				</span>
-			</summary>
-			<FoldedDiff lines={change.lines} />
-		</details>
-	);
-}
+/** A call's name in the context: its label, else "call n"; never a class name. */
+const ctxNameOf = (call: SampleCallView, at: number) =>
+	callLabelOf(call) ?? `call ${at + 1}`;
 
-/** Each call's request, the first version's beside the second's: the changed ones listed, the rest one folded line. */
+/**
+ * What each call was sent, the first version beside the second, on demand: folded, how many calls changed and in
+ * which nodes; opened, the path node by node, each changed call with its diff inline, the unchanged ones one line.
+ */
 function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 	const count = Math.max(
 		props.a?.calls.length ?? 0,
 		props.b?.calls.length ?? 0,
 	);
 	if (!count) return null;
-	const calls: CallChange[] = Array.from({ length: count }, (_, at) => {
-		const before = props.a?.calls[at];
-		const after = props.b?.calls[at];
-		return {
-			at,
-			call: (after ?? before) as SampleCallView,
-			change: contextChangeOf(before?.request, after?.request),
-		};
-	});
-	const changed = calls.filter((each) => each.change.changed > 0);
-	const unchanged = calls.filter((each) => each.change.changed === 0);
+	const calls: (CallChange & { isRecorded: boolean })[] = Array.from(
+		{ length: count },
+		(_, at) => {
+			const before = props.a?.calls[at];
+			const after = props.b?.calls[at];
+			return {
+				at,
+				call: (after ?? before) as SampleCallView,
+				change: contextChangeOf(before?.request, after?.request),
+				isRecorded:
+					before?.request !== undefined && after?.request !== undefined,
+			};
+		},
+	);
+	const changed = calls.filter(
+		(each) => each.isRecorded && each.change.changed > 0,
+	);
+	const changedNodes = [...new Set(changed.map((each) => each.call.node))];
+	const nodes = [...new Set(calls.map((each) => each.call.node))];
 	return (
-		<section className="xd-ctx" data-component="ContextDiff">
-			<div className="ctx-h">
-				<b>Context</b>
-			</div>
-			{changed.map((each) => (
-				<ChangedCall key={each.at} each={each} />
-			))}
-			{unchanged.length > 0 && (
-				<details className="ctx-call" data-testid="ctx-unchanged">
-					<summary>
-						<span className="faint">{unchanged.length} unchanged</span>
-					</summary>
-					<ul className="ctx-same">
-						{unchanged.map(({ at, call }) => (
-							<li key={at}>
-								<code>{callNameOf(call, at)}</code>
-								{call.model && <span className="faint"> {call.model}</span>}
-							</li>
-						))}
-					</ul>
-				</details>
-			)}
-		</section>
+		<details className="xd-ctx" data-component="ContextDiff">
+			<summary>
+				<b>context</b>{" "}
+				<span className="faint">
+					{changed.length} of {count} {count === 1 ? "call" : "calls"} changed
+					{changedNodes.length ? ` · ${changedNodes.join(", ")}` : ""}
+				</span>
+			</summary>
+			<ol className="calls-path">
+				{nodes.map((node) => {
+					const mine = calls.filter((each) => each.call.node === node);
+					const shown = mine.filter(
+						(each) => !each.isRecorded || each.change.changed > 0,
+					);
+					const same = mine.filter(
+						(each) => each.isRecorded && each.change.changed === 0,
+					);
+					return (
+						<li key={node}>
+							<code className="calls-node">{node}</code>
+							<ul>
+								{shown.map(({ at, call, change, isRecorded }) => (
+									<li
+										key={at}
+										className="ctx-call"
+										data-testid="ctx-changed-call"
+									>
+										<div className="ctx-call-h">
+											<code>{ctxNameOf(call, at)}</code>
+											{isRecorded ? (
+												<span className="ctx-count">
+													<span className="a">+{change.added}</span>{" "}
+													<span className="d">−{change.removed}</span>
+												</span>
+											) : (
+												<span className="faint">request not recorded</span>
+											)}
+										</div>
+										{isRecorded && <FoldedDiff lines={change.lines} />}
+									</li>
+								))}
+								{same.length > 0 && (
+									<li
+										className="faint"
+										data-testid="ctx-unchanged"
+										title={same
+											.map((each) => ctxNameOf(each.call, each.at))
+											.join(", ")}
+									>
+										{same.length} unchanged
+									</li>
+								)}
+							</ul>
+						</li>
+					);
+				})}
+			</ol>
+		</details>
 	);
 }
 

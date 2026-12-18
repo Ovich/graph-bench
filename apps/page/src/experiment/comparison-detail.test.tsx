@@ -412,7 +412,8 @@ test("GP1 context: a call named by its label, else its node and number, never a 
 	expect(html).toContain("offer.settle");
 	expect(html).toMatch(/\+1<\/span> <span class="d">−1/);
 	expect(html).toContain("3 unchanged");
-	expect(html).toContain("write · call #2");
+	expect(html).toContain("call 2, call 3, call 4");
+	expect(html).toContain("1 of 4 calls changed");
 });
 
 test("GP1 GUI-5, GUI-7, GUI-12: the head's spend of its budget by the one money rule, one comparison said in the singular; a negative interval with a real minus and a clear range", () => {

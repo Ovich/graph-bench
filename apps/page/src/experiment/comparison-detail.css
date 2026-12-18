@@ -1145,3 +1145,82 @@
 	font-size: var(--t2);
 	cursor: pointer;
 }
+/* review: pairwise picks, one row per criterion, reasons folded, the order a small tag */
+.xd .pick-why summary {
+	width: fit-content;
+	font-size: var(--t1);
+	cursor: pointer;
+}
+.xd .pick-why p {
+	margin: 4px 0 0;
+}
+.xd .xd-order {
+	margin-right: 6px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: var(--plain);
+	color: var(--faint);
+	font-size: var(--t1);
+}
+/* review: a side's calls on demand: folded to the path and totals, the side's footer; opened, node by node */
+.xd details.xd-calls {
+	display: block;
+	width: 100%;
+	text-align: right;
+}
+.xd details.xd-calls > summary {
+	display: inline;
+	cursor: pointer;
+	list-style: none;
+	font-size: var(--t1);
+	color: var(--faint);
+}
+.xd details.xd-calls > summary::-webkit-details-marker {
+	display: none;
+}
+.xd .calls-path {
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+	text-align: left;
+	font-size: var(--t1);
+}
+.xd .calls-path > li + li::before {
+	content: "↓";
+	display: block;
+	color: var(--faint);
+}
+.xd .calls-path .calls-node {
+	color: var(--ink);
+}
+.xd .calls-path ul {
+	margin: 2px 0 0 12px;
+	padding: 0;
+	list-style: none;
+}
+.xd .calls-path ul li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	color: var(--mute);
+}
+.xd .calls-total {
+	margin-top: 4px;
+	font-size: var(--t1);
+}
+/* review: context on demand, node by node */
+.xd details.xd-ctx > summary {
+	cursor: pointer;
+	font-size: var(--t2);
+}
+.xd .ctx-call-h {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+}
+.xd .ctx-call pre {
+	margin: 2px 0 6px;
+	font: var(--t1) / 1.5 var(--mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
