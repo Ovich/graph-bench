@@ -73,6 +73,17 @@ function readVersionsOf(
 		return source?.case ?? (from && from !== name ? caseOf(from) : name);
 	};
 	const found: { key: VersionKey; of: string; variant: VariantRecord }[] = [];
+	// recorded-cases (exp:28): the unedited request of one of the experiment's own cases is its original, whatever why
+	// its draw was sent with; a lab outside the cases, sent with words of its own, stays that version
+	const caseLabs = new Set(
+		[experiment.mandate.cases?.of, experiment.mandate.cases?.testOf]
+			.filter((each): each is string => typeof each === "string")
+			.flatMap((of) =>
+				of.startsWith("tag:")
+					? labs.tagged(of.slice(4)).map((lab) => lab.name)
+					: [of],
+			),
+	);
 	for (const name of new Set(rounds.map((round) => round.lab))) {
 		const requests = variants.ofLab(name).flatMap((variant) => {
 			const facts = ideaFactsOf(context, variant.name);
@@ -87,7 +98,10 @@ function readVersionsOf(
 			const isAlone =
 				facts.why !== undefined &&
 				requests.filter((each) => each.facts.why === facts.why).length === 1;
-			const key = baseline && !isAlone ? ORIGINAL : ideaKeyOf(words);
+			const key =
+				baseline && (!isAlone || caseLabs.has(name))
+					? ORIGINAL
+					: ideaKeyOf(words);
 			found.push({ key, of, variant });
 		}
 	}

@@ -65,6 +65,8 @@ interface Derived {
 	/** The API's own usage, as the answer carried it. */
 	apiUsage?: Fields;
 	error?: string;
+	/** The call's own labels the hook saw (run name, tags). */
+	labels?: string[];
 }
 
 const DERIVED_KEPT_MOST = 500;
@@ -77,6 +79,7 @@ function derivedOf(call: CapturedCallRecord): Derived {
 	const reply = capturedReplyOf(call);
 	const message = isFields(reply.message) ? reply.message : undefined;
 	const derived: Derived = {
+		...(call.labels?.length ? { labels: call.labels } : {}),
 		request: capturedRequestOf(call),
 		...(message
 			? {
@@ -134,6 +137,10 @@ function failureOf(
 	return call.error;
 }
 
+/** The call's labels kept in its params: the stream's when it has them, else the hook's. */
+const labelsParam = (params: Fields, labels: string[] | undefined) =>
+	Array.isArray(params.labels) || !labels?.length ? {} : { labels };
+
 function overlayOf(
 	base: CallRecord,
 	derived: Derived,
@@ -148,6 +155,7 @@ function overlayOf(
 		...(request?.model ? { model: request.model } : {}),
 		params: {
 			...params,
+			...labelsParam(params, derived.labels),
 			...(request?.model ? { model: request.model } : {}),
 			...(request?.maxTokens === undefined
 				? {}
@@ -189,6 +197,7 @@ function hookOnlyRecordOf(
 		step: call.step ?? 0,
 		...(request?.model ? { model: request.model } : {}),
 		params: {
+			...labelsParam({}, derived.labels),
 			...(request?.model ? { model: request.model } : {}),
 			...(request?.maxTokens === undefined
 				? {}

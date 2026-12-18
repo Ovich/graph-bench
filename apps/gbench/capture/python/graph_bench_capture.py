@@ -144,6 +144,27 @@ def _root_run_id(configurable):
         return _invoke_ids.setdefault(id(marker), str(uuid.uuid4()))
 
 
+# The same rule as callLabelsOf in packages/langgraph/chat-events: LangChain's own names and tags left out.
+_DEFAULT_NAME = re.compile(r"^(Chat|Runnable|Fake)|^(Anthropic|OpenAI|AzureOpenAI|Ollama|Bedrock|Gemini|VertexAI)$")
+_INTERNAL_TAG = re.compile(r"^(seq:|langsmith:|graph:step:|langgraph:|__)")
+
+
+def _call_labels(config):
+    """A model call's labels: the run name and tags its config carries (with_config(run_name=..., tags=[...]))."""
+    labels = []
+    name = config.get("run_name")
+    if isinstance(name, str) and name.strip() and not _DEFAULT_NAME.search(name.strip()):
+        labels.append(name.strip())
+    for tag in config.get("tags") or []:
+        if isinstance(tag, str) and tag.strip() and not _INTERNAL_TAG.search(tag):
+            labels.append(tag.strip())
+    seen = []
+    for label in labels:
+        if label not in seen:
+            seen.append(label)
+    return seen[:8] or None
+
+
 def _langgraph_tags():
     """The running node's RunnableConfig, read only when LangGraph is already loaded in this process."""
     if "langgraph.config" not in sys.modules:
@@ -163,6 +184,7 @@ def _langgraph_tags():
             "step": metadata.get("langgraph_step"),
             "root_run_id": _root_run_id(configurable),
             "graph_id": metadata.get("graph_id"),
+            "labels": _call_labels(config),
         }
     except Exception:
         return {}

@@ -845,6 +845,12 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!tryColumns.some((column) => column.name === "experiment"))
 		database.run("ALTER TABLE tries ADD COLUMN experiment INTEGER");
+	// from-runs labels: a captured call's own labels (run name, tags); the old rows none.
+	const capturedColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(captured_calls)")
+		.all();
+	if (!capturedColumns.some((column) => column.name === "labels_json"))
+		database.run("ALTER TABLE captured_calls ADD COLUMN labels_json TEXT");
 	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
 	const runColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(runs)")

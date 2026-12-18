@@ -1,6 +1,6 @@
-// `gbench lab --from-runs <graph_id>[/recording:<n>] --call <node|n> --tag <t>` (recorded-cases): one lab a matching
-// recorded model call of a run batch, the cases an experiment may take. A call that already has its lab keeps it: run
-// again, nothing is opened twice, only tagged.
+// `gbench lab --from-runs <graph_id>[/recording:<n>] --call <node|label|n> --tag <t>` (recorded-cases): one lab a
+// matching recorded model call of a run batch, the cases an experiment may take. A call that already has its lab keeps
+// it: run again, nothing is opened twice, only tagged.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -19,21 +19,41 @@ const labelOf = (node: string) =>
 		.toLowerCase()
 		.replace(/\s*[›/.]\s*/g, ".");
 
-/** `--call` names a node (exact) or a label prefix (`section-review` takes its nested nodes); a number, the call's n. */
-export const callMatches = (call: string, node: string | undefined) => {
-	if (!node) return false;
-	const wanted = labelOf(call);
-	const have = labelOf(node);
-	return have === wanted || have.startsWith(`${wanted}.`);
+/** A call's own labels (run name, tags), kept in its params when the stream or the hook saw them. */
+export const labelsOfCall = (params: unknown): string[] => {
+	const labels = (params as { labels?: unknown } | null | undefined)?.labels;
+	return Array.isArray(labels)
+		? labels.filter((each): each is string => typeof each === "string")
+		: [];
 };
 
-/** A lab name from the run's case (or name) and the call's node, kept to the names a lab may take. */
-const labNameOf = (base: string, node: string, n?: number) =>
-	`${base}-${node}${n === undefined ? "" : `-${n}`}`
+/** `--call` names a node or a call label, exact or as a prefix (`section-review` takes `section-review.rewrite`). */
+export const callMatches = (
+	call: string,
+	node: string | undefined,
+	labels: string[] = [],
+) => {
+	const wanted = labelOf(call);
+	return [node, ...labels].some((each) => {
+		if (!each) return false;
+		const have = labelOf(each);
+		return have === wanted || have.startsWith(`${wanted}.`);
+	});
+};
+
+const slug = (text: string, most: number) =>
+	text
 		.replace(/[^\w.-]+/g, "-")
 		.replace(/-+/g, "-")
 		.replace(/^-|-$/g, "")
-		.slice(0, 60);
+		.slice(0, most)
+		.replace(/-$/, "");
+
+/** A lab name a recorded call keeps across reruns: its case, its run, its label (or node), its number in the run. */
+const labNameOf = (base: string, run: string, label: string, n: number) =>
+	[slug(base, 28), slug(run, 10), slug(label, 16), `c${n}`]
+		.filter(Boolean)
+		.join("-");
 
 export function labsFromRuns(
 	context: LabContext,
@@ -82,18 +102,20 @@ export function labsFromRuns(
 	const taken = new Set(context.records.labs.list().map((lab) => lab.name));
 	let opened = 0;
 	let kept = 0;
+	let unlabelled = 0;
 	const failed: string[] = [];
 	for (const run of [...runs].reverse()) {
-		const calls = Calls.read(context.records, run)
+		const models = Calls.read(context.records, run)
 			.map((each) => each.record)
-			.filter(
-				(record) =>
-					record.kind === "model" &&
-					record.n !== undefined &&
-					(byNumber !== undefined
-						? record.n === byNumber
-						: callMatches(call, record.node)),
-			);
+			.filter((record) => record.kind === "model" && record.n !== undefined);
+		unlabelled += models.filter(
+			(record) => !labelsOfCall(record.params).length,
+		).length;
+		const calls = models.filter((record) =>
+			byNumber !== undefined
+				? record.n === byNumber
+				: callMatches(call, record.node, labelsOfCall(record.params)),
+		);
 		for (const record of calls) {
 			const n = record.n as number;
 			const address = `${run.graphId}/${run.name}/${callNumber(n)}`;
@@ -103,13 +125,10 @@ export function labsFromRuns(
 				kept += 1;
 				continue;
 			}
-			let name = labNameOf(
-				run.caseName ?? run.name,
-				record.node,
-				calls.length > 1 ? n : undefined,
-			);
-			if (taken.has(name))
-				name = labNameOf(`${run.caseName ?? ""}${run.name}`, record.node, n);
+			const label = labelsOfCall(record.params)[0] ?? record.node;
+			const base = labNameOf(run.caseName ?? "", run.name, label, n);
+			let name = base;
+			for (let k = 2; taken.has(name); k += 1) name = `${base}-k${k}`;
 			const answer = openedLab(context, address, { as: name });
 			const lab = (answer.data as { lab?: unknown }).lab;
 			if (answer.exit !== 0 || typeof lab !== "string") {
@@ -126,7 +145,7 @@ export function labsFromRuns(
 		return refused(
 			context,
 			"lab",
-			`no model call ${call} in ${runs.length} recorded runs of ${typed}${failed.length ? `; ${failed.slice(0, 3).join("; ")}` : ""}`,
+			`no model call ${call} in ${runs.length} recorded runs of ${typed}${unlabelled ? ` (${unlabelled} of their model calls carry no label, only a node: recorded before labels were kept, or the code sets none; record again with this build, or name the node)` : ""}${failed.length ? `; ${failed.slice(0, 3).join("; ")}` : ""}`,
 			[graphId ? gbenchLine("show", graphId) : gbenchLine("record")],
 		);
 	return answerOf(

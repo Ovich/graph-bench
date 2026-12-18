@@ -54,9 +54,9 @@ test("--from-runs opens one lab a matching recorded call, tags it, and opens not
 	expect(first.next).toEqual(["gbench experiment --cases tag:dev"]);
 	const tagged = records.labs.tagged("dev");
 	expect(tagged.map((lab) => lab.name).sort()).toEqual([
-		"case-r1-write",
-		"case-r2-write",
-		"case-r3-write",
+		"case-r1-r1-write-c2",
+		"case-r2-r2-write-c2",
+		"case-r3-r3-write-c2",
 	]);
 	for (const lab of tagged) {
 		const origin = originOf(records, lab);
@@ -139,4 +139,63 @@ test("--call matches a node's label or prefix across graphs, and '*' or recordin
 	expect(answer.text).toContain("1 labs opened");
 	expect(records.labs.tagged("cv").length).toBe(1);
 	expect(labsFromRuns(context, "*", "2", ["x"]).exit).not.toBe(0);
+});
+
+test("--call matches a call's own label; each call gets its own lab name, the same input in every run", () => {
+	expect(callMatches("section-review.rewrite", "cv_phase", ["section-review.rewrite"])).toBe(true);
+	expect(callMatches("section-review", "cv_phase", ["section-review.rewrite"])).toBe(true);
+	expect(callMatches("section-review.rewrite", "cv_phase")).toBe(false);
+	const { records, folder } = folderWith();
+	for (const name of ["r1", "r2"]) {
+		const run = { graphId: "cv_phase", name };
+		records.runs.create({
+			...run,
+			threadId: `t-${name}`,
+			runId: `lg-${name}`,
+			startedBy: "graph-bench",
+			byBench: true,
+			worktree: "",
+			commit: "",
+			startedAt: clock().toISOString(),
+			// one input file for the whole batch: the same case name in every run
+			caseName: "fixture-accountant-with-a-long-input-file-name",
+		});
+		for (const n of [1, 2, 3])
+			records.calls.add(run, {
+				kind: "model",
+				n,
+				node: "cv_phase",
+				path: ["cv_phase"],
+				step: n,
+				model: "claude-haiku-5-5",
+				params: {
+					model: "claude-haiku-5-5",
+					max_tokens: 64,
+					labels: [n === 2 ? "section-review.plan" : "section-review.rewrite"],
+				},
+				context: [{ role: "user", parts: [{ type: "text", text: `${name} ${n}` }] }],
+				state: "ended",
+				source: "live",
+			});
+	}
+	const context = { folder, clock, authHeader: undefined, records };
+	const rewrite = labsFromRuns(context, "cv_phase", "section-review.rewrite", ["rw"]);
+	expect(rewrite.text).toContain("4 labs opened, 0 already open");
+	const names = records.labs.tagged("rw").map((lab) => lab.name).sort();
+	expect(new Set(names).size).toBe(4);
+	expect(names[0]).toBe("fixture-accountant-with-a-lo-r1-section-review.r-c1");
+	const whole = labsFromRuns(context, "cv_phase", "cv_phase", ["all"]);
+	expect(whole.text).toContain("2 labs opened, 4 already open");
+	expect(labsFromRuns(context, "cv_phase", "section-review.rewrite", ["rw"]).text).toContain(
+		"0 labs opened, 4 already open",
+	);
+});
+
+test("a call recorded with no label: the refusal says the calls carry only a node", () => {
+	const { records, folder } = folderWith();
+	batch(records, ["r1"]);
+	const context = { folder, clock, authHeader: undefined, records };
+	const answer = labsFromRuns(context, "agent", "section-review.rewrite", ["x"]);
+	expect(answer.exit).not.toBe(0);
+	expect(answer.text).toContain("carry no label, only a node");
 });

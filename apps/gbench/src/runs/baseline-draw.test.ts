@@ -41,3 +41,31 @@ test("after the yes, the next line draws the experiment's own cases, and --missi
 	const check = await bench.compare(["baseline", "baseline"]);
 	expect(check.exit).toBe(EXIT.done);
 });
+
+test("on recorded labs, a draw sent with a why is still the original: the self-check reads it, nothing is sent again", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	await bench.lab("a", "dev", "one");
+	await bench.lab("b", "dev", "two");
+	const started = await bench.experiment(5, "at-end", undefined, {
+		cases: { of: "tag:dev" },
+		self_check: undefined,
+		rubric: {
+			judged: [
+				{ name: "clear", asks: "is it clear?" },
+				{ name: "true", asks: "is it right?" },
+			],
+		},
+	});
+	expect(started.exit).toBe(EXIT.done);
+	// exp:28: the agent drew the baseline with its own why, not with the printed line
+	const drawn = await bench.resend({ tag: "dev", n: "3", why: "exp baseline" });
+	expect(drawn.exit).toBe(EXIT.done);
+	const sent = bench.total();
+	const missing = await bench.resend({ tag: "dev", n: "3", missing: true });
+	expect(bench.total()).toBe(sent);
+	expect(missing.exit).toBe(EXIT.done);
+	const check = await bench.compare(["baseline", "baseline"]);
+	expect(check.exit).toBe(EXIT.done);
+	expect(check.text).not.toContain("was not sent");
+});

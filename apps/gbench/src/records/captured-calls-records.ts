@@ -29,6 +29,8 @@ export interface CapturedCallRecord {
 	/** `incomplete` when the hook's `done` never came. */
 	error?: string;
 	pid: number;
+	/** The call's own labels (run name, tags) when the code set them; absent in older captures. */
+	labels?: string[];
 }
 
 export type CapturedCallCreation = Omit<CapturedCallRecord, "orderInNode"> & {
@@ -59,6 +61,7 @@ interface CapturedRow {
 	retry: number;
 	error: string | null;
 	pid: number;
+	labels_json: string | null;
 }
 
 const orUndefined = <T>(value: T | null): T | undefined =>
@@ -90,6 +93,7 @@ const capturedOf = (row: CapturedRow): CapturedCallRecord => ({
 	retry: row.retry,
 	error: orUndefined(row.error),
 	pid: row.pid,
+	...(row.labels_json ? { labels: JSON.parse(row.labels_json) } : {}),
 });
 
 /** Capture files are read up to this byte; kept per file so a restart never reads a record twice (and a purged one never returns). */
@@ -169,8 +173,8 @@ export function capturedCallWritesOf(database: Database) {
 				database.run(
 					`INSERT OR IGNORE INTO captured_calls (id, run_id, thread_id, assistant_id, node, checkpoint_ns, task_id, step,
 						order_in_node, host, path, status, request_headers_json, request_body, response_headers_json, response_body,
-						started_at, first_byte_at, done_at, retry, error, pid)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						started_at, first_byte_at, done_at, retry, error, pid, labels_json)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						call.id,
 						call.runId ?? null,
@@ -193,6 +197,7 @@ export function capturedCallWritesOf(database: Database) {
 						call.retry,
 						call.error ?? null,
 						call.pid,
+						call.labels?.length ? JSON.stringify(call.labels) : null,
 					],
 				).changes > 0;
 			if (added) renumber(call);

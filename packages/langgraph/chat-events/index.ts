@@ -40,6 +40,8 @@ export type ChatEvent =
 			 * known from a chunk or the end).
 			 */
 			stateMessageIds: string[];
+			/** The call's own labels: its run name and tags when the code set them (e.g. `section-review.rewrite`). */
+			labels: string[];
 	  }
 	| {
 			kind: "chat-model-chunk";
@@ -311,6 +313,26 @@ function rawStartMessagesOf(input: Fields): unknown[] {
 	return Array.isArray(batch[0]) ? batch[0] : batch;
 }
 
+/** LangChain's own names a call carries by default: no label the code gave. */
+const DEFAULT_NAME = /^(Chat|Runnable|Fake)|^(Anthropic|OpenAI|AzureOpenAI|Ollama|Bedrock|Gemini|VertexAI)$/;
+/** Tags LangChain and LangGraph add themselves. */
+const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
+
+/**
+ * A model call's labels: the run name the code gave it (`withConfig({ runName })`) and its tags, LangChain's own
+ * defaults left out. Shared by the stream's start event and the capture hook's start line.
+ */
+export function callLabelsOf(name: unknown, tags: unknown): string[] {
+	const labels: string[] = [];
+	if (typeof name === "string" && name.trim() && !DEFAULT_NAME.test(name.trim()))
+		labels.push(name.trim());
+	if (Array.isArray(tags))
+		for (const tag of tags)
+			if (typeof tag === "string" && tag.trim() && !INTERNAL_TAG.test(tag))
+				labels.push(tag.trim());
+	return [...new Set(labels)].slice(0, 8);
+}
+
 function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 	if (part.event !== "events") return null;
 	const event = fieldsOf(part.data);
@@ -334,6 +356,7 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 					"lc_versions" in metadata
 						? [`lc_run--${lcRunId}`, `lc_run--${lcRunId}-0`]
 						: [],
+				labels: callLabelsOf(event.name, event.tags),
 			};
 		case "on_chat_model_stream":
 			return {

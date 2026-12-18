@@ -139,6 +139,7 @@ export class CallFold {
 							...(event.stateMessageIds.length
 								? { stateMessageIds: event.stateMessageIds }
 								: {}),
+							...(event.labels.length ? { labels: event.labels } : {}),
 							...taskFieldOf(event.at.checkpointNs),
 						},
 						context: event.messages,

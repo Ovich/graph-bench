@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS captured_calls (
 	id TEXT PRIMARY KEY, run_id TEXT, thread_id TEXT, assistant_id TEXT, node TEXT, checkpoint_ns TEXT, task_id TEXT, step INTEGER,
 	order_in_node INTEGER NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, status INTEGER, request_headers_json TEXT NOT NULL,
 	request_body BLOB, response_headers_json TEXT, response_body BLOB, started_at TEXT NOT NULL, first_byte_at TEXT, done_at TEXT,
-	retry INTEGER NOT NULL DEFAULT 0, error TEXT, pid INTEGER NOT NULL
+	retry INTEGER NOT NULL DEFAULT 0, error TEXT, pid INTEGER NOT NULL, labels_json TEXT
 );
 CREATE INDEX IF NOT EXISTS captured_calls_by_run ON captured_calls (run_id, started_at);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
