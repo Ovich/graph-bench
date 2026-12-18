@@ -26,6 +26,7 @@ import {
 import { caseReadsOf, caseWritesOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
+import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { gradesOf } from "./grades-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
@@ -51,6 +52,13 @@ export type {
 	CaseRecord,
 	CaseSet,
 } from "./cases-records";
+export type {
+	ExperimentRecord,
+	ExperimentSetup,
+	ExperimentStored,
+	HeldSample,
+	SampleNote,
+} from "./experiments-records";
 export type { GradeRecord, GradeTarget } from "./grades-records";
 export {
 	gradeCountLines,
@@ -71,7 +79,11 @@ export type {
 	RunKey,
 } from "./purge-before";
 export type { RecordingRecord } from "./recordings-records";
-export type { SampleCallRecord, SampleRecord } from "./samples-records";
+export type {
+	SampleCallRecord,
+	SampleHead,
+	SampleRecord,
+} from "./samples-records";
 export type {
 	CheckpointStateRecord,
 	CustomEventRecord,
@@ -230,6 +242,8 @@ const RECORDS_PURGED_TABLES = [
 	"cases",
 	"samples",
 	"sample_calls",
+	"experiment_samples",
+	"sample_notes",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -730,6 +744,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		...versionReadsOf(database),
 		...caseReadsOf(database),
 		...sampleReadsOf(database),
+		...experimentReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1059,6 +1074,7 @@ function open(folder: string, options: RecordsOptions) {
 		...versionWritesOf(database, now),
 		...caseWritesOf(database, now),
 		...sampleWritesOf(database, now),
+		...experimentWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

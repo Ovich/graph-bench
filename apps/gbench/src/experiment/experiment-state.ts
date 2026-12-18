@@ -1,0 +1,143 @@
+// An experiment as it stands (node-replay §3): the wizard's steps, its parts, what its own samples spent; the page and
+// `show '@exp'` read it, and every gate before a round.
+import {
+	type ExperimentPhase,
+	type ExperimentState,
+	WIZARD_STEPS,
+	type WizardStep,
+} from "@graph-bench/contracts";
+import { Cases } from "../cases";
+import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
+
+export const experimentAddress = (n: number): string => `exp:${n}`;
+
+/** The prefix of every sample replayed under the experiment: `exp:<n>/`. */
+export const ownPrefix = (n: number): string => `${experimentAddress(n)}/`;
+
+/** Whether a step's part is there; versions default to every one known, so their step is set once two are. */
+export function isStepSet(
+	records: Records,
+	setup: ExperimentSetup,
+	step: WizardStep,
+): boolean {
+	switch (step) {
+		case "cases":
+			return setup.cases !== undefined;
+		case "versions":
+			return (setup.versions ?? defaultVersionsOf(records)).length >= 2;
+		case "rubric":
+			return setup.rubric !== undefined;
+		case "mandate":
+			return setup.mandate !== undefined;
+		case "start":
+			return WIZARD_STEPS.slice(0, -1).every((each) =>
+				isStepSet(records, setup, each),
+			);
+	}
+}
+
+/** The versions a draft compares unless named: the pinned original first, then every other version. */
+export function defaultVersionsOf(records: Records): string[] {
+	const known = records.versions.list();
+	return known.some((each) => each.original)
+		? known.map((each) => each.name)
+		: [];
+}
+
+/** The versions it compares: as set, or by default. */
+export const versionsOf = (
+	records: Records,
+	setup: ExperimentSetup,
+): string[] => setup.versions ?? defaultVersionsOf(records);
+
+/** The first step without the person's ok; none once the yes is given. */
+export const openStepOf = (setup: ExperimentSetup): WizardStep | undefined =>
+	WIZARD_STEPS.find((step) => !setup.oks.some((ok) => ok.step === step));
+
+/** What its own samples cost, and how many it holds of its own and reused. */
+export function spendOf(
+	records: Records,
+	experiment: ExperimentRecord,
+): { spent: number; own: number; reused: number; calls: number } {
+	const held = records.experiments.held(experiment.n);
+	const prefix = ownPrefix(experiment.n);
+	const own = records.samples.headsNamed(
+		held.map((each) => each.sampleId).filter((id) => id.startsWith(prefix)),
+	);
+	return {
+		spent: own.reduce((sum, each) => sum + each.cost, 0),
+		own: own.length,
+		reused: held.length - own.length,
+		calls: own.reduce((sum, each) => sum + each.calls, 0),
+	};
+}
+
+export function stateOf(
+	records: Records,
+	experiment: ExperimentRecord,
+): ExperimentState {
+	const { setup } = experiment;
+	const spend = spendOf(records, experiment);
+	const asks = records.experiments.asks(experiment.n);
+	const open = openStepOf(setup);
+	const tagged = (tag: string) => ({
+		tag,
+		count: Cases.tagged(records, tag).length,
+	});
+	const versions = setup.versions ?? defaultVersionsOf(records);
+	return {
+		n: experiment.n,
+		address: experimentAddress(experiment.n),
+		question: experiment.question,
+		...(experiment.why ? { why: experiment.why } : {}),
+		phase: phaseOf(experiment, spend.spent, asks),
+		opened: experiment.opened,
+		...(experiment.ended ? { ended: experiment.ended } : {}),
+		steps: WIZARD_STEPS.map((step) => {
+			const ok = setup.oks.find((each) => each.step === step);
+			return {
+				step,
+				set: isStepSet(records, setup, step),
+				...(ok ? { ok: ok.at } : {}),
+			};
+		}),
+		...(open ? { open } : {}),
+		...(setup.cases
+			? {
+					cases: {
+						tuning: tagged(setup.cases.tuning),
+						...(setup.cases.test ? { test: tagged(setup.cases.test) } : {}),
+					},
+				}
+			: {}),
+		...(versions.length
+			? {
+					versions: versions.map((name) => {
+						const version = records.versions.get(name);
+						return {
+							name,
+							commit: version?.commit ?? "",
+							original: version?.original ?? false,
+						};
+					}),
+				}
+			: {}),
+		...(setup.rubric ? { rubric: setup.rubric } : {}),
+		...(setup.mandate ? { mandate: setup.mandate } : {}),
+		spent: spend.spent,
+		samples: { own: spend.own, reused: spend.reused },
+		asks,
+	};
+}
+
+function phaseOf(
+	experiment: ExperimentRecord,
+	spent: number,
+	asks: { answer?: string }[],
+): ExperimentPhase {
+	if (experiment.state !== "running") return experiment.state;
+	if (asks.some((each) => each.answer === undefined))
+		return "waiting for the human";
+	const budget = experiment.setup.mandate?.budget;
+	return budget !== undefined && spent >= budget ? "budget reached" : "running";
+}

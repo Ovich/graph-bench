@@ -1,0 +1,31 @@
+// experiment (node-replay §3, rebuilt): a question answered on node replay. The draft and its wizard (cases → versions →
+// rubric → mandate → start), the mandate's gate before any spend, rounds of samples on versions, the person's answers,
+// notes on samples. compare/ reads it, never writes it; lab/ never imports it (node-replay#D8).
+import type { ExperimentState } from "@graph-bench/contracts";
+import type { Records, SampleRecord } from "../records";
+import { stateOf } from "./experiment-state";
+
+export { roundHoldSeconds, roundVerb } from "./experiment-rounds";
+export { RUBRIC_FORM, readRubric } from "./experiment-rubric";
+export { experimentVerb, showExperimentAnswer } from "./experiment-verb";
+export { humanVerb, waitForHuman } from "./human-verb";
+export { noteVerb } from "./note-verb";
+
+export const Experiment = {
+	/** The open experiment once started (running, paused, waiting, budget reached); a draft or none: undefined. */
+	judged(records: Records): ExperimentState | undefined {
+		const open = records.experiments.open();
+		return open && open.state !== "draft" ? stateOf(records, open) : undefined;
+	},
+	/** Experiment `n`'s samples on one version, those reused from another experiment included. */
+	samplesOf(records: Records, n: number, version: string): SampleRecord[] {
+		return records.experiments
+			.held(n)
+			.filter((each) => each.version === version)
+			.flatMap((each) => {
+				const sample = records.samples.get(each.sampleId);
+				return sample ? [sample] : [];
+			});
+	},
+	stateOf,
+};

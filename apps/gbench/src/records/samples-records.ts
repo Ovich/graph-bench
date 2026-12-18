@@ -72,6 +72,40 @@ const callOf = (row: CallRow): SampleCallRecord => ({
 	...(row.response === null ? {} : { response: JSON.parse(row.response) }),
 });
 
+/** A sample without its outputs and calls: what a round counts and prices. */
+export interface SampleHead {
+	id: string;
+	caseName: string;
+	version: string;
+	commit: string;
+	through?: string;
+	cost: number;
+	calls: number;
+}
+
+interface HeadRow {
+	id: string;
+	case_name: string;
+	version: string;
+	commit_sha: string;
+	through: string | null;
+	cost: number;
+	calls: number;
+}
+
+const headOf = (row: HeadRow): SampleHead => ({
+	id: row.id,
+	caseName: row.case_name,
+	version: row.version,
+	commit: row.commit_sha,
+	...(row.through === null ? {} : { through: row.through }),
+	cost: row.cost,
+	calls: row.calls,
+});
+
+const HEADS = `SELECT id, case_name, version, commit_sha, through, cost,
+	(SELECT COUNT(*) FROM sample_calls WHERE sample_id = samples.id) AS calls FROM samples`;
+
 export function sampleReadsOf(database: Database) {
 	const callsOf = (id: string): SampleCallRecord[] =>
 		database
@@ -102,6 +136,24 @@ export function sampleReadsOf(database: Database) {
 					.get(id);
 				return row ? sampleOf(row) : undefined;
 			},
+			/** Every sample of a case on a version, oldest first. */
+			headsOf: (caseName: string, version: string): SampleHead[] =>
+				database
+					.query<HeadRow, [string, string]>(
+						`${HEADS} WHERE case_name = ? AND version = ? ORDER BY at, id`,
+					)
+					.all(caseName, version)
+					.map(headOf),
+			/** The samples named, those found. */
+			headsNamed: (ids: string[]): SampleHead[] =>
+				ids.length
+					? database
+							.query<HeadRow, string[]>(
+								`${HEADS} WHERE id IN (${ids.map(() => "?").join(", ")})`,
+							)
+							.all(...ids)
+							.map(headOf)
+					: [],
 			/** How many samples' ids start with the prefix (`scratch/<case>/<version>/`). */
 			countWithPrefix: (prefix: string): number =>
 				database

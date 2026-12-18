@@ -2,7 +2,7 @@
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbName } from "@graph-bench/contracts";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
-import { resendVerb } from "../lab";
+import { experimentVerb, humanVerb, noteVerb } from "../experiment";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
@@ -10,17 +10,15 @@ import type {
 import { recordVerb } from "../recording";
 import type { Records } from "../records";
 import { replayVerb } from "../replay";
-import {
-	findVerb,
-	gradeVerb,
-	ratesVerb,
-	resumeVerb,
-	runVerb,
-	waitVerb,
-} from "../runs";
+import { findVerb, gradeVerb, ratesVerb, resumeVerb, runVerb } from "../runs";
 import { versionVerb } from "../versions";
-import { labOrCasesVerb, showOrSampleVerb } from "./verb-forms";
 import { purgeVerb } from "./purge-verb";
+import {
+	labOrCasesVerb,
+	resendOrRoundVerb,
+	showOrSampleVerb,
+	waitOrHumanVerb,
+} from "./verb-forms";
 
 /** The context and handler of this instance's verbs: lib/'s, fixed with the folder's records. */
 export type InstanceContext = VerbContext<Records>;
@@ -31,11 +29,11 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	attach: attachVerb,
 	detach: detachVerb,
 	run: runVerb,
-	wait: waitVerb,
+	wait: waitOrHumanVerb,
 	resume: resumeVerb,
 	show: showOrSampleVerb,
 	lab: labOrCasesVerb,
-	resend: resendVerb,
+	resend: resendOrRoundVerb,
 	purge: purgeVerb,
 	record: recordVerb,
 	grade: gradeVerb,
@@ -43,4 +41,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	find: findVerb,
 	version: versionVerb,
 	replay: replayVerb,
+	experiment: experimentVerb,
+	human: humanVerb,
+	note: noteVerb,
 };

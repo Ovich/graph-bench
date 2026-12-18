@@ -14,6 +14,7 @@ import {
 import { Calls } from "../calls";
 import { Cost } from "../cost";
 import { AUTH_ENV } from "../discovery";
+import { roundHoldSeconds } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { processIsAlive } from "../lib/process-alive";
@@ -324,6 +325,8 @@ function verbHoldMs(request: VerbRequest): number {
 	// a version's install and ready wait are bounded by versions/ itself (node-replay §3)
 	if (request.verb === "version")
 		return (versionHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
+	if (request.verb === "resend" && request.flags.versions !== undefined)
+		return (roundHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
 	if (request.verb === "replay")
 		return (replayHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
 	const asked = Number(request.flags.for);

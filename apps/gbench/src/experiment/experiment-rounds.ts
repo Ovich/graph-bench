@@ -1,0 +1,387 @@
+// A round (node-replay §4): `resend --tag <t> --versions original,v2 --n <k> [--through <node>] [--missing] [--dry]`, each
+// case of the tag replayed k times on each version, as `exp:<n>/<case>/<version>/<k>`. Gated before any spend; the
+// original's samples reused from earlier experiments while its commit is unchanged.
+import {
+	EXIT,
+	type ExperimentState,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { Cases } from "../cases";
+import { Cost } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
+import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
+import { answerOf } from "../lib/verb-answers";
+import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
+import {
+	Replay,
+	ReplayRefused,
+	type ReplayTarget,
+	replayHoldSeconds,
+} from "../replay";
+import { VersionRefused } from "../versions";
+import {
+	DRAFT_LINE,
+	ROUND_LIMIT_S,
+	ROUND_N_MOST,
+	SAMPLES_AT_ONCE,
+} from "./consts";
+import { budgetGate, type GateRefusal, sendGate } from "./experiment-gate";
+import { ExperimentRefused } from "./experiment-refused";
+import { experimentAddress, ownPrefix, stateOf } from "./experiment-state";
+import type { ExperimentContext } from "./experiment-verb";
+
+/** What a round sends through: replay/ in the product, a stand-in in a test. */
+export interface RoundSender {
+	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
+	estimate(found: CaseRecord): number;
+	replay(
+		target: ReplayTarget,
+		found: CaseRecord,
+		id: string,
+	): Promise<Omit<SampleRecord, "at">>;
+}
+
+/** One sample a round holds: replayed now under its id, or reused from another experiment. */
+interface Planned {
+	found: CaseRecord;
+	version: string;
+	k: number;
+	/** A sample of another experiment, held as it is. */
+	reused?: string;
+}
+
+/** How long the CLI holds a round: each version served, then the round's own bound and its last sample's run. */
+export function roundHoldSeconds(flags: VerbRequest["flags"]): number {
+	return replayHoldSeconds(flags) + ROUND_LIMIT_S;
+}
+
+export function replaySender(
+	context: ExperimentContext,
+	through: string | undefined,
+	readyLimitS?: number,
+): RoundSender {
+	const { records, folder } = context;
+	return {
+		check: (found, version) =>
+			Replay.check({ records, folder }, found, version, {
+				...(through ? { through } : {}),
+				...(readyLimitS ? { readyLimitS } : {}),
+			}),
+		estimate: (found) => Replay.estimate(records, found, through).cost,
+		replay: (target, found, id) =>
+			Replay.replayOnce(target, found, {
+				id,
+				...(through ? { through } : {}),
+				priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
+			}),
+	};
+}
+
+const text = (value: string | boolean | undefined): string | undefined =>
+	typeof value === "string" && value.trim() !== "" ? value : undefined;
+
+export async function roundVerb(
+	context: ExperimentContext,
+	request: VerbRequest,
+	sender?: RoundSender,
+): Promise<VerbAnswer> {
+	const through = text(request.flags.through);
+	const readyLimitS = Number(request.flags.for);
+	try {
+		return await roundAnswer(
+			context,
+			request,
+			sender ??
+				replaySender(
+					context,
+					through,
+					Number.isFinite(readyLimitS) && readyLimitS > 0
+						? readyLimitS
+						: undefined,
+				),
+		);
+	} catch (error) {
+		if (
+			error instanceof ExperimentRefused ||
+			error instanceof ReplayRefused ||
+			error instanceof VersionRefused
+		)
+			return gateAnswer(context, {
+				refused: error.message,
+				next: error.next,
+				exit: EXIT.refused,
+			});
+		throw error;
+	}
+}
+
+async function roundAnswer(
+	context: ExperimentContext,
+	request: VerbRequest,
+	sender: RoundSender,
+): Promise<VerbAnswer> {
+	const { records } = context;
+	const { flags } = request;
+	const experiment = records.experiments.open();
+	if (!experiment)
+		throw new ExperimentRefused("a round is an experiment's: none open", [
+			DRAFT_LINE,
+		]);
+	const state = stateOf(records, experiment);
+	const closed = sendGate(state);
+	if (closed) return gateAnswer(context, closed);
+	const tag = text(flags.tag) ?? "";
+	const versions = (text(flags.versions) ?? "")
+		.split(",")
+		.map((each) => each.trim())
+		.filter(Boolean);
+	const n = flags.n === undefined ? 3 : Number(flags.n);
+	const through = text(flags.through);
+	refuseOutOfExperiment(state, tag, versions, n);
+	const plan = planRound(records, state, Cases.tagged(records, tag), versions, {
+		n,
+		missing: flags.missing === true,
+		...(through ? { through } : {}),
+	});
+	const toSend = plan.filter((each) => !each.reused);
+	const reused = plan.length - toSend.length;
+	const priceOf = new Map<string, number>();
+	for (const each of toSend)
+		if (!priceOf.has(each.found.name))
+			priceOf.set(each.found.name, sender.estimate(each.found));
+	const estimate = toSend.reduce(
+		(sum, each) => sum + (priceOf.get(each.found.name) ?? 0),
+		0,
+	);
+	const roundLine = (k: number, ...more: string[]) =>
+		gbenchLine(
+			"resend",
+			"--tag",
+			tag,
+			"--versions",
+			versions.join(","),
+			"--n",
+			String(k),
+			...(through ? ["--through", through] : []),
+			...more,
+		);
+	const overBudget = budgetGate(state, estimate, roundLine(Math.max(1, n - 1)));
+	if (overBudget) return gateAnswer(context, overBudget);
+	const targets = await checked(sender, toSend);
+	const reusedFrom = [
+		...new Set(
+			plan.flatMap((each) => (each.reused ? [each.reused.split("/")[0]] : [])),
+		),
+	];
+	const reusedWords = reused
+		? ` · ${reused} reused from ${reusedFrom.join(", ")}`
+		: "";
+	if (flags.dry === true)
+		return answerOf(
+			context,
+			"resend",
+			`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(toSend.length ? estimate / toSend.length : 0)}/sample · ${moneyText(state.spent + estimate)} of ${moneyText(state.mandate?.budget ?? 0)} · nothing sent`,
+			[roundLine(n)],
+			EXIT.done,
+			{
+				samples: plan.length,
+				reused,
+				toSend: toSend.length,
+				estimate,
+				spent: state.spent,
+			},
+		);
+	for (const each of plan)
+		if (each.reused)
+			records.experiments.hold(experiment.n, {
+				caseName: each.found.name,
+				version: each.version,
+				k: each.k,
+				sampleId: each.reused,
+			});
+	const sent = await sendRound(
+		context,
+		experiment.n,
+		sender,
+		targets,
+		toSend,
+		state,
+	);
+	const cost = sent.samples.reduce((sum, each) => sum + each.cost, 0);
+	const calls = sent.samples.reduce((sum, each) => sum + each.calls.length, 0);
+	const unsent = toSend.length - sent.samples.length - sent.failed.length;
+	const complete = !sent.failed.length && !unsent;
+	return answerOf(
+		context,
+		"resend",
+		[
+			`${plural(sent.samples.length + reused, "sample")} · ${plural(calls, "call")} · ${moneyText(cost)}${reusedWords}`,
+			...sent.failed.map((each) => `  failed: ${each}`),
+			...(unsent ? [`  ${unsent} not sent: ${sent.stopped}`] : []),
+		].join("\n"),
+		complete
+			? [gbenchLine("compare", ...versions.slice(0, 2))]
+			: [roundLine(n, "--missing")],
+		complete ? EXIT.done : sent.failed.length ? EXIT.failed : EXIT.stillRunning,
+		{
+			samples: sent.samples.map((each) => each.id),
+			reused,
+			cost,
+			calls,
+			failed: sent.failed,
+		},
+	);
+}
+
+function refuseOutOfExperiment(
+	state: ExperimentState,
+	tag: string,
+	versions: string[],
+	n: number,
+): void {
+	const tags = [state.cases?.tuning.tag, state.cases?.test?.tag].filter(
+		Boolean,
+	) as string[];
+	const known = (state.versions ?? []).map((each) => each.name);
+	const line = `gbench resend --tag ${tags[0]} --versions ${known.join(",")} --n 3 --dry`;
+	if (!tags.includes(tag))
+		throw new ExperimentRefused(
+			`--tag: ${state.address}'s cases are ${tags.join(" and test ")}`,
+			[line],
+		);
+	if (versions.length < 1 || versions.some((each) => !known.includes(each)))
+		throw new ExperimentRefused(
+			`--versions: ${state.address} compares ${known.join(", ")}`,
+			[line],
+		);
+	if (!Number.isInteger(n) || n < 1 || n > ROUND_N_MOST)
+		throw new ExperimentRefused(
+			`--n: 1 to ${ROUND_N_MOST} samples a case and version`,
+			[line],
+		);
+}
+
+/**
+ * What a round holds: per case and version, `n` more samples (`--missing`: up to `n` in all). The original's are first
+ * reused, oldest first, from samples another experiment replayed at its current commit (and the same `--through`).
+ */
+export function planRound(
+	records: Records,
+	state: ExperimentState,
+	cases: CaseRecord[],
+	versions: string[],
+	{ n, missing, through }: { n: number; missing: boolean; through?: string },
+): Planned[] {
+	const held = records.experiments.held(state.n);
+	const heldIds = new Set(held.map((each) => each.sampleId));
+	const prefix = ownPrefix(state.n);
+	const plan: Planned[] = [];
+	for (const found of cases)
+		for (const version of versions) {
+			const have = held.filter(
+				(each: HeldSample) =>
+					each.caseName === found.name && each.version === version,
+			);
+			const want = missing ? Math.max(0, n - have.length) : n;
+			const record = records.versions.get(version);
+			const reusable = record?.original
+				? records.samples
+						.headsOf(found.name, version)
+						.filter(
+							(each) =>
+								each.id.startsWith("exp:") &&
+								!each.id.startsWith(prefix) &&
+								!heldIds.has(each.id) &&
+								each.commit === record.commit &&
+								each.through === through,
+						)
+						.map((each) => each.id)
+				: [];
+			const lastK = Math.max(0, ...have.map((each) => each.k));
+			for (let at = 0; at < want; at += 1) {
+				const reused = reusable[at];
+				plan.push({
+					found,
+					version,
+					k: lastK + at + 1,
+					...(reused ? { reused } : {}),
+				});
+			}
+		}
+	return plan;
+}
+
+/** Each case checked on each version it is sent to, before anything is sent. */
+async function checked(
+	sender: RoundSender,
+	toSend: Planned[],
+): Promise<Map<string, ReplayTarget>> {
+	const targets = new Map<string, ReplayTarget>();
+	for (const each of toSend) {
+		const key = `${each.found.name}\u0000${each.version}`;
+		if (!targets.has(key))
+			targets.set(key, await sender.check(each.found, each.version));
+	}
+	return targets;
+}
+
+/** The samples replayed, a few at once, until the round's bound or the budget stops new ones; each recorded as it ends. */
+async function sendRound(
+	context: ExperimentContext,
+	experimentN: number,
+	sender: RoundSender,
+	targets: Map<string, ReplayTarget>,
+	toSend: Planned[],
+	state: ExperimentState,
+): Promise<{
+	samples: Omit<SampleRecord, "at">[];
+	failed: string[];
+	stopped: string;
+}> {
+	const { records } = context;
+	const deadline = Date.now() + ROUND_LIMIT_S * 1000;
+	const budget = state.mandate?.budget ?? 0;
+	let spent = state.spent;
+	const samples: Omit<SampleRecord, "at">[] = [];
+	const failed: string[] = [];
+	let stopped = "";
+	const queue = [...toSend];
+	const worker = async () => {
+		for (let each = queue.shift(); each; each = queue.shift()) {
+			if (Date.now() > deadline)
+				stopped = `the round's ${ROUND_LIMIT_S} s passed`;
+			else if (spent >= budget)
+				stopped = `the ${moneyText(budget)} budget is reached`;
+			if (stopped) return;
+			const id = `${experimentAddress(experimentN)}/${each.found.name}/${each.version}/${each.k}`;
+			try {
+				const target = targets.get(
+					`${each.found.name}\u0000${each.version}`,
+				) as ReplayTarget;
+				const sample = await sender.replay(target, each.found, id);
+				records.samples.add(sample);
+				records.experiments.hold(experimentN, {
+					caseName: each.found.name,
+					version: each.version,
+					k: each.k,
+					sampleId: id,
+				});
+				spent += sample.cost;
+				samples.push(sample);
+			} catch (error) {
+				if (!(error instanceof ReplayRefused)) throw error;
+				failed.push(`${id}: ${error.message}`);
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: SAMPLES_AT_ONCE }, worker));
+	return { samples, failed, stopped };
+}
+
+function gateAnswer(context: ExperimentContext, gate: GateRefusal): VerbAnswer {
+	return answerOf(context, "resend", gate.refused, gate.next, gate.exit, {
+		refused: gate.refused,
+	});
+}

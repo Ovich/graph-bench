@@ -19,7 +19,10 @@ export type VerbName =
 	| "rates"
 	| "find"
 	| "version"
-	| "replay";
+	| "replay"
+	| "experiment"
+	| "human"
+	| "note";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -38,6 +41,9 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"find",
 	"version",
 	"replay",
+	"experiment",
+	"human",
+	"note",
 ];
 
 export interface VerbRequest {
@@ -1627,3 +1633,5 @@ export interface ClientReading {
 
 export * from "./amounts";
 export * from "./client-events";
+export * from "./experiment";
+export * from "./rubric";

@@ -1,0 +1,66 @@
+// An experiment as the page and `show '@exp' --json` read it (node-replay §3 experiment/): the wizard's steps, its
+// cases, versions, rubric and mandate, what it spent, the questions waiting on the person.
+import type { Rubric } from "./rubric";
+
+/** The wizard's steps, in their fixed order: each set by the agent, closed by the person's ok; the ok on start is the yes. */
+export type WizardStep = "cases" | "versions" | "rubric" | "mandate" | "start";
+
+export const WIZARD_STEPS: readonly WizardStep[] = [
+	"cases",
+	"versions",
+	"rubric",
+	"mandate",
+	"start",
+];
+
+/** How an experiment stands: a draft until the yes; then running, paused by the person, or ended. */
+export type ExperimentPhase =
+	| "draft"
+	| "running"
+	| "paused"
+	| "waiting for the human"
+	| "budget reached"
+	| "ended";
+
+/** The spend the person agreed to: dollars across the experiment's samples, both sides. */
+export interface ExperimentMandate {
+	budget: number;
+	why?: string;
+}
+
+/** A question the agent could not go on without, and the person's answer once given. */
+export interface HumanAsk {
+	n: number;
+	question: string;
+	asked: string;
+	answer?: string;
+	answered?: string;
+}
+
+export interface ExperimentState {
+	n: number;
+	/** `exp:<n>`. */
+	address: string;
+	question: string;
+	why?: string;
+	phase: ExperimentPhase;
+	opened: string;
+	ended?: string;
+	/** Every step: set or not, and the person's ok when closed; `open` the first without one (none once started). */
+	steps: { step: WizardStep; set: boolean; ok?: string }[];
+	open?: WizardStep;
+	/** The cases by tag: the tuning ones, and the test ones kept apart. */
+	cases?: {
+		tuning: { tag: string; count: number };
+		test?: { tag: string; count: number };
+	};
+	/** The versions compared, the pinned original first. */
+	versions?: { name: string; commit: string; original: boolean }[];
+	rubric?: Rubric;
+	mandate?: ExperimentMandate;
+	/** Dollars its own samples cost; samples reused from another experiment cost it nothing. */
+	spent: number;
+	/** Its samples: replayed under it, and reused (the original's, from an earlier experiment at the same commit). */
+	samples: { own: number; reused: number };
+	asks: HumanAsk[];
+}

@@ -1,0 +1,132 @@
+// An experiment in words (node-replay §3): `show '@exp'` and every wizard answer as the agent reads them, `--md` as the
+// person reads them in the chat; and the one `next:` line of where it stands.
+import {
+	type ExperimentState,
+	WIZARD_STEPS,
+	type WizardStep,
+} from "@graph-bench/contracts";
+import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
+
+/** How each step is set, as a `next:` line shows it; the start has nothing to set, only the yes. */
+const SET_LINES: Record<Exclude<WizardStep, "start">, string> = {
+	cases: "gbench experiment --cases <tag> [--test <tag>]",
+	versions: "gbench experiment --versions original,<version>",
+	rubric: "gbench experiment --rubric <file|->",
+	mandate: "gbench experiment --budget <dollars> --why '<why>'",
+};
+
+/** What the agent says to the person before their ok on a step. */
+const ASKS: Record<WizardStep, string> = {
+	cases: "are these the cases to replay?",
+	versions: "are these the versions to compare?",
+	rubric: "is this what good means?",
+	mandate: "is this the budget?",
+	start: "start it?",
+};
+
+export function nextLinesOf(state: ExperimentState): string[] {
+	if (state.phase === "ended") return ["gbench experiment --list"];
+	if (state.phase === "paused") return ["gbench experiment --continue"];
+	if (state.phase === "waiting for the human")
+		return ["gbench human --answer '<their words>'"];
+	if (state.open) {
+		const step = state.steps.find((each) => each.step === state.open);
+		return step?.set || state.open === "start"
+			? [`gbench experiment ${state.address} --ok ${state.open}`]
+			: [SET_LINES[state.open as Exclude<WizardStep, "start">]];
+	}
+	if (state.phase === "budget reached")
+		return ["gbench experiment --budget <dollars> --why '<their words>'"];
+	const tag = state.cases?.tuning.tag ?? "<tag>";
+	const versions = (state.versions ?? []).map((each) => each.name).join(",");
+	return [`gbench resend --tag ${tag} --versions ${versions} --n 3 --dry`];
+}
+
+export const setLineOf = (step: Exclude<WizardStep, "start">): string =>
+	SET_LINES[step];
+
+/** One line a step: `2 versions  ok` / `open: <what is set>` / `-`. */
+function stepLines(state: ExperimentState): string[] {
+	return state.steps.map(({ step, set, ok }) => {
+		const n = WIZARD_STEPS.indexOf(step) + 1;
+		const mark = ok
+			? "ok"
+			: step === state.open
+				? set
+					? `open, set: ask the person "${ASKS[step]}"`
+					: "open, not set"
+				: "-";
+		return `  ${n} ${step.padEnd(8)} ${mark}`;
+	});
+}
+
+function partLines(state: ExperimentState, bullet: string): string[] {
+	const { cases, versions, rubric, mandate } = state;
+	return [
+		...(cases
+			? [
+					`${bullet}cases: ${cases.tuning.tag} (${plural(cases.tuning.count, "case")})${cases.test ? ` · test ${cases.test.tag} (${plural(cases.test.count, "case")}), kept apart` : ""}`,
+				]
+			: []),
+		...(versions
+			? [
+					`${bullet}versions: ${versions.map((each) => `${each.name} ${each.commit.slice(0, 7)}${each.original ? " (pinned original)" : ""}`).join(", ")}`,
+				]
+			: []),
+		...(rubric
+			? [
+					`${bullet}rubric: ${plural(rubric.criteria.length, "criterion")}${rubric.judge ? ` · judge brief ${rubric.judge.name}` : ""}`,
+					...rubric.criteria.map(
+						(each) =>
+							`${bullet}  ${each.name}: ${each.asks} (${each.grader}${each.check ? ` ${each.check}` : ""}, nodes ${nodesText(each.nodes)}${each.scale ? ", 1-5 anchored" : ""}${each.threshold ? `, bar ${each.threshold.min ? `${each.threshold.min}+ on ` : ""}${Math.round(each.threshold.share * 100)}%` : ""}${each.guardrail ? `, guardrail on ${nodesText(each.guardrail)}` : ""})`,
+					),
+				]
+			: []),
+		...(mandate
+			? [
+					`${bullet}mandate: ${moneyText(mandate.budget)} budget${mandate.why ? `, ${mandate.why}` : ""}`,
+				]
+			: []),
+		`${bullet}spent ${moneyText(state.spent)}${mandate ? ` of ${moneyText(mandate.budget)}` : ""} · ${plural(state.samples.own, "sample")} replayed${state.samples.reused ? `, ${state.samples.reused} reused` : ""}`,
+		...state.asks.map(
+			(each) =>
+				`${bullet}asked: ${each.question}${each.answer ? ` · answered: "${each.answer}"` : " · waiting for the person"}`,
+		),
+	];
+}
+
+const nodesText = (nodes: string[] | "*"): string =>
+	nodes === "*" ? "all" : nodes.join(", ");
+
+/** As the agent reads it: the head, its parts, the steps while a draft. */
+export function stateText(state: ExperimentState): string {
+	return [
+		`${state.address} ${state.phase} · "${state.question}"`,
+		...(state.why ? [`  why: ${state.why}`] : []),
+		...partLines(state, "  "),
+		...(state.phase === "draft" ? ["  steps:", ...stepLines(state)] : []),
+	].join("\n");
+}
+
+/** `--md`: the same as plain markdown, to paste into the chat unchanged. */
+export function stateMarkdown(state: ExperimentState): string {
+	return [
+		`### ${state.address} · ${state.phase}`,
+		"",
+		`**${state.question}**${state.why ? ` (${state.why})` : ""}`,
+		"",
+		...partLines(state, "- "),
+		...(state.phase === "draft"
+			? [
+					"",
+					"| step | |",
+					"|---|---|",
+					...stepLines(state).map((line) => {
+						const [, , step, ...rest] = line.split(/\s+/);
+						return `| ${step} | ${rest.join(" ")} |`;
+					}),
+				]
+			: []),
+	].join("\n");
+}

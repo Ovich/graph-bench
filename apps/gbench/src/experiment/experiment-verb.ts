@@ -1,0 +1,532 @@
+// `gbench experiment` (node-replay §3 experiment/, the prototype's CLI draft): the draft and its wizard, cases → versions
+// → rubric → mandate → start, one step at a time, each closed by `--ok <step>`, `--step` opening one again; then
+// pause, continue, a budget changed, end, list.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+	EXIT,
+	type ExperimentMandate,
+	type VerbAnswer,
+	type VerbRequest,
+	WIZARD_STEPS,
+	type WizardStep,
+} from "@graph-bench/contracts";
+import { Cases } from "../cases";
+import { moneyText } from "../lib/money-text";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
+import { DRAFT_LINE } from "./consts";
+import { ExperimentRefused } from "./experiment-refused";
+import { RUBRIC_FORM, readRubric } from "./experiment-rubric";
+import {
+	nextLinesOf,
+	setLineOf,
+	stateMarkdown,
+	stateText,
+} from "./experiment-show";
+import {
+	experimentAddress,
+	isStepSet,
+	openStepOf,
+	stateOf,
+	versionsOf,
+} from "./experiment-state";
+
+export type ExperimentContext = VerbContext<Records>;
+
+const text = (value: string | boolean | undefined): string | undefined =>
+	typeof value === "string" && value.trim() !== "" ? value : undefined;
+
+/** The flags that set a step's part, by step. */
+const PART_FLAGS: Record<Exclude<WizardStep, "start">, string[]> = {
+	cases: ["cases", "test"],
+	versions: ["versions"],
+	rubric: ["rubric"],
+	mandate: ["budget", "mandate"],
+};
+
+export async function experimentVerb(
+	context: ExperimentContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	try {
+		return experimentAnswer(context, request);
+	} catch (error) {
+		if (error instanceof ExperimentRefused)
+			return refused(context, "experiment", error.message, error.next);
+		throw error;
+	}
+}
+
+/** The experiment a verb is about: `exp:<n>` named, else the open one. */
+export function addressedExperiment(
+	records: Records,
+	typed: string | undefined,
+): ExperimentRecord {
+	const named = /^exp:(\d+)$/.exec(typed ?? "");
+	const found = named
+		? records.experiments.get(Number(named[1]))
+		: records.experiments.open();
+	if (!found)
+		throw new ExperimentRefused(
+			named ? `no experiment ${typed}` : "no experiment open",
+			named ? ["gbench experiment --list"] : [DRAFT_LINE],
+		);
+	return found;
+}
+
+function experimentAnswer(
+	context: ExperimentContext,
+	request: VerbRequest,
+): VerbAnswer {
+	const { flags } = request;
+	if (flags.list === true) return listAnswer(context);
+	const [first] = request.args;
+	if (first !== undefined && !/^exp:\d+$/.test(first))
+		return draftAnswer(context, first, request);
+	const experiment = addressedExperiment(context.records, first);
+	const address = experimentAddress(experiment.n);
+	if (experiment.state === "ended")
+		throw new ExperimentRefused(`${address} ended ${experiment.ended}`, [
+			`gbench show ${address}`,
+		]);
+	if (flags.end === true) return moved(context, experiment, "ended");
+	if (flags.pause === true) {
+		if (experiment.state !== "running")
+			throw new ExperimentRefused(
+				`${address} is ${experiment.state}: only a running one pauses`,
+				nextOf(context, experiment),
+			);
+		return moved(context, experiment, "paused");
+	}
+	if (flags.continue === true) {
+		if (experiment.state !== "paused")
+			throw new ExperimentRefused(
+				`${address} is ${experiment.state}, not paused`,
+				nextOf(context, experiment),
+			);
+		return moved(context, experiment, "running");
+	}
+	if (experiment.state !== "draft")
+		return runningChanged(context, experiment, request);
+	return wizardAnswer(context, experiment, request);
+}
+
+/** `experiment "<question>" --cases <tag> [--test <tag>] --why '<why>'`: the draft, its cases set; one open at a time. */
+function draftAnswer(
+	context: ExperimentContext,
+	question: string,
+	request: VerbRequest,
+): VerbAnswer {
+	const { records } = context;
+	const open = records.experiments.open();
+	if (open)
+		throw new ExperimentRefused(
+			`${experimentAddress(open.n)} is open (${open.state}): one at a time`,
+			[`gbench experiment ${experimentAddress(open.n)} --end`],
+		);
+	const why = text(request.flags.why);
+	if (!text(request.flags.cases) || !why)
+		throw new ExperimentRefused(
+			"a draft starts with its question, its cases and why",
+			[DRAFT_LINE],
+		);
+	const setup = withCases(records, { oks: [] }, request);
+	const experiment = records.experiments.add({ question, why, setup });
+	return stateAnswer(
+		context,
+		experiment,
+		`${experimentAddress(experiment.n)} drafted`,
+	);
+}
+
+/** A draft's step set, opened again or closed with the person's ok, in that order when one command does several. */
+function wizardAnswer(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	request: VerbRequest,
+): VerbAnswer {
+	const { records } = context;
+	const { flags } = request;
+	let setup = experiment.setup;
+	const said: string[] = [];
+	const reopened = text(flags.step);
+	if (reopened) {
+		setup = stepOpened(experiment, reopened as WizardStep);
+		said.push(
+			`step ${reopened} open again: its ok and the later ones dropped, their parts kept`,
+		);
+	}
+	for (const step of WIZARD_STEPS.slice(0, -1) as Exclude<
+		WizardStep,
+		"start"
+	>[]) {
+		if (!PART_FLAGS[step].some((flag) => flags[flag] !== undefined)) continue;
+		refuseClosedStep(experiment, setup, step);
+		setup = partSet(context, setup, step, request);
+		said.push(`${step} set`);
+	}
+	const ok = text(flags.ok);
+	if (ok) {
+		setup = stepClosed(
+			records,
+			experiment,
+			setup,
+			ok,
+			context.clock().toISOString(),
+		);
+		said.push(ok === "start" ? "started: the person's yes" : `${ok} ok`);
+	}
+	if (!said.length) return stateAnswer(context, experiment, "nothing changed");
+	records.experiments.setup(experiment.n, setup);
+	if (ok === "start") records.experiments.state(experiment.n, "running");
+	const now = records.experiments.get(experiment.n) as ExperimentRecord;
+	return stateAnswer(
+		context,
+		now,
+		`${experimentAddress(now.n)}: ${said.join(" · ")}`,
+	);
+}
+
+function refuseClosedStep(
+	experiment: ExperimentRecord,
+	setup: ExperimentSetup,
+	step: Exclude<WizardStep, "start">,
+): void {
+	const open = openStepOf(setup);
+	const address = experimentAddress(experiment.n);
+	if (setup.oks.some((each) => each.step === step))
+		throw new ExperimentRefused(
+			`step ${step} of ${address} is closed with the person's ok`,
+			[`gbench experiment ${address} --step ${step}`],
+		);
+	if (open !== step)
+		throw new ExperimentRefused(
+			`one step at a time: ${address} is at step ${open}`,
+			open && open !== "start"
+				? [setLineOf(open)]
+				: [`gbench experiment ${address} --ok ${open}`],
+		);
+}
+
+function partSet(
+	context: ExperimentContext,
+	setup: ExperimentSetup,
+	step: Exclude<WizardStep, "start">,
+	request: VerbRequest,
+): ExperimentSetup {
+	switch (step) {
+		case "cases":
+			return withCases(context.records, setup, request);
+		case "versions":
+			return {
+				...setup,
+				versions: versionsNamed(
+					context.records,
+					String(request.flags.versions),
+				),
+			};
+		case "rubric":
+			return { ...setup, rubric: rubricGiven(context, request) };
+		case "mandate":
+			return { ...setup, mandate: mandateGiven(request) };
+	}
+}
+
+function withCases(
+	records: Records,
+	setup: ExperimentSetup,
+	request: VerbRequest,
+): ExperimentSetup {
+	const tuning = text(request.flags.cases);
+	const test = text(request.flags.test);
+	if (!tuning)
+		throw new ExperimentRefused("--cases <tag>: the tuning cases' tag", [
+			setLineOf("cases"),
+		]);
+	for (const tag of [tuning, ...(test ? [test] : [])])
+		if (!Cases.tagged(records, tag).length)
+			throw new ExperimentRefused(`no cases tagged ${tag}`, [
+				`gbench lab --from-runs <graph_id> --node <node> --tag ${tag}`,
+			]);
+	if (test === tuning)
+		throw new ExperimentRefused(
+			"the test cases are kept apart: another tag than the tuning ones",
+			[setLineOf("cases")],
+		);
+	return { ...setup, cases: { tuning, ...(test ? { test } : {}) } };
+}
+
+/** `--versions original,v2`: each a version known, the pinned original among them, two at least. */
+export function versionsNamed(records: Records, typed: string): string[] {
+	const names = [
+		...new Set(
+			typed
+				.split(",")
+				.map((each) => each.trim())
+				.filter(Boolean),
+		),
+	];
+	for (const name of names)
+		if (!records.versions.get(name))
+			throw new ExperimentRefused(`no version ${name}`, [
+				"gbench version list",
+			]);
+	if (!names.some((name) => records.versions.get(name)?.original))
+		throw new ExperimentRefused(
+			"the pinned original is compared too: name it",
+			records.versions.list().some((each) => each.original)
+				? [setLineOf("versions")]
+				: ["gbench version pin <ref>"],
+		);
+	if (names.length < 2)
+		throw new ExperimentRefused(
+			"two versions at least: the original and one to compare",
+			["gbench version add <name> --worktree <path> --why '<why>'"],
+		);
+	return names;
+}
+
+function rubricGiven(
+	context: ExperimentContext,
+	request: VerbRequest,
+): ExperimentSetup["rubric"] {
+	if (request.inputText === undefined)
+		throw new ExperimentRefused(`--rubric <file|->: ${RUBRIC_FORM}`, [
+			setLineOf("rubric"),
+		]);
+	const read = readRubric(
+		request.inputText,
+		context.clock().toISOString(),
+		(path) => readFileSync(resolve(context.folder, path), "utf8"),
+	);
+	if ("refused" in read)
+		throw new ExperimentRefused(`rubric refused: ${read.refused}`, [
+			setLineOf("rubric"),
+		]);
+	const why = text(request.flags.why);
+	return why && !read.rubric.why ? { ...read.rubric, why } : read.rubric;
+}
+
+/** `--budget <dollars> --why '<why>'`, or `--mandate <file|->` holding `{ "budget", "why" }`. */
+function mandateGiven(request: VerbRequest): ExperimentMandate {
+	let given: { budget?: unknown; why?: unknown } = {
+		budget:
+			request.flags.budget === undefined
+				? undefined
+				: Number(request.flags.budget),
+		why: text(request.flags.why),
+	};
+	if (request.flags.mandate !== undefined) {
+		try {
+			given = JSON.parse(request.inputText ?? "");
+		} catch {
+			throw new ExperimentRefused(
+				'--mandate <file|->: { "budget": <dollars>, "why": "<why>" }',
+				[setLineOf("mandate")],
+			);
+		}
+	}
+	const { budget, why } = given;
+	if (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0)
+		throw new ExperimentRefused(
+			"budget: dollars above 0, across the experiment's samples, both sides",
+			[setLineOf("mandate")],
+		);
+	return { budget, ...(typeof why === "string" && why.trim() ? { why } : {}) };
+}
+
+/** `--ok <step>`: the open step, its part set, closed; versions left to their default are fixed as they are now. */
+function stepClosed(
+	records: Records,
+	experiment: ExperimentRecord,
+	setup: ExperimentSetup,
+	typed: string,
+	at: string,
+): ExperimentSetup {
+	const address = experimentAddress(experiment.n);
+	const open = openStepOf(setup);
+	if (!WIZARD_STEPS.includes(typed as WizardStep))
+		throw new ExperimentRefused(
+			`--ok names a step: ${WIZARD_STEPS.join(", ")}`,
+			[`gbench experiment ${address} --ok ${open}`],
+		);
+	if (typed !== open)
+		throw new ExperimentRefused(`${address} is at step ${open}, not ${typed}`, [
+			`gbench experiment ${address} --ok ${open}`,
+		]);
+	const step = typed as WizardStep;
+	if (!isStepSet(records, setup, step))
+		throw new ExperimentRefused(
+			step === "start"
+				? `${address} is not complete: ${WIZARD_STEPS.filter((each) => !isStepSet(records, setup, each)).join(", ")} missing`
+				: `step ${step} is not set`,
+			step === "start" ? [`gbench show ${address}`] : [setLineOf(step)],
+		);
+	return {
+		...setup,
+		...(step === "versions" ? { versions: versionsOf(records, setup) } : {}),
+		oks: [...setup.oks, { step, at }],
+	};
+}
+
+/** `--step <step>`: a closed step open again; its ok and every later one dropped, the parts kept. */
+function stepOpened(
+	experiment: ExperimentRecord,
+	typed: WizardStep,
+): ExperimentSetup {
+	const at = WIZARD_STEPS.indexOf(typed);
+	const address = experimentAddress(experiment.n);
+	if (
+		at < 0 ||
+		typed === "start" ||
+		!experiment.setup.oks.some((each) => each.step === typed)
+	)
+		throw new ExperimentRefused(
+			`--step opens a closed step again: ${
+				experiment.setup.oks
+					.map((each) => each.step)
+					.filter((each) => each !== "start")
+					.join(", ") || "none closed yet"
+			}`,
+			[`gbench show ${address}`],
+		);
+	return {
+		...experiment.setup,
+		oks: experiment.setup.oks.filter(
+			(each) => WIZARD_STEPS.indexOf(each.step) < at,
+		),
+	};
+}
+
+/** Running: only the budget changes, with why; its cases, versions and rubric are what was agreed. */
+function runningChanged(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	request: VerbRequest,
+): VerbAnswer {
+	const address = experimentAddress(experiment.n);
+	const { flags } = request;
+	if (flags.budget !== undefined || flags.mandate !== undefined) {
+		if (!text(flags.why))
+			throw new ExperimentRefused(
+				"a budget changed while running is the person's: --why '<their words>'",
+				["gbench experiment --budget <dollars> --why '<their words>'"],
+			);
+		const mandate = mandateGiven(request);
+		context.records.experiments.setup(experiment.n, {
+			...experiment.setup,
+			mandate,
+		});
+		const now = context.records.experiments.get(
+			experiment.n,
+		) as ExperimentRecord;
+		return stateAnswer(
+			context,
+			now,
+			`${address}: budget now ${moneyText(mandate.budget)}`,
+		);
+	}
+	const parts = Object.values(PART_FLAGS)
+		.flat()
+		.filter((flag) => flags[flag] !== undefined);
+	if (parts.length || flags.ok !== undefined || flags.step !== undefined)
+		throw new ExperimentRefused(
+			`${address} started: its cases, versions and rubric are fixed; end it and draft another to change them`,
+			[`gbench experiment ${address} --end`],
+		);
+	return stateAnswer(context, experiment, "");
+}
+
+function moved(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	state: "ended" | "paused" | "running",
+): VerbAnswer {
+	context.records.experiments.state(experiment.n, state);
+	const now = context.records.experiments.get(experiment.n) as ExperimentRecord;
+	const words = {
+		ended: "ended",
+		paused: "paused: nothing is sent until --continue",
+		running: "continues",
+	}[state];
+	return stateAnswer(context, now, `${experimentAddress(now.n)} ${words}`);
+}
+
+function listAnswer(context: ExperimentContext): VerbAnswer {
+	const { records } = context;
+	const states = records.experiments
+		.list()
+		.map((each) => stateOf(records, each));
+	return answerOf(
+		context,
+		"experiment",
+		states.length
+			? states
+					.map(
+						(each) =>
+							`${each.address} ${each.phase} · ${moneyText(each.spent)}${each.mandate ? ` of ${moneyText(each.mandate.budget)}` : ""} · "${each.question}"`,
+					)
+					.join("\n")
+			: "no experiments yet",
+		states.length ? [`gbench show ${states[0]?.address}`] : [DRAFT_LINE],
+		EXIT.done,
+		{ experiments: states },
+	);
+}
+
+function nextOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): string[] {
+	return nextLinesOf(stateOf(context.records, experiment));
+}
+
+function stateAnswer(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	head: string,
+): VerbAnswer {
+	const state = stateOf(context.records, experiment);
+	return answerOf(
+		context,
+		"experiment",
+		[...(head ? [head] : []), stateText(state)].join("\n"),
+		nextLinesOf(state),
+		EXIT.done,
+		{ experiment: state },
+	);
+}
+
+/** `show '@exp' | '@draft' | exp:<n> [--md]`: the experiment as the page shows it; `--md` to paste into the chat. */
+export function showExperimentAnswer(
+	context: ExperimentContext,
+	typed: string,
+	asMarkdown: boolean,
+): VerbAnswer {
+	try {
+		const experiment = addressedExperiment(
+			context.records,
+			typed.startsWith("@") ? undefined : typed,
+		);
+		if (typed === "@draft" && experiment.state !== "draft")
+			throw new ExperimentRefused(
+				`${experimentAddress(experiment.n)} started: no draft open`,
+				["gbench show '@exp'"],
+			);
+		const state = stateOf(context.records, experiment);
+		return answerOf(
+			context,
+			"show",
+			asMarkdown ? stateMarkdown(state) : stateText(state),
+			nextLinesOf(state),
+			EXIT.done,
+			{ experiment: state },
+		);
+	} catch (error) {
+		if (error instanceof ExperimentRefused)
+			return refused(context, "show", error.message, error.next);
+		throw error;
+	}
+}

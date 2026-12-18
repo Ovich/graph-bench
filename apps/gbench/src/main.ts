@@ -45,6 +45,8 @@ const STDIN_FLAGS = [
 	"from-request",
 	"patch",
 	"why-file",
+	"rubric",
+	"mandate",
 ];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
@@ -297,12 +299,22 @@ async function instanceAnswer(
 						command.args[0] === "-" ? "-" : command.args[0].slice(1),
 					)
 				: undefined;
+		// node-replay §3: `experiment --rubric|--mandate <file|->` read here, the instance handed its text; the flag stays
+		const setupFile =
+			verb === "experiment"
+				? [flags.rubric, flags.mandate].find((each) => typeof each === "string")
+				: undefined;
+		const setupText =
+			typeof setupFile === "string"
+				? await readGivenText(setupFile)
+				: undefined;
 		const request: VerbRequest = {
 			verb,
 			args: command.args,
 			flags,
 			folder,
 			inputText:
+				setupText ??
 				gradeLines ??
 				(typeof patch === "string"
 					? await readGivenText(patch)

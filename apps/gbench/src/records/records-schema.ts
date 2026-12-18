@@ -113,6 +113,21 @@ CREATE TABLE IF NOT EXISTS sample_calls (
 	usage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,
 	response TEXT, PRIMARY KEY (sample_id, n)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS experiments (
+	n INTEGER PRIMARY KEY, question TEXT NOT NULL, why TEXT, state TEXT NOT NULL, setup TEXT NOT NULL,
+	opened TEXT NOT NULL, ended TEXT
+);
+CREATE TABLE IF NOT EXISTS experiment_samples (
+	experiment INTEGER NOT NULL, case_name TEXT NOT NULL, version TEXT NOT NULL, k INTEGER NOT NULL,
+	sample_id TEXT NOT NULL, PRIMARY KEY (experiment, case_name, version, k)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS experiment_asks (
+	experiment INTEGER NOT NULL, n INTEGER NOT NULL, question TEXT NOT NULL, asked TEXT NOT NULL, answer TEXT,
+	answered TEXT, PRIMARY KEY (experiment, n)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sample_notes (
+	sample_id TEXT NOT NULL, n INTEGER NOT NULL, words TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (sample_id, n)
+) WITHOUT ROWID;
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

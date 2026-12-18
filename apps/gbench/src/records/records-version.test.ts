@@ -127,8 +127,11 @@ test("v8 records are upgraded to 9 in place: the old experiment tables dropped, 
 		"calibrations",
 	];
 	const v8 = new Database(path);
-	for (const table of OLD_TABLES)
+	// a table of today's schema may take an old one's name (experiments): the old shape stands in for it
+	for (const table of OLD_TABLES) {
+		v8.run(`DROP TABLE IF EXISTS ${table}`);
 		v8.run(`CREATE TABLE ${table} (id INTEGER, body TEXT)`);
+	}
 	v8.run("INSERT INTO experiments (id, body) VALUES (1, 'old')");
 	v8.run("UPDATE schema_version SET version = 8");
 	v8.close();
@@ -144,7 +147,14 @@ test("v8 records are upgraded to 9 in place: the old experiment tables dropped, 
 		)
 		.all()
 		.map((row) => row.name);
-	for (const table of OLD_TABLES) expect(tables).not.toContain(table);
+	// gone, or made again in today's shape
+	for (const table of OLD_TABLES.filter((each) => tables.includes(each)))
+		expect(
+			reopened
+				.query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+				.all()
+				.map((column) => column.name),
+		).not.toContain("body");
 	expect(tables).toContain("labs");
 	expect(
 		reopened
