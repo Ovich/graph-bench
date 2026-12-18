@@ -2,9 +2,10 @@
 // A human believes these numbers, so every rule is here:
 //  1. a case counts once: the mean of its pairs (or of its samples);
 //  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share; its win rate over the
-//     cases with a t interval at 95 %; better or worse only when one half lies outside it;
-//  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's; better or worse
-//     only when nothing lies outside the interval on the other side of 0;
+//     cases with a Wilson interval at 95 %; better or worse only when one half lies outside it;
+//  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
+//     whose variance is floored (intervals.ts); better or worse only when nothing lies outside it on the other side of 0;
+//  2–3: under 5 cases a criterion reads "too few cases", its interval still shown (node-replay#D16);
 //  4. per-case paired deltas, lowest first, say where it went worse;
 //  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); with no case
 //     it is not checked, never held;
@@ -19,7 +20,13 @@ import type {
 	ThresholdStanding,
 } from "@graph-bench/contracts";
 import type { ComparisonSetup, DrawnPair, JudgementRecord } from "../records";
-import { intervalOf, isClearlyMore, mean, shareOf } from "./intervals";
+import {
+	intervalOf,
+	isClearlyMore,
+	LEAST_CASES,
+	mean,
+	wilsonOf,
+} from "./intervals";
 import { answersNameOf } from "./judge-files";
 import { type Reading, readingsOf } from "./readings";
 
@@ -30,12 +37,15 @@ const RETEST_WITHIN_ONE_LEAST = 0.8;
 const standingAround = (
 	interval: CaseInterval,
 	even: number,
+	cases: number,
 ): CriterionStanding =>
-	interval.low > even
-		? "better"
-		: interval.high < even
-			? "worse"
-			: "no clear difference";
+	cases < LEAST_CASES
+		? "too few cases"
+		: interval.low > even
+			? "better"
+			: interval.high < even
+				? "worse"
+				: "no clear difference";
 
 const guardrailOf = (deltas: readonly { delta: number }[]): GuardrailState => {
 	if (!deltas.length) return "not checked";
@@ -178,7 +188,7 @@ function pairwiseVerdict(input: ReadingAnswers) {
 			2 * (1 - mean(held.map((pair) => mean(byPair.get(pair.id) ?? [])))) - 1,
 	}));
 	const winRate = deltas.length
-		? shareOf(deltas.map(({ delta }) => (delta + 1) / 2))
+		? wilsonOf(deltas.map(({ delta }) => (delta + 1) / 2))
 		: undefined;
 	const twice = [...byPair.values()].filter((values) => values.length === 2);
 	const agreement = {
@@ -187,7 +197,12 @@ function pairwiseVerdict(input: ReadingAnswers) {
 	};
 	return {
 		deltas,
-		...(winRate ? { winRate, standing: standingAround(winRate, 0.5) } : {}),
+		...(winRate
+			? {
+					winRate,
+					standing: standingAround(winRate, 0.5, deltas.length),
+				}
+			: {}),
 		selfCheck: {
 			measure: "position consistency" as const,
 			agreement,
@@ -254,7 +269,10 @@ function gradedVerdict(input: ReadingAnswers) {
 		deltas,
 		...(sides ? { sides } : {}),
 		...(difference
-			? { difference, standing: standingAround(difference, 0) }
+			? {
+					difference,
+					standing: standingAround(difference, 0, deltas.length),
+				}
 			: {}),
 		threshold: thresholdOf(input.reading, {
 			a: sideValues("a"),
@@ -299,6 +317,7 @@ export function verdictsOf(
 			grader: reading.criterion.grader,
 			nodes: reading.nodes,
 			answered: answeredOf(input),
+			n: deltas.length,
 			standing: "not judged yet" as CriterionStanding,
 			...rest,
 			...(threshold ? { threshold } : {}),

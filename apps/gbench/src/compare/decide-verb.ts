@@ -14,6 +14,7 @@ import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+import { LEAST_CASES } from "./intervals";
 
 const KINDS: readonly DecisionKind[] = ["continue", "keep", "drop"];
 
@@ -50,19 +51,39 @@ export function isJudgedWhole(
 	return !filesWaiting(comparisonState(records, comparison)).length;
 }
 
+/** Why a keep is refused, and what to run instead; undefined when it may be kept. */
 function whyNotKept(
 	context: Context,
 	experiment: JudgedExperiment,
 	version: string,
 	comparison: ComparisonRecord,
-): string | undefined {
+): { why: string; next: string[] } | undefined {
+	const { a: original } = comparison.setup;
+	const compareAgain = [gbenchLine("compare", original, version)];
 	if (!isJudgedWhole(context.records, comparison))
-		return `compare:${comparison.n} still waits for its judges: a keep rests on a comparison judged whole`;
+		return {
+			why: `compare:${comparison.n} still waits for its judges: a keep rests on a comparison judged whole`,
+			next: compareAgain,
+		};
+	const tooFew = comparisonState(context.records, comparison).verdicts.filter(
+		(each) => each.standing === "too few cases",
+	);
+	if (tooFew.length)
+		return {
+			why: `compare:${comparison.n} reads too few cases on ${tooFew.map((each) => `${each.reading} (${each.n} of ${LEAST_CASES})`).join(", ")}: a keep rests on ${LEAST_CASES} cases or more (node-replay#D16)`,
+			next: [
+				`gbench lab --from-runs <graph_id> --node <node> --tag ${experiment.cases?.tuning?.tag ?? "<tuning tag>"}`,
+				...compareAgain,
+			],
+		};
 	const waiting = keepsOf(context.records.decisions.of(experiment.n)).find(
 		(each) => each.version !== version && each.state === "to confirm",
 	);
 	return waiting
-		? `${waiting.version}'s keep waits for its confirmation: no other version is kept before it is confirmed or withdrawn`
+		? {
+				why: `${waiting.version}'s keep waits for its confirmation: no other version is kept before it is confirmed or withdrawn`,
+				next: compareAgain,
+			}
 		: undefined;
 }
 
@@ -104,10 +125,7 @@ export function decideVerbOf(
 		const isKeep = kind === "keep";
 		const notKept =
 			isKeep && whyNotKept(context, experiment, version, comparison);
-		if (notKept)
-			return refusedDecide(context, notKept, [
-				gbenchLine("compare", original, version),
-			]);
+		if (notKept) return refusedDecide(context, notKept.why, notKept.next);
 		context.records.decisions.add(experiment.n, {
 			version,
 			kind: kind as DecisionKind,

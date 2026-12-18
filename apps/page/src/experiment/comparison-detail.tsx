@@ -368,7 +368,12 @@ function VerdictRow(props: {
 				</div>
 			</td>
 			<td>
-				<Tag tone={STANDING_TONE[verdict.standing]}>{verdict.standing}</Tag>
+				<Tag
+					tone={STANDING_TONE[verdict.standing]}
+					title={`${verdict.n} cases${verdict.standing === "too few cases" ? ", 5 needed for a verdict" : ""}`}
+				>
+					{verdict.standing}
+				</Tag>
 			</td>
 			<td>
 				{verdict.guardrail && verdict.guardrail !== "not checked" && (

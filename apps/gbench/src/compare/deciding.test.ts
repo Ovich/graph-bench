@@ -1,5 +1,5 @@
 // From a comparison to a kept version (node-replay T7): the reader kept on the experiment, decide → confirm on the test
-// set → confirmed or not, a keep refused while another waits, reopen; rates with intervals and paired deltas; golden
+// set → confirmed or not, a keep refused while another waits or on too few cases, reopen; rates with intervals and paired deltas; golden
 // samples in the sample shape and their blind check; find a node. Judges and rounds are stubbed: $0.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -43,7 +43,7 @@ const facts: RubricCriterion = {
 	scale: ["none", "few", "half", "most", "all"],
 };
 
-function benchOf(criteria: RubricCriterion[] = [tone]) {
+function benchOf(criteria: RubricCriterion[] = [tone], tuningCases = 6) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-deciding-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -111,7 +111,7 @@ function benchOf(criteria: RubricCriterion[] = [tone]) {
 		flags,
 		folder,
 	});
-	for (const of of ["c1", "c2", "c3", "c4", "c5", "c6"]) {
+	for (const of of Array.from({ length: tuningCases }, (_, i) => `c${i + 1}`)) {
 		caseOf(of, "t");
 		add(`exp:1/${of}/original/1`, `plain ${of}`);
 		add(`exp:1/${of}/v2/1`, `warm ${of}`);
@@ -401,7 +401,7 @@ test("rates: per criterion the win rate with its interval, then every case's pai
 		bench.experiments,
 	);
 	expect(rates.text).toContain(
-		"tone (pairwise): v2 wins 100 % [54 %, 100 %] · 6 cases",
+		"tone (pairwise): v2 wins 100 % [61 %, 100 %] · better · 6 cases",
 	);
 	expect(rates.text).toContain("paired Δ, lowest first: c1 +1.00, c2 +1.00");
 	const none = experimentRatesAnswer(
@@ -506,4 +506,68 @@ test("find: a sample's node holding the text, by output or name; --node keeps th
 		bench.ask("find", ["warm c3"], { node: "plan" }),
 	);
 	expect(other.text).not.toContain("sample node");
+});
+
+test("the 2-identical-cases trap: too few cases, its intervals not zero-width; decide keep refused with what to do", async () => {
+	const bench = benchOf([tone, facts], 2);
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(drawn).files);
+	const read = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	const [onTone, onFacts] = stateOf(read).verdicts;
+	expect(onTone?.n).toBe(2);
+	expect(onTone?.standing).toBe("too few cases");
+	expect(onTone?.winRate?.value).toBe(1);
+	expect(onTone?.winRate?.low).toBeCloseTo(0.3424, 3);
+	expect(onFacts?.standing).toBe("too few cases");
+	expect(onFacts?.difference?.value).toBe(2);
+	expect(
+		(onFacts?.difference?.high ?? 0) - (onFacts?.difference?.low ?? 0),
+	).toBeGreaterThan(0);
+	expect(read.text).toContain("v2 too few cases (2 of 5)");
+	const rates = experimentRatesAnswer(
+		bench.context,
+		bench.ask("rates", ["exp:1"]),
+		bench.experiments,
+	);
+	expect(rates.text).toContain("· too few cases (2 of 5) · 2 cases");
+	const kept = await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "keep", "warmer"]),
+	);
+	expect(kept.exit).toBe(2);
+	expect(kept.text).toContain(
+		"reads too few cases on tone (2 of 5), facts (2 of 5)",
+	);
+	expect(kept.next).toEqual([
+		"gbench lab --from-runs <graph_id> --node <node> --tag t",
+		"gbench compare original v2",
+	]);
+	expect(bench.records.decisions.of(1)).toHaveLength(0);
+});
+
+test("5 identical wins read better, the interval sane", async () => {
+	const bench = benchOf([tone, facts], 5);
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(drawn).files);
+	const read = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	const [onTone, onFacts] = stateOf(read).verdicts;
+	expect(onTone?.standing).toBe("better");
+	expect(onTone?.winRate?.low).toBeCloseTo(0.5655, 3);
+	expect(onTone?.winRate?.high).toBe(1);
+	expect(onFacts?.standing).toBe("better");
+	// 5 cases each +2 points: the variance floored at 1² / 5, t(4) 2.776 → ±0.555
+	expect(onFacts?.difference?.low).toBeCloseTo(2 - 2.776 / 5, 3);
+	expect(onFacts?.difference?.high).toBeCloseTo(2 + 2.776 / 5, 3);
 });

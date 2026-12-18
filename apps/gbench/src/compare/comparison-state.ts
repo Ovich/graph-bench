@@ -7,6 +7,7 @@ import type {
 	PairJudgement,
 } from "@graph-bench/contracts";
 import type { ComparisonRecord, Records } from "../records";
+import { LEAST_CASES } from "./intervals";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { verdictsOf } from "./verdicts";
@@ -64,6 +65,12 @@ const intervalText = ({ value, low, high }: CaseInterval, digits = 2) =>
 
 const DELTAS_SHOWN = 5;
 
+/** `better`, or `too few cases (3 of 5)`: how many there are, and how many a verdict needs. */
+export const standingText = ({ standing, n }: CriterionVerdict) =>
+	standing === "too few cases"
+		? `${standing} (${n} of ${LEAST_CASES})`
+		: standing;
+
 function verdictLines(
 	state: ComparisonState,
 	verdict: CriterionVerdict,
@@ -81,7 +88,7 @@ function verdictLines(
 				: `mean ${a} ${verdict.sides.a.toFixed(2)}, ${b} ${verdict.sides.b.toFixed(2)}`),
 	].filter(Boolean);
 	const said = [
-		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${verdict.standing}`}`,
+		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${standingText(verdict)}`}`,
 		...figures,
 		verdict.grader === "programmatic"
 			? undefined
