@@ -51,6 +51,33 @@ export function isJudgedWhole(
 	return !filesWaiting(comparisonState(records, comparison)).length;
 }
 
+/**
+ * NEW-18: why no decision may rest on the comparison: its judges not all in, or a reason citing another comparison.
+ * Every decision rests on the newest comparison judged whole, on its own grounds; undefined when it may.
+ */
+function whyNotDecided(
+	records: Records,
+	version: string,
+	comparison: ComparisonRecord,
+	reason: string,
+): { why: string; next: string[] } | undefined {
+	const compareAgain = [gbenchLine("compare", comparison.setup.a, version)];
+	if (!isJudgedWhole(records, comparison))
+		return {
+			why: `compare:${comparison.n} still waits for its judges: a decision rests on a comparison judged whole; finish it first`,
+			next: compareAgain,
+		};
+	const cited = [...reason.matchAll(/\bcompare:(\d+)/g)]
+		.map((match) => Number(match[1]))
+		.find((n) => n !== comparison.n);
+	return cited === undefined
+		? undefined
+		: {
+				why: `the reason cites compare:${cited}, but this decision rests on compare:${comparison.n}, the newest of the original and ${version}: give that comparison's grounds`,
+				next: [gbenchLine("show", `compare:${comparison.n}`)],
+			};
+}
+
 /** Why a keep is refused, and what to run instead; undefined when it may be kept. */
 function whyNotKept(
 	context: Context,
@@ -60,11 +87,6 @@ function whyNotKept(
 ): { why: string; next: string[] } | undefined {
 	const { a: original } = comparison.setup;
 	const compareAgain = [gbenchLine("compare", original, version)];
-	if (!isJudgedWhole(context.records, comparison))
-		return {
-			why: `compare:${comparison.n} still waits for its judges: a keep rests on a comparison judged whole`,
-			next: compareAgain,
-		};
 	const tooFew = comparisonState(context.records, comparison).verdicts.filter(
 		(each) => each.standing === "too few cases",
 	);
@@ -122,6 +144,14 @@ export function decideVerbOf(
 				`no comparison of ${original ?? "the original"} and ${version} to rest on: a decision rests on the judges, never on its author alone`,
 				[gbenchLine("compare", original ?? "original", version)],
 			);
+		const notDecided = whyNotDecided(
+			context.records,
+			version,
+			comparison,
+			reason,
+		);
+		if (notDecided)
+			return refusedDecide(context, notDecided.why, notDecided.next);
 		const isKeep = kind === "keep";
 		const notKept =
 			isKeep && whyNotKept(context, experiment, version, comparison);

@@ -287,6 +287,46 @@ test("decide keep rests on a comparison judged whole; confirm on the test set re
 	expect(again.text).toContain("confirmed already");
 });
 
+test("NEW-18: no decision on the newest comparison while its judges are out, nor on another comparison's grounds", async () => {
+	const bench = benchOf([tone]);
+	const first = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(first).files);
+	const second = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"], { again: true }),
+	);
+	expect(stateOf(second).n).toBe(2);
+	for (const kind of ["continue", "keep", "drop"]) {
+		const early = await bench.decide(
+			bench.context,
+			bench.ask("decide", ["v2", kind, "compare:1 read warmer"]),
+		);
+		expect(early.exit).toBe(2);
+		expect(early.text).toContain("compare:2 still waits for its judges");
+		expect(early.next).toEqual(["gbench compare original v2"]);
+	}
+	expect(bench.records.decisions.of(1)).toHaveLength(0);
+	judgeAll(stateOf(second).files);
+	const cited = await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "continue", "compare:1 read warmer"]),
+	);
+	expect(cited.exit).toBe(2);
+	expect(cited.text).toContain("rests on compare:2");
+	const own = await bench.decide(
+		bench.context,
+		bench.ask("decide", ["v2", "continue", "compare:2 reads warmer"]),
+	);
+	expect(own.exit).toBe(0);
+	expect(own.text).toContain("on compare:2");
+	expect(bench.records.decisions.of(1).map((each) => each.comparison)).toEqual([
+		2,
+	]);
+});
+
 test("a keep the test set does not bear out is not confirmed; a drop after it withdraws the keep", async () => {
 	const bench = benchOf();
 	const drawn = await bench.compare(
