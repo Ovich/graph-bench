@@ -452,3 +452,15 @@ test("GP1 GUI-10: ↓ or j the next pair, ↑ or k the previous, none past eithe
 	expect(pairAfterKey("j", pairs, "p3")).toBeUndefined();
 	expect(pairAfterKey("x", pairs, "p1")).toBeUndefined();
 });
+
+test("GP1 GUI-19: a code diff's long lines wrap in the split, never cut", async () => {
+	const css = await Bun.file(
+		new URL("./comparison-detail.css", import.meta.url),
+	).text();
+	const rule =
+		/\.xd-codediff pre > span,\s*\.xd-ctx pre > span \{([^}]*)\}/.exec(
+			css,
+		)?.[1];
+	expect(rule).toContain("white-space: pre-wrap");
+	expect(rule).toContain("overflow-wrap: anywhere");
+});

@@ -567,6 +567,7 @@
 }
 .xd-codediff,
 .xd-ctx {
+	min-width: 0;
 	border: 1px solid var(--line);
 	border-radius: var(--rc);
 	overflow: hidden;
@@ -641,11 +642,14 @@
 	font: var(--t2) / 1.6 var(--mono);
 	white-space: normal;
 }
+/* a long line wraps in the split, never cut (GP1 GUI-19); its continuation indented under its sign */
 .xd-codediff pre > span,
 .xd-ctx pre > span {
 	display: block;
-	padding: 0 12px;
-	white-space: pre;
+	padding: 0 12px 0 calc(12px + 2ch);
+	text-indent: -2ch;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 .xd pre .a {
 	background: var(--ok-bg);
