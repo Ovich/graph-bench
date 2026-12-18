@@ -1,26 +1,20 @@
-// A version's own Agent Server (node-replay#D3, #D7): installed once per lockfile, given the copied files, started detached on
+// A version's own Agent Server (node-replay#D3, #D7): installed once per lockfile (again when what it installs is gone), given the copied files, started detached on
 // a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree with the port confirmed free.
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-	closeSync,
-	cpSync,
-	existsSync,
-	mkdirSync,
-	openSync,
-	readFileSync,
-	rmSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { isAbsolute, join, relative } from "node:path";
 import { waitUntil } from "../lib/bounded-wait";
 import { gbenchLine } from "../lib/command-lines";
+import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import type { Records, VersionRecord } from "../records";
 import {
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
+	INSTALLED_FOLDER_OF,
 	LOCKFILE_NAMES,
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
@@ -77,7 +71,7 @@ export async function serveVersion(
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
 	const log = join(setting.logsFolder, `${version.name}.log`);
-	const started = spawnLogged(
+	const started = spawnServed(
 		setting.config.versions.serve.replaceAll("{port}", String(freePort)),
 		version.worktree,
 		log,
@@ -159,15 +153,15 @@ async function installOnce(
 	const install = setting.config.versions.install;
 	if (!install) return false;
 	const lock = lockfileHash(version.worktree);
-	const done = records.versions
+	const keyed = records.versions
 		.list()
 		.some(
 			(each) =>
 				each.worktree === version.worktree && each.installedLock === lock,
 		);
-	if (done) return false;
+	if (keyed && hasInstalledFolders(version.worktree)) return false;
 	const log = join(setting.logsFolder, `${version.name}.install.log`);
-	const started = spawnLogged(install, version.worktree, log);
+	const started = spawnServed(install, version.worktree, log);
 	const exitCode = await exitOf(started.child, setting.installLimitMs);
 	if (exitCode === undefined) {
 		await endProcessTree(started.pid);
@@ -183,6 +177,18 @@ async function installOnce(
 		);
 	records.versions.installed(version.name, lock);
 	return true;
+}
+
+/** Whether what each of its lockfiles installs is there: a worktree re-created at the same path has none (FIX2). */
+function hasInstalledFolders(worktree: string): boolean {
+	return LOCKFILE_NAMES.every((name) => {
+		const folder = INSTALLED_FOLDER_OF[name];
+		return (
+			!folder ||
+			!existsSync(join(worktree, name)) ||
+			existsSync(join(worktree, folder))
+		);
+	});
 }
 
 /** The worktree's lockfiles hashed together; the empty hash when it has none. */
@@ -224,26 +230,11 @@ function copyIn(version: VersionRecord, setting: ServeSetting): string[] {
 }
 
 /** A command of the person's config, in the worktree, detached, its output to `log`; its PID. */
-function spawnLogged(
-	command: string,
-	cwd: string,
-	log: string,
-): { child: ChildProcess; pid: number } {
-	const output = openSync(log, "w");
+function spawnServed(command: string, cwd: string, log: string) {
 	try {
-		const child = spawn(command, {
-			cwd,
-			shell: true,
-			detached: true,
-			stdio: ["ignore", output, output],
-			windowsHide: true,
-			env: serverEnvironment(),
-		});
-		child.unref();
-		if (!child.pid) throw new VersionRefused(`${command} did not start`, []);
-		return { child, pid: child.pid };
-	} finally {
-		closeSync(output);
+		return spawnLogged(command, cwd, log, serverEnvironment());
+	} catch (error) {
+		throw new VersionRefused((error as Error).message, []);
 	}
 }
 

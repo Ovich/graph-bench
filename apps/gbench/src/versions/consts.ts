@@ -20,5 +20,15 @@ export const LOCKFILE_NAMES = [
 	"poetry.lock",
 	"requirements.txt",
 ];
+/** What an install leaves in the worktree, by lockfile: without it the worktree is installed again, whatever its key. */
+export const INSTALLED_FOLDER_OF: Record<string, string> = {
+	"pnpm-lock.yaml": "node_modules",
+	"bun.lock": "node_modules",
+	"bun.lockb": "node_modules",
+	"package-lock.json": "node_modules",
+	"yarn.lock": "node_modules",
+	"uv.lock": ".venv",
+	"poetry.lock": ".venv",
+};
 /** The name the pinned original takes (node-replay#D2). */
 export const ORIGINAL_NAME = "original";

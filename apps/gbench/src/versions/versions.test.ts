@@ -203,6 +203,37 @@ describe("a version's server", () => {
 		expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("shared\n");
 	}, 60_000);
 
+	test("its log holds what the server printed, stdout and stderr, through the shell (FIX2)", async () => {
+		const { at } = project("logged");
+		await Versions.pinOriginal(at, "main");
+		await Versions.serve(at, "original", { readyLimitS: 30 });
+		const log = Versions.named(at, "original").log ?? "";
+		const printed = readFileSync(log, "utf8");
+		expect(printed).toContain("fake server on ");
+		expect(printed).toContain("fake server: a line on stderr");
+		await Versions.stop(at, "all");
+	}, 60_000);
+
+	test("a worktree re-created at the same path, its lockfile the same, is installed again (FIX2)", async () => {
+		const { worktree, at } = project("recreated");
+		writeFileSync(join(worktree, "yarn.lock"), "# lock\n");
+		await Versions.pinOriginal(at, "main");
+		Versions.add(at, "v2", { worktree });
+		expect(
+			(await Versions.serve(at, "v2", { readyLimitS: 30 })).installed,
+		).toBe(true);
+		await Versions.stop(at, "v2");
+		expect(
+			(await Versions.serve(at, "v2", { readyLimitS: 30 })).installed,
+		).toBe(false);
+		await Versions.stop(at, "v2");
+		rmSync(join(worktree, "node_modules"), { recursive: true, force: true });
+		expect(
+			(await Versions.serve(at, "v2", { readyLimitS: 30 })).installed,
+		).toBe(true);
+		await Versions.stop(at, "all");
+	}, 60_000);
+
 	test("not ready in time: refused with its log, its process stopped, its port free", async () => {
 		const { worktree, at } = project("never", "never-ready");
 		await Versions.pinOriginal(at, "main");

@@ -24,6 +24,7 @@ import {
 	readGivenText,
 	UnreadableGivenFile,
 } from "./lib/given-text";
+import { LOGGED_VERB, runLoggedCommand } from "./lib/logged-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
 	type ParsedCommand,
@@ -453,6 +454,8 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
+} else if (typed[0] === LOGGED_VERB) {
+	runLoggedCommand(typed[1] ?? "", typed[2] ?? "");
 } else if (typed[0] === SCRIPT_VERB) {
 	await serveScript(resolve(typed[1] ?? ""));
 } else if (typed[0] === LAUNCH_VERB) {

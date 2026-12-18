@@ -28,3 +28,4 @@ const route = async (request: Request): Promise<Response> => {
 };
 Bun.serve({ port: Number(port), hostname: "::", fetch: route });
 console.log(`fake server on ${port}${mode ? ` (${mode})` : ""}`);
+console.error("fake server: a line on stderr");
