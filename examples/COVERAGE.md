@@ -4,7 +4,7 @@
 
 How to read it: a scenario named here puts the data that screen reads into the records; the rows were mapped from the page's behaviour and the CLI's output, not checked by eye in a browser. "any" means every scenario does. A row marked *prototype only* names the prototype's own chrome, which the product does not have.
 
-Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `client` (an interrupt, then a resume), `fail`, `nested`, `wide`, `lab`, `experiment`, `refusal`, `capture-off`, `down`, `notserved`. Calls are `exact` because `--examples` turns capture on for the example project.
+Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `client` (an interrupt, then a resume), `fail`, `nested`, `wide`, `lab`, `refusal`, `capture-off`, `down`, `notserved`. Calls are `exact` because `--examples` turns capture on for the example project.
 
 ## The legend, name by name
 
@@ -19,12 +19,9 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | cost-header, cost-bar, cost-stats | `agent`, `thread`, `steps` |
 | cache-header, cache-bar, cache-tool, cache-stats | `agent` (run 2 reads what run 1 wrote), `thread` |
 | cache-node-filter, cache-legend, cache-calls, cache-request-bar, cache-timeline | `agent`, `thread` (5m and 1h markers, a write then reads) |
-| experiments-header, experiments-bar, experiments-tool, experiments-nav | `experiment` |
-| experiment-head, experiment-picker, experiment-state, experiment-mandate, experiment-version-row, experiment-idea, experiment-change, experiment-call | `experiment` (mandate, agreed, a version sent) |
-| experiment-comparison-row, experiment-comparison, experiment-pairs | none yet: `apps/page/e2e/comparisons.spec.ts` fills a bench with them (`tools/fill-bench`) |
-| experiment-rubric, experiment-asked | none yet: the components gate makes them (a rubric, a grade, words given unasked, an ask) |
-| pause-toggle | `experiment`, while it is open (press it on the page) |
-| lab-mode, lab-rounds, lab-round-call, lab-round-parent, lab-round-context | `lab`, `experiment` |
+| experiments-nav | any (the rail's entry) |
+| the Experiments screens (node-replay: `Overview`, `StartWizard`, `ComparisonDetail`, `PairView`, `RunPage`, `CalibrationScreen`) | no scenario: each screen's states are in the page's unit tests (`apps/page/src/experiment/*.test.tsx`); a live walk fills them on `js-graph` and the stand-in with `lab --from-runs <graph_id> --node <node> --tag <t>`, `version pin`, `version add`, `experiment`, `budget`, `resend --tag <t> --versions original,<v>`, `compare` |
+| lab-mode, lab-round-context | `lab` |
 | call-model, call-parameters, call-block, call-context | `agent`, `steps` (parameters `thinking` and `effort`, kept because capture is exact) |
 | top-bar, tool-tabs, address-bar | any |
 | instance-switcher | any (one instance in the dev loop) |
@@ -50,7 +47,7 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | not-served-banner | `notserved` (a graph re-pointed to a server that does not list it) |
 | run-failed-banner | `fail` |
 | call-stops, run-header (`stop ⚠`) | `refusal` (a call cut by `stop_reason: refusal` part-way through its JSON; the stand-in's `[refuse]` trigger, workflow `dev_refusal_py`) |
-| capture-off, lab-rebuilt, capture-status | `capture-off` (workflow `dev_capture_off_py`: a call the hook does not see, so `capture: exact 0/1`, from the stream; a lab from it is `assembled from the stream`) |
+| capture-off, capture-status | `capture-off` (workflow `dev_capture_off_py`: a call the hook does not see, so `capture: exact 0/1`, from the stream; a lab from it is `assembled from the stream`) |
 | attach-source | any (the server was attached by `gbench attach`; a `resend` carries the stand-in's placeholder key from the feed's shell, key-per-send#1251) |
 | interrupt-pill | `client` (the run waits on a resume, then `resume` clears it) |
 | proxy-status | `--examples` (it runs `capture on`): the shell's capture-state indicator, the server row's `capture on` / `loaded` / `bypass` / `off` from `doctor`'s state |
@@ -62,7 +59,7 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | `attach`, `brief`, `doctor` | `--examples` attaches the server at start; `down` attaches a dead URL; `notserved` re-points a graph |
 | `run`, `wait`, `resume` | `agent`, `thread` (`--thread`), `client` (`resume`) |
 | `show` (graph, run, call, `--state`, `--client`, `--cost`, `--cache`, `--changed`, `--check`) | after any scenario |
-| `lab`, `resend` | `lab`, `experiment` |
-| `experiment`, `verdict` | `experiment` |
+| `lab`, `resend` | `lab` |
+| `version`, `replay`, `experiment`, `human`, `note`, `notes`, `compare`, `decide`, `confirm`, `calibrate`, `golden`, `export`, `budget` | no scenario: their own tests (`apps/gbench/src/{versions,replay,experiment,compare,cost}/*.test.ts`) and the live walk above |
 | `capture` | `--examples` runs `capture on` for the example project and `capture off` at Ctrl+C |
 | `purge` | not scripted: it deletes the records the page shows |
