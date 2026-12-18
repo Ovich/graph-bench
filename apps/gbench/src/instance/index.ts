@@ -25,7 +25,7 @@ import { Records, RecordsTooNew } from "../records";
 import { replayHoldSeconds } from "../replay";
 import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
-import { versionHoldSeconds } from "../versions";
+import { Versions, versionHoldSeconds } from "../versions";
 import {
 	answerOfBusy,
 	endUnansweringInstance,
@@ -536,11 +536,19 @@ export function serveInstance(canonical: string): void {
 			},
 		}),
 	});
-	const stopServing = () => {
+	let stopping = false;
+	const stopServing = async () => {
+		if (stopping) return;
+		stopping = true;
 		captureIntake.stop();
 		lifetime.stop();
 		watch.stop();
 		judges.stop();
+		// GUI-3: the version servers it started end with it, never left serving
+		await Versions.stop(
+			{ records: verbContext.records, folder: canonical },
+			"all",
+		).catch(() => {});
 		server.stop(true);
 		process.exit(0);
 	};
@@ -550,7 +558,7 @@ export function serveInstance(canonical: string): void {
 			const current = readInstanceRecord(canonical);
 			if (current?.secret === record.secret)
 				writeInstanceRecord({ ...current, pid: null, startedAt: null });
-			stopServing();
+			void stopServing();
 		},
 	});
 	const watch = startServerWatch(verbContext, lifetime, { attach: !app });

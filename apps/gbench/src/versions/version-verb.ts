@@ -93,7 +93,7 @@ async function addAnswer(
 		typeof request.flags.why === "string" ? request.flags.why : undefined;
 	const at = versionsAt(context);
 	const before = context.records.versions.get(name);
-	const version = addVersion(at, name, {
+	const version = await addVersion(at, name, {
 		worktree: resolve(request.folder, worktree),
 		...(why === undefined ? {} : { why }),
 	});
@@ -196,7 +196,7 @@ async function stopAnswer(
 			? stopped
 					.map(
 						(each) =>
-							`${each.name} stopped${each.port ? ` · :${each.port} free` : ""}`,
+							`${each.name}${each.superseded ? "'s superseded server" : ""} stopped${each.port ? ` · :${each.port} free` : ""}`,
 					)
 					.join("\n")
 			: "no version was serving",

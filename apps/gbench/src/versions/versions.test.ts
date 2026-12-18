@@ -120,10 +120,10 @@ describe("gbench.json", () => {
 });
 
 describe("version add", () => {
-	test("a subfolder of a worktree names the worktree's root: the project's folder is joined once (FIX4)", () => {
+	test("a subfolder of a worktree names the worktree's root: the project's folder is joined once (FIX4)", async () => {
 		const { worktree, at } = project("subfolder");
 		mkdirSync(join(worktree, "apps", "graph"), { recursive: true });
-		const added = Versions.add(at, "v2", {
+		const added = await Versions.add(at, "v2", {
 			worktree: join(worktree, "apps", "graph"),
 		});
 		expect(added.worktree).toBe(worktree);
@@ -135,11 +135,13 @@ describe("a version's server", () => {
 	test("installed once, copies in while up, stopped with its port free and copies gone", async () => {
 		const { worktree, at } = project("life");
 		// node-replay#D18: no original pinned, the checkout's HEAD is
-		expect(Versions.add(at, "v2", { worktree, why: "two" }).name).toBe("v2");
+		expect((await Versions.add(at, "v2", { worktree, why: "two" })).name).toBe(
+			"v2",
+		);
 		expect(at.records.versions.get("original")?.ref).toBe("HEAD");
 		const original = await Versions.pinOriginal(at, "main");
 		expect(original.original).toBe(true);
-		const v2 = Versions.add(at, "v2", { worktree, why: "two" });
+		const v2 = await Versions.add(at, "v2", { worktree, why: "two" });
 		expect(v2.changes).toEqual([{ path: "graph.ts", added: 2, removed: 1 }]);
 
 		const first = await Versions.serve(at, "v2", { readyLimitS: 30 });
@@ -231,7 +233,7 @@ describe("a version's server", () => {
 		const { worktree, at } = project("recreated");
 		writeFileSync(join(worktree, "yarn.lock"), "# lock\n");
 		await Versions.pinOriginal(at, "main");
-		Versions.add(at, "v2", { worktree });
+		await Versions.add(at, "v2", { worktree });
 		expect(
 			(await Versions.serve(at, "v2", { readyLimitS: 30 })).installed,
 		).toBe(true);
@@ -250,7 +252,7 @@ describe("a version's server", () => {
 	test("not ready in time: refused with its log, its process stopped, its port free", async () => {
 		const { worktree, at } = project("never", "never-ready");
 		await Versions.pinOriginal(at, "main");
-		Versions.add(at, "v2", { worktree });
+		await Versions.add(at, "v2", { worktree });
 		const refusal = await Versions.serve(at, "v2", { readyLimitS: 2 }).catch(
 			(error: VersionRefused) => error,
 		);
@@ -262,16 +264,59 @@ describe("a version's server", () => {
 		expect(stopped.pid).toBeUndefined();
 		expect(existsSync(join(worktree, ".env"))).toBe(false);
 	}, 60_000);
+
+	test("re-pointed to another commit: its old server is stopped first, its port free (GUI-3)", async () => {
+		const { worktree, at } = project("repoint-stops");
+		await Versions.pinOriginal(at, "main");
+		await Versions.add(at, "v2", { worktree });
+		const old = await Versions.serve(at, "v2", { readyLimitS: 30 });
+		git(
+			worktree,
+			"-c",
+			"user.email=t@t",
+			"-c",
+			"user.name=t",
+			"commit",
+			"-qam",
+			"two",
+		);
+		await Versions.add(at, "v2", { worktree });
+		expect(await portAnswers(old.port)).toBe(false);
+		expect(Versions.named(at, "v2").pid).toBeUndefined();
+		const fresh = await Versions.serve(at, "v2", { readyLimitS: 30 });
+		expect(fresh.reused).toBe(false);
+		await Versions.stop(at, "all");
+		expect(await portAnswers(fresh.port)).toBe(false);
+	}, 60_000);
+
+	test("stop --all ends a superseded server no version records any more: no listener left (GUI-3)", async () => {
+		const { worktree, at } = project("superseded");
+		await Versions.pinOriginal(at, "main");
+		await Versions.add(at, "v2", { worktree });
+		const old = await Versions.serve(at, "v2", { readyLimitS: 30 });
+		// its record re-pointed while it ran: the version forgets the server, the instance does not
+		at.records.versions.serving("v2", { copied: [] });
+		const current = await Versions.serve(at, "v2", { readyLimitS: 30 });
+		expect(current.port).not.toBe(old.port);
+		const stopped = await Versions.stop(at, "all");
+		expect(stopped).toContainEqual({
+			name: "v2",
+			port: old.port,
+			superseded: true,
+		});
+		expect(await portAnswers(old.port)).toBe(false);
+		expect(await portAnswers(current.port)).toBe(false);
+	}, 60_000);
 });
 
 describe("a version whose worktree is gone (FIX5 NEW-6)", () => {
 	test("listed missing, never offered, refused when served with rm as next; rm drops it and never deletes a worktree gbench did not make", async () => {
 		const { repo, worktree, at } = project("missing");
 		await Versions.pinOriginal(at, "main");
-		Versions.add(at, "v2", { worktree });
+		await Versions.add(at, "v2", { worktree });
 		const kept = join(root, "missing", "wt-v3");
 		git(repo, "worktree", "add", "-q", "-b", "v3", kept);
-		Versions.add(at, "v3", { worktree: kept });
+		await Versions.add(at, "v3", { worktree: kept });
 		git(repo, "worktree", "remove", "--force", worktree);
 
 		const context = {

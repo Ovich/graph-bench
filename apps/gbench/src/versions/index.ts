@@ -18,7 +18,7 @@ import {
 import { servingsOf } from "./version-server";
 
 export type { ProjectConfig } from "./project-config";
-export type { VersionsAt } from "./version-lifecycle";
+export type { StoppedServer, VersionsAt } from "./version-lifecycle";
 export { VersionRefused } from "./version-refused";
 export type { Served } from "./version-server";
 export { versionHoldSeconds, versionVerb } from "./version-verb";

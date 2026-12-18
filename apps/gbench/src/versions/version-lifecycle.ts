@@ -25,6 +25,7 @@ import {
 	isWorktreeGone,
 	type Served,
 	serveVersion,
+	stopSuperseded,
 	stopVersion,
 } from "./version-server";
 
@@ -37,12 +38,15 @@ export interface VersionsAt {
 const VERSION_NAME = /^[A-Za-z][\w.-]*$/;
 const RESERVED_NAMES = [ORIGINAL_NAME, "all"];
 
-/** `version add <name> --worktree <path> --why '…'`: the worktree's checkout, its files against the original. */
-export function addVersion(
+/**
+ * `version add <name> --worktree <path> --why '…'`: the worktree's checkout, its files against the original. Re-pointed
+ * (its worktree now at another commit), its server serving the old code is stopped first (GUI-3).
+ */
+export async function addVersion(
 	at: VersionsAt,
 	name: string,
 	{ worktree: given, why }: { worktree: string; why?: string },
-): VersionRecord {
+): Promise<VersionRecord> {
 	// FIX4: a subfolder of a worktree names that worktree; the project's folder is joined onto its root once, when served
 	const worktree = worktreeRootOf(given);
 	if (!VERSION_NAME.test(name) || RESERVED_NAMES.includes(name))
@@ -58,6 +62,8 @@ export function addVersion(
 			[gbenchLine("version", "stop", name), "gbench version list"],
 		);
 	const checkout = checkoutOf(worktree);
+	if (held && held.commit !== checkout.commit)
+		await stopVersion(at.records, held);
 	const keptWhy = why ?? held?.why;
 	at.records.versions.put({
 		name,
@@ -161,11 +167,18 @@ export async function serve(
 	});
 }
 
-/** The versions stopped: their servers ended, ports free, copies gone. */
+/** A server `stop` ended: a version's current one, or one superseded that no version records any more (GUI-3). */
+export interface StoppedServer {
+	name: string;
+	port?: number;
+	superseded?: true;
+}
+
+/** The versions stopped: their servers ended, ports free, copies gone; `all` also every superseded server this instance started. */
 export async function stop(
 	at: VersionsAt,
 	which: string,
-): Promise<VersionRecord[]> {
+): Promise<StoppedServer[]> {
 	const versions =
 		which === "all"
 			? at.records.versions
@@ -173,7 +186,20 @@ export async function stop(
 					.filter((each) => each.pid !== undefined || each.copied.length > 0)
 			: [versionNamed(at, which)];
 	for (const version of versions) await stopVersion(at.records, version);
-	return versions;
+	const stopped: StoppedServer[] = versions.map(({ name, port }) => ({
+		name,
+		...(port ? { port } : {}),
+	}));
+	if (which !== "all") return stopped;
+	const superseded = await stopSuperseded(at.records);
+	return [
+		...stopped,
+		...superseded.map(({ name, port }) => ({
+			name,
+			port,
+			superseded: true as const,
+		})),
+	];
 }
 
 /** `version rm <name>`: its server stopped, its record dropped; a worktree is removed only when gbench made it. */

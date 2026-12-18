@@ -1,5 +1,7 @@
 // A version's own Agent Server (node-replay#D3, #D7): installed once per lockfile (again when what it installs is gone), given the copied files, started detached on
 // a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree with the port confirmed free.
+// Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
+// never left serving (GUI-3).
 import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -59,6 +61,16 @@ export interface Served {
 
 const urlOf = (port: number) => `http://localhost:${port}`;
 
+/** A server this instance started: its version's name and port, until it is stopped. */
+export interface StartedServer {
+	name: string;
+	pid: number;
+	port: number;
+}
+
+/** Every server this instance started and has not stopped, by PID: the current ones and any superseded (GUI-3). */
+const startedHere = new Map<number, StartedServer>();
+
 /** The versions being installed or started by this instance, and since when (ISO): the page's "starting". */
 const startingSince = new Map<string, string>();
 
@@ -113,6 +125,8 @@ export async function serveVersion(
 		};
 	startingSince.set(version.name, new Date().toISOString());
 	try {
+		// GUI-3: a recorded server that runs and no longer answers is stopped before another takes its place
+		if (pid && processIsAlive(pid)) await stopVersion(records, version);
 		return await startServed(records, version, setting);
 	} finally {
 		startingSince.delete(version.name);
@@ -138,6 +152,11 @@ async function startServed(
 		log,
 	);
 	const serving = { port: freePort, pid: started.pid, copied, log };
+	startedHere.set(started.pid, {
+		name: version.name,
+		pid: started.pid,
+		port: freePort,
+	});
 	records.versions.serving(version.name, serving);
 	try {
 		await waitUntil(
@@ -184,21 +203,48 @@ export async function stopVersion(
 	version: VersionRecord,
 ): Promise<void> {
 	const { pid, port } = version;
-	// AGENTS rule 6: a recorded PID ended only while it still runs the command started on that port
-	if (pid && port && processIsAlive(pid) && isServerOf(pid, port))
-		await endProcessTree(pid);
-	if (port)
-		await waitUntil(
-			async () => !(await portAnswers(port)),
-			PORT_FREE_LIMIT_MS,
-			`port ${port} to be free after ${version.name} stopped`,
-		);
+	if (pid && port) await endServer({ name: version.name, pid, port });
+	else if (port) await waitPortFree(port, version.name);
 	for (const path of version.copied) {
 		// a copy holding a link is unlinked first: never followed
 		unlinkLinksIn(join(version.worktree, path));
 		rmSync(join(version.worktree, path), { recursive: true, force: true });
 	}
 	records.versions.serving(version.name, { copied: [] });
+}
+
+/**
+ * The servers this instance started that no version records any more (GUI-3: a version re-pointed or restarted while its
+ * old server ran), each ended by its PID tree, its port confirmed free.
+ */
+export async function stopSuperseded(
+	records: Pick<Records, "versions">,
+): Promise<StartedServer[]> {
+	const current = new Set(
+		records.versions.list().flatMap((each) => (each.pid ? [each.pid] : [])),
+	);
+	const superseded = [...startedHere.values()].filter(
+		(each) => !current.has(each.pid),
+	);
+	for (const server of superseded) await endServer(server);
+	return superseded;
+}
+
+/** The server ended by its PID tree, only while that PID still runs the command started on its port; the port then free. */
+async function endServer(server: StartedServer): Promise<void> {
+	const { pid, port } = server;
+	// AGENTS rule 6: a recorded PID ended only while it still runs the command started on that port
+	if (processIsAlive(pid) && isServerOf(pid, port)) await endProcessTree(pid);
+	startedHere.delete(pid);
+	await waitPortFree(port, server.name);
+}
+
+function waitPortFree(port: number, name: string): Promise<void> {
+	return waitUntil(
+		async () => !(await portAnswers(port)),
+		PORT_FREE_LIMIT_MS,
+		`port ${port} to be free after ${name} stopped`,
+	);
 }
 
 function isServerOf(pid: number, port: number): boolean {
