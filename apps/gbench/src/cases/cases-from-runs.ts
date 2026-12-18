@@ -6,7 +6,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { Calls, LABELS_HINT } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -51,6 +51,7 @@ export async function casesFromRunsVerb(
 	const made: string[] = [];
 	const refusals: CaseRefusal[] = [];
 	const kept: CaseRecord[] = [];
+	let unlabelled = 0;
 	const recordings = new Set<number>();
 	for (const run of [...runs].reverse()) {
 		const found = casesOfRun(
@@ -68,6 +69,7 @@ export async function casesFromRunsVerb(
 			},
 		);
 		refusals.push(...found.refused);
+		unlabelled += found.unlabelled;
 		for (const draft of found.cases) {
 			if (run.recording !== undefined) recordings.add(run.recording);
 			const already = records.cases.ofTask(graph, run.name, draft.taskId);
@@ -82,9 +84,12 @@ export async function casesFromRunsVerb(
 	}
 	const asked = `${node}${typeof call === "string" ? ` with a call ${call}` : ""} in ${plural(runs.length, "run")} of ${typed}`;
 	if (!made.length && !kept.length && !refusals.length)
-		return refused(context, "lab", `no recorded input of ${asked}`, [
-			gbenchLine("show", graph),
-		]);
+		return refused(
+			context,
+			"lab",
+			`no recorded input of ${asked}${unlabelled ? ` (${plural(unlabelled, "input")} of ${node} made calls that carry no label, only a node)` : ""}`,
+			[...(unlabelled ? [LABELS_HINT] : []), gbenchLine("show", graph)],
+		);
 	const head = matchedHead({
 		asked,
 		made: made.length,

@@ -1,7 +1,7 @@
 // recorded-cases: `lab --from-runs` opens a lab of each matching recorded call, once each.
 import { expect, test } from "bun:test";
 import { ChatEvents } from "@graph-bench/langgraph";
-import { callMatches } from "../calls";
+import { callMatches, LABELS_HINT } from "../calls";
 import { folderWith } from "../calls/capture-fixture-files";
 import type { Records } from "../records";
 import { labsFromRuns } from "./lab-from-runs";
@@ -185,6 +185,7 @@ test("a call recorded with no label: the refusal says the calls carry only a nod
 	]);
 	expect(answer.exit).not.toBe(0);
 	expect(answer.text).toContain("carry no label, only a node");
+	expect(answer.next[0]).toBe(LABELS_HINT);
 });
 
 /** The labels the stream's start event gives a class-named call whose label is in its tags and metadata only. */

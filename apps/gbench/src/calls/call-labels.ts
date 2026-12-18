@@ -7,6 +7,13 @@ const labelOf = (node: string) =>
 		.toLowerCase()
 		.replace(/\s*[›/.]\s*/g, ".");
 
+/**
+ * node-replay#D19: the `next:` of a `--call <label>` that matched nothing while calls carry no label (an app-started JS
+ * run captured by the Node hook sees only its node): how the calls get labels.
+ */
+export const LABELS_HINT =
+	"give the calls labels: name the run with the label (runName, or the model's toJSON id), or record through gbench run";
+
 /** A call's own labels (run name, tags), kept in its params when the stream or the hook saw them. */
 export const labelsOfCall = (params: unknown): string[] => {
 	const labels = (params as { labels?: unknown } | null | undefined)?.labels;

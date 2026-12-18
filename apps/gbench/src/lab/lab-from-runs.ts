@@ -3,7 +3,7 @@
 // it: run again, nothing is opened twice, only tagged.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Calls, callMatches, labelsOfCall } from "../calls";
+import { Calls, callMatches, LABELS_HINT, labelsOfCall } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import { callNumber } from "./lab-addresses";
@@ -118,7 +118,10 @@ export function labsFromRuns(
 			context,
 			"lab",
 			`no model call ${call} in ${runs.length} recorded runs of ${typed}${unlabelled ? ` (${unlabelled} of their model calls carry no label, only a node: recorded before labels were kept, or the code sets none; record again with this build, or name the node)` : ""}${failed.length ? `; ${failed.slice(0, 3).join("; ")}` : ""}`,
-			[graphId ? gbenchLine("show", graphId) : gbenchLine("record")],
+			[
+				...(unlabelled ? [LABELS_HINT] : []),
+				graphId ? gbenchLine("show", graphId) : gbenchLine("record"),
+			],
 		);
 	return answerOf(
 		context,

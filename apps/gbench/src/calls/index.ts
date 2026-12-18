@@ -39,7 +39,7 @@ import { type RunStats, runStatsOf } from "./run-stats";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";
-export { callMatches, labelsOfCall } from "./call-labels";
+export { callMatches, LABELS_HINT, labelsOfCall } from "./call-labels";
 export { countsLine, type RunCallsPart } from "./call-show";
 export type { CallFacts, RequestMarker, RunFacts } from "./call-views";
 

@@ -95,6 +95,11 @@ test("--call keeps only the inputs whose node made a call of that label, a patte
 	expect(casesOfRun(flat, { ...asked, call: "*.draft" }).cases).toHaveLength(1);
 	expect(casesOfRun(flat, { ...asked, call: "offer" }).cases).toHaveLength(1);
 	expect(casesOfRun(flat, { ...asked, call: "other" }).cases).toHaveLength(0);
+	// node-replay#D19: rewrite's call carries no label: counted, so the answer can say how to get labels
+	const rewrite = casesOfRun(flat, { ...asked, node: "rewrite", call: "x.y" });
+	expect(rewrite.cases).toHaveLength(0);
+	expect(rewrite.unlabelled).toBe(1);
+	expect(casesOfRun(flat, { ...asked, call: "other" }).unlabelled).toBe(0);
 });
 
 test("the first node's state was written by the graph's entry", () => {

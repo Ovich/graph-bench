@@ -47,21 +47,28 @@ export const caseNameOf = (tag: string, run: string, step: number) =>
 export function casesOfRun(
 	recorded: RunOfCases,
 	asked: CasesAsked,
-): { cases: CaseDraft[]; refused: CaseRefusal[] } {
+): { cases: CaseDraft[]; refused: CaseRefusal[]; unlabelled: number } {
 	const cases: CaseDraft[] = [];
 	const refused: CaseRefusal[] = [];
+	// node-replay#D19: inputs `--call` skipped whose calls carry no label at all, only their node
+	let unlabelled = 0;
 	const ofNode = recorded.tasks.filter((task) => task.node === asked.node);
 	for (const task of ofNode) {
 		const source = caseNameOf(asked.tag, recorded.run.name, task.step);
 		const calls = callsOfTask(recorded.calls, task);
-		if (asked.call && !calls.some((call) => isCallOf(asked.call, call)))
+		if (asked.call && !calls.some((call) => isCallOf(asked.call, call))) {
+			if (calls.length && calls.every((call) => !hasLabels(call)))
+				unlabelled += 1;
 			continue;
+		}
 		const made = caseOfTask(recorded, asked, task, calls.length);
 		if ("why" in made) refused.push({ source, ...made });
 		else cases.push(made);
 	}
-	return { cases, refused };
+	return { cases, refused, unlabelled };
 }
+
+const hasLabels = (call: CallRecord) => labelsOfCall(call.params).length > 0;
 
 const isCallOf = (label: string | undefined, call: CallRecord) =>
 	label !== undefined &&
