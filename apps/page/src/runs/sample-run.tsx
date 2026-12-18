@@ -1,6 +1,7 @@
 // A replayed sample's run (prototype `RunPage`, `RunNodes`): the nodes it ran in order on a timeline, each with its time
 // and calls, the case's node marked; then every model call with its model · effort · cost · cache. Read-only.
 import type { SampleRun } from "@graph-bench/contracts";
+import { denseDollarsOf } from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import "./sample-run.css";
 
@@ -9,10 +10,9 @@ export const sampleRunPathOf = (id: string) =>
 
 const seconds = (ms: number) =>
 	ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+/** Dollars by the page's rule for a dense place; a model with no price says so. */
 const dollars = (value: number | null) =>
-	value === null
-		? "no price"
-		: `$${value < 0.01 ? value.toFixed(4) : value.toFixed(3)}`;
+	value === null ? "no price" : denseDollarsOf(value).shown;
 const when = (iso: string) =>
 	iso
 		? new Date(iso).toLocaleString("en-GB", {

@@ -8,13 +8,13 @@ import type {
 	SampleView,
 } from "@graph-bench/contracts";
 import { useState } from "react";
+import { denseDollarsOf } from "../lib/amount-words";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { Tag } from "./verdict-parts";
 
+/** Dollars by the page's rule for a dense place; a model with no price says so. */
 const dollars = (value: number | null) =>
-	value === null
-		? "no price"
-		: `$${value < 0.01 ? value.toFixed(4) : value.toFixed(3)}`;
+	value === null ? "no price" : denseDollarsOf(value).shown;
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
@@ -27,12 +27,25 @@ const nodesOf = (pair: PairDetail): string[] => [
 	),
 ];
 
-/** A node's output as the person reads it: text as lines, anything else as indented JSON. */
+/** A value as text: a string as it is, anything else as indented JSON. */
+const textOf = (value: unknown): string =>
+	typeof value === "string" ? value : JSON.stringify(value, null, 2);
+
+/** A node's output as the person reads it: an object field by field, each a text; anything else whole. */
 function OutputOf(props: { output: unknown }) {
 	const { output } = props;
-	const text =
-		typeof output === "string" ? output : JSON.stringify(output, null, 2);
-	return <pre className="xd-output">{text}</pre>;
+	if (typeof output !== "object" || output === null || Array.isArray(output))
+		return <pre className="xd-output">{textOf(output)}</pre>;
+	return (
+		<div className="xd-fields">
+			{Object.entries(output).map(([key, value]) => (
+				<div className="xd-field" key={key}>
+					<span>{key}</span>
+					<pre className="xd-output">{textOf(value)}</pre>
+				</div>
+			))}
+		</div>
+	);
 }
 
 /** The share of the input read from the cache, of what the calls sent. */

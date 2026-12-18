@@ -21,9 +21,6 @@
 	border-bottom: 1px solid var(--line);
 	font-size: var(--t2);
 }
-.lab-crumbs .lab-tag {
-	margin-left: auto;
-}
 .lab-pg {
 	display: grid;
 	gap: 14px;
@@ -51,7 +48,7 @@
 	font-size: var(--t1);
 	white-space: nowrap;
 }
-.lab-tag.wait {
+.lab-tag.tone-wait {
 	background: var(--wait-bg);
 	color: var(--wait);
 }
@@ -83,6 +80,7 @@
 	font-weight: 400;
 }
 .lab-answer {
+	max-width: 68ch;
 	margin: 0;
 	padding: 10px 12px;
 	border: 1px solid var(--line);

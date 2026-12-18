@@ -2,16 +2,16 @@
 // experiment or a keep. The labs listed; one lab with its recorded answer, the questions asked of it with their answers,
 // and each what-if edit as a diff against what it was made from. Read-only.
 import type { CallDetail, LabDetail, LabList } from "@graph-bench/contracts";
+import { denseDollarsOf } from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import { RequestContext } from "./lab-context";
 import "./call-lab.css";
 
 const labPathOf = (name: string) => `/api/labs/${encodeURIComponent(name)}`;
 
+/** Dollars by the page's rule for a dense place. */
 const dollars = (value: number | null | undefined) =>
-	value === null || value === undefined
-		? ""
-		: `$${value < 0.01 ? value.toFixed(4) : value.toFixed(3)}`;
+	value === null || value === undefined ? "" : denseDollarsOf(value).shown;
 const day = (iso: string) =>
 	new Date(iso).toLocaleString("en-GB", {
 		dateStyle: "medium",
@@ -251,7 +251,6 @@ export function CallLabScreen(props: {
 						<code>{props.name}</code>
 					</>
 				)}
-				<ScratchTag />
 			</nav>
 			{!reading ? (
 				<div className="lab-empty faint">Reading…</div>

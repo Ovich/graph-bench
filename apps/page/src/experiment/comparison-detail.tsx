@@ -97,7 +97,7 @@ function ExperimentHeader(props: { detail: ComparisonDetail }) {
 			<div className="xh-m">
 				{isRunning ? (
 					<Tag tone="wait">
-						<span className="dot wait" />
+						<span className="xd-dot pulsing" />
 						running
 					</Tag>
 				) : (
@@ -251,7 +251,7 @@ function VerdictRow(props: { verdict: CriterionVerdict; b: string }) {
 					<IntervalBar verdict={verdict} />
 					<span className="num">
 						{words ? words.figure : "–"}{" "}
-						{words && <span className="faint">{words.range}</span>}
+						{words && <span className="faint range">{words.range}</span>}
 					</span>
 				</div>
 			</td>

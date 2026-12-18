@@ -16,7 +16,10 @@ export function Tag(props: {
 	children: ReactNode;
 }) {
 	return (
-		<span className={`xd-tag ${props.tone ?? "plain"}`} title={props.title}>
+		<span
+			className={`xd-tag tone-${props.tone ?? "plain"}`}
+			title={props.title}
+		>
 			{props.children}
 		</span>
 	);
