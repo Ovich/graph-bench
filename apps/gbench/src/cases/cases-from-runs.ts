@@ -1,5 +1,6 @@
-// `gbench lab --from-runs <graph_id> --node <node> [--call <label>] --tag <t>` (node-replay §3 cases): one case per recorded
-// input of the node in the graph's recorded runs. A re-run keeps the cases it made already.
+// `gbench lab --from-runs <graph_id>[/recording:<n>] --node <node> [--call <label>] --tag <t>` (node-replay §3 cases): one
+// case per recorded input of the node in the graph's recorded runs, or one recording's. A re-run keeps the cases it made
+// already.
 import {
 	EXIT,
 	type VerbAnswer,
@@ -20,28 +21,30 @@ export async function casesFromRunsVerb(
 	context: VerbContext<Records>,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
-	const graph = request.flags["from-runs"];
+	const typed = request.flags["from-runs"];
 	const node = request.flags.node;
 	const tag = request.flags.tag;
 	const call = request.flags.call;
-	if (
-		typeof graph !== "string" ||
-		typeof node !== "string" ||
-		typeof tag !== "string"
-	)
+	const from = typeof typed === "string" ? runsAskedOf(typed) : undefined;
+	if (!from || typeof node !== "string" || typeof tag !== "string")
 		return refused(
 			context,
 			"lab",
-			"cases take --from-runs <graph_id> --node <node> --tag <t>",
+			"cases take --from-runs <graph_id>[/recording:<n>] --node <node> --tag <t>",
 			["gbench lab --from-runs <graph_id> --node <node> --tag <t>"],
 		);
+	const { graph, recording } = from;
 	const { records } = context;
-	const runs = records.runs.list({ graphId: graph, limit: RUNS_READ });
+	const runs = records.runs.list({
+		graphId: graph,
+		...(recording === undefined ? {} : { recording }),
+		limit: RUNS_READ,
+	});
 	if (!runs.length)
 		return refused(
 			context,
 			"lab",
-			`no recorded run of ${graph}: record a batch first (gbench record on, then run the graph)`,
+			`no recorded run of ${typed}: record a batch first (gbench record on, then run the graph)`,
 			[gbenchLine("record", "on")],
 		);
 	const requires = Versions.replayRequires(context.folder, graph);
@@ -77,7 +80,7 @@ export async function casesFromRunsVerb(
 			made.push(name);
 		}
 	}
-	const asked = `${node}${typeof call === "string" ? ` with a call ${call}` : ""} in ${plural(runs.length, "run")} of ${graph}`;
+	const asked = `${node}${typeof call === "string" ? ` with a call ${call}` : ""} in ${plural(runs.length, "run")} of ${typed}`;
 	if (!made.length && !kept.length && !refusals.length)
 		return refused(context, "lab", `no recorded input of ${asked}`, [
 			gbenchLine("show", graph),
@@ -118,6 +121,18 @@ export async function casesFromRunsVerb(
 		made.length || kept.length ? EXIT.done : EXIT.refused,
 		{ tag, made, kept: kept.length, refused: refusals },
 	);
+}
+
+/** `<graph_id>` or `<graph_id>/recording:<n>` (GUI-20a): the graph, and the one recording its runs come from. */
+export function runsAskedOf(
+	typed: string,
+): { graph: string; recording?: number } | undefined {
+	const match = /^([^/*]+?)(?:\/recording:(\d+))?$/.exec(typed);
+	if (!match?.[1] || match[1].startsWith("recording:")) return undefined;
+	return {
+		graph: match[1],
+		...(match[2] ? { recording: Number(match[2]) } : {}),
+	};
 }
 
 /**

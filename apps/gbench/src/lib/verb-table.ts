@@ -265,7 +265,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench lab <graph_id>/<run>/<call> --as <name>   a call lab: the call's request written as files, one per block",
 			"  --from-runs <graph_id>[/recording:<n>] | recording:<n> | '*' --call <node|label|n> --tag <t>   one lab a matching recorded call (app-captured runs too; a label matches its nested nodes, `a.b` = `a › b`); a call's lab already open is kept",
-			"gbench lab --from-runs <graph_id> --node <node> [--call <label>] --tag <t>   cases for an experiment: one per recorded input of the node (one subgraph level down too), each refused with why when it cannot be replayed",
+			"gbench lab --from-runs <graph_id>[/recording:<n>] --node <node> [--call <label>] --tag <t>   cases for an experiment: one per recorded input of the node (one subgraph level down too), each refused with why when it cannot be replayed",
 			"  v:<variant> --as <name>   a lab from a variant's files",
 			"  --new <name> [--from <graph_id>/<run>/<call>]   a lab written by hand, the call's model and max_tokens",
 			"  --from-request <file|-> --as <name>   a lab from a Messages request body captured elsewhere (e.g. your app's own call); into a lab that exists, its next variant",
@@ -432,7 +432,7 @@ const verbTable: VerbEntry[] = [
 			"  --for <s>   how long the version's server has to answer /ok (default 120)",
 			"  --unpriced-ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0); without it such a send is refused",
 			"  at most 3 scratch samples per case and version; refused before any spend when the recorded run lacks gbench.json's replay.<graph>.requires, the version's graph lacks the node, or a field of the case is not in its state (drift)",
-			"gbench lab --from-runs <graph_id> --node <node> [--call <label|*.pattern>] --tag <t>   one case per recorded input of the node; refused ones named",
+			"gbench lab --from-runs <graph_id>[/recording:<n>] --node <node> [--call <label|*.pattern>] --tag <t>   one case per recorded input of the node; refused ones named",
 			"gbench show case <name> | gbench show sample <id> [--node <n>]",
 		].join("\n"),
 		flags: {
