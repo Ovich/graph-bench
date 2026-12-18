@@ -104,3 +104,28 @@ test("problems: each one names what to change; a clean config has none", () => {
 		"does not parse as JSON",
 	);
 });
+
+test("the project opened: the repo root and a subfolder open the same one (nearest gbench.json, else where a bench was started)", () => {
+	const repo = scratchRepo({
+		"gbench.json": "{}",
+		"apps/graph/langgraph.json": "{}",
+	});
+	const sub = join(repo, "apps", "graph");
+	const never = () => false;
+	expect(Project.opened(repo, never)).toEqual({
+		folder: repo,
+		why: "nearest gbench.json",
+	});
+	expect(Project.opened(sub, never).folder).toBe(repo);
+	const bare = scratchRepo({ "apps/graph/langgraph.json": "{}" });
+	const bareSub = join(bare, "apps", "graph");
+	const startedAtRoot = (folder: string) => folder === bare;
+	expect(Project.opened(bareSub, startedAtRoot)).toEqual({
+		folder: bare,
+		why: "a bench started there",
+	});
+	expect(Project.opened(bareSub, never)).toEqual({
+		folder: bareSub,
+		why: "this folder",
+	});
+});

@@ -491,6 +491,14 @@ export const Instance = {
 	recordsRefusal,
 	/** The folder that holds the bench's `projects/`, its instance records and its notes (`~/.graph-bench`). */
 	home: benchHomeFolder,
+	/** Whether a bench was ever started for this folder: its instance record is kept. */
+	wasStartedIn: (folder: string): boolean => {
+		try {
+			return readInstanceRecord(canonicalFolder(folder)) !== null;
+		} catch {
+			return false;
+		}
+	},
 };
 export { InstanceBusy, notEndedWords } from "./busy-instance";
 export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
