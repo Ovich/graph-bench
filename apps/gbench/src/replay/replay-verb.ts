@@ -132,7 +132,8 @@ async function replayAnswer(
 					...(through ? ["--through", through] : []),
 				),
 			],
-			EXIT.done,
+			// NEW-14: a dry run that would be refused exits as the refusal does
+			overCap ? EXIT.refused : EXIT.done,
 			{ estimate },
 		);
 	const id = `${prefix}${k}`;

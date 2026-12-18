@@ -638,7 +638,8 @@ function drySaid(
 			? ["dry: nothing sent, no cost"]
 			: [`would be refused: ${agreed.text.split("\n")[0]}`],
 		next: sendable ? [] : agreed.next,
-		exit: EXIT.done,
+		// NEW-14: a dry run that would be refused exits as the refusal does
+		exit: sendable ? EXIT.done : EXIT.refused,
 		data: { dry: true, sendable, tries, variants },
 	});
 }

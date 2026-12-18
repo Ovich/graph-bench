@@ -188,6 +188,8 @@ test("lab and resend from a shell with no key: no line offers the send, the refu
 			request("resend", [lab], { dry: true }),
 		);
 		expect((dry.data as { sendable: boolean }).sendable).toBe(false);
+		// NEW-14: a dry run that would be refused exits as the refusal does
+		expect(dry.exit).toBe(EXIT.refused);
 		expect(dry.next).toEqual([`gbench resend ${lab}`]);
 		const sent = await resendVerb(context, request("resend", [lab]));
 		expect(sent.exit).toBe(EXIT.refused);

@@ -824,7 +824,8 @@ function dryAnswer(
 			...(checked.sendable ? [] : [`would be refused: ${checked.why}`]),
 		].join("\n"),
 		checked.sendable ? [] : checked.next,
-		EXIT.done,
+		// NEW-14: a dry run that would be refused exits as the refusal does
+		checked.sendable ? EXIT.done : EXIT.refused,
 		{
 			dry: true,
 			sendable: checked.sendable,
