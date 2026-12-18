@@ -406,7 +406,7 @@ export function VersionCard(props: {
 				</Tag>
 				<span className={`st ${state}`}>
 					<span
-						className={`xo-dot ${state === "starting" ? "wait" : state === "stopped" ? "off" : ""}`}
+						className={`xo-dot${state === "starting" ? " xo-dot-starting" : state === "stopped" ? " xo-dot-off" : ""}`}
 					/>
 					{servingWordsOf(serving, props.now)}
 				</span>
@@ -449,7 +449,8 @@ export function SpendEstimateFigures(props: {
 				value={dollarsOf(estimate.perSample)}
 				words={
 					<>
-						per sample · {Math.round(estimate.calls * 10) / 10} calls
+						per sample · {Math.round(estimate.calls * 10) / 10}{" "}
+						{estimate.calls === 1 ? "call" : "calls"}
 						<Hint words="from the recorded calls of each case, summed, priced by today's table" />
 					</>
 				}

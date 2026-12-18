@@ -136,7 +136,7 @@ test("a draft alone: a line to its start wizard at its open step, and its node's
 	expect(html).toContain('data-testid="overview-draft"');
 	expect(html).toContain("at step versions");
 	expect(html).toContain("draft · start wizard");
-	expect(html).toContain("no comparison yet");
+	expect(html).not.toContain('data-component="MainChart"');
 	expect(html).toContain('data-testid="node-cell-question_bank"');
 	expect(experimentsPlaceOf(wizardAddressOf(4))).toEqual({
 		screen: "wizard",

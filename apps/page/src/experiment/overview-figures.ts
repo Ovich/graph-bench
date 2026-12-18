@@ -86,12 +86,33 @@ export function linePointsOf(verdicts: OverviewVerdict[]): string {
 		const at = verdictPointOf(each);
 		return at === undefined ? [] : [at];
 	});
-	return points
+	// one point alone is drawn as a level line across the box
+	const drawn =
+		points.length === 1 ? [points[0] ?? 0.5, points[0] ?? 0.5] : points;
+	return drawn
 		.map((at, index) => {
-			const x = points.length > 1 ? (index * 100) / (points.length - 1) : 50;
+			const x = (index * 100) / (drawn.length - 1);
 			return `${x.toFixed(0)},${(24 - at * 22).toFixed(1)}`;
 		})
 		.join(" ");
+}
+
+/** The newest verdict of a line that was judged: the figure beside it; the newest of all when none was. */
+export const lastJudgedOf = (
+	verdicts: OverviewVerdict[],
+): OverviewVerdict | undefined =>
+	[...verdicts].reverse().find((each) => verdictPointOf(each) !== undefined) ??
+	verdicts[verdicts.length - 1];
+
+/** The axis's ends: days, or times of day when it spans one day. */
+export function axisEndsOf(span: {
+	from: number;
+	to: number;
+}): [string, string] {
+	const sameDay = dayOf(span.from) === dayOf(span.to);
+	const end = (at: number) =>
+		sameDay ? clockOf(new Date(at).toISOString()) : dayOf(at);
+	return [end(span.from), end(span.to)];
 }
 
 /** Comparisons this close on the axis (in % of its width) are drawn as one, with their count. */

@@ -14,12 +14,14 @@ import { OVERVIEW_PATH } from "./experiment-timeline";
 import { MandateMenu } from "./mandate-menu";
 import {
 	axisDotsOf,
+	axisEndsOf,
 	axisSpanOf,
 	chipColumnsOf,
 	clockOf,
 	comparedWordsOf,
 	criterionLinesOf,
 	dayOf,
+	lastJudgedOf,
 	linePointsOf,
 	verdictFigureOf,
 	verdictMarkOf,
@@ -169,18 +171,15 @@ function MainChart(props: { overview: ExperimentsOverview }) {
 	const compared = props.overview.nodes.some((node) =>
 		node.experiments.some((each) => each.comparisons.length),
 	);
+	// nothing to place on the axis yet: the cells say "no comparison yet"
+	if (!compared) return null;
+	const [from, to] = axisEndsOf(span);
 	return (
 		<div className="xo-mainchart" data-component="MainChart">
 			<div className="xo-mc-axis">
 				<span />
-				{compared ? (
-					<>
-						<span>{dayOf(span.from)}</span>
-						<span className="end">{dayOf(span.to)}</span>
-					</>
-				) : (
-					<span>no comparison yet</span>
-				)}
+				<span>{from}</span>
+				<span className="end">{to}</span>
 			</div>
 			{props.overview.nodes.map((node) => (
 				<div className="xo-mc-row" key={`${node.graph}/${node.node}`}>
@@ -234,7 +233,7 @@ function NodeCell(props: {
 				{live && (
 					<span className="xo-nc-live">
 						<Tag tone="wait">
-							<span className="xo-dot wait" />
+							<span className="xo-dot xo-dot-starting" />
 							{live.phase}
 						</Tag>
 					</span>
@@ -263,7 +262,7 @@ function NodeCell(props: {
 			{lines.length > 0 && (
 				<div className="xo-spk">
 					{lines.map((line) => {
-						const last = line.verdicts[line.verdicts.length - 1];
+						const last = lastJudgedOf(line.verdicts);
 						const mark = last ? verdictMarkOf(last) : undefined;
 						return (
 							<div className="xo-spk-row" key={line.criterion}>
@@ -416,7 +415,9 @@ function ComparisonRow(props: {
 					const verdict = comparison.verdicts.find(
 						(each) => each.criterion === column,
 					);
-					if (!verdict) return <span key={column} className="xo-g0" />;
+					// not judged yet: an empty slot, the row's "judging" says why
+					if (!verdict || verdict.standing === "not judged yet")
+						return <span key={column} className="xo-g0" />;
 					const { mark, tone } = verdictMarkOf(verdict);
 					return (
 						<span

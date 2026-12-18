@@ -392,11 +392,11 @@
 	border-radius: 50%;
 	background: var(--ok);
 }
-.xo-dot.wait {
+.xo-dot-starting {
 	background: var(--wait);
 	animation: xo-pulse 1.2s infinite;
 }
-.xo-dot.off {
+.xo-dot-off {
 	background: var(--line2);
 }
 @keyframes xo-pulse {
@@ -441,7 +441,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.xo-dot.wait {
+	.xo-dot-starting {
 		animation: none;
 	}
 	.xo-gs-n {
