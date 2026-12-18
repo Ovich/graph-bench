@@ -111,9 +111,11 @@ test("a nested case keeps its node's output only, and says the subgraph ran on",
 		node: "polish",
 		parent: { node: "refine", values: {}, asNode: "plan" },
 	} as CaseRecord;
-	expect(fold.sample((node) => node === "polish").nodes).toEqual([
-		{ node: "polish", output: { text: "p" } },
-	]);
+	expect(
+		fold
+			.sample((node) => node === "polish")
+			.nodes.map(({ node, output }) => ({ node, output })),
+	).toEqual([{ node: "polish", output: { text: "p" } }]);
 	expect(runOnLines(nested)).toEqual([
 		"polish is inside refine: the subgraph ran on to its end; only polish's output is kept",
 	]);

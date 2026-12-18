@@ -22,7 +22,8 @@ export interface SampleRecord {
 	version: string;
 	commit: string;
 	through?: string;
-	nodes: { node: string; output: unknown }[];
+	/** Each node's output; `at` its start and `ms` its time, from the run's start, when the sample recorded them. */
+	nodes: { node: string; output: unknown; at?: number; ms?: number }[];
 	/** The case's recorded input, as the sample was replayed from it. */
 	sources: unknown;
 	calls: SampleCallRecord[];

@@ -24,13 +24,25 @@ export class SampleFold {
 		node: string;
 		namespace: string[];
 		output: unknown;
+		at: number;
+		ms: number;
 	}[] = [];
+	/** When the fold began, on `now`'s clock: each node's offset counts from it. */
+	private readonly startedMs: number;
+	/** When the last node ended: the next one ran from there. */
+	private lastEndMs: number;
 	/** The run's error, when its stream said one. */
 	error: string | undefined;
 	/** The Agent Server's run id, from the stream's metadata: the capture hook tags the run's calls with it. */
 	runId: string | undefined;
 
-	constructor(private readonly priceOf: PriceOfCall) {}
+	constructor(
+		private readonly priceOf: PriceOfCall,
+		private readonly now: () => number = () => performance.now(),
+	) {
+		this.startedMs = now();
+		this.lastEndMs = this.startedMs;
+	}
 
 	part(part: StreamPart): void {
 		if (part.event === "error") {
@@ -79,7 +91,7 @@ export class SampleFold {
 		return {
 			nodes: this.nodes
 				.filter((each) => kept(each.node, each.namespace))
-				.map(({ node, output }) => ({ node, output })),
+				.map(({ node, output, at, ms }) => ({ node, output, at, ms })),
 			calls: this.calls,
 			cost: this.calls.reduce((sum, call) => sum + (call.cost ?? 0), 0),
 			cache: {
@@ -89,11 +101,22 @@ export class SampleFold {
 		};
 	}
 
-	/** `{node: output}`; LangGraph's own keys (`__interrupt__`) are no node's. */
+	/**
+	 * `{node: output}`; LangGraph's own keys (`__interrupt__`) are no node's. A node's update comes as it ends: it ran from
+	 * the end of the one before (node-replay T11, the run screen's timeline).
+	 */
 	private updates(data: unknown, namespace: string[]): void {
 		if (typeof data !== "object" || data === null) return;
+		const endMs = this.now();
+		const at = Math.round(this.lastEndMs - this.startedMs);
+		const ms = Math.round(endMs - this.lastEndMs);
+		let ended = false;
 		for (const [node, output] of Object.entries(data))
-			if (!node.startsWith("__")) this.nodes.push({ node, namespace, output });
+			if (!node.startsWith("__")) {
+				this.nodes.push({ node, namespace, output, at, ms });
+				ended = true;
+			}
+		if (ended) this.lastEndMs = endMs;
 	}
 }
 

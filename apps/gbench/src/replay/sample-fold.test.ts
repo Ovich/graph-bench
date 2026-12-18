@@ -48,19 +48,26 @@ const end = (
 	},
 });
 
-test("calls priced and summed per sample; nodes' outputs kept; LangGraph's own keys left out", () => {
-	const fold = new SampleFold((model, usage) =>
-		model ? (usage.input ?? 0) / 1000 + usage.output / 100 : null,
+test("calls priced and summed per sample; nodes' outputs kept, each with its start and time; LangGraph's own keys left out", () => {
+	let clock = 100;
+	const fold = new SampleFold(
+		(model, usage) =>
+			model ? (usage.input ?? 0) / 1000 + usage.output / 100 : null,
+		() => clock,
 	);
-	for (const part of [
+	const parts: StreamPart[] = [
 		start("a", "settle", "offer.settle"),
 		start("b", "settle", "brief.settle"),
 		end("a", { input: 1000, output: 10, read: 800, write: 0 }),
 		end("b", { input: 2000, output: 20, read: 0, write: 1500 }),
 		{ event: "updates", namespace: [], data: { settle: { offer: "x" } } },
+		{ event: "updates", namespace: [], data: { store: { saved: true } } },
 		{ event: "updates", namespace: [], data: { __interrupt__: [] } },
-	] satisfies StreamPart[])
+	];
+	for (const part of parts) {
+		if (part.event === "updates") clock += 250;
 		fold.part(part);
+	}
 	const sample = fold.sample();
 	expect(
 		sample.calls.map((call) => [call.node, call.label, call.model]),
@@ -75,7 +82,10 @@ test("calls priced and summed per sample; nodes' outputs kept; LangGraph's own k
 	]);
 	expect(sample.cost).toBeCloseTo(3.3);
 	expect(sample.cache).toEqual({ read: 800, write: 1500 });
-	expect(sample.nodes).toEqual([{ node: "settle", output: { offer: "x" } }]);
+	expect(sample.nodes).toEqual([
+		{ node: "settle", output: { offer: "x" }, at: 0, ms: 250 },
+		{ node: "store", output: { saved: true }, at: 250, ms: 250 },
+	]);
 	expect(fold.error).toBeUndefined();
 });
 
