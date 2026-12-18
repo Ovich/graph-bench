@@ -124,6 +124,11 @@ function show(
 export type { CapturedPurge, CapturedRunsPurge } from "./capture-purge";
 export type { CapturedCall, JoinedCall } from "./captured-join";
 export type { ReadCall } from "./read-calls";
+export {
+	type RequestSent,
+	sentOfBody,
+	sentOfCaptured,
+} from "./request-effort";
 
 export const Calls = {
 	/** The model calls the capture hook saw (capture-hook#D6, #D8, #D14); the readers of P2 use `of` and `replyOf`. */

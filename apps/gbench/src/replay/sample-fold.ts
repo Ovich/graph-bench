@@ -20,9 +20,15 @@ export type FoldedSample = Pick<
 export class SampleFold {
 	private readonly callByLcRun = new Map<string, SampleCallRecord>();
 	private readonly calls: SampleCallRecord[] = [];
-	private readonly nodes: { node: string; output: unknown }[] = [];
+	private readonly nodes: {
+		node: string;
+		namespace: string[];
+		output: unknown;
+	}[] = [];
 	/** The run's error, when its stream said one. */
 	error: string | undefined;
+	/** The Agent Server's run id, from the stream's metadata: the capture hook tags the run's calls with it. */
+	runId: string | undefined;
 
 	constructor(private readonly priceOf: PriceOfCall) {}
 
@@ -31,8 +37,13 @@ export class SampleFold {
 			this.error = errorTextOf(part.data);
 			return;
 		}
+		if (part.event === "metadata") {
+			const runId = (part.data as { run_id?: unknown } | null)?.run_id;
+			if (typeof runId === "string") this.runId ??= runId;
+			return;
+		}
 		if (part.event === "updates") {
-			this.updates(part.data);
+			this.updates(part.data, part.namespace);
 			return;
 		}
 		const event = ChatEvents.of(part);
@@ -61,9 +72,14 @@ export class SampleFold {
 		}
 	}
 
-	sample(): FoldedSample {
+	/** `kept`: which nodes' outputs the sample keeps (a nested case: its own node only); every call is kept. */
+	sample(
+		kept: (node: string, namespace: string[]) => boolean = () => true,
+	): FoldedSample {
 		return {
-			nodes: this.nodes,
+			nodes: this.nodes
+				.filter((each) => kept(each.node, each.namespace))
+				.map(({ node, output }) => ({ node, output })),
 			calls: this.calls,
 			cost: this.calls.reduce((sum, call) => sum + (call.cost ?? 0), 0),
 			cache: {
@@ -74,10 +90,10 @@ export class SampleFold {
 	}
 
 	/** `{node: output}`; LangGraph's own keys (`__interrupt__`) are no node's. */
-	private updates(data: unknown): void {
+	private updates(data: unknown, namespace: string[]): void {
 		if (typeof data !== "object" || data === null) return;
 		for (const [node, output] of Object.entries(data))
-			if (!node.startsWith("__")) this.nodes.push({ node, output });
+			if (!node.startsWith("__")) this.nodes.push({ node, namespace, output });
 	}
 }
 

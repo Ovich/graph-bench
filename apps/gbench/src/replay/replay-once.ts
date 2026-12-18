@@ -2,11 +2,21 @@
 // nested case: the parent's first, then the subgraph's under its pending task), run with no input up to the node, or
 // `--through` a later one, with the recorded configurable and `gbench: {replay, at}`.
 import { RunStream, type StreamPart, Threads } from "@graph-bench/langgraph";
-import type { CaseRecord, SampleRecord } from "../records";
-import { REPLAY_RUN_LIMIT_S } from "./consts";
+import { Calls } from "../calls";
+import type {
+	CapturedCallRecord,
+	CaseRecord,
+	Records,
+	SampleRecord,
+} from "../records";
+import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
 import type { ReplayTarget } from "./replay-check";
 import { ReplayFailed, ReplayRefused } from "./replay-refused";
 import { type PriceOfCall, SampleFold } from "./sample-fold";
+import { withSent } from "./sample-sent";
+
+/** The capture hook's calls of one Agent Server run, read now; none when the version's server captures nothing. */
+export type CapturedOfRun = (runId: string) => CapturedCallRecord[];
 
 /** The graph's own entry: writing `{}` as it first leaves nothing of START to run (run-node#1247's double seed). */
 const ENTRY = "__start__";
@@ -18,7 +28,13 @@ export async function replayOnce(
 		id,
 		through,
 		priceOf,
-	}: { id: string; through?: string; priceOf: PriceOfCall },
+		capturedOf,
+	}: {
+		id: string;
+		through?: string;
+		priceOf: PriceOfCall;
+		capturedOf?: CapturedOfRun;
+	},
 ): Promise<Omit<SampleRecord, "at">> {
 	const { connection, assistantId } = target;
 	const thread = await Threads.create(connection, { graph_id: found.graph });
@@ -86,6 +102,21 @@ export async function replayOnce(
 			`${id} failed on ${target.version.name}: ${fold.error}`,
 			[`gbench show case ${found.name}`],
 		);
+	// a nested node's subgraph ran on to its end: only the node's own output is kept, every call still is (node-replay#D6)
+	const parentNode = found.parent?.node;
+	const folded = fold.sample((node, namespace) =>
+		parentNode
+			? node === found.node ||
+				(through !== undefined && !namespace.length && node !== parentNode)
+			: true,
+	);
+	const calls =
+		capturedOf && fold.runId
+			? withSent(
+					folded.calls,
+					await settledCaptures(capturedOf, fold.runId, folded.calls.length),
+				)
+			: folded.calls;
 	return {
 		id,
 		caseName: found.name,
@@ -93,7 +124,41 @@ export async function replayOnce(
 		commit: target.version.commit,
 		...(through ? { through } : {}),
 		sources: found.input,
-		...fold.sample(),
+		...folded,
+		calls,
 		ms: Math.round(performance.now() - startedMs),
+	};
+}
+
+/** The run's captured calls once as many as the stream's are read, or none was captured, or the bound passed. */
+async function settledCaptures(
+	capturedOf: CapturedOfRun,
+	runId: string,
+	streamed: number,
+): Promise<CapturedCallRecord[]> {
+	const deadline = Date.now() + CAPTURE_SETTLE_MS;
+	let captured = capturedOf(runId);
+	while (
+		captured.length &&
+		captured.length < streamed &&
+		Date.now() < deadline
+	) {
+		await new Promise((done) => setTimeout(done, 200));
+		captured = capturedOf(runId);
+	}
+	return captured;
+}
+
+/** The records' captured calls of a run, the capture folder read first: what the version's server just sent. */
+export function capturedOfRecords(records: Records): CapturedOfRun {
+	return (runId) => {
+		try {
+			Calls.captured.readNow(records, {
+				folder: records.project.captureFolder,
+			});
+		} catch {
+			// a file the hook is writing, read half: what is stored so far is read
+		}
+		return records.captured.ofRun(runId);
 	};
 }

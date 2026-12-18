@@ -75,6 +75,7 @@ export function replaySender(
 				id,
 				...(through ? { through } : {}),
 				priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
+				capturedOf: Replay.capturedOf(records),
 			}),
 	};
 }

@@ -6,7 +6,12 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records, SampleCallRecord, SampleRecord } from "../records";
+import type {
+	CaseRecord,
+	Records,
+	SampleCallRecord,
+	SampleRecord,
+} from "../records";
 
 /** A node's output printed up to this many characters; `--json` has it whole. */
 const OUTPUT_SHOWN_CHARS = 600;
@@ -61,6 +66,7 @@ function callLine(call: SampleCallRecord, n: number): string {
 	return [
 		`  ${n + 1} ${call.node}${call.label ? ` ${call.label}` : ""}`,
 		call.model ?? "model unknown",
+		...(call.effort ? [`effort ${call.effort}`] : []),
 		`in ${usage?.input ?? "?"} out ${usage?.output ?? "?"}`,
 		`cache r ${call.cache.read} w ${call.cache.write}`,
 		call.cost === null ? "no price" : moneyText(call.cost),
@@ -71,3 +77,11 @@ const shortened = (text: string) =>
 	text.length > OUTPUT_SHOWN_CHARS
 		? `${text.slice(0, OUTPUT_SHOWN_CHARS)}… (--json for all)`
 		: text;
+
+/** node-replay#D6: a nested node's parent stops after the subgraph's node, so the subgraph runs on past the case's node. */
+export const runOnLines = (found: CaseRecord): string[] =>
+	found.parent
+		? [
+				`${found.node} is inside ${found.parent.node}: the subgraph ran on to its end; only ${found.node}'s output is kept`,
+			]
+		: [];

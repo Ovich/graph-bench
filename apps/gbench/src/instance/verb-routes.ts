@@ -12,12 +12,12 @@ import { recordVerb } from "../recording";
 import type { Records } from "../records";
 import { replayVerb } from "../replay";
 import { findVerb, gradeVerb, ratesVerb, resumeVerb, runVerb } from "../runs";
-import { versionVerb } from "../versions";
 import { purgeVerb } from "./purge-verb";
 import {
 	labOrCasesVerb,
 	resendOrRoundVerb,
 	showOrSampleVerb,
+	versionOrDraftVerb,
 	waitOrHumanVerb,
 } from "./verb-forms";
 
@@ -40,7 +40,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	grade: gradeVerb,
 	rates: ratesVerb,
 	find: findVerb,
-	version: versionVerb,
+	version: versionOrDraftVerb,
 	replay: replayVerb,
 	experiment: experimentVerb,
 	human: humanVerb,

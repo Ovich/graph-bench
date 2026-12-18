@@ -2,7 +2,7 @@
 // (node-replay#D5, #D7). Hides the threads, the state writes, the stream and its fold; an experiment's rounds call it N times.
 import { checkReplay } from "./replay-check";
 import { estimateSample } from "./replay-estimate";
-import { replayOnce } from "./replay-once";
+import { capturedOfRecords, replayOnce } from "./replay-once";
 
 export type { ReplayTarget } from "./replay-check";
 export { ReplayFailed, ReplayRefused } from "./replay-refused";
@@ -14,4 +14,5 @@ export const Replay = {
 	check: checkReplay,
 	estimate: estimateSample,
 	replayOnce,
+	capturedOf: capturedOfRecords,
 };

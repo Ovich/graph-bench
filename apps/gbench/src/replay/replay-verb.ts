@@ -17,9 +17,9 @@ import { VersionRefused, versionHoldSeconds } from "../versions";
 import { REPLAY_RUN_LIMIT_S, SCRATCH_SAMPLES_MOST } from "./consts";
 import { checkReplay } from "./replay-check";
 import { estimateSample } from "./replay-estimate";
-import { replayOnce } from "./replay-once";
+import { capturedOfRecords, replayOnce } from "./replay-once";
 import { ReplayFailed, ReplayRefused } from "./replay-refused";
-import { sampleHead } from "./sample-show";
+import { runOnLines, sampleHead } from "./sample-show";
 
 type ReplayContext = VerbContext<Records>;
 
@@ -118,12 +118,13 @@ async function replayAnswer(
 		id,
 		...(through ? { through } : {}),
 		priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
+		capturedOf: capturedOfRecords(records),
 	});
 	records.samples.add(sample);
 	return answerOf(
 		context,
 		"replay",
-		sampleHead(sample, found.node),
+		[sampleHead(sample, found.node), ...runOnLines(found)].join("\n"),
 		[gbenchLine("show", "sample", id)],
 		EXIT.done,
 		{ sample },
