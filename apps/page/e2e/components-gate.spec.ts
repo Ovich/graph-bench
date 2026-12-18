@@ -284,6 +284,15 @@ async function goTo(page: Page, address: string) {
 	}).toPass({ timeout: 30_000 });
 }
 
+/** Shows a graph from its rail row; a row folded under "<n> graphs with no run" (a server with many graphs) is unfolded first. */
+async function showGraph(page: Page, graphId: string) {
+	const row = page.getByTestId(`sidebar-graph-${graphId}`);
+	const folded = page.locator("details.never:not([open])", { has: row });
+	if (await folded.count()) await folded.locator("> summary").click();
+	await row.scrollIntoViewIfNeeded();
+	await row.click();
+}
+
 test.beforeAll(async () => {
 	test.setTimeout(300_000);
 	scratch = realpathSync(mkdtempSync(join(tmpdir(), "gbench-e2e-gate-")));
@@ -452,7 +461,7 @@ test("the shell and the tools carry every named component", async ({
 	test.setTimeout(240_000);
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await page.goto(linkOf());
-	await page.getByTestId("sidebar-graph-agent_js").click();
+	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	// the run header's figures open the run's details
 	await page.getByTestId("run-details-button").click();
@@ -516,7 +525,7 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("run-details-button").click();
 	await expect(page.locator('[data-component="interrupt-pill"]')).toBeVisible();
 	await seen(page, "interrupted");
-	await page.getByTestId("sidebar-graph-nested_js").click();
+	await showGraph(page, "nested_js");
 	await expect(page.getByTestId("address-bar")).toContainText("nested_js");
 	await page.getByTestId("tool-tab-state").click();
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
@@ -583,7 +592,7 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 
 test("a server that stops is said by its banner", async ({ page }) => {
 	await page.goto(linkOf());
-	await page.getByTestId("sidebar-graph-agent_js").click();
+	await showGraph(page, "agent_js");
 	stopStarted();
 	await expect(
 		page.locator('[data-component="server-down-banner"]'),
