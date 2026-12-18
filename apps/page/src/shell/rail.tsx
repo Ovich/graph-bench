@@ -9,6 +9,7 @@ import {
 	isAppServer,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
+import { SpendingCapLine } from "../cost";
 import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
@@ -143,6 +144,7 @@ export function Rail(props: {
 				<CallLabsIcon />
 				<span className="rail-words">Call labs</span>
 			</button>
+			<SpendingCapLine spending={props.state?.spending} />
 			{/* the switch records the graphs' runs only: it stands with them, under their heading */}
 			<section className="rail-group" data-component="graphs-group">
 				<h2 className="rail-head">Graphs</h2>
