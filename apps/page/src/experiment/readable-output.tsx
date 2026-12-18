@@ -130,12 +130,24 @@ function Transcript(props: { messages: ReadMessage[] }) {
 						{each.text && <div className="text">{each.text}</div>}
 						{each.tools.length > 0 && (
 							<div className="tools">
-								{each.tools.map((tool, n) => (
-									// biome-ignore lint/suspicious/noArrayIndexKey: a message's calls never move
-									<code className="tool-chip" key={n} title={tool.args}>
-										{tool.name}({tool.args})
-									</code>
-								))}
+								{each.tools.map((tool, n) =>
+									tool.args.length > 140 ? (
+										// biome-ignore lint/suspicious/noArrayIndexKey: a message's calls never move
+										<details className="tool-call" key={n}>
+											<summary>
+												<code className="tool-name">{tool.name}</code>
+												<code className="tool-args short">{tool.args}</code>
+											</summary>
+											<code className="tool-args">{tool.args}</code>
+										</details>
+									) : (
+										// biome-ignore lint/suspicious/noArrayIndexKey: a message's calls never move
+										<div className="tool-call" key={n}>
+											<code className="tool-name">{tool.name}</code>
+											<code className="tool-args">{tool.args}</code>
+										</div>
+									),
+								)}
 							</div>
 						)}
 					</div>

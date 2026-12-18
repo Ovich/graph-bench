@@ -31,7 +31,7 @@ test("a messages state reads as a transcript: roles, text, tool calls as chips, 
 	expect(html).toContain('data-testid="transcript"');
 	expect(html).toContain("count the words please");
 	expect(html).toContain("Counting.");
-	expect(html).toContain("word_count(");
+	expect(html).toContain(">word_count<");
 	expect(html).toContain("role-tool");
 	expect(html).not.toContain("additional_kwargs");
 	expect(html).not.toContain("response_metadata");

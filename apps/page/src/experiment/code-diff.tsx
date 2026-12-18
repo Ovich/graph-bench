@@ -56,7 +56,7 @@ const lineClassOf = (text: string): string => {
 export function DiffBlock(props: { diff: VersionDiff }) {
 	const { diff } = props;
 	return (
-		<details className="xd-codediff" data-component="DiffBlock" open>
+		<details className="xd-codediff" data-component="DiffBlock">
 			<summary>
 				<span>Code</span>
 				<span className="faint">

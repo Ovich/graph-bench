@@ -1294,3 +1294,44 @@
 .xd .pair-foot code {
 	font-size: var(--t1);
 }
+/* review round 2: a tool call's args wrap; long ones show two lines, whole once opened */
+.xd-chat .tools {
+	display: grid;
+	gap: 4px;
+}
+.xd-chat .tool-call {
+	display: grid;
+	gap: 1px;
+	padding: 3px 8px;
+	border-radius: var(--r);
+	background: var(--sel);
+	min-width: 0;
+}
+.xd-chat .tool-call > summary {
+	display: grid;
+	gap: 1px;
+	cursor: pointer;
+	list-style: none;
+}
+.xd-chat .tool-call > summary::-webkit-details-marker {
+	display: none;
+}
+.xd-chat .tool-name {
+	color: var(--acc);
+	font-size: var(--t1);
+}
+.xd-chat .tool-args {
+	font-size: var(--t1);
+	color: var(--mute);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.xd-chat .tool-args.short {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.xd-chat details.tool-call[open] .tool-args.short {
+	display: none;
+}
