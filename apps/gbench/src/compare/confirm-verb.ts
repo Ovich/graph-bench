@@ -170,9 +170,16 @@ export function confirmVerbOf(
 			"test",
 		);
 		if ("exit" in asked) return asked;
-		const found = comparisonFor(context, asked, false);
+		const found = comparisonFor(context, asked, request.flags.again === true);
 		if ("exit" in found) return found;
-		return confirmationAnswer(context, experiment, version, kept, found.record);
+		return confirmationAnswer(
+			context,
+			experiment,
+			version,
+			kept,
+			found.record,
+			[`round on ${test}: ${round.text.split("\n")[0]}`, ...found.said],
+		);
 	};
 }
 
@@ -182,6 +189,7 @@ function confirmationAnswer(
 	version: string,
 	kept: ComparisonRecord,
 	fresh: ComparisonRecord,
+	said: string[],
 ): VerbAnswer {
 	const { records } = context;
 	const isWhole = isJudgedWhole(records, fresh);
@@ -191,6 +199,7 @@ function confirmationAnswer(
 			context,
 			"confirm",
 			[
+				...said,
 				`confirm ${version}: compare:${fresh.n} on the test cases waits for its judges`,
 				...lines,
 			].join("\n"),
@@ -215,9 +224,11 @@ function confirmationAnswer(
 	return answerOf(
 		context,
 		"confirm",
-		[`${version}'s keep ${found} on compare:${fresh.n}: ${why}`, ...lines].join(
-			"\n",
-		),
+		[
+			...said,
+			`${version}'s keep ${found} on compare:${fresh.n}: ${why}`,
+			...lines,
+		].join("\n"),
 		[gbenchLine("show", `exp:${experiment.n}`)],
 		EXIT.done,
 		{ found, why, comparison: fresh.n },

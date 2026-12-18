@@ -545,8 +545,9 @@ const verbTable: VerbEntry[] = [
 			"gbench confirm <v> [--n <k>] [--dry]   bear out a keep: fresh samples of <v> and the original on the experiment's test cases, through its rounds (gated by the mandate, priced), compared blind on the criteria of the comparison the keep rested on",
 			"  --dry   the round checked and priced, nothing sent   --n <k>   samples a case and version (default 3; only the missing ones are sent)",
 			"  run again while its comparison waits for its judges; once they are in, it records confirmed (a criterion the keep rested on better again, none worse, no guardrail breached) or not confirmed, with why",
+			"  --again   another comparison on the test cases as they are now (more cases, more samples), the earlier one kept",
 		].join("\n"),
-		flags: { n: "text", dry: "switch", for: "text" },
+		flags: { n: "text", dry: "switch", for: "text", again: "switch" },
 		answeredBy: "confirm",
 	},
 	{
