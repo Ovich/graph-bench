@@ -39,6 +39,13 @@ export interface HeldSample {
 	sampleId: string;
 }
 
+/** A failure type the agent proposed for some of an experiment's notes, by note id (`<sample-id>#<n>`). */
+export interface NoteType {
+	name: string;
+	notes: string[];
+	at: string;
+}
+
 export interface SampleNote {
 	sampleId: string;
 	n: number;
@@ -154,6 +161,15 @@ export function experimentReadsOf(database: Database) {
 					)
 					.all(sampleId),
 		},
+		noteTypes: {
+			of: (experiment: number): NoteType[] =>
+				database
+					.query<{ name: string; notes: string; at: string }, [number]>(
+						"SELECT name, notes, at FROM note_types WHERE experiment = ? ORDER BY at, name",
+					)
+					.all(experiment)
+					.map((row) => ({ ...row, notes: JSON.parse(row.notes) })),
+		},
 	};
 }
 
@@ -219,6 +235,16 @@ export function experimentWritesOf(database: Database, now: () => string) {
 					[sampleId, words, at],
 				);
 				return reads.notes.of(sampleId).at(-1) as SampleNote;
+			},
+		},
+		noteTypes: {
+			...reads.noteTypes,
+			/** The notes of a type, as the agent groups them now: a type set again is replaced. */
+			set: (experiment: number, name: string, notes: string[]) => {
+				database.run(
+					"INSERT OR REPLACE INTO note_types (experiment, name, notes, at) VALUES (?, ?, ?, ?)",
+					[experiment, name, JSON.stringify(notes), now()],
+				);
 			},
 		},
 	};

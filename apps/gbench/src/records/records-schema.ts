@@ -135,6 +135,12 @@ CREATE TABLE IF NOT EXISTS judgements (
 	comparison INTEGER NOT NULL, from_file TEXT NOT NULL, item TEXT NOT NULL, reading TEXT NOT NULL, value REAL NOT NULL,
 	why TEXT, PRIMARY KEY (comparison, from_file, item, reading)
 );
+CREATE TABLE IF NOT EXISTS calibration_draws (
+	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS note_types (
+	experiment INTEGER NOT NULL, name TEXT NOT NULL, notes TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (experiment, name)
+) WITHOUT ROWID;
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

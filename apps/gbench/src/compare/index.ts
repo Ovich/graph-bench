@@ -4,8 +4,15 @@
 import type { Records } from "../records";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 
+export { type CalibrationReads, calibrateVerbOf } from "./calibrate-verb";
+export {
+	type CalibratedExperiment,
+	calibrationActed,
+	calibrationView,
+} from "./calibration";
 export { compareVerbOf, type ExperimentReads } from "./compare-verb";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
+export { labelRowsOf, verdictRowsOf } from "./export-rows";
 
 /** How many of the newest comparisons the instance's watch reads. */
 const WATCHED_COMPARISONS = 20;

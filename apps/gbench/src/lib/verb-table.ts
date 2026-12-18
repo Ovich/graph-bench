@@ -482,6 +482,39 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "compare",
 	},
 	{
+		verb: "calibrate",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: [
+			"gbench calibrate   the person calibrates the LLM graders of the open experiment: the first line draws 30 pairs its comparisons judged (half where the judges split, half by lot, never the test set), blind and shuffled, for the person to label A / tie / B on the page's Calibration screen, one criterion per pass; run again: how far they are, then per criterion the agreement and Cohen's κ with its 95 % range, trusted from 0.6",
+			"  labels carry to a rubric that left a criterion's words alone; one whose words changed is due again",
+			"gbench calibrate --disagreements <criterion> [exp:<n>]   the pairs the person and the grader labelled otherwise, both outputs and the grader's reason: ask the person why, then propose a rubric fix",
+			"gbench calibrate --verify <criterion>   after a fix: 20 fresh pairs, none labelled before, on that criterion",
+		].join("\n"),
+		flags: { disagreements: "text", verify: "text" },
+		answeredBy: "calibrate",
+	},
+	{
+		verb: "export",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench export exp:<n> samples|calls|verdicts|labels|notes [--out <file>]   one kind of an experiment's data as JSONL, one row per item, every row carrying sample_id (exp:<n>/<case>/<version>/<k>, a reused sample its own experiment's) so a notebook joins them",
+			"  written under the project's bench folder (exports/exp-<n>-<kind>.jsonl) unless --out names a file",
+		].join("\n"),
+		flags: { out: "text" },
+		answeredBy: "export",
+	},
+	{
+		verb: "notes",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench notes exp:<n>   the notes kept on an experiment's samples, each with its id (<sample-id>#<k>)",
+			"  --group   printed for grouping into failure types, with the counts so far",
+			"  --type '<name>' <note ids>   the notes filed under a failure type you propose; the person confirms it in the chat",
+		].join("\n"),
+		flags: { group: "switch", type: "text" },
+		answeredBy: "notes",
+	},
+	{
 		verb: "projects",
 		exits: [EXIT.done],
 		usage:

@@ -8,8 +8,15 @@ import { experimentAddress, openStepOf, stateOf } from "./experiment-state";
 export { roundHoldSeconds, roundVerb } from "./experiment-rounds";
 export { RUBRIC_FORM, readRubric } from "./experiment-rubric";
 export { experimentVerb, showExperimentAnswer } from "./experiment-verb";
+export {
+	EXPORT_KINDS,
+	type ExportRow,
+	exportVerbOf,
+	type JudgingRows,
+} from "./export-verb";
 export { humanVerb, waitForHuman } from "./human-verb";
 export { noteVerb } from "./note-verb";
+export { notesVerb } from "./notes-verb";
 
 export const Experiment = {
 	/** The open experiment once started (running, paused, waiting, budget reached); a draft or none: undefined. */
@@ -28,6 +35,11 @@ export const Experiment = {
 			});
 	},
 	stateOf,
+	/** Experiment `n` as it stands, ended too; undefined when there is none. */
+	numbered(records: Records, n: number): ExperimentState | undefined {
+		const record = records.experiments.get(n);
+		return record ? stateOf(records, record) : undefined;
+	},
 	/** The open draft's line once its cases or versions are made elsewhere (lab, version), while that step is open. */
 	draftLineAfter(
 		records: Records,

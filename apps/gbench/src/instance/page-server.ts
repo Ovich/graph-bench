@@ -11,6 +11,10 @@ import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery } from "../discovery";
 import { Recording } from "../recording";
 import { GBENCH_VERSION } from "../version";
+import {
+	calibrationActedResponse,
+	calibrationResponse,
+} from "./calibration-route";
 import { answerVerb } from "./control-api";
 import type { InstanceLifetime } from "./lifetime";
 import {
@@ -182,6 +186,15 @@ export function servePage(options: PageServerOptions) {
 					Recording.stop(options.verbContext);
 					return Response.json(Recording.switchOf(records));
 				}),
+			},
+			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
+			"/api/experiments/:n/calibration": {
+				GET: forPage((request: Bun.BunRequest<string>) =>
+					calibrationResponse(records, request.params.n),
+				),
+				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+					calibrationActedResponse(records, request.params.n, request),
+				),
 			},
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
