@@ -121,3 +121,16 @@ test("a nested case keeps its node's output only, and says the subgraph ran on",
 	]);
 	expect(runOnLines({ node: "write" } as CaseRecord)).toEqual([]);
 });
+
+test("GP1 GUI-9: a call's request is the body as sent, tools and parameters with the messages, when the capture holds it", () => {
+	const body = {
+		model: "claude-haiku-5-5",
+		max_tokens: 256,
+		tools: [{ name: "search" }],
+		messages: [{ role: "user", content: "hi" }],
+	};
+	const [joined] = withSent([call("write")], [captured("write", body)]);
+	expect(joined?.request).toEqual(body);
+	const [alone] = withSent([call("write")], []);
+	expect(alone?.request).toBeUndefined();
+});

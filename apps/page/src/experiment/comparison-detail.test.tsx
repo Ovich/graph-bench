@@ -357,3 +357,54 @@ test("GUI-2, GUI-4: each side shows what the judges read, its raw output behind 
 	expect(html).toMatch(/<details[^>]*data-testid="case-input"/);
 	expect(html).toContain("what the node was given");
 });
+
+test("GP1 context: a call named by its label, else its node and number, never a class name; unchanged calls one folded line; each changed call +n −m; no subtitle", () => {
+	const request = (text: string) => ({
+		max_tokens: 256,
+		messages: [{ role: "user", content: text }],
+	});
+	const call = (label: string | undefined, text: string) => ({
+		node: "write",
+		...(label ? { label } : {}),
+		model: "claude-haiku-5-5",
+		cost: 0,
+		cache: { read: 0, write: 0 },
+		request: request(text),
+	});
+	const side = (version: string, texts: string[]) => ({
+		id: `exp:1/c1/${version}/1`,
+		case: "c1",
+		version,
+		commit: "a41c9e2",
+		nodes: [{ node: "write", output: "x" }],
+		calls: texts.map((text, at) =>
+			call(at === 0 ? "offer.settle" : "CachedChatAnthropic", text),
+		),
+		cost: 0,
+		cache: { read: 0, write: 0 },
+		ms: 1,
+		at: "2026-12-18T11:00:00.000Z",
+	});
+	const html = renderToStaticMarkup(
+		<PairView
+			pair={{
+				id: "p1",
+				case: "c1",
+				sources: {},
+				a: side("original", ["one", "same", "same", "same"]),
+				b: side("v4", ["two", "same", "same", "same"]),
+				judgements: [],
+			}}
+			a="original"
+			b="v4"
+			node="write"
+		/>,
+	);
+	expect(html).not.toContain("CachedChatAnthropic");
+	expect(html).not.toContain("each call&#x27;s request");
+	expect(html.match(/data-testid="ctx-changed-call"/g)).toHaveLength(1);
+	expect(html).toContain("offer.settle");
+	expect(html).toMatch(/\+1<\/span> <span class="d">−1/);
+	expect(html).toContain("3 unchanged");
+	expect(html).toContain("write · call #2");
+});

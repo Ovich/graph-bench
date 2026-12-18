@@ -2,6 +2,7 @@
 // and calls, the case's node marked; then every model call with its model · effort · cost · cache. Read-only.
 import type { SampleRun } from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
+import { callNameOf } from "../lib/call-name";
 import { useReadJson } from "../lib/use-read-json";
 import "./sample-run.css";
 
@@ -129,8 +130,7 @@ export function SampleRunView(props: { run: SampleRun }) {
 							// biome-ignore lint/suspicious/noArrayIndexKey: a sample's calls never move
 							<tr key={at}>
 								<td>
-									<code>{call.label ?? call.node}</code>
-									{call.label && <span className="faint"> · {call.node}</span>}
+									<code>{callNameOf(call, at)}</code>
 								</td>
 								<td className="soft">
 									{call.model ?? "model unknown"}

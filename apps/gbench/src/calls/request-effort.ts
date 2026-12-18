@@ -17,6 +17,16 @@ export interface RequestSent {
 	effort?: string;
 }
 
+/** The captured request's body whole, as the API received it: messages, tools and every parameter (GP1, GUI-9). */
+export function sentBodyOfCaptured(call: CapturedCallRecord): unknown {
+	if (!call.requestBody) return undefined;
+	try {
+		return JSON.parse(new TextDecoder().decode(call.requestBody));
+	} catch {
+		return undefined;
+	}
+}
+
 /** The request body's model and effort, from its parsed JSON. */
 export function sentOfBody(body: unknown): RequestSent {
 	if (!isFields(body)) return {};

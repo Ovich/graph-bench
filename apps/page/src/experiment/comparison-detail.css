@@ -1001,3 +1001,20 @@
 .xd button.linkish:hover {
 	text-decoration: underline;
 }
+/* GP1: the context's changed calls with their counts; the unchanged ones folded to one line */
+.xd-ctx .ctx-count {
+	margin-left: auto;
+	font: var(--t1) / 1.4 var(--mono);
+}
+.xd-ctx .ctx-count .a {
+	color: var(--ok, inherit);
+}
+.xd-ctx .ctx-count .d {
+	color: var(--err, inherit);
+}
+.xd-ctx .ctx-same {
+	margin: 4px 0 0 18px;
+	padding: 0;
+	list-style: none;
+	font-size: var(--t2);
+}

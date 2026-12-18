@@ -10,6 +10,7 @@ import type {
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { denseDollarsOf } from "../lib/amount-words";
+import { callNameOf } from "../lib/call-name";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { Tag } from "./verdict-parts";
 
@@ -80,12 +81,11 @@ export function CallRows(props: {
 								title="this call in the sample's run"
 								onClick={props.onRun}
 							>
-								<code>{call.label ?? call.node}</code>
+								<code>{callNameOf(call, at)}</code>
 							</button>
 						) : (
-							<code>{call.label ?? call.node}</code>
+							<code>{callNameOf(call, at)}</code>
 						)}
-						{call.label && <span className="faint"> · {call.node}</span>}
 					</span>
 					<span className="faint">
 						{call.model ?? "model unknown"}
@@ -276,39 +276,70 @@ function Picks(props: { picks: PairJudgement[]; a: string; b: string }) {
 }
 
 /** Each call of the first version beside the same call of the second, by order: what its context changed. */
+interface CallChange {
+	at: number;
+	call: SampleCallView;
+	change: ReturnType<typeof contextChangeOf>;
+}
+
+function ChangedCall(props: { each: CallChange }) {
+	const { at, call, change } = props.each;
+	return (
+		<details className="ctx-call" data-testid="ctx-changed-call">
+			<summary>
+				<code>{callNameOf(call, at)}</code>
+				{call.model && <span className="faint">{call.model}</span>}
+				<span className="ctx-count">
+					<span className="a">+{change.added}</span>{" "}
+					<span className="d">−{change.removed}</span>
+				</span>
+			</summary>
+			<FoldedDiff lines={change.lines} />
+		</details>
+	);
+}
+
+/** Each call's request, the first version's beside the second's: the changed ones listed, the rest one folded line. */
 function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
-	const calls = Math.max(
+	const count = Math.max(
 		props.a?.calls.length ?? 0,
 		props.b?.calls.length ?? 0,
 	);
-	if (!calls) return null;
+	if (!count) return null;
+	const calls: CallChange[] = Array.from({ length: count }, (_, at) => {
+		const before = props.a?.calls[at];
+		const after = props.b?.calls[at];
+		return {
+			at,
+			call: (after ?? before) as SampleCallView,
+			change: contextChangeOf(before?.request, after?.request),
+		};
+	});
+	const changed = calls.filter((each) => each.change.changed > 0);
+	const unchanged = calls.filter((each) => each.change.changed === 0);
 	return (
 		<section className="xd-ctx" data-component="ContextDiff">
 			<div className="ctx-h">
 				<b>Context</b>
-				<span className="faint">
-					each call's request, {props.a?.version} → {props.b?.version}
-				</span>
 			</div>
-			{Array.from({ length: calls }, (_, at) => {
-				const before = props.a?.calls[at];
-				const after = props.b?.calls[at];
-				const change = contextChangeOf(before?.request, after?.request);
-				return (
-					// biome-ignore lint/suspicious/noArrayIndexKey: a sample's calls never move
-					<details className="ctx-call" key={at}>
-						<summary>
-							<code>{(after ?? before)?.label ?? (after ?? before)?.node}</code>
-							<span className="faint">
-								{change.changed
-									? `${change.changed} ${change.changed === 1 ? "line" : "lines"} changed`
-									: "the same context"}
-							</span>
-						</summary>
-						<FoldedDiff lines={change.lines} />
-					</details>
-				);
-			})}
+			{changed.map((each) => (
+				<ChangedCall key={each.at} each={each} />
+			))}
+			{unchanged.length > 0 && (
+				<details className="ctx-call" data-testid="ctx-unchanged">
+					<summary>
+						<span className="faint">{unchanged.length} unchanged</span>
+					</summary>
+					<ul className="ctx-same">
+						{unchanged.map(({ at, call }) => (
+							<li key={at}>
+								<code>{callNameOf(call, at)}</code>
+								{call.model && <span className="faint"> {call.model}</span>}
+							</li>
+						))}
+					</ul>
+				</details>
+			)}
 		</section>
 	);
 }

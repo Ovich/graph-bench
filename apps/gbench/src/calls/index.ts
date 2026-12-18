@@ -126,6 +126,7 @@ export type { CapturedCall, JoinedCall } from "./captured-join";
 export type { ReadCall } from "./read-calls";
 export {
 	type RequestSent,
+	sentBodyOfCaptured,
 	sentOfBody,
 	sentOfCaptured,
 } from "./request-effort";

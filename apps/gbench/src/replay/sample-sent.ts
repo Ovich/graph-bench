@@ -1,9 +1,12 @@
 // What each sample call was actually sent (node-replay T6): the stream carries no effort, so it is read from the capture
 // hook's record of the version server's request, joined by the run's id, the call's node and its order in that node.
-import { sentOfCaptured } from "../calls";
+import { sentBodyOfCaptured, sentOfCaptured } from "../calls";
 import type { CapturedCallRecord, SampleCallRecord } from "../records";
 
-/** The sample's calls, each with the effort its captured request asked (and its model when the stream lacked one). */
+/**
+ * The sample's calls, each with the effort its captured request asked (and its model when the stream lacked one), and
+ * its request the body as sent, tools and parameters with the messages, so a context diff shows them (GP1, GUI-9).
+ */
 export function withSent(
 	calls: SampleCallRecord[],
 	captured: CapturedCallRecord[],
@@ -20,8 +23,10 @@ export function withSent(
 		const match = byNode.get(call.node)?.[at];
 		if (!match) return call;
 		const { model, effort } = sentOfCaptured(match);
+		const body = sentBodyOfCaptured(match);
 		return {
 			...call,
+			...(body === undefined ? {} : { request: body }),
 			...(!call.model && model ? { model } : {}),
 			...(effort ? { effort } : {}),
 		};

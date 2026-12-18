@@ -137,12 +137,11 @@ export const requestText = (request: unknown): string =>
 export function contextChangeOf(
 	before: unknown,
 	after: unknown,
-): { lines: ShownLine[]; changed: number } {
+): { lines: ShownLine[]; changed: number; added: number; removed: number } {
 	const diff = lineDiffOf(requestText(before), requestText(after));
-	return {
-		lines: foldedLines(diff),
-		changed: diff.filter((each) => each.sign !== " ").length,
-	};
+	const added = diff.filter((each) => each.sign === "+").length;
+	const removed = diff.filter((each) => each.sign === "-").length;
+	return { lines: foldedLines(diff), changed: added + removed, added, removed };
 }
 
 export function FoldedDiff(props: { lines: ShownLine[] }) {
