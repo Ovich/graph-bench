@@ -1,8 +1,7 @@
-// The rail: what does not change with the run. The project and its recording, the experiments and what they wait for,
-// the graphs, the servers. Below 1200 px it narrows to its icons; nothing in it goes away (the graphs open with `g`).
+// The rail: what does not change with the run. The project and its recording, the Experiments entry, the graphs, the
+// servers. Below 1200 px it narrows to its icons; nothing in it goes away (the graphs open with `g`).
 import {
 	type AgentServerState,
-	type ExperimentSummary,
 	type GraphMark,
 	type GraphServingState,
 	type GraphState,
@@ -10,10 +9,9 @@ import {
 	isAppServer,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
-import { humanNeededFor } from "../experiment";
 import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
-import { Pulse, Waits } from "../lib/pulse";
+import { Pulse } from "../lib/pulse";
 import { RecordBar } from "../recording";
 import { ExperimentsIcon, ProjectsIcon, TOOL_ICONS } from "./icons";
 import {
@@ -52,12 +50,8 @@ export function Rail(props: {
 	onToggleTheme: () => void;
 	folded: boolean;
 	onFold: () => void;
-	experimentCount: number;
-	openExperiment?: ExperimentSummary;
-	/** One that waits for the human, whichever is shown or newest. */
-	waitingExperiment?: ExperimentSummary;
+	/** The Experiments screen is shown. */
 	onLabs: boolean;
-	labsMarked: boolean;
 	onExperiments: () => void;
 	marks: Record<string, GraphMark>;
 	shownGraph?: string;
@@ -72,9 +66,6 @@ export function Rail(props: {
 	);
 	const onExperiments = props.agentAt && isLabPlace(props.agentAt);
 	const servers = props.state?.servers ?? [];
-	const open = props.openExperiment;
-	const waiting = props.waitingExperiment;
-	const waits = waiting !== undefined || props.labsMarked;
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
 	const graphMarks = servers.flatMap((server) =>
 		server.graphs.flatMap((graph) => {
@@ -85,15 +76,6 @@ export function Rail(props: {
 	const strongest = (["down", "interrupted", "running"] as const).find((mark) =>
 		graphMarks.some((each) => each.mark === mark),
 	);
-	const standing = !open
-		? undefined
-		: open.state === "budget reached"
-			? "budget reached"
-			: waits
-				? "human needed"
-				: open.state === "paused"
-					? "paused by human"
-					: open.state;
 	return (
 		<nav className="rail" data-component="sidebar-servers">
 			<div className="rail-project" data-component="instance-switcher">
@@ -132,42 +114,14 @@ export function Rail(props: {
 			<button
 				type="button"
 				className={props.onLabs ? "rail-x on" : "rail-x"}
-				title={[
-					"Experiments",
-					standing,
-					waiting && `${waiting.id}, ${humanNeededFor(waiting)}`,
-				]
-					.filter(Boolean)
-					.join(": ")}
+				title="Experiments"
 				data-testid="experiments-entry"
 				data-component="experiments-nav"
 				onClick={props.onExperiments}
 			>
 				<ExperimentsIcon />
-				<span className="rail-words">
-					Experiments
-					{standing && (
-						<em
-							className={waits || standing === "budget reached" ? "waits" : ""}
-							data-testid={props.labsMarked ? "experiments-mark" : undefined}
-						>
-							{standing}
-						</em>
-					)}
-				</span>
+				<span className="rail-words">Experiments</span>
 				{onExperiments && pulse}
-				<span className="c" data-testid="experiments-count">
-					{props.experimentCount}
-				</span>
-				{waiting ? (
-					<span className="rail-flag waiting">
-						<Waits title={`${waiting.id}, ${humanNeededFor(waiting)}`} />
-					</span>
-				) : waits ? (
-					<i className="rail-flag waiting" />
-				) : (
-					open?.state === "running" && <i className="rail-flag gmark running" />
-				)}
 			</button>
 			{/* the switch records the graphs' runs only: it stands with them, under their heading */}
 			<section className="rail-group" data-component="graphs-group">

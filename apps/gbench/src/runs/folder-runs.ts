@@ -112,7 +112,6 @@ export class FolderRuns {
 		recorded: {
 			input: unknown;
 			label?: string;
-			noExp?: boolean;
 			startedAtNode?: string;
 			/** grades#1252: the case the run ran. */
 			caseName?: string;
@@ -156,7 +155,6 @@ export class FolderRuns {
 			worktree: this.context.folder,
 			commit: commitOf(this.context.folder),
 			status: "running",
-			...this.experimentTagOf(recorded.noExp),
 			...(recorded.caseName ? { caseName: recorded.caseName } : {}),
 			...(recorded.config ? { config: recorded.config } : {}),
 		});
@@ -186,13 +184,6 @@ export class FolderRuns {
 		return true;
 	}
 
-	/** exp-spend: a bench run carries the experiment open now, its cost reported there; `--no-exp` leaves it out. */
-	private experimentTagOf(noExp: boolean | undefined): { experiment?: number } {
-		if (noExp) return {};
-		const open = this.records.experiments.current();
-		return open ? { experiment: open.id } : {};
-	}
-
 	private metadataOf(name: string): Record<string, unknown> {
 		return {
 			started_by: BENCH_STARTER,
@@ -210,8 +201,6 @@ export class FolderRuns {
 			interruptAfter?: string[];
 			/** graph-bench-state#D10: a new run on this thread, none created. */
 			threadId?: string;
-			/** exp-spend: not counted under the open experiment. */
-			noExp?: boolean;
 			/** run-node#1247: `input` is the node's own input, sent as `Send(node, input)`; not recorded. */
 			node?: NodeStart;
 			/** grades#1252: the case the run runs. */
@@ -256,7 +245,6 @@ export class FolderRuns {
 				// run-node#1247: a node's input is no graph input; @last and @example skip it, as a resume's
 				input: node ? undefined : input,
 				...(opts.label ? { label: opts.label } : {}),
-				...(opts.noExp ? { noExp: true } : {}),
 				...(node ? { startedAtNode: node.name } : {}),
 				...(opts.caseName ? { caseName: opts.caseName } : {}),
 				...(opts.config ? { config: opts.config } : {}),
@@ -290,7 +278,7 @@ export class FolderRuns {
 		threadId: string,
 		interrupt: PendingInterrupt,
 		value: unknown,
-		opts: { noExp?: boolean; config?: Record<string, unknown> } = {},
+		opts: { config?: Record<string, unknown> } = {},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
@@ -315,7 +303,6 @@ export class FolderRuns {
 			{
 				// a resume's Command is no graph input: @last and @example skip it (R13)
 				input: undefined,
-				...(opts.noExp ? { noExp: true } : {}),
 				...(labels.caseName ? { caseName: labels.caseName } : {}),
 				...(config ? { config } : {}),
 			},

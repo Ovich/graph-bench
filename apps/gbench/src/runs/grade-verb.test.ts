@@ -189,7 +189,7 @@ test("purge: no grade of a purged run, call or try survives, a try purged throug
 	).toBe(0);
 });
 
-test("purge before: the grades of the purged runs and of tries of a purged experiment go", () => {
+test("purge before: the grades of the purged runs and of the tries of their labs go", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-grades-purge-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -213,14 +213,6 @@ test("purge before: the grades of the purged runs and of tries of a purged exper
 		join(records.project.recordsFolder, "records.sqlite"),
 		{ strict: true },
 	);
-	raw.run(
-		"INSERT INTO experiments (id, question, mandate, state, opened, ended) VALUES (7, 'q', '{}', 'ended', ?, ?)",
-		[now.toISOString(), now.toISOString()],
-	);
-	raw.run(
-		"INSERT INTO verdicts (experiment, variant, kind, what, by, state, at) VALUES (7, 'vx', 'keep', 'w', 'p', 'filed', ?)",
-		[now.toISOString()],
-	);
 	records.labs.create({
 		name: "lx",
 		source: {
@@ -240,8 +232,7 @@ test("purge before: the grades of the purged runs and of tries of a purged exper
 		kind: "try",
 		status: "answered",
 		cost: 0,
-		experiment: 7,
-	} as never);
+	});
 	records.grades.add({
 		target: { kind: "run", graphId: "agent", run: "r1" },
 		ok: true,

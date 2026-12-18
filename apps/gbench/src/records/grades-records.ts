@@ -1,7 +1,6 @@
 // The grades a grader attaches (grades#1252): to a run, a call or a try, pass or fail with a one-line why, by a named
 // grader. The bench never grades; it stores them and counts. A regrade is a new row; reads take the newest per grader and target.
 import type { Database } from "bun:sqlite";
-import type { RoundGrades } from "@graph-bench/contracts";
 
 export type GradeTarget =
 	| { kind: "run"; graphId: string; run: string }
@@ -189,30 +188,3 @@ export function gradeCountLines(grades: Graded[]): string[] {
 		return `grades: ${first?.check ? `${first.check} ` : ""}${pass} pass · ${held.length - pass} fail (by ${first?.by})`;
 	});
 }
-
-/** A round's try grades per grader and check, newest per target, over that round's try `n`s only (exp-reading-3#1253). */
-export function roundGradeCounts(
-	grades: GradeRecord[],
-	tryNs: Set<number>,
-): RoundGrades[] {
-	const held = grades.filter(
-		(grade) =>
-			grade.target.kind === "try" &&
-			"n" in grade.target &&
-			tryNs.has(grade.target.n),
-	);
-	return [...Map.groupBy(held, graderAndCheck).values()].map((each) => {
-		const regraded = each.filter((grade) => grade.regraded).length;
-		return {
-			by: each[0]?.by ?? "",
-			...(each[0]?.check ? { check: each[0].check } : {}),
-			pass: each.filter((grade) => grade.ok).length,
-			graded: each.length,
-			...(regraded ? { regraded } : {}),
-		};
-	});
-}
-
-/** One grader's count on a round: `grades: 4 pass / 5 graded (by grade-ids)`. */
-export const roundGradeLine = (c: RoundGrades): string =>
-	`grades: ${c.check ? `${c.check} ` : ""}${c.pass} pass / ${c.graded} graded (by ${c.by}${c.regraded ? `, ${c.regraded} judged again` : ""})`;

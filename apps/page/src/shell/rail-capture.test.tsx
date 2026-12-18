@@ -30,9 +30,7 @@ const railOf = (server: AgentServerState) =>
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
-			experimentCount={0}
 			onLabs={false}
-			labsMarked={false}
 			onExperiments={() => {}}
 			marks={{}}
 			onShow={() => {}}

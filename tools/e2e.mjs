@@ -18,9 +18,6 @@ const base = Number(basePort);
 const logs = mkdtempSync(join(tmpdir(), "gbench-e2e-logs-"));
 const PACED = [
 	"calls-tool",
-	"experiments-tool",
-	"experiment-steady",
-	"labs-tool",
 	"graph-tool-review",
 	"frame-smoke",
 	"run-switch",

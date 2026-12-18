@@ -1,5 +1,5 @@
 export {
-	comparisonOfTyped,
+	EXPERIMENTS_ADDRESS,
 	labOfTyped,
 	labScreenAddressOf,
 } from "./lab-address";

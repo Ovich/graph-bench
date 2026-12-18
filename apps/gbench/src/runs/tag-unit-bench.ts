@@ -4,8 +4,6 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
-import { compareVerb, confirmVerb } from "../compare";
-import { decideVerb, experimentVerb, humanVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
 import { asRecordedCall } from "../records/recorded-fixture";
@@ -82,7 +80,7 @@ export interface TagBench {
 		tag?: string,
 		text?: string,
 		system?: string,
-		/** False: kept as the imported request it is, not standing in for a recorded call (a lab no experiment takes as a case). */
+		/** False: kept as the imported request it is, not standing in for a recorded call. */
 		recorded?: boolean,
 	) => Promise<VerbAnswer>;
 	labOn: (variant: string, name: string) => Promise<VerbAnswer>;
@@ -95,31 +93,6 @@ export interface TagBench {
 		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
 	rates: (flags: Record<string, string>) => Promise<VerbAnswer>;
-	experiment: (
-		budget: number,
-		involve?: string,
-		good?: unknown,
-		more?: Record<string, unknown>,
-	) => Promise<VerbAnswer>;
-	compare: (
-		args: string[],
-		flags?: Record<string, string | boolean>,
-		inputText?: string,
-	) => Promise<VerbAnswer>;
-	confirm: (
-		args: string[],
-		flags?: Record<string, string | boolean>,
-	) => Promise<VerbAnswer>;
-	human: (args: string[], answer?: string) => Promise<VerbAnswer>;
-	decide: (
-		args: string[],
-		flags?: Record<string, string | boolean>,
-	) => Promise<VerbAnswer>;
-	experimentVerb: (
-		flags: Record<string, string | boolean>,
-		inputText?: string,
-		args?: string[],
-	) => Promise<VerbAnswer>;
 	/** The same records after the bench stopped and started: its memory gone, what it was sending cut. */
 	restarted: () => void;
 	answeredOf: (variant: string) => number;
@@ -225,46 +198,6 @@ export function tagBench(
 		show: (address, flags = {}) =>
 			showVerb(context, request("show", [address], flags)),
 		rates: (flags) => ratesVerb(context, request("rates", [], flags)),
-		compare: (args, flags = {}, inputText) =>
-			compareVerb(context, request("compare", args, flags, inputText)),
-		confirm: (args, flags = {}) =>
-			confirmVerb(context, request("confirm", args, flags)),
-		human: (args, answer) =>
-			humanVerb(context, request("human", args, answer ? { answer } : {})),
-		decide: (args, flags = {}) =>
-			decideVerb(context, request("decide", args, flags)),
-		experiment: (budget, involve = "at-end", good = "holds", more = {}) => {
-			// the cases are named by a lab recorded first: one of its own, outside what the tests send
-			if (!context.records.labs.get("w")) {
-				mkdirSync(join(folder, "w"), { recursive: true });
-				context.records.labs.create({
-					name: "w",
-					source: { from: "new" },
-					folder: join(folder, "w"),
-				});
-				asRecordedCall(home, folder, "w");
-			}
-			return experimentVerb(
-				context,
-				request(
-					"experiment",
-					["does it hold?"],
-					{ agreed: "go" },
-					JSON.stringify({
-						good,
-						read: ["response.text"],
-						cases: "w",
-						self_check: false,
-						budget,
-						involve,
-						peers: [],
-						...more,
-					}),
-				),
-			);
-		},
-		experimentVerb: (flags, inputText, args = []) =>
-			experimentVerb(context, request("experiment", args, flags, inputText)),
 		restarted: () => {
 			context = contextOf();
 			context.records.tries.cutSending();

@@ -103,33 +103,6 @@ test("a request into a lab that exists: unchanged, then its next variant with th
 	expect(context.records.variants.get("app-3")?.parent).toBe("app-2");
 });
 
-test("resend --tag: refused before any send when no lab holds it or over the experiment's budget", async () => {
-	const context = bench();
-	const none = await resendVerb(context as never, request({ tag: "cv" }));
-	expect(none.text).toBe("no lab tagged cv; no lab has a tag");
-	await lab(context, "a", body("A".repeat(4000)), "cv");
-	await lab(context, "b", body("B"), "cv");
-	const id = context.records.experiments.open({
-		question: "q",
-		mandate: {
-			question: "q",
-			read: ["response.content[0].text"],
-			budget: 0.001,
-			involve: { mode: "at-end" },
-			peers: [],
-		},
-	});
-	context.records.experiments.update(id, { state: "agreed" });
-	const over = await resendVerb(
-		context as never,
-		request({ tag: "cv", n: "3" }),
-	);
-	expect(over.exit).toBe(2);
-	expect(over.text).toContain("on 2 labs (3 tries each)");
-	expect(over.text).toContain("lower --n or agree a larger budget");
-	expect(context.records.tries.ofVariant("a")).toEqual([]);
-});
-
 test("resend --tag: a failed lab's row says why and the others go; a refused key is said on the labs that left", async () => {
 	const context = bench();
 	for (const name of ["a", "b", "c"])

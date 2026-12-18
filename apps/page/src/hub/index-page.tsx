@@ -101,7 +101,7 @@ export function IndexPage() {
 			listing?.projects.filter((p) => !p.folderGone && !p.newer).length ?? 0;
 		setAsked({
 			title: `Clear recordings older than ${words} in ${entry ? entry.name : `all ${purgeable} projects`}?`,
-			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs, calls, states, labs and experiments older than that go; the open recording stays. This cannot be undone.`,
+			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs, calls, states and labs older than that go; the open recording stays. This cannot be undone.`,
 			ok: "Clear",
 			run: () => void purge(cutoff, entry?.key),
 		});

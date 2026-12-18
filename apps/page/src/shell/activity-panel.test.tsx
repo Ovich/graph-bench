@@ -22,14 +22,11 @@ const made = (seq: number): ActivityRow => ({
 	kind: "verb",
 	act: true,
 	lab: `judge_${seq}`,
-	openExperiment: "exp:19",
 	command: `gbench lab --from-request j${seq}.json --as judge_${seq}`,
 	text: `lab judge_${seq} from j${seq}.json`,
 });
 const sent = (seq: number): ActivityRow => ({
 	...made(seq),
-	openExperiment: undefined,
-	experiment: { id: "exp:19", act: "round", needsHuman: false },
 	command: `gbench resend judge_${seq} --n 1`,
 	text: `v:judge_${seq}, round 1, 1 try`,
 });
@@ -37,11 +34,11 @@ const sent = (seq: number): ActivityRow => ({
 test("labs made one after another are one line, the last one's, counted; then the sends are another", () => {
 	const labs = Array.from({ length: 30 }, (_, at) => made(at + 1));
 	expect(footOf([{ ...made(0), kind: "event" }, ...labs])).toContain(
-		"[exp:19 ×30 lab judge_30 from j30.json",
+		"[×30 lab judge_30 from j30.json",
 	);
-	expect(footOf([...labs, sent(31)])).toContain("[exp:19 v:judge_31, round 1");
+	expect(footOf([...labs, sent(31)])).toContain("[v:judge_31, round 1");
 	expect(footOf([...labs, sent(31), sent(32)])).toContain(
-		"[exp:19 ×2 v:judge_32, round 1",
+		"[×2 v:judge_32, round 1",
 	);
 });
 
@@ -50,10 +47,10 @@ test("a count that begins with the oldest row kept may be more", () => {
 });
 
 test("a run's line leads to the run; a row that names no place leads nowhere", () => {
-	const run = { ...made(1), lab: undefined, openExperiment: undefined };
+	const run = { ...made(1), lab: undefined };
 	expect(
 		footOf([{ ...run, graphId: "agent_js", run: "r1", text: "r1 success" }]),
-	).toContain("[ r1 success");
+	).toContain("[r1 success");
 	expect(footOf([{ ...run, text: "recording on" }])).not.toContain(
 		"[recording on",
 	);

@@ -1,10 +1,7 @@
-// gbench's entry (grounding §3, see-graph#D39): reads a verb by its row and hands it to the instance, or answers it here.
-import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
-import { MANDATE_EXAMPLE } from "./experiment";
 import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
 import { openUrlOf } from "./hub/hub-record";
 import { projectsText } from "./hub/projects-text";
@@ -19,7 +16,6 @@ import {
 	type StopOutcome,
 	serveInstance,
 } from "./instance";
-import { CHECK_VERB, serveCheck } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { typedCommandLine } from "./lib/command-lines";
 import {
@@ -48,13 +44,7 @@ const STDIN_FLAGS = [
 	"config-file",
 	"from-request",
 	"patch",
-	"mandate",
-	"setup",
-	"rubric",
 	"why-file",
-	"picks",
-	"replies",
-	"translations",
 ];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
@@ -218,9 +208,7 @@ function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 		? usageText()
 		: entry.sprint !== undefined
 			? `${entry.usage}\nnot yet: sprint ${entry.sprint}`
-			: entry.verb === "experiment"
-				? `${verbHelpText(entry)}\n${MANDATE_EXAMPLE}`
-				: verbHelpText(entry);
+			: verbHelpText(entry);
 	return {
 		kind: "help",
 		address,
@@ -281,23 +269,13 @@ async function instanceAnswer(
 	delete flags.json;
 	delete flags.pretty;
 	try {
-		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--setup` (experiments#D10)
-		const patch =
-			flags.patch ??
-			flags.mandate ??
-			// `--rubric keep` names no file
-			(flags.rubric === "keep" ? undefined : flags.rubric);
+		// call-labs#D20: `--patch <file|->` read here, the instance handed its text
+		const { patch } = flags;
 		delete flags.patch;
-		// the file read here; the flag stays, a switch, so the instance knows which came (`--setup` only to be refused)
-		if (flags.setup !== undefined) flags.setup = true;
-		if (flags.mandate !== undefined) flags.mandate = true;
-		// `--why-file <file|->`: a long reason read here, out of the shell's quoting; a verdict's is its '<what holds>'
+		// `--why-file <file|->`: a long reason read here, out of the shell's quoting
 		const whyFile = flags["why-file"];
 		delete flags["why-file"];
-		const why =
-			typeof whyFile === "string" ? await readGivenText(whyFile) : undefined;
-		const isDecision = verb === "verdict" || verb === "decide";
-		if (why !== undefined && !isDecision) flags.why = why;
+		if (typeof whyFile === "string") flags.why = await readGivenText(whyFile);
 		// run-config#1254: stdin can be read once; two `-` sources in one command are refused
 		const stdinFlags = STDIN_FLAGS.filter((name) => flags[name] === "-");
 		if (stdinFlags.length + (command.args[0] === "-" ? 1 : 0) > 1)
@@ -321,10 +299,7 @@ async function instanceAnswer(
 				: undefined;
 		const request: VerbRequest = {
 			verb,
-			args:
-				why !== undefined && isDecision
-					? [...command.args.slice(0, 2), why]
-					: command.args,
+			args: command.args,
 			flags,
 			folder,
 			inputText:
@@ -355,10 +330,7 @@ async function instanceAnswer(
 				: filesNamed([fromRequest, ...command.args]));
 		if (
 			several &&
-			(several[0] !== fromRequest ||
-				several.length > 1 ||
-				flags.why ||
-				flags.from)
+			(several[0] !== fromRequest || several.length > 1 || flags.why)
 		)
 			request.files = await Promise.all(
 				several.map(async (path) => ({
@@ -370,27 +342,6 @@ async function instanceAnswer(
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
 		}
-		// the compare spec: the judges' lines or the replies read here, the flag stays; a folder by its real path
-		if (verb === "compare") {
-			const given =
-				flags.picks ?? flags.replies ?? flags.translations ?? flags.import;
-			// `--replies <reader>` names a file of the project's readers/, read by the instance: no file here to read
-			const isReaderName =
-				given === flags.replies &&
-				typeof given === "string" &&
-				/^[\w-]+$/.test(given) &&
-				!existsSync(given);
-			if (typeof given === "string" && !isReaderName)
-				request.inputText = await readGivenText(given);
-			for (const name of ["out", "sources"])
-				if (typeof flags[name] === "string") flags[name] = resolve(flags[name]);
-		}
-		// `golden <file|->`: the samples read here, the instance handed their text
-		if (verb === "golden" && command.args[0])
-			request.inputText = await readGivenText(command.args[0]);
-		// the folder the experiment keeps for every compare, by its real path
-		if (verb === "experiment" && typeof flags.sources === "string")
-			flags.sources = resolve(flags.sources);
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;
@@ -484,8 +435,6 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
-} else if (typed[0] === CHECK_VERB) {
-	await serveCheck(resolve(typed[1] ?? ""));
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else {

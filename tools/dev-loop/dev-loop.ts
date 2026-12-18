@@ -81,7 +81,7 @@ export async function restartedOn(
 		if (ping && !ping.build) continue;
 		let back = false;
 		for (let tries = 0; tries < 2 && !back; tries++) {
-			spawnSync("bun", [main, "experiment", "--list"], {
+			spawnSync("bun", [main, "record"], {
 				cwd: record.folder,
 				env: { ...process.env, GBENCH_BUILD: build },
 				windowsHide: true,

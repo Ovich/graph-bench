@@ -8,7 +8,6 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Capture, captureStateText } from "../capture";
-import { Experiment } from "../experiment";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
@@ -68,9 +67,6 @@ const UNSAFE_GRAPH_WORDS =
 	"not attached, its graph_id holds a character a command line can't carry";
 const UNSAFE_GRAPH_HINT =
 	"hint: name the graph in its langgraph.json with letters, digits, _ . - only, then attach again";
-
-/** What a brief with the human waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
-const EXPERIMENT_SHOW_LINE = "gbench show '@exp'";
 
 /** The first graph's first run (fixes#D7): `--input '@example'` only when buildable. */
 async function firstRunLineOf(
@@ -399,52 +395,36 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		waitingNow && servedIds.includes(waitingNow.graphId)
 			? waitingNow
 			: undefined;
-	// fixes#D9 (v1-X8): an experiment waiting for the human ranks first, before a server's fix
-	const dueStop = Experiment.needsHuman(context)
-		? [EXPERIMENT_SHOW_LINE]
-		: undefined;
 	// recording#D1: while the bench does not record, turning it on comes first after the human's own waits
 	const recordFirst = context.records.recordings.current()
 		? []
 		: [RECORD_ON_LINE];
-	const next = dueStop
-		? dueStop
-		: fixes
-			? fixes
-			: stillWaiting
-				? [
-						resumeLineOf(
-							`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
-							stillWaiting,
-						),
-					]
-				: firstGraph
-					? [await firstRunLine(discovery, context.records, firstGraph)]
-					: [];
-	// experiments#D34: the open experiment's line
-	const experimentLine = Experiment.briefLine(context);
+	const next = fixes
+		? fixes
+		: stillWaiting
+			? [
+					resumeLineOf(
+						`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
+						stillWaiting,
+					),
+				]
+			: firstGraph
+				? [await firstRunLine(discovery, context.records, firstGraph)]
+				: [];
 	const text = [
 		...(attachedText ? [attachedText] : []),
 		briefText(servers, (server) => captureWordsOf(context, server)),
 		Recording.briefLine(context.records),
 		...clearedOnceLine(context.records),
-		...(experimentLine ? [experimentLine] : []),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
 			: ["nothing new since the last brief"]),
 	].join("\n");
-	return answerOf(
-		context,
-		"brief",
-		text,
-		dueStop ? next : [...recordFirst, ...next],
-		0,
-		{
-			servers: withServedFlags(servers),
-			notices,
-			recording: Recording.switchOf(context.records),
-		},
-	);
+	return answerOf(context, "brief", text, [...recordFirst, ...next], 0, {
+		servers: withServedFlags(servers),
+		notices,
+		recording: Recording.switchOf(context.records),
+	});
 };
 
 /** The blocks upgrade's clear (recording-storage#1241), said by the first brief after it and never again. */
@@ -473,8 +453,6 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 				!/^(\.|node_modules$)/.test(each.name) &&
 				filesNamed([join(context.folder, each.name)])?.length,
 		)?.name;
-		// the open experiment and what waits for the human, as in every brief
-		const experimentLine = Experiment.briefLine(context);
 		return answerOf(
 			context,
 			"brief",
@@ -482,7 +460,6 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 				latest
 					? `app project: latest run ${latest.graphId}/${latest.name}`
 					: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
-				...(experimentLine ? [experimentLine] : []),
 			].join("\n"),
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]

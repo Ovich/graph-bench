@@ -2,14 +2,13 @@
 // or, where that lab exists, its next variant. All are read before any is written, so a file that is none stops the whole.
 import { basename } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Experiment, ORIGINAL } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabContext } from "./lab-context";
 import { readFiles, readIndex, writeFiles, writeIndex } from "./lab-folder";
 import { nameRefusal, openedLab } from "./lab-opening";
-import { originalFor, requestBodyOf } from "./lab-reimport";
+import { requestBodyOf } from "./lab-reimport";
 
 /** What a lab held before: its index, which says what it sends, and its files. */
 interface Held {
@@ -20,9 +19,9 @@ interface Held {
 export function importedFiles(
 	context: LabContext,
 	files: { path: string; text: string }[],
-	asked: { as?: string; tags: string[]; why?: string; from?: string },
+	asked: { as?: string; tags: string[]; why?: string },
 ): VerbAnswer {
-	const { labs, variants, experiments } = context.records;
+	const { labs, variants } = context.records;
 	const refusedWith = (why: string) =>
 		refused(context, "lab", `${why}; nothing was brought in`, [
 			"gbench lab --help",
@@ -59,24 +58,6 @@ export function importedFiles(
 			: [`${path} would be the lab ${name}, which is ${from ?? "another's"}`];
 	});
 	if (wrong[0]) return refusedWith(wrong.join("\n"));
-	const experiment = experiments.current();
-	const held =
-		asked.from && experiment
-			? Experiment.versionTyped(context, experiment, asked.from)
-			: undefined;
-	// an original brought in and never sent is the original all the same: what is written from it says so
-	const parent =
-		asked.from === ORIGINAL
-			? originalFor(
-					context,
-					held,
-					named.flatMap(({ name }) => labs.get(name) ?? []),
-				)
-			: held;
-	if (asked.from && !parent)
-		return refusedWith(
-			`--from takes a version of the open experiment, v12 or original, not ${asked.from}`,
-		);
 	const lines: string[] = [];
 	const count = { changed: 0, same: 0 };
 	const made: string[] = [];
@@ -94,16 +75,7 @@ export function importedFiles(
 	const bringIn = ({ path, text, name }: (typeof named)[number]) => {
 		const held = labs.get(name);
 		const known = variants.ofLab(name).length;
-		const start = parent && Experiment.request(parent, name);
-		if (parent && !start) {
-			lines.push(
-				`${name}: it has no request of ${parent.address}, left as it was`,
-			);
-			return;
-		}
 		const was = held && before.get(held.folder);
-		if (held && was && start)
-			writeIndex(held.folder, { ...was.index, base: start });
 		const opened = openedLab(
 			context,
 			undefined,
@@ -129,14 +101,7 @@ export function importedFiles(
 			}
 			count.same++;
 			if (!was || !base || base === was.index.base) return;
-			if (start) {
-				writeIndex(held.folder, was.index);
-				writeFiles(held.folder, was.files);
-				return;
-			}
-			const words =
-				(experiment && Experiment.version(context, experiment, base)?.label) ??
-				"an earlier request";
+			const words = "an earlier request";
 			again.set(words, (again.get(words) ?? 0) + 1);
 		}
 	};
@@ -175,7 +140,7 @@ export function importedFiles(
 	const said = [
 		made.length ? plural(made.length, "new lab") : "",
 		count.changed
-			? `${plural(count.changed, "lab")} with a next request${parent ? ` from ${parent.label}` : ""}${asked.why ? `: ${asked.why}` : ""}`
+			? `${plural(count.changed, "lab")} with a next request${asked.why ? `: ${asked.why}` : ""}`
 			: "",
 		count.same ? `${count.same} unchanged` : "",
 		...[...again].map(

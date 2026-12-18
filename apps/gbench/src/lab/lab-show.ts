@@ -290,25 +290,6 @@ function tryShown(
 	);
 }
 
-/** Two stored requests file by file, the first as before; undefined where one cannot be read. A lab's own first is its recorded body. */
-export function requestDiffLines(
-	context: Pick<LabContext, "records">,
-	before: string,
-	after: string,
-): string[] | undefined {
-	const bodyOf = (name: string) => {
-		const variant = context.records.variants.get(name);
-		const folder = variant && context.records.labs.get(variant.lab)?.folder;
-		if (!variant || !folder) return undefined;
-		return (
-			readBody(folder, name) ??
-			(name === variant.lab ? readBody(folder, null) : undefined)
-		);
-	};
-	const [old, now] = [bodyOf(before), bodyOf(after)];
-	return old && now ? diffLinesOf(old.files, now.files) : undefined;
-}
-
 /** `--diff`: a variant against its parent, or a lab's folder against the variant it started from. */
 /** Each changed file's line and its unified diff. */
 function diffLinesOf(
@@ -624,20 +605,4 @@ export function labShownFor(
 		return readShown(context, variant, options);
 	if (options.diff) return variantDiff(context, variant);
 	return variantShown(context, variant);
-}
-
-/** A variant's change against its parent as diff lines, cut to `most` (fixes#D9: the peer's brief shows its hunk). */
-export function variantDiffLines(
-	context: LabContext,
-	name: string,
-	most: number,
-): string[] {
-	const variant = context.records.variants.get(name);
-	if (!variant) return [];
-	const { before, after } = variantFilesOf(context, variant);
-	const lines = diffLinesOf(before, after);
-	const left = lines.length - most;
-	return left > 0
-		? [...lines.slice(0, most), `… ${left} more line${left === 1 ? "" : "s"}`]
-		: lines;
 }

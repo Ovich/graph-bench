@@ -1,13 +1,12 @@
 // A project's call labs in the records (call-labs#D13, §3): labs, their variants, their tries, the agent's reads.
 // JSON kept as text, read back whole. What a lab does is `lab/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
-import {
-	type LabFileChange,
-	type LabSource,
-	type MatchVerdict,
-	ONE_WORD_TOKENS,
-	type TryKind,
-	type TryStatus,
+import type {
+	LabFileChange,
+	LabSource,
+	MatchVerdict,
+	TryKind,
+	TryStatus,
 } from "@graph-bench/contracts";
 import { blocksOf } from "./blocks";
 
@@ -68,8 +67,6 @@ export interface TryRecord {
 	error?: string;
 	/** The hash of the body sent. */
 	bodyHash?: string;
-	/** The experiment it was sent under, `n` of `exp:<n>` (experiments#D12, #D13). */
-	experiment?: number;
 }
 
 export interface ReadRecord {
@@ -165,7 +162,6 @@ const tryOf = (row: Row): TryRecord => ({
 		: {}),
 	error: orUndefined(row.error as string | null),
 	bodyHash: orUndefined(row.body_hash as string | null),
-	experiment: orUndefined(row.experiment as number | null),
 });
 
 const tryColumns: Record<keyof TryChange, string> = {
@@ -372,44 +368,6 @@ export function labReadsOf(database: Database) {
 						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
 					)
 					.get(variant)?.n ?? 0,
-			/** Every try sent under an experiment, or those of some variants, round by round (experiments#D13); a response only when it is one word's. */
-			ofExperiment: (
-				experiment: number,
-				variants?: ReadonlySet<string>,
-			): TryRecord[] =>
-				database
-					.query<Row, (number | string)[]>(
-						`SELECT variant, round, n, kind, sent_ms, status, usage, cost, cost_estimated, experiment,
-							CASE WHEN json_extract(usage, '$.output_tokens') <= ${ONE_WORD_TOKENS} THEN response END AS response
-							FROM ${
-								// the +: by their variant's key, never every try of the experiment by its index
-								variants
-									? "json_each(?2) AS named CROSS JOIN tries ON variant = named.value WHERE +experiment = ?1"
-									: "tries WHERE experiment = ?1"
-							} ORDER BY tries.rowid`,
-					)
-					.all(experiment, ...(variants ? [JSON.stringify([...variants])] : []))
-					.map(tryOf),
-			/** The experiment the variant's last try under one was sent under. */
-			experimentOf: (variant: string): number | undefined =>
-				database
-					.query<{ experiment: number }, [string]>(
-						"SELECT experiment FROM tries WHERE variant = ? AND experiment IS NOT NULL ORDER BY round DESC, n DESC LIMIT 1",
-					)
-					.get(variant)?.experiment,
-			/** The experiment's answered tries' responses, for a search of them. */
-			repliesOf: (
-				experiment: number,
-			): { variant: string; response: unknown }[] =>
-				database
-					.query<Row, [number]>(
-						"SELECT variant, response FROM tries WHERE experiment = ? AND kind = 'try' AND response IS NOT NULL",
-					)
-					.all(experiment)
-					.map((row) => ({
-						variant: row.variant as string,
-						response: fromJson(row.response),
-					})),
 		},
 		reads: {
 			/** Oldest first. */
@@ -419,14 +377,6 @@ export function labReadsOf(database: Database) {
 						"SELECT * FROM reads WHERE variant = ? ORDER BY seq",
 					)
 					.all(variant)
-					.map(readOf),
-			/** Of every variant sent under the experiment, oldest first. */
-			ofExperiment: (experiment: number): ReadRecord[] =>
-				database
-					.query<Row, [number]>(
-						"SELECT * FROM reads WHERE variant IN (SELECT variant FROM tries WHERE experiment = ?) ORDER BY seq",
-					)
-					.all(experiment)
 					.map(readOf),
 		},
 	};
@@ -521,8 +471,8 @@ export function labWritesOf(database: Database, now: () => string) {
 			add: (row: TryRecord) => {
 				database.run(
 					`INSERT INTO tries (variant, round, n, kind, question, sent_ms, first_content_ms, ended_ms,
-						status, response, usage, cost, error, body_hash, experiment, cost_estimated)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						status, response, usage, cost, error, body_hash, cost_estimated)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						row.variant,
 						row.round,
@@ -538,7 +488,6 @@ export function labWritesOf(database: Database, now: () => string) {
 						row.cost ?? null,
 						row.error ?? null,
 						row.bodyHash ?? null,
-						row.experiment ?? null,
 						row.estimated ? 1 : null,
 					],
 				);

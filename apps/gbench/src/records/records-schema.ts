@@ -1,4 +1,4 @@
-// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241).
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241); schema 9 drops the experiments' tables of before node replay (node-replay#D11).
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL,
@@ -58,18 +58,6 @@ CREATE TABLE IF NOT EXISTS tries (
 CREATE TABLE IF NOT EXISTS reads (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, variant TEXT NOT NULL, paths TEXT NOT NULL, at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS experiments (
-	id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, mandate TEXT NOT NULL, state TEXT NOT NULL,
-	opened TEXT NOT NULL, agreed_words TEXT, agreed_at TEXT, ended TEXT, paused INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS experiment_events (
-	seq INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT,
-	by TEXT NOT NULL, round INTEGER, at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS verdicts (
-	seq INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, variant TEXT NOT NULL, kind TEXT NOT NULL,
-	what TEXT NOT NULL, by TEXT NOT NULL, agreed_words TEXT, state TEXT NOT NULL, at TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS state_blobs (hash TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS checkpoint_states (
 	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, checkpoint_id TEXT NOT NULL,
@@ -104,19 +92,6 @@ CREATE TABLE IF NOT EXISTS grades (
 	ok INTEGER NOT NULL, why TEXT NOT NULL, by TEXT NOT NULL, source TEXT, at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS grades_run ON grades (graph_id, run_name);
-CREATE TABLE IF NOT EXISTS comparisons (
-	id INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL,
-	at TEXT NOT NULL, ended TEXT, setup TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS experiment_versions (
-	experiment INTEGER NOT NULL, n INTEGER NOT NULL, key TEXT NOT NULL, PRIMARY KEY (experiment, n)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS comparison_pairs (
-	comparison INTEGER NOT NULL, n INTEGER NOT NULL, pair TEXT NOT NULL, PRIMARY KEY (comparison, n)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS calibrations (
-	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS versions (
 	name TEXT PRIMARY KEY, ref TEXT NOT NULL, commit_sha TEXT NOT NULL, worktree TEXT NOT NULL, why TEXT,
 	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL, installed_lock TEXT,
@@ -145,8 +120,6 @@ export const RECORDS_INDEXES = `
 CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);
 CREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);
 CREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);
-CREATE INDEX IF NOT EXISTS tries_by_experiment ON tries (experiment);
-CREATE INDEX IF NOT EXISTS tries_by_spend ON tries (experiment, status, cost, cost_estimated);
 CREATE INDEX IF NOT EXISTS tries_unpriced ON tries (variant) WHERE status = 'answered' AND cost IS NULL;
 CREATE INDEX IF NOT EXISTS grades_by_variant ON grades (variant);
 `;

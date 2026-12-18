@@ -41,9 +41,10 @@ test("a verb's own --version is the verb's, never the bench's number", () => {
 			cwd: home,
 			env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
 		}).stdout.toString();
-	const resent = said("resend", "--tag", "t", "--version", "original");
+	const rated = said("rates", "nograph", "--version", "abc1234");
 	said("--stop");
-	expect(resent).toContain("no lab tagged t");
+	expect(rated).not.toContain(`gbench ${rootPackage.version}`);
+	expect(rated).toContain("nograph");
 });
 
 test("run-config#1254: stdin is read once; two - sources in one command are refused, exit 2", () => {

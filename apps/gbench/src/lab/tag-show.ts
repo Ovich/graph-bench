@@ -2,7 +2,6 @@
 // text and its tool calls. Cut between labs, or whole in a file. A lab's earlier variants are read by `v:`.
 import { resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Experiment } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -44,28 +43,12 @@ const tryText = (variant: string, each: ReturnType<typeof shownTryOf>) => [
 export function tagShown(
 	context: LabContext,
 	tag: string,
-	options: { maxTokens?: number; out?: string; version?: string },
+	options: { maxTokens?: number; out?: string },
 ): VerbAnswer {
 	const tagged = taggedLabs(context, tag, "show");
 	if (!Array.isArray(tagged)) return tagged;
-	const experiment = context.records.experiments.current();
-	const version =
-		options.version === undefined
-			? undefined
-			: experiment &&
-				Experiment.versionTyped(context, experiment, options.version);
-	if (options.version !== undefined && !version)
-		return refused(
-			context,
-			"show",
-			`${options.version} is no version of an open experiment`,
-			["gbench show '@exp'"],
-		);
 	const all = tagged.flatMap((lab) => {
-		const variant = version
-			? Experiment.request(version, lab.name)
-			: currentVariantOf(lab);
-		if (!variant) return [];
+		const variant = currentVariantOf(lab);
 		const tries = context.records.tries.ofVariant(variant);
 		return {
 			variant,
@@ -77,18 +60,10 @@ export function tagShown(
 	const counted = (status: string) =>
 		statuses.filter((each) => each === status).length;
 	const failed = counted("failed");
-	const head = `tag ${tag}${version ? `, ${version.label}` : ""}: ${all.length} labs, ${counted("answered")} samples answered${failed ? `, ${failed} failed` : ""}`;
-	const outLine = gbenchLine(
-		"show",
-		`tag:${tag}`,
-		...(version ? ["--version", version.address] : []),
-		"--out",
-		`${tag}.json`,
-	);
-	// read whole, what comes next is the experiment's, else the tag's rates
-	const after = experiment
-		? "gbench show '@exp'"
-		: gbenchLine("rates", "--tag", tag);
+	const head = `tag ${tag}: ${all.length} labs, ${counted("answered")} samples answered${failed ? `, ${failed} failed` : ""}`;
+	const outLine = gbenchLine("show", `tag:${tag}`, "--out", `${tag}.json`);
+	// read whole, what comes next is the tag's rates
+	const after = gbenchLine("rates", "--tag", tag);
 	const said = (lines: string[], next: string[], data: object) =>
 		answerOf(context, "show", lines.join("\n"), next, EXIT.done, data);
 	if (options.out) {

@@ -1,14 +1,7 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbName } from "@graph-bench/contracts";
-import {
-	calibrateVerb,
-	compareVerb,
-	confirmVerb,
-	goldenVerb,
-} from "../compare";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
-import { decideVerb, experimentVerb, humanVerb } from "../experiment";
 import { resendVerb } from "../lab";
 import type {
 	VerbContext,
@@ -43,14 +36,6 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	show: showOrSampleVerb,
 	lab: labOrCasesVerb,
 	resend: resendVerb,
-	experiment: experimentVerb,
-	compare: compareVerb,
-	confirm: confirmVerb,
-	calibrate: calibrateVerb,
-	golden: goldenVerb,
-	decide: decideVerb,
-	human: humanVerb,
-	verdict: decideVerb,
 	purge: purgeVerb,
 	record: recordVerb,
 	grade: gradeVerb,

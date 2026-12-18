@@ -20,19 +20,11 @@ import {
 	callsResponse,
 	channelLogResponse,
 	clientResponse,
-	comparisonResponse,
-	comparisonsResponse,
 	copyResponse,
 	costResponse,
-	experimentCalibrationLabelledResponse,
-	experimentCalibrationResponse,
-	experimentFoundResponse,
-	experimentResponse,
-	experimentsResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
-	pauseResponse,
 	recordingsResponse,
 	runDetailResponse,
 	runsResponse,
@@ -76,7 +68,7 @@ export function servePage(options: PageServerOptions) {
 		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
 		(request: R) =>
 			answer(request);
-	/** The page's writes (experiments#D23, recording#D1): plain POSTs, no CORS. */
+	/** The page's writes (recording#D1): plain POSTs, no CORS. */
 	const forPageWrite = forPage;
 
 	return Bun.serve({
@@ -177,41 +169,6 @@ export function servePage(options: PageServerOptions) {
 					return Response.json(drawing);
 				},
 			),
-			"/api/experiments": forPage(() =>
-				experimentsResponse(options.verbContext),
-			),
-			"/api/experiments/:id": forPage((request: Bun.BunRequest<string>) =>
-				experimentResponse(options.verbContext, request.params.id ?? ""),
-			),
-			"/api/experiments/:id/comparisons": forPage(
-				(request: Bun.BunRequest<string>) =>
-					comparisonsResponse(options.verbContext, request.params.id ?? ""),
-			),
-			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
-				comparisonResponse(options.verbContext, request.params.n ?? ""),
-			),
-			"/api/experiments/:id/calibration": {
-				GET: forPage((request: Bun.BunRequest<string>) =>
-					experimentCalibrationResponse(
-						options.verbContext,
-						request.params.id ?? "",
-					),
-				),
-				POST: forPageWrite((request: Bun.BunRequest<string>) =>
-					experimentCalibrationLabelledResponse(
-						options.verbContext,
-						request.params.id ?? "",
-						request,
-					),
-				),
-			},
-			"/api/experiments/:id/found": forPage((request: Bun.BunRequest<string>) =>
-				experimentFoundResponse(
-					options.verbContext,
-					request.params.id ?? "",
-					new URL(request.url),
-				),
-			),
 			"/api/recordings": forPage(() => recordingsResponse(records)),
 			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
 			"/api/record/on": {
@@ -225,14 +182,6 @@ export function servePage(options: PageServerOptions) {
 					Recording.stop(options.verbContext);
 					return Response.json(Recording.switchOf(records));
 				}),
-			},
-			"/api/experiment/pause": {
-				POST: forPageWrite(() => pauseResponse(options.verbContext, "pause")),
-			},
-			"/api/experiment/continue": {
-				POST: forPageWrite(() =>
-					pauseResponse(options.verbContext, "continue"),
-				),
 			},
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),

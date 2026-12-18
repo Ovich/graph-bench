@@ -55,7 +55,7 @@ test("an instance of an older dev build is started again on the new one, same po
 			encoding: "utf8",
 			windowsHide: true,
 		});
-	expect(gbench("old000000000", "experiment", "--list").status).toBe(0);
+	expect(gbench("old000000000", "record").status).toBe(0);
 	const [file = ""] = readdirSync(join(home, "instances")).filter((name) =>
 		name.endsWith(".json"),
 	);
@@ -161,7 +161,7 @@ test("an instance that was running before the source changed and died after is s
 			encoding: "utf8",
 			windowsHide: true,
 		});
-	expect(gbench("old000000000", "experiment", "--list").status).toBe(0);
+	expect(gbench("old000000000", "record").status).toBe(0);
 	const running = liveInstances(home);
 	expect(running).toHaveLength(1);
 	const { pid } = JSON.parse(readFileSync(running[0] as string, "utf8"));

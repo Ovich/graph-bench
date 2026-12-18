@@ -1,5 +1,5 @@
 // `gbench lab --from-runs <graph_id>[/recording:<n>] --call <node|label|n> --tag <t>` (recorded-cases): one lab a
-// matching recorded model call of a run batch, the cases an experiment may take. A call that already has its lab keeps
+// matching recorded model call of a run batch, the labs a tag resends together. A call that already has its lab keeps
 // it: run again, nothing is opened twice, only tagged.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
@@ -127,7 +127,7 @@ export function labsFromRuns(
 			`tag:${tag}: ${opened} labs opened, ${kept} already open, from ${runs.length} recorded runs of ${typed}, call ${call}`,
 			...failed.slice(0, 5).map((line) => `not opened: ${line}`),
 		].join("\n"),
-		[gbenchLine("experiment", "--cases", `tag:${tag}`)],
+		[gbenchLine("resend", "--tag", tag)],
 		EXIT.done,
 		{ tag, opened, kept, failed: failed.length },
 	);

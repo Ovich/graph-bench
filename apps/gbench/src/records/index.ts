@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
 	AgentServerState,
-	ExperimentAct,
 	GraphMark,
 	GraphServingState,
 	ReachabilityState,
@@ -19,23 +18,16 @@ import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { type Blocks, blocksOf, forgetRecentBlocks } from "./blocks";
-import {
-	calibrationReadsOf,
-	calibrationWritesOf,
-} from "./calibrations-records";
 import { callReadsOf, callWritesOf } from "./calls-records";
 import {
 	capturedCallReadsOf,
 	capturedCallWritesOf,
 } from "./captured-calls-records";
 import { caseReadsOf, caseWritesOf } from "./cases-records";
-import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
+import { changeMarkOf } from "./change-mark";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
-import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { gradesOf } from "./grades-records";
-import { broughtForward, changeMarkOf, keptUntilWrite } from "./kept-readings";
 import { labReadsOf, labWritesOf } from "./labs-records";
-import { judgeLinesByCriterion, pairsByCriterion } from "./pairs-by-criterion";
 import { projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
@@ -49,10 +41,6 @@ import { stateReadsOf, stateWritesOf } from "./state-records";
 import { summaryAt } from "./summary-at";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
-export type {
-	CalibrationRecord,
-	CalibrationSkipRecord,
-} from "./calibrations-records";
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
 export type {
 	CapturedCallCreation,
@@ -63,30 +51,11 @@ export type {
 	CaseRecord,
 	CaseSet,
 } from "./cases-records";
-export type {
-	CheckMark,
-	ComparisonRecord,
-	ComparisonSetup,
-	PairRecord,
-	PairSide,
-	RanScript,
-	RetestAgreement,
-	SingleGrade,
-	SingleGraderFiles,
-} from "./comparisons-records";
-export { isJudged } from "./comparisons-records";
-export type {
-	ExperimentEventRecord,
-	ExperimentRecord,
-	VerdictRecord,
-} from "./experiments-records";
 export type { GradeRecord, GradeTarget } from "./grades-records";
 export {
 	gradeCountLines,
 	gradeLine,
 	gradesOfTarget,
-	roundGradeCounts,
-	roundGradeLine,
 } from "./grades-records";
 export type {
 	LabRecord,
@@ -195,8 +164,6 @@ export interface RunRow extends RunRef {
 	lastEventId?: string;
 	/** The recording it started in (recording#D2); absent for none. */
 	recording?: number;
-	/** The experiment open when the bench started it, unless `--no-exp` (exp-spend): its cost reported under that experiment. */
-	experiment?: number;
 	/** run-node#1247: the node a `run --node` started at; absent for a run started at the graph's start. */
 	startedAtNode?: string;
 	/** grades#1252: the case the run ran (`--case`, or its `--input-file`'s base name); absent for none. */
@@ -230,16 +197,16 @@ interface RecordsOptions {
 	home?: string;
 }
 
-/** An act as Activity keeps it: 0.1.12 reads `withYou` there. */
-type StoredAct = Omit<ExperimentAct, "needsHuman"> & { withYou: boolean };
-const actOf = ({ withYou, ...act }: StoredAct): ExperimentAct => ({
-	...act,
-	needsHuman: withYou,
-});
-const storedActOf = ({ needsHuman, ...act }: ExperimentAct): StoredAct => ({
-	...act,
-	withYou: needsHuman,
-});
+/** The tables of the experiments before node replay (schema 8), dropped by schema 9 (node-replay#D11). */
+const OLD_EXPERIMENT_TABLES = [
+	"experiments",
+	"experiment_events",
+	"verdicts",
+	"comparisons",
+	"experiment_versions",
+	"comparison_pairs",
+	"calibrations",
+];
 
 const RECORDS_PURGED_TABLES = [
 	"runs",
@@ -251,9 +218,6 @@ const RECORDS_PURGED_TABLES = [
 	"variants",
 	"tries",
 	"reads",
-	"experiments",
-	"experiment_events",
-	"verdicts",
 	"state_blobs",
 	"checkpoint_states",
 	"task_io",
@@ -262,10 +226,10 @@ const RECORDS_PURGED_TABLES = [
 	"captured_calls",
 	"recordings",
 	"grades",
-	"comparisons",
-	"comparison_pairs",
-	"experiment_versions",
-	"calibrations",
+	"versions",
+	"cases",
+	"samples",
+	"sample_calls",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -361,7 +325,6 @@ interface RunRecord {
 	run_values: string | null;
 	last_event_id: string | null;
 	recording: number | null;
-	experiment: number | null;
 	started_at_node: string | null;
 	case_name?: string | null;
 	config?: string | null;
@@ -392,9 +355,6 @@ const runOf =
 		...(row.recording === null || row.recording === undefined
 			? {}
 			: { recording: row.recording }),
-		...(row.experiment === null || row.experiment === undefined
-			? {}
-			: { experiment: row.experiment }),
 		...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
 		...(row.case_name ? { caseName: row.case_name } : {}),
 		...(row.config
@@ -523,7 +483,6 @@ function readsOf(database: Database, folder: string, path: string) {
 					mark: string | null;
 					command: string | null;
 					text: string;
-					experiment: string | null;
 					said_by_verb: number | null;
 				},
 				[number, number]
@@ -545,10 +504,6 @@ function readsOf(database: Database, folder: string, path: string) {
 							? null
 							: (row.mark as GraphMark),
 				command: orUndefined(row.command),
-				experiment:
-					row.experiment === null
-						? undefined
-						: actOf(JSON.parse(row.experiment) as StoredAct),
 				...(row.said_by_verb === 1 ? { saidByVerb: true as const } : {}),
 				text: row.text,
 			}));
@@ -642,17 +597,6 @@ function readsOf(database: Database, folder: string, path: string) {
 						WHERE input IS NOT NULL AND input != 'null' LIMIT 1`,
 					)
 					.get(graphId, scan) !== null,
-			/** The bench runs started under any experiment asking this question, trimmed (exp-spend), oldest first; input and values left unread. */
-			ofQuestion: (question: string): RunRow[] =>
-				database
-					.query<RunRecord, [string]>(
-						`SELECT r.graph_id, r.name, r.thread_id, r.run_id, r.started_by, r.by_bench, r.label, NULL AS input, r.worktree, r.commit_sha,
-							r.status, r.thread_status, r.started_at, r.ended_at, r.interrupt, r.error, NULL AS run_values, r.last_event_id, r.recording, r.experiment
-						FROM runs r JOIN experiments e ON r.experiment = e.id
-						WHERE TRIM(e.question) = ? ORDER BY r.started_at, r.rowid`,
-					)
-					.all(question.trim())
-					.map(runOf(blocks)),
 			/** The selector's rows (recording#D7): stored fields and the model calls counted in the database, nothing parsed. */
 			listings: (options: {
 				graphId?: string;
@@ -692,7 +636,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, experiment, started_at_node, case_name
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, started_at_node, case_name
 						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -778,23 +722,11 @@ function readsOf(database: Database, folder: string, path: string) {
 		seq: newestSeq,
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
 		changeMark: (): string => changeMarkOf(database),
-		/** A reading made once between two writes, shared by every answer that asks it: what it returns is never changed. */
-		kept: <Reading>(name: string, read: () => Reading): Reading =>
-			keptUntilWrite(database, name, read),
-		/** A reading kept over writes, made again only from the variants they touched. */
-		broughtForward: <Reading>(
-			name: string,
-			whole: () => Reading,
-			forward: (held: Reading, touched: ReadonlySet<string>) => Reading,
-		): Reading => broughtForward(database, name, whole, forward),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
 		...recordingReadsOf(database),
 		...labReadsOf(database),
-		...experimentReadsOf(database),
-		...comparisonReadsOf(database),
-		...calibrationReadsOf(database),
 		...versionReadsOf(database),
 		...caseReadsOf(database),
 		...sampleReadsOf(database),
@@ -827,6 +759,10 @@ function open(folder: string, options: RecordsOptions) {
 		database.close();
 		throw error;
 	}
+	// node-replay#D11: the old experiments' tables go with their code, their data never migrated
+	if (foundVersion !== undefined && foundVersion < 9)
+		for (const table of OLD_EXPERIMENT_TABLES)
+			database.run(`DROP TABLE IF EXISTS ${table}`);
 	database.run(RECORDS_TABLES);
 	// Records written before the activity's mark (same sprint, schema 1): the column added.
 	const activityColumns = database
@@ -899,17 +835,11 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!labColumns.some((column) => column.name === "tags"))
 		database.run("ALTER TABLE labs ADD COLUMN tags TEXT");
-	// ideas-and-judge#1265: a verdict's next move and what the human overruled; a grade's check and whether it was filed on a neutral id. Old rows none.
+	// ideas-and-judge#1265: a grade's check and whether it was filed on a neutral id; a try's estimated cost. Old rows none.
 	for (const [table, column, type] of [
-		["verdicts", "next_move", "TEXT"],
-		["verdicts", "proposed", "TEXT"],
 		["grades", "check_name", "TEXT"],
 		["grades", "blind", "INTEGER"],
 		["tries", "cost_estimated", "INTEGER"],
-		["verdicts", "rests_on", "TEXT"],
-		["verdicts", "comparison", "INTEGER"],
-		["experiments", "rubrics", "TEXT"],
-		["experiments", "rubric_proposed", "TEXT"],
 	] as const)
 		if (
 			!database
@@ -918,15 +848,6 @@ function open(folder: string, options: RecordsOptions) {
 				.some((held) => held.name === column)
 		)
 			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-	rubricsOutOfMandates(database);
-	baselinesIntoCases(database);
-	heldCasesAsTest(database);
-	gatesAsGuardrails(database);
-	correctionsDropped(database);
-	gradersNamed(database);
-	pairsByCriterion(database);
-	judgeLinesByCriterion(database);
-	singleGradesNamed(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1015,8 +936,8 @@ function open(folder: string, options: RecordsOptions) {
 			create: (run: RunCreation) => {
 				database.run(
 					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
-						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment, started_at_node, case_name, config)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, started_at_node, case_name, config)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						run.graphId,
 						run.name,
@@ -1037,7 +958,6 @@ function open(folder: string, options: RecordsOptions) {
 						blocks.store(run.values),
 						run.lastEventId ?? null,
 						currentRecordingId(database) ?? null,
-						run.experiment ?? null,
 						run.startedAtNode ?? null,
 						run.caseName ?? null,
 						asJson(run.config),
@@ -1115,7 +1035,7 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, experiment, said_by_verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, said_by_verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
@@ -1126,9 +1046,6 @@ function open(folder: string, options: RecordsOptions) {
 							entry.mark === undefined ? null : (entry.mark ?? ""),
 							entry.command ?? null,
 							entry.text,
-							entry.experiment
-								? JSON.stringify(storedActOf(entry.experiment))
-								: null,
 							entry.saidByVerb ? 1 : null,
 						],
 					).lastInsertRowid,
@@ -1139,9 +1056,6 @@ function open(folder: string, options: RecordsOptions) {
 		state: stateWritesOf(database, now),
 		...recordingWritesOf(database, now),
 		...labWritesOf(database, now),
-		...experimentWritesOf(database, now),
-		...comparisonWritesOf(database, now),
-		...calibrationWritesOf(database, now),
 		...versionWritesOf(database, now),
 		...caseWritesOf(database, now),
 		...sampleWritesOf(database, now),
@@ -1221,223 +1135,3 @@ function captureFolder(
 }
 
 export const Records = { open, read, captureFolder, summaryAt };
-
-/**
- * A draft's baseline is not a part: it is its cases' current requests. A draft from before named it apart: its name moved
- * once into its cases (what they are), its own why and step dropped.
- */
-/** "Held-out" cases are "test" cases: an experiment's stored `held` and `heldOf` renamed once, in place, nothing else kept. */
-function heldCasesAsTest(database: Database) {
-	const rows = database
-		.query<{ id: number; mandate: string }, []>(
-			`SELECT id, mandate FROM experiments WHERE mandate LIKE '%"held%'`,
-		)
-		.all();
-	database.transaction(() => {
-		for (const row of rows) {
-			const mandate = JSON.parse(row.mandate);
-			const cases = mandate.cases;
-			if (!cases || !("held" in cases || "heldOf" in cases)) continue;
-			const { held, heldOf, ...rest } = cases;
-			const next = {
-				...mandate,
-				cases: {
-					...rest,
-					testCount: held ?? 0,
-					...(heldOf !== undefined ? { testOf: heldOf } : {}),
-				},
-			};
-			database.run("UPDATE experiments SET mandate = ? WHERE id = ?", [
-				JSON.stringify(next),
-				row.id,
-			]);
-		}
-	})();
-}
-
-/**
- * The person's correction of compare:N of before, dropped (criterion-verdicts#D9): its overall picks on a comparison's
- * pairs have no criterion to stand for, so no per-criterion calibration can be made of them. Runs at every open.
- */
-function correctionsDropped(database: Database) {
-	database.run(
-		"UPDATE comparisons SET setup = json_remove(setup, '$.calibration', '$.calibrationSeen', '$.human', '$.humanSaw') WHERE COALESCE(json_extract(setup, '$.calibration'), json_extract(setup, '$.calibrationSeen'), json_extract(setup, '$.human'), json_extract(setup, '$.humanSaw')) IS NOT NULL",
-	);
-}
-
-/** Where a rubric's criteria are stored: the mandate, the rubrics agreed and proposed, a comparison's setup. */
-const RUBRIC_COLUMNS = [
-	["experiments", "mandate"],
-	["experiments", "rubrics"],
-	["experiments", "rubric_proposed"],
-	["comparisons", "setup"],
-] as const;
-
-/**
- * One name for who grades a criterion (criterion-verdicts T5): a stored criterion's `by: "judge" | "script"` and `own: true`
- * become `grader: "pairwise" | "single" | "script"`, once, in place; a criterion is an object that asks (`passesWhen`, `asks`),
- * and one stored with neither was the pairwise judge's.
- */
-function gradersNamed(database: Database) {
-	const named = (value: unknown): unknown => {
-		if (Array.isArray(value)) return value.map(named);
-		if (value === null || typeof value !== "object") return value;
-		const isCriterion = "passesWhen" in value || "asks" in value;
-		const { by, own, ...rest } = value as Record<string, unknown>;
-		const kept = isCriterion ? rest : (value as Record<string, unknown>);
-		const inner = Object.fromEntries(
-			Object.entries(kept).map(([key, each]) => [key, named(each)]),
-		);
-		if (!isCriterion || "grader" in inner) return inner;
-		return {
-			...inner,
-			grader: by === "script" ? "script" : own ? "single" : "pairwise",
-		};
-	};
-	database.transaction(() => {
-		for (const [table, column] of RUBRIC_COLUMNS) {
-			const rows = database
-				.query<{ id: number; text: string }, []>(
-					`SELECT id, ${column} AS text FROM ${table} WHERE ${column} LIKE '%"by":"judge"%' OR ${column} LIKE '%"by":"script"%' OR ${column} LIKE '%"own":true%' OR (${column} LIKE '%"asks"%' AND ${column} NOT LIKE '%"grader"%')`,
-				)
-				.all();
-			for (const row of rows)
-				database.run(`UPDATE ${table} SET ${column} = ? WHERE id = ?`, [
-					JSON.stringify(named(JSON.parse(row.text))),
-					row.id,
-				]);
-		}
-	})();
-}
-
-/**
- * A single grader's grades and files as the contracts name the grader (criterion-verdicts T32): a pair's and a setup's
- * stored `own` become `single`, once, in place. A judge file keeps its name (T5).
- */
-function singleGradesNamed(database: Database) {
-	database.transaction(() => {
-		for (const [table, column] of [
-			["comparison_pairs", "pair"],
-			["comparisons", "setup"],
-		] as const)
-			database.run(
-				`UPDATE ${table} SET ${column} = json_remove(json_set(${column}, '$.single', ${column} -> '$.own'), '$.own') WHERE ${column} -> '$.own' IS NOT NULL`,
-			);
-	})();
-}
-
-/** A rubric's "gate" is a "guardrail": stored keys renamed once, in place, a dry run's "holds"/"broken" as "held"/"breached". */
-function gatesAsGuardrails(database: Database) {
-	const STATES: Record<string, string> = { holds: "held", broken: "breached" };
-	const renamed = (value: unknown): unknown => {
-		if (Array.isArray(value)) return value.map(renamed);
-		if (value === null || typeof value !== "object") return value;
-		return Object.fromEntries(
-			Object.entries(value).map(([key, inner]) =>
-				key === "gate"
-					? [
-							"guardrail",
-							typeof inner === "string" ? (STATES[inner] ?? inner) : inner,
-						]
-					: key === "isGate"
-						? ["isGuardrail", inner]
-						: [key, renamed(inner)],
-			),
-		);
-	};
-	database.transaction(() => {
-		for (const [table, column] of RUBRIC_COLUMNS) {
-			const rows = database
-				.query<{ id: number; text: string }, []>(
-					`SELECT id, ${column} AS text FROM ${table} WHERE ${column} LIKE '%"gate"%' OR ${column} LIKE '%"isGate"%'`,
-				)
-				.all();
-			for (const row of rows)
-				database.run(`UPDATE ${table} SET ${column} = ? WHERE id = ?`, [
-					JSON.stringify(renamed(JSON.parse(row.text))),
-					row.id,
-				]);
-		}
-	})();
-}
-
-function baselinesIntoCases(database: Database) {
-	const rows = database
-		.query<{ id: number; mandate: string }, []>(
-			"SELECT id, mandate FROM experiments WHERE state = 'draft'",
-		)
-		.all();
-	database.transaction(() => {
-		for (const row of rows) {
-			const mandate = JSON.parse(row.mandate);
-			if (!(mandate.parts && "baseline" in mandate.parts)) continue;
-			const named: string | undefined = mandate.baseline;
-			const { baseline: _why, ...parts } = mandate.parts;
-			const next = {
-				...mandate,
-				parts,
-				...(mandate.touched === "baseline" ? { touched: "cases" } : {}),
-				...(named && mandate.cases && !mandate.cases.of
-					? { cases: { ...mandate.cases, of: named } }
-					: {}),
-			};
-			database.run("UPDATE experiments SET mandate = ? WHERE id = ?", [
-				JSON.stringify(next),
-				row.id,
-			]);
-		}
-	})();
-}
-
-/**
- * The rubric is the comparisons', not the mandate's: an experiment from before holds it in its mandate (`good`, `checks`,
- * `judge`, `rubrics`, `proposed`); moved once into its own series, rubric 1 the mandate's, and `proposed` read as `draft`.
- */
-function rubricsOutOfMandates(database: Database) {
-	const rows = database
-		.query<
-			{
-				id: number;
-				mandate: string;
-				opened: string;
-				agreed_at: string | null;
-				agreed_words: string | null;
-			},
-			[]
-		>(
-			"SELECT id, mandate, opened, agreed_at, agreed_words FROM experiments WHERE rubrics IS NULL",
-		)
-		.all();
-	database.transaction(() => {
-		for (const row of rows) {
-			const { good, checks, judge, rubrics, proposed, ...mandate } = JSON.parse(
-				row.mandate,
-			);
-			const series =
-				rubrics ??
-				(good
-					? [
-							{
-								good,
-								...(checks ? { checks } : {}),
-								...(judge ? { judge } : {}),
-								at: row.agreed_at ?? row.opened,
-								humanWords: row.agreed_words ?? "",
-							},
-						]
-					: []);
-			database.run(
-				"UPDATE experiments SET mandate = ?, rubrics = ?, rubric_proposed = ? WHERE id = ?",
-				[
-					JSON.stringify(mandate),
-					JSON.stringify(series),
-					proposed ? JSON.stringify(proposed) : null,
-					row.id,
-				],
-			);
-		}
-		database.run(
-			"UPDATE experiments SET state = 'draft' WHERE state = 'proposed'",
-		);
-	})();
-}

@@ -6,8 +6,6 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Experiment } from "../experiment";
-import { tryOfNeutralId } from "../lab/blind-answers";
 import { callAddressOf, labAddressOf } from "../lab/lab-addresses";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -24,16 +22,12 @@ interface Given {
 	why: unknown;
 	by: unknown;
 	source?: unknown;
-	check?: unknown;
 }
 
 interface Graded {
 	address: string;
 	grade: "pass" | "fail";
 	by: string;
-	check?: string;
-	/** A neutral id's experiment, for a `next:` that names no version. */
-	blindIn?: string;
 }
 
 const GRADER = /^[A-Za-z0-9_.-]+( [A-Za-z0-9_.-]+)*$/;
@@ -45,11 +39,7 @@ const NOT_GRADABLE =
 function targetOf(
 	context: Context,
 	typed: string,
-): { target: GradeTarget; address: string; blind?: true } | { why: string } {
-	const neutral = tryOfNeutralId(context, typed);
-	if (neutral === "missing") return { why: `no reply ${typed}` };
-	if (neutral)
-		return { target: { kind: "try", ...neutral }, address: typed, blind: true };
+): { target: GradeTarget; address: string } | { why: string } {
 	const lab = labAddressOf(typed);
 	if (lab) {
 		if (lab.kind !== "try") return { why: NOT_GRADABLE };
@@ -107,24 +97,8 @@ function gradeOne(context: Context, given: Given): Graded | { why: string } {
 		return { why: "source: <file@commit>" };
 	const resolved = targetOf(context, given.target);
 	if ("why" in resolved) return resolved;
-	const { target, blind } = resolved;
-	const experiment =
-		target.kind === "try"
-			? Experiment.judging(context, target.variant)
-			: undefined;
-	const { check } = given;
-	if (check !== undefined) {
-		const names =
-			experiment?.rubrics.at(-1)?.checks?.map((each) => each.name) ?? [];
-		if (typeof check !== "string" || !names.includes(check))
-			return {
-				why: `check: ${names.length ? `one of ${names.join(", ")}` : "the experiment has no rubric"}, not ${String(check)}`,
-			};
-	}
 	context.records.grades.add({
-		target,
-		...(check ? { check } : {}),
-		...(blind ? { blind } : {}),
+		target: resolved.target,
 		ok: given.grade === "pass",
 		why: given.why.trim().slice(0, WHY_MAX),
 		by: given.by,
@@ -134,16 +108,12 @@ function gradeOne(context: Context, given: Given): Graded | { why: string } {
 		address: resolved.address,
 		grade: given.grade,
 		by: given.by,
-		...(check ? { check } : {}),
-		...(blind && experiment ? { blindIn: `exp:${experiment.id}` } : {}),
 	};
 }
 
 const nextOf = (graded: Graded[]): string[] => {
 	const first = graded[0]?.address;
 	if (!first) return [];
-	const blindIn = graded.find((each) => each.blindIn)?.blindIn;
-	if (blindIn) return [gbenchLine("show", blindIn)];
 	const shown = first.startsWith("v:")
 		? first.replace(/\/t:\d+$/, "")
 		: first.split("/").slice(0, 2).join("/");
@@ -190,11 +160,8 @@ export const gradeVerb: VerbHandler<Records> = async (
 	context,
 	request: VerbRequest,
 ) => {
-	const { by, source, check } = request.flags;
-	const optional = {
-		...(source === undefined ? {} : { source }),
-		...(check === undefined ? {} : { check }),
-	};
+	const { by, source } = request.flags;
+	const optional = source === undefined ? {} : { source };
 	// a judge's marks are filed as it returned them: who it is comes from the command
 	if (request.inputText !== undefined)
 		return batchAnswer(context, request.inputText, {
@@ -214,7 +181,7 @@ export const gradeVerb: VerbHandler<Records> = async (
 	return answerOf(
 		context,
 		"grade",
-		`graded ${done.address}: ${done.check ? `${done.check} ` : ""}${done.grade} (by ${done.by}) "${String(request.flags.why).trim()}"`,
+		`graded ${done.address}: ${done.grade} (by ${done.by}) "${String(request.flags.why).trim()}"`,
 		nextOf([done]),
 		EXIT.done,
 		{ graded: [done], refused: [] },

@@ -2,7 +2,6 @@
 // identical ones grouped, each try's asks, copied spans and grades beside it.
 import { replyValueAt, structuredOf } from "../lib/reply-paths";
 import { gradeLine, gradesOfTarget } from "../records";
-import { replyTextOf } from "./blind-answers";
 import { answerTextsOf } from "./copied-spans";
 import type { LabContext } from "./lab-context";
 import {
@@ -13,6 +12,7 @@ import {
 	copiedOfTry,
 	inputOfVariant,
 } from "./lab-navigation";
+import { replyTextOf } from "./reply-text";
 
 /** One variant's tries as their answers: the text joined, a JSON answer pretty, identical ones grouped. */
 export function answersOf(

@@ -22,8 +22,6 @@ interface RoundRequest {
 	question?: string;
 	/** An ask's tried try: its `n` (call-labs#D21). */
 	askedN?: number;
-	/** The open experiment it is a round of, `n` of `exp:<n>` (experiments#D12). */
-	experiment?: number;
 	/** A batch's: it takes its place in the room. */
 	inRoom?: boolean;
 }
@@ -117,12 +115,7 @@ function recorded(
 		// a nearly full disk takes a try's row and refuses its answer: the answer is lost, what it cost is not
 		const message = `${answered ? "answered" : "failed"}, not stored: ${refused instanceof Error ? refused.message : String(refused)}`;
 		told = { ...answer, error: { type: "not_stored", message } };
-		try {
-			tries.update(ref, { ...ended, status: "failed", error: message });
-		} catch (error) {
-			roomOf(context.records).unrecorded(request.experiment, cost ?? 0);
-			throw error;
-		}
+		tries.update(ref, { ...ended, status: "failed", error: message });
 	}
 	if (cost !== null) {
 		const lab = context.records.labs.get(request.lab);
@@ -159,9 +152,6 @@ async function started(
 		status: "sending",
 		bodyHash: hashOf(request.body),
 		...(estimate === null ? {} : { cost: estimate, estimated: true }),
-		...(request.experiment === undefined
-			? {}
-			: { experiment: request.experiment }),
 	});
 	return AnthropicClient.send(request.body, {
 		...benchAnthropicEndpoint(context.send),
@@ -219,9 +209,6 @@ function launchedRound(
 			...(isAsk ? {} : { variant: request.variant }),
 			tries: isAsk ? 1 : request.n,
 			each: estimate,
-			...(request.experiment === undefined
-				? {}
-				: { experiment: request.experiment }),
 			inRoom: request.inRoom === true,
 		},
 		tries.lastTryNumberOf(request.variant),

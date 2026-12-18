@@ -16,7 +16,6 @@ import type {
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
-import { Experiment } from "../experiment";
 import type { LabRecord, TryRecord } from "../records";
 import {
 	CAPTURE_FOR_EXACT_LAB,
@@ -122,7 +121,6 @@ function tryOf(
 	each: TryRecord,
 	k: number | undefined,
 	grades: TryGrade[] | undefined,
-	told: Pick<LabTry, "call" | "readBy">,
 ): LabTry {
 	const usage =
 		each.usage === undefined ? undefined : ChatUsage.ofProvider(each.usage);
@@ -150,26 +148,33 @@ function tryOf(
 		cost: each.cost ?? null,
 		...(each.error ? { error: each.error } : {}),
 		...(grades ? { grades } : {}),
-		...told,
 	};
+}
+
+/** The marks on a variant's tries, by try `n`: every grade filed on them. */
+function marksOf(
+	context: LabReadContext,
+	variant: string,
+): Map<number, TryGrade[]> {
+	const marks = new Map<number, TryGrade[]>();
+	for (const grade of context.records.grades.list({ variant })) {
+		if (grade.target.kind !== "try") continue;
+		const { n } = grade.target;
+		marks.set(n, [
+			...(marks.get(n) ?? []),
+			{
+				by: grade.by,
+				...(grade.check ? { check: grade.check } : {}),
+				pass: grade.ok,
+			},
+		]);
+	}
+	return marks;
 }
 
 function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 	const tries = context.records.tries.ofVariant(variant);
-	const marks = Experiment.triesGrades(context, variant, tries);
-	const readBy = context.records.comparisons.readBy();
-	const under = context.records.tries.experimentOf(variant);
-	const experiment = under && context.records.experiments.get(under);
-	const version =
-		experiment && Experiment.version(context, experiment, variant);
-	const calls = version
-		? Experiment.calls(context, experiment, version.key)
-		: undefined;
-	const toldOf = (n: number) => {
-		const call = calls?.get(`${variant}/${n}`)?.call;
-		const read = readBy.get(tryAddress(variant, n));
-		return { ...(call ? { call } : {}), ...(read ? { readBy: read } : {}) };
-	};
+	const marks = marksOf(context, variant);
 	const asks = new Map<number, number>();
 	const byRound = new Map<number, LabTry[]>();
 	const kinds = new Map<number, TryRecord>();
@@ -179,8 +184,8 @@ function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 		byRound.set(each.round, [
 			...(byRound.get(each.round) ?? []),
 			each.kind === "try"
-				? tryOf(each, k, marks.get(each.n), toldOf(each.n))
-				: tryOf(each, k, undefined, {}),
+				? tryOf(each, k, marks.get(each.n))
+				: tryOf(each, k, undefined),
 		]);
 		if (!kinds.has(each.round)) kinds.set(each.round, each);
 	}
@@ -415,41 +420,4 @@ export function labsOfCall(
 			const match = latestMatchOf(context, lab);
 			return { name: lab.name, ...(match ? { match } : {}) };
 		});
-}
-
-type SentBlock = { type?: string; text?: string; content?: unknown } & Record<
-	string,
-	unknown
->;
-
-const blockText = (block: SentBlock): string => {
-	if (typeof block.text === "string") return block.text;
-	if (block.type === "tool_use")
-		return `${block.name} ${JSON.stringify(block.input)}`;
-	if (block.type === "tool_result") return contentText(block.content);
-	// the model's own thinking is no fact of the case
-	return block.type?.includes("thinking") ? "" : `(${block.type})`;
-};
-const contentText = (content: unknown): string =>
-	typeof content === "string"
-		? content
-		: Array.isArray(content)
-			? content.map(blockText).filter(Boolean).join("\n")
-			: "";
-
-/** The messages a variant's request holds, as text, oldest first; none when its body is gone. */
-export function messagesSent(
-	context: LabReadContext,
-	name: string,
-): { role: string; text: string }[] {
-	const variant = context.records.variants.get(name);
-	const lab = variant && context.records.labs.get(variant.lab);
-	const body = lab && readBody(lab.folder, name)?.body.toString("utf8");
-	const { messages = [] } = JSON.parse(body ?? "{}") as {
-		messages?: { role: string; content: unknown }[];
-	};
-	return messages.map(({ role, content }) => ({
-		role,
-		text: contentText(content),
-	}));
 }

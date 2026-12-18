@@ -1,12 +1,5 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
-import {
-	EXIT,
-	type ExperimentAct,
-	type VerbAnswer,
-	type VerbName,
-	type VerbRequest,
-} from "@graph-bench/contracts";
-import { Experiment } from "../experiment";
+import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { isImportedWhy } from "../records";
@@ -49,8 +42,7 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	const readValues = [
 		...(request.inputText !== undefined &&
 		request.flags.input === undefined &&
-		verb !== "resend" &&
-		verb !== "experiment"
+		verb !== "resend"
 			? ["--input-file", "<file>"]
 			: []),
 		...(request.valueText !== undefined && request.flags.value === undefined
@@ -58,9 +50,6 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 			: []),
 		...(request.inputText !== undefined && verb === "resend"
 			? ["--patch", "<file>"]
-			: []),
-		...(request.inputText !== undefined && verb === "experiment"
-			? ["--setup", "<file>"]
 			: []),
 	];
 	const words = [
@@ -73,33 +62,6 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	return (
 		runnableLine(words) ?? notRunnableLine(verb === "brief" ? undefined : verb)
 	);
-}
-
-/** The experiment act a verb's answer is, if any (experiments#D21): its Activity row names the open experiment. */
-function experimentActOf(
-	context: InstanceContext,
-	verb: VerbName,
-	answer: VerbAnswer,
-): ExperimentAct | undefined {
-	const id = Experiment.openId(context);
-	const act: ExperimentAct["act"] | undefined =
-		verb === "experiment" && answer.acted
-			? "experiment"
-			: (verb === "verdict" || verb === "decide" || verb === "compare") &&
-					answer.acted
-				? "verdict"
-				: verb === "resend" && answer.exit === EXIT.waitingOnHuman
-					? "stop"
-					: verb === "resend" && answer.acted
-						? "round"
-						: undefined;
-	if (!act) return undefined;
-	// an act that ended the experiment names the one it ended
-	// the experiment the answer is about (a draft beside the running one), else the open one
-	const named = /\/(exp:\d+)$/.exec(answer.address)?.[1] ?? id;
-	return named
-		? { id: named, act, needsHuman: Experiment.needsHuman(context) }
-		: undefined;
 }
 
 /** A line that says nothing alone: one word, a JSON start, a usage or address line. */
@@ -129,8 +91,8 @@ function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 	// v2-F1: the row carries its own time, the page shows it in the human's zone; no clock inside the text
 	return (
 		summary
-			// a markdown title (`show '@draft' --md`): plain, its experiment already named by the row
-			.replace(/^#+\s*(exp:\d+,\s*)?/, "")
+			// a markdown title: plain
+			.replace(/^#+\s*/, "")
 			.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
 			.replace(/\s+\d\d:\d\d:\d\d\b/g, "")
 	);
@@ -156,7 +118,6 @@ export async function answerVerb(
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
 	const answer = await verbRoutes[verb](context, request);
-	const experiment = experimentActOf(context, verb, answer);
 	context.records.activity.add({
 		kind: "verb",
 		act: isAct(verb, answer),
@@ -164,7 +125,6 @@ export async function answerVerb(
 		command: request.command ?? commandOf(verb, request),
 		text:
 			sentWordsOf(context, request, answer) ?? activitySummaryOf(verb, answer),
-		...(experiment ? { experiment } : {}),
 	});
 	return answer;
 }

@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
-import { repliesBeside } from "../experiment/experiment-replies";
 import { labShownFor } from "../lab/lab-show";
 import { Records } from "../records";
 import { showVerb } from ".";
@@ -166,7 +165,7 @@ test("grade lines: show <run> under the run and its calls, one per grader; uncha
 	expect(after).toContain('grade: pass "r" (by ids)');
 });
 
-test("grade lines: --answers and the brief carry each try's grades and one count line per grader", () => {
+test("grade lines: --answers carries each try's grades and one count line per grader", () => {
 	const { records, context } = opened();
 	records.labs.create({
 		name: "w",
@@ -203,9 +202,4 @@ test("grade lines: --answers and the brief carry each try's grades and one count
 	expect(json.sides[0]?.tries[0]?.grades).toEqual([
 		{ by: "ids", ok: true, why: "ok" },
 	]);
-	const brief = repliesBeside(context as never, undefined, "w", undefined, [
-		"response.text",
-	]).join("\n");
-	expect(brief).toContain('v:w/t:1 grade: pass "ok" (by ids)');
-	expect(brief).toContain("grades: 1 pass · 1 fail (by ids)");
 });

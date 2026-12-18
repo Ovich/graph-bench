@@ -2,8 +2,6 @@
 import type {
 	ActivityRow,
 	AgentServerState,
-	CalibrationConfirmAct,
-	CalibrationLabelAct,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
@@ -16,10 +14,8 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
 import { Client } from "../client";
-import { Compare } from "../compare";
 import { Cost } from "../cost";
 import type { AttachedGraphs } from "../discovery";
-import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
 import { Project } from "../project";
 import { Recording } from "../recording";
@@ -437,94 +433,7 @@ export function copyResponse(
 		: Response.json(copy);
 }
 
-/** `GET /api/experiments` (experiments#D34). */
-export const experimentsResponse = (context: ExperimentContext): Response =>
-	Response.json(Experiment.list(context));
-
-/** `GET /api/experiments/:id`, `exp:<n>` or `<n>` (experiments#D34). */
-export const experimentResponse = (
-	context: ExperimentContext,
-	id: string,
-): Response => found(Experiment.detail(context, id), `no experiment ${id}`);
-
-/** `GET /api/experiments/:id/comparisons`: its versions, comparisons and decisions. */
-export const comparisonsResponse = (
-	context: ExperimentContext,
-	id: string,
-): Response => {
-	const held = context.records.experiments.get(Number(id.replace("exp:", "")));
-	return found(held && Compare.in(context, held), `no experiment ${id}`);
-};
-
-/** `GET /api/comparisons/:n`: one comparison, with its pairs once it is finished. */
-export const comparisonResponse = (
-	context: ExperimentContext,
-	n: string,
-): Response => {
-	const detail = Compare.detail(context, Number(n));
-	return found(detail && Compare.hidden(context, detail), `no compare:${n}`);
-};
-
-/** `GET /api/experiments/:id/calibration`: the person's calibration of its rubric in force. */
-export const experimentCalibrationResponse = (
-	context: ExperimentContext,
-	id: string,
-): Response =>
-	found(
-		Compare.calibration(context, id),
-		`no experiment ${id} with a judged rubric`,
-	);
-
-/** `POST /api/experiments/:id/calibration`: one label, kept at once; 409 when it cannot be. */
-export async function experimentCalibrationLabelledResponse(
-	context: ExperimentContext,
-	id: string,
-	request: Request,
-): Promise<Response> {
-	const act = (await request.json().catch(() => ({}))) as
-		| CalibrationLabelAct
-		| CalibrationConfirmAct;
-	const answer = Compare.label(context, id, act);
-	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
-}
-
-/** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words. */
-export const experimentFoundResponse = (
-	context: ExperimentContext,
-	id: string,
-	url: URL,
-): Response =>
-	found(
-		Experiment.found(context, id, url.searchParams.get("words") ?? ""),
-		`no experiment ${id}`,
-	);
-
-/** `POST /api/experiment/pause` and `/continue` (experiments#D5, #D23): the page's only write, the flag, its event and Activity row. */
-export function pauseResponse(
-	context: ExperimentContext,
-	pressed: "pause" | "continue",
-): Response {
-	const id = Experiment.openId(context);
-	if (!id) return new Response("no open experiment", { status: 409 });
-	if (pressed === "pause") Experiment.pause(context);
-	else Experiment.continue(context, "page");
-	context.records.activity.add({
-		kind: "event",
-		act: true,
-		text: `${pressed === "pause" ? "paused" : "continued"} ${id} on the page`,
-		experiment: {
-			id,
-			act: pressed,
-			needsHuman: Experiment.needsHuman(context),
-		},
-	});
-	return Response.json({ paused: pressed === "pause" });
-}
-
-export function activityResponse(
-	context: ExperimentContext,
-	url: URL,
-): Response {
+export function activityResponse(context: InstanceContext, url: URL): Response {
 	const since = Number(url.searchParams.get("since") ?? 0);
 	return Response.json(
 		context.records.activity
@@ -533,30 +442,16 @@ export function activityResponse(
 	);
 }
 
-/**
- * Where a row leads. A read of an experiment, a comparison or a variant was filed with its address as a graph, rows of
- * before too: it leads to its experiment, or to its lab. A lab's act leads to the experiment open now.
- */
+/** Where a row leads: a read of a variant was filed with its address as a graph; it leads to its lab. */
 export function placedRow(
-	{ records }: Pick<ExperimentContext, "records">,
+	{ records }: Pick<InstanceContext, "records">,
 	row: ActivityRow,
 ): ActivityRow {
 	const { graphId = "", run: _, ...rest } = row;
-	const open = records.experiments.current();
-	const n = Number(/^compare:(\d+)$/.exec(graphId)?.[1]);
-	const experiment =
-		graphId === "@exp"
-			? open?.id
-			: Number(/^exp:(\d+)$/.exec(graphId)?.[1]) ||
-				records.comparisons.get(n)?.experiment;
 	const lab = /^v:/.test(graphId)
 		? records.variants.get(graphId.slice(2))?.lab
 		: undefined;
-	if (experiment) return { ...rest, openExperiment: `exp:${experiment}` };
-	if (lab) return { ...rest, lab };
-	return open && row.lab !== undefined && !row.experiment
-		? { ...row, openExperiment: `exp:${open.id}` }
-		: row;
+	return lab ? { ...rest, lab } : row;
 }
 
 /** `GET /api/live` (SSE): the newest seq, now and on every records change (see-graph#D25). */

@@ -4,12 +4,10 @@
 // send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
 
 import type { VerbAnswer } from "@graph-bench/contracts";
-import { apartOf, Experiment } from "../experiment";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { blindShown, replyTextOf } from "./blind-answers";
-import { BRIEF_DIFF_LINES, WHY_MOST } from "./consts";
+import { WHY_MOST } from "./consts";
 import {
 	contextCopyOf,
 	copiedUpTo,
@@ -29,20 +27,9 @@ import { importedFiles } from "./lab-import";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
 import { taggedRates } from "./lab-rates";
-import {
-	labDetail,
-	labList,
-	labsOfCall,
-	messagesSent,
-	variantContext,
-} from "./lab-reads";
+import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
-import {
-	type LabShowOptions,
-	labShownFor,
-	requestDiffLines,
-	variantDiffLines,
-} from "./lab-show";
+import { type LabShowOptions, labShownFor } from "./lab-show";
 import { tagShown } from "./tag-show";
 
 export { labLinkedBy } from "./lab-addresses";
@@ -53,16 +40,6 @@ const text = (value: string | boolean | undefined): string | undefined =>
 
 function numberOf(value: string | boolean | undefined): number | undefined {
 	return typeof value === "string" ? Number(value) : undefined;
-}
-
-/** Why a lab that was sent cannot be that case: another lab asks something else there, as the same version. */
-function clashOf(context: LabContext, lab: string, of: string) {
-	const experiment = context.records.experiments.current();
-	if (!experiment) return undefined;
-	const before = apartOf(Experiment.versions(context, experiment).values());
-	return apartOf(
-		Experiment.versions(context, experiment, { lab, of }).values(),
-	).find((each) => !before.includes(each));
 }
 
 /** A version's words are its name in every list: one too long for them is taken, and told once. */
@@ -98,7 +75,7 @@ export const labVerb: VerbHandler<Records> = whyMeasured(
 			request.flags.case !== undefined && !/^[\w.-]{1,60}$/.test(of ?? "");
 		const wrong = isNoCase
 			? `--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`
-			: of && clashOf(context, text(request.flags.as) ?? "", of);
+			: undefined;
 		if (wrong)
 			return refused(context, "lab", `${wrong}; nothing was written`, [
 				"gbench lab --help",
@@ -112,12 +89,11 @@ export const labVerb: VerbHandler<Records> = whyMeasured(
 				tags,
 			);
 		if (request.files) {
-			const { as, why, from } = request.flags;
+			const { as, why } = request.flags;
 			return importedFiles(context, request.files, {
 				tags,
 				...(text(as) ? { as: text(as) } : {}),
 				...(text(why) ? { why: text(why) } : {}),
-				...(text(from) ? { from: text(from) } : {}),
 			});
 		}
 		const opened = openedLab(
@@ -154,9 +130,7 @@ export const resendVerb: VerbHandler<Records> = whyMeasured(
 		};
 		const typed = request.args[0];
 		const tag = text(request.flags.tag);
-		const version = text(request.flags.version);
-		// `--version` alone: every lab of the experiment that has that version
-		if (tag !== undefined || (version !== undefined && !typed)) {
+		if (tag !== undefined) {
 			const solo = ["ask", "set", "without", "drop-thinking"].find(
 				(flag) => request.flags[flag] !== undefined,
 			);
@@ -172,18 +146,12 @@ export const resendVerb: VerbHandler<Records> = whyMeasured(
 				n: numberOf(request.flags.n),
 				why: text(request.flags.why),
 				dry: request.flags.dry === true,
-				...(version === undefined ? {} : { version }),
 			});
 		}
-		if (request.flags.missing || version !== undefined)
-			return refused(
-				context,
-				"resend",
-				request.flags.missing
-					? "--missing finishes a tag or a version: --tag <t>, or --version v12"
-					: "--version sends the labs that have it, never one lab: --version v12, alone or with --tag <t>",
-				["gbench resend --help"],
-			);
+		if (request.flags.missing)
+			return refused(context, "resend", "--missing finishes a tag: --tag <t>", [
+				"gbench resend --help",
+			]);
 		if (!typed)
 			return refused(
 				context,
@@ -196,8 +164,8 @@ export const resendVerb: VerbHandler<Records> = whyMeasured(
 			return refused(
 				context,
 				"resend",
-				"the lab budget is gone: an experiment's mandate holds the budget",
-				["gbench experiment --help"],
+				"the lab budget is gone: a lab sends only its free samples and asks",
+				["gbench resend --help"],
 			);
 		const question = text(request.flags.ask);
 		if (question !== undefined) return askedTry(context, typed, question);
@@ -260,11 +228,6 @@ export const Lab = {
 	copyUpTo: copiedUpTo,
 	/** A copy's `--out` line under the records folder (fixes#D9). */
 	copyOutLine,
-	/** A variant's change as a capped diff, for its brief (fixes#D9). */
-	diffLines: (context: LabContext, variant: string): string[] =>
-		variantDiffLines(context, variant, BRIEF_DIFF_LINES),
-	/** Two stored requests, file by file: a version's diff against another. */
-	requestDiff: requestDiffLines,
 	/** `show '<call>[:<block>]' --find 'words'`. */
 	find: foundWords,
 	/** The read API (call-labs#D25). */
@@ -279,10 +242,4 @@ export const Lab = {
 	/** The lines that wait for what is being sent or queued; none when nothing is. */
 	sendWaitLines,
 	forgetGone,
-	/** A try's reply as a judge reads it: its text and tool calls. */
-	replyText: replyTextOf,
-	/** The messages a variant's request holds, as text. */
-	messages: messagesSent,
-	/** `show v:<variant> --blind` (ideas-and-judge#1265). */
-	blind: blindShown,
 };

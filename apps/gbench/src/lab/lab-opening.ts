@@ -241,7 +241,7 @@ function madeLab(
 		...(options.error
 			? [
 					`the call failed: ${options.error}`,
-					"no original context: change its files, then resend (under an agreed experiment)",
+					"no original context: change its files, then resend",
 				]
 			: []),
 		...(options.note ? [options.note] : []),

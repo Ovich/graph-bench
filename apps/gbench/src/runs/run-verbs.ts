@@ -10,7 +10,6 @@ import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
 import { Cost, costText } from "../cost";
 import { Discovery, type InputExample, placeholderPathOf } from "../discovery";
-import { Experiment } from "../experiment";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -430,7 +429,6 @@ export const runVerb: VerbHandler = async (context, request) => {
 			...(interruptBefore ? { interruptBefore } : {}),
 			...(interruptAfter ? { interruptAfter } : {}),
 			...(thread ? { threadId: thread } : {}),
-			...(request.flags["no-exp"] ? { noExp: true } : {}),
 			...named,
 			...(config ? { config } : {}),
 		}),
@@ -779,9 +777,6 @@ export function runOfAddress(
 
 /** `gbench wait <run> [--for s]` (D20, D40 (7)). */
 export const waitVerb: VerbHandler = async (context, request) => {
-	// experiments#D17: `wait '@exp'` waits for the human
-	if (request.args[0] === "@exp")
-		return Experiment.wait(context, request.flags.for);
 	const runs = folderRunsOf(context);
 	const run = runOfAddress(runs, context, "wait", request.args[0]);
 	if ("exit" in run) return run;
@@ -894,7 +889,6 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		]);
 	const started = await startAnswered(context, "resume", thread.graphId, () =>
 		runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
-			...(request.flags["no-exp"] ? { noExp: true } : {}),
 			...configured,
 		}),
 	);

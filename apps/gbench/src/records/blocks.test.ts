@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { CLEARED_BEFORE_BLOCKS, Records } from ".";
 import { blocksOf, forgetRecentBlocks } from "./blocks";
+import { RECORDS_SCHEMA_VERSION } from "./consts";
 
 function freshRecords() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-blocks-"));
@@ -297,7 +298,7 @@ test("an upgrade cut before its version's stamp runs its clear again", () => {
 		after
 			.query<{ v: number }, []>("SELECT version AS v FROM schema_version")
 			.get()?.v,
-	).toBe(8);
+	).toBe(RECORDS_SCHEMA_VERSION);
 	expect(
 		after.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM calls").get()?.n,
 	).toBe(0);

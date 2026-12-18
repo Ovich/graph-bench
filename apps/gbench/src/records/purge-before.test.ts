@@ -1,5 +1,5 @@
-// Purge older than (index slice #1242 §5): which recordings go (§5.1), every table's rule (§5.3), the lab closure and
-// whole experiments (§5.4), the state blobs and blocks swept, activity and graph schemas kept, the file shrinking.
+// Purge older than (index slice #1242 §5): which recordings go (§5.1), every table's rule (§5.3), the lab closure
+// (§5.4), the state blobs and blocks swept, activity and graph schemas kept, the file shrinking.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, statSync } from "node:fs";
@@ -126,7 +126,7 @@ test("purge before: ended, before-recordings and crashed recordings go; the open
 	expect(count("SELECT COUNT(*) AS n FROM runs")).toBe(5);
 });
 
-test("purge before deletes every table's rows of the purged runs, the labs from them and their experiments whole; activity and graph schemas stay; blobs and blocks swept; the file shrinks (§5.3, §5.4)", () => {
+test("purge before deletes every table's rows of the purged runs, the labs from them; activity and graph schemas stay; blobs and blocks swept; the file shrinks (§5.3, §5.4)", () => {
 	const { records, raw, at, count, path } = store();
 	at(1);
 	records.recordings.start();
@@ -179,33 +179,14 @@ test("purge before deletes every table's rows of the purged runs, the labs from 
 	variantOf("vc", "lab-c");
 	labOf("lab-n", { from: "new" });
 	variantOf("vn", "lab-n");
-	// experiment 1 used vb (purged) and vn (kept): it goes whole; experiment 2 used only vc: it stays
-	raw.run(
-		"INSERT INTO experiments (id, question, mandate, state, opened) VALUES (1, 'q1', '{}', 'open', ?), (2, 'q2', '{}', 'open', ?)",
-		[T(1), T(1)],
-	);
-	raw.run(
-		"INSERT INTO experiment_events (experiment, kind, by, at) VALUES (1, 'agreed', 'p', ?), (2, 'agreed', 'p', ?)",
-		[T(1), T(1)],
-	);
-	for (const [variant, experiment] of [
-		["vb", 1],
-		["vn", 1],
-		["vc", 2],
-		["va", null],
-	] as const)
+	for (const variant of ["vb", "vn", "vc", "va"])
 		records.tries.add({
 			variant,
 			round: 1,
 			n: 1,
 			kind: "try",
 			status: "answered",
-			...(experiment === null ? {} : { experiment }),
-		} as never);
-	raw.run(
-		"INSERT INTO verdicts (experiment, variant, kind, what, by, state, at) VALUES (1, 'vn', 'keep', 'w', 'p', 'filed', ?), (2, 'vc', 'keep', 'w', 'p', 'filed', ?)",
-		[T(1), T(1)],
-	);
+		});
 	records.reads.add("va", ["system"]);
 	records.reads.add("vc", ["system"]);
 	raw.run("PRAGMA wal_checkpoint(TRUNCATE)");
@@ -223,7 +204,6 @@ test("purge before deletes every table's rows of the purged runs, the labs from 
 		recordings: 1,
 		runs: 1,
 		labs: 2,
-		experiments: 1,
 	});
 
 	const ofRun = (table: string, run: string) =>
@@ -258,12 +238,8 @@ test("purge before deletes every table's rows of the purged runs, the labs from 
 		).map((row) => row.name),
 	).toEqual(["lab-c", "lab-n"]);
 	expect(count("SELECT COUNT(*) AS n FROM variants")).toBe(2);
-	expect(count("SELECT COUNT(*) AS n FROM experiments")).toBe(1);
-	expect(count("SELECT COUNT(*) AS n FROM experiments WHERE id = 2")).toBe(1);
-	expect(count("SELECT COUNT(*) AS n FROM experiment_events")).toBe(1);
-	expect(count("SELECT COUNT(*) AS n FROM verdicts")).toBe(1);
-	// vn's try under experiment 1 goes with the experiment; vc's stays
-	expect(count("SELECT COUNT(*) AS n FROM tries")).toBe(1);
+	// the purged labs' tries go; vc's and vn's stay
+	expect(count("SELECT COUNT(*) AS n FROM tries")).toBe(2);
 	expect(count("SELECT COUNT(*) AS n FROM reads")).toBe(1);
 	expect(
 		count("SELECT COUNT(*) AS n FROM activity WHERE text = 'a log row'"),
@@ -304,7 +280,6 @@ test("purge before with nothing older deletes nothing", () => {
 		recordings: 0,
 		runs: 0,
 		labs: 0,
-		experiments: 0,
 	});
 	expect(count("SELECT COUNT(*) AS n FROM runs")).toBe(1);
 });

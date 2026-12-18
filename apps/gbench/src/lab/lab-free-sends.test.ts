@@ -1,5 +1,5 @@
 // Which sends are free (experiments#D12): the baseline unchanged within its 3 tries; everything else is counted and
-// needs an agreed experiment.
+// refused while experiments are rebuilt (node-replay#D8).
 import { expect, test } from "bun:test";
 import type { LabRecord } from "../records";
 import { REQUIRED_FILLS, REQUIRED_KEYS } from "./consts";

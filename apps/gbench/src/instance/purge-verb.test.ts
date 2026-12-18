@@ -250,13 +250,12 @@ test("purge --older-than 1d: the files first (captured calls, lab folders), then
 		recordings: 1,
 		runs: 1,
 		labs: 1,
-		experiments: 0,
 		notRemoved: [],
 	});
 	const data = purged.data as { bytesBefore: number; bytesAfter: number };
 	expect(data.bytesBefore).toBeGreaterThan(0);
 	expect(purged.text).toContain(
-		"removed 1 recording (1 run, 1 lab, 0 experiments) older than 1d",
+		"removed 1 recording (1 run, 1 lab) older than 1d",
 	);
 	expect(purged.text).toContain(
 		"the files go first, best-effort, then the rows",

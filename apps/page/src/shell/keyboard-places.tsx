@@ -1,12 +1,8 @@
 // The graph switcher (`g`) and the address field (`/`) of the prototype v17's p-find (see-graph#D27). Read-only: they only move the page.
-import type {
-	ExperimentSummary,
-	GraphMark,
-	GraphState,
-} from "@graph-bench/contracts";
+import type { GraphMark, GraphState } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
-import { addressFrom, checkedAddress, type HeldPlaces } from "./page-address";
+import { addressFrom, type HeldPlaces } from "./page-address";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
@@ -112,10 +108,7 @@ export function AddressBar(props: {
 export function AddressField(props: {
 	projectName: string;
 	graphIds: string[];
-	experiments: ExperimentSummary[];
 	held: HeldPlaces;
-	/** The experiment shown, or open. */
-	current?: string;
 	onGo: (address: PageAddress) => void;
 	onClose: () => void;
 }) {
@@ -136,19 +129,15 @@ export function AddressField(props: {
 					setProblem(null);
 				}}
 				onBlur={props.onClose}
-				onKeyDown={async (event) => {
+				onKeyDown={(event) => {
 					if (event.key === "Escape") props.onClose();
 					if (event.key !== "Enter") return;
-					// read once, when it is entered; the page stays where it is if it is not there
-					const reading = await checkedAddress(
-						addressFrom(
-							typed,
-							props.projectName,
-							props.graphIds,
-							props.experiments,
-							props.held,
-							props.current,
-						),
+					// the page stays where it is if the address is not there
+					const reading = addressFrom(
+						typed,
+						props.projectName,
+						props.graphIds,
+						props.held,
 					);
 					if ("problem" in reading) return setProblem(reading.problem);
 					props.onGo(reading.goTo);

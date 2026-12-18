@@ -1,5 +1,5 @@
 // fixes#D8, D22: every `next:` line a verb family prints, taken from recorded states, parses by the verb table, its
-// addresses resolve, and the verb's own checks and `Experiment.check` would not refuse it. No network, no key.
+// addresses resolve, and the verb's own checks and the free-send policy would not refuse it. No network, no key.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,8 +12,6 @@ import {
 } from "@graph-bench/contracts";
 import { attachVerb, Discovery, inputSkeletonOf } from "./discovery";
 import { hasMessagesField, placeholderPathOf } from "./discovery/graph-input";
-import { Experiment, experimentVerb } from "./experiment";
-import { decideJudged } from "./experiment/judged.test-support";
 import { Lab, labVerb, resendVerb } from "./lab";
 import { sendCheckOf } from "./lab/lab-sending";
 import {
@@ -75,15 +73,12 @@ function wordsOf(line: string): string[] {
 function resolves(context: Project, address: string): boolean {
 	const { records } = context;
 	if (address === "@interrupted") return true;
-	if (address === "@exp") return records.experiments.current() !== undefined;
 	if (address.startsWith("lab:"))
 		return records.labs.get(address.slice(4)) !== undefined;
 	if (address.startsWith("v:"))
 		return (
 			records.variants.get(address.slice(2).split("/")[0] ?? "") !== undefined
 		);
-	if (/^exp:\d+$/.test(address))
-		return records.experiments.get(Number(address.slice(4))) !== undefined;
 	const [graphId, run] = address.split("/");
 	if (!records.graphs.list().some((graph) => graph.graphId === graphId))
 		return false;
@@ -93,25 +88,19 @@ function resolves(context: Project, address: string): boolean {
 	);
 }
 
-/** What a line's verb would refuse in this state before it runs, its own checks and the gate's twin. */
+/** What a line's verb would refuse in this state before it runs: its own checks and the free-send policy. */
 function refusalOf(
 	context: Project,
 	verb: string,
 	args: string[],
 	flags: Record<string, string | boolean>,
 ): string | undefined {
-	const open = context.records.experiments.current();
-	// a dry send answers whatever the gate says: only a real send is checked
+	// a dry send answers whatever the policy says: only a real send is checked
 	if (verb === "resend" && flags.ask === undefined && !flags.dry) {
 		const checked = sendCheckOf(context, args[0] ?? "");
 		return checked.sendable ? undefined : checked.why;
 	}
-	const needsOpen =
-		(verb === "experiment" &&
-			(flags.end || flags.continue || flags.agreed || flags.asked)) ||
-		(verb === "wait" && args[0] === "@exp") ||
-		verb === "verdict";
-	return needsOpen && !open ? "no open experiment" : undefined;
+	return undefined;
 }
 
 function expectRunnable(context: Project, answer: VerbAnswer): void {
@@ -138,30 +127,6 @@ function expectRunnable(context: Project, answer: VerbAnswer): void {
 	}
 }
 
-const MANDATE = JSON.stringify({
-	good: "every fact kept, shorter",
-	read: ["response.content[0].text"],
-	cases: "warm",
-	self_check: false,
-	budget: 0.0015,
-	involve: "on [keep]",
-	peers: [{ name: "editor", looks_for: "a terse editor" }],
-});
-
-async function openAgreed(context: Project) {
-	const opened = await experimentVerb(
-		context,
-		request(
-			"experiment",
-			["Can the reply be shorter?"],
-			{ agreed: "yes, go" },
-			MANDATE,
-		),
-	);
-	expect(opened.exit).toBe(EXIT.done);
-	expectRunnable(context, opened);
-}
-
 /** A lab written new, its user message filled: no network. */
 async function newLab(context: Project): Promise<string> {
 	const opened = await labVerb(context, request("lab", [], { new: "warm" }));
@@ -171,32 +136,6 @@ async function newLab(context: Project): Promise<string> {
 	writeFileSync(join(folder, "messages[0].content[0].user.md"), "Say hi.");
 	asRecordedCall(context.home, context.folder, "warm");
 	return "warm";
-}
-
-/** One round as the lab records it, under the experiment the gate let go (its cost spent on the question). */
-function spentRound(context: Project, variant: string, cost: number) {
-	const gated = Experiment.gate(context, {
-		lab: "warm",
-		variant,
-		kind: "counted",
-	});
-	if (!gated.go) throw new Error(gated.why);
-	context.records.variants.add({
-		name: variant,
-		lab: "warm",
-		snapshot: "s",
-		changes: [],
-	});
-	context.records.tries.add({
-		variant,
-		round: 1,
-		n: 1,
-		kind: "try",
-		status: "answered",
-		cost,
-		sentMs: 1,
-		...(gated.experiment === undefined ? {} : { experiment: gated.experiment }),
-	});
 }
 
 /** The family run with a placeholder key carried by each resend (never a key, never sent: no network), or with none. */
@@ -214,13 +153,13 @@ async function withSendKey(
 
 const PLACEHOLDER_KEY = "placeholder-not-a-key";
 
-test("lab and resend: no experiment, an open one, a dry send, budget reached, a typo", () =>
+test("lab and resend: a changed send refused, a dry send, a typo", () =>
 	withSendKey(PLACEHOLDER_KEY, labAndResendFamily));
 
 async function labAndResendFamily() {
 	const context = project();
 	const lab = await newLab(context);
-	// no experiment: a counted send is refused, so no line offers it
+	// node-replay#D8: a counted send is refused, so no line offers it
 	for (const answer of [
 		Lab.show(context, `lab:${lab}`, {}),
 		Lab.show(context, `lab:${lab}`, { diff: true }),
@@ -234,31 +173,9 @@ async function labAndResendFamily() {
 		request("resend", [lab], { dry: true }),
 	);
 	expect((refusedDry.data as { sendable: boolean }).sendable).toBe(false);
-	// an agreed experiment: the dry send is sendable, and the CLI's line is the same minus --dry, its --set kept
-	await openAgreed(context);
-	const typed = ["resend", lab, "--set", "params.json:max_tokens=200", "--dry"];
-	const dry = await resendVerb(
-		context,
-		request("resend", [lab], { dry: true, set: "params.json:max_tokens=200" }),
-	);
-	expect((dry.data as { sendable: boolean }).sendable).toBe(true);
-	const line = sendLineAfterDry(typed);
-	expect(line).toBeDefined();
-	expectRunnable(context, { ...dry, next: [line ?? ""] });
-	expect(wordsOf(line ?? "")).toEqual(["gbench", ...typed.slice(0, -1)]);
 	expect(
 		sendLineAfterDry(["resend", lab, "--patch", "-", "--dry"]),
 	).toBeUndefined();
-	expectRunnable(context, Lab.show(context, `lab:${lab}`, { diff: true }));
-	// budget reached: every send line gives way to --end
-	spentRound(context, "warm-2", 0.002);
-	for (const answer of [
-		Lab.show(context, `lab:${lab}`, {}),
-		Lab.show(context, `lab:${lab}`, { diff: true }),
-		await resendVerb(context, request("resend", [lab], { dry: true })),
-		await resendVerb(context, request("resend", [lab])),
-	])
-		expectRunnable(context, answer);
 	context.records.close();
 }
 
@@ -266,7 +183,6 @@ test("lab and resend from a shell with no key: no line offers the send, the refu
 	withSendKey(undefined, async () => {
 		const context = project();
 		const lab = await newLab(context);
-		await openAgreed(context);
 		const dry = await resendVerb(
 			context,
 			request("resend", [lab], { dry: true }),
@@ -276,60 +192,14 @@ test("lab and resend from a shell with no key: no line offers the send, the refu
 		const sent = await resendVerb(context, request("resend", [lab]));
 		expect(sent.exit).toBe(EXIT.refused);
 		expect(sent.next).toEqual([`gbench resend ${lab}`]);
+		// a lab written new has no free sample (node-replay#D8): its own lines never offer a send
 		for (const answer of [
-			dry,
-			sent,
 			Lab.show(context, `lab:${lab}`, {}),
 			Lab.show(context, `lab:${lab}`, { diff: true }),
 		])
 			expectRunnable(context, answer);
 		context.records.close();
 	}));
-
-test("experiment, verdict and wait: proposed, agreed, a peer's verdict, none open", async () => {
-	const context = project();
-	await newLab(context);
-	expectRunnable(
-		context,
-		await experimentVerb(context, request("experiment", [], { list: true })),
-	);
-	expectRunnable(
-		context,
-		await showVerb(context, request("show", ["@exp"], { by: "editor" })),
-	);
-	const proposed = await experimentVerb(
-		context,
-		request("experiment", ["Shorter?"], {}, MANDATE),
-	);
-	expectRunnable(context, proposed);
-	expectRunnable(
-		context,
-		await experimentVerb(context, request("experiment", [], { ok: "yes" })),
-	);
-	spentRound(context, "warm-2", 0.0001);
-	for (const answer of [
-		await decideJudged(
-			context,
-			request("verdict", ["v:warm-2", "next", "shorter"], { by: "editor" }),
-		),
-		await decideJudged(
-			context,
-			request("verdict", ["v:warm-2", "drop", "not shorter"]),
-		),
-		await showVerb(
-			context,
-			request("show", ["v:warm-2"], { brief: true, by: "editor" }),
-		),
-		await showVerb(context, request("show", ["@exp"])),
-		await Experiment.wait(context, "1"),
-	])
-		expectRunnable(context, answer);
-	expectRunnable(
-		context,
-		await experimentVerb(context, request("experiment", [], { end: true })),
-	);
-	context.records.close();
-});
 
 test("the CLI's own refusals: a verb, an option and a flag of another verb typed wrong", () => {
 	for (const typed of [
@@ -525,31 +395,6 @@ test("run refuses an input still holding a skeleton's placeholder: exit 2, its p
 	expect(answer.exit).toBe(EXIT.refused);
 	expect(answer.text).toContain("messages[0].content");
 	expect(answer.next[0]).toContain(`gbench run ${GRAPH} --input-file <path>`);
-	context.records.close();
-});
-
-test("a peer that filed reads its brief with no filing hint (v1-F2)", async () => {
-	const context = project();
-	await newLab(context);
-	await experimentVerb(
-		context,
-		request("experiment", ["Shorter?"], { agreed: "yes" }, MANDATE),
-	);
-	spentRound(context, "warm-2", 0.0001);
-	const before = await showVerb(
-		context,
-		request("show", ["v:warm-2"], { brief: true, by: "editor" }),
-	);
-	expect(before.text).toContain("once you have read it");
-	await decideJudged(
-		context,
-		request("verdict", ["v:warm-2", "next", "shorter"], { by: "editor" }),
-	);
-	const after = await showVerb(
-		context,
-		request("show", ["v:warm-2"], { brief: true, by: "editor" }),
-	);
-	expect(after.text).not.toContain("once you have read it");
 	context.records.close();
 });
 

@@ -13,14 +13,6 @@ export type VerbName =
 	| "show"
 	| "lab"
 	| "resend"
-	| "experiment"
-	| "compare"
-	| "confirm"
-	| "calibrate"
-	| "golden"
-	| "decide"
-	| "human"
-	| "verdict"
 	| "purge"
 	| "record"
 	| "grade"
@@ -39,14 +31,6 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"show",
 	"lab",
 	"resend",
-	"experiment",
-	"compare",
-	"confirm",
-	"calibrate",
-	"golden",
-	"decide",
-	"human",
-	"verdict",
 	"purge",
 	"record",
 	"grade",
@@ -104,7 +88,6 @@ export interface PurgeOlderData {
 	recordings: number;
 	runs: number;
 	labs: number;
-	experiments: number;
 	bytesBefore: number;
 	bytesAfter: number;
 	notRemoved: { name: string; why: string }[];
@@ -477,10 +460,6 @@ export interface ActivityRow {
 	mark?: GraphMark | null;
 	/** A verb row's command as the agent ran it (`gbench run review_js --input '@example'`); `text` is then its result (v4-F16). */
 	command?: string;
-	/** The experiment an experiment's act names (experiments#D21). */
-	experiment?: ExperimentAct;
-	/** On a lab's act that names no experiment, the one open now, `exp:<n>`: the lab was made for it, and its line leads there. */
-	openExperiment?: string;
 	/** An event the verb row that follows already says (an attach's per-graph rows): Activity reads them as that verb's one line (experience-fixes#D16, v2-F2). */
 	saidByVerb?: true;
 	text: string;
@@ -1078,7 +1057,7 @@ interface LabVariant {
 	created: string;
 }
 
-/** One check's mark on one try, as the experiment it was sent under counts it; every mark when it was sent under none. */
+/** One check's mark on one try. */
 export interface TryGrade {
 	check?: string;
 	by: string;
@@ -1107,10 +1086,6 @@ export interface LabTry {
 	cost: number | null;
 	error?: string;
 	grades?: TryGrade[];
-	/** Its number within its version, the one a pair calls it by; absent for an ask and outside an experiment. */
-	call?: number;
-	/** The comparisons that read its reply, `compare:<n>`, oldest first. */
-	readBy?: number[];
 }
 
 /** One round: one `resend` of one variant, or one `--ask` (call-labs#D7). */
@@ -1196,403 +1171,6 @@ export type ContextCopy =
 			body: unknown;
 			added: string[];
 	  };
-
-// ---------- experiments (experiments#D2, #D10, #D13, #D15, #D16, #D21, #D34) ----------
-
-/** A trigger of `involve: on [...]` (experiments#D15): `budget <share>` once the question's spend first reaches that share. */
-export type InvolveTrigger =
-	| { trigger: "keep" }
-	| { trigger: "out-of-mandate" }
-	| { trigger: "against-good" }
-	| { trigger: "budget"; share: number };
-
-/** When the human is brought in (experiments#D4, #D15), a closed union of the mandate's modes. */
-export type InvolveMode =
-	| { mode: "together" }
-	| { mode: "at-end" }
-	| { mode: "every rounds"; rounds: number }
-	| { mode: "every dollars"; dollars: number }
-	| { mode: "on"; triggers: InvolveTrigger[] };
-
-function involveTriggerWordsOf(trigger: InvolveTrigger): string {
-	switch (trigger.trigger) {
-		case "keep":
-		case "out-of-mandate":
-		case "against-good":
-			return trigger.trigger;
-		case "budget":
-			return `budget ${trigger.share}`;
-	}
-}
-
-/** An involvement as the mandate file writes it and the page shows it (experiments#D10): `every 2 rounds`, `on [keep, budget 0.5]`. */
-export function involveWordsOf(involve: InvolveMode): string {
-	switch (involve.mode) {
-		case "together":
-		case "at-end":
-			return involve.mode;
-		case "every rounds":
-			return `every ${involve.rounds} rounds`;
-		case "every dollars":
-			return `every $${involve.dollars}`;
-		case "on":
-			return `on [${involve.triggers.map(involveTriggerWordsOf).join(", ")}]`;
-	}
-}
-
-/** A peer the mandate names (experiments#D6, #D10). */
-interface MandatePeer {
-	name: string;
-	/** What it looks for, the file's `looks_for`. */
-	looksFor: string;
-}
-
-/** One thing asked of one reply: a criterion a judge grades from 1 to 10 (the compare spec §2), or a script's check, pass or fail. */
-export interface MandateCheck {
-	name: string;
-	/** The file's `asks`, or `passes_when`. */
-	passesWhen: string;
-	/** Who grades it: an LLM reading both answers (`pairwise`), each alone (`single`), or the bench's script. */
-	grader: Grader;
-	/** Must not get worse: the version clearly worse on it breaches it. */
-	guardrail?: true;
-	/** A script gbench runs on every pair it draws, `<name>` of the project's checks folder or a built-in, with its argument. */
-	script?: string;
-	/** A judged criterion's anchors, grade 1 first: graded 1 to 5 by them. */
-	scale?: string[];
-	/** What its single grader is told beside the question. */
-	brief?: string;
-	/** A bar read beside the verdict, never blocking a keep. */
-	threshold?: { min?: number; share: number };
-	/** A judged criterion's examples of a level, shown to its judges. */
-	examples?: { text: string; grade: number; why: string }[];
-}
-
-/** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */
-export type SetupPart = "cases" | "rubric" | "budget" | "involve";
-
-/** A draft's steps, in their fixed order: each set by the agent, shown on the page, closed by the person's ok; the last ok is the yes. */
-export type WizardStep = "cases" | "rubric" | "mandate" | "start";
-
-/** The person's ok on a step, in their words, as the agent recorded it. */
-export interface StepOk {
-	step: WizardStep;
-	words: string;
-	at: string;
-}
-
-/** The mandate (experiments#D2, #D10), parsed; in a draft, the parts set so far. */
-export interface Mandate {
-	question: string;
-	/** The reply's paths read first, `response.content[0].text`. */
-	read: string[];
-	/** Dollars, across the question's experiments (experiments#D3, #D14); 0 while a draft has none. */
-	budget: number;
-	involve: InvolveMode;
-	/** Kept versions confirmed: asked after each keep (default), run by the agent, or not; samples a case each side. */
-	confirm?: { mode: "ask" | "auto" | "off"; samples: number };
-	peers: MandatePeer[];
-	/** What versions are compared with: in a draft, the cases' own name (`of`), never set apart; running, a kept version. */
-	baseline?: string;
-	/** The cases, named: `of` the tuning ones, `testOf` the test ones, each `tag:<tag>` or a lab; counts are their labs. */
-	cases?: {
-		count: number;
-		testCount: number;
-		source?: string;
-		of?: string;
-		testOf?: string;
-	};
-	/** Each part set, with its one-line why; absent on an experiment from before drafts, whose parts were all agreed. */
-	parts?: Partial<Record<SetupPart, string>>;
-	/** The self-check before any version; false only when the person waived it. */
-	selfCheck?: false;
-	/**
-	 * What every compare of the experiment reads, given once: the reader of `--replies` by name, the `--sources` folder by
-	 * its real path. Set in the draft, by flags or the setup file, or by the first compare that gives them; a flag overrides.
-	 */
-	given?: { replies?: string; sources?: string };
-	/**
-	 * The last `--checks-only` run on this experiment's rubric: each script's pass counts, the two versions named, a guardrail's
-	 * state. Only these figures, never a comparison: the start page shows them on the rubric's cards.
-	 */
-	dryRun?: DryRun;
-	/** The part the agent set last: the start page's step it shows the agent at. */
-	touched?: SetupPart;
-	/** The person's ok on each closed step, in order; the open step is the first without one. */
-	oks?: StepOk[];
-}
-
-/** The last dry run's figures: `a` and `b` as the versions were named, a guardrail's state beside its counts. */
-export interface DryRun {
-	at: string;
-	/** The rubric's number it ran under: a card shows the figures only while that rubric is the one shown. */
-	rubric: number;
-	a: string;
-	b: string;
-	checks: {
-		name: string;
-		/** The check as it ran, script with its argument and whether it gated: a changed check shows no figures. */
-		script: string;
-		isGuardrail?: true;
-		a: { count: number; of: number };
-		b: { count: number; of: number };
-		guardrail?: "held" | "breached" | "not checked";
-	}[];
-}
-
-/** A rubric as it was agreed or proposed, whole. */
-export interface MandateRubric {
-	/** What good means; with criteria, their questions on one line. */
-	good: string;
-	/** Its criteria; absent when `good` is a plain sentence. */
-	checks?: MandateCheck[];
-	/** The project's own instructions to the judge, whole, and their name, `coach@3f2a`. */
-	judge?: { name: string; text: string };
-	at: string;
-	/** The human's: they asked for it, or said yes. */
-	humanWords?: string;
-	/** The agent's, when it proposed it. */
-	why?: string;
-}
-
-/** An experiment's stored state (experiments#D13). */
-export type ExperimentStoredState = "draft" | "agreed" | "ended";
-
-/** An experiment's state as shown (experiments#D35 (4)); the page words "paused" and "waiting for the human" as "paused by you" and "waiting for you". */
-export type ExperimentState =
-	| "draft"
-	| "running"
-	| "paused"
-	| "waiting for the human"
-	| "budget reached"
-	| "ended";
-
-/** An experiment's event (experiments#D13). */
-export type ExperimentEventKind =
-	| "agreed"
-	| "asked"
-	| "answered"
-	| "paused"
-	| "continued"
-	| "stop"
-	| "flag"
-	/** `--against`: what the next versions are compared with; its text a version's key. */
-	| "against"
-	/** The rubric changed; its text the human's words. */
-	| "rubric"
-	| "ended"
-	/** `exp:<n> --reopen`: an ended one running again. */
-	| "reopened"
-	/** `--version v12 --targets …`: the criteria a version targets; its text `{"version","targets"}` (criterion-verdicts#D3). */
-	| "targets"
-	/** A running experiment's budget or involvement raised or changed, with the person's words. */
-	| "mandate changed";
-
-/** Who wrote an event or a verdict: the agent, the page (Pause, Continue) or a peer by its name. */
-export type ExperimentActor = "agent" | "page" | { peer: string };
-
-export interface ExperimentEvent {
-	kind: ExperimentEventKind;
-	/** The words, the question asked, a stop's or a flag's reason. */
-	text?: string;
-	by: ExperimentActor;
-	/** The round it followed, when any. */
-	round?: number;
-	at: string;
-}
-
-/** A verdict's kind (experiments#D16); `ask`, the main agent's only: it cannot go on without the human. */
-export type VerdictKind = "keep" | "drop" | "next" | "ask";
-
-/** Filed without the human's words: a keep and an `ask` wait for them, every verdict under `together`; the rest holds at once (experiments#D16). */
-export type VerdictState = "held" | "waiting";
-
-export interface ExperimentVerdict {
-	/** The variant's name. */
-	variant: string;
-	kind: VerdictKind;
-	/** What holds, as filed. */
-	what: string;
-	/** The next move it proposes (`--then`). */
-	nextMove?: string;
-	/** What the agent had proposed, when the human decided otherwise. */
-	proposed?: VerdictKind;
-	by: "agent" | { peer: string };
-	/** The human's words given with `--agreed`. */
-	agreedWords?: string;
-	state: VerdictState;
-	at: string;
-}
-
-/** The human's words as the agent recorded them (experiments#D20), shown as a quote with its time. */
-export interface HumanWords {
-	/** What they answered: the mandate's agreement, a question, a verdict's yes. */
-	on: "agreement" | "answer" | "verdict";
-	words: string;
-	/** The agent's question, for an answer; absent when the human spoke unasked. */
-	asked?: string;
-	/** The variant a verdict's yes is on, or of the round an answer followed. */
-	variant?: string;
-	/** The round of that variant an answer followed (`ExperimentRound.round`), when any. */
-	round?: number;
-	at: string;
-}
-
-/** The page's pause flag (experiments#D5, #D23). */
-interface ExperimentPause {
-	paused: boolean;
-	/** When it was last set or lifted. */
-	at?: string;
-}
-
-/** A round's dot on the timeline (experiments#D16). */
-export type RoundDotKind = "kept" | "dropped" | "open" | "baseline";
-
-/** A round's decision: its latest held agent verdict (experiments#D16); "agent and human" when it carries the human's words. */
-interface RoundDecision {
-	kind: VerdictKind;
-	what: string;
-	by: "agent" | "agent and human";
-}
-
-/** One grader's count on a round, per check (ideas-and-judge#1265). */
-export interface RoundGrades {
-	by: string;
-	/** The rubric's check; absent for an overall grade. */
-	check?: string;
-	pass: number;
-	graded: number;
-	/** How many replaced the same grader's earlier one. */
-	regraded?: number;
-}
-
-/** One round of an experiment (experiments#D15, #D24). */
-export interface ExperimentRound extends RoundFigures {
-	lab: string;
-	variant: string;
-	/** The variant's `why`; absent for none, and for a re-import's own. */
-	why?: string;
-	/** What its variant changed, as one key (`editOf`). */
-	edit?: string;
-	/** A lab's recorded call, sent unchanged. */
-	baseline?: true;
-	/** The variant's own match verdict ("differs by N tokens"). */
-	match?: MatchVerdict;
-	round: number;
-	kind: TryKind;
-	/** When its first try was sent (ISO). */
-	at: string;
-	/** Its tries not answered yet, when any. */
-	sending?: number;
-	/** How many tries it sent. */
-	tryCount: number;
-	cost: number | null;
-	dot: RoundDotKind;
-	decision?: RoundDecision;
-	/** The peers' held verdicts on its variant. */
-	peers: ExperimentVerdict[];
-	/** Each mandate peer, filed (a held verdict on its variant) or not; absent with no peers (exp-reading#1249). */
-	peersFiled?: { name: string; filed: boolean }[];
-	/** exp-reading-3#1253: the round's try grades since the agreement, per grader and check, newest per target; absent on ask rounds and under --by. */
-	grades?: RoundGrades[];
-	/** Two held verdicts on it that differ, the agent's included (experiments#D35 (8)). */
-	disagreement: boolean;
-}
-
-/** The rounds that ran on one call, under one header `<graph> · <run> · <node> <call> ↗` (experiments#D24, #D35 (7)); a lab opened `--new` has no call. */
-export interface ExperimentCallRounds {
-	lab: string;
-	/** The case it is in a comparison, as its pairs say it; absent where that is the lab itself. */
-	case?: string;
-	/** The call's address the lab was opened from. */
-	call?: string;
-	graphId?: string;
-	run?: string;
-	node?: string;
-	/** The call's number in its node, 1-based. */
-	n?: number;
-	rounds: ExperimentRound[];
-}
-
-/** One row of `GET /api/experiments`, newest first (experiments#D34). */
-export interface ExperimentSummary {
-	/** `exp:<n>` (experiments#D35 (9)). */
-	id: string;
-	question: string;
-	state: ExperimentState;
-	/** The question's spend across its experiments, summed when read (experiments#D14). */
-	spent: number;
-	/** This experiment's own part of it, when others on the question spent too. */
-	spentHere?: number;
-	budget: number;
-	opened: string;
-	agreedAt?: string;
-	ended?: string;
-	roundCount: number;
-	keptCount: number;
-	/** What needs the human now: a question first, then a judging of theirs not finished, then a decision, a kept version that new answers found worse among the decisions; whether sends stop for it (`state` "waiting for the human") or go on. */
-	waitsForHuman?: "question" | "judging" | "decision" | "yes";
-	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
-	labs: string[];
-}
-
-/** exp-spend: the question's whole-graph runs, started by the bench while one of its experiments was open (`--no-exp` left out). Reported, not held to the budget. */
-export interface RunSpend {
-	/** Dollars over the priced calls. */
-	spent: number;
-	runs: number;
-	/** Runs with a call no price covers, so `spent` may be short of the truth. */
-	unpriced: number;
-}
-
-/** `GET /api/experiments`; `labsOutside`, the labs none of whose rounds is under an experiment (experiments#D35 (6)). */
-export interface ExperimentList {
-	experiments: ExperimentSummary[];
-	labsOutside: string[];
-}
-
-/** `GET /api/experiments/:id` (experiments#D34). */
-export interface ExperimentDetail extends ExperimentSummary {
-	/** exp-spend: the question's runs, reported beside the lab spend (`spent`), not held to the budget. */
-	runSpend: RunSpend;
-	/** The peer it was read `--by`, what it may not see left out. */
-	reader?: string;
-	mandate: Mandate;
-	/** Every rubric, the one in force last (in a draft, the one to agree); one the agent proposes since. */
-	rubrics: MandateRubric[];
-	rubricProposed?: MandateRubric;
-	/** The cases its versions were tried on, of every case it has: the same count as `show '@exp'`. */
-	cases: { tried: number; of: number };
-	/** Its start: the parts, the steps to running. */
-	setup: ExperimentSetup;
-	pause: ExperimentPause;
-	/** Rounds grouped by the call they ran on, oldest first. */
-	calls: ExperimentCallRounds[];
-	verdicts: ExperimentVerdict[];
-	events: ExperimentEvent[];
-	humanWords: HumanWords[];
-	/** What the agent read of its variants' replies, oldest first. */
-	reads: LabRead[];
-	/** Differs whenever `GET /api/experiments/:id/comparisons` would, an answered try aside; no time. Absent while nothing was sent. */
-	comparisonsAt?: string;
-}
-
-/** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so its line leads to the experiment. */
-type ExperimentActKind =
-	| "experiment"
-	| "round"
-	| "verdict"
-	| "stop"
-	| "pause"
-	| "continue";
-
-/** An Activity row's experiment (experiments#D21): `needsHuman` marks the Experiments entry. */
-export interface ExperimentAct {
-	/** `exp:<n>`. */
-	id: string;
-	act: ExperimentActKind;
-	needsHuman: boolean;
-}
 
 // ── State answers (graph-bench-state#D7, #D19) ───────────────────────────
 // Every state answer in `--json` has this shape; `items` are the lines the text form prints.
@@ -2049,9 +1627,3 @@ export interface ClientReading {
 
 export * from "./amounts";
 export * from "./client-events";
-export * from "./comparisons";
-
-import type { ExperimentSetup, Grader } from "./comparisons";
-import type { RoundFigures } from "./ideas";
-
-export * from "./ideas";
