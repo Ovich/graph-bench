@@ -45,7 +45,35 @@ const cacheShare = (calls: readonly SampleCallView[]) => {
 	return sent ? `cache ${Math.round((read / sent) * 100)} %` : "";
 };
 
-const tokens = (n: number) => n.toLocaleString("en");
+/** Tokens as said in a dense place: 4222 → 4.2k. */
+const kilo = (n: number) =>
+	n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+
+/** A request read as role and text, one message a line block; anything else as JSON. */
+const requestWordsOf = (request: unknown): string => {
+	const body = request as { system?: unknown; messages?: unknown[] } | null;
+	if (!body || !Array.isArray(body.messages))
+		return JSON.stringify(request, null, 2);
+	const textOf = (content: unknown): string =>
+		typeof content === "string"
+			? content
+			: Array.isArray(content)
+				? content
+						.map((part) =>
+							typeof part === "string"
+								? part
+								: ((part as { text?: string }).text ?? JSON.stringify(part)),
+						)
+						.join("\n")
+				: JSON.stringify(content);
+	const lines: string[] = [];
+	if (body.system !== undefined) lines.push(`system  ${textOf(body.system)}`);
+	for (const message of body.messages) {
+		const m = message as { role?: string; content?: unknown };
+		lines.push(`${(m.role ?? "?").padEnd(7)} ${textOf(m.content)}`);
+	}
+	return lines.join("\n");
+};
 
 /** A model as said in a dense place: `claude-haiku-5-5` → `haiku-5-5`. */
 const shortModel = (model?: string) =>
@@ -94,22 +122,10 @@ export function CallRows(props: {
 		.join(" → ");
 	const model = sharedOf(props.calls.map((call) => shortModel(call.model)));
 	const effort = sharedOf(props.calls.map((call) => call.effort ?? ""));
-	const named = (call: SampleCallView, at: number) => {
-		const name = callLabelOf(call) ?? `call ${at + 1}`;
-		return props.onRun ? (
-			<button
-				type="button"
-				className="linkish"
-				data-testid="call-run-link"
-				title="this call in the sample's run"
-				onClick={props.onRun}
-			>
-				<code>{name}</code>
-			</button>
-		) : (
-			<code>{name}</code>
-		);
-	};
+	const named = (call: SampleCallView, at: number) => (
+		<code>{callLabelOf(call) ?? `call ${at + 1}`}</code>
+	);
+
 	return (
 		<details className="xd-calls pmeta" data-component="CallList">
 			<summary title="the model calls behind this output">
@@ -125,17 +141,36 @@ export function CallRows(props: {
 						<ul>
 							{step.calls.map(({ call, at }) => (
 								<li key={at}>
-									{named(call, at)}
-									<span className="num">{dollars(call.cost)}</span>
-									<span>
-										{shortModel(call.model)}
-										{call.effort ? ` · ${call.effort}` : ""}
-									</span>
-									<span className="faint">
-										{call.cache.read || call.cache.write
-											? `cache read ${tokens(call.cache.read)} · written ${tokens(call.cache.write)}`
-											: "no cache"}
-									</span>
+									<details className="call-req">
+										<summary>
+											{named(call, at)}
+											<span className="num">{dollars(call.cost)}</span>
+											<span className="faint">
+												{model.title || effort.title
+													? `${shortModel(call.model)}${call.effort ? ` · ${call.effort}` : ""} · `
+													: ""}
+												{call.cache.read || call.cache.write
+													? `cache ${kilo(call.cache.read + call.cache.write)}`
+													: "no cache"}
+											</span>
+										</summary>
+										{call.request === undefined ? (
+											<p className="faint">request not recorded</p>
+										) : (
+											<pre className="req">{requestWordsOf(call.request)}</pre>
+										)}
+										{props.onRun && (
+											<button
+												type="button"
+												className="linkish faint"
+												data-testid="call-run-link"
+												title="this call in the sample's run"
+												onClick={props.onRun}
+											>
+												in the run
+											</button>
+										)}
+									</details>
 								</li>
 							))}
 						</ul>
@@ -234,20 +269,16 @@ function PairSide(props: {
 				<code className="meta" data-testid="sample-commit" title="its code">
 					{sample.commit.slice(0, 7)}
 				</code>
-				{props.onSample ? (
+				{props.onSample && (
 					<button
 						type="button"
 						className="linkish meta"
 						data-testid="sample-run-link"
-						title="the sample's run: every node and call"
+						title={`${sample.id}: the sample's run, every node and call`}
 						onClick={() => props.onSample?.(sample.id)}
 					>
-						<code>{sample.id}</code>
+						run
 					</button>
-				) : (
-					<code className="meta" title="the sample">
-						{sample.id}
-					</code>
 				)}
 			</div>
 			{output ? (
@@ -281,29 +312,101 @@ function PairSide(props: {
 	);
 }
 
-/** The picks on the pair: which version each judging picked, shown which way round, and why. */
+/** A reason written in reply A / reply B terms, in the versions' names for the order it was shown in. */
+export const reasonInNames = (
+	why: string,
+	shownFirst: "a" | "b" | undefined,
+	a: string,
+	b: string,
+): string => {
+	if (!shownFirst) return why;
+	const [first, second] = shownFirst === "a" ? [a, b] : [b, a];
+	return why.replace(
+		/\b(?:[Rr]eply |[Ss]ide |[Oo]utput )?([AB])\b/g,
+		(_, letter) => (letter === "A" ? first : second),
+	);
+};
+
+/** The pairwise judges on top (prototype layout A): one row per criterion in the versions' names, stable when both
+ * orders agree, unstable when they split; the reasons folded, each tagged with the version shown first. */
 function Picks(props: { picks: PairJudgement[]; a: string; b: string }) {
 	if (!props.picks.length) return null;
-	const pickedWords = (value: number) =>
+	const named = (value: number) =>
 		value === 1 ? props.a : value === 0 ? props.b : "tie";
+	const readings = [...new Set(props.picks.map((each) => each.reading))];
 	return (
-		<div className="xd-picks" data-component="PairPicks">
-			{props.picks.map((each, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
-				<div className="jw" key={at}>
-					<Tag
-						tone={each.value === 0 ? "ok" : each.value === 1 ? "err" : "plain"}
-					>
-						{each.reading}: {pickedWords(each.value)}
-					</Tag>
-					<span className="faint">
-						{each.settled
-							? "the same output on both sides: a tie, no judge asked"
-							: `${each.shownFirst === "a" ? props.a : props.b} shown first`}
-					</span>
-					{each.why && <span>{each.why}</span>}
-				</div>
-			))}
+		<div className="xd-judges" data-component="PairPicks">
+			{readings.map((reading) => {
+				const mine = props.picks.filter((each) => each.reading === reading);
+				const values = [...new Set(mine.map((each) => each.value))];
+				const isSettled = mine.every((each) => each.settled);
+				const isSplit = values.length > 1;
+				const value = values[0] ?? 0.5;
+				const reasons = mine.filter((each) => each.why);
+				return (
+					<div key={reading} data-testid="pick-row">
+						<div className="jrow">
+							<span className="crit">
+								{reading}{" "}
+								<span className="xd-gchip pairwise" title="LLM · pairwise">
+									P
+								</span>
+							</span>
+							{isSettled ? (
+								<span>identical · tie</span>
+							) : isSplit ? (
+								<span>split · {values.map(named).join(" / ")}</span>
+							) : (
+								<span>
+									<b>{named(value)}</b>
+									{mine.length > 1 ? " · both orders agree" : ""}
+								</span>
+							)}
+							{isSettled ? (
+								<span />
+							) : isSplit ? (
+								<Tag
+									tone="wait"
+									title="the two orders disagree: position bias or a close call"
+								>
+									unstable
+								</Tag>
+							) : mine.length > 1 ? (
+								<Tag tone="ok" title="both orders agree">
+									stable
+								</Tag>
+							) : (
+								<span />
+							)}
+						</div>
+						{reasons.length > 0 && (
+							<details className="jfold">
+								<summary className="faint">
+									{reasons.length === 1
+										? "reason"
+										: `${reasons.length} reasons`}
+								</summary>
+								{reasons.map((each, at) => (
+									// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
+									<div className="reason" key={at}>
+										{each.shownFirst && (
+											<span className="xd-order">
+												{each.shownFirst === "a" ? props.a : props.b} first
+											</span>
+										)}
+										{reasonInNames(
+											each.why ?? "",
+											each.shownFirst,
+											props.a,
+											props.b,
+										)}
+									</div>
+								))}
+							</details>
+						)}
+					</div>
+				);
+			})}
 		</div>
 	);
 }
@@ -351,9 +454,9 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 	return (
 		<details className="xd-ctx" data-component="ContextDiff">
 			<summary>
-				<b>context</b>{" "}
+				<b>Prompt changes</b>{" "}
 				<span className="faint">
-					{changed.length} of {count} {count === 1 ? "call" : "calls"} changed
+					· {changed.length} of {count} {count === 1 ? "call" : "calls"} changed
 					{changedNodes.length ? ` · ${changedNodes.join(", ")}` : ""}
 				</span>
 			</summary>
@@ -378,6 +481,7 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 									>
 										<div className="ctx-call-h">
 											<code>{ctxNameOf(call, at)}</code>
+											<span className="faint">call {at + 1}</span>
 											{isRecorded ? (
 												<span className="ctx-count">
 													<span className="a">+{change.added}</span>{" "}
@@ -442,30 +546,38 @@ export function PairView(props: {
 			.reduce((sum, each) => sum + each.value, 0);
 	return (
 		<>
-			<div className="dh">
+			<div className="dh pair-head">
 				<b>
-					{pair.case} · pair {pair.id}
+					<code>{pair.case}</code> · pair {pair.id}
 				</b>
+				{new Set(picks.map((each) => each.shownFirst).filter(Boolean)).size >
+					1 && <Tag title="judged in both orders">2 orders</Tag>}
 			</div>
-			{nodes.length > 1 && (
-				<div className="chain" data-component="ReplayChain">
-					<span className="faint">nodes</span>
-					{nodes.map((each, at) => (
-						<span key={each} className="chain-step">
-							{at > 0 && <span className="arr">→</span>}
-							<button
-								type="button"
-								className={`node${each === props.node ? " start" : ""}`}
-								aria-pressed={each === node}
-								onClick={() => setChosen(each)}
-								title={each === props.node ? "the case's node" : undefined}
-							>
-								{each}
-							</button>
-						</span>
-					))}
-				</div>
-			)}
+			<div className="chain" data-component="ReplayChain">
+				<span className="faint">path</span>
+				{nodes.map((each, at) => (
+					<span key={each} className="chain-step">
+						{at > 0 && <span className="arr">→</span>}
+						<button
+							type="button"
+							className={`node${each === props.node ? " start" : ""}`}
+							aria-pressed={each === node}
+							onClick={() => setChosen(each)}
+							title={`show ${each}'s output`}
+						>
+							{each}
+						</button>
+					</span>
+				))}
+				{props.node && (
+					<span
+						className="faint"
+						title={`the judges read ${props.node}'s output`}
+					>
+						· judged on {props.node}
+					</span>
+				)}
+			</div>
 			<Picks picks={picks} a={a} b={b} />
 			<div className="pair-split" data-component="AtlasPair">
 				<PairSide
@@ -490,12 +602,18 @@ export function PairView(props: {
 				/>
 			</div>
 			<ContextDiffs a={pair.a} b={pair.b} />
-			<details className="xd-sources" data-testid="case-input">
-				<summary title="what the node was given; the judges read the outputs only">
-					the case's input
-				</summary>
-				<OutputOf output={pair.sources} />
-			</details>
+			<div className="pair-foot">
+				<details className="xd-sources" data-testid="case-input">
+					<summary title="the case's recorded input; the judges read the outputs only">
+						case input
+					</summary>
+					<OutputOf output={pair.sources} />
+				</details>
+				<span className="faint">
+					sample ids{" "}
+					<code>{[pair.a?.id, pair.b?.id].filter(Boolean).join(" · ")}</code>
+				</span>
+			</div>
 		</>
 	);
 }

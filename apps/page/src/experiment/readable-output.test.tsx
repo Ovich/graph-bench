@@ -99,3 +99,63 @@ test("a side's calls fold to their path and totals, never a class name", () => {
 	expect(html).not.toContain("CachedChatAnthropic");
 	expect(html).toMatch(/<details[^>]*data-component="CallList"/);
 });
+
+test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {
+	const { reasonInNames } = require("./pair-view");
+	expect(
+		reasonInNames("A calls the tool; B ignores it", "a", "original", "v2"),
+	).toBe("original calls the tool; v2 ignores it");
+	expect(reasonInNames("reply A ignores; B calls", "b", "original", "v2")).toBe(
+		"v2 ignores; original calls",
+	);
+});
+
+test("layout A: judges on top in version names, agree reads stable, a split reads unstable; Prompt changes; ids in the foot", () => {
+	const { PairView } = require("./pair-view");
+	const side = (version: string) => ({
+		id: `exp:1/c1/${version}/1`,
+		case: "c1",
+		version,
+		commit: "a41c9e2",
+		nodes: [{ node: "write", output: "x" }],
+		calls: [],
+		cost: 0,
+		ms: 0,
+	});
+	const pick = (reading: string, value: number, shownFirst: "a" | "b") => ({
+		reading,
+		grader: "pairwise",
+		side: "pair",
+		value,
+		shownFirst,
+		why: "A keeps it; B drops it",
+	});
+	const html = renderToStaticMarkup(
+		<PairView
+			pair={{
+				id: "p1",
+				case: "c1",
+				sources: {},
+				a: side("original"),
+				b: side("v4"),
+				judgements: [
+					pick("kept", 1, "a"),
+					pick("kept", 1, "b"),
+					pick("tone", 1, "a"),
+					pick("tone", 0, "b"),
+				],
+			}}
+			a="original"
+			b="v4"
+			node="write"
+		/>,
+	);
+	expect(html).toContain("both orders agree");
+	expect(html).toContain(">stable<");
+	expect(html).toContain("split · original / v4");
+	expect(html).toContain(">unstable<");
+	expect(html).toContain("original keeps it; v4 drops it");
+	expect(html).toContain("2 orders");
+	expect(html).toContain("judged on write");
+	expect(html).toContain("exp:1/c1/original/1 · exp:1/c1/v4/1");
+});

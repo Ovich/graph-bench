@@ -1224,3 +1224,73 @@
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+/* review: pair panel layout A (aiview 1338) */
+.xd .pair-head {
+	align-items: center;
+}
+.xd .pair-head code {
+	font: var(--t2) var(--mono);
+}
+.xd .xd-judges {
+	display: grid;
+	padding: 6px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+}
+.xd .xd-judges > div + div {
+	border-top: 1px solid var(--line);
+}
+.xd .jrow {
+	display: grid;
+	grid-template-columns: minmax(120px, 30%) 1fr auto;
+	gap: 10px;
+	align-items: center;
+	padding: 4px 0;
+	font-size: var(--t2);
+}
+.xd .jfold summary {
+	width: fit-content;
+	cursor: pointer;
+	font-size: var(--t1);
+}
+.xd .jfold .reason {
+	padding: 4px 0 4px 12px;
+	font-size: var(--t2);
+	color: var(--mute);
+}
+.xd .call-req > summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	cursor: pointer;
+	list-style: none;
+}
+.xd .call-req > summary::-webkit-details-marker {
+	display: none;
+}
+.xd .call-req pre.req {
+	margin: 4px 0 6px;
+	padding: 6px 8px;
+	border-radius: var(--r);
+	background: var(--bg);
+	font: var(--t1) / 1.5 var(--mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--mute);
+	max-height: 280px;
+	overflow: auto;
+}
+.xd details.xd-ctx {
+	padding: 6px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+}
+.xd .pair-foot {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: var(--t2);
+}
+.xd .pair-foot code {
+	font-size: var(--t1);
+}

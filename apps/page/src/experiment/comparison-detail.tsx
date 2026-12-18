@@ -445,7 +445,7 @@ function VerdictTable(props: { detail: ComparisonDetail }) {
 			<thead>
 				<tr>
 					<th>Criterion</th>
-					<th>Grader</th>
+					<th title="grader: P pairwise, S single, D deterministic" />
 					<th className="num">W·T·L</th>
 					<th>
 						{comparison.b}{" "}
