@@ -116,11 +116,15 @@ export function stateOf(
 		...(versions.length
 			? {
 					versions: versions.map((name) => {
+						const present = Versions.present(records);
 						const version = records.versions.get(name);
 						return {
 							name,
 							commit: version?.commit ?? "",
 							original: version?.original ?? false,
+							...(present.some((each) => each.name === name)
+								? {}
+								: { missing: true as const }),
 						};
 					}),
 				}

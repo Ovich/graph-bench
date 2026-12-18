@@ -56,7 +56,13 @@ export interface ExperimentState {
 		test?: { tag: string; count: number };
 	};
 	/** The versions compared, the pinned original first. */
-	versions?: { name: string; commit: string; original: boolean }[];
+	/** Its versions; `missing`: the worktree is gone, so no line offers it (NEW-22). */
+	versions?: {
+		name: string;
+		commit: string;
+		original: boolean;
+		missing?: true;
+	}[];
 	rubric?: Rubric;
 	mandate?: ExperimentMandate;
 	/** Dollars its own samples cost; samples reused from another experiment cost it nothing. */

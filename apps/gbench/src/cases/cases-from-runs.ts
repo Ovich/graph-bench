@@ -116,7 +116,7 @@ export async function casesFromRunsVerb(
 							"replay",
 							firstCase,
 							"--version",
-							records.versions.list().find((each) => !each.original)?.name ??
+							Versions.present(records).find((each) => !each.original)?.name ??
 								"v2",
 							"--dry",
 						),

@@ -40,9 +40,15 @@ export function nextLinesOf(state: ExperimentState): string[] {
 	if (state.phase === "budget reached")
 		return ["gbench experiment --budget <dollars> --why '<their words>'"];
 	const tag = state.cases?.tuning.tag ?? "<tag>";
-	const versions = (state.versions ?? []).map((each) => each.name).join(",");
+	const versions = liveVersionsOf(state).join(",");
 	return [`gbench resend --tag ${tag} --versions ${versions} --n 3 --dry`];
 }
+
+/** NEW-22: the experiment's versions a line may offer: those whose worktree is there. */
+export const liveVersionsOf = (state: Pick<ExperimentState, "versions">) =>
+	(state.versions ?? [])
+		.filter((each) => !each.missing)
+		.map((each) => each.name);
 
 /** The person's ok on the open step, in their words (SH-3). */
 export const okLineOf = (address: string): string =>

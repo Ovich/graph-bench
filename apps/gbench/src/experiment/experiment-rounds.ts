@@ -1,6 +1,7 @@
 // A round (node-replay §4): `resend --tag <t> --versions original,v2 --n <k> [--through <node>] [--missing] [--dry]`, each
 // case of the tag replayed k times on each version, as `exp:<n>/<case>/<version>/<k>`. Gated before any spend; the
 // original's samples reused from earlier experiments while its commit is unchanged.
+
 import {
 	EXIT,
 	type ExperimentState,
@@ -29,6 +30,7 @@ import {
 } from "./consts";
 import { budgetGate, type GateRefusal, sendGate } from "./experiment-gate";
 import { ExperimentRefused } from "./experiment-refused";
+import { liveVersionsOf } from "./experiment-show";
 import { experimentAddress, ownPrefix, stateOf } from "./experiment-state";
 import type { ExperimentContext } from "./experiment-verb";
 
@@ -267,7 +269,7 @@ function refuseOutOfExperiment(
 		Boolean,
 	) as string[];
 	const known = (state.versions ?? []).map((each) => each.name);
-	const line = `gbench resend --tag ${tags[0]} --versions ${known.join(",")} --n 3 --dry`;
+	const line = `gbench resend --tag ${tags[0]} --versions ${liveVersionsOf(state).join(",")} --n 3 --dry`;
 	if (!tags.includes(tag))
 		throw new ExperimentRefused(
 			`--tag: ${state.address}'s cases are ${tags.join(" and test ")}`,
