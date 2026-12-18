@@ -313,29 +313,46 @@ function rawStartMessagesOf(input: Fields): unknown[] {
 	return Array.isArray(batch[0]) ? batch[0] : batch;
 }
 
-/** LangChain's own names a call carries by default: no label the code gave. */
+/**
+ * LangChain's own names a call carries by default, no label the code gave: a run is named `runName ?? llm.id.at(-1)`,
+ * the model's class name (`ChatAnthropic`, `CachedChatAnthropic`, `RunnableSequence`), so a one-word PascalCase name
+ * holding a provider's or LangChain's word is a class's (FIX10 NEW-13).
+ */
 const DEFAULT_NAME =
-	/^(Chat|Runnable|Fake)|^(Anthropic|OpenAI|AzureOpenAI|Ollama|Bedrock|Gemini|VertexAI)$/;
+	/^(?=[A-Z])[A-Za-z0-9]*(Chat|Runnable|Fake|Anthropic|OpenAI|Ollama|Bedrock|Gemini|VertexAI|Mistral|Groq|Cohere)[A-Za-z0-9]*$/;
 /** Tags LangChain and LangGraph add themselves. */
 const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
 
+const trimmedText = (value: unknown): string | undefined =>
+	typeof value === "string" && value.trim() ? value.trim() : undefined;
+
 /**
- * A model call's labels: the run name the code gave it (`withConfig({ runName })`) and its tags, LangChain's own
- * defaults left out. Shared by the stream's start event and the capture hook's start line.
+ * A model call's labels, in this order: the run name the code gave it (`withConfig({ runName })`, a class's name left
+ * out), its metadata's `label`, then its tags (LangChain's own left out). Read from the chat model's start: the stream's
+ * `on_chat_model_start` and the capture hooks' start line share the rule (FIX10 NEW-13).
  */
-export function callLabelsOf(name: unknown, tags: unknown): string[] {
-	const labels: string[] = [];
-	if (
-		typeof name === "string" &&
-		name.trim() &&
-		!DEFAULT_NAME.test(name.trim())
-	)
-		labels.push(name.trim());
-	if (Array.isArray(tags))
-		for (const tag of tags)
-			if (typeof tag === "string" && tag.trim() && !INTERNAL_TAG.test(tag))
-				labels.push(tag.trim());
-	return [...new Set(labels)].slice(0, 8);
+export function callLabelsOf(
+	name: unknown,
+	tags: unknown,
+	metadata?: unknown,
+): string[] {
+	const named = trimmedText(name);
+	const labelled = trimmedText(
+		(metadata as { label?: unknown } | null | undefined)?.label,
+	);
+	const tagged = Array.isArray(tags)
+		? tags.flatMap((tag) => {
+				const text = trimmedText(tag);
+				return text && !INTERNAL_TAG.test(text) ? [text] : [];
+			})
+		: [];
+	return [
+		...new Set([
+			...(named && !DEFAULT_NAME.test(named) ? [named] : []),
+			...(labelled ? [labelled] : []),
+			...tagged,
+		]),
+	].slice(0, 8);
 }
 
 function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
@@ -361,13 +378,7 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 					"lc_versions" in metadata
 						? [`lc_run--${lcRunId}`, `lc_run--${lcRunId}-0`]
 						: [],
-				labels: [
-					...callLabelsOf(event.name, event.tags),
-					// a label the code set in the call's metadata (`withConfig({ metadata: { label } })`)
-					...(typeof metadata.label === "string" && metadata.label.trim()
-						? [metadata.label.trim()]
-						: []),
-				],
+				labels: callLabelsOf(event.name, event.tags, metadata),
 			};
 		case "on_chat_model_stream":
 			return {

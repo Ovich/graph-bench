@@ -137,9 +137,14 @@ function failureOf(
 	return call.error;
 }
 
-/** The call's labels kept in its params: the stream's when it has them, else the hook's. */
-const labelsParam = (params: Fields, labels: string[] | undefined) =>
-	Array.isArray(params.labels) || !labels?.length ? {} : { labels };
+/** The call's labels kept in its params: the stream's first, then the hook's, each once (FIX10 NEW-13). */
+function labelsParam(params: Fields, labels: string[] | undefined) {
+	const streamed = Array.isArray(params.labels)
+		? params.labels.filter((each): each is string => typeof each === "string")
+		: [];
+	const joined = [...new Set([...streamed, ...(labels ?? [])])];
+	return joined.length ? { labels: joined } : {};
+}
 
 function overlayOf(
 	base: CallRecord,

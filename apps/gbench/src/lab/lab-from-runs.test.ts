@@ -1,5 +1,6 @@
 // recorded-cases: `lab --from-runs` opens a lab of each matching recorded call, once each.
 import { expect, test } from "bun:test";
+import { ChatEvents } from "@graph-bench/langgraph";
 import { callMatches } from "../calls";
 import { folderWith } from "../calls/capture-fixture-files";
 import type { Records } from "../records";
@@ -184,4 +185,57 @@ test("a call recorded with no label: the refusal says the calls carry only a nod
 	]);
 	expect(answer.exit).not.toBe(0);
 	expect(answer.text).toContain("carry no label, only a node");
+});
+
+/** The labels the stream's start event gives a class-named call whose label is in its tags and metadata only. */
+function streamedLabels(): string[] {
+	const started = ChatEvents.of({
+		event: "events",
+		data: {
+			event: "on_chat_model_start",
+			run_id: "lc-1",
+			name: "CachedChatAnthropic",
+			tags: ["seq:step:1", "offer.settle"],
+			metadata: { label: "offer.settle", langgraph_node: "settle" },
+			data: { input: { messages: [[]] } },
+		},
+	});
+	return started && "labels" in started ? started.labels : [];
+}
+
+test("FIX10 NEW-13: a class-named call (CachedChatAnthropic) whose label is in its tags and metadata only is matched by --call <label>", () => {
+	const { records, folder } = folderWith();
+	const run = { graphId: "offer", name: "r1" };
+	records.runs.create({
+		...run,
+		threadId: "t-r1",
+		runId: "lg-r1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		startedAt: clock().toISOString(),
+	});
+	records.calls.add(run, {
+		kind: "model",
+		n: 1,
+		node: "settle",
+		path: ["settle"],
+		step: 1,
+		model: "claude-haiku-5-5",
+		params: {
+			model: "claude-haiku-5-5",
+			max_tokens: 64,
+			labels: streamedLabels(),
+		},
+		context: [{ role: "user", parts: [{ type: "text", text: "settle it" }] }],
+		state: "ended",
+		source: "live",
+	});
+	const context = { folder, clock, authHeader: undefined, records };
+	const opened = labsFromRuns(context, "offer", "offer.settle", ["settle"]);
+	expect(opened.text).toContain("1 labs opened");
+	expect(
+		labsFromRuns(context, "offer", "CachedChatAnthropic", ["c"]).exit,
+	).not.toBe(0);
 });
