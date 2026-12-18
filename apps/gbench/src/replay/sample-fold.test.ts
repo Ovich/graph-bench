@@ -56,11 +56,11 @@ test("calls priced and summed per sample; nodes' outputs kept, each with its sta
 		() => clock,
 	);
 	const parts: StreamPart[] = [
-		start("a", "settle", "offer.settle"),
-		start("b", "settle", "brief.settle"),
+		start("a", "draft", "offer.draft"),
+		start("b", "draft", "brief.draft"),
 		end("a", { input: 1000, output: 10, read: 800, write: 0 }),
 		end("b", { input: 2000, output: 20, read: 0, write: 1500 }),
-		{ event: "updates", namespace: [], data: { settle: { offer: "x" } } },
+		{ event: "updates", namespace: [], data: { draft: { offer: "x" } } },
 		{ event: "updates", namespace: [], data: { store: { saved: true } } },
 		{ event: "updates", namespace: [], data: { __interrupt__: [] } },
 	];
@@ -72,8 +72,8 @@ test("calls priced and summed per sample; nodes' outputs kept, each with its sta
 	expect(
 		sample.calls.map((call) => [call.node, call.label, call.model]),
 	).toEqual([
-		["settle", "offer.settle", "claude-haiku-5-5"],
-		["settle", "brief.settle", "claude-haiku-5-5"],
+		["draft", "offer.draft", "claude-haiku-5-5"],
+		["draft", "brief.draft", "claude-haiku-5-5"],
 	]);
 	expect(sample.calls.map((call) => call.cost)).toEqual([1.1, 2.2]);
 	expect(sample.calls.map((call) => call.cache)).toEqual([
@@ -83,7 +83,7 @@ test("calls priced and summed per sample; nodes' outputs kept, each with its sta
 	expect(sample.cost).toBeCloseTo(3.3);
 	expect(sample.cache).toEqual({ read: 800, write: 1500 });
 	expect(sample.nodes).toEqual([
-		{ node: "settle", output: { offer: "x" }, at: 0, ms: 250 },
+		{ node: "draft", output: { offer: "x" }, at: 0, ms: 250 },
 		{ node: "store", output: { saved: true }, at: 250, ms: 250 },
 	]);
 	expect(fold.error).toBeUndefined();

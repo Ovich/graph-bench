@@ -16,7 +16,7 @@ import type {
 /** A node's output printed up to this many characters; `--json` has it whole. */
 const OUTPUT_SHOWN_CHARS = 600;
 
-/** `scratch/qb-r41-s12/v2/1 · question_bank on v2 7d02b11 · 2 calls · $0.0123 · cache r 1200 w 0 · 4.2 s` */
+/** `scratch/review-r41-s12/v2/1 · draft on v2 7d02b11 · 2 calls · $0.0123 · cache r 1200 w 0 · 4.2 s` */
 export function sampleHead(
 	sample: Omit<SampleRecord, "at">,
 	node: string,

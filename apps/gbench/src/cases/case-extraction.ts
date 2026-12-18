@@ -33,7 +33,7 @@ export interface CasesAsked {
 	/** Only node inputs whose node made a call of this label (run name, tag, `metadata.label`, or `*` pattern). */
 	call?: string;
 	tag: string;
-	/** `replay.<graph>.requires`: paths the recorded run must hold, `configurable.profile`. */
+	/** `replay.<graph>.requires`: paths the recorded run must hold, `configurable.<key>`. */
 	requires: string[];
 }
 
