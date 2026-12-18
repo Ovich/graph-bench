@@ -10,7 +10,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import type { CaseRecord, Records } from "../records";
 import { Versions } from "../versions";
 import { type CaseRefusal, caseNameOf, casesOfRun } from "./case-extraction";
 
@@ -47,7 +47,7 @@ export async function casesFromRunsVerb(
 	const requires = Versions.replayRequires(context.folder, graph);
 	const made: string[] = [];
 	const refusals: CaseRefusal[] = [];
-	let kept = 0;
+	const kept: CaseRecord[] = [];
 	const recordings = new Set<number>();
 	for (const run of [...runs].reverse()) {
 		const found = casesOfRun(
@@ -67,8 +67,9 @@ export async function casesFromRunsVerb(
 		refusals.push(...found.refused);
 		for (const draft of found.cases) {
 			if (run.recording !== undefined) recordings.add(run.recording);
-			if (records.cases.ofTask(graph, run.name, draft.taskId)) {
-				kept += 1;
+			const already = records.cases.ofTask(graph, run.name, draft.taskId);
+			if (already) {
+				kept.push(already);
 				continue;
 			}
 			const name = freeNameOf(records, draft);
@@ -76,14 +77,21 @@ export async function casesFromRunsVerb(
 			made.push(name);
 		}
 	}
-	if (!made.length && !kept && !refusals.length)
-		return refused(
-			context,
-			"lab",
-			`no recorded input of ${node}${typeof call === "string" ? ` with a call ${call}` : ""} in ${plural(runs.length, "run")} of ${graph}`,
-			[gbenchLine("show", graph)],
-		);
-	const head = `${plural(made.length, "case")}${kept ? ` (${kept} kept)` : ""} from ${plural(recordings.size, "recording")} · node ${node} · tag ${tag}`;
+	const asked = `${node}${typeof call === "string" ? ` with a call ${call}` : ""} in ${plural(runs.length, "run")} of ${graph}`;
+	if (!made.length && !kept.length && !refusals.length)
+		return refused(context, "lab", `no recorded input of ${asked}`, [
+			gbenchLine("show", graph),
+		]);
+	const head = matchedHead({
+		asked,
+		made: made.length,
+		kept,
+		refused: refusals.length,
+		recordings: recordings.size,
+		node,
+		tag,
+	});
+	const firstCase = made[0] ?? kept[0]?.name;
 	return answerOf(
 		context,
 		"lab",
@@ -93,12 +101,12 @@ export async function casesFromRunsVerb(
 		].join("\n"),
 		[
 			...new Set(refusals.map((each) => each.next)),
-			...(made[0]
+			...(firstCase
 				? [
-						gbenchLine("show", "case", made[0]),
+						gbenchLine("show", "case", firstCase),
 						gbenchLine(
 							"replay",
-							made[0],
+							firstCase,
 							"--version",
 							records.versions.list().find((each) => !each.original)?.name ??
 								"v2",
@@ -107,9 +115,30 @@ export async function casesFromRunsVerb(
 					]
 				: []),
 		],
-		made.length || kept ? EXIT.done : EXIT.refused,
-		{ tag, made, kept, refused: refusals },
+		made.length || kept.length ? EXIT.done : EXIT.refused,
+		{ tag, made, kept: kept.length, refused: refusals },
 	);
+}
+
+/**
+ * The answer's first line (NEW-15): the cases made, or plainly that none was, with what was asked (node, call, runs
+ * searched, graph) and the inputs that are cases already, by name and tag.
+ */
+export function matchedHead(found: {
+	asked: string;
+	made: number;
+	kept: CaseRecord[];
+	refused: number;
+	recordings: number;
+	node: string;
+	tag: string;
+}): string {
+	const { asked, made, kept, refused } = found;
+	if (made)
+		return `${plural(made, "case")}${kept.length ? ` (${kept.length} kept)` : ""} from ${plural(found.recordings, "recording")} · node ${found.node} · tag ${found.tag}`;
+	if (kept.length)
+		return `no new case: ${kept.length === 1 ? "the one input" : `the ${kept.length} inputs`} of ${asked} ${kept.length === 1 ? "is a case" : "are cases"} already: ${kept.map((each) => `${each.name} (tag ${each.tag})`).join(", ")}`;
+	return `nothing matched: no input of ${asked} can be a case, ${plural(refused, "refusal")} below`;
 }
 
 function freeNameOf(
