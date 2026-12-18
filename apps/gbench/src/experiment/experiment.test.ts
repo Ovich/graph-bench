@@ -351,15 +351,18 @@ test("SH-2 · every rubric fault at once, each naming its criterion and field", 
 	expect(bad.text).toContain("why: one line");
 });
 
-test("SH-4 · --cases tag:<t> refused, the bare tag in next", async () => {
+test("SH-4 · --cases tag:<t> refused, the bare tag in next, every flag given kept (FIX5 NEW-8)", async () => {
 	const made = bench();
-	const prefixed = await made.ask(["q"], { cases: "tag:qb", why: "test" });
+	const prefixed = await made.ask(["q"], {
+		cases: "tag:qb",
+		why: "the words given",
+	});
 	expect(prefixed.exit).toBe(EXIT.refused);
 	expect(prefixed.text).toContain(
 		"tag:qb: --cases and --test take the bare tag, qb",
 	);
 	expect(prefixed.next).toEqual([
-		"gbench experiment 'q' --cases qb --why '<why>'",
+		"gbench experiment q --cases qb --why 'the words given'",
 	]);
 });
 

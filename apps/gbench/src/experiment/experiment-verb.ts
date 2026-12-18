@@ -12,6 +12,7 @@ import {
 	type WizardStep,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -293,6 +294,20 @@ function partSet(
 	}
 }
 
+/** The line as typed, every flag kept (FIX5 NEW-8), the tags made bare. */
+function bareTagLineOf(
+	request: VerbRequest,
+	bare: (tag: string) => string,
+): string {
+	const flagWords = Object.entries(request.flags).flatMap(([name, value]) => {
+		if (value === false) return [];
+		if (value === true) return [`--${name}`];
+		const isTag = name === "cases" || name === "test";
+		return [`--${name}`, isTag ? bare(value) : value];
+	});
+	return gbenchLine("experiment", ...request.args, ...flagWords);
+}
+
 function withCases(
 	records: Records,
 	setup: ExperimentSetup,
@@ -307,18 +322,11 @@ function withCases(
 	// SH-4: a tag, not the address that shows it
 	const bare = (tag: string) => tag.replace(/^tag:/, "");
 	const prefixed = [tuning, test].find((tag) => tag?.startsWith("tag:"));
-	if (prefixed) {
-		const tags = `--cases ${bare(tuning)}${test ? ` --test ${bare(test)}` : ""}`;
-		const question = request.args[0];
+	if (prefixed)
 		throw new ExperimentRefused(
 			`${prefixed}: --cases and --test take the bare tag, ${bare(prefixed)}`,
-			[
-				question === undefined || /^exp:\d+$/.test(question)
-					? `gbench experiment ${tags}`
-					: `gbench experiment '${question}' ${tags} --why '<why>'`,
-			],
+			[bareTagLineOf(request, bare)],
 		);
-	}
 	for (const tag of [tuning, ...(test ? [test] : [])])
 		if (!Cases.tagged(records, tag).length)
 			throw new ExperimentRefused(`no cases tagged ${tag}`, [
