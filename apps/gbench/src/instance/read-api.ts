@@ -469,7 +469,7 @@ export function placedRow(
 	return lab ? { ...rest, lab } : row;
 }
 
-/** `GET /api/live` (SSE): the newest seq, now and on every records change (see-graph#D25). */
+/** `GET /api/live` (SSE): the newest seq, now and on every records change and version start (see-graph#D25, GUI-13). */
 export function liveResponse(
 	records: Records,
 	request: Request,
@@ -496,10 +496,13 @@ export function liveResponse(
 					encoder.encode(`data: ${JSON.stringify(message)}\n\n`),
 				);
 			};
-			let lastMark = records.changeMark();
+			// GUI-13: a version starting writes no records; its start and its end move the feed too
+			const markNow = () =>
+				`${records.changeMark()}|${Versions.startingMark()}`;
+			let lastMark = markNow();
 			send();
 			timer = setInterval(() => {
-				const mark = records.changeMark();
+				const mark = markNow();
 				if (mark === lastMark) return;
 				lastMark = mark;
 				writesSeen++;

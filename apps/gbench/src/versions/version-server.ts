@@ -74,6 +74,12 @@ const startedHere = new Map<number, StartedServer>();
 /** The versions being installed or started by this instance, and since when (ISO): the page's "starting". */
 const startingSince = new Map<string, string>();
 
+/** Moves each time a version starts or stops starting: no records write says so, the page's live feed reads it (GUI-13). */
+let startingChanges = 0;
+
+/** The mark of the versions' starting states, for the live feed: a change is something for the page to read again. */
+export const startingMark = (): number => startingChanges;
+
 /** Its worktree is gone from disk: it cannot be served, and is never offered by default (node-replay FIX5). */
 export const isWorktreeGone = (version: Pick<VersionRecord, "worktree">) =>
 	!existsSync(version.worktree);
@@ -124,12 +130,14 @@ export async function serveVersion(
 			readyLimitMs: setting.readyLimitMs,
 		};
 	startingSince.set(version.name, new Date().toISOString());
+	startingChanges += 1;
 	try {
 		// GUI-3: a recorded server that runs and no longer answers is stopped before another takes its place
 		if (pid && processIsAlive(pid)) await stopVersion(records, version);
 		return await startServed(records, version, setting);
 	} finally {
 		startingSince.delete(version.name);
+		startingChanges += 1;
 	}
 }
 
