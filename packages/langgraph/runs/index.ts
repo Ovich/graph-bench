@@ -87,8 +87,9 @@ export type StreamMode =
 	| "custom";
 
 /**
- * A run's start: its input, or a `Command`: a resume (`input: null` resumes a static interrupt, #1128), or a `goto` that
- * sends one node its input (run-node#1247), as `Send(node, input)`.
+ * A run's start: its input, or a `Command`: a resume (`input: null` resumes a static interrupt, #1128), a `goto` that
+ * sends one node its input (run-node#1247), as `Send(node, input)`, or a `goto` that runs one node on the thread's state
+ * as it stands, as `Command(goto=node)`.
  */
 export type RunStart = {
 	assistantId: string;
@@ -105,7 +106,10 @@ export type RunStart = {
 } & (
 	| { input: unknown }
 	| {
-			command: { resume: unknown } | { goto: { node: string; input: unknown } };
+			command:
+				| { resume: unknown }
+				| { goto: { node: string; input: unknown } }
+				| { goto: string };
 	  }
 );
 

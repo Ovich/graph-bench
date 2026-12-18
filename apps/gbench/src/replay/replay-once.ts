@@ -1,7 +1,13 @@
 // One sample (node-replay#D5, #D6): a thread on the version's server, the case's state written as the node before it (a
-// nested case: the parent's first, then the subgraph's under its pending task), run with no input up to the node, or
-// `--through` a later one, with the recorded configurable and `gbench: {replay, at}`.
-import { RunStream, type StreamPart, Threads } from "@graph-bench/langgraph";
+// nested case: the parent's first, then the subgraph's under its pending task), run with no input up to the node, or a
+// node routed by `Command` reached by a goto (NEW-12, replay-start.ts), or `--through` a later one, with the recorded
+// configurable and `gbench: {replay, at}`.
+import {
+	RunStream,
+	ServerRefused,
+	type StreamPart,
+	Threads,
+} from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import type {
 	CapturedCallRecord,
@@ -12,6 +18,7 @@ import type {
 import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
 import type { ReplayTarget } from "./replay-check";
 import { ReplayFailed, ReplayRefused } from "./replay-refused";
+import { type ReplayStart, replayStartOf } from "./replay-start";
 import { type PriceOfCall, SampleFold } from "./sample-fold";
 import { withSent } from "./sample-sent";
 
@@ -37,36 +44,7 @@ export async function replayOnce(
 	},
 ): Promise<Omit<SampleRecord, "at">> {
 	const { connection, assistantId } = target;
-	const thread = await Threads.create(connection, { graph_id: found.graph });
-	const threadId = thread.thread_id;
-	const top = found.parent ?? {
-		node: found.node,
-		values: found.input,
-		asNode: found.asNode,
-	};
-	if (top.asNode !== ENTRY)
-		await Threads.writeState(connection, threadId, {
-			values: {},
-			asNode: ENTRY,
-		});
-	await Threads.writeState(connection, threadId, {
-		values: top.values,
-		asNode: top.asNode,
-	});
-	const state = await Threads.state(connection, threadId);
-	if (state.next.length !== 1 || state.next[0] !== top.node)
-		throw new ReplayRefused(
-			`not replayable: written as ${top.asNode}, ${found.graph} on ${target.version.name} runs next ${state.next.join(", ") || "nothing"}, not ${top.node}`,
-			[`gbench show case ${found.name}`],
-		);
-	if (found.parent) {
-		const pending = state.tasks.find((task) => task.name === top.node);
-		await Threads.writeState(connection, threadId, {
-			values: found.input,
-			asNode: found.asNode,
-			checkpointNs: `${top.node}:${pending?.id}`,
-		});
-	}
+	const { threadId, start } = await threadAtNode(target, found);
 	const fold = new SampleFold(priceOf);
 	const startedMs = performance.now();
 	const signal = AbortSignal.timeout(REPLAY_RUN_LIMIT_S * 1000);
@@ -75,13 +53,13 @@ export async function replayOnce(
 		threadId,
 		{
 			assistantId,
-			input: null,
+			...start,
 			streamMode: ["events", "updates"],
 			streamSubgraphs: true,
 			streamResumable: false,
 			metadata: { gbench_replay: id },
 			// a nested node: its subgraph runs on to its end, the parent stops after it (node-replay#D6)
-			interruptAfter: [through ?? top.node],
+			interruptAfter: [through ?? (found.parent ?? found).node],
 			config: {
 				configurable: {
 					...found.configurable,
@@ -128,6 +106,51 @@ export async function replayOnce(
 		calls,
 		ms: Math.round(performance.now() - startedMs),
 	};
+}
+
+/**
+ * A new thread holding the case's state, written as the node before it (a nested case: the parent's, then the subgraph's
+ * under its pending task), and how the run starts there. Nothing is sent to a model yet: a write the server refuses is a
+ * refusal (exit 2), never a failed sample.
+ */
+async function threadAtNode(
+	target: ReplayTarget,
+	found: CaseRecord,
+): Promise<{ threadId: string; start: ReplayStart }> {
+	const { connection } = target;
+	const top = found.parent ?? found;
+	const topValues = found.parent ? found.parent.values : found.input;
+	try {
+		const { thread_id: threadId } = await Threads.create(connection, {
+			graph_id: found.graph,
+		});
+		if (top.asNode !== ENTRY)
+			await Threads.writeState(connection, threadId, {
+				values: {},
+				asNode: ENTRY,
+			});
+		await Threads.writeState(connection, threadId, {
+			values: topValues,
+			asNode: top.asNode,
+		});
+		const state = await Threads.state(connection, threadId);
+		const start = replayStartOf(found, state.next, target.version.name);
+		if (found.parent) {
+			const pending = state.tasks.find((task) => task.name === top.node);
+			await Threads.writeState(connection, threadId, {
+				values: found.input,
+				asNode: found.asNode,
+				checkpointNs: `${top.node}:${pending?.id}`,
+			});
+		}
+		return { threadId, start };
+	} catch (error) {
+		if (!(error instanceof ServerRefused)) throw error;
+		throw new ReplayRefused(
+			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
+			[`gbench show case ${found.name}`],
+		);
+	}
 }
 
 /** The run's captured calls once as many as the stream's are read, or none was captured, or the bound passed. */
