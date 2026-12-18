@@ -17,11 +17,17 @@ export { decideVerbOf } from "./decide-verb";
 export { experimentRatesAnswer } from "./experiment-rates";
 export { labelRowsOf, verdictRowsOf } from "./export-rows";
 export { goldenCheckOf, goldenVerb } from "./golden";
+export { pairAnswersOf, pairRowsOf } from "./pair-answers";
 
 /** How many of the newest comparisons the instance's watch reads. */
 const WATCHED_COMPARISONS = 20;
 
 export const Compare = {
+	/** A comparison as it stands, its answers as last read in (the watch reads them): no judge file read here. */
+	stateOf: (records: Records, n: number) => {
+		const record = records.comparisons.get(n);
+		return record ? comparisonState(records, record) : undefined;
+	},
 	/**
 	 * One tick of the instance's judge watch: the answers judges wrote since, recorded for every recent comparison whose
 	 * files are not all in, so the page fills in as they finish. Returns the comparisons that gained answers.

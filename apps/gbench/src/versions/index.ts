@@ -8,6 +8,7 @@ import {
 	replayRequiresOf,
 	serve,
 	stop,
+	versionDiffOf,
 	versionNamed,
 } from "./version-lifecycle";
 
@@ -24,5 +25,7 @@ export const Versions = {
 	serve,
 	stop,
 	named: versionNamed,
+	/** The version's code against the original, for the page's diff (node-replay T11). */
+	diffOf: versionDiffOf,
 	replayRequires: replayRequiresOf,
 };

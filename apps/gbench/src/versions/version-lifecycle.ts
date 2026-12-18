@@ -1,6 +1,7 @@
 // A version's life (node-replay#D2): added from a worktree or pinned from a ref, served, stopped.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { VersionDiff } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import type { Records, VersionRecord } from "../records";
 import {
@@ -14,6 +15,7 @@ import {
 	changesAgainst,
 	checkoutOf,
 	commitOf,
+	diffAgainst,
 	removeWorktree,
 	repoRootOf,
 } from "./version-git";
@@ -145,6 +147,31 @@ export function versionNamed(at: VersionsAt, name: string): VersionRecord {
 				: ["gbench version list"],
 		);
 	return version;
+}
+
+/** A version's code against the original's commit, file by file with its counts; the original against itself has none. */
+export function versionDiffOf(
+	records: Pick<Records, "versions">,
+	name: string,
+): VersionDiff | undefined {
+	const version = records.versions.get(name);
+	const original = records.versions.list().find((each) => each.original);
+	if (!version || !original) return undefined;
+	if (version.original || !existsSync(version.worktree))
+		return { version: name, against: original.name, files: [] };
+	const { files, cut } = diffAgainst(version.worktree, original.commit);
+	const counts = new Map(version.changes.map((each) => [each.path, each]));
+	return {
+		version: name,
+		against: original.name,
+		files: files.map(({ path, hunks }) => ({
+			path,
+			added: counts.get(path)?.added ?? 0,
+			removed: counts.get(path)?.removed ?? 0,
+			hunks,
+		})),
+		...(cut ? { cut: true as const } : {}),
+	};
 }
 
 /** The keys a graph's replay requires of a recorded run (`replay.<graph>.requires`, `configurable.profile`); none without gbench.json. */

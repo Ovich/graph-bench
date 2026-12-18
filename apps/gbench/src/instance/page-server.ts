@@ -15,6 +15,12 @@ import {
 	calibrationActedResponse,
 	calibrationResponse,
 } from "./calibration-route";
+import {
+	comparisonDetailResponse,
+	pairDetailResponse,
+	sampleRunResponse,
+	versionDiffResponse,
+} from "./comparison-route";
 import { answerVerb } from "./control-api";
 import type { InstanceLifetime } from "./lifetime";
 import {
@@ -196,6 +202,20 @@ export function servePage(options: PageServerOptions) {
 					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
+			// node-replay T11: the comparison detail, its pairs, a sample's run, a version's code; read-only
+			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
+				comparisonDetailResponse(records, request.params.n),
+			),
+			"/api/comparisons/:n/pairs/:pair": forPage(
+				(request: Bun.BunRequest<string>) =>
+					pairDetailResponse(records, request.params.n, request.params.pair),
+			),
+			"/api/samples": forPage((request) =>
+				sampleRunResponse(records, new URL(request.url)),
+			),
+			"/api/versions/:name/diff": forPage((request: Bun.BunRequest<string>) =>
+				versionDiffResponse(records, request.params.name),
+			),
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
 			),

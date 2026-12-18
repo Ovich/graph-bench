@@ -86,3 +86,27 @@ export function changesAgainst(
 			};
 		});
 }
+
+/** The longest diff text the page is sent: past it, the files after are named with their counts only. */
+const DIFF_TEXT_MAX = 400_000;
+
+/** The worktree's code against `commit` as `git diff` gives it, file by file, its uncommitted changes included. */
+export function diffAgainst(
+	worktree: string,
+	commit: string,
+): { files: { path: string; hunks: string }[]; cut: boolean } {
+	const text =
+		git(worktree, "diff", "--no-color", "--no-ext-diff", commit) ?? "";
+	const files: { path: string; hunks: string }[] = [];
+	let size = 0;
+	let cut = false;
+	for (const part of text.split(/^(?=diff --git )/m).filter(Boolean)) {
+		const path = /^diff --git a\/.* b\/(.*)$/m.exec(part)?.[1] ?? "";
+		const at = part.search(/^@@/m);
+		const hunks = at < 0 ? "" : part.slice(at);
+		cut ||= size + hunks.length > DIFF_TEXT_MAX;
+		files.push({ path, hunks: cut ? "" : hunks });
+		size += hunks.length;
+	}
+	return { files, cut };
+}
