@@ -36,8 +36,21 @@ export function setCap(
 	return cap;
 }
 
-/** An ended run's dollars do not change: read once per instance. */
+/** An ended run's dollars do not change once its captured calls are in: read once per instance after that. */
 const endedRunDollars = new WeakMap<object, Map<string, number>>();
+
+/**
+ * How long after a run's end its captured calls may still come in (the hook writes, the instance reads them): its
+ * dollars are not kept before, so a run read at its end at $0 is priced again once they are (FIX10 NEW-11).
+ */
+const CAPTURES_SETTLED_MS = 120_000;
+
+/** Runs a run's estimate looks back over for one that was priced. */
+const PRICED_RUN_LOOKBACK = 10;
+
+const isSettled = (run: RunRow): boolean =>
+	run.endedAt !== undefined &&
+	Date.now() - Date.parse(run.endedAt) > CAPTURES_SETTLED_MS;
 
 function runDollars(records: Records, run: RunRow): number {
 	const kept = endedRunDollars.get(records) ?? new Map<string, number>();
@@ -48,7 +61,7 @@ function runDollars(records: Records, run: RunRow): number {
 	const calls = Calls.read(records, run).map((read) => read.record);
 	const dollars =
 		runCostOf(priceTableOf(records.project.folder), calls).cost ?? 0;
-	if (run.endedAt) kept.set(key, dollars);
+	if (isSettled(run)) kept.set(key, dollars);
 	return dollars;
 }
 
@@ -167,18 +180,24 @@ export function capGate(
 }
 
 /**
- * What a run of the graph may cost, as its newest run gbench started cost; none priced yet: $0, and the run is not
- * held to the cap (the bench cannot tell a stub from the API before a call is priced).
+ * What a run of the graph may cost, as its newest priced run gbench started cost (FIX10 NEW-11: a newer run read at
+ * $0, failed early or its calls not in yet, never lowers it); none priced yet: $0, and the run is not held to the cap
+ * (the bench cannot tell a stub from the API before a call is priced). The models with no price are the newest run's.
  */
 export function runEstimateOf(
 	records: Records,
 	graphId: string,
 ): { dollars: number; from?: string; unpricedModels: string[] } {
-	const last = records.runs.latestByBench(graphId);
+	const recent = records.runs.recentByBench(graphId, PRICED_RUN_LOOKBACK);
+	const [last] = recent;
 	if (!last) return { dollars: 0, unpricedModels: [] };
+	const priced = recent
+		.map((run) => ({ run, dollars: runDollars(records, run) }))
+		.find((each) => each.dollars > 0);
+	const basis = priced?.run ?? last;
 	return {
-		dollars: runDollars(records, last),
-		from: `${last.graphId}/${last.name}`,
+		dollars: priced?.dollars ?? 0,
+		from: `${basis.graphId}/${basis.name}`,
 		unpricedModels: unpricedModelsOf(
 			records,
 			Calls.read(records, last).map((read) => read.record),

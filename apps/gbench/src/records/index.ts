@@ -623,6 +623,14 @@ function readsOf(database: Database, folder: string, path: string) {
 					)
 					.all(since)
 					.map(runOf(blocks)),
+			/** A graph's newest runs the bench started itself, no case's replay, newest first. */
+			recentByBench: (graphId: string, most: number): RunRow[] =>
+				database
+					.query<RunRecord, [string, number]>(
+						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 AND case_name IS NULL AND experiment IS NULL ORDER BY started_at DESC, rowid DESC LIMIT ?",
+					)
+					.all(graphId, most)
+					.map(runOf(blocks)),
 			/** A graph's newest run the bench started itself, no case's replay. */
 			latestByBench: (graphId: string): RunRow | undefined => {
 				const row = database

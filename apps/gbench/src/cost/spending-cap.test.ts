@@ -10,6 +10,7 @@ import { budgetVerb } from "./budget-verb";
 import {
 	CAP_LINE,
 	capGate,
+	runEstimateOf,
 	spendingOf,
 	unpricedModelsOf,
 } from "./spending-cap";
@@ -119,4 +120,68 @@ test("a send naming a model with no price is refused, naming it, until the perso
 	expect(
 		capGate(records, 0.01, "a stub's replay", { models: [] }),
 	).toBeUndefined();
+});
+
+/** A run gbench started, ended now, with one Haiku call of `input` plain tokens when given. */
+function benchRun(
+	records: Records,
+	name: string,
+	startedAt: string,
+	input?: number,
+) {
+	records.runs.create({
+		graphId: "g",
+		name,
+		threadId: name,
+		runId: name,
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+		startedAt,
+		endedAt: new Date().toISOString(),
+	});
+	if (input !== undefined) callOn(records, name, input);
+}
+
+function callOn(records: Records, name: string, input: number) {
+	records.calls.add({ graphId: "g", name }, {
+		kind: "model",
+		n: 1,
+		lcRunId: `${name}-1`,
+		node: "chat",
+		path: ["chat"],
+		step: 1,
+		model: "claude-haiku-5-5",
+		provider: "anthropic",
+		params: {},
+		context: [{ role: "user", parts: [{ type: "text", text: "hi" }] }],
+		response: {
+			role: "assistant",
+			parts: [{ type: "text", text: "ok" }],
+			stopReason: "end_turn",
+		},
+		usage: { input_tokens: input, output_tokens: 5, total_tokens: 0 },
+		state: "ended",
+		source: "live",
+	} as unknown as Parameters<Records["calls"]["add"]>[1]);
+}
+
+test("FIX10 NEW-11: a run's cost counts on the cap once its calls come in, even read at $0 at its end; the next run is gated by the last priced one", async () => {
+	const { records, budget } = bench();
+	await budget(["0.000001"], "next to nothing");
+	const since = spendingOf(records)?.cap.since as string;
+	benchRun(records, "r1", since);
+	expect(spendingOf(records)?.spent.recordings).toBe(0);
+	callOn(records, "r1", 100_000);
+	const spent = spendingOf(records)?.spent.recordings ?? 0;
+	expect(spent).toBeGreaterThan(0);
+	// a newer run read at $0 (failed early, its calls not in yet) never lowers the estimate
+	benchRun(records, "r2", new Date(Date.parse(since) + 1000).toISOString());
+	const estimate = runEstimateOf(records, "g");
+	expect(estimate).toMatchObject({ dollars: spent, from: "g/r1" });
+	expect(capGate(records, estimate.dollars, "a run of g")?.refused).toContain(
+		"over the project's cap",
+	);
 });
