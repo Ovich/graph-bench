@@ -4,7 +4,7 @@ import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import { isAbsolute, join, relative } from "node:path";
+import { isAbsolute, join, posix, relative } from "node:path";
 import type {
 	VersionServing,
 	VersionServingState,
@@ -23,14 +23,20 @@ import {
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
 } from "./consts";
-import type { ProjectConfig } from "./project-config";
+import {
+	copyPathsOf,
+	type ProjectConfig,
+	serveCommandOf,
+} from "./project-config";
 import { unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
 
 export interface ServeSetting {
 	config: ProjectConfig;
-	/** The main checkout, where the copied files come from. */
-	repoRoot: string;
+	/** The project's folder in the main checkout, where the copied files come from. */
+	mainFolder: string;
+	/** That folder relative to the repository's root, with `/`: where in a version's worktree it is installed and served. */
+	inRepo: string;
 	/** Where the install and server logs go. */
 	logsFolder: string;
 	installLimitMs: number;
@@ -110,14 +116,16 @@ async function startServed(
 	setting: ServeSetting,
 ): Promise<Served> {
 	mkdirSync(setting.logsFolder, { recursive: true });
-	const installed = await installOnce(records, version, setting);
+	const folder = join(version.worktree, setting.inRepo);
+	const installed = await installOnce(records, version, folder, setting);
 	const copied = copyIn(version, setting);
+	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
 	const log = join(setting.logsFolder, `${version.name}.log`);
 	const started = spawnServed(
-		setting.config.versions.serve.replaceAll("{port}", String(freePort)),
-		version.worktree,
+		serveCommand.replaceAll("{port}", String(freePort)),
+		folder,
 		log,
 	);
 	const serving = { port: freePort, pid: started.pid, copied, log };
@@ -192,83 +200,86 @@ function isServerOf(pid: number, port: number): boolean {
 async function installOnce(
 	records: Records,
 	version: VersionRecord,
+	folder: string,
 	setting: ServeSetting,
 ): Promise<boolean> {
 	const install = setting.config.versions.install;
 	if (!install) return false;
-	const lock = lockfileHash(version.worktree);
+	const lock = lockfileHash(folder);
 	const keyed = records.versions
 		.list()
 		.some(
 			(each) =>
 				each.worktree === version.worktree && each.installedLock === lock,
 		);
-	if (keyed && hasInstalledFolders(version.worktree)) return false;
+	if (keyed && hasInstalledFolders(folder)) return false;
 	const log = join(setting.logsFolder, `${version.name}.install.log`);
-	const started = spawnServed(install, version.worktree, log);
+	const started = spawnServed(install, folder, log);
 	const exitCode = await exitOf(started.child, setting.installLimitMs);
 	if (exitCode === undefined) {
 		await endProcessTree(started.pid);
 		throw new VersionRefused(
 			`${version.name}'s install (${install}) ran past ${setting.installLimitMs / 1000} s; its log: ${log}`,
-			[`run ${install} in ${version.worktree}, then the same command again`],
+			[`run ${install} in ${folder}, then the same command again`],
 		);
 	}
 	if (exitCode !== 0)
 		throw new VersionRefused(
 			`${version.name}'s install (${install}) exited ${exitCode}; its log: ${log}`,
-			[`run ${install} in ${version.worktree}, then the same command again`],
+			[`run ${install} in ${folder}, then the same command again`],
 		);
 	records.versions.installed(version.name, lock);
 	return true;
 }
 
 /** Whether what each of its lockfiles installs is there: a worktree re-created at the same path has none (FIX2). */
-function hasInstalledFolders(worktree: string): boolean {
+function hasInstalledFolders(folder: string): boolean {
 	return LOCKFILE_NAMES.every((name) => {
-		const folder = INSTALLED_FOLDER_OF[name];
+		const installedFolder = INSTALLED_FOLDER_OF[name];
 		return (
-			!folder ||
-			!existsSync(join(worktree, name)) ||
-			existsSync(join(worktree, folder))
+			!installedFolder ||
+			!existsSync(join(folder, name)) ||
+			existsSync(join(folder, installedFolder))
 		);
 	});
 }
 
-/** The worktree's lockfiles hashed together; the empty hash when it has none. */
-function lockfileHash(worktree: string): string {
+/** The version folder's lockfiles hashed together; the empty hash when it has none. */
+function lockfileHash(folder: string): string {
 	const hash = createHash("sha256");
 	for (const name of LOCKFILE_NAMES) {
-		const path = join(worktree, name);
+		const path = join(folder, name);
 		if (existsSync(path)) hash.update(name).update(readFileSync(path));
 	}
 	return hash.digest("hex").slice(0, 16);
 }
 
 /**
- * The config's `copy` paths, from the main checkout into the worktree, byte for byte and never read here. A path the
- * worktree holds itself is left alone, and only what was copied is listed, so a stop deletes nothing of its own.
+ * The copied paths, from the project's folder in the main checkout into the version's, byte for byte and never read
+ * here. A path the worktree holds itself is left alone, and only what was copied is listed (relative to the worktree,
+ * as a stop deletes them), so a stop deletes nothing of its own.
  */
 function copyIn(version: VersionRecord, setting: ServeSetting): string[] {
 	const copied: string[] = [];
-	for (const path of setting.config.versions.copy ?? []) {
-		const from = join(setting.repoRoot, path);
-		const to = join(version.worktree, path);
+	for (const path of copyPathsOf(setting.config, setting.mainFolder)) {
+		const from = join(setting.mainFolder, path);
+		const inWorktree = posix.join(setting.inRepo, path);
+		const to = join(version.worktree, inWorktree);
 		const inside = relative(version.worktree, to);
 		if (inside.startsWith("..") || isAbsolute(inside))
 			throw new VersionRefused(
 				`versions.copy names ${path}, outside the worktree`,
-				["fix gbench.json: copy paths are relative to the repository's root"],
+				["fix gbench.json: copy paths are relative to its folder"],
 			);
 		if (!existsSync(from))
 			throw new VersionRefused(
-				`versions.copy names ${path}, which the main checkout ${setting.repoRoot} does not hold`,
-				[`fix gbench.json, or put ${path} in ${setting.repoRoot}`],
+				`versions.copy names ${path}, which the main checkout ${setting.mainFolder} does not hold`,
+				[`fix gbench.json, or put ${path} in ${setting.mainFolder}`],
 			);
-		const ours = version.copied.includes(path);
+		const ours = version.copied.includes(inWorktree);
 		if (existsSync(to) && !ours) continue;
 		cpSync(from, to, { recursive: true, force: true });
-		copied.push(path);
+		copied.push(inWorktree);
 	}
 	return copied;
 }

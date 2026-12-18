@@ -32,7 +32,7 @@ export function commitOf(repoRoot: string, ref: string): string {
 	const commit = git(repoRoot, "rev-parse", "--verify", `${ref}^{commit}`);
 	if (!commit)
 		throw new VersionRefused(`no commit ${ref} in ${repoRoot}`, [
-			"gbench version pin main",
+			"gbench version pin HEAD",
 		]);
 	return commit;
 }

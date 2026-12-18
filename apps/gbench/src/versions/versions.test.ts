@@ -97,7 +97,7 @@ function portAnswers(port: number): Promise<boolean> {
 describe("gbench.json", () => {
 	test("is read; the singular key is refused with the rename as next", () => {
 		const { repo } = project("config");
-		expect(Versions.readProjectConfig(repo).versions.copy).toEqual([
+		expect(Versions.projectPlace(repo).config.versions.copy).toEqual([
 			".env",
 			"fixtures/",
 		]);
@@ -107,7 +107,7 @@ describe("gbench.json", () => {
 		);
 		const refusal = (() => {
 			try {
-				Versions.readProjectConfig(repo);
+				Versions.projectPlace(repo);
 			} catch (error) {
 				return error as VersionRefused;
 			}
@@ -121,9 +121,9 @@ describe("gbench.json", () => {
 describe("a version's server", () => {
 	test("installed once, copies in while up, stopped with its port free and copies gone", async () => {
 		const { worktree, at } = project("life");
-		expect(() => Versions.add(at, "v2", { worktree, why: "two" })).toThrow(
-			"no original pinned",
-		);
+		// node-replay#D18: no original pinned, the checkout's HEAD is
+		expect(Versions.add(at, "v2", { worktree, why: "two" }).name).toBe("v2");
+		expect(at.records.versions.get("original")?.ref).toBe("HEAD");
 		const original = await Versions.pinOriginal(at, "main");
 		expect(original.original).toBe(true);
 		const v2 = Versions.add(at, "v2", { worktree, why: "two" });

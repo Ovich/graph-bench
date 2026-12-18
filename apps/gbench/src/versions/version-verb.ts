@@ -121,7 +121,7 @@ async function pinAnswer(
 			context,
 			"version",
 			"version pin takes a git ref or commit",
-			["gbench version pin main"],
+			["gbench version pin HEAD"],
 		);
 	const at = versionsAt(context);
 	const original = await pinOriginal(at, ref);
