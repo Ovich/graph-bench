@@ -26,6 +26,7 @@ const route = async (request: Request): Promise<Response> => {
 		return Response.json({ state_schema: { properties: { topic: {} } } });
 	return new Response("no such route", { status: 404 });
 };
-Bun.serve({ port: Number(port), hostname: "::", fetch: route });
+// on ::1 as `langgraph dev` serves at localhost, never every interface (FIX11)
+Bun.serve({ port: Number(port), hostname: "::1", fetch: route });
 console.log(`fake server on ${port}${mode ? ` (${mode})` : ""}`);
 console.error("fake server: a line on stderr");

@@ -106,6 +106,7 @@ test("identical channel values are stored once", () => {
 
 test("the thread's history, read whole, gives the run's root checkpoints and task results", async () => {
 	const server = Bun.serve({
+		hostname: "127.0.0.1",
 		port: 0,
 		fetch: () => Response.json(nestedRun.history),
 	});

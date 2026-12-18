@@ -60,10 +60,14 @@ function devToolchainOf(
 	return existsSync(join(folder, VENV_LANGGRAPH)) ? "venv" : "pip";
 }
 
+/**
+ * Served on loopback only, said outright (FIX11): `--host`, each CLI's own default (JS's `localhost`, where its server
+ * listens on ::1, node-replay#D3; Python's `127.0.0.1`).
+ */
 const devCommandBy = (port: number | string) => {
-	const flags = `dev --no-browser --port ${port}`;
+	const flags = `dev --no-browser --host 127.0.0.1 --port ${port}`;
 	return {
-		js: `npx @langchain/langgraph-cli ${flags}`,
+		js: `npx @langchain/langgraph-cli dev --no-browser --host localhost --port ${port}`,
 		uv: `uv run --with "langgraph-cli[inmem]" langgraph ${flags}`,
 		venv: `${VENV_LANGGRAPH} ${flags}`,
 		pip: `langgraph ${flags}`,

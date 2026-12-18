@@ -146,6 +146,7 @@ test("a run whose stream closed early reads ended only once its last node and fi
 	});
 	let statusWhenHistoryRead: string | undefined;
 	const server = Bun.serve({
+		hostname: "127.0.0.1",
 		port: 0,
 		fetch: (request) => {
 			const path = new URL(request.url).pathname;

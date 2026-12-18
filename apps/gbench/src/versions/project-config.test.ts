@@ -50,7 +50,7 @@ test("a partial gbench.json: what it names, the defaults for the rest", () => {
 	const { config } = projectPlaceOf(repo);
 	expect(config.versions).toEqual({ install: "npm ci" });
 	expect(serveCommandOf(config, repo)).toBe(
-		"npx @langchain/langgraph-cli dev --no-browser --port {port}",
+		"npx @langchain/langgraph-cli dev --no-browser --host localhost --port {port}",
 	);
 	expect(serveCommandOf({ versions: { serve: "my-serve {port}" } }, repo)).toBe(
 		"my-serve {port}",
@@ -67,7 +67,7 @@ test("a partial gbench.json: what it names, the defaults for the rest", () => {
 test("Python's serve command: uv with uv.lock or pyproject.toml, else the project's venv, else langgraph on the PATH", () => {
 	const uv = repoWith("py-uv", { "langgraph.json": pyGraph, "uv.lock": "" });
 	expect(serveCommandOf({ versions: {} }, uv)).toBe(
-		'uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --port {port}',
+		'uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --host 127.0.0.1 --port {port}',
 	);
 	const venvCli =
 		process.platform === "win32"
@@ -78,12 +78,12 @@ test("Python's serve command: uv with uv.lock or pyproject.toml, else the projec
 		[venvCli]: "",
 	});
 	expect(serveCommandOf({ versions: {} }, venv)).toEndWith(
-		"dev --no-browser --port {port}",
+		"dev --no-browser --host 127.0.0.1 --port {port}",
 	);
 	expect(serveCommandOf({ versions: {} }, venv)).toStartWith(".venv");
 	const pip = repoWith("py-pip", { "langgraph.json": pyGraph });
 	expect(serveCommandOf({ versions: {} }, pip)).toBe(
-		"langgraph dev --no-browser --port {port}",
+		"langgraph dev --no-browser --host 127.0.0.1 --port {port}",
 	);
 	expect(() =>
 		serveCommandOf({ versions: {} }, repoWith("no-langgraph", {})),

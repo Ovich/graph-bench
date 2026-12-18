@@ -12,6 +12,7 @@ function scratchAgentServer(
 	graphIds: string[],
 	hostname = "127.0.0.1",
 ) {
+	// loopback-guard: `hostname` is 127.0.0.1 or ::1, as each caller gives it
 	const server = Bun.serve({
 		hostname,
 		port,

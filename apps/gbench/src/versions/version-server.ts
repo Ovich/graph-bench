@@ -386,13 +386,16 @@ async function answersOk(port: number): Promise<boolean> {
 	}
 }
 
-/** A port any server takes, on IPv6 or IPv4 (node-replay#D3: they listen on ::1); never 2024. */
+/**
+ * A port a version's server takes at localhost (node-replay#D3: they listen on ::1), probed on loopback only, never every
+ * interface (FIX11: a probe on all of them makes Windows ask for public access); never 2024.
+ */
 async function freeListenPort(): Promise<number> {
 	for (let tries = 0; tries < FREE_PORT_TRIES; tries++) {
 		const port = await new Promise<number>((resolve, reject) => {
 			const server = createServer();
 			server.once("error", reject);
-			server.listen({ port: 0, host: "::" }, () => {
+			server.listen({ port: 0, host: "::1" }, () => {
 				const address = server.address();
 				const taken = typeof address === "object" && address ? address.port : 0;
 				server.close(() => resolve(taken));

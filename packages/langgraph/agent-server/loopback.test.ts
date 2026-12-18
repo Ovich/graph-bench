@@ -8,6 +8,7 @@ afterAll(() => {
 });
 
 function scratchAgentServer(hostname: string, port: number) {
+	// loopback-guard: `hostname` is one of the loopback addresses the test walks
 	const server = Bun.serve({
 		hostname,
 		port,
