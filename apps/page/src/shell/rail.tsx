@@ -1,5 +1,5 @@
 // The rail: what does not change with the run. The project and its recording, the Experiments entry, the graphs, the
-// servers. Below 1200 px it narrows to its icons; nothing in it goes away (the graphs open with `g`).
+// servers. Below 1024 px it narrows to its icons; nothing in it goes away (the graphs open with `g`).
 import {
 	type AgentServerState,
 	type GraphMark,
@@ -61,7 +61,7 @@ export function Rail(props: {
 	/** The Experiments screen is shown. */
 	onLabs: boolean;
 	onExperiments: () => void;
-	/** The start wizard is shown (node-replay T10). */
+	/** The open draft's start wizard is shown (node-replay T10); a started experiment's setup is not (GP1 GUI-14). */
 	onWizardShown: boolean;
 	onNewExperiment: () => void;
 	/** The call labs are shown (node-replay T11: the scratch pad, browsable again). */
@@ -140,6 +140,15 @@ export function Rail(props: {
 				<ExperimentsIcon />
 				<span className="rail-words">Experiments</span>
 				{onExperiments && pulse}
+				{props.state?.experiments && (
+					<span
+						className="c"
+						data-testid="experiments-count"
+						title={countOf(props.state.experiments.count, "experiment")}
+					>
+						{props.state.experiments.count}
+					</span>
+				)}
 			</button>
 			<button
 				type="button"

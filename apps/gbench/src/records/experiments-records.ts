@@ -119,6 +119,16 @@ export function experimentReadsOf(database: Database) {
 					.query<Row, []>("SELECT * FROM experiments ORDER BY n DESC")
 					.all()
 					.map(experimentOf),
+			/** How many there are, and the draft's number while one is a draft (the rail's count, GP1 GUI-14). */
+			tally: (): { count: number; draft?: number } => {
+				const row = database
+					.query<{ count: number; draft: number | null }, []>(
+						"SELECT COUNT(*) AS count, MAX(CASE WHEN state = 'draft' THEN n END) AS draft FROM experiments",
+					)
+					.get();
+				const count = row?.count ?? 0;
+				return row?.draft == null ? { count } : { count, draft: row.draft };
+			},
 			/** The one not ended, when any: one is open at a time. */
 			open: (): ExperimentRecord | undefined => {
 				const row = database

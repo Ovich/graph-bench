@@ -241,6 +241,15 @@ export interface InstanceState {
 	spending?: ProjectSpending;
 	/** Each version's server, the pinned original first (node-replay T10); absent while there is no version. */
 	versions?: VersionServing[];
+	/** How many experiments the project holds, and the draft's number while one is a draft: the rail's count (GP1 GUI-14). */
+	experiments?: ExperimentsTally;
+}
+
+/** The rail's count of experiments, and which one New experiment opens (GP1 GUI-14). */
+export interface ExperimentsTally {
+	count: number;
+	/** The draft's number, while an experiment is a draft. */
+	draft?: number;
 }
 
 /** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */

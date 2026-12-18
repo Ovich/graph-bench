@@ -4,7 +4,8 @@ import { isPageKey } from "../lib/page-key";
 
 export const FOLD_RAIL_KEY = "m";
 const KEPT = "graph-bench.rail";
-const NARROW = "(max-width: 1240px)";
+/** At 1024 the rail stays whole, its versions, ports, servers and cap in words, as the prototype (GP1 GUI-14). */
+const NARROW = "(max-width: 1023px)";
 
 export function useRailFolded(): { folded: boolean; toggle: () => void } {
 	const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);

@@ -26,7 +26,7 @@ import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import {
 	ExperimentsPane,
 	isCallLabsAddress,
-	isWizardAddress,
+	isNewExperimentAddress,
 } from "./experiments-pane";
 import { GraphScreen } from "./graph-screen";
 import {
@@ -214,7 +214,10 @@ export function AppShell() {
 				onFold={rail.toggle}
 				onLabs={labPlace !== undefined}
 				onExperiments={() => show({ lab: "" })}
-				onWizardShown={isWizardAddress(labPlace?.lab)}
+				onWizardShown={isNewExperimentAddress(
+					labPlace?.lab,
+					lastState?.experiments?.draft,
+				)}
 				onNewExperiment={() => show({ lab: WIZARD_ADDRESS })}
 				onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
 				onCallLabs={() => show({ lab: LABS_ADDRESS })}
