@@ -63,58 +63,21 @@ export function capturedToolsOf(captureFolder: string): unknown {
 	return lines.findLast((line) => Array.isArray(line.tools))?.tools;
 }
 
-/** The mandate a flow agrees (experiments#D10): the write call's reply read, every 2 rounds by default. */
-interface FlowMandate {
-	budget: number;
-	involve?: string;
-	peers?: Array<{ name: string; looks_for: string }>;
-}
-
-/** Writes the mandate's JSON file into the session's folder and returns its path (experiments#D10). */
-export function mandateFileOf(
-	session: ReturnType<typeof labSession>,
-	name: string,
-	mandate: FlowMandate,
-): Promise<string> {
-	return session.inputFile(`${name}.mandate.json`, {
-		good: "every fact of the report kept, in fewer words",
-		read: ["response.content[0].text"],
-		baseline: "w",
-		cases: 1,
-		self_check: false,
-		...mandate,
-	});
-}
-
 /**
- * Opens an experiment on `question` and records the human's agreement, so a changed send goes (experiments#D12);
- * the experiment stays open until the caller ends it with `gbench experiment --end`.
+ * Sets the project's spending cap in the person's words (node-replay#D17), so a lab's changed send goes: a lab is a
+ * scratch pad, its paid sends counted on the cap alone, never on an experiment (node-replay#D8).
  */
-export async function openAgreedExperiment(
+export async function capSet(
 	session: ReturnType<typeof labSession>,
-	question: string,
-	mandate: FlowMandate,
+	dollars: number,
 ): Promise<void> {
-	const file = await mandateFileOf(
-		session,
-		`agreed-${crypto.randomUUID()}`,
-		mandate,
+	const set = await session.gbench(
+		"budget",
+		String(dollars),
+		"--ok",
+		`yes, up to $${dollars} on the stand-in`,
 	);
-	const opened = await session.gbench(
-		"experiment",
-		question,
-		"--mandate",
-		file,
-	);
-	if (opened.code !== 0)
-		throw new Error(`experiment not opened: ${opened.out}`);
-	const agreed = await session.gbench(
-		"experiment",
-		"--agreed",
-		"yes, go ahead",
-	);
-	if (agreed.code !== 0)
-		throw new Error(`experiment not agreed: ${agreed.out}`);
+	if (set.code !== 0) throw new Error(`cap not set: ${set.out}`);
 }
 
 /** Appends a line to the lab's system file, so its next send is a changed variant. */
