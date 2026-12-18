@@ -1,0 +1,477 @@
+/* The Experiments overview (node-replay T10), the prototype's atlas at depth 0: its rules, scoped under .xo; the mandate
+   menu (.xo-dd), the time line (.xo-tl) and the dot (.xo-dot) are shared with the comparison detail's header. */
+.xo {
+	display: grid;
+	gap: 12px;
+	align-content: start;
+	min-height: 100%;
+	padding: 14px 16px 48px;
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.xo code {
+	font: var(--t2) var(--mono);
+}
+.xo .faint {
+	color: var(--faint);
+}
+.xo .soft {
+	color: var(--mute);
+}
+.xo-note {
+	padding: 24px 4px;
+}
+
+/* the open draft, one line above everything */
+.xo-draft {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	width: 100%;
+	padding: 8px 12px;
+	border: 1px solid var(--acc);
+	border-radius: var(--rc);
+	background: var(--sel);
+	color: var(--ink);
+	font: var(--t2) var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.xo-draft:hover {
+	background: var(--hov);
+}
+.xo-draft-q {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* no experiment yet */
+.xo-empty {
+	display: grid;
+	gap: 8px;
+	max-width: 70ch;
+	padding: 20px 22px;
+	border: 1px dashed var(--line2);
+	border-radius: var(--rc);
+}
+.xo-empty b {
+	font: 600 var(--t4) var(--sans);
+}
+.xo-empty p {
+	margin: 0;
+}
+/* GraphStrip */
+.xo-gstrip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 4px;
+	font-size: var(--t2);
+}
+.xo-gs,
+.xo-gs-step {
+	display: contents;
+}
+.xo-gs-g {
+	margin: 0 4px 0 14px;
+	font-size: var(--t1);
+	color: var(--faint);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.xo-gs:first-child .xo-gs-g {
+	margin-left: 0;
+}
+.xo-gs-n {
+	padding: 2px 8px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--ink);
+	font: var(--t2) var(--mono);
+	text-decoration: none;
+	transition: border-color 0.12s;
+}
+.xo-gs-n:hover {
+	border-color: var(--acc);
+}
+.xo-gs-n.run {
+	box-shadow: inset 0 -2px 0 var(--line2);
+}
+.xo-gs-e {
+	color: var(--faint);
+}
+
+/* MainChart */
+.xo-mainchart {
+	display: grid;
+	gap: 4px;
+	padding: 10px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+}
+.xo-mc-axis,
+.xo-mc-row {
+	display: grid;
+	grid-template-columns: 120px 1fr;
+	gap: 12px;
+	align-items: center;
+	font-size: var(--t2);
+}
+.xo-mc-axis {
+	grid-template-columns: 120px 1fr 1fr;
+	font-size: var(--t1);
+	color: var(--faint);
+}
+.xo-mc-axis .end {
+	text-align: right;
+}
+.xo-mc-row code {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* a time line: the chart's rows and the header's */
+.xo-tl {
+	position: relative;
+	height: 18px;
+}
+.xo-tl-line {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 8px;
+	height: 1px;
+	background: var(--line2);
+}
+.xo-tl i {
+	position: absolute;
+	top: 4px;
+	width: 9px;
+	height: 9px;
+	margin-left: -4px;
+	border: 2px solid var(--faint);
+	border-radius: 50%;
+	background: var(--bg2);
+	font-style: normal;
+}
+.xo-tl i.held {
+	border-color: var(--ok);
+}
+.xo-tl i.breach {
+	border-color: var(--err);
+	background: var(--err);
+}
+.xo-tl i.on {
+	box-shadow: 0 0 0 3px var(--sel);
+}
+.xo-tl i.kept {
+	border-radius: 2px;
+	transform: rotate(45deg);
+}
+.xo-tl i.n {
+	top: 3px;
+	width: auto;
+	min-width: 16px;
+	height: 16px;
+	margin-left: -8px;
+	padding: 0 4px;
+	border-radius: 8px;
+	font: 600 10px / 12px var(--sans);
+	text-align: center;
+	color: var(--mute);
+}
+
+/* the node cells, two a row */
+.xo-cgrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	align-items: start;
+}
+.xo-ncell {
+	display: grid;
+	gap: 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	background: var(--card);
+	scroll-margin-top: 12px;
+}
+.xo-nc-head {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+.xo-nc-head code {
+	font-weight: 600;
+	font-size: var(--t3);
+}
+.xo-nc-live {
+	margin-left: auto;
+}
+.xo-nc-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	align-items: baseline;
+	font-size: var(--t2);
+	color: var(--mute);
+}
+
+/* each criterion's line */
+.xo-spk {
+	display: grid;
+	gap: 2px;
+}
+.xo-spk-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 90px 60px;
+	gap: 10px;
+	align-items: center;
+	font-size: var(--t2);
+}
+.xo-spk svg {
+	width: 100%;
+	height: 20px;
+	overflow: visible;
+}
+.xo-spk line {
+	stroke: var(--line2);
+	stroke-dasharray: 2 2;
+}
+.xo-spk polyline {
+	fill: none;
+	stroke: var(--acc);
+	stroke-width: 1.5;
+}
+.xo-spk .num {
+	text-align: right;
+	white-space: nowrap;
+}
+.xo-spk .num.ok,
+.xo-g.ok {
+	color: var(--ok);
+}
+.xo-spk .num.err,
+.xo-g.err {
+	color: var(--err);
+}
+.xo-g.eq {
+	color: var(--mute);
+}
+.xo-sp-l {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--mute);
+}
+.xo-mk {
+	display: inline-grid;
+	place-items: center;
+	min-width: 14px;
+	height: 14px;
+	margin-left: 4px;
+	padding: 0 3px;
+	border-radius: 3px;
+	background: var(--plain);
+	color: var(--faint);
+	font: 600 9px / 1 var(--mono);
+	cursor: help;
+}
+
+/* the comparisons, a chip per criterion */
+.xo-cmps {
+	display: grid;
+	padding-top: 6px;
+	border-top: 1px solid var(--line);
+}
+.xo-mxh,
+.xo-crow2 {
+	display: grid;
+	grid-template-columns: 44px 86px 96px minmax(0, 1fr) auto;
+	gap: 8px;
+	align-items: center;
+}
+.xo-mxh {
+	padding: 0 6px 2px;
+	font: 600 var(--t1) var(--sans);
+	color: var(--faint);
+}
+.xo-mxh .xo-mx span {
+	overflow: hidden;
+	font-size: 10px;
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: help;
+}
+.xo-mx {
+	display: flex;
+	gap: 2px;
+}
+.xo-mx > span {
+	width: 50px;
+	text-align: center;
+}
+.xo-xrow {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	min-width: 0;
+	margin: 8px 6px 2px;
+	font-size: var(--t2);
+	color: var(--mute);
+}
+.xo-xrow > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xo-crow2 {
+	width: 100%;
+	padding: 5px 6px;
+	border: 1px solid transparent;
+	border-radius: var(--r);
+	background: none;
+	color: var(--ink);
+	font: var(--t2) var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.xo-crow2:hover {
+	background: var(--hov);
+}
+.xo-crow2 .soft {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xo-f-dec {
+	font-weight: 500;
+	text-align: right;
+	white-space: nowrap;
+}
+.xo-f-dec.ok {
+	color: var(--ok);
+}
+.xo-f-dec.run {
+	color: var(--mute);
+}
+.xo-none {
+	margin: 2px 6px;
+	font-size: var(--t2);
+}
+.xo-more,
+.xo-link {
+	justify-self: center;
+	padding: 2px 6px;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t1) var(--sans);
+	cursor: pointer;
+}
+.xo-link {
+	margin-left: auto;
+	white-space: nowrap;
+}
+
+/* the dot: up, starting (pulsing), off */
+.xo-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 5px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+.xo-dot.wait {
+	background: var(--wait);
+	animation: xo-pulse 1.2s infinite;
+}
+.xo-dot.off {
+	background: var(--line2);
+}
+@keyframes xo-pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+/* MandateMenu */
+.xo-dd {
+	position: relative;
+}
+.xo-dd summary {
+	list-style: none;
+	cursor: pointer;
+	text-decoration: underline dotted var(--line2);
+	text-underline-offset: 3px;
+}
+.xo-dd summary::-webkit-details-marker {
+	display: none;
+}
+.xo-dd-b {
+	position: absolute;
+	z-index: 10;
+	top: 22px;
+	left: 0;
+	display: grid;
+	gap: 4px;
+	min-width: 220px;
+	padding: 8px 10px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+	color: var(--ink);
+	font-size: var(--t2);
+}
+.xo-dd-b div {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.xo-dot.wait {
+		animation: none;
+	}
+	.xo-gs-n {
+		transition: none;
+	}
+}
+@media (max-width: 900px) {
+	.xo-cgrid {
+		grid-template-columns: 1fr;
+	}
+}
+@media (max-width: 640px) {
+	.xo-crow2 {
+		grid-template-columns: 1fr auto;
+		row-gap: 4px;
+	}
+	.xo-crow2 > :first-child,
+	.xo-crow2 > .soft,
+	.xo-mxh {
+		display: none;
+	}
+	.xo-crow2 .xo-mx {
+		grid-column: 1 / -1;
+		order: 5;
+	}
+	.xo-mc-row,
+	.xo-mc-axis {
+		grid-template-columns: 90px 1fr;
+	}
+	.xo-spk-row {
+		grid-template-columns: minmax(0, 1fr) 60px 56px;
+	}
+}

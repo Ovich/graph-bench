@@ -1,7 +1,7 @@
 // A version's life (node-replay#D2): added from a worktree or pinned from a ref, served, stopped.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { VersionDiff } from "@graph-bench/contracts";
+import type { VersionDiff, VersionsSetup } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import type { Records, VersionRecord } from "../records";
 import {
@@ -179,4 +179,24 @@ export function replayRequiresOf(folder: string, graph: string): string[] {
 	const repoRoot = repoRootOf(folder);
 	if (!existsSync(join(repoRoot, PROJECT_CONFIG_FILE))) return [];
 	return readProjectConfig(repoRoot).replay?.[graph]?.requires ?? [];
+}
+
+/** The folders' repository roots, read once: git is not run again on a page read. */
+const repoRoots = new Map<string, string>();
+
+/** gbench.json's `versions` as the wizard shows them, or why they cannot be read (node-replay T10). */
+export function versionsSetupOf(folder: string): VersionsSetup {
+	try {
+		const repoRoot = repoRoots.get(folder) ?? repoRootOf(folder);
+		repoRoots.set(folder, repoRoot);
+		const { install, serve, copy } = readProjectConfig(repoRoot).versions;
+		return {
+			serve,
+			...(install ? { install } : {}),
+			...(copy?.length ? { copy } : {}),
+		};
+	} catch (error) {
+		if (error instanceof VersionRefused) return { missing: error.message };
+		throw error;
+	}
 }

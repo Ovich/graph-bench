@@ -7,7 +7,7 @@ import {
 	placeOf,
 	usePageAttention,
 } from "../attention";
-import { LABS_ADDRESS } from "../experiment";
+import { LABS_ADDRESS, WIZARD_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
 import {
@@ -23,7 +23,11 @@ import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
-import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
+import {
+	ExperimentsPane,
+	isCallLabsAddress,
+	isWizardAddress,
+} from "./experiments-pane";
 import { GraphScreen } from "./graph-screen";
 import {
 	type HistoryPlace,
@@ -210,6 +214,8 @@ export function AppShell() {
 				onFold={rail.toggle}
 				onLabs={labPlace !== undefined}
 				onExperiments={() => show({ lab: "" })}
+				onWizardShown={isWizardAddress(labPlace?.lab)}
+				onNewExperiment={() => show({ lab: WIZARD_ADDRESS })}
 				onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
 				onCallLabs={() => show({ lab: LABS_ADDRESS })}
 				marks={page.marks}
@@ -275,6 +281,7 @@ export function AppShell() {
 						address={labPlace.lab}
 						liveSeq={liveSeq}
 						onAddress={(lab) => show({ lab })}
+						instance={lastState}
 					/>
 				)}
 				{graphPlace && (

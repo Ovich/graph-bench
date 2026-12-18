@@ -1,5 +1,5 @@
 // Every place of the Experiments screen, read from the address the page carries in its `lab` field (node-replay T11):
-// the overview, a calibration, a comparison and its pair, a sample's run, the call labs and one lab. The only place the
+// the overview, the start wizard, a calibration, a comparison and its pair, a sample's run, the call labs and one lab. The only place the
 // page reads or writes these text forms; an address with `:` or `/` is never a lab's name, which has neither.
 import {
 	type CalibrationPlace,
@@ -8,6 +8,8 @@ import {
 
 export type ExperimentsPlace =
 	| { screen: "overview" }
+	/** The start wizard (T10): an experiment's, or the open draft's (`experiment` absent). */
+	| { screen: "wizard"; experiment?: number }
 	| { screen: "calibration"; calibration: CalibrationPlace }
 	| {
 			screen: "comparison";
@@ -21,6 +23,14 @@ export type ExperimentsPlace =
 
 /** The call labs, listed (the scratch pad, node-replay#D8). */
 export const LABS_ADDRESS = "labs:";
+
+/** The open draft's start wizard, whichever experiment it is: the rail's New experiment. */
+export const WIZARD_ADDRESS = "wizard:";
+const WIZARD = /^exp:(\d+)\/wizard$/;
+
+/** `exp:<n>/wizard`: experiment `n` as its start wizard shows it. */
+export const wizardAddressOf = (experiment: number): string =>
+	`exp:${experiment}/wizard`;
 
 const COMPARISON = /^exp:(\d+)\/compare:(\d+)(?:\/(p\d+))?$/;
 /** A sample's id: `exp:<n>/<case>/<version>/<k>` or `scratch/<case>/<version>/<k>`. */
@@ -36,6 +46,9 @@ export const comparisonAddressOf = (
 export function experimentsPlaceOf(address: string): ExperimentsPlace {
 	if (!address) return { screen: "overview" };
 	if (address === LABS_ADDRESS) return { screen: "labs" };
+	if (address === WIZARD_ADDRESS) return { screen: "wizard" };
+	const [, wizardOf] = WIZARD.exec(address) ?? [];
+	if (wizardOf) return { screen: "wizard", experiment: Number(wizardOf) };
 	const calibration = calibrationPlaceOf(address);
 	if (calibration) return { screen: "calibration", calibration };
 	const [, experiment, comparison, pair] = COMPARISON.exec(address) ?? [];

@@ -7,6 +7,7 @@ import {
 	type GraphState,
 	type InstanceState,
 	isAppServer,
+	type VersionServing,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
@@ -17,6 +18,7 @@ import { RecordBar } from "../recording";
 import {
 	CallLabsIcon,
 	ExperimentsIcon,
+	NewExperimentIcon,
 	ProjectsIcon,
 	TOOL_ICONS,
 } from "./icons";
@@ -59,6 +61,9 @@ export function Rail(props: {
 	/** The Experiments screen is shown. */
 	onLabs: boolean;
 	onExperiments: () => void;
+	/** The start wizard is shown (node-replay T10). */
+	onWizardShown: boolean;
+	onNewExperiment: () => void;
 	/** The call labs are shown (node-replay T11: the scratch pad, browsable again). */
 	onCallLabsShown: boolean;
 	onCallLabs: () => void;
@@ -123,7 +128,9 @@ export function Rail(props: {
 			<button
 				type="button"
 				className={
-					props.onLabs && !props.onCallLabsShown ? "rail-x on" : "rail-x"
+					props.onLabs && !props.onCallLabsShown && !props.onWizardShown
+						? "rail-x on"
+						: "rail-x"
 				}
 				title="Experiments"
 				data-testid="experiments-entry"
@@ -133,6 +140,16 @@ export function Rail(props: {
 				<ExperimentsIcon />
 				<span className="rail-words">Experiments</span>
 				{onExperiments && pulse}
+			</button>
+			<button
+				type="button"
+				className={props.onWizardShown ? "rail-x on" : "rail-x"}
+				title="New experiment: the open draft's start wizard"
+				data-testid="new-experiment-entry"
+				onClick={props.onNewExperiment}
+			>
+				<NewExperimentIcon />
+				<span className="rail-words">New experiment</span>
 			</button>
 			<button
 				type="button"
@@ -178,6 +195,7 @@ export function Rail(props: {
 					))}
 				</div>
 			</section>
+			<VersionServers versions={props.state?.versions} />
 			<div
 				className="rail-foot"
 				data-testid="sources-line"
@@ -313,6 +331,44 @@ function GraphRow(props: { graph: GraphState; rail: RailProps }) {
 				</span>
 			)}
 		</button>
+	);
+}
+
+/** The versions' own servers (node-replay T10): each with its port while it serves, then how many are up. */
+function VersionServers(props: { versions?: VersionServing[] }) {
+	const versions = props.versions ?? [];
+	if (!versions.length) return null;
+	const up = versions.filter((each) => each.state === "ready").length;
+	return (
+		<section
+			className="rail-versions"
+			data-component="Rail"
+			data-testid="rail-versions"
+		>
+			<h2 className="rail-head">Versions</h2>
+			{versions.map((version) => (
+				<div
+					className="rail-v"
+					key={version.name}
+					title={`${version.name}: ${version.state}${version.original ? " · the pinned original" : ""}`}
+				>
+					<i
+						className={
+							version.state === "ready"
+								? "dot"
+								: version.state === "starting"
+									? "dot starting"
+									: "dot off"
+						}
+					/>
+					<span className="rail-v-name">{version.name}</span>
+					{version.port !== undefined && <code>:{version.port}</code>}
+				</div>
+			))}
+			<div className="rail-v-sum faint">
+				{up === 0 ? "no version serving" : `${countOf(up, "server")} up`}
+			</div>
+		</section>
 	);
 }
 

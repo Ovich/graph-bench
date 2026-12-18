@@ -21,6 +21,7 @@ import { Project } from "../project";
 import { Recording } from "../recording";
 import type { Records, RunListingRow, RunRow } from "../records";
 import { State } from "../state";
+import { Versions } from "../versions";
 import {
 	ACTIVITY_PAGE_MAX,
 	ACTIVITY_TAIL_SIZE,
@@ -281,7 +282,14 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 			.map((row) => placedRow({ records }, row)),
 		recording: Recording.switchOf(records),
 		...spendingField(records),
+		...versionsField(records),
 	};
+}
+
+/** Each version's server (node-replay T10): its row and whether its PID runs; nothing asked of the server. */
+function versionsField(records: Records): Pick<InstanceState, "versions"> {
+	const versions = Versions.servings(records);
+	return versions.length ? { versions } : {};
 }
 
 /** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */

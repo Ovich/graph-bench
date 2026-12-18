@@ -1,10 +1,12 @@
-// The Experiments screen (node-replay build 4): read-only; its places are read by experiment-places.ts. A comparison's
-// detail and its pair (T11); the Calibration screen, the one place the person writes (node-replay#D14), at
-// `exp:<n>/calibration`; the overview at no place.
+// The Experiments screen (node-replay build 4): read-only; its places are read by experiment-places.ts. The overview at
+// no place and the start wizard at `exp:<n>/wizard` or `wizard:` (T10); a comparison's detail and its pair (T11); the
+// Calibration screen, the one place the person writes (node-replay#D14), at `exp:<n>/calibration`.
 import { calibrationAddressOf } from "./calibration-address";
 import { CalibrationScreen } from "./calibration-screen";
 import { ComparisonScreen } from "./comparison-detail";
 import { experimentsPlaceOf } from "./experiment-places";
+import { ExperimentsOverviewScreen } from "./experiments-overview";
+import { StartWizardScreen } from "./start-wizard";
 
 export function ExperimentsScreen(props: {
 	/** The screen's address: `""`, a calibration's, a comparison's. */
@@ -33,13 +35,17 @@ export function ExperimentsScreen(props: {
 				onLab={props.onLab}
 			/>
 		);
+	if (place.screen === "wizard")
+		return (
+			<StartWizardScreen
+				{...(place.experiment === undefined
+					? {}
+					: { experiment: place.experiment })}
+				liveSeq={props.liveSeq}
+				onLab={props.onLab}
+			/>
+		);
 	return (
-		<div
-			className="empty"
-			data-testid="experiments-screen"
-			data-component="experiments-screen"
-		>
-			No experiments yet.
-		</div>
+		<ExperimentsOverviewScreen liveSeq={props.liveSeq} onLab={props.onLab} />
 	);
 }

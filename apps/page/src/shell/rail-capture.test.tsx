@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { AgentServerState } from "@graph-bench/contracts";
+import type { AgentServerState, InstanceState } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Rail } from "./rail";
 
@@ -15,7 +15,7 @@ const serverOf = (
 	graphs: [],
 });
 
-const railOf = (server: AgentServerState) =>
+const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 	renderToStaticMarkup(
 		<Rail
 			state={
@@ -23,6 +23,7 @@ const railOf = (server: AgentServerState) =>
 					servers: [server],
 					instance: {},
 					project: { folder: "demo" },
+					...more,
 				} as never
 			}
 			disconnected={false}
@@ -32,6 +33,8 @@ const railOf = (server: AgentServerState) =>
 			onFold={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
+			onWizardShown={false}
+			onNewExperiment={() => {}}
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
@@ -63,4 +66,27 @@ test("the server row's tooltip says its attach source", () => {
 		attachedBy: "probe",
 	});
 	expect(html).toContain("attached 09:58 by the start probe");
+});
+
+test("the rail lists each version's server with its port, starting ones pulsing, and how many are up (node-replay T10)", () => {
+	const html = railOf(serverOf("active"), {
+		versions: [
+			{ name: "original", original: true, port: 47411, state: "ready" },
+			{
+				name: "v2",
+				original: false,
+				port: 47412,
+				state: "starting",
+				since: "2026-12-18T10:00:00.000Z",
+			},
+			{ name: "v3", original: false, state: "stopped" },
+		],
+	});
+	expect(html).toContain('data-testid="rail-versions"');
+	expect(html).toContain(":47411");
+	expect(html).toContain('class="dot starting"');
+	expect(html).toContain('class="dot off"');
+	expect(html).toContain("1 server up");
+	expect(html).toContain('data-testid="new-experiment-entry"');
+	expect(railOf(serverOf("active"))).not.toContain("rail-versions");
 });

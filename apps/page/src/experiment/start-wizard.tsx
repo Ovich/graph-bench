@@ -1,0 +1,651 @@
+// The start wizard (node-replay T10, the prototype's `StartWizard`), view-only: the agent sets each step and closes it
+// with the person's ok in their words (`gbench experiment --ok '<their words>'`); the page shows where it stands. Steps
+// closed can be looked at again; steps the agent has not reached are disabled, the agent's command their hint.
+import {
+	type ExperimentState,
+	type ExperimentsOverview,
+	type VersionServing,
+	WIZARD_STEPS,
+	type WizardStep,
+	type WizardVersion,
+	type WizardView,
+} from "@graph-bench/contracts";
+import { useEffect, useState } from "react";
+import { dollarsOf } from "../lib/amount-words";
+import { useReadJson } from "../lib/use-read-json";
+import { DiffSummary } from "./code-diff";
+import { OVERVIEW_PATH } from "./experiment-timeline";
+import { useExperimentsInstance } from "./instance-context";
+import { GraderChip, Tag } from "./verdict-parts";
+import "./start-wizard.css";
+
+export const wizardPathOf = (n: number) => `/api/experiments/${n}/wizard`;
+
+const STEP_WORDS: Record<WizardStep, string> = {
+	cases: "Cases",
+	versions: "Versions",
+	rubric: "Rubric",
+	mandate: "Mandate",
+	start: "Start",
+};
+
+/** What the agent does at each step, in the person's words: a disabled step's hint (the page shows no command). */
+export const SET_WORDS: Record<WizardStep, string> = {
+	cases: "the agent picks the cases: recorded inputs of one node, by tag",
+	versions:
+		"the agent names the versions: the pinned original and one to compare",
+	rubric:
+		"the agent writes the rubric: what good means, criterion by criterion",
+	mandate: "the agent asks your budget for the experiment",
+	start: "the agent asks your yes to start",
+};
+
+export type StepMark = "done" | "current" | "pending";
+
+/** Each step's mark: closed with the person's ok, the open one, or not reached; a started experiment has every step done. */
+export function stepMarksOf(
+	experiment: Pick<ExperimentState, "steps" | "open">,
+): { step: WizardStep; mark: StepMark; words?: string; set: boolean }[] {
+	return WIZARD_STEPS.map((step) => {
+		const held = experiment.steps.find((each) => each.step === step);
+		const mark: StepMark = held?.ok
+			? "done"
+			: experiment.open === step
+				? "current"
+				: "pending";
+		return {
+			step,
+			mark,
+			set: held?.set ?? false,
+			...(held?.words ? { words: held.words } : {}),
+		};
+	});
+}
+
+/** The step shown first: the open one, else the last closed. */
+export const firstShownOf = (
+	experiment: Pick<ExperimentState, "steps" | "open">,
+): WizardStep => experiment.open ?? "start";
+
+/** `starting 12 s`, `ready`, `not serving`. */
+export function servingWordsOf(
+	serving: VersionServing | undefined,
+	now: number,
+): string {
+	if (!serving || serving.state === "stopped") return "not serving";
+	if (serving.state === "ready") return "ready";
+	const since = serving.since ? Date.parse(serving.since) : now;
+	return `starting ${Math.max(0, Math.round((now - since) / 1000))} s`;
+}
+
+export function StartWizardScreen(props: {
+	/** The experiment; absent: the open draft's. */
+	experiment?: number;
+	liveSeq: number;
+	onLab: (address: string) => void;
+}) {
+	const overview = useReadJson<ExperimentsOverview>(
+		props.experiment === undefined ? OVERVIEW_PATH : undefined,
+		props.liveSeq,
+	);
+	const n =
+		props.experiment ??
+		(overview && "value" in overview ? overview.value.draft?.n : undefined);
+	const reading = useReadJson<WizardView>(
+		n === undefined ? undefined : wizardPathOf(n),
+		props.liveSeq,
+	);
+	if (n === undefined)
+		return overview && "value" in overview ? (
+			<WizardNote testId="wizard-no-draft">
+				<b>No draft open</b>
+				<p className="soft">
+					Your agent drafts an experiment with its question and its cases, then
+					sets the versions, the rubric and the mandate, each step closed with
+					your ok in your words. It shows here as it goes.
+				</p>
+			</WizardNote>
+		) : (
+			<WizardNote testId="wizard-loading">Reading the draft…</WizardNote>
+		);
+	if (!reading)
+		return <WizardNote testId="wizard-loading">Reading exp:{n}…</WizardNote>;
+	if ("problem" in reading)
+		return (
+			<WizardNote testId="wizard-problem">
+				exp:{n} could not be read: {reading.problem}
+			</WizardNote>
+		);
+	return <StartWizard view={reading.value} />;
+}
+
+function WizardNote(props: { testId: string; children: React.ReactNode }) {
+	return (
+		<section className="xw" data-component="StartWizard">
+			<div className="xw-page">
+				<div className="xw-note" data-testid={props.testId}>
+					{props.children}
+				</div>
+			</div>
+		</section>
+	);
+}
+
+export function StartWizard(props: { view: WizardView }) {
+	const { view } = props;
+	const { experiment } = view;
+	const [shown, setShown] = useState<WizardStep>(firstShownOf(experiment));
+	// the agent moved on: show the step it is at now
+	const open = experiment.open;
+	useEffect(() => setShown(open ?? "start"), [open]);
+	const marks = stepMarksOf(experiment);
+	const draft = experiment.phase === "draft";
+	return (
+		<section
+			className="xw"
+			data-component="StartWizard"
+			data-testid="start-wizard"
+		>
+			<div className="xw-pg-h">
+				<b>{draft ? "New experiment" : "Experiment setup"}</b>
+				<span className="soft">
+					{view.node
+						? `${view.node.name} · ${view.node.graph}`
+						: "no cases yet"}
+				</span>
+				<code className="faint">{experiment.address}</code>
+				{!draft && <Tag>{experiment.phase}</Tag>}
+			</div>
+			<div className="xw-page">
+				<div className="xw-wrap">
+					<p className="xw-q">
+						{experiment.question}
+						{experiment.why && (
+							<span className="faint"> · {experiment.why}</span>
+						)}
+					</p>
+					<ol
+						className="xw-stepper"
+						data-component="Stepper"
+						aria-label="the wizard's steps"
+					>
+						{marks.map(({ step, mark }, index) => (
+							<li key={step}>
+								<button
+									type="button"
+									className={mark}
+									aria-current={shown === step ? "step" : undefined}
+									disabled={mark === "pending"}
+									title={
+										mark === "pending"
+											? `the agent has not reached this step: ${SET_WORDS[step]}`
+											: mark === "current"
+												? "the agent is at this step"
+												: "closed with the person's ok"
+									}
+									onClick={() => setShown(step)}
+								>
+									<span className="n">{mark === "done" ? "✓" : index + 1}</span>
+									<span className="label">{STEP_WORDS[step]}</span>
+								</button>
+							</li>
+						))}
+					</ol>
+					<StepOk marks={marks} step={shown} />
+					{shown === "cases" && <CasesStep view={view} />}
+					{shown === "versions" && <VersionsStep view={view} />}
+					{shown === "rubric" && <RubricStep experiment={experiment} />}
+					{shown === "mandate" && <MandateStep view={view} />}
+					{shown === "start" && <StartStep view={view} />}
+				</div>
+			</div>
+		</section>
+	);
+}
+
+/** The person's ok on the step shown, in their words; or what the step waits for. */
+function StepOk(props: {
+	marks: ReturnType<typeof stepMarksOf>;
+	step: WizardStep;
+}) {
+	const held = props.marks.find((each) => each.step === props.step);
+	if (!held) return null;
+	if (held.mark === "done")
+		return (
+			<p className="xw-ok" data-testid="step-ok">
+				<Tag tone="ok">ok</Tag>
+				{held.words ? <q>{held.words}</q> : "closed with the person's ok"}
+			</p>
+		);
+	return (
+		<p className="xw-ok faint" data-testid="step-waits">
+			<Tag tone="wait">open</Tag>
+			{held.set
+				? "set: the agent asks for your ok"
+				: `not set yet: ${SET_WORDS[props.step]}`}
+		</p>
+	);
+}
+
+/** A `?` that says more on hover and on focus. */
+const Hint = (props: { words: string }) => (
+	<button
+		type="button"
+		className="xw-hint"
+		title={props.words}
+		aria-label={props.words}
+	>
+		?
+	</button>
+);
+
+function Figure(props: {
+	value: React.ReactNode;
+	words: React.ReactNode;
+	muted?: boolean;
+}) {
+	return (
+		<div className="xw-figure">
+			<b className={props.muted ? "muted" : undefined}>{props.value}</b>
+			<span>{props.words}</span>
+		</div>
+	);
+}
+
+function CasesStep(props: { view: WizardView }) {
+	const { view } = props;
+	const { cases } = view.experiment;
+	const tuning = view.cases.filter((each) => each.set === "tuning").length;
+	const test = view.cases.length - tuning;
+	return (
+		<div className="xw-step" data-component="NodeCases">
+			<h2>Cases</h2>
+			<div className="xw-figures">
+				<Figure value={view.cases.length} words="cases" />
+				<Figure value={tuning} words="tuning set" />
+				<Figure value={test} words="test set" muted={test === 0} />
+				<Figure value={view.recordings} words="recordings" />
+			</div>
+			{view.node && cases && (
+				<p className="faint xw-pick" data-component="CasePick">
+					node <code>{view.node.name}</code> · tag{" "}
+					<code>{cases.tuning.tag}</code>
+					{cases.test && (
+						<>
+							{" "}
+							· test <code>{cases.test.tag}</code>, kept apart
+						</>
+					)}
+				</p>
+			)}
+			{view.node && (
+				<div className="xw-chain" data-component="ReplayChain">
+					<span className="faint">replay</span>
+					<span className="node start">{view.node.name}</span>
+					<Hint words="each sample re-runs the node from the state it received in the recorded run, with the recorded clock and config; --through runs on to a later node" />
+				</div>
+			)}
+			{view.cases.length === 0 ? (
+				<p className="faint" data-testid="no-cases">
+					No cases yet: the agent makes them from recorded runs of the node.
+				</p>
+			) : (
+				<table className="xw-tbl" data-component="NodeCaseTable">
+					<thead>
+						<tr>
+							<th>Case</th>
+							<th>Labels</th>
+							<th className="hide-s">Source run</th>
+							<th className="num">Calls</th>
+							<th>Set</th>
+						</tr>
+					</thead>
+					<tbody>
+						{view.cases.map((each) => (
+							<tr className="row" key={each.name}>
+								<td>
+									<code>{each.name}</code>
+								</td>
+								<td>
+									<Tag>{each.node}</Tag>
+									{each.namespace && (
+										<span className="faint" title={each.namespace}>
+											{" "}
+											in {each.namespace.split(":")[0]}
+										</span>
+									)}
+								</td>
+								<td className="hide-s faint">{each.sourceRun}</td>
+								<td className="num">{each.calls}</td>
+								<td>
+									<Tag tone={each.set === "tuning" ? "acc" : "plain"}>
+										{each.set}
+									</Tag>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
+		</div>
+	);
+}
+
+function VersionsStep(props: { view: WizardView }) {
+	const { view } = props;
+	const instance = useExperimentsInstance();
+	const now = useSecondTick(
+		instance?.versions?.some((each) => each.state === "starting") ?? false,
+	);
+	const original = view.versions.find((each) => each.original);
+	return (
+		<div className="xw-step" data-component="VersionsStep">
+			<h2>Versions</h2>
+			{view.versions.length === 0 ? (
+				<p className="faint" data-testid="no-versions">
+					No version yet: the agent pins the original and adds the version to
+					compare, each served on its own port.
+				</p>
+			) : (
+				<div className="xw-versions">
+					{view.versions.map((version) => (
+						<VersionCard
+							key={version.name}
+							version={version}
+							original={original}
+							serving={instance?.versions?.find(
+								(each) => each.name === version.name,
+							)}
+							now={now}
+						/>
+					))}
+				</div>
+			)}
+			{view.estimate && (
+				<SpendEstimateFigures
+					estimate={view.estimate}
+					budget={view.experiment.mandate?.budget}
+				/>
+			)}
+			<VersionSetup setup={view.setup} />
+		</div>
+	);
+}
+
+/** The time now, ticking each second while `ticking` (a server starting): its seconds count up. */
+function useSecondTick(ticking: boolean): number {
+	const [now, setNow] = useState(() => Date.now());
+	useEffect(() => {
+		if (!ticking) return;
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, [ticking]);
+	return now;
+}
+
+export function VersionCard(props: {
+	version: WizardVersion;
+	original?: WizardVersion;
+	serving?: VersionServing;
+	now: number;
+}) {
+	const { version, serving } = props;
+	const state = serving?.state ?? "stopped";
+	return (
+		<article
+			className={`xw-ver${version.original ? "" : " new"}`}
+			data-component="VersionCard"
+			data-testid={`version-card-${version.name}`}
+		>
+			<div className="xw-ver-head">
+				<b>{version.name}</b>
+				<Tag tone={version.original ? "plain" : "acc"} title={version.commit}>
+					{version.ref === version.commit
+						? version.commit.slice(0, 7)
+						: `${version.ref} · ${version.commit.slice(0, 7)}`}
+				</Tag>
+				<span className={`st ${state}`}>
+					<span
+						className={`xo-dot ${state === "starting" ? "wait" : state === "stopped" ? "off" : ""}`}
+					/>
+					{servingWordsOf(serving, props.now)}
+				</span>
+			</div>
+			{version.original ? (
+				<>
+					<span className="faint mono">
+						{serving?.port ? `:${serving.port} · ` : ""}pinned
+					</span>
+					{version.reused ? (
+						<span
+							className="faint xw-small"
+							title={`the original's samples are reused until ${version.commit.slice(0, 7)} changes`}
+						>
+							{version.reused} samples reused
+						</span>
+					) : null}
+				</>
+			) : (
+				<>
+					{version.why && <p className="why">{version.why}</p>}
+					{version.changes.length > 0 && (
+						<DiffSummary version={version} original={props.original} />
+					)}
+					{serving?.port && <span className="faint mono">:{serving.port}</span>}
+				</>
+			)}
+		</article>
+	);
+}
+
+export function SpendEstimateFigures(props: {
+	estimate: NonNullable<WizardView["estimate"]>;
+	budget?: number;
+}) {
+	const { estimate } = props;
+	return (
+		<div className="xw-figures" data-component="SpendEstimate">
+			<Figure
+				value={dollarsOf(estimate.perSample)}
+				words={
+					<>
+						per sample · {Math.round(estimate.calls * 10) / 10} calls
+						<Hint words="from the recorded calls of each case, summed, priced by today's table" />
+					</>
+				}
+			/>
+			<Figure
+				value={dollarsOf(estimate.total)}
+				words={`${estimate.samples} samples at n = ${estimate.n}${props.budget === undefined ? "" : ` · budget ${dollarsOf(props.budget)}`}`}
+			/>
+		</div>
+	);
+}
+
+function VersionSetup(props: { setup: WizardView["setup"] }) {
+	const { setup } = props;
+	return (
+		<details className="xw-calls" data-component="VersionSetup">
+			<summary>setup · project</summary>
+			{"missing" in setup ? (
+				<p className="faint">{setup.missing}</p>
+			) : (
+				<dl className="xw-setup">
+					<dt>install</dt>
+					<dd>
+						{setup.install ? (
+							<code>{setup.install}</code>
+						) : (
+							<span className="faint">none</span>
+						)}
+					</dd>
+					<dt>serve</dt>
+					<dd>
+						<code>{setup.serve}</code>
+					</dd>
+					<dt>copy</dt>
+					<dd>
+						{setup.copy?.length ? (
+							setup.copy.map((path) => <code key={path}>{path} </code>)
+						) : (
+							<span className="faint">nothing</span>
+						)}
+					</dd>
+				</dl>
+			)}
+		</details>
+	);
+}
+
+const nodesWords = (nodes: string[] | "*") =>
+	nodes === "*" ? "every node" : nodes.join(", ");
+
+function RubricStep(props: { experiment: ExperimentState }) {
+	const { rubric } = props.experiment;
+	return (
+		<div className="xw-step" data-component="RubricStep">
+			<h2>Rubric</h2>
+			{!rubric ? (
+				<p className="faint" data-testid="no-rubric">
+					No rubric yet: {SET_WORDS.rubric}.
+				</p>
+			) : (
+				<>
+					{(rubric.judge || rubric.why) && (
+						<p className="faint xw-pick">
+							{rubric.judge && (
+								<>
+									judge brief <code>{rubric.judge.name}</code>
+								</>
+							)}
+							{rubric.judge && rubric.why ? " · " : ""}
+							{rubric.why}
+						</p>
+					)}
+					<table className="xw-tbl xw-rtab" data-component="RubricTable">
+						<thead>
+							<tr>
+								<th>Criterion</th>
+								<th>Grader</th>
+								<th>Reads</th>
+								<th>Bar</th>
+								<th>Guardrail</th>
+							</tr>
+						</thead>
+						<tbody>
+							{rubric.criteria.map((criterion) => (
+								<tr className="row" key={criterion.name}>
+									<td
+										title={criterion.scale
+											?.map((line, at) => `${at + 1} ${line}`)
+											.join("\n")}
+									>
+										<b>{criterion.name}</b>
+										<span className="xw-asks soft">{criterion.asks}</span>
+									</td>
+									<td>
+										<GraderChip grader={criterion.grader} />
+										{criterion.check && (
+											<code className="faint"> {criterion.check}</code>
+										)}
+									</td>
+									<td className="faint">{nodesWords(criterion.nodes)}</td>
+									<td className="faint">
+										{criterion.threshold
+											? `${criterion.threshold.min ? `${criterion.threshold.min}+ on ` : ""}${Math.round(criterion.threshold.share * 100)} %`
+											: ""}
+										{criterion.scale
+											? `${criterion.threshold ? " · " : ""}1–5 anchored`
+											: ""}
+									</td>
+									<td>
+										{criterion.guardrail && (
+											<Tag tone="wait" title={nodesWords(criterion.guardrail)}>
+												must not worsen
+											</Tag>
+										)}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</>
+			)}
+		</div>
+	);
+}
+
+function MandateStep(props: { view: WizardView }) {
+	const { experiment } = props.view;
+	const instance = useExperimentsInstance();
+	const spending = instance?.spending;
+	return (
+		<div className="xw-step" data-component="MandateStep">
+			<h2>Mandate</h2>
+			<div className="xw-figures">
+				<Figure
+					value={
+						experiment.mandate ? dollarsOf(experiment.mandate.budget) : "—"
+					}
+					words="budget, both sides"
+					muted={!experiment.mandate}
+				/>
+				<Figure value={dollarsOf(experiment.spent)} words="spent" />
+				<Figure
+					value={spending ? dollarsOf(spending.left) : "—"}
+					words={
+						spending
+							? `left of the ${dollarsOf(spending.cap.dollars)} cap`
+							: "no project cap"
+					}
+					muted={!spending}
+				/>
+			</div>
+			{experiment.mandate?.why && (
+				<p className="soft">{experiment.mandate.why}</p>
+			)}
+			{props.view.estimate && (
+				<SpendEstimateFigures
+					estimate={props.view.estimate}
+					budget={experiment.mandate?.budget}
+				/>
+			)}
+		</div>
+	);
+}
+
+function StartStep(props: { view: WizardView }) {
+	const { experiment } = props.view;
+	const started = experiment.phase !== "draft";
+	const missing = experiment.steps.filter(
+		(each) => each.step !== "start" && !each.ok,
+	);
+	return (
+		<div className="xw-step" data-component="StartStep">
+			<h2>Start</h2>
+			{started ? (
+				<p className="soft" data-testid="started">
+					Started
+					{experiment.steps.find((each) => each.step === "start")?.words ? (
+						<>
+							{" "}
+							on your yes:{" "}
+							<q>
+								{experiment.steps.find((each) => each.step === "start")?.words}
+							</q>
+						</>
+					) : null}
+					. The agent sends rounds of samples within the mandate.
+				</p>
+			) : missing.length ? (
+				<p className="faint">
+					Waiting on {missing.map((each) => each.step).join(", ")}.
+				</p>
+			) : (
+				<p className="soft">
+					Every step is closed: the agent asks for your yes to start.
+				</p>
+			)}
+		</div>
+	);
+}

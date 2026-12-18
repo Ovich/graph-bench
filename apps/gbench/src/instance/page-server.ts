@@ -22,6 +22,10 @@ import {
 	versionDiffResponse,
 } from "./comparison-route";
 import { answerVerb } from "./control-api";
+import {
+	experimentsOverviewResponse,
+	wizardResponse,
+} from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
 import {
 	activityResponse,
@@ -193,6 +197,11 @@ export function servePage(options: PageServerOptions) {
 					return Response.json(Recording.switchOf(records));
 				}),
 			},
+			// node-replay T10: the overview and the start wizard; read-only
+			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
+			"/api/experiments/:n/wizard": forPage((request: Bun.BunRequest<string>) =>
+				wizardResponse(records, folder, request.params.n),
+			),
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {
 				GET: forPage((request: Bun.BunRequest<string>) =>

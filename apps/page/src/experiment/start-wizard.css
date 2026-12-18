@@ -1,0 +1,323 @@
+/* The start wizard (node-replay T10), the prototype's StartWizard: its rules, scoped under .xw. */
+.xw {
+	min-height: 100%;
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.xw code,
+.xw .mono {
+	font: var(--t2) var(--mono);
+}
+.xw .faint {
+	color: var(--faint);
+}
+.xw .soft {
+	color: var(--mute);
+}
+.xw h2 {
+	margin: 0;
+	font: 600 var(--t5) var(--sans);
+	letter-spacing: -0.01em;
+}
+.xw-pg-h {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	padding: 16px 18px 0;
+}
+.xw-pg-h b {
+	font: 600 var(--t4) var(--sans);
+}
+.xw-pg-h .soft {
+	font-size: var(--t2);
+}
+.xw-page {
+	padding: 8px 18px 48px;
+}
+.xw-wrap {
+	display: grid;
+	gap: 16px;
+	max-width: 860px;
+}
+.xw-note {
+	display: grid;
+	gap: 8px;
+	max-width: 70ch;
+	padding: 24px 4px;
+	color: var(--faint);
+}
+.xw-note b {
+	color: var(--ink);
+	font: 600 var(--t4) var(--sans);
+}
+.xw-note p {
+	margin: 0;
+}
+.xw-q {
+	margin: 0;
+	color: var(--mute);
+}
+
+/* Stepper */
+.xw-stepper {
+	display: flex;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border-bottom: 1px solid var(--line);
+}
+.xw-stepper button {
+	display: flex;
+	gap: 7px;
+	align-items: center;
+	margin-bottom: -1px;
+	padding: 8px 14px 9px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: none;
+	color: var(--mute);
+	font: inherit;
+	cursor: pointer;
+}
+.xw-stepper button:disabled {
+	cursor: default;
+	opacity: 0.75;
+}
+.xw-stepper .n {
+	display: inline-grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border: 1px solid var(--line2);
+	border-radius: 50%;
+	color: var(--faint);
+	font-size: var(--t1);
+}
+.xw-stepper .done .n {
+	border-color: transparent;
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.xw-stepper .current .n {
+	border-color: var(--acc);
+	color: var(--acc);
+}
+.xw-stepper [aria-current="step"] {
+	border-bottom-color: var(--acc);
+	color: var(--ink);
+	font-weight: 600;
+}
+.xw-stepper [aria-current="step"] .n {
+	border-color: var(--acc);
+	color: var(--acc);
+}
+.xw-stepper .done[aria-current="step"] .n {
+	border-color: transparent;
+}
+.xw-ok {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	margin: 0;
+	font-size: var(--t2);
+}
+.xw-ok q {
+	color: var(--ink);
+	font-style: italic;
+}
+
+.xw-step {
+	display: grid;
+	gap: 14px;
+}
+.xw-figures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 36px;
+}
+.xw-figure {
+	display: grid;
+}
+.xw-figure b {
+	font: 600 28px / 1.1 var(--sans);
+	letter-spacing: -0.02em;
+}
+.xw-figure b.muted {
+	color: var(--mute);
+}
+.xw-figure span {
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.xw-pick {
+	margin: 0;
+}
+.xw-small {
+	font-size: var(--t2);
+}
+.xw-hint {
+	padding: 0;
+	background: none;
+	display: inline-grid;
+	place-items: center;
+	width: 14px;
+	height: 14px;
+	margin-left: 3px;
+	border: 1px solid var(--line2);
+	border-radius: 50%;
+	color: var(--faint);
+	font: 600 9px / 1 var(--sans);
+	vertical-align: 1px;
+	cursor: help;
+}
+.xw-hint:hover,
+.xw-hint:focus-visible {
+	border-color: var(--acc);
+	color: var(--acc);
+}
+
+/* ReplayChain */
+.xw-chain {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	font-size: var(--t2);
+}
+.xw-chain .node {
+	padding: 3px 9px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+}
+.xw-chain .node.start {
+	border-color: var(--acc);
+	color: var(--acc);
+	font-weight: 600;
+}
+
+/* the tables: cases, rubric */
+.xw-tbl {
+	width: 100%;
+	border: 1px solid var(--line);
+	border-collapse: collapse;
+	border-radius: var(--rc);
+	overflow: hidden;
+}
+.xw-tbl th {
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg);
+	color: var(--faint);
+	font-size: var(--t2);
+	font-weight: 500;
+	text-align: left;
+}
+.xw-tbl td {
+	padding: 7px 12px;
+	border-top: 1px solid var(--line);
+	vertical-align: top;
+}
+.xw-tbl tr.row:hover td {
+	background: var(--hov);
+}
+.xw-tbl .num {
+	text-align: right;
+	white-space: nowrap;
+}
+.xw-rtab td:first-child {
+	display: grid;
+	gap: 2px;
+}
+.xw-asks {
+	font-size: var(--t2);
+}
+
+/* VersionCard */
+.xw-versions {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+	gap: 10px;
+}
+.xw-ver {
+	display: grid;
+	gap: 6px;
+	align-content: start;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	background: var(--card);
+}
+.xw-ver.new {
+	border-color: var(--acc);
+}
+.xw-ver-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: baseline;
+}
+.xw-ver-head b {
+	font: 600 var(--t4) var(--sans);
+}
+.xw-ver-head .st {
+	margin-left: auto;
+	color: var(--faint);
+}
+.xw-ver-head .st.starting {
+	color: var(--wait);
+}
+.xw-ver .why {
+	margin: 0;
+	color: var(--mute);
+	font-style: italic;
+}
+
+/* VersionSetup */
+.xw-calls {
+	display: grid;
+	gap: 6px;
+	font-size: var(--t2);
+}
+.xw-calls summary {
+	width: fit-content;
+	color: var(--faint);
+	cursor: pointer;
+}
+.xw-calls p {
+	margin: 0;
+}
+.xw-setup {
+	display: grid;
+	grid-template-columns: 80px 1fr;
+	gap: 3px 12px;
+	margin: 0;
+}
+.xw-setup dt {
+	color: var(--faint);
+}
+.xw-setup dd {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+	.xw-page {
+		padding: 12px;
+	}
+	.xw-stepper .label {
+		display: none;
+	}
+	.xw-stepper [aria-current="step"] .label {
+		display: inline;
+	}
+	.xw-tbl .hide-s {
+		display: none;
+	}
+	.xw-figures {
+		gap: 20px;
+	}
+}
