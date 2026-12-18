@@ -12,7 +12,9 @@ const textOf = (value: unknown): string | undefined =>
 /** A start line's labels, kept as strings. */
 const labelsOf = (value: unknown): { labels?: string[] } => {
 	const labels = Array.isArray(value)
-		? value.filter((each): each is string => typeof each === "string" && each.length > 0)
+		? value.filter(
+				(each): each is string => typeof each === "string" && each.length > 0,
+			)
 		: [];
 	return labels.length ? { labels } : {};
 };

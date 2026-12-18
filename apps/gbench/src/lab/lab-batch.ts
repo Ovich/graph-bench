@@ -32,10 +32,10 @@ import {
 	labAnswer,
 	launchedPlan,
 	modelOf,
-	plannedVariants,
 	nRefusal,
 	type PlannedVariant,
 	type PreparedSend,
+	plannedVariants,
 	prepared,
 	requiredMissingIn,
 	type SendOptions,
@@ -888,7 +888,9 @@ function editedSinceSent(lab: LabRecord): boolean {
 		const stored = readBody(lab.folder, index.base ?? lab.name);
 		if (!stored) return false;
 		const { files } = readFiles(lab.folder, index);
-		return fileChangesOf(stored.files, keptEndings(stored.files, files)).length > 0;
+		return (
+			fileChangesOf(stored.files, keptEndings(stored.files, files)).length > 0
+		);
 	} catch {
 		return false;
 	}

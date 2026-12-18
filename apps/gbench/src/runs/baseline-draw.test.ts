@@ -1,8 +1,9 @@
 // The baseline is drawn under the experiment, on its own cases: answers a lab had before it are history, never the draw
 // (exp:20's copy: `--missing` found them enough and sent nothing, and the self-check had no original to read).
+
+import { afterEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, expect, test } from "bun:test";
 import { EXIT } from "@graph-bench/contracts";
 import { type TagBench, tagBench } from "./tag-unit-bench";
 
@@ -92,14 +93,21 @@ test("exp:28: an edit sent by tag with its why is one version v1 across the labs
 	expect((await bench.compare(["baseline", "baseline"])).exit).toBe(EXIT.done);
 	for (const name of ["a", "b"]) {
 		const folder = bench.context.records.labs.get(name)?.folder as string;
-		const file = readdirSync(folder).find((each) => each.startsWith("messages[0]")) as string;
-		writeFileSync(join(folder, file), `${readFileSync(join(folder, file), "utf8")} edited`);
+		const file = readdirSync(folder).find((each) =>
+			each.startsWith("messages[0]"),
+		) as string;
+		writeFileSync(
+			join(folder, file),
+			`${readFileSync(join(folder, file), "utf8")} edited`,
+		);
 	}
 	const sent = bench.total();
 	const bare = await bench.resend({ tag: "dev", n: "3" });
 	expect(bare.exit).toBe(EXIT.refused);
 	expect(bare.text).toContain("edited since its variant was sent: a, b");
-	expect(bare.next).toEqual(["gbench resend --tag dev --n 3 --why '<what the edit tries>'"]);
+	expect(bare.next).toEqual([
+		"gbench resend --tag dev --n 3 --why '<what the edit tries>'",
+	]);
 	expect(bench.total()).toBe(sent);
 	const byTag = await bench.resend({ tag: "dev", n: "3", why: "v1: edited" });
 	expect(byTag.exit).toBe(EXIT.done);

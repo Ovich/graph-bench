@@ -124,7 +124,11 @@ const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
 function callLabelsOf(store, config, node) {
 	const labels = [];
 	const name = (value) => {
-		if (typeof value === "string" && value.trim() && !DEFAULT_NAME.test(value.trim()))
+		if (
+			typeof value === "string" &&
+			value.trim() &&
+			!DEFAULT_NAME.test(value.trim())
+		)
 			labels.push(value.trim());
 	};
 	const tags = (list) => {

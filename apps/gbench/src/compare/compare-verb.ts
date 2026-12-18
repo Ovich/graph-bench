@@ -846,7 +846,14 @@ function judgedAgain(
 	});
 }
 const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
-	...(["kind", "isThin", "casesShared", "choseBy", "replies", "sources"] as const),
+	...([
+		"kind",
+		"isThin",
+		"casesShared",
+		"choseBy",
+		"replies",
+		"sources",
+	] as const),
 	...(["failed", "isShort", "leftOut", "messagesLeftOut", "facts"] as const),
 	"freshCases",
 	"translations",

@@ -25,6 +25,8 @@ export const RECORDED_INPUTS_SCAN = 50;
  * GBENCH_NO_DISCOVER: no default address is tried by itself, so a test home never probes a graph server (port 2024)
  * unless one is attached by name.
  */
-export function discoveryOff(env: Record<string, string | undefined> = process.env): boolean {
+export function discoveryOff(
+	env: Record<string, string | undefined> = process.env,
+): boolean {
 	return Boolean(env.GBENCH_NO_DISCOVER);
 }

@@ -314,7 +314,8 @@ function rawStartMessagesOf(input: Fields): unknown[] {
 }
 
 /** LangChain's own names a call carries by default: no label the code gave. */
-const DEFAULT_NAME = /^(Chat|Runnable|Fake)|^(Anthropic|OpenAI|AzureOpenAI|Ollama|Bedrock|Gemini|VertexAI)$/;
+const DEFAULT_NAME =
+	/^(Chat|Runnable|Fake)|^(Anthropic|OpenAI|AzureOpenAI|Ollama|Bedrock|Gemini|VertexAI)$/;
 /** Tags LangChain and LangGraph add themselves. */
 const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
 
@@ -324,7 +325,11 @@ const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
  */
 export function callLabelsOf(name: unknown, tags: unknown): string[] {
 	const labels: string[] = [];
-	if (typeof name === "string" && name.trim() && !DEFAULT_NAME.test(name.trim()))
+	if (
+		typeof name === "string" &&
+		name.trim() &&
+		!DEFAULT_NAME.test(name.trim())
+	)
 		labels.push(name.trim());
 	if (Array.isArray(tags))
 		for (const tag of tags)

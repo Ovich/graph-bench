@@ -18,9 +18,9 @@ import {
 } from "./compare-show";
 
 export { calibrateVerb } from "./calibrate-verb";
-export { goldenVerb } from "./golden-verb";
 export { compareVerb } from "./compare-verb";
 export { confirmVerb } from "./confirm-verb";
+export { goldenVerb } from "./golden-verb";
 
 export const Compare = {
 	/** The read API: an experiment's versions, comparisons and decisions; one comparison with its pairs. */
