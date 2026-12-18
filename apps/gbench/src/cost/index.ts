@@ -35,6 +35,8 @@ export {
 	capGate,
 	runEstimateOf,
 	spendingOf,
+	type UnpricedModels,
+	unpricedModelsOf,
 } from "./spending-cap";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */

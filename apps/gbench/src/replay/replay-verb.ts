@@ -96,11 +96,23 @@ async function replayAnswer(
 	);
 	const estimate = estimateSample(records, found, through);
 	// node-replay#D17: a scratch sample is paid, under the project's cap; a node that called no model is free
+	const unpricedOk = request.flags["unpriced-ok"];
 	const overCap = estimate.calls
 		? capGate(
 				records,
 				estimate.cost,
 				`a scratch replay of ${found.name} on ${versionName} (priced from ${plural(estimate.calls, "recorded call")})`,
+				{
+					models: estimate.unpricedModels,
+					sendLine: gbenchLine(
+						"replay",
+						found.name,
+						"--version",
+						versionName,
+						...(through ? ["--through", through] : []),
+					),
+					...(typeof unpricedOk === "string" ? { ok: unpricedOk } : {}),
+				},
 			)
 		: undefined;
 	if (overCap && !dry)

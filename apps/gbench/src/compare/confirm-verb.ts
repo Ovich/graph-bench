@@ -151,6 +151,9 @@ export function confirmVerbOf(
 				...(through ? { through } : {}),
 				...(request.flags.dry === true ? { dry: true } : {}),
 				...(request.flags.for !== undefined ? { for: request.flags.for } : {}),
+				...(request.flags["unpriced-ok"] !== undefined
+					? { "unpriced-ok": request.flags["unpriced-ok"] }
+					: {}),
 			},
 		});
 		if (request.flags.dry === true || round.exit !== EXIT.done)

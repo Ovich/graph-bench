@@ -7,7 +7,12 @@ import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Records } from "../records";
 import { budgetVerb } from "./budget-verb";
-import { CAP_LINE, capGate, spendingOf } from "./spending-cap";
+import {
+	CAP_LINE,
+	capGate,
+	spendingOf,
+	unpricedModelsOf,
+} from "./spending-cap";
 
 function bench() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-cap-"));
@@ -84,4 +89,34 @@ test("spent counts from the first cap, kept when it is raised, split by where it
 		recordings: 0,
 	});
 	expect(raised?.left).toBe(2);
+});
+
+test("a send naming a model with no price is refused, naming it, until the person takes it as $0; a priced model passes as before", async () => {
+	const { records, budget } = bench();
+	await budget(["1"], "a dollar");
+	const calls = [
+		{ kind: "model", model: "house-model-7", path: [], state: "done" },
+		{ kind: "model", model: "claude-sonnet-5-5", path: [], state: "done" },
+		{ kind: "model", model: "house-model-7", path: [], state: "done" },
+	] as unknown as Parameters<typeof unpricedModelsOf>[1];
+	const models = unpricedModelsOf(records, calls);
+	expect(models).toEqual(["house-model-7"]);
+	const stopped = capGate(records, 0, "a scratch replay", {
+		models,
+		sendLine: "gbench replay c1 --version v2",
+	});
+	expect(stopped?.refused).toBe(
+		"a scratch replay calls house-model-7, with no price: it would pass the cap as $0; nothing sent",
+	);
+	expect(stopped?.next[0]).toContain('add "house-model-7"');
+	expect(stopped?.next[0]).toContain(join(".graph-bench", "prices.json"));
+	expect(stopped?.next[1]).toBe(
+		"gbench replay c1 --version v2 --unpriced-ok '<their words>'",
+	);
+	expect(
+		capGate(records, 0, "a scratch replay", { models, ok: "stub, free" }),
+	).toBeUndefined();
+	expect(
+		capGate(records, 0.01, "a stub's replay", { models: [] }),
+	).toBeUndefined();
 });

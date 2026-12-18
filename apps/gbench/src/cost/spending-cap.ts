@@ -1,12 +1,14 @@
 // The project's spending cap (node-replay#D17): one cap the person sets, no period, standing until raised; every paid
 // send asks `capGate` before it goes: an experiment's round or confirm, a scratch replay, a lab's changed send, a run
 // gbench starts. Spent counts from when a cap was first set, split by where it went. Free sends never ask.
+import { join } from "node:path";
 import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { moneyText } from "../lib/money-text";
-import type { Records, RunRow } from "../records";
+import type { CallRecord, Records, RunRow } from "../records";
 import { runCostOf } from "./call-pricing";
+import { PROJECT_PRICES_FILE } from "./consts";
 import { priceTableOf } from "./price-table";
 
 /** Where the cap is kept: the records' `meta`. */
@@ -82,17 +84,66 @@ export interface CapRefusal {
 	exit: typeof EXIT.refused;
 }
 
+/** The models a send names that the price table has no row for, and the person's words when they take them as $0. */
+export interface UnpricedModels {
+	models: readonly string[];
+	/** `--unpriced-ok '<their words>'`: this send goes with those calls unpriced. */
+	ok?: string;
+	/** The command that sends it, given again with `--unpriced-ok`. */
+	sendLine?: string;
+}
+
+/** The models of these recorded calls with no price in the table, once each. */
+export function unpricedModelsOf(
+	records: Pick<Records, "project">,
+	calls: readonly CallRecord[],
+): string[] {
+	const table = priceTableOf(records.project.folder);
+	return [
+		...new Set(
+			calls.flatMap((call) =>
+				call.kind === "model" && call.model && !table.rowOf(call.model)
+					? [call.model]
+					: [],
+			),
+		),
+	];
+}
+
+/** A send naming a model with no price, refused: it would pass the cap as $0 (node-replay T14, from T13). */
+function unpricedRefusal(
+	records: Pick<Records, "project">,
+	what: string,
+	unpriced: UnpricedModels | undefined,
+): CapRefusal | undefined {
+	const model = unpriced?.models[0];
+	if (!model || unpriced.ok?.trim()) return undefined;
+	const named = unpriced.models.join(", ");
+	return {
+		refused: `${what} calls ${named}, with no price: it would pass the cap as $0; nothing sent`,
+		next: [
+			`price it: add "${model}": { "input": <$ a million tokens>, "output": <$>, "cache_read": <$>, "write_5m": <$>, "write_1h": <$> } under "models" in ${join(records.project.folder, PROJECT_PRICES_FILE)}`,
+			`${unpriced.sendLine ?? "the same command"} --unpriced-ok '<their words>'`,
+		],
+		exit: EXIT.refused,
+	};
+}
+
 /**
  * Whether a send estimated at `estimate` dollars may go; undefined when it may. `what` names the send and the
  * estimate's basis. A $0 send always goes (shakedown 2 NEW-1). A paid one needs a cap, and goes only when its cost
  * would not exceed what is left: no cap, or more than is left, refused, nothing sent. `null`: no price is known for it,
- * so it needs a cap and something left.
+ * so it needs a cap and something left. A send whose calls name a model with no price is refused first, unless the
+ * person took them as $0 for it (`unpriced.ok`).
  */
 export function capGate(
 	records: Records,
 	estimate: number | null,
 	what: string,
+	unpriced?: UnpricedModels,
 ): CapRefusal | undefined {
+	const unpricedStop = unpricedRefusal(records, what, unpriced);
+	if (unpricedStop) return unpricedStop;
 	if (estimate !== null && estimate <= 0) return undefined;
 	const estimateWords =
 		estimate === null ? "no price known" : `est. ${moneyText(estimate)}`;
@@ -122,11 +173,15 @@ export function capGate(
 export function runEstimateOf(
 	records: Records,
 	graphId: string,
-): { dollars: number; from?: string } {
+): { dollars: number; from?: string; unpricedModels: string[] } {
 	const last = records.runs.latestByBench(graphId);
-	if (!last) return { dollars: 0 };
+	if (!last) return { dollars: 0, unpricedModels: [] };
 	return {
 		dollars: runDollars(records, last),
 		from: `${last.graphId}/${last.name}`,
+		unpricedModels: unpricedModelsOf(
+			records,
+			Calls.read(records, last).map((read) => read.record),
+		),
 	};
 }

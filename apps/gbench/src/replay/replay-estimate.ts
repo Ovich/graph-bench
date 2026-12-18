@@ -2,13 +2,15 @@
 // `--through` a later node, those of the tasks up to it, priced by the table as it is now.
 import { Calls } from "../calls";
 import { callsOfTask, parentTaskOf } from "../cases";
-import { Cost } from "../cost";
+import { Cost, unpricedModelsOf } from "../cost";
 import type { CaseRecord, Records } from "../records";
 
 export interface Estimate {
 	cost: number;
 	/** The recorded model calls it was priced from. */
 	calls: number;
+	/** The models of those calls the price table has no row for: priced as $0 here, refused at the cap. */
+	unpricedModels: string[];
 }
 
 export function estimateSample(
@@ -51,5 +53,6 @@ export function estimateSample(
 			0,
 		),
 		calls: priced.length,
+		unpricedModels: unpricedModelsOf(records, priced),
 	};
 }
