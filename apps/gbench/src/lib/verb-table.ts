@@ -19,6 +19,8 @@ interface VerbEntry {
 	exits: ExitCode[];
 	/** It goes on working for who knows it; the help does not name it. */
 	isOldName?: true;
+	/** Its first positional is a graph's or a run's address: another verb's flag typed on it keeps that address (FIX5). */
+	readsAddress?: true;
 }
 
 /** What each exit code means (PD33, experiments#D19), the table `--help` prints (fixes#D6). */
@@ -97,6 +99,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "run",
+		readsAddress: true,
 		exits: [
 			EXIT.done,
 			EXIT.failed,
@@ -140,6 +143,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "wait",
+		readsAddress: true,
 		exits: [
 			EXIT.done,
 			EXIT.failed,
@@ -159,6 +163,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "resume",
+		readsAddress: true,
 		exits: [
 			EXIT.done,
 			EXIT.failed,
@@ -180,6 +185,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "show",
+		readsAddress: true,
 		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.serverUnreachable],
 		usage: [
 			"gbench show <address>      read a graph, a run or '@interrupted'",
@@ -252,6 +258,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "lab",
+		readsAddress: true,
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
 			"gbench lab <graph_id>/<run>/<call> --as <name>   a call lab: the call's request written as files, one per block",
@@ -328,6 +335,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "purge",
+		readsAddress: true,
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
 			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
@@ -355,6 +363,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "grade",
+		readsAddress: true,
 		exits: [EXIT.done, EXIT.failed, EXIT.refused],
 		usage: [
 			"gbench grade <graph_id>/<run> | <graph_id>/<run>/<call> | v:<variant>/t:<n>  pass|fail --why '<one line>' --by <grader>   attach a grade; the bench stores it, never grades",
@@ -367,6 +376,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "rates",
+		readsAddress: true,
 		exits: [EXIT.done, EXIT.failed, EXIT.refused],
 		usage: [
 			"gbench rates <graph_id> [--by <grader>] [--case <c>] [--version <A>[,<B>]]   counts only, per node: n pass / m graded / k calls reached (in r runs)",
@@ -669,13 +679,24 @@ function unknownVerb(verb: string): CommandRefusal {
 	};
 }
 
-/** An option typo (fixes#D9): did-you-mean, and the command as typed with the option corrected as its `next:`. */
+/** The verb another of whose flags this is, the typed one aside. */
+const ownerOfFlag = (entry: VerbEntry, name: string): VerbEntry | undefined =>
+	verbTable.find(
+		(other) =>
+			other !== entry && other.sprint === undefined && other.flags[name],
+	);
+
+/**
+ * An option typo (fixes#D9): did-you-mean, and the command as typed with the option corrected as its `next:`; a flag of
+ * another verb its positionals do not fit is said whose it is, the line kept on the verb typed (FIX5 NEW-7).
+ */
 function unknownFlag(
 	entry: VerbEntry,
 	typedWords: string[],
 	at: number,
 ): CommandRefusal {
 	const typed = typedWords[at] ?? "";
+	const owner = ownerOfFlag(entry, typed.replace(/^-+/, ""));
 	const known = Object.keys({ ...entry.flags, ...FLAGS_OF_EVERY_VERB });
 	const guess = closestName(typed.replace(/^-+/, ""), known);
 	const verbPart = entry.verb ? `${entry.verb} ` : "";
@@ -683,24 +704,26 @@ function unknownFlag(
 		? runnableLine(typedWords.with(at, `--${guess}`))
 		: undefined;
 	return {
-		refused: `unknown option ${typed}${guess ? `: did you mean --${guess}?` : ""}`,
+		refused: `unknown option ${typed}${owner ? ` of gbench${entry.verb ? ` ${entry.verb}` : ""}: it is gbench ${owner.verb}'s` : ""}${guess ? `: did you mean --${guess}?` : ""}`,
 		instead: corrected ?? `gbench ${verbPart}--help`,
 	};
 }
 
-/** A flag that belongs to another verb (v3-F8: `run … --for 5` is `wait`'s): did-you-mean that verb, on the same target. */
+/**
+ * A flag that belongs to another verb (v3-F8: `run … --for 5` is `wait`'s): did-you-mean that verb, on the same target;
+ * only when the verb typed has no target, or both read an address: else its positionals mean another thing (FIX5 NEW-7).
+ */
 function flagOfAnotherVerb(
 	entry: VerbEntry,
 	name: string,
 	after: string[],
 	positionals: string[],
 ): CommandRefusal | undefined {
-	const owner = verbTable.find(
-		(other) =>
-			other !== entry && other.sprint === undefined && other.flags[name],
-	);
+	const owner = ownerOfFlag(entry, name);
 	if (!owner) return undefined;
 	const target = positionals[0];
+	const isSameTarget = entry.readsAddress && owner.readsAddress;
+	if (target !== undefined && !isSameTarget) return undefined;
 	// a graph_id names its newest run where the other verb reads a run
 	const address =
 		target === undefined
