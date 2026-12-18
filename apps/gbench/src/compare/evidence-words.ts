@@ -23,3 +23,26 @@ export const evidenceRows = (
 			`  ${each.criterion.padEnd(width)}  ${each.cases ? `${sharePercent(each.winRate)} % (95 % CI ${sharePercent(each.ci95[0])}–${sharePercent(each.ci95[1])})` : "not read"}  ${each.wins} W · ${each.ties} T · ${each.losses} L on ${plural(each.cases, "case")} · ${each.grader}${each.guardrail ? ` · guardrail ${each.guardrail}` : ""}${each.trust === "not calibrated" ? "" : ` · ${each.trust}`}`,
 	);
 };
+
+/** A self-check's single graders graded twice: per criterion, how alike; and the verdict, said once. */
+export const retestLines = (comparison: {
+	retest?: {
+		criterion: string;
+		of: number;
+		exact: number;
+		withinOne: number;
+		widest: number;
+	}[];
+	verdict?: { state: string; why?: string };
+}): string[] => [
+	...(comparison.retest ?? []).map((each) =>
+		each.of
+			? `${each.criterion} graded again by fresh judges: ${each.exact} of ${each.of} the same, ${each.withinOne} within one, widest gap ${each.widest}; the writer's own spread between replies is not the judge's`
+			: `${each.criterion} graded again by fresh judges: none in yet`,
+	),
+	...(comparison.verdict
+		? [
+				`self-check ${comparison.verdict.state === "unmeasured" ? "not measured" : comparison.verdict.state}${comparison.verdict.why && comparison.verdict.state !== "unmeasured" ? `: ${comparison.verdict.why}` : comparison.verdict.why ? `: ${comparison.verdict.why.replace(/^not measured: /, "")}` : ""}`,
+			]
+		: []),
+];

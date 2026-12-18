@@ -79,6 +79,8 @@ import {
 } from "./judge-status";
 import {
 	answersPathOf,
+	retestAgreement,
+	retestFilesOf,
 	singleAnswered,
 	singleGraderFileAgain,
 	singleGraderFilesOf,
@@ -227,7 +229,10 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 			: kind === "look"
 				? ofRule.findLast(isLook)
 				: ofRule.at(-1);
-	if (last && !isFresh) return comparisonAnswer(context, last);
+	if (last && !isFresh)
+		return needsRetest(last)
+			? retestAdded(context, last)
+			: comparisonAnswer(context, last);
 	if (!isFresh)
 		return started(
 			isAgain ? { ...asked, kind: "look", most: 1 } : asked,
@@ -235,6 +240,41 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 		);
 	const carried = carriedOver(asked, ofBoth);
 	return "exit" in carried ? carried : started(carried, ofBoth);
+}
+
+/**
+ * A self-check made before single graders were graded twice, not held: its first grading stands, only the second is new.
+ * Fresh judges grade the same replies again; the check reads again when they are in.
+ */
+const needsRetest = ({ ended, setup }: ComparisonRecord): boolean =>
+	Boolean(ended) &&
+	setup.kind === "selfCheck" &&
+	setup.selfCheck !== "passed" &&
+	(setup.single ?? []).some((each) => !each.retest) &&
+	!(setup.single ?? []).some((each) => each.retest);
+
+function retestAdded(
+	context: LabContext,
+	record: ComparisonRecord,
+): VerbAnswer {
+	const { comparisons } = context.records;
+	const { selfCheck, selfCheckWhy, retest, ...kept } = record.setup;
+	const again = retestFilesOf(kept.single ?? []);
+	const setup = { ...kept, single: [...(kept.single ?? []), ...again] };
+	comparisons.pick(record.id, [], { setup, isReopened: true });
+	const reopened = comparisons.get(record.id) as ComparisonRecord;
+	writeMissing(context, reopened, comparisons.pairsOf(record.id));
+	return withLines(
+		judgesAnswer(
+			context,
+			reopened,
+			again.flatMap(({ files }) => files),
+			EXIT.done,
+		),
+		[
+			`compare:${record.id}'s single graders graded once: the same replies go to fresh judges again, its first grades kept; the self-check reads how alike the two gradings are`,
+		],
+	);
 }
 
 /** The agent's translations, kept for the human's eyes alone: the judges read what the reader reads. */
@@ -735,6 +775,7 @@ function judgedBy(
 			pairs,
 			setup.facts,
 			folder,
+			setup.kind === "selfCheck",
 		);
 		return {
 			...setup,
@@ -1295,6 +1336,19 @@ function readPicks(
 	}
 	const { targets, trust } = evidenceReadingOf(context, record);
 	const numbers = numbersIn(record, pairs, targets, trust);
+	const retest =
+		setup.kind === "selfCheck"
+			? retestAgreement(setup.criteria, setup.single)
+			: [];
+	const verdict =
+		numbers && setup.kind === "selfCheck"
+			? numbers.caveat
+				? {
+						state: "unmeasured" as const,
+						why: `not measured: ${numbers.caveat}`,
+					}
+				: Experiment.selfCheckVerdict(numbers, retest)
+			: undefined;
 	comparisons.pick(id, setup.single ? pairs : [...picked.values()], {
 		isEnded: true,
 		...(numbers
@@ -1305,13 +1359,9 @@ function readPicks(
 						evidence: numbers.evidence,
 						evidenceLine: numbers.evidenceLine,
 						...(numbers.caveat ? { isVoid: true } : {}),
-						...(setup.kind === "selfCheck"
-							? {
-									selfCheck:
-										!numbers.caveat && Experiment.selfCheckHolds(numbers)
-											? "passed"
-											: "failed",
-								}
+						...(retest.length ? { retest } : {}),
+						...(verdict
+							? { selfCheck: verdict.state, selfCheckWhy: verdict.why }
 							: {}),
 					},
 				}

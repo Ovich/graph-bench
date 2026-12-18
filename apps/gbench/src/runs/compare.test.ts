@@ -250,7 +250,7 @@ test("a version against itself: each pair in both orders, with two judges, and h
 	expect(done.text).toContain("self-check, a version against itself");
 	// a version against itself: its win rate near 50, its judge's consistency apart
 	expect(done.text).toMatch(
-		/self-check, a version against itself, per criterion near 50 is good: same on clear, answers them\nconsistency 0 %, 0 of 12 picks: the same pick when a pair is shown both ways round, 70 to 90 % is usual/,
+		/self-check, a version against itself, per criterion near 50 is good: same on clear, answers them\npairwise consistency 0 %, 0 of 12 picks: the same pick when a pair is shown both ways round, 70 to 90 % is usual\nself-check failed: the pairwise judge picked the same both ways round 0 %/,
 	);
 	expect(numbersIn(done)).toMatchObject({
 		consistency: { count: 0, of: 12 },

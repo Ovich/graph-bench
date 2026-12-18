@@ -292,6 +292,15 @@ function readComparison(
 		a: record.a,
 		b: record.b,
 		kind: setup.kind,
+		...(setup.selfCheck
+			? {
+					verdict: {
+						state: setup.selfCheck,
+						...(setup.selfCheckWhy ? { why: setup.selfCheckWhy } : {}),
+					},
+				}
+			: {}),
+		...(setup.retest?.length ? { retest: setup.retest } : {}),
 		// by the pairs' own rule: fresh only where no earlier comparison had read one of its samples
 		...(setup.fresh && !isReused(context, record) ? { fresh: true } : {}),
 		...(setup.choseBy ? { choseBy: setup.choseBy } : {}),

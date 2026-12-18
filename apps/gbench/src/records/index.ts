@@ -62,6 +62,7 @@ export type {
 	PairRecord,
 	PairSide,
 	RanScript,
+	RetestAgreement,
 	SingleGrade,
 	SingleGraderFiles,
 } from "./comparisons-records";

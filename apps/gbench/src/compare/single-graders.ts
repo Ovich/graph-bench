@@ -11,7 +11,12 @@ import {
 	GRADE_SCALE,
 	type Side,
 } from "@graph-bench/contracts";
-import type { PairRecord, SingleGrade, SingleGraderFiles } from "../records";
+import type {
+	PairRecord,
+	RetestAgreement,
+	SingleGrade,
+	SingleGraderFiles,
+} from "../records";
 import { LETTERS_MOST, PAIRS_MOST, settledPick } from "./compare-pairs";
 import { anchorLines, exampleLines } from "./judge-files";
 
@@ -161,14 +166,18 @@ const indented = (text: string): string =>
 		.map((line) => `    ${line}`)
 		.join("\n");
 
-/** Each single-graded criterion's files in `folder`, by name: none for a rubric without one. `writeMissing` writes them. */
+/**
+ * Each single-graded criterion's files in `folder`, by name: none for a rubric without one. `writeMissing` writes them.
+ * A self-check also has each criterion's replies graded again by fresh judges (`retest`): the same shares, other files.
+ */
 export function singleGraderFilesOf(
 	criteria: readonly Criterion[],
 	pairs: readonly PairRecord[],
 	facts: Record<string, CaseFacts>,
 	folder: string,
+	isSelfCheck = false,
 ): SingleGraderFiles[] {
-	return singleCriteria(criteria).map(
+	const first = singleCriteria(criteria).map(
 		(criterion): SingleGraderFiles => ({
 			criterion: criterion.name,
 			files: sharesOf(repliesOf(criterion.name, pairs), lettersOf(facts)).map(
@@ -177,6 +186,54 @@ export function singleGraderFilesOf(
 			),
 		}),
 	);
+	return isSelfCheck ? [...first, ...retestFilesOf(first)] : first;
+}
+
+/** A self-check's second grading: each first file's twin, read by another fresh judge. */
+export const retestFilesOf = (
+	first: readonly SingleGraderFiles[],
+): SingleGraderFiles[] =>
+	first
+		.filter((each) => !each.retest)
+		.map(({ criterion, files }) => ({
+			criterion,
+			files: files.map((path) => path.replace(/\.txt$/, "-again.txt")),
+			retest: true as const,
+		}));
+
+/**
+ * Each criterion's test–retest: the replies both gradings graded, how many got the same grade and within one, the widest
+ * gap. A reply graded once only is left out; a criterion with none graded twice has `of: 0`.
+ */
+export function retestAgreement(
+	criteria: readonly Criterion[],
+	graders: readonly SingleGraderFiles[] | undefined,
+): RetestAgreement[] {
+	const all = graders ?? [];
+	return all
+		.filter((each) => !each.retest)
+		.flatMap(({ criterion, files }) => {
+			const held = criteria.find((each) => each.name === criterion);
+			const again = all.find(
+				(each) => each.retest && each.criterion === criterion,
+			);
+			if (!held || !again) return [];
+			const first = singleGradesRead(held, files);
+			const second = singleGradesRead(held, again.files);
+			const gaps = [...first].flatMap(([id, { grade }]) => {
+				const other = second.get(id);
+				return other ? [Math.abs(grade - other.grade)] : [];
+			});
+			return [
+				{
+					criterion,
+					of: gaps.length,
+					exact: gaps.filter((gap) => gap === 0).length,
+					withinOne: gaps.filter((gap) => gap <= 1).length,
+					widest: gaps.length ? Math.max(...gaps) : 0,
+				},
+			];
+		});
 }
 
 type Letters = {
@@ -254,7 +311,9 @@ export function withSingleGrades(
 	graders: readonly SingleGraderFiles[] | undefined,
 	pairs: readonly PairRecord[],
 ): PairRecord[] {
-	const read = (graders ?? []).flatMap(({ criterion, files }) => {
+	// a self-check's second grading is read against the first, never as the replies' grades
+	const read = (graders ?? []).flatMap(({ criterion, files, retest }) => {
+		if (retest) return [];
 		const held = criteria.find((each) => each.name === criterion);
 		return held ? [[criterion, singleGradesRead(held, files)] as const] : [];
 	});

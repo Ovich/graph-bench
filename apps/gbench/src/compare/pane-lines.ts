@@ -25,7 +25,7 @@ import { plural } from "../lib/plural";
 import type { ComparisonRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail } from "./compare-reads";
-import { CAVEAT_WORDS, evidenceRows } from "./evidence-words";
+import { CAVEAT_WORDS, evidenceRows, retestLines } from "./evidence-words";
 import {
 	CONFIRMATION_WORDS,
 	decidedWords,
@@ -395,7 +395,12 @@ function selfCheckLines(
 	const { consistency, second, longer } = numbers;
 	return [
 		`self-check, a version against itself, per criterion near 50 is good${numbers.identicalCases ? ` (${numbers.identicalCases} identical cases, ties)` : ""}: ${numbers.evidenceLine}`,
-		`consistency ${consistency ? `${ofAll(consistency)}, ${consistency.count} of ${consistency.of} picks` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual`,
+		...(consistency
+			? [
+					`pairwise consistency ${ofAll(consistency)}, ${consistency.count} of ${consistency.of} picks: the same pick when a pair is shown both ways round, 70 to 90 % is usual`,
+				]
+			: []),
+		...retestLines(comparison),
 		...(second ? [`position bias ${ofAll(second)}, 50 is none`] : []),
 		...(longer ? [`length bias ${ofAll(longer)}, 50 is none`] : []),
 		`judges ${comparison.judges.of}, blind`,

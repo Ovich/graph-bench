@@ -118,6 +118,16 @@ const unusualOf = (comparison: Comparison): string => {
 	return [
 		// a self-check's figure is not a step: how often a pair read both ways round got the same pick (I15)
 		agree && `${sharePercent(agree.count / agree.of)}% consistent`,
+		// a single grader's self-check: the same replies graded again by fresh judges, how often within one
+		...(comparison.kind === "selfCheck"
+			? (comparison.retest ?? [])
+					.filter((each) => each.of > 0)
+					.map(
+						(each) =>
+							`${each.criterion} ${sharePercent(each.withinOne / each.of)}% within one again`,
+					)
+			: []),
+		comparison.verdict?.state === "unmeasured" && "not measured",
 		on,
 		failed.a + failed.b > 0 && `${failed.a + failed.b} failed`,
 		comparison.leftOut &&

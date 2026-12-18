@@ -106,6 +106,7 @@ import {
 	partsSet,
 	selfCheckHolds,
 	selfCheckOf,
+	selfCheckVerdict,
 	setupOf,
 	setupShown,
 	stepOk,
@@ -469,6 +470,8 @@ export const Experiment = {
 	showDraft: setupShown,
 	/** Whether a finished self-check holds. */
 	selfCheckHolds,
+	/** A finished self-check's verdict, each part checked its own way, and why. */
+	selfCheckVerdict,
 	/** The newest finished self-check under the rubric in force, and whether it held. */
 	selfCheck: selfCheckOf,
 	/** The criteria a version targets, as the agent named them. */

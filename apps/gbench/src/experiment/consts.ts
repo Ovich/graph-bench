@@ -24,5 +24,9 @@ export const WAIT_LINE = "gbench wait '@exp'";
 export const HELP_LINE = "gbench experiment --help";
 /** A self-check holds when its win rate's interval holds 50 % and the judges pick the same this share of pairs shown both ways round. */
 export const SELF_CHECK_CONSISTENCY_LEAST = 0.7;
+/** A single grader holds when fresh judges grading the same replies again give the same grade this share of them… */
+export const SELF_CHECK_RETEST_EXACT_LEAST = 0.7;
+/** …and a grade within one this share. */
+export const SELF_CHECK_RETEST_WITHIN_LEAST = 0.9;
 /** Samples a case the baseline is drawn with, as a comparison takes by default. */
 export const BASELINE_TRIES = 3;

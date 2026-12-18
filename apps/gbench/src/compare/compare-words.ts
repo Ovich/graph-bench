@@ -24,7 +24,7 @@ import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { calibrationNext } from "./calibration";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
-import { CAVEAT_WORDS, evidenceRows } from "./evidence-words";
+import { CAVEAT_WORDS, evidenceRows, retestLines } from "./evidence-words";
 import { CONFIRMATION_WORDS, decisionOf, numberOf } from "./overview-lines";
 import { paneOf } from "./pane-lines";
 
@@ -69,7 +69,8 @@ function numberLines(
 	const size = `${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} pairs without a pick` : ""}`;
 	if (kind === "selfCheck")
 		return [
-			`self-check, a version against itself, per criterion near 50 is good${numbers.identicalCases ? ` (${numbers.identicalCases} identical cases, ties)` : ""}: ${numbers.evidenceLine} · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} picks` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
+			`self-check, a version against itself${numbers.identicalCases ? ` (${numbers.identicalCases} identical cases, ties)` : ""}: ${numbers.evidenceLine}${numbers.consistency ? ` · pairwise consistency ${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} picks: the same pick when a pair is shown both ways round, 70 to 90 % is usual` : ""}${bias ? `; ${bias}` : ""}`,
+			...retestLines(said),
 		];
 	return [
 		`per criterion, win rate for ${names.a} on cases, a tie as half, 50 is even; ${size}`,

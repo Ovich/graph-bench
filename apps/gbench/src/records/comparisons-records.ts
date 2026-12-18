@@ -56,8 +56,15 @@ export interface ComparisonSetup
 	evidenceLine?: string;
 	/** Too many sends failed, or pairs ended without a pick, for any verdict. */
 	isVoid?: true;
-	/** A self-check, as it ended: whether the judges favoured no side and picked the same both ways round. */
-	selfCheck?: "passed" | "failed";
+	/**
+	 * A self-check, as it ended: whether the judges favoured no side and picked the same both ways round, and each single
+	 * grader graded the same replies again alike; `unmeasured` when a part could not be measured, never a failure.
+	 */
+	selfCheck?: "passed" | "failed" | "unmeasured";
+	/** Why it ended so, in one line: what failed or could not be measured, and what to do. */
+	selfCheckWhy?: string;
+	/** A self-check's single graders, each reply graded twice by fresh judges: how alike the two gradings are. */
+	retest?: RetestAgreement[];
 	/** A look because most cases had one answer of a version. */
 	isThin?: true;
 	/** Pairs with no usable pick went to a fresh judge once. */
@@ -114,6 +121,17 @@ export const isJudged = (pair: Pick<PairRecord, "criteria">): boolean =>
 export interface SingleGraderFiles {
 	criterion: string;
 	files: string[];
+	/** A self-check's second grading of the same replies by fresh judges: read against the first, never as grades. */
+	retest?: true;
+}
+
+/** A criterion's test–retest in a self-check: replies graded both times, how many alike and within one, the widest gap. */
+export interface RetestAgreement {
+	criterion: string;
+	of: number;
+	exact: number;
+	withinOne: number;
+	widest: number;
 }
 
 /** What a criterion's dedicated judge said of one reply: its grade, and what it flagged. */
@@ -252,10 +270,18 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 			pick: (
 				id: number,
 				picked: PairRecord[],
-				change: { setup?: ComparisonSetup; isEnded?: boolean },
+				change: {
+					setup?: ComparisonSetup;
+					isEnded?: boolean;
+					isReopened?: boolean;
+				},
 			): void =>
 				database.transaction(() => {
 					keep(id, picked, change.setup);
+					if (change.isReopened)
+						database.run("UPDATE comparisons SET ended = NULL WHERE id = ?", [
+							id,
+						]);
 					if (change.isEnded)
 						database.run("UPDATE comparisons SET ended = ? WHERE id = ?", [
 							now(),

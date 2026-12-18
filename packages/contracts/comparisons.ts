@@ -645,6 +645,19 @@ export interface Comparison {
 	b: VersionKey;
 	/** `look`: one pair a case, one judge, no verdict. `selfCheck`: a version against itself, which checks the judge; `same` in records of before. */
 	kind: "full" | "look" | "selfCheck" | "imported";
+	/**
+	 * A finished self-check: `passed`, `failed`, or `unmeasured` (a part could not be measured: never a failure), and why in
+	 * one line.
+	 */
+	verdict?: { state: "passed" | "failed" | "unmeasured"; why?: string };
+	/** A self-check's single graders, each reply graded again by fresh judges: how alike the two gradings are. */
+	retest?: {
+		criterion: string;
+		of: number;
+		exact: number;
+		withinOne: number;
+		widest: number;
+	}[];
 	/** `imported`: judged outside the bench, by whom, and whether blind. */
 	imported?: { judge: string; blind: boolean };
 	/** Not the first of these two: on answers none had read. */

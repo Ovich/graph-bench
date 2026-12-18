@@ -120,13 +120,23 @@ const ideaOpen: GateCheck = (context, experiment, send) => {
 };
 
 /** No version before the self-check holds: the baseline and its own draws go. */
+/** What the last self-check said, after the gate's words: why it failed or could not be measured, and what to do. */
+const selfCheckSaid = (
+	last: { n: number; state: string; why?: string } | undefined,
+): string =>
+	!last
+		? ""
+		: last.state === "unmeasured"
+			? `; compare:${last.n} ${last.why ?? "not measured"}: gbench compare baseline baseline`
+			: `; compare:${last.n} failed: ${last.why ?? "revise the rubric with the person's yes, then check again"}`;
+
 const selfCheckFirst: GateCheck = (context, experiment, send) =>
 	send.baseline || !selfCheckDue(context as ExperimentVerbContext, experiment)
 		? undefined
 		: {
 				go: false,
 				exit: EXIT.refused,
-				why: `no version before the self-check holds: the baseline of exp:${experiment.id} drawn, then judged against itself by fresh judges${selfCheckOf(context as ExperimentVerbContext, experiment) ? "; it failed: revise the rubric with the person's yes, then check again" : ""}`,
+				why: `no version before the self-check holds: the baseline of exp:${experiment.id} drawn, then judged against itself by fresh judges${selfCheckSaid(selfCheckOf(context as ExperimentVerbContext, experiment))}`,
 				next: [setupNext(context as ExperimentVerbContext, experiment)],
 			};
 

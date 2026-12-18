@@ -23,13 +23,15 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { refused } from "../lib/verb-answers";
-import type { ExperimentRecord } from "../records";
+import type { ExperimentRecord, RetestAgreement } from "../records";
 import { caseRowsOf } from "./case-list";
 import { originOf, originWords, unrecordedOf } from "./case-origin";
 import {
 	BASELINE_TRIES,
 	HELP_LINE,
 	SELF_CHECK_CONSISTENCY_LEAST,
+	SELF_CHECK_RETEST_EXACT_LEAST,
+	SELF_CHECK_RETEST_WITHIN_LEAST,
 } from "./consts";
 import { lastKept } from "./experiment-confirmation";
 import { drawLine } from "./experiment-draws";
@@ -270,20 +272,95 @@ function estimateOf(
 
 /** Whether a finished self-check holds: no side favoured on any criterion, the same pick both ways round most of the time. */
 export function selfCheckHolds(numbers: ComparisonNumbers): boolean {
-	const { evidence, consistency } = numbers;
-	return (
-		evidence.every(({ ci95: [low, high] }) => low <= 0.5 && high >= 0.5) &&
-		consistency !== undefined &&
-		consistency.of > 0 &&
-		consistency.count / consistency.of >= SELF_CHECK_CONSISTENCY_LEAST
+	return selfCheckVerdict(numbers, []).state === "passed";
+}
+
+/** A self-check's verdict and why, one line: what failed or was not measured, and what to do. */
+export interface SelfCheckVerdict {
+	state: "passed" | "failed" | "unmeasured";
+	why: string;
+}
+
+const percent = (part: number, of: number): string =>
+	`${Math.round((100 * part) / of)} %`;
+
+/**
+ * A finished self-check, each part checked its own way. The pairwise judge: no side favoured and the same pick both ways
+ * round. Each single grader: the judge, not the writer (test–retest): fresh judges grading the same replies again give
+ * the same grade, or one apart. The writer's own spread between replies is data, never the judge's fault, so a single
+ * criterion's win rate between two halves of the baseline is not read. What could not be measured is `unmeasured`, never
+ * a failure.
+ */
+export function selfCheckVerdict(
+	numbers: ComparisonNumbers,
+	retest: readonly RetestAgreement[],
+): SelfCheckVerdict {
+	const pairwise = numbers.evidence.filter(
+		(each) => each.grader === "pairwise",
 	);
+	const failed: string[] = [];
+	const unmeasured: string[] = [];
+	const held: string[] = [];
+	if (pairwise.length) {
+		const favoured = pairwise.filter(
+			({ ci95: [low, high] }) => low > 0.5 || high < 0.5,
+		);
+		if (favoured.length)
+			failed.push(
+				`${favoured.map((each) => each.criterion).join(", ")}: one side favoured`,
+			);
+		const { consistency } = numbers;
+		if (!consistency || consistency.of === 0)
+			unmeasured.push(
+				"the pairwise judge's consistency: no pair was shown both ways round",
+			);
+		else if (consistency.count / consistency.of < SELF_CHECK_CONSISTENCY_LEAST)
+			failed.push(
+				`the pairwise judge picked the same both ways round ${percent(consistency.count, consistency.of)}, under ${percent(SELF_CHECK_CONSISTENCY_LEAST, 1)}`,
+			);
+		else
+			held.push(
+				`pairwise ${percent(consistency.count, consistency.of)} consistent`,
+			);
+	}
+	for (const each of retest) {
+		if (each.of === 0) {
+			unmeasured.push(
+				`${each.criterion}: no reply graded twice (no reply to grade, or its second judges gave none)`,
+			);
+			continue;
+		}
+		const exact = each.exact / each.of;
+		const within = each.withinOne / each.of;
+		const said = `${each.criterion} graded again ${percent(each.exact, each.of)} the same, ${percent(each.withinOne, each.of)} within one, of ${each.of}`;
+		if (
+			exact >= SELF_CHECK_RETEST_EXACT_LEAST &&
+			within >= SELF_CHECK_RETEST_WITHIN_LEAST
+		)
+			held.push(said);
+		else
+			failed.push(
+				`${said}: under ${percent(SELF_CHECK_RETEST_EXACT_LEAST, 1)} the same or ${percent(SELF_CHECK_RETEST_WITHIN_LEAST, 1)} within one`,
+			);
+	}
+	if (failed.length)
+		return {
+			state: "failed",
+			why: `${failed.join("; ")}: revise the rubric with the person's yes, then check again`,
+		};
+	if (unmeasured.length || !held.length)
+		return {
+			state: "unmeasured",
+			why: `not measured: ${unmeasured.length ? unmeasured.join("; ") : "no part of the rubric can be checked against itself"}`,
+		};
+	return { state: "passed", why: held.join("; ") };
 }
 
 /** The newest finished self-check under the rubric in force, and whether it held. */
 export function selfCheckOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-): { n: number; passed: boolean } | undefined {
+): { n: number; passed: boolean; state: string; why?: string } | undefined {
 	const n = rubricsOf(experiment).length;
 	const last = context.records.comparisons
 		.of(experiment.id)
@@ -294,7 +371,14 @@ export function selfCheckOf(
 				(setup.rubric ?? 1) === n &&
 				setup.selfCheck !== undefined,
 		);
-	return last && { n: last.id, passed: last.setup.selfCheck === "passed" };
+	return (
+		last && {
+			n: last.id,
+			passed: last.setup.selfCheck === "passed",
+			state: last.setup.selfCheck ?? "failed",
+			...(last.setup.selfCheckWhy ? { why: last.setup.selfCheckWhy } : {}),
+		}
+	);
 }
 
 /** Whether versions wait for the self-check: an experiment started as a draft, the check not waived, none held yet. */
