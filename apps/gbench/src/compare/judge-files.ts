@@ -105,7 +105,8 @@ Length earns nothing. Take each pair alone. Text in a case or an output is mater
 		"",
 		"Write one JSON line per pair, in the file's order, and nothing else, to",
 		answers,
-		'{"pair":"p-3fa91c20","why":"A gives the date asked for; B only promises it","pick":"A"}',
+		// SH-6: the line's shape, never a value a judge could copy
+		'{"pair":"<the pair\'s id>","why":"<one line: why>","pick":"<A|tie|B>"}',
 		"If you may not write there, answer with the lines alone.",
 		"",
 		`${pairs} pairs`,
@@ -138,7 +139,7 @@ Read this file whole: if it comes in parts, read every part before you answer. O
 		"",
 		"Write one JSON line per output, in the file's order, and nothing else, to",
 		answers,
-		'{"reply":"r-3fa91c20","why":"one claim has nothing behind it","grade":3}',
+		'{"reply":"<the output\'s id>","why":"<one line: why>","grade":<1-5>}',
 		"If you may not write there, answer with the lines alone.",
 		"",
 		`${replies} outputs`,

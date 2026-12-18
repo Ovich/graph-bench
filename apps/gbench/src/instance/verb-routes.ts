@@ -8,12 +8,13 @@ import {
 	decideVerbOf,
 	goldenVerb,
 	labelRowsOf,
+	rubricChecks,
 	verdictRowsOf,
 } from "../compare";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
 	Experiment,
-	experimentVerb,
+	experimentVerbOf,
 	exportVerbOf,
 	humanVerb,
 	notesVerb,
@@ -59,7 +60,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	find: findVerb,
 	version: versionOrDraftVerb,
 	replay: replayVerb,
-	experiment: experimentVerb,
+	experiment: experimentVerbOf(rubricChecks),
 	human: humanVerb,
 	note: noteVerb,
 	compare: compareVerbOf(Experiment),

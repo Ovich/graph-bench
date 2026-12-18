@@ -1,7 +1,9 @@
 // compare (node-replay §3 compare): two versions of an experiment judged blind on the samples its rounds replayed, criterion
 // by criterion, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers,
 // readers and checks, the statistics. Reads the experiment through `ExperimentReads`; experiment/ never imports it.
+import { selfCommand } from "../lib/self-command";
 import type { Records } from "../records";
+import { rubricCheckFault } from "./checks";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 
 export { type CalibrationReads, calibrateVerbOf } from "./calibrate-verb";
@@ -18,6 +20,12 @@ export { experimentRatesAnswer } from "./experiment-rates";
 export { labelRowsOf, verdictRowsOf } from "./export-rows";
 export { goldenCheckOf, goldenVerb } from "./golden";
 export { pairAnswersOf, pairRowsOf } from "./pair-answers";
+
+/** What the rubric step reads of compare/ (SH-1): a programmatic criterion's check, wrong how, in this project. */
+export const rubricChecks = {
+	faultOf: (recordsFolder: string, check: string): string | undefined =>
+		rubricCheckFault(recordsFolder, check, selfCommand()),
+};
 
 /** How many of the newest comparisons the instance's watch reads. */
 const WATCHED_COMPARISONS = 20;

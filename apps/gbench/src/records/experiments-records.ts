@@ -18,7 +18,8 @@ export interface ExperimentSetup {
 	versions?: string[];
 	rubric?: Rubric;
 	mandate?: ExperimentMandate;
-	oks: { step: WizardStep; at: string }[];
+	/** The person's ok on each closed step, in their words (SH-3; none on an ok recorded before). */
+	oks: { step: WizardStep; at: string; words?: string }[];
 }
 
 export interface ExperimentRecord {

@@ -47,8 +47,8 @@ export interface ExperimentState {
 	phase: ExperimentPhase;
 	opened: string;
 	ended?: string;
-	/** Every step: set or not, and the person's ok when closed; `open` the first without one (none once started). */
-	steps: { step: WizardStep; set: boolean; ok?: string }[];
+	/** Every step: set or not, and the person's ok when closed (when, and their words); `open` the first without one (none once started). */
+	steps: { step: WizardStep; set: boolean; ok?: string; words?: string }[];
 	open?: WizardStep;
 	/** The cases by tag: the tuning ones, and the test ones kept apart. */
 	cases?: {

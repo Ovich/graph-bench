@@ -31,15 +31,33 @@ export const nodesIn = (
 ): ScriptInput["nodes"] =>
 	wanted === "*" ? nodes : nodes.filter((each) => wanted.includes(each.node));
 
+/** What the child is handed to say what the script is, run on nothing. */
+const PROBE = { probe: true } as const;
+
+/** A script as loaded: whether its default export is a function, and the nodes it declares (null: none). */
+export interface ScriptProbe {
+	answers: boolean;
+	nodes: unknown;
+}
+
 /** The child's body: the file's default export on every input of stdin, the answers as JSON on stdout. */
 export async function serveScript(file: string): Promise<void> {
-	const inputs = JSON.parse(
-		await new Response(Bun.stdin.stream()).text(),
-	) as ScriptInputAsked[];
+	const given = JSON.parse(await new Response(Bun.stdin.stream()).text()) as
+		| ScriptInputAsked[]
+		| typeof PROBE;
 	const script = (await import(pathToFileURL(file).href)) as {
 		default: (input: ScriptInput) => unknown;
 		nodes?: NodesWanted;
 	};
+	if (!Array.isArray(given)) {
+		const probed: ScriptProbe = {
+			answers: typeof script.default === "function",
+			nodes: script.nodes ?? null,
+		};
+		process.stdout.write(JSON.stringify(probed));
+		return;
+	}
+	const inputs = given;
 	const answers: unknown[] = [];
 	for (const { wanted, ...input } of inputs) {
 		const nodes = nodesIn(input.nodes, script.nodes ?? wanted);
@@ -97,5 +115,31 @@ export function runScript(
 		return { answers: JSON.parse(ran.stdout) as unknown[] };
 	} catch {
 		return { failed: "answered no JSON" };
+	}
+}
+
+/** The script loaded in its own process, run on nothing: what it is, or why it does not load. */
+export function probeScript(
+	file: string,
+	self: readonly string[],
+): ScriptProbe | { failed: string } {
+	const ran = spawnSync(
+		self[0] as string,
+		[...self.slice(1), SCRIPT_VERB, file],
+		{
+			input: JSON.stringify(PROBE),
+			encoding: "utf8",
+			timeout: SCRIPT_SECONDS_PER_INPUT * 1000,
+			windowsHide: true,
+		},
+	);
+	if (ran.status !== 0)
+		return {
+			failed: `does not load: ${(ran.stderr || ran.error?.message || "no answer").trim().split("\n")[0]}`,
+		};
+	try {
+		return JSON.parse(ran.stdout) as ScriptProbe;
+	} catch {
+		return { failed: "does not load: answered no JSON" };
 	}
 }

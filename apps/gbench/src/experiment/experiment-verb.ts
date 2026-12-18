@@ -1,6 +1,6 @@
 // `gbench experiment` (node-replay §3 experiment/, the prototype's CLI draft): the draft and its wizard, cases → versions
-// → rubric → mandate → start, one step at a time, each closed by `--ok <step>`, `--step` opening one again; then
-// pause, continue, a budget changed, end, list.
+// → rubric → mandate → start, one step at a time, each closed by the person's ok in their words (`--ok '<their words>'`,
+// SH-3), `--step` opening one again; then pause, continue, a budget changed, end, list.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -21,6 +21,7 @@ import { ExperimentRefused } from "./experiment-refused";
 import { RUBRIC_FORM, readRubric } from "./experiment-rubric";
 import {
 	nextLinesOf,
+	okLineOf,
 	setLineOf,
 	stateMarkdown,
 	stateText,
@@ -46,17 +47,24 @@ const PART_FLAGS: Record<Exclude<WizardStep, "start">, string[]> = {
 	mandate: ["budget", "mandate"],
 };
 
-export async function experimentVerb(
-	context: ExperimentContext,
-	request: VerbRequest,
-): Promise<VerbAnswer> {
-	try {
-		return experimentAnswer(context, request);
-	} catch (error) {
-		if (error instanceof ExperimentRefused)
-			return refused(context, "experiment", error.message, error.next);
-		throw error;
-	}
+/** What experiment/ is given of compare/, which it never imports: what is wrong with a check, in this project (SH-1). */
+export interface RubricChecks {
+	faultOf: (recordsFolder: string, check: string) => string | undefined;
+}
+
+export function experimentVerbOf(checks: RubricChecks) {
+	return async (
+		context: ExperimentContext,
+		request: VerbRequest,
+	): Promise<VerbAnswer> => {
+		try {
+			return experimentAnswer(context, request, checks);
+		} catch (error) {
+			if (error instanceof ExperimentRefused)
+				return refused(context, "experiment", error.message, error.next);
+			throw error;
+		}
+	};
 }
 
 /** The experiment a verb is about: `exp:<n>` named, else the open one. */
@@ -79,6 +87,7 @@ export function addressedExperiment(
 function experimentAnswer(
 	context: ExperimentContext,
 	request: VerbRequest,
+	checks: RubricChecks,
 ): VerbAnswer {
 	const { flags } = request;
 	if (flags.list === true) return listAnswer(context);
@@ -111,7 +120,7 @@ function experimentAnswer(
 	}
 	if (experiment.state !== "draft")
 		return runningChanged(context, experiment, request);
-	return wizardAnswer(context, experiment, request);
+	return wizardAnswer(context, experiment, request, checks);
 }
 
 /** `experiment "<question>" --cases <tag> [--test <tag>] --why '<why>'`: the draft, its cases set; one open at a time. */
@@ -147,12 +156,17 @@ function wizardAnswer(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	request: VerbRequest,
+	checks: RubricChecks,
 ): VerbAnswer {
 	const { records } = context;
 	const { flags } = request;
 	let setup = experiment.setup;
 	const said: string[] = [];
-	const reopened = text(flags.step);
+	const ok = text(flags.ok);
+	const named = text(flags.step);
+	// with --ok, --step names the step the ok closes, opened again first when it was closed
+	const isClosed = setup.oks.some((each) => each.step === named);
+	const reopened = named && (!ok || isClosed) ? named : "";
 	if (reopened) {
 		setup = stepOpened(experiment, reopened as WizardStep);
 		said.push(
@@ -165,23 +179,28 @@ function wizardAnswer(
 	>[]) {
 		if (!PART_FLAGS[step].some((flag) => flags[flag] !== undefined)) continue;
 		refuseClosedStep(experiment, setup, step);
-		setup = partSet(context, setup, step, request);
+		setup = partSet(context, setup, step, request, checks);
 		said.push(`${step} set`);
 	}
-	const ok = text(flags.ok);
-	if (ok) {
-		setup = stepClosed(
-			records,
-			experiment,
-			setup,
-			ok,
-			context.clock().toISOString(),
+	const closed = ok
+		? stepClosed(records, experiment, setup, {
+				named: named || undefined,
+				words: ok,
+				at: context.clock().toISOString(),
+			})
+		: undefined;
+	if (closed) {
+		setup = closed.setup;
+		said.push(
+			closed.step === "start"
+				? `started: the person's yes, “${ok}”`
+				: `${closed.step} ok: “${ok}”`,
 		);
-		said.push(ok === "start" ? "started: the person's yes" : `${ok} ok`);
 	}
 	if (!said.length) return stateAnswer(context, experiment, "nothing changed");
 	records.experiments.setup(experiment.n, setup);
-	if (ok === "start") records.experiments.state(experiment.n, "running");
+	if (closed?.step === "start")
+		records.experiments.state(experiment.n, "running");
 	const now = records.experiments.get(experiment.n) as ExperimentRecord;
 	return stateAnswer(
 		context,
@@ -205,9 +224,7 @@ function refuseClosedStep(
 	if (open !== step)
 		throw new ExperimentRefused(
 			`one step at a time: ${address} is at step ${open}`,
-			open && open !== "start"
-				? [setLineOf(open)]
-				: [`gbench experiment ${address} --ok ${open}`],
+			open && open !== "start" ? [setLineOf(open)] : [okLineOf(address)],
 		);
 }
 
@@ -216,6 +233,7 @@ function partSet(
 	setup: ExperimentSetup,
 	step: Exclude<WizardStep, "start">,
 	request: VerbRequest,
+	checks: RubricChecks,
 ): ExperimentSetup {
 	switch (step) {
 		case "cases":
@@ -229,7 +247,7 @@ function partSet(
 				),
 			};
 		case "rubric":
-			return { ...setup, rubric: rubricGiven(context, request) };
+			return { ...setup, rubric: rubricGiven(context, request, checks) };
 		case "mandate":
 			return { ...setup, mandate: mandateGiven(request) };
 	}
@@ -246,6 +264,21 @@ function withCases(
 		throw new ExperimentRefused("--cases <tag>: the tuning cases' tag", [
 			setLineOf("cases"),
 		]);
+	// SH-4: a tag, not the address that shows it
+	const bare = (tag: string) => tag.replace(/^tag:/, "");
+	const prefixed = [tuning, test].find((tag) => tag?.startsWith("tag:"));
+	if (prefixed) {
+		const tags = `--cases ${bare(tuning)}${test ? ` --test ${bare(test)}` : ""}`;
+		const question = request.args[0];
+		throw new ExperimentRefused(
+			`${prefixed}: --cases and --test take the bare tag, ${bare(prefixed)}`,
+			[
+				question === undefined || /^exp:\d+$/.test(question)
+					? `gbench experiment ${tags}`
+					: `gbench experiment '${question}' ${tags} --why '<why>'`,
+			],
+		);
+	}
 	for (const tag of [tuning, ...(test ? [test] : [])])
 		if (!Cases.tagged(records, tag).length)
 			throw new ExperimentRefused(`no cases tagged ${tag}`, [
@@ -292,16 +325,17 @@ export function versionsNamed(records: Records, typed: string): string[] {
 function rubricGiven(
 	context: ExperimentContext,
 	request: VerbRequest,
+	checks: RubricChecks,
 ): ExperimentSetup["rubric"] {
 	if (request.inputText === undefined)
 		throw new ExperimentRefused(`--rubric <file|->: ${RUBRIC_FORM}`, [
 			setLineOf("rubric"),
 		]);
-	const read = readRubric(
-		request.inputText,
-		context.clock().toISOString(),
-		(path) => readFileSync(resolve(context.folder, path), "utf8"),
-	);
+	const { recordsFolder } = context.records.project;
+	const read = readRubric(request.inputText, context.clock().toISOString(), {
+		readFile: (path) => readFileSync(resolve(context.folder, path), "utf8"),
+		checkFault: (check) => checks.faultOf(recordsFolder, check),
+	});
 	if ("refused" in read)
 		throw new ExperimentRefused(`rubric refused: ${read.refused}`, [
 			setLineOf("rubric"),
@@ -330,45 +364,51 @@ function mandateGiven(request: VerbRequest): ExperimentMandate {
 		}
 	}
 	const { budget, why } = given;
-	if (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0)
+	// SH-5: 0 is a $0 experiment; a paid send is then refused as over budget
+	if (typeof budget !== "number" || !Number.isFinite(budget) || budget < 0)
 		throw new ExperimentRefused(
-			"budget: dollars above 0, across the experiment's samples, both sides",
+			"budget: dollars, 0 or more, across the experiment's samples, both sides (0: nothing paid is sent)",
 			[setLineOf("mandate")],
 		);
 	return { budget, ...(typeof why === "string" && why.trim() ? { why } : {}) };
 }
 
-/** `--ok <step>`: the open step, its part set, closed; versions left to their default are fixed as they are now. */
+/**
+ * `--ok '<their words>'` (SH-3): the person's ok on the open step (`--step` may name it), its part set, closed with their
+ * words; versions left to their default are fixed as they are now. A step's name alone is not words.
+ */
 function stepClosed(
 	records: Records,
 	experiment: ExperimentRecord,
 	setup: ExperimentSetup,
-	typed: string,
-	at: string,
-): ExperimentSetup {
+	{ named, words, at }: { named?: string; words: string; at: string },
+): { setup: ExperimentSetup; step: WizardStep } {
 	const address = experimentAddress(experiment.n);
 	const open = openStepOf(setup);
-	if (!WIZARD_STEPS.includes(typed as WizardStep))
+	if (WIZARD_STEPS.includes(words.trim() as WizardStep))
 		throw new ExperimentRefused(
-			`--ok names a step: ${WIZARD_STEPS.join(", ")}`,
-			[`gbench experiment ${address} --ok ${open}`],
+			`--ok takes the person's words, as they said them; the step is the open one (${open}), or --step`,
+			[okLineOf(address)],
 		);
-	if (typed !== open)
-		throw new ExperimentRefused(`${address} is at step ${open}, not ${typed}`, [
-			`gbench experiment ${address} --ok ${open}`,
-		]);
-	const step = typed as WizardStep;
-	if (!isStepSet(records, setup, step))
+	if (!open || (named !== undefined && named !== open))
 		throw new ExperimentRefused(
-			step === "start"
+			`${address} is at step ${open ?? "none"}${named ? `, not ${named}` : ""}`,
+			[okLineOf(address)],
+		);
+	if (!isStepSet(records, setup, open))
+		throw new ExperimentRefused(
+			open === "start"
 				? `${address} is not complete: ${WIZARD_STEPS.filter((each) => !isStepSet(records, setup, each)).join(", ")} missing`
-				: `step ${step} is not set`,
-			step === "start" ? [`gbench show ${address}`] : [setLineOf(step)],
+				: `step ${open} is not set`,
+			open === "start" ? [`gbench show ${address}`] : [setLineOf(open)],
 		);
 	return {
-		...setup,
-		...(step === "versions" ? { versions: versionsOf(records, setup) } : {}),
-		oks: [...setup.oks, { step, at }],
+		step: open,
+		setup: {
+			...setup,
+			...(open === "versions" ? { versions: versionsOf(records, setup) } : {}),
+			oks: [...setup.oks, { step: open, at, words: words.trim() }],
+		},
 	};
 }
 

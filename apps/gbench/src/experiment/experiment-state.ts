@@ -100,7 +100,7 @@ export function stateOf(
 			return {
 				step,
 				set: isStepSet(records, setup, step),
-				...(ok ? { ok: ok.at } : {}),
+				...(ok ? { ok: ok.at, ...(ok.words ? { words: ok.words } : {}) } : {}),
 			};
 		}),
 		...(open ? { open } : {}),
@@ -143,5 +143,8 @@ function phaseOf(
 	if (asks.some((each) => each.answer === undefined))
 		return "waiting for the human";
 	const budget = experiment.setup.mandate?.budget;
-	return budget !== undefined && spent >= budget ? "budget reached" : "running";
+	// a $0 experiment (SH-5) runs until something is spent: then a paid send is refused as over budget
+	return budget !== undefined && spent >= budget && (budget > 0 || spent > 0)
+		? "budget reached"
+		: "running";
 }

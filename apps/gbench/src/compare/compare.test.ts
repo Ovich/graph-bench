@@ -226,6 +226,13 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 		"single-facts-1.txt",
 	]);
 	expect(drawn.text).toContain("judge files waiting");
+	// SH-6: the answer line's shape, never a value a judge could copy
+	const [pairwiseFile, , singleFile] = files.map((file) =>
+		readFileSync(file.path, "utf8"),
+	);
+	expect(pairwiseFile).toContain('"pick":"<A|tie|B>"');
+	expect(singleFile).toContain('"grade":<1-5>');
+	expect(`${pairwiseFile}${singleFile}`).not.toContain("3fa91c20");
 	// v2 picked in both orders on every pair; v2 graded 5, the original 3
 	answerEvery(
 		drawn,

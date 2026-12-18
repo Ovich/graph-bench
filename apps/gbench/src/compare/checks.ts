@@ -4,7 +4,12 @@
 // node its `--node` names, else of the criterion's nodes.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { type NodesWanted, nodesIn, runScript } from "../lib/check-scripts";
+import {
+	type NodesWanted,
+	nodesIn,
+	probeScript,
+	runScript,
+} from "../lib/check-scripts";
 import type { SampleRecord } from "../records";
 import { outputText } from "./sample-reading";
 
@@ -138,6 +143,33 @@ export function checkError(
 	return existsSync(file)
 		? undefined
 		: `check ${name}: no ${file}; the built-ins are ${BUILT_IN_CHECKS.join(", ")}`;
+}
+
+const isNodesDeclared = (nodes: unknown): boolean =>
+	nodes === "*" ||
+	(Array.isArray(nodes) &&
+		nodes.length > 0 &&
+		nodes.every((node) => typeof node === "string" && node !== ""));
+
+/**
+ * What is wrong with a check, as the rubric step reads it (SH-1): `checkError`'s, then a file's own: it loads, its default
+ * export answers, it declares the nodes it reads (`export const nodes = ["n"] | "*"`).
+ */
+export function rubricCheckFault(
+	recordsFolder: string,
+	check: string,
+	self: readonly string[],
+): string | undefined {
+	const wrong = checkError(recordsFolder, check);
+	const { name } = checkParts(check);
+	if (wrong || BUILT_IN[name]) return wrong;
+	const probed = probeScript(checkFileOf(recordsFolder, name), self);
+	if ("failed" in probed) return `check ${name}: ${probed.failed}`;
+	if (!probed.answers)
+		return `check ${name}: its default export is not a function ({ nodes, sources, arg }) => ({ pass, why })`;
+	return isNodesDeclared(probed.nodes)
+		? undefined
+		: `check ${name}: declares no nodes: export const nodes = ["<node>", …] or "*"`;
 }
 
 /** A script's answer as a mark; null for nothing to read, a throw or another shape (said in `failed`). */

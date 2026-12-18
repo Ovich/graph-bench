@@ -8,8 +8,14 @@ import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { type CaseRecord, Records, type VersionRecord } from "../records";
 import type { ReplayTarget } from "../replay";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
-import { experimentVerb } from "./experiment-verb";
+import { experimentVerbOf } from "./experiment-verb";
 import { humanVerb } from "./human-verb";
+
+/** compare/'s check faults stood in for: the built-in `words` and nothing else. */
+const experimentVerb = experimentVerbOf({
+	faultOf: (_, check) =>
+		check.startsWith("words ") ? undefined : `check ${check}: no such check`,
+});
 
 const RUBRIC = JSON.stringify({
 	criteria: [
@@ -131,31 +137,31 @@ async function started(made: ReturnType<typeof bench>, budget = 5) {
 		cases: "qb",
 		why: "brief.q1 shows offer facts",
 	});
-	await made.ask([], { ok: "cases" });
-	await made.ask([], { ok: "versions" });
+	await made.ask([], { ok: "fine, cases" });
+	await made.ask([], { ok: "fine, versions" });
 	await made.ask([], { rubric: "rubric.json" }, RUBRIC);
-	await made.ask([], { ok: "rubric" });
+	await made.ask([], { ok: "fine, rubric" });
 	await made.ask([], { budget: String(budget), why: "a few rounds" });
-	await made.ask([], { ok: "mandate" });
-	return made.ask([], { ok: "start" });
+	await made.ask([], { ok: "fine, mandate" });
+	return made.ask([], { ok: "fine, start" });
 }
 
-test("the wizard: one step at a time, each closed by --ok, --step opening one again, start the yes", async () => {
+test("the wizard: one step at a time, each closed by the person's ok in their words, --step opening one again, start the yes", async () => {
 	const made = bench();
 	const draft = await made.ask(["Fewer foreign facts?"], {
 		cases: "qb",
 		why: "brief.q1",
 	});
 	expect(draft.text).toContain("exp:1 drafted");
-	expect(draft.next).toEqual(["gbench experiment exp:1 --ok cases"]);
+	expect(draft.next).toEqual(["gbench experiment exp:1 --ok '<their words>'"]);
 	const early = await made.ask([], { rubric: "r.json" }, RUBRIC);
 	expect(early.exit).toBe(EXIT.refused);
 	expect(early.text).toContain("one step at a time");
-	expect((await made.ask([], { ok: "versions" })).text).toContain(
-		"at step cases",
-	);
-	await made.ask([], { ok: "cases" });
-	const versions = await made.ask([], { ok: "versions" });
+	expect(
+		(await made.ask([], { ok: "fine, versions", step: "versions" })).text,
+	).toContain("at step cases, not versions");
+	await made.ask([], { ok: "fine, cases" });
+	const versions = await made.ask([], { ok: "fine, versions" });
 	expect(versions.exit).toBe(EXIT.done);
 	expect(made.records.experiments.get(1)?.setup.versions).toEqual([
 		"original",
@@ -182,13 +188,15 @@ test("the wizard: one step at a time, each closed by --ok, --step opening one ag
 		nodes: "*",
 		check: "words 1-40",
 	});
-	await made.ask([], { ok: "rubric" });
+	await made.ask([], { ok: "fine, rubric" });
 	const back = await made.ask([], { step: "versions" });
 	expect(back.text).toContain("step versions open again");
-	expect(
-		made.records.experiments.get(1)?.setup.oks.map((each) => each.step),
-	).toEqual(["cases"]);
-	expect((await made.ask([], { ok: "start" })).exit).toBe(EXIT.refused);
+	expect(made.records.experiments.get(1)?.setup.oks).toMatchObject([
+		{ step: "cases", words: "fine, cases" },
+	]);
+	expect((await made.ask([], { ok: "go", step: "start" })).exit).toBe(
+		EXIT.refused,
+	);
 	const yes = await started(bench());
 	expect(yes.text).toContain("started");
 	expect(yes.data).toMatchObject({ experiment: { phase: "running" } });
@@ -278,4 +286,70 @@ test("rounds: exp ids, --dry priced, --missing tops up, the original's samples r
 	expect((await made.round({ n: "1", dry: true })).text).toStartWith(
 		"4 samples · est.",
 	);
+});
+
+test("SH-3 · --ok takes the person's words, a step's name alone refused; --step may name the open step", async () => {
+	const made = bench();
+	await made.ask(["Fewer foreign facts?"], { cases: "qb", why: "w" });
+	const bare = await made.ask([], { ok: "cases" });
+	expect(bare.exit).toBe(EXIT.refused);
+	expect(bare.text).toContain("--ok takes the person's words");
+	expect(bare.next).toEqual(["gbench experiment exp:1 --ok '<their words>'"]);
+	const named = await made.ask([], { ok: "yes, these", step: "cases" });
+	expect(named.text).toContain("cases ok: “yes, these”");
+	const { steps } = (
+		named.data as { experiment: { steps: { step: string; words?: string }[] } }
+	).experiment;
+	expect(steps.find((each) => each.step === "cases")?.words).toBe("yes, these");
+});
+
+test("SH-2 · every rubric fault at once, each naming its criterion and field", async () => {
+	const made = bench();
+	await made.ask(["Fewer foreign facts?"], { cases: "qb", why: "w" });
+	await made.ask([], { ok: "fine" });
+	await made.ask([], { ok: "fine" });
+	const bad = await made.ask(
+		[],
+		{ rubric: "r.json" },
+		JSON.stringify({
+			criteria: [
+				{ name: "tone", grader: "pairwise", nodes: "write" },
+				{
+					name: "long",
+					asks: "Long?",
+					grader: "programmatic",
+					check: "pages 3",
+				},
+			],
+			why: 3,
+		}),
+	);
+	expect(bad.exit).toBe(EXIT.refused);
+	expect(bad.text).toContain("4 faults");
+	expect(bad.text).toContain("criterion tone: asks: the question, one line");
+	expect(bad.text).toContain('criterion tone: nodes: ["<node>", …] or "*"');
+	expect(bad.text).toContain("criterion long: check pages 3: no such check");
+	expect(bad.text).toContain("why: one line");
+});
+
+test("SH-4 · --cases tag:<t> refused, the bare tag in next", async () => {
+	const made = bench();
+	const prefixed = await made.ask(["q"], { cases: "tag:qb", why: "test" });
+	expect(prefixed.exit).toBe(EXIT.refused);
+	expect(prefixed.text).toContain(
+		"tag:qb: --cases and --test take the bare tag, qb",
+	);
+	expect(prefixed.next).toEqual([
+		"gbench experiment 'q' --cases qb --why '<why>'",
+	]);
+});
+
+test("SH-5 · --budget 0 is a $0 experiment: running, a paid round refused as over budget", async () => {
+	const made = bench();
+	const yes = await started(made, 0);
+	expect(yes.data).toMatchObject({ experiment: { phase: "running" } });
+	const paid = await made.round({ n: "1" });
+	expect(paid.exit).toBe(EXIT.refused);
+	expect(paid.text).toContain("over budget");
+	expect(made.sent).toEqual([]);
 });

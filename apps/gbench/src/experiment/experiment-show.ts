@@ -33,7 +33,7 @@ export function nextLinesOf(state: ExperimentState): string[] {
 	if (state.open) {
 		const step = state.steps.find((each) => each.step === state.open);
 		return step?.set || state.open === "start"
-			? [`gbench experiment ${state.address} --ok ${state.open}`]
+			? [okLineOf(state.address)]
 			: [SET_LINES[state.open as Exclude<WizardStep, "start">]];
 	}
 	if (state.phase === "budget reached")
@@ -42,6 +42,10 @@ export function nextLinesOf(state: ExperimentState): string[] {
 	const versions = (state.versions ?? []).map((each) => each.name).join(",");
 	return [`gbench resend --tag ${tag} --versions ${versions} --n 3 --dry`];
 }
+
+/** The person's ok on the open step, in their words (SH-3). */
+export const okLineOf = (address: string): string =>
+	`gbench experiment ${address} --ok '<their words>'`;
 
 export const setLineOf = (step: Exclude<WizardStep, "start">): string =>
 	SET_LINES[step];

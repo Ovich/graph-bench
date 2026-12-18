@@ -1,4 +1,5 @@
-// The wizard's rubric step (node-replay §3): a rubric file read and checked, each fault naming its field. Ported from the
+// The wizard's rubric step (node-replay §3): a rubric file read and checked, every fault at once, each naming its field;
+// a programmatic criterion's check checked here too, not first at compare (SH-1, SH-2). Ported from the
 // tag's experiment-mandate.ts rubric form, on node samples: a criterion names the nodes it reads, a guardrail the nodes
 // it holds on.
 import {
@@ -26,14 +27,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string =>
 	typeof value === "string" && value.trim() !== "";
 
-/** What the file holds, or what is wrong with it. */
+/** What the file holds, or every fault in it, one a line (SH-2). */
 export type RubricRead = { rubric: Rubric } | { refused: string };
 
-/** `readFile` reads the judge's brief, a path relative to the project's folder. */
+/** What the rubric step reads beside the file: the judge's brief (relative to the project's folder), a check's faults. */
+export interface RubricReading {
+	readFile: (path: string) => string;
+	/** What is wrong with a programmatic criterion's check (a built-in's argument; a file there, loading, declaring nodes). */
+	checkFault: (check: string) => string | undefined;
+}
+
 export function readRubric(
 	text: string,
 	at: string,
-	readFile: (path: string) => string,
+	reading: RubricReading,
 ): RubricRead {
 	let given: unknown;
 	try {
@@ -47,31 +54,39 @@ export function readRubric(
 		!given.criteria.length
 	)
 		return { refused: `no criteria: ${RUBRIC_FORM}` };
+	const faults: string[] = [];
 	const criteria: RubricCriterion[] = [];
 	for (const each of given.criteria) {
-		const read = criterionOf(each);
-		if (typeof read === "string") return { refused: read };
+		const read = criterionOf(each, reading);
+		if (Array.isArray(read)) {
+			faults.push(...read);
+			continue;
+		}
 		if (criteria.some((held) => held.name === read.name))
-			return { refused: `criterion ${read.name}: a name once` };
-		criteria.push(read);
+			faults.push(`criterion ${read.name}: a name once`);
+		else criteria.push(read);
 	}
 	const byLlm = criteria.filter((each) => each.grader !== "programmatic");
 	if (byLlm.length > LLM_CRITERIA_MOST)
-		return {
-			refused: `${byLlm.length} criteria graded by an LLM: at most ${LLM_CRITERIA_MOST}; make the others programmatic checks`,
-		};
-	if (given.judge !== undefined && !isText(given.judge))
-		return { refused: 'judge: the brief file\'s path, "judges/coach.md"' };
+		faults.push(
+			`${byLlm.length} criteria graded by an LLM: at most ${LLM_CRITERIA_MOST}; make the others programmatic checks`,
+		);
 	let judge: Rubric["judge"];
-	if (isText(given.judge)) {
+	if (given.judge !== undefined && !isText(given.judge))
+		faults.push('judge: the brief file\'s path, "judges/coach.md"');
+	else if (isText(given.judge)) {
 		try {
-			judge = { name: given.judge, text: readFile(given.judge) };
+			judge = { name: given.judge, text: reading.readFile(given.judge) };
 		} catch {
-			return { refused: `judge: no file ${given.judge}` };
+			faults.push(`judge: no file ${given.judge}`);
 		}
 	}
 	if (given.why !== undefined && !isText(given.why))
-		return { refused: "why: one line" };
+		faults.push("why: one line");
+	if (faults.length)
+		return {
+			refused: `${faults.length === 1 ? "1 fault" : `${faults.length} faults`}\n${faults.map((fault) => `  ${fault}`).join("\n")}`,
+		};
 	return {
 		rubric: {
 			criteria,
@@ -82,48 +97,50 @@ export function readRubric(
 	};
 }
 
-/** One criterion, or what is wrong with it. */
-function criterionOf(given: unknown): RubricCriterion | string {
-	if (!isRecord(given)) return `each criterion an object: ${RUBRIC_FORM}`;
+/** One criterion, or every fault in it. */
+function criterionOf(
+	given: unknown,
+	{ checkFault }: RubricReading,
+): RubricCriterion | string[] {
+	if (!isRecord(given)) return [`each criterion an object: ${RUBRIC_FORM}`];
 	const name = typeof given.name === "string" ? given.name : "";
-	if (!NAME.test(name))
-		return `criterion ${JSON.stringify(given.name ?? null)}: name: words of letters, digits or -`;
-	const fault = (why: string) => `criterion ${name}: ${why}`;
-	if (!isText(given.asks)) return fault("asks: the question, one line");
+	const faults: string[] = [];
+	const shownName = NAME.test(name) ? name : JSON.stringify(given.name ?? null);
+	const fault = (why: string) => faults.push(`criterion ${shownName}: ${why}`);
+	if (!NAME.test(name)) fault("name: words of letters, digits or -");
+	if (!isText(given.asks)) fault("asks: the question, one line");
 	const grader = given.grader ?? "pairwise";
 	if (!GRADERS.includes(grader as CriterionGrader))
-		return fault(`grader: ${GRADERS.map((each) => `"${each}"`).join(", ")}`);
+		fault(`grader: ${GRADERS.map((each) => `"${each}"`).join(", ")}`);
 	const nodes = nodesOf(given.nodes ?? "*");
-	if (!nodes) return fault('nodes: ["<node>", …] or "*"');
+	if (!nodes) fault('nodes: ["<node>", …] or "*"');
 	const isProgram = grader === "programmatic";
 	if (isProgram && !isText(given.check))
-		return fault(
+		fault(
 			'check: a programmatic criterion\'s, "words 45-65" or a file of checks/',
 		);
+	if (isProgram && isText(given.check)) {
+		const wrong = checkFault(given.check.trim());
+		if (wrong) fault(wrong);
+	}
 	if (!isProgram && given.check !== undefined)
-		return fault(
-			'check is a programmatic criterion\'s: "grader": "programmatic"',
-		);
+		fault('check is a programmatic criterion\'s: "grader": "programmatic"');
 	if (isProgram && (given.scale !== undefined || given.brief !== undefined))
-		return fault(
-			"scale and brief are an LLM grader's: a check passes or fails",
-		);
+		fault("scale and brief are an LLM grader's: a check passes or fails");
 	const scale = given.scale === undefined ? undefined : scaleOf(given.scale);
 	if (given.scale !== undefined && !scale)
-		return fault(
-			`scale: ${ANCHORED_GRADES} anchors, grade 1 first, one line each`,
-		);
+		fault(`scale: ${ANCHORED_GRADES} anchors, grade 1 first, one line each`);
 	if (
 		given.brief !== undefined &&
 		(!isText(given.brief) || grader !== "single")
 	)
-		return fault('brief: text, told to a single grader ("grader": "single")');
+		fault('brief: text, told to a single grader ("grader": "single")');
 	const threshold =
 		given.threshold === undefined
 			? undefined
 			: thresholdOf(given.threshold, isProgram);
 	if (given.threshold !== undefined && !threshold)
-		return fault(
+		fault(
 			isProgram
 				? 'threshold: { "share": 0.9 }, a pass rate 0 to 1'
 				: `threshold: { "min": 4, "share": 0.9 }, a grade 1-${ANCHORED_GRADES} and a share 0 to 1`,
@@ -135,13 +152,14 @@ function criterionOf(given: unknown): RubricCriterion | string {
 				? nodes
 				: nodesOf(given.guardrail);
 	if (given.guardrail !== undefined && given.guardrail !== false && !guardrail)
-		return fault('guardrail: true, or the nodes it holds on, ["<node>", …]');
+		fault('guardrail: true, or the nodes it holds on, ["<node>", …]');
 	if (
 		Array.isArray(guardrail) &&
 		Array.isArray(nodes) &&
 		guardrail.some((node) => !nodes.includes(node))
 	)
-		return fault("guardrail: only nodes the criterion reads");
+		fault("guardrail: only nodes the criterion reads");
+	if (faults.length || !nodes || !isText(given.asks)) return faults;
 	return {
 		name,
 		asks: given.asks.trim(),

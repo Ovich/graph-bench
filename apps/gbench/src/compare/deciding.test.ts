@@ -13,7 +13,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { experimentVerb } from "../experiment/experiment-verb";
+import { experimentVerbOf } from "../experiment/experiment-verb";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records, type SampleRecord } from "../records";
@@ -23,6 +23,9 @@ import { confirmVerbOf } from "./confirm-verb";
 import { decideVerbOf } from "./decide-verb";
 import { experimentRatesAnswer } from "./experiment-rates";
 import { goldenCheckOf, goldenVerb } from "./golden";
+import { rubricChecks } from "./index";
+
+const experimentVerb = experimentVerbOf(rubricChecks);
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
 

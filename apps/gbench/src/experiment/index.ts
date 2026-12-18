@@ -3,11 +3,16 @@
 // notes on samples. compare/ reads it, never writes it; lab/ never imports it (node-replay#D8).
 import type { ExperimentState } from "@graph-bench/contracts";
 import type { Records, SampleRecord } from "../records";
+import { okLineOf } from "./experiment-show";
 import { experimentAddress, openStepOf, stateOf } from "./experiment-state";
 
 export { roundHoldSeconds, roundVerb } from "./experiment-rounds";
 export { RUBRIC_FORM, readRubric } from "./experiment-rubric";
-export { experimentVerb, showExperimentAnswer } from "./experiment-verb";
+export {
+	experimentVerbOf,
+	type RubricChecks,
+	showExperimentAnswer,
+} from "./experiment-verb";
 export {
 	EXPORT_KINDS,
 	type ExportRow,
@@ -51,7 +56,7 @@ export const Experiment = {
 			return undefined;
 		const address = experimentAddress(open.n);
 		return step === "cases" && tag
-			? `gbench experiment ${address} --cases ${tag} --ok cases`
-			: `gbench experiment ${address} --ok ${step}`;
+			? `gbench experiment ${address} --cases ${tag} --ok '<their words>'`
+			: okLineOf(address);
 	},
 };
