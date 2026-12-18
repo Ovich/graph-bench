@@ -136,9 +136,15 @@ test("the poll counts the experiments and names the draft for the rail, and says
 			instance: { port: 0, startedAt: "", version: "" },
 		}).experiments;
 	expect(poll()).toBeUndefined();
-	const first = records.experiments.add({ question: "one", setup: {} });
+	const first = records.experiments.add({
+		question: "one",
+		setup: { oks: [] },
+	});
 	records.experiments.state(first.n, "running");
 	expect(poll()).toEqual({ count: 1 });
-	const second = records.experiments.add({ question: "two", setup: {} });
+	const second = records.experiments.add({
+		question: "two",
+		setup: { oks: [] },
+	});
 	expect(poll()).toEqual({ count: 2, draft: second.n });
 });

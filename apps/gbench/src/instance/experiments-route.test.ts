@@ -26,5 +26,5 @@ test("a comparison is replaced by the newest later one of the same versions, cas
 	expect(newerOfSameKind(all, one)?.n).toBe(6);
 	expect(newerOfSameKind(all, comparison(6))).toBeUndefined();
 	expect(newerOfSameKind(all, comparison(3, { b: "v3" }))).toBeUndefined();
-	expect(newerOfSameKind(all, comparison(1, { set: "tuning" }))?.n).toBe(6);
+	expect(newerOfSameKind(all, comparison(4, { set: "test" }))).toBeUndefined();
 });
