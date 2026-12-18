@@ -4,8 +4,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
-
-type ProjectLanguage = "js" | "python";
+import {
+	graphFileOf,
+	langGraphDevCommand,
+	languageOfGraphFile,
+	languageOfLangGraphJson,
+	needsLangGraphCli,
+	type ProjectLanguage,
+} from "../lib/langgraph-dev-command";
 
 interface ProjectGraph {
 	id: string;
@@ -28,45 +34,17 @@ export interface ProjectConfig {
 }
 
 const CONFIG_FILE = "langgraph.json";
-const LANGUAGE_OF_EXTENSION: Record<string, ProjectLanguage> = {
-	ts: "js",
-	mts: "js",
-	js: "js",
-	mjs: "js",
-	cjs: "js",
-	py: "python",
-};
 
-/** graph-bench-connect#D4, #D23: one command per toolchain, never a branch across callers. */
-const SERVE_FLAGS = "dev --no-browser --port 2024";
-const START_COMMANDS = {
-	js: `npx @langchain/langgraph-cli ${SERVE_FLAGS}`,
-	uv: `uv run --with "langgraph-cli[inmem]" langgraph ${SERVE_FLAGS}`,
-	pip: `langgraph ${SERVE_FLAGS}`,
-} as const;
+/** graph-bench-connect#D4: the person's own dev server's port. */
+const START_PORT = 2024;
 const PIP_INSTALL_LINE = `pip install "langgraph-cli[inmem]"`;
-
-function toolchainOf(config: ProjectConfig): keyof typeof START_COMMANDS {
-	if (config.language === "js") return "js";
-	const uvProject = ["uv.lock", "pyproject.toml"].some((file) =>
-		existsSync(join(config.folder, file)),
-	);
-	return uvProject ? "uv" : "pip";
-}
 
 /** `"./src/graph.py:graph"` → its file and export; the language from the extension. */
 function graphOf(id: string, spec: unknown): ProjectGraph | undefined {
 	if (typeof spec !== "string") return undefined;
-	const colon = spec.lastIndexOf(":");
-	const file = colon > 1 ? spec.slice(0, colon) : spec;
-	const exportName = colon > 1 ? spec.slice(colon + 1) : "";
-	const extension = file.split(".").pop() ?? "";
-	return {
-		id,
-		file,
-		exportName,
-		language: LANGUAGE_OF_EXTENSION[extension] ?? "python",
-	};
+	const file = graphFileOf(spec);
+	const exportName = file === spec ? "" : spec.slice(file.length + 1);
+	return { id, file, exportName, language: languageOfGraphFile(file) };
 }
 
 function read(configFile: string): ProjectConfig {
@@ -98,10 +76,7 @@ function read(configFile: string): ProjectConfig {
 		return graph ? [graph] : [];
 	});
 	// node_version, or else the first graph's file, says the language (§3)
-	const language: ProjectLanguage =
-		fields.node_version !== undefined
-			? "js"
-			: (graphs[0]?.language ?? "python");
+	const language = languageOfLangGraphJson(fields);
 	return {
 		configFile,
 		folder,
@@ -126,7 +101,11 @@ function find(from: string): ProjectConfig | null {
 
 /** graph-bench-connect#D4: runnable from `from`; `cd '<folder>'; ` first when the config lives elsewhere. */
 function startCommand(config: ProjectConfig, from: string): string {
-	const command = START_COMMANDS[toolchainOf(config)];
+	const command = langGraphDevCommand(
+		config.language,
+		config.folder,
+		START_PORT,
+	);
 	const away = relative(resolve(from), config.folder) !== "";
 	const cd = away
 		? `cd ${quotedWord(config.folder) ?? `'${config.folder}'`}; `
@@ -136,7 +115,9 @@ function startCommand(config: ProjectConfig, from: string): string {
 
 /** The line before the command, when the toolchain needs installing first (§4: Python without uv). */
 function installLine(config: ProjectConfig): string | undefined {
-	return toolchainOf(config) === "pip" ? PIP_INSTALL_LINE : undefined;
+	return needsLangGraphCli(config.language, config.folder)
+		? PIP_INSTALL_LINE
+		: undefined;
 }
 
 /** graph-bench-connect#D5: each problem and what to change. */
