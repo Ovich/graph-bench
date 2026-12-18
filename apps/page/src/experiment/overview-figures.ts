@@ -35,7 +35,7 @@ export function verdictFigureOf(verdict: OverviewVerdict): string {
 	if (!verdict.difference) return "";
 	const { value } = verdict.difference;
 	const digits = verdict.grader === "programmatic" ? 2 : 1;
-	return `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+	return `${value > 0 ? "+" : ""}${value.toFixed(digits).replace(/^-/, "−")}`;
 }
 
 /** The 95 % interval in words, for a chip's title. */
@@ -45,8 +45,11 @@ export function verdictRangeOf(verdict: OverviewVerdict): string {
 	const scale = verdict.winRate ? 100 : 1;
 	const digits = verdict.winRate ? 0 : 1;
 	const bound = (value: number) =>
-		Number.isFinite(value) ? (value * scale).toFixed(digits) : "?";
-	return `${verdictFigureOf(verdict)} [${bound(interval.low)}–${bound(interval.high)}] · ${verdict.standing}`;
+		Number.isFinite(value)
+			? (value * scale).toFixed(digits).replace(/^-/, "−")
+			: "?";
+	// GP1 GUI-7: a clear range with a real minus, never `-0.8–-0.2`
+	return `${verdictFigureOf(verdict)} [${bound(interval.low)}, ${bound(interval.high)}] · ${verdict.standing}`;
 }
 
 /** A criterion's verdicts over a node's comparisons, oldest first: the line beside its name. */

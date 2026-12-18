@@ -12,7 +12,7 @@ import {
 	type WizardView,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
-import { dollarsOf } from "../lib/amount-words";
+import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import { DiffSummary } from "./code-diff";
 import { OVERVIEW_PATH } from "./experiment-timeline";
@@ -212,8 +212,8 @@ function StepOk(props: {
 	if (held.mark === "done")
 		return (
 			<p className="xw-ok" data-testid="step-ok">
-				<Tag tone="ok">ok</Tag>
-				{held.words ? <q>{held.words}</q> : "closed with the person's ok"}
+				<Tag tone="ok">agreed</Tag>
+				{held.words ? <q>{held.words}</q> : "with your ok"}
 			</p>
 		);
 	return (
@@ -222,8 +222,10 @@ function StepOk(props: {
 			data-testid="step-waits"
 			title={held.set ? "the agent asks for your ok" : SET_WORDS[props.step]}
 		>
-			<Tag tone="wait">open</Tag>
-			{held.set ? "set" : "not set"}
+			{/* GP1 GUI-11: plain words, never `open · set` */}
+			<Tag tone="wait">
+				{held.set ? "waiting for your ok" : "the agent is setting it"}
+			</Tag>
 		</p>
 	);
 }
@@ -412,7 +414,8 @@ export function VersionCard(props: {
 			<div className="xw-ver-head">
 				<b>{version.name}</b>
 				<Tag tone={version.original ? "plain" : "acc"} title={version.commit}>
-					{version.ref === version.commit
+					{/* GP1 GUI-11: a ref that is the commit (short or whole) is said once */}
+					{version.commit.startsWith(version.ref)
 						? version.commit.slice(0, 7)
 						: `${version.ref} · ${version.commit.slice(0, 7)}`}
 				</Tag>
@@ -467,7 +470,7 @@ export function SpendEstimateFigures(props: {
 			/>
 			<Figure
 				value={dollarsOf(estimate.total)}
-				words={`${estimate.samples} samples at n = ${estimate.n}${props.budget === undefined ? "" : ` · budget ${dollarsOf(props.budget)}`}`}
+				words={`${estimate.samples} samples at n = ${estimate.n}${props.budget === undefined ? "" : ` · budget ${budgetOf(props.budget)}`}`}
 			/>
 		</div>
 	);
@@ -595,9 +598,7 @@ function MandateStep(props: { view: WizardView }) {
 			<h2>Mandate</h2>
 			<div className="xw-figures">
 				<Figure
-					value={
-						experiment.mandate ? dollarsOf(experiment.mandate.budget) : "—"
-					}
+					value={experiment.mandate ? budgetOf(experiment.mandate.budget) : "—"}
 					words="budget, both sides"
 					muted={!experiment.mandate}
 				/>
@@ -606,7 +607,7 @@ function MandateStep(props: { view: WizardView }) {
 					value={spending ? dollarsOf(spending.left) : "—"}
 					words={
 						spending
-							? `left of the ${dollarsOf(spending.cap.dollars)} cap`
+							? `left of the ${budgetOf(spending.cap.dollars)} cap`
 							: "no project cap"
 					}
 					muted={!spending}
@@ -623,6 +624,28 @@ function MandateStep(props: { view: WizardView }) {
 			)}
 		</div>
 	);
+}
+
+/** What starting means, in a line: the cases, the versions, the criteria, the budget (GP1, GUI-11). */
+export function startSummaryOf(
+	experiment: Pick<
+		ExperimentState,
+		"cases" | "versions" | "rubric" | "mandate"
+	>,
+): string {
+	const criteria = experiment.rubric?.criteria.length ?? 0;
+	return [
+		experiment.cases ? `cases ${experiment.cases.tuning.tag}` : undefined,
+		experiment.versions?.length
+			? `versions ${experiment.versions.map((each) => each.name).join(", ")}`
+			: undefined,
+		`${criteria} ${criteria === 1 ? "criterion" : "criteria"}`,
+		experiment.mandate
+			? `budget ${budgetOf(experiment.mandate.budget)}`
+			: undefined,
+	]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 function StartStep(props: { view: WizardView }) {
@@ -652,8 +675,8 @@ function StartStep(props: { view: WizardView }) {
 					Waiting on {missing.map((each) => each.step).join(", ")}.
 				</p>
 			) : (
-				<p className="soft" title={SET_WORDS.start}>
-					Every step closed
+				<p className="soft" data-testid="start-summary" title={SET_WORDS.start}>
+					{startSummaryOf(experiment)}: waiting for your yes.
 				</p>
 			)}
 		</div>

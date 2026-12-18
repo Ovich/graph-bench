@@ -11,6 +11,7 @@ import type {
 	WinsTiesLosses,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
+import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { isTextField } from "../lib/text-field";
 import { useReadJson } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
@@ -89,7 +90,7 @@ export function LevelBar(props: {
 /** What the column under the header shows: this comparison, or the experiment's versions. */
 type HeaderTab = "comparisons" | "versions";
 
-function ExperimentHeader(props: {
+export function ExperimentHeader(props: {
 	detail: ComparisonDetail;
 	tab: HeaderTab;
 	onTab: (tab: HeaderTab) => void;
@@ -137,11 +138,12 @@ function ExperimentHeader(props: {
 					<b>{experiment.versions?.length ?? 0}</b> versions
 				</span>
 				<span>
-					<b>{props.detail.siblings.length}</b> comparisons
+					<b>{props.detail.siblings.length}</b>{" "}
+					{props.detail.siblings.length === 1 ? "comparison" : "comparisons"}
 				</span>
-				<span>
-					<b>${experiment.spent.toFixed(2)}</b>
-					{budget !== undefined ? ` / $${budget}` : ""}
+				<span title="the experiment's spend, of its budget">
+					<b>{dollarsOf(experiment.spent)}</b>
+					{budget !== undefined ? ` of ${budgetOf(budget)}` : ""}
 				</span>
 			</div>
 			<div className="tabs" role="tablist" aria-label="the experiment">
@@ -598,6 +600,26 @@ export function ComparisonEmpty(props: {
 	);
 }
 
+/** The keys that move through the pairs, as the bottom bar says (GP1, GUI-10): ↓ or j the next, ↑ or k the previous. */
+const PAIR_STEP_OF_KEY: Record<string, 1 | -1> = {
+	ArrowDown: 1,
+	j: 1,
+	ArrowUp: -1,
+	k: -1,
+};
+
+/** The pair a key moves to from `current`, in the list's order; none past either end, or for another key. */
+export function pairAfterKey(
+	key: string,
+	pairs: readonly { id: string }[],
+	current: string | undefined,
+): string | undefined {
+	const step = PAIR_STEP_OF_KEY[key];
+	if (!step) return undefined;
+	const at = pairs.findIndex((each) => each.id === current);
+	return pairs[at + step]?.id;
+}
+
 /** The whole screen: the level bar, the comparison, the split line, the pair. */
 export function ComparisonScreen(props: {
 	experiment: number;
@@ -620,17 +642,27 @@ export function ComparisonScreen(props: {
 	);
 	const { width, line } = usePairSplit();
 	const back = () => props.onLab("");
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && !isTextField(event.target)) props.onLab("");
-		};
-		addEventListener("keydown", onKey);
-		return () => removeEventListener("keydown", onKey);
-	}, [props.onLab]);
 	const goTo = (n: number, pairId?: string) =>
 		props.onLab(
 			comparisonAddressOf(detail?.experiment.n ?? experiment, n, pairId),
 		);
+	const pairs = detail?.pairs;
+	const experimentN = detail?.experiment.n ?? experiment;
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (isTextField(event.target) || event.metaKey || event.ctrlKey) return;
+			if (event.key === "Escape") {
+				props.onLab("");
+				return;
+			}
+			const next = pairAfterKey(event.key, pairs ?? [], pair);
+			if (!next) return;
+			event.preventDefault();
+			props.onLab(comparisonAddressOf(experimentN, comparison, next));
+		};
+		addEventListener("keydown", onKey);
+		return () => removeEventListener("keydown", onKey);
+	}, [props.onLab, pairs, pair, experimentN, comparison]);
 	return (
 		<div className="xd" data-testid="comparison-screen">
 			<LevelBar

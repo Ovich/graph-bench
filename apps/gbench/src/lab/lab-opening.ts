@@ -14,7 +14,7 @@ import {
 	type Message,
 	type Span,
 } from "@graph-bench/langgraph";
-import { Calls, type CapturedCall } from "../calls";
+import { Calls, type CapturedCall, labelsOfCall } from "../calls";
 import { Capture } from "../capture";
 import { Cost, callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
@@ -296,6 +296,7 @@ function fromCall(
 			graphId: address.graphId,
 			node: found.call.node,
 			n: address.n,
+			...labelOfCall(found.call.params),
 		},
 		rebuilt.written,
 		{
@@ -540,4 +541,10 @@ function fromRequest(
 			"headers such as anthropic-beta are not carried; model and max_tokens are not checked, so a send may answer 400",
 		].join("\n"),
 	);
+}
+
+/** The call's first own label, kept on the lab's source (NEW-21). */
+function labelOfCall(params: unknown): { label?: string } {
+	const [label] = labelsOfCall(params);
+	return label ? { label } : {};
 }

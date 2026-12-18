@@ -3,6 +3,7 @@
 // and each what-if edit as a diff against what it was made from. Read-only.
 import type { CallDetail, LabDetail, LabList } from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
+import { callLabelOf } from "../lib/call-name";
 import { useReadJson } from "../lib/use-read-json";
 import { RequestContext } from "./lab-context";
 import "./call-lab.css";
@@ -32,7 +33,8 @@ function ScratchTag() {
 /** Where the lab came from, in a few words. */
 function sourceWords(lab: LabList["labs"][number]): string {
 	const { source } = lab;
-	if (source.from === "call") return `${source.graphId} · ${source.node}`;
+	if (source.from === "call")
+		return `${source.graphId} · ${callLabelOf(source) ?? source.node}`;
 	if (source.from === "variant") return `from v:${source.variant}`;
 	return source.from;
 }

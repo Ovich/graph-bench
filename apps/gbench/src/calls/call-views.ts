@@ -23,6 +23,7 @@ import {
 } from "@graph-bench/langgraph";
 import { APP_STARTED_BY, type CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
+import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
 import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
 import {
@@ -200,6 +201,12 @@ export type RunFacts = Map<string, CallFacts>;
 const factsFor = (call: CallRecord, facts: RunFacts | undefined) =>
 	call.n === undefined ? undefined : facts?.get(callNumberOf(call.n));
 
+/** A model call's first own label, for the row (NEW-21). */
+function labelOfRow(call: CallRecord): { label?: string } {
+	const [label] = call.kind === "model" ? labelsOfCall(call.params) : [];
+	return label ? { label } : {};
+}
+
 /** A call's row; `read` is what the hook captured of it, when the caller has it: its capture, effort and task. */
 export function rowOf(
 	run: CallsRun & { startedAt: string },
@@ -231,6 +238,7 @@ export function rowOf(
 					address: `${run.graphId}/${run.name}/${callNumberOf(call.n)}`,
 				}),
 		node: call.node,
+		...labelOfRow(call),
 		path: call.path.length ? call.path : [call.node],
 		step: call.step,
 		...namedOf(call),

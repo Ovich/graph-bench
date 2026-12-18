@@ -85,10 +85,12 @@ export function IntervalBar(props: { verdict: CriterionVerdict }) {
 }
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
+/** A number with a real minus sign (GP1, GUI-7): `−0.78`, never `-0.78`. */
+const withMinus = (text: string) => text.replace(/^-/, "−");
 const signed = (value: number, digits: number) =>
-	`${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+	`${value > 0 ? "+" : ""}${withMinus(value.toFixed(digits))}`;
 const bound = (value: number, digits: number) =>
-	Number.isFinite(value) ? value.toFixed(digits) : "?";
+	Number.isFinite(value) ? withMinus(value.toFixed(digits)) : "?";
 
 /** `72 % [54–88]` for a win rate, `+1.20 [0.40–2.00]` for a difference. */
 export function figureWords(verdict: CriterionVerdict):
@@ -111,6 +113,6 @@ export function figureWords(verdict: CriterionVerdict):
 	const digits = verdict.grader === "programmatic" ? 2 : 1;
 	return {
 		figure: signed(value, digits),
-		range: `${bound(low, digits)}–${bound(high, digits)}`,
+		range: `${bound(low, digits)} to ${bound(high, digits)}`,
 	};
 }

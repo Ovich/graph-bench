@@ -7,13 +7,18 @@ import type {
 	ExperimentState,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ComparisonColumn, ComparisonEmpty } from "./comparison-detail";
+import {
+	ComparisonColumn,
+	ComparisonEmpty,
+	pairAfterKey,
+} from "./comparison-detail";
 import {
 	comparisonAddressOf,
 	experimentsPlaceOf,
 	isExperimentsAddress,
 	LABS_ADDRESS,
 } from "./experiment-places";
+import { verdictRangeOf } from "./overview-figures";
 import {
 	keptPairWidth,
 	PAIR_WIDTH_BEGIN,
@@ -22,6 +27,7 @@ import {
 	pairWidthAtPointer,
 } from "./pair-split";
 import { PairView } from "./pair-view";
+import { figureWords } from "./verdict-parts";
 
 const experiment = {
 	n: 1,
@@ -407,4 +413,42 @@ test("GP1 context: a call named by its label, else its node and number, never a 
 	expect(html).toMatch(/\+1<\/span> <span class="d">−1/);
 	expect(html).toContain("3 unchanged");
 	expect(html).toContain("write · call #2");
+});
+
+test("GP1 GUI-5, GUI-7, GUI-12: the head's spend of its budget by the one money rule, one comparison said in the singular; a negative interval with a real minus and a clear range", () => {
+	const detail = detailOf(true, {
+		spent: 0.0032,
+		mandate: { budget: 0.5, why: "a few rounds" },
+	} as Partial<ExperimentState>);
+	const html = columnOf(detail);
+	expect(html).toContain("$0.0032</b> of $0.50");
+	expect(html).toMatch(/<b>1<\/b> comparison</);
+	const negative = {
+		...tone(true),
+		grader: "single" as const,
+		winRate: undefined,
+		difference: { value: -0.5, low: -0.78, high: -0.22 },
+	};
+	expect(figureWords(negative)).toEqual({
+		figure: "−0.5",
+		range: "−0.8 to −0.2",
+	});
+	expect(
+		verdictRangeOf({
+			criterion: "tone",
+			grader: "single",
+			standing: "worse",
+			difference: { value: -0.5, low: -0.78, high: -0.22 },
+		}),
+	).toBe("−0.5 [−0.8, −0.2] · worse");
+});
+
+test("GP1 GUI-10: ↓ or j the next pair, ↑ or k the previous, none past either end", () => {
+	const pairs = [{ id: "p1" }, { id: "p2" }, { id: "p3" }];
+	expect(pairAfterKey("ArrowDown", pairs, "p1")).toBe("p2");
+	expect(pairAfterKey("j", pairs, "p2")).toBe("p3");
+	expect(pairAfterKey("k", pairs, "p2")).toBe("p1");
+	expect(pairAfterKey("ArrowUp", pairs, "p1")).toBeUndefined();
+	expect(pairAfterKey("j", pairs, "p3")).toBeUndefined();
+	expect(pairAfterKey("x", pairs, "p1")).toBeUndefined();
 });

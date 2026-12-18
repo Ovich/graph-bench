@@ -549,6 +549,8 @@ export interface CallRow {
 	/** `<graph>/<run>/<0001>` for a model call, its address in `show` and the page. */
 	address?: string;
 	node: string;
+	/** A model call's own label, its first (run name, metadata.label or tag), when the code gave one (NEW-21). */
+	label?: string;
 	/** The node path from the root, `["research", "think"]`. */
 	path: string[];
 	step: number;
@@ -1057,7 +1059,15 @@ export interface CallLab {
 
 /** What a lab was opened from (call-labs#D14, #D24): a call, a variant, or nothing (`--new`). */
 export type LabSource = (
-	| { from: "call"; address: string; graphId: string; node: string; n: number }
+	| {
+			from: "call";
+			address: string;
+			graphId: string;
+			node: string;
+			n: number;
+			/** The call's own label when it had one (NEW-21). */
+			label?: string;
+	  }
 	| { from: "variant"; variant: string }
 	| { from: "new" }
 	// from-request#1255: a Messages body captured elsewhere, its file's basename

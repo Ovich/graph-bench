@@ -1,14 +1,15 @@
 // The project's spending cap in the rail (node-replay#D17): what is spent of it, a bar, and where it went on hover;
 // none set, said so, since nothing paid goes until the person sets one.
-import { dollarsText, type ProjectSpending } from "@graph-bench/contracts";
+import type { ProjectSpending } from "@graph-bench/contracts";
+import { budgetOf, dollarsOf } from "../lib/amount-words";
 import "./spending-cap-line.css";
 
 /** The split on hover: experiments, scratch replays, labs, recordings, and the person's words. */
 export function spendingTitleOf(spending: ProjectSpending): string {
 	const { spent, cap } = spending;
 	return [
-		`spent ${dollarsText(spent.total)} of the project's ${dollarsText(cap.dollars)} cap · ${dollarsText(spending.left)} left`,
-		`experiments ${dollarsText(spent.experiments)} · scratch replays ${dollarsText(spent.scratch)} · labs ${dollarsText(spent.labs)} · recordings ${dollarsText(spent.recordings)}`,
+		`spent ${dollarsOf(spent.total)} of the project's ${budgetOf(cap.dollars)} cap · ${dollarsOf(spending.left)} left`,
+		`experiments ${dollarsOf(spent.experiments)} · scratch replays ${dollarsOf(spent.scratch)} · labs ${dollarsOf(spent.labs)} · recordings ${dollarsOf(spent.recordings)}`,
 		`set in the person's words: "${cap.ok}"`,
 	].join("\n");
 }
@@ -36,8 +37,8 @@ export function SpendingCapLine(props: { spending?: ProjectSpending }) {
 			title={spendingTitleOf(spending)}
 		>
 			<span className="rail-cap-words">
-				{dollarsText(spending.spent.total)}{" "}
-				<span className="faint">of {dollarsText(spending.cap.dollars)}</span>
+				{dollarsOf(spending.spent.total)}{" "}
+				<span className="faint">of {budgetOf(spending.cap.dollars)}</span>
 			</span>
 			<span className="rail-cap-bar">
 				<i style={{ width: `${Math.round(share * 100)}%` }} />

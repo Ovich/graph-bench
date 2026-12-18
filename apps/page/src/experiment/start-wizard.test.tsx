@@ -13,6 +13,7 @@ import { ExperimentsInstance } from "./instance-context";
 import {
 	StartWizard,
 	servingWordsOf,
+	startSummaryOf,
 	stepMarksOf,
 	VersionCard,
 } from "./start-wizard";
@@ -148,7 +149,9 @@ test("a draft at each step: steps before it done with the person's words, it cur
 	);
 	// the hint is a tooltip; the fixed text is the state alone (PO, T15)
 	expect(atRubric).toContain('title="the agent asks for your ok"');
-	expect(atRubric).toContain("</span>set</p>");
+	// GP1 GUI-11: plain status words, never `open · set`
+	expect(atRubric).toContain(">waiting for your ok</span></p>");
+	expect(atRubric).not.toContain(">open<");
 	expect(atRubric).toContain('data-component="RubricTable"');
 	expect(atRubric).toContain("no foreign facts");
 	expect(atRubric).toContain("must not worsen");
@@ -231,4 +234,15 @@ test("the mandate step and the start: spend of budget and the cap; started on th
 	expect(html).toContain('data-testid="started"');
 	expect(html).toContain("go ahead");
 	expect(html).not.toContain('disabled=""');
+});
+
+test("GP1 GUI-11: the start's own summary in a line", () => {
+	expect(
+		startSummaryOf({
+			cases: { tuning: { tag: "t1" } },
+			versions: [{ name: "original" }, { name: "v2" }],
+			rubric: { criteria: [{}, {}, {}] },
+			mandate: { budget: 0.5 },
+		} as unknown as Parameters<typeof startSummaryOf>[0]),
+	).toBe("cases t1 · versions original, v2 · 3 criteria · budget $0.50");
 });

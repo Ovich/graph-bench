@@ -2,7 +2,7 @@
 // toward (node-replay#D17), read-only; the agent changes a budget with `gbench experiment --budget`, the person's words.
 // Agreed with w1 (#33060): mounted in the comparison detail's ExperimentHeader and on the overview's node cells.
 import type { ExperimentState, ProjectSpending } from "@graph-bench/contracts";
-import { dollarsOf } from "../lib/amount-words";
+import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { useExperimentsInstance } from "./instance-context";
 import "./experiments-overview.css";
 
@@ -15,7 +15,7 @@ export function mandateLinesOf(
 	return [
 		{
 			label: "budget",
-			value: budget === undefined ? "none set" : dollarsOf(budget),
+			value: budget === undefined ? "none set" : budgetOf(budget),
 			...(experiment.mandate?.why ? { title: experiment.mandate.why } : {}),
 		},
 		{ label: "spent", value: dollarsOf(experiment.spent) },
@@ -30,7 +30,7 @@ export function mandateLinesOf(
 		spending
 			? {
 					label: "project cap",
-					value: `${dollarsOf(spending.spent.total)} of ${dollarsOf(spending.cap.dollars)}`,
+					value: `${dollarsOf(spending.spent.total)} of ${budgetOf(spending.cap.dollars)}`,
 					title: `set with “${spending.cap.ok}”; ${dollarsOf(spending.left)} left`,
 				}
 			: {
@@ -60,7 +60,7 @@ export function MandateMenu(props: {
 			>
 				{budget === undefined
 					? "no mandate"
-					: `${dollarsOf(experiment.spent)} of ${dollarsOf(budget)} mandate`}{" "}
+					: `${dollarsOf(experiment.spent)} of ${budgetOf(budget)} mandate`}{" "}
 				<span aria-hidden="true">▾</span>
 			</summary>
 			<div className="xo-dd-b">

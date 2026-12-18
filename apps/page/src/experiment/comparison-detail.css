@@ -1018,3 +1018,33 @@
 	list-style: none;
 	font-size: var(--t2);
 }
+/* GP1 GUI-6: the head on one line, its text cut, the pager whole */
+.xd .dh {
+	flex-wrap: nowrap;
+	min-width: 0;
+}
+.xd .dh > :not(.nav3) {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xd .nav3 {
+	flex: none;
+	white-space: nowrap;
+}
+/* GP1 GUI-8: every rubric row one height, an unjudged one too */
+.xd .rtab td,
+.xd .rtab td:nth-child(5) .xd-tag {
+	white-space: nowrap;
+	vertical-align: middle;
+}
+/* GP1 GUI-10: a visible focus ring on the split line and every control */
+.xd .xd-split-line:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
+}
+.xd :is(button, a, summary, [tabindex]):focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: 1px;
+}
