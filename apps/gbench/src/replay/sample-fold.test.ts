@@ -4,7 +4,12 @@ import { expect, test } from "bun:test";
 import type { StreamPart } from "@graph-bench/langgraph";
 import { SampleFold } from "./sample-fold";
 
-const start = (runId: string, node: string, label: string): StreamPart => ({
+const start = (
+	runId: string,
+	node: string,
+	label: string,
+	model = "claude-haiku-5-5",
+): StreamPart => ({
 	event: "events",
 	namespace: [],
 	data: {
@@ -16,7 +21,7 @@ const start = (runId: string, node: string, label: string): StreamPart => ({
 			langgraph_node: node,
 			langgraph_checkpoint_ns: `${node}:t1`,
 			langgraph_step: 2,
-			ls_model_name: "claude-haiku-5-5",
+			ls_model_name: model,
 		},
 		data: { input: { messages: [[{ role: "user", content: "hi" }]] } },
 	},
@@ -93,4 +98,61 @@ test("a run's error is kept for the caller to refuse the sample", () => {
 	const fold = new SampleFold(() => 0);
 	fold.part({ event: "error", namespace: [], data: { message: "boom" } });
 	expect(fold.error).toBe("boom");
+});
+
+test("node shapes (node-replay#D18): a node with no call, one calling a tool, two providers' models in one sample, an unpriced one counted at no cost", () => {
+	const fold = new SampleFold((model, usage) =>
+		model === "claude-haiku-5-5" ? usage.output / 100 : null,
+	);
+	const parts: StreamPart[] = [
+		{ event: "updates", namespace: [], data: { route: { next: "ask" } } },
+		start("a", "ask", "ask", "claude-haiku-5-5"),
+		end("a", { input: 100, output: 10, read: 0, write: 0 }),
+		{
+			event: "updates",
+			namespace: [],
+			data: {
+				ask: {
+					messages: [
+						{
+							type: "ai",
+							content: "",
+							tool_calls: [{ name: "search", args: { q: "x" }, id: "t1" }],
+						},
+					],
+				},
+			},
+		},
+		{
+			event: "updates",
+			namespace: [],
+			data: {
+				tools: {
+					messages: [{ type: "tool", content: "42", tool_call_id: "t1" }],
+				},
+			},
+		},
+		start("b", "answer", "answer", "gpt-5-mini"),
+		end("b", { input: 50, output: 20, read: 0, write: 0 }),
+		{
+			event: "updates",
+			namespace: [],
+			data: { answer: { messages: [{ type: "ai", content: "done" }] } },
+		},
+	];
+	for (const part of parts) fold.part(part);
+	const sample = fold.sample();
+	expect(sample.nodes.map((each) => each.node)).toEqual([
+		"route",
+		"ask",
+		"tools",
+		"answer",
+	]);
+	expect(
+		sample.calls.map((call) => [call.node, call.model, call.cost]),
+	).toEqual([
+		["ask", "claude-haiku-5-5", 0.1],
+		["answer", "gpt-5-mini", null],
+	]);
+	expect(sample.cost).toBeCloseTo(0.1);
 });
