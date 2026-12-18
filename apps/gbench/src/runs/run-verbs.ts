@@ -447,7 +447,20 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const input = await inputOf(runs, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
 	// run-config#1254: --config-file, else @last's config; --thread copies none
-	const config = configured.config ?? input.config;
+	const lastConfig =
+		request.flags["config-file"] === "@last"
+			? lastConfigOf(runs, graphId)
+			: undefined;
+	if (request.flags["config-file"] === "@last" && !lastConfig)
+		return refused(
+			context,
+			"run",
+			`--config-file '@last': no recorded run of ${graphId} had a config`,
+			[
+				`give it as a file: gbench run ${graphId} --config-file <file> --input-file <file>`,
+			],
+		);
+	const config = lastConfig ?? configured.config ?? input.config;
 	const thread = await threadToContinue(runs, context, graphId, request);
 	if (typeof thread !== "string" && thread !== undefined) return thread;
 	const interruptBefore = listOf(request.flags["interrupt-before"]);
@@ -712,6 +725,16 @@ export function caseOf(
 	const base = request.inputFile.split(/[\\/]/).pop() ?? "";
 	const name = base.includes(".") ? base.slice(0, base.lastIndexOf(".")) : base;
 	return CASE_NAME.test(name) ? { caseName: name } : {};
+}
+
+/** NEW-20: `--config-file '@last'`: the configurable of the graph's newest recorded run that had one. */
+export function lastConfigOf(
+	runs: { records: Records },
+	graphId: string,
+): Record<string, unknown> | undefined {
+	return runs.records.runs
+		.list({ graphId, limit: RUNS_SCAN_MAX })
+		.find((run) => run.config !== undefined)?.config;
 }
 
 /** run-config#1254: `--config-file`'s JSON object, the run's `configurable`; none without the flag. */

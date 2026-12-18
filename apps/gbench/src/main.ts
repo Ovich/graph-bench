@@ -339,8 +339,9 @@ async function instanceAnswer(
 			request.inputText = await readGivenText(command.args[0]);
 		// run-config#1254: `--config-file <path|->` read here, the instance handed its text
 		const configFile = flags["config-file"];
-		delete flags["config-file"];
-		if (typeof configFile === "string")
+		// NEW-20: '@last' is no file: the instance reads the graph's last run's config
+		if (configFile !== "@last") delete flags["config-file"];
+		if (typeof configFile === "string" && configFile !== "@last")
 			request.configText = await readGivenText(configFile);
 		// from-request#1255: `lab --from-request <path|->` read here, the instance handed its text; the flag stays
 		const fromRequest = flags["from-request"];
