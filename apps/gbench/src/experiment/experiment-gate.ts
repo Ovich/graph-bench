@@ -46,14 +46,15 @@ export function sendGate(state: ExperimentState): GateRefusal | undefined {
 	}
 }
 
-/** Whether a round estimated at `estimate` fits the budget with what is spent; `undefined` when it does. */
+/** Whether a round estimated at `estimate` fits the budget with what is spent; `undefined` when it does, or costs $0. */
 export function budgetGate(
 	state: ExperimentState,
 	estimate: number,
 	lessLine: string,
 ): GateRefusal | undefined {
 	const budget = state.mandate?.budget ?? 0;
-	if (state.spent + estimate <= budget) return undefined;
+	// shakedown 2 NEW-1: a $0 round always goes; a priced one only when it would not exceed what is left
+	if (estimate <= 0 || state.spent + estimate <= budget) return undefined;
 	return {
 		refused: `over budget: est. ${moneyText(estimate)} with ${moneyText(state.spent)} spent passes the ${moneyText(budget)} agreed; nothing sent`,
 		next: [
