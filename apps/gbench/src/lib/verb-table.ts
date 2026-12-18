@@ -117,6 +117,7 @@ const verbTable: VerbEntry[] = [
 				"  --node <node> --input-file <node input>   run that one node alone on the input you give it, stop after it",
 				"    [--state-file <values>]   the thread's values first, written as a node after which nothing runs",
 				"    [--continue]   run on from the node to the graph's end",
+				"  --unpriced-ok '<their words>'   run it though its last run's calls name a model with no price (they count as $0); without it such a run is refused",
 			].join("\n") +
 			"\n" +
 			JSON_RULES,
@@ -133,6 +134,7 @@ const verbTable: VerbEntry[] = [
 			continue: "switch",
 			case: "text",
 			"config-file": "text",
+			"unpriced-ok": "text",
 		},
 		answeredBy: "run",
 	},
@@ -298,8 +300,10 @@ const verbTable: VerbEntry[] = [
 			"  gated before any spend: started, not paused, no question waiting on the person, every case checked on every version, its estimate within the budget",
 			"  the original's samples are reused from an earlier experiment while its commit is unchanged; --missing brings each case and version to --n in all",
 			"  --dry   checked and priced, nothing sent   --for <s>   how long a version's server has to answer /ok (default 120)",
+			"  --unpriced-ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0); without it such a send is refused",
 		].join("\n"),
 		flags: {
+			"unpriced-ok": "text",
 			n: "text",
 			budget: "text",
 			why: "text",
@@ -408,11 +412,18 @@ const verbTable: VerbEntry[] = [
 			"  --through <node>   run on through that later top-level node",
 			"  --dry   checked and estimated, nothing sent",
 			"  --for <s>   how long the version's server has to answer /ok (default 120)",
+			"  --unpriced-ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0); without it such a send is refused",
 			"  at most 3 scratch samples per case and version; refused before any spend when the recorded run lacks gbench.json's replay.<graph>.requires, the version's graph lacks the node, or a field of the case is not in its state (drift)",
 			"gbench lab --from-runs <graph_id> --node <node> [--call <label|*.pattern>] --tag <t>   one case per recorded input of the node; refused ones named",
 			"gbench show case <name> | gbench show sample <id> [--node <n>]",
 		].join("\n"),
-		flags: { version: "text", through: "text", dry: "switch", for: "text" },
+		flags: {
+			version: "text",
+			through: "text",
+			dry: "switch",
+			for: "text",
+			"unpriced-ok": "text",
+		},
 		answeredBy: "replay",
 	},
 	{
@@ -559,10 +570,17 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench confirm <v> [--n <k>] [--dry]   bear out a keep: fresh samples of <v> and the original on the experiment's test cases, through its rounds (gated by the mandate, priced), compared blind on the criteria of the comparison the keep rested on",
 			"  --dry   the round checked and priced, nothing sent   --n <k>   samples a case and version (default 3; only the missing ones are sent)",
+			"  --unpriced-ok '<their words>'   send it though the cases' recorded calls name a model with no price (they count as $0)",
 			"  run again while its comparison waits for its judges; once they are in, it records confirmed (a criterion the keep rested on better again, none worse, no guardrail breached) or not confirmed, with why",
 			"  --again   another comparison on the test cases as they are now (more cases, more samples), the earlier one kept",
 		].join("\n"),
-		flags: { n: "text", dry: "switch", for: "text", again: "switch" },
+		flags: {
+			n: "text",
+			dry: "switch",
+			for: "text",
+			again: "switch",
+			"unpriced-ok": "text",
+		},
 		answeredBy: "confirm",
 	},
 	{

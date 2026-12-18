@@ -380,13 +380,23 @@ export function sameRunRelabelled(
 
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
 /** node-replay#D17: a run gbench starts is paid as its graph's last one was; none priced yet, it goes. */
-function runCapRefusal(records: Records, graphId: string) {
+function runCapRefusal(
+	records: Records,
+	graphId: string,
+	unpricedOk: string | undefined,
+) {
 	const estimate = runEstimateOf(records, graphId);
-	if (estimate.dollars <= 0) return undefined;
+	if (estimate.dollars <= 0 && !estimate.unpricedModels.length)
+		return undefined;
 	return capGate(
 		records,
 		estimate.dollars,
 		`a run of ${graphId} (priced as its last run gbench started, ${estimate.from})`,
+		{
+			models: estimate.unpricedModels,
+			sendLine: `gbench run ${graphId} <the same input>`,
+			...(unpricedOk ? { ok: unpricedOk } : {}),
+		},
 	);
 }
 
@@ -424,7 +434,13 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const configured = configOf(request);
 	if ("refused" in configured)
 		return refused(context, "run", configured.refused, ["gbench run --help"]);
-	const overCap = runCapRefusal(context.records, graphId);
+	const overCap = runCapRefusal(
+		context.records,
+		graphId,
+		typeof request.flags["unpriced-ok"] === "string"
+			? request.flags["unpriced-ok"]
+			: undefined,
+	);
 	if (overCap) return refused(context, "run", overCap.refused, overCap.next);
 	if (typeof request.flags.node === "string")
 		return nodeRun(runs, context, graphId, request.flags.node, label, request);

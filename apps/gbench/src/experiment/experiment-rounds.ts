@@ -36,6 +36,8 @@ import type { ExperimentContext } from "./experiment-verb";
 export interface RoundSender {
 	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
 	estimate(found: CaseRecord): number;
+	/** The models its recorded calls name with no price (node-replay T14); none when it cannot tell. */
+	unpricedModels?(found: CaseRecord): string[];
 	replay(
 		target: ReplayTarget,
 		found: CaseRecord,
@@ -70,6 +72,8 @@ export function replaySender(
 				...(readyLimitS ? { readyLimitS } : {}),
 			}),
 		estimate: (found) => Replay.estimate(records, found, through).cost,
+		unpricedModels: (found) =>
+			Replay.estimate(records, found, through).unpricedModels,
 		replay: (target, found, id) =>
 			Replay.replayOnce(target, found, {
 				id,
@@ -171,10 +175,20 @@ async function roundAnswer(
 	const overBudget = budgetGate(state, estimate, roundLine(Math.max(1, n - 1)));
 	if (overBudget) return gateAnswer(context, overBudget);
 	// node-replay#D17: the project's cap holds over the experiment's own budget
+	const unpricedModels = [
+		...new Set(
+			toSend.flatMap((each) => sender.unpricedModels?.(each.found) ?? []),
+		),
+	];
 	const overCap = capGate(
 		records,
 		estimate,
 		`a round of ${state.address} (${plural(toSend.length, "sample")}, priced from the cases' recorded calls)`,
+		{
+			models: unpricedModels,
+			sendLine: roundLine(n),
+			...(text(flags["unpriced-ok"]) ? { ok: text(flags["unpriced-ok"]) } : {}),
+		},
 	);
 	if (overCap) return gateAnswer(context, overCap);
 	const targets = await checked(sender, toSend);
