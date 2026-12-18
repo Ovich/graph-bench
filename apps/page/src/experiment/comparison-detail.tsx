@@ -109,7 +109,9 @@ function ExperimentHeader(props: {
 			tab: "versions",
 			words: "Versions",
 			count: versions.length,
-			title: versions.map((each) => `${each.name}: ${each.commit}`).join(" · "),
+			title: versions
+				.map((each) => `${each.name}: ${each.commit.slice(0, 7)}`)
+				.join(" · "),
 		},
 	];
 	return (
@@ -184,7 +186,9 @@ function VersionsTab(props: {
 				return (
 					<li key={version.name}>
 						<b>{version.name}</b>
-						<code className="faint">{version.commit}</code>
+						<code className="faint" title={version.commit}>
+							{version.commit.slice(0, 7)}
+						</code>
 						{version.original && <Tag>original</Tag>}
 						{why && <span className="soft">{why}</span>}
 						<span className="xd-versions-in">

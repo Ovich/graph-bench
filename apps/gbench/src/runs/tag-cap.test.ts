@@ -25,7 +25,7 @@ test("free samples go with no cap and a $0 one; a counted send is refused with n
 	expect(bench.asked.get("c1x")).toBe(3);
 	const none = await bench.resend({ n: "1" }, ["c1x"]);
 	expect(none.exit).toBe(2);
-	expect(none.text).toContain("no spending cap set: v:c1x");
+	expect(none.text).toContain("no spending cap set: a changed send of v:c1x");
 	expect(none.next).toEqual(["gbench budget <dollars> --ok '<their words>'"]);
 	await capped(bench, "0");
 	const zero = await bench.resend({ n: "1" }, ["c1x"]);

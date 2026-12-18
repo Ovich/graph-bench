@@ -182,7 +182,7 @@ export function planRefusal(
 		context,
 		kind,
 		price === null ? null : price * n,
-		`v:${plan.name}, ${plural(n, "changed sample")} at most their max_tokens`,
+		`a changed send of v:${plan.name} (${plural(n, "sample")}, priced at their max_tokens)`,
 	);
 }
 
