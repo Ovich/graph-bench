@@ -2,10 +2,11 @@
 import { expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { callMatches } from "../calls";
 import { folderWith } from "../calls/capture-fixture-files";
 import { originOf, originWords, unrecordedOf } from "../experiment/case-origin";
 import type { Records } from "../records";
-import { callMatches, labsFromRuns } from "./lab-from-runs";
+import { labsFromRuns } from "./lab-from-runs";
 
 const clock = () => new Date("2026-12-18T10:00:00.000Z");
 
@@ -101,7 +102,9 @@ test("a lab written by hand or imported is not from the graph; a variant of a re
 });
 
 test("--call matches a node's label or prefix across graphs, and '*' or recording:<n> need no graph", () => {
-	expect(callMatches("section-review.rewrite", "section-review › rewrite")).toBe(true);
+	expect(
+		callMatches("section-review.rewrite", "section-review › rewrite"),
+	).toBe(true);
 	expect(callMatches("section-review", "section-review › rewrite")).toBe(true);
 	expect(callMatches("section", "section-review › rewrite")).toBe(false);
 	expect(callMatches("rewrite", "section-review › rewrite")).toBe(false);
@@ -142,8 +145,14 @@ test("--call matches a node's label or prefix across graphs, and '*' or recordin
 });
 
 test("--call matches a call's own label; each call gets its own lab name, the same input in every run", () => {
-	expect(callMatches("section-review.rewrite", "cv_phase", ["section-review.rewrite"])).toBe(true);
-	expect(callMatches("section-review", "cv_phase", ["section-review.rewrite"])).toBe(true);
+	expect(
+		callMatches("section-review.rewrite", "cv_phase", [
+			"section-review.rewrite",
+		]),
+	).toBe(true);
+	expect(
+		callMatches("section-review", "cv_phase", ["section-review.rewrite"]),
+	).toBe(true);
 	expect(callMatches("section-review.rewrite", "cv_phase")).toBe(false);
 	const { records, folder } = folderWith();
 	for (const name of ["r1", "r2"]) {
@@ -173,29 +182,38 @@ test("--call matches a call's own label; each call gets its own lab name, the sa
 					max_tokens: 64,
 					labels: [n === 2 ? "section-review.plan" : "section-review.rewrite"],
 				},
-				context: [{ role: "user", parts: [{ type: "text", text: `${name} ${n}` }] }],
+				context: [
+					{ role: "user", parts: [{ type: "text", text: `${name} ${n}` }] },
+				],
 				state: "ended",
 				source: "live",
 			});
 	}
 	const context = { folder, clock, authHeader: undefined, records };
-	const rewrite = labsFromRuns(context, "cv_phase", "section-review.rewrite", ["rw"]);
+	const rewrite = labsFromRuns(context, "cv_phase", "section-review.rewrite", [
+		"rw",
+	]);
 	expect(rewrite.text).toContain("4 labs opened, 0 already open");
-	const names = records.labs.tagged("rw").map((lab) => lab.name).sort();
+	const names = records.labs
+		.tagged("rw")
+		.map((lab) => lab.name)
+		.sort();
 	expect(new Set(names).size).toBe(4);
 	expect(names[0]).toBe("fixture-accountant-with-a-lo-r1-section-review.r-c1");
 	const whole = labsFromRuns(context, "cv_phase", "cv_phase", ["all"]);
 	expect(whole.text).toContain("2 labs opened, 4 already open");
-	expect(labsFromRuns(context, "cv_phase", "section-review.rewrite", ["rw"]).text).toContain(
-		"0 labs opened, 4 already open",
-	);
+	expect(
+		labsFromRuns(context, "cv_phase", "section-review.rewrite", ["rw"]).text,
+	).toContain("0 labs opened, 4 already open");
 });
 
 test("a call recorded with no label: the refusal says the calls carry only a node", () => {
 	const { records, folder } = folderWith();
 	batch(records, ["r1"]);
 	const context = { folder, clock, authHeader: undefined, records };
-	const answer = labsFromRuns(context, "agent", "section-review.rewrite", ["x"]);
+	const answer = labsFromRuns(context, "agent", "section-review.rewrite", [
+		"x",
+	]);
 	expect(answer.exit).not.toBe(0);
 	expect(answer.text).toContain("carry no label, only a node");
 });

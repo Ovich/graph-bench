@@ -3,7 +3,7 @@
 // it: run again, nothing is opened twice, only tagged.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { Calls, callMatches, labelsOfCall } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import { callNumber } from "./lab-addresses";
@@ -11,35 +11,6 @@ import type { LabContext } from "./lab-context";
 import { openedLab } from "./lab-opening";
 
 const RUNS_READ = 500;
-
-/** A call's node as one dotted label: `section-review › rewrite`, `section-review/rewrite` and `section-review.rewrite` read alike. */
-const labelOf = (node: string) =>
-	node
-		.trim()
-		.toLowerCase()
-		.replace(/\s*[›/.]\s*/g, ".");
-
-/** A call's own labels (run name, tags), kept in its params when the stream or the hook saw them. */
-export const labelsOfCall = (params: unknown): string[] => {
-	const labels = (params as { labels?: unknown } | null | undefined)?.labels;
-	return Array.isArray(labels)
-		? labels.filter((each): each is string => typeof each === "string")
-		: [];
-};
-
-/** `--call` names a node or a call label, exact or as a prefix (`section-review` takes `section-review.rewrite`). */
-export const callMatches = (
-	call: string,
-	node: string | undefined,
-	labels: string[] = [],
-) => {
-	const wanted = labelOf(call);
-	return [node, ...labels].some((each) => {
-		if (!each) return false;
-		const have = labelOf(each);
-		return have === wanted || have.startsWith(`${wanted}.`);
-	});
-};
 
 const slug = (text: string, most: number) =>
 	text
@@ -62,8 +33,9 @@ export function labsFromRuns(
 	tags: string[],
 ): VerbAnswer {
 	// `<graph_id>`, `<graph_id>/recording:<n>`, `recording:<n>`, or `*`: every graph (app-captured runs included)
-	const match =
-		/^(?:recording:(\d+)|(\*|[^/*]+?)(?:\/recording:(\d+))?)$/.exec(typed);
+	const match = /^(?:recording:(\d+)|(\*|[^/*]+?)(?:\/recording:(\d+))?)$/.exec(
+		typed,
+	);
 	if (!match || !call || !tags.length)
 		return refused(
 			context,
