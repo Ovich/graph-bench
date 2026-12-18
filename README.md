@@ -182,7 +182,7 @@ What an agent works with, in the words the CLI and the page use:
 - **comparison**: a version's answers against the baseline's, judged blind case by case (`gbench compare`), addressed `compare:<n>`. It ends with the **evidence per criterion**: the version's win rate on the cases with its 95 % CI, read as better, worse or the same, never one overall pick; each **guardrail** (a criterion it must not be clearly worse on) reads held, breached or not checked. A keep is confirmed on fresh samples (`gbench confirm`).
 - **calibration**: the human labels baseline pairs blind, A / tie / B per criterion (`gbench calibrate`); each criterion's grader is then trusted (Cohen's κ from 0.6), not trusted, or not calibrated.
 - **mandate**: what the human agreed the experiment may do and spend; nothing is sent before the human has agreed it.
-- **the human's words**: what the human said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
+- **the human's words**: what the human said in chat, given verbatim (`--ok`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
 - **Pause**: the human's stop, pressed on the page; while paused, no round is sent until they press Continue.
 
 The loop an agent runs: **run → show → lab → resend → experiment → compare → decide**. Run the graph, read its calls, take the call in question to a lab, edit and resend it, ask the question under an agreed experiment, compare each version with the baseline, and decide on it from that evidence. Every answer ends with a `next:` line, the command that comes next, runnable as printed.

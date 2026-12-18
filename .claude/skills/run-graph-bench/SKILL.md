@@ -57,7 +57,7 @@ A lab's files are edited as raw bytes (the bench splices their exact bytes into 
 
 JSON never goes inline on a `gbench` line (PowerShell 5.1 strips inner double quotes): each input is written once under `$S/in/`, with no BOM (`printf '%s\n' '…' > "$S/in/x.json"`; PowerShell `[IO.File]::WriteAllText`), and passed with `--input-file`, `--value-file`, `--mandate` or `-` for stdin. A check that judges a cache outcome starts cold on a topic of its own (`{"topic": "gbv-<stamp> <name>", "fanout": 2}`), never `'@example'`; its second run starts within a minute, the stand-in not restarted between.
 
-What the person says in chat (an agreement, an answer, a yes) is fixed by the walk verbatim and given as written to `--agreed` or `--answer`; the agent's own question goes to `--asked`. A peer is played by the CLI verifier with `--by <name>`. Waiting on the person (exit 7, `next: gbench wait '@exp'`) runs as printed in a background task, bounded by its own limit.
+What the person says in chat (an agreement, an answer, a yes) is fixed by the walk verbatim and given as written to `--ok` or `--answer`; the agent's own question goes to `--asked`. A peer is played by the CLI verifier with `--by <name>`. Waiting on the person (exit 7, `next: gbench wait '@exp'`) runs as printed in a background task, bounded by its own limit.
 
 ## 6. Stop
 
