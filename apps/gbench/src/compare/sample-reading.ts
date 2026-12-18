@@ -1,8 +1,10 @@
 // How a sample is read by its judges and checks (node-replay §3 compare): the nodes a criterion reads, as text. A reader of
 // the project's (`readers/<name>.mjs`, `export default ({ nodes, sources }) => text`) reads them itself, or leaves the
-// sample out (`{ leftOut: '<why>' }`); without one, one node reads as its output pretty-printed, several each under its name.
+// sample out (`{ leftOut: '<why>' }`); without one, the default reader (node-replay#D18): a node whose output holds messages
+// reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { ChatMessages, type Part } from "@graph-bench/langgraph";
 import { type NodesWanted, nodesIn, runScript } from "../lib/check-scripts";
 import type { SampleRecord } from "../records";
 
@@ -27,6 +29,35 @@ export function readerError(
 export const outputText = (output: unknown): string =>
 	typeof output === "string" ? output : JSON.stringify(output, null, 2);
 
+/** The AI messages of every list in a node's output (`messages`, or any key a dict state keeps them under). */
+const aiMessagesIn = (output: unknown) =>
+	typeof output === "object" && output !== null && !Array.isArray(output)
+		? Object.values(output).flatMap((value) =>
+				Array.isArray(value) ? ChatMessages.aiOf(value) : [],
+			)
+		: [];
+
+/** A message's text; a message that only calls tools reads as its calls, one a line. */
+function aiMessageText(parts: Part[]): string {
+	const text = parts
+		.flatMap((part) => (part.type === "text" ? [part.text] : []))
+		.join("");
+	if (text) return text;
+	return parts
+		.flatMap((part) =>
+			part.type === "tool_use"
+				? [`${part.name}(${JSON.stringify(part.input ?? {})})`]
+				: [],
+		)
+		.join("\n");
+}
+
+/** What a judge reads of one node's output without a reader: its last AI message's text, else its output as text. */
+export function nodeOutputText(output: unknown): string {
+	const last = aiMessagesIn(output).at(-1);
+	return last ? aiMessageText(last.message.parts) : outputText(output);
+}
+
 function plainText(
 	nodes: SampleRecord["nodes"],
 	wanted: NodesWanted,
@@ -36,9 +67,9 @@ function plainText(
 		return {
 			leftOut: `no output of ${wanted === "*" ? "any node" : wanted.join(", ")}`,
 		};
-	if (read.length === 1) return outputText(read[0]?.output);
+	if (read.length === 1) return nodeOutputText(read[0]?.output);
 	return read
-		.map(({ node, output }) => `### ${node}\n${outputText(output)}`)
+		.map(({ node, output }) => `### ${node}\n${nodeOutputText(output)}`)
 		.join("\n\n");
 }
 
