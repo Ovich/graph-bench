@@ -21,7 +21,8 @@ import {
 	TRIES_MOST,
 } from "./consts";
 import type { LabContext } from "./lab-context";
-import { readBody, readIndex } from "./lab-folder";
+import { fileChangesOf, keptEndings } from "./lab-files";
+import { readBody, readFiles, readIndex } from "./lab-folder";
 import { originalFor } from "./lab-reimport";
 import {
 	boundOf,
@@ -874,6 +875,19 @@ function askedOf(
 	};
 }
 
+/** A tagged lab whose folder holds edits its current variant never sent: `resend --tag` sends what is stored, so it says so. */
+function editedSinceSent(lab: LabRecord): boolean {
+	try {
+		const index = readIndex(lab.folder);
+		const stored = readBody(lab.folder, index.base ?? lab.name);
+		if (!stored) return false;
+		const { files } = readFiles(lab.folder, index);
+		return fileChangesOf(stored.files, keptEndings(stored.files, files)).length > 0;
+	} catch {
+		return false;
+	}
+}
+
 /** `gbench resend --tag <t> [--n N] [--why '…']`: a new round on every lab; the why is recorded on a variant never sent before. */
 export async function sentTagged(
 	context: LabContext,
@@ -884,6 +898,23 @@ export async function sentTagged(
 	const asked = askedOf(context, tag, options);
 	if ("exit" in asked) return asked;
 	const { n, of, labs } = asked;
+	const edited = of.version ? [] : labs.filter(editedSinceSent);
+	if (edited.length)
+		return refused(
+			context,
+			"resend",
+			`${plural(edited.length, "lab")} edited since its variant was sent: ${edited.map((lab) => lab.name).join(", ")}. resend --tag sends what is stored, not the edit: send each edit as its own variant`,
+			edited.map((lab) =>
+				gbenchLine(
+					"resend",
+					lab.name,
+					"--n",
+					String(n),
+					"--why",
+					why ?? "<what the edit tries>",
+				),
+			),
+		);
 	const planned = labs.map((lab) => ({
 		lab,
 		plan: plannedOf(context, lab, of.version),
