@@ -1,6 +1,6 @@
 // A version's life (node-replay#D2): added from a worktree or pinned from a ref, served, stopped.
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import type { Records, VersionRecord } from "../records";
@@ -9,7 +9,7 @@ import {
 	ORIGINAL_NAME,
 	READY_LIMIT_DEFAULT_S,
 } from "./consts";
-import { PROJECT_CONFIG_FILE, readProjectConfig } from "./project-config";
+import { projectPlaceOf } from "./project-config";
 import {
 	addDetachedWorktree,
 	changesAgainst,
@@ -42,12 +42,7 @@ export function addVersion(
 			`${name} cannot name a version: a letter, then letters, digits, . _ -; not ${RESERVED_NAMES.join(" or ")}`,
 			[gbenchLine("version", "add", "v2", "--worktree", worktree)],
 		);
-	const original = at.records.versions.get(ORIGINAL_NAME);
-	if (!original)
-		throw new VersionRefused(
-			"no original pinned: a version's files are counted against it",
-			["gbench version pin main"],
-		);
+	const original = originalOf(at);
 	const held = at.records.versions.get(name);
 	if (held && held.worktree !== worktree)
 		throw new VersionRefused(
@@ -68,6 +63,17 @@ export function addVersion(
 	return at.records.versions.get(name) as VersionRecord;
 }
 
+/** The checkout's HEAD, pinned when no original is (node-replay#D18: a project with no gbench.json and no pin works). */
+const DEFAULT_ORIGINAL_REF = "HEAD";
+
+/** The pinned original; none yet, the checkout's HEAD pinned now. */
+function originalOf(at: VersionsAt): VersionRecord {
+	return (
+		at.records.versions.get(ORIGINAL_NAME) ??
+		pinCommit(at, DEFAULT_ORIGINAL_REF)
+	);
+}
+
 /** `version pin <ref>`: the original is that commit, in a detached worktree gbench makes under the project's home. */
 export async function pinOriginal(
 	at: VersionsAt,
@@ -81,6 +87,13 @@ export async function pinOriginal(
 		await stopVersion(at.records, held);
 		if (held.madeWorktree) removeWorktree(repoRoot, held.worktree);
 	}
+	return pinCommit(at, ref);
+}
+
+/** The original made at `ref`'s commit, none held or the held one already stopped and removed. */
+function pinCommit(at: VersionsAt, ref: string): VersionRecord {
+	const repoRoot = repoRootOf(at.folder);
+	const commit = commitOf(repoRoot, ref);
 	const worktree = join(
 		at.records.project.recordsFolder,
 		"versions",
@@ -113,9 +126,11 @@ export async function serve(
 ): Promise<Served> {
 	const version = versionNamed(at, name);
 	const repoRoot = repoRootOf(at.folder);
+	const place = projectPlaceOf(at.folder);
 	return serveVersion(at.records, version, {
-		config: readProjectConfig(repoRoot),
-		repoRoot,
+		config: place.config,
+		mainFolder: place.folder,
+		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
 		logsFolder: join(at.records.project.recordsFolder, "versions", "logs"),
 		installLimitMs: INSTALL_LIMIT_S * 1000,
 		readyLimitMs: readyLimitS * 1000,
@@ -138,14 +153,10 @@ export async function stop(
 }
 
 export function versionNamed(at: VersionsAt, name: string): VersionRecord {
+	if (name === ORIGINAL_NAME) return originalOf(at);
 	const version = at.records.versions.get(name);
 	if (!version)
-		throw new VersionRefused(
-			`no version ${name}`,
-			name === ORIGINAL_NAME
-				? ["gbench version pin main"]
-				: ["gbench version list"],
-		);
+		throw new VersionRefused(`no version ${name}`, ["gbench version list"]);
 	return version;
 }
 
@@ -174,9 +185,7 @@ export function versionDiffOf(
 	};
 }
 
-/** The keys a graph's replay requires of a recorded run (`replay.<graph>.requires`, `configurable.profile`); none without gbench.json. */
+/** The keys a graph's replay requires of a recorded run (`replay.<graph>.requires`, `configurable.<key>`); none without gbench.json. */
 export function replayRequiresOf(folder: string, graph: string): string[] {
-	const repoRoot = repoRootOf(folder);
-	if (!existsSync(join(repoRoot, PROJECT_CONFIG_FILE))) return [];
-	return readProjectConfig(repoRoot).replay?.[graph]?.requires ?? [];
+	return projectPlaceOf(folder).config.replay?.[graph]?.requires ?? [];
 }

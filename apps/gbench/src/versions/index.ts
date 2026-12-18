@@ -1,7 +1,7 @@
 // versions (node-replay §3): a version is code at a commit (a worktree, or the pinned original), served by its own Agent
 // Server. Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
-import { readProjectConfig } from "./project-config";
+import { projectPlaceOf } from "./project-config";
 import {
 	addVersion,
 	pinOriginal,
@@ -19,7 +19,8 @@ export type { Served } from "./version-server";
 export { versionHoldSeconds, versionVerb } from "./version-verb";
 
 export const Versions = {
-	readProjectConfig,
+	/** gbench.json, nearest the project's folder, or the defaults where there is none (node-replay#D18). */
+	projectPlace: projectPlaceOf,
 	add: addVersion,
 	pinOriginal,
 	serve,
