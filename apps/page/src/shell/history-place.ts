@@ -2,6 +2,7 @@
 // tool (call-labs#D36). A reload, Back or a typed address reads it back, so the screen lands where the hash says
 // (experience-fixes#D16, v2-F14).
 import { isLabPlace, type PageAddress } from "../attention";
+import { isCalibrationAddress } from "../experiment";
 import { EXPERIMENTS_ADDRESS, labScreenAddressOf } from "../lab";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
 
@@ -21,6 +22,8 @@ export const historyPlaceOf = (
 /** The Experiments screen's address is the words a human says and types; any other place is written whole. */
 export function historyKeyOf(place: HistoryPlace): string {
 	const { address } = place;
+	if (address && isLabPlace(address) && isCalibrationAddress(address.lab))
+		return address.lab;
 	return address && isLabPlace(address)
 		? labScreenAddressOf(address)
 		: JSON.stringify(place);
@@ -29,6 +32,8 @@ export function historyKeyOf(place: HistoryPlace): string {
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (key === EXPERIMENTS_ADDRESS) return { address: { lab: "" } };
+	// node-replay#D14: the Calibration screen, at the address `gbench calibrate` prints
+	if (isCalibrationAddress(key)) return { address: { lab: key } };
 	const lab = /^lab:([^/]+)$/.exec(key)?.[1];
 	if (lab) return { address: { lab } };
 	try {

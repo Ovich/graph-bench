@@ -268,7 +268,13 @@ export function AppShell() {
 						every 2 s.
 					</div>
 				)}
-				{labPlace && <ExperimentsScreen />}
+				{labPlace && (
+					<ExperimentsScreen
+						lab={labPlace.lab}
+						liveSeq={liveSeq}
+						onLab={(lab) => show({ lab })}
+					/>
+				)}
 				{graphPlace && (
 					<GraphScreen
 						graphId={graphPlace.graphId}

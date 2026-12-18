@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { calibrationPlaceOf } from "../experiment";
 import {
 	historyKeyOf,
 	historyPlaceOf,
@@ -36,4 +37,16 @@ test("a key the page never wrote is not a place", () => {
 	expect(historyPlaceOfKey("not json")).toBeUndefined();
 	expect(historyPlaceOfKey('{"tool":"nowhere"}')).toBeUndefined();
 	expect(historyPlaceOfKey('{"address":{"graphId":"g"}}')).toBeUndefined();
+});
+
+test("the address gbench calibrate prints opens the Calibration screen, and is written back as it was", () => {
+	const key = "exp:3/calibration/disagreements/no%20BS";
+	const place = historyPlaceOfKey(key);
+	expect(place).toEqual({ address: { lab: key } });
+	expect(historyKeyOf(place ?? {})).toBe(key);
+	expect(calibrationPlaceOf(key)).toEqual({
+		experiment: 3,
+		disagreements: "no BS",
+	});
+	expect(calibrationPlaceOf("exp:3/calibration")).toEqual({ experiment: 3 });
 });

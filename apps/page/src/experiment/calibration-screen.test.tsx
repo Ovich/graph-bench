@@ -1,0 +1,143 @@
+// The Calibration screen (node-replay#D14): prev / next through one criterion per pass, each in its own shuffled order,
+// then the review grid; confirm only once every label is given.
+import { expect, test } from "bun:test";
+import type { CalibrationLabel, CalibrationView } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+	back,
+	firstPlace,
+	forward,
+	type LabellingShape,
+	openOn,
+	ordersOf,
+	pairAt,
+} from "./calibration-place";
+import { Labelling } from "./calibration-screen";
+
+const PAIRS = 4;
+const criteria = ["tone", "clear"];
+
+const shapeOf = (labelled: (pair: number, criterion: string) => boolean) => ({
+	criteria,
+	pairs: Array.from({ length: PAIRS }, (_, at) => ({
+		labels: Object.fromEntries(
+			criteria
+				.filter((name) => labelled(at, name))
+				.map((name) => [name, "A" as CalibrationLabel]),
+		),
+	})),
+	orders: ordersOf(7, criteria, PAIRS),
+});
+
+test("each pass has its own shuffled order of the pairs, stable for its draw", () => {
+	const orders = ordersOf(7, criteria, 30);
+	const tone = orders.get("tone") ?? [];
+	expect([...tone].sort((a, b) => a - b)).toEqual(
+		Array.from({ length: 30 }, (_, at) => at),
+	);
+	expect(tone).not.toEqual(orders.get("clear"));
+	expect(ordersOf(7, criteria, 30).get("tone")).toEqual(tone);
+});
+
+test("next walks a pass, then the next pass's first open pair, then the review; previous walks back across passes", () => {
+	const shape: LabellingShape = shapeOf(() => false);
+	let place = firstPlace(shape);
+	expect(place).toEqual({ screen: "pairs", criterion: 0, step: 0 });
+	for (let step = 1; step < PAIRS; step++) {
+		place = forward(shape, place);
+		expect(place).toEqual({ screen: "pairs", criterion: 0, step });
+	}
+	place = forward(shape, place);
+	expect(place).toEqual({ screen: "pairs", criterion: 1, step: 0 });
+	expect(back(shape, place)).toEqual({
+		screen: "pairs",
+		criterion: 0,
+		step: PAIRS - 1,
+	});
+	expect(back(shape, { screen: "pairs", criterion: 0, step: 0 })).toEqual({
+		screen: "pairs",
+		criterion: 0,
+		step: 0,
+	});
+	// every label given: past the last pair is the review, and back from it the last pair
+	const done = shapeOf(() => true);
+	const last = { screen: "pairs" as const, criterion: 1, step: PAIRS - 1 };
+	expect(forward(done, last).screen).toBe("review");
+	expect(back(done, { ...last, screen: "review" })).toEqual(last);
+	expect(firstPlace(done).screen).toBe("review");
+	// a review cell opens that pair on its pass
+	const opened = openOn(done, 1, 2);
+	expect(pairAt(done, opened)).toBe(2);
+	expect(opened.criterion).toBe(1);
+});
+
+const viewOf = (labelled: boolean): CalibrationView => ({
+	experiment: 3,
+	state: labelled ? "done" : "labelling",
+	criteria: [],
+	set: {
+		n: 7,
+		kind: "calibrate",
+		at: "2026-12-18T12:00:00Z",
+		criteria: criteria.map((name) => ({
+			name,
+			asks: `${name}?`,
+			grader: "pairwise",
+			nodes: [name === "tone" ? "draft" : "summary"],
+		})),
+		labelled: { count: labelled ? PAIRS : 1, of: PAIRS },
+		changes: 0,
+		pairs: Array.from({ length: PAIRS }, (_, at) => ({
+			id: `p${at}`,
+			case: `c${at}`,
+			outputs: {
+				tone: [`draft A ${at}`, `draft B ${at}`],
+				clear: [`summary A ${at}`, `summary B ${at}`],
+			},
+			labels:
+				labelled || at === 0
+					? {
+							tone: "A" as const,
+							...(labelled ? { clear: "tie" as const } : {}),
+						}
+					: {},
+		})),
+	},
+});
+
+const render = (
+	view: CalibrationView,
+	screen: "pairs" | "review",
+	criterion = 0,
+) =>
+	renderToStaticMarkup(
+		<Labelling
+			view={view}
+			onView={() => {}}
+			onLeft={() => {}}
+			onDone={() => {}}
+			at={{ screen, criterion, step: 0 }}
+		/>,
+	);
+
+test("a question shows the pass's criterion on its own nodes, A / T / B, the pair strip, previous and next", () => {
+	const html = render(viewOf(false), "pairs", 1);
+	expect(html).toContain('data-testid="calibration-strip"');
+	expect((html.match(/class="cal-cell/g) ?? []).length).toBe(PAIRS);
+	expect(html).toContain("summary A");
+	expect(html).not.toContain("draft A");
+	expect(html).toContain("clear · summary · 1 of 4");
+	expect(html).toContain('data-testid="calibration-previous"');
+	expect(html).toContain('data-testid="calibration-next"');
+	expect(html).toMatch(/aria-pressed="false"[^>]*>A</);
+});
+
+test("the review grid shows every label by pair and criterion; confirm is locked until every label is given", () => {
+	const open = render(viewOf(false), "review");
+	expect(open).toContain('data-testid="calibration-review"');
+	expect((open.match(/class="cal-pick"/g) ?? []).length).toBe(PAIRS * 2);
+	expect(open).toMatch(/data-testid="calibration-confirm" disabled=""/);
+	const full = render(viewOf(true), "review");
+	expect(full).not.toMatch(/data-testid="calibration-confirm" disabled/);
+	expect((full.match(/>T</g) ?? []).length).toBe(PAIRS);
+});
