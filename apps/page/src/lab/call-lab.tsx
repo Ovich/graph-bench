@@ -44,7 +44,7 @@ function sourceWords(lab: LabList["labs"][number]): string {
 /** The note in the page's words: the CLI's command to capture again is said, not printed (no commands on the page). */
 const pageNoteOf = (note: string) =>
 	note.replace(
-		/gbench capture on and run again for an exact lab/g,
+		/\S+ capture on and run again for an exact lab/g,
 		"capture was off: the exact request was not recorded",
 	);
 
