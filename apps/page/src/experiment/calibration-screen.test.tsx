@@ -188,3 +188,35 @@ test("GUI-2 (PO): the case's input stands behind a fold, for the person alone", 
 	expect(html).toContain("the case&#x27;s input");
 	expect(html).toContain("the case&#x27;s own topic");
 });
+
+test("GP1 GUI-16: the head counts labels as the passes do, the review grid walks the first pass's order, a case drawn twice carries its pair id, a scale is never '??'", () => {
+	const view = viewOf(false);
+	// one label of 8: tone on pair 0
+	const head = render(view, "pairs");
+	expect(head).toMatch(
+		/data-testid="calibration-progress"[^>]*>1 of 8 labels</,
+	);
+	expect(head).toMatch(/tone <span class="cal-faint">1\/4</);
+	// the review grid in the first pass's order
+	const review = render(view, "review");
+	const rows = [...review.matchAll(/<td class="cal-cid">(c\d)/g)].map(
+		(match) => match[1],
+	);
+	expect(rows).toEqual(
+		(ordersOf(7, criteria, PAIRS).get("tone") ?? []).map((at) => `c${at}`),
+	);
+	// two pairs of one case: each says its id
+	const twice = viewOf(false);
+	const [first, second] = twice.set?.pairs ?? [];
+	if (first && second) second.case = first.case;
+	const both = render(twice, "review");
+	expect(both).toContain('<span class="cal-pid"');
+	expect(both).toMatch(/c0<span class="cal-pid"[^>]*>p0</);
+	expect(both).not.toMatch(/c2<span class="cal-pid"/);
+	// a criterion with a scale: its question ends on its own mark, never '??'
+	const scaled = viewOf(false);
+	const tone = scaled.set?.criteria[0];
+	if (tone) tone.scale = ["1 bad", "5 good"];
+	expect(render(scaled, "pairs")).not.toContain("??");
+	expect(render(scaled, "pairs")).toContain(">scale</span>");
+});

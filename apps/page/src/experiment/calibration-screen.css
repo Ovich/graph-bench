@@ -12,6 +12,15 @@
 	max-width: 900px;
 	padding: 16px 20px 60px;
 }
+/* each question is scrolled to its top: the head keeps its room above (GP1 GUI-16) */
+.cal-pane > section {
+	scroll-margin-top: 16px;
+}
+.cal-pid {
+	margin-left: 6px;
+	color: var(--faint);
+	font: var(--t1) var(--mono);
+}
 .cal-page h2 {
 	margin: 0;
 	font: 600 var(--t4) var(--sans);
@@ -397,7 +406,7 @@ fieldset.cal-seg {
 }
 @media (max-width: 600px) {
 	.cal-pane {
-		padding: 0 10px;
+		padding: 12px 10px;
 	}
 	.cal-disview .cal-head h2 {
 		font-size: var(--t3);

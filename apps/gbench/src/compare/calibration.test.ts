@@ -61,14 +61,21 @@ const caseName = (at: number) => `c${String(at + 1).padStart(2, "0")}`;
 const sampleId = (at: number, version: string) =>
 	`exp:1/${caseName(at)}/${version}/1`;
 
-const sampleOf = (at: number, version: string): SampleRecord => ({
+/** `same`: the output is the original's, whichever version wrote it (an identical pair). */
+const sampleOf = (at: number, version: string, same = false): SampleRecord => ({
 	id: sampleId(at, version),
 	caseName: caseName(at),
 	version,
 	commit: "abc1234",
 	nodes: [
-		{ node: "draft", output: `draft of ${version} ${caseName(at)}` },
-		{ node: "summary", output: `summary of ${version} ${caseName(at)}` },
+		{
+			node: "draft",
+			output: `draft of ${same ? "original" : version} ${caseName(at)}`,
+		},
+		{
+			node: "summary",
+			output: `summary of ${same ? "original" : version} ${caseName(at)}`,
+		},
 	],
 	sources: { question: caseName(at) },
 	calls: [
@@ -170,9 +177,12 @@ function judgedComparison(
 function bench({
 	criteria = [tone, clear],
 	clearGrades,
+	identical = 0,
 }: {
 	criteria?: RubricCriterion[];
 	clearGrades?: [number, number];
+	/** The first cases whose two versions wrote the same outputs: settled ties. */
+	identical?: number;
 } = {}) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-calibration-"));
 	const folder = join(home, "project");
@@ -185,7 +195,7 @@ function bench({
 	});
 	for (let at = 0; at < CASES; at++)
 		for (const version of ["original", "v2"]) {
-			records.samples.add(sampleOf(at, version));
+			records.samples.add(sampleOf(at, version, at < identical));
 			records.experiments.hold(made.n, {
 				caseName: caseName(at),
 				version,
@@ -195,7 +205,18 @@ function bench({
 		}
 	const rubric: Rubric = { criteria, at: clock().toISOString() };
 	const experiment: CalibratedExperiment = { n: made.n, rubric };
-	judgedComparison(records, rubric.criteria, clearGrades);
+	const judged = judgedComparison(records, rubric.criteria, clearGrades);
+	if (identical)
+		records.comparisons.judged(
+			judged.n,
+			Array.from({ length: identical }, (_, at) => ({
+				from: "settled",
+				item: `p${at + 1}`,
+				reading: "tone",
+				value: 0.5,
+				why: "the same output on both sides",
+			})),
+		);
 	const context = {
 		folder,
 		clock,
@@ -267,6 +288,16 @@ test("a draw is blind and shuffled: 30 pairs, half where the judges split, outpu
 		"outputs",
 	]);
 	expect(JSON.stringify(view)).not.toContain("is warmer");
+});
+
+test("a pair with the same output on both sides (a settled tie) is never drawn (GP1 GUI-16)", () => {
+	const { records, experiment } = bench({ identical: 12 });
+	const set = drawnSet(draw(records, experiment));
+	const identicalCases = new Set(
+		Array.from({ length: 12 }, (_, at) => caseName(at)),
+	);
+	expect(set.pairs.length).toBe(CASES - 12);
+	expect(set.pairs.filter((pair) => identicalCases.has(pair.case))).toEqual([]);
 });
 
 test("a split is the judges' answers differing (NEW-5): single grades equal on every pair draw by lot, said as no split", async () => {

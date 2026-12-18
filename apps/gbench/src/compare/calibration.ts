@@ -376,10 +376,17 @@ function candidatesOf(
 			});
 		if (setup.checksOnly || !isSameWords) return [];
 		const judgements = records.comparisons.judgements(comparison.n);
+		// GP1 GUI-16: the same output on both sides (a settled tie) tells nothing of the grader: never drawn
+		const settled = new Set(
+			judgements
+				.filter((each) => each.from === "settled")
+				.map((each) => each.item),
+		);
 		return setup.pairs.flatMap((pair) => {
 			// never asked before: the same two samples in any comparison
 			const key = `${pair.a}\n${pair.b}`;
-			if (testCases.has(pair.case) || asked.has(key)) return [];
+			if (testCases.has(pair.case) || asked.has(key) || settled.has(pair.id))
+				return [];
 			const picks = new Map<string, GraderPick>();
 			for (const criterion of criteria) {
 				const pick = graderPickOf(comparison, judgements, criterion, pair);
@@ -425,6 +432,8 @@ function pairsShown(
 				texts.get(`${reader}\n${criterion.name}\n${id}`);
 			const [a, b] = [read(pair.a), read(pair.b)];
 			if (typeof a !== "string" || typeof b !== "string") return [];
+			// the same output on both sides on this criterion's nodes: nothing to label (GP1 GUI-16)
+			if (a.trim() === b.trim()) return [];
 			outputs[criterion.name] = first === "a" ? [a, b] : [b, a];
 			const pick = picks.get(criterion.name) as GraderPick;
 			const why = pick.why(first);

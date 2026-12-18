@@ -157,6 +157,45 @@ const CriterionName = (props: { criterion: CalibrationCriterion }) => (
 
 // ── labelling ────────────────────────────────────────────────────────────
 
+/** Labels given over labels asked: every pair on every criterion of the draw, so the head and the passes agree (GP1 GUI-16). */
+export function labelsCountOf(set: {
+	criteria: readonly { name: string }[];
+	pairs: readonly { labels: Partial<Record<string, CalibrationLabel>> }[];
+}): { given: number; of: number } {
+	const given = set.criteria.reduce(
+		(sum, { name }) =>
+			sum + set.pairs.filter((each) => each.labels[name]).length,
+		0,
+	);
+	return { given, of: set.criteria.length * set.pairs.length };
+}
+
+/** The pairs in the order the first pass walks them: the review grid reads as the labelling did (GP1 GUI-16). */
+export const walkOrderOf = (shape: LabellingShape): number[] =>
+	shape.orders.get(shape.criteria[0] ?? "") ?? shape.pairs.map((_, at) => at);
+
+/** A pair's case, with the pair's id beside it when another pair of the draw has the same case (GP1 GUI-16). */
+function CaseName(props: {
+	pair: { id: string; case: string };
+	pairs: readonly { case: string }[];
+}) {
+	const isShared =
+		props.pairs.filter((each) => each.case === props.pair.case).length > 1;
+	return (
+		<>
+			{props.pair.case}
+			{isShared && (
+				<span
+					className="cal-pid"
+					title="the pair's id: this case is drawn more than once"
+				>
+					{props.pair.id}
+				</span>
+			)}
+		</>
+	);
+}
+
 /** The place a draw's labelling starts at, kept per draw across a reload. */
 const placeKeyOf = (experiment: number, set: number) =>
 	`gbench:calibration:${experiment}:${set}`;
@@ -274,18 +313,21 @@ export function Labelling(props: {
 		return () => window.removeEventListener("keydown", listen);
 	}, []);
 	if (!pair || !criterion) return null;
-	const { count, of } = set.labelled;
+	const { given, of } = labelsCountOf(set);
 	const head = (
 		<Head
 			title="Calibration"
 			sub={`exp:${view.experiment}${set.kind === "verify" ? " · verifying" : ""}`}
 			onLeft={props.onLeft}
 		>
-			<span data-testid="calibration-progress">
-				{count} of {of}
+			<span
+				data-testid="calibration-progress"
+				title="labels given, every criterion's pass together"
+			>
+				{given} of {of} labels
 			</span>
 			<div className="cal-bar">
-				<i style={{ width: `${(count / Math.max(of, 1)) * 100}%` }} />
+				<i style={{ width: `${(given / Math.max(of, 1)) * 100}%` }} />
 			</div>
 		</Head>
 	);
@@ -336,23 +378,31 @@ export function Labelling(props: {
 							</tr>
 						</thead>
 						<tbody>
-							{pairs.map((each, at) => (
-								<tr key={each.id}>
-									<td className="cal-cid">{each.case}</td>
-									{criteria.map(({ name }, criterionAt) => (
-										<td key={name} className="c">
-											<button
-												type="button"
-												className="cal-pick"
-												title="open this question"
-												onClick={() => setPlace(openOn(shape, criterionAt, at))}
-											>
-												{shortOf(each.labels[name]) ?? "·"}
-											</button>
+							{walkOrderOf(shape).map((at) => {
+								const each = pairs[at];
+								if (!each) return null;
+								return (
+									<tr key={each.id}>
+										<td className="cal-cid">
+											<CaseName pair={each} pairs={pairs} />
 										</td>
-									))}
-								</tr>
-							))}
+										{criteria.map(({ name }, criterionAt) => (
+											<td key={name} className="c">
+												<button
+													type="button"
+													className="cal-pick"
+													title="open this question"
+													onClick={() =>
+														setPlace(openOn(shape, criterionAt, at))
+													}
+												>
+													{shortOf(each.labels[name]) ?? "·"}
+												</button>
+											</td>
+										))}
+									</tr>
+								);
+							})}
 						</tbody>
 					</table>
 				</div>
@@ -375,7 +425,7 @@ export function Labelling(props: {
 						title={
 							allDone
 								? "your labels are final once confirmed; then the result"
-								: `${of - count} pairs to label`
+								: `${of - given} labels to give`
 						}
 						onClick={confirm}
 					>
@@ -417,7 +467,7 @@ export function Labelling(props: {
 			</nav>
 			<div className="cal-meta">
 				<span className="cal-cid" data-testid="calibration-case">
-					{pair.case}
+					<CaseName pair={pair} pairs={pairs} />
 				</span>
 				<span className="cal-faint">
 					{criterion.name} · {nodesOf(criterion)} · {place.step + 1} of{" "}
@@ -462,7 +512,7 @@ export function Labelling(props: {
 								.map((line, at) => `${at + 1} ${line}`)
 								.join("\n")}
 						>
-							?
+							scale
 						</span>
 					)}
 				</p>
