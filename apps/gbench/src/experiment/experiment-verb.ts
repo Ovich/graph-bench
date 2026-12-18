@@ -16,9 +16,14 @@ import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
+import { Replay } from "../replay";
 import { DRAFT_LINE } from "./consts";
 import { ExperimentRefused } from "./experiment-refused";
-import { RUBRIC_FORM, readRubric } from "./experiment-rubric";
+import {
+	RUBRIC_FORM,
+	type RubricReading,
+	readRubric,
+} from "./experiment-rubric";
 import {
 	nextLinesOf,
 	okLineOf,
@@ -52,13 +57,20 @@ export interface RubricChecks {
 	faultOf: (recordsFolder: string, check: string) => string | undefined;
 }
 
+/** The nodes a rubric may name, read before the (synchronous) wizard when a rubric is given (NEW-2). */
+type KnownNodes = RubricReading["graphNodes"];
+
 export function experimentVerbOf(checks: RubricChecks) {
 	return async (
 		context: ExperimentContext,
 		request: VerbRequest,
 	): Promise<VerbAnswer> => {
 		try {
-			return experimentAnswer(context, request, checks);
+			const knownNodes =
+				request.flags.rubric === undefined
+					? undefined
+					: await knownNodesOf(context.records, request.args[0]);
+			return experimentAnswer(context, request, checks, knownNodes);
 		} catch (error) {
 			if (error instanceof ExperimentRefused)
 				return refused(context, "experiment", error.message, error.next);
@@ -84,10 +96,26 @@ export function addressedExperiment(
 	return found;
 }
 
+/** The draft's tuning cases' graph and its nodes; none when there is no draft with cases. */
+async function knownNodesOf(
+	records: Records,
+	typed: string | undefined,
+): Promise<KnownNodes> {
+	const named = /^exp:(\d+)$/.exec(typed ?? "");
+	const experiment = named
+		? records.experiments.get(Number(named[1]))
+		: records.experiments.open();
+	const tag = experiment?.setup.cases?.tuning;
+	return tag
+		? Replay.graphNodes(records, Cases.tagged(records, tag))
+		: undefined;
+}
+
 function experimentAnswer(
 	context: ExperimentContext,
 	request: VerbRequest,
 	checks: RubricChecks,
+	knownNodes: KnownNodes,
 ): VerbAnswer {
 	const { flags } = request;
 	if (flags.list === true) return listAnswer(context);
@@ -120,7 +148,7 @@ function experimentAnswer(
 	}
 	if (experiment.state !== "draft")
 		return runningChanged(context, experiment, request);
-	return wizardAnswer(context, experiment, request, checks);
+	return wizardAnswer(context, experiment, request, checks, knownNodes);
 }
 
 /** `experiment "<question>" --cases <tag> [--test <tag>] --why '<why>'`: the draft, its cases set; one open at a time. */
@@ -157,11 +185,18 @@ function wizardAnswer(
 	experiment: ExperimentRecord,
 	request: VerbRequest,
 	checks: RubricChecks,
+	knownNodes: KnownNodes,
 ): VerbAnswer {
 	const { records } = context;
 	const { flags } = request;
 	let setup = experiment.setup;
 	const said: string[] = [];
+	if (flags.ok !== undefined && !text(flags.ok))
+		// NEW-3a: an empty ok closes nothing, said so
+		throw new ExperimentRefused(
+			"--ok takes the person's words, as they said them: none given",
+			[okLineOf(experimentAddress(experiment.n))],
+		);
 	const ok = text(flags.ok);
 	const named = text(flags.step);
 	// with --ok, --step names the step the ok closes, opened again first when it was closed
@@ -179,7 +214,7 @@ function wizardAnswer(
 	>[]) {
 		if (!PART_FLAGS[step].some((flag) => flags[flag] !== undefined)) continue;
 		refuseClosedStep(experiment, setup, step);
-		setup = partSet(context, setup, step, request, checks);
+		setup = partSet(context, setup, step, request, checks, knownNodes);
 		said.push(`${step} set`);
 	}
 	const closed = ok
@@ -234,6 +269,7 @@ function partSet(
 	step: Exclude<WizardStep, "start">,
 	request: VerbRequest,
 	checks: RubricChecks,
+	knownNodes: KnownNodes,
 ): ExperimentSetup {
 	switch (step) {
 		case "cases":
@@ -247,7 +283,10 @@ function partSet(
 				),
 			};
 		case "rubric":
-			return { ...setup, rubric: rubricGiven(context, request, checks) };
+			return {
+				...setup,
+				rubric: rubricGiven(context, request, checks, knownNodes),
+			};
 		case "mandate":
 			return { ...setup, mandate: mandateGiven(request) };
 	}
@@ -314,11 +353,18 @@ export function versionsNamed(records: Records, typed: string): string[] {
 				? [setLineOf("versions")]
 				: ["gbench version pin <ref>"],
 		);
-	if (names.length < 2)
+	if (names.length < 2) {
+		// NEW-3b: the next line from the versions there are, an add only when the original is alone
+		const others = records.versions.list().filter((each) => !each.original);
 		throw new ExperimentRefused(
 			"two versions at least: the original and one to compare",
-			["gbench version add <name> --worktree <path> --why '<why>'"],
+			others.length
+				? [
+						`gbench experiment --versions ${[...names, ...others.map((each) => each.name)].join(",")}`,
+					]
+				: ["gbench version add <name> --worktree <path> --why '<why>'"],
 		);
+	}
 	return names;
 }
 
@@ -326,6 +372,7 @@ function rubricGiven(
 	context: ExperimentContext,
 	request: VerbRequest,
 	checks: RubricChecks,
+	knownNodes: KnownNodes,
 ): ExperimentSetup["rubric"] {
 	if (request.inputText === undefined)
 		throw new ExperimentRefused(`--rubric <file|->: ${RUBRIC_FORM}`, [
@@ -335,6 +382,7 @@ function rubricGiven(
 	const read = readRubric(request.inputText, context.clock().toISOString(), {
 		readFile: (path) => readFileSync(resolve(context.folder, path), "utf8"),
 		checkFault: (check) => checks.faultOf(recordsFolder, check),
+		...(knownNodes ? { graphNodes: knownNodes } : {}),
 	});
 	if ("refused" in read)
 		throw new ExperimentRefused(`rubric refused: ${read.refused}`, [

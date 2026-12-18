@@ -278,7 +278,13 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 		return drawnAnswer(
 			context,
 			set,
-			`${due ? `calibration due again: ${due}. ` : ""}${set.pairs.length} pairs drawn (${set.pairs.length - split} by lot, ${split} where the judges split), blind and shuffled; ask the person to label them on the page, A / tie / B on ${set.criteria.join(", ")}, one criterion per pass`,
+			`${due ? `calibration due again: ${due}. ` : ""}${set.pairs.length} pairs drawn (${drawnWords(set.pairs.length, split)}), blind and shuffled; ask the person to label them on the page, A / tie / B on ${set.criteria.join(", ")}, one criterion per pass`,
 		);
 	};
 }
+
+/** How the pairs were drawn (NEW-5): a split only where the judges' answers differ, "no split" when none did. */
+export const drawnWords = (pairs: number, split: number): string =>
+	split
+		? `${pairs - split} by lot, ${split} where the judges split`
+		: "by lot, no split";

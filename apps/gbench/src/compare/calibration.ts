@@ -257,7 +257,7 @@ const mean = (values: readonly number[]) =>
 /** What the grader said of one pair on one criterion, as the comparison's sides. */
 interface GraderPick {
 	pick: "a" | "b" | "tie";
-	/** The judges could have said otherwise: the two orders differ, or the grades lie within one. */
+	/** The judges' answers differ (NEW-5): the two orders picked differently, or the two grades differ by one; equal ones never. */
 	split: boolean;
 	why: (first: "a" | "b") => string | undefined;
 }
@@ -320,7 +320,7 @@ function graderPickOf(
 	};
 	return {
 		pick: a === b ? "tie" : a > b ? "a" : "b",
-		split: Math.abs(a - b) <= 1,
+		split: Math.abs(a - b) === 1,
 		why: (first) => {
 			const [shownA, shownB] =
 				first === "a" ? [pair.a, pair.b] : [pair.b, pair.a];

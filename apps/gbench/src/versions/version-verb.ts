@@ -132,7 +132,7 @@ async function pinAnswer(
 		context,
 		"version",
 		`${originalHead(original)} · ${servedWords(served)}`,
-		["gbench version add v2 --worktree ../wt/x --why '<what it changes>'"],
+		nextAfterPin(context.records),
 		EXIT.done,
 		{ version: original, served },
 	);
@@ -145,7 +145,7 @@ function listAnswer(context: VersionContext): VerbAnswer {
 			context,
 			"version",
 			"no versions: pin the original first",
-			["gbench version pin main"],
+			["gbench version pin <ref>"],
 			EXIT.done,
 			{ versions },
 		);
@@ -188,6 +188,13 @@ async function stopAnswer(
 		EXIT.done,
 		{ stopped: stopped.map((each) => each.name) },
 	);
+}
+
+/** After a pin (NEW-3b): a version to compare added only when none is there yet; else the versions as they stand. */
+export function nextAfterPin(records: Records): string[] {
+	return records.versions.list().some((each) => !each.original)
+		? ["gbench version list"]
+		: ["gbench version add <name> --worktree <path> --why '<what it changes>'"];
 }
 
 const shortCommit = (version: VersionRecord) => version.commit.slice(0, 7);

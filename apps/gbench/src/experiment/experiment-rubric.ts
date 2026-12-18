@@ -35,6 +35,8 @@ export interface RubricReading {
 	readFile: (path: string) => string;
 	/** What is wrong with a programmatic criterion's check (a built-in's argument; a file there, loading, declaring nodes). */
 	checkFault: (check: string) => string | undefined;
+	/** The cases' graph and its nodes, when known: every node a criterion or guardrail names is one of them (NEW-2). */
+	graphNodes?: { graph: string; nodes: string[]; from: string };
 }
 
 export function readRubric(
@@ -100,7 +102,7 @@ export function readRubric(
 /** One criterion, or every fault in it. */
 function criterionOf(
 	given: unknown,
-	{ checkFault }: RubricReading,
+	{ checkFault, graphNodes }: RubricReading,
 ): RubricCriterion | string[] {
 	if (!isRecord(given)) return [`each criterion an object: ${RUBRIC_FORM}`];
 	const name = typeof given.name === "string" ? given.name : "";
@@ -114,6 +116,15 @@ function criterionOf(
 		fault(`grader: ${GRADERS.map((each) => `"${each}"`).join(", ")}`);
 	const nodes = nodesOf(given.nodes ?? "*");
 	if (!nodes) fault('nodes: ["<node>", …] or "*"');
+	const unknownIn = (named: NodesNamed | undefined): string[] =>
+		graphNodes && Array.isArray(named)
+			? named.filter((node) => !graphNodes.nodes.includes(node))
+			: [];
+	const unknownNodes = unknownIn(nodes);
+	if (graphNodes && unknownNodes.length)
+		fault(
+			`nodes: ${unknownNodes.join(", ")} not in ${graphNodes.graph} (${graphNodes.from}); its nodes: ${graphNodes.nodes.join(", ")}`,
+		);
 	const isProgram = grader === "programmatic";
 	if (isProgram && !isText(given.check))
 		fault(

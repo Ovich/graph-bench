@@ -8,6 +8,7 @@ import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
 import { type CaseRecord, Records, type VersionRecord } from "../records";
 import type { ReplayTarget } from "../replay";
+import { nextAfterPin } from "../versions/version-verb";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
 import { experimentVerbOf } from "./experiment-verb";
 import { humanVerb } from "./human-verb";
@@ -431,4 +432,51 @@ test("shakedown 2 NEW-1: a $0 budget and a $0 cap send $0 samples; a priced one 
 		"over the project's cap",
 	);
 	expect([...paid.sent, ...capped.sent]).toEqual([]);
+});
+
+test("NEW-2 · a criterion's or guardrail's node not in the cases' graph is a fault, all at once, the graph's nodes named", async () => {
+	const made = bench();
+	await made.ask(["Fewer foreign facts?"], { cases: "qb", why: "w" });
+	await made.ask([], { ok: "fine" });
+	await made.ask([], { ok: "fine" });
+	const bad = await made.ask(
+		[],
+		{ rubric: "r.json" },
+		JSON.stringify({
+			criteria: [
+				{ name: "tone", asks: "Warm?", nodes: ["nope"] },
+				{ name: "kept", asks: "Kept?", nodes: ["question_bank", "gone"] },
+				{ name: "all", asks: "All?", nodes: "*" },
+			],
+		}),
+	);
+	expect(bad.exit).toBe(EXIT.refused);
+	expect(bad.text).toContain("2 faults");
+	expect(bad.text).toContain(
+		"criterion tone: nodes: nope not in app (as recorded in the cases' runs); its nodes: question_bank",
+	);
+	expect(bad.text).toContain("criterion kept: nodes: gone not in app");
+	const good = await made.ask([], { rubric: "r.json" }, RUBRIC);
+	expect(good.text).toContain("rubric set");
+});
+
+test("NEW-3a · --ok '' is refused in one line with next, the step left open", async () => {
+	const made = bench();
+	await made.ask(["Fewer foreign facts?"], { cases: "qb", why: "w" });
+	const empty = await made.ask([], { ok: "" });
+	expect(empty.exit).toBe(EXIT.refused);
+	expect(empty.text).toContain("--ok takes the person's words");
+	expect(empty.next).toEqual(["gbench experiment exp:1 --ok '<their words>'"]);
+	const shown = await made.ask([]);
+	expect(shown.text).toContain("1 cases    open, set");
+});
+
+test("NEW-3b · next lines from the versions there are: no add when a version to compare exists", async () => {
+	const made = bench();
+	expect(nextAfterPin(made.records)).toEqual(["gbench version list"]);
+	await made.ask(["Fewer foreign facts?"], { cases: "qb", why: "w" });
+	await made.ask([], { ok: "fine" });
+	const alone = await made.ask([], { versions: "original" });
+	expect(alone.exit).toBe(EXIT.refused);
+	expect(alone.next).toEqual(["gbench experiment --versions original,v2"]);
 });

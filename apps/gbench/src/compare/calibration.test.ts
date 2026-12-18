@@ -87,7 +87,11 @@ const sampleOf = (at: number, version: string): SampleRecord => ({
 });
 
 /** One comparison of original and v2 on every case, judged: tone pairwise (odd cases original both ways, even split), clear single (4 against 2). */
-function judgedComparison(records: Records, criteria: RubricCriterion[]) {
+function judgedComparison(
+	records: Records,
+	criteria: RubricCriterion[],
+	clearGrades: [number, number] = [4, 2],
+) {
 	const pairs = Array.from({ length: CASES }, (_, at) => ({
 		id: `p${at + 1}`,
 		case: caseName(at),
@@ -138,13 +142,13 @@ function judgedComparison(records: Records, criteria: RubricCriterion[]) {
 			from: "single-clear-1.jsonl",
 			item: `r-${pair.a}`,
 			reading: "clear",
-			value: 4,
+			value: clearGrades[0],
 		},
 		{
 			from: "single-clear-1.jsonl",
 			item: `r-${pair.b}`,
 			reading: "clear",
-			value: 2,
+			value: clearGrades[1],
 		},
 	]);
 	const record = records.comparisons.add(1, () => ({
@@ -163,7 +167,13 @@ function judgedComparison(records: Records, criteria: RubricCriterion[]) {
 	return record;
 }
 
-function bench() {
+function bench({
+	criteria = [tone, clear],
+	clearGrades,
+}: {
+	criteria?: RubricCriterion[];
+	clearGrades?: [number, number];
+} = {}) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-calibration-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -183,9 +193,9 @@ function bench() {
 				sampleId: sampleId(at, version),
 			});
 		}
-	const rubric: Rubric = { criteria: [tone, clear], at: clock().toISOString() };
+	const rubric: Rubric = { criteria, at: clock().toISOString() };
 	const experiment: CalibratedExperiment = { n: made.n, rubric };
-	judgedComparison(records, rubric.criteria);
+	judgedComparison(records, rubric.criteria, clearGrades);
 	const context = {
 		folder,
 		clock,
@@ -255,6 +265,16 @@ test("a draw is blind and shuffled: 30 pairs, half where the judges split, outpu
 		"outputs",
 	]);
 	expect(JSON.stringify(view)).not.toContain("is warmer");
+});
+
+test("a split is the judges' answers differing (NEW-5): single grades equal on every pair draw by lot, said as no split", async () => {
+	const { calibrate } = bench({ criteria: [clear], clearGrades: [5, 5] });
+	const answer = await calibrate();
+	expect(answer.text).toContain("pairs drawn (by lot, no split)");
+	// one grade apart is the judges' answers differing: drawn as split
+	const near = bench({ criteria: [clear], clearGrades: [5, 4] });
+	const set = drawnSet(draw(near.records, near.experiment));
+	expect(set.pairs.some(({ half }) => half === "split")).toBe(true);
 });
 
 test("labels stay editable until confirmed, each change kept; a draw not wholly labelled cannot be confirmed", () => {
