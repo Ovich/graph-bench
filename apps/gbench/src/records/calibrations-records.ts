@@ -1,5 +1,6 @@
-// The person's calibrations of an experiment's graders (node-replay#D14): each draw with its pairs and labels. Its own
-// table: nothing a judge reads is ever written from it. What the labels mean is `compare/`'s; this is only their rows.
+// The person's calibrations of an experiment's graders (node-replay#D14): each draw with its pairs and labels, each skip in
+// their words, and the agent's translations of samples, for the person's eyes alone. Their own tables: nothing a judge
+// reads is ever written from them. What the labels mean is `compare/`'s; this is only their rows.
 import type { Database } from "bun:sqlite";
 import type { CalibrationLabel } from "@graph-bench/contracts";
 
@@ -29,41 +30,64 @@ export interface CalibrationChange {
 	at: string;
 }
 
+/** What the graders were told when a draw or skip was made: a change of any part asks for calibration again. */
+export interface CalibrationBasis {
+	/** Each LLM-graded criterion's fingerprint (question, anchors, brief, grader, nodes). */
+	criteria: Record<string, string>;
+	/** The judges' model, as `calibrate --judge-model` named it. */
+	judgeModel?: string;
+	/** The fingerprint of the project's brief to the judges. */
+	judgeBrief?: string;
+}
+
 export interface CalibrationSetRecord {
 	n: number;
 	experiment: number;
 	kind: "calibrate" | "verify";
 	at: string;
 	criteria: string[];
-	/** Each criterion's fingerprint when drawn: its labels carry while the words are the same. */
-	basis: Record<string, string>;
+	basis: CalibrationBasis;
 	pairs: CalibrationPairRecord[];
 	confirmed?: string;
 	changes?: CalibrationChange[];
 }
 
+/** The person chose not to calibrate, in their words, under the basis then in force. */
+export interface CalibrationSkipRecord {
+	n: number;
+	experiment: number;
+	kind: "skip";
+	at: string;
+	words: string;
+	basis: CalibrationBasis;
+}
+
+export type CalibrationRecord = CalibrationSetRecord | CalibrationSkipRecord;
+
 type Body = Omit<CalibrationSetRecord, "n" | "experiment" | "kind" | "at">;
+type SkipBody = Omit<CalibrationSkipRecord, "n" | "experiment" | "kind" | "at">;
 
 interface Row {
 	n: number;
 	experiment: number;
-	kind: CalibrationSetRecord["kind"];
+	kind: CalibrationRecord["kind"];
 	body: string;
 	at: string;
 }
 
-const recordOf = (row: Row): CalibrationSetRecord => ({
-	...(JSON.parse(row.body) as Body),
-	n: row.n,
-	experiment: row.experiment,
-	kind: row.kind,
-	at: row.at,
-});
+const recordOf = (row: Row): CalibrationRecord =>
+	({
+		...JSON.parse(row.body),
+		n: row.n,
+		experiment: row.experiment,
+		kind: row.kind,
+		at: row.at,
+	}) as CalibrationRecord;
 
 export const calibrationReadsOf = (database: Database) => ({
 	calibrations: {
-		/** Oldest first. */
-		of: (experiment: number): CalibrationSetRecord[] =>
+		/** Draws and skips, oldest first. */
+		of: (experiment: number): CalibrationRecord[] =>
 			database
 				.query<Row, [number]>(
 					"SELECT * FROM calibration_draws WHERE experiment = ? ORDER BY n",
@@ -71,10 +95,24 @@ export const calibrationReadsOf = (database: Database) => ({
 				.all(experiment)
 				.map(recordOf),
 	},
+	translations: {
+		/** The agent's translations of these samples, by sample id. */
+		of: (sampleIds: readonly string[]): Map<string, string> =>
+			new Map(
+				sampleIds.flatMap((id) => {
+					const row = database
+						.query<{ text: string }, [string]>(
+							"SELECT text FROM sample_translations WHERE sample_id = ?",
+						)
+						.get(id);
+					return row ? [[id, row.text] as const] : [];
+				}),
+			),
+	},
 });
 
 export function calibrationWritesOf(database: Database, now: () => string) {
-	const reads = calibrationReadsOf(database).calibrations;
+	const reads = calibrationReadsOf(database);
 	const bodyOf = (n: number): Body | undefined => {
 		const row = database
 			.query<{ body: string }, [number]>(
@@ -89,13 +127,25 @@ export function calibrationWritesOf(database: Database, now: () => string) {
 			n,
 		]);
 	return {
+		translations: {
+			...reads.translations,
+			/** Kept, or replaced for a sample translated again. */
+			add: (lines: ReadonlyMap<string, string>) =>
+				database.transaction(() => {
+					for (const [id, text] of lines)
+						database.run(
+							"INSERT OR REPLACE INTO sample_translations (sample_id, text, at) VALUES (?, ?, ?)",
+							[id, text, now()],
+						);
+				})(),
+		},
 		calibrations: {
-			...reads,
-			/** A new draw, its number given back. */
+			...reads.calibrations,
+			/** A new draw, or a skip, its number given back. */
 			add: (
 				experiment: number,
-				kind: CalibrationSetRecord["kind"],
-				body: Body,
+				kind: CalibrationRecord["kind"],
+				body: Body | SkipBody,
 			): number =>
 				Number(
 					database.run(

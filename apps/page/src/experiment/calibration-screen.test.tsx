@@ -12,7 +12,7 @@ import {
 	ordersOf,
 	pairAt,
 } from "./calibration-place";
-import { Labelling } from "./calibration-screen";
+import { Labelling, Standing } from "./calibration-screen";
 
 const PAIRS = 4;
 const criteria = ["tone", "clear"];
@@ -140,4 +140,40 @@ test("the review grid shows every label by pair and criterion; confirm is locked
 	const full = render(viewOf(true), "review");
 	expect(full).not.toMatch(/data-testid="calibration-confirm" disabled/);
 	expect((full.match(/>T</g) ?? []).length).toBe(PAIRS);
+});
+
+test("the agent's translations stand beside both outputs, A first, for the person alone", () => {
+	const view = viewOf(false);
+	const pairs = view.set?.pairs ?? [];
+	for (const [at, pair] of pairs.entries())
+		pair.translations = [`translated A ${at}`, `translated B ${at}`];
+	const html = render(view, "pairs");
+	expect(
+		(html.match(/data-testid="calibration-translation"/g) ?? []).length,
+	).toBe(2);
+	expect(html).toMatch(
+		/draft A \d<\/div><div class="cal-translated"[^>]*>translated A \d</,
+	);
+	expect(render(viewOf(false), "pairs")).not.toContain(
+		"calibration-translation",
+	);
+});
+
+test("a skip shows the person's words and not calibrated, no agreement", () => {
+	const html = renderToStaticMarkup(
+		<Standing
+			view={{
+				experiment: 3,
+				state: "skipped",
+				criteria: [],
+				skipped: { words: "not today", at: "2026-12-18T12:00:00Z" },
+			}}
+			onLeft={() => {}}
+			onDisagreements={() => {}}
+		/>,
+	);
+	expect(html).toContain('data-testid="calibration-skipped"');
+	expect(html).toContain("“not today”");
+	expect(html).toContain("not calibrated");
+	expect(html).not.toContain("AgreementTable");
 });

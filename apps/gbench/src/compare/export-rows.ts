@@ -89,40 +89,42 @@ const flipped = { better: "worse", tie: "tie", worse: "better" } as const;
 /** Every label the person gave on experiment `n`'s calibrations, one row per sample of the pair, beside the grader's. */
 export function labelRowsOf(records: Records, n: number): ExportRow[] {
 	return records.calibrations.of(n).flatMap((set) =>
-		set.pairs.flatMap((pair) =>
-			Object.entries(pair.labels).flatMap(([criterion, label]) => {
-				// the label as said of the sample shown as A
-				const shownA = pair.first === "a" ? pair.samples.a : pair.samples.b;
-				const shownB = pair.first === "a" ? pair.samples.b : pair.samples.a;
-				const person = SAID_OF_SIDE[label];
-				const graderLabel = pair.grader[criterion]?.label;
-				const grader = graderLabel ? SAID_OF_SIDE[graderLabel] : undefined;
-				const common = {
-					calibration: set.n,
-					kind: set.kind,
-					comparison: pair.comparison,
-					pair: pair.pair,
-					case: pair.case,
-					criterion,
-					...(set.confirmed ? { confirmed: set.confirmed } : {}),
-				};
-				return [
-					{
-						sample_id: shownA,
-						other_sample_id: shownB,
-						...common,
-						person,
-						...(grader ? { grader } : {}),
-					},
-					{
-						sample_id: shownB,
-						other_sample_id: shownA,
-						...common,
-						person: flipped[person],
-						...(grader ? { grader: flipped[grader] } : {}),
-					},
-				];
-			}),
-		),
+		set.kind === "skip"
+			? []
+			: set.pairs.flatMap((pair) =>
+					Object.entries(pair.labels).flatMap(([criterion, label]) => {
+						// the label as said of the sample shown as A
+						const shownA = pair.first === "a" ? pair.samples.a : pair.samples.b;
+						const shownB = pair.first === "a" ? pair.samples.b : pair.samples.a;
+						const person = SAID_OF_SIDE[label];
+						const graderLabel = pair.grader[criterion]?.label;
+						const grader = graderLabel ? SAID_OF_SIDE[graderLabel] : undefined;
+						const common = {
+							calibration: set.n,
+							kind: set.kind,
+							comparison: pair.comparison,
+							pair: pair.pair,
+							case: pair.case,
+							criterion,
+							...(set.confirmed ? { confirmed: set.confirmed } : {}),
+						};
+						return [
+							{
+								sample_id: shownA,
+								other_sample_id: shownB,
+								...common,
+								person,
+								...(grader ? { grader } : {}),
+							},
+							{
+								sample_id: shownB,
+								other_sample_id: shownA,
+								...common,
+								person: flipped[person],
+								...(grader ? { grader: flipped[grader] } : {}),
+							},
+						];
+					}),
+				),
 	);
 }

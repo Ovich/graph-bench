@@ -457,3 +457,18 @@ fieldset.cal-seg {
 		min-height: 56px;
 	}
 }
+.cal-text,
+.cal-translated {
+	white-space: pre-wrap;
+	line-height: 1.55;
+}
+.cal-translated {
+	color: var(--mute);
+	border-top: 1px dashed var(--line2);
+	padding-top: 6px;
+}
+.cal-quote {
+	margin: 12px 0;
+	color: var(--mute);
+	font-style: italic;
+}

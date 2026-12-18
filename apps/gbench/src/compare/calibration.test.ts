@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
 	CalibrationView,
+	ComparisonState,
 	Rubric,
 	RubricCriterion,
 	VerbAnswer,
@@ -26,8 +27,11 @@ import {
 	calibrationActed,
 	calibrationView,
 	draw,
+	dueCriteria,
+	dueWhy,
 	verify,
 } from "./calibration";
+import { compareVerbOf } from "./compare-verb";
 import { labelRowsOf, verdictRowsOf } from "./export-rows";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
@@ -456,4 +460,141 @@ test("export writes five kinds of JSONL joined by sample_id; notes are grouped i
 			)
 		).exit,
 	).toBe(2);
+});
+
+test("calibrate --skip keeps the person's words, closes the draw being labelled and is never a label; a change asks again", async () => {
+	const { records, experiment, calibrate } = bench();
+	await calibrate();
+	expect((await calibrate([], { skip: true })).exit).toBe(2);
+	const skipped = await calibrate([], {
+		skip: "not today, the outputs are fine",
+	});
+	expect(skipped.text).toBe(
+		"exp:1: not calibrated, skipped in their words: “not today, the outputs are fine”; the draw being labelled (0 of 30) is closed",
+	);
+	const view = calibrationView(records, experiment);
+	expect(view.state).toBe("skipped");
+	expect(view.skipped?.words).toBe("not today, the outputs are fine");
+	expect(view.set).toBeUndefined();
+	expect(view.agreement).toBeUndefined();
+	expect(labelRowsOf(records, experiment.n)).toEqual([]);
+	expect(
+		"refused" in
+			calibrationActed(records, experiment, {
+				act: "label",
+				id: "x",
+				criterion: "tone",
+				pick: "A",
+			}),
+	).toBe(true);
+	// the rubric's words change: calibration is asked for again
+	if (experiment.rubric)
+		experiment.rubric.criteria = [
+			{ ...tone, asks: "Which reads kinder?" },
+			clear,
+		];
+	expect(calibrationView(records, experiment).due).toBe(
+		"tone: the words changed since the skip",
+	);
+});
+
+test("a new judge model or judge brief makes every criterion due again; unchanged, the labels carry", async () => {
+	const { records, experiment, calibrate } = bench();
+	expect((await calibrate([], { "judge-model": "claude-a" })).exit).toBe(7);
+	const first = records.calibrations.of(
+		experiment.n,
+	)[0] as CalibrationSetRecord;
+	expect(first.basis.judgeModel).toBe("claude-a");
+	expect((await calibrate([], { "judge-model": "claude-b" })).text).toContain(
+		"the judge model claude-b is taken at the next draw",
+	);
+	labelAll(records, experiment, first);
+	expect((await calibrate()).text).toContain("calibrated by the person");
+	expect((await calibrate([], { "judge-model": "claude-a" })).exit).toBe(0);
+	const due = await calibrate([], { "judge-model": "claude-b" });
+	expect(due.text).toContain(
+		"calibration due again: the judge model changed (claude-a → claude-b). 10 pairs drawn",
+	);
+	const again = records.calibrations
+		.of(experiment.n)
+		.at(-1) as CalibrationSetRecord;
+	expect(again.criteria).toEqual(["tone", "clear"]);
+	expect(again.basis.judgeModel).toBe("claude-b");
+	// a judge brief now where there was none: every criterion due, none carries
+	const briefed: CalibratedExperiment = {
+		...experiment,
+		rubric: {
+			...(experiment.rubric as Rubric),
+			judge: { name: "coach@1", text: "Read as a hiring coach." },
+		},
+	};
+	expect(dueWhy(records, briefed)).toBe("the judge brief changed");
+	expect(dueCriteria(records, briefed)).toEqual(["tone", "clear"]);
+});
+
+test("translations are kept for the person alone: beside both outputs on the labelling screen, never in a judge's file", async () => {
+	const { records, experiment, context, folder } = bench();
+	const sent = (text: string) =>
+		compareVerbOf({
+			judged: () => ({
+				n: experiment.n,
+				rubric: experiment.rubric,
+				versions: [{ name: "original" }, { name: "v2" }],
+			}),
+			samplesOf: (held, n, version) =>
+				held.experiments
+					.held(n)
+					.filter((each) => each.version === version)
+					.flatMap((each) => held.samples.get(each.sampleId) ?? []),
+		})(context, {
+			verb: "compare",
+			args: [],
+			flags: { translations: "-" },
+			folder,
+			inputText: text,
+		});
+	expect((await sent("not json")).exit).toBe(2);
+	expect(
+		(await sent(JSON.stringify({ sample: "exp:1/zz/v2/1", text: "x" }))).exit,
+	).toBe(2);
+	const lines = Array.from({ length: CASES }, (_, at) =>
+		["original", "v2"].map((version) =>
+			JSON.stringify({
+				sample: sampleId(at, version),
+				text: `TRANSLATED ${version} ${caseName(at)}`,
+			}),
+		),
+	).flat();
+	expect((await sent(lines.join("\n"))).text).toContain(
+		`${CASES * 2} translations kept, for the person alone`,
+	);
+	drawnSet(draw(records, experiment));
+	const [pair] = calibrationView(records, experiment).set?.pairs ?? [];
+	const shownA = pair?.outputs.tone?.[0].includes("original")
+		? "original"
+		: "v2";
+	expect(pair?.translations?.[0]).toBe(`TRANSLATED ${shownA} ${pair?.case}`);
+	// the judges read the samples as the reader reads them, never a translation
+	const compared = await compareVerbOf({
+		judged: () => ({
+			n: experiment.n,
+			rubric: experiment.rubric,
+			versions: [{ name: "original" }, { name: "v2" }],
+		}),
+		samplesOf: (held, n, version) =>
+			held.experiments
+				.held(n)
+				.filter((each) => each.version === version)
+				.flatMap((each) => held.samples.get(each.sampleId) ?? []),
+	})(context, {
+		verb: "compare",
+		args: ["original", "v2"],
+		flags: { again: true },
+		folder,
+	});
+	const files = (compared.data as { comparison: ComparisonState }).comparison
+		.files;
+	expect(files.length).toBeGreaterThan(0);
+	for (const file of files)
+		expect(readFileSync(file.path, "utf8")).not.toContain("TRANSLATED");
 });

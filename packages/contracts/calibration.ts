@@ -32,6 +32,8 @@ export interface CalibrationPairShown {
 	case: string;
 	/** By criterion: [output A, output B], read on that criterion's nodes through the comparison's reader. */
 	outputs: Record<string, [string, string]>;
+	/** The agent's translations of both samples, A first, for the person alone; none unless both are translated. */
+	translations?: [string, string];
 	labels: Record<string, CalibrationLabel>;
 }
 
@@ -75,8 +77,10 @@ export interface CalibrationDisagreement {
 /** `GET /api/experiments/:n/calibration`. */
 export interface CalibrationView {
 	experiment: number;
-	state: "labelling" | "done" | "not calibrated";
-	/** Why a new draw is due: a criterion's words changed since its labels. */
+	state: "labelling" | "done" | "skipped" | "not calibrated";
+	/** The person chose not to calibrate, in their words. */
+	skipped?: { words: string; at: string };
+	/** Why a new draw is due: the judge's model or brief changed, or a criterion's words since its labels or the skip. */
 	due?: string;
 	criteria: CalibrationCriterion[];
 	/** The draw being labelled, or the newest; its pairs only while its labels may still change. */

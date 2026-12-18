@@ -26,6 +26,7 @@ import {
 import { holdsAnswers, judgesFolderOf, writeJudgeFile } from "./judge-files";
 import { drawnPairs } from "./readings";
 import { readerError } from "./sample-reading";
+import { translationsAnswer } from "./translations";
 
 /** The open experiment as compare judges it (experiment/'s `ExperimentState` is one). */
 export interface JudgedExperiment {
@@ -318,6 +319,9 @@ export function compareVerbOf(
 	experiments: ExperimentReads,
 ): VerbHandler<Records> {
 	return async (context, request) => {
+		// `--translations <file|->`: for the person's eyes alone (translations.ts, node-replay T9)
+		if (request.flags.translations !== undefined)
+			return translationsAnswer(context, request);
 		const asked = askedOf(context, request, experiments);
 		if ("exit" in asked) return asked;
 		const found = comparisonFor(context, asked, request.flags.again === true);

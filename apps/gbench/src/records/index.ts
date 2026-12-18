@@ -53,8 +53,11 @@ import { summaryAt } from "./summary-at";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
 export type {
+	CalibrationBasis,
 	CalibrationPairRecord,
+	CalibrationRecord,
 	CalibrationSetRecord,
+	CalibrationSkipRecord,
 } from "./calibrations-records";
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
 export type {
@@ -271,6 +274,7 @@ const RECORDS_PURGED_TABLES = [
 	"comparisons",
 	"judgements",
 	"calibration_draws",
+	"sample_translations",
 	"note_types",
 	"decisions",
 	"golden_samples",

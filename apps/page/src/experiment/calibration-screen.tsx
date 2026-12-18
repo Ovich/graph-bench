@@ -433,6 +433,15 @@ export function Labelling(props: {
 					<div className="cal-ans" key={side === 0 ? "A" : "B"}>
 						<h4>{side === 0 ? "A" : "B"}</h4>
 						<div className="cal-text">{text}</div>
+						{pair.translations && (
+							<div
+								className="cal-translated"
+								data-testid="calibration-translation"
+								title="the agent's translation, for you alone: no judge reads it"
+							>
+								{pair.translations[side]}
+							</div>
+						)}
 					</div>
 				))}
 			</div>
@@ -497,7 +506,7 @@ const percent = (share: number | undefined) =>
 	share === undefined ? "—" : `${Math.round(share * 100)} %`;
 const kappaText = (kappa: number) => kappa.toFixed(2);
 
-function Standing(props: {
+export function Standing(props: {
 	view: CalibrationView;
 	onLeft: () => void;
 	/** Back to the labels of the newest draw, while unconfirmed and its words still hold. */
@@ -536,7 +545,14 @@ function Standing(props: {
 				)}
 				{due}
 				{view.state !== "done" ? (
-					<Tag kind="plain" title="gbench calibrate">
+					<Tag
+						kind="plain"
+						title={
+							view.skipped
+								? "skipped in the person's words"
+								: "gbench calibrate"
+						}
+					>
 						not calibrated
 					</Tag>
 				) : untrusted ? (
@@ -549,6 +565,16 @@ function Standing(props: {
 			</Head>
 			{view.state === "done" ? (
 				<AgreementTable view={view} onDisagreements={props.onDisagreements} />
+			) : view.skipped ? (
+				<p className="cal-quote" data-testid="calibration-skipped">
+					“{view.skipped.words}” ·{" "}
+					{new Date(view.skipped.at).toLocaleString(undefined, {
+						day: "numeric",
+						month: "short",
+						hour: "2-digit",
+						minute: "2-digit",
+					})}
+				</p>
 			) : (
 				<p className="cal-faint">
 					No labels yet: the agent draws the pairs with{" "}

@@ -1,6 +1,8 @@
 // `gbench calibrate` (node-replay#D14, the tag's criterion-verdicts#D4–D8): the agent's side of the person's calibration.
 // It draws the pairs the person labels on the page, says how far they are, then per criterion how far its grader agrees;
-// `--disagreements` reads the pairs labelled otherwise for the chat, `--verify` draws 20 fresh pairs after a rubric fix.
+// `--disagreements` reads the pairs labelled otherwise for the chat, `--verify` draws 20 fresh pairs after a rubric fix,
+// `--skip` keeps the person's words when they choose not to calibrate, `--judge-model` names the judges' model: a new one,
+// or a new judge brief, makes every criterion due again.
 
 import {
 	CALIBRATION_TRUSTED_FROM,
@@ -23,6 +25,7 @@ import {
 	dueWhy,
 	labelledCount,
 	openDrawOf,
+	skip,
 	verify,
 } from "./calibration";
 import { goldenCheckOf } from "./golden";
@@ -200,6 +203,35 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 				[gbenchLine("calibrate")],
 			);
 		const open = openDrawOf(context.records, experiment.n);
+		const judgeModel = textFlag(request.flags["judge-model"]);
+		const skipWords = textFlag(request.flags.skip);
+		if (skipWords !== undefined || request.flags.skip === true) {
+			const skipped = skip(
+				context.records,
+				experiment,
+				skipWords ?? "",
+				judgeModel,
+			);
+			if ("refused" in skipped)
+				return refused(context, KIND, skipped.refused, [
+					"gbench calibrate --skip '<their words>'",
+				]);
+			return answerOf(
+				context,
+				KIND,
+				`exp:${experiment.n}: not calibrated, skipped in their words: “${skipped.words}”${open ? `; the draw being labelled (${labelledCount(open)} of ${open.pairs.length}) is closed` : ""}`,
+				[SHOW_LINE],
+				EXIT.done,
+				{ skipped: { words: skipped.words, at: skipped.at } },
+			);
+		}
+		if (open && judgeModel !== undefined)
+			return refused(
+				context,
+				KIND,
+				`a draw is being labelled (${labelledCount(open)} of ${open.pairs.length}): the judge model ${judgeModel} is taken at the next draw, once this one is labelled or skipped`,
+				[gbenchLine("calibrate"), "gbench calibrate --skip '<their words>'"],
+			);
 		const verifying = textFlag(request.flags.verify);
 		if (verifying !== undefined) {
 			if (open)
@@ -231,10 +263,10 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 				{ labelled: { count, of: open.pairs.length } },
 			);
 		}
-		const due = dueWhy(context.records, experiment);
-		if (!dueCriteria(context.records, experiment).length)
+		const due = dueWhy(context.records, experiment, judgeModel);
+		if (!dueCriteria(context.records, experiment, judgeModel).length)
 			return standingAnswer(context, experiment);
-		const set = draw(context.records, experiment);
+		const set = draw(context.records, experiment, judgeModel);
 		if ("refused" in set)
 			return refused(
 				context,
