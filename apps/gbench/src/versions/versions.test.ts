@@ -265,6 +265,24 @@ describe("a version's server", () => {
 		expect(existsSync(join(worktree, ".env"))).toBe(false);
 	}, 60_000);
 
+	test("a version starting moves the starting mark when it starts and when it is done, and reads starting meanwhile (GP1 GUI-13)", async () => {
+		const { worktree, at } = project("starting", "never-ready");
+		await Versions.pinOriginal(at, "main");
+		await Versions.add(at, "v2", { worktree });
+		const before = Versions.startingMark();
+		const serving = Versions.serve(at, "v2", { readyLimitS: 2 }).catch(
+			() => "refused",
+		);
+		expect(Versions.startingMark()).toBe(before + 1);
+		const starting = Versions.servings(at.records).find(
+			(each) => each.name === "v2",
+		);
+		expect(starting?.state).toBe("starting");
+		expect(starting?.since).toBeDefined();
+		expect(await serving).toBe("refused");
+		expect(Versions.startingMark()).toBe(before + 2);
+	}, 60_000);
+
 	test("re-pointed to another commit: its old server is stopped first, its port free (GUI-3)", async () => {
 		const { worktree, at } = project("repoint-stops");
 		await Versions.pinOriginal(at, "main");
