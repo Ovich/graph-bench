@@ -146,7 +146,9 @@ test("a draft at each step: steps before it done with the person's words, it cur
 	expect(atRubric).toContain(
 		"the agent has not reached this step: the agent asks your budget",
 	);
-	expect(atRubric).toContain("set: the agent asks for your ok");
+	// the hint is a tooltip; the fixed text is the state alone (PO, T15)
+	expect(atRubric).toContain('title="the agent asks for your ok"');
+	expect(atRubric).toContain("</span>set</p>");
 	expect(atRubric).toContain('data-component="RubricTable"');
 	expect(atRubric).toContain("no foreign facts");
 	expect(atRubric).toContain("must not worsen");

@@ -29,7 +29,7 @@ const STEP_WORDS: Record<WizardStep, string> = {
 	start: "Start",
 };
 
-/** What the agent does at each step, in the person's words: a disabled step's hint (the page shows no command). */
+/** What the agent does at each step, in the person's words: only ever a tooltip, never fixed text (PO, T15); no command. */
 export const SET_WORDS: Record<WizardStep, string> = {
 	cases: "the agent picks the cases: recorded inputs of one node, by tag",
 	versions:
@@ -98,12 +98,9 @@ export function StartWizardScreen(props: {
 	if (n === undefined)
 		return overview && "value" in overview ? (
 			<WizardNote testId="wizard-no-draft">
-				<b>No draft open</b>
-				<p className="soft">
-					Your agent drafts an experiment with its question and its cases, then
-					sets the versions, the rubric and the mandate, each step closed with
-					your ok in your words. It shows here as it goes.
-				</p>
+				<b title="your agent drafts one with its question and cases, then sets each step with your ok">
+					No draft open
+				</b>
 			</WizardNote>
 		) : (
 			<WizardNote testId="wizard-loading">Reading the draft…</WizardNote>
@@ -218,11 +215,13 @@ function StepOk(props: {
 			</p>
 		);
 	return (
-		<p className="xw-ok faint" data-testid="step-waits">
+		<p
+			className="xw-ok faint"
+			data-testid="step-waits"
+			title={held.set ? "the agent asks for your ok" : SET_WORDS[props.step]}
+		>
 			<Tag tone="wait">open</Tag>
-			{held.set
-				? "set: the agent asks for your ok"
-				: `not set yet: ${SET_WORDS[props.step]}`}
+			{held.set ? "set" : "not set"}
 		</p>
 	);
 }
@@ -286,8 +285,8 @@ function CasesStep(props: { view: WizardView }) {
 				</div>
 			)}
 			{view.cases.length === 0 ? (
-				<p className="faint" data-testid="no-cases">
-					No cases yet: the agent makes them from recorded runs of the node.
+				<p className="faint" data-testid="no-cases" title={SET_WORDS.cases}>
+					No cases yet
 				</p>
 			) : (
 				<table className="xw-tbl" data-component="NodeCaseTable">
@@ -342,9 +341,12 @@ function VersionsStep(props: { view: WizardView }) {
 		<div className="xw-step" data-component="VersionsStep">
 			<h2>Versions</h2>
 			{view.versions.length === 0 ? (
-				<p className="faint" data-testid="no-versions">
-					No version yet: the agent pins the original and adds the version to
-					compare, each served on its own port.
+				<p
+					className="faint"
+					data-testid="no-versions"
+					title={SET_WORDS.versions}
+				>
+					No version yet
 				</p>
 			) : (
 				<div className="xw-versions">
@@ -507,8 +509,8 @@ function RubricStep(props: { experiment: ExperimentState }) {
 		<div className="xw-step" data-component="RubricStep">
 			<h2>Rubric</h2>
 			{!rubric ? (
-				<p className="faint" data-testid="no-rubric">
-					No rubric yet: {SET_WORDS.rubric}.
+				<p className="faint" data-testid="no-rubric" title={SET_WORDS.rubric}>
+					No rubric yet
 				</p>
 			) : (
 				<>
@@ -636,15 +638,14 @@ function StartStep(props: { view: WizardView }) {
 							</q>
 						</>
 					) : null}
-					. The agent sends rounds of samples within the mandate.
 				</p>
 			) : missing.length ? (
 				<p className="faint">
 					Waiting on {missing.map((each) => each.step).join(", ")}.
 				</p>
 			) : (
-				<p className="soft">
-					Every step is closed: the agent asks for your yes to start.
+				<p className="soft" title={SET_WORDS.start}>
+					Every step closed
 				</p>
 			)}
 		</div>

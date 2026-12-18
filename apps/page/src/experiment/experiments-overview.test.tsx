@@ -108,7 +108,9 @@ test("no experiment: the overview says how the agent starts one, no chart", () =
 	const html = render({ nodes: [] });
 	expect(html).toContain('data-testid="overview-empty"');
 	expect(html).toContain("No experiments yet");
-	expect(html).toContain("the cases from your recorded runs");
+	// what the agent does is a tooltip, never fixed text (PO, T15)
+	expect(html).toContain('title="an experiment replays');
+	expect(html).not.toContain("<p");
 	expect(html).not.toContain('data-component="MainChart"');
 });
 

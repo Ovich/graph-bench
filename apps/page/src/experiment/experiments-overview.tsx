@@ -121,13 +121,9 @@ export function OverviewView(props: {
 function NoExperiment(props: { draft: boolean }) {
 	return (
 		<div className="xo-empty" data-testid="overview-empty">
-			<b>{props.draft ? "No cases yet" : "No experiments yet"}</b>
-			<p className="soft">
-				An experiment replays one node's recorded inputs on two versions of your
-				code and has them judged blind. Your agent sets it up, step by step,
-				with your ok on each: the cases from your recorded runs, the versions,
-				the rubric, the budget. It shows here as it goes.
-			</p>
+			<b title="an experiment replays one node's recorded inputs on two versions of your code, judged blind; your agent sets it up step by step, with your ok on each">
+				{props.draft ? "No cases yet" : "No experiments yet"}
+			</b>
 		</div>
 	);
 }
