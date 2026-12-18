@@ -5,6 +5,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { valueAtPath } from "../lib/value-at-path";
 import type { CaseRecord, VersionRecord } from "../records";
 import { type Served, Versions, type VersionsAt } from "../versions";
+import { WARMING_PAUSE_MS } from "./consts";
 import { ReplayRefused } from "./replay-refused";
 
 /** Where a checked case is replayed: the version's served graph. */
@@ -29,16 +30,62 @@ export async function checkReplay(
 		readyLimitS ? { readyLimitS } : {},
 	);
 	const connection = { url: served.url, headers: {} };
-	const assistantId = await assistantOf(connection, found.graph, versionName);
-	await refuseMissingNodes(
-		connection,
-		assistantId,
-		found,
-		versionName,
-		through,
+	const read = serverReadsOf(at, versionName, served, through);
+	const assistantId = await read("its graphs", () =>
+		assistantOf(connection, found.graph, versionName),
 	);
-	await refuseDrift(connection, assistantId, found, versionName);
+	await read("its graph's nodes", () =>
+		refuseMissingNodes(connection, assistantId, found, versionName, through),
+	);
+	await read("its state schema", () =>
+		refuseDrift(connection, assistantId, found, versionName),
+	);
 	return { version, served, connection, assistantId };
+}
+
+/**
+ * The version's server read before any spend (SH-MJ1). One just started answers `/ok` before its graphs are loaded (a JS
+ * one compiles a graph on its first read, past a read's own bound), so a read that fails is tried again for what is left
+ * of the version's ready wait; a server reused is read once. What still fails is refused with its cause and the
+ * version's log, never thrown past the verb.
+ */
+function serverReadsOf(
+	at: VersionsAt,
+	versionName: string,
+	served: Served,
+	through: string | undefined,
+) {
+	const deadline =
+		performance.now() +
+		(served.reused ? 0 : served.readyLimitMs - served.readyMs);
+	return async <T>(what: string, read: () => Promise<T>): Promise<T> => {
+		for (;;) {
+			try {
+				return await read();
+			} catch (error) {
+				if (error instanceof ReplayRefused) throw error;
+				if (performance.now() < deadline) {
+					await Bun.sleep(WARMING_PAUSE_MS);
+					continue;
+				}
+				const log = Versions.named(at, versionName).log;
+				throw new ReplayRefused(
+					`${versionName}'s server at ${served.url} failed reading ${what}: ${(error as Error).message}${log ? `; its log: ${log}` : ""}`,
+					[
+						gbenchLine(
+							"replay",
+							"<case>",
+							"--version",
+							versionName,
+							...(through ? ["--through", through] : []),
+							"--for",
+							String(Math.round((served.readyLimitMs * 2) / 1000)),
+						),
+					],
+				);
+			}
+		}
+	};
 }
 
 function refuseMissingRequires(at: VersionsAt, found: CaseRecord): void {
@@ -60,11 +107,8 @@ async function assistantOf(
 	versionName: string,
 ): Promise<string> {
 	const connected = await AgentServer.connect(connection.url);
-	if (!connected.ok)
-		throw new ReplayRefused(
-			`${versionName}'s server at ${connection.url} does not answer (${connected.why})`,
-			[gbenchLine("version", "stop", versionName)],
-		);
+	// tried again while the server warms, then refused by serverReadsOf with this cause
+	if (!connected.ok) throw new Error(`it does not answer (${connected.why})`);
 	const graphs = await connected.graphs();
 	const served = graphs.find((each) => each.graph_id === graph);
 	if (!served)

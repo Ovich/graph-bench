@@ -48,6 +48,8 @@ export interface Served {
 	reused: boolean;
 	/** From the start to its first `/ok`; 0 when reused. */
 	readyMs: number;
+	/** The ready wait it was given: what is left of it after `readyMs` is the graphs' to load (SH-MJ1). */
+	readyLimitMs: number;
 }
 
 const urlOf = (port: number) => `http://localhost:${port}`;
@@ -66,6 +68,7 @@ export async function serveVersion(
 			installed: false,
 			reused: true,
 			readyMs: 0,
+			readyLimitMs: setting.readyLimitMs,
 		};
 	mkdirSync(setting.logsFolder, { recursive: true });
 	const installed = await installOnce(records, version, setting);
@@ -115,6 +118,7 @@ export async function serveVersion(
 		installed,
 		reused: false,
 		readyMs: Math.round(performance.now() - startedMs),
+		readyLimitMs: setting.readyLimitMs,
 	};
 }
 

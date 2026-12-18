@@ -1,7 +1,15 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
-import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbName,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
+import { answerOf } from "../lib/verb-answers";
 import { isImportedWhy } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -112,12 +120,43 @@ function sentWordsOf(
 	return `“${variant.why}”: ${tries} ${tries === 1 ? "sample" : "samples"} on ${of}`;
 }
 
+/** The instance's own log, beside its records: what a verb could not do, with its stack (SH-MJ1). */
+export const instanceLogOf = ({ records }: InstanceContext) =>
+	join(records.project.recordsFolder, "instance.log");
+
+/**
+ * A verb that threw what it does not answer: its cause in the answer and in the instance log, exit 1, never a bare 500
+ * the CLI can only call refused (SH-MJ1).
+ */
+function failedAnswer(
+	context: InstanceContext,
+	verb: VerbName,
+	error: unknown,
+): VerbAnswer {
+	const cause = error instanceof Error ? error.message : String(error);
+	const log = instanceLogOf(context);
+	appendFileSync(
+		log,
+		`${context.clock().toISOString()} ${verb} failed: ${error instanceof Error ? (error.stack ?? cause) : cause}\n`,
+	);
+	return answerOf(
+		context,
+		verb,
+		`${verb} failed: ${cause}; the instance's log: ${log}`,
+		[],
+		EXIT.failed,
+		{ failed: cause },
+	);
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
-	const answer = await verbRoutes[verb](context, request);
+	const answer = await verbRoutes[verb](context, request).catch((error) =>
+		failedAnswer(context, verb, error),
+	);
 	context.records.activity.add({
 		kind: "verb",
 		act: isAct(verb, answer),
