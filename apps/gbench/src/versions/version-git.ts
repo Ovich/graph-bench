@@ -1,0 +1,88 @@
+// What a version is in git (node-replay#D2): its repository's root, its commit, its worktree, its files against the original.
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import type { VersionFileChange } from "../records";
+import { VersionRefused } from "./version-refused";
+
+const GIT_LIMIT_MS = 60_000;
+
+function git(folder: string, ...args: string[]): string | undefined {
+	const result = spawnSync("git", ["-C", folder, ...args], {
+		encoding: "utf8",
+		windowsHide: true,
+		timeout: GIT_LIMIT_MS,
+	});
+	return result.status === 0 ? result.stdout.trim() : undefined;
+}
+
+/** The root of the git checkout holding `folder`. */
+export function repoRootOf(folder: string): string {
+	const root = git(folder, "rev-parse", "--show-toplevel");
+	if (!root)
+		throw new VersionRefused(
+			`${folder} is not in a git repository: a version is code at a commit`,
+			["git init"],
+		);
+	return root;
+}
+
+/** A ref's commit, full. */
+export function commitOf(repoRoot: string, ref: string): string {
+	const commit = git(repoRoot, "rev-parse", "--verify", `${ref}^{commit}`);
+	if (!commit)
+		throw new VersionRefused(`no commit ${ref} in ${repoRoot}`, [
+			"gbench version pin main",
+		]);
+	return commit;
+}
+
+/** A worktree's checkout: its HEAD commit and its branch, or its commit when detached. */
+export function checkoutOf(worktree: string): { commit: string; ref: string } {
+	const commit = existsSync(worktree)
+		? git(worktree, "rev-parse", "HEAD")
+		: undefined;
+	if (!commit)
+		throw new VersionRefused(`${worktree} is not a git checkout`, [
+			"git worktree add <path> <branch>",
+		]);
+	const branch = git(worktree, "rev-parse", "--abbrev-ref", "HEAD");
+	return { commit, ref: branch && branch !== "HEAD" ? branch : commit };
+}
+
+/** A detached worktree of `commit` at `path` (a pinned original's). */
+export function addDetachedWorktree(
+	repoRoot: string,
+	path: string,
+	commit: string,
+): void {
+	if (existsSync(path)) return;
+	if (git(repoRoot, "worktree", "add", "--detach", path, commit) === undefined)
+		throw new VersionRefused(
+			`git could not make a worktree of ${commit} at ${path}`,
+			[`git -C ${repoRoot} worktree prune`],
+		);
+}
+
+export function removeWorktree(repoRoot: string, path: string): void {
+	git(repoRoot, "worktree", "remove", "--force", path);
+}
+
+/** The worktree's files against `commit`, its uncommitted changes included. */
+export function changesAgainst(
+	worktree: string,
+	commit: string,
+): VersionFileChange[] {
+	const numstat = git(worktree, "diff", "--numstat", commit) ?? "";
+	return numstat
+		.split("\n")
+		.filter(Boolean)
+		.map((line) => {
+			const [added, removed, ...path] = line.split("\t");
+			// a binary file counts `-`
+			return {
+				path: path.join("\t"),
+				added: Number(added) || 0,
+				removed: Number(removed) || 0,
+			};
+		});
+}

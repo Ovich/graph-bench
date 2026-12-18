@@ -117,6 +117,11 @@ CREATE TABLE IF NOT EXISTS comparison_pairs (
 CREATE TABLE IF NOT EXISTS calibrations (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS versions (
+	name TEXT PRIMARY KEY, ref TEXT NOT NULL, commit_sha TEXT NOT NULL, worktree TEXT NOT NULL, why TEXT,
+	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL, installed_lock TEXT,
+	port INTEGER, pid INTEGER, copied TEXT, log TEXT, added TEXT NOT NULL
+);
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

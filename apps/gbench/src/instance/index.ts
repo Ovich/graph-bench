@@ -23,6 +23,7 @@ import { Project } from "../project";
 import { Records, RecordsTooNew } from "../records";
 import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
+import { versionHoldSeconds } from "../versions";
 import {
 	answerOfBusy,
 	endUnansweringInstance,
@@ -320,6 +321,9 @@ async function startOrJoin(folder: string): Promise<{
 
 /** How long the CLI holds a verb's request: the verb's bound, plus a margin (see-graph#D11, #D20). */
 function verbHoldMs(request: VerbRequest): number {
+	// a version's install and ready wait are bounded by versions/ itself (node-replay §3)
+	if (request.verb === "version")
+		return (versionHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
 	const asked = Number(request.flags.for);
 	const boundSeconds =
 		Number.isFinite(asked) && asked > 0

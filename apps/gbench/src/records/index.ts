@@ -45,6 +45,7 @@ import {
 import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { summaryAt } from "./summary-at";
+import { versionReadsOf, versionWritesOf } from "./versions-records";
 
 export type {
 	CalibrationRecord,
@@ -101,6 +102,12 @@ export type {
 	TaskIoRecord,
 } from "./state-records";
 export type { HomeSummary } from "./summary-at";
+export type {
+	VersionAdding,
+	VersionFileChange,
+	VersionRecord,
+	VersionServing,
+} from "./versions-records";
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {
@@ -780,6 +787,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		...experimentReadsOf(database),
 		...comparisonReadsOf(database),
 		...calibrationReadsOf(database),
+		...versionReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1124,6 +1132,7 @@ function open(folder: string, options: RecordsOptions) {
 		...experimentWritesOf(database, now),
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
+		...versionWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

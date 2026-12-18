@@ -583,6 +583,20 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "find",
 	},
 	{
+		verb: "version",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench version [list]   the versions: the pinned original, then each added, its commit, its files against the original, served or stopped",
+			"gbench version pin <ref>   the original: any git ref or commit, in a detached worktree gbench makes; served (node-replay#D2)",
+			"gbench version add <name> --worktree <path> [--why '<what it changes>']   a version from a worktree; installed once per lockfile, gbench.json's copy files put in, served on a free port",
+			"  --for <s>   how long its server has to answer /ok (default 120)",
+			"gbench version stop <name> | --all   its server ended, its port free, the copied files deleted",
+			'  gbench.json at the repository root: { "versions": { "install": "<cmd>", "serve": "<cmd with {port}>", "copy": ["<path>", …] } }',
+		].join("\n"),
+		flags: { worktree: "text", why: "text", for: "text", all: "switch" },
+		answeredBy: "version",
+	},
+	{
 		verb: "projects",
 		exits: [EXIT.done],
 		usage:

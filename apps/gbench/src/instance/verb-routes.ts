@@ -25,6 +25,7 @@ import {
 	showVerb,
 	waitVerb,
 } from "../runs";
+import { versionVerb } from "../versions";
 import { purgeVerb } from "./purge-verb";
 
 /** The context and handler of this instance's verbs: lib/'s, fixed with the folder's records. */
@@ -54,4 +55,5 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	grade: gradeVerb,
 	rates: ratesVerb,
 	find: findVerb,
+	version: versionVerb,
 };

@@ -1,0 +1,233 @@
+// `gbench version add|pin|list|stop` (node-replay §3): the versions an experiment compares, each served by its own Agent Server.
+import { resolve } from "node:path";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
+import { processIsAlive } from "../lib/process-alive";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type { Records, VersionRecord } from "../records";
+import {
+	INSTALL_LIMIT_S,
+	ORIGINAL_NAME,
+	READY_LIMIT_DEFAULT_S,
+} from "./consts";
+import {
+	addVersion,
+	pinOriginal,
+	serve,
+	stop,
+	type VersionsAt,
+} from "./version-lifecycle";
+import { VersionRefused } from "./version-refused";
+import type { Served } from "./version-server";
+
+type VersionContext = VerbContext<Records>;
+type Subverb = (
+	context: VersionContext,
+	request: VerbRequest,
+) => Promise<VerbAnswer>;
+
+const SUBVERBS: Record<string, Subverb> = {
+	add: addAnswer,
+	pin: pinAnswer,
+	list: async (context) => listAnswer(context),
+	stop: stopAnswer,
+};
+
+export async function versionVerb(
+	context: VersionContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const subverb = SUBVERBS[request.args[0] ?? "list"];
+	if (!subverb)
+		return refused(
+			context,
+			"version",
+			`version takes ${Object.keys(SUBVERBS).join(", ")}`,
+			["gbench version --help"],
+		);
+	try {
+		return await subverb(context, request);
+	} catch (error) {
+		if (!(error instanceof VersionRefused)) throw error;
+		return refused(context, "version", error.message, error.next);
+	}
+}
+
+/** How long the CLI holds a version verb: an install, then the ready wait (`--for`), with room. */
+export function versionHoldSeconds(flags: VerbRequest["flags"]): number {
+	return INSTALL_LIMIT_S + readyLimitOf(flags) + 30;
+}
+
+function readyLimitOf(flags: VerbRequest["flags"]): number {
+	const asked = Number(flags.for);
+	return Number.isFinite(asked) && asked > 0 ? asked : READY_LIMIT_DEFAULT_S;
+}
+
+const versionsAt = (context: VersionContext): VersionsAt => ({
+	records: context.records,
+	folder: context.folder,
+});
+
+async function addAnswer(
+	context: VersionContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const name = request.args[1];
+	const worktree = request.flags.worktree;
+	if (!name || typeof worktree !== "string")
+		return refused(
+			context,
+			"version",
+			"version add takes a name and --worktree",
+			["gbench version add v2 --worktree ../wt/x --why '<what it changes>'"],
+		);
+	const why =
+		typeof request.flags.why === "string" ? request.flags.why : undefined;
+	const at = versionsAt(context);
+	const version = addVersion(at, name, {
+		worktree: resolve(request.folder, worktree),
+		...(why === undefined ? {} : { why }),
+	});
+	const served = await serve(at, name, {
+		readyLimitS: readyLimitOf(request.flags),
+	});
+	const original = context.records.versions.get(ORIGINAL_NAME);
+	return answerOf(
+		context,
+		"version",
+		[
+			`${versionHead(version)} · ${servedWords(served)}`,
+			...(original ? [originalLine(original)] : []),
+		].join("\n"),
+		[gbenchLine("version", "stop", name), "gbench version list"],
+		EXIT.done,
+		{ version, served },
+	);
+}
+
+async function pinAnswer(
+	context: VersionContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const ref = request.args[1];
+	if (!ref)
+		return refused(
+			context,
+			"version",
+			"version pin takes a git ref or commit",
+			["gbench version pin main"],
+		);
+	const at = versionsAt(context);
+	const original = await pinOriginal(at, ref);
+	const served = await serve(at, ORIGINAL_NAME, {
+		readyLimitS: readyLimitOf(request.flags),
+	});
+	return answerOf(
+		context,
+		"version",
+		`${originalHead(original)} · ${servedWords(served)}`,
+		["gbench version add v2 --worktree ../wt/x --why '<what it changes>'"],
+		EXIT.done,
+		{ version: original, served },
+	);
+}
+
+function listAnswer(context: VersionContext): VerbAnswer {
+	const versions = context.records.versions.list();
+	if (versions.length === 0)
+		return answerOf(
+			context,
+			"version",
+			"no versions: pin the original first",
+			["gbench version pin main"],
+			EXIT.done,
+			{ versions },
+		);
+	return answerOf(
+		context,
+		"version",
+		versions.flatMap(listedLines).join("\n"),
+		versions.some((each) => each.pid !== undefined)
+			? ["gbench version stop --all"]
+			: [],
+		EXIT.done,
+		{ versions },
+	);
+}
+
+async function stopAnswer(
+	context: VersionContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const name = request.args[1];
+	const target = request.flags.all === true ? "all" : name;
+	if (!target || (target === "all" && name !== undefined))
+		return refused(context, "version", "version stop takes a name or --all", [
+			"gbench version stop v2",
+			"gbench version stop --all",
+		]);
+	const stopped = await stop(versionsAt(context), target);
+	return answerOf(
+		context,
+		"version",
+		stopped.length
+			? stopped
+					.map(
+						(each) =>
+							`${each.name} stopped${each.port ? ` · :${each.port} free` : ""}`,
+					)
+					.join("\n")
+			: "no version was serving",
+		["gbench version list"],
+		EXIT.done,
+		{ stopped: stopped.map((each) => each.name) },
+	);
+}
+
+const shortCommit = (version: VersionRecord) => version.commit.slice(0, 7);
+
+/** `v2 · 7d02b11 · 3 files +38 −13` */
+function versionHead(version: VersionRecord): string {
+	const added = version.changes.reduce((sum, each) => sum + each.added, 0);
+	const removed = version.changes.reduce((sum, each) => sum + each.removed, 0);
+	return `${version.name} · ${shortCommit(version)} · ${plural(version.changes.length, "file")} +${added} −${removed}`;
+}
+
+/** `original · main a41c9e2 pinned` */
+function originalHead(original: VersionRecord): string {
+	const ref = original.ref === original.commit ? "" : `${original.ref} `;
+	return `${original.name} · ${ref}${shortCommit(original)} pinned`;
+}
+
+/** `installing… serving :47412… ready 34 s`, or `ready :47412` when it was up already. */
+function servedWords(served: Served): string {
+	if (served.reused) return `ready :${served.port}`;
+	return `${served.installed ? "installing… " : ""}serving :${served.port}… ready ${Math.round(served.readyMs / 1000)} s`;
+}
+
+const stateWords = (version: VersionRecord): string =>
+	version.port && version.pid && processIsAlive(version.pid)
+		? `ready :${version.port}`
+		: "stopped";
+
+function originalLine(original: VersionRecord): string {
+	return `${originalHead(original)} · ${stateWords(original)}`;
+}
+
+function listedLines(version: VersionRecord): string[] {
+	if (version.original) return [originalLine(version)];
+	return [
+		`${versionHead(version)} · ${stateWords(version)}`,
+		...(version.why ? [`  why: ${version.why}`] : []),
+		`  worktree: ${version.worktree}`,
+		...version.changes.map(
+			(each) => `  ${each.path} +${each.added} −${each.removed}`,
+		),
+	];
+}
