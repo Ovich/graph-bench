@@ -225,8 +225,8 @@ const seededExperiment = `const at = new Date().toISOString();
 const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
 for (const [k, name] of cases.entries())
 	records.cases.add({ name, tag: "gate", graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1, set: "tuning" });
-records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", worktree: "", original: true, madeWorktree: true, changes: [] });
-records.versions.put({ name: "v2", ref: "shorter", commit: "7d02b11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", worktree: "", why: "a shorter answer", original: false, madeWorktree: false, changes: [{ path: "src/agent/graph.ts", added: 1, removed: 1 }] });
+records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", worktree: process.cwd(), original: true, madeWorktree: true, changes: [] });
+records.versions.put({ name: "v2", ref: "shorter", commit: "7d02b11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", worktree: process.cwd(), why: "a shorter answer", original: false, madeWorktree: false, changes: [{ path: "src/agent/graph.ts", added: 1, removed: 1 }] });
 for (const name of cases)
 	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]]) {
 		const id = "exp:1/" + name + "/" + version + "/1";

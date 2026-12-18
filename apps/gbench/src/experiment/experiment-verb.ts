@@ -17,6 +17,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
 import { Replay } from "../replay";
+import { Versions } from "../versions";
 import { DRAFT_LINE } from "./consts";
 import { ExperimentRefused } from "./experiment-refused";
 import {
@@ -355,7 +356,7 @@ export function versionsNamed(records: Records, typed: string): string[] {
 		);
 	if (names.length < 2) {
 		// NEW-3b: the next line from the versions there are, an add only when the original is alone
-		const others = records.versions.list().filter((each) => !each.original);
+		const others = Versions.present(records).filter((each) => !each.original);
 		throw new ExperimentRefused(
 			"two versions at least: the original and one to compare",
 			others.length

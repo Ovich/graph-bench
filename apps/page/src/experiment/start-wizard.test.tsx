@@ -188,6 +188,10 @@ test("the versions step: a card per version, a version starting with its seconds
 	expect(html).toContain("6 samples at n = 3");
 	expect(html).toContain("pnpm install");
 	expect(servingWordsOf(undefined, 0)).toBe("not serving");
+	// FIX5 NEW-6: a version whose worktree is gone says so
+	expect(
+		servingWordsOf({ name: "v3", original: false, state: "missing" }, 0),
+	).toBe("missing: its worktree is gone");
 	const stopped = renderToStaticMarkup(
 		<VersionCard
 			version={

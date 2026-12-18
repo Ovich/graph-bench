@@ -15,8 +15,8 @@ import type {
 } from "./experiment";
 import type { CriterionGrader } from "./rubric";
 
-/** A version's server: up and answering, being installed or started (since when), or not serving. */
-export type VersionServingState = "ready" | "starting" | "stopped";
+/** A version's server: up and answering, being installed or started (since when), not serving, or its worktree gone (FIX5). */
+export type VersionServingState = "ready" | "starting" | "stopped" | "missing";
 
 /** `InstanceState.versions`: each version's server, the pinned original first. */
 export interface VersionServing {

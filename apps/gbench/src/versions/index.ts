@@ -5,6 +5,8 @@ import { projectPlaceOf } from "./project-config";
 import {
 	addVersion,
 	pinOriginal,
+	presentVersionsOf,
+	removeVersion,
 	replayRequiresOf,
 	serve,
 	stop,
@@ -27,7 +29,10 @@ export const Versions = {
 	pinOriginal,
 	serve,
 	stop,
+	remove: removeVersion,
 	named: versionNamed,
+	/** The versions whose worktrees are on disk: what is offered by default (node-replay FIX5). */
+	present: presentVersionsOf,
 	/** The version's code against the original, for the page's diff (node-replay T11). */
 	diffOf: versionDiffOf,
 	replayRequires: replayRequiresOf,

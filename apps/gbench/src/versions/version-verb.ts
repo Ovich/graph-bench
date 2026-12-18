@@ -1,4 +1,4 @@
-// `gbench version add|pin|list|stop` (node-replay §3): the versions an experiment compares, each served by its own Agent Server.
+// `gbench version add|pin|list|stop|rm` (node-replay §3): the versions an experiment compares, each served by its own Agent Server.
 import { resolve } from "node:path";
 import {
 	EXIT,
@@ -19,12 +19,13 @@ import {
 import {
 	addVersion,
 	pinOriginal,
+	removeVersion,
 	serve,
 	stop,
 	type VersionsAt,
 } from "./version-lifecycle";
 import { VersionRefused } from "./version-refused";
-import type { Served } from "./version-server";
+import { isWorktreeGone, type Served } from "./version-server";
 
 type VersionContext = VerbContext<Records>;
 type Subverb = (
@@ -37,6 +38,7 @@ const SUBVERBS: Record<string, Subverb> = {
 	pin: pinAnswer,
 	list: async (context) => listAnswer(context),
 	stop: stopAnswer,
+	rm: rmAnswer,
 };
 
 export async function versionVerb(
@@ -153,11 +155,20 @@ function listAnswer(context: VersionContext): VerbAnswer {
 		context,
 		"version",
 		versions.flatMap(listedLines).join("\n"),
-		versions.some((each) => each.pid !== undefined)
-			? ["gbench version stop --all"]
-			: [],
+		[
+			...versions
+				.filter(isWorktreeGone)
+				.map((each) => gbenchLine("version", "rm", each.name)),
+			...(versions.some((each) => each.pid !== undefined)
+				? ["gbench version stop --all"]
+				: []),
+		],
 		EXIT.done,
-		{ versions },
+		{
+			versions: versions.map((each) =>
+				isWorktreeGone(each) ? { ...each, missing: true } : each,
+			),
+		},
 	);
 }
 
@@ -190,6 +201,27 @@ async function stopAnswer(
 	);
 }
 
+/** `version rm <name>` (node-replay FIX5): a version dropped, a missing one above all; its server stopped first. */
+async function rmAnswer(
+	context: VersionContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const name = request.args[1];
+	if (!name)
+		return refused(context, "version", "version rm takes a name", [
+			"gbench version list",
+		]);
+	const removed = await removeVersion(versionsAt(context), name);
+	return answerOf(
+		context,
+		"version",
+		`${name} removed${removed.madeWorktree ? " · its worktree too, gbench made it" : ` · its worktree ${removed.worktree} left as it is`}`,
+		["gbench version list"],
+		EXIT.done,
+		{ removed: name },
+	);
+}
+
 /** After a pin (NEW-3b): a version to compare added only when none is there yet; else the versions as they stand. */
 export function nextAfterPin(records: Records): string[] {
 	return records.versions.list().some((each) => !each.original)
@@ -218,10 +250,11 @@ function servedWords(served: Served): string {
 	return `${served.installed ? "installing… " : ""}serving :${served.port}… ready ${Math.round(served.readyMs / 1000)} s`;
 }
 
-const stateWords = (version: VersionRecord): string =>
-	version.port && version.pid && processIsAlive(version.pid)
-		? `ready :${version.port}`
-		: "stopped";
+function stateWords(version: VersionRecord): string {
+	if (version.port && version.pid && processIsAlive(version.pid))
+		return `ready :${version.port}`;
+	return isWorktreeGone(version) ? "missing: its worktree is gone" : "stopped";
+}
 
 function originalLine(original: VersionRecord): string {
 	return `${originalHead(original)} · ${stateWords(original)}`;

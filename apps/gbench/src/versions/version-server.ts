@@ -62,7 +62,11 @@ const urlOf = (port: number) => `http://localhost:${port}`;
 /** The versions being installed or started by this instance, and since when (ISO): the page's "starting". */
 const startingSince = new Map<string, string>();
 
-/** Each version's server as the page shows it, the original first: starting, up while its PID runs, else stopped. */
+/** Its worktree is gone from disk: it cannot be served, and is never offered by default (node-replay FIX5). */
+export const isWorktreeGone = (version: Pick<VersionRecord, "worktree">) =>
+	!existsSync(version.worktree);
+
+/** Each version's server as the page shows it, the original first: starting, up while its PID runs, missing, else stopped. */
 export function servingsOf(
 	records: Pick<Records, "versions">,
 ): VersionServing[] {
@@ -71,11 +75,7 @@ export function servingsOf(
 		.sort((one, other) => Number(other.original) - Number(one.original))
 		.map((version) => {
 			const since = startingSince.get(version.name);
-			const state: VersionServingState = since
-				? "starting"
-				: version.pid && processIsAlive(version.pid)
-					? "ready"
-					: "stopped";
+			const state = servingStateOf(version, since);
 			return {
 				name: version.name,
 				original: version.original,
@@ -84,6 +84,15 @@ export function servingsOf(
 				...(since ? { since } : {}),
 			};
 		});
+}
+
+function servingStateOf(
+	version: VersionRecord,
+	since: string | undefined,
+): VersionServingState {
+	if (since) return "starting";
+	if (version.pid && processIsAlive(version.pid)) return "ready";
+	return isWorktreeGone(version) ? "missing" : "stopped";
 }
 
 export async function serveVersion(

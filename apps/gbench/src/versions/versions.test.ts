@@ -1,5 +1,5 @@
 // A version's life with a stand-in server (node-replay §3): gbench.json read, the singular key refused, installed once,
-// copies put in then deleted, ready waited on and timed out, stopped with its port free.
+// copies put in then deleted, ready waited on and timed out, stopped with its port free; a version whose worktree is gone.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -14,8 +14,9 @@ import {
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
-import { VersionRefused, Versions, type VersionsAt } from ".";
+import { VersionRefused, Versions, type VersionsAt, versionVerb } from ".";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-versions-"));
 const fixtures = join(import.meta.dir, "fixtures").replaceAll("\\", "/");
@@ -260,5 +261,54 @@ describe("a version's server", () => {
 		const stopped = Versions.named(at, "v2");
 		expect(stopped.pid).toBeUndefined();
 		expect(existsSync(join(worktree, ".env"))).toBe(false);
+	}, 60_000);
+});
+
+describe("a version whose worktree is gone (FIX5 NEW-6)", () => {
+	test("listed missing, never offered, refused when served with rm as next; rm drops it and never deletes a worktree gbench did not make", async () => {
+		const { repo, worktree, at } = project("missing");
+		await Versions.pinOriginal(at, "main");
+		Versions.add(at, "v2", { worktree });
+		const kept = join(root, "missing", "wt-v3");
+		git(repo, "worktree", "add", "-q", "-b", "v3", kept);
+		Versions.add(at, "v3", { worktree: kept });
+		git(repo, "worktree", "remove", "--force", worktree);
+
+		const context = {
+			folder: repo,
+			clock: () => new Date(),
+			authHeader: undefined,
+			records: at.records,
+		} as VerbContext<Records>;
+		const version = (...args: string[]) =>
+			versionVerb(context, { verb: "version", args, flags: {}, folder: repo });
+
+		expect(
+			Versions.servings(at.records).find((each) => each.name === "v2")?.state,
+		).toBe("missing");
+		expect(Versions.present(at.records).map((each) => each.name)).toEqual([
+			"original",
+			"v3",
+		]);
+		const listed = await version("list");
+		expect(listed.text).toContain("v2 · ");
+		expect(listed.text).toContain("missing: its worktree is gone");
+		expect(listed.next).toContain("gbench version rm v2");
+
+		const refusal = await Versions.serve(at, "v2").catch(
+			(error: VersionRefused) => error,
+		);
+		expect(refusal).toBeInstanceOf(VersionRefused);
+		expect((refusal as VersionRefused).message).toContain("v2 is missing");
+		expect((refusal as VersionRefused).next[0]).toBe("gbench version rm v2");
+
+		expect((await version("rm", "v2")).exit).toBe(0);
+		expect(at.records.versions.get("v2")).toBeUndefined();
+		await version("rm", "v3");
+		expect(existsSync(kept)).toBe(true);
+		const original = Versions.named(at, "original");
+		await version("rm", "original");
+		expect(existsSync(original.worktree)).toBe(false);
+		expect((await version("rm", "v9")).exit).not.toBe(0);
 	}, 60_000);
 });

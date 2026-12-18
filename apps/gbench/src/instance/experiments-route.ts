@@ -155,12 +155,12 @@ function wizardVersionsOf(
 	state: ExperimentState,
 ): WizardVersion[] {
 	const names = state.versions?.map((each) => each.name) ?? [];
-	// before the versions step is set, every version there is (the wizard's default)
+	// before the versions step is set, every version there is on disk (the wizard's default; a missing one is never offered)
 	const shown = names.length
 		? names.flatMap((name) => records.versions.get(name) ?? [])
-		: records.versions
-				.list()
-				.sort((one, other) => Number(other.original) - Number(one.original));
+		: Versions.present(records).sort(
+				(one, other) => Number(other.original) - Number(one.original),
+			);
 	return shown.map((version) => ({
 		name: version.name,
 		ref: version.ref,

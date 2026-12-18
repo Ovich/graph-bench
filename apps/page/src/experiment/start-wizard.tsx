@@ -5,6 +5,7 @@ import {
 	type ExperimentState,
 	type ExperimentsOverview,
 	type VersionServing,
+	type VersionServingState,
 	WIZARD_STEPS,
 	type WizardStep,
 	type WizardVersion,
@@ -67,12 +68,13 @@ export const firstShownOf = (
 	experiment: Pick<ExperimentState, "steps" | "open">,
 ): WizardStep => experiment.open ?? "start";
 
-/** `starting 12 s`, `ready`, `not serving`. */
+/** `starting 12 s`, `ready`, `not serving`, `missing: its worktree is gone`. */
 export function servingWordsOf(
 	serving: VersionServing | undefined,
 	now: number,
 ): string {
 	if (!serving || serving.state === "stopped") return "not serving";
+	if (serving.state === "missing") return "missing: its worktree is gone";
 	if (serving.state === "ready") return "ready";
 	const since = serving.since ? Date.parse(serving.since) : now;
 	return `starting ${Math.max(0, Math.round((now - since) / 1000))} s`;
@@ -374,6 +376,14 @@ function VersionsStep(props: { view: WizardView }) {
 	);
 }
 
+/** A version card's dot, by its server's state. */
+const DOT_CLASS_OF: Record<VersionServingState, string> = {
+	ready: "",
+	starting: " xo-dot-starting",
+	stopped: " xo-dot-off",
+	missing: " xo-dot-off",
+};
+
 /** The time now, ticking each second while `ticking` (a server starting): its seconds count up. */
 function useSecondTick(ticking: boolean): number {
 	const [now, setNow] = useState(() => Date.now());
@@ -407,9 +417,7 @@ export function VersionCard(props: {
 						: `${version.ref} · ${version.commit.slice(0, 7)}`}
 				</Tag>
 				<span className={`st ${state}`}>
-					<span
-						className={`xo-dot${state === "starting" ? " xo-dot-starting" : state === "stopped" ? " xo-dot-off" : ""}`}
-					/>
+					<span className={`xo-dot${DOT_CLASS_OF[state]}`} />
 					{servingWordsOf(serving, props.now)}
 				</span>
 			</div>

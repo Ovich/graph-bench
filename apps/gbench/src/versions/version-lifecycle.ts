@@ -21,7 +21,12 @@ import {
 	worktreeRootOf,
 } from "./version-git";
 import { VersionRefused } from "./version-refused";
-import { type Served, serveVersion, stopVersion } from "./version-server";
+import {
+	isWorktreeGone,
+	type Served,
+	serveVersion,
+	stopVersion,
+} from "./version-server";
 
 /** The project's records and the folder its instance serves: where every version is read and written. */
 export interface VersionsAt {
@@ -128,6 +133,22 @@ export async function serve(
 	{ readyLimitS = READY_LIMIT_DEFAULT_S }: { readyLimitS?: number } = {},
 ): Promise<Served> {
 	const version = versionNamed(at, name);
+	if (isWorktreeGone(version))
+		throw new VersionRefused(
+			`${name} is missing: its worktree ${version.worktree} is gone`,
+			[
+				gbenchLine("version", "rm", name),
+				gbenchLine(
+					"version",
+					"add",
+					name,
+					"--worktree",
+					"<path>",
+					"--why",
+					"<what it changes>",
+				),
+			],
+		);
 	const repoRoot = repoRootOf(at.folder);
 	const place = projectPlaceOf(at.folder);
 	return serveVersion(at.records, version, {
@@ -154,6 +175,27 @@ export async function stop(
 	for (const version of versions) await stopVersion(at.records, version);
 	return versions;
 }
+
+/** `version rm <name>`: its server stopped, its record dropped; a worktree is removed only when gbench made it. */
+export async function removeVersion(
+	at: VersionsAt,
+	name: string,
+): Promise<VersionRecord> {
+	const version = at.records.versions.get(name);
+	if (!version)
+		throw new VersionRefused(`no version ${name}`, ["gbench version list"]);
+	await stopVersion(at.records, version);
+	if (version.madeWorktree && !isWorktreeGone(version))
+		removeWorktree(repoRootOf(at.folder), version.worktree);
+	at.records.versions.remove(name);
+	return version;
+}
+
+/** The versions that can be served: their worktrees on disk (node-replay FIX5). */
+export const presentVersionsOf = (
+	records: Pick<Records, "versions">,
+): VersionRecord[] =>
+	records.versions.list().filter((each) => !isWorktreeGone(each));
 
 export function versionNamed(at: VersionsAt, name: string): VersionRecord {
 	if (name === ORIGINAL_NAME) return originalOf(at);

@@ -63,7 +63,9 @@ function bench(price = 0.01) {
 			calls: 1,
 			set: "tuning",
 		} as Omit<CaseRecord, "added">);
-	const version = (name: string, original: boolean, commit: string) =>
+	const version = (name: string, original: boolean, commit: string) => {
+		// a version is offered only while its worktree is on disk (FIX5 NEW-6)
+		mkdirSync(join(home, name), { recursive: true });
 		records.versions.put({
 			name,
 			ref: name,
@@ -73,6 +75,7 @@ function bench(price = 0.01) {
 			madeWorktree: original,
 			changes: [],
 		});
+	};
 	version("original", true, "a41c9e2");
 	version("v2", false, "7d02b11");
 	const context = {

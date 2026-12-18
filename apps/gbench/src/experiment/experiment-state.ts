@@ -9,6 +9,7 @@ import {
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
+import { Versions } from "../versions";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -37,9 +38,9 @@ export function isStepSet(
 	}
 }
 
-/** The versions a draft compares unless named: the pinned original first, then every other version. */
+/** The versions a draft compares unless named: the pinned original first, then every other version still on disk. */
 export function defaultVersionsOf(records: Records): string[] {
-	const known = records.versions.list();
+	const known = Versions.present(records);
 	return known.some((each) => each.original)
 		? known.map((each) => each.name)
 		: [];
