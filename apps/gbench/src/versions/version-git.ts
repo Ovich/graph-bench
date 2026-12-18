@@ -1,6 +1,7 @@
 // What a version is in git (node-replay#D2): its repository's root, its commit, its worktree, its files against the original.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
 import type { VersionFileChange } from "../records";
 import { VersionRefused } from "./version-refused";
 
@@ -64,7 +65,23 @@ export function addDetachedWorktree(
 }
 
 export function removeWorktree(repoRoot: string, path: string): void {
+	unlinkLinksIn(path);
 	git(repoRoot, "worktree", "remove", "--force", path);
+}
+
+/**
+ * Every link under `path` unlinked, never followed: a removal that follows a link or junction (git's on Windows does)
+ * deletes what it points to, a `node_modules` shared with the main checkout included.
+ */
+export function unlinkLinksIn(path: string): void {
+	const stat = lstatSync(path, { throwIfNoEntry: false });
+	if (!stat) return;
+	if (stat.isSymbolicLink()) {
+		unlinkSync(path);
+		return;
+	}
+	if (!stat.isDirectory()) return;
+	for (const entry of readdirSync(path)) unlinkLinksIn(join(path, entry));
 }
 
 /** The worktree's files against `commit`, its uncommitted changes included. */

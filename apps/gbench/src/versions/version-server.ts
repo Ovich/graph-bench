@@ -26,6 +26,7 @@ import {
 	READY_PROBE_LIMIT_MS,
 } from "./consts";
 import type { ProjectConfig } from "./project-config";
+import { unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
 
 export interface ServeSetting {
@@ -137,8 +138,11 @@ export async function stopVersion(
 			PORT_FREE_LIMIT_MS,
 			`port ${port} to be free after ${version.name} stopped`,
 		);
-	for (const path of version.copied)
+	for (const path of version.copied) {
+		// a copy holding a link is unlinked first: never followed
+		unlinkLinksIn(join(version.worktree, path));
 		rmSync(join(version.worktree, path), { recursive: true, force: true });
+	}
 	records.versions.serving(version.name, { copied: [] });
 }
 

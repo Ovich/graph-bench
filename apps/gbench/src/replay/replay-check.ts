@@ -44,10 +44,10 @@ export async function checkReplay(
 }
 
 /**
- * The version's server read before any spend (SH-MJ1). One just started answers `/ok` before its graphs are loaded (a JS
- * one compiles a graph on its first read, past a read's own bound), so a read that fails is tried again for what is left
- * of the version's ready wait; a server reused is read once. What still fails is refused with its cause and the
- * version's log, never thrown past the verb.
+ * The version's server read before any spend (SH-MJ1). A JS server answers `/ok` before its graphs are loaded, and
+ * compiles a graph's drawing and its schemas on their first read, past a read's own bound, whether it was started now or
+ * just before (`version pin` serves it): a read that fails is tried again for the version's ready wait. What still fails
+ * is refused with its cause and the version's log, never thrown past the verb.
  */
 function serverReadsOf(
 	at: VersionsAt,
@@ -55,9 +55,7 @@ function serverReadsOf(
 	served: Served,
 	through: string | undefined,
 ) {
-	const deadline =
-		performance.now() +
-		(served.reused ? 0 : served.readyLimitMs - served.readyMs);
+	const deadline = performance.now() + served.readyLimitMs;
 	return async <T>(what: string, read: () => Promise<T>): Promise<T> => {
 		for (;;) {
 			try {

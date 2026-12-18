@@ -8,6 +8,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { connect } from "node:net";
@@ -152,6 +153,54 @@ describe("a version's server", () => {
 		);
 		await Versions.stop(at, "all");
 		expect(await portAnswers(second.port)).toBe(false);
+	}, 60_000);
+
+	test("the original pinned again at another commit is installed again in its new worktree (SH-MJ1)", async () => {
+		const { repo, at } = project("repin");
+		await Versions.pinOriginal(at, "main");
+		expect(
+			(await Versions.serve(at, "original", { readyLimitS: 30 })).installed,
+		).toBe(true);
+		writeFileSync(join(repo, "graph.ts"), "export const a = 3;\n");
+		git(
+			repo,
+			"-c",
+			"user.email=t@t",
+			"-c",
+			"user.name=t",
+			"commit",
+			"-qam",
+			"two",
+		);
+		const repinned = await Versions.pinOriginal(at, "main");
+		expect(repinned.installedLock).toBeUndefined();
+		const served = await Versions.serve(at, "original", { readyLimitS: 30 });
+		expect(served.installed).toBe(true);
+		expect(existsSync(join(repinned.worktree, "installs.txt"))).toBe(true);
+		await Versions.stop(at, "all");
+	}, 60_000);
+
+	test("pinned again, the old worktree is removed without following a junction in it: what it points to is kept", async () => {
+		const { repo, at } = project("junction");
+		const held = await Versions.pinOriginal(at, "main");
+		const outside = join(root, "junction", "shared-modules");
+		mkdirSync(outside, { recursive: true });
+		writeFileSync(join(outside, "keep.txt"), "shared\n");
+		symlinkSync(outside, join(held.worktree, "node_modules"), "junction");
+		writeFileSync(join(repo, "graph.ts"), "export const a = 4;\n");
+		git(
+			repo,
+			"-c",
+			"user.email=t@t",
+			"-c",
+			"user.name=t",
+			"commit",
+			"-qam",
+			"two",
+		);
+		await Versions.pinOriginal(at, "main");
+		expect(existsSync(held.worktree)).toBe(false);
+		expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("shared\n");
 	}, 60_000);
 
 	test("not ready in time: refused with its log, its process stopped, its port free", async () => {

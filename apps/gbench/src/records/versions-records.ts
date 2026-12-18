@@ -108,12 +108,14 @@ export function versionWritesOf(database: Database, now: () => string) {
 	return {
 		versions: {
 			...reads.versions,
-			/** Adds it, or replaces the one of that name (its server state kept only when the worktree is the same). */
+			/** Adds it, or replaces the one of that name (its server state and install kept only when the worktree is the same: a
+			 * re-pinned original's new worktree is installed again, SH-MJ1). */
 			put: (version: VersionAdding) => {
 				database.run(
 					`INSERT INTO versions (name, ref, commit_sha, worktree, why, original, made_worktree, changes, added)
 					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 					 ON CONFLICT (name) DO UPDATE SET ref = excluded.ref, commit_sha = excluded.commit_sha,
+					 installed_lock = CASE WHEN versions.worktree = excluded.worktree THEN versions.installed_lock END,
 					 worktree = excluded.worktree, why = excluded.why, original = excluded.original,
 					 made_worktree = excluded.made_worktree, changes = excluded.changes`,
 					[
