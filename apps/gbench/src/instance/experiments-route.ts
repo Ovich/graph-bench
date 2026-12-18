@@ -16,7 +16,7 @@ import type {
 import { Cases } from "../cases";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
-import type { CaseRecord, Records } from "../records";
+import type { CaseRecord, ComparisonRecord, Records } from "../records";
 import { Replay } from "../replay";
 import { Versions } from "../versions";
 
@@ -38,8 +38,8 @@ function overviewComparisonsOf(
 	records: Records,
 	state: ExperimentState,
 ): OverviewComparison[] {
-	return records.comparisons
-		.of(state.n)
+	const comparisons = records.comparisons.of(state.n);
+	return comparisons
 		.sort((one, other) => other.n - one.n)
 		.flatMap((record): OverviewComparison[] => {
 			const comparison = Compare.stateOf(records, record.n);
@@ -47,6 +47,7 @@ function overviewComparisonsOf(
 			const keep = state.decisions.find(
 				(each) => each.kind === "keep" && each.comparison === record.n,
 			);
+			const newer = newerOfSameKind(comparisons, record);
 			return [
 				{
 					n: record.n,
@@ -56,6 +57,7 @@ function overviewComparisonsOf(
 					selfCheck: comparison.selfCheck,
 					judged: comparison.files.every((file) => file.answered >= file.items),
 					...(keep ? { kept: { reason: keep.reason, at: keep.at } } : {}),
+					...(newer ? { supersededBy: newer.n } : {}),
 					verdicts: comparison.verdicts
 						// a guardrail read on other nodes is its own reading; the overview draws the criterion once
 						.filter((each) => each.reading === each.criterion)
@@ -71,6 +73,25 @@ function overviewComparisonsOf(
 			];
 		});
 }
+
+/** The newest comparison after `record` of the same versions, cases and kind: the one that replaced it (GP1 GUI-15). */
+export const newerOfSameKind = (
+	comparisons: ComparisonRecord[],
+	record: ComparisonRecord,
+): ComparisonRecord | undefined =>
+	comparisons
+		.filter(
+			({ n, setup }) =>
+				n > record.n &&
+				setup.a === record.setup.a &&
+				setup.b === record.setup.b &&
+				(setup.set ?? "tuning") === (record.setup.set ?? "tuning") &&
+				Boolean(setup.checksOnly) === Boolean(record.setup.checksOnly),
+		)
+		.reduce<ComparisonRecord | undefined>(
+			(newest, each) => (newest && newest.n > each.n ? newest : each),
+			undefined,
+		);
 
 function overviewOf(records: Records): ExperimentsOverview {
 	const nodes = new Map<string, OverviewNode>();

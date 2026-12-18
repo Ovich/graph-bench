@@ -326,6 +326,28 @@ function NodeCell(props: {
 	);
 }
 
+/** Kept, replaced by a newer comparison, still judging, or nothing to say (GP1 GUI-15: a replaced one is never "judging"). */
+function ComparisonMark(props: { comparison: OverviewComparison }) {
+	const { kept, supersededBy, judged } = props.comparison;
+	if (kept)
+		return (
+			<span className="xo-f-dec ok" title={kept.reason}>
+				kept
+			</span>
+		);
+	if (supersededBy !== undefined)
+		return (
+			<span
+				className="xo-f-dec old"
+				title={`compare:${supersededBy} replaced it: the same versions and cases, judged again`}
+			>
+				superseded
+			</span>
+		);
+	if (judged) return <span />;
+	return <span className="xo-f-dec run">judging</span>;
+}
+
 const GRADER_MARKS = { single: "S", pairwise: "P", programmatic: "D" } as const;
 const GRADER_TITLES = {
 	single: "LLM · single",
@@ -362,7 +384,15 @@ function ExperimentRows(props: {
 				{experiment.phase === "ended" && <Tag>ended</Tag>}
 			</div>
 			{experiment.comparisons.length === 0 && experiment.phase !== "draft" && (
-				<div className="xo-none faint">no comparison yet</div>
+				// GP1 GUI-15: its samples and setup are a click away, before any comparison
+				<button
+					type="button"
+					className="xo-link xo-setup"
+					data-testid={`experiment-setup-${experiment.n}`}
+					onClick={() => props.onLab(wizardAddressOf(experiment.n))}
+				>
+					no comparison yet · its setup ›
+				</button>
 			)}
 			{comparisons.map((comparison) => (
 				<ComparisonRow
@@ -426,15 +456,7 @@ function ComparisonRow(props: {
 					);
 				})}
 			</span>
-			{comparison.kept ? (
-				<span className="xo-f-dec ok" title={comparison.kept.reason}>
-					kept
-				</span>
-			) : comparison.judged ? (
-				<span />
-			) : (
-				<span className="xo-f-dec run">judging</span>
-			)}
+			<ComparisonMark comparison={comparison} />
 		</button>
 	);
 }

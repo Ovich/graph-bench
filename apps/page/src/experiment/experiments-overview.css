@@ -382,6 +382,17 @@
 	margin-left: auto;
 	white-space: nowrap;
 }
+/* an experiment with no comparison yet: its setup, a click away (GP1 GUI-15) */
+.xo-link.xo-setup {
+	justify-self: start;
+	margin: 2px 0;
+	font-size: var(--t2);
+	text-align: left;
+}
+.xo-f-dec.old {
+	color: var(--faint);
+	font-weight: 400;
+}
 
 /* the dot: up, starting (pulsing), off */
 .xo-dot {

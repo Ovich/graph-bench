@@ -48,6 +48,8 @@ export interface OverviewComparison {
 	judged: boolean;
 	/** A keep decided on it, with its reason. */
 	kept?: { reason: string; at: string };
+	/** A newer comparison of the same versions, cases and kind replaced it: its number (GP1 GUI-15). */
+	supersededBy?: number;
 	verdicts: OverviewVerdict[];
 }
 

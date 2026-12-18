@@ -204,3 +204,46 @@ test("figures: marks by standing, a win rate in percent, a difference signed; li
 	expect(dots[1]?.comparisons.map((each) => each.n)).toEqual([2, 3]);
 	expect(dots[1]?.breached).toBe(true);
 });
+
+test("an experiment with no comparison yet is a way into its setup; a replaced comparison reads superseded, never judging (GP1 GUI-15)", () => {
+	const html = render({
+		nodes: [
+			{
+				node: "summarize",
+				graph: "writer",
+				experiments: [
+					{
+						n: 5,
+						address: "exp:5",
+						question: "Shorter?",
+						phase: "running",
+						opened: "2026-12-18T10:00:00.000Z",
+						spent: 0.01,
+						comparisons: [],
+					},
+					{
+						n: 2,
+						address: "exp:2",
+						question: "Warmer?",
+						phase: "running",
+						opened: "2026-12-17T10:00:00.000Z",
+						spent: 0.02,
+						comparisons: [
+							comparison(2, "2026-12-18T10:00:00.000Z", [tone(0.6, "better")]),
+							comparison(1, "2026-12-17T10:00:00.000Z", [], {
+								judged: false,
+								supersededBy: 2,
+							}),
+						],
+					},
+				],
+			},
+		],
+	});
+	expect(html).toMatch(
+		/<button[^>]*data-testid="experiment-setup-5"[^>]*>no comparison yet · its setup ›</,
+	);
+	expect(html).toContain(">superseded<");
+	expect(html).toContain('title="compare:2 replaced it');
+	expect(html).not.toContain(">judging<");
+});
