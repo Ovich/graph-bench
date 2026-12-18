@@ -8,7 +8,6 @@ import {
 	usePageAttention,
 } from "../attention";
 import { ExperimentsScreen } from "../experiment";
-import { labScreenAddressOf } from "../lab";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
 import {
@@ -158,7 +157,7 @@ export function AppShell() {
 		else setLinkProblem(undefined);
 	}, [page.shown]);
 	const shownAddress = labPlace
-		? labScreenAddressOf(labPlace)
+		? historyKeyOf({ address: labPlace })
 		: [graphPlace?.graphId, shown.runName, shown.openedCall]
 				.filter(Boolean)
 				.join("/");

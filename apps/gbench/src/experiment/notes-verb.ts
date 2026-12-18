@@ -31,7 +31,7 @@ function typeLines(records: Records, n: number, notes: SampleNote[]): string[] {
 	const unfiled = notes.filter((note) => !filed.has(noteIdOf(note))).length;
 	return [
 		...types.map((type) => `  ${type.name}: ${type.notes.length}`),
-		...(types.length ? [`  no type: ${unfiled}`] : []),
+		types.length ? `  no type: ${unfiled}` : "  none yet",
 	];
 }
 
