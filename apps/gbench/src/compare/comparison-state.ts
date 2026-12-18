@@ -144,8 +144,11 @@ export function comparisonLines(state: ComparisonState): string[] {
 	];
 }
 
+/** The pair's sides these samples are: `a`, `b`, or `a, b` for one output both gave. */
 const sampleSide = (samples: readonly string[], pair: DrawnPair) =>
-	samples.includes(pair.a) ? "a" : samples.includes(pair.b) ? "b" : undefined;
+	(["a", "b"] as const)
+		.filter((side) => samples.includes(pair[side]))
+		.join(", ") || undefined;
 
 /** Which side of the pair a judge's item is: a pairwise item by the side shown first, a single grade by its sample. */
 const itemSide = (
@@ -188,9 +191,10 @@ export function pairLines(
 		`compare:${comparison.n}/${pair.id} · case ${pair.case} · ${setup.a} ${pair.a} · ${setup.b} ${pair.b}`,
 		...records.comparisons.judgements(comparison.n).flatMap((each) => {
 			const side = judgementSide(each, pair, itemsOfPair);
-			const value = each.from.startsWith("pairwise")
-				? picked(each.value)
-				: String(each.value);
+			const value =
+				each.from.startsWith("pairwise") || each.from === "settled"
+					? picked(each.value)
+					: String(each.value);
 			return side
 				? [
 						`  ${each.reading} · ${side}: ${value}${each.why ? ` · ${each.why}` : ""}`,

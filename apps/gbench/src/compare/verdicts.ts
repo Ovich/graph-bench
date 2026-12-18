@@ -183,9 +183,10 @@ function thresholdOf(
 	const { threshold, grader } = reading.criterion;
 	if (!threshold) return undefined;
 	const bar = grader === "programmatic" ? 1 : threshold.min;
-	if (bar === undefined) return undefined;
+	// nothing graded on a side is no standing yet, never below the bar
+	if (bar === undefined || !values.a.length || !values.b.length)
+		return undefined;
 	const standing = (held: number[]): ThresholdStanding =>
-		held.length &&
 		held.filter((value) => value >= bar).length / held.length >= threshold.share
 			? "meets"
 			: "below bar";
