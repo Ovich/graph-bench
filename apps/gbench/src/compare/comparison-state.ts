@@ -4,15 +4,11 @@ import type {
 	CaseInterval,
 	ComparisonState,
 	CriterionVerdict,
+	PairJudgement,
 } from "@graph-bench/contracts";
-import type {
-	ComparisonRecord,
-	DrawnPair,
-	JudgeFileRecord,
-	JudgementRecord,
-	Records,
-} from "../records";
+import type { ComparisonRecord, Records } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
+import { pairAnswersOf } from "./pair-answers";
 import { verdictsOf } from "./verdicts";
 
 /** The answers its judges wrote since the last read, recorded; how many were new. */
@@ -144,31 +140,11 @@ export function comparisonLines(state: ComparisonState): string[] {
 	];
 }
 
-/** The pair's sides these samples are: `a`, `b`, or `a, b` for one output both gave. */
-const sampleSide = (samples: readonly string[], pair: DrawnPair) =>
-	(["a", "b"] as const)
-		.filter((side) => samples.includes(pair[side]))
-		.join(", ") || undefined;
-
-/** Which side of the pair a judge's item is: a pairwise item by the side shown first, a single grade by its sample. */
-const itemSide = (
-	item: JudgeFileRecord["items"][number],
-	pair: DrawnPair,
-): string | undefined => {
-	if (!("pair" in item)) return sampleSide(item.samples, pair);
-	return item.pair === pair.id ? `${item.first} shown first` : undefined;
+const sideWords = (each: PairJudgement): string => {
+	if (each.settled) return "settled";
+	if (each.shownFirst) return `${each.shownFirst} shown first`;
+	return each.side === "both" ? "a, b" : each.side;
 };
-
-function judgementSide(
-	each: JudgementRecord,
-	pair: DrawnPair,
-	itemsOfPair: Map<string, string>,
-): string | undefined {
-	if (each.from === "settled")
-		return each.item === pair.id ? "settled" : undefined;
-	if (each.from === "checks") return sampleSide([each.item], pair);
-	return itemsOfPair.get(`${each.from}\n${each.item}`);
-}
 
 /** One pair whole: its case, its samples, and per reading every answer on it. */
 export function pairLines(
@@ -178,28 +154,15 @@ export function pairLines(
 ): string[] | undefined {
 	const { setup } = comparison;
 	const pair = setup.pairs.find((each) => each.id === pairId);
-	if (!pair) return undefined;
-	const itemsOfPair = new Map<string, string>();
-	for (const file of setup.files)
-		for (const item of file.items) {
-			const side = itemSide(item, pair);
-			if (side) itemsOfPair.set(`${answersNameOf(file)}\n${item.id}`, side);
-		}
+	const answers = pairAnswersOf(records, comparison, pairId);
+	if (!pair || !answers) return undefined;
 	const picked = (value: number) =>
 		value === 1 ? setup.a : value === 0 ? setup.b : "tie";
 	return [
 		`compare:${comparison.n}/${pair.id} · case ${pair.case} · ${setup.a} ${pair.a} · ${setup.b} ${pair.b}`,
-		...records.comparisons.judgements(comparison.n).flatMap((each) => {
-			const side = judgementSide(each, pair, itemsOfPair);
-			const value =
-				each.from.startsWith("pairwise") || each.from === "settled"
-					? picked(each.value)
-					: String(each.value);
-			return side
-				? [
-						`  ${each.reading} · ${side}: ${value}${each.why ? ` · ${each.why}` : ""}`,
-					]
-				: [];
-		}),
+		...answers.map(
+			(each) =>
+				`  ${each.reading} · ${sideWords(each)}: ${each.side === "pair" ? picked(each.value) : String(each.value)}${each.why ? ` · ${each.why}` : ""}`,
+		),
 	];
 }

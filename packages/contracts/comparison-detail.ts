@@ -1,0 +1,129 @@
+// What the page reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): read-only, every
+// figure worked out on the instance from the records, never a reader or a judge run on a page read (AGENTS.md rule 0f).
+import type { ComparisonState } from "./comparison";
+import type { ExperimentState } from "./experiment";
+import type { CriterionGrader } from "./rubric";
+
+/** A version as the detail names it: its code at a commit, and its files against the original. */
+export interface ComparedVersion {
+	name: string;
+	ref: string;
+	commit: string;
+	why?: string;
+	original: boolean;
+	changes: { path: string; added: number; removed: number }[];
+}
+
+/** One pair's answers on one reading, summed over its judges: what the cases list shows per criterion. */
+export interface PairReadingSummary {
+	reading: string;
+	criterion: string;
+	grader: CriterionGrader;
+	/** Single: each side's mean grade; programmatic: each side's pass (1) or fail (0). */
+	a?: number;
+	b?: number;
+	/** Pairwise: the second version's share of the picks, 0 to 1 (½ a tie). */
+	bShare?: number;
+}
+
+export interface PairRow {
+	/** `p1`, the address part `compare:<n>/<pair>`. */
+	id: string;
+	case: string;
+	readings: PairReadingSummary[];
+}
+
+/** `GET /api/comparisons/:n`: a comparison with what it rests on, its pairs listed. */
+export interface ComparisonDetail {
+	comparison: ComparisonState;
+	experiment: ExperimentState;
+	/** The comparison's two versions, `a` then `b`; absent when its version is gone from the records. */
+	versions: { a?: ComparedVersion; b?: ComparedVersion };
+	/** The node its cases replay, and its graph; absent when the cases are gone. */
+	node?: { name: string; graph: string };
+	/** The experiment's comparisons, newest first: the detail steps through them. */
+	siblings: { n: number; a: string; b: string; at: string }[];
+	/** The model and effort its samples' calls were sent with, the most used; absent when no call says. */
+	sentWith?: { model: string; effort?: string };
+	pairs: PairRow[];
+}
+
+/** One model call of a sample, as the pair view and the run screen show it. */
+export interface SampleCallView {
+	node: string;
+	label?: string;
+	model?: string;
+	/** From the captured request (node-replay#D15); absent when the request says none. */
+	effort?: string;
+	/** Dollars; null when the model has no price. */
+	cost: number | null;
+	cache: { read: number; write: number };
+	input?: number;
+	output?: number;
+	/** The request as sent, for the per-call context diff. */
+	request?: unknown;
+}
+
+/** A sample whole: a case replayed on a version, its nodes' outputs and every call. */
+export interface SampleView {
+	/** `exp:<n>/<case>/<version>/<k>` or `scratch/<case>/<version>/<k>`. */
+	id: string;
+	case: string;
+	version: string;
+	commit: string;
+	/** `--through` a later node. */
+	through?: string;
+	/** Each node's output, with its start and time from the run's start when recorded. */
+	nodes: { node: string; output: unknown; at?: number; ms?: number }[];
+	calls: SampleCallView[];
+	cost: number;
+	cache: { read: number; write: number };
+	ms: number;
+	at: string;
+}
+
+/** One answer on a pair: a pick, a grade, a check's pass, or a settled tie. */
+export interface PairJudgement {
+	reading: string;
+	criterion: string;
+	grader: CriterionGrader;
+	/** The side it is on; `both` for one output both versions gave; `pair` for a pick. */
+	side: "a" | "b" | "both" | "pair";
+	/** A pick: the first version's share (1, ½, 0); a grade: 1 to 5; a check: 1 pass, 0 fail. */
+	value: number;
+	why?: string;
+	/** A pick: the side shown to the judge as reply A. */
+	shownFirst?: "a" | "b";
+	/** Two equal outputs: a tie no judge was asked. */
+	settled?: true;
+}
+
+/** `GET /api/comparisons/:n/pairs/:pair`: one pair whole, both samples and every answer on it. */
+export interface PairDetail {
+	id: string;
+	case: string;
+	/** The case's recorded input. */
+	sources: unknown;
+	a?: SampleView;
+	b?: SampleView;
+	judgements: PairJudgement[];
+}
+
+/** `GET /api/samples?id=<sample id>`: the run screen's sample and the case it replays. */
+export interface SampleRun {
+	sample: SampleView;
+	/** The case's node: the one marked in the timeline. */
+	node: string;
+	graph: string;
+	/** The recorded run the case was taken from. */
+	sourceRun: string;
+}
+
+/** `GET /api/versions/:name/diff`: the version's code against the original, as `git diff` gives it, capped. */
+export interface VersionDiff {
+	version: string;
+	against: string;
+	files: { path: string; added: number; removed: number; hunks: string }[];
+	/** The diff was longer than the page is sent. */
+	cut?: true;
+}

@@ -1651,6 +1651,7 @@ export * from "./amounts";
 export * from "./calibration";
 export * from "./client-events";
 export * from "./comparison";
+export * from "./comparison-detail";
 export * from "./decision";
 export * from "./experiment";
 export * from "./golden";

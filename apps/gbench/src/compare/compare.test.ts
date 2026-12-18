@@ -23,6 +23,7 @@ import { Records, type SampleRecord } from "../records";
 import { marksOf } from "./checks";
 import { compareVerbOf } from "./compare-verb";
 import { showComparisonAnswer } from "./comparison-show";
+import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
@@ -249,6 +250,19 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 	const shown = showComparisonAnswer(bench.context, "compare:1/p1");
 	expect(shown.text).toContain("tone · a shown first: v2 · stub");
 	expect(shown.text).toContain("facts · b: 5 · stub");
+	const record = bench.context.records.comparisons.get(1);
+	const [row] = record ? pairRowsOf(bench.context.records, record) : [];
+	expect(row?.readings).toEqual([
+		{ reading: "tone", criterion: "tone", grader: "pairwise", bShare: 1 },
+		{ reading: "facts", criterion: "facts", grader: "single", a: 3, b: 5 },
+		{
+			reading: "length",
+			criterion: "length",
+			grader: "programmatic",
+			a: 1,
+			b: 1,
+		},
+	]);
 });
 
 test("paired deltas go lowest first, and a guardrail breached when the cases go down clearly", async () => {

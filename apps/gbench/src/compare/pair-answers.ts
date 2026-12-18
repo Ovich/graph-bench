@@ -1,0 +1,157 @@
+// Every answer a comparison's judges and checks gave, laid on its pairs (node-replay T11): which pair and side each is on,
+// read from the judge files' items, never from the judges' blind ids alone. `show compare:<n>/<pair>` says one pair's in
+// lines; the page reads them per pair and summed for the cases list.
+import type {
+	PairJudgement,
+	PairReadingSummary,
+	PairRow,
+} from "@graph-bench/contracts";
+import type {
+	ComparisonRecord,
+	JudgedSide,
+	JudgementRecord,
+	Records,
+} from "../records";
+import { answersNameOf } from "./judge-files";
+import { readingsOf } from "./readings";
+
+/** Where an answer lands: its pair, and its side there (or the pair itself, for a pick). */
+interface Landing {
+	pair: string;
+	side: PairJudgement["side"];
+	shownFirst?: JudgedSide;
+}
+
+/** Each answer's key (`<from>\n<item>`) to the pairs it lands on. */
+function landingsOf(comparison: ComparisonRecord) {
+	const { pairs, files } = comparison.setup;
+	const bySample = new Map<string, Landing[]>();
+	const land = (sample: string, landing: Landing) =>
+		bySample.set(sample, [...(bySample.get(sample) ?? []), landing]);
+	for (const pair of pairs) {
+		const isShared = pair.a === pair.b;
+		land(pair.a, { pair: pair.id, side: isShared ? "both" : "a" });
+		if (!isShared) land(pair.b, { pair: pair.id, side: "b" });
+	}
+	const byItem = new Map<string, Landing[]>();
+	for (const file of files)
+		for (const item of file.items) {
+			const key = `${answersNameOf(file)}\n${item.id}`;
+			if ("pair" in item)
+				byItem.set(key, [
+					{ pair: item.pair, side: "pair", shownFirst: item.first },
+				]);
+			else
+				byItem.set(
+					key,
+					sidesOfSamples(item.samples.flatMap((s) => bySample.get(s) ?? [])),
+				);
+		}
+	return (each: JudgementRecord): Landing[] => {
+		if (each.from === "settled") return [{ pair: each.item, side: "pair" }];
+		if (each.from === "checks") return bySample.get(each.item) ?? [];
+		return byItem.get(`${each.from}\n${each.item}`) ?? [];
+	};
+}
+
+/** One reply read for several samples: on a pair where both its samples gave it, it is on both sides. */
+function sidesOfSamples(landings: Landing[]): Landing[] {
+	const byPair = Map.groupBy(landings, (each) => each.pair);
+	return [...byPair].map(([pair, held]) => ({
+		pair,
+		side: held.length > 1 ? "both" : (held[0]?.side ?? "both"),
+	}));
+}
+
+/** Every answer of the comparison, by pair. */
+function answersByPair(
+	records: Pick<Records, "comparisons">,
+	comparison: ComparisonRecord,
+): Map<string, PairJudgement[]> {
+	const graderOf = new Map(
+		readingsOf(comparison.setup.criteria).map((reading) => [
+			reading.key,
+			reading.criterion,
+		]),
+	);
+	const landings = landingsOf(comparison);
+	const byPair = new Map<string, PairJudgement[]>();
+	for (const each of records.comparisons.judgements(comparison.n)) {
+		const criterion = graderOf.get(each.reading);
+		if (!criterion) continue;
+		for (const landing of landings(each))
+			byPair.set(landing.pair, [
+				...(byPair.get(landing.pair) ?? []),
+				{
+					reading: each.reading,
+					criterion: criterion.name,
+					grader: criterion.grader,
+					side: landing.side,
+					value: each.value,
+					...(each.why ? { why: each.why } : {}),
+					...(landing.shownFirst ? { shownFirst: landing.shownFirst } : {}),
+					...(each.from === "settled" ? { settled: true as const } : {}),
+				},
+			]);
+	}
+	return byPair;
+}
+
+/** One pair's answers, every one; undefined when the comparison has no such pair. */
+export function pairAnswersOf(
+	records: Pick<Records, "comparisons">,
+	comparison: ComparisonRecord,
+	pairId: string,
+): PairJudgement[] | undefined {
+	if (!comparison.setup.pairs.some((each) => each.id === pairId))
+		return undefined;
+	return answersByPair(records, comparison).get(pairId) ?? [];
+}
+
+const meanOf = (values: number[]): number | undefined =>
+	values.length
+		? values.reduce((sum, value) => sum + value, 0) / values.length
+		: undefined;
+
+/** A pair's answers on one reading summed: each side's mean grade or pass, or the second version's share of the picks. */
+function summaryOf(
+	reading: string,
+	answers: PairJudgement[],
+): Omit<PairReadingSummary, "criterion" | "grader"> {
+	const on = answers.filter((each) => each.reading === reading);
+	const sideValues = (side: "a" | "b") =>
+		on
+			.filter((each) => each.side === side || each.side === "both")
+			.map((each) => each.value);
+	const picks = on.filter((each) => each.side === "pair");
+	const a = meanOf(sideValues("a"));
+	const b = meanOf(sideValues("b"));
+	const aShare = meanOf(picks.map((each) => each.value));
+	return {
+		reading,
+		...(a === undefined ? {} : { a }),
+		...(b === undefined ? {} : { b }),
+		...(aShare === undefined ? {} : { bShare: 1 - aShare }),
+	};
+}
+
+/** Every pair of the comparison with its answers summed per reading, in the draw's order. */
+export function pairRowsOf(
+	records: Pick<Records, "comparisons">,
+	comparison: ComparisonRecord,
+): PairRow[] {
+	const readings = readingsOf(comparison.setup.criteria);
+	const byPair = answersByPair(records, comparison);
+	return comparison.setup.pairs.map((pair) => {
+		const answers = byPair.get(pair.id) ?? [];
+		return {
+			id: pair.id,
+			case: pair.case,
+			readings: readings.map((reading) => ({
+				...summaryOf(reading.key, answers),
+				criterion: reading.criterion.name,
+				grader: reading.criterion.grader,
+			})),
+		};
+	});
+}
