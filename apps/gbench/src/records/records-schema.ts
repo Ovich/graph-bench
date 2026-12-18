@@ -122,6 +122,22 @@ CREATE TABLE IF NOT EXISTS versions (
 	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL, installed_lock TEXT,
 	port INTEGER, pid INTEGER, copied TEXT, log TEXT, added TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS cases (
+	name TEXT PRIMARY KEY, tag TEXT NOT NULL, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,
+	source_run TEXT NOT NULL, task_id TEXT NOT NULL, step INTEGER NOT NULL, input TEXT NOT NULL, as_node TEXT NOT NULL,
+	parent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL, set_name TEXT NOT NULL,
+	added TEXT NOT NULL, UNIQUE (graph_id, source_run, task_id)
+);
+CREATE TABLE IF NOT EXISTS samples (
+	id TEXT PRIMARY KEY, case_name TEXT NOT NULL, version TEXT NOT NULL, commit_sha TEXT NOT NULL, through TEXT,
+	nodes TEXT NOT NULL, sources TEXT NOT NULL, cost REAL NOT NULL, cache_read INTEGER NOT NULL,
+	cache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sample_calls (
+	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, label TEXT, model TEXT, effort TEXT,
+	usage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,
+	response TEXT, PRIMARY KEY (sample_id, n)
+) WITHOUT ROWID;
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

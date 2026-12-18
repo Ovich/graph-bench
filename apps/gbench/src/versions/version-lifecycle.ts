@@ -1,4 +1,5 @@
 // A version's life (node-replay#D2): added from a worktree or pinned from a ref, served, stopped.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { gbenchLine } from "../lib/command-lines";
 import type { Records, VersionRecord } from "../records";
@@ -7,7 +8,7 @@ import {
 	ORIGINAL_NAME,
 	READY_LIMIT_DEFAULT_S,
 } from "./consts";
-import { readProjectConfig } from "./project-config";
+import { PROJECT_CONFIG_FILE, readProjectConfig } from "./project-config";
 import {
 	addDetachedWorktree,
 	changesAgainst,
@@ -144,4 +145,11 @@ export function versionNamed(at: VersionsAt, name: string): VersionRecord {
 				: ["gbench version list"],
 		);
 	return version;
+}
+
+/** The keys a graph's replay requires of a recorded run (`replay.<graph>.requires`, `configurable.profile`); none without gbench.json. */
+export function replayRequiresOf(folder: string, graph: string): string[] {
+	const repoRoot = repoRootOf(folder);
+	if (!existsSync(join(repoRoot, PROJECT_CONFIG_FILE))) return [];
+	return readProjectConfig(repoRoot).replay?.[graph]?.requires ?? [];
 }

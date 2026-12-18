@@ -26,7 +26,8 @@ export type VerbName =
 	| "grade"
 	| "rates"
 	| "find"
-	| "version";
+	| "version"
+	| "replay";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -52,6 +53,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"rates",
 	"find",
 	"version",
+	"replay",
 ];
 
 export interface VerbRequest {

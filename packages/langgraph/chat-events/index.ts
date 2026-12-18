@@ -356,7 +356,13 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 					"lc_versions" in metadata
 						? [`lc_run--${lcRunId}`, `lc_run--${lcRunId}-0`]
 						: [],
-				labels: callLabelsOf(event.name, event.tags),
+				labels: [
+					...callLabelsOf(event.name, event.tags),
+					// a label the code set in the call's metadata (`withConfig({ metadata: { label } })`)
+					...(typeof metadata.label === "string" && metadata.label.trim()
+						? [metadata.label.trim()]
+						: []),
+				],
 			};
 		case "on_chat_model_stream":
 			return {

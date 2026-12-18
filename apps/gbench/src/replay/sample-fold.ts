@@ -1,0 +1,87 @@
+// A replayed run's stream folded into its sample (node-replay §3 replay, #D7): each model call with its usage, cost and
+// cache, each node's output; the sample's own, never the project's runs or calls.
+import {
+	ChatEvents,
+	ChatUsage,
+	type StreamPart,
+	type Usage,
+} from "@graph-bench/langgraph";
+import type { SampleCallRecord, SampleRecord } from "../records";
+
+/** A model call's dollars, null when its model has no price. */
+export type PriceOfCall = (model: string | null, usage: Usage) => number | null;
+
+/** What the fold gives; the sample's id, case, version and timing are the caller's. */
+export type FoldedSample = Pick<
+	SampleRecord,
+	"nodes" | "calls" | "cost" | "cache"
+>;
+
+export class SampleFold {
+	private readonly callByLcRun = new Map<string, SampleCallRecord>();
+	private readonly calls: SampleCallRecord[] = [];
+	private readonly nodes: { node: string; output: unknown }[] = [];
+	/** The run's error, when its stream said one. */
+	error: string | undefined;
+
+	constructor(private readonly priceOf: PriceOfCall) {}
+
+	part(part: StreamPart): void {
+		if (part.event === "error") {
+			this.error = errorTextOf(part.data);
+			return;
+		}
+		if (part.event === "updates") {
+			this.updates(part.data);
+			return;
+		}
+		const event = ChatEvents.of(part);
+		if (event?.kind === "chat-model-start") {
+			const call: SampleCallRecord = {
+				node: event.at.node,
+				...(event.labels[0] ? { label: event.labels[0] } : {}),
+				...(event.model ? { model: event.model } : {}),
+				usage: null,
+				cost: null,
+				cache: { read: 0, write: 0 },
+				request: event.messages,
+			};
+			this.callByLcRun.set(event.lcRunId, call);
+			this.calls.push(call);
+			return;
+		}
+		if (event?.kind === "chat-model-end") {
+			const call = this.callByLcRun.get(event.lcRunId);
+			if (!call) return;
+			const usage = ChatUsage.of(event.usage, event.responseUsage);
+			call.usage = usage;
+			call.cost = this.priceOf(call.model ?? null, usage);
+			call.cache = { read: usage.read, write: usage.written };
+			call.response = event.output;
+		}
+	}
+
+	sample(): FoldedSample {
+		return {
+			nodes: this.nodes,
+			calls: this.calls,
+			cost: this.calls.reduce((sum, call) => sum + (call.cost ?? 0), 0),
+			cache: {
+				read: this.calls.reduce((sum, call) => sum + call.cache.read, 0),
+				write: this.calls.reduce((sum, call) => sum + call.cache.write, 0),
+			},
+		};
+	}
+
+	/** `{node: output}`; LangGraph's own keys (`__interrupt__`) are no node's. */
+	private updates(data: unknown): void {
+		if (typeof data !== "object" || data === null) return;
+		for (const [node, output] of Object.entries(data))
+			if (!node.startsWith("__")) this.nodes.push({ node, output });
+	}
+}
+
+function errorTextOf(data: unknown): string {
+	const message = (data as { message?: unknown } | null)?.message;
+	return typeof message === "string" ? message : JSON.stringify(data);
+}

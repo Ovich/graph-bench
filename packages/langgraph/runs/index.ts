@@ -198,15 +198,24 @@ async function history(
 	})) as ThreadState[];
 }
 
-/** `POST /threads/{id}/state`: writes `values` as if the node `asNode` had just run (run-node#1247). */
+/**
+ * `POST /threads/{id}/state`: writes `values` as if the node `asNode` had just run (run-node#1247); with `checkpointNs`
+ * (`<node>:<task id>`), into that subgraph's state, the parent's pending task of that id.
+ */
 async function writeState(
 	server: ServerConnection,
 	threadId: string,
-	written: { values: unknown; asNode: string },
+	written: { values: unknown; asNode: string; checkpointNs?: string },
 ): Promise<void> {
 	await requestJson(server, `${threadPath(threadId)}/state`, {
 		method: "POST",
-		body: { values: written.values, as_node: written.asNode },
+		body: {
+			values: written.values,
+			as_node: written.asNode,
+			...(written.checkpointNs
+				? { checkpoint: { checkpoint_ns: written.checkpointNs } }
+				: {}),
+		},
 	});
 }
 

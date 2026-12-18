@@ -1,0 +1,169 @@
+// The project's samples in the records (node-replay §3 replay): one case replayed on one version, its nodes' outputs and
+// every model call it made. What a sample means is `replay/`'s; this is only its rows.
+import type { Database } from "bun:sqlite";
+
+export interface SampleCallRecord {
+	node: string;
+	label?: string;
+	model?: string;
+	effort?: string;
+	usage: unknown;
+	/** Dollars; null when the model has no price. */
+	cost: number | null;
+	cache: { read: number; write: number };
+	request?: unknown;
+	response?: unknown;
+}
+
+export interface SampleRecord {
+	/** `scratch/<case>/<version>/<k>`, or an experiment's `exp:<n>/<case>/<version>/<k>`. */
+	id: string;
+	caseName: string;
+	version: string;
+	commit: string;
+	through?: string;
+	nodes: { node: string; output: unknown }[];
+	/** The case's recorded input, as the sample was replayed from it. */
+	sources: unknown;
+	calls: SampleCallRecord[];
+	cost: number;
+	cache: { read: number; write: number };
+	ms: number;
+	at: string;
+}
+
+interface SampleRow {
+	id: string;
+	case_name: string;
+	version: string;
+	commit_sha: string;
+	through: string | null;
+	nodes: string;
+	sources: string;
+	cost: number;
+	cache_read: number;
+	cache_write: number;
+	ms: number;
+	at: string;
+}
+
+interface CallRow {
+	node: string;
+	label: string | null;
+	model: string | null;
+	effort: string | null;
+	usage: string;
+	cost: number | null;
+	cache_read: number;
+	cache_write: number;
+	request: string | null;
+	response: string | null;
+}
+
+const callOf = (row: CallRow): SampleCallRecord => ({
+	node: row.node,
+	...(row.label === null ? {} : { label: row.label }),
+	...(row.model === null ? {} : { model: row.model }),
+	...(row.effort === null ? {} : { effort: row.effort }),
+	usage: JSON.parse(row.usage),
+	cost: row.cost,
+	cache: { read: row.cache_read, write: row.cache_write },
+	...(row.request === null ? {} : { request: JSON.parse(row.request) }),
+	...(row.response === null ? {} : { response: JSON.parse(row.response) }),
+});
+
+export function sampleReadsOf(database: Database) {
+	const callsOf = (id: string): SampleCallRecord[] =>
+		database
+			.query<CallRow, [string]>(
+				"SELECT * FROM sample_calls WHERE sample_id = ? ORDER BY n",
+			)
+			.all(id)
+			.map(callOf);
+	const sampleOf = (row: SampleRow): SampleRecord => ({
+		id: row.id,
+		caseName: row.case_name,
+		version: row.version,
+		commit: row.commit_sha,
+		...(row.through === null ? {} : { through: row.through }),
+		nodes: JSON.parse(row.nodes),
+		sources: JSON.parse(row.sources),
+		calls: callsOf(row.id),
+		cost: row.cost,
+		cache: { read: row.cache_read, write: row.cache_write },
+		ms: row.ms,
+		at: row.at,
+	});
+	return {
+		samples: {
+			get: (id: string): SampleRecord | undefined => {
+				const row = database
+					.query<SampleRow, [string]>("SELECT * FROM samples WHERE id = ?")
+					.get(id);
+				return row ? sampleOf(row) : undefined;
+			},
+			/** How many samples' ids start with the prefix (`scratch/<case>/<version>/`). */
+			countWithPrefix: (prefix: string): number =>
+				database
+					.query<{ count: number }, [string]>(
+						"SELECT COUNT(*) AS count FROM samples WHERE substr(id, 1, length(?1)) = ?1",
+					)
+					.get(prefix)?.count ?? 0,
+		},
+	};
+}
+
+export function sampleWritesOf(database: Database, now: () => string) {
+	const reads = sampleReadsOf(database);
+	return {
+		samples: {
+			...reads.samples,
+			add: (sample: Omit<SampleRecord, "at">) => {
+				database.transaction(() => {
+					database.run(
+						`INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, at)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						[
+							sample.id,
+							sample.caseName,
+							sample.version,
+							sample.commit,
+							sample.through ?? null,
+							JSON.stringify(sample.nodes),
+							JSON.stringify(sample.sources ?? null),
+							sample.cost,
+							sample.cache.read,
+							sample.cache.write,
+							sample.ms,
+							now(),
+						],
+					);
+					sample.calls.forEach((call, n) => {
+						database.run(
+							`INSERT INTO sample_calls (sample_id, n, node, label, model, effort, usage, cost, cache_read, cache_write, request, response)
+							 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+							[
+								sample.id,
+								n + 1,
+								call.node,
+								call.label ?? null,
+								call.model ?? null,
+								call.effort ?? null,
+								JSON.stringify(call.usage ?? null),
+								call.cost,
+								call.cache.read,
+								call.cache.write,
+								call.request === undefined
+									? null
+									: JSON.stringify(call.request),
+								call.response === undefined
+									? null
+									: JSON.stringify(call.response),
+							],
+						);
+					});
+				})();
+			},
+		},
+	};
+}

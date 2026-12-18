@@ -9,23 +9,24 @@ import {
 } from "../compare";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import { decideVerb, experimentVerb, humanVerb } from "../experiment";
-import { labVerb, resendVerb } from "../lab";
+import { resendVerb } from "../lab";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import { recordVerb } from "../recording";
 import type { Records } from "../records";
+import { replayVerb } from "../replay";
 import {
 	findVerb,
 	gradeVerb,
 	ratesVerb,
 	resumeVerb,
 	runVerb,
-	showVerb,
 	waitVerb,
 } from "../runs";
 import { versionVerb } from "../versions";
+import { labOrCasesVerb, showOrSampleVerb } from "./case-forms";
 import { purgeVerb } from "./purge-verb";
 
 /** The context and handler of this instance's verbs: lib/'s, fixed with the folder's records. */
@@ -39,8 +40,8 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	run: runVerb,
 	wait: waitVerb,
 	resume: resumeVerb,
-	show: showVerb,
-	lab: labVerb,
+	show: showOrSampleVerb,
+	lab: labOrCasesVerb,
 	resend: resendVerb,
 	experiment: experimentVerb,
 	compare: compareVerb,
@@ -56,4 +57,5 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	rates: ratesVerb,
 	find: findVerb,
 	version: versionVerb,
+	replay: replayVerb,
 };

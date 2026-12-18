@@ -1,0 +1,144 @@
+// The project's cases in the records (node-replay#D4): one recorded node input each. What a case is for is `cases/`'s;
+// this is only its rows. JSON kept as text, read back whole.
+import type { Database } from "bun:sqlite";
+
+export type CaseSet = "tuning" | "test";
+
+/** A nested case's parent graph: its state before the subgraph's node, written first (node-replay#D6). */
+export interface CaseParent {
+	/** The subgraph's node in the parent graph. */
+	node: string;
+	values: unknown;
+	asNode: string;
+}
+
+export interface CaseRecord {
+	name: string;
+	tag: string;
+	graph: string;
+	node: string;
+	/** `""` at the top level, `<parent>:<task id>` one subgraph level down. */
+	namespace: string;
+	sourceRun: string;
+	taskId: string;
+	step: number;
+	/** The state values of the recorded checkpoint whose `next` holds the node. */
+	input: unknown;
+	/** The node the state is written as. */
+	asNode: string;
+	parent?: CaseParent;
+	configurable: Record<string, unknown>;
+	/** The source run's start, ISO. */
+	startedAt: string;
+	/** The model calls the node made in the recorded run. */
+	calls: number;
+	set: CaseSet;
+	added: string;
+}
+
+interface Row {
+	name: string;
+	tag: string;
+	graph_id: string;
+	node: string;
+	namespace: string;
+	source_run: string;
+	task_id: string;
+	step: number;
+	input: string;
+	as_node: string;
+	parent: string | null;
+	configurable: string;
+	started_at: string;
+	calls: number;
+	set_name: CaseSet;
+	added: string;
+}
+
+const caseOf = (row: Row): CaseRecord => ({
+	name: row.name,
+	tag: row.tag,
+	graph: row.graph_id,
+	node: row.node,
+	namespace: row.namespace,
+	sourceRun: row.source_run,
+	taskId: row.task_id,
+	step: row.step,
+	input: JSON.parse(row.input),
+	asNode: row.as_node,
+	...(row.parent === null
+		? {}
+		: { parent: JSON.parse(row.parent) as CaseParent }),
+	configurable: JSON.parse(row.configurable) as Record<string, unknown>,
+	startedAt: row.started_at,
+	calls: row.calls,
+	set: row.set_name,
+	added: row.added,
+});
+
+export function caseReadsOf(database: Database) {
+	return {
+		cases: {
+			get: (name: string): CaseRecord | undefined => {
+				const row = database
+					.query<Row, [string]>("SELECT * FROM cases WHERE name = ?")
+					.get(name);
+				return row ? caseOf(row) : undefined;
+			},
+			/** The case of one recorded task, when it was made already. */
+			ofTask: (
+				graph: string,
+				sourceRun: string,
+				taskId: string,
+			): CaseRecord | undefined => {
+				const row = database
+					.query<Row, [string, string, string]>(
+						"SELECT * FROM cases WHERE graph_id = ? AND source_run = ? AND task_id = ?",
+					)
+					.get(graph, sourceRun, taskId);
+				return row ? caseOf(row) : undefined;
+			},
+			/** Oldest first; one tag's when given. */
+			list: (tag?: string): CaseRecord[] =>
+				database
+					.query<Row, [string | null, string | null]>(
+						"SELECT * FROM cases WHERE (? IS NULL OR tag = ?) ORDER BY rowid",
+					)
+					.all(tag ?? null, tag ?? null)
+					.map(caseOf),
+		},
+	};
+}
+
+export function caseWritesOf(database: Database, now: () => string) {
+	const reads = caseReadsOf(database);
+	return {
+		cases: {
+			...reads.cases,
+			add: (made: Omit<CaseRecord, "added">) => {
+				database.run(
+					`INSERT INTO cases (name, tag, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
+					 configurable, started_at, calls, set_name, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					[
+						made.name,
+						made.tag,
+						made.graph,
+						made.node,
+						made.namespace,
+						made.sourceRun,
+						made.taskId,
+						made.step,
+						JSON.stringify(made.input ?? null),
+						made.asNode,
+						made.parent ? JSON.stringify(made.parent) : null,
+						JSON.stringify(made.configurable),
+						made.startedAt,
+						made.calls,
+						made.set,
+						now(),
+					],
+				);
+			},
+		},
+	};
+}

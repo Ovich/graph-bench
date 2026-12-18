@@ -5,6 +5,7 @@ import { readProjectConfig } from "./project-config";
 import {
 	addVersion,
 	pinOriginal,
+	replayRequiresOf,
 	serve,
 	stop,
 	versionNamed,
@@ -23,4 +24,5 @@ export const Versions = {
 	serve,
 	stop,
 	named: versionNamed,
+	replayRequires: replayRequiresOf,
 };

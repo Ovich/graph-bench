@@ -1,0 +1,131 @@
+// `gbench replay <case> --version <v> [--through <node>] [--dry]` (node-replay#D9): one scratch sample outside an
+// experiment, checked before any spend, priced and printed; at most three per case and version.
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { Cases } from "../cases";
+import { Cost } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
+import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type { Records } from "../records";
+import { VersionRefused, versionHoldSeconds } from "../versions";
+import { REPLAY_RUN_LIMIT_S, SCRATCH_SAMPLES_MOST } from "./consts";
+import { checkReplay } from "./replay-check";
+import { estimateSample } from "./replay-estimate";
+import { replayOnce } from "./replay-once";
+import { ReplayFailed, ReplayRefused } from "./replay-refused";
+import { sampleHead } from "./sample-show";
+
+type ReplayContext = VerbContext<Records>;
+
+/** How long the CLI holds a replay: the version served first, then the run. */
+export function replayHoldSeconds(flags: VerbRequest["flags"]): number {
+	return versionHoldSeconds(flags) + REPLAY_RUN_LIMIT_S;
+}
+
+export async function replayVerb(
+	context: ReplayContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	try {
+		return await replayAnswer(context, request);
+	} catch (error) {
+		if (error instanceof ReplayFailed)
+			return answerOf(
+				context,
+				"replay",
+				error.message,
+				error.next,
+				EXIT.failed,
+				{
+					failed: error.message,
+				},
+			);
+		if (error instanceof ReplayRefused || error instanceof VersionRefused)
+			return refused(context, "replay", error.message, error.next);
+		throw error;
+	}
+}
+
+async function replayAnswer(
+	context: ReplayContext,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const [caseName] = request.args;
+	const versionName = request.flags.version;
+	if (!caseName || typeof versionName !== "string")
+		return refused(context, "replay", "replay takes a case and --version", [
+			"gbench replay <case> --version v2 --dry",
+		]);
+	const { records } = context;
+	const found = Cases.named(records, caseName);
+	if (!found)
+		return refused(context, "replay", `no case ${caseName}`, [
+			"gbench lab --from-runs <graph_id> --node <node> --tag <t>",
+		]);
+	const through =
+		typeof request.flags.through === "string"
+			? request.flags.through
+			: undefined;
+	const dry = request.flags.dry === true;
+	const prefix = `scratch/${found.name}/${versionName}/`;
+	const k = records.samples.countWithPrefix(prefix) + 1;
+	if (!dry && k > SCRATCH_SAMPLES_MOST)
+		return refused(
+			context,
+			"replay",
+			`${SCRATCH_SAMPLES_MOST} scratch samples of ${found.name} on ${versionName} already: more are an experiment's`,
+			[gbenchLine("show", "sample", `${prefix}${SCRATCH_SAMPLES_MOST}`)],
+		);
+	const readyLimitS = Number(request.flags.for);
+	const target = await checkReplay(
+		{ records, folder: context.folder },
+		found,
+		versionName,
+		{
+			...(through ? { through } : {}),
+			...(Number.isFinite(readyLimitS) && readyLimitS > 0
+				? { readyLimitS }
+				: {}),
+		},
+	);
+	const estimate = estimateSample(records, found, through);
+	const commit = target.version.commit.slice(0, 7);
+	if (dry)
+		return answerOf(
+			context,
+			"replay",
+			`${found.name} on ${versionName} ${commit}${through ? ` through ${through}` : ""} · est. ${moneyText(estimate.cost)}/sample (from ${plural(estimate.calls, "recorded call")}) · nothing sent`,
+			[
+				gbenchLine(
+					"replay",
+					found.name,
+					"--version",
+					versionName,
+					...(through ? ["--through", through] : []),
+				),
+			],
+			EXIT.done,
+			{ estimate },
+		);
+	const id = `${prefix}${k}`;
+	const sample = await replayOnce(target, found, {
+		id,
+		...(through ? { through } : {}),
+		priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
+	});
+	records.samples.add(sample);
+	return answerOf(
+		context,
+		"replay",
+		sampleHead(sample, found.node),
+		[gbenchLine("show", "sample", id)],
+		EXIT.done,
+		{ sample },
+	);
+}

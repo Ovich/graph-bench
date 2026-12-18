@@ -28,6 +28,8 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
    | the experiment                                               | `experiment/`      | `experiment/`    |
    | versions compared, judged blind                              | `compare/`         | `experiment/`    |
    | versions: code at a commit, served by its own Agent Server   | `versions/`        | —                |
+   | cases: a recorded node input, replayed                       | `cases/`           | —                |
+   | replay: one case on one version, its sample                  | `replay/`          | —                |
    | doctor                                                       | `doctor/`          | —                |
    | exact capture                                                | `capture/`         | —                |
    | the person's LangGraph project                               | `project/`         | —                |

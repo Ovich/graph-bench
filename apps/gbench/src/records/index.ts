@@ -28,6 +28,7 @@ import {
 	capturedCallReadsOf,
 	capturedCallWritesOf,
 } from "./captured-calls-records";
+import { caseReadsOf, caseWritesOf } from "./cases-records";
 import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
@@ -43,6 +44,7 @@ import {
 	recordingWritesOf,
 } from "./recordings-records";
 import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
+import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { summaryAt } from "./summary-at";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
@@ -56,6 +58,11 @@ export type {
 	CapturedCallCreation,
 	CapturedCallRecord,
 } from "./captured-calls-records";
+export type {
+	CaseParent,
+	CaseRecord,
+	CaseSet,
+} from "./cases-records";
 export type {
 	CheckMark,
 	ComparisonRecord,
@@ -95,6 +102,7 @@ export type {
 	RunKey,
 } from "./purge-before";
 export type { RecordingRecord } from "./recordings-records";
+export type { SampleCallRecord, SampleRecord } from "./samples-records";
 export type {
 	CheckpointStateRecord,
 	CustomEventRecord,
@@ -788,6 +796,8 @@ function readsOf(database: Database, folder: string, path: string) {
 		...comparisonReadsOf(database),
 		...calibrationReadsOf(database),
 		...versionReadsOf(database),
+		...caseReadsOf(database),
+		...sampleReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1133,6 +1143,8 @@ function open(folder: string, options: RecordsOptions) {
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
 		...versionWritesOf(database, now),
+		...caseWritesOf(database, now),
+		...sampleWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

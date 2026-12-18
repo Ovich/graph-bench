@@ -15,16 +15,30 @@ export const labelsOfCall = (params: unknown): string[] => {
 		: [];
 };
 
-/** `--call` names a node or a call label, exact or as a prefix (`section-review` takes `section-review.rewrite`). */
+/** `*.settle` as a whole-label pattern: `*` any run of characters. */
+const patternOf = (wanted: string) =>
+	new RegExp(
+		`^${wanted
+			.split("*")
+			.map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+			.join(".*")}$`,
+	);
+
+/**
+ * `--call` names a node or a call label, exact or as a prefix (`section-review` takes `section-review.rewrite`), or a
+ * pattern with `*` (`*.settle`).
+ */
 export const callMatches = (
 	call: string,
 	node: string | undefined,
 	labels: string[] = [],
 ) => {
 	const wanted = labelOf(call);
+	const pattern = wanted.includes("*") ? patternOf(wanted) : undefined;
 	return [node, ...labels].some((each) => {
 		if (!each) return false;
 		const have = labelOf(each);
+		if (pattern) return pattern.test(have);
 		return have === wanted || have.startsWith(`${wanted}.`);
 	});
 };
