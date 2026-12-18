@@ -7,13 +7,13 @@ A local bench for eval-driven development of LangGraph apps: trace every graph r
 Pin the version you checked, never "latest":
 
 ```sh
-npx -y graph-bench@0.1.12 --version
+npx -y graph-bench@0.2.0 --version
 ```
 
 or install it once and run `gbench`:
 
 ```sh
-npm install -g graph-bench@0.1.12
+npm install -g graph-bench@0.2.0
 gbench --help
 ```
 
