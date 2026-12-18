@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { Experiment, experimentVerb } from ".";
 import { decideJudged } from "./judged.test-support";
 
@@ -21,7 +22,7 @@ function projectWith(involve: string, budget = 0.05) {
 	const context = { folder, clock, authHeader: undefined, records };
 	records.labs.create({
 		name: "w",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(folder, "w"),
 	});
 	for (const name of ["w", "w-2", "w-3", "w-4"])
@@ -320,7 +321,7 @@ test("a failed call's changed round is no baseline and compares with nothing (ca
 	await openAgreed(project);
 	project.records.labs.create({
 		name: "f",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(project.context.folder, "f"),
 		error: "refused",
 	});

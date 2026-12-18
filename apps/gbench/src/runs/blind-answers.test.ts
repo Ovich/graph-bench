@@ -9,6 +9,7 @@ import { EXIT } from "@graph-bench/contracts";
 import { Experiment, experimentVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { gradeVerb } from "./grade-verb";
 import { ratesVerb } from "./rates-verb";
 import { showVerb } from "./run-show";
@@ -28,7 +29,7 @@ function bench() {
 	// the experiment's cases: a lab recorded before it opens
 	records.labs.create({
 		name: "w",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(folder, "w"),
 	});
 	const context = { folder, clock, authHeader: undefined, records } as never;
@@ -74,7 +75,7 @@ type Bench = ReturnType<typeof bench>;
 async function twoVersions(b: Bench, good?: unknown) {
 	b.records.labs.create({
 		name: "old",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(b.folder, "old"),
 	});
 	const add = (
@@ -322,7 +323,7 @@ test("a blind read is refused with one version, an unanswered one, none in an ex
 	const none = bench();
 	none.records.labs.create({
 		name: "x",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: "x",
 	});
 	none.records.variants.add({

@@ -102,6 +102,7 @@ import {
 	draftOnly,
 	flagsGiven,
 	givenKept,
+	notFromGraphOf,
 	partsSet,
 	selfCheckHolds,
 	selfCheckOf,
@@ -529,6 +530,8 @@ export const Experiment = {
 	/** An ended experiment running again as it was. */
 	reopen: reopened,
 	testUsedAt,
+	/** recorded-cases: how many of its cases don't trace to a recorded call. */
+	notFromGraph: notFromGraphOf,
 	/** Every rubric a judge could read, the one in force last; one that waits for the human. */
 	rubrics: rubricsOf,
 	/** Each rubric's checks, by the same numbers. */

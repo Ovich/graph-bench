@@ -404,6 +404,12 @@ export interface CaseRow {
 	recorded: string;
 	/** What sets it apart from the other cases: its last user message's own lines, cut short. */
 	preview: string;
+	/** recorded-cases: where it comes from, in words ("recorded run r4, call 2" or "not from the graph: …"). */
+	origin: string;
+	/** The recorded call's address, for a tooltip; absent when not from the graph. */
+	originAddress?: string;
+	/** False for a case not traced to a recorded call: an experiment drafted before the rule. */
+	fromGraph: boolean;
 }
 
 export interface ExperimentSetup {

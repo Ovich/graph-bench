@@ -9,6 +9,7 @@ import { Experiment, experimentVerb } from "../experiment";
 import { decideJudged } from "../experiment/judged.test-support";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { gradeVerb } from "./grade-verb";
 import { showVerb } from "./run-show";
 
@@ -30,7 +31,7 @@ function bench() {
 	// the experiment's cases: a lab recorded before it opens
 	records.labs.create({
 		name: "w",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(folder, "w"),
 	});
 	const context = { folder, clock, authHeader: undefined, records } as never;

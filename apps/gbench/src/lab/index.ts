@@ -24,6 +24,7 @@ import {
 } from "./lab-batch";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { labsFolderOf } from "./lab-folder";
+import { labsFromRuns } from "./lab-from-runs";
 import { importedFiles } from "./lab-import";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
@@ -102,6 +103,14 @@ export const labVerb: VerbHandler<Records> = whyMeasured(
 			return refused(context, "lab", `${wrong}; nothing was written`, [
 				"gbench lab --help",
 			]);
+		const fromRuns = request.flags["from-runs"];
+		if (fromRuns !== undefined)
+			return labsFromRuns(
+				context,
+				typeof fromRuns === "string" ? fromRuns : "",
+				text(request.flags.call),
+				tags,
+			);
 		if (request.files) {
 			const { as, why, from } = request.flags;
 			return importedFiles(context, request.files, {

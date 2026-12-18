@@ -25,6 +25,7 @@ import { plural } from "../lib/plural";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { caseRowsOf } from "./case-list";
+import { originOf, originWords, unrecordedOf } from "./case-origin";
 import {
 	BASELINE_TRIES,
 	HELP_LINE,
@@ -196,9 +197,37 @@ function casesRead(
 	for (const name of [typed.of, typed.testOf].filter(Boolean) as string[])
 		if (!count(name))
 			return {
-				refused: `cases: no ${name.startsWith("tag:") ? `lab tagged ${name.slice(4)}` : `lab ${name}`}: not yet recorded; send or import its labs first (outside the experiment), then --cases`,
-				next: "gbench lab --help",
+				refused: `cases: no ${name.startsWith("tag:") ? `lab tagged ${name.slice(4)}` : `lab ${name}`}: not yet recorded; open its labs from recorded runs first, then --cases`,
+				next: gbenchLine(
+					"lab",
+					"--from-runs",
+					"<graph_id>",
+					"--call",
+					"<node>",
+					"--tag",
+					name.replace(/^tag:/, ""),
+				),
 			};
+	// recorded-cases: a case is the graph's own recorded call, never a request written or imported by hand
+	for (const name of [typed.of, typed.testOf].filter(Boolean) as string[]) {
+		const unrecorded = unrecordedOf(context.records, labsNamed(context, name));
+		if (unrecorded.length) {
+			const shown = unrecorded.slice(0, 5).map((lab) => lab.name);
+			const tag = /^tag:(.+)$/.exec(name)?.[1] ?? name;
+			return {
+				refused: `cases: ${unrecorded.length} of ${name} not from the graph (${shown.join(", ")}${unrecorded.length > shown.length ? ", …" : ""}): a case is a recorded call; open them from recorded runs instead`,
+				next: gbenchLine(
+					"lab",
+					"--from-runs",
+					"<graph_id>",
+					"--call",
+					"<node>",
+					"--tag",
+					`${tag}-rec`,
+				),
+			};
+		}
+	}
 	const testCount = typed.testOf ? count(typed.testOf) : 0;
 	return {
 		count: count(typed.of) + testCount,
@@ -538,6 +567,16 @@ export function setupOf(
 									list: caseRowsOf(
 										labsNamed(context, mandate.cases.of),
 										labsNamed(context, mandate.cases.testOf),
+										(lab) => {
+											const origin = originOf(context.records, lab);
+											return {
+												origin: originWords(origin),
+												fromGraph: origin.recorded,
+												...(origin.recorded
+													? { originAddress: origin.address }
+													: {}),
+											};
+										},
 									),
 								}
 							: {}),
@@ -575,6 +614,19 @@ export function setupOf(
 			: {}),
 		...(check ? { selfCheck: check } : {}),
 	};
+}
+
+/** How many of an experiment's cases don't trace to a recorded call: drafted before the rule, shown, never refused after. */
+export function notFromGraphOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): number {
+	const cases = experiment.mandate.cases;
+	if (!cases) return 0;
+	return unrecordedOf(context.records, [
+		...labsNamed(context, cases.of),
+		...labsNamed(context, cases.testOf),
+	]).length;
 }
 
 /** The cases in words: named, the tuning and test counts with their names; of before, as they were given. */

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { EXIT, VERB_NAMES, type VerbRequest } from "@graph-bench/contracts";
 import { parseCommand } from "../lib/verb-table";
 import { Records } from "../records";
+import { asRecordedCall } from "../records/recorded-fixture";
 import { Experiment, experimentVerb } from ".";
 
 const clock = () => new Date("2026-12-16T10:00:00Z");
@@ -36,6 +37,8 @@ function project() {
 	});
 	records.labs.addTags("w", ["dev"]);
 	records.labs.addTags("h", ["held"]);
+	asRecordedCall(home, folder, "w");
+	asRecordedCall(home, folder, "h");
 	for (const name of ["w", "w-2"])
 		records.variants.add({ name, lab: "w", snapshot: "s", changes: [] });
 	const verb = (
@@ -111,9 +114,32 @@ test("no baseline in a draft: refused, the cases name it; cases whose labs are n
 	expect(counted.text).toContain("cases: name them");
 	const unknown = await bench.verb([], { cases: "tag:nope", why: "x" });
 	expect(unknown.text).toContain(
-		"cases: no lab tagged nope: not yet recorded; send or import its labs first (outside the experiment), then --cases",
+		"cases: no lab tagged nope: not yet recorded; open its labs from recorded runs first, then --cases",
 	);
-	expect(unknown.next).toEqual(["gbench lab --help"]);
+	expect(unknown.next).toEqual([
+		"gbench lab --from-runs '<graph_id>' --call '<node>' --tag nope",
+	]);
+});
+
+test("recorded-cases: a case is a recorded call; a lab written by hand or imported is refused, named", async () => {
+	const bench = project();
+	bench.records.labs.create({
+		name: "typed",
+		source: { from: "new" },
+		folder: join(bench.folder, "typed"),
+	});
+	bench.records.labs.addTags("typed", ["mixed"]);
+	bench.records.labs.addTags("w", ["mixed"]);
+	const mixed = await bench.verb([QUESTION], { cases: "tag:mixed", why: "x" });
+	expect(mixed.exit).not.toBe(0);
+	expect(mixed.text).toContain(
+		"cases: 1 of tag:mixed not from the graph (typed): a case is a recorded call; open them from recorded runs instead",
+	);
+	expect(mixed.next).toEqual([
+		"gbench lab --from-runs '<graph_id>' --call '<node>' --tag mixed-rec",
+	]);
+	const fine = await bench.verb([QUESTION], CASES);
+	expect(fine.exit).toBe(0);
 });
 
 test("one step at a time: a later step's part is refused, the open one set and replaced, each with its why", async () => {

@@ -8,6 +8,7 @@ import { compareVerb, confirmVerb } from "../compare";
 import { decideVerb, experimentVerb, humanVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
+import { asRecordedCall } from "../records/recorded-fixture";
 import { ratesVerb } from "./rates-verb";
 import { showVerb } from "./run-show";
 
@@ -81,6 +82,8 @@ export interface TagBench {
 		tag?: string,
 		text?: string,
 		system?: string,
+		/** False: kept as the imported request it is, not standing in for a recorded call (a lab no experiment takes as a case). */
+		recorded?: boolean,
 	) => Promise<VerbAnswer>;
 	labOn: (variant: string, name: string) => Promise<VerbAnswer>;
 	resend: (
@@ -197,8 +200,8 @@ export function tagBench(
 		reply: (next) => {
 			reply = next;
 		},
-		lab: (name, tag = "t", text = "", system) =>
-			labVerb(
+		lab: async (name, tag = "t", text = "", system, recorded = true) => {
+			const answer = await labVerb(
 				context,
 				request(
 					"lab",
@@ -211,7 +214,10 @@ export function tagBench(
 						messages: [{ role: "user", content: `${name} ${text}` }],
 					}),
 				),
-			),
+			);
+			if (recorded && answer.exit === 0) asRecordedCall(home, folder, name);
+			return answer;
+		},
 		labOn: (variant, name) =>
 			labVerb(context, request("lab", [variant], { as: name })),
 		resend: (flags, args = []) =>
@@ -236,6 +242,7 @@ export function tagBench(
 					source: { from: "new" },
 					folder: join(folder, "w"),
 				});
+				asRecordedCall(home, folder, "w");
 			}
 			return experimentVerb(
 				context,

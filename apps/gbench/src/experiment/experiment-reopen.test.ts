@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { experimentVerb } from ".";
 
 async function opened() {
@@ -20,7 +21,7 @@ async function opened() {
 	const context = { folder, clock, authHeader: undefined, records };
 	records.labs.create({
 		name: "w",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(folder, "w"),
 	});
 	records.variants.add({ name: "w", lab: "w", snapshot: "s", changes: [] });

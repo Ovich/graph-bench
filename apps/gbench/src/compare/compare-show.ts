@@ -129,6 +129,8 @@ function overviewOf(
 	});
 	const testUsed = Experiment.testUsedAt(context, experiment);
 	if (testUsed) counts.push(`test set already used at ${testUsed}`);
+	const unrecorded = Experiment.notFromGraph(context, experiment);
+	if (unrecorded) counts.push(`${unrecorded} cases not from the graph`);
 	// decisions of before had not to say what they rest on; the original is nobody's to judge
 	const tried = held.versions.filter(({ number }) => number);
 	const alone = tried.filter(

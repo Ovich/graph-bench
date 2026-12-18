@@ -52,7 +52,7 @@ export function carriedPlanOf(
 ): { send: PreparedSend; plan: PlannedVariant } | string {
 	const why = whyOf(version);
 	const fromApp = `${version.address} has no request on ${lab.name}: send it from your code${why ? ` under its why '${why}'` : ""}`;
-	if (version.key === ORIGINAL) return fromApp;
+	if (version.key === ORIGINAL) return ownPlanOf(context, lab) ?? fromApp;
 	const edit = editOf(context, version);
 	if (!edit) return fromApp;
 	const base =
@@ -91,5 +91,36 @@ export function carriedPlanOf(
 			plans: [{ ...plan, ...(why ? { why } : {}) }],
 		},
 		plan: { ...plan, ...(why ? { why } : {}) },
+	};
+}
+
+/**
+ * recorded-cases: the original on a recorded call's lab it was never sent on is the lab's own request, as recorded; a
+ * lab imported or written by hand has no such record, so the app sends it.
+ */
+function ownPlanOf(
+	context: LabContext,
+	lab: LabRecord,
+): { send: PreparedSend; plan: PlannedVariant } | undefined {
+	if (lab.source.from !== "call") return undefined;
+	const files = filesOf(lab, lab.name);
+	if (!files) return undefined;
+	const index = { ...readIndex(lab.folder), base: null };
+	const plans = plannedVariants(context, lab, index, files, false);
+	if (typeof plans === "string") return undefined;
+	const plan = plans.at(-1);
+	if (!plan?.isNew) return undefined;
+	return {
+		send: {
+			lab,
+			index,
+			files,
+			edits: {},
+			ignored: [],
+			without: [],
+			direct: false,
+			plans: [plan],
+		},
+		plan,
 	};
 }

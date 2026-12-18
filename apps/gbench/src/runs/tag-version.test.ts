@@ -259,7 +259,7 @@ test("the price said for a draw is of every lab it sends; --json names those lef
 test("an original answered only before the experiment is the original all the same: --version original sends it under it", async () => {
 	const bench = tagBench();
 	benches.push(bench);
-	await bench.lab("c0x", "t", "what is asked");
+	await bench.lab("c0x", "t", "what is asked", undefined, false);
 	await bench.resend({ n: "1" }, ["c0x"]);
 	await bench.experiment(50);
 	const sent = await bench.resend({ tag: "t", version: "original" });

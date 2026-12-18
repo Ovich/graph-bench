@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { experimentVerb } from "../experiment";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { labDetail } from "./lab-reads";
 
 test("a try sent under the experiment counts its marks only; one sent under none counts all", async () => {
@@ -21,7 +22,7 @@ test("a try sent under the experiment counts its marks only; one sent under none
 	const context = { folder, clock, authHeader: undefined, records };
 	records.labs.create({
 		name: "w",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(folder, "w"),
 	});
 	records.variants.add({ name: "w", lab: "w", snapshot: "s", changes: [] });

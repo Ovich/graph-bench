@@ -151,6 +151,15 @@ function CaseList(props: { title: string; help: string; rows: CaseRow[] }) {
 									{row.language && <span>{row.language}</span>}
 									<span>~{row.words.toLocaleString()} words</span>
 									{days.size > 1 && <span>{dayOf(row.recorded)}</span>}
+									{row.fromGraph ? (
+										<span title={row.originAddress}>
+											{row.origin.replace(/^recorded /, "")}
+										</span>
+									) : (
+										<span className="sp-case-unrecorded" title={row.origin}>
+											not from the graph
+										</span>
+									)}
 								</span>
 							</button>
 							{isOpen && (

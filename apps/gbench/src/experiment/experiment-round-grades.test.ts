@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { Experiment, experimentVerb } from ".";
 
 async function graded() {
@@ -20,7 +21,7 @@ async function graded() {
 	const context = { folder, clock, authHeader: undefined, records };
 	records.labs.create({
 		name: "w",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(folder, "w"),
 	});
 	records.variants.add({ name: "w", lab: "w", snapshot: "s", changes: [] });

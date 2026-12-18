@@ -24,6 +24,7 @@ import {
 } from "./lib/command-lines";
 import { parseCommand } from "./lib/verb-table";
 import { Records } from "./records";
+import { asRecordedCall } from "./records/recorded-fixture";
 import { runVerb, showVerb } from "./runs";
 import { startedByOf } from "./runs/run-starters";
 
@@ -36,7 +37,7 @@ function project() {
 	const folder = join(home, "project");
 	mkdirSync(folder);
 	const records = Records.open(folder, { home, clock });
-	return { folder, clock, authHeader: undefined, records };
+	return { home, folder, clock, authHeader: undefined, records };
 }
 
 type Project = ReturnType<typeof project>;
@@ -168,6 +169,7 @@ async function newLab(context: Project): Promise<string> {
 	expectRunnable(context, opened);
 	const folder = (opened.data as { folder: string }).folder;
 	writeFileSync(join(folder, "messages[0].content[0].user.md"), "Say hi.");
+	asRecordedCall(context.home, context.folder, "warm");
 	return "warm";
 }
 

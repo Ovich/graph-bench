@@ -15,6 +15,7 @@ import {
 import { Experiment, experimentVerb } from "../experiment";
 import { decideJudged } from "../experiment/judged.test-support";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { gradeVerb } from "./grade-verb";
 
 const RUBRIC = [
@@ -42,7 +43,7 @@ async function bench(involve: string, options: Options = {}) {
 	// the experiment's cases: a lab recorded before it opens
 	records.labs.create({
 		name: "w",
-		source: { from: "new" },
+		source: RECORDED,
 		folder: join(folder, "w"),
 	});
 	const context = { folder, clock, authHeader: undefined, records };
@@ -56,7 +57,7 @@ async function bench(involve: string, options: Options = {}) {
 		if (!records.labs.get(name))
 			records.labs.create({
 				name,
-				source: { from: "new" },
+				source: RECORDED,
 				folder: join(folder, name),
 			});
 	};

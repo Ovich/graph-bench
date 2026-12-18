@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { Experiment, experimentVerb } from "../experiment";
 import { Records } from "../records";
+import { RECORDED } from "../records/recorded-fixture";
 import { shownBaseline } from "./compare-show";
 import { overviewLines } from "./overview-lines";
 
@@ -22,7 +23,7 @@ function project() {
 	const clock = () => new Date("2026-12-16T10:00:00Z");
 	const records = Records.open(folder, { home, clock });
 	const context = { folder, clock, authHeader: undefined, records };
-	records.labs.create({ name: "w", source: { from: "new" }, folder });
+	records.labs.create({ name: "w", source: RECORDED, folder });
 	records.variants.add({ name: "w", lab: "w", snapshot: "s", changes: [] });
 	const verb = (
 		args: string[],

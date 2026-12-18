@@ -584,3 +584,8 @@ th.rt-crit b {
 	border-color: var(--line2);
 	color: var(--mute);
 }
+
+/* recorded-cases: a case not traced to a recorded call, from before the rule */
+.sp-case-unrecorded {
+	color: var(--wait);
+}

@@ -97,7 +97,13 @@ function previewOf(text: string, shared: Set<string>): string {
 }
 
 /** One row a case: the tuning ones first, then the test ones; each group in the order its tag holds them. */
-export function caseRowsOf(tuning: LabRecord[], test: LabRecord[]): CaseRow[] {
+export function caseRowsOf(
+	tuning: LabRecord[],
+	test: LabRecord[],
+	originFor: (
+		lab: LabRecord,
+	) => Pick<CaseRow, "origin" | "originAddress" | "fromGraph">,
+): CaseRow[] {
 	const labs = [
 		...tuning.map((lab) => ({ lab, isTest: false })),
 		...test.map((lab) => ({ lab, isTest: true })),
@@ -122,6 +128,7 @@ export function caseRowsOf(tuning: LabRecord[], test: LabRecord[]): CaseRow[] {
 			...(language ? { language } : {}),
 			recorded: lab.created,
 			preview: previewOf(texts.at(-1) ?? "", shared),
+			...originFor(lab),
 		};
 	});
 }
