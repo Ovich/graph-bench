@@ -98,6 +98,10 @@ function verdictLines(
 				? `pass ${a} ${percent(verdict.sides.a)}, ${b} ${percent(verdict.sides.b)}`
 				: `mean ${a} ${verdict.sides.a.toFixed(2)}, ${b} ${verdict.sides.b.toFixed(2)}`),
 	].filter(Boolean);
+	if (verdict.identical !== undefined)
+		return [
+			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · tied`,
+		];
 	const said = [
 		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${standingText(verdict)}`}`,
 		...figures,

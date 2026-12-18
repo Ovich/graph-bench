@@ -44,7 +44,11 @@ const facts: RubricCriterion = {
 	scale: ["none", "few", "half", "most", "all"],
 };
 
-function benchOf(criteria: RubricCriterion[] = [tone], tuningCases = 6) {
+function benchOf(
+	criteria: RubricCriterion[] = [tone],
+	tuningCases = 6,
+	v2Says = "warm",
+) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-deciding-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -115,7 +119,7 @@ function benchOf(criteria: RubricCriterion[] = [tone], tuningCases = 6) {
 	for (const of of Array.from({ length: tuningCases }, (_, i) => `c${i + 1}`)) {
 		caseOf(of, "t");
 		add(`exp:1/${of}/original/1`, `plain ${of}`);
-		add(`exp:1/${of}/v2/1`, `warm ${of}`);
+		add(`exp:1/${of}/v2/1`, `${v2Says} ${of}`);
 	}
 	for (const of of ["x1", "x2", "x3", "x4", "x5", "x6"]) caseOf(of, "x");
 	/** A round on the test cases: each case one sample of each version, `warm` or `cold` on v2. */
@@ -590,6 +594,23 @@ test("the 2-identical-cases trap: too few cases, its intervals not zero-width; d
 		"gbench compare original v2",
 	]);
 	expect(bench.records.decisions.of(1)).toHaveLength(0);
+});
+
+test("NEW-19: every pair identical reads tied, no judge, no win rate or interval", async () => {
+	const bench = benchOf([tone], 6, "plain");
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	const [verdict] = stateOf(drawn).verdicts;
+	expect(verdict?.identical).toBe(6);
+	expect(verdict?.standing).toBe("tied");
+	expect(verdict?.winRate).toBeUndefined();
+	expect(drawn.text).toContain(
+		"tone (pairwise, write): 6 pairs identical · tied",
+	);
+	expect(drawn.text).not.toContain("wins");
+	expect(drawn.text).not.toContain("0/0");
 });
 
 test("5 identical wins read better, the interval sane", async () => {

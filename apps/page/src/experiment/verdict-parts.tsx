@@ -43,6 +43,7 @@ export const STANDING_TONE: Record<CriterionStanding, TagTone> = {
 	"no clear difference": "plain",
 	"too few cases": "wait",
 	"not judged yet": "wait",
+	tied: "plain",
 };
 
 /** The scale a verdict's figure is drawn on: a win rate 0 to 1 even at ½; a difference around 0. */
@@ -96,6 +97,8 @@ export function figureWords(verdict: CriterionVerdict):
 			range: string;
 	  }
 	| undefined {
+	if (verdict.identical !== undefined)
+		return { figure: "tied", range: `${verdict.identical} pairs identical` };
 	if (verdict.winRate) {
 		const { value, low, high } = verdict.winRate;
 		return {

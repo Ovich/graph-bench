@@ -21,6 +21,8 @@ const bound = (value: number) => (Number.isFinite(value) ? signed(value) : "?");
 /** `clear: v2 wins 83 % [44 %, 97 %] · no clear difference · 6 cases` or `facts: v2 − original +0.80 [+0.10, +1.50] · better · 6 cases`. */
 function rateLine(b: string, a: string, verdict: CriterionVerdict): string {
 	const { winRate, difference } = verdict;
+	if (verdict.identical !== undefined)
+		return `  ${verdict.reading} (${verdict.grader}): ${verdict.identical} pairs identical · tied`;
 	const figure = winRate
 		? `${b} wins ${pct(winRate.value)} [${pct(winRate.low)}, ${pct(winRate.high)}]`
 		: difference

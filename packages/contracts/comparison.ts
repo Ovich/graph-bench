@@ -15,7 +15,9 @@ export type CriterionStanding =
 	| "worse"
 	| "no clear difference"
 	| "too few cases"
-	| "not judged yet";
+	| "not judged yet"
+	/** NEW-19: every pair identical, tied without a judge: no win rate, no interval. */
+	| "tied";
 
 /** A guardrail's state: breached when the second version is clearly worse on it (sign test, 5 %). */
 export type GuardrailState = "held" | "breached" | "not checked";
@@ -39,6 +41,8 @@ export interface CriterionVerdict {
 	answered: { count: number; of: number };
 	/** The cases the verdict is read on: those with an answer on both sides. */
 	n: number;
+	/** NEW-19: every pair's two outputs identical, settled tied without a judge: how many pairs. */
+	identical?: number;
 	/** Pairwise: the second version's win rate over the cases, its Wilson interval. */
 	winRate?: CaseInterval;
 	/** Single: grade points, second minus first; programmatic: pass rate, second minus first; a t interval, variance floored. */

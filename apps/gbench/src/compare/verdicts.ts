@@ -175,6 +175,21 @@ export function pairSharesOf(input: ReadingAnswers): Map<string, number[]> {
 
 function pairwiseVerdict(input: ReadingAnswers) {
 	const { setup } = input;
+	const settled = new Set(
+		input.judgements
+			.filter((each) => each.from === "settled")
+			.map((each) => each.item),
+	);
+	// NEW-19: every pair identical: tied, read by no judge, so no win rate and no interval
+	if (setup.pairs.length && setup.pairs.every((pair) => settled.has(pair.id)))
+		return {
+			deltas: [...new Set(setup.pairs.map((pair) => pair.case))].map((of) => ({
+				case: of,
+				delta: 0,
+			})),
+			identical: setup.pairs.length,
+			standing: "tied" as const,
+		};
 	const byPair = pairSharesOf(input);
 	const deltas = [
 		...Map.groupBy(
@@ -306,8 +321,11 @@ export function verdictsOf(
 			reading,
 			judgements: judgements.filter((each) => each.reading === reading.key),
 		};
-		const { deltas, selfCheck, ...read } =
-			VERDICT_BY_GRADER[reading.criterion.grader](input);
+		const { deltas, selfCheck, ...read } = VERDICT_BY_GRADER[
+			reading.criterion.grader
+		](input) as ReturnType<typeof gradedVerdict> & {
+			identical?: number;
+		};
 		const { threshold, ...rest } = read as typeof read & {
 			threshold?: CriterionVerdict["threshold"];
 		};
