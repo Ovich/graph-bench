@@ -1145,20 +1145,3 @@
 	font-size: var(--t2);
 	cursor: pointer;
 }
-/* review: pairwise picks, one row per criterion, reasons folded, the order a small tag */
-.xd .pick-why summary {
-	width: fit-content;
-	font-size: var(--t1);
-	cursor: pointer;
-}
-.xd .pick-why p {
-	margin: 4px 0 0;
-}
-.xd .xd-order {
-	margin-right: 6px;
-	padding: 0 5px;
-	border-radius: 999px;
-	background: var(--plain);
-	color: var(--faint);
-	font-size: var(--t1);
-}

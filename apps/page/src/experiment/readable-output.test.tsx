@@ -61,13 +61,3 @@ test("a grader chip is one letter, its full name in the tooltip", () => {
 	expect(html).toContain(">P<");
 	expect(html).toContain('title="LLM · pairwise"');
 });
-
-test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {
-	const { reasonInNames } = require("./pair-view");
-	expect(
-		reasonInNames("A calls the tool; B ignores it", "a", "original", "v2"),
-	).toBe("original calls the tool; v2 ignores it");
-	expect(reasonInNames("reply A ignores; B calls", "b", "original", "v2")).toBe(
-		"v2 ignores; original calls",
-	);
-});
