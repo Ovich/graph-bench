@@ -72,11 +72,12 @@ test("on recorded labs, a draw sent with a why is still the original: the self-c
 	expect(check.text).not.toContain("was not sent");
 });
 
-test("exp:28: an edit sent by tag is refused with one line a lab; sent by lab with its why, it is v1 and the original stays", async () => {
+test("exp:28: an edit sent by tag with its why is one version v1 across the labs; without a why, one --tag line", async () => {
 	const bench = tagBench();
 	benches.push(bench);
 	await bench.lab("a", "dev", "one");
 	await bench.lab("b", "dev", "two");
+	await bench.lab("c", "dev", "three");
 	await bench.experiment(5, "at-end", undefined, {
 		cases: { of: "tag:dev" },
 		self_check: undefined,
@@ -95,16 +96,13 @@ test("exp:28: an edit sent by tag is refused with one line a lab; sent by lab wi
 		writeFileSync(join(folder, file), `${readFileSync(join(folder, file), "utf8")} edited`);
 	}
 	const sent = bench.total();
-	const byTag = await bench.resend({ tag: "dev", n: "3", why: "v1: edited" });
-	expect(byTag.exit).toBe(EXIT.refused);
-	expect(byTag.text).toContain("edited since its variant was sent: a, b");
-	expect(byTag.next).toEqual([
-		"gbench resend a --n 3 --why 'v1: edited'",
-		"gbench resend b --n 3 --why 'v1: edited'",
-	]);
+	const bare = await bench.resend({ tag: "dev", n: "3" });
+	expect(bare.exit).toBe(EXIT.refused);
+	expect(bare.text).toContain("edited since its variant was sent: a, b");
+	expect(bare.next).toEqual(["gbench resend --tag dev --n 3 --why '<what the edit tries>'"]);
 	expect(bench.total()).toBe(sent);
-	for (const name of ["a", "b"])
-		expect((await bench.resend({ n: "3", why: "v1: edited" }, [name])).exit).toBe(EXIT.done);
+	const byTag = await bench.resend({ tag: "dev", n: "3", why: "v1: edited" });
+	expect(byTag.exit).toBe(EXIT.done);
 	const shown = await bench.show("@exp");
 	expect(shown.text).toContain("v1");
 	const v1 = await bench.compare(["v1", "original"]);

@@ -32,6 +32,7 @@ import {
 	labAnswer,
 	launchedPlan,
 	modelOf,
+	plannedVariants,
 	nRefusal,
 	type PlannedVariant,
 	type PreparedSend,
@@ -95,6 +96,8 @@ const addressOfTarget = ({ tag, version }: Target): string =>
 interface Planned {
 	send: PreparedSend;
 	plan: PlannedVariant;
+	/** Made from the lab's edited files by `resend --tag --why`: nothing stored plans it again. */
+	fromFiles?: true;
 }
 
 const messageOf = (error: unknown): string =>
@@ -322,11 +325,14 @@ function turnOf(
 	why: string | undefined,
 ): Promise<RoundOutcome> | undefined {
 	const sent = batch.labs.get(each.lab.name) as Sent;
-	const now = plannedOf(
-		context,
-		context.records.labs.get(each.lab.name) ?? each.lab,
-		batch.of.version,
-	);
+	// an edit sent by tag is a new variant made from the files: nothing stored to plan it again from
+	const now = each.fromFiles
+		? each
+		: plannedOf(
+				context,
+				context.records.labs.get(each.lab.name) ?? each.lab,
+				batch.of.version,
+			);
 	if (typeof now === "string" || now.plan.name !== each.plan.name) {
 		sent.why = typeof now === "string" ? now : "its variant changed";
 		if (typeof now !== "string") sent.planned = now.plan.name;
@@ -888,6 +894,38 @@ function editedSinceSent(lab: LabRecord): boolean {
 	}
 }
 
+/** An edited lab's files as a new child variant under the batch's why: the edits of one `resend --tag` form one version. */
+function editedPlanOf(
+	context: LabContext,
+	lab: LabRecord,
+	why: string | undefined,
+): Planned | string {
+	try {
+		const index = readIndex(lab.folder);
+		const { files } = readFiles(lab.folder, index);
+		const plans = plannedVariants(context, lab, index, files, false);
+		if (plans === "thinking")
+			return `an edit before a thinking block: send it alone with ${gbenchLine("resend", lab.name, "--drop-thinking")}`;
+		if (typeof plans === "string") return plans;
+		const last = plans.at(-1);
+		if (!last?.isNew) return "nothing changed";
+		const plan = { ...last, ...(why ? { why } : {}) };
+		const send: PreparedSend = {
+			lab,
+			index,
+			files,
+			edits: {},
+			ignored: [],
+			without: [],
+			direct: false,
+			plans: [plan],
+		};
+		return { send, plan, fromFiles: true };
+	} catch (error) {
+		return messageOf(error);
+	}
+}
+
 /** `gbench resend --tag <t> [--n N] [--why '…']`: a new round on every lab; the why is recorded on a variant never sent before. */
 export async function sentTagged(
 	context: LabContext,
@@ -899,25 +937,29 @@ export async function sentTagged(
 	if ("exit" in asked) return asked;
 	const { n, of, labs } = asked;
 	const edited = of.version ? [] : labs.filter(editedSinceSent);
-	if (edited.length)
+	if (edited.length && !why)
 		return refused(
 			context,
 			"resend",
-			`${plural(edited.length, "lab")} edited since its variant was sent: ${edited.map((lab) => lab.name).join(", ")}. resend --tag sends what is stored, not the edit: send each edit as its own variant`,
-			edited.map((lab) =>
+			`${plural(edited.length, "lab")} edited since its variant was sent: ${edited.map((lab) => lab.name).join(", ")}. Name what the edit tries: the edits go as one version`,
+			[
 				gbenchLine(
 					"resend",
-					lab.name,
+					"--tag",
+					tag ?? "<tag>",
 					"--n",
 					String(n),
 					"--why",
-					why ?? "<what the edit tries>",
+					"<what the edit tries>",
 				),
-			),
+			],
 		);
+	const editedNames = new Set(edited.map((lab) => lab.name));
 	const planned = labs.map((lab) => ({
 		lab,
-		plan: plannedOf(context, lab, of.version),
+		plan: editedNames.has(lab.name)
+			? editedPlanOf(context, lab, why)
+			: plannedOf(context, lab, of.version),
 	}));
 	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
 		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
