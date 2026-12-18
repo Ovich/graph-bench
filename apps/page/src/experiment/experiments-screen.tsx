@@ -1,26 +1,36 @@
-// The Experiments screen while its overview and detail are rebuilt (node-replay build 4): read-only, and the one place
-// the person writes, the Calibration screen of an experiment (node-replay#D14), at `exp:<n>/calibration`.
-import {
-	calibrationAddressOf,
-	calibrationPlaceOf,
-} from "./calibration-address";
+// The Experiments screen (node-replay build 4): read-only; its places are read by experiment-places.ts. A comparison's
+// detail and its pair (T11); the Calibration screen, the one place the person writes (node-replay#D14), at
+// `exp:<n>/calibration`; the overview at no place.
+import { calibrationAddressOf } from "./calibration-address";
 import { CalibrationScreen } from "./calibration-screen";
+import { ComparisonScreen } from "./comparison-detail";
+import { experimentsPlaceOf } from "./experiment-places";
 
 export function ExperimentsScreen(props: {
-	/** The screen's address: `""`, a lab's name, or a calibration's. */
+	/** The screen's address: `""`, a calibration's, a comparison's. */
 	lab: string;
 	liveSeq: number;
 	onLab: (lab: string) => void;
 }) {
-	const calibration = calibrationPlaceOf(props.lab);
-	if (calibration)
+	const place = experimentsPlaceOf(props.lab);
+	if (place.screen === "calibration")
 		return (
 			<CalibrationScreen
-				place={calibration}
+				place={place.calibration}
 				liveSeq={props.liveSeq}
-				onPlace={(place) =>
-					props.onLab(place ? calibrationAddressOf(place) : "")
+				onPlace={(calibration) =>
+					props.onLab(calibration ? calibrationAddressOf(calibration) : "")
 				}
+			/>
+		);
+	if (place.screen === "comparison")
+		return (
+			<ComparisonScreen
+				experiment={place.experiment}
+				comparison={place.comparison}
+				pair={place.pair}
+				liveSeq={props.liveSeq}
+				onLab={props.onLab}
 			/>
 		);
 	return (

@@ -1,0 +1,109 @@
+// The small parts a verdict is drawn with (prototype `tag`, `gchip`, `cd`): a state as a pill, a grader as a chip, a
+// figure with its 95 % interval as a bar around its even point. Shared by the comparison detail and the overview.
+import type {
+	CaseInterval,
+	CriterionGrader,
+	CriterionStanding,
+	CriterionVerdict,
+} from "@graph-bench/contracts";
+import type { ReactNode } from "react";
+
+export type TagTone = "ok" | "err" | "wait" | "acc" | "plain";
+
+export function Tag(props: {
+	tone?: TagTone;
+	title?: string;
+	children: ReactNode;
+}) {
+	return (
+		<span className={`xd-tag ${props.tone ?? "plain"}`} title={props.title}>
+			{props.children}
+		</span>
+	);
+}
+
+const GRADER_WORDS: Record<CriterionGrader, string> = {
+	pairwise: "LLM · pairwise",
+	single: "LLM · single",
+	programmatic: "deterministic",
+};
+
+export const GraderChip = (props: { grader: CriterionGrader }) => (
+	<span className={`xd-gchip ${props.grader}`}>
+		{GRADER_WORDS[props.grader]}
+	</span>
+);
+
+export const STANDING_TONE: Record<CriterionStanding, TagTone> = {
+	better: "ok",
+	worse: "err",
+	"no clear difference": "plain",
+	"not judged yet": "wait",
+};
+
+/** The scale a verdict's figure is drawn on: a win rate 0 to 1 even at ½; a difference around 0. */
+function scaleOf(verdict: CriterionVerdict):
+	| {
+			interval: CaseInterval;
+			low: number;
+			high: number;
+			even: number;
+	  }
+	| undefined {
+	if (verdict.winRate)
+		return { interval: verdict.winRate, low: 0, high: 1, even: 0.5 };
+	if (!verdict.difference) return undefined;
+	const reach = verdict.grader === "programmatic" ? 1 : 4;
+	return { interval: verdict.difference, low: -reach, high: reach, even: 0 };
+}
+
+const shareOn = (value: number, low: number, high: number) =>
+	Math.max(0, Math.min(100, ((value - low) / (high - low)) * 100));
+
+/** The figure's interval as a band, the figure as a tick, the even point as a line. */
+export function IntervalBar(props: { verdict: CriterionVerdict }) {
+	const scale = scaleOf(props.verdict);
+	if (!scale) return <span className="xd-cd empty" />;
+	const { interval, low, high, even } = scale;
+	const from = shareOn(interval.low, low, high);
+	const to = shareOn(interval.high, low, high);
+	return (
+		<span
+			className={`xd-cd ${STANDING_TONE[props.verdict.standing]}`}
+			aria-hidden="true"
+		>
+			<span className="z" style={{ left: `${shareOn(even, low, high)}%` }} />
+			<i style={{ left: `${from}%`, width: `${Math.max(to - from, 1)}%` }} />
+			<b style={{ left: `${shareOn(interval.value, low, high)}%` }} />
+		</span>
+	);
+}
+
+const percent = (share: number) => `${Math.round(share * 100)} %`;
+const signed = (value: number, digits: number) =>
+	`${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+const bound = (value: number, digits: number) =>
+	Number.isFinite(value) ? value.toFixed(digits) : "?";
+
+/** `72 % [54–88]` for a win rate, `+1.20 [0.40–2.00]` for a difference. */
+export function figureWords(verdict: CriterionVerdict):
+	| {
+			figure: string;
+			range: string;
+	  }
+	| undefined {
+	if (verdict.winRate) {
+		const { value, low, high } = verdict.winRate;
+		return {
+			figure: percent(value),
+			range: `${Math.round(low * 100)}–${Math.round(high * 100)}`,
+		};
+	}
+	if (!verdict.difference) return undefined;
+	const { value, low, high } = verdict.difference;
+	const digits = verdict.grader === "programmatic" ? 2 : 1;
+	return {
+		figure: signed(value, digits),
+		range: `${bound(low, digits)}–${bound(high, digits)}`,
+	};
+}

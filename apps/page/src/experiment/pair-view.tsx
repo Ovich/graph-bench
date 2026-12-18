@@ -1,0 +1,313 @@
+// One pair whole (prototype `PairView`, `PairSide`, `ReplayChain`): a node switcher over the nodes the samples ran, both
+// sides' output of that node, each side's grades and checks with the judges' why, the picks on the pair, every call with
+// its model · effort · cost · cache, then each call's context, the first version's request beside the second's.
+import type {
+	PairDetail,
+	PairJudgement,
+	SampleCallView,
+	SampleView,
+} from "@graph-bench/contracts";
+import { useState } from "react";
+import { contextChangeOf, FoldedDiff } from "./code-diff";
+import { Tag } from "./verdict-parts";
+
+const dollars = (value: number | null) =>
+	value === null
+		? "no price"
+		: `$${value < 0.01 ? value.toFixed(4) : value.toFixed(3)}`;
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+/** Every node either side ran, in the order they ran. */
+const nodesOf = (pair: PairDetail): string[] => [
+	...new Set(
+		[pair.a, pair.b].flatMap(
+			(side) => side?.nodes.map((each) => each.node) ?? [],
+		),
+	),
+];
+
+/** A node's output as the person reads it: text as lines, anything else as indented JSON. */
+function OutputOf(props: { output: unknown }) {
+	const { output } = props;
+	const text =
+		typeof output === "string" ? output : JSON.stringify(output, null, 2);
+	return <pre className="xd-output">{text}</pre>;
+}
+
+/** The share of the input read from the cache, of what the calls sent. */
+const cacheShare = (calls: readonly SampleCallView[]) => {
+	const read = calls.reduce((sum, call) => sum + call.cache.read, 0);
+	const sent = calls.reduce(
+		(sum, call) => sum + (call.input ?? 0) + call.cache.read + call.cache.write,
+		0,
+	);
+	return sent ? `cache ${Math.round((read / sent) * 100)} %` : "";
+};
+
+export function CallRows(props: { calls: SampleCallView[] }) {
+	if (!props.calls.length)
+		return <p className="faint xd-empty-line">No model call.</p>;
+	return (
+		<div className="xd-calls" data-component="CallList">
+			{props.calls.map((call, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a sample's calls never move
+				<div key={at}>
+					<span className="xd-call-name">
+						<code>{call.label ?? call.node}</code>
+						{call.label && <span className="faint"> · {call.node}</span>}
+					</span>
+					<span className="faint">
+						{call.model ?? "model unknown"}
+						{call.effort ? ` · ${call.effort}` : ""}
+					</span>
+					<span className="num">{dollars(call.cost)}</span>
+					<span
+						className="num faint"
+						title={`cache read ${call.cache.read} · written ${call.cache.write} tokens`}
+					>
+						{call.cache.read || call.cache.write
+							? `↺ ${call.cache.read} · ✎ ${call.cache.write}`
+							: "no cache"}
+					</span>
+				</div>
+			))}
+		</div>
+	);
+}
+
+function JudgementLine(props: { judgement: PairJudgement; other?: number }) {
+	const { judgement, other } = props;
+	const tone =
+		other === undefined || judgement.value === other
+			? "plain"
+			: judgement.value > other
+				? "ok"
+				: "err";
+	const value =
+		judgement.grader === "programmatic"
+			? judgement.value >= 1
+				? "✓"
+				: "✕"
+			: String(judgement.value);
+	return (
+		<div className="jw">
+			<Tag tone={tone}>
+				{judgement.reading} {value}
+			</Tag>
+			{judgement.why && <span>{judgement.why}</span>}
+		</div>
+	);
+}
+
+function PairSide(props: {
+	sample?: SampleView;
+	side: "a" | "b";
+	label: string;
+	node: string;
+	judgements: PairJudgement[];
+	isWinner: boolean;
+}) {
+	const { sample, side, node, judgements } = props;
+	if (!sample)
+		return (
+			<article className="side" data-component="PairSide">
+				<div className="side-head">
+					<b>{props.label}</b>
+				</div>
+				<p className="faint xd-empty-line">
+					This sample is gone from the records.
+				</p>
+			</article>
+		);
+	const output = sample.nodes.find((each) => each.node === node);
+	const mine = judgements.filter(
+		(each) => each.side === side || each.side === "both",
+	);
+	const otherValue = (judgement: PairJudgement) =>
+		judgements.find(
+			(each) =>
+				each.reading === judgement.reading &&
+				each.side === (side === "a" ? "b" : "a"),
+		)?.value;
+	return (
+		<article
+			className={`side${props.isWinner ? " win" : ""}`}
+			data-component="PairSide"
+		>
+			<div className="side-head">
+				<b>{props.label}</b>
+				<code className="meta" title="the sample">
+					{sample.id}
+				</code>
+			</div>
+			{output ? (
+				<OutputOf output={output.output} />
+			) : (
+				<p className="faint xd-empty-line">{node} did not run on this side.</p>
+			)}
+			{mine.map((each, at) => (
+				<JudgementLine
+					// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
+					key={at}
+					judgement={each}
+					other={otherValue(each)}
+				/>
+			))}
+			<CallRows calls={sample.calls} />
+			<div className="pmeta">
+				{sample.calls.length} {sample.calls.length === 1 ? "call" : "calls"} ·{" "}
+				{dollars(sample.cost)}
+				{cacheShare(sample.calls) ? ` · ${cacheShare(sample.calls)}` : ""} ·{" "}
+				{seconds(sample.ms)}
+			</div>
+		</article>
+	);
+}
+
+/** The picks on the pair: which version each judging picked, shown which way round, and why. */
+function Picks(props: { picks: PairJudgement[]; a: string; b: string }) {
+	if (!props.picks.length) return null;
+	const pickedWords = (value: number) =>
+		value === 1 ? props.a : value === 0 ? props.b : "tie";
+	return (
+		<div className="xd-picks" data-component="PairPicks">
+			{props.picks.map((each, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
+				<div className="jw" key={at}>
+					<Tag
+						tone={each.value === 0 ? "ok" : each.value === 1 ? "err" : "plain"}
+					>
+						{each.reading}: {pickedWords(each.value)}
+					</Tag>
+					<span className="faint">
+						{each.settled
+							? "the same output on both sides: a tie, no judge asked"
+							: `${each.shownFirst === "a" ? props.a : props.b} shown first`}
+					</span>
+					{each.why && <span>{each.why}</span>}
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** Each call of the first version beside the same call of the second, by order: what its context changed. */
+function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
+	const calls = Math.max(
+		props.a?.calls.length ?? 0,
+		props.b?.calls.length ?? 0,
+	);
+	if (!calls) return null;
+	return (
+		<section className="xd-ctx" data-component="ContextDiff">
+			<div className="ctx-h">
+				<b>Context</b>
+				<span className="faint">
+					each call's request, {props.a?.version} → {props.b?.version}
+				</span>
+			</div>
+			{Array.from({ length: calls }, (_, at) => {
+				const before = props.a?.calls[at];
+				const after = props.b?.calls[at];
+				const change = contextChangeOf(before?.request, after?.request);
+				return (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a sample's calls never move
+					<details className="ctx-call" key={at}>
+						<summary>
+							<code>{(after ?? before)?.label ?? (after ?? before)?.node}</code>
+							<span className="faint">
+								{change.changed
+									? `${change.changed} ${change.changed === 1 ? "line" : "lines"} changed`
+									: "the same context"}
+							</span>
+						</summary>
+						<FoldedDiff lines={change.lines} />
+					</details>
+				);
+			})}
+		</section>
+	);
+}
+
+export function PairView(props: {
+	pair?: PairDetail;
+	problem?: string;
+	a: string;
+	b: string;
+	/** The case's node: the one shown first. */
+	node?: string;
+}) {
+	const { pair, a, b } = props;
+	const [chosen, setChosen] = useState<string>();
+	if (!pair)
+		return (
+			<div className="xd-col-empty faint">
+				{props.problem ?? "Reading the pair…"}
+			</div>
+		);
+	const nodes = nodesOf(pair);
+	const node =
+		chosen && nodes.includes(chosen)
+			? chosen
+			: props.node && nodes.includes(props.node)
+				? props.node
+				: (nodes[0] ?? "");
+	const picks = pair.judgements.filter((each) => each.side === "pair");
+	const total = (side: "a" | "b") =>
+		pair.judgements
+			.filter((each) => each.side === side && each.grader !== "pairwise")
+			.reduce((sum, each) => sum + each.value, 0);
+	return (
+		<>
+			<div className="dh">
+				<b>
+					{pair.case} · pair {pair.id}
+				</b>
+			</div>
+			{nodes.length > 1 && (
+				<div className="chain" data-component="ReplayChain">
+					<span className="faint">nodes</span>
+					{nodes.map((each, at) => (
+						<span key={each} className="chain-step">
+							{at > 0 && <span className="arr">→</span>}
+							<button
+								type="button"
+								className={`node${each === props.node ? " start" : ""}`}
+								aria-pressed={each === node}
+								onClick={() => setChosen(each)}
+								title={each === props.node ? "the case's node" : undefined}
+							>
+								{each}
+							</button>
+						</span>
+					))}
+				</div>
+			)}
+			<Picks picks={picks} a={a} b={b} />
+			<div className="pair-split" data-component="AtlasPair">
+				<PairSide
+					sample={pair.a}
+					side="a"
+					label={a}
+					node={node}
+					judgements={pair.judgements}
+					isWinner={total("a") > total("b")}
+				/>
+				<PairSide
+					sample={pair.b}
+					side="b"
+					label={b}
+					node={node}
+					judgements={pair.judgements}
+					isWinner={total("b") > total("a")}
+				/>
+			</div>
+			<ContextDiffs a={pair.a} b={pair.b} />
+			<details className="xd-sources">
+				<summary>sources</summary>
+				<pre className="src">{JSON.stringify(pair.sources, null, 2)}</pre>
+			</details>
+		</>
+	);
+}

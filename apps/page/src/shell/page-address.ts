@@ -1,6 +1,7 @@
 // What `/` takes (see-graph#D27, prototype p-find): a canonical address, `<graph_id>[/<run>[/<call>]]`, or a lab's
 // address, read by `lab/` (call-labs#D15), read into where the page goes (calls#D21).
 import type { PageAddress } from "../attention";
+import { isExperimentsAddress } from "../experiment";
 import { EXPERIMENTS_ADDRESS, labOfTyped } from "../lab";
 
 type AddressReading = { goTo: PageAddress } | { problem: string };
@@ -23,6 +24,8 @@ export function addressFrom(
 		.filter(Boolean);
 	if (parts[0] === projectName && parts.length > 1) parts.shift();
 	if (parts.join("/") === EXPERIMENTS_ADDRESS) return { goTo: { lab: "" } };
+	if (isExperimentsAddress(parts.join("/")))
+		return { goTo: { lab: parts.join("/") } };
 	const lab = labOfTyped(parts.join("/"));
 	if (lab !== undefined) return { goTo: { lab } };
 	const [graphId, run, call, ...rest] = parts;

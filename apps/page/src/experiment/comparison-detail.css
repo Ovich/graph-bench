@@ -1,0 +1,846 @@
+/* The comparison detail (node-replay T11), the prototype's atlas at depth 2: its rules, scoped under .xd. */
+.xd {
+	display: grid;
+	grid-template-rows: auto 1fr;
+	min-height: 100%;
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.xd code,
+.xd .mono {
+	font: var(--t2) var(--mono);
+}
+.xd .faint {
+	color: var(--faint);
+}
+.xd .soft {
+	color: var(--mute);
+}
+.xd .ok-t {
+	color: var(--ok);
+}
+.xd .err-t {
+	color: var(--err);
+}
+.xd .wait-t {
+	color: var(--wait);
+}
+
+/* LevelBar */
+.xd .lvl {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	padding: 8px 18px;
+	background: var(--bg2);
+	border-bottom: 1px solid var(--line);
+	font-size: var(--t2);
+}
+.xd .lvl-back {
+	padding: 3px 10px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--acc);
+	cursor: pointer;
+	font: 500 var(--t2) var(--sans);
+}
+.xd .lvl-back:hover {
+	border-color: var(--acc);
+}
+.xd .lvl b {
+	font-weight: 600;
+}
+.xd .lvl-k {
+	margin-left: auto;
+	padding: 0 5px;
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	font: var(--t1) var(--mono);
+}
+
+/* the two columns and the line between them */
+.xd .atlas {
+	display: grid;
+	grid-template-columns: minmax(420px, var(--rest, 48fr)) 11px minmax(
+			0,
+			var(--side, 52fr)
+		);
+	align-items: start;
+	min-height: 0;
+}
+.xd .col {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	align-content: start;
+	min-width: 0;
+	padding: 14px 16px;
+	overflow-x: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.xd .col {
+		animation: xd-zoomin 0.22s ease-out both;
+	}
+	.xd .col:nth-child(3) {
+		animation-delay: 0.05s;
+	}
+}
+@keyframes xd-zoomin {
+	from {
+		opacity: 0;
+		transform: translateY(4px) scale(0.995);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+.xd .xd-split-line {
+	position: relative;
+	z-index: 5;
+	align-self: stretch;
+	width: 11px;
+	margin: 0 -5px;
+	cursor: col-resize;
+	touch-action: none;
+	outline: none;
+}
+.xd .xd-split-line::before {
+	content: "";
+	position: absolute;
+	inset: 0 auto 0 5px;
+	width: 1px;
+	background: var(--line);
+}
+.xd .xd-split-line::after {
+	content: "";
+	position: sticky;
+	display: block;
+	top: calc(50vh - 120px);
+	margin-left: 4px;
+	width: 3px;
+	height: 32px;
+	border-radius: 2px;
+	background: var(--line2);
+}
+.xd .xd-split-line:hover::before,
+.xd .xd-split-line:active::before,
+.xd .xd-split-line:focus-visible::before,
+.xd .xd-split-line:hover::after,
+.xd .xd-split-line:active::after,
+.xd .xd-split-line:focus-visible::after {
+	background: var(--acc);
+}
+@media (max-width: 760px) {
+	.xd .atlas {
+		grid-template-columns: 1fr;
+	}
+	.xd .xd-split-line {
+		display: none;
+	}
+	.xd .col:first-child {
+		border-bottom: 1px solid var(--line);
+	}
+}
+
+.xd-col-empty {
+	display: grid;
+	gap: 4px;
+	place-content: center;
+	min-height: 240px;
+	padding: 24px;
+	text-align: center;
+	font-size: var(--t2);
+}
+.xd-col-empty b {
+	font: 600 var(--t3) var(--sans);
+}
+.xd-empty-line {
+	margin: 0;
+	font-size: var(--t2);
+}
+
+/* tags, chips, the interval bar */
+.xd-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--hov);
+	color: var(--mute);
+	font-size: var(--t1);
+	white-space: nowrap;
+}
+.xd-tag.acc {
+	background: var(--sel);
+	color: var(--acc);
+	font-weight: 600;
+}
+.xd-tag.ok {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.xd-tag.err {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.xd-tag.wait {
+	background: var(--wait-bg);
+	color: var(--wait);
+}
+.xd .dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+.xd .dot.wait {
+	background: var(--wait);
+	animation: xd-pulse 1.2s infinite;
+}
+@keyframes xd-pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.xd .dot.wait {
+		animation: none;
+	}
+}
+.xd-gchip {
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--plain);
+	color: var(--mute);
+	font-size: var(--t1);
+	white-space: nowrap;
+}
+.xd-gchip.programmatic {
+	background: var(--sel);
+	color: var(--acc);
+}
+.xd-hint {
+	display: inline-grid;
+	place-items: center;
+	width: 14px;
+	height: 14px;
+	margin-left: 3px;
+	border: 1px solid var(--line2);
+	border-radius: 50%;
+	color: var(--faint);
+	font: 600 9px / 1 var(--sans);
+	cursor: help;
+	vertical-align: 1px;
+}
+.xd-cd {
+	position: relative;
+	display: block;
+	height: 16px;
+}
+.xd-cd::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 7px;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--plain);
+}
+.xd-cd .z {
+	position: absolute;
+	top: 0;
+	width: 1px;
+	height: 16px;
+	background: var(--faint);
+	opacity: 0.6;
+}
+.xd-cd i {
+	position: absolute;
+	top: 4px;
+	height: 8px;
+	border-radius: 2px;
+	background: var(--faint);
+	opacity: 0.35;
+}
+.xd-cd b {
+	position: absolute;
+	top: 0;
+	width: 2px;
+	height: 16px;
+	margin-left: -1px;
+	background: var(--faint);
+}
+.xd-cd.ok i,
+.xd-cd.ok b {
+	background: var(--ok);
+}
+.xd-cd.err i,
+.xd-cd.err b {
+	background: var(--err);
+}
+.xd-cd.wait i,
+.xd-cd.wait b {
+	background: var(--wait);
+}
+
+/* ExperimentHeader, VersionLine, ComparisonHead */
+.xd .xh {
+	display: grid;
+	gap: 6px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
+}
+.xd .xh-t {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+.xd .xh-t b {
+	font: 600 var(--t4) / 1.35 var(--sans);
+}
+.xd .xh-t code {
+	color: var(--faint);
+	white-space: nowrap;
+}
+.xd .xh-m {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	font-size: var(--t2);
+	color: var(--mute);
+}
+.xd .xh-m b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.xd .vline {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	min-width: 0;
+	font-size: var(--t2);
+}
+.xd .vline .soft {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xd .dh {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+}
+.xd .dh b {
+	font: 600 var(--t3) var(--sans);
+}
+.xd .nav3 {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+	margin-left: auto;
+	font-size: var(--t2);
+}
+.xd .nav3 button {
+	width: 24px;
+	height: 24px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--ink);
+	cursor: pointer;
+}
+.xd .nav3 button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+.xd .nav3 button:hover:not(:disabled) {
+	border-color: var(--acc);
+}
+
+/* Decision */
+.xd .decision {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 4px 10px;
+	align-items: baseline;
+	padding: 8px 12px;
+	border-left: 3px solid var(--line2);
+	border-radius: 0 var(--r) var(--r) 0;
+	background: var(--bg);
+	font-size: var(--t2);
+}
+.xd .decision.ok {
+	border-left-color: var(--ok);
+	background: var(--ok-bg);
+}
+.xd .decision.wait {
+	border-left-color: var(--wait);
+	background: var(--wait-bg);
+}
+.xd .decision.err {
+	border-left-color: var(--err);
+	background: var(--err-bg);
+}
+.xd .decision q,
+.xd .decision .found {
+	grid-column: 1 / -1;
+}
+.xd .decision q {
+	font-style: italic;
+	color: var(--ink);
+}
+
+/* RubricTable */
+.xd .rtab {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+	font-size: var(--t2);
+}
+.xd .rtab caption {
+	caption-side: top;
+	padding-bottom: 4px;
+	text-align: left;
+	font-size: var(--t1);
+	color: var(--faint);
+}
+.xd .rtab th {
+	padding: 4px 6px;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	font-weight: 500;
+	color: var(--faint);
+}
+.xd .rtab td {
+	padding: 6px;
+	border-bottom: 1px solid var(--line);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xd .rtab th:nth-child(1) {
+	width: 24%;
+}
+.xd .rtab th:nth-child(2) {
+	width: 16%;
+}
+.xd .rtab th:nth-child(3) {
+	width: 10%;
+}
+.xd .rtab th:nth-child(5) {
+	width: 17%;
+}
+.xd .rtab th:nth-child(6) {
+	width: 12%;
+}
+.xd .num {
+	text-align: right;
+	white-space: nowrap;
+}
+.xd .wrc {
+	display: grid;
+	grid-template-columns: minmax(40px, 1fr) auto;
+	gap: 8px;
+	align-items: center;
+}
+.xd .facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	font-size: var(--t2);
+	color: var(--mute);
+}
+
+/* DiffSummary, DiffBlock, the context diff */
+.xd-diffsum {
+	display: grid;
+	gap: 2px;
+	font: var(--t2) var(--mono);
+}
+.xd-diffsum > .faint {
+	font-family: var(--sans);
+}
+.xd-diffsum div {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 4ch 4ch;
+	gap: 8px;
+}
+.xd-diffsum .f {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	direction: rtl;
+	text-align: left;
+}
+.xd-diffsum .p {
+	color: var(--ok);
+	text-align: right;
+}
+.xd-diffsum .m {
+	color: var(--err);
+	text-align: right;
+}
+.xd-codediff,
+.xd-ctx {
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	overflow: hidden;
+	font-size: var(--t2);
+	max-width: 100%;
+}
+.xd-codediff summary,
+.xd-ctx .ctx-h,
+.xd-ctx .ctx-call summary {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	padding: 8px 12px;
+	cursor: pointer;
+	list-style: none;
+}
+.xd-codediff summary::-webkit-details-marker,
+.xd-ctx .ctx-call summary::-webkit-details-marker {
+	display: none;
+}
+.xd-codediff summary > span:first-child,
+.xd-ctx .ctx-h b {
+	font-weight: 600;
+	color: var(--ink);
+}
+.xd-codediff summary:hover,
+.xd-ctx .ctx-call summary:hover {
+	background: var(--hov);
+}
+.xd-codediff summary::before,
+.xd-ctx .ctx-call summary::before {
+	content: "›";
+	color: var(--faint);
+	transition: transform 0.12s;
+}
+.xd-codediff[open] summary::before,
+.xd-ctx .ctx-call[open] summary::before {
+	transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+	.xd-codediff summary::before,
+	.xd-ctx .ctx-call summary::before {
+		transition: none;
+	}
+}
+.xd-ctx .ctx-h {
+	cursor: default;
+	border-bottom: 1px solid var(--line);
+}
+.xd-ctx .ctx-call + .ctx-call {
+	border-top: 1px solid var(--line);
+}
+.xd-ctx .ctx-call summary code {
+	min-width: 120px;
+}
+.xd .df {
+	border-top: 1px solid var(--line);
+}
+.xd .df-file {
+	display: flex;
+	justify-content: space-between;
+	padding: 6px 12px;
+	background: var(--bg);
+	font: var(--t2) var(--mono);
+	color: var(--mute);
+}
+.xd-codediff pre,
+.xd-ctx pre {
+	margin: 0;
+	padding: 6px 0;
+	overflow-x: auto;
+	font: var(--t2) / 1.6 var(--mono);
+	white-space: normal;
+}
+.xd-codediff pre > span,
+.xd-ctx pre > span {
+	display: block;
+	padding: 0 12px;
+	white-space: pre;
+}
+.xd pre .a {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.xd pre .d {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.xd pre .hn {
+	background: var(--bg);
+	color: var(--faint);
+}
+.xd pre .fold {
+	color: var(--faint);
+	font: italic var(--t1) var(--sans);
+}
+
+/* CaseFilters, NodeCases */
+.xd .cases-h {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	margin-top: 6px;
+}
+.xd .cases-h b {
+	font: 600 var(--t3) var(--sans);
+}
+.xd-cases {
+	display: grid;
+	gap: 8px;
+}
+.xd .filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	align-items: center;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.xd .filters button {
+	padding: 2px 9px;
+	border: 1px solid var(--line2);
+	border-radius: 999px;
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xd .filters button span {
+	margin-left: 4px;
+	color: var(--faint);
+}
+.xd .filters button[aria-pressed="true"] {
+	border-color: var(--acc);
+	color: var(--acc);
+	background: var(--sel);
+}
+.xd .pairs {
+	display: grid;
+}
+.xd .pcase {
+	padding: 4px 0;
+	border-top: 1px solid var(--line);
+}
+.xd .pcase > summary {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	padding: 4px 6px;
+	list-style: none;
+	cursor: pointer;
+	font-size: var(--t2);
+}
+.xd .pcase > summary::-webkit-details-marker {
+	display: none;
+}
+.xd .phead,
+.xd .prow {
+	display: grid;
+	gap: 6px;
+	align-items: center;
+	padding: 3px 8px;
+}
+.xd .phead {
+	padding-top: 0;
+	padding-bottom: 0;
+	font-size: var(--t1);
+	color: var(--faint);
+}
+.xd .phead span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xd .prow {
+	width: 100%;
+	border: 1px solid transparent;
+	border-radius: var(--r);
+	background: none;
+	color: var(--ink);
+	text-align: left;
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xd .prow:hover {
+	background: var(--hov);
+}
+.xd .prow[aria-pressed="true"] {
+	border-color: var(--acc);
+	background: var(--sel);
+}
+.xd .ab {
+	padding: 1px 4px;
+	border-radius: 3px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-align: center;
+	font: 600 var(--t1) var(--mono);
+}
+.xd .ab.b {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.xd .ab.a {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.xd .ab.t,
+.xd .ab.none {
+	background: var(--plain);
+	color: var(--faint);
+}
+
+/* PairView */
+.xd .chain {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	font-size: var(--t2);
+}
+.xd .chain-step {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+}
+.xd .chain .node {
+	padding: 3px 9px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t2) var(--mono);
+	cursor: pointer;
+}
+.xd .chain .node.start {
+	border-color: var(--acc);
+	color: var(--acc);
+	font-weight: 600;
+}
+.xd .chain .node[aria-pressed="true"] {
+	background: var(--sel);
+	border-color: var(--acc);
+	font-weight: 600;
+}
+.xd .chain .arr {
+	color: var(--faint);
+}
+.xd .pair-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 10px;
+	align-items: start;
+}
+@media (max-width: 640px) {
+	.xd .pair-split {
+		grid-template-columns: 1fr;
+	}
+}
+.xd .side {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-left: 2px solid var(--line);
+	border-radius: var(--rc);
+}
+.xd .side.win {
+	border-left-color: var(--ok);
+}
+.xd .side-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: baseline;
+}
+.xd .side-head b {
+	font-weight: 600;
+}
+.xd .side-head .meta {
+	margin-left: auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--faint);
+	font-size: var(--t1);
+}
+.xd-output {
+	margin: 0;
+	max-height: 420px;
+	overflow: auto;
+	font: var(--t2) / 1.55 var(--sans);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.xd .jw {
+	display: grid;
+	gap: 2px;
+	font-size: var(--t2);
+	color: var(--mute);
+}
+.xd .jw .xd-tag {
+	justify-self: start;
+}
+.xd-picks {
+	display: grid;
+	gap: 6px;
+	padding: 8px 10px;
+	border-radius: var(--rc);
+	background: var(--bg);
+}
+.xd-calls {
+	display: grid;
+	gap: 2px;
+	font-size: var(--t2);
+}
+.xd-calls > div {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
+	gap: 10px;
+	padding: 2px 0;
+	color: var(--mute);
+}
+.xd-call-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xd .pmeta {
+	margin-top: auto;
+	align-self: flex-end;
+	font-size: var(--t1);
+	color: var(--faint);
+}
+.xd-sources summary {
+	width: fit-content;
+	color: var(--faint);
+	font-size: var(--t2);
+	cursor: pointer;
+}
+.xd pre.src {
+	max-height: 300px;
+	overflow: auto;
+	white-space: pre-wrap;
+	font: var(--t1) / 1.5 var(--mono);
+	color: var(--mute);
+}

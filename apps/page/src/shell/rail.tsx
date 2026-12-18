@@ -13,7 +13,12 @@ import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { RecordBar } from "../recording";
-import { ExperimentsIcon, ProjectsIcon, TOOL_ICONS } from "./icons";
+import {
+	CallLabsIcon,
+	ExperimentsIcon,
+	ProjectsIcon,
+	TOOL_ICONS,
+} from "./icons";
 import {
 	attachSourceWordsOf,
 	captureStatusWordsOf,
@@ -53,6 +58,9 @@ export function Rail(props: {
 	/** The Experiments screen is shown. */
 	onLabs: boolean;
 	onExperiments: () => void;
+	/** The call labs are shown (node-replay T11: the scratch pad, browsable again). */
+	onCallLabsShown: boolean;
+	onCallLabs: () => void;
 	marks: Record<string, GraphMark>;
 	shownGraph?: string;
 	onShow: (graphId: string) => void;
@@ -113,7 +121,9 @@ export function Rail(props: {
 			</div>
 			<button
 				type="button"
-				className={props.onLabs ? "rail-x on" : "rail-x"}
+				className={
+					props.onLabs && !props.onCallLabsShown ? "rail-x on" : "rail-x"
+				}
 				title="Experiments"
 				data-testid="experiments-entry"
 				data-component="experiments-nav"
@@ -122,6 +132,17 @@ export function Rail(props: {
 				<ExperimentsIcon />
 				<span className="rail-words">Experiments</span>
 				{onExperiments && pulse}
+			</button>
+			<button
+				type="button"
+				className={props.onCallLabsShown ? "rail-x on" : "rail-x"}
+				title="Call labs: a scratch pad, never part of an experiment"
+				data-testid="call-labs-entry"
+				data-component="call-labs-nav"
+				onClick={props.onCallLabs}
+			>
+				<CallLabsIcon />
+				<span className="rail-words">Call labs</span>
 			</button>
 			{/* the switch records the graphs' runs only: it stands with them, under their heading */}
 			<section className="rail-group" data-component="graphs-group">

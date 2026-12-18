@@ -1,0 +1,141 @@
+/* A replayed sample's run (node-replay T11, prototype `RunPage`). */
+.pg {
+	display: grid;
+	gap: 14px;
+	max-width: 1100px;
+	padding: 16px 18px;
+	color: var(--ink);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.pg code {
+	font: var(--t2) var(--mono);
+}
+.pg .soft {
+	color: var(--mute);
+}
+.pg .faint {
+	color: var(--faint);
+}
+.pg-h {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: baseline;
+}
+.pg-h b {
+	font: 600 var(--t4) var(--sans);
+}
+.pg-h .soft,
+.pg-sub {
+	font-size: var(--t2);
+}
+.rgrid {
+	display: grid;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	overflow: hidden;
+}
+.rn {
+	display: grid;
+	grid-template-columns: 44px 200px minmax(0, 1fr) 70px 64px 60px;
+	gap: 12px;
+	align-items: center;
+	padding: 6px 12px;
+	border-top: 1px solid var(--line);
+	font-size: var(--t2);
+}
+.rn:first-child {
+	border-top: 0;
+}
+.rn code {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.rh {
+	background: var(--bg);
+	color: var(--faint);
+	font-size: var(--t1);
+}
+.rn .num,
+.run-calls .num {
+	text-align: right;
+	white-space: nowrap;
+}
+.rbar {
+	position: relative;
+	height: 8px;
+	border-radius: 4px;
+	background: var(--plain);
+}
+.rbar i {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-radius: 4px;
+	background: var(--acc);
+	opacity: 0.75;
+}
+.run-tag {
+	display: inline-block;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--hov);
+	color: var(--mute);
+	font-size: var(--t1);
+	white-space: nowrap;
+}
+.run-tag.acc {
+	background: var(--sel);
+	color: var(--acc);
+	font-weight: 600;
+}
+.run-calls {
+	width: 100%;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	border-collapse: separate;
+	border-spacing: 0;
+	overflow: hidden;
+	font-size: var(--t2);
+}
+.run-calls th {
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg);
+	text-align: left;
+	font-weight: 500;
+	font-size: var(--t1);
+	color: var(--faint);
+}
+.run-calls td {
+	padding: 6px 12px;
+	border-top: 1px solid var(--line);
+}
+.run-calls tr:first-child td {
+	border-top: 0;
+}
+.run-empty {
+	display: grid;
+	gap: 4px;
+	place-content: center;
+	min-height: 240px;
+	padding: 24px;
+	text-align: center;
+	font-size: var(--t2);
+}
+.run-empty-line {
+	margin: 0;
+	font-size: var(--t2);
+}
+@media (max-width: 640px) {
+	.rn {
+		grid-template-columns: 28px minmax(0, 1fr) 60px;
+	}
+	.rn .rbar,
+	.rn > span:nth-child(5),
+	.rn > span:nth-child(6) {
+		display: none;
+	}
+}

@@ -1,5 +1,8 @@
+export { calibrationPlaceOf } from "./calibration-address";
 export {
-	calibrationPlaceOf,
-	isCalibrationAddress,
-} from "./calibration-address";
+	comparisonAddressOf,
+	experimentsPlaceOf,
+	isExperimentsAddress,
+	LABS_ADDRESS,
+} from "./experiment-places";
 export { ExperimentsScreen } from "./experiments-screen";

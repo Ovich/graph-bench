@@ -1,0 +1,177 @@
+/* The call labs (node-replay T11, prototype `CallLab`): a scratch pad, browsable again. */
+.lab-screen {
+	color: var(--ink);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.lab-screen code {
+	font: var(--t2) var(--mono);
+}
+.lab-screen .faint {
+	color: var(--faint);
+}
+.lab-screen .soft {
+	color: var(--mute);
+}
+.lab-crumbs {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	padding: 8px 18px;
+	border-bottom: 1px solid var(--line);
+	font-size: var(--t2);
+}
+.lab-crumbs .lab-tag {
+	margin-left: auto;
+}
+.lab-pg {
+	display: grid;
+	gap: 14px;
+	max-width: 1100px;
+	padding: 16px 18px;
+}
+.lab-h {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: baseline;
+}
+.lab-h b {
+	font: 600 var(--t4) var(--sans);
+}
+.lab-h .soft {
+	font-size: var(--t2);
+}
+.lab-tag {
+	display: inline-block;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--hov);
+	color: var(--mute);
+	font-size: var(--t1);
+	white-space: nowrap;
+}
+.lab-tag.wait {
+	background: var(--wait-bg);
+	color: var(--wait);
+}
+.lab-link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) var(--mono);
+	cursor: pointer;
+	text-align: left;
+}
+.lab-link:hover {
+	text-decoration: underline;
+}
+.lab-sec {
+	display: grid;
+	gap: 8px;
+}
+.lab-sec h3 {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	margin: 0;
+	font: 600 var(--t3) var(--sans);
+}
+.lab-sec h3 span {
+	color: var(--faint);
+	font-weight: 400;
+}
+.lab-answer {
+	margin: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	max-height: 420px;
+	overflow: auto;
+	font: var(--t2) / 1.55 var(--sans);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.lab-line {
+	margin: 0;
+	font-size: var(--t2);
+}
+.lab-screen .convo {
+	display: grid;
+	gap: 8px;
+}
+.lab-screen .convo-turn {
+	display: grid;
+	gap: 6px;
+}
+.lab-screen .msg {
+	max-width: 70ch;
+	padding: 8px 12px;
+	border-radius: var(--rc);
+	background: var(--bg);
+	font-size: var(--t2);
+	white-space: pre-wrap;
+}
+.lab-screen .msg.you {
+	justify-self: end;
+	background: var(--sel);
+}
+.lab-screen .msg b {
+	display: block;
+	color: var(--faint);
+	font-size: var(--t1);
+	font-weight: 500;
+}
+.lab-edit {
+	display: grid;
+	gap: 6px;
+}
+.lab-edit-h {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: baseline;
+	font-size: var(--t2);
+}
+.lab-tbl {
+	width: 100%;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	border-collapse: separate;
+	border-spacing: 0;
+	overflow: hidden;
+	font-size: var(--t2);
+}
+.lab-tbl th {
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg);
+	text-align: left;
+	font-weight: 500;
+	color: var(--faint);
+}
+.lab-tbl td {
+	padding: 7px 12px;
+	border-top: 1px solid var(--line);
+	vertical-align: top;
+}
+.lab-tbl tr:first-child td {
+	border-top: 0;
+}
+.lab-tbl tr.row:hover td {
+	background: var(--hov);
+}
+.lab-tbl .num {
+	text-align: right;
+	white-space: nowrap;
+}
+.lab-empty {
+	display: grid;
+	gap: 4px;
+	place-content: center;
+	min-height: 240px;
+	padding: 24px;
+	text-align: center;
+	font-size: var(--t2);
+}

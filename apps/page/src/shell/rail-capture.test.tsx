@@ -32,6 +32,8 @@ const railOf = (server: AgentServerState) =>
 			onFold={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
+			onCallLabsShown={false}
+			onCallLabs={() => {}}
 			marks={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}

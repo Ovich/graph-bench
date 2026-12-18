@@ -1,0 +1,224 @@
+// The comparison detail (node-replay T11): its states (none, judges waiting, verdicts in, a keep confirmed), its places,
+// and the split between the comparison and the pair (keys, drag, reset, kept).
+import { expect, test } from "bun:test";
+import type {
+	ComparisonDetail,
+	CriterionVerdict,
+	ExperimentState,
+} from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ComparisonColumn, ComparisonEmpty } from "./comparison-detail";
+import {
+	comparisonAddressOf,
+	experimentsPlaceOf,
+	isExperimentsAddress,
+	LABS_ADDRESS,
+} from "./experiment-places";
+import {
+	keptPairWidth,
+	PAIR_WIDTH_BEGIN,
+	PAIR_WIDTH_KEY,
+	pairWidthAfterKey,
+	pairWidthAtPointer,
+} from "./pair-split";
+
+const experiment = {
+	n: 1,
+	address: "exp:1",
+	question: "Is the reply warmer?",
+	phase: "running",
+	opened: "2026-12-18T10:00:00.000Z",
+	steps: [],
+	versions: [
+		{ name: "original", commit: "a41c9e2", original: true },
+		{ name: "v2", commit: "7d02b11", original: false },
+	],
+	spent: 0.42,
+	samples: { own: 12, reused: 0 },
+	asks: [],
+	decisions: [],
+	keeps: [],
+} as unknown as ExperimentState;
+
+const tone = (judged: boolean): CriterionVerdict => ({
+	reading: "tone",
+	criterion: "tone",
+	grader: "pairwise",
+	nodes: ["write"],
+	answered: { count: judged ? 12 : 0, of: 12 },
+	...(judged ? { winRate: { value: 1, low: 0.54, high: 1 } } : {}),
+	standing: judged ? "better" : "not judged yet",
+	deltas: [],
+});
+
+const detailOf = (
+	judged: boolean,
+	changes: Partial<ExperimentState> = {},
+): ComparisonDetail => ({
+	comparison: {
+		n: 3,
+		address: "compare:3",
+		experiment: 1,
+		a: "original",
+		b: "v2",
+		selfCheck: false,
+		at: "2026-12-18T11:00:00.000Z",
+		pairs: 2,
+		files: [
+			{
+				path: "pairwise-tone-1.txt",
+				answers: "pairwise-tone-1.jsonl",
+				reading: "tone",
+				items: 2,
+				answered: judged ? 2 : 0,
+			},
+		],
+		verdicts: [tone(judged)],
+		leftOut: [],
+		checksFailed: [],
+	},
+	experiment: { ...experiment, ...changes },
+	versions: {
+		a: {
+			name: "original",
+			ref: "main",
+			commit: "a41c9e2",
+			original: true,
+			changes: [],
+		},
+		b: {
+			name: "v2",
+			ref: "wt/warm",
+			commit: "7d02b11",
+			why: "warmer words",
+			original: false,
+			changes: [{ path: "prompts/write.md", added: 4, removed: 1 }],
+		},
+	},
+	node: { name: "write", graph: "agent_js" },
+	siblings: [{ n: 3, a: "original", b: "v2", at: "2026-12-18T11:00:00.000Z" }],
+	sentWith: { model: "claude-haiku-5-5", effort: "low" },
+	pairs: ["p1", "p2"].map((id) => ({
+		id,
+		case: "c1",
+		readings: [
+			{
+				reading: "tone",
+				criterion: "tone",
+				grader: "pairwise" as const,
+				...(judged ? { bShare: 1 } : {}),
+			},
+		],
+	})),
+});
+
+const columnOf = (detail: ComparisonDetail) =>
+	renderToStaticMarkup(
+		<ComparisonColumn
+			detail={detail}
+			pair="p1"
+			onComparison={() => {}}
+			onPair={() => {}}
+		/>,
+	);
+
+test("no comparison: said, with the line that draws one; still reading: said so", () => {
+	expect(
+		renderToStaticMarkup(
+			<ComparisonEmpty comparison={9} problem="404 no comparison 9" />,
+		),
+	).toContain("No comparison compare:9");
+	expect(renderToStaticMarkup(<ComparisonEmpty comparison={9} />)).toContain(
+		"Reading compare:9",
+	);
+});
+
+test("judges waiting: judging, the files waiting and the answers in, each criterion not judged yet", () => {
+	const html = columnOf(detailOf(false));
+	expect(html).toContain("Comparison between original and v2");
+	expect(html).toContain("judging");
+	expect(html).toContain("1 judge file waiting · 0/2 answers in");
+	expect(html).toContain("not judged yet");
+	expect(html).toContain("sent with claude-haiku-5-5 · low");
+	expect(html).toContain('data-component="NodeCases"');
+});
+
+test("verdicts in: judged, each criterion's figure with its interval, the pairs' picks", () => {
+	const html = columnOf(detailOf(true));
+	expect(html).toContain("judged");
+	expect(html).not.toContain("judge file waiting");
+	expect(html).toContain("100 %");
+	expect(html).toContain("54–100");
+	expect(html).toContain(">better<");
+	expect(html).toContain("v2 vs original a41c9e2 · 1 file +4 −1");
+	expect(html).toMatch(/class="ab b"[^>]*>v2</);
+});
+
+test("a keep confirmed: the decision says it, with the reason and what confirmed it", () => {
+	const html = columnOf(
+		detailOf(true, {
+			decisions: [
+				{
+					n: 1,
+					version: "v2",
+					kind: "keep",
+					reason: "warmer, facts held",
+					comparison: 3,
+					at: "2026-12-18T11:30:00.000Z",
+				},
+			],
+			keeps: [
+				{
+					version: "v2",
+					state: "confirmed",
+					reason: "warmer, facts held",
+					found: "compare:4 on the test set",
+				},
+			],
+		}),
+	);
+	expect(html).toContain('data-component="Decision"');
+	expect(html).toContain("kept · confirmed");
+	expect(html).toContain("warmer, facts held");
+	expect(html).toContain("compare:4 on the test set");
+});
+
+test("places: a comparison and its pair, a sample's run, the labs; a lab's bare name stays a lab", () => {
+	const address = comparisonAddressOf(1, 3, "p2");
+	expect(address).toBe("exp:1/compare:3/p2");
+	expect(experimentsPlaceOf(address)).toEqual({
+		screen: "comparison",
+		experiment: 1,
+		comparison: 3,
+		pair: "p2",
+	});
+	expect(experimentsPlaceOf("exp:1/c1/v2/3")).toEqual({
+		screen: "sample",
+		id: "exp:1/c1/v2/3",
+	});
+	expect(experimentsPlaceOf("scratch/c1/v2/1").screen).toBe("sample");
+	expect(experimentsPlaceOf(LABS_ADDRESS)).toEqual({ screen: "labs" });
+	expect(experimentsPlaceOf("tone-fix")).toEqual({
+		screen: "lab",
+		name: "tone-fix",
+	});
+	expect(experimentsPlaceOf("exp:2/calibration").screen).toBe("calibration");
+	expect(isExperimentsAddress(address)).toBe(true);
+	expect(isExperimentsAddress("tone-fix")).toBe(false);
+	expect(isExperimentsAddress("")).toBe(false);
+});
+
+test("the split: ← widens the pair, → narrows it, within 30–65 %; a drag sets the share right of the line; reset and kept", () => {
+	expect(pairWidthAfterKey(52, "ArrowLeft")).toBe(54);
+	expect(pairWidthAfterKey(52, "ArrowRight")).toBe(50);
+	expect(pairWidthAfterKey(65, "ArrowLeft")).toBe(65);
+	expect(pairWidthAfterKey(30, "ArrowRight")).toBe(30);
+	expect(pairWidthAfterKey(52, "Enter")).toBeUndefined();
+	expect(pairWidthAtPointer({ left: 0, right: 1000 }, 600)).toBe(40);
+	expect(pairWidthAtPointer({ left: 0, right: 1000 }, 100)).toBe(65);
+	expect(pairWidthAtPointer({ left: 0, right: 1000 }, 900)).toBe(30);
+	const kept = new Map<string, string>([[PAIR_WIDTH_KEY, "44"]]);
+	expect(keptPairWidth({ getItem: (key) => kept.get(key) ?? null })).toBe(44);
+	expect(keptPairWidth({ getItem: () => null })).toBe(PAIR_WIDTH_BEGIN);
+	expect(keptPairWidth({ getItem: () => "99" })).toBe(65);
+});

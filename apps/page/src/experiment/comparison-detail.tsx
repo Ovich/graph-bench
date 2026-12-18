@@ -1,0 +1,529 @@
+// A comparison read in detail (prototype `ComparisonDetail`, depth 2 of the atlas): context first (the experiment, the
+// versions, each criterion's verdict with its interval, the decision on the version, the code changed), then the cases
+// and their pairs; the pair beside it, the split between them resizable. Read-only (node-replay#D14); Esc goes back.
+import type {
+	ComparisonDetail,
+	CriterionVerdict,
+	PairDetail,
+	VersionDiff,
+	VersionKeep,
+} from "@graph-bench/contracts";
+import { useEffect } from "react";
+import { isTextField } from "../lib/text-field";
+import { useReadJson } from "../lib/use-read-json";
+import { useVersionedRead } from "../lib/versioned-read";
+import { CaseList } from "./case-list";
+import { DiffBlock, DiffSummary } from "./code-diff";
+import { comparisonAddressOf } from "./experiment-places";
+import { usePairSplit } from "./pair-split";
+import { PairView } from "./pair-view";
+import {
+	figureWords,
+	GraderChip,
+	IntervalBar,
+	STANDING_TONE,
+	Tag,
+} from "./verdict-parts";
+import "./comparison-detail.css";
+
+export const comparisonPathOf = (n: number) => `/api/comparisons/${n}`;
+const pairPathOf = (n: number, pair: string) =>
+	`/api/comparisons/${n}/pairs/${encodeURIComponent(pair)}`;
+const diffPathOf = (version: string) =>
+	`/api/versions/${encodeURIComponent(version)}/diff`;
+
+const day = (iso: string) =>
+	new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const time = (iso: string) =>
+	new Date(iso).toLocaleTimeString("en-GB", {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+
+/** Judge answers in, of those asked: a comparison is judging until every file is answered. */
+export function answersOf(detail: ComparisonDetail): {
+	in: number;
+	of: number;
+} {
+	const files = detail.comparison.files;
+	return {
+		in: files.reduce((sum, file) => sum + file.answered, 0),
+		of: files.reduce((sum, file) => sum + file.items, 0),
+	};
+}
+
+/** The bar above the detail (prototype `LevelBar`): back to the overview, where this is. */
+export function LevelBar(props: {
+	node?: string;
+	experiment: number;
+	comparison: number;
+	onBack: () => void;
+}) {
+	return (
+		<nav className="lvl" data-component="LevelBar" aria-label="where this is">
+			<button
+				type="button"
+				className="lvl-back"
+				title="Esc"
+				onClick={props.onBack}
+			>
+				‹ Overview
+			</button>
+			{props.node && (
+				<>
+					<span className="faint">›</span>
+					<code>{props.node}</code>
+				</>
+			)}
+			<span className="faint">›</span>
+			<b>
+				exp:{props.experiment} · compare:{props.comparison}
+			</b>
+			<span className="lvl-k faint">Esc</span>
+		</nav>
+	);
+}
+
+function ExperimentHeader(props: { detail: ComparisonDetail }) {
+	const { experiment } = props.detail;
+	const budget = experiment.mandate?.budget;
+	const isRunning = experiment.phase === "running";
+	return (
+		<div className="xh" data-component="ExperimentHeader">
+			<div className="xh-t">
+				<b>{experiment.question}</b>
+				<code>{experiment.address}</code>
+			</div>
+			<div className="xh-m">
+				{isRunning ? (
+					<Tag tone="wait">
+						<span className="dot wait" />
+						running
+					</Tag>
+				) : (
+					<Tag>{experiment.phase}</Tag>
+				)}
+				<span>
+					<b>{experiment.samples.own + experiment.samples.reused}</b> samples
+				</span>
+				<span>
+					<b>{experiment.versions?.length ?? 0}</b> versions
+				</span>
+				<span>
+					<b>{props.detail.siblings.length}</b> comparisons
+				</span>
+				<span>
+					<b>${experiment.spent.toFixed(2)}</b>
+					{budget !== undefined ? ` / $${budget}` : ""}
+				</span>
+			</div>
+		</div>
+	);
+}
+
+/** The versions compared, and why the second was made. */
+function VersionLine(props: { detail: ComparisonDetail }) {
+	const { comparison, versions } = props.detail;
+	return (
+		<div className="vline" data-component="VersionLine">
+			<span>{comparison.a}</span>
+			<span className="faint">→</span>
+			<b>{comparison.b}</b>
+			{versions.b?.why && (
+				<span className="soft" title={versions.b.why}>
+					{versions.b.why}
+				</span>
+			)}
+		</div>
+	);
+}
+
+/** `Comparison between original and v2`, judging or judged, and the steps to the experiment's other comparisons. */
+function ComparisonHead(props: {
+	detail: ComparisonDetail;
+	onComparison: (n: number) => void;
+}) {
+	const { comparison, siblings } = props.detail;
+	const at = siblings.findIndex((each) => each.n === comparison.n);
+	const answers = answersOf(props.detail);
+	const isJudging = answers.in < answers.of;
+	const step = (by: number) => siblings[at + by]?.n;
+	return (
+		<div className="dh" data-component="ComparisonHead">
+			<b>
+				{comparison.selfCheck
+					? `Self-check of ${comparison.a}`
+					: `Comparison between ${comparison.a} and ${comparison.b}`}
+			</b>
+			{isJudging ? (
+				<Tag tone="wait" title={`${answers.in} of ${answers.of} answers in`}>
+					judging
+				</Tag>
+			) : (
+				<Tag>judged</Tag>
+			)}
+			<span className="nav3">
+				<button
+					type="button"
+					aria-label="newer comparison"
+					disabled={step(-1) === undefined}
+					onClick={() => {
+						const n = step(-1);
+						if (n !== undefined) props.onComparison(n);
+					}}
+				>
+					‹
+				</button>
+				<span className="faint">
+					{at + 1} of {siblings.length}
+				</span>
+				<button
+					type="button"
+					aria-label="older comparison"
+					disabled={step(1) === undefined}
+					onClick={() => {
+						const n = step(1);
+						if (n !== undefined) props.onComparison(n);
+					}}
+				>
+					›
+				</button>
+			</span>
+		</div>
+	);
+}
+
+const KEEP_WORDS: Record<VersionKeep["state"], string> = {
+	"to confirm": "unconfirmed: the test set confirms it",
+	confirmed: "confirmed on the test set",
+	"not confirmed": "not confirmed on the test set",
+};
+
+/** The decision on the second version (prototype `Decision`): its keep and where its confirmation stands. */
+function Decision(props: { detail: ComparisonDetail }) {
+	const { comparison, experiment } = props.detail;
+	const keep = experiment.keeps.find((each) => each.version === comparison.b);
+	const decided = [...experiment.decisions]
+		.reverse()
+		.find(
+			(each) =>
+				each.version === comparison.b &&
+				(each.comparison === comparison.n || each.kind !== "keep"),
+		);
+	if (!keep && !decided) return null;
+	const tone =
+		keep?.state === "confirmed"
+			? "ok"
+			: keep?.state === "not confirmed"
+				? "err"
+				: keep
+					? "wait"
+					: "plain";
+	return (
+		<div className={`decision ${tone}`} data-component="Decision">
+			<Tag tone={tone}>
+				{keep ? `kept · ${keep.state}` : (decided?.kind ?? "")}
+			</Tag>
+			<span className="faint">
+				{keep ? KEEP_WORDS[keep.state] : ""}
+				{decided ? ` · ${day(decided.at)} ${time(decided.at)}` : ""}
+			</span>
+			<q>{keep?.reason ?? decided?.reason}</q>
+			{keep?.found && <span className="faint found">{keep.found}</span>}
+		</div>
+	);
+}
+
+function VerdictRow(props: { verdict: CriterionVerdict; b: string }) {
+	const { verdict } = props;
+	const words = figureWords(verdict);
+	return (
+		<tr>
+			<td title={verdict.reading}>{verdict.reading}</td>
+			<td>
+				<GraderChip grader={verdict.grader} />
+			</td>
+			<td className="num" title="judged items answered, of those given">
+				{verdict.answered.count}/{verdict.answered.of}
+			</td>
+			<td>
+				<div className="wrc">
+					<IntervalBar verdict={verdict} />
+					<span className="num">
+						{words ? words.figure : "–"}{" "}
+						{words && <span className="faint">{words.range}</span>}
+					</span>
+				</div>
+			</td>
+			<td>
+				<Tag tone={STANDING_TONE[verdict.standing]}>{verdict.standing}</Tag>
+			</td>
+			<td>
+				{verdict.guardrail && verdict.guardrail !== "not checked" && (
+					<Tag tone={verdict.guardrail === "held" ? "ok" : "err"}>
+						{verdict.guardrail}
+					</Tag>
+				)}
+			</td>
+		</tr>
+	);
+}
+
+/** Each criterion's verdict (prototype `RubricTable`): the second version against the first, with its 95 % interval. */
+function VerdictTable(props: { detail: ComparisonDetail }) {
+	const { comparison, experiment } = props.detail;
+	if (!comparison.verdicts.length)
+		return <p className="faint xd-empty-line">No criterion judged.</p>;
+	return (
+		<table className="rtab" data-component="RubricTable">
+			<caption>
+				{experiment.rubric ? "rubric" : ""} · {comparison.b} against{" "}
+				{comparison.a}
+			</caption>
+			<thead>
+				<tr>
+					<th>Criterion</th>
+					<th>Grader</th>
+					<th className="num">Answered</th>
+					<th>
+						{comparison.b}{" "}
+						<span
+							className="xd-hint"
+							title="win rate (pairwise) or difference (single, checks), with its 95 % interval; the line is even"
+						>
+							?
+						</span>
+					</th>
+					<th>Verdict</th>
+					<th>Guardrail</th>
+				</tr>
+			</thead>
+			<tbody>
+				{comparison.verdicts.map((verdict) => (
+					<VerdictRow
+						key={verdict.reading}
+						verdict={verdict}
+						b={comparison.b}
+					/>
+				))}
+			</tbody>
+		</table>
+	);
+}
+
+function Facts(props: { detail: ComparisonDetail }) {
+	const { comparison, sentWith } = props.detail;
+	const answers = answersOf(props.detail);
+	const waiting = comparison.files.filter(
+		(file) => file.answered < file.items,
+	).length;
+	return (
+		<div className="facts">
+			{waiting > 0 && (
+				<span className="wait-t" title="each file waits for a fresh judge">
+					{waiting} judge {waiting === 1 ? "file" : "files"} waiting ·{" "}
+					{answers.in}/{answers.of} answers in
+				</span>
+			)}
+			{sentWith && (
+				<span title="model · effort, from the samples' recorded requests">
+					sent with {sentWith.model}
+					{sentWith.effort ? ` · ${sentWith.effort}` : ""}
+				</span>
+			)}
+			<span>{comparison.pairs} pairs</span>
+			{comparison.leftOut.length > 0 && (
+				<span title={comparison.leftOut.map((each) => each.why).join("\n")}>
+					{comparison.leftOut.length} left out
+				</span>
+			)}
+			{comparison.checksFailed.length > 0 && (
+				<span className="err-t">{comparison.checksFailed.join("; ")}</span>
+			)}
+		</div>
+	);
+}
+
+/** The code the second version changed, counted, then whole once read. */
+function CodeChange(props: { detail: ComparisonDetail }) {
+	const { versions } = props.detail;
+	const changed = [versions.b, versions.a].find(
+		(each) => each && !each.original,
+	);
+	const original = [versions.a, versions.b].find((each) => each?.original);
+	const reading = useVersionedRead<VersionDiff>(
+		diffPathOf(changed?.name ?? ""),
+		changed?.commit ?? "",
+	);
+	if (!changed) return null;
+	const diff = reading && "value" in reading ? reading.value : undefined;
+	return (
+		<>
+			<DiffSummary version={changed} original={original} />
+			{diff && diff.files.length > 0 && <DiffBlock diff={diff} />}
+		</>
+	);
+}
+
+/** The comparison's column: context first, then the cases. */
+export function ComparisonColumn(props: {
+	detail: ComparisonDetail;
+	pair?: string;
+	onComparison: (n: number) => void;
+	onPair: (pair: string) => void;
+}) {
+	const { detail } = props;
+	return (
+		<>
+			<ExperimentHeader detail={detail} />
+			<VersionLine detail={detail} />
+			<ComparisonHead detail={detail} onComparison={props.onComparison} />
+			<Decision detail={detail} />
+			<VerdictTable detail={detail} />
+			<Facts detail={detail} />
+			<CodeChange detail={detail} />
+			{detail.pairs.length ? (
+				<CaseList
+					pairs={detail.pairs}
+					a={detail.comparison.a}
+					b={detail.comparison.b}
+					shown={props.pair}
+					onPair={props.onPair}
+				/>
+			) : (
+				<p className="faint xd-empty-line">
+					No pair drawn: the versions share no case with samples yet.
+				</p>
+			)}
+		</>
+	);
+}
+
+/** No comparison to show: still reading, or none at this number. */
+export function ComparisonEmpty(props: {
+	comparison: number;
+	problem?: string;
+}) {
+	return (
+		<div className="xd-col-empty" data-testid="comparison-empty">
+			{props.problem ? (
+				<>
+					<b>No comparison compare:{props.comparison}</b>
+					<span className="faint">
+						{props.problem.replace(/^404 /, "")}: gbench compare original v2
+						draws one
+					</span>
+				</>
+			) : (
+				<span className="faint">Reading compare:{props.comparison}…</span>
+			)}
+		</div>
+	);
+}
+
+/** The whole screen: the level bar, the comparison, the split line, the pair. */
+export function ComparisonScreen(props: {
+	experiment: number;
+	comparison: number;
+	pair?: string;
+	liveSeq: number;
+	onLab: (address: string) => void;
+}) {
+	const { experiment, comparison } = props;
+	const reading = useReadJson<ComparisonDetail>(
+		comparisonPathOf(comparison),
+		props.liveSeq,
+	);
+	const detail = reading && "value" in reading ? reading.value : undefined;
+	const pair = props.pair ?? detail?.pairs[0]?.id;
+	const answered = detail ? answersOf(detail).in : 0;
+	const pairReading = useVersionedRead<PairDetail>(
+		pair ? pairPathOf(comparison, pair) : "",
+		`${answered}`,
+	);
+	const { width, line } = usePairSplit();
+	const back = () => props.onLab("");
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && !isTextField(event.target)) props.onLab("");
+		};
+		addEventListener("keydown", onKey);
+		return () => removeEventListener("keydown", onKey);
+	}, [props.onLab]);
+	const goTo = (n: number, pairId?: string) =>
+		props.onLab(
+			comparisonAddressOf(detail?.experiment.n ?? experiment, n, pairId),
+		);
+	return (
+		<div className="xd" data-testid="comparison-screen">
+			<LevelBar
+				node={detail?.node?.name}
+				experiment={detail?.experiment.n ?? experiment}
+				comparison={comparison}
+				onBack={back}
+			/>
+			{!detail ? (
+				<ComparisonEmpty
+					comparison={comparison}
+					problem={
+						reading && "problem" in reading ? reading.problem : undefined
+					}
+				/>
+			) : (
+				<div
+					className="atlas"
+					style={
+						{
+							"--side": `${width}fr`,
+							"--rest": `${100 - width}fr`,
+						} as React.CSSProperties
+					}
+				>
+					<div className="col" data-component="ComparisonDetail">
+						<ComparisonColumn
+							detail={detail}
+							pair={pair}
+							onComparison={(n) => goTo(n)}
+							onPair={(id) => goTo(comparison, id)}
+						/>
+					</div>
+					{/* biome-ignore lint/a11y/useSemanticElements: a draggable separator, not a rule */}
+					<div
+						className="xd-split-line"
+						role="separator"
+						tabIndex={0}
+						aria-orientation="vertical"
+						aria-label="width of the pair"
+						aria-valuenow={Math.round(width)}
+						aria-valuemin={30}
+						aria-valuemax={65}
+						title="drag, or ← →; double-click for the width it began with"
+						{...line}
+					/>
+					<div className="col" data-component="PairView">
+						{pair ? (
+							<PairView
+								key={pair}
+								pair={
+									pairReading && "value" in pairReading
+										? pairReading.value
+										: undefined
+								}
+								problem={
+									pairReading && "problem" in pairReading
+										? pairReading.problem
+										: undefined
+								}
+								a={detail.comparison.a}
+								b={detail.comparison.b}
+								node={detail.node?.name}
+							/>
+						) : (
+							<div className="xd-col-empty faint">No pair to show.</div>
+						)}
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}

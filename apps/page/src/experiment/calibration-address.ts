@@ -9,9 +9,6 @@ export interface CalibrationPlace {
 
 const ADDRESS = /^exp:(\d+)\/calibration(?:\/disagreements\/(.+))?$/;
 
-export const isCalibrationAddress = (address: string): boolean =>
-	ADDRESS.test(address);
-
 export function calibrationPlaceOf(
 	address: string,
 ): CalibrationPlace | undefined {
