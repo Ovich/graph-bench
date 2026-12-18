@@ -610,6 +610,23 @@ function readsOf(database: Database, folder: string, path: string) {
 					.get(runId);
 				return row ? runOf(blocks)(row) : undefined;
 			},
+			/** The runs the bench started itself (`gbench run`), no case's replay, started at or after `since`. */
+			byBenchSince: (since: string): RunRow[] =>
+				database
+					.query<RunRecord, [string]>(
+						"SELECT * FROM runs WHERE by_bench = 1 AND case_name IS NULL AND experiment IS NULL AND started_at >= ? ORDER BY started_at",
+					)
+					.all(since)
+					.map(runOf(blocks)),
+			/** A graph's newest run the bench started itself, no case's replay. */
+			latestByBench: (graphId: string): RunRow | undefined => {
+				const row = database
+					.query<RunRecord, [string]>(
+						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 AND case_name IS NULL AND experiment IS NULL ORDER BY started_at DESC, rowid DESC LIMIT 1",
+					)
+					.get(graphId);
+				return row ? runOf(blocks)(row) : undefined;
+			},
 			/** How many runs one graph has. */
 			countOf: (graphId: string): number =>
 				database

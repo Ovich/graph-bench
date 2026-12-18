@@ -14,7 +14,7 @@ import {
 	TRIES_DEFAULT,
 	TRIES_MOST,
 } from "./consts";
-import { freeSendRefusal } from "./free-sends";
+import { paidSendRefusal } from "./free-sends";
 import type { LabContext } from "./lab-context";
 import { readBody, readIndex } from "./lab-folder";
 import {
@@ -26,6 +26,7 @@ import {
 	nRefusal,
 	type PlannedVariant,
 	type PreparedSend,
+	planRefusal,
 	prepared,
 	requiredMissingIn,
 	type SendOptions,
@@ -297,9 +298,10 @@ function turnOf(
 		batch.labs.delete(each.lab.name);
 		return undefined;
 	}
-	// node-replay#D8: only what is still free goes
-	if (freeSendRefusal(sendKindOf(context, now.plan, sent.tries))) {
-		sent.why = "no longer free: it needs an experiment, being rebuilt";
+	// node-replay#D8, #D17: what is no longer free goes only within the project's cap
+	const stoppedNow = planRefusal(context, now.plan, sent.tries);
+	if (stoppedNow) {
+		sent.why = stoppedNow.why;
 		return undefined;
 	}
 	if (batch.stopped) return undefined;
@@ -465,8 +467,18 @@ function agreedOrRefused(
 		const { why, next } = keyRefusal(keyMissing, context);
 		return refused(context, "resend", why, next);
 	}
-	for (const each of labs) {
-		const stopped = freeSendRefusal(sendKindOf(context, each.plan, each.tries));
+	// node-replay#D17: the batch's changed sends, together, within the project's cap
+	const counted = labs.filter(
+		(each) => sendKindOf(context, each.plan, each.tries) === "counted",
+	);
+	if (counted.length) {
+		const most = estimateOfAll(context, counted);
+		const stopped = paidSendRefusal(
+			context,
+			"counted",
+			most.unpriced ? null : most.dollars,
+			`the changed sends of ${plural(counted.length, "lab")} (${most.words})`,
+		);
 		if (stopped) return sendRefusal(context, addressOfTarget(of), stopped);
 	}
 	const estimate = estimateOfAll(context, labs);

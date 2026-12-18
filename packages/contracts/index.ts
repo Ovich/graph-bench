@@ -30,7 +30,8 @@ export type VerbName =
 	| "decide"
 	| "verdict"
 	| "confirm"
-	| "golden";
+	| "golden"
+	| "budget";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -60,6 +61,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"verdict",
 	"confirm",
 	"golden",
+	"budget",
 ];
 
 export interface VerbRequest {
@@ -233,6 +235,31 @@ export interface InstanceState {
 	activity: ActivityRow[];
 	/** The project's recording switch (recording#D1): on with the recording open, or off. */
 	recording: RecordingSwitch;
+	/** The project's spending cap and its spend (node-replay#D17); absent while none is set. */
+	spending?: ProjectSpending;
+}
+
+/** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */
+export interface ProjectSpending {
+	cap: {
+		dollars: number;
+		/** The person's words that set it. */
+		ok: string;
+		at: string;
+		/** When a cap was first set: what is spent counts from here. */
+		since: string;
+	};
+	spent: {
+		total: number;
+		experiments: number;
+		/** `gbench replay`'s samples, outside an experiment. */
+		scratch: number;
+		labs: number;
+		/** Runs `gbench run` started. */
+		recordings: number;
+	};
+	/** The cap less what is spent; 0 at most. */
+	left: number;
 }
 
 /** Whether the bench records (recording#D1): one project-wide switch, off by default; also what the capture hook keeps. */

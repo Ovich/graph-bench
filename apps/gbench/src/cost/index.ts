@@ -21,6 +21,7 @@ import {
 	projectPricesStampOf,
 } from "./price-table";
 
+export { budgetVerb } from "./budget-verb";
 export { usageOfCall } from "./call-pricing";
 export {
 	type CostContext,
@@ -29,6 +30,12 @@ export {
 	dollarsByKindText,
 } from "./cost-lens";
 export type { PriceTable } from "./price-table";
+export {
+	type CapRefusal,
+	capGate,
+	runEstimateOf,
+	spendingOf,
+} from "./spending-cap";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */
 function table(context: {

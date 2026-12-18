@@ -14,7 +14,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
 import { Client } from "../client";
-import { Cost } from "../cost";
+import { Cost, spendingOf } from "../cost";
 import type { AttachedGraphs } from "../discovery";
 import { Lab } from "../lab";
 import { Project } from "../project";
@@ -280,7 +280,14 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 			.tail(ACTIVITY_TAIL_SIZE)
 			.map((row) => placedRow({ records }, row)),
 		recording: Recording.switchOf(records),
+		...spendingField(records),
 	};
+}
+
+/** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */
+function spendingField(records: Records): Pick<InstanceState, "spending"> {
+	const spending = spendingOf(records);
+	return spending ? { spending } : {};
 }
 
 /** Most runs one recording lists in the selector. */

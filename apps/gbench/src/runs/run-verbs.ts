@@ -8,7 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
-import { Cost, costText } from "../cost";
+import { Cost, capGate, costText, runEstimateOf } from "../cost";
 import { Discovery, type InputExample, placeholderPathOf } from "../discovery";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -379,6 +379,17 @@ export function sameRunRelabelled(
 }
 
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
+/** node-replay#D17: a run gbench starts is paid as its graph's last one was; none priced yet, it goes. */
+function runCapRefusal(records: Records, graphId: string) {
+	const estimate = runEstimateOf(records, graphId);
+	if (estimate.dollars <= 0) return undefined;
+	return capGate(
+		records,
+		estimate.dollars,
+		`a run of ${graphId} (priced as its last run gbench started, ${estimate.from})`,
+	);
+}
+
 export const runVerb: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
 	const graph = knownGraph(runs, context, "run", request.args[0]);
@@ -413,6 +424,8 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const configured = configOf(request);
 	if ("refused" in configured)
 		return refused(context, "run", configured.refused, ["gbench run --help"]);
+	const overCap = runCapRefusal(context.records, graphId);
+	if (overCap) return refused(context, "run", overCap.refused, overCap.next);
 	if (typeof request.flags.node === "string")
 		return nodeRun(runs, context, graphId, request.flags.node, label, request);
 	const input = await inputOf(runs, graphId, request);

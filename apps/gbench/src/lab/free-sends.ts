@@ -1,6 +1,9 @@
-// What a lab may send while experiments are rebuilt (node-replay#D8): a lab is a scratch pad, so only the original
-// context's free samples and asks go; a changed send waits for the rebuilt experiments.
+// What a lab may send (node-replay#D8, #D17): a lab is a scratch pad, so the original context's free samples and asks go
+// as they are; a changed send (an edit, --without, past the free samples) is paid, under the project's spending cap,
+// and counted on the lab alone, never on an experiment or a keep.
 import { EXIT } from "@graph-bench/contracts";
+import { capGate } from "../cost";
+import type { LabContext } from "./lab-context";
 
 /** What a send is: the unchanged original context within its free samples, an ask, or a counted send. */
 export type SendKind = "free" | "counted" | "ask";
@@ -12,16 +15,19 @@ export interface SendRefusal {
 	next: string[];
 }
 
-/** Why a counted send is refused, until the rebuilt experiments replace it (one line). */
-export const EXPERIMENTS_REBUILT_LINE =
-	"a changed send (an edit, --without, or past the 3 free samples) needs an experiment, and experiments are being rebuilt: until then a lab sends only its original context's free samples and asks";
-
-/** The refusal of a send that is not free; undefined when it goes. Its `next:` is a line every shell runs. */
-export const freeSendRefusal = (kind: SendKind): SendRefusal | undefined =>
-	kind === "counted"
-		? {
-				exit: EXIT.refused,
-				why: EXPERIMENTS_REBUILT_LINE,
-				next: ["gbench resend --help"],
-			}
+/**
+ * The refusal of a send, undefined when it goes: a free send or an ask always goes; a counted one only within the
+ * project's cap, `estimate` the most it may cost (null: no price known, so nothing to hold against what is left).
+ */
+export function paidSendRefusal(
+	context: LabContext,
+	kind: SendKind,
+	estimate: number | null,
+	what: string,
+): SendRefusal | undefined {
+	if (kind !== "counted") return undefined;
+	const stopped = capGate(context.records, estimate, what);
+	return stopped
+		? { exit: EXIT.refused, why: stopped.refused, next: stopped.next }
 		: undefined;
+}

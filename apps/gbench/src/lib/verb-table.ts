@@ -577,6 +577,18 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "golden",
 	},
 	{
+		verb: "budget",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench budget <dollars> --ok '<their words>'   the project's one spending cap, in the person's words; no period, it stands until raised; 0 allowed (node-replay#D17)",
+			"gbench budget   the cap, what is spent and left: experiments, scratch replays, labs, recordings",
+			"  checked before every paid send: experiment rounds and confirm, scratch replay, a lab's changed send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
+			"  free: a lab's original-context samples and asks; an experiment's --budget stays a limit of its own inside the cap",
+		].join("\n"),
+		flags: { ok: "text" },
+		answeredBy: "budget",
+	},
+	{
 		verb: "projects",
 		exits: [EXIT.done],
 		usage:

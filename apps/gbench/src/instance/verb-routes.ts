@@ -11,6 +11,7 @@ import {
 	rubricChecks,
 	verdictRowsOf,
 } from "../compare";
+import { budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
 	Experiment,
@@ -73,4 +74,5 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 		roundVerb(context, request),
 	),
 	golden: goldenVerb,
+	budget: budgetVerb,
 };

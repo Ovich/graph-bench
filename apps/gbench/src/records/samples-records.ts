@@ -166,6 +166,13 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(text.toLowerCase(), most)
 					.map((row) => ({ id: row.id, nodes: JSON.parse(row.nodes) })),
+			/** Dollars the samples whose ids start with the prefix (`exp:`, `scratch/`) cost, made at or after `since`. */
+			spentSince: (prefix: string, since: string): number =>
+				database
+					.query<{ dollars: number }, [string, string]>(
+						"SELECT TOTAL(cost) AS dollars FROM samples WHERE substr(id, 1, length(?1)) = ?1 AND at >= ?2",
+					)
+					.get(prefix, since)?.dollars ?? 0,
 			/** How many samples' ids start with the prefix (`scratch/<case>/<version>/`). */
 			countWithPrefix: (prefix: string): number =>
 				database

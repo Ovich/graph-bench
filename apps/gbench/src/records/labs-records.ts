@@ -283,6 +283,13 @@ export function labReadsOf(database: Database) {
 						"SELECT variant, n FROM tries WHERE kind = 'try'",
 					)
 					.all(),
+			/** Dollars every try and ask sent at or after `sinceMs` (epoch ms) cost, those priced. */
+			spentSince: (sinceMs: number): number =>
+				database
+					.query<{ dollars: number }, [number]>(
+						"SELECT TOTAL(cost) AS dollars FROM tries WHERE sent_ms >= ?",
+					)
+					.get(sinceMs)?.dollars ?? 0,
 			/** Round by round, try by try. */
 			ofVariant: (variant: string): TryRecord[] =>
 				database

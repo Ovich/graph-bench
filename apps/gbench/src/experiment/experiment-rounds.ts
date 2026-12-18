@@ -8,7 +8,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import { Cost } from "../cost";
+import { Cost, capGate } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -170,6 +170,13 @@ async function roundAnswer(
 		);
 	const overBudget = budgetGate(state, estimate, roundLine(Math.max(1, n - 1)));
 	if (overBudget) return gateAnswer(context, overBudget);
+	// node-replay#D17: the project's cap holds over the experiment's own budget
+	const overCap = capGate(
+		records,
+		estimate,
+		`a round of ${state.address} (${plural(toSend.length, "sample")}, priced from the cases' recorded calls)`,
+	);
+	if (overCap) return gateAnswer(context, overCap);
 	const targets = await checked(sender, toSend);
 	const reusedFrom = [
 		...new Set(
@@ -353,8 +360,14 @@ async function sendRound(
 		for (let each = queue.shift(); each; each = queue.shift()) {
 			if (Date.now() > deadline)
 				stopped = `the round's ${ROUND_LIMIT_S} s passed`;
-			else if (spent >= budget)
-				stopped = `the ${moneyText(budget)} budget is reached`;
+			else {
+				// shakedown 2 NEW-1: a sample stops the round only when its cost would exceed what is left; $0 always goes
+				const price = sender.estimate(each.found);
+				if (price > 0 && spent + price > budget)
+					stopped = `the ${moneyText(budget)} budget is reached`;
+				else if (capGate(records, price, "the next sample"))
+					stopped = "the project's spending cap is reached";
+			}
 			if (stopped) return;
 			const id = `${experimentAddress(experimentN)}/${each.found.name}/${each.version}/${each.k}`;
 			try {

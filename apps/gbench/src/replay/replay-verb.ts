@@ -6,7 +6,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import { Cost } from "../cost";
+import { Cost, capGate } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -95,13 +95,23 @@ async function replayAnswer(
 		},
 	);
 	const estimate = estimateSample(records, found, through);
+	// node-replay#D17: a scratch sample is paid, under the project's cap; a node that called no model is free
+	const overCap = estimate.calls
+		? capGate(
+				records,
+				estimate.cost,
+				`a scratch replay of ${found.name} on ${versionName} (priced from ${plural(estimate.calls, "recorded call")})`,
+			)
+		: undefined;
+	if (overCap && !dry)
+		return refused(context, "replay", overCap.refused, overCap.next);
 	const commit = target.version.commit.slice(0, 7);
 	if (dry)
 		return answerOf(
 			context,
 			"replay",
-			`${found.name} on ${versionName} ${commit}${through ? ` through ${through}` : ""} · est. ${moneyText(estimate.cost)}/sample (from ${plural(estimate.calls, "recorded call")}) · nothing sent`,
-			[
+			`${found.name} on ${versionName} ${commit}${through ? ` through ${through}` : ""} · est. ${moneyText(estimate.cost)}/sample (from ${plural(estimate.calls, "recorded call")}) · nothing sent${overCap ? `\nsent now it would be refused: ${overCap.refused.replace(/; nothing sent$/, "")}` : ""}`,
+			overCap?.next ?? [
 				gbenchLine(
 					"replay",
 					found.name,

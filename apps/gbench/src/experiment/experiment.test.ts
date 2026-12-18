@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
+import { budgetVerb } from "../cost";
 import { type CaseRecord, Records, type VersionRecord } from "../records";
 import type { ReplayTarget } from "../replay";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
@@ -38,7 +39,8 @@ const RUBRIC = JSON.stringify({
 	],
 });
 
-function bench() {
+/** `price`: what each replayed sample costs, and its estimate. */
+function bench(price = 0.01) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-exp-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -81,7 +83,7 @@ function bench() {
 	const sent: string[] = [];
 	const sender: RoundSender = {
 		check: async () => ({}) as ReplayTarget,
-		estimate: () => 0.01,
+		estimate: () => price,
 		replay: async (_target, found, id) => {
 			sent.push(id);
 			const version = id.split("/")[2] as string;
@@ -96,11 +98,11 @@ function bench() {
 					{
 						node: "question_bank",
 						usage: {},
-						cost: 0.01,
+						cost: price,
 						cache: { read: 0, write: 0 },
 					},
 				],
-				cost: 0.01,
+				cost: price,
 				cache: { read: 0, write: 0 },
 				ms: 1,
 			};
@@ -129,10 +131,23 @@ function bench() {
 			},
 			sender,
 		);
-	return { records, context, folder, sent, ask, round };
+	/** The project's spending cap, in the person's words (node-replay#D17). */
+	const cap = (dollars: string) =>
+		budgetVerb(context, {
+			verb: "budget",
+			args: [dollars],
+			flags: { ok: "a cap for the test" },
+			folder,
+		});
+	return { records, context, folder, sent, ask, round, cap };
 }
 
-async function started(made: ReturnType<typeof bench>, budget = 5) {
+async function started(
+	made: ReturnType<typeof bench>,
+	budget = 5,
+	cap: string | null = "100",
+) {
+	if (cap !== null) await made.cap(cap);
 	await made.ask(["Fewer foreign facts?"], {
 		cases: "qb",
 		why: "brief.q1 shows offer facts",
@@ -352,4 +367,68 @@ test("SH-5 · --budget 0 is a $0 experiment: running, a paid round refused as ov
 	expect(paid.exit).toBe(EXIT.refused);
 	expect(paid.text).toContain("over budget");
 	expect(made.sent).toEqual([]);
+});
+
+test("the project's cap (node-replay#D17): none set refuses a round with next; $0 refuses it; the experiment's budget and the cap both hold; the round's spend counts on the cap", async () => {
+	const none = bench();
+	await started(none, 5, null);
+	const refusedNone = await none.round({ n: "1" });
+	expect(refusedNone.exit).toBe(EXIT.refused);
+	expect(refusedNone.text).toStartWith("no spending cap set: a round of exp:1");
+	expect(refusedNone.next).toEqual([
+		"gbench budget <dollars> --ok '<their words>'",
+	]);
+	expect(none.sent).toEqual([]);
+	const zero = bench();
+	await started(zero, 5, "0");
+	const refusedZero = await zero.round({ n: "1" });
+	expect(refusedZero.text).toContain("over the project's cap");
+	expect(zero.sent).toEqual([]);
+	// 4 samples at $0.01: within a $5 budget, over a $0.03 cap
+	const both = bench();
+	await started(both, 5, "0.03");
+	const overCap = await both.round({ n: "1" });
+	expect(overCap.exit).toBe(EXIT.refused);
+	expect(overCap.text).toContain("passes the $0.030 cap; nothing sent");
+	expect(overCap.next).toEqual(["gbench budget 0.04 --ok '<their words>'"]);
+	expect(both.sent).toEqual([]);
+	// within the cap, over the experiment's own $0.02 budget: the budget refuses
+	const budget = bench();
+	await started(budget, 0.02, "10");
+	expect((await budget.round({ n: "1" })).text).toContain("over budget");
+	await budget.cap("10");
+	const fits = bench();
+	await started(fits, 5, "0.05");
+	expect((await fits.round({ n: "1" })).exit).toBe(EXIT.done);
+	const shown = await fits.cap("0.05");
+	expect(shown.data).toMatchObject({
+		spent: { experiments: 0.04, scratch: 0, labs: 0, recordings: 0 },
+	});
+	expect(shown.text).toContain("cap $0.050 · spent $0.040 · left");
+	// $0.01 left: the next round of 4 samples is refused before anything is sent
+	fits.sent.length = 0;
+	expect((await fits.round({ n: "2", missing: true })).text).toContain(
+		"over the project's cap",
+	);
+	expect(fits.sent).toEqual([]);
+});
+
+test("shakedown 2 NEW-1: a $0 budget and a $0 cap send $0 samples; a priced one is refused", async () => {
+	const free = bench(0);
+	await started(free, 0, "0");
+	const sent = await free.round({ n: "1" });
+	expect(sent.exit).toBe(EXIT.done);
+	expect(free.sent).toHaveLength(4);
+	const unset = bench(0);
+	await started(unset, 0, null);
+	expect((await unset.round({ n: "1" })).exit).toBe(EXIT.done);
+	const paid = bench(0.01);
+	await started(paid, 0, "0");
+	expect((await paid.round({ n: "1" })).text).toContain("over budget");
+	const capped = bench(0.01);
+	await started(capped, 5, "0");
+	expect((await capped.round({ n: "1" })).text).toContain(
+		"over the project's cap",
+	);
+	expect([...paid.sent, ...capped.sent]).toEqual([]);
 });

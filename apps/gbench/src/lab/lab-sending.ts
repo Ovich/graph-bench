@@ -32,7 +32,7 @@ import {
 	TRIES_MOST,
 } from "./consts";
 import { editedFiles } from "./file-edits";
-import { freeSendRefusal, type SendKind, type SendRefusal } from "./free-sends";
+import { paidSendRefusal, type SendKind, type SendRefusal } from "./free-sends";
 import { JsonBytes } from "./json-bytes";
 import {
 	callAddressOf,
@@ -65,7 +65,7 @@ import {
 	writeIndex,
 } from "./lab-folder";
 import { foundCall } from "./lab-opening";
-import { type RoundOutcome, sentRound } from "./lab-tries";
+import { estimateOf, type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
 import { roomOf } from "./send-room";
@@ -163,6 +163,27 @@ export function sendKindOf(
 		context.records.tries.answeredOf(plan.name).count +
 		roomOf(context.records).inFlight(plan.name);
 	return isFreeSend(plan, n, held) ? "free" : "counted";
+}
+
+/** Whether this plan's `n` samples may go: free ones always, a changed send within the project's cap (node-replay#D17). */
+export function planRefusal(
+	context: LabContext,
+	plan: PlannedVariant,
+	n: number,
+): SendRefusal | undefined {
+	const kind = sendKindOf(context, plan, n);
+	if (kind !== "counted") return undefined;
+	const price = estimateOf(
+		context,
+		modelOf(plan.written),
+		plan.written.body.toString("utf8"),
+	);
+	return paidSendRefusal(
+		context,
+		kind,
+		price === null ? null : price * n,
+		`v:${plan.name}, ${plural(n, "changed sample")} at most their max_tokens`,
+	);
 }
 
 /** The answers of a variant, or of one round of it, that no price covered. */
@@ -728,7 +749,7 @@ function checkedPlans(
 	const keyMissing = context.send ? benchKeyMissing(context.send) : undefined;
 	if (keyMissing) return keyRefusal(keyMissing, context);
 	for (const plan of send.plans) {
-		const stopped = freeSendRefusal(sendKindOf(context, plan, n));
+		const stopped = planRefusal(context, plan, n);
 		if (stopped)
 			return { sendable: false, why: stopped.why, next: stopped.next };
 	}
@@ -773,7 +794,7 @@ function filledHint(send: PreparedSend, sent: number): string[] {
 	);
 	return filled.length
 		? [
-				`hint: the original context is the recorded call, so your ${filled.join(", ")} did not go: it is v:${left.name}, a changed send, which waits for the rebuilt experiments`,
+				`hint: the original context is the recorded call, so your ${filled.join(", ")} did not go: it is v:${left.name}, a changed send, paid under the project's cap`,
 			]
 		: [];
 }
@@ -904,8 +925,8 @@ export async function sentLab(
 	const outcomes: { plan: PlannedVariant; done: Promise<RoundOutcome> }[] = [];
 	let refusal: VerbAnswer | undefined;
 	for (const plan of send.plans) {
-		// node-replay#D8: every round asks the free-send policy; a refused one writes no variant
-		const stopped = freeSendRefusal(sendKindOf(context, plan, n));
+		// node-replay#D8, #D17: every round asks the send policy; a refused one writes no variant
+		const stopped = planRefusal(context, plan, n);
 		if (stopped) {
 			refusal = sendRefusal(context, lab.name, stopped);
 			break;
