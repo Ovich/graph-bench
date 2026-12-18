@@ -11,6 +11,7 @@ import { LEAST_CASES } from "./intervals";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { verdictsOf } from "./verdicts";
+import { codeLines, mixedCommitsOf } from "./version-codes";
 
 /** The answers its judges wrote since the last read, recorded; how many were new. */
 export function judgesRead(
@@ -24,7 +25,7 @@ export function judgesRead(
 }
 
 export function comparisonState(
-	records: Pick<Records, "comparisons">,
+	records: Pick<Records, "comparisons" | "samples">,
 	{ n, setup, at }: ComparisonRecord,
 ): ComparisonState {
 	const judgements = records.comparisons.judgements(n);
@@ -52,7 +53,17 @@ export function comparisonState(
 		verdicts: verdictsOf(setup, judgements),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
+		...(setup.olderLeftOut?.length ? { olderLeftOut: setup.olderLeftOut } : {}),
+		...codesMixedOf(records, setup),
 	};
+}
+
+function codesMixedOf(
+	records: Pick<Records, "samples">,
+	setup: ComparisonRecord["setup"],
+): Pick<ComparisonState, "mixedCommits"> {
+	const mixed = mixedCommitsOf(records, setup);
+	return mixed.length ? { mixedCommits: mixed } : {};
 }
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
@@ -129,6 +140,7 @@ export function comparisonLines(state: ComparisonState): string[] {
 				: "no judge",
 		].join(" · "),
 		...state.verdicts.flatMap((verdict) => verdictLines(state, verdict)),
+		...codeLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
 		...(state.leftOut.length
 			? [

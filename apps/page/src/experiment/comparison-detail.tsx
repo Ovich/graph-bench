@@ -3,6 +3,7 @@
 // and their pairs; the pair beside it, the split between them resizable. Read-only (node-replay#D14); Esc goes back.
 import type {
 	ComparisonDetail,
+	ComparisonState,
 	CriterionVerdict,
 	PairDetail,
 	VersionDiff,
@@ -256,6 +257,7 @@ function ComparisonHead(props: {
 			) : (
 				<Tag>judged</Tag>
 			)}
+			<CodeNotes comparison={comparison} />
 			<span className="nav3">
 				<button
 					type="button"
@@ -284,6 +286,41 @@ function ComparisonHead(props: {
 				</button>
 			</span>
 		</div>
+	);
+}
+
+/**
+ * One comparison, one code a version (FIX8): the samples of an older commit it left out, and a comparison drawn before
+ * that rule over two commits of one version, said as a warning.
+ */
+export function CodeNotes(props: { comparison: ComparisonState }) {
+	const { olderLeftOut = [], mixedCommits = [] } = props.comparison;
+	return (
+		<>
+			{olderLeftOut.map((each) => (
+				<span
+					className="faint"
+					data-testid="older-code-left-out"
+					key={`${each.version}-${each.commit}`}
+					title="a version is compared at its current commit only; its older samples stay in the records"
+				>
+					{each.version}: {each.samples}{" "}
+					{each.samples === 1 ? "sample" : "samples"} of an older commit (
+					{each.commit}) left out
+				</span>
+			))}
+			{mixedCommits.map((each) => (
+				<span
+					className="err-t"
+					data-testid="mixed-commits"
+					key={each.version}
+					title="drawn before one comparison held one code a version: the agent compares again"
+				>
+					{each.version} mixes commits {each.commits.join(", ")}: two codes
+					under one name
+				</span>
+			))}
+		</>
 	);
 }
 

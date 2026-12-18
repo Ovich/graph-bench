@@ -25,6 +25,7 @@ import { compareVerbOf } from "./compare-verb";
 import { showComparisonAnswer } from "./comparison-show";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
+import { mixedCommitsOf } from "./version-codes";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
 
@@ -246,6 +247,60 @@ test("FIX5 NEW-9: a judge file holds the nodes' outputs, never what the node was
 	expect(drawn.text).toMatch(
 		/judge file \S+pairwise-tone-1-1\.txt is \d+ KB, past 100 KB/,
 	);
+});
+
+test("FIX8: a version re-pointed is compared at its current commit only; its older samples are left out and said", async () => {
+	const bench = benchWith([words]);
+	bench.records.versions.put({
+		name: "v2",
+		ref: "v2",
+		commit: "6f20621aaaa",
+		worktree: "",
+		original: false,
+		madeWorktree: false,
+		changes: [],
+	});
+	for (const of of ["c1", "c2", "c3", "c4", "c5", "c6"]) {
+		bench.add(sampleOf(`exp:1/${of}/original/1`, { draft: "plain one two" }));
+		bench.add({
+			...sampleOf(`exp:1/${of}/v2/1`, { draft: "old code words here" }),
+			commit: "4dce053",
+		});
+		bench.add({
+			...sampleOf(`exp:1/${of}/v2/2`, { draft: "new code" }),
+			commit: "6f20621",
+		});
+	}
+	const drawn = await bench.compare(["original", "v2"]);
+	expect(drawn.exit).toBe(0);
+	expect(stateOf(drawn).pairs).toBe(6);
+	expect(drawn.text).toContain(
+		"v2: 6 samples of an older commit (4dce053) left out",
+	);
+	const pairs = bench.records.comparisons.get(stateOf(drawn).n)?.setup.pairs;
+	expect(pairs?.every((pair) => pair.b.endsWith("/2"))).toBe(true);
+});
+
+test("FIX8: a comparison drawn before the rule over two commits of one version is said as a warning", () => {
+	const bench = benchWith([words]);
+	const ids = ["1", "2"].map((k, at) => {
+		const sample = {
+			...sampleOf(`exp:1/c1/v2/${k}`, { draft: "x" }),
+			commit: at ? "6f20621" : "4dce053",
+		};
+		bench.add(sample);
+		bench.add(sampleOf(`exp:1/c1/original/${k}`, { draft: "y" }));
+		return k;
+	});
+	const pairs = ids.map((k) => ({
+		id: `p${k}`,
+		case: "c1",
+		a: `exp:1/c1/original/${k}`,
+		b: `exp:1/c1/v2/${k}`,
+	}));
+	expect(
+		mixedCommitsOf(bench.records, { a: "original", b: "v2", pairs }),
+	).toEqual([{ version: "v2", commits: ["4dce053", "6f20621"] }]);
 });
 
 test("pairwise both ways round, its win rate's interval and per-case deltas; single grades against the threshold; checks", async () => {

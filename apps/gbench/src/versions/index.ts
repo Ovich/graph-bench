@@ -2,6 +2,7 @@
 // Server. Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
 import { projectPlaceOf } from "./project-config";
+import { isSameCommit } from "./version-git";
 import {
 	addVersion,
 	pinOriginal,
@@ -31,6 +32,8 @@ export const Versions = {
 	stop,
 	remove: removeVersion,
 	named: versionNamed,
+	/** Two commits name the same code: one comparison, one code a version (node-replay FIX8). */
+	isSameCommit,
 	/** The versions whose worktrees are on disk: what is offered by default (node-replay FIX5). */
 	present: presentVersionsOf,
 	/** The version's code against the original, for the page's diff (node-replay T11). */

@@ -150,6 +150,9 @@ function PairSide(props: {
 		>
 			<div className="side-head">
 				<b>{props.label}</b>
+				<code className="meta" data-testid="sample-commit" title="its code">
+					{sample.commit.slice(0, 7)}
+				</code>
 				<code className="meta" title="the sample">
 					{sample.id}
 				</code>

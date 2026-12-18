@@ -21,6 +21,7 @@ import {
 	pairWidthAfterKey,
 	pairWidthAtPointer,
 } from "./pair-split";
+import { PairView } from "./pair-view";
 
 const experiment = {
 	n: 1,
@@ -256,4 +257,47 @@ test("the split: ← widens the pair, → narrows it, within 30–65 %; a drag s
 	expect(keptPairWidth({ getItem: (key) => kept.get(key) ?? null })).toBe(44);
 	expect(keptPairWidth({ getItem: () => null })).toBe(PAIR_WIDTH_BEGIN);
 	expect(keptPairWidth({ getItem: () => "99" })).toBe(65);
+});
+
+test("FIX8: one code a version: the older samples left out and a mixed draw said on the head; each side's commit in the pair view", () => {
+	const detail = detailOf(true);
+	const html = columnOf({
+		...detail,
+		comparison: {
+			...detail.comparison,
+			olderLeftOut: [{ version: "v2", commit: "4dce053", samples: 9 }],
+			mixedCommits: [{ version: "v2", commits: ["4dce053", "6f20621"] }],
+		},
+	});
+	expect(html).toContain("v2: 9 samples of an older commit (4dce053) left out");
+	expect(html).toContain("v2 mixes commits 4dce053, 6f20621");
+	const sampleOf = (version: string, commit: string) => ({
+		id: `exp:1/c1/${version}/1`,
+		case: "c1",
+		version,
+		commit,
+		nodes: [{ node: "write", output: "hi" }],
+		calls: [],
+		cost: 0,
+		cache: { read: 0, write: 0 },
+		ms: 1,
+		at: "2026-12-18T11:00:00.000Z",
+	});
+	const pair = renderToStaticMarkup(
+		<PairView
+			pair={{
+				id: "p1",
+				case: "c1",
+				sources: {},
+				a: sampleOf("original", "a41c9e2aaaa"),
+				b: sampleOf("v2", "6f20621bbbb"),
+				judgements: [],
+			}}
+			a="original"
+			b="v2"
+			node="write"
+		/>,
+	);
+	expect(pair).toContain(">a41c9e2<");
+	expect(pair).toContain(">6f20621<");
 });

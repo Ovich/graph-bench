@@ -38,6 +38,7 @@ import {
 import { drawnPairs } from "./readings";
 import { readerError } from "./sample-reading";
 import { translationsAnswer } from "./translations";
+import { type OlderCode, samplesAtCurrentCode } from "./version-codes";
 
 /** The open experiment as compare judges it (experiment/'s `ExperimentState` is one). */
 export interface JudgedExperiment {
@@ -70,6 +71,8 @@ export interface Asked {
 	reader?: string;
 	isChecksOnly: boolean;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
+	/** Samples of an older commit of a version, left out: one comparison, one code a version (FIX8). */
+	olderLeftOut: OlderCode[];
 }
 
 const refusedCompare = (context: Context, why: string, next: string[]) =>
@@ -112,22 +115,27 @@ const keptReaderOf = (records: Records, experiment: number) =>
 	records.comparisons.of(experiment).find(({ setup }) => setup.reader)?.setup
 		.reader;
 
-/** The samples of a version on the set's cases; an experiment that names no cases reads them all. */
+/**
+ * The samples of a version on the set's cases, at its current commit (FIX8), and those of an older commit left out; an
+ * experiment that names no cases reads them all.
+ */
 function samplesOn(
 	context: Context,
 	experiments: ExperimentReads,
 	experiment: JudgedExperiment,
 	version: string,
 	set: CaseSet,
-): SampleRecord[] {
+): { current: SampleRecord[]; older: OlderCode[] } {
 	const samples = experiments.samplesOf(context.records, experiment.n, version);
 	const tag = experiment.cases?.[set]?.tag;
-	if (!experiment.cases) return samples;
-	return samples.filter(
-		(sample) =>
-			tag !== undefined &&
-			context.records.cases.get(sample.caseName)?.tag === tag,
-	);
+	const onSet = experiment.cases
+		? samples.filter(
+				(sample) =>
+					tag !== undefined &&
+					context.records.cases.get(sample.caseName)?.tag === tag,
+			)
+		: samples;
+	return samplesAtCurrentCode(context.records, version, onSet);
 }
 
 export function askedOf(
@@ -176,15 +184,16 @@ export function askedOf(
 	].find((each): each is string => typeof each === "string");
 	if (wrong)
 		return refusedCompare(context, wrong, [gbenchLine("compare", a, b)]);
-	const samples = {
-		a: samplesOn(context, experiments, experiment, a, set),
-		b: samplesOn(context, experiments, experiment, b, set),
-	};
+	const onA = samplesOn(context, experiments, experiment, a, set);
+	const onB =
+		a === b ? onA : samplesOn(context, experiments, experiment, b, set);
+	const samples = { a: onA.current, b: onB.current };
+	const olderLeftOut = a === b ? onA.older : [...onA.older, ...onB.older];
 	const none = [a, b].find((name) => !samples[name === a ? "a" : "b"].length);
 	if (none)
 		return refusedCompare(
 			context,
-			`exp:${experiment.n} has no sample of ${none} on its ${set} cases`,
+			`exp:${experiment.n} has no sample of ${none} on its ${set} cases at its current commit${olderLeftOut.some((each) => each.version === none) ? " (its samples of an older commit are left out: one comparison, one code a version)" : ""}`,
 			[gbenchLine("resend", "--help")],
 		);
 	return {
@@ -197,6 +206,7 @@ export function askedOf(
 		...(reader ? { reader } : {}),
 		isChecksOnly: request.flags["checks-only"] === true,
 		samples,
+		olderLeftOut,
 	};
 }
 

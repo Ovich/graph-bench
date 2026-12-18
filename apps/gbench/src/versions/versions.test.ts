@@ -312,3 +312,44 @@ describe("a version whose worktree is gone (FIX5 NEW-6)", () => {
 		expect((await version("rm", "v9")).exit).not.toBe(0);
 	}, 60_000);
 });
+
+describe("a version re-pointed (FIX8)", () => {
+	test("add on a name at another commit says its earlier samples are not compared; next: a fresh round", async () => {
+		const { repo, worktree, at } = project("repoint");
+		await Versions.pinOriginal(at, "main");
+		const context = {
+			folder: repo,
+			clock: () => new Date(),
+			authHeader: undefined,
+			records: at.records,
+		} as VerbContext<Records>;
+		const add = () =>
+			versionVerb(context, {
+				verb: "version",
+				args: ["add", "v2"],
+				flags: { worktree, for: "30" },
+				folder: repo,
+			});
+		const first = await add();
+		expect(first.text).not.toContain("now points at");
+		const old = at.records.versions.get("v2")?.commit ?? "";
+		git(
+			worktree,
+			"-c",
+			"user.email=t@t",
+			"-c",
+			"user.name=t",
+			"commit",
+			"-qam",
+			"two",
+		);
+		const again = await add();
+		const now = at.records.versions.get("v2")?.commit ?? "";
+		expect(now).not.toBe(old);
+		expect(again.text).toContain(
+			`v2 now points at ${now.slice(0, 7)}: its samples of ${old.slice(0, 7)} stay in the records and are not compared`,
+		);
+		expect(again.next[0]).toBe("gbench resend --help");
+		await Versions.stop(at, "all");
+	}, 60_000);
+});

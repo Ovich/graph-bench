@@ -77,4 +77,8 @@ export interface ComparisonState {
 	verdicts: CriterionVerdict[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
+	/** Per version, its samples of an older commit left out of the draw: one comparison, one code a version (FIX8). */
+	olderLeftOut?: { version: string; commit: string; samples: number }[];
+	/** Drawn before that rule: a version whose samples here span commits, each short; shown as a warning. */
+	mixedCommits?: { version: string; commits: string[] }[];
 }

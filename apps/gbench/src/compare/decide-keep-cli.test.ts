@@ -94,7 +94,7 @@ function holdSamples() {
 				id,
 				caseName: name,
 				version,
-				commit: "abc1234",
+				commit: version === "original" ? "a41c9e2" : "7d02b11",
 				nodes: [{ node: "write", output: `${version} dummy words ${name}` }],
 				sources: { topic: name },
 				calls: [],

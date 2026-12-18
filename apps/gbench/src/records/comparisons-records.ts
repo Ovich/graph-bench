@@ -54,6 +54,8 @@ export interface ComparisonSetup {
 	files: JudgeFileRecord[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
+	/** Per version, its samples of an older commit left out of the draw (node-replay FIX8). */
+	olderLeftOut?: { version: string; commit: string; samples: number }[];
 }
 
 export interface ComparisonRecord {

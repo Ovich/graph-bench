@@ -72,6 +72,10 @@ export function addDetachedWorktree(
 		);
 }
 
+/** Two commits name the same code: equal, or one a short form of the other (node-replay FIX8). */
+export const isSameCommit = (one: string, other: string): boolean =>
+	one.startsWith(other) || other.startsWith(one);
+
 export function removeWorktree(repoRoot: string, path: string): void {
 	unlinkLinksIn(path);
 	git(repoRoot, "worktree", "remove", "--force", path);

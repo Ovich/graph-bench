@@ -20,7 +20,7 @@ import {
 	type ReplayTarget,
 	replayHoldSeconds,
 } from "../replay";
-import { VersionRefused } from "../versions";
+import { VersionRefused, Versions } from "../versions";
 import {
 	DRAFT_LINE,
 	ROUND_LIMIT_S,
@@ -298,16 +298,30 @@ export function planRound(
 ): Planned[] {
 	const held = records.experiments.held(state.n);
 	const heldIds = new Set(held.map((each) => each.sampleId));
+	// FIX8: --missing counts only the samples of each version's current commit
+	const commitOfHeld = new Map(
+		records.samples
+			.headsNamed([...heldIds])
+			.map((each) => [each.id, each.commit]),
+	);
 	const prefix = ownPrefix(state.n);
 	const plan: Planned[] = [];
 	for (const found of cases)
 		for (const version of versions) {
+			const record = records.versions.get(version);
 			const have = held.filter(
 				(each: HeldSample) =>
 					each.caseName === found.name && each.version === version,
 			);
-			const want = missing ? Math.max(0, n - have.length) : n;
-			const record = records.versions.get(version);
+			const atCurrentCode = have.filter(
+				(each) =>
+					!record ||
+					Versions.isSameCommit(
+						commitOfHeld.get(each.sampleId) ?? "",
+						record.commit,
+					),
+			);
+			const want = missing ? Math.max(0, n - atCurrentCode.length) : n;
 			const reusable = record?.original
 				? records.samples
 						.headsOf(found.name, version)

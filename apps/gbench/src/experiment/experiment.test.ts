@@ -366,6 +366,20 @@ test("SH-4 · --cases tag:<t> refused, the bare tag in next, every flag given ke
 	]);
 });
 
+test("FIX8: --missing counts only the samples of a version's current commit: re-pointed, it tops up on the new code", async () => {
+	const made = bench();
+	await started(made);
+	await made.round({ n: "2" });
+	const v2 = made.records.versions.get("v2") as VersionRecord;
+	made.records.versions.put({ ...v2, commit: "6f20621" });
+	made.sent.length = 0;
+	const topped = await made.round({ n: "2", missing: true });
+	expect(topped.text).toStartWith("4 samples");
+	expect(made.sent.every((id) => id.includes("/v2/"))).toBe(true);
+	expect(made.sent).toContain("exp:1/c1/v2/3");
+	expect(made.sent).toContain("exp:1/c1/v2/4");
+});
+
 test("SH-5 · --budget 0 is a $0 experiment: running, a paid round refused as over budget", async () => {
 	const made = bench();
 	const yes = await started(made, 0);

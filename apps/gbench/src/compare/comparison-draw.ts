@@ -37,6 +37,8 @@ export interface DrawAsked {
 	isChecksOnly: boolean;
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
+	/** Samples of an older commit of a version, left out before the draw (FIX8). */
+	olderLeftOut?: ComparisonSetup["olderLeftOut"];
 	scripts: { recordsFolder: string; self: readonly string[] };
 }
 
@@ -287,6 +289,9 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			files: state.files,
 			leftOut: state.leftOut,
 			checksFailed: state.checksFailed,
+			...(asked.olderLeftOut?.length
+				? { olderLeftOut: asked.olderLeftOut }
+				: {}),
 		},
 		judgements: state.judgements,
 		texts: state.texts,

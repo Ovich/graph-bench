@@ -92,6 +92,7 @@ async function addAnswer(
 	const why =
 		typeof request.flags.why === "string" ? request.flags.why : undefined;
 	const at = versionsAt(context);
+	const before = context.records.versions.get(name);
 	const version = addVersion(at, name, {
 		worktree: resolve(request.folder, worktree),
 		...(why === undefined ? {} : { why }),
@@ -100,14 +101,18 @@ async function addAnswer(
 		readyLimitS: readyLimitOf(request.flags),
 	});
 	const original = context.records.versions.get(ORIGINAL_NAME);
+	const isRepointed = before !== undefined && before.commit !== version.commit;
 	return answerOf(
 		context,
 		"version",
 		[
 			`${versionHead(version)} · ${servedWords(served)}`,
 			...(original ? [originalLine(original)] : []),
+			...(isRepointed ? [repointedLine(version, before.commit)] : []),
 		].join("\n"),
-		[gbenchLine("version", "stop", name), "gbench version list"],
+		isRepointed
+			? [freshRoundLine(context.records, name), "gbench version list"]
+			: [gbenchLine("version", "stop", name), "gbench version list"],
 		EXIT.done,
 		{ version, served },
 	);
@@ -220,6 +225,27 @@ async function rmAnswer(
 		EXIT.done,
 		{ removed: name },
 	);
+}
+
+/** A name re-pointed at another commit (FIX8): its earlier samples stay, and are never compared with the new code's. */
+const repointedLine = (version: VersionRecord, oldCommit: string): string =>
+	`${version.name} now points at ${shortCommit(version)}: its samples of ${oldCommit.slice(0, 7)} stay in the records and are not compared; replay a round on the new code`;
+
+/** A fresh round of the open experiment on the version, or how to make one. */
+function freshRoundLine(records: Records, name: string): string {
+	const tag = records.experiments.open()?.setup.cases?.tuning;
+	return tag
+		? gbenchLine(
+				"resend",
+				"--tag",
+				tag,
+				"--versions",
+				`${ORIGINAL_NAME},${name}`,
+				"--n",
+				"3",
+				"--dry",
+			)
+		: "gbench resend --help";
 }
 
 /** After a pin (NEW-3b): a version to compare added only when none is there yet; else the versions as they stand. */
