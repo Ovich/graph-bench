@@ -247,3 +247,12 @@ test("an experiment with no comparison yet is a way into its setup; a replaced c
 	expect(html).toContain('title="compare:2 replaced it');
 	expect(html).not.toContain(">judging<");
 });
+
+test("GP1 GUI-18: no experiment yet: the next step in words", () => {
+	const html = renderToStaticMarkup(
+		<OverviewView overview={{ nodes: [] }} onLab={() => {}} />,
+	);
+	expect(html).toMatch(
+		/data-testid="overview-next-step"[^>]*>Ask your agent to set one up\.</,
+	);
+});

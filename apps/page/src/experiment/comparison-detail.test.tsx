@@ -473,3 +473,21 @@ test("GP1 GUI-8: a criterion not judged yet draws its bar without the shell's wh
 	);
 	expect(html).toBe('<span class="xd-cd unscaled"></span>');
 });
+
+test("GP1 GUI-18: a comparison that failed to read has a retry; one not there says the next step", () => {
+	const failed = renderToStaticMarkup(
+		<ComparisonEmpty comparison={3} problem="500 boom" onRetry={() => {}} />,
+	);
+	expect(failed).toContain('data-testid="comparison-problem"');
+	expect(failed).toContain("try again");
+	const missing = renderToStaticMarkup(
+		<ComparisonEmpty
+			comparison={3}
+			problem="404 no comparison 3"
+			onRetry={() => {}}
+		/>,
+	);
+	expect(missing).toContain("No comparison compare:3");
+	expect(missing).toContain("Ask your agent to compare two");
+	expect(missing).not.toContain("try again");
+});
