@@ -21,6 +21,8 @@ interface VerbEntry {
 	isOldName?: true;
 	/** Its first positional is a graph's or a run's address: another verb's flag typed on it keeps that address (FIX5). */
 	readsAddress?: true;
+	/** The words its first argument may be, when it has any: another is refused here, before an instance starts. */
+	subcommands?: readonly string[];
 }
 
 /** What each exit code means (PD33, experiments#D19), the table `--help` prints (fixes#D6). */
@@ -417,6 +419,7 @@ const verbTable: VerbEntry[] = [
 			"  without it: nothing installed; served by langgraph.json's dev command (npx @langchain/langgraph-cli dev for JS; uv run, the project's .venv, or langgraph for Python); langgraph.json's env file copied when present",
 		].join("\n"),
 		flags: { worktree: "text", why: "text", for: "text", all: "switch" },
+		subcommands: ["list", "pin", "add", "stop", "rm"],
 		answeredBy: "version",
 	},
 	{
@@ -802,6 +805,17 @@ export function parseCommand(
 		flags[name] = value;
 		at++;
 	}
+	const subcommand = args[0];
+	if (
+		entry.subcommands &&
+		subcommand !== undefined &&
+		!entry.subcommands.includes(subcommand) &&
+		!flags.help
+	)
+		return {
+			refused: `${verb} takes ${entry.subcommands.join(", ")}: not ${subcommand}`,
+			instead: gbenchLine(verb, "--help"),
+		};
 	return { entry, args, flags };
 }
 
