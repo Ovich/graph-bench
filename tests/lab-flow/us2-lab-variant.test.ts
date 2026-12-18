@@ -1,15 +1,15 @@
 // US2 (call-labs#D29): a sentence of the system file edited, the diff against the variant, a changed variant sent
-// under an agreed experiment (experiments#D12), its replies read with --varies, a try asked why, and a --dry --set
+// within the project's cap (node-replay#D8, #D17), its replies read with --varies, a try asked why, and a --dry --set
 // that writes nothing.
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+	capSet,
 	coldTopicInput,
 	FLOW_TEST_LIMIT_MS,
 	labFolderOf,
 	labSession,
-	openAgreedExperiment,
 	runAddressOf,
 	servedExamples,
 	skipReasonOf,
@@ -55,11 +55,7 @@ for (const example of servedExamples) {
 			expect(diff.out).toContain("system[0].system.md: text");
 			expect(diff.out).toContain("+");
 
-			await openAgreedExperiment(
-				session,
-				`Does a shorter rule keep the ${example.lang} report?`,
-				{ budget: 0.05, involve: "at-end" },
-			);
+			await capSet(session, 0.05);
 			const sent = await session.gbench(
 				"resend",
 				name,
@@ -79,7 +75,7 @@ for (const example of servedExamples) {
 				"--varies",
 			);
 			expect(read.code).toBe(0);
-			expect(read.out).toContain("no path varies between the tries");
+			expect(read.out).toContain("no path varies between the samples");
 
 			const asked = await session.gbench(
 				"resend",
@@ -132,7 +128,6 @@ for (const example of servedExamples) {
 			expect(fvSent.out).toContain(`v:${fromVariant}  from ${name}-2`);
 			expect(fvSent.out).toContain("why: stricter rule");
 			expect(fvSent.out).not.toContain(`v:${fromVariant}-2`);
-			expect((await session.gbench("experiment", "--end")).code).toBe(0);
 		},
 		FLOW_TEST_LIMIT_MS,
 	);
