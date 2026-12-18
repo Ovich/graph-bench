@@ -244,6 +244,9 @@ test("FIX5 NEW-9: a judge file holds the nodes' outputs, never what the node was
 	expect(text).toContain("plain c1");
 	expect(text).not.toContain("the whole state the node was given");
 	expect(text).not.toContain("what the node was given");
+	// FIX10 NEW-16/17: nothing cut, and the file says so
+	expect(text).toContain("Nothing here is cut");
+	expect(text.replace(/\n {4}/g, "")).toContain("x".repeat(60_000));
 	expect(drawn.text).toMatch(
 		/judge file \S+pairwise-tone-1-1\.txt is \d+ KB, past 100 KB/,
 	);

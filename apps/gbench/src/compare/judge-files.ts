@@ -18,6 +18,8 @@ const LINE_MOST = 1_500;
 /** A judge file past this many bytes is more than an agent reads at once: the compare says so (node-replay FIX5). */
 export const JUDGE_FILE_WARN_BYTES = 100_000;
 const WHY_MOST = 300;
+/** What the file says of its length (FIX10 NEW-16/17): nothing in it is cut, a long line is wrapped. */
+const WHOLE_WORDS = `Nothing here is cut: an output is shown whole, a line longer than ${LINE_MOST} characters continuing on the next.`;
 
 /** The project's folder under the home's one folder for judges, which holds nothing else. */
 export const judgesHomeOf = (project: {
@@ -89,6 +91,7 @@ export function pairwiseFileOf(
 	return [
 		`You judge outputs of a program's step, blind, on one criterion. You do not know where an output comes from; do not ask or guess.
 Read this file whole: if it comes in parts, read every part before you answer. Open nothing else.
+${WHOLE_WORDS}
 
 Under each case are pairs: an id \`p-…\`, output A, output B.
 For each pair: give the reason first, in one line of at most 120 characters, the facts that decide on this criterion;
@@ -127,7 +130,8 @@ export function singleFileOf(
 	const replies = cases.reduce((sum, shown) => sum + shown.replies.length, 0);
 	return [
 		`You grade outputs of a program's step on one criterion, blind, each output alone. You do not know where an output comes from; do not ask or guess.
-Read this file whole: if it comes in parts, read every part before you answer. Open nothing else.`,
+Read this file whole: if it comes in parts, read every part before you answer. Open nothing else.
+${WHOLE_WORDS}`,
 		"",
 		`criterion: ${name}: ${asks}`,
 		...(brief ? ["", brief] : []),
