@@ -13,7 +13,8 @@ import {
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
-import { useReadJson } from "../lib/use-read-json";
+import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { useReadJson, useRetriedRead } from "../lib/use-read-json";
 import { DiffSummary } from "./code-diff";
 import { OVERVIEW_PATH } from "./experiment-timeline";
 import { useExperimentsInstance } from "./instance-context";
@@ -93,7 +94,7 @@ export function StartWizardScreen(props: {
 	const n =
 		props.experiment ??
 		(overview && "value" in overview ? overview.value.draft?.n : undefined);
-	const reading = useReadJson<WizardView>(
+	const { reading, retry } = useRetriedRead<WizardView>(
 		n === undefined ? undefined : wizardPathOf(n),
 		props.liveSeq,
 	);
@@ -103,6 +104,9 @@ export function StartWizardScreen(props: {
 				<b title="your agent drafts one with its question and cases, then sets each step with your ok">
 					No draft open
 				</b>
+				<span className="faint" data-testid="wizard-next-step">
+					Ask your agent to draft an experiment; its steps open here.
+				</span>
 			</WizardNote>
 		) : (
 			<WizardNote testId="wizard-loading">Reading the draft…</WizardNote>
@@ -111,9 +115,17 @@ export function StartWizardScreen(props: {
 		return <WizardNote testId="wizard-loading">Reading exp:{n}…</WizardNote>;
 	if ("problem" in reading)
 		return (
-			<WizardNote testId="wizard-problem">
-				exp:{n} could not be read: {reading.problem}
-			</WizardNote>
+			<ReadProblem
+				testId="wizard-problem"
+				what={`exp:${n}`}
+				problem={reading.problem}
+				onRetry={retry}
+				{...(isNotThere(reading.problem)
+					? {
+							next: "There is no such experiment: open one from the experiments overview.",
+						}
+					: {})}
+			/>
 		);
 	return <StartWizard view={reading.value} />;
 }

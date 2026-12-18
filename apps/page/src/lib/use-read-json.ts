@@ -1,5 +1,5 @@
 // One read API path, read again at each live seq; the last value kept while the next is read, and when it fails.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type JsonReading, type RepeatedRead, repeatedRead } from "./read-json";
 
 /** `path` undefined reads nothing; an answer for an earlier path is dropped. Read again when `at` changes. */
@@ -27,4 +27,15 @@ export function useReadJson<T>(
 		read.current?.again();
 	}, [path, at]);
 	return reading && reading.path === path ? reading.reading : undefined;
+}
+
+/** `useReadJson`, and a retry that reads the path again at once: a failed read's "try again" (GP1 GUI-18). */
+export function useRetriedRead<T>(
+	path: string | undefined,
+	at: number | string,
+): { reading: JsonReading<T> | undefined; retry: () => void } {
+	const [tries, setTries] = useState(0);
+	const reading = useReadJson<T>(path, `${at}:${tries}`);
+	const retry = useCallback(() => setTries((count) => count + 1), []);
+	return { reading, retry };
 }

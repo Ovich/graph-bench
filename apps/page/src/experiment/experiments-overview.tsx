@@ -8,7 +8,8 @@ import type {
 	OverviewNode,
 } from "@graph-bench/contracts";
 import { useState } from "react";
-import { useReadJson } from "../lib/use-read-json";
+import { ReadProblem } from "../lib/read-problem";
+import { useRetriedRead } from "../lib/use-read-json";
 import { comparisonAddressOf, wizardAddressOf } from "./experiment-places";
 import { OVERVIEW_PATH } from "./experiment-timeline";
 import { MandateMenu } from "./mandate-menu";
@@ -41,7 +42,7 @@ export function ExperimentsOverviewScreen(props: {
 	liveSeq: number;
 	onLab: (address: string) => void;
 }) {
-	const reading = useReadJson<ExperimentsOverview>(
+	const { reading, retry } = useRetriedRead<ExperimentsOverview>(
 		OVERVIEW_PATH,
 		props.liveSeq,
 	);
@@ -53,9 +54,12 @@ export function ExperimentsOverviewScreen(props: {
 		);
 	if ("problem" in reading)
 		return (
-			<OverviewNote testId="overview-problem">
-				The experiments could not be read: {reading.problem}
-			</OverviewNote>
+			<ReadProblem
+				testId="overview-problem"
+				what="The experiments"
+				problem={reading.problem}
+				onRetry={retry}
+			/>
 		);
 	return <OverviewView overview={reading.value} onLab={props.onLab} />;
 }
@@ -124,6 +128,12 @@ function NoExperiment(props: { draft: boolean }) {
 			<b title="an experiment replays one node's recorded inputs on two versions of your code, judged blind; your agent sets it up step by step, with your ok on each">
 				{props.draft ? "No cases yet" : "No experiments yet"}
 			</b>
+			{/* GP1 GUI-18: the next step in words; how the agent goes about it stays in the tooltip */}
+			<span className="faint" data-testid="overview-next-step">
+				{props.draft
+					? "Open the draft to see the step it waits on."
+					: "Ask your agent to set one up."}
+			</span>
 		</div>
 	);
 }

@@ -12,8 +12,9 @@ import type {
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
+import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
-import { useReadJson } from "../lib/use-read-json";
+import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { CaseList } from "./case-list";
 import { DiffBlock, DiffSummary } from "./code-diff";
@@ -582,15 +583,26 @@ export function ComparisonColumn(props: {
 export function ComparisonEmpty(props: {
 	comparison: number;
 	problem?: string;
+	onRetry?: () => void;
 }) {
+	// GP1 GUI-18: a failed read (not a missing comparison) says so, with a retry
+	if (props.problem && !isNotThere(props.problem) && props.onRetry)
+		return (
+			<ReadProblem
+				testId="comparison-problem"
+				what={`compare:${props.comparison}`}
+				problem={props.problem}
+				onRetry={props.onRetry}
+			/>
+		);
 	return (
 		<div className="xd-col-empty" data-testid="comparison-empty">
 			{props.problem ? (
 				<>
 					<b>No comparison compare:{props.comparison}</b>
 					<span className="faint">
-						{props.problem.replace(/^404 /, "")}: the agent draws one when it
-						compares two versions
+						{props.problem.replace(/^404 /, "")}: ask your agent to compare two
+						versions; the comparison opens from the experiments overview
 					</span>
 				</>
 			) : (
@@ -629,7 +641,7 @@ export function ComparisonScreen(props: {
 	onLab: (address: string) => void;
 }) {
 	const { experiment, comparison } = props;
-	const reading = useReadJson<ComparisonDetail>(
+	const { reading, retry } = useRetriedRead<ComparisonDetail>(
 		comparisonPathOf(comparison),
 		props.liveSeq,
 	);
@@ -677,6 +689,7 @@ export function ComparisonScreen(props: {
 					problem={
 						reading && "problem" in reading ? reading.problem : undefined
 					}
+					onRetry={retry}
 				/>
 			) : (
 				<div

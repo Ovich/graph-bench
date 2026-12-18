@@ -10,8 +10,9 @@ import {
 	type CriterionAgreement,
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
-import { useReadJson } from "../lib/use-read-json";
+import { useRetriedRead } from "../lib/use-read-json";
 import type { CalibrationPlace } from "./calibration-address";
 import {
 	back,
@@ -45,7 +46,7 @@ interface CalibrationScreenProps {
 
 export function CalibrationScreen(props: CalibrationScreenProps) {
 	const { experiment, disagreements } = props.place;
-	const reading = useReadJson<CalibrationView>(
+	const { reading, retry } = useRetriedRead<CalibrationView>(
 		calibrationPathOf(experiment),
 		props.liveSeq,
 	);
@@ -69,10 +70,15 @@ export function CalibrationScreen(props: CalibrationScreenProps) {
 			data-component="CalibrationScreen"
 		>
 			<div className="cal-pane">
-				{!view ? (
-					<p className="cal-faint">
-						{reading && "problem" in reading ? reading.problem : "reading…"}
-					</p>
+				{!view && reading && "problem" in reading ? (
+					<ReadProblem
+						testId="calibration-problem"
+						what={`exp:${experiment}'s calibration`}
+						problem={reading.problem}
+						onRetry={retry}
+					/>
+				) : !view ? (
+					<p className="cal-faint">reading…</p>
 				) : disagreements !== undefined ? (
 					<DisagreementsView
 						view={view}

@@ -3,7 +3,8 @@
 import type { SampleRun } from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
 import { callNameOf } from "../lib/call-name";
-import { useReadJson } from "../lib/use-read-json";
+import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { useRetriedRead } from "../lib/use-read-json";
 import "./sample-run.css";
 
 export const sampleRunPathOf = (id: string) =>
@@ -151,12 +152,24 @@ export function SampleRunView(props: { run: SampleRun }) {
 
 /** The run screen at a sample's id: read once, a sample never changes. */
 export function SampleRunScreen(props: { id: string }) {
-	const reading = useReadJson<SampleRun>(sampleRunPathOf(props.id), props.id);
+	const { reading, retry } = useRetriedRead<SampleRun>(
+		sampleRunPathOf(props.id),
+		props.id,
+	);
 	if (!reading)
 		return (
 			<div className="run-empty faint" data-testid="sample-run-loading">
 				Reading {props.id}…
 			</div>
+		);
+	if ("problem" in reading && !isNotThere(reading.problem))
+		return (
+			<ReadProblem
+				testId="sample-run-problem"
+				what={props.id}
+				problem={reading.problem}
+				onRetry={retry}
+			/>
 		);
 	if ("problem" in reading)
 		return (

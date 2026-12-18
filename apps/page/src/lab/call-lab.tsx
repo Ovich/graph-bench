@@ -4,7 +4,8 @@
 import type { CallDetail, LabDetail, LabList } from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
-import { useReadJson } from "../lib/use-read-json";
+import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { useReadJson, useRetriedRead } from "../lib/use-read-json";
 import { RequestContext } from "./lab-context";
 import "./call-lab.css";
 
@@ -229,15 +230,15 @@ export function CallLabScreen(props: {
 	onLab: (name: string) => void;
 	onList: () => void;
 }) {
-	const list = useReadJson<LabList>(
+	const list = useRetriedRead<LabList>(
 		props.name ? undefined : "/api/labs",
 		props.liveSeq,
 	);
-	const one = useReadJson<LabDetail>(
+	const one = useRetriedRead<LabDetail>(
 		props.name ? labPathOf(props.name) : undefined,
 		props.liveSeq,
 	);
-	const reading = props.name ? one : list;
+	const { reading, retry } = props.name ? one : list;
 	return (
 		<div className="lab-screen" data-testid="call-lab-screen">
 			<nav className="lab-crumbs">
@@ -253,13 +254,21 @@ export function CallLabScreen(props: {
 			</nav>
 			{!reading ? (
 				<div className="lab-empty faint">Reading…</div>
-			) : "problem" in reading ? (
+			) : "problem" in reading && props.name && isNotThere(reading.problem) ? (
 				<div className="lab-empty" data-testid="lab-missing">
-					<b>
-						{props.name ? `No lab ${props.name}` : "The labs cannot be read"}
-					</b>
-					<span className="faint">{reading.problem.replace(/^404 /, "")}</span>
+					<b>No lab {props.name}</b>
+					<span className="faint">
+						{reading.problem.replace(/^404 /, "")}: pick one from the call labs,
+						or ask your agent to make one from a recorded call
+					</span>
 				</div>
+			) : "problem" in reading ? (
+				<ReadProblem
+					testId="lab-problem"
+					what={props.name ? `Lab ${props.name}` : "The call labs"}
+					problem={reading.problem}
+					onRetry={retry}
+				/>
 			) : props.name ? (
 				<LabView lab={reading.value as LabDetail} />
 			) : (
