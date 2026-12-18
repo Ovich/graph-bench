@@ -475,7 +475,7 @@
 	font-size: var(--t2);
 }
 .xd .rtab th:nth-child(1) {
-	width: 16%;
+	width: 13%;
 }
 .xd .rtab th:nth-child(2) {
 	width: 15%;
@@ -483,9 +483,12 @@
 .xd .rtab th:nth-child(3) {
 	width: 9%;
 }
+.xd .rtab th:nth-child(4) {
+	width: 31%;
+}
 /* the verdict's words whole at 1440 ("no clear difference"), cut with an ellipsis in a narrower split (GP1 pass) */
 .xd .rtab th:nth-child(5) {
-	width: 22%;
+	width: 21%;
 }
 .xd .rtab th:nth-child(6) {
 	width: 11%;
