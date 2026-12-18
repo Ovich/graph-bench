@@ -1,0 +1,26 @@
+// compare (node-replay §3 compare): two versions of an experiment judged blind on the samples its rounds replayed, criterion
+// by criterion, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers,
+// readers and checks, the statistics. Reads the experiment through `ExperimentReads`; experiment/ never imports it.
+import type { Records } from "../records";
+import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+
+export { compareVerbOf, type ExperimentReads } from "./compare-verb";
+export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
+
+/** How many of the newest comparisons the instance's watch reads. */
+const WATCHED_COMPARISONS = 20;
+
+export const Compare = {
+	/**
+	 * One tick of the instance's judge watch: the answers judges wrote since, recorded for every recent comparison whose
+	 * files are not all in, so the page fills in as they finish. Returns the comparisons that gained answers.
+	 */
+	readJudgesNow: (records: Records): number[] =>
+		records.comparisons
+			.newest(WATCHED_COMPARISONS)
+			.filter((record) => record.setup.files?.length)
+			.filter(
+				(record) => filesWaiting(comparisonState(records, record)).length > 0,
+			)
+			.flatMap((record) => (judgesRead(records, record) ? [record.n] : [])),
+};

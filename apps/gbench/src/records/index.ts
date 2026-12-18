@@ -25,6 +25,7 @@ import {
 } from "./captured-calls-records";
 import { caseReadsOf, caseWritesOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
+import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { gradesOf } from "./grades-records";
@@ -53,12 +54,21 @@ export type {
 	CaseSet,
 } from "./cases-records";
 export type {
+	ComparisonRecord,
+	ComparisonSetup,
+	DrawnPair,
+	JudgedSide,
+	JudgeFileRecord,
+	JudgementRecord,
+} from "./comparisons-records";
+export type {
 	ExperimentRecord,
 	ExperimentSetup,
 	ExperimentStored,
 	HeldSample,
 	SampleNote,
 } from "./experiments-records";
+
 export type { GradeRecord, GradeTarget } from "./grades-records";
 export {
 	gradeCountLines,
@@ -244,6 +254,8 @@ const RECORDS_PURGED_TABLES = [
 	"sample_calls",
 	"experiment_samples",
 	"sample_notes",
+	"comparisons",
+	"judgements",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -745,6 +757,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		...caseReadsOf(database),
 		...sampleReadsOf(database),
 		...experimentReadsOf(database),
+		...comparisonReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1075,6 +1088,7 @@ function open(folder: string, options: RecordsOptions) {
 		...caseWritesOf(database, now),
 		...sampleWritesOf(database, now),
 		...experimentWritesOf(database, now),
+		...comparisonWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

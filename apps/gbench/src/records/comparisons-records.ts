@@ -1,0 +1,198 @@
+// The project's comparisons in the records (node-replay §3 compare): what each drew and gave its judges, and every answer
+// read back, one row per judged item and criterion. What they mean is `compare/`'s; this is only their rows. A judgement is
+// never replaced: the first answer for an item stands.
+import type { Database } from "bun:sqlite";
+import type { RubricCriterion } from "@graph-bench/contracts";
+
+export type JudgedSide = "a" | "b";
+
+/** One drawn pair: a case, a sample of each version. */
+export interface DrawnPair {
+	id: string;
+	case: string;
+	a: string;
+	b: string;
+}
+
+/** A judge's file: the reading it grades, the items in it, where its answers go. */
+export type JudgeFileRecord =
+	| {
+			grader: "pairwise";
+			path: string;
+			answers: string;
+			reading: string;
+			/** Blind ids, each a pair shown with `first` as reply A. */
+			items: { id: string; pair: string; first: JudgedSide }[];
+	  }
+	| {
+			grader: "single";
+			path: string;
+			answers: string;
+			reading: string;
+			/** The second grading of a self-check, by another judge. */
+			again?: true;
+			/** Reply ids, each the same text of one case, read once for every sample that gave it. */
+			items: { id: string; samples: string[] }[];
+	  };
+
+export interface ComparisonSetup {
+	experiment: number;
+	a: string;
+	b: string;
+	selfCheck: boolean;
+	/** The criteria judged (`--targets`), all of the rubric's by default, as the rubric held them then. */
+	criteria: RubricCriterion[];
+	/** The project's own brief to the judges, as the rubric held it then. */
+	judge?: { name: string; text: string };
+	reader?: string;
+	/** `--checks-only`: only the programmatic criteria, no judge. */
+	checksOnly?: true;
+	folder: string;
+	pairs: DrawnPair[];
+	files: JudgeFileRecord[];
+	leftOut: { sample: string; reading: string; why: string }[];
+	checksFailed: string[];
+}
+
+export interface ComparisonRecord {
+	n: number;
+	setup: ComparisonSetup;
+	at: string;
+}
+
+/**
+ * One answer: a pairwise pick as the first version's share (1, ½ on a tie, 0), a single grade, a check's pass (1) or
+ * fail (0). `from` is the answers file it came from, `checks` or `settled` (two equal replies, a tie).
+ */
+export interface JudgementRecord {
+	from: string;
+	item: string;
+	reading: string;
+	value: number;
+	why?: string;
+}
+
+interface ComparisonRow {
+	n: number;
+	setup: string;
+	at: string;
+}
+
+interface JudgementRow {
+	from_file: string;
+	item: string;
+	reading: string;
+	value: number;
+	why: string | null;
+}
+
+const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
+	n: row.n,
+	setup: JSON.parse(row.setup),
+	at: row.at,
+});
+
+export function comparisonReadsOf(database: Database) {
+	return {
+		comparisons: {
+			get: (n: number): ComparisonRecord | undefined => {
+				const row = database
+					.query<ComparisonRow, [number]>(
+						"SELECT * FROM comparisons WHERE n = ?",
+					)
+					.get(n);
+				return row ? comparisonOf(row) : undefined;
+			},
+			/** The newest comparisons, newest first: those the judges may still be answering. */
+			newest: (most: number): ComparisonRecord[] =>
+				database
+					.query<ComparisonRow, [number]>(
+						"SELECT * FROM comparisons ORDER BY n DESC LIMIT ?",
+					)
+					.all(most)
+					.map(comparisonOf),
+			/** An experiment's comparisons, oldest first. */
+			of: (experiment: number): ComparisonRecord[] =>
+				database
+					.query<ComparisonRow, [number]>(
+						"SELECT * FROM comparisons WHERE experiment = ? ORDER BY n",
+					)
+					.all(experiment)
+					.map(comparisonOf),
+			judgements: (n: number): JudgementRecord[] =>
+				database
+					.query<JudgementRow, [number]>(
+						"SELECT from_file, item, reading, value, why FROM judgements WHERE comparison = ? ORDER BY rowid",
+					)
+					.all(n)
+					.map((row) => ({
+						from: row.from_file,
+						item: row.item,
+						reading: row.reading,
+						value: row.value,
+						...(row.why === null ? {} : { why: row.why }),
+					})),
+		},
+	};
+}
+
+export function comparisonWritesOf(database: Database, now: () => string) {
+	const reads = comparisonReadsOf(database);
+	return {
+		comparisons: {
+			...reads.comparisons,
+			/** A new comparison of the experiment, its setup made knowing its number (its folder is named by it). */
+			add: (
+				experiment: number,
+				setupOf: (n: number) => ComparisonSetup,
+			): ComparisonRecord =>
+				database.transaction(() => {
+					const at = now();
+					const n = Number(
+						database.run(
+							"INSERT INTO comparisons (experiment, setup, at) VALUES (?, '{}', ?)",
+							[experiment, at],
+						).lastInsertRowid,
+					);
+					const setup = setupOf(n);
+					database.run("UPDATE comparisons SET setup = ? WHERE n = ?", [
+						JSON.stringify(setup),
+						n,
+					]);
+					return { n, setup, at };
+				})(),
+			/** Drawn again in place: only while no judgement of a judge is recorded (the caller checks the files). */
+			redraw: (n: number, setup: ComparisonSetup) =>
+				database.transaction(() => {
+					database.run("UPDATE comparisons SET setup = ?, at = ? WHERE n = ?", [
+						JSON.stringify(setup),
+						now(),
+						n,
+					]);
+					database.run(
+						"DELETE FROM judgements WHERE comparison = ? AND from_file IN ('checks', 'settled')",
+						[n],
+					);
+				})(),
+			/** The answers read; one already recorded for the same file, item and reading stays as it was. */
+			judged: (n: number, judgements: readonly JudgementRecord[]): number =>
+				database.transaction(() => {
+					let added = 0;
+					for (const each of judgements)
+						added += database.run(
+							`INSERT OR IGNORE INTO judgements (comparison, from_file, item, reading, value, why)
+							 VALUES (?, ?, ?, ?, ?, ?)`,
+							[
+								n,
+								each.from,
+								each.item,
+								each.reading,
+								each.value,
+								each.why ?? null,
+							],
+						).changes;
+					return added;
+				})(),
+		},
+	};
+}

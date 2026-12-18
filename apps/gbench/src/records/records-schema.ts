@@ -128,6 +128,13 @@ CREATE TABLE IF NOT EXISTS experiment_asks (
 CREATE TABLE IF NOT EXISTS sample_notes (
 	sample_id TEXT NOT NULL, n INTEGER NOT NULL, words TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (sample_id, n)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS comparisons (
+	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, setup TEXT NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS judgements (
+	comparison INTEGER NOT NULL, from_file TEXT NOT NULL, item TEXT NOT NULL, reading TEXT NOT NULL, value REAL NOT NULL,
+	why TEXT, PRIMARY KEY (comparison, from_file, item, reading)
+);
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

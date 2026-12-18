@@ -16,6 +16,7 @@ import {
 	type StopOutcome,
 	serveInstance,
 } from "./instance";
+import { SCRIPT_VERB, serveScript } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { typedCommandLine } from "./lib/command-lines";
 import {
@@ -447,6 +448,8 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
+} else if (typed[0] === SCRIPT_VERB) {
+	await serveScript(resolve(typed[1] ?? ""));
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else {

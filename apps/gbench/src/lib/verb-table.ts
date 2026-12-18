@@ -463,6 +463,25 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "note",
 	},
 	{
+		verb: "compare",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench compare <a> <b> [--targets <criterion>[,..]] [--checks-only] [--again] [--reader <name>]   two versions of the open experiment judged on the samples its rounds replayed, per criterion of its rubric, blind: pairwise both ways round, single graders 1-5 by the anchors, programmatic checks; the first line writes the judges' files, the same line again reads their answers",
+			"gbench compare <a> <a>   the self-check: position consistency (pairwise), test-retest (single); an unmeasured criterion is never failed",
+			"  --targets   only these criteria   --checks-only   only the programmatic ones, no judge   --again   judged again as a new comparison, the old kept",
+			"  --reader <name>   readers/<name>.mjs in the project's bench folder: export default ({ nodes, sources }) => text, or { leftOut: '<why>' }; without one, one node reads as its output pretty-printed",
+			'  checks/<name>.mjs: export const nodes = ["n"] | "*"; export default ({ nodes, sources, arg }) => ({ pass, why }); built-ins: words <range> [--node <n>], numbers-in-sources [ignore <regex>] [--node <n>]',
+			"gbench show compare:<n>[/<pair>]   verdicts per criterion with 95 % intervals and per-case paired deltas, no overall winner; one pair with every answer on it",
+		].join("\n"),
+		flags: {
+			targets: "text",
+			"checks-only": "switch",
+			again: "switch",
+			reader: "text",
+		},
+		answeredBy: "compare",
+	},
+	{
 		verb: "projects",
 		exits: [EXIT.done],
 		usage:

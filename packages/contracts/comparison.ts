@@ -1,0 +1,77 @@
+// A comparison as `show compare:<n> --json` and the page read it (node-replay §3 compare): two versions of an experiment
+// judged on the same cases, criterion by criterion, with no overall winner.
+import type { CriterionGrader, NodesNamed, ThresholdStanding } from "./rubric";
+
+/** A mean over the cases and its 95 % interval; unbounded (±Infinity) on one case. */
+export interface CaseInterval {
+	value: number;
+	low: number;
+	high: number;
+}
+
+/** How the second version stands against the first on one criterion. */
+export type CriterionStanding =
+	| "better"
+	| "worse"
+	| "no clear difference"
+	| "not judged yet";
+
+/** A guardrail's state: breached when the second version is clearly worse on it (sign test, 5 %). */
+export type GuardrailState = "held" | "breached" | "not checked";
+
+/** A self-check's measure on one criterion; an unmeasured criterion is never failed. */
+export interface SelfCheckMeasure {
+	measure: "position consistency" | "test-retest";
+	/** Pairs picked the same both ways round, or replies graded within one point twice. */
+	agreement?: { count: number; of: number };
+	state: "holds" | "fails" | "unmeasured";
+}
+
+/** One criterion's verdict, read on some of the samples' nodes. */
+export interface CriterionVerdict {
+	/** The criterion's name; a guardrail read on other nodes than the criterion is `<name>@guardrail`. */
+	reading: string;
+	criterion: string;
+	grader: CriterionGrader;
+	nodes: NodesNamed;
+	/** Judged items answered, of those given. */
+	answered: { count: number; of: number };
+	/** Pairwise: the second version's win rate over the cases. */
+	winRate?: CaseInterval;
+	/** Single: grade points, second minus first; programmatic: pass rate, second minus first. */
+	difference?: CaseInterval;
+	/** Each side's mean grade (single) or pass rate (programmatic). */
+	sides?: { a: number; b: number };
+	standing: CriterionStanding;
+	threshold?: { a: ThresholdStanding; b: ThresholdStanding };
+	guardrail?: GuardrailState;
+	selfCheck?: SelfCheckMeasure;
+	/** Per case, the second version minus the first, lowest first (win share −1 to 1, grade points, or pass rate). */
+	deltas: { case: string; delta: number }[];
+}
+
+/** A judge's file: what it holds and how far its answers are in. */
+export interface JudgeFileState {
+	path: string;
+	answers: string;
+	reading: string;
+	items: number;
+	answered: number;
+}
+
+export interface ComparisonState {
+	n: number;
+	/** `compare:<n>`. */
+	address: string;
+	experiment: number;
+	a: string;
+	b: string;
+	/** A version against itself: the judges' own consistency. */
+	selfCheck: boolean;
+	at: string;
+	pairs: number;
+	files: JudgeFileState[];
+	verdicts: CriterionVerdict[];
+	leftOut: { sample: string; reading: string; why: string }[];
+	checksFailed: string[];
+}

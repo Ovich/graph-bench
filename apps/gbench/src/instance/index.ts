@@ -57,6 +57,7 @@ import {
 	writeInstanceRecord,
 } from "./instance-record";
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
+import { startJudgeWatch } from "./judge-watch";
 import { Lifetime } from "./lifetime";
 import { servePage } from "./page-server";
 import { removeRecordedFiles } from "./recorded-files";
@@ -528,6 +529,7 @@ export function serveInstance(canonical: string): void {
 		captureIntake.stop();
 		lifetime.stop();
 		watch.stop();
+		judges.stop();
 		server.stop(true);
 		process.exit(0);
 	};
@@ -541,6 +543,7 @@ export function serveInstance(canonical: string): void {
 		},
 	});
 	const watch = startServerWatch(verbContext, lifetime, { attach: !app });
+	const judges = startJudgeWatch(verbContext);
 	const server = servePage({
 		lifetime,
 		folder: canonical,
