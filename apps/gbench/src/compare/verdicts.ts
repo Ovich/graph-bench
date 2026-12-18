@@ -108,7 +108,7 @@ const agreementState = (
 			: "fails";
 
 /** What one reading's verdict is read from: its pairs, its answers, the files' items. */
-interface ReadingAnswers {
+export interface ReadingAnswers {
 	setup: ComparisonSetup;
 	reading: Reading;
 	judgements: JudgementRecord[];
@@ -193,8 +193,8 @@ function thresholdOf(
 	return { a: standing(values.a), b: standing(values.b) };
 }
 
-function pairwiseVerdict(input: ReadingAnswers) {
-	const { setup, judgements } = input;
+/** Each pair's pairwise answers on this reading, as the first version's share (both orders, or a settled tie), by pair id. */
+export function pairSharesOf(input: ReadingAnswers): Map<string, number[]> {
 	const itemPair = new Map(
 		filesOf(input).flatMap((file) =>
 			file.grader === "pairwise"
@@ -206,13 +206,19 @@ function pairwiseVerdict(input: ReadingAnswers) {
 		),
 	);
 	const byPair = new Map<string, number[]>();
-	for (const each of judgements) {
+	for (const each of input.judgements) {
 		const pair =
 			each.from === "settled"
 				? each.item
 				: itemPair.get(`${each.from}\n${each.item}`);
 		if (pair) byPair.set(pair, [...(byPair.get(pair) ?? []), each.value]);
 	}
+	return byPair;
+}
+
+function pairwiseVerdict(input: ReadingAnswers) {
+	const { setup } = input;
+	const byPair = pairSharesOf(input);
 	const deltas = [
 		...Map.groupBy(
 			setup.pairs.filter((pair) => byPair.has(pair.id)),
@@ -243,8 +249,8 @@ function pairwiseVerdict(input: ReadingAnswers) {
 	};
 }
 
-/** Each sample's value on this reading: a single grade of the first grading, or a check's pass. */
-function sampleValues(
+/** Each sample's value on this reading: a single grade of the first grading (`isAgain`: of the second), or a check's pass. */
+export function sampleValues(
 	input: ReadingAnswers,
 	isAgain: boolean,
 ): Map<string, number> {
