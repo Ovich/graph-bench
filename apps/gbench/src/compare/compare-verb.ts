@@ -23,7 +23,12 @@ import {
 	filesWaiting,
 	judgesRead,
 } from "./comparison-state";
-import { holdsAnswers, judgesFolderOf, writeJudgeFile } from "./judge-files";
+import {
+	holdsAnswers,
+	judgesFolderOf,
+	oversizedJudgeFileLines,
+	writeJudgeFile,
+} from "./judge-files";
 import { drawnPairs } from "./readings";
 import { readerError } from "./sample-reading";
 import { translationsAnswer } from "./translations";
@@ -224,15 +229,23 @@ function drawnFor(context: Context, asked: Asked, n: number) {
 	return drawn;
 }
 
-function drawnNew(context: Context, asked: Asked): ComparisonRecord {
+/** A comparison drawn, and a line for each of its judge files too large to read at once. */
+interface DrawnRecord {
+	record: ComparisonRecord;
+	oversized: string[];
+}
+
+function drawnNew(context: Context, asked: Asked): DrawnRecord {
 	let judgements: ReturnType<typeof drawnFor>["judgements"] = [];
+	let oversized: string[] = [];
 	const record = context.records.comparisons.add(asked.experiment.n, (n) => {
 		const drawn = drawnFor(context, asked, n);
 		judgements = drawn.judgements;
+		oversized = oversizedJudgeFileLines(drawn.texts);
 		return drawn.setup;
 	});
 	context.records.comparisons.judged(record.n, judgements);
-	return record;
+	return { record, oversized };
 }
 
 /** Drawn again in place: no judge answered it, and this line draws other pairs; its old files go. */
@@ -240,12 +253,15 @@ function drawnAgain(
 	context: Context,
 	asked: Asked,
 	open: ComparisonRecord,
-): ComparisonRecord {
+): DrawnRecord {
 	for (const file of open.setup.files) rmSync(file.path, { force: true });
 	const drawn = drawnFor(context, asked, open.n);
 	context.records.comparisons.redraw(open.n, drawn.setup);
 	context.records.comparisons.judged(open.n, drawn.judgements);
-	return context.records.comparisons.get(open.n) as ComparisonRecord;
+	return {
+		record: context.records.comparisons.get(open.n) as ComparisonRecord,
+		oversized: oversizedJudgeFileLines(drawn.texts),
+	};
 }
 
 export function answerFor(
@@ -288,15 +304,20 @@ export function comparisonFor(
 				(setup.set ?? "tuning") === asked.set &&
 				Boolean(setup.checksOnly) === asked.isChecksOnly,
 		);
-	if (isAgain || !open)
+	if (isAgain || !open) {
+		const { record, oversized } = drawnNew(context, asked);
 		return {
-			record: drawnNew(context, asked),
-			said: open
-				? [
-						`compare:${open.n} stays as it was; judged again as a new comparison`,
-					]
-				: [],
+			record,
+			said: [
+				...(open
+					? [
+							`compare:${open.n} stays as it was; judged again as a new comparison`,
+						]
+					: []),
+				...oversized,
+			],
 		};
+	}
 	if (isAsDrawn(asked, open)) return { record: open, said: [] };
 	if (isAnswered(context.records, open))
 		return refusedCompare(
@@ -307,10 +328,12 @@ export function comparisonFor(
 				gbenchLine("compare", asked.a, asked.b, "--again"),
 			],
 		);
+	const { record, oversized } = drawnAgain(context, asked, open);
 	return {
-		record: drawnAgain(context, asked, open),
+		record,
 		said: [
 			`compare:${open.n} drawn again: no judge had answered, and its samples, criteria or reader changed`,
+			...oversized,
 		],
 	};
 }

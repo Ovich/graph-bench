@@ -273,10 +273,6 @@ function gradedOn(
 					reading,
 					judgeOrderOf(read, at + 1).map(({ id, sample, text }) => ({
 						name: sample.id,
-						sources:
-							typeof sample.sources === "string"
-								? sample.sources
-								: JSON.stringify(sample.sources ?? "", null, 2),
 						replies: [{ id, lines: [["output", text]] }],
 					})),
 					answers,

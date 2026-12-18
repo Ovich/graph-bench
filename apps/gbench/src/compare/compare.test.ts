@@ -214,6 +214,32 @@ test('a check declares its nodes ("*" or names) and gets { nodes, sources }; a b
 	).toEqual({ pass: true, why: "1 words, 1 asked" });
 });
 
+test("FIX5 NEW-9: a judge file holds the nodes' outputs, never what the node was given; a file past the bar is named with its size", async () => {
+	const bench = benchWith([pairwise]);
+	const given = { question: "the whole state the node was given" };
+	for (const of of ["c1", "c2"]) {
+		bench.add(
+			sampleOf(`exp:1/${of}/original/1`, { draft: `plain ${of}` }, given),
+		);
+		bench.add(
+			sampleOf(
+				`exp:1/${of}/v2/1`,
+				{ draft: `warm ${of} ${"x".repeat(60_000)}` },
+				given,
+			),
+		);
+	}
+	const drawn = await bench.compare(["original", "v2"]);
+	const [file] = stateOf(drawn).files;
+	const text = readFileSync(file?.path ?? "", "utf8");
+	expect(text).toContain("plain c1");
+	expect(text).not.toContain("the whole state the node was given");
+	expect(text).not.toContain("what the node was given");
+	expect(drawn.text).toMatch(
+		/judge file \S+pairwise-tone-1-1\.txt is \d+ KB, past 100 KB/,
+	);
+});
+
 test("pairwise both ways round, its win rate's interval and per-case deltas; single grades against the threshold; checks", async () => {
 	const bench = benchWith([pairwise, single, words]);
 	withSixCases(bench);

@@ -20,7 +20,7 @@ import {
 	slugOf,
 } from "./judge-files";
 import { drawnPairs, type Reading, readingsOf } from "./readings";
-import { outputText, type SampleText, samplesRead } from "./sample-reading";
+import { type SampleText, samplesRead } from "./sample-reading";
 
 /** Pairs a pairwise file holds at most, outputs a single grader's. */
 const PAIRS_PER_FILE = 20;
@@ -67,9 +67,6 @@ interface DrawState {
 	leftOut: ComparisonSetup["leftOut"];
 	checksFailed: string[];
 }
-
-const sourcesOf = (state: DrawState, pair: DrawnPair): string =>
-	outputText(state.byId.get(pair.a)?.sources ?? "");
 
 /** Each pair's two texts on this reading; a pair with an output left out is not judged, and said. */
 function readablePairs(
@@ -143,7 +140,6 @@ function drawPairwise(
 			].map(
 				([name, held]): CaseShown => ({
 					name,
-					sources: sourcesOf(state, held[0]?.[1].pair as DrawnPair),
 					replies: held.map(([index, each]) => {
 						const [shownA, shownB] =
 							first === "a" ? [each.a, each.b] : [each.b, each.a];
@@ -203,7 +199,6 @@ function drawSingle(
 			const cases = [...Map.groupBy(chunk, (each) => each.of.case)].map(
 				([name, held]): CaseShown => ({
 					name,
-					sources: sourcesOf(state, held[0]?.of as DrawnPair),
 					replies: held.map((each) => ({
 						id: each.id,
 						lines: [["output", each.text]],
