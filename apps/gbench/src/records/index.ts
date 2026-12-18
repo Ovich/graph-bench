@@ -100,6 +100,11 @@ export type {
 	VariantRecord,
 } from "./labs-records";
 export { importedWhy, isImportedWhy } from "./labs-records";
+export {
+	checksFolderOf,
+	readersFolderOf,
+	scriptFolderLines,
+} from "./project-scripts";
 export type {
 	DeletedRecordings,
 	RecordingsBefore,

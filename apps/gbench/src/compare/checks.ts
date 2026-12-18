@@ -10,7 +10,7 @@ import {
 	probeScript,
 	runScript,
 } from "../lib/check-scripts";
-import type { SampleRecord } from "../records";
+import { checksFolderOf, type SampleRecord } from "../records";
 import { nodeOutputText, outputText } from "./sample-reading";
 
 export interface CheckMark {
@@ -127,7 +127,7 @@ export const BUILT_IN_CHECKS = Object.keys(BUILT_IN);
 
 /** Where the project's own checks are: its folder in the bench's home. */
 const checkFileOf = (recordsFolder: string, name: string): string =>
-	join(recordsFolder, "checks", `${name}.mjs`);
+	join(checksFolderOf(recordsFolder), `${name}.mjs`);
 
 /** What is wrong with a check the rubric names, in this project, or nothing. */
 export function checkError(

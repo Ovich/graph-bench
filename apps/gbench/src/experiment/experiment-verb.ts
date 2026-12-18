@@ -610,7 +610,10 @@ function stateAnswer(
 	return answerOf(
 		context,
 		"experiment",
-		[...(head ? [head] : []), stateText(state)].join("\n"),
+		[
+			...(head ? [head] : []),
+			stateText(state, context.records.project.recordsFolder),
+		].join("\n"),
 		nextLinesOf(state),
 		EXIT.done,
 		{ experiment: state },
@@ -637,7 +640,9 @@ export function showExperimentAnswer(
 		return answerOf(
 			context,
 			"show",
-			asMarkdown ? stateMarkdown(state) : stateText(state),
+			asMarkdown
+				? stateMarkdown(state)
+				: stateText(state, context.records.project.recordsFolder),
 			nextLinesOf(state),
 			EXIT.done,
 			{ experiment: state },

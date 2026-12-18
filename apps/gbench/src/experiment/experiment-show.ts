@@ -7,6 +7,7 @@ import {
 } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
+import { scriptFolderLines } from "../records";
 
 /** How each step is set, as a `next:` line shows it; the start has nothing to set, only the yes. */
 const SET_LINES: Record<Exclude<WizardStep, "start">, string> = {
@@ -107,13 +108,20 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 const nodesText = (nodes: string[] | "*"): string =>
 	nodes === "*" ? "all" : nodes.join(", ");
 
-/** As the agent reads it: the head, its parts, the steps while a draft. */
-export function stateText(state: ExperimentState): string {
+/** As the agent reads it: the head, its parts, the steps while a draft; a draft names where its readers and checks go. */
+export function stateText(
+	state: ExperimentState,
+	recordsFolder?: string,
+): string {
+	const isDraft = state.phase === "draft";
 	return [
 		`${state.address} ${state.phase} · "${state.question}"`,
 		...(state.why ? [`  why: ${state.why}`] : []),
 		...partLines(state, "  "),
-		...(state.phase === "draft" ? ["  steps:", ...stepLines(state)] : []),
+		...(isDraft ? ["  steps:", ...stepLines(state)] : []),
+		...(isDraft && recordsFolder
+			? scriptFolderLines(recordsFolder).map((line) => `  ${line}`)
+			: []),
 	].join("\n");
 }
 

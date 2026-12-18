@@ -78,7 +78,15 @@ function benchWith(criteria: RubricCriterion[]) {
 	const compare = (
 		args: string[],
 		flags: Record<string, string | boolean> = {},
-	) => verb(context, { verb: "compare", args, flags, folder });
+		inputText?: string,
+	) =>
+		verb(context, {
+			verb: "compare",
+			args,
+			flags,
+			folder,
+			...(inputText === undefined ? {} : { inputText }),
+		});
 	return { records, context, add, compare };
 }
 
@@ -415,4 +423,57 @@ test("one no judge answered is drawn again in place when its samples change", as
 	const redrawn = await bench.compare(["original", "v2"]);
 	expect(redrawn.text).toContain("compare:1 drawn again");
 	expect(stateOf(redrawn).pairs).toBe(7);
+});
+
+test("FIX6 S-4: --picks takes a judge's lines into the file holding each id; the first answer stands, a bad line is named", async () => {
+	const bench = benchWith([pairwise, single]);
+	withSixCases(bench);
+	const refusedFirst = await bench.compare(
+		["original", "v2"],
+		{ picks: "-" },
+		"",
+	);
+	expect(refusedFirst.exit).toBe(2);
+	expect(refusedFirst.text).toContain("draw it first");
+	const drawn = await bench.compare(["original", "v2"]);
+	const [first, , singleFile] = stateOf(drawn).files;
+	const pairIds = [
+		...readFileSync(first?.path ?? "", "utf8").matchAll(/^(p-[0-9a-f]{8})$/gm),
+	].map(([, id]) => id as string);
+	const replyId = readFileSync(singleFile?.path ?? "", "utf8").match(
+		/^(r-[0-9a-f]{8})$/m,
+	)?.[1];
+	const lines = [
+		JSON.stringify({ pair: pairIds[0], why: "warmer", pick: "B" }),
+		JSON.stringify({ pair: pairIds[0], why: "again", pick: "A" }),
+		JSON.stringify({ pair: pairIds[1], why: "?", pick: "maybe" }),
+		JSON.stringify({ pair: "p-ffffffff", why: "x", pick: "A" }),
+		JSON.stringify({ reply: replyId, why: "backed", grade: 4 }),
+		"not json",
+	].join("\n");
+	const taken = await bench.compare(["original", "v2"], { picks: "-" }, lines);
+	expect(taken.exit).toBe(1);
+	expect(taken.text).toContain("2 answers taken, 4 set aside");
+	expect(taken.text).toContain("the first answer stands");
+	expect(taken.text).toContain(
+		"no judge file of this comparison holds p-ffffffff",
+	);
+	expect(taken.text).toContain('pick is "A", "B" or "tie"');
+	const written = readFileSync(first?.answers ?? "", "utf8");
+	expect(written).toContain('"pick":"B"');
+	expect(written).not.toContain('"pick":"A"');
+	expect(readFileSync(singleFile?.answers ?? "", "utf8")).toContain(
+		'"grade":4',
+	);
+	// never drawn again once answered this way: its answers stay
+	expect(stateOf(taken).n).toBe(stateOf(drawn).n);
+});
+
+test("FIX6 S-3: a comparison's answer names the readers and checks folders", async () => {
+	const bench = benchWith([pairwise]);
+	withSixCases(bench);
+	const drawn = await bench.compare(["original", "v2"]);
+	const folder = bench.records.project.recordsFolder;
+	expect(drawn.text).toContain(`readers: ${join(folder, "readers")}`);
+	expect(drawn.text).toContain(`checks: ${join(folder, "checks")}`);
 });

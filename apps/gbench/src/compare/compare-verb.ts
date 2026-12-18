@@ -14,7 +14,12 @@ import { gbenchLine } from "../lib/command-lines";
 import { selfCommand } from "../lib/self-command";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import type { ComparisonRecord, Records, SampleRecord } from "../records";
+import {
+	type ComparisonRecord,
+	type Records,
+	type SampleRecord,
+	scriptFolderLines,
+} from "../records";
 import { checkError } from "./checks";
 import { drawComparison } from "./comparison-draw";
 import {
@@ -27,6 +32,7 @@ import {
 	holdsAnswers,
 	judgesFolderOf,
 	oversizedJudgeFileLines,
+	takePicks,
 	writeJudgeFile,
 } from "./judge-files";
 import { drawnPairs } from "./readings";
@@ -276,7 +282,11 @@ export function answerFor(
 	return answerOf(
 		context,
 		"compare",
-		[...said, ...comparisonLines(state)].join("\n"),
+		[
+			...said,
+			...comparisonLines(state),
+			...scriptFolderLines(context.records.project.recordsFolder),
+		].join("\n"),
 		[
 			...(isWaiting ? [gbenchLine("compare", a, b)] : []),
 			gbenchLine("show", state.address),
@@ -285,6 +295,18 @@ export function answerFor(
 		{ comparison: state },
 	);
 }
+
+/** The newest comparison of the same versions, cases and kind as the line asks. */
+const openComparisonOf = (records: Records, asked: Asked) =>
+	records.comparisons
+		.of(asked.experiment.n)
+		.findLast(
+			({ setup }) =>
+				setup.a === asked.a &&
+				setup.b === asked.b &&
+				(setup.set ?? "tuning") === asked.set &&
+				Boolean(setup.checksOnly) === asked.isChecksOnly,
+		);
 
 /**
  * The comparison the line asks for: the open one of the same versions, cases and kind as it stands, drawn again while no
@@ -295,15 +317,7 @@ export function comparisonFor(
 	asked: Asked,
 	isAgain: boolean,
 ): { record: ComparisonRecord; said: string[] } | VerbAnswer {
-	const open = context.records.comparisons
-		.of(asked.experiment.n)
-		.findLast(
-			({ setup }) =>
-				setup.a === asked.a &&
-				setup.b === asked.b &&
-				(setup.set ?? "tuning") === asked.set &&
-				Boolean(setup.checksOnly) === asked.isChecksOnly,
-		);
+	const open = openComparisonOf(context.records, asked);
 	if (isAgain || !open) {
 		const { record, oversized } = drawnNew(context, asked);
 		return {
@@ -338,6 +352,32 @@ export function comparisonFor(
 	};
 }
 
+/**
+ * `--picks <file|->` (node-replay FIX6 S-4): a judge's answer lines for the comparison of these versions as it stands,
+ * never one drawn by this line; then read as the compare line reads it. A line set aside is named, the others kept (exit 1).
+ */
+function picksAnswer(context: Context, asked: Asked, text: string): VerbAnswer {
+	const open = openComparisonOf(context.records, asked);
+	if (!open)
+		return refusedCompare(
+			context,
+			`no comparison of ${asked.a} and ${asked.b} to take answers for: draw it first`,
+			[gbenchLine("compare", asked.a, asked.b)],
+		);
+	const taken = takePicks(open.setup.files, text);
+	const answer = answerFor(context, open, [
+		`compare:${open.n}: ${taken.kept} ${taken.kept === 1 ? "answer" : "answers"} taken${taken.setAside.length ? `, ${taken.setAside.length} set aside` : ""}`,
+		...taken.setAside.map((why) => `  ${why}`),
+	]);
+	return taken.setAside.length
+		? {
+				...answer,
+				exit: EXIT.failed,
+				data: { ...(answer.data as object), picks: taken },
+			}
+		: { ...answer, data: { ...(answer.data as object), picks: taken } };
+}
+
 export function compareVerbOf(
 	experiments: ExperimentReads,
 ): VerbHandler<Records> {
@@ -347,6 +387,8 @@ export function compareVerbOf(
 			return translationsAnswer(context, request);
 		const asked = askedOf(context, request, experiments);
 		if ("exit" in asked) return asked;
+		if (request.flags.picks !== undefined)
+			return picksAnswer(context, asked, request.inputText ?? "");
 		const found = comparisonFor(context, asked, request.flags.again === true);
 		return "exit" in found
 			? found

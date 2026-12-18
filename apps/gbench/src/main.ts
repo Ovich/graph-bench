@@ -306,8 +306,10 @@ async function instanceAnswer(
 		const setupFile =
 			verb === "experiment"
 				? [flags.rubric, flags.mandate].find((each) => typeof each === "string")
-				: verb === "compare" && typeof flags.translations === "string"
-					? flags.translations
+				: verb === "compare"
+					? [flags.translations, flags.picks].find(
+							(each) => typeof each === "string",
+						)
 					: undefined;
 		const setupText =
 			typeof setupFile === "string"

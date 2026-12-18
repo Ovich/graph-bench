@@ -6,14 +6,14 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
 import { type NodesWanted, nodesIn, runScript } from "../lib/check-scripts";
-import type { SampleRecord } from "../records";
+import { readersFolderOf, type SampleRecord } from "../records";
 
 /** What a judge reads of a sample, or why it reads nothing. */
 export type SampleText = string | { leftOut: string };
 
 /** Where the project's readers are: its folder in the bench's home. */
 export const readerFileOf = (recordsFolder: string, name: string): string =>
-	join(recordsFolder, "readers", `${name}.mjs`);
+	join(readersFolderOf(recordsFolder), `${name}.mjs`);
 
 /** What is wrong with `--reader <name>`, or nothing. */
 export function readerError(

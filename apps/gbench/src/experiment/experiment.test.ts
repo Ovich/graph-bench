@@ -10,7 +10,7 @@ import { type CaseRecord, Records, type VersionRecord } from "../records";
 import type { ReplayTarget } from "../replay";
 import { nextAfterPin } from "../versions/version-verb";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
-import { experimentVerbOf } from "./experiment-verb";
+import { experimentVerbOf, showExperimentAnswer } from "./experiment-verb";
 import { humanVerb } from "./human-verb";
 
 /** compare/'s check faults stood in for: the built-in `words` and nothing else. */
@@ -485,4 +485,22 @@ test("NEW-3b · next lines from the versions there are: no add when a version to
 	const alone = await made.ask([], { versions: "original" });
 	expect(alone.exit).toBe(EXIT.refused);
 	expect(alone.next).toEqual(["gbench experiment --versions original,v2"]);
+});
+
+test("FIX6 S-3: the draft, as shown and at its rubric step, names the readers and checks folders", async () => {
+	const made = bench();
+	await made.ask(["Fewer foreign facts?"], { cases: "qb", why: "brief.q1" });
+	await made.ask([], { ok: "fine, cases" });
+	await made.ask([], { ok: "fine, versions" });
+	const recordsFolder = made.records.project.recordsFolder;
+	const folders = [
+		`readers: ${join(recordsFolder, "readers")}`,
+		`checks: ${join(recordsFolder, "checks")}`,
+	];
+	const rubricStep = await made.ask([], { rubric: "r.json" }, RUBRIC);
+	const shown = showExperimentAnswer(made.context, "@draft", false);
+	for (const line of folders) {
+		expect(rubricStep.text).toContain(line);
+		expect(shown.text).toContain(line);
+	}
 });
