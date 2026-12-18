@@ -438,6 +438,9 @@ function estimateOfAll(context: LabContext, labs: Priced[]) {
 		dollars: dollarsWith(0),
 		dollarsWith,
 		unpriced: unpriced.length,
+		unpricedModels: [
+			...new Set(unpriced.flatMap(({ plan }) => modelOf(plan.written) ?? [])),
+		],
 		words: unpriced[0]
 			? `no price is known for ${modelOf(unpriced[0].plan.written)}`
 			: known.length
@@ -478,6 +481,7 @@ function agreedOrRefused(
 			"counted",
 			most.unpriced ? null : most.dollars,
 			`the changed sends of ${plural(counted.length, "lab")} (${most.words})`,
+			most.unpricedModels,
 		);
 		if (stopped) return sendRefusal(context, addressOfTarget(of), stopped);
 	}

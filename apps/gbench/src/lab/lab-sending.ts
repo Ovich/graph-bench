@@ -173,16 +173,14 @@ export function planRefusal(
 ): SendRefusal | undefined {
 	const kind = sendKindOf(context, plan, n);
 	if (kind !== "counted") return undefined;
-	const price = estimateOf(
-		context,
-		modelOf(plan.written),
-		plan.written.body.toString("utf8"),
-	);
+	const model = modelOf(plan.written);
+	const price = estimateOf(context, model, plan.written.body.toString("utf8"));
 	return paidSendRefusal(
 		context,
 		kind,
 		price === null ? null : price * n,
 		`a changed send of v:${plan.name} (${plural(n, "sample")}, priced at their max_tokens)`,
+		price === null && model ? [model] : [],
 	);
 }
 

@@ -17,16 +17,23 @@ export interface SendRefusal {
 
 /**
  * The refusal of a send, undefined when it goes: a free send or an ask always goes; a counted one only within the
- * project's cap, `estimate` the most it may cost (null: no price known, so nothing to hold against what is left).
+ * project's cap, `estimate` the most it may cost (null: no price known, so nothing to hold against what is left);
+ * `unpricedModels`, the models it calls that have no price.
  */
 export function paidSendRefusal(
 	context: LabContext,
 	kind: SendKind,
 	estimate: number | null,
 	what: string,
+	unpricedModels: readonly string[] = [],
 ): SendRefusal | undefined {
 	if (kind !== "counted") return undefined;
-	const stopped = capGate(context.records, estimate, what);
+	// FIX4: a model with no price is refused as the other sends' are, unless the person took it as $0 for this send
+	const stopped = capGate(context.records, estimate, what, {
+		models: unpricedModels,
+		...(context.unpricedOk ? { ok: context.unpricedOk } : {}),
+		...(context.command ? { sendLine: context.command } : {}),
+	});
 	return stopped
 		? { exit: EXIT.refused, why: stopped.refused, next: stopped.next }
 		: undefined;
