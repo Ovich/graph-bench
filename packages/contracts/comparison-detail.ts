@@ -24,6 +24,8 @@ export interface PairReadingSummary {
 	b?: number;
 	/** Pairwise: the second version's share of the picks, 0 to 1 (½ a tie). */
 	bShare?: number;
+	/** Pairwise: the judges picked differently with the replies shown one way round and the other. */
+	ordersDisagree?: true;
 }
 
 export interface PairRow {
@@ -31,6 +33,27 @@ export interface PairRow {
 	id: string;
 	case: string;
 	readings: PairReadingSummary[];
+}
+
+/** The second version better (win), even (tie) or worse (loss), counted over pairs' answers. */
+export interface WinsTiesLosses {
+	wins: number;
+	ties: number;
+	losses: number;
+}
+
+/** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
+export interface CaseSummary {
+	case: string;
+	pairs: number;
+	/** Over every pair and reading: the second version better (win), even (tie) or worse (loss). */
+	wtl: WinsTiesLosses;
+	/** Per reading, the paired difference on this case, second minus first, as `rates` gives it. */
+	deltas: { reading: string; delta: number }[];
+	/** How far the case's own samples spread, 0 (all alike) to 1 (one end of the scale to the other), with the reading. */
+	spread: { value: number; reading?: string };
+	/** The spread reaches ½ (two grade points, a check passing and failing, picks one way and the other): too unsteady to trust one sample. */
+	unstable: boolean;
 }
 
 /** `GET /api/comparisons/:n`: a comparison with what it rests on, its pairs listed. */
@@ -46,6 +69,10 @@ export interface ComparisonDetail {
 	/** The model and effort its samples' calls were sent with, the most used; absent when no call says. */
 	sentWith?: { model: string; effort?: string };
 	pairs: PairRow[];
+	/** Each case of the pairs, in the draw's order. */
+	cases: CaseSummary[];
+	/** Per reading, over every pair: the verdict table's W·T·L. */
+	tallies: { reading: string; wtl: WinsTiesLosses }[];
 }
 
 /** One model call of a sample, as the pair view and the run screen show it. */

@@ -9,7 +9,13 @@ import type {
 	SampleRun,
 	SampleView,
 } from "@graph-bench/contracts";
-import { Compare, pairAnswersOf, pairRowsOf } from "../compare";
+import {
+	Compare,
+	caseSummariesOf,
+	pairAnswersOf,
+	pairRowsOf,
+	readingTalliesOf,
+} from "../compare";
 import { Experiment } from "../experiment";
 import type { Records, SampleCallRecord, SampleRecord } from "../records";
 import { Versions } from "../versions";
@@ -116,6 +122,7 @@ export function comparisonDetailResponse(
 		? [firstPair.a, firstPair.b].flatMap((id) => records.samples.get(id) ?? [])
 		: [];
 	const sentWith = sentWithOf(firstSamples.flatMap((each) => each.calls));
+	const pairs = pairRowsOf(records, record);
 	const detail: ComparisonDetail = {
 		comparison,
 		experiment,
@@ -140,7 +147,9 @@ export function comparisonDetailResponse(
 			}))
 			.sort((one, other) => other.n - one.n),
 		...(sentWith ? { sentWith } : {}),
-		pairs: pairRowsOf(records, record),
+		pairs,
+		cases: caseSummariesOf(pairs, comparison.verdicts),
+		tallies: readingTalliesOf(pairs),
 	};
 	return Response.json(detail);
 }

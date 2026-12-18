@@ -290,6 +290,23 @@ test("paired deltas go lowest first, and a guardrail breached when the cases go 
 	]);
 });
 
+test("a judge that picks whichever reply it is shown first disagrees across orders on every pair", async () => {
+	const bench = benchWith([pairwise]);
+	withSixCases(bench);
+	const drawn = await bench.compare(["original", "v2"]);
+	answerEvery(
+		drawn,
+		() => "A",
+		() => 3,
+	);
+	await bench.compare(["original", "v2"]);
+	const record = bench.context.records.comparisons.get(1);
+	const rows = record ? pairRowsOf(bench.context.records, record) : [];
+	expect(rows).toHaveLength(6);
+	expect(rows.every((row) => row.readings[0]?.ordersDisagree)).toBe(true);
+	expect(rows[0]?.readings[0]?.bShare).toBe(0.5);
+});
+
 test("--targets judges only the criteria named; --checks-only runs only the programmatic ones, no judge", async () => {
 	const bench = benchWith([pairwise, single, words]);
 	withSixCases(bench);

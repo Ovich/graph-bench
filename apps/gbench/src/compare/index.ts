@@ -12,6 +12,7 @@ export {
 	calibrationActed,
 	calibrationView,
 } from "./calibration";
+export { caseSummariesOf, readingTalliesOf } from "./case-summaries";
 export { compareVerbOf, type ExperimentReads } from "./compare-verb";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { confirmVerbOf } from "./confirm-verb";

@@ -132,7 +132,21 @@ function summaryOf(
 		...(a === undefined ? {} : { a }),
 		...(b === undefined ? {} : { b }),
 		...(aShare === undefined ? {} : { bShare: 1 - aShare }),
+		...(ordersDisagree(picks) ? { ordersDisagree: true as const } : {}),
 	};
+}
+
+/** Picks made with the first version shown first and with it shown second that do not say the same. */
+function ordersDisagree(picks: PairJudgement[]): boolean {
+	const shownFirst = (side: "a" | "b") =>
+		meanOf(
+			picks
+				.filter((each) => each.shownFirst === side)
+				.map((each) => each.value),
+		);
+	const aFirst = shownFirst("a");
+	const bFirst = shownFirst("b");
+	return aFirst !== undefined && bFirst !== undefined && aFirst !== bFirst;
 }
 
 /** Every pair of the comparison with its answers summed per reading, in the draw's order. */
