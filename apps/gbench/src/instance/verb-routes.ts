@@ -19,7 +19,7 @@ import {
 	waitVerb,
 } from "../runs";
 import { versionVerb } from "../versions";
-import { labOrCasesVerb, showOrSampleVerb } from "./case-forms";
+import { labOrCasesVerb, showOrSampleVerb } from "./verb-forms";
 import { purgeVerb } from "./purge-verb";
 
 /** The context and handler of this instance's verbs: lib/'s, fixed with the folder's records. */

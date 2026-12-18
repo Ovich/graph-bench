@@ -1,5 +1,5 @@
-// The forms of `lab` and `show` that are cases' and replay's (node-replay §3): `lab --from-runs <graph> --node <n>` makes
-// cases, `show case <name>` and `show sample <id>` read them; every other form stays the lab's and runs/'s.
+// The forms of a shared verb that another feature answers (node-replay §3): `lab --from-runs <graph> --node <n>` makes
+// cases, `show case|sample` reads them; every other form stays the lab's and runs/'s.
 import { casesFromRunsVerb, showCaseAnswer } from "../cases";
 import { labVerb } from "../lab";
 import { showSampleAnswer } from "../replay";
