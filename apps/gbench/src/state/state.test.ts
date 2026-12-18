@@ -359,8 +359,8 @@ describe("field fixes 2: subgraph state (graph-bench-field-fixes-2)", () => {
 
 const hex32 = (n: number) => n.toString(16).padStart(32, "0");
 
-/** A JOBAPP-shaped thread: a parent's list of `{id: <32 hex>, text, verdict}`, a subgraph entered on turn 2. */
-function jobappThread(gathererValues: Record<string, unknown>): StateSource {
+/** A thread shaped like the field project's: a parent's list of `{id: <32 hex>, text, verdict}`, a subgraph entered on turn 2. */
+function fieldThread(gathererValues: Record<string, unknown>): StateSource {
 	const requirements = [1, 2, 3].map((n) => ({
 		id: hex32(n),
 		text: `requirement ${n}`,
@@ -410,7 +410,7 @@ function jobappThread(gathererValues: Record<string, unknown>): StateSource {
 	};
 }
 
-describe("a subgraph's input step on a thread's later turn (JOBAPP application/v2)", () => {
+describe("a subgraph's input step on a thread's later turn (the field project's application/v2)", () => {
 	const v2 = { graphId: "application", name: "r2" };
 	const inputLine = (source: StateSource) =>
 		StateAnswers.changed(context, source, v2, "requirements", {})
@@ -419,7 +419,7 @@ describe("a subgraph's input step on a thread's later turn (JOBAPP application/v
 			.join("\n") || undefined;
 
 	test("a parent channel the subgraph does not hold is none of its changes, never value replaced", () => {
-		const source = jobappThread({ written: 1 });
+		const source = fieldThread({ written: 1 });
 		expect(inputLine(source)).toBeUndefined();
 		const step = StateReading.steps(source, v2).find((each) =>
 			each.stepRef.includes("ns:gatherer@input"),
@@ -433,7 +433,7 @@ describe("a subgraph's input step on a thread's later turn (JOBAPP application/v
 			text: `requirement ${n}`,
 			verdict: n === 2 ? "met" : "open",
 		}));
-		const line = inputLine(jobappThread({ requirements: seeded }));
+		const line = inputLine(fieldThread({ requirements: seeded }));
 		expect(line).toContain("vs turn 1");
 		expect(line).toContain(`[id=${hex32(2)}]`);
 		expect(line).not.toContain("value replaced");

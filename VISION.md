@@ -20,7 +20,7 @@ Eval-driven development means no prompt change is kept on impression: every chan
 
 ## How an experiment works
 
-An experiment answers one question about one call, such as "do the CV experience lines read clearer, with no claim the profile doesn't back?". The agent sets it up one step at a time, and the person reviews each step on the page and gives their ok:
+An experiment answers one question about one call, such as "do the summary's lines read clearer, with no claim the source doesn't back?". The agent sets it up one step at a time, and the person reviews each step on the page and gives their ok:
 
 1. **Cases:** recorded calls from the real application, split into **tuning cases**, which the agent works on, and **test cases**, kept aside and used once at the end.
 2. **Rubric:** what "better" means, as criteria the person approves. Each criterion names its grader: the **AI judge** (blind, pairwise, a pick per criterion), a **single grader** (one criterion, each answer graded alone against its sources, with the claims it flags), or a **code check** (a deterministic script). Any criterion can be a **guardrail**: the version must not be clearly worse on it. Grades are 1–10, or 1–5 against anchors written in the rubric.
@@ -46,7 +46,7 @@ A core workload, for any project: an agent builds a new LangGraph graph, and the
 
 **see one run → give it cases → run each case many times → look at what the calls did → change a prompt or the code → run again → compare rates per case, across versions of the graph.**
 
-Each item below is built when real use asks (rule 0), first for JOBAPP's cv-editor:
+Each item below is built when real use asks (rule 0), first for the field project's editor graph:
 
 - **Cases:** a case is a named input, reused all along, and nothing more: no schema, no import or export, no versions. It can simply be the input file a run used, its name the case label, so there is no case store. N runs of a case is one command.
 - **Labels:** runs carry labels: the case, and the graph's version (the commit, or a content hash or "dirty" marker for uncommitted edits). Counts and rates are shown per label.
@@ -87,7 +87,7 @@ Each stage answers one question: what stands between the next team and value?
 1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. _(Released as 0.1.0.)_
 2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
 3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run. This follows adoption immediately, because most production graphs are conversational.
-4. **Rigorous experiments:** eval-driven development made first-class: the measure of better, significance and the decision record, across calls and whole graphs, including a graph built from scratch (cases, labels, rates), first from JOBAPP's cv-editor; the stage order bends to use. _(In use on calls: tuning and test cases, baseline and self-check, rubrics with AI judges, single graders, code checks and guardrails, calibration against the person's labels, evidence per criterion with confidence intervals, keeps confirmed on fresh samples.)_
+4. **Rigorous experiments:** eval-driven development made first-class: the measure of better, significance and the decision record, across calls and whole graphs, including a graph built from scratch (cases, labels, rates), first from the field project's editor graph; the stage order bends to use. _(In use on calls: tuning and test cases, baseline and self-check, rubrics with AI judges, single graders, code checks and guardrails, calibration against the person's labels, evidence per criterion with confidence intervals, keeps confirmed on fresh samples.)_
 5. **A bench that learns:** each project keeps a local knowledge base drawn from its own experiments, positive and negative, from research-proven techniques, and from how the person works. The agent draws on it to propose the next experiment. The person confirms what becomes established.
 
 Throughout, releases stay verifiable end to end, and the skill always matches the bench it drives.

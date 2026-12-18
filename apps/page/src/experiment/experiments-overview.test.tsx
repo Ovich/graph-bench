@@ -56,8 +56,8 @@ const comparison = (
 const running: ExperimentsOverview = {
 	nodes: [
 		{
-			node: "write_summary",
-			graph: "cv_phase",
+			node: "summarize",
+			graph: "writer",
 			experiments: [
 				{
 					n: 2,
@@ -119,7 +119,7 @@ test("a draft alone: a line to its start wizard at its open step, and its node's
 		draft: { n: 4, question: "Fewer foreign facts?", open: "versions" },
 		nodes: [
 			{
-				node: "question_bank",
+				node: "review",
 				graph: "application",
 				experiments: [
 					{
@@ -139,7 +139,7 @@ test("a draft alone: a line to its start wizard at its open step, and its node's
 	expect(html).toContain("at step versions");
 	expect(html).toContain("draft · start wizard");
 	expect(html).not.toContain('data-component="MainChart"');
-	expect(html).toContain('data-testid="node-cell-question_bank"');
+	expect(html).toContain('data-testid="node-cell-review"');
 	expect(experimentsPlaceOf(wizardAddressOf(4))).toEqual({
 		screen: "wizard",
 		experiment: 4,
@@ -162,7 +162,7 @@ test("running with spend: the cell's mandate menu reads spend of budget and the 
 		},
 	});
 	expect(html).toContain('data-component="GraphStrip"');
-	expect(html).toContain("cv_phase");
+	expect(html).toContain("writer");
 	expect(html).toContain('data-component="MandateMenu"');
 	expect(html).toContain("$1.25 of $5.00 mandate");
 	expect(html).toContain("$3.50 of $20.00");

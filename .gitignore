@@ -17,5 +17,5 @@ dist/
 
 __pycache__/
 
-# local copy of JOBAPP's workbench-codebase skill (not published for now)
+# local copy of the field project's workbench-codebase skill (not published for now)
 .claude/skills/workbench-codebase/

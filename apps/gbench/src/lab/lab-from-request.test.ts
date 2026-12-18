@@ -31,7 +31,7 @@ const body = {
 	system: [{ type: "text", text: "You edit CVs." }],
 	messages: [
 		{ role: "user", content: [{ type: "text", text: "ROLE" }] },
-		{ role: "user", content: [{ type: "text", text: "THE CV" }] },
+		{ role: "user", content: [{ type: "text", text: "THE DRAFT" }] },
 		{ role: "user", content: "post remark" },
 	],
 	tools: [{ name: "t", input_schema: { type: "object" } }],

@@ -303,7 +303,7 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 
 /**
  * The parent's state at the turn before, cut to the channels the subgraph holds: a parent channel the subgraph's
- * state has not is none of its changes (JOBAPP: `ns:gatherer@input:requirements` was "value replaced" by absent).
+ * state has not is none of its changes (the field project: `ns:gatherer@input:requirements` was "value replaced" by absent).
  */
 function seededPart(
 	previous: CheckpointState,

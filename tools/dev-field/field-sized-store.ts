@@ -1,4 +1,4 @@
-// A records store the size and shape of JOBAPP's (field-019#D19), as dev:field's snapshot measured it on 2026-12-10:
+// A records store the size and shape of the field project's (field-019#D19), as dev:field's snapshot measured it on 2026-12-10:
 // about 133 MB, 191 runs, 6.3k calls, 6.6k checkpoint states, each run row carrying its final state (50 to 110 kB of
 // JSON) and its input; built in a temp folder through the records' own writer. Never shipped: the slow read-api test and
 // a hand measure read it.
@@ -7,17 +7,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../../apps/gbench/src/records";
 
-const JOBAPP_SIZED_RUNS = 191;
+const FIELD_SIZED_RUNS = 191;
 /**
- * JOBAPP's newest 20 runs (the ones the page polls) have 4 to 64 calls; its older 171 run longer, 34 on average,
+ * The field project's newest 20 runs (the ones the page polls) have 4 to 64 calls; its older 171 run longer, 34 on average,
  * about 6.3k calls in all.
  */
 const NEWEST_RUNS_POLLED = 20;
 const callsOfRun = (index: number): number =>
-	index >= JOBAPP_SIZED_RUNS - NEWEST_RUNS_POLLED
+	index >= FIELD_SIZED_RUNS - NEWEST_RUNS_POLLED
 		? 4 + ((index * 13) % 61)
 		: 20 + ((index * 7) % 29);
-/** A run row's final state, as JOBAPP's agent runs left it: 46 to 113 kB of JSON. */
+/** A run row's final state, as the field project's agent runs left it: 46 to 113 kB of JSON. */
 const RUN_VALUES_SIZE_LEAST = 46_000;
 const RUN_VALUES_SIZE_SPREAD = 67_000;
 const CHECKPOINTS_PER_RUN = 34;
@@ -39,14 +39,14 @@ function textOf(seed: number, size: number): string {
 	return `${word} `.repeat(Math.ceil(size / (word.length + 1))).slice(0, size);
 }
 
-interface JobappSizedStore {
+interface FieldSizedStore {
 	home: string;
 	folder: string;
 	records: Records;
 }
 
-function buildJobappSizedStore(): JobappSizedStore {
-	const home = mkdtempSync(join(tmpdir(), "gbench-jobapp-sized-"));
+function buildFieldSizedStore(): FieldSizedStore {
+	const home = mkdtempSync(join(tmpdir(), "gbench-field-sized-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
 	const records = Records.open(folder, { home, clock });
@@ -56,7 +56,7 @@ function buildJobappSizedStore(): JobappSizedStore {
 		language: "python",
 		state: "up",
 	});
-	for (let index = 0; index < JOBAPP_SIZED_RUNS; index++) {
+	for (let index = 0; index < FIELD_SIZED_RUNS; index++) {
 		const run = { graphId: GRAPH_ID, name: `r${index + 1}` };
 		const startedAt = new Date(START + index * 60_000).toISOString();
 		const endedAt = new Date(START + index * 60_000 + 50_000).toISOString();
@@ -243,7 +243,7 @@ function fillRun(
 
 /** Run as a script it prints `{ home, folder }` of the store it built, for a caller that reads it (the slow read-api test). */
 if (import.meta.main) {
-	const { home, folder, records } = buildJobappSizedStore();
+	const { home, folder, records } = buildFieldSizedStore();
 	records.close();
 	console.log(JSON.stringify({ home, folder }));
 }

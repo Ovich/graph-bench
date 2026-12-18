@@ -260,7 +260,7 @@ test("case: --case wins and is checked; else --input-file's base name less its l
 	});
 	expect("refused" in caseOf({ ...base, flags: { case: "a b" } })).toBe(true);
 	expect(
-		caseOf({ ...base, flags: {}, inputFile: "cases/cv/a.b.json" }),
+		caseOf({ ...base, flags: {}, inputFile: "cases/draft/a.b.json" }),
 	).toEqual({ caseName: "a.b" });
 	expect(
 		caseOf({ ...base, flags: {}, inputFile: "C:\\cases\\headline.json" }),

@@ -26,7 +26,7 @@ test("an empty or missing file gets the line alone", () => {
 	expect(withoutNodeImport(`${OUR_LINE}\n`)).toBe("\n".slice(1));
 });
 
-test("JOBAPP's line: ours is appended to its value, never a second line, and off restores it exactly", () => {
+test("the field project's line: ours is appended to its value, never a second line, and off restores it exactly", () => {
 	const original =
 		"A=1\nNODE_OPTIONS=--import=../../apps/api/dev/text-import.mjs\nB=2\n";
 	const on = withNodeImport(original, HOOK_URL);

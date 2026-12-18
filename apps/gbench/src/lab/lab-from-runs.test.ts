@@ -100,26 +100,28 @@ test("--call matches a node's label or prefix across graphs, and '*' or recordin
 		},
 	);
 	const context = { folder, clock, authHeader: undefined, records };
-	const answer = labsFromRuns(context, "*", "section-review.rewrite", ["cv"]);
+	const answer = labsFromRuns(context, "*", "section-review.rewrite", [
+		"draft",
+	]);
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain("1 labs opened");
-	expect(records.labs.tagged("cv").length).toBe(1);
+	expect(records.labs.tagged("draft").length).toBe(1);
 	expect(labsFromRuns(context, "*", "2", ["x"]).exit).not.toBe(0);
 });
 
 test("--call matches a call's own label; each call gets its own lab name, the same input in every run", () => {
 	expect(
-		callMatches("section-review.rewrite", "cv_phase", [
+		callMatches("section-review.rewrite", "draft_phase", [
 			"section-review.rewrite",
 		]),
 	).toBe(true);
 	expect(
-		callMatches("section-review", "cv_phase", ["section-review.rewrite"]),
+		callMatches("section-review", "draft_phase", ["section-review.rewrite"]),
 	).toBe(true);
-	expect(callMatches("section-review.rewrite", "cv_phase")).toBe(false);
+	expect(callMatches("section-review.rewrite", "draft_phase")).toBe(false);
 	const { records, folder } = folderWith();
 	for (const name of ["r1", "r2"]) {
-		const run = { graphId: "cv_phase", name };
+		const run = { graphId: "draft_phase", name };
 		records.runs.create({
 			...run,
 			threadId: `t-${name}`,
@@ -136,8 +138,8 @@ test("--call matches a call's own label; each call gets its own lab name, the sa
 			records.calls.add(run, {
 				kind: "model",
 				n,
-				node: "cv_phase",
-				path: ["cv_phase"],
+				node: "draft_phase",
+				path: ["draft_phase"],
 				step: n,
 				model: "claude-haiku-5-5",
 				params: {
@@ -153,9 +155,12 @@ test("--call matches a call's own label; each call gets its own lab name, the sa
 			});
 	}
 	const context = { folder, clock, authHeader: undefined, records };
-	const rewrite = labsFromRuns(context, "cv_phase", "section-review.rewrite", [
-		"rw",
-	]);
+	const rewrite = labsFromRuns(
+		context,
+		"draft_phase",
+		"section-review.rewrite",
+		["rw"],
+	);
 	expect(rewrite.text).toContain("4 labs opened, 0 already open");
 	const names = records.labs
 		.tagged("rw")
@@ -163,10 +168,10 @@ test("--call matches a call's own label; each call gets its own lab name, the sa
 		.sort();
 	expect(new Set(names).size).toBe(4);
 	expect(names[0]).toBe("fixture-accountant-with-a-lo-r1-section-review.r-c1");
-	const whole = labsFromRuns(context, "cv_phase", "cv_phase", ["all"]);
+	const whole = labsFromRuns(context, "draft_phase", "draft_phase", ["all"]);
 	expect(whole.text).toContain("2 labs opened, 4 already open");
 	expect(
-		labsFromRuns(context, "cv_phase", "section-review.rewrite", ["rw"]).text,
+		labsFromRuns(context, "draft_phase", "section-review.rewrite", ["rw"]).text,
 	).toContain("0 labs opened, 4 already open");
 });
 

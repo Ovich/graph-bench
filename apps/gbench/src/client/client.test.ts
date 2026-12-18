@@ -193,27 +193,30 @@ test("desk and change rows say what happened, not their keys", () => {
 		events: [
 			{
 				step: 1,
-				value: { kind: "desk", event: { kind: "phase.entered", phase: "cv" } },
+				value: {
+					kind: "desk",
+					event: { kind: "phase.entered", phase: "draft" },
+				},
 			},
 			{
 				step: 1,
 				value: {
 					kind: "change",
-					change: { kind: "profile", edits: [1, 2, 3, 4, 5] },
+					change: { kind: "settings", edits: [1, 2, 3, 4, 5] },
 				},
 			},
 			{ step: 1, value: { kind: "change", change: { kind: "verdicts" } } },
 			{
 				step: 1,
-				value: { kind: "change", change: { kind: "cv", edits: [1] } },
+				value: { kind: "change", change: { kind: "draft", edits: [1] } },
 			},
 		],
 	});
 	expect(rows.map((row) => [row.kind, row.summary])).toEqual([
 		["desk", "phase.entered"],
-		["change", "profile (5 edits)"],
+		["change", "settings (5 edits)"],
 		["change", "verdicts"],
-		["change", "cv (1 edit)"],
+		["change", "draft (1 edit)"],
 	]);
 });
 

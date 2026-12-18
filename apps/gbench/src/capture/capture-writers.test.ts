@@ -13,7 +13,7 @@ import {
 } from "./capture-writers";
 
 // A CLI (100) starts a watcher (200), which starts the server (300) listening on 2024; 900 is another program of the
-// project the hook reached through NODE_OPTIONS (JOBAPP's case: a `tsx watch` API dev server).
+// project the hook reached through NODE_OPTIONS (the field project's case: a `tsx watch` API dev server).
 const TSX_WATCH =
 	'"C:\\Program Files\\nodejs\\node.exe" C:\\app\\node_modules\\tsx\\dist\\cli.mjs watch --import file:///C:/app/capture.mjs src/server.ts';
 const probe: ProcessProbe = {

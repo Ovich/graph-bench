@@ -34,7 +34,7 @@ function draftAt(open: WizardStep): ExperimentState {
 				: {}),
 		})),
 		open,
-		cases: { tuning: { tag: "qb", count: 2 } },
+		cases: { tuning: { tag: "t", count: 2 } },
 		versions: [
 			{ name: "original", commit: "a41c9e2aaaa", original: true },
 			{ name: "v2", commit: "7d02b11bbbb", original: false },
@@ -45,12 +45,12 @@ function draftAt(open: WizardStep): ExperimentState {
 						criteria: [
 							{
 								name: "no foreign facts",
-								asks: "Does every fact come from the offer?",
+								asks: "Does every fact come from the source?",
 								grader: "single",
-								nodes: ["question_bank"],
+								nodes: ["review"],
 								scale: ["1", "2", "3", "4", "5"],
 								threshold: { min: 4, share: 0.9 },
-								guardrail: ["question_bank"],
+								guardrail: ["review"],
 							},
 						],
 						at: "x",
@@ -68,19 +68,19 @@ function draftAt(open: WizardStep): ExperimentState {
 
 const viewOf = (experiment: ExperimentState): WizardView => ({
 	experiment,
-	node: { name: "question_bank", graph: "application" },
+	node: { name: "review", graph: "application" },
 	cases: [
 		{
-			name: "qb-r41-s12",
-			node: "question_bank",
+			name: "t-r41-s12",
+			node: "review",
 			namespace: "",
 			sourceRun: "r41",
 			calls: 4,
 			set: "tuning",
 		},
 		{
-			name: "qb-r44-s3",
-			node: "question_bank",
+			name: "t-r44-s3",
+			node: "review",
 			namespace: "",
 			sourceRun: "r44",
 			calls: 4,
@@ -99,11 +99,11 @@ const viewOf = (experiment: ExperimentState): WizardView => ({
 		},
 		{
 			name: "v2",
-			ref: "wt/settle-per-id",
+			ref: "wt/review-per-id",
 			commit: "7d02b11bbbb",
-			why: "Settle returns one answer per question id.",
+			why: "Review returns one answer per item id.",
 			original: false,
-			changes: [{ path: "packages/prompts/settle.md", added: 11, removed: 6 }],
+			changes: [{ path: "packages/prompts/review.md", added: 11, removed: 6 }],
 		},
 	],
 	setup: {
@@ -158,7 +158,7 @@ test("the cases step: figures, the node and tag, the replay chain, each case wit
 	const html = render(draftAt("cases"));
 	expect(html).toContain('data-component="NodeCases"');
 	expect(html).toContain('data-component="NodeCaseTable"');
-	expect(html).toContain("qb-r41-s12");
+	expect(html).toContain("t-r41-s12");
 	expect(html).toContain("r44");
 	expect(html).toContain("tuning set");
 	expect(html).toContain('data-component="ReplayChain"');
@@ -181,8 +181,8 @@ test("the versions step: a card per version, a version starting with its seconds
 	expect(html).toContain(":47411 · pinned");
 	expect(html).toContain("55 samples reused");
 	expect(html).toMatch(/starting 1[12] s/);
-	expect(html).toContain("wt/settle-per-id · 7d02b11");
-	expect(html).toContain("packages/prompts/settle.md");
+	expect(html).toContain("wt/review-per-id · 7d02b11");
+	expect(html).toContain("packages/prompts/review.md");
 	expect(html).toContain('data-component="SpendEstimate"');
 	expect(html).toContain("$0.013");
 	expect(html).toContain("6 samples at n = 3");

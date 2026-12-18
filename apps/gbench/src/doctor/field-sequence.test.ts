@@ -1,4 +1,4 @@
-// field-019#D20: JOBAPP's sequence, as the field met it: a gone-only [::1] row beside `application` attached on
+// field-019#D20: the field project's sequence, as the field met it: a gone-only [::1] row beside `application` attached on
 // 127.0.0.1; doctor, its `next:` line, doctor again. Nothing is rewritten into a URL it does not own.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
@@ -33,7 +33,7 @@ const saved = {
 	GBENCH_NO_HUB: process.env.GBENCH_NO_HUB,
 };
 beforeAll(() => {
-	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-jobapp-home-"));
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-field-home-"));
 	process.env.GBENCH_NO_HUB = "1";
 });
 afterAll(() => {
@@ -43,8 +43,8 @@ afterAll(() => {
 		else process.env[name] = value;
 });
 
-function jobappRecords() {
-	const home = mkdtempSync(join(tmpdir(), "gbench-jobapp-"));
+function fieldRecords() {
+	const home = mkdtempSync(join(tmpdir(), "gbench-field-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
 	const clock = () => new Date("2026-12-10T10:00:00Z");
@@ -77,7 +77,7 @@ function jobappRecords() {
 }
 
 test("doctor names the host that answered, offers detach for the gone-only server, and following it leaves application as it was", async () => {
-	const { home, folder, clock, records } = jobappRecords();
+	const { home, folder, clock, records } = fieldRecords();
 	const before = records.servers.list().find((row) => row.url === ATTACHED);
 
 	const report = await doctor(folder, { home });

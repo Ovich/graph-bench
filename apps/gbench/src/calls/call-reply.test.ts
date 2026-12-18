@@ -68,7 +68,7 @@ test("a stream of text deltas and input_json deltas, no thinking, is one text bl
 	);
 	for (const input of ['{"ids":', '["R1",', '"R2"]}'])
 		fold.part(chunk([{ index: 1, type: "input_json_delta", input }]), at + 3);
-	// the end as JOBAPP's showed it: one content block per streamed delta
+	// the end as the field project's showed it: one content block per streamed delta
 	fold.part(
 		eventPart("on_chat_model_end", {
 			output: {

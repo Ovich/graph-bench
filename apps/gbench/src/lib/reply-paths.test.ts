@@ -92,7 +92,7 @@ test("JSON values are data, never flagged: a document as text, key: null", () =>
 	expect(
 		unrenderedOf(
 			textBlock(
-				'<<<THE CV>>>{"items":[{"text": null, "span": null},null],"note":"none"}',
+				'<<<THE DRAFT>>>{"items":[{"text": null, "span": null},null],"note":"none"}',
 			),
 		),
 	).toEqual([]);

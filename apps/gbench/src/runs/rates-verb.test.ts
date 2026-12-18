@@ -24,7 +24,7 @@ function opened() {
 		caseName: string,
 		nodes: string[][],
 	) => {
-		const run = { graphId: "cv", name };
+		const run = { graphId: "draft", name };
 		records.runs.create({
 			...run,
 			threadId: `t-${name}`,
@@ -54,7 +54,7 @@ function opened() {
 
 const call = (run: string, n: number) => ({
 	kind: "call" as const,
-	graphId: "cv",
+	graphId: "draft",
 	run,
 	n,
 });
@@ -80,14 +80,14 @@ test("rates: per node over the runs that reached it; a Send fan-out counts per c
 		by: "ids",
 	});
 	records.grades.add({
-		target: { kind: "run", graphId: "cv", run: "r1" },
+		target: { kind: "run", graphId: "draft", run: "r1" },
 		ok: true,
 		why: "r",
 		by: "ids",
 	});
 	const answer = await ratesVerb(context, {
 		verb: "rates",
-		args: ["cv"],
+		args: ["draft"],
 		flags: {},
 		folder: "",
 	});
@@ -116,7 +116,7 @@ test("rates: --by, --case, --version prefix, two blocks, a third refused, an unk
 		by: "terms",
 	});
 	const rates = (flags: Record<string, string>) =>
-		ratesVerb(context, { verb: "rates", args: ["cv"], flags, folder: "" });
+		ratesVerb(context, { verb: "rates", args: ["draft"], flags, folder: "" });
 	expect((await rates({ by: "terms" })).text).not.toContain("by ids");
 	expect((await rates({ case: "c2" })).text).not.toContain("by terms");
 	const two = (await rates({ version: "aaa,bbb" })).text;
@@ -134,7 +134,7 @@ test("grade lines: show <run> under the run and its calls, one per grader; uncha
 		(
 			await showVerb(context, {
 				verb: "show",
-				args: ["cv/r1"],
+				args: ["draft/r1"],
 				flags: {},
 				folder: "",
 			})
@@ -154,7 +154,7 @@ test("grade lines: show <run> under the run and its calls, one per grader; uncha
 		by: "terms",
 	});
 	records.grades.add({
-		target: { kind: "run", graphId: "cv", run: "r1" },
+		target: { kind: "run", graphId: "draft", run: "r1" },
 		ok: true,
 		why: "r",
 		by: "ids",

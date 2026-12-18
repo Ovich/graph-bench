@@ -37,20 +37,20 @@ test.skipIf(!process.env.GBENCH_STUB)(
 				"--as",
 				name,
 				"--tag",
-				"cv",
+				"draft",
 			);
 			expect(opened.code, opened.out).toBe(0);
 		}
 		expect(
-			(await session.gbench("lab", "--new", "empty", "--tag", "cv")).code,
+			(await session.gbench("lab", "--new", "empty", "--tag", "draft")).code,
 		).toBe(0);
 		// a re-imported variant is a changed send: the batch is a round of an agreed experiment
 		await openAgreedExperiment(session, "Does the rebuilt prompt hold?", {
 			budget: 5,
 			involve: "at-end",
 		});
-		const sent = await session.gbench("resend", "--tag", "cv", "--n", "2");
-		expect(sent.out).toContain("tag cv: 3 labs, 2 tries each, under exp:1");
+		const sent = await session.gbench("resend", "--tag", "draft", "--n", "2");
+		expect(sent.out).toContain("tag draft: 3 labs, 2 tries each, under exp:1");
 		expect(sent.out).toMatch(/^complete: 2 labs$/m);
 		const answers = await session.gbench("show", "v:two-2");
 		expect(answers.out.match(/ answered /g)).toHaveLength(2);

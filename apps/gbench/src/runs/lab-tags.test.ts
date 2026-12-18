@@ -51,20 +51,19 @@ const lab = (context: Context, name: string, text: string, tag?: string) =>
 
 test("tags: a union in first-added order, the tagged labs oldest first, a bad tag refused with nothing written", async () => {
 	const context = bench();
-	expect((await lab(context, "a", body("A"), "cv,regress")).text).toContain(
-		"tags: cv, regress",
+	expect((await lab(context, "a", body("A"), "draft,regress")).text).toContain(
+		"tags: draft, regress",
 	);
-	await lab(context, "b", body("B"), "cv");
-	context.records.labs.addTags("a", ["cv", "extra"]);
+	await lab(context, "b", body("B"), "draft");
+	context.records.labs.addTags("a", ["draft", "extra"]);
 	expect(context.records.labs.get("a")?.tags).toEqual([
-		"cv",
+		"draft",
 		"regress",
 		"extra",
 	]);
-	expect(context.records.labs.tagged("cv").map((each) => each.name)).toEqual([
-		"a",
-		"b",
-	]);
+	expect(context.records.labs.tagged("draft").map((each) => each.name)).toEqual(
+		["a", "b"],
+	);
 	const bad = await lab(context, "c", body("C"), "no spaces");
 	expect(bad.exit).toBe(2);
 	expect(context.records.labs.get("c")).toBeUndefined();
@@ -84,7 +83,7 @@ test("a request into a lab that exists: unchanged, then its next variant with th
 		"unchanged: app.json is the lab's recorded request",
 	);
 	expect(context.records.variants.ofLab("app")).toEqual([]);
-	const next = await lab(context, "app", body("second"), "cv");
+	const next = await lab(context, "app", body("second"), "draft");
 	expect(next.exit).toBe(0);
 	expect(next.text).toContain(
 		"v:app-2 from the lab's recorded request  imported app.json",
@@ -106,7 +105,7 @@ test("a request into a lab that exists: unchanged, then its next variant with th
 test("resend --tag: a failed lab's row says why and the others go; a refused key is said on the labs that left", async () => {
 	const context = bench();
 	for (const name of ["a", "b", "c"])
-		await lab(context, name, body(name), "cv");
+		await lab(context, name, body(name), "draft");
 	const sent: string[] = [];
 	const refusal = { status: 400, type: "invalid_request_error" };
 	const api = Bun.serve({
@@ -126,7 +125,7 @@ test("resend --tag: a failed lab's row says why and the others go; a refused key
 			context as never,
 			{
 				args: [],
-				flags: { tag: "cv", n: "2" },
+				flags: { tag: "draft", n: "2" },
 				send: {
 					apiKey: "stub-not-a-key",
 					baseUrl: `http://127.0.0.1:${api.port}`,
@@ -172,7 +171,7 @@ test("resend --tag: a failed lab's row says why and the others go; a refused key
 test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not graded and not sent, and exits 1", async () => {
 	const context = bench();
 	for (const name of ["a", "b", "c"])
-		await lab(context, name, body(name), "cv");
+		await lab(context, name, body(name), "draft");
 	await lab(context, "a", body("a2"));
 	for (const [variant, n] of [
 		["a-2", 1],
@@ -196,7 +195,7 @@ test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not
 			why: "w",
 			by: "check",
 		});
-	const plain = await ratesVerb(context as never, request({ tag: "cv" }));
+	const plain = await ratesVerb(context as never, request({ tag: "draft" }));
 	expect(plain.exit).toBe(0);
 	expect(plain.text).toContain(
 		"a  v:a-2  1 pass / 2 graded / 2 tries (by check)",
@@ -204,7 +203,7 @@ test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not
 	expect(plain.text).toContain("c  v:c  not sent");
 	const barred = await ratesVerb(
 		context as never,
-		request({ tag: "cv", bar: "0.8" }),
+		request({ tag: "draft", bar: "0.8" }),
 	);
 	expect(barred.exit).toBe(1);
 	expect(barred.text).toContain("(by check)  below bar");
@@ -214,7 +213,7 @@ test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not
 
 test("a failed try: its grade refused, an old grade on it not counted, held apart in rates and against the bar", async () => {
 	const context = bench();
-	await lab(context, "a", body("a"), "cv");
+	await lab(context, "a", body("a"), "draft");
 	for (const [n, status] of [
 		[1, "answered"],
 		[2, "failed"],
@@ -252,7 +251,7 @@ test("a failed try: its grade refused, an old grade on it not counted, held apar
 	expect(graded.text).toContain("line 2: v:a/t:2 failed");
 	const rates = await ratesVerb(
 		context as never,
-		request({ tag: "cv", bar: "0.8" }),
+		request({ tag: "draft", bar: "0.8" }),
 	);
 	expect(rates.text).toContain(
 		"a  v:a  1 pass / 1 graded / 2 tries, 1 failed (by check)  below bar",
@@ -268,7 +267,7 @@ test("a failed try: its grade refused, an old grade on it not counted, held apar
 	});
 	const again = await ratesVerb(
 		context as never,
-		request({ tag: "cv", bar: "0.8" }),
+		request({ tag: "draft", bar: "0.8" }),
 	);
 	expect(again.text).toContain(
 		"a  v:a  1 pass / 1 graded / 3 tries, 1 failed (by check)",

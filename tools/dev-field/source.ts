@@ -1,5 +1,5 @@
 // The viewer's one contact with the source folder, and it only reads (dev tooling, never shipped).
-// JOBAPP's own instance writes that folder's WAL database: nothing here may checkpoint, vacuum, migrate or leave a
+// the field project's own instance writes that folder's WAL database: nothing here may checkpoint, vacuum, migrate or leave a
 // file in it. The database is opened through a read-only connection only (SQLite's `mode=ro`, which Bun spells
 // `readonly: true`), and only while its `-wal` and `-shm` already exist, so a read-only open never has to create them.
 // Where that is not possible the files are copied (read, never written) and the copy is opened instead.

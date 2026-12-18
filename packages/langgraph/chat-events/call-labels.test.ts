@@ -7,9 +7,9 @@ test("a call's labels: the run name the code gave and its tags; LangChain's own 
 		callLabelsOf("section-review.rewrite", [
 			"seq:step:1",
 			"langsmith:hidden",
-			"cv",
+			"draft",
 		]),
-	).toEqual(["section-review.rewrite", "cv"]);
+	).toEqual(["section-review.rewrite", "draft"]);
 	expect(callLabelsOf("ChatAnthropic", ["graph:step:3"])).toEqual([]);
 	expect(callLabelsOf(undefined, undefined)).toEqual([]);
 	expect(callLabelsOf("x", ["x"])).toEqual(["x"]);

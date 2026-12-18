@@ -22,7 +22,7 @@ function recordsAt(prefix: string) {
 }
 
 const run = {
-	graphId: "cv_editor",
+	graphId: "editor",
 	name: "r1",
 	threadId: "thread-1",
 	runId: "run-1",
@@ -102,7 +102,12 @@ const history = [
 		values: {},
 		next: ["__start__"],
 		tasks: [
-			{ id: "t-start", name: "__start__", interrupts: [], result: { cv: {} } },
+			{
+				id: "t-start",
+				name: "__start__",
+				interrupts: [],
+				result: { draft: {} },
+			},
 		],
 		checkpoint: {
 			thread_id: "thread-1",

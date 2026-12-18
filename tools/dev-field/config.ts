@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-/** JOBAPP's instance home: the folder the default viewer reads (never written). */
+/** the field project's instance home: the folder the default viewer reads (never written). */
 const defaultRecords = (home: string = homedir()) =>
 	join(home, ".graph-bench", "projects", "294b54ae53cb90d7");
 /** The one fixed URL: 127.0.0.1 only. */
