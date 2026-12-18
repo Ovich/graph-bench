@@ -324,6 +324,71 @@
 	color: var(--ink);
 	font-weight: 600;
 }
+.xd .tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	align-items: center;
+}
+.xd .tabs button {
+	padding: 6px 10px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.xd .tabs button span {
+	color: var(--faint);
+	font-weight: 400;
+}
+.xd .tabs button[aria-selected="true"] {
+	border-bottom-color: var(--acc);
+	color: var(--ink);
+	font-weight: 600;
+}
+.xd .tabs-r {
+	margin-left: auto;
+	font-size: var(--t1);
+	white-space: nowrap;
+}
+.xd .xd-versions {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.xd .xd-versions li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: baseline;
+	padding: 6px 4px;
+	border-bottom: 1px solid var(--line);
+	font-size: var(--t2);
+}
+.xd .xd-versions-in {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-left: auto;
+}
+.xd .xd-versions-in button {
+	padding: 1px 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t1) var(--mono);
+	cursor: pointer;
+}
+.xd .xd-versions-in button[aria-pressed="true"] {
+	border-color: var(--acc);
+	color: var(--acc);
+}
 .xd .vline {
 	display: flex;
 	gap: 8px;
@@ -452,7 +517,8 @@
 	text-align: right;
 	white-space: nowrap;
 }
-.xd .wrc .range {
+.xd .wrc .range,
+.xd .rtab td.num .range {
 	display: block;
 	font-size: var(--t1);
 }
@@ -714,6 +780,49 @@
 .xd .ab.none {
 	background: var(--plain);
 	color: var(--faint);
+}
+
+.xd .corder {
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+	margin-left: auto;
+	font-size: var(--t2);
+}
+.xd .corder label {
+	display: flex;
+	gap: 4px;
+	align-items: baseline;
+}
+.xd .corder select,
+.xd .corder button {
+	padding: 1px 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xd .pcase-h .wtl {
+	margin-left: auto;
+	color: var(--mute);
+	font: var(--t1) var(--mono);
+}
+.xd .pcase-h .pdelta {
+	min-width: 56px;
+	text-align: right;
+	font: 600 var(--t1) var(--mono);
+}
+.xd .pcase-h .pdelta.ok {
+	color: var(--ok);
+}
+.xd .pcase-h .pdelta.err {
+	color: var(--err);
+}
+.xd .ab.split {
+	outline: 1px dashed var(--wait);
+	outline-offset: -1px;
 }
 
 /* PairView */

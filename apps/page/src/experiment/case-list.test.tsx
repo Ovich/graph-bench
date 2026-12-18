@@ -1,0 +1,151 @@
+// The cases list (node-replay T13): cases ordered by their paired difference, lowest first, and turned; each case's
+// wins · ties · losses and its unstable flag; each filter (a reading differs, a check fails, judges disagree across
+// orders, an unstable case).
+import { expect, test } from "bun:test";
+import type { CaseSummary, PairRow } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+	casesInOrder,
+	deltaWords,
+	filtersOf,
+	firstOrderOf,
+	keepsPair,
+} from "./case-filters";
+import { CaseList } from "./case-list";
+
+const summary = (
+	name: string,
+	delta: number | undefined,
+	spread: number,
+): CaseSummary => ({
+	case: name,
+	pairs: 1,
+	wtl: { wins: 1, ties: 2, losses: 3 },
+	deltas: delta === undefined ? [] : [{ reading: "tone", delta }],
+	spread: { value: spread, reading: "tone" },
+	unstable: spread >= 0.5,
+});
+
+const cases = [
+	summary("c1", 0.5, 0),
+	summary("c2", -1, 0.75),
+	summary("c3", undefined, 0.25),
+	summary("c4", 0, 0),
+];
+
+const row = (
+	id: string,
+	name: string,
+	tone: { a: number; b: number },
+	pick: { bShare: number; ordersDisagree?: true },
+	check: { a: number; b: number },
+): PairRow => ({
+	id,
+	case: name,
+	readings: [
+		{ reading: "tone", criterion: "tone", grader: "single", ...tone },
+		{ reading: "pick", criterion: "pick", grader: "pairwise", ...pick },
+		{
+			reading: "length",
+			criterion: "length",
+			grader: "programmatic",
+			...check,
+		},
+	],
+});
+
+const pairs = [
+	row("p1", "c1", { a: 3, b: 3 }, { bShare: 0.5 }, { a: 1, b: 1 }),
+	row(
+		"p2",
+		"c2",
+		{ a: 3, b: 4 },
+		{ bShare: 0.5, ordersDisagree: true },
+		{ a: 1, b: 1 },
+	),
+	row("p3", "c3", { a: 3, b: 3 }, { bShare: 1 }, { a: 1, b: 0 }),
+	row("p4", "c4", { a: 3, b: 3 }, { bShare: 0.5 }, { a: 1, b: 1 }),
+];
+
+test("cases go lowest paired difference first by default; turned, highest first; a case without one goes last either way", () => {
+	const order = firstOrderOf(cases);
+	expect(order).toEqual({ by: { delta: "tone" }, lowestFirst: true });
+	expect(casesInOrder(cases, order).map((each) => each.case)).toEqual([
+		"c2",
+		"c4",
+		"c1",
+		"c3",
+	]);
+	expect(
+		casesInOrder(cases, { ...order, lowestFirst: false }).map(
+			(each) => each.case,
+		),
+	).toEqual(["c1", "c4", "c2", "c3"]);
+	expect(
+		casesInOrder(cases, { by: { spread: true }, lowestFirst: false }).map(
+			(each) => each.case,
+		),
+	).toEqual(["c2", "c3", "c1", "c4"]);
+	expect(firstOrderOf([summary("c9", undefined, 0)]).by).toEqual({
+		name: true,
+	});
+	expect([
+		deltaWords(-1),
+		deltaWords(0.25),
+		deltaWords(0),
+		deltaWords(1.5),
+	]).toEqual(["−1", "+0.25", "0", "+1.5"]);
+});
+
+test("each filter keeps its pairs: a reading differs, a check fails, judges disagree across orders, an unstable case", () => {
+	const unstable = new Set(["c2"]);
+	const kept = (filter: Parameters<typeof keepsPair>[0]) =>
+		pairs
+			.filter((each) => keepsPair(filter, each, unstable))
+			.map((each) => each.id);
+	expect(kept({ all: true })).toEqual(["p1", "p2", "p3", "p4"]);
+	expect(kept({ differs: "tone" })).toEqual(["p2"]);
+	expect(kept({ differs: "pick" })).toEqual(["p3"]);
+	expect(kept({ checkFails: true })).toEqual(["p3"]);
+	expect(kept({ ordersDisagree: true })).toEqual(["p2"]);
+	expect(kept({ unstable: true })).toEqual(["p2"]);
+	const words = filtersOf(pairs[0]?.readings ?? []).map((each) => each.words);
+	expect(words).toEqual([
+		"all",
+		"where tone differs",
+		"where pick differs",
+		"where length differs",
+		"a check fails",
+		"judges disagree across orders",
+		"unstable case",
+	]);
+	expect(
+		filtersOf([{ reading: "tone", criterion: "tone", grader: "single" }]).map(
+			(each) => each.words,
+		),
+	).toEqual(["all", "where tone differs", "unstable case"]);
+});
+
+test("each case's line: wins · ties · losses, its paired difference, unstable flagged; the cases in order", () => {
+	const html = renderToStaticMarkup(
+		<CaseList
+			pairs={pairs}
+			cases={cases}
+			a="original"
+			b="v2"
+			shown="p1"
+			onPair={() => {}}
+		/>,
+	);
+	expect(html).toContain(">1·2·3<");
+	expect(html).toContain("Δ −1");
+	expect(html).toContain("Δ +0.5");
+	expect(html).toMatch(/>unstable</);
+	expect(html.match(/>unstable</g)).toHaveLength(1);
+	const order = [...html.matchAll(/<code>(c\d)<\/code>/g)].map(
+		([, name]) => name,
+	);
+	expect(order).toEqual(["c2", "c4", "c1", "c3"]);
+	expect(html).toContain("ab t split");
+	expect(html).toContain('data-component="CaseOrder"');
+});

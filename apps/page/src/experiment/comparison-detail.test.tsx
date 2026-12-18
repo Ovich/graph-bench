@@ -110,6 +110,26 @@ const detailOf = (
 			},
 		],
 	})),
+	tallies: [
+		{
+			reading: "tone",
+			wtl: judged
+				? { wins: 2, ties: 0, losses: 0 }
+				: { wins: 0, ties: 0, losses: 0 },
+		},
+	],
+	cases: [
+		{
+			case: "c1",
+			pairs: 2,
+			wtl: judged
+				? { wins: 2, ties: 0, losses: 0 }
+				: { wins: 0, ties: 0, losses: 0 },
+			deltas: [],
+			spread: { value: 0 },
+			unstable: false,
+		},
+	],
 });
 
 const columnOf = (detail: ComparisonDetail) =>
@@ -139,6 +159,7 @@ test("judges waiting: judging, the files waiting and the answers in, each criter
 	expect(html).toContain("judging");
 	expect(html).toContain("1 judge file waiting · 0/2 answers in");
 	expect(html).toContain("not judged yet");
+	expect(html).toContain("0/12 in");
 	expect(html).toContain("sent with claude-haiku-5-5 · low");
 	expect(html).toContain('data-component="NodeCases"');
 });
@@ -149,9 +170,22 @@ test("verdicts in: judged, each criterion's figure with its interval, the pairs'
 	expect(html).not.toContain("judge file waiting");
 	expect(html).toContain("100 %");
 	expect(html).toContain("54–100");
+	expect(html).toContain(">W·T·L<");
+	expect(html).toMatch(/>2·0·0</);
+	expect(html).not.toContain("12/12 in");
 	expect(html).toContain(">better<");
 	expect(html).toContain("v2 vs original a41c9e2 · 1 file +4 −1");
 	expect(html).toMatch(/class="ab b"[^>]*>v2</);
+});
+
+test("the header's tabs: comparisons chosen, versions counted with their commits", () => {
+	const html = columnOf(detailOf(true));
+	expect(html).toMatch(
+		/role="tab" aria-selected="true"[^>]*>Comparisons <span>1<\/span>/,
+	);
+	expect(html).toMatch(
+		/role="tab" aria-selected="false" title="original: a41c9e2 · v2: 7d02b11"[^>]*>Versions <span>2<\/span>/,
+	);
 });
 
 test("a keep confirmed: the decision says it, with the reason and what confirmed it", () => {

@@ -1,35 +1,24 @@
-// A comparison's cases and their pairs (prototype `CaseFilters`, `NodeCases`): the pairs grouped by case, each row a
-// pair's answers per criterion, narrowed to where a criterion differs or a check fails; a row opens the pair.
-import type { PairReadingSummary, PairRow } from "@graph-bench/contracts";
+// A comparison's cases and their pairs (prototype `CaseFilters`, `NodeCases`): the pairs grouped by case, each case with
+// its wins, ties and losses, its paired difference and its spread (unstable flagged), in the order chosen; each row a
+// pair's answers per criterion, narrowed by the filters (`case-filters.ts`); a row opens the pair.
+import type {
+	CaseSummary,
+	PairReadingSummary,
+	PairRow,
+} from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
-
-/** What a filter keeps: every pair, those where a reading differs, those where a check fails. */
-type CaseFilter = { all: true } | { differs: string } | { checkFails: true };
-
-const isEven = (reading: PairReadingSummary): boolean | undefined => {
-	if (reading.bShare !== undefined) return reading.bShare === 0.5;
-	if (reading.a === undefined || reading.b === undefined) return undefined;
-	return reading.a === reading.b;
-};
-
-const failsCheck = (row: PairRow) =>
-	row.readings.some(
-		(reading) =>
-			reading.grader === "programmatic" && (reading.a === 0 || reading.b === 0),
-	);
-
-function keeps(filter: CaseFilter, row: PairRow): boolean {
-	if ("differs" in filter)
-		return row.readings.some(
-			(reading) =>
-				reading.reading === filter.differs && isEven(reading) === false,
-		);
-	if ("checkFails" in filter) return failsCheck(row);
-	return true;
-}
-
-const sameFilter = (one: CaseFilter, other: CaseFilter) =>
-	JSON.stringify(one) === JSON.stringify(other);
+import {
+	type CaseFilter,
+	type CaseOrder,
+	casesInOrder,
+	deltaOf,
+	deltaWords,
+	filtersOf,
+	firstOrderOf,
+	keepsPair,
+	sameFilter,
+} from "./case-filters";
+import { Tag } from "./verdict-parts";
 
 /** Which side a reading's answers lean to on this pair: drawn green for the second version, red for the first. */
 function leanOf(reading: PairReadingSummary): "b" | "a" | "t" | "none" {
@@ -67,51 +56,159 @@ function cellWords(
 	};
 }
 
+/** The order picker: which reading's paired difference, spread, or name; and which end first. */
+function CaseOrderPick(props: {
+	order: CaseOrder;
+	readings: string[];
+	onOrder: (order: CaseOrder) => void;
+}) {
+	const { order } = props;
+	const choices: { by: CaseOrder["by"]; words: string }[] = [
+		...props.readings.map((reading) => ({
+			by: { delta: reading },
+			words: `Δ ${reading}`,
+		})),
+		{ by: { spread: true }, words: "spread" },
+		{ by: { name: true }, words: "name" },
+	];
+	const chosen = choices.findIndex(
+		(each) => JSON.stringify(each.by) === JSON.stringify(order.by),
+	);
+	return (
+		<span className="corder" data-component="CaseOrder">
+			<label>
+				<span className="faint">by</span>
+				<select
+					value={chosen}
+					aria-label="order the cases by"
+					onChange={(event) => {
+						const choice = choices[Number(event.target.value)];
+						if (choice) props.onOrder({ ...order, by: choice.by });
+					}}
+				>
+					{choices.map((each, at) => (
+						<option key={each.words} value={at}>
+							{each.words}
+						</option>
+					))}
+				</select>
+			</label>
+			<button
+				type="button"
+				title="turn the order"
+				onClick={() =>
+					props.onOrder({ ...order, lowestFirst: !order.lowestFirst })
+				}
+			>
+				{order.lowestFirst ? "lowest first ↑" : "highest first ↓"}
+			</button>
+		</span>
+	);
+}
+
+/** A case's line: its name, pairs, wins · ties · losses, the paired difference ordered by, and the unstable flag. */
+function CaseHead(props: {
+	name: string;
+	pairs: number;
+	summary?: CaseSummary;
+	deltaReading?: string;
+}) {
+	const { summary, deltaReading } = props;
+	const delta = deltaReading ? deltaOf(summary, deltaReading) : undefined;
+	return (
+		<summary className="pcase-h">
+			<code>{props.name}</code>
+			<span className="faint">
+				{props.pairs} {props.pairs === 1 ? "pair" : "pairs"}
+			</span>
+			{summary?.unstable && (
+				<Tag
+					tone="wait"
+					title={`its own samples spread ${Math.round(summary.spread.value * 100)} % of the scale${summary.spread.reading ? ` on ${summary.spread.reading}` : ""}: one sample of it is not to be trusted`}
+				>
+					unstable
+				</Tag>
+			)}
+			{summary && (
+				<span
+					className="num wtl"
+					title="wins · ties · losses of the second version, over every pair and criterion"
+				>
+					{summary.wtl.wins}·{summary.wtl.ties}·{summary.wtl.losses}
+				</span>
+			)}
+			{delta !== undefined && (
+				<span
+					className={`num pdelta ${delta > 0 ? "ok" : delta < 0 ? "err" : ""}`}
+					title={`paired difference on ${deltaReading}, second version minus first, on this case`}
+				>
+					Δ {deltaWords(delta)}
+				</span>
+			)}
+		</summary>
+	);
+}
+
 export function CaseList(props: {
 	pairs: PairRow[];
+	cases: CaseSummary[];
 	a: string;
 	b: string;
 	shown?: string;
 	onPair: (pair: string) => void;
 }) {
-	const { pairs, a, b } = props;
+	const { pairs, a, b, cases } = props;
 	const [filter, setFilter] = useState<CaseFilter>({ all: true });
+	const [order, setOrder] = useState<CaseOrder>(() => firstOrderOf(cases));
 	const readings = pairs[0]?.readings ?? [];
-	const hasChecks = readings.some((each) => each.grader === "programmatic");
-	const byCase = useMemo(
+	const unstable = useMemo(
 		() =>
-			Map.groupBy(
-				pairs.filter((row) => keeps(filter, row)),
-				(row) => row.case,
-			),
-		[pairs, filter],
+			new Set(cases.filter((each) => each.unstable).map((each) => each.case)),
+		[cases],
 	);
-	const filters: { filter: CaseFilter; words: string }[] = [
-		{ filter: { all: true }, words: "all" },
-		...readings.map((reading) => ({
-			filter: { differs: reading.reading },
-			words: `where ${reading.reading} differs`,
-		})),
-		...(hasChecks
-			? [{ filter: { checkFails: true as const }, words: "a check fails" }]
-			: []),
+	const summaryOf = useMemo(
+		() => new Map(cases.map((each) => [each.case, each])),
+		[cases],
+	);
+	const byCase = useMemo(() => {
+		const kept = Map.groupBy(
+			pairs.filter((row) => keepsPair(filter, row, unstable)),
+			(row) => row.case,
+		);
+		const ordered = casesInOrder(cases, order).map((each) => each.case);
+		const rank = (name: string) => {
+			const at = ordered.indexOf(name);
+			return at === -1 ? ordered.length : at;
+		};
+		return [...kept].sort(([one], [other]) => rank(one) - rank(other));
+	}, [pairs, filter, unstable, cases, order]);
+	const deltaReading = "delta" in order.by ? order.by.delta : undefined;
+	const deltaReadings = [
+		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
 	];
-	const cases = new Set(pairs.map((row) => row.case)).size;
+	const caseCount = new Set(pairs.map((row) => row.case)).size;
 	return (
 		<section className="xd-cases" data-component="NodeCases">
 			<div className="cases-h">
 				<b>Cases</b>
 				<span className="faint">
-					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} · {cases}{" "}
-					{cases === 1 ? "case" : "cases"}
+					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} · {caseCount}{" "}
+					{caseCount === 1 ? "case" : "cases"}
 				</span>
+				{cases.length > 1 && (
+					<CaseOrderPick
+						order={order}
+						readings={deltaReadings}
+						onOrder={setOrder}
+					/>
+				)}
 			</div>
 			<fieldset
 				className="filters"
 				aria-label="which pairs"
 				data-component="CaseFilters"
 			>
-				{filters.map((each) => (
+				{filtersOf(readings).map((each) => (
 					<button
 						type="button"
 						key={each.words}
@@ -119,30 +216,35 @@ export function CaseList(props: {
 						onClick={() => setFilter(each.filter)}
 					>
 						{each.words}
-						<span>{pairs.filter((row) => keeps(each.filter, row)).length}</span>
+						<span>
+							{
+								pairs.filter((row) => keepsPair(each.filter, row, unstable))
+									.length
+							}
+						</span>
 					</button>
 				))}
 			</fieldset>
-			{byCase.size === 0 && (
+			{byCase.length === 0 && (
 				<p className="faint xd-empty-line">No pair here.</p>
 			)}
 			<div className="pairs" data-component="CasePick">
-				{[...byCase].map(([name, rows]) => (
+				{byCase.map(([name, rows]) => (
 					<details
 						className="pcase"
 						key={name}
 						open={
 							!("all" in filter) ||
 							rows.some((row) => row.id === props.shown) ||
-							name === pairs[0]?.case
+							name === byCase[0]?.[0]
 						}
 					>
-						<summary className="pcase-h">
-							<code>{name}</code>
-							<span className="faint">
-								{rows.length} {rows.length === 1 ? "pair" : "pairs"}
-							</span>
-						</summary>
+						<CaseHead
+							name={name}
+							pairs={rows.length}
+							summary={summaryOf.get(name)}
+							deltaReading={deltaReading}
+						/>
 						<div
 							className="phead"
 							style={{ gridTemplateColumns: columnsOf(readings.length) }}
@@ -170,8 +272,12 @@ export function CaseList(props: {
 									return (
 										<span
 											key={reading.reading}
-											className={`ab ${leanOf(reading)}`}
-											title={cell.title}
+											className={`ab ${leanOf(reading)}${reading.ordersDisagree ? " split" : ""}`}
+											title={
+												reading.ordersDisagree
+													? `${cell.title} · the judges picked differently one way round and the other`
+													: cell.title
+											}
 										>
 											{cell.words}
 										</span>

@@ -7,8 +7,9 @@ import type {
 	PairDetail,
 	VersionDiff,
 	VersionKeep,
+	WinsTiesLosses,
 } from "@graph-bench/contracts";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { isTextField } from "../lib/text-field";
 import { useReadJson } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
@@ -84,10 +85,33 @@ export function LevelBar(props: {
 	);
 }
 
-function ExperimentHeader(props: { detail: ComparisonDetail }) {
-	const { experiment } = props.detail;
+/** What the column under the header shows: this comparison, or the experiment's versions. */
+type HeaderTab = "comparisons" | "versions";
+
+function ExperimentHeader(props: {
+	detail: ComparisonDetail;
+	tab: HeaderTab;
+	onTab: (tab: HeaderTab) => void;
+}) {
+	const { experiment, siblings } = props.detail;
 	const budget = experiment.mandate?.budget;
 	const isRunning = experiment.phase === "running";
+	const versions = experiment.versions ?? [];
+	const rubric = experiment.rubric;
+	const tabs: {
+		tab: HeaderTab;
+		words: string;
+		count: number;
+		title?: string;
+	}[] = [
+		{ tab: "comparisons", words: "Comparisons", count: siblings.length },
+		{
+			tab: "versions",
+			words: "Versions",
+			count: versions.length,
+			title: versions.map((each) => `${each.name}: ${each.commit}`).join(" · "),
+		},
+	];
 	return (
 		<div className="xh" data-component="ExperimentHeader">
 			<div className="xh-t">
@@ -117,7 +141,73 @@ function ExperimentHeader(props: { detail: ComparisonDetail }) {
 					{budget !== undefined ? ` / $${budget}` : ""}
 				</span>
 			</div>
+			<div className="tabs" role="tablist" aria-label="the experiment">
+				{tabs.map((each) => (
+					<button
+						type="button"
+						role="tab"
+						key={each.tab}
+						aria-selected={props.tab === each.tab}
+						title={each.title}
+						onClick={() => props.onTab(each.tab)}
+					>
+						{each.words} <span>{each.count}</span>
+					</button>
+				))}
+				{rubric && (
+					<span className="faint tabs-r">
+						rubric · {rubric.criteria.length}{" "}
+						{rubric.criteria.length === 1 ? "criterion" : "criteria"}
+						{rubric.judge ? ` · judge ${rubric.judge.name}` : ""}
+					</span>
+				)}
+			</div>
 		</div>
+	);
+}
+
+/** The experiment's versions (the header's Versions tab): each one's commit and the comparisons it is in. */
+function VersionsTab(props: {
+	detail: ComparisonDetail;
+	onComparison: (n: number) => void;
+}) {
+	const { experiment, siblings, comparison, versions } = props.detail;
+	const made = experiment.versions ?? [];
+	if (!made.length)
+		return <p className="faint xd-empty-line">No version made yet.</p>;
+	return (
+		<ul className="xd-versions" role="tabpanel" data-component="VersionsTab">
+			{made.map((version) => {
+				const why = [versions.a, versions.b].find(
+					(each) => each?.name === version.name,
+				)?.why;
+				return (
+					<li key={version.name}>
+						<b>{version.name}</b>
+						<code className="faint">{version.commit}</code>
+						{version.original && <Tag>original</Tag>}
+						{why && <span className="soft">{why}</span>}
+						<span className="xd-versions-in">
+							{siblings
+								.filter(
+									(each) => each.a === version.name || each.b === version.name,
+								)
+								.map((each) => (
+									<button
+										type="button"
+										key={each.n}
+										aria-pressed={each.n === comparison.n}
+										title={`${each.a} vs ${each.b}`}
+										onClick={() => props.onComparison(each.n)}
+									>
+										compare:{each.n}
+									</button>
+								))}
+						</span>
+					</li>
+				);
+			})}
+		</ul>
 	);
 }
 
@@ -234,7 +324,31 @@ function Decision(props: { detail: ComparisonDetail }) {
 	);
 }
 
-function VerdictRow(props: { verdict: CriterionVerdict; b: string }) {
+/** W·T·L over the pairs; while answers are still out, the answers in as well (what "Answered" said). */
+function TallyCell(props: { verdict: CriterionVerdict; wtl?: WinsTiesLosses }) {
+	const { answered } = props.verdict;
+	const isWaiting = answered.count < answered.of;
+	return (
+		<td
+			className="num"
+			title={`wins · ties · losses of the second version over the pairs; ${answered.count} of ${answered.of} judged items answered`}
+		>
+			{props.wtl
+				? `${props.wtl.wins}·${props.wtl.ties}·${props.wtl.losses}`
+				: "–"}
+			{isWaiting && (
+				<span className="faint range">
+					{answered.count}/{answered.of} in
+				</span>
+			)}
+		</td>
+	);
+}
+
+function VerdictRow(props: {
+	verdict: CriterionVerdict;
+	wtl?: WinsTiesLosses;
+}) {
 	const { verdict } = props;
 	const words = figureWords(verdict);
 	return (
@@ -243,9 +357,7 @@ function VerdictRow(props: { verdict: CriterionVerdict; b: string }) {
 			<td>
 				<GraderChip grader={verdict.grader} />
 			</td>
-			<td className="num" title="judged items answered, of those given">
-				{verdict.answered.count}/{verdict.answered.of}
-			</td>
+			<TallyCell verdict={verdict} wtl={props.wtl} />
 			<td>
 				<div className="wrc">
 					<IntervalBar verdict={verdict} />
@@ -284,7 +396,7 @@ function VerdictTable(props: { detail: ComparisonDetail }) {
 				<tr>
 					<th>Criterion</th>
 					<th>Grader</th>
-					<th className="num">Answered</th>
+					<th className="num">W·T·L</th>
 					<th>
 						{comparison.b}{" "}
 						<span
@@ -303,7 +415,11 @@ function VerdictTable(props: { detail: ComparisonDetail }) {
 					<VerdictRow
 						key={verdict.reading}
 						verdict={verdict}
-						b={comparison.b}
+						wtl={
+							props.detail.tallies.find(
+								(each) => each.reading === verdict.reading,
+							)?.wtl
+						}
 					/>
 				))}
 			</tbody>
@@ -373,9 +489,23 @@ export function ComparisonColumn(props: {
 	onPair: (pair: string) => void;
 }) {
 	const { detail } = props;
+	const [tab, setTab] = useState<HeaderTab>("comparisons");
+	if (tab === "versions")
+		return (
+			<>
+				<ExperimentHeader detail={detail} tab={tab} onTab={setTab} />
+				<VersionsTab
+					detail={detail}
+					onComparison={(n) => {
+						setTab("comparisons");
+						props.onComparison(n);
+					}}
+				/>
+			</>
+		);
 	return (
 		<>
-			<ExperimentHeader detail={detail} />
+			<ExperimentHeader detail={detail} tab={tab} onTab={setTab} />
 			<VersionLine detail={detail} />
 			<ComparisonHead detail={detail} onComparison={props.onComparison} />
 			<Decision detail={detail} />
@@ -385,6 +515,7 @@ export function ComparisonColumn(props: {
 			{detail.pairs.length ? (
 				<CaseList
 					pairs={detail.pairs}
+					cases={detail.cases}
 					a={detail.comparison.a}
 					b={detail.comparison.b}
 					shown={props.pair}
