@@ -142,6 +142,33 @@ test("a node one subgraph level down: its subgraph's state, and the parent's bef
 	});
 });
 
+test("a JS server's subgraph namespace names no task id: the parent's one task of that node", () => {
+	const nested = {
+		run,
+		checkpoints: [
+			checkpoint("", 1, ["refine"], { topic: "t" }),
+			checkpoint("refine", 1, ["polish"], { topic: "t", doc: 1 }),
+		],
+		tasks: [
+			task("", "intake", 1, "t-intake"),
+			task("", "refine", 2, "t-refine"),
+			task("refine", "outline", 1, "t-outline"),
+			task("refine", "polish", 2, "t-polish"),
+		],
+		calls: [],
+	};
+	const { cases } = casesOfRun(nested, {
+		node: "polish",
+		tag: "n",
+		requires: [],
+	});
+	expect(cases[0]?.parent).toEqual({
+		node: "refine",
+		values: { topic: "t" },
+		asNode: "intake",
+	});
+});
+
 test("refused, one line each: a missing requires key, two levels down, a fan-out, no state", () => {
 	const missing = casesOfRun(
 		{ ...flat, run: { ...run, config: {} } },

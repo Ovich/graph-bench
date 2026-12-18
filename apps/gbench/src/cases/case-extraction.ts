@@ -170,16 +170,34 @@ function stateBefore(
 	return { why: `no recorded task wrote the state before ${node}` };
 }
 
-/** `refine:<task id>`: the parent's state before its task of that id, so the subgraph's task is pending again. */
+/**
+ * The parent's task a subgraph namespace ran in: `refine:<task id>` by its id; `refine` alone (the JS server names no id)
+ * the parent's one task of that node.
+ */
+export function parentTaskOf(
+	tasks: TaskIoRecord[],
+	namespace: string,
+): TaskIoRecord | undefined {
+	const [node, taskId] = namespace.split(":");
+	const ofNode = tasks.filter(
+		(each) =>
+			each.namespace === "" &&
+			(taskId ? each.taskId === taskId : each.node === node),
+	);
+	return ofNode.length === 1 ? ofNode[0] : undefined;
+}
+
+/** A subgraph's namespace: the parent's state before its task, so the subgraph's task is pending again. */
 function parentOf(
 	recorded: RunOfCases,
 	namespace: string,
 ): CaseParent | { why: string } {
-	const [node = "", taskId] = namespace.split(":");
-	const task = recorded.tasks.find(
-		(each) => each.namespace === "" && each.taskId === taskId,
-	);
-	if (!task) return { why: `no recorded task of the subgraph ${node}` };
+	const node = namespace.split(":")[0] ?? namespace;
+	const task = parentTaskOf(recorded.tasks, namespace);
+	if (!task)
+		return {
+			why: `no one recorded task of the subgraph ${node} in the parent graph`,
+		};
 	const before = stateBefore(recorded, "", task.step, node);
 	if ("why" in before) return before;
 	return { node, ...before };

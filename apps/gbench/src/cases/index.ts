@@ -3,7 +3,7 @@
 // Never imports replay/.
 import type { CaseRecord, Records } from "../records";
 
-export { callsOfTask, casesOfRun } from "./case-extraction";
+export { callsOfTask, casesOfRun, parentTaskOf } from "./case-extraction";
 export { showCaseAnswer } from "./case-show";
 export { casesFromRunsVerb } from "./cases-from-runs";
 

@@ -1,7 +1,7 @@
 // A sample's price before it is sent (node-replay §3 replay `estimate`): what the recorded calls of the node cost, and,
 // `--through` a later node, those of the tasks up to it, priced by the table as it is now.
 import { Calls } from "../calls";
-import { callsOfTask } from "../cases";
+import { callsOfTask, parentTaskOf } from "../cases";
 import { Cost } from "../cost";
 import type { CaseRecord, Records } from "../records";
 
@@ -20,7 +20,7 @@ export function estimateSample(
 	const recorded = Calls.read(records, run).map((read) => read.record);
 	const tasks = records.state.tasksOf(run);
 	const top = found.parent
-		? tasks.find((task) => task.taskId === found.namespace.split(":")[1])
+		? parentTaskOf(tasks, found.namespace)
 		: tasks.find((task) => task.taskId === found.taskId);
 	const throughTask =
 		through && top
