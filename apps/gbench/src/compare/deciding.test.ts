@@ -464,18 +464,29 @@ test("golden samples in the sample shape: stored and approved, a wrong one refus
 		bench.context,
 		bench.ask("golden", [], { golden: true }),
 	);
-	expect(files.text).toContain("0/3 graded");
-	const folder = readdirOf(files.text);
-	judgeAll([{ path: folder, answers: folder.replace(/\.txt$/, ".jsonl") }]);
+	expect(files.text).toContain("0/9 grades in · 3 judges a sample");
+	const judgeFiles = judgeFilesOf(files.text);
+	expect(judgeFiles).toHaveLength(3);
+	judgeAll(
+		judgeFiles.map((path) => ({
+			path,
+			answers: path.replace(/\.txt$/, ".jsonl"),
+		})),
+	);
 	const graded = await check(
 		bench.context,
 		bench.ask("golden", [], { golden: true }),
 	);
-	expect(graded.text).toContain("facts: matched 2/3 · within one 2/3");
-	expect(graded.text).toContain("g-plain fails: graded 3, earns 1");
+	expect(graded.text).toContain(
+		"facts: matched 6/9 · within one 6/9 · 3 judges a sample",
+	);
+	expect(graded.text).toContain(
+		"g-plain fails with judge 3: graded 3, earns 1",
+	);
 });
 
-const readdirOf = (text: string) => /judge file (\S+)/.exec(text)?.[1] ?? "";
+const judgeFilesOf = (text: string) =>
+	[...text.matchAll(/^ {4}(\S+\.txt)$/gm)].map(([, path]) => path as string);
 
 test("find: a sample's node holding the text, by output or name; --node keeps that node's", async () => {
 	const bench = benchOf();

@@ -13,10 +13,12 @@ export interface GoldenSample {
 	why: string;
 }
 
-/** One golden sample on one criterion, as its judge graded it. */
+/** One golden sample on one criterion, as one of its judges graded it. */
 export interface GoldenGrade {
 	id: string;
 	criterion: string;
+	/** Which of the criterion's judges, from 1. */
+	judge: number;
 	expected: number;
 	graded?: number;
 	/** Graded within one point of what it earns. */

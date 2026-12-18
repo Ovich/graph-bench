@@ -217,7 +217,25 @@ const asSample = (golden: GoldenSample): SampleRecord => ({
 	at: "",
 });
 
-/** One criterion's judge file for the golden set, written when missing; its answers read when there. */
+/** Judges a golden sample gets on a criterion, each a fresh one reading every sample alone (the tag's golden-set). */
+export const GOLDEN_JUDGES = 3;
+/** From this many samples on a criterion, one judge a sample is enough. */
+export const GOLDEN_ONE_JUDGE_FROM = 10;
+
+/** Judge `judge`'s order of the items: each judge reads them in its own order, the same on every call. */
+const judgeOrderOf = <Item extends { id: string }>(
+	items: readonly Item[],
+	judge: number,
+): Item[] =>
+	[...items]
+		.map((item) => ({
+			item,
+			key: createHash("sha256").update(`${judge}\n${item.id}`).digest("hex"),
+		}))
+		.sort((one, other) => one.key.localeCompare(other.key))
+		.map(({ item }) => item);
+
+/** One criterion's judge files for the golden set, written when missing; their answers read when there, each judge's grade once. */
 function gradedOn(
 	context: Context,
 	criterion: RubricCriterion,
@@ -225,7 +243,7 @@ function gradedOn(
 	folder: string,
 	reader: string | undefined,
 	judge: { text: string } | undefined,
-): { path: string; grades: GoldenGrade[]; leftOut: string[] } {
+): { paths: string[]; grades: GoldenGrade[]; leftOut: string[] } {
 	const [reading] = readingsOf([{ ...criterion, guardrail: undefined }]);
 	const on = samples.filter(
 		(each) => each.expect[criterion.name] !== undefined,
@@ -237,59 +255,61 @@ function gradedOn(
 	});
 	const read = on.flatMap((each) => {
 		const text = texts.get(each.id);
-		return typeof text === "string" ? [{ sample: each, text }] : [];
+		return typeof text === "string"
+			? [{ id: replyIdOf(criterion.name, each.id), sample: each, text }]
+			: [];
 	});
-	const path = join(folder, `single-${slugOf(criterion.name)}-1.txt`);
-	const answers = answersPathOf(path);
-	const items = read.map(({ sample }) => ({
-		id: replyIdOf(criterion.name, sample.id),
-		samples: [sample.id],
-	}));
-	if (reading && !holdsAnswers(answers))
-		writeJudgeFile(
-			path,
-			singleFileOf(
-				reading,
-				read.map(({ sample, text }) => ({
-					name: sample.id,
-					sources:
-						typeof sample.sources === "string"
-							? sample.sources
-							: JSON.stringify(sample.sources ?? "", null, 2),
-					replies: [
-						{
-							id: replyIdOf(criterion.name, sample.id),
-							lines: [["output", text]],
-						},
-					],
-				})),
-				answers,
-				judge,
-			),
-		);
-	const graded = new Map(
-		answersIn({
-			grader: "single",
-			path,
-			answers,
-			reading: criterion.name,
-			items,
-		}).map((each) => [each.item, each.value]),
+	const judges = on.length >= GOLDEN_ONE_JUDGE_FROM ? 1 : GOLDEN_JUDGES;
+	const items = read.map(({ id, sample }) => ({ id, samples: [sample.id] }));
+	const paths = Array.from({ length: judges }, (_, at) =>
+		join(folder, `single-${slugOf(criterion.name)}-${at + 1}.txt`),
 	);
+	const byJudge = paths.map((path, at) => {
+		const answers = answersPathOf(path);
+		if (reading && !holdsAnswers(answers))
+			writeJudgeFile(
+				path,
+				singleFileOf(
+					reading,
+					judgeOrderOf(read, at + 1).map(({ id, sample, text }) => ({
+						name: sample.id,
+						sources:
+							typeof sample.sources === "string"
+								? sample.sources
+								: JSON.stringify(sample.sources ?? "", null, 2),
+						replies: [{ id, lines: [["output", text]] }],
+					})),
+					answers,
+					judge,
+				),
+			);
+		return new Map(
+			answersIn({
+				grader: "single",
+				path,
+				answers,
+				reading: criterion.name,
+				items,
+			}).map((each) => [each.item, each.value]),
+		);
+	});
 	return {
-		path,
-		grades: read.map(({ sample }) => {
-			const expected = sample.expect[criterion.name] as number;
-			const grade = graded.get(replyIdOf(criterion.name, sample.id));
-			return {
-				id: sample.id,
-				criterion: criterion.name,
-				expected,
-				...(grade === undefined
-					? {}
-					: { graded: grade, passes: Math.abs(grade - expected) <= 1 }),
-			};
-		}),
+		paths,
+		grades: byJudge.flatMap((graded, at) =>
+			read.map(({ id, sample }) => {
+				const expected = sample.expect[criterion.name] as number;
+				const grade = graded.get(id);
+				return {
+					id: sample.id,
+					criterion: criterion.name,
+					judge: at + 1,
+					expected,
+					...(grade === undefined
+						? {}
+						: { graded: grade, passes: Math.abs(grade - expected) <= 1 }),
+				};
+			}),
+		),
 		leftOut: on
 			.filter((each) => typeof texts.get(each.id) !== "string")
 			.map((each) => each.id),
@@ -350,21 +370,25 @@ export function goldenCheckOf(experiments: {
 				experiment.rubric?.judge,
 			),
 		);
-		const lines = results.flatMap(({ path, grades, leftOut }, at) => {
+		const lines = results.flatMap(({ paths, grades, leftOut }, at) => {
 			const graded = grades.filter((each) => each.graded !== undefined);
 			const matched = graded.filter(
 				(each) => each.graded === each.expected,
 			).length;
 			const within = graded.filter((each) => each.passes).length;
+			const judges = `${paths.length} ${paths.length === 1 ? "judge" : "judges"} a sample`;
 			return [
 				graded.length < grades.length
-					? `  ${criteria[at]?.name}: ${graded.length}/${grades.length} graded · judge file ${path}`
-					: `  ${criteria[at]?.name}: matched ${matched}/${grades.length} · within one ${within}/${grades.length}`,
+					? `  ${criteria[at]?.name}: ${graded.length}/${grades.length} grades in · ${judges} · judge files:`
+					: `  ${criteria[at]?.name}: matched ${matched}/${grades.length} · within one ${within}/${grades.length} · ${judges}`,
+				...(graded.length < grades.length
+					? paths.map((path) => `    ${path}`)
+					: []),
 				...graded
 					.filter((each) => !each.passes)
 					.map(
 						(each) =>
-							`    ${each.id} fails: graded ${each.graded}, earns ${each.expected}`,
+							`    ${each.id} fails with judge ${each.judge}: graded ${each.graded}, earns ${each.expected}`,
 					),
 				...leftOut.map((id) => `    ${id} left out by the reader`),
 			];
@@ -376,7 +400,7 @@ export function goldenCheckOf(experiments: {
 			context,
 			"calibrate",
 			[
-				`golden check of ${samples.length} samples${isWaiting ? ": each file waiting for a fresh judge (a subagent that wrote no sample) to read whole; it writes its answers beside it" : ""}`,
+				`golden check of ${samples.length} samples${isWaiting ? `: each file waiting for a fresh judge (a subagent that wrote no sample and judged none before) to read whole; it writes its answers beside it; ${GOLDEN_JUDGES} judges a sample, 1 from ${GOLDEN_ONE_JUDGE_FROM} samples` : ""}`,
 				...lines,
 			].join("\n"),
 			isWaiting
