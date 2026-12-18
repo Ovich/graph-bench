@@ -11,7 +11,7 @@ import {
 	runScript,
 } from "../lib/check-scripts";
 import type { SampleRecord } from "../records";
-import { outputText } from "./sample-reading";
+import { nodeOutputText, outputText } from "./sample-reading";
 
 export interface CheckMark {
 	pass: boolean;
@@ -200,7 +200,7 @@ export function marksOf(
 					sample.id,
 					builtIn.mark({
 						text: nodesIn(sample.nodes, read)
-							.map(({ output }) => outputText(output))
+							.map(({ output }) => nodeOutputText(output))
 							.join("\n\n"),
 						sources: outputText(sample.sources ?? ""),
 						arg,
