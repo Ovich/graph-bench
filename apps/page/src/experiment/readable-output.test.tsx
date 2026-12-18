@@ -71,3 +71,31 @@ test("a pairwise reason in A/B terms reads in the versions' names for its order"
 		"v2 ignores; original calls",
 	);
 });
+
+test("a side's calls fold to their path and totals, never a class name", () => {
+	const { CallRows } = require("./pair-view");
+	const call = (node: string, label?: string) => ({
+		node,
+		...(label ? { label } : {}),
+		model: "claude-haiku-5-5",
+		effort: "low",
+		cost: 0.001,
+		cache: { read: 10, write: 0 },
+	});
+	const html = renderToStaticMarkup(
+		<CallRows
+			calls={[
+				call("rewrite", "CachedChatAnthropic"),
+				call("rewrite", "CachedChatAnthropic"),
+				call("rewrite_again", "offer.settle"),
+			]}
+			cost={0.003}
+			ms={1200}
+		/>,
+	);
+	expect(html).toContain("rewrite ×2 → rewrite_again");
+	expect(html).toContain("haiku-5-5");
+	expect(html).toContain("offer.settle");
+	expect(html).not.toContain("CachedChatAnthropic");
+	expect(html).toMatch(/<details[^>]*data-component="CallList"/);
+});
