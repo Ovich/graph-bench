@@ -65,9 +65,9 @@
 /* the two columns and the line between them */
 .xd .atlas {
 	display: grid;
-	grid-template-columns: minmax(420px, var(--rest, 48fr)) 11px minmax(
+	grid-template-columns: minmax(560px, var(--rest, 54fr)) 11px minmax(
 			0,
-			var(--side, 52fr)
+			var(--side, 46fr)
 		);
 	align-items: start;
 	min-height: 0;
@@ -475,16 +475,16 @@
 	font-size: var(--t2);
 }
 .xd .rtab th:nth-child(1) {
-	width: 13%;
+	width: 19%;
 }
 .xd .rtab th:nth-child(2) {
-	width: 15%;
+	width: 6%;
 }
 .xd .rtab th:nth-child(3) {
-	width: 9%;
+	width: 13%;
 }
 .xd .rtab th:nth-child(4) {
-	width: 31%;
+	width: 29%;
 }
 /* the verdict's words whole at 1440 ("no clear difference"), cut with an ellipsis in a narrower split (GP1 pass) */
 .xd .rtab th:nth-child(5) {
@@ -1026,20 +1026,30 @@
 	list-style: none;
 	font-size: var(--t2);
 }
-/* GP1 GUI-6: the head on one line, its text cut, the pager whole */
+/* review: title and state whole on the first line, the pager at its end; the code notes on their own line under it */
 .xd .dh {
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
+	row-gap: 2px;
 	min-width: 0;
 }
-.xd .dh > :not(.nav3) {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+.xd .dh b {
 	white-space: nowrap;
+}
+.xd .dh .code-notes {
+	display: flex;
+	flex-direction: column;
+	flex-basis: 100%;
+	order: 3;
+	font-size: var(--t1);
 }
 .xd .nav3 {
 	flex: none;
 	white-space: nowrap;
+}
+/* review: W·T·L is never cut */
+.xd .rtab td:nth-child(3) {
+	overflow: visible;
+	text-overflow: clip;
 }
 /* GP1 GUI-8: every rubric row one height, an unjudged one too */
 .xd .rtab td,
@@ -1062,4 +1072,93 @@
 .xd :is(button, a, summary, [tabindex]):focus-visible {
 	outline: 2px solid var(--acc);
 	outline-offset: 1px;
+}
+/* review: a node's output readable (readable-output.tsx) */
+.xd-readable {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+.xd-readable .xd-raw {
+	justify-self: end;
+	font-size: var(--t1);
+}
+.xd-chat {
+	display: grid;
+	gap: 6px;
+	max-height: 520px;
+	overflow: auto;
+}
+.xd-chat .msg {
+	display: grid;
+	gap: 2px;
+	padding: 6px 8px;
+	border-radius: var(--r);
+	background: var(--bg);
+	font: var(--t2) / 1.55 var(--sans);
+}
+.xd-chat .msg.role-assistant {
+	background: var(--card);
+	border: 1px solid var(--line);
+}
+.xd-chat .role {
+	color: var(--faint);
+	font: var(--t1) var(--mono);
+}
+.xd-chat .text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.xd-chat .tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.xd-chat .tool-chip {
+	max-width: 100%;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--sel);
+	color: var(--acc);
+	font-size: var(--t1);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xd-chat details.msg summary {
+	display: flex;
+	gap: 8px;
+	cursor: pointer;
+	color: var(--mute);
+}
+.xd-text {
+	font: var(--t2) / 1.55 var(--sans);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.xd-scalar {
+	font-size: var(--t2);
+}
+.xd-judges-read summary {
+	width: fit-content;
+	color: var(--faint);
+	font-size: var(--t2);
+	cursor: pointer;
+}
+/* review: pairwise picks, one row per criterion, reasons folded, the order a small tag */
+.xd .pick-why summary {
+	width: fit-content;
+	font-size: var(--t1);
+	cursor: pointer;
+}
+.xd .pick-why p {
+	margin: 4px 0 0;
+}
+.xd .xd-order {
+	margin-right: 6px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: var(--plain);
+	color: var(--faint);
+	font-size: var(--t1);
 }

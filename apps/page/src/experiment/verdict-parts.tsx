@@ -31,9 +31,19 @@ const GRADER_WORDS: Record<CriterionGrader, string> = {
 	programmatic: "deterministic",
 };
 
+const GRADER_LETTER: Record<CriterionGrader, string> = {
+	pairwise: "P",
+	single: "S",
+	programmatic: "D",
+};
+
+/** The grader as one letter, as the overview marks it; its full name in the tooltip. */
 export const GraderChip = (props: { grader: CriterionGrader }) => (
-	<span className={`xd-gchip ${props.grader}`}>
-		{GRADER_WORDS[props.grader]}
+	<span
+		className={`xd-gchip ${props.grader}`}
+		title={GRADER_WORDS[props.grader]}
+	>
+		{GRADER_LETTER[props.grader]}
 	</span>
 );
 

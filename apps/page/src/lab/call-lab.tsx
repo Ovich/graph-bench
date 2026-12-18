@@ -41,6 +41,13 @@ function sourceWords(lab: LabList["labs"][number]): string {
 	return source.from;
 }
 
+/** The note in the page's words: the CLI's command to capture again is said, not printed (no commands on the page). */
+const pageNoteOf = (note: string) =>
+	note.replace(
+		/gbench capture on and run again for an exact lab/g,
+		"capture was off: the exact request was not recorded",
+	);
+
 export function LabsList(props: {
 	labs: LabList["labs"];
 	onLab: (name: string) => void;
@@ -215,7 +222,7 @@ export function LabView(props: { lab: LabDetail }) {
 				</span>
 				<ScratchTag />
 			</div>
-			{lab.note && <p className="faint lab-line">{lab.note}</p>}
+			{lab.note && <p className="faint lab-line">{pageNoteOf(lab.note)}</p>}
 			<RecordedAnswer lab={lab} />
 			<AskWhy lab={lab} />
 			<WhatIf lab={lab} />

@@ -298,8 +298,9 @@ function ComparisonHead(props: {
  */
 export function CodeNotes(props: { comparison: ComparisonState }) {
 	const { olderLeftOut = [], mixedCommits = [] } = props.comparison;
+	if (olderLeftOut.length === 0 && mixedCommits.length === 0) return null;
 	return (
-		<>
+		<span className="code-notes">
 			{olderLeftOut.map((each) => (
 				<span
 					className="faint"
@@ -323,7 +324,7 @@ export function CodeNotes(props: { comparison: ComparisonState }) {
 					under one name
 				</span>
 			))}
-		</>
+		</span>
 	);
 }
 
@@ -522,12 +523,9 @@ function CodeChange(props: { detail: ComparisonDetail }) {
 	);
 	if (!changed) return null;
 	const diff = reading && "value" in reading ? reading.value : undefined;
-	return (
-		<>
-			<DiffSummary version={changed} original={original} />
-			{diff && diff.files.length > 0 && <DiffBlock diff={diff} />}
-		</>
-	);
+	// the Code block heads with the same count, so the summary stands only while the diff isn't there
+	if (diff && diff.files.length > 0) return <DiffBlock diff={diff} />;
+	return <DiffSummary version={changed} original={original} />;
 }
 
 /** The comparison's column: context first, then the cases. */

@@ -12,6 +12,7 @@ import { useState } from "react";
 import { denseDollarsOf } from "../lib/amount-words";
 import { callNameOf } from "../lib/call-name";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
+import { ReadableOutput } from "./readable-output";
 import { Tag } from "./verdict-parts";
 
 /** Dollars by the page's rule for a dense place; a model with no price says so. */
@@ -29,25 +30,9 @@ const nodesOf = (pair: PairDetail): string[] => [
 	),
 ];
 
-/** A value as text: a string as it is, anything else as indented JSON. */
-const textOf = (value: unknown): string =>
-	typeof value === "string" ? value : JSON.stringify(value, null, 2);
-
-/** A value as the person reads it: an object field by field, each a text; anything else whole. */
+/** A value as the person reads it (readable-output): a transcript or fields, raw JSON behind a toggle. */
 export function OutputOf(props: { output: unknown }) {
-	const { output } = props;
-	if (typeof output !== "object" || output === null || Array.isArray(output))
-		return <pre className="xd-output">{textOf(output)}</pre>;
-	return (
-		<div className="xd-fields">
-			{Object.entries(output).map(([key, value]) => (
-				<div className="xd-field" key={key}>
-					<span>{key}</span>
-					<pre className="xd-output">{textOf(value)}</pre>
-				</div>
-			))}
-		</div>
-	);
+	return <ReadableOutput output={props.output} />;
 }
 
 /** The share of the input read from the cache, of what the calls sent. */
@@ -158,7 +143,6 @@ function PairSide(props: {
 	onSample?: (id: string) => void;
 }) {
 	const { sample, side, node, judgements } = props;
-	const [isRawShown, setRawShown] = useState(false);
 	if (!sample)
 		return (
 			<article className="side" data-component="PairSide">
@@ -206,23 +190,16 @@ function PairSide(props: {
 					</code>
 				)}
 			</div>
-			{props.read?.length && !isRawShown ? (
-				<ReadLines read={props.read} />
-			) : output ? (
+			{output ? (
 				<OutputOf output={output.output} />
 			) : (
 				<p className="faint xd-empty-line">{node} did not run on this side.</p>
 			)}
 			{props.read?.length ? (
-				<button
-					type="button"
-					className="linkish faint"
-					data-testid="raw-output-toggle"
-					aria-pressed={isRawShown}
-					onClick={() => setRawShown(!isRawShown)}
-				>
-					{isRawShown ? "as the judges read it" : `${node}'s raw output`}
-				</button>
+				<details className="xd-judges-read" data-testid="judges-read">
+					<summary>as the judges read it</summary>
+					<ReadLines read={props.read} />
+				</details>
 			) : null}
 			{mine.map((each, at) => (
 				<JudgementLine
@@ -249,28 +226,86 @@ function PairSide(props: {
 }
 
 /** The picks on the pair: which version each judging picked, shown which way round, and why. */
+/** A reason written in reply A / reply B terms, in the versions' names for the order it was shown in. */
+export const reasonInNames = (
+	why: string,
+	shownFirst: "a" | "b" | undefined,
+	a: string,
+	b: string,
+): string => {
+	if (!shownFirst) return why;
+	const [first, second] = shownFirst === "a" ? [a, b] : [b, a];
+	return why.replace(
+		/\b(?:[Rr]eply |[Ss]ide |[Oo]utput )?([AB])\b/g,
+		(_, letter) => (letter === "A" ? first : second),
+	);
+};
+
+/** One row per pairwise criterion: the verdict in the versions' names over both orders, the reasons folded below. */
 function Picks(props: { picks: PairJudgement[]; a: string; b: string }) {
 	if (!props.picks.length) return null;
-	const pickedWords = (value: number) =>
+	const named = (value: number) =>
 		value === 1 ? props.a : value === 0 ? props.b : "tie";
+	const readings = [...new Set(props.picks.map((each) => each.reading))];
 	return (
 		<div className="xd-picks" data-component="PairPicks">
-			{props.picks.map((each, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
-				<div className="jw" key={at}>
-					<Tag
-						tone={each.value === 0 ? "ok" : each.value === 1 ? "err" : "plain"}
-					>
-						{each.reading}: {pickedWords(each.value)}
-					</Tag>
-					<span className="faint">
-						{each.settled
-							? "the same output on both sides: a tie, no judge asked"
-							: `${each.shownFirst === "a" ? props.a : props.b} shown first`}
-					</span>
-					{each.why && <span>{each.why}</span>}
-				</div>
-			))}
+			{readings.map((reading) => {
+				const mine = props.picks.filter((each) => each.reading === reading);
+				const values = [...new Set(mine.map((each) => each.value))];
+				const isSettled = mine.every((each) => each.settled);
+				const isSplit = values.length > 1;
+				const value = values[0] ?? 0.5;
+				const tone = isSplit
+					? "wait"
+					: value === 1
+						? "err"
+						: value === 0
+							? "ok"
+							: "plain";
+				const verdict = isSettled
+					? "identical · tie"
+					: isSplit
+						? `split: ${values.map(named).join(" / ")}`
+						: `${named(value)}${mine.length > 1 ? " · both orders agree" : ""}`;
+				const reasons = mine.filter((each) => each.why);
+				return (
+					<div className="jw pick-row" key={reading} data-testid="pick-row">
+						<Tag
+							tone={tone}
+							{...(isSplit
+								? { title: "the two orders disagree: unstable" }
+								: {})}
+						>
+							{reading}: {verdict}
+						</Tag>
+						{reasons.length > 0 && (
+							<details className="pick-why">
+								<summary className="faint">
+									{reasons.length === 1
+										? "reason"
+										: `${reasons.length} reasons`}
+								</summary>
+								{reasons.map((each, at) => (
+									// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
+									<p key={at}>
+										{each.shownFirst && (
+											<span className="xd-order">
+												{each.shownFirst === "a" ? props.a : props.b} first
+											</span>
+										)}
+										{reasonInNames(
+											each.why ?? "",
+											each.shownFirst,
+											props.a,
+											props.b,
+										)}
+									</p>
+								))}
+							</details>
+						)}
+					</div>
+				);
+			})}
 		</div>
 	);
 }

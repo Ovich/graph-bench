@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 
 export const PAIR_WIDTH_KEY = "gbench.atlas.pairWidth";
 /** The share the pair begins with, and gets back on a double click. */
-export const PAIR_WIDTH_BEGIN = 52;
+export const PAIR_WIDTH_BEGIN = 46;
 const PAIR_WIDTH_MIN = 30;
 const PAIR_WIDTH_MAX = 65;
 /** One arrow key's step. */
