@@ -19,7 +19,7 @@ import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records, type SampleRecord } from "../records";
 import { findVerb } from "../runs/find-verb";
-import { compareVerbOf } from "./compare-verb";
+import { compareVerbOf, inputWithoutReader } from "./compare-verb";
 import { confirmationOf, confirmVerbOf } from "./confirm-verb";
 import { decideVerbOf } from "./decide-verb";
 import { experimentRatesAnswer } from "./experiment-rates";
@@ -648,4 +648,23 @@ test("confirm cannot confirm on a criterion the test set reads on too few cases"
 		found: "not confirmed",
 		why: "too few cases on the test set: tone (3 of 5)",
 	});
+});
+
+test("SK-3: a criterion asking about the input, with no reader, warns once; a reader or other words, none", async () => {
+	const fit: RubricCriterion = {
+		name: "fit",
+		asks: "Does the answer fit the question asked?",
+		grader: "pairwise",
+		nodes: ["write"],
+	};
+	const bench = benchOf([tone, fit]);
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	expect(drawn.text).toContain(
+		"warning: fit asks about the input, but no reader is set",
+	);
+	expect(inputWithoutReader({ reader: "lines", criteria: [fit] })).toEqual([]);
+	expect(inputWithoutReader({ criteria: [tone] })).toEqual([]);
 });

@@ -339,6 +339,7 @@ export function comparisonFor(
 						]
 					: []),
 				...oversized,
+				...inputWithoutReader(asked),
 			],
 		};
 	}
@@ -358,8 +359,35 @@ export function comparisonFor(
 		said: [
 			`compare:${open.n} drawn again: no judge had answered, and its samples, criteria or reader changed`,
 			...oversized,
+			...inputWithoutReader(asked),
 		],
 	};
+}
+
+/** Words in a criterion that ask about what the node was given, which the default reader does not show the judges. */
+const ABOUT_THE_INPUT =
+	/\b(input|request|question|prompt|source|sources|asked)\b/i;
+
+/**
+ * SK-3: a criterion whose words are about the input, judged with no reader: the judges see the outputs alone. One
+ * warning line naming the criteria; a reader naming those sources shows them.
+ */
+export function inputWithoutReader(
+	asked: Pick<Asked, "reader" | "criteria">,
+): string[] {
+	if (asked.reader) return [];
+	const named = asked.criteria
+		.filter(
+			(each) =>
+				each.grader !== "programmatic" &&
+				ABOUT_THE_INPUT.test(`${each.asks} ${each.brief ?? ""}`),
+		)
+		.map((each) => each.name);
+	return named.length
+		? [
+				`warning: ${named.join(", ")} ${named.length === 1 ? "asks" : "ask"} about the input, but no reader is set: the judges see the outputs only; add a reader naming those sources (--reader <name>)`,
+			]
+		: [];
 }
 
 /**
