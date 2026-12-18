@@ -16,6 +16,7 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
 import {
+	type AgainLine,
 	Replay,
 	ReplayRefused,
 	type ReplayTarget,
@@ -65,6 +66,7 @@ export function replaySender(
 	context: ExperimentContext,
 	through: string | undefined,
 	readyLimitS?: number,
+	againLine?: AgainLine,
 ): RoundSender {
 	const { records, folder } = context;
 	return {
@@ -72,6 +74,7 @@ export function replaySender(
 			Replay.check({ records, folder }, found, version, {
 				...(through ? { through } : {}),
 				...(readyLimitS ? { readyLimitS } : {}),
+				...(againLine ? { againLine } : {}),
 			}),
 		estimate: (found) => Replay.estimate(records, found, through).cost,
 		unpricedModels: (found) =>
@@ -85,6 +88,29 @@ export function replaySender(
 			}),
 	};
 }
+
+/** NEW-23: the round's own `resend` line again, its flags kept, `--through` and `--for` as the refusal says. */
+export const roundAgainLine =
+	(request: VerbRequest): AgainLine =>
+	({ through, forS }) => {
+		const { flags } = request;
+		const kept = (name: string) => {
+			const value = flags[name];
+			return typeof value === "string" || typeof value === "number"
+				? [`--${name}`, String(value)]
+				: [];
+		};
+		return gbenchLine(
+			"resend",
+			...kept("tag"),
+			...kept("versions"),
+			...kept("n"),
+			...(flags.missing === true ? ["--missing"] : []),
+			...(through ? ["--through", through] : []),
+			...(forS ? ["--for", String(forS)] : kept("for")),
+			...(flags.dry === true ? ["--dry"] : []),
+		);
+	};
 
 const text = (value: string | boolean | undefined): string | undefined =>
 	typeof value === "string" && value.trim() !== "" ? value : undefined;
@@ -107,6 +133,7 @@ export async function roundVerb(
 					Number.isFinite(readyLimitS) && readyLimitS > 0
 						? readyLimitS
 						: undefined,
+					roundAgainLine(request),
 				),
 		);
 	} catch (error) {

@@ -16,11 +16,36 @@ export interface ReplayTarget {
 	assistantId: string;
 }
 
+/**
+ * The command a refusal offers to run again (NEW-23): its caller's own (a round's `resend`), with `--through` as given
+ * (`null`: left out) and `--for` when the version's server needs longer; by default `replay <case> --version <v>`.
+ */
+export type AgainLine = (change: {
+	through: string | null;
+	forS?: number;
+}) => string;
+
+const replayAgainLine =
+	(found: CaseRecord, versionName: string): AgainLine =>
+	({ through, forS }) =>
+		gbenchLine(
+			"replay",
+			found.name,
+			"--version",
+			versionName,
+			...(through ? ["--through", through] : []),
+			...(forS ? ["--for", String(forS)] : []),
+		);
+
 export async function checkReplay(
 	at: VersionsAt,
 	found: CaseRecord,
 	versionName: string,
-	{ through, readyLimitS }: { through?: string; readyLimitS?: number },
+	{
+		through,
+		readyLimitS,
+		againLine = replayAgainLine(found, versionName),
+	}: { through?: string; readyLimitS?: number; againLine?: AgainLine },
 ): Promise<ReplayTarget> {
 	const version = Versions.named(at, versionName);
 	refuseMissingRequires(at, found);
@@ -30,12 +55,19 @@ export async function checkReplay(
 		readyLimitS ? { readyLimitS } : {},
 	);
 	const connection = { url: served.url, headers: {} };
-	const read = serverReadsOf(at, versionName, served, through);
+	const read = serverReadsOf(at, versionName, served, through, againLine);
 	const assistantId = await read("its graphs", () =>
 		assistantOf(connection, found.graph, versionName),
 	);
 	await read("its graph's nodes", () =>
-		refuseMissingNodes(connection, assistantId, found, versionName, through),
+		refuseMissingNodes(
+			connection,
+			assistantId,
+			found,
+			versionName,
+			through,
+			againLine,
+		),
 	);
 	await read("its state schema", () =>
 		refuseDrift(connection, assistantId, found, versionName),
@@ -54,6 +86,7 @@ function serverReadsOf(
 	versionName: string,
 	served: Served,
 	through: string | undefined,
+	againLine: AgainLine,
 ) {
 	const deadline = performance.now() + served.readyLimitMs;
 	return async <T>(what: string, read: () => Promise<T>): Promise<T> => {
@@ -70,15 +103,10 @@ function serverReadsOf(
 				throw new ReplayRefused(
 					`${versionName}'s server at ${served.url} failed reading ${what}: ${(error as Error).message}${log ? `; its log: ${log}` : ""}`,
 					[
-						gbenchLine(
-							"replay",
-							"<case>",
-							"--version",
-							versionName,
-							...(through ? ["--through", through] : []),
-							"--for",
-							String(Math.round((served.readyLimitMs * 2) / 1000)),
-						),
+						againLine({
+							through: through ?? null,
+							forS: Math.round((served.readyLimitMs * 2) / 1000),
+						}),
 					],
 				);
 			}
@@ -124,6 +152,7 @@ async function refuseMissingNodes(
 	found: CaseRecord,
 	versionName: string,
 	through: string | undefined,
+	againLine: AgainLine,
 ): Promise<void> {
 	const topIds = (await AgentServer.graph(connection, assistantId)).nodes.map(
 		(each) => each.id,
@@ -144,7 +173,7 @@ async function refuseMissingNodes(
 	if (through !== undefined && !topIds.includes(through))
 		throw new ReplayRefused(
 			`--through ${through}: no top-level node of that name in ${versionName}'s ${found.graph}; its nodes: ${topIds.filter((id) => !id.startsWith("__")).join(", ")}`,
-			[gbenchLine("replay", found.name, "--version", versionName)],
+			[againLine({ through: null })],
 		);
 }
 

@@ -6,7 +6,7 @@ import { estimateSample } from "./replay-estimate";
 import { capturedOfRecords, replayOnce } from "./replay-once";
 
 export type { GraphNodes } from "./graph-nodes";
-export type { ReplayTarget } from "./replay-check";
+export type { AgainLine, ReplayTarget } from "./replay-check";
 export { ReplayFailed, ReplayRefused } from "./replay-refused";
 export { replayHoldSeconds, replayVerb } from "./replay-verb";
 export { SampleFold } from "./sample-fold";
