@@ -2,7 +2,7 @@
 // again only when its own rounds changed, never at every live seq. Two callers asking the same path at the same
 // version share one request.
 import { useEffect, useRef, useState } from "react";
-import { type JsonReading, readJson } from "../lib/read-json";
+import { type JsonReading, readJson } from "./read-json";
 
 const latest = new Map<
 	string,

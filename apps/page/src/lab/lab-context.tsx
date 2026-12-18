@@ -9,7 +9,7 @@ import { type DiffLine, lineDiffOf, lineEndingsOf } from "../lib/line-diff";
 import { jsonInText } from "../lib/read-json";
 import { TextChange } from "../lib/text-change";
 import "./lab-context.css";
-import { useVersionedRead } from "./versioned-read";
+import { useVersionedRead } from "../lib/versioned-read";
 
 /** The read API's path of a variant's context. */
 export const contextPathOf = (lab: string, variant: string): string =>
