@@ -193,7 +193,7 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 	if (open && !picks && isRedrawn(asked, open)) {
 		if (!isUnpicked(context, open))
 			return withLines(readPicks(context, open, picks), [
-				`compare:${open.id} has picks already: it stays as it was set up; a judged comparison is never drawn again`,
+				`compare:${open.id} has answers from its judges: it stays as it was set up; a judged comparison is never drawn again`,
 			]);
 		return started(
 			{
@@ -789,6 +789,13 @@ function judgedBy(
 	};
 	let id: number;
 	if (replacing) {
+		// no answer a judge wrote is ever removed: a rebuild finds none, or is refused before it runs
+		if (answerFilesOf(replacing.setup).some(hasAnswers))
+			return refused(
+				context,
+				`compare:${replacing.id} has answers from its judges: it is read as it is, never drawn again`,
+				[gbenchLine("show", `compare:${replacing.id}`)],
+			);
 		id = replacing.id;
 		for (const path of replacing.setup.files)
 			for (const each of [path, picksPathOf(path)])
@@ -839,7 +846,7 @@ function judgedAgain(
 	});
 }
 const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
-	...(["kind", "isThin", "casesShared", "choseBy", "replies"] as const),
+	...(["kind", "isThin", "casesShared", "choseBy", "replies", "sources"] as const),
 	...(["failed", "isShort", "leftOut", "messagesLeftOut", "facts"] as const),
 	"freshCases",
 	"translations",
@@ -1049,10 +1056,7 @@ const isRedrawn = (asked: Asked, open: ComparisonRecord) =>
 /** No pair of it has a judge's pick, recorded or written beside its file. */
 function isUnpicked(context: LabContext, open: ComparisonRecord): boolean {
 	const pairs = context.records.comparisons.pairsOf(open.id);
-	const written = open.setup.files.some((path) => {
-		const picks = picksPathOf(path);
-		return existsSync(picks) && readFileSync(picks, "utf8").trim() !== "";
-	});
+	const written = answerFilesOf(open.setup).some(hasAnswers);
 	return (
 		!written &&
 		pairs.every((pair) => pair.file === undefined || !isJudged(pair))
@@ -1542,3 +1546,14 @@ export function readJudgesNow(
 	}
 	return read;
 }
+
+/** Every file a judge of it writes its answers to: picks beside picking files, answers beside single graders' files. */
+const answerFilesOf = (
+	setup: Pick<ComparisonSetup, "files" | "single">,
+): string[] => [
+	...setup.files.map(picksPathOf),
+	...singleGraderPaths(setup).map(answersPathOf),
+];
+
+const hasAnswers = (path: string): boolean =>
+	existsSync(path) && readFileSync(path, "utf8").trim() !== "";

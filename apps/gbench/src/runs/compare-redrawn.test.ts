@@ -96,7 +96,7 @@ test("one a judge has picked on stays as it was set up, and says so", async () =
 		linesOf(bench, "as shown"),
 	);
 	expect(answer.text).toContain(
-		"compare:1 has picks already: it stays as it was set up",
+		"compare:1 has answers from its judges: it stays as it was set up",
 	);
 	expect(existsSync(one)).toBe(true);
 });

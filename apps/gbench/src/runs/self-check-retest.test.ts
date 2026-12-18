@@ -2,7 +2,9 @@
 // twice, and the check reads how alike the two gradings are. The writer's own spread between replies is data, never the
 // judge's fault; what could not be measured reads "not measured", never failed (exp:28's compare:55).
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { type TagBench, tagBench } from "./tag-unit-bench";
 
@@ -169,4 +171,25 @@ test("a self-check of before, graded once: compare again sends only the second g
 	const read = await bench.compare(["baseline", "baseline"]);
 	expect(read.text).toContain("self-check passed");
 	expect(comparisons.get(1)?.setup.selfCheck).toBe("passed");
+});
+
+test("answers a judge wrote are never removed: a line with other inputs reads them, it never draws the comparison again (exp:28's compare:56)", async () => {
+	const bench = await started();
+	const asked = await bench.compare(["baseline", "baseline"]);
+	const files = singleFilesOf(asked);
+	graded(files, () => 4);
+	const answers = files.map((path) => path.replace(/\.txt$/, ".jsonl"));
+	const before = answers.map((path) => readFileSync(path, "utf8"));
+	// the same two with sources it was not set up with: once a rebuild that removed every file
+	const sources = mkdtempSync(join(tmpdir(), "gb-sources-"));
+	writeFileSync(join(sources, "a.md"), "facts");
+	const read = await bench.compare(["baseline", "baseline"], { sources });
+	expect(read.text).not.toContain("old files are removed");
+	expect(read.text).toContain("has answers from its judges");
+	expect(answers.map((path) => readFileSync(path, "utf8"))).toEqual(before);
+	const after = await bench.compare(["baseline", "baseline"]);
+	expect(after.text).toContain("self-check passed");
+	expect(bench.context.records.comparisons.get(1)?.setup.selfCheck).toBe(
+		"passed",
+	);
 });
