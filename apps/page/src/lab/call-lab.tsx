@@ -22,7 +22,8 @@ const day = (iso: string) =>
 function ScratchTag() {
 	return (
 		<span
-			className="lab-tag wait"
+			// tone-wait, never .wait: graph-tool.css's .wait draws a left border (GP1 GUI-17)
+			className="lab-tag tone-wait"
 			title="never part of an experiment or a keep"
 		>
 			scratch

@@ -238,3 +238,10 @@
 	font: 12px var(--sans);
 	cursor: pointer;
 }
+/* a change's path label, before its lines (GP1 GUI-17) */
+.ctx-where {
+	margin-right: 8px;
+	color: var(--faint);
+	font: var(--t1) var(--sans);
+	white-space: nowrap;
+}

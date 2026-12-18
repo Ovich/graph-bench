@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TextDiff } from "./lab-context";
+import { ChangeSummary, TextDiff, whereOf } from "./lab-context";
 
 test("a changed block's unchanged lines fold in changes, and all read in whole, its marks kept", () => {
 	const lines = Array.from({ length: 20 }, (_, index) => `line ${index}`);
@@ -72,4 +72,54 @@ test("a long line that changed is read once, its changed words marked; short one
 	expect(html).toContain("<del>early </del><ins>late </ins>");
 	expect(html.length).toBeLessThan(600);
 	expect(changed("be brief", "be kind")).toContain("- be brief");
+});
+
+test("GP1 GUI-17: a what-if's diff carries its path label, a short change and a long one alike", () => {
+	const block = (parentText: string, text: string) => ({
+		address: "messages[2].content[0]",
+		role: "user" as const,
+		type: "text" as const,
+		chars: text.length,
+		cacheControl: false,
+		text,
+		change: "text" as const,
+		parentText,
+	});
+	const short = renderToStaticMarkup(
+		<ChangeSummary
+			brief
+			context={{
+				variant: "v2",
+				parent: "v1",
+				parameters: {},
+				missing: [],
+				blocks: [
+					block(
+						'{"words":123,"lines":6,"per_line":17}',
+						'{"words":123,"lines":6}',
+					),
+				],
+			}}
+		/>,
+	);
+	expect(short).toMatch(
+		/<span class="ctx-where"[^>]*>message 3 · user<\/span><code class="del">/,
+	);
+	const long = renderToStaticMarkup(
+		<ChangeSummary
+			brief
+			context={{
+				variant: "v2",
+				parent: "v1",
+				parameters: {},
+				missing: [],
+				blocks: [block("a\nb\nc\nd", "w\nx\ny\nz")],
+			}}
+		/>,
+	);
+	expect(long).toContain(">message 3 · user</span>");
+	expect(
+		whereOf({ ...block("", ""), address: "system[0]", role: "system" }),
+	).toBe("system");
+	expect(whereOf({ ...block("", ""), file: "tools.json" })).toBe("tools.json");
 });
