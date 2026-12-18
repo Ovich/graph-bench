@@ -90,6 +90,25 @@ export function replaySender(
 	};
 }
 
+/**
+ * SK-1: what a complete round offers next: the judges' self-check first (`compare original original`) while the
+ * experiment has none, then the comparison of the original and the first other version.
+ */
+export function compareLinesAfterRound(
+	records: Pick<Records, "comparisons">,
+	experiment: number,
+	versions: string[],
+): string[] {
+	const [original = "original", other] = versions;
+	const compared = other ? [gbenchLine("compare", original, other)] : [];
+	const selfChecked = records.comparisons
+		.of(experiment)
+		.some((each) => each.setup.selfCheck);
+	return selfChecked
+		? compared
+		: [gbenchLine("compare", original, original), ...compared];
+}
+
 /** NEW-23: the round's own `resend` line again, its flags kept, `--through` and `--for` as the refusal says. */
 export const roundAgainLine =
 	(request: VerbRequest): AgainLine =>
@@ -282,7 +301,7 @@ async function roundAnswer(
 			...(unsent ? [`  ${unsent} not sent: ${sent.stopped}`] : []),
 		].join("\n"),
 		complete
-			? [gbenchLine("compare", ...versions.slice(0, 2))]
+			? compareLinesAfterRound(records, state.n, versions)
 			: [roundLine(n, "--missing")],
 		complete ? EXIT.done : sent.failed.length ? EXIT.failed : EXIT.stillRunning,
 		{

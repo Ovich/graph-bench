@@ -1,7 +1,7 @@
-// NEW-22: a next line never offers a version whose worktree is gone; NEW-23: a round refused offers the round again.
+// NEW-22: no next line offers a missing version; NEW-23: a refused round offers itself again; SK-1: the self-check first.
 import { expect, test } from "bun:test";
 import type { ExperimentState } from "@graph-bench/contracts";
-import { roundAgainLine } from "./experiment-rounds";
+import { compareLinesAfterRound, roundAgainLine } from "./experiment-rounds";
 import { liveVersionsOf, nextLinesOf } from "./experiment-show";
 
 const running = {
@@ -36,4 +36,24 @@ test("NEW-23: a round's check refusal offers the round again, its flags kept, ne
 	expect(again({ through: "check", forS: 240 })).toBe(
 		"gbench resend --tag t --versions 'original,v2' --n 3 --through check --for 240",
 	);
+});
+
+test("SK-1: a round's next is the judges' self-check first while there is none, then the comparison", () => {
+	const withComparisons = (selfCheck: boolean) => ({
+		comparisons: {
+			of: () => [{ setup: { selfCheck } }],
+		},
+	});
+	expect(
+		compareLinesAfterRound(withComparisons(false) as never, 1, [
+			"original",
+			"v2",
+		]),
+	).toEqual(["gbench compare original original", "gbench compare original v2"]);
+	expect(
+		compareLinesAfterRound(withComparisons(true) as never, 1, [
+			"original",
+			"v2",
+		]),
+	).toEqual(["gbench compare original v2"]);
 });

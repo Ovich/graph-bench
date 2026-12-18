@@ -243,8 +243,13 @@ function wizardAnswer(
 		context,
 		now,
 		`${experimentAddress(now.n)}: ${said.join(" · ")}`,
+		closed?.step === "start" ? [SELF_CHECK_FIRST] : [],
 	);
 }
+
+/** SK-1: after the start, the judges' self-check comes before the first comparison of two versions. */
+const SELF_CHECK_FIRST =
+	"once the round is in: gbench compare original original first (the judges' self-check), then gbench compare original <version>";
 
 function refuseClosedStep(
 	experiment: ExperimentRecord,
@@ -605,6 +610,7 @@ function stateAnswer(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	head: string,
+	moreNext: string[] = [],
 ): VerbAnswer {
 	const state = stateOf(context.records, experiment);
 	return answerOf(
@@ -614,7 +620,7 @@ function stateAnswer(
 			...(head ? [head] : []),
 			stateText(state, context.records.project.recordsFolder),
 		].join("\n"),
-		nextLinesOf(state),
+		[...nextLinesOf(state), ...moreNext],
 		EXIT.done,
 		{ experiment: state },
 	);
