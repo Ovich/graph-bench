@@ -76,7 +76,7 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 			: []),
 		...(rubric
 			? [
-					`${bullet}rubric: ${plural(rubric.criteria.length, "criterion")}${rubric.judge ? ` · judge brief ${rubric.judge.name}` : ""}`,
+					`${bullet}rubric: ${rubric.criteria.length} ${rubric.criteria.length === 1 ? "criterion" : "criteria"}${rubric.judge ? ` · judge brief ${rubric.judge.name}` : ""}`,
 					...rubric.criteria.map(
 						(each) =>
 							`${bullet}  ${each.name}: ${each.asks} (${each.grader}${each.check ? ` ${each.check}` : ""}, nodes ${nodesText(each.nodes)}${each.scale ? ", 1-5 anchored" : ""}${each.threshold ? `, bar ${each.threshold.min ? `${each.threshold.min}+ on ` : ""}${Math.round(each.threshold.share * 100)}%` : ""}${each.guardrail ? `, guardrail on ${nodesText(each.guardrail)}` : ""})`,
