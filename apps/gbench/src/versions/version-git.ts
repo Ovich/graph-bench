@@ -1,7 +1,7 @@
 // What a version is in git (node-replay#D2): its repository's root, its commit, its worktree, its files against the original.
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { VersionFileChange } from "../records";
 import { VersionRefused } from "./version-refused";
 
@@ -25,6 +25,14 @@ export function repoRootOf(folder: string): string {
 			["git init"],
 		);
 	return root;
+}
+
+/** The root of the worktree holding `folder` (a subfolder named by `version add` included); the folder when git knows none. */
+export function worktreeRootOf(folder: string): string {
+	const root = existsSync(folder)
+		? git(folder, "rev-parse", "--show-toplevel")
+		: undefined;
+	return root ? resolve(root) : folder;
 }
 
 /** A ref's commit, full. */

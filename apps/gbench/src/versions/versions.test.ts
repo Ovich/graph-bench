@@ -118,6 +118,18 @@ describe("gbench.json", () => {
 	});
 });
 
+describe("version add", () => {
+	test("a subfolder of a worktree names the worktree's root: the project's folder is joined once (FIX4)", () => {
+		const { worktree, at } = project("subfolder");
+		mkdirSync(join(worktree, "apps", "graph"), { recursive: true });
+		const added = Versions.add(at, "v2", {
+			worktree: join(worktree, "apps", "graph"),
+		});
+		expect(added.worktree).toBe(worktree);
+		expect(added.changes).toEqual([{ path: "graph.ts", added: 2, removed: 1 }]);
+	});
+});
+
 describe("a version's server", () => {
 	test("installed once, copies in while up, stopped with its port free and copies gone", async () => {
 		const { worktree, at } = project("life");

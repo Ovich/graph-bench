@@ -18,6 +18,7 @@ import {
 	diffAgainst,
 	removeWorktree,
 	repoRootOf,
+	worktreeRootOf,
 } from "./version-git";
 import { VersionRefused } from "./version-refused";
 import { type Served, serveVersion, stopVersion } from "./version-server";
@@ -35,8 +36,10 @@ const RESERVED_NAMES = [ORIGINAL_NAME, "all"];
 export function addVersion(
 	at: VersionsAt,
 	name: string,
-	{ worktree, why }: { worktree: string; why?: string },
+	{ worktree: given, why }: { worktree: string; why?: string },
 ): VersionRecord {
+	// FIX4: a subfolder of a worktree names that worktree; the project's folder is joined onto its root once, when served
+	const worktree = worktreeRootOf(given);
 	if (!VERSION_NAME.test(name) || RESERVED_NAMES.includes(name))
 		throw new VersionRefused(
 			`${name} cannot name a version: a letter, then letters, digits, . _ -; not ${RESERVED_NAMES.join(" or ")}`,
