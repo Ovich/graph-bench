@@ -41,7 +41,7 @@ const RUBRIC = JSON.stringify({
 });
 
 /** `price`: what each replayed sample costs, and its estimate. */
-function bench(price = 0.01) {
+function bench(price = 0.01, calls = 1) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-exp-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -60,7 +60,7 @@ function bench(price = 0.01) {
 			asNode: "gather",
 			configurable: {},
 			startedAt: "2026-12-18T10:00:00.000Z",
-			calls: 1,
+			calls,
 			set: "tuning",
 		} as Omit<CaseRecord, "added">);
 	const version = (name: string, original: boolean, commit: string) => {
@@ -253,6 +253,16 @@ test("the mandate's gate: a draft, a pause, a question to the person, over budge
 	expect(over.exit).toBe(EXIT.refused);
 	expect(over.text).toContain("over budget");
 	expect(ran.sent).toEqual([]);
+});
+
+test("NEW-24: --dry on cases whose node made no model call warns: nothing to compare on cost", async () => {
+	const made = bench(0, 0);
+	await started(made);
+	const dry = await made.round({ n: "1", dry: true });
+	expect(dry.text).toContain(
+		"warning: summarize made no model call in its recorded run: a sample costs nothing and compares nothing on cost",
+	);
+	expect(made.sent).toEqual([]);
 });
 
 test("rounds: exp ids, --dry priced, --missing tops up, the original's samples reused at its commit", async () => {

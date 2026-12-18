@@ -8,7 +8,7 @@ import { capturedOfRecords, replayOnce } from "./replay-once";
 export type { GraphNodes } from "./graph-nodes";
 export type { AgainLine, ReplayTarget } from "./replay-check";
 export { ReplayFailed, ReplayRefused } from "./replay-refused";
-export { replayHoldSeconds, replayVerb } from "./replay-verb";
+export { noCallsWords, replayHoldSeconds, replayVerb } from "./replay-verb";
 export { SampleFold } from "./sample-fold";
 export { showSampleAnswer } from "./sample-show";
 

@@ -23,6 +23,10 @@ import { runOnLines, sampleHead } from "./sample-show";
 
 type ReplayContext = VerbContext<Records>;
 
+/** NEW-24: a node that made no model call: its samples cost nothing, so nothing tells versions apart on cost. */
+export const noCallsWords = (node: string) =>
+	`warning: ${node} made no model call in its recorded run: a sample costs nothing and compares nothing on cost`;
+
 /** How long the CLI holds a replay: the version served first, then the run. */
 export function replayHoldSeconds(flags: VerbRequest["flags"]): number {
 	return versionHoldSeconds(flags) + REPLAY_RUN_LIMIT_S;
@@ -122,7 +126,7 @@ async function replayAnswer(
 		return answerOf(
 			context,
 			"replay",
-			`${found.name} on ${versionName} ${commit}${through ? ` through ${through}` : ""} · est. ${moneyText(estimate.cost)}/sample (from ${plural(estimate.calls, "recorded call")}) · nothing sent${overCap ? `\nsent now it would be refused: ${overCap.refused.replace(/; nothing sent$/, "")}` : ""}`,
+			`${found.name} on ${versionName} ${commit}${through ? ` through ${through}` : ""} · est. ${moneyText(estimate.cost)}/sample (from ${plural(estimate.calls, "recorded call")}) · nothing sent${estimate.calls ? "" : `\n${noCallsWords(found.node)}`}${overCap ? `\nsent now it would be refused: ${overCap.refused.replace(/; nothing sent$/, "")}` : ""}`,
 			overCap?.next ?? [
 				gbenchLine(
 					"replay",

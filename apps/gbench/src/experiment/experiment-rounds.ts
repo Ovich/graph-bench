@@ -17,6 +17,7 @@ import { answerOf } from "../lib/verb-answers";
 import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
 import {
 	type AgainLine,
+	noCallsWords,
 	Replay,
 	ReplayRefused,
 	type ReplayTarget,
@@ -229,11 +230,19 @@ async function roundAnswer(
 	const reusedWords = reused
 		? ` · ${reused} reused from ${reusedFrom.join(", ")}`
 		: "";
+	const callless = [
+		...new Set(
+			toSend.flatMap((each) => (each.found.calls ? [] : [each.found.node])),
+		),
+	];
 	if (flags.dry === true)
 		return answerOf(
 			context,
 			"resend",
-			`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(toSend.length ? estimate / toSend.length : 0)}/sample · ${moneyText(state.spent + estimate)} of ${moneyText(state.mandate?.budget ?? 0)} · nothing sent`,
+			[
+				`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(toSend.length ? estimate / toSend.length : 0)}/sample · ${moneyText(state.spent + estimate)} of ${moneyText(state.mandate?.budget ?? 0)} · nothing sent`,
+				...callless.map(noCallsWords),
+			].join("\n"),
 			[roundLine(n)],
 			EXIT.done,
 			{
