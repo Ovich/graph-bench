@@ -32,6 +32,7 @@ import {
 	usageText,
 	verbHelpText,
 } from "./lib/verb-table";
+import { Project } from "./project";
 import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
@@ -461,7 +462,11 @@ if (typed[0] === SERVE_VERB) {
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else {
-	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
+	// node-replay T14: the project never depends on which of its folders the command runs in; said when not this one
+	const project = Project.opened(process.cwd(), Instance.wasStartedIn);
+	if (project.folder !== resolve(process.cwd()))
+		process.stderr.write(`project ${project.folder} (${project.why})\n`);
+	const answer = await answerOf(typed, project.folder).catch(failedAnswer);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
 	await hubOnce.catch(() => null);
 	printAnswer(answer, typed);

@@ -34,6 +34,8 @@ export interface ProjectConfig {
 }
 
 const CONFIG_FILE = "langgraph.json";
+/** The bench's own config, `versions/`'s to read (node-replay#D1): here only where it is. */
+const PROJECT_CONFIG_FILE = "gbench.json";
 
 /** graph-bench-connect#D4: the person's own dev server's port. */
 const START_PORT = 2024;
@@ -99,6 +101,43 @@ function find(from: string): ProjectConfig | null {
 	}
 }
 
+/** The project a folder opens (node-replay T14): why it was chosen, for the one line said when it is not the folder. */
+export interface OpenedProject {
+	folder: string;
+	/** Why: `nearest gbench.json`, `a bench started there`, or `this folder`. */
+	why: string;
+}
+
+/** The folders from `from` up to its git root (or the drive's root), nearest first. */
+function foldersUp(from: string): string[] {
+	const found: string[] = [];
+	for (let folder = resolve(from); ; ) {
+		found.push(folder);
+		const parent = dirname(folder);
+		if (existsSync(join(folder, ".git")) || parent === folder) return found;
+		folder = parent;
+	}
+}
+
+/**
+ * The project the working folder opens, never depending on which of its folders the command runs in: the nearest
+ * `gbench.json` up to the git root, else the nearest folder a bench was started in (its attached server's project),
+ * else the folder itself.
+ */
+function opened(
+	from: string,
+	wasStartedIn: (folder: string) => boolean,
+): OpenedProject {
+	const up = foldersUp(from);
+	const configured = up.find((folder) =>
+		existsSync(join(folder, PROJECT_CONFIG_FILE)),
+	);
+	if (configured) return { folder: configured, why: "nearest gbench.json" };
+	const started = up.find(wasStartedIn);
+	if (started) return { folder: started, why: "a bench started there" };
+	return { folder: resolve(from), why: "this folder" };
+}
+
 /** graph-bench-connect#D4: runnable from `from`; `cd '<folder>'; ` first when the config lives elsewhere. */
 function startCommand(config: ProjectConfig, from: string): string {
 	const command = langGraphDevCommand(
@@ -160,4 +199,4 @@ function problems(config: ProjectConfig): string[] {
 	return found;
 }
 
-export const Project = { find, startCommand, installLine, problems };
+export const Project = { find, startCommand, installLine, problems, opened };
