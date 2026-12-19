@@ -8,17 +8,21 @@ import { Calls } from "../calls";
 import { Cases, type RecordedCases, recordedCases } from "../cases";
 import { Compare } from "../compare";
 import { priceItText } from "../cost";
+import { idsApart } from "../lib/ids-apart";
 import { plural } from "../lib/plural";
-import type { Records, RunRow, TaskIoRecord } from "../records";
+import type { Records, RunRow, TaskIoRecord, VersionRecord } from "../records";
 import { Replay } from "../replay";
+import { Versions } from "../versions";
 import { type FileFault, readExperimentFile } from "./experiment-file";
 import { stepText } from "./experiment-state";
 import type { FileLines } from "./file-lines";
 import { isAgreed } from "./replays";
 import { CONVERSATIONS_LEAST, type Split, splitOf } from "./split";
 
-/** The newest runs of a graph its steps are read from. */
+/** The newest runs of a graph its steps are read from, and those its recordings and threads are named from. */
 const RUNS_FOR_STEPS = 50;
+const RUNS_FOR_NAMES = 5_000;
+const THREADS_SHOWN = 10;
 
 export interface Plan {
 	path: string;
@@ -27,6 +31,8 @@ export interface Plan {
 	split: Split;
 	/** What a good answer holds, by case. */
 	references?: Record<string, unknown>;
+	/** What its versions are measured from, and what the references do not do, each in a line. */
+	told: string[];
 	/** What one replay of every case worked on costs. */
 	replayCost: number;
 }
@@ -39,6 +45,8 @@ export function planOf(
 	path: string,
 	/** The cases an experiment of this file holds already: they stay, whatever was recorded since. */
 	held?: readonly string[],
+	/** Its original as it was pinned, once it has one. */
+	pinned?: VersionRecord,
 ): Planned {
 	if (!existsSync(path)) return { refused: `no file ${path}`, next: [] };
 	const given = readExperimentFile(readFileSync(path, "utf8"));
@@ -50,7 +58,7 @@ export function planOf(
 		limit: RUNS_FOR_STEPS,
 	});
 	const tasksOf = (run: RunRow) => records.state.tasksOf(run);
-	stepFaults(found, read, runs, tasksOf);
+	const isStepKnown = stepFaults(found, read, runs, records, tasksOf);
 	questionFaults(found, read, records);
 	const recorded = recordedCases(
 		records,
@@ -61,19 +69,18 @@ export function planOf(
 	);
 	if (held)
 		recorded.cases = held.flatMap((name) => records.cases.get(name) ?? []);
-	caseFaults(found, read, recorded, records);
+	if (isStepKnown) caseFaults(found, read, recorded, records);
 	if (recorded.cases.length)
 		replayFaults(found, read, recorded, records, tasksOf);
 	const references = referencesOf(found, read, recorded, dirname(path));
+	const original = originalLine(found, read, records, folder, pinned);
 	if (found.faults.length) return faulty(path, found.faults);
 	const split = splitOf(records, recorded.cases);
-	if (split.workedOn < CONVERSATIONS_LEAST) {
-		const more = CONVERSATIONS_LEAST - split.workedOn;
+	if (split.workedOn < CONVERSATIONS_LEAST)
 		return {
-			refused: `${plural(recorded.cases.length, "case")} from ${plural(split.workedOn, "conversation")}: no result can be read on fewer than ${CONVERSATIONS_LEAST}; record ${more} more${split.leftOut ? ` (${split.leftOut} held back by an earlier experiment stay out)` : ""}`,
+			refused: tooFewText(recorded.cases.length, split),
 			next: ["gbench record on"],
 		};
-	}
 	const worked = new Set(split.tuning);
 	return {
 		plan: {
@@ -82,12 +89,94 @@ export function planOf(
 			recorded,
 			split,
 			...(references ? { references } : {}),
+			told: [original, ...referenceLines(read, recorded, references, records)],
 			replayCost: recorded.cases
 				.filter(({ name }) => worked.has(name))
 				.reduce((sum, each) => sum + Replay.estimate(records, each).cost, 0),
 		},
 	};
 }
+
+/** Too few conversations to work on, and where the others went. */
+function tooFewText(
+	cases: number,
+	{ conversations, workedOn, heldBefore, heldBy }: Split,
+): string {
+	const there = `${plural(cases, "case")} from ${plural(conversations, "conversation")}`;
+	const by = heldBy.map((n) => `exp:${n}`).join(", ");
+	const held = !heldBefore
+		? ""
+		: heldBefore === conversations
+			? `, all held back by ${by}: none left to work on`
+			: `, ${heldBefore} held back by ${by}: ${workedOn} left to work on`;
+	const more = CONVERSATIONS_LEAST - workedOn;
+	return `${there}${held}. No result can be read on fewer than ${CONVERSATIONS_LEAST}: record at least ${more} ${heldBefore ? "new ones" : "more"}`;
+}
+
+const shortCommit = (commit: string) => commit.slice(0, 7);
+
+/**
+ * What the versions are measured from: its name, commit and subject, and, when that is a version's own commit, that it is.
+ * A name git does not know is a fault.
+ */
+function originalLine(
+	found: Faults,
+	{ original }: ExperimentFile,
+	records: Records,
+	folder: string,
+	pinned: VersionRecord | undefined,
+): string {
+	const ref = pinned?.commit ?? original ?? "HEAD";
+	const named = Versions.refNamed(folder, ref);
+	if (!named) {
+		if (original) found.at("original", `no branch or commit ${original}`);
+		return "the original: this folder has no commit yet";
+	}
+	const { commit, subject, branch } = named;
+	const twin = records.versions
+		.list()
+		.find(
+			(each) => !each.original && Versions.isSameCommit(each.commit, commit),
+		);
+	const name =
+		original ??
+		(pinned
+			? "pinned when it started"
+			: `this checkout's HEAD${branch ? `, branch ${branch}` : ""}`);
+	return `the original: ${name} · ${shortCommit(commit)} "${subject}"${twin ? ` · this is ${twin.name}'s own commit: versions would be measured against ${twin.name}; name another with original: <branch or commit>` : ""}`;
+}
+
+/** What the references leave out, told and never refused: the cases they do not cover, and that no check reads them. */
+function referenceLines(
+	{ better, mustNotWorsen, atFinal, references: file }: ExperimentFile,
+	{ cases }: RecordedCases,
+	references: Record<string, unknown> | undefined,
+	{ project }: Records,
+): string[] {
+	if (!references) return [];
+	const bare = cases
+		.map(({ name }) => name)
+		.filter((name) => !(name in references));
+	const isRead = [
+		...better,
+		...mustNotWorsen,
+		...(atFinal?.better ?? []),
+		...(atFinal?.mustNotWorsen ?? []),
+	].some(
+		({ check }) =>
+			check && Compare.readsReferences(project.recordsFolder, check),
+	);
+	return [
+		`${file}: ${cases.length - bare.length} of ${plural(cases.length, "case")} covered${bare.length ? `, not ${shortList(bare)}` : ""}${isRead ? "" : "; no check here reads it"}`,
+	];
+}
+
+/** Names told, a long list by its first ones and how many more. */
+const NAMES_SHOWN = 20;
+export const shortList = (names: readonly string[], most = NAMES_SHOWN) =>
+	names.length > most
+		? `${names.slice(0, most).join(", ")} and ${names.length - most} more`
+		: names.join(", ");
 
 function faulty(path: string, faults: readonly FileFault[]) {
 	return {
@@ -120,18 +209,21 @@ class Faults {
 	}
 }
 
+/** The steps the file names, held against those recorded; whether the one to improve is among them. */
 function stepFaults(
 	found: Faults,
 	{ workOn, final }: ExperimentFile,
 	runs: readonly RunRow[],
+	records: Records,
 	tasksOf: (run: RunRow) => TaskIoRecord[],
-): void {
+): boolean {
 	if (!runs.length) {
+		const graphs = records.runs.graphsRecorded();
 		found.at(
 			"work_on",
-			`no recorded run of ${workOn.graph}: record some first`,
+			`no recorded run of ${workOn.graph}; ${graphs.length ? `the graphs with recorded runs: ${graphs.join(", ")}` : "nothing is recorded yet"}`,
 		);
-		return;
+		return false;
 	}
 	const steps = new Set(
 		runs.flatMap((run) => tasksOf(run).map((task) => task.node)),
@@ -143,13 +235,14 @@ function stepFaults(
 			line,
 			`no step ${step} in ${graph}; its steps: ${[...steps].join(", ")}`,
 		);
-	if (!known("work_on", workOn) || !final) return;
+	if (!known("work_on", workOn)) return false;
+	if (!final) return true;
 	if (final.graph !== workOn.graph) {
 		found.at(
 			"final",
 			`${stepText(final)} is in another graph than ${stepText(workOn)}: join the two in one small graph and record its conversations`,
 		);
-		return;
+		return true;
 	}
 	if (
 		known("final", final) &&
@@ -157,6 +250,7 @@ function stepFaults(
 		!runs.some((run) => stepsBetween(tasksOf(run), workOn.step, final.step))
 	)
 		found.at("final", `${final.step} never ran after ${workOn.step}`);
+	return true;
 }
 
 /** The steps of a run from one to a later one, both in; none when the later never ran after it. */
@@ -202,20 +296,23 @@ function questionFaults(
 function caseFaults(
 	found: Faults,
 	{ cases, workOn, disputed }: ExperimentFile,
-	{ cases: made, refused, silent, runs }: RecordedCases,
+	{ cases: made, refused, silent, missing }: RecordedCases,
 	records: Records,
 ): void {
-	if (!runs.length) {
-		const all = records.runs.list({ graphId: workOn.graph, limit: 500 });
+	if (missing.length) {
+		const all = records.runs.listWithoutValues({
+			graphId: workOn.graph,
+			limit: RUNS_FOR_NAMES,
+		});
 		const there =
-			"recording" in cases
-				? [...new Set(all.flatMap((run) => run.recording ?? []))].sort(
-						(one, other) => one - other,
-					)
-				: [...new Set(all.map((run) => run.threadId))];
+			"recordings" in cases
+				? [...new Set(all.flatMap((run) => run.recording ?? []))]
+						.sort((one, other) => one - other)
+						.map(String)
+				: idsApart([...new Set(all.map((run) => run.threadId))]);
 		found.at(
 			"cases",
-			`no run of ${workOn.graph} there; its ${"recording" in cases ? "recordings" : "threads"}: ${there.join(", ") || "none"}`,
+			`${missing.join("; ")}; its ${"recordings" in cases ? "recordings" : "threads"}: ${shortList(there, THREADS_SHOWN) || "none"}`,
 		);
 		return;
 	}
@@ -337,12 +434,14 @@ export function referencesNow(
 	}
 }
 
-/** What was recorded and left out, and what the conversations can settle. */
-export function planLines({ read, recorded, split }: Plan): string[] {
+/** What was recorded and left out, what it is measured from, and what the conversations can settle. */
+export function planLines({ read, recorded, split, told }: Plan): string[] {
 	const { cases, silent, refused } = recorded;
 	const { count, threads } = Cases.countedOf(cases);
 	return [
 		`${stepText(read.workOn)} · ${plural(count, "case")}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refused.length} cannot be replayed (${refused[0]?.source}: ${refused[0]?.why})` : ""}`,
+		`  ${shortList(cases.map(({ name }) => name))}`,
+		...told.map((each) => `  ${each}`),
 		`  ${Compare.settlesText(split.workedOn, split.heldBack)}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		`  better: ${read.better.map(({ name }) => name).join(", ")}${read.mustNotWorsen.length ? ` · must not worsen: ${read.mustNotWorsen.map(({ name }) => name).join(", ")}` : ""}`,
 	];

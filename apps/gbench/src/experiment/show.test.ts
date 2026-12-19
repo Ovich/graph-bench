@@ -2,6 +2,7 @@
 // experiment too, and experiments from before the file.
 import { expect, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
+import type { SampleRecord } from "../records";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { isExperimentAddress, showExperiment } from "./show-verb";
 
@@ -118,7 +119,31 @@ test("a version of an experiment that ended is still shown, by its own questions
 		next: ["gbench show"],
 	});
 	const older = show(shop, "exp:3");
-	expect(older.text).toStartWith("exp:3 ended: Warmer?");
+	expect(older.text).toStartWith(
+		"exp:3 (from before an experiment was a file): Warmer?",
+	);
+	// its replays are kept, and each is read by the version's name
+	const sample = shop.records.samples.get("exp:1/r1/original/1");
+	shop.records.samples.add({
+		...(sample ??
+			(shop.records.samples.get(shop.sent[0] ?? "") as SampleRecord)),
+		id: "exp:3/r1/older/1",
+		caseName: "r1",
+		version: "older",
+	});
+	shop.records.experiments.hold(3, {
+		caseName: "r1",
+		version: "older",
+		k: 1,
+		sampleId: "exp:3/r1/older/1",
+	});
+	const kept = show(shop, "older");
+	expect(kept.exit).toBe(0);
+	expect(kept.text).toContain(
+		"of exp:3, from before an experiment was a file\n  1 replay kept; one is read with gbench show older/r1\n  no verdict",
+	);
+	expect(kept.next).toEqual(["gbench show older/r1"]);
+	expect(show(shop, "older/r1").text).toContain("thank you, it comes Monday");
 	expect(older.next).toHaveLength(1);
 	expect(show(shop, "exp:9")).toMatchObject({ exit: 2, text: "no exp:9" });
 });

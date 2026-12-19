@@ -6,11 +6,12 @@ import { moneyText } from "../lib/money-text";
 import type {
 	ComparisonRecord,
 	DrawnPair,
+	ExperimentRecord,
 	Records,
 	SampleCallRecord,
 	SampleRecord,
 } from "../records";
-import { type FiledExperiment, samplesOf } from "./experiment-state";
+import { samplesOf } from "./experiment-state";
 import { comparisonOf, originalIn } from "./verdict";
 
 /** An output or an answer printed up to here; `--json` has it whole. */
@@ -58,7 +59,7 @@ export interface CaseShown {
 
 export function caseOf(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version: string,
 	name: string,
 	replay?: number,
@@ -118,7 +119,7 @@ function readOf(
 	records: Records,
 	{ comparison }: CaseShown,
 	sample: SampleRecord,
-	{ setup }: FiledExperiment,
+	{ setup }: ExperimentRecord,
 ): string {
 	if (sample.failed) return `failed: ${sample.failed}`;
 	const read = comparison && readTextsOf(comparison.setup, sample.id);
@@ -128,8 +129,14 @@ function readOf(
 				read.length > 1 ? `(${readings.join(", ")})\n${text}` : text,
 			)
 			.join("\n");
-	const { workOn, read: reader } = setup.file.read;
-	return Compare.asRead(records, sample, [workOn.step], reader);
+	const file = setup.file?.read;
+	const step = file?.workOn.step ?? records.cases.get(sample.caseName)?.node;
+	return Compare.asRead(
+		records,
+		sample,
+		[step ?? sample.nodes[0]?.node ?? ""],
+		comparison?.setup.reader ?? file?.read,
+	);
 }
 
 /** Each question's answer on this pair, in the versions' names, each with the reason given for it. */
@@ -204,7 +211,7 @@ function callLines(call: SampleCallRecord, at: number): string[] {
 export function shownLines(
 	records: Records,
 	shown: CaseShown,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	original: string,
 ): string[] {
 	const { sample, against, version, replay, of } = shown;
@@ -223,7 +230,7 @@ export function shownLines(
 /** One case of a version in lines; nothing when it has no replay of it. */
 export function caseLines(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version: string,
 	name: string,
 ): string[] {

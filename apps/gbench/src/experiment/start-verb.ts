@@ -83,7 +83,11 @@ function plannedOf({ records, folder }: VerbContext<Records>, path: string) {
 	const held = "plan" in first && heldBy(records, path, first.plan.read);
 	if (!held) return { planned: first, held: undefined };
 	const { tuning, test = [] } = held.setup.cases;
-	return { planned: planOf(records, folder, path, [...tuning, ...test]), held };
+	const pinned = records.versions.get(originalIn(records, held));
+	return {
+		planned: planOf(records, folder, path, [...tuning, ...test], pinned),
+		held,
+	};
 }
 
 /** What the original's replays cost, what each version does, and what is left. */
@@ -120,7 +124,7 @@ function permissionLines(
 	);
 	return missing.length
 		? [
-				`  may stop to ask the person: allow ${missing.map((each) => JSON.stringify(each)).join(", ")} in .claude/settings.json, or run with prompts off`,
+				`  the judging agent will ask for permission on these; tell the person: ${missing.join(", ")}`,
 			]
 		: [];
 }

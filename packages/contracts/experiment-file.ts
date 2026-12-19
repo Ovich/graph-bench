@@ -17,7 +17,7 @@ export interface ExperimentFile {
 	final?: StepName;
 	/** The step to improve. */
 	workOn: StepName;
-	cases: { recording: number } | { threads: string[] };
+	cases: { recordings: number[] } | { threads: string[] };
 	better: RubricCriterion[];
 	mustNotWorsen: RubricCriterion[];
 	/** What is asked at the final step. */

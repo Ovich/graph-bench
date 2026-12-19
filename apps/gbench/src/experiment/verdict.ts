@@ -12,7 +12,7 @@ import { Compare, judgesOf, pairAnswersOf, shareOf } from "../compare";
 import { spendingOf } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
-import type { ComparisonRecord, Records } from "../records";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import type { FiledExperiment } from "./experiment-state";
 import { rubricsOf } from "./rubric-history";
@@ -58,7 +58,7 @@ export interface VersionVerdict {
 /** The version's newest comparison with another, under the questions in force. */
 export const comparisonOf = (
 	records: Records,
-	{ n, setup }: FiledExperiment,
+	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
 	a: string,
 	b: string,
 ): ComparisonRecord | undefined =>
@@ -86,9 +86,9 @@ export function parentIn(
 
 export const originalIn = (
 	records: Records,
-	{ setup }: FiledExperiment,
+	{ setup }: Pick<ExperimentRecord, "setup">,
 ): string =>
-	setup.versions.find((name) => records.versions.get(name)?.original) ??
+	(setup.versions ?? []).find((name) => records.versions.get(name)?.original) ??
 	"original";
 
 export function standingOf({

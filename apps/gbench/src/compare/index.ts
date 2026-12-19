@@ -3,7 +3,7 @@
 // and checks, the statistics. It is handed the experiment; it never imports experiment/.
 import { selfCommand } from "../lib/self-command";
 import type { ComparisonRecord, Records, SampleRecord } from "../records";
-import { checkError, rubricCheckFault } from "./checks";
+import { checkError, readsReferences, rubricCheckFault } from "./checks";
 import { askedOf, comparisonFor } from "./comparison-for";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
@@ -65,6 +65,7 @@ export const Compare = {
 		checkError(recordsFolder, check) ??
 		rubricCheckFault(recordsFolder, check, selfCommand()),
 	readerFault: readerError,
+	readsReferences,
 	/** A sample as a judge of these steps reads it, through the project's reader when one is named. */
 	asRead: (
 		{ project }: Records,

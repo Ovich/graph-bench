@@ -98,6 +98,8 @@ export interface Shop {
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
 	judged: (line: Promise<VerbAnswer>) => Promise<VerbAnswer>;
+	/** More conversations, in a recording of their own. */
+	record: (count: number, threadOf?: (n: number) => string) => void;
 	/** The cases worked on, by name. */
 	cases: () => string[];
 	/** The ids replayed so far, in order. */
@@ -180,6 +182,14 @@ export function shopWith({
 		tryIt: (made, flags) =>
 			tryVerbOf(ways)(context, request("try", made, flags)),
 		judging,
+		record: (count, threadOf) => {
+			records.recordings.stop();
+			const first = records.runs.list({ limit: 1_000 }).length;
+			recordConversations(records, count, {
+				first,
+				...(threadOf ? { threadOf } : {}),
+			});
+		},
 		cases: () => {
 			const { tuning } = records.experiments.list()[0]?.setup.cases ?? {};
 			return Array.isArray(tuning) ? tuning : [];
@@ -198,10 +208,15 @@ export function recordConversations(
 		graph = "shop",
 		silent = [],
 		threadOf = (n: number) => `thread-${n}`,
-	}: Pick<ShopMade, "silent" | "threadOf"> & { graph?: string } = {},
+		first = 0,
+	}: Pick<ShopMade, "silent" | "threadOf"> & {
+		graph?: string;
+		/** How many runs there are before. */
+		first?: number;
+	} = {},
 ): void {
 	records.recordings.start();
-	for (let n = 1; n <= count; n++)
+	for (let n = first + 1; n <= first + count; n++)
 		recordRun(
 			records,
 			{ graphId: graph, name: `r${n}` },

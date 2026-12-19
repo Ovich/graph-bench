@@ -19,6 +19,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
+import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { RecordingRecord, Records } from "../records";
@@ -245,10 +246,10 @@ function recordingRunsAnswer(
 	for (const graphId of [...new Set(runs.map((run) => run.graphId))].sort()) {
 		lines.push(`  ${graphId}`);
 		const ofGraph = runs.filter((run) => run.graphId === graphId).reverse();
-		for (const threadId of [...new Set(ofGraph.map((run) => run.threadId))]) {
-			lines.push(
-				`    ${threadId ? `thread ${threadId.slice(0, 8)}` : "no thread"}`,
-			);
+		const threads = [...new Set(ofGraph.map((run) => run.threadId))];
+		const short = idsApart(threads);
+		for (const [at, threadId] of threads.entries()) {
+			lines.push(`    ${threadId ? `thread ${short[at]}` : "no thread"}`);
 			for (const run of ofGraph.filter((each) => each.threadId === threadId)) {
 				const code = isSeveral ? codeWords(run) : "";
 				lines.push(

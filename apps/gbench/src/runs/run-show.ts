@@ -198,6 +198,33 @@ async function graphFormAnswer(
 		: graphAnswer(runs, context, graphId);
 }
 
+/** A graph no server serves here now, with runs recorded of it: they are read without one. */
+function recordedOnlyAnswer(
+	{ records }: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+): VerbAnswer | undefined {
+	const held = records.runs.listWithoutValues({
+		graphId,
+		limit: SHOW_RUNS_MAX,
+	});
+	const [newest] = held;
+	if (!newest) return undefined;
+	const isSeveral = context.records.checkouts.haveRunsOfSeveral();
+	return answerOf(
+		context,
+		"graph",
+		[
+			`${graphId}  no server attached`,
+			"its recorded runs, newest first:",
+			...held.map((run) => runLine(run, isSeveral)),
+		].join("\n"),
+		[gbenchLine("show", `${graphId}/${newest.name}`)],
+		EXIT.done,
+		{ runs: held },
+	);
+}
+
 function interruptedAnswer(runs: FolderRuns, context: InstanceContext) {
 	const waiting = new Map<string, RunRow>();
 	for (const run of runs.records.runs.list({ limit: 1_000 }))
@@ -889,6 +916,8 @@ const showAnswer: VerbHandler = async (context, request) => {
 			request.flags,
 		);
 		if (answer) return answer;
+		const recorded = recordedOnlyAnswer(runs, context, address.graphId);
+		if (recorded) return recorded;
 		const attached = knownGraph(runs, context, "show", address.graphId);
 		if ("exit" in attached) return attached;
 	}

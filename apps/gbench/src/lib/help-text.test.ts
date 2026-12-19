@@ -20,3 +20,17 @@ test("no help names a plan's own number", () => {
 	for (const text of [usageText(), ...helps])
 		expect(text).not.toMatch(/#[A-Z]{0,2}\d|\b[A-Z]{1,4}-?\d+\b/);
 });
+
+test("what a file's questions, checks, readers and references look like is in start's own help", () => {
+	const parsed = parseCommand(["start", "--help"]);
+	const text = "entry" in parsed ? verbHelpText(parsed.entry) : "";
+	for (const said of [
+		'says when: "Which reply',
+		"gbench record lists the recordings",
+		"checks/<name>.mjs",
+		"readers/<name>.mjs",
+		"reference: the case's own entry",
+		"<case>: <anything the check reads>",
+	])
+		expect(text).toContain(said);
+});

@@ -3,7 +3,7 @@
 // file declares the nodes it reads (`export const nodes = ["n"] | "*"`) and receives `{ nodes, sources, arg, reference }`,
 // the case's reference when the experiment has any; a built-in reads the text of the node its `--node` names, else of the
 // criterion's nodes.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkParts, wordRange } from "@graph-bench/contracts";
 import {
@@ -128,6 +128,17 @@ export function checkError(
 	return existsSync(file)
 		? undefined
 		: `check ${name}: no ${file}; the built-ins are ${BUILT_IN_CHECKS.join(", ")}`;
+}
+
+/** Whether a check reads what the case should hold: a file of the project's whose text names its `reference`. */
+export function readsReferences(recordsFolder: string, check: string): boolean {
+	const { name } = checkParts(check);
+	const file = checkFileOf(recordsFolder, name);
+	return (
+		!BUILT_IN[name] &&
+		existsSync(file) &&
+		/\breference\b/.test(readFileSync(file, "utf8"))
+	);
 }
 
 const isNodesDeclared = (nodes: unknown): boolean =>

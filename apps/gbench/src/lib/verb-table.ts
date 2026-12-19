@@ -56,21 +56,26 @@ const FILE_FORM = `  person:                        # decided by the person; whe
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve
   agent:
-    cases: { recording: <n> }    # or { threads: [<id>, …] }
-    better:                      # which of two is better
-      says when: Which reply tells the customer sooner when the order arrives?
+    cases: { recording: <n> }    # or { recording: [<n>, <n>] } or { threads: [<id>, …] }: gbench record lists the recordings, gbench record <n> its threads
+    better:                      # which of two is better; a question that holds a comma or a colon goes in quotes
+      says when: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
-      facts: { yes or no: Does it promise only what the shop can keep? }
-      kind: { grade: How kind is it?, 1: …, 2: …, 3: …, 4: …, 5: … }
+      facts: { yes or no: "Does it promise only what the shop can keep?" }
+      kind: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
       length: { check: words 10-45 }
     at the final step: { better: …, must not worsen: … }
-    read: <reader>               # optional: readers/<reader>.mjs, what a judge reads
-    references: <file>           # optional: what a good answer holds, by case; read by checks alone
+    read: <reader>               # optional: what a judge reads, where the step's own output is not enough
+    references: <file>           # optional: what a good answer holds; read by checks alone
     good enough: <when to stop>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
-    original: <branch or commit> # optional: the checkout's by default
+    original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
     may pay for: [<model>, …]
-    safe to replay: [<step>, …]  # those that write and send nothing for real`;
+    safe to replay: [<step>, …]  # those that write and send nothing for real
+  a check: <words 10-45> | numbers-in-sources, or checks/<name>.mjs, named with what follows as its arg (\`check: days 2\`):
+    export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
+    sources: what the step was given; reference: the case's own entry in the references
+  a reader: readers/<name>.mjs: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
+  references: a YAML file beside this one, <case>: <anything the check reads>, one entry a case`;
 
 const verbTable: VerbEntry[] = [
 	{
@@ -91,6 +96,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench try <worktree> | <version> [--only <case>] [--until replays] [--replays <n>]   the worktree's commit as the next version (v2, v3, named by its subject), or a version there is: replayed, judged against the original and the version it was built on, its verdict. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, nothing sent twice; a new commit is the next version; a second try waits its turn",
+			"  built on: the nearest version in its commit's history, so branch from the version you go on from",
 			"  --only <case>   one replay of one case, no judge: a cheap first look",
 			"  --until replays   stop before the judges, to read the outputs first",
 			"  --replays <n>   n a case in all instead of 3, on every version from then on",

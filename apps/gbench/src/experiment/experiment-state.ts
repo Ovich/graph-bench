@@ -35,7 +35,7 @@ export type FiledExperiment = ExperimentRecord & {
 	};
 };
 
-const isFiled = (
+export const isFiled = (
 	experiment: ExperimentRecord | undefined,
 ): experiment is FiledExperiment => experiment?.setup.file !== undefined;
 
@@ -46,19 +46,18 @@ export function runningExperiment(
 	return isFiled(open) ? open : undefined;
 }
 
-/** The experiment a version was tried in: the running one, else the newest that holds it. */
+/** The experiment a version was tried in, from before the file too: the running one, else the newest that holds it. */
 export function experimentOfVersion(
 	records: Records,
 	version: string,
-): FiledExperiment | undefined {
-	const holds = (each: ExperimentRecord | undefined) =>
-		each !== undefined &&
-		(each.setup.versions?.includes(version) ||
-			samplesOf(records, each.n, version).length > 0);
+): ExperimentRecord | undefined {
+	const holds = (each: ExperimentRecord) =>
+		each.setup.versions?.includes(version) ||
+		samplesOf(records, each.n, version).length > 0;
 	const running = runningExperiment(records);
-	if (holds(running)) return running;
-	const found = records.experiments.list().filter(isFiled).find(holds);
-	return found;
+	if (running && holds(running)) return running;
+	const all = records.experiments.list();
+	return all.filter(isFiled).find(holds) ?? all.find(holds);
 }
 
 /** The newest experiment, ended or not, of the file at this path. */

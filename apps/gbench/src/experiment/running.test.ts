@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FILE, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 import type { VersionVerdict } from "./verdict";
 import { Work } from "./work";
 
@@ -132,6 +133,16 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	expect(shop.records.experiments.get(1)?.setup.versions).toEqual(["original"]);
 	const read = await shop.tryIt(worktree, { until: "replays" });
 	expect(read.text).toContain("no judge was asked");
+	expect(
+		showExperiment(shop.context, {
+			verb: "show",
+			args: ["v2"],
+			flags: {},
+			folder: shop.folder,
+		}).text,
+	).toMatch(
+		/18 replays kept; one is read with gbench show v2\/r\d+\n {2}not judged yet$/,
+	);
 	expect(shop.sent).toHaveLength(18 + 18);
 	// a version there is, by its name; a folder of that name that is no checkout changes nothing
 	mkdirSync(join(shop.folder, "v2"));

@@ -37,7 +37,7 @@ import {
 	verbHelpText,
 } from "./lib/verb-table";
 import { Project } from "./project";
-import { RecordsNotCopied } from "./records";
+import { Records, RecordsNotCopied } from "./records";
 import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
@@ -230,9 +230,21 @@ async function doctorAnswer(
 	};
 }
 
-function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
+/** Where this project's checks and readers are, under the help that says what they are. */
+function scriptLines(folder: string): string {
+	const place = Records.scriptFolders(folder);
+	return `\n  here: checks in ${place.checks}, readers in ${place.readers}`;
+}
+
+function helpAnswer(
+	command: ParsedCommand,
+	address: string,
+	folder: string,
+): VerbAnswer {
 	const { entry } = command;
-	const text = !entry.verb ? usageText() : verbHelpText(entry);
+	const text = !entry.verb
+		? usageText()
+		: `${verbHelpText(entry)}${entry.verb === "start" ? scriptLines(folder) : ""}`;
 	return {
 		kind: "help",
 		address,
@@ -387,7 +399,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 			command.instead,
 		]);
 	const { entry, flags } = command;
-	if (flags.help) return helpAnswer(command, address);
+	if (flags.help) return helpAnswer(command, address, folder);
 	if (flags.version === true) return versionAnswer(address);
 	if (entry.verb === "projects") return projectsAnswer(address);
 	if (entry.verb === "hub") return hubAnswer(address, command.args);

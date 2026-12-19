@@ -51,6 +51,8 @@ const SHARED: readonly Line[] = [
 ];
 const QUESTION_FORM =
 	"a question in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }";
+/** What a comma or a colon does to a question written bare. */
+const QUOTE_IT = "a question that holds a comma or a colon goes in quotes";
 const NAME = /^[\p{L}\p{N}-]+( [\p{L}\p{N}-]+)*$/u;
 
 const isMap = (value: unknown): value is Given =>
@@ -70,7 +72,9 @@ export function readExperimentFile(text: string): FileRead {
 		);
 		return {
 			lines,
-			faults: [{ line: brokenLineOf(text), why: `not YAML: ${why}` }],
+			faults: [
+				{ line: brokenLineOf(text), why: `not YAML: ${why}; ${QUOTE_IT}` },
+			],
 		};
 	}
 	const reader = new FileReader(lines);
@@ -163,7 +167,7 @@ class FileReader {
 		const final = one("final", "the step finally seen, <graph>/<step>", stepOf);
 		const cases = one(
 			"cases",
-			"{ recording: 3 } or { threads: [<id>, …] }",
+			"{ recording: 3 }, { recording: [3, 4] } or { threads: [<id>, …] }",
 			casesOf,
 			true,
 		);
@@ -288,6 +292,12 @@ class FileReader {
 		const [kind = ""] = kinds;
 		const asks = value[kind];
 		const grades = Object.keys(value).filter((key) => key !== kind);
+		// `{ yes or no: answered, or left open? }`: the comma ended the question, and its rest is a key of nothing
+		if (kinds.length === 1 && grades.some((key) => value[key] === null))
+			return this.fault(
+				keys,
+				"put the question in quotes: a comma ends it otherwise",
+			);
 		if (kinds.length !== 1 || !isText(asks))
 			return this.fault(keys, QUESTION_FORM);
 		if (kind !== "grade")
@@ -322,8 +332,12 @@ function stepOf(value: unknown): StepName | undefined {
 function casesOf(value: unknown): ExperimentFile["cases"] | undefined {
 	if (!isMap(value) || Object.keys(value).length !== 1) return undefined;
 	const { recording, threads } = value;
-	if (Number.isInteger(recording)) return { recording: recording as number };
+	const recordings = [recording].flat();
+	if (recording !== undefined)
+		return recordings.length && recordings.every(Number.isInteger)
+			? { recordings: [...new Set(recordings as number[])] }
+			: undefined;
 	return Array.isArray(threads) && threads.length
-		? { threads: threads.map(String) }
+		? { threads: [...new Set(threads.map(String))] }
 		: undefined;
 }

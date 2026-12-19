@@ -11,7 +11,9 @@ import {
 } from "./case-extraction";
 
 /** The newest runs of a graph that are looked through. */
-const RUNS_READ = 500;
+const RUNS_READ = 5_000;
+/** The fewest characters a thread may be named by: as many as a recording's list prints. */
+const THREAD_LEAST = 8;
 
 export interface RecordedCases {
 	cases: CaseRecord[];
@@ -21,6 +23,34 @@ export interface RecordedCases {
 	silent: string[];
 	/** The runs looked through. */
 	runs: RunRow[];
+	/** What the file names and gave nothing: a recording or a thread, and why. */
+	missing: string[];
+}
+
+/** The threads a file's ids name, each by its id or by the start of it that one thread alone has. */
+function threadsNamed(
+	ids: readonly string[],
+	runs: readonly RunRow[],
+): { threads: Set<string>; missing: string[] } {
+	const there = [...new Set(runs.map((run) => run.threadId))];
+	const missing: string[] = [];
+	const threads = new Set(
+		ids.flatMap((id) => {
+			const named = there.includes(id)
+				? [id]
+				: id.length < THREAD_LEAST
+					? []
+					: there.filter((each) => each.startsWith(id));
+			if (named.length === 1) return named;
+			missing.push(
+				named.length
+					? `thread ${id}: ${named.length} threads begin so`
+					: `no thread ${id}`,
+			);
+			return [];
+		}),
+	);
+	return { threads, missing };
 }
 
 export function recordedCases(
@@ -31,19 +61,25 @@ export function recordedCases(
 	/** Kept in the records; else only told. */
 	isKept: boolean,
 ): RecordedCases {
-	const runs = records.runs
-		.list({
-			graphId: graph,
-			...("recording" in from ? { recording: from.recording } : {}),
-			limit: RUNS_READ,
-		})
-		.filter(
-			(run) => !("threads" in from) || from.threads.includes(run.threadId),
-		)
-		.reverse();
+	const all = records.runs.listWithoutValues({
+		graphId: graph,
+		limit: RUNS_READ,
+	});
+	const named = "threads" in from ? threadsNamed(from.threads, all) : undefined;
+	const isAsked = (run: RunRow) =>
+		"recordings" in from
+			? from.recordings.includes(run.recording ?? 0)
+			: named?.threads.has(run.threadId);
+	const runs = all.filter(isAsked).reverse();
 	const requires = Versions.replayRequires(folder, graph);
-	const found: RecordedCases = { cases: [], refused: [], silent: [], runs };
-	const named = new Set<string>();
+	const found: RecordedCases = {
+		cases: [],
+		refused: [],
+		silent: [],
+		runs,
+		missing: named?.missing ?? [],
+	};
+	const namesTaken = new Set<string>();
 	for (const run of runs) {
 		const { cases, refused } = casesOfRun(
 			{
@@ -64,13 +100,33 @@ export function recordedCases(
 				freeNameOf(
 					draft,
 					calling.length > 1,
-					(each) => named.has(each) || records.cases.get(each) !== undefined,
+					(each) =>
+						namesTaken.has(each) || records.cases.get(each) !== undefined,
 				);
-			named.add(name);
+			namesTaken.add(name);
 			if (!held && isKept) records.cases.add({ ...draft, name });
 			found.cases.push(held ?? { ...draft, name, added: "" });
 		}
 	}
+	const giving = new Set([
+		...found.cases.map(({ sourceRun }) => sourceRun),
+		...found.refused.map(({ source }) => source),
+		...found.silent,
+	]);
+	const isIdle = (isOf: (run: RunRow) => boolean) =>
+		!runs.some((run) => isOf(run) && giving.has(run.name));
+	if ("recordings" in from)
+		for (const n of from.recordings) {
+			const isOf = (run: RunRow) => run.recording === n;
+			if (!runs.some(isOf))
+				found.missing.push(`recording ${n} holds no run of ${graph}`);
+			else if (isIdle(isOf))
+				found.missing.push(`recording ${n} holds no input of ${step}`);
+		}
+	else
+		for (const id of named?.threads ?? [])
+			if (isIdle((run) => run.threadId === id))
+				found.missing.push(`thread ${id} holds no input of ${step}`);
 	return found;
 }
 

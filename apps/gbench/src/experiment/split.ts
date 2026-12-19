@@ -18,17 +18,22 @@ export interface Split {
 	heldBack: number;
 	/** Held back by an earlier experiment, too few now to confirm on: left out. */
 	leftOut: number;
+	/** Every conversation there is, those an earlier experiment holds back, and which did. */
+	conversations: number;
+	heldBefore: number;
+	heldBy: number[];
 }
 
 type Side = "tuning" | "test";
 
-/** The side each case already has, by name: worked on once, it is worked on. */
-function sidesTaken(records: Records): Map<string, Side> {
-	const sides = new Map<string, Side>();
-	for (const { setup } of records.experiments.list())
+/** The side each case already has, by name, and the experiment that gave it: worked on once, it is worked on. */
+function sidesTaken(records: Records) {
+	const sides = new Map<string, { side: Side; by: number }>();
+	for (const { n, setup } of records.experiments.list())
 		for (const side of ["test", "tuning"] as const)
 			for (const { name } of Cases.inSet(records, setup.cases?.[side]))
-				if (side === "tuning" || !sides.has(name)) sides.set(name, side);
+				if (side === "tuning" || !sides.has(name))
+					sides.set(name, { side, by: n });
 	return sides;
 }
 
@@ -42,17 +47,18 @@ export function splitOf(records: Records, cases: readonly CaseRecord[]): Split {
 		.filter((name) => !names.has(name))
 		.flatMap((name) => records.cases.get(name) ?? []);
 	const keys = Cases.threadsOf([...cases, ...earlier]);
-	const sideOf = new Map<string, Side>();
-	for (const [name, side] of taken) {
+	const sideOf = new Map<string, { side: Side; by: number }>();
+	for (const [name, held] of taken) {
 		const key = keys.get(name);
-		if (key && (side === "tuning" || !sideOf.has(key))) sideOf.set(key, side);
+		if (key && (held.side === "tuning" || !sideOf.has(key)))
+			sideOf.set(key, held);
 	}
 	const conversations = Map.groupBy(
 		cases,
 		({ name }) => keys.get(name) ?? name,
 	);
 	const of = (side: Side) =>
-		[...conversations.keys()].filter((key) => sideOf.get(key) === side);
+		[...conversations.keys()].filter((key) => sideOf.get(key)?.side === side);
 	const isSplit = conversations.size >= 2 * CONVERSATIONS_LEAST;
 	const wanted = isSplit
 		? Math.max(CONVERSATIONS_LEAST, Math.round(conversations.size / 3))
@@ -74,5 +80,10 @@ export function splitOf(records: Records, cases: readonly CaseRecord[]): Split {
 		workedOn: conversations.size - test.size,
 		heldBack: canConfirm ? test.size : 0,
 		leftOut: canConfirm ? 0 : test.size,
+		conversations: conversations.size,
+		heldBefore: before.length,
+		heldBy: [
+			...new Set(before.flatMap((key) => sideOf.get(key)?.by ?? [])),
+		].sort((one, other) => one - other),
 	};
 }

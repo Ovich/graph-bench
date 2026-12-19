@@ -52,6 +52,22 @@ export function commitOf(repoRoot: string, ref: string): string {
 	return commit;
 }
 
+/** A ref as the commit it names now, with its subject; none when it names none. */
+export function refNamed(
+	folder: string,
+	ref: string,
+): { commit: string; subject: string; branch?: string } | undefined {
+	const commit = git(folder, "rev-parse", "--verify", `${ref}^{commit}`);
+	if (!commit) return undefined;
+	const branch =
+		ref === "HEAD" ? git(folder, "rev-parse", "--abbrev-ref", "HEAD") : ref;
+	return {
+		commit,
+		subject: git(folder, "log", "-1", "--format=%s", commit) ?? "",
+		...(branch && branch !== "HEAD" ? { branch } : {}),
+	};
+}
+
 /** Whether a folder is a checkout of its own, not only a folder inside one. */
 export const isCheckout = (folder: string): boolean =>
 	existsSync(join(folder, ".git"));
