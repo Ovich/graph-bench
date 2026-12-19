@@ -39,7 +39,7 @@ const clear = (value: number): OverviewVerdict => ({
 	grader: "single",
 	standing: value < 0 ? "worse" : "no clear difference",
 	difference: { value, low: value - 1, high: value + 1 },
-	guardrail: value < 0 ? "breached" : "held",
+	guardrail: value < 0 ? "breached" : "no drop seen",
 });
 
 const comparison = (
@@ -201,7 +201,17 @@ test("figures: marks by standing, a win rate in percent, a difference signed; cl
 		tone: "ok",
 	});
 	expect(verdictMarkOf(clear(-1.5)).tone).toBe("err");
-	expect(verdictMarkOf(tone(0.5, "too few cases")).mark).toBe("=");
+	// never one mark for "cannot tell" and for "the same"
+	expect(
+		(
+			[
+				"no clear difference",
+				"too few cases",
+				"tied",
+				"not judged yet",
+			] as const
+		).map((standing) => verdictMarkOf(tone(0.5, standing)).mark),
+	).toEqual(["~", "?", "=", "·"]);
 	expect(verdictFigureOf(tone(0.72, "better"))).toBe("72 %");
 	expect(verdictFigureOf(clear(0.4))).toBe("+0.4");
 	const [node] = running.nodes;
@@ -311,7 +321,10 @@ test("a criterion's trend: each version against the original on the tuning cases
 			}),
 			of(5, "v2", 0.6),
 			of(4, "v4", 0.3),
-			of(3, "v3", 0.8, { decided: { kind: "drop", reason: "cold" } }),
+			of(3, "v3", 0.8, {
+				decided: { kind: "drop", reason: "cold" },
+				failsNow: ["r4", "r9"],
+			}),
 			of(2, "v2", 0.2),
 			of(1, "original", 0.5, { selfCheck: true }),
 		],
@@ -343,7 +356,9 @@ test("a criterion's trend: each version against the original on the tuning cases
 	expect(html).toMatch(
 		/comparison-row-6"(?:(?!<\/button>).)*>test set<(?:(?!<\/button>).)*>confirmed</,
 	);
-	expect(html).toMatch(/comparison-row-3"(?:(?!<\/button>).)*>dropped</);
+	expect(html).toMatch(
+		/comparison-row-3"(?:(?!<\/button>).)*title="r4\nr9">2 fail now<(?:(?!<\/button>).)*>dropped</,
+	);
 	expect(html.match(/>test set</g)).toHaveLength(1);
 	// one version: its figure, no line
 	const alone = { ...experiment(), comparisons: [of(1, "v2", 0.6)] };

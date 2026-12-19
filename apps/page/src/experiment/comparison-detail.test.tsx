@@ -58,6 +58,7 @@ const tone = (judged: boolean): CriterionVerdict => ({
 	n: judged ? 6 : 0,
 	cases: judged ? 6 : 0,
 	needed: 6,
+	moved: { up: judged ? 5 : 0, down: judged ? 1 : 0 },
 	...(judged ? { winRate: { value: 1, low: 0.54, high: 1 } } : {}),
 	standing: judged ? "better" : "not judged yet",
 	deltas: [],
@@ -316,6 +317,33 @@ test("a keep confirmed: the decision says it, with the reason and what confirmed
 	});
 	expect(mixed).toContain("kind (tuning cases, test set)");
 	expect(mixed).toContain('class="decision mixed"');
+});
+
+test("a guardrail's cases and a check's new failures stand beside the verdict, the cases lost under a better one", () => {
+	const detail = detailOf(true);
+	const html = columnOf({
+		...detail,
+		comparison: {
+			...detail.comparison,
+			verdicts: [
+				tone(true),
+				{
+					...tone(true),
+					reading: "length",
+					standing: "no clear difference",
+					guardrail: "drop not clear",
+					moved: { up: 0, down: 3 },
+					breaksFrom: 6,
+					failsNow: [{ case: "r4", before: "3/3", now: "0/3" }],
+				},
+			],
+		},
+	});
+	expect(html).toContain("1 of 6 lost");
+	expect(html).toMatch(
+		/tone-wait" title="3 of 6 down; 6 down would breach it">3 of 6 down</,
+	);
+	expect(html).toMatch(/title="r4 3\/3 → 0\/3">1 fail now</);
 });
 
 test("places: a comparison and its pair, a sample's run, the labs; a lab's bare name stays a lab", () => {

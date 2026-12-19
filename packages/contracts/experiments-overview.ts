@@ -56,6 +56,8 @@ export interface OverviewComparison {
 	/** A newer comparison of the same versions, cases and kind replaced it: its number (GP1 GUI-15). */
 	supersededBy?: number;
 	verdicts: OverviewVerdict[];
+	/** The cases a check passed before and fails now. */
+	failsNow?: string[];
 }
 
 export interface OverviewExperiment {

@@ -1,4 +1,4 @@
-// The overview's figures (node-replay T10, the prototype's atlas): a verdict as a mark (▲ better, ▼ worse, = neither), a
+// The overview's figures (node-replay T10, the prototype's atlas): a verdict as a mark, a
 // point on its criterion's line and its figure in words; comparisons placed on a time axis, those too close drawn as
 // one with their count. Pure: the overview draws them.
 import type {
@@ -10,14 +10,22 @@ import type {
 
 export type VerdictTone = "ok" | "err" | "eq";
 
-/** ▲ better, ▼ worse, = no clear difference, too few cases or not judged yet. */
+/** ▲ better, ▼ worse, ~ no clear difference, ? too few cases, = every pair identical; · before it is judged. */
 export function verdictMarkOf(verdict: OverviewVerdict): {
 	mark: string;
 	tone: VerdictTone;
 } {
 	if (verdict.standing === "better") return { mark: "▲", tone: "ok" };
 	if (verdict.standing === "worse") return { mark: "▼", tone: "err" };
-	return { mark: "=", tone: "eq" };
+	const mark =
+		verdict.standing === "tied"
+			? "="
+			: verdict.standing === "no clear difference"
+				? "~"
+				: verdict.standing === "too few cases"
+					? "?"
+					: "·";
+	return { mark, tone: "eq" };
 }
 
 /** Where a verdict sits on its line, 0 (worst) to 1 (best), ½ even; undefined before it is judged. */

@@ -48,6 +48,13 @@ function overviewComparisonsOf(
 				(each) => each.comparison === record.n,
 			);
 			const newer = newerOfSameKind(comparisons, record);
+			const failsNow = [
+				...new Set(
+					comparison.verdicts.flatMap((each) =>
+						(each.failsNow ?? []).map((failed) => failed.case),
+					),
+				),
+			];
 			return [
 				{
 					n: record.n,
@@ -60,6 +67,7 @@ function overviewComparisonsOf(
 					...(record.setup.set ? { set: record.setup.set } : {}),
 					...(decided ? { decided } : {}),
 					...(newer ? { supersededBy: newer.n } : {}),
+					...(failsNow.length ? { failsNow } : {}),
 					verdicts: comparison.verdicts
 						// a guardrail read on other nodes is its own reading; the overview draws the criterion once
 						.filter((each) => each.reading === each.criterion)

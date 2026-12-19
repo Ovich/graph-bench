@@ -9,20 +9,22 @@
 //  2–3: on fewer than its bar asks (6 at 95 %, contracts' leastCasesAt) a criterion reads "too few cases", its interval
 //     still shown (node-replay#D16); a comparison drawn before keeps 5, each case counted alone;
 //  4. per-case paired deltas, lowest first, say where it went worse;
-//  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); with no case
-//     it is not checked, never held;
+//  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); else it says
+//     what was seen, never "held": no drop, or so many down, and how many would breach it; with no case it is not checked;
 //  6. self-check: pairwise by position consistency (the same pick both ways round), single by test-retest (graded within
 //     one point twice); an unmeasured criterion is never failed.
 import type {
 	CaseInterval,
 	CriterionStanding,
 	CriterionVerdict,
+	FailsNow,
 	GuardrailState,
 	SelfCheckMeasure,
 	ThresholdStanding,
 } from "@graph-bench/contracts";
 import type { ComparisonSetup, JudgementRecord } from "../records";
 import {
+	breaksFrom,
 	intervalOf,
 	isClearlyMore,
 	mean,
@@ -65,12 +67,46 @@ const standingAround = (
 				? "worse"
 				: "no clear difference";
 
-const guardrailOf = (counted: readonly number[]): GuardrailState => {
-	if (!counted.length) return "not checked";
-	const down = counted.filter((delta) => delta < 0).length;
-	const up = counted.filter((delta) => delta > 0).length;
-	return isClearlyMore(down, up) ? "breached" : "held";
-};
+/** A guardrail by its counted cases, with how many down would breach it. */
+function guardrailOf(
+	{ up, down }: CriterionVerdict["moved"],
+	n: number,
+): Pick<CriterionVerdict, "guardrail" | "breaksFrom"> {
+	const least = breaksFrom(n, up);
+	const state: GuardrailState = !n
+		? "not checked"
+		: isClearlyMore(down, up)
+			? "breached"
+			: breaksFrom(n, 0) === undefined
+				? "cannot break"
+				: down
+					? "drop not clear"
+					: "no drop seen";
+	return { guardrail: state, ...(least ? { breaksFrom: least } : {}) };
+}
+
+/** Every case a check passed more often on the first version's samples than on the second's. */
+function failsNowOf(
+	{ pairs }: ComparisonSetup,
+	passOf: (sample: string) => number | undefined,
+): FailsNow[] {
+	return [...Map.groupBy(pairs, (pair) => pair.case)].flatMap(([of, held]) => {
+		const [before, now] = (["a", "b"] as const).map((side) => {
+			const passes = [...new Set(held.map((pair) => pair[side]))].flatMap(
+				(sample) => passOf(sample) ?? [],
+			);
+			return {
+				share: passes.length ? mean(passes) : undefined,
+				text: `${passes.filter(Boolean).length}/${passes.length}`,
+			};
+		});
+		return before?.share !== undefined &&
+			now?.share !== undefined &&
+			now.share < before.share
+			? [{ case: of, before: before.text, now: now.text }]
+			: [];
+	});
+}
 
 const agreementState = (
 	agreement: { count: number; of: number },
@@ -315,8 +351,13 @@ function gradedVerdict(input: ReadingAnswers) {
 		count: twice.filter((apart) => apart <= 1).length,
 		of: twice.length,
 	};
+	const failsNow =
+		input.reading.criterion.grader === "programmatic" && !input.setup.selfCheck
+			? failsNowOf(input.setup, (sample) => values.get(sample))
+			: [];
 	return {
 		deltas,
+		...(failsNow.length ? { failsNow } : {}),
 		...(sides ? { sides } : {}),
 		...(difference
 			? {
@@ -364,20 +405,26 @@ export function verdictsOf(
 		const { threshold, ...rest } = read as typeof read & {
 			threshold?: CriterionVerdict["threshold"];
 		};
+		const counted = countedOf(setup, deltas);
+		const moved = {
+			up: counted.filter((delta) => delta > 0).length,
+			down: counted.filter((delta) => delta < 0).length,
+		};
 		return {
 			reading: reading.key,
 			criterion: reading.criterion.name,
 			grader: reading.criterion.grader,
 			nodes: reading.nodes,
 			answered: answeredOf(input),
-			n: countedOf(setup, deltas).length,
+			n: counted.length,
 			cases: deltas.length,
 			needed: leastOf(setup),
+			moved,
 			standing: "not judged yet" as CriterionStanding,
 			...rest,
 			...(threshold ? { threshold } : {}),
 			...(reading.isGuardrail && !setup.selfCheck
-				? { guardrail: guardrailOf(countedOf(setup, deltas)) }
+				? guardrailOf(moved, counted.length)
 				: {}),
 			...(setup.selfCheck ? { selfCheck } : {}),
 			deltas: sortedDeltas(deltas),

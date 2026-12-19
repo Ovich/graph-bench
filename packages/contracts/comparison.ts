@@ -37,8 +37,23 @@ export type CriterionStanding =
 	/** NEW-19: every pair identical, tied without a judge: no win rate, no interval. */
 	| "tied";
 
-/** A guardrail's state: breached when the second version is clearly worse on it (sign test, 5 %). */
-export type GuardrailState = "held" | "breached" | "not checked";
+/**
+ * A guardrail, never "held": the cases say a drop is clear, or that none was seen, or that some went down but not clearly
+ * more than up; `cannot break` where even every case down would not be clear; `not checked` with no case.
+ */
+export type GuardrailState =
+	| "breached"
+	| "no drop seen"
+	| "drop not clear"
+	| "cannot break"
+	| "not checked";
+
+/** A case whose check passed more often before than now: `3/3` of its samples, then `0/3`. */
+export interface FailsNow {
+	case: string;
+	before: string;
+	now: string;
+}
 
 /** A self-check's measure on one criterion; an unmeasured criterion is never failed. */
 export interface SelfCheckMeasure {
@@ -62,6 +77,10 @@ export interface CriterionVerdict {
 	/** Those cases, and how many of what it counts a verdict needs. */
 	cases: number;
 	needed: number;
+	/** Of those counted, how many went up and how many down on it. */
+	moved: { up: number; down: number };
+	/** A check's: every case that passed before and fails now, at least in part. */
+	failsNow?: FailsNow[];
 	/** NEW-19: every pair's two outputs identical, settled tied without a judge: how many pairs. */
 	identical?: number;
 	/** Pairwise: the second version's win rate over the cases, its interval from how far they differ. */
@@ -73,6 +92,8 @@ export interface CriterionVerdict {
 	standing: CriterionStanding;
 	threshold?: { a: ThresholdStanding; b: ThresholdStanding };
 	guardrail?: GuardrailState;
+	/** How many of those counted must go down to breach it, as many going up as did; none when it cannot. */
+	breaksFrom?: number;
 	selfCheck?: SelfCheckMeasure;
 	/** Per case, the second version minus the first, lowest first (win share −1 to 1, grade points, or pass rate). */
 	deltas: { case: string; delta: number }[];

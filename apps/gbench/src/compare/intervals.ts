@@ -124,6 +124,13 @@ export function wilsonOf(
 	};
 }
 
+/** The fewest of `n` that must go down to be clearly more than `up`; none when not even the rest of them would. */
+export function breaksFrom(n: number, up: number): number | undefined {
+	for (let down = up + 1; down + up <= n; down++)
+		if (isClearlyMore(down, up)) return down;
+	return undefined;
+}
+
 /** Two-sided sign test: whether `down` against `up` is clearly more than chance, at 5 %. */
 export function isClearlyMore(down: number, up: number): boolean {
 	const n = down + up;

@@ -515,6 +515,11 @@ function ComparisonRow(props: {
 				})}
 			</span>
 			<span className="xo-end">
+				{comparison.failsNow && (
+					<span className="xo-f-dec err" title={comparison.failsNow.join("\n")}>
+						{comparison.failsNow.length} fail now
+					</span>
+				)}
 				<SetTag set={comparison.set} />
 				<ComparisonMark comparison={comparison} />
 			</span>

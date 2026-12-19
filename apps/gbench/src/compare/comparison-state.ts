@@ -150,6 +150,41 @@ export const standingText = ({
 		? `${standing} (${casesText(cases, n)}, ${needed} needed)`
 		: standing;
 
+/** `3 of 10 cases`. */
+const ofCases = (count: number, { n }: CriterionVerdict) =>
+	`${count} of ${plural(n, "case")}`;
+
+/** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
+function beyondText(verdict: CriterionVerdict): string {
+	const { standing, winRate, difference, moved } = verdict;
+	if (standing === "better") return `, ${ofCases(moved.down, verdict)} lost`;
+	if (standing !== "no clear difference") return "";
+	const range = winRate
+		? `${percent(winRate.low)} to ${percent(winRate.high)}`
+		: difference &&
+			`${boundText(difference.low, 2)} to ${boundText(difference.high, 2)}`;
+	return `: ${range} would look the same`;
+}
+
+/** What a guardrail's cases say, and what would breach it. */
+function guardrailText(verdict: CriterionVerdict): string {
+	const { guardrail, moved, breaksFrom, n } = verdict;
+	const down = `${ofCases(moved.down, verdict)} down${moved.up ? `, ${moved.up} up` : ""}`;
+	const would = breaksFrom ? `, ${breaksFrom} down would breach it` : "";
+	switch (guardrail) {
+		case "breached":
+			return `guardrail breached: ${down}`;
+		case "no drop seen":
+			return `guardrail: no drop seen in ${plural(n, "case")}${would}`;
+		case "drop not clear":
+			return `guardrail: ${down}, not clear${would}`;
+		case "cannot break":
+			return `guardrail cannot break on ${plural(n, "case")}${moved.down ? `, ${moved.down} down` : ""}`;
+		default:
+			return "guardrail not checked";
+	}
+}
+
 function verdictLines(
 	state: ComparisonState,
 	verdict: CriterionVerdict,
@@ -171,14 +206,14 @@ function verdictLines(
 			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · tied`,
 		];
 	const said = [
-		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${standingText(verdict)}`}`,
+		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${standingText(verdict)}${beyondText(verdict)}`}`,
 		...figures,
 		verdict.grader === "programmatic"
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
 		verdict.threshold &&
 			`threshold ${a} ${verdict.threshold.a}, ${b} ${verdict.threshold.b}`,
-		verdict.guardrail && `guardrail ${verdict.guardrail}`,
+		verdict.guardrail && guardrailText(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
 	].filter(Boolean);
@@ -187,6 +222,11 @@ function verdictLines(
 		.map(({ case: of, delta }) => `${of} ${signed(delta, 2)}`);
 	return [
 		said.join(" · ").replace(": · ", ": "),
+		...(verdict.failsNow
+			? [
+					`    passed before, fails now on ${plural(verdict.failsNow.length, "case")}: ${verdict.failsNow.map((each) => `${each.case} ${each.before} → ${each.now}`).join(", ")}`,
+				]
+			: []),
 		...(deltas.length
 			? [
 					`    per case, lowest first: ${deltas.join(", ")}${verdict.deltas.length > DELTAS_SHOWN ? ` … ${verdict.deltas.length - DELTAS_SHOWN} more (--json)` : ""}`,

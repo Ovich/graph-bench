@@ -191,14 +191,13 @@ const DECISION_TONE: Record<DecisionRecord["kind"], TagTone> = {
 /** One criterion's verdict as a mark; its figure in the tooltip. */
 function VerdictMark(props: { verdict: CriterionVerdict; than?: string }) {
 	const { verdict, than } = props;
-	const isJudged = verdict.standing !== "not judged yet";
 	const { mark, tone } = verdictMarkOf(verdict);
 	return (
 		<span
-			className={`xd-mark ${isJudged ? tone : "eq"}`}
+			className={`xd-mark ${tone}`}
 			title={`${verdict.reading}${than ? ` against ${than}` : ""} · ${verdictRangeOf(verdict)}`}
 		>
-			{isJudged ? mark : "·"}
+			{mark}
 		</span>
 	);
 }
@@ -483,6 +482,28 @@ function TallyCell(props: { verdict: CriterionVerdict; wtl?: WinsTiesLosses }) {
 	);
 }
 
+/** A guardrail as its cases say it; what would breach it in the tooltip. */
+function GuardrailTag(props: { verdict: CriterionVerdict }) {
+	const { guardrail, moved, breaksFrom, n } = props.verdict;
+	if (!guardrail) return null;
+	return (
+		<Tag
+			tone={
+				guardrail === "breached"
+					? "err"
+					: guardrail === "no drop seen"
+						? "plain"
+						: "wait"
+			}
+			title={`${moved.down} of ${n} down${breaksFrom ? `; ${breaksFrom} down would breach it` : ""}`}
+		>
+			{guardrail === "drop not clear"
+				? `${moved.down} of ${n} down`
+				: guardrail}
+		</Tag>
+	);
+}
+
 function VerdictRow(props: {
 	verdict: CriterionVerdict;
 	wtl?: WinsTiesLosses;
@@ -516,6 +537,11 @@ function VerdictRow(props: {
 				>
 					{verdict.standing}
 				</Tag>
+				{verdict.standing === "better" && (
+					<span className="faint xd-beside">
+						{verdict.moved.down} of {verdict.n} lost
+					</span>
+				)}
 				{beside && besideVerdict && (
 					<span className="faint xd-beside">
 						vs {beside.version}{" "}
@@ -524,10 +550,16 @@ function VerdictRow(props: {
 				)}
 			</td>
 			<td>
-				{verdict.guardrail && verdict.guardrail !== "not checked" && (
-					<Tag tone={verdict.guardrail === "held" ? "ok" : "err"}>
-						{verdict.guardrail}
-					</Tag>
+				<GuardrailTag verdict={verdict} />
+				{verdict.failsNow && (
+					<span
+						className="err-t xd-beside"
+						title={verdict.failsNow
+							.map((each) => `${each.case} ${each.before} → ${each.now}`)
+							.join("\n")}
+					>
+						{verdict.failsNow.length} fail now
+					</span>
 				)}
 			</td>
 		</tr>
