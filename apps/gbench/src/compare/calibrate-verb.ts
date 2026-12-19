@@ -27,6 +27,7 @@ import {
 	dueWhy,
 	labelledCount,
 	openDrawOf,
+	outdatedDraw,
 	skip,
 	verify,
 } from "./calibration";
@@ -258,21 +259,40 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 				`${set.pairs.length} fresh pairs drawn to verify ${verifying}${fewerWords(set.pairs.length, VERIFY_PAIRS)}: none was labelled before; ask the person to label them on the page`,
 			);
 		}
-		if (open) {
-			const count = labelledCount(open);
+		const isAgain = request.flags.again === true;
+		if (isAgain && !open)
+			return refused(
+				context,
+				KIND,
+				"--again draws the pairs being labelled again: none are",
+				[gbenchLine("calibrate")],
+			);
+		const outdated =
+			open && !isAgain && outdatedDraw(context.records, experiment, open);
+		const held = openDrawOf(context.records, experiment.n);
+		if (held && !isAgain && !(outdated && outdated.isDrawnAgain)) {
+			const count = labelledCount(held);
+			const left = outdated
+				? `pairs no one labelled left the draw: ${outdated.why}; --again draws others for them, the labels kept\n`
+				: "";
 			return answerOf(
 				context,
 				KIND,
-				`${count} of ${open.pairs.length} pairs labelled on the Calibration screen: tell them nothing of the judges meanwhile`,
-				[askLine(open)],
+				`${left}${count} of ${held.pairs.length} pairs labelled on the Calibration screen: tell them nothing of the judges meanwhile`,
+				[
+					askLine(held),
+					...(outdated ? [gbenchLine("calibrate", "--again")] : []),
+				],
 				EXIT.waitingOnHuman,
-				{ labelled: { count, of: open.pairs.length } },
+				{ labelled: { count, of: held.pairs.length } },
 			);
 		}
-		const due = dueWhy(context.records, experiment, judgeModel);
+		const due = held
+			? undefined
+			: dueWhy(context.records, experiment, judgeModel);
 		if (!dueCriteria(context.records, experiment, judgeModel).length)
 			return standingAnswer(context, experiment);
-		const set = draw(context.records, experiment, judgeModel);
+		const set = draw(context.records, experiment, judgeModel, held);
 		if ("refused" in set)
 			return refused(
 				context,
@@ -281,10 +301,19 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 				set.next ?? [gbenchLine("calibrate")],
 			);
 		const split = set.pairs.filter(({ half }) => half === "split").length;
+		const kept = set.pairs.filter(
+			({ labels }) => Object.keys(labels).length,
+		).length;
+		const again =
+			held && outdated
+				? `the ${held.pairs.length} pairs waiting are drawn again: ${outdated.why}. `
+				: kept
+					? `${kept} kept with their labels. `
+					: "";
 		return drawnAnswer(
 			context,
 			set,
-			`${due ? `calibration due again: ${due}. ` : ""}${set.pairs.length} pairs drawn (${drawnWords(set.pairs.length, split)}${fewerWords(set.pairs.length, CALIBRATION_PAIRS)}), blind and shuffled; ask the person to label them on the page, A / tie / B on ${set.criteria.join(", ")}, one criterion per pass`,
+			`${due ? `calibration due again: ${due}. ` : ""}${again}${set.pairs.length} pairs drawn (${drawnWords(set.pairs.length, split)}${fewerWords(set.pairs.length, CALIBRATION_PAIRS)}), blind and shuffled; ask the person to label them on the page, A / tie / B on ${set.criteria.join(", ")}, one criterion per pass`,
 		);
 	};
 }

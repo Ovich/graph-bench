@@ -533,6 +533,8 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench calibrate   the person calibrates the LLM graders of the open experiment: the first line draws 30 pairs its comparisons judged (half where the judges split, half by lot, never the test set), blind and shuffled, for the person to label A / tie / B on the page's Calibration screen, one criterion per pass; run again: how far they are, then per criterion the agreement and Cohen's κ with its 95 % range, trusted from 0.6",
 			"  labels carry to a rubric that left a criterion's words alone; one whose words changed is due again",
+			"  a draw of older rules no one labelled yet is drawn again by itself; one being labelled loses only its pairs of one text on both sides",
+			"gbench calibrate --again   the pairs being labelled drawn again up to their number, those labelled kept with their labels",
 			"gbench calibrate --disagreements <criterion> [exp:<n>]   the pairs the person and the grader labelled otherwise, both outputs and the grader's reason: ask the person why, then propose a rubric fix",
 			"gbench calibrate --verify <criterion>   after a fix: 20 fresh pairs, none labelled before, on that criterion",
 			"gbench calibrate --judge-model <model>   the judges' model, recorded with the next draw: a new model, or a new judge brief in the rubric, makes every criterion due again; a criterion keeps its calibration while its question, anchors, brief, grader and nodes are unchanged",
@@ -545,6 +547,7 @@ const verbTable: VerbEntry[] = [
 			golden: "switch",
 			"judge-model": "text",
 			skip: "text",
+			again: "switch",
 		},
 		answeredBy: "calibrate",
 	},

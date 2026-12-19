@@ -153,6 +153,20 @@ export function calibrationWritesOf(database: Database, now: () => string) {
 						[experiment, kind, JSON.stringify(body), now()],
 					).lastInsertRowid,
 				),
+			/** A draw no one labelled, gone: it is drawn again. */
+			remove: (n: number): void => {
+				database.run("DELETE FROM calibration_draws WHERE n = ?", [n]);
+			},
+			/** Pairs no one labelled, out of their draw. */
+			leaveOut: (n: number, pairs: readonly { id: string }[]): void => {
+				const body = bodyOf(n);
+				if (!body) return;
+				const ids = new Set(pairs.map(({ id }) => id));
+				write(n, {
+					...body,
+					pairs: body.pairs.filter(({ id }) => !ids.has(id)),
+				});
+			},
 			/** One label of the person's; a label changed is kept with its time. */
 			label: (
 				n: number,

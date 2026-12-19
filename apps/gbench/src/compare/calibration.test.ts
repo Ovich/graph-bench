@@ -480,6 +480,71 @@ test("a split is the judges' answers differing (NEW-5): single grades equal on e
 	expect(set.pairs.some(({ half }) => half === "split")).toBe(true);
 });
 
+/** A draw as older rules made it: its first `count` pairs with one text on both sides. */
+function asOlderRulesDrew(
+	records: Records,
+	set: CalibrationSetRecord,
+	count: number,
+	labelled = 0,
+): void {
+	const pairs = set.pairs.map((pair, at) => ({
+		...pair,
+		outputs:
+			at < count
+				? Object.fromEntries(
+						set.criteria.map((name) => [name, ["same", "same"]]),
+					)
+				: pair.outputs,
+		labels:
+			at >= count && at < count + labelled
+				? Object.fromEntries(set.criteria.map((name) => [name, "A"]))
+				: {},
+	}));
+	records.calibrations.remove(set.n);
+	records.calibrations.add(1, "calibrate", {
+		criteria: set.criteria,
+		basis: set.basis,
+		pairs,
+	} as Parameters<typeof records.calibrations.add>[2]);
+}
+
+test("a draw of older rules: with no label drawn again by itself, saying why; with labels only its empty pairs leave, --again filling it up, the labels kept", async () => {
+	const { records, experiment, calibrate } = bench();
+	await calibrate();
+	const newest = () =>
+		records.calibrations.of(1).at(-1) as CalibrationSetRecord;
+	asOlderRulesDrew(records, newest(), 10);
+	const drawn = await calibrate();
+	expect(drawn.text).toStartWith(
+		"the 30 pairs waiting are drawn again: 10 have the same text on both sides, or repeat another. 30 pairs drawn",
+	);
+	expect(records.calibrations.of(1)).toHaveLength(1);
+	const isOneText = ({ outputs }: CalibrationSetRecord["pairs"][number]) =>
+		Object.values(outputs).some(([one, other]) => one === other);
+	expect(newest().pairs.some(isOneText)).toBe(false);
+	// four labelled: only the empty ones nobody labelled leave
+	asOlderRulesDrew(records, newest(), 10, 4);
+	const righted = await calibrate();
+	expect(righted.text).toBe(
+		"pairs no one labelled left the draw: 10 have the same text on both sides, or repeat another; --again draws others for them, the labels kept\n4 of 20 pairs labelled on the Calibration screen: tell them nothing of the judges meanwhile",
+	);
+	expect(righted.next.at(-1)).toBe("gbench calibrate --again");
+	expect((await calibrate()).next).toHaveLength(1);
+	const again = await calibrate([], { again: true });
+	expect(again.text).toStartWith("4 kept with their labels. 30 pairs drawn");
+	const { pairs } = newest();
+	expect(pairs).toHaveLength(30);
+	expect(pairs.filter(({ labels }) => labels.tone === "A")).toHaveLength(4);
+	// a row a sample on two criteria: the four labels once, not in both draws
+	expect(labelRowsOf(records, 1)).toHaveLength(16);
+	// its words changed meanwhile: no one can label it, so it is drawn again
+	if (experiment.rubric)
+		experiment.rubric.criteria = [{ ...tone, asks: "Kinder?" }, clear];
+	const reworded = await calibrate();
+	expect(reworded.text).toContain("under the rubric in force");
+	expect(reworded.exit).toBe(2);
+});
+
 test("labels stay editable until confirmed, each change kept; a draw not wholly labelled cannot be confirmed", () => {
 	const { records, experiment } = bench();
 	const set = drawnSet(draw(records, experiment));
