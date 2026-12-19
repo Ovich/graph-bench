@@ -4,7 +4,7 @@
 // criterion's nodes through the comparison's reader; editable until confirmed. Then per criterion how far its grader agrees
 // (Cohen's κ, its range by bootstrap), trusted from 0.6. Labels are keyed by the criterion's fingerprint: they carry across
 // rubrics that left its words alone. Labels never reach a judge's file. Hides the draw, the κ range and the carry rules.
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
 	CALIBRATION_PAIRS,
 	CALIBRATION_TRUSTED_FROM,
@@ -32,6 +32,7 @@ import type {
 	JudgementRecord,
 	Records,
 } from "../records";
+import { shuffled, sideByLot } from "./by-lot";
 import { answersNameOf } from "./judge-files";
 import { readingsOf } from "./readings";
 import { type SampleText, samplesRead } from "./sample-reading";
@@ -121,15 +122,6 @@ function judgeChange(
 	if (then.judgeBrief !== now.judgeBrief) return "the judge brief changed";
 	return undefined;
 }
-
-const shuffled = <T>(items: readonly T[]): T[] => {
-	const order = [...items];
-	for (let at = order.length - 1; at > 0; at--) {
-		const other = randomInt(at + 1);
-		[order[at], order[other]] = [order[other] as T, order[at] as T];
-	}
-	return order;
-};
 
 // ── where it stands ──────────────────────────────────────────────────────
 
@@ -434,7 +426,7 @@ function pairsShown(
 	}
 	return candidates.flatMap(({ comparison, pair, picks }) => {
 		const isSplit = [...picks.values()].some(({ split }) => split);
-		const first: "a" | "b" = randomInt(2) ? "a" : "b";
+		const first = sideByLot();
 		const reader = comparison.setup.reader ?? "";
 		const outputs: Record<string, [string, string]> = {};
 		const grader: CalibrationPairRecord["grader"] = {};

@@ -569,7 +569,7 @@ function Facts(props: { detail: ComparisonDetail }) {
 						comparison.triedSince && `${comparison.triedSince} since`,
 						comparison.look && `look ${comparison.look}`,
 						comparison.isFresh && "fresh tuning samples",
-						`${Number((100 * comparison.confidence).toFixed(2))} % intervals`,
+						`${Number((100 * comparison.confidence).toFixed(2))} % intervals${comparison.isOlderWinRate ? ", older rule" : ""}`,
 					]
 						.filter(Boolean)
 						.join(" · ")}

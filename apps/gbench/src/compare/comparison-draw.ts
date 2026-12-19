@@ -1,5 +1,6 @@
-// A comparison drawn (node-replay §3 compare): its pairs, each reading's judge files (pairwise in both orders, single
-// graders once, twice in a self-check), the programmatic checks run, two equal outputs settled as a tie. Writes nothing:
+// A comparison drawn (node-replay §3 compare): its pairs, each reading's judge files (pairwise in both orders, each pair's
+// side by lot; single graders once, twice in a self-check, in an order by lot), the programmatic checks run, two equal
+// outputs settled as a tie. Writes nothing:
 // the caller records the setup and writes the files.
 import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import type {
 	JudgementRecord,
 	SampleRecord,
 } from "../records";
+import { shuffled, sideByLot } from "./by-lot";
 import { marksOf } from "./checks";
 import {
 	answersPathOf,
@@ -22,9 +24,9 @@ import {
 import { drawnPairs, type Reading, readingsOf } from "./readings";
 import { type SampleText, samplesRead } from "./sample-reading";
 
-/** Pairs a pairwise file holds at most, outputs a single grader's. */
-const PAIRS_PER_FILE = 20;
-const OUTPUTS_PER_FILE = 30;
+/** Pairs a pairwise file holds at most, outputs a single grader's: few, as one judge's leaning is all its answers'. */
+const PAIRS_PER_FILE = 10;
+const OUTPUTS_PER_FILE = 20;
 
 export interface DrawAsked {
 	experiment: number;
@@ -143,19 +145,21 @@ function drawPairwise(
 	);
 	const slug = slugOf(reading.key);
 	chunks(judged, PAIRS_PER_FILE).forEach((chunk, at) => {
-		for (const [order, first] of [
-			[1, "a"],
-			[2, "b"],
+		const lots = chunk.map(sideByLot);
+		const turned = lots.map((side) => (side === "a" ? "b" : "a"));
+		for (const [order, firsts] of [
+			[1, lots],
+			[2, turned],
 		] as const) {
 			const path = join(
 				state.asked.folder,
 				`pairwise-${slug}-${at + 1}-${order}.txt`,
 			);
 			const answers = answersPathOf(path);
-			const items = chunk.map(({ pair }) => ({
+			const items = chunk.map(({ pair }, index) => ({
 				id: blindId(),
 				pair: pair.id,
-				first,
+				first: firsts[index] ?? "a",
 			}));
 			const cases = [
 				...Map.groupBy(chunk.entries(), ([, each]) => each.pair.case),
@@ -163,10 +167,11 @@ function drawPairwise(
 				([name, held]): CaseShown => ({
 					name,
 					replies: held.map(([index, each]) => {
+						const { id = "", first } = items[index] ?? {};
 						const [shownA, shownB] =
 							first === "a" ? [each.a, each.b] : [each.b, each.a];
 						return {
-							id: items[index]?.id as string,
+							id,
 							lines: [
 								["output A", shownA],
 								["output B", shownB],
@@ -195,10 +200,13 @@ function drawSingle(
 	reading: Reading,
 	pairs: readonly DrawnPair[],
 ) {
-	const outputs = new Map<
-		string,
-		{ id: string; of: DrawnPair; text: string; samples: string[] }
-	>();
+	interface Output {
+		id: string;
+		of: DrawnPair;
+		text: string;
+		samples: string[];
+	}
+	const outputs = new Map<string, Output>();
 	for (const { pair, a, b } of readablePairs(state, reading, pairs))
 		for (const [sample, text] of [
 			[pair.a, a],
@@ -211,36 +219,44 @@ function drawSingle(
 		}
 	const slug = slugOf(reading.key);
 	const rounds = state.asked.a === state.asked.b ? [false, true] : [false];
-	chunks([...outputs.values()], OUTPUTS_PER_FILE).forEach((chunk, at) => {
-		for (const isAgain of rounds) {
-			const path = join(
-				state.asked.folder,
-				`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
-			);
-			const answers = answersPathOf(path);
-			const cases = [...Map.groupBy(chunk, (each) => each.of.case)].map(
-				([name, held]): CaseShown => ({
-					name,
-					replies: held.map((each) => ({
-						id: each.id,
-						lines: [["output", each.text]],
-					})),
-				}),
-			);
-			state.files.push({
-				grader: "single",
-				path,
-				answers,
-				reading: reading.key,
-				...(isAgain ? { again: true as const } : {}),
-				items: chunk.map(({ id, samples }) => ({ id, samples })),
-			});
-			state.texts.set(
-				path,
-				singleFileOf(reading, cases, answers, state.asked.judge),
-			);
-		}
-	});
+	/** The cases in an order by lot, each one's outputs too. */
+	const byLot = (held: readonly Output[]) =>
+		shuffled([...Map.groupBy(held, (each) => each.of.case).values()]).flatMap(
+			(each) => shuffled(each),
+		);
+	chunks(byLot([...outputs.values()]), OUTPUTS_PER_FILE).forEach(
+		(drawn, at) => {
+			for (const isAgain of rounds) {
+				const chunk = isAgain ? byLot(drawn) : drawn;
+				const path = join(
+					state.asked.folder,
+					`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
+				);
+				const answers = answersPathOf(path);
+				const cases = [...Map.groupBy(chunk, (each) => each.of.case)].map(
+					([name, held]): CaseShown => ({
+						name,
+						replies: held.map((each) => ({
+							id: each.id,
+							lines: [["output", each.text]],
+						})),
+					}),
+				);
+				state.files.push({
+					grader: "single",
+					path,
+					answers,
+					reading: reading.key,
+					...(isAgain ? { again: true as const } : {}),
+					items: chunk.map(({ id, samples }) => ({ id, samples })),
+				});
+				state.texts.set(
+					path,
+					singleFileOf(reading, cases, answers, state.asked.judge),
+				);
+			}
+		},
+	);
 }
 
 function drawChecks(
@@ -302,6 +318,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			selfCheck: isSelfCheck,
 			...(asked.set === "tuning" ? {} : { set: asked.set }),
 			...asked.bar,
+			winRateBy: "spread",
 			criteria: asked.criteria,
 			...(asked.judge ? { judge: asked.judge } : {}),
 			...(asked.reader ? { reader: asked.reader } : {}),

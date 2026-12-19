@@ -1,5 +1,5 @@
 // The statistics a comparison's verdicts are read with (node-replay §3 compare): a mean over the cases and its 95 %
-// interval (or a stricter one), a share's interval, the fewest cases a verdict is read on, and the sign test a guardrail is held by.
+// interval (or a stricter one), a win rate's interval, the fewest cases a verdict is read on, and the sign test a guardrail is held by.
 import type { CaseInterval } from "@graph-bench/contracts";
 
 export const mean = (values: readonly number[]): number =>
@@ -65,6 +65,7 @@ export function intervalOf(
 	byCase: readonly number[],
 	unit = 1,
 	confidence = CONFIDENCE,
+	wider = 0,
 ): CaseInterval {
 	const value = mean(byCase);
 	const n = byCase.length;
@@ -76,7 +77,8 @@ export function intervalOf(
 		};
 	const freedom = n - 1;
 	const variance = Math.max(
-		byCase.reduce((sum, each) => sum + (each - value) ** 2, 0) / freedom,
+		byCase.reduce((sum, each) => sum + (each - value) ** 2, 0) / freedom +
+			(wider * unit ** 2) / n,
 		unit ** 2 / n,
 	);
 	const within = (x: number) => withinT(x, Math.min(freedom, FREEDOM_MOST));
@@ -85,7 +87,29 @@ export function intervalOf(
 	return { value, low: value - off, high: value + off };
 }
 
-/** A share over the cases (each case's share 0–1) and its Wilson score interval at `confidence`: inside 0–1, never zero-width. */
+/**
+ * How much of a whole case's change, over n, a win rate's variance is widened by. A case's picks are bounded and few, and
+ * the plain t interval then reads "better" by chance up to 2.8 % of the time under 12 cases; with this, at most the 2.5 %
+ * promised (measured: intervals.test.ts).
+ */
+const WIN_RATE_WIDER = 0.2;
+
+/** The win rate over the cases, from each case's `delta` (−1 to 1, all its picks together): the t interval of their real spread, inside 0–1. */
+export function winRateOf(
+	deltas: readonly number[],
+	confidence = CONFIDENCE,
+): CaseInterval {
+	const rate = (delta: number) => Math.min(1, Math.max(0, (delta + 1) / 2));
+	const { value, low, high } = intervalOf(
+		deltas,
+		1,
+		confidence,
+		WIN_RATE_WIDER,
+	);
+	return { value: rate(value), low: rate(low), high: rate(high) };
+}
+
+/** How comparisons drawn before `winRateOf` read a win rate, kept so that they read as they were shown: Wilson's score interval, one yes or no a case. */
 export function wilsonOf(
 	byCase: readonly number[],
 	confidence = CONFIDENCE,

@@ -49,6 +49,8 @@ export interface ComparisonSetup {
 	rubric?: number;
 	/** The confidence its verdicts are read at, fixed at the draw; absent: 95 %. */
 	confidence?: number;
+	/** What a win rate's interval is read from: the cases' real spread; absent: Wilson's, as it was drawn and shown. */
+	winRateBy?: "spread";
 	/** The versions tried by then, the original aside. */
 	tried?: number;
 	/** On the test cases: which look at them this was, from 1. */

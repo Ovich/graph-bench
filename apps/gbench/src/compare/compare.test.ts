@@ -19,13 +19,14 @@ import type {
 } from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
 import type { VerbContext } from "../lib/verb-handler";
-import { Records, type SampleRecord } from "../records";
+import { type ComparisonRecord, Records, type SampleRecord } from "../records";
 import { marksOf } from "./checks";
 import { compareVerbOf } from "./compare-verb";
 import { showComparisonAnswer } from "./comparison-show";
 import { readTextsOf } from "./index";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
+import { verdictsOf } from "./verdicts";
 import { mixedCommitsOf } from "./version-codes";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
@@ -97,19 +98,29 @@ const stateOf = (answer: VerbAnswer) =>
 
 /** Every judge's answers written: a pairwise judge picks by `pick`, a single grader by `grade`. */
 function answerEvery(
+	{ context }: ReturnType<typeof benchWith>,
 	answer: VerbAnswer,
 	pick: (first: "a" | "b") => string,
 	grade: (text: string) => number,
 ) {
-	const state = stateOf(answer);
-	for (const file of state.files) {
+	const { setup } = context.records.comparisons.get(
+		stateOf(answer).n,
+	) as ComparisonRecord;
+	const firstOf = new Map(
+		setup.files.flatMap((file) =>
+			file.grader === "pairwise"
+				? file.items.map(({ id, first }) => [id, first] as const)
+				: [],
+		),
+	);
+	for (const file of setup.files) {
 		const text = readFileSync(file.path, "utf8");
 		const lines = file.path.includes("pairwise")
 			? [...text.matchAll(/^(p-[0-9a-f]{8})$/gm)].map(([, id]) =>
 					JSON.stringify({
 						pair: id,
 						why: "stub",
-						pick: pick(file.path.endsWith("-1.txt") ? "a" : "b"),
+						pick: pick(firstOf.get(id as string) as "a" | "b"),
 					}),
 				)
 			: [...text.matchAll(/^(r-[0-9a-f]{8})\n {2}output:\n {4}(.*)$/gm)].map(
@@ -345,6 +356,7 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 	expect(`${pairwiseFile}${singleFile}`).not.toContain("3fa91c20");
 	// v2 picked in both orders on every pair; v2 graded 5, the original 3
 	answerEvery(
+		bench,
 		drawn,
 		(first) => (first === "a" ? "B" : "A"),
 		(shown) => (shown.startsWith("warm") ? 5 : 3),
@@ -354,8 +366,17 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 	expect(tone?.answered).toEqual({ count: 12, of: 12 });
 	expect(tone?.standing).toBe("better");
 	expect(tone?.winRate?.value).toBe(1);
-	// Wilson 6 of 6 at 97.5 %: two versions tried, and no test cases to confirm a keep on
-	expect(tone?.winRate?.low).toBeCloseTo(0.5443, 3);
+	// 6 of 6 at 97.5 %: two versions tried, and no test cases to confirm a keep on; t(5) 3.163 over 6, as a rate
+	expect(tone?.winRate?.low).toBeCloseTo(1 - 3.163 / 12, 3);
+	// a comparison drawn before this interval reads as it was shown: Wilson 6 of 6 at 97.5 %
+	const { setup } = bench.context.records.comparisons.get(
+		1,
+	) as ComparisonRecord;
+	const [older] = verdictsOf(
+		{ ...setup, winRateBy: undefined },
+		bench.context.records.comparisons.judgements(1),
+	);
+	expect(older?.winRate?.low).toBeCloseTo(0.5443, 3);
 	expect(tone?.guardrail).toBe("held");
 	expect(tone?.deltas).toHaveLength(6);
 	expect(facts?.difference?.value).toBe(2);
@@ -389,6 +410,7 @@ test("paired deltas go lowest first, and a guardrail breached when the cases go 
 	const drawn = await bench.compare(["original", "v2"]);
 	// the original picked both ways round: v2 worse on every case
 	answerEvery(
+		bench,
 		drawn,
 		(first) => (first === "a" ? "A" : "B"),
 		() => 3,
@@ -406,6 +428,7 @@ test("a judge that picks whichever reply it is shown first disagrees across orde
 	withSixCases(bench);
 	const drawn = await bench.compare(["original", "v2"]);
 	answerEvery(
+		bench,
 		drawn,
 		() => "A",
 		() => 3,
@@ -452,6 +475,7 @@ test("the self-check measures position consistency and test-retest; an unmeasure
 	expect(names).toContain("single-facts-1-again.txt");
 	// always A: the same pick by position, never by content; grades within one point
 	answerEvery(
+		bench,
 		drawn,
 		() => "A",
 		(shown) => (shown.endsWith("1") ? 4 : 3),

@@ -609,7 +609,7 @@ test("rates: per criterion the win rate with its interval, then every case's pai
 		bench.experiments,
 	);
 	expect(rates.text).toContain(
-		"tone (pairwise): v2 wins 100 % [61 %, 100 %] · better · 6 cases",
+		"tone (pairwise): v2 wins 100 % [79 %, 100 %] · better · 6 cases",
 	);
 	expect(rates.text).toContain("paired Δ, lowest first: c1 +1.00, c2 +1.00");
 	const none = experimentRatesAnswer(
@@ -731,7 +731,8 @@ test("the 2-identical-cases trap: too few cases, its intervals not zero-width; d
 	expect(onTone?.n).toBe(2);
 	expect(onTone?.standing).toBe("too few cases");
 	expect(onTone?.winRate?.value).toBe(1);
-	expect(onTone?.winRate?.low).toBeCloseTo(0.3424, 3);
+	// two cases that agree say nothing firm of the others
+	expect(onTone?.winRate?.low).toBe(0);
 	expect(onFacts?.standing).toBe("too few cases");
 	expect(onFacts?.difference?.value).toBe(2);
 	expect(
@@ -789,7 +790,7 @@ test("5 identical wins read better, the interval sane", async () => {
 	);
 	const [onTone, onFacts] = stateOf(read).verdicts;
 	expect(onTone?.standing).toBe("better");
-	expect(onTone?.winRate?.low).toBeCloseTo(0.5655, 3);
+	expect(onTone?.winRate?.low).toBeCloseTo(0.7224, 3);
 	expect(onTone?.winRate?.high).toBe(1);
 	expect(onFacts?.standing).toBe("better");
 	// 5 cases each +2 points: the variance floored at 1² / 5, t(4) 2.776 → ±0.555

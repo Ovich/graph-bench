@@ -2,7 +2,8 @@
 // A human believes these numbers, so every rule is here:
 //  1. a case counts once: the mean of its pairs (or of its samples);
 //  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share; its win rate over the
-//     cases with a Wilson interval at 95 %, or the stricter bar it was drawn with; better or worse only when one half lies outside it;
+//     cases with the t interval of 3, from how far the cases differ, at 95 % or the stricter bar it was drawn with; better
+//     or worse only when one half lies outside it (drawn before: Wilson's, as it was shown then);
 //  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
 //     whose variance is floored (intervals.ts); better or worse only when nothing lies outside it on the other side of 0;
 //  2–3: under 5 cases a criterion reads "too few cases", its interval still shown (node-replay#D16);
@@ -26,6 +27,7 @@ import {
 	LEAST_CASES,
 	mean,
 	wilsonOf,
+	winRateOf,
 } from "./intervals";
 import { answersNameOf } from "./judge-files";
 import { type Reading, readingsOf } from "./readings";
@@ -203,10 +205,15 @@ function pairwiseVerdict(input: ReadingAnswers) {
 			2 * (1 - mean(held.map((pair) => mean(byPair.get(pair.id) ?? [])))) - 1,
 	}));
 	const winRate = deltas.length
-		? wilsonOf(
-				deltas.map(({ delta }) => (delta + 1) / 2),
-				setup.confidence,
-			)
+		? setup.winRateBy === "spread"
+			? winRateOf(
+					deltas.map(({ delta }) => delta),
+					setup.confidence,
+				)
+			: wilsonOf(
+					deltas.map(({ delta }) => (delta + 1) / 2),
+					setup.confidence,
+				)
 		: undefined;
 	const twice = [...byPair.values()].filter((values) => values.length === 2);
 	const agreement = {

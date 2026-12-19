@@ -43,7 +43,7 @@ export interface CriterionVerdict {
 	n: number;
 	/** NEW-19: every pair's two outputs identical, settled tied without a judge: how many pairs. */
 	identical?: number;
-	/** Pairwise: the second version's win rate over the cases, its Wilson interval. */
+	/** Pairwise: the second version's win rate over the cases, its interval from how far they differ. */
 	winRate?: CaseInterval;
 	/** Single: grade points, second minus first; programmatic: pass rate, second minus first; a t interval, variance floored. */
 	difference?: CaseInterval;
@@ -84,6 +84,8 @@ export interface ComparisonState {
 	rubricNow: number;
 	/** The confidence its intervals are at: 0.95, or stricter on a later look, or with several versions and no test cases. */
 	confidence: number;
+	/** Drawn when win rates were read by Wilson's wider interval: they stay as shown. */
+	isOlderWinRate?: true;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
 	tried?: number;
 	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; on the tuning cases only. */

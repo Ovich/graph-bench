@@ -93,6 +93,7 @@ export function comparisonState(
 		})),
 		verdicts: verdictsOf(setup, judgements),
 		confidence,
+		...(setup.winRateBy ? {} : { isOlderWinRate: true as const }),
 		rubric: rubricOf(setup),
 		rubricNow: rubrics?.length ?? 1,
 		...(tried === undefined || setup.selfCheck
@@ -186,6 +187,7 @@ function triedLines({
 	look,
 	byChance,
 	confidence,
+	isOlderWinRate,
 	isFresh,
 	beside,
 }: ComparisonState): string[] {
@@ -201,7 +203,7 @@ function triedLines({
 		(each) => `${each.reading} ${standingText(each)}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance} · ${Number((100 * confidence).toFixed(2))} % intervals${fresh}${since}`,
+		`  ${plural(tried, "version")} tried · ${chance} · ${Number((100 * confidence).toFixed(2))} % intervals${isOlderWinRate ? ", win rates by the older, wider rule" : ""}${fresh}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,
