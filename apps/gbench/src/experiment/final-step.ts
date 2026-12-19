@@ -109,7 +109,7 @@ export function finalUseOf(
 		records,
 		experiment.n,
 		originalIn(records, experiment),
-	);
+	).filter(({ through }) => through === step);
 	const { seen, of } = useOf(original, step);
 	if (!of)
 		return original.length
