@@ -6,9 +6,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	type ComparisonDetail,
 	type ComparisonState,
 	type CriterionVerdict,
 	EXIT,
+	type ExperimentsOverview,
 	keepsOf,
 	type Rubric,
 	type RubricCriterion,
@@ -16,6 +18,8 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { experimentVerbOf } from "../experiment/experiment-verb";
+import { comparisonDetailResponse } from "../instance/comparison-route";
+import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records, type SampleRecord } from "../records";
@@ -350,6 +354,33 @@ test("a keep the test set does not bear out is not confirmed; a drop after it wi
 	const found = await confirm(bench.context, bench.ask("confirm", ["v2"]));
 	expect(found.text).toContain("v2's keep not confirmed");
 	expect(found.text).toContain("worse on the test set: tone");
+	// the page: each comparison with the decision that rests on it, the confirmation marked, what got worse named
+	const { records } = bench;
+	records.experiments.add({
+		question: "warmer?",
+		setup: {
+			oks: [],
+			versions: ["original", "v2"],
+			cases: { tuning: "t", test: "x" },
+		},
+	});
+	const overview = (await experimentsOverviewResponse(
+		records,
+	).json()) as ExperimentsOverview;
+	const [shown] = overview.nodes[0]?.experiments ?? [];
+	expect(shown?.comparisons).toMatchObject([
+		{ n: 2, set: "test", decided: { kind: "not confirmed" } },
+		{ n: 1, decided: { kind: "keep", reason: "warmer" } },
+	]);
+	expect(shown?.comparisons[1]).not.toHaveProperty("set");
+	expect(shown?.versions[1]).toMatchObject({ name: "v2", kept: true });
+	const detail = (await comparisonDetailResponse(
+		records,
+		"1",
+	).json()) as ComparisonDetail;
+	expect(detail.standings[1]?.worse).toEqual([
+		{ reading: "tone", on: "test set" },
+	]);
 	const drop = await bench.decide(
 		bench.context,
 		bench.ask("decide", ["v2", "drop", "cold on the test set"]),

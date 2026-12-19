@@ -21,6 +21,9 @@ export type ExperimentsPlace =
 	| { screen: "labs" }
 	| { screen: "lab"; name: string };
 
+/** The overview's read. */
+export const OVERVIEW_PATH = "/api/experiments";
+
 /** The call labs, listed (the scratch pad, node-replay#D8). */
 export const LABS_ADDRESS = "labs:";
 

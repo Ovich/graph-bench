@@ -226,13 +226,18 @@ test("the versions in the order they joined, each with its marks against the ori
 				standings: [
 					{ name: "original", verdicts: [] },
 					{ name: "v3", why: "shorter", verdicts: [tone(true)] },
-					{ name: "v2", why: "warmer", verdicts: [worse, tone(false)] },
+					{
+						name: "v2",
+						why: "warmer",
+						verdicts: [worse, { ...tone(false), reading: "clear" }],
+					},
 				],
 			}}
 			onComparison={() => {}}
 		/>,
 	);
-	const rows = html.split("<li").slice(1);
+	const rows = html.split('class="xd-version"').slice(1);
+	expect(html).toMatch(/xo-mxh.*title="tone">tone</);
 	expect(rows.map((row) => /standing-([\w]+)/.exec(row)?.[1])).toEqual(names);
 	expect(rows[0]).not.toContain("xd-mark ");
 	expect(rows[1]).toMatch(/xd-mark ok"[^>]*>▲/);
@@ -261,36 +266,54 @@ test("how sure a verdict is: the versions tried then and since, its interval, th
 		comparison: { ...detail.comparison, tried: 1, look: 2, confidence: 0.975 },
 	});
 	expect(look).toContain("1 version tried · look 2 · 97.5 % intervals");
+	expect(look).toContain(">test set<");
+	expect(html).not.toContain(">test set<");
 	expect(columnOf(detail)).not.toContain("tried");
 });
 
 test("a keep confirmed: the decision says it, with the reason and what confirmed it", () => {
-	const html = columnOf(
-		detailOf(true, {
-			decisions: [
-				{
-					n: 1,
-					version: "v2",
-					kind: "keep",
-					reason: "warmer, facts held",
-					comparison: 3,
-					at: "2026-12-18T11:30:00.000Z",
-				},
-			],
-			keeps: [
-				{
-					version: "v2",
-					state: "confirmed",
-					reason: "warmer, facts held",
-					found: "compare:4 on the test set",
-				},
-			],
-		}),
-	);
+	const detail = detailOf(true, {
+		decisions: [
+			{
+				n: 1,
+				version: "v2",
+				kind: "keep",
+				reason: "warmer, facts held",
+				comparison: 3,
+				at: "2026-12-18T11:30:00.000Z",
+			},
+		],
+		keeps: [
+			{
+				version: "v2",
+				state: "confirmed",
+				reason: "warmer, facts held",
+				found: "compare:4 on the test set",
+			},
+		],
+	});
+	const html = columnOf(detail);
 	expect(html).toContain('data-component="Decision"');
 	expect(html).toContain("kept · confirmed");
 	expect(html).toContain("warmer, facts held");
 	expect(html).toContain("compare:4 on the test set");
+	expect(html).toContain('class="decision ok"');
+	// what got worse stands in the same box, which is then not all green
+	const mixed = columnOf({
+		...detail,
+		standings: [
+			{
+				name: "v2",
+				verdicts: [],
+				worse: [
+					{ reading: "kind", on: "tuning cases" },
+					{ reading: "kind", on: "test set" },
+				],
+			},
+		],
+	});
+	expect(mixed).toContain("kind (tuning cases, test set)");
+	expect(mixed).toContain('class="decision mixed"');
 });
 
 test("places: a comparison and its pair, a sample's run, the labs; a lab's bare name stays a lab", () => {

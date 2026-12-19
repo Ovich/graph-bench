@@ -8,6 +8,7 @@ import type {
 	GuardrailState,
 } from "./comparison";
 import type { ComparedVersion } from "./comparison-detail";
+import type { Decision } from "./decision";
 import type {
 	ExperimentPhase,
 	ExperimentState,
@@ -48,8 +49,10 @@ export interface OverviewComparison {
 	rubric: number;
 	/** Every judge's answers are in. */
 	judged: boolean;
-	/** A keep decided on it, with its reason. */
-	kept?: { reason: string; at: string };
+	/** What it was drawn on, a keep's confirmation; absent: the tuning cases, as they are. */
+	set?: "test" | "fresh";
+	/** The last decision that rests on it. */
+	decided?: Pick<Decision, "kind" | "reason" | "words">;
 	/** A newer comparison of the same versions, cases and kind replaced it: its number (GP1 GUI-15). */
 	supersededBy?: number;
 	verdicts: OverviewVerdict[];
@@ -67,6 +70,8 @@ export interface OverviewExperiment {
 	/** Its rubrics, oldest first, and one proposed; none while it has the one it started with. */
 	rubrics?: HeldRubric[];
 	proposal?: HeldRubric;
+	/** In the order they joined; `kept`: a keep that stands. */
+	versions: { name: string; original: boolean; kept?: true }[];
 	/** Newest first. */
 	comparisons: OverviewComparison[];
 }

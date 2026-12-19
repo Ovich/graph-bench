@@ -108,6 +108,30 @@ function sentWithOf(
 		: undefined;
 }
 
+/** What a kept version read worse on or breached, where it was decided and where it was confirmed. */
+function worseOf(
+	records: Records,
+	{ decisions, keeps }: ExperimentState,
+	version: string,
+): VersionStanding["worse"] {
+	if (!keeps.some((each) => each.version === version)) return [];
+	const its = decisions.filter((each) => each.version === version);
+	return its
+		.slice(its.findLastIndex((each) => each.kind === "keep"))
+		.flatMap(({ kind, onTuning, comparison = 0 }) => {
+			const isTuning = kind === "keep";
+			const on = onTuning ? "fresh samples" : "test set";
+			return (Compare.stateOf(records, comparison)?.verdicts ?? [])
+				.filter(
+					(each) => each.standing === "worse" || each.guardrail === "breached",
+				)
+				.map(({ reading }) => ({
+					reading,
+					on: isTuning ? "tuning cases" : on,
+				}));
+		});
+}
+
 const standingsOf = (
 	records: Records,
 	experiment: ExperimentState,
@@ -121,6 +145,7 @@ const standingsOf = (
 			name,
 			...(why ? { why } : {}),
 			verdicts: Compare.stateOf(records, resting?.n ?? 0)?.verdicts ?? [],
+			worse: worseOf(records, experiment, name),
 		};
 	});
 

@@ -2,34 +2,38 @@
 // strip, every comparison on one time axis per node, then a cell per node, two a row: its experiments, each criterion's
 // line, its comparisons with a chip per criterion. Read-only; a comparison opens its detail (w1's T11).
 import type {
+	Decision as DecisionRecord,
 	ExperimentsOverview,
 	OverviewComparison,
 	OverviewExperiment,
 	OverviewNode,
 } from "@graph-bench/contracts";
-import { Fragment, useState } from "react";
+import { type CSSProperties, Fragment, useState } from "react";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
-import { comparisonAddressOf, wizardAddressOf } from "./experiment-places";
-import { OVERVIEW_PATH } from "./experiment-timeline";
+import {
+	comparisonAddressOf,
+	OVERVIEW_PATH,
+	wizardAddressOf,
+} from "./experiment-places";
 import { MandateMenu } from "./mandate-menu";
 import {
 	axisDotsOf,
 	axisEndsOf,
 	axisSpanOf,
+	type CriterionLine,
 	chipColumnsOf,
 	clockOf,
 	comparedWordsOf,
 	criterionLinesOf,
 	dayOf,
-	lastJudgedOf,
 	linePointsOf,
 	verdictFigureOf,
 	verdictMarkOf,
 	verdictRangeOf,
 } from "./overview-figures";
 import { RubricLine } from "./rubric-line";
-import { Tag } from "./verdict-parts";
+import { SetTag, Tag } from "./verdict-parts";
 import "./experiments-overview.css";
 
 /** Comparisons a cell shows of an experiment before "+N earlier": fewer when the node has several experiments. */
@@ -221,7 +225,9 @@ function NodeCell(props: {
 }) {
 	const { node } = props;
 	const comparisons = node.experiments.flatMap((each) => each.comparisons);
-	const kept = comparisons.filter((each) => each.kept).length;
+	const kept = node.experiments
+		.flatMap((each) => each.versions)
+		.filter((each) => each.kept).length;
 	const live = node.experiments.find(isLive);
 	const mandated = live ?? node.experiments.find((each) => each.budget);
 	const lines = criterionLinesOf(node);
@@ -267,43 +273,9 @@ function NodeCell(props: {
 			</div>
 			{lines.length > 0 && (
 				<div className="xo-spk">
-					{lines.map((line) => {
-						const last = lastJudgedOf(line.verdicts);
-						const mark = last ? verdictMarkOf(last) : undefined;
-						return (
-							<div className="xo-spk-row" key={line.criterion}>
-								<span className="xo-sp-l">
-									{line.criterion}{" "}
-									<span className="xo-mk" title={GRADER_TITLES[line.grader]}>
-										{GRADER_MARKS[line.grader]}
-									</span>
-								</span>
-								<svg
-									viewBox="0 0 100 26"
-									preserveAspectRatio="none"
-									aria-hidden
-								>
-									<line
-										vectorEffect="non-scaling-stroke"
-										x1="0"
-										x2="100"
-										y1="13"
-										y2="13"
-									/>
-									<polyline
-										vectorEffect="non-scaling-stroke"
-										points={linePointsOf(line.verdicts)}
-									/>
-								</svg>
-								<span
-									className={`num ${mark?.tone ?? ""}`}
-									title={last ? verdictRangeOf(last) : undefined}
-								>
-									{last ? verdictFigureOf(last) : ""} {mark?.mark ?? ""}
-								</span>
-							</div>
-						);
-					})}
+					{lines.map((line) => (
+						<TrendRow key={line.criterion} line={line} />
+					))}
 				</div>
 			)}
 			<div className="xo-cmps">
@@ -320,15 +292,66 @@ function NodeCell(props: {
 	);
 }
 
-/** Kept, replaced by a newer comparison, still judging, or nothing to say (GP1 GUI-15: a replaced one is never "judging"). */
+/** One criterion over the versions: its trend from two of them up, and the figure of the version it names. */
+function TrendRow({ line }: { line: CriterionLine }) {
+	const { criterion, grader, points, version } = line;
+	const at = points.findIndex((each) => each.version === version);
+	const verdict = points[at]?.verdict;
+	const { mark, tone } = verdict ? verdictMarkOf(verdict) : { mark: "–" };
+	const drawn = linePointsOf(points.map((each) => each.verdict));
+	return (
+		<div className="xo-spk-row">
+			<span className="xo-sp-l">
+				{criterion}{" "}
+				<span className="xo-mk" title={GRADER_TITLES[grader]}>
+					{GRADER_MARKS[grader]}
+				</span>
+			</span>
+			<span
+				title={points
+					.map((each) => `${each.version} ${verdictRangeOf(each.verdict)}`)
+					.join("\n")}
+			>
+				{points.length > 1 && (
+					<svg viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden>
+						<line x1="0" x2="100" y1="13" y2="13" />
+						<polyline points={drawn.join(" ")} />
+						{verdict && <path d={`M${drawn[at]}h0`} />}
+					</svg>
+				)}
+			</span>
+			<span className="faint">{version}</span>
+			<span
+				className={`num ${tone ?? ""}`}
+				title={verdict && verdictRangeOf(verdict)}
+			>
+				{verdict && verdictFigureOf(verdict)} {mark}
+			</span>
+		</div>
+	);
+}
+
+const DECIDED: Record<DecisionRecord["kind"], { words: string; tone: string }> =
+	{
+		keep: { words: "kept", tone: "ok" },
+		confirmed: { words: "confirmed", tone: "ok" },
+		"not confirmed": { words: "not confirmed", tone: "err" },
+		drop: { words: "dropped", tone: "run" },
+		continue: { words: "continue", tone: "run" },
+	};
+
+/** The decision that rests on it, replaced by a newer comparison, still judging, or nothing to say (GP1 GUI-15: a replaced one is never "judging"). */
 function ComparisonMark(props: { comparison: OverviewComparison }) {
-	const { kept, supersededBy, judged } = props.comparison;
-	if (kept)
+	const { decided, supersededBy, judged } = props.comparison;
+	if (decided) {
+		const { words, tone } = DECIDED[decided.kind];
+		const said = decided.words ? `\nthe person: ${decided.words}` : "";
 		return (
-			<span className="xo-f-dec ok" title={kept.reason}>
-				kept
+			<span className={`xo-f-dec ${tone}`} title={`${decided.reason}${said}`}>
+				{words}
 			</span>
 		);
+	}
 	if (supersededBy !== undefined)
 		return (
 			<span
@@ -338,8 +361,7 @@ function ComparisonMark(props: { comparison: OverviewComparison }) {
 				superseded
 			</span>
 		);
-	if (judged) return <span />;
-	return <span className="xo-f-dec run">judging</span>;
+	return judged ? null : <span className="xo-f-dec run">judging</span>;
 }
 
 const GRADER_MARKS = { single: "S", pairwise: "P", programmatic: "D" } as const;
@@ -395,19 +417,26 @@ function ExperimentRows(props: {
 					no comparison yet · its setup ›
 				</button>
 			)}
-			{experiment.proposal && <RubricLine rubric={experiment.proposal} />}
+			{experiment.proposal && (
+				<RubricLine
+					rubric={experiment.proposal}
+					before={experiment.rubrics?.at(-1)}
+				/>
+			)}
 			{byRubric.map(({ rubric, held }) => (
 				<Fragment key={rubric?.n ?? 0}>
-					<ColumnHeads columns={chipColumnsOf(held)} />
-					{held.map((comparison) => (
-						<ComparisonRow
-							key={comparison.n}
-							experiment={experiment.n}
-							comparison={comparison}
-							columns={chipColumnsOf(held)}
-							onLab={props.onLab}
-						/>
-					))}
+					<div className="xo-grp" style={marksColumns(chipColumnsOf(held))}>
+						<ColumnHeads columns={chipColumnsOf(held)} after={3} />
+						{held.map((comparison) => (
+							<ComparisonRow
+								key={comparison.n}
+								experiment={experiment.n}
+								comparison={comparison}
+								columns={chipColumnsOf(held)}
+								onLab={props.onLab}
+							/>
+						))}
+					</div>
 					{rubric && <RubricLine rubric={rubric} />}
 				</Fragment>
 			))}
@@ -425,24 +454,26 @@ function ExperimentRows(props: {
 	);
 }
 
-function ColumnHeads({ columns }: { columns: string[] }) {
-	if (!columns.length) return null;
-	return (
+/** The criteria's names over their marks, as wide as the row has room for; `after` so many columns of the row. */
+export const ColumnHeads = (props: { columns: string[]; after: number }) =>
+	props.columns.length > 0 && (
 		<div className="xo-mxh" aria-hidden>
-			<span />
-			<span />
-			<span />
-			<span className="xo-mx">
-				{columns.map((column) => (
-					<span key={column} title={column}>
-						{column.length > 12 ? `${column.slice(0, 11)}…` : column}
-					</span>
-				))}
-			</span>
-			<span />
+			<span style={{ gridColumn: `span ${props.after}` }} />
+			{props.columns.map((column) => (
+				<span key={column} title={column}>
+					{column}
+				</span>
+			))}
 		</div>
 	);
-}
+
+/** The grid's columns a criterion's marks stand in: as wide as its name where there is room. */
+export const marksColumns = (columns: string[]) =>
+	({
+		"--marks": columns.length
+			? `repeat(${columns.length}, minmax(28px, max-content))`
+			: undefined,
+	}) as CSSProperties;
 
 function ComparisonRow(props: {
 	experiment: number;
@@ -483,7 +514,10 @@ function ComparisonRow(props: {
 					);
 				})}
 			</span>
-			<ComparisonMark comparison={comparison} />
+			<span className="xo-end">
+				<SetTag set={comparison.set} />
+				<ComparisonMark comparison={comparison} />
+			</span>
 		</button>
 	);
 }

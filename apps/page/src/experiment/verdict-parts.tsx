@@ -25,6 +25,12 @@ export function Tag(props: {
 	);
 }
 
+/** Marks a comparison that confirms a keep, by what it was drawn on. */
+export const SetTag = (props: { set: "test" | "fresh" | undefined }) =>
+	props.set && (
+		<Tag tone="acc">{props.set === "test" ? "test set" : "fresh samples"}</Tag>
+	);
+
 const GRADER_WORDS: Record<CriterionGrader, string> = {
 	pairwise: "LLM · pairwise",
 	single: "LLM · single",

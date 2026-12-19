@@ -1,12 +1,14 @@
 // The Experiments overview (node-replay T10): no experiment, a draft alone, a running one with its spend against its
 // mandate and the project's cap; comparisons as chips and lines; the time axis drawing close comparisons as one.
 import { expect, test } from "bun:test";
-import type {
-	ExperimentsOverview,
-	HeldRubric,
-	InstanceState,
-	OverviewComparison,
-	OverviewVerdict,
+import {
+	checkWordsOf,
+	type ExperimentsOverview,
+	type HeldRubric,
+	type InstanceState,
+	type OverviewComparison,
+	type OverviewExperiment,
+	type OverviewVerdict,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experimentsPlaceOf, wizardAddressOf } from "./experiment-places";
@@ -22,6 +24,7 @@ import {
 	verdictMarkOf,
 } from "./overview-figures";
 import { RubricLine } from "./rubric-line";
+import { RubricTable } from "./rubric-table";
 
 const tone = (value: number, standing: OverviewVerdict["standing"]) =>
 	({
@@ -56,6 +59,11 @@ const comparison = (
 	...more,
 });
 
+const versions: OverviewExperiment["versions"] = [
+	{ name: "original", original: true },
+	{ name: "v2", original: false, kept: true },
+];
+
 const running: ExperimentsOverview = {
 	nodes: [
 		{
@@ -70,12 +78,13 @@ const running: ExperimentsOverview = {
 					opened: "2026-12-17T09:00:00.000Z",
 					budget: 5,
 					spent: 1.25,
+					versions,
 					comparisons: [
 						comparison(
 							3,
 							"2026-12-18T10:00:00.000Z",
 							[tone(0.72, "better"), clear(-1.5)],
-							{ kept: { reason: "warmer, nothing lost", at: "x" } },
+							{ decided: { kind: "keep", reason: "warmer, nothing lost" } },
 						),
 						comparison(
 							2,
@@ -132,6 +141,7 @@ test("a draft alone: a line to its start wizard at its open step, and its node's
 						phase: "draft",
 						opened: "2026-12-18T10:00:00.000Z",
 						spent: 0,
+						versions,
 						comparisons: [],
 					},
 				],
@@ -185,7 +195,7 @@ test("running with spend: the cell's mandate menu reads spend of budget and the 
 	).toBe("none set");
 });
 
-test("figures: marks by standing, a win rate in percent, a difference signed; lines oldest first; close comparisons one dot", () => {
+test("figures: marks by standing, a win rate in percent, a difference signed; close comparisons one dot", () => {
 	expect(verdictMarkOf(tone(0.72, "better"))).toEqual({
 		mark: "▲",
 		tone: "ok",
@@ -196,12 +206,6 @@ test("figures: marks by standing, a win rate in percent, a difference signed; li
 	expect(verdictFigureOf(clear(0.4))).toBe("+0.4");
 	const [node] = running.nodes;
 	if (!node) throw new Error("no node");
-	const [line] = criterionLinesOf(node);
-	expect(line?.criterion).toBe("tone");
-	expect(line?.verdicts.map((each) => each.winRate?.value)).toEqual([
-		0.4, 0.5, 0.72,
-	]);
-	expect(linePointsOf(line?.verdicts ?? []).split(" ")).toHaveLength(3);
 	const dots = axisDotsOf(node, axisSpanOf(running));
 	expect(dots).toHaveLength(2);
 	expect(dots[1]?.comparisons.map((each) => each.n)).toEqual([2, 3]);
@@ -243,6 +247,7 @@ test("each rubric stands under the comparisons it judged, one proposed above the
 							}),
 						],
 						proposal: { ...rubric(3), words: undefined },
+						versions,
 						comparisons: [
 							comparison(3, "2026-12-18T11:00:00.000Z", [tone(0.7, "better")], {
 								rubric: 2,
@@ -277,7 +282,99 @@ test("each rubric stands under the comparisons it judged, one proposed above the
 	// the criterion keeps its name, its figures start again with the rubric
 	const [node] = overview.nodes;
 	const [line] = node ? criterionLinesOf(node) : [];
-	expect(line?.verdicts.map((each) => each.winRate?.value)).toEqual([0.7]);
+	expect(line?.points.map((each) => each.verdict.winRate?.value)).toEqual([
+		0.7,
+	]);
+});
+
+test("a criterion's trend: each version against the original on the tuning cases, in the order they joined; the figure is the kept one's, else the newest's", () => {
+	const at = "2026-12-18T10:00:00.000Z";
+	const of = (n: number, b: string, value: number, more = {}) =>
+		comparison(n, at, [tone(value, "better")], { b, ...more });
+	const experiment = (kept?: string): OverviewExperiment => ({
+		n: 1,
+		address: "exp:1",
+		question: "Warmer?",
+		phase: "running",
+		opened: at,
+		spent: 0,
+		versions: ["original", "v2", "v3", "v4"].map((name) => ({
+			name,
+			original: name === "original",
+			...(name === kept ? { kept: true as const } : {}),
+		})),
+		comparisons: [
+			of(7, "v4", 0.95, { a: "v3" }),
+			of(6, "v3", 0.9, {
+				set: "test",
+				decided: { kind: "confirmed", reason: "again" },
+			}),
+			of(5, "v2", 0.6),
+			of(4, "v4", 0.3),
+			of(3, "v3", 0.8, { decided: { kind: "drop", reason: "cold" } }),
+			of(2, "v2", 0.2),
+			of(1, "original", 0.5, { selfCheck: true }),
+		],
+	});
+	const nodeOf = (...experiments: OverviewExperiment[]) => ({
+		node: "summarize",
+		graph: "writer",
+		experiments,
+	});
+	const [line] = criterionLinesOf(nodeOf(experiment("v3")));
+	expect(
+		line?.points.map((each) => [each.version, each.verdict.winRate?.value]),
+	).toEqual([
+		["v2", 0.6],
+		["v3", 0.8],
+		["v4", 0.3],
+	]);
+	expect(line?.version).toBe("v3");
+	expect(linePointsOf(line?.points.map((each) => each.verdict) ?? [])).toEqual([
+		"0,10.8",
+		"50,6.4",
+		"100,17.4",
+	]);
+	expect(criterionLinesOf(nodeOf(experiment()))[0]?.version).toBe("v4");
+	const html = render({ nodes: [nodeOf(experiment("v3"))] });
+	expect(html).toContain("<polyline");
+	expect(html).toMatch(/>v3<\/span><span class="num ok"[^>]*>80 % ▲/);
+	// each decision on the row it rests on, the confirmation's cases marked
+	expect(html).toMatch(
+		/comparison-row-6"(?:(?!<\/button>).)*>test set<(?:(?!<\/button>).)*>confirmed</,
+	);
+	expect(html).toMatch(/comparison-row-3"(?:(?!<\/button>).)*>dropped</);
+	expect(html.match(/>test set</g)).toHaveLength(1);
+	// one version: its figure, no line
+	const alone = { ...experiment(), comparisons: [of(1, "v2", 0.6)] };
+	const one = render({ nodes: [nodeOf(alone)] });
+	expect(one).not.toContain("<polyline");
+	expect(one).toContain("60 % ▲");
+});
+
+test("a rubric in the page's words: the check said, the node named only where the rubric reads several", () => {
+	const table = (nodes: string[]) =>
+		renderToStaticMarkup(
+			<RubricTable
+				criteria={[
+					{ name: "tone", asks: "Warm?", grader: "pairwise", nodes },
+					{
+						name: "length",
+						asks: "Short?",
+						grader: "programmatic",
+						nodes: "*",
+						check: "words -40 --node reply",
+					},
+				]}
+			/>,
+		);
+	expect(table(["reply"])).toContain("at most 40 words");
+	expect(table(["reply"])).not.toMatch(/--node|Reads|>reply</);
+	expect(table(["plan"])).toMatch(/Reads.*>plan<.*>reply</);
+	expect(
+		["10-45", "45-", "40"].map((range) => checkWordsOf(`words ${range}`)),
+	).toEqual(["10 to 45 words", "at least 45 words", "at most 40 words"]);
+	expect(checkWordsOf("numbers-in-sources")).toBe("numbers in sources");
 });
 
 test("an experiment with no comparison yet is a way into its setup; a replaced comparison reads superseded, never judging (GP1 GUI-15)", () => {
@@ -294,6 +391,7 @@ test("an experiment with no comparison yet is a way into its setup; a replaced c
 						phase: "running",
 						opened: "2026-12-18T10:00:00.000Z",
 						spent: 0.01,
+						versions,
 						comparisons: [],
 					},
 					{
@@ -303,6 +401,7 @@ test("an experiment with no comparison yet is a way into its setup; a replaced c
 						phase: "running",
 						opened: "2026-12-17T10:00:00.000Z",
 						spent: 0.02,
+						versions,
 						comparisons: [
 							comparison(2, "2026-12-18T10:00:00.000Z", [tone(0.6, "better")]),
 							comparison(1, "2026-12-17T10:00:00.000Z", [], {
@@ -350,8 +449,19 @@ test("a rubric line unfolds: one in force shows itself, one proposed the change 
 	expect(inForce).toContain("yes, warmer");
 	expect(inForce).toContain("the person");
 	expect(inForce).not.toContain("Kind?");
-	const proposed = open({ ...held, words: undefined });
-	expect(proposed).toContain("Kind?");
+	const proposed = renderToStaticMarkup(
+		<RubricLine
+			rubric={{ ...held, words: undefined }}
+			before={{
+				...held,
+				criteria: [
+					{ name: "tone", asks: "Kind?", grader: "single", nodes: ["reply"] },
+				],
+			}}
+			isOpen
+		/>,
+	);
+	expect(proposed).toMatch(/LLM · single".*Kind\?.*LLM · pairwise".*Warm\?/);
 	expect(proposed).toContain("Warm?");
 	expect(proposed).not.toContain('data-component="RubricTable"');
 });

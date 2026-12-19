@@ -20,6 +20,7 @@ import { useVersionedRead } from "../lib/versioned-read";
 import { CaseList } from "./case-list";
 import { DiffBlock, DiffSummary } from "./code-diff";
 import { comparisonAddressOf } from "./experiment-places";
+import { ColumnHeads, marksColumns } from "./experiments-overview";
 import { verdictMarkOf, verdictRangeOf } from "./overview-figures";
 import { usePairSplit } from "./pair-split";
 import { PairView } from "./pair-view";
@@ -27,6 +28,7 @@ import {
 	figureWords,
 	GraderChip,
 	IntervalBar,
+	SetTag,
 	STANDING_TONE,
 	Tag,
 	type TagTone,
@@ -206,40 +208,58 @@ export function VersionsTab(props: {
 	onComparison: (n: number) => void;
 }) {
 	const { siblings, comparison, standings, experiment } = props.detail;
+	const readings = [
+		...new Set(
+			standings.flatMap((each) => each.verdicts.map(({ reading }) => reading)),
+		),
+	];
 	return (
-		<ul className="xd-versions" role="tabpanel" data-component="VersionsTab">
+		<div
+			className="xo-grp xd-versions"
+			style={marksColumns(readings)}
+			role="tabpanel"
+			data-component="VersionsTab"
+		>
+			<ColumnHeads columns={readings} after={2} />
 			{(experiment.versions ?? []).map((version, at) => {
 				const { why, verdicts = [] } = standings[at] ?? {};
 				const decision = experiment.decisions.findLast(
 					(each) => each.version === version.name,
 				);
 				return (
-					<li key={version.name} data-testid={`standing-${version.name}`}>
+					<div
+						key={version.name}
+						className="xd-version"
+						data-testid={`standing-${version.name}`}
+					>
 						<b>{version.name}</b>
 						<code className="faint" title={version.commit}>
 							{version.commit.slice(0, 7)}
 						</code>
-						{version.original && <Tag>original</Tag>}
-						<span className="xd-marks">
-							{verdicts.map((verdict) => (
-								<VerdictMark key={verdict.reading} verdict={verdict} />
-							))}
+						{readings.map((reading) => {
+							const verdict = verdicts.find((each) => each.reading === reading);
+							return verdict ? (
+								<VerdictMark key={reading} verdict={verdict} />
+							) : (
+								<span key={reading} />
+							);
+						})}
+						<span>
+							{version.original && <Tag>original</Tag>}
+							{decision && (
+								<Tag
+									tone={DECISION_TONE[decision.kind]}
+									title={decision.words ?? decision.reason}
+								>
+									{decision.kind}
+									{decision.onTuning ? " on tuning" : ""}
+								</Tag>
+							)}
 						</span>
-						{decision && (
-							<Tag
-								tone={DECISION_TONE[decision.kind]}
-								title={decision.words ?? decision.reason}
-							>
-								{decision.kind}
-								{decision.onTuning ? " on tuning" : ""}
-							</Tag>
-						)}
-						{why && (
+						<div className="xd-version-more">
 							<span className="soft xd-versions-why" title={why}>
 								{why}
 							</span>
-						)}
-						<span className="xd-versions-in">
 							{siblings
 								.filter(
 									(each) => each.a === version.name || each.b === version.name,
@@ -255,11 +275,11 @@ export function VersionsTab(props: {
 										compare:{each.n}
 									</button>
 								))}
-						</span>
-					</li>
+						</div>
+					</div>
 				);
 			})}
-		</ul>
+		</div>
 	);
 }
 
@@ -297,6 +317,7 @@ function ComparisonHead(props: {
 					? `Self-check of ${comparison.a}`
 					: `Comparison between ${comparison.a} and ${comparison.b}`}
 			</b>
+			<SetTag set={comparison.look ? "test" : comparison.isFresh && "fresh"} />
 			{isJudging ? (
 				<Tag tone="wait" title={`${answers.in} of ${answers.of} answers in`}>
 					judging
@@ -379,7 +400,11 @@ const keepWordsOf = ({ state, onTuning }: VersionKeep): string =>
 
 /** The decision on the second version (prototype `Decision`): its keep and where its confirmation stands. */
 function Decision(props: { detail: ComparisonDetail }) {
-	const { comparison, experiment } = props.detail;
+	const { comparison, experiment, standings } = props.detail;
+	const worse = Map.groupBy(
+		standings.find((each) => each.name === comparison.b)?.worse ?? [],
+		(each) => each.reading,
+	);
 	const keep = experiment.keeps.find((each) => each.version === comparison.b);
 	const decided = [...experiment.decisions]
 		.reverse()
@@ -398,7 +423,10 @@ function Decision(props: { detail: ComparisonDetail }) {
 					? "wait"
 					: "plain";
 	return (
-		<div className={`decision ${tone}`} data-component="Decision">
+		<div
+			className={`decision ${tone === "ok" && worse.size ? "mixed" : tone}`}
+			data-component="Decision"
+		>
 			<Tag tone={tone}>
 				{keep ? `kept · ${keep.state}` : (decided?.kind ?? "")}
 			</Tag>
@@ -413,6 +441,17 @@ function Decision(props: { detail: ComparisonDetail }) {
 				</span>
 			)}
 			{keep?.found && <span className="faint found">{keep.found}</span>}
+			{worse.size > 0 && (
+				<span className="err-t found">
+					worse:{" "}
+					{[...worse]
+						.map(
+							([reading, held]) =>
+								`${reading} (${held.map((each) => each.on).join(", ")})`,
+						)
+						.join(", ")}
+				</span>
+			)}
 		</div>
 	);
 }

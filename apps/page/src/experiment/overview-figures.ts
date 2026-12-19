@@ -52,71 +52,68 @@ export function verdictRangeOf(verdict: OverviewVerdict): string {
 	return `${verdictFigureOf(verdict)} [${bound(interval.low)}, ${bound(interval.high)}] · ${verdict.standing}`;
 }
 
-/** A criterion's verdicts over a node's comparisons, oldest first: the line beside its name. */
+/** A criterion's trend: each version against the original, in the order they joined; the figure beside it is one version's. */
 export interface CriterionLine {
 	criterion: string;
 	grader: OverviewVerdict["grader"];
-	verdicts: OverviewVerdict[];
+	points: { version: string; verdict: OverviewVerdict }[];
+	/** The version the figure is of: the one kept, else the newest. */
+	version: string;
 }
 
 /**
- * A node's criteria, in the order its newest comparison names them, each with its verdicts oldest first; at most `most`.
- * Only those of that comparison's experiment and rubric: figures of two rubrics are no one series.
+ * The criteria of a node's newest experiment that compared a version with the original, at most `most`: a point a version,
+ * its newest comparison on the tuning cases under the rubric in force. Never versions against each other, a confirmation
+ * or an earlier rubric: those are other questions, no one series.
  */
 export function criterionLinesOf(
 	node: OverviewNode,
 	most = 4,
 ): CriterionLine[] {
-	const newest = node.experiments
-		.flatMap((each) => each.comparisons.filter((one) => !one.selfCheck))
-		.reduce<OverviewComparison | undefined>(
-			(last, each) => (last && last.at > each.at ? last : each),
-			undefined,
+	for (const { versions, rubrics, comparisons } of node.experiments) {
+		const original = versions.find((each) => each.original)?.name;
+		const compared = versions.flatMap(({ name, kept }) => {
+			const held = comparisons
+				.filter(
+					(each) =>
+						each.a === original &&
+						each.b === name &&
+						!each.selfCheck &&
+						!each.set &&
+						each.rubric === (rubrics?.length ?? 1),
+				)
+				.flatMap((each) => each.verdicts)
+				.filter((each) => verdictPointOf(each) !== undefined);
+			return held.length ? [{ name, kept, held }] : [];
+		});
+		const shown = compared.findLast((each) => each.kept) ?? compared.at(-1);
+		if (!shown) continue;
+		const criteria = new Map(
+			[...compared, shown]
+				.reverse()
+				.flatMap(({ held }) =>
+					held.map((each) => [each.criterion, each.grader]),
+				),
 		);
-	const comparisons = node.experiments
-		.flatMap((each) =>
-			each.comparisons.some(({ n }) => n === newest?.n) ? each.comparisons : [],
-		)
-		.filter((each) => !each.selfCheck && each.rubric === newest?.rubric)
-		.sort((one, other) => one.at.localeCompare(other.at));
-	const lines = new Map<string, CriterionLine>();
-	for (const comparison of [...comparisons].reverse())
-		for (const verdict of comparison.verdicts)
-			if (!lines.has(verdict.criterion))
-				lines.set(verdict.criterion, {
-					criterion: verdict.criterion,
-					grader: verdict.grader,
-					verdicts: [],
-				});
-	for (const comparison of comparisons)
-		for (const verdict of comparison.verdicts)
-			lines.get(verdict.criterion)?.verdicts.push(verdict);
-	return [...lines.values()].slice(0, most);
+		return [...criteria].slice(0, most).map(([criterion, grader]) => ({
+			criterion,
+			grader,
+			version: shown.name,
+			points: compared.flatMap(({ name, held }) => {
+				const verdict = held.find((each) => each.criterion === criterion);
+				return verdict ? [{ version: name, verdict }] : [];
+			}),
+		}));
+	}
+	return [];
 }
 
-/** The polyline's points in a 100 × 26 box: a verdict judged is a point, the first and last at the box's ends. */
-export function linePointsOf(verdicts: OverviewVerdict[]): string {
-	const points = verdicts.flatMap((each) => {
-		const at = verdictPointOf(each);
-		return at === undefined ? [] : [at];
+/** The trend's points in a 100 × 26 box, the first and last at its ends. */
+export const linePointsOf = (verdicts: OverviewVerdict[]): string[] =>
+	verdicts.map((each, index) => {
+		const x = (index * 100) / (verdicts.length - 1 || 1);
+		return `${x.toFixed(0)},${(24 - (verdictPointOf(each) ?? 0.5) * 22).toFixed(1)}`;
 	});
-	// one point alone is drawn as a level line across the box
-	const drawn =
-		points.length === 1 ? [points[0] ?? 0.5, points[0] ?? 0.5] : points;
-	return drawn
-		.map((at, index) => {
-			const x = (index * 100) / (drawn.length - 1);
-			return `${x.toFixed(0)},${(24 - at * 22).toFixed(1)}`;
-		})
-		.join(" ");
-}
-
-/** The newest verdict of a line that was judged: the figure beside it; the newest of all when none was. */
-export const lastJudgedOf = (
-	verdicts: OverviewVerdict[],
-): OverviewVerdict | undefined =>
-	[...verdicts].reverse().find((each) => verdictPointOf(each) !== undefined) ??
-	verdicts[verdicts.length - 1];
 
 /** The axis's ends: days, or times of day when it spans one day. */
 export function axisEndsOf(span: {

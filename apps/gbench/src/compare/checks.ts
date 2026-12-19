@@ -4,6 +4,7 @@
 // node its `--node` names, else of the criterion's nodes.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { checkParts, wordRange } from "@graph-bench/contracts";
 import {
 	type NodesWanted,
 	nodesIn,
@@ -18,34 +19,7 @@ export interface CheckMark {
 	why?: string;
 }
 
-/** A check as the rubric names it: `words 45-65 --node draft` is the built-in `words`, its argument, its node. */
-export function checkParts(check: string): {
-	name: string;
-	arg: string;
-	node?: string;
-} {
-	const [name = "", ...rest] = check.trim().split(/\s+/);
-	const at = rest.indexOf("--node");
-	const node = at >= 0 ? rest[at + 1] : undefined;
-	const arg = (at >= 0 ? [...rest.slice(0, at), ...rest.slice(at + 2)] : rest)
-		.join(" ")
-		.trim();
-	return { name, arg, ...(node ? { node } : {}) };
-}
-
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
-
-/** `45-65`, `-65`, `45-`, or one number for at most it. */
-function wordRange(arg: string): { min?: number; max?: number } | undefined {
-	const one = /^(\d+)$/.exec(arg);
-	if (one) return { max: Number(one[1]) };
-	const range = /^(\d*)\s*[-–]\s*(\d*)$/.exec(arg);
-	if (!range || (!range[1] && !range[2])) return undefined;
-	return {
-		...(range[1] ? { min: Number(range[1]) } : {}),
-		...(range[2] ? { max: Number(range[2]) } : {}),
-	};
-}
 
 /** `ignore <regex>`: numbers it matches (with up to 3 words after) are skipped. */
 function ignoreOf(arg: string): RegExp | undefined | string {

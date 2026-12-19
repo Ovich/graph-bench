@@ -355,24 +355,21 @@
 	white-space: nowrap;
 }
 .xd .xd-versions {
-	display: grid;
-	gap: 2px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
+	grid-template-columns: max-content max-content var(--marks,) 1fr;
+	column-gap: 10px;
 }
-.xd .xd-versions li {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
+.xd .xd-version {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	row-gap: 4px;
 	align-items: baseline;
 	padding: 6px 4px;
 	border-bottom: 1px solid var(--line);
 	font-size: var(--t2);
 }
-.xd .xd-marks {
-	display: inline-flex;
-	gap: 6px;
+.xd .xd-version > .xd-mark {
+	text-align: center;
 }
 .xd .xd-beside {
 	display: block;
@@ -384,6 +381,12 @@
 .xd .xd-mark.err {
 	color: var(--err);
 }
+.xd .xd-version-more {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
 .xd .xd-versions-why {
 	flex: 1 1 12em;
 	min-width: 0;
@@ -391,13 +394,7 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.xd .xd-versions-in {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	margin-left: auto;
-}
-.xd .xd-versions-in button {
+.xd .xd-version-more button {
 	padding: 1px 6px;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
@@ -406,7 +403,7 @@
 	font: var(--t1) var(--mono);
 	cursor: pointer;
 }
-.xd .xd-versions-in button[aria-pressed="true"] {
+.xd .xd-version-more button[aria-pressed="true"] {
 	border-color: var(--acc);
 	color: var(--acc);
 }
@@ -478,6 +475,9 @@
 .xd .decision.err {
 	border-left-color: var(--err);
 	background: var(--err-bg);
+}
+.xd .decision.mixed {
+	border-left-color: var(--ok);
 }
 .xd .decision q,
 .xd .decision .found {

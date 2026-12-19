@@ -4,15 +4,42 @@
 import {
 	changesTextOf,
 	type HeldRubric,
+	type RubricChange,
 	rubricAskedBy,
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { clockOf, dayOf } from "./overview-figures";
-import { RubricTable } from "./start-wizard";
+import { CriterionLine, RubricTable, readsSeveral } from "./rubric-table";
 import { Tag } from "./verdict-parts";
 
-export function RubricLine(props: { rubric: HeldRubric; isOpen?: boolean }) {
-	const { rubric } = props;
+/** One side of a change: the criterion as that rubric words it; the judge's brief, which is no criterion, as it is. */
+function wordsOf(
+	{ name }: RubricChange,
+	text: string,
+	held: HeldRubric | undefined,
+	other: HeldRubric | undefined,
+) {
+	const [criterion, than] = [held, other].map((rubric) =>
+		rubric?.criteria.find((each) => each.name === name),
+	);
+	if (!criterion) return text;
+	const all = [...(held?.criteria ?? []), ...(other?.criteria ?? [])];
+	return (
+		<CriterionLine
+			criterion={criterion}
+			than={than}
+			isSeveral={readsSeveral(all)}
+		/>
+	);
+}
+
+export function RubricLine(props: {
+	rubric: HeldRubric;
+	/** The one in force, beside one proposed. */
+	before?: HeldRubric;
+	isOpen?: boolean;
+}) {
+	const { rubric, before } = props;
 	const [isOpen, setOpen] = useState(props.isOpen ?? false);
 	const { n, at, why, words, changes, criteria } = rubric;
 	return (
@@ -38,13 +65,19 @@ export function RubricLine(props: { rubric: HeldRubric; isOpen?: boolean }) {
 						<RubricTable criteria={criteria} />
 					) : (
 						<dl>
-							{changes.map(({ name, what, before, now }) => (
-								<div key={name}>
+							{changes.map((change) => (
+								<div key={change.name}>
 									<dt>
-										{name} <span className="faint">{what}</span>
+										{change.name} <span className="faint">{change.what}</span>
 									</dt>
-									{before && <dd className="faint">{before}</dd>}
-									{now && <dd>{now}</dd>}
+									{change.before && (
+										<dd className="faint">
+											{wordsOf(change, change.before, before, rubric)}
+										</dd>
+									)}
+									{change.now && (
+										<dd>{wordsOf(change, change.now, rubric, before)}</dd>
+									)}
 								</div>
 							))}
 						</dl>

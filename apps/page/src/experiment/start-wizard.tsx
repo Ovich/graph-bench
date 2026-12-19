@@ -4,7 +4,6 @@
 import {
 	type ExperimentState,
 	type ExperimentsOverview,
-	type RubricCriterion,
 	type VersionServing,
 	type VersionServingState,
 	WIZARD_STEPS,
@@ -17,9 +16,10 @@ import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useReadJson, useRetriedRead } from "../lib/use-read-json";
 import { DiffSummary } from "./code-diff";
-import { OVERVIEW_PATH } from "./experiment-timeline";
+import { OVERVIEW_PATH } from "./experiment-places";
 import { useExperimentsInstance } from "./instance-context";
-import { GraderChip, Tag } from "./verdict-parts";
+import { RubricTable } from "./rubric-table";
+import { Tag } from "./verdict-parts";
 import "./start-wizard.css";
 
 export const wizardPathOf = (n: number) => `/api/experiments/${n}/wizard`;
@@ -536,9 +536,6 @@ function VersionSetup(props: { setup: WizardView["setup"] }) {
 	);
 }
 
-const nodesWords = (nodes: string[] | "*") =>
-	nodes === "*" ? "every node" : nodes.join(", ");
-
 function RubricStep(props: { experiment: ExperimentState }) {
 	const { rubric } = props.experiment;
 	return (
@@ -567,56 +564,6 @@ function RubricStep(props: { experiment: ExperimentState }) {
 		</div>
 	);
 }
-
-export const RubricTable = (props: { criteria: RubricCriterion[] }) => (
-	<table className="xw-tbl xw-rtab" data-component="RubricTable">
-		<thead>
-			<tr>
-				<th>Criterion</th>
-				<th>Grader</th>
-				<th>Reads</th>
-				<th>Bar</th>
-				<th>Guardrail</th>
-			</tr>
-		</thead>
-		<tbody>
-			{props.criteria.map((criterion) => (
-				<tr className="row" key={criterion.name}>
-					<td
-						title={criterion.scale
-							?.map((line, at) => `${at + 1} ${line}`)
-							.join("\n")}
-					>
-						<b>{criterion.name}</b>
-						<span className="xw-asks soft">{criterion.asks}</span>
-					</td>
-					<td>
-						<GraderChip grader={criterion.grader} />
-						{criterion.check && (
-							<code className="faint"> {criterion.check}</code>
-						)}
-					</td>
-					<td className="faint">{nodesWords(criterion.nodes)}</td>
-					<td className="faint">
-						{criterion.threshold
-							? `${criterion.threshold.min ? `${criterion.threshold.min}+ on ` : ""}${Math.round(criterion.threshold.share * 100)} %`
-							: ""}
-						{criterion.scale
-							? `${criterion.threshold ? " · " : ""}1–5 anchored`
-							: ""}
-					</td>
-					<td>
-						{criterion.guardrail && (
-							<Tag tone="wait" title={nodesWords(criterion.guardrail)}>
-								must not worsen
-							</Tag>
-						)}
-					</td>
-				</tr>
-			))}
-		</tbody>
-	</table>
-);
 
 function MandateStep(props: { view: WizardView }) {
 	const { experiment } = props.view;

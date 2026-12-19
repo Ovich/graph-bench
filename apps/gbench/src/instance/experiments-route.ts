@@ -44,8 +44,8 @@ function overviewComparisonsOf(
 		.flatMap((record): OverviewComparison[] => {
 			const comparison = Compare.stateOf(records, record.n);
 			if (!comparison) return [];
-			const keep = state.decisions.find(
-				(each) => each.kind === "keep" && each.comparison === record.n,
+			const decided = state.decisions.findLast(
+				(each) => each.comparison === record.n,
 			);
 			const newer = newerOfSameKind(comparisons, record);
 			return [
@@ -57,7 +57,8 @@ function overviewComparisonsOf(
 					selfCheck: comparison.selfCheck,
 					rubric: comparison.rubric,
 					judged: comparison.files.every((file) => file.answered >= file.items),
-					...(keep ? { kept: { reason: keep.reason, at: keep.at } } : {}),
+					...(record.setup.set ? { set: record.setup.set } : {}),
+					...(decided ? { decided } : {}),
 					...(newer ? { supersededBy: newer.n } : {}),
 					verdicts: comparison.verdicts
 						// a guardrail read on other nodes is its own reading; the overview draws the criterion once
@@ -130,6 +131,13 @@ function overviewOf(records: Records): ExperimentsOverview {
 				? { rubrics: state.rubrics }
 				: {}),
 			...(state.proposal ? { proposal: state.proposal } : {}),
+			versions: (state.versions ?? []).map(({ name, original }) => ({
+				name,
+				original,
+				...(state.keeps.some((each) => each.version === name)
+					? { kept: true as const }
+					: {}),
+			})),
 			comparisons: overviewComparisonsOf(records, state),
 		};
 		node.experiments.unshift(shown);

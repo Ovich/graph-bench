@@ -61,6 +61,8 @@ export interface VersionStanding {
 	name: string;
 	why?: string;
 	verdicts: CriterionVerdict[];
+	/** Kept: what it read worse on or breached, in the comparison the keep rests on and in its confirmation. */
+	worse?: { reading: string; on: string }[];
 }
 
 /** `GET /api/comparisons/:n`: a comparison with what it rests on, its pairs listed. */

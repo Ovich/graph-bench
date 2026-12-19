@@ -78,3 +78,42 @@ export interface Rubric {
 	/** Why the agent set it so. */
 	why?: string;
 }
+
+/** A check as the rubric names it: `words 45-65 --node draft` is the built-in `words`, its argument, its node. */
+export function checkParts(check: string): {
+	name: string;
+	arg: string;
+	node?: string;
+} {
+	const [name = "", ...rest] = check.trim().split(/\s+/);
+	const at = rest.indexOf("--node");
+	const node = at >= 0 ? rest[at + 1] : undefined;
+	const arg = (at >= 0 ? [...rest.slice(0, at), ...rest.slice(at + 2)] : rest)
+		.join(" ")
+		.trim();
+	return { name, arg, ...(node ? { node } : {}) };
+}
+
+/** `45-65`, `-65`, `45-`, or one number for at most it. */
+export function wordRange(
+	arg: string,
+): { min?: number; max?: number } | undefined {
+	const one = /^(\d+)$/.exec(arg);
+	if (one) return { max: Number(one[1]) };
+	const range = /^(\d*)\s*[-–]\s*(\d*)$/.exec(arg);
+	if (!range || (!range[1] && !range[2])) return undefined;
+	return {
+		...(range[1] ? { min: Number(range[1]) } : {}),
+		...(range[2] ? { max: Number(range[2]) } : {}),
+	};
+}
+
+/** A check in words: `at most 40 words`, `10 to 45 words`; another by its name and argument. */
+export function checkWordsOf(check: string): string {
+	const { name, arg } = checkParts(check);
+	const { min, max } = (name === "words" && wordRange(arg)) || {};
+	if (min !== undefined && max !== undefined) return `${min} to ${max} words`;
+	if (max !== undefined) return `at most ${max} words`;
+	if (min !== undefined) return `at least ${min} words`;
+	return `${name.replaceAll("-", " ")} ${arg}`.trim();
+}
