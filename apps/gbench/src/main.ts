@@ -370,7 +370,10 @@ async function instanceAnswer(
 			request.inputFile = fromRequest;
 		}
 		// a file or a worktree is found where it was typed, not from the project's folder
-		if ((verb === "start" || verb === "try") && command.args[0]) {
+		if (
+			(verb === "start" || verb === "try" || verb === "finish") &&
+			command.args[0]
+		) {
 			request.args = [resolve(command.args[0])];
 			request.typed = command.args[0];
 		}
@@ -381,7 +384,8 @@ async function instanceAnswer(
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;
 		// key-per-send#1251: a send carries this shell's key, for that act only
-		if (verb === "resend") request.send = sendKeyOf(process.env);
+		if (verb === "resend" || verb === "why")
+			request.send = sendKeyOf(process.env);
 		return await Instance.call(folder, verb, request);
 	} catch (error) {
 		if (!(error instanceof UnreadableGivenFile)) throw error;

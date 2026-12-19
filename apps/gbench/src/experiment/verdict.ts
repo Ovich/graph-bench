@@ -14,7 +14,14 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
-import type { FiledExperiment } from "./experiment-state";
+import { type FiledExperiment, originalIn } from "./experiment-state";
+import {
+	type FinalUse,
+	finalStepOf,
+	finalUseLine,
+	finalUseOf,
+} from "./final-step";
+import { isFirstAsked } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
 
 export type Standing = "better" | "worse" | "can't tell" | "same";
@@ -28,6 +35,8 @@ interface QuestionSays {
 	againstParent?: Standing;
 	/** Leaving out the disputed cases says otherwise. */
 	withoutDisputed?: Standing;
+	/** Asked at the step finally seen. */
+	isFinal?: true;
 }
 
 /** A case the version loses on: on how many of its replays, on which question, in a judge's words. */
@@ -49,6 +58,8 @@ export interface VersionVerdict {
 	parentComparison?: number;
 	questions: QuestionSays[];
 	lost: CaseLost[];
+	/** How far the final step was seen using what is improved, while that is in doubt. */
+	finalUse?: FinalUse;
 	/** When to stop, in the file's words. */
 	goodEnough?: string;
 	/** What its replays cost. */
@@ -83,13 +94,6 @@ export function parentIn(
 		? parent
 		: undefined;
 }
-
-export const originalIn = (
-	records: Records,
-	{ setup }: Pick<ExperimentRecord, "setup">,
-): string =>
-	(setup.versions ?? []).find((name) => records.versions.get(name)?.original) ??
-	"original";
 
 export function standingOf({
 	standing,
@@ -157,7 +161,9 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 		.flatMap(([of, held]) => {
 			const losses = new Map<string, { lost: number; why?: string }>();
 			for (const pair of held) {
-				const answers = pairAnswersOf(records, comparison, pair.id) ?? [];
+				const answers = (
+					pairAnswersOf(records, comparison, pair.id) ?? []
+				).filter(({ reading }) => !isFirstAsked(reading));
 				for (const [reading, its] of Map.groupBy(
 					answers,
 					(each) => each.reading,
@@ -218,11 +224,15 @@ export function verdictOf(
 	at: VersionsAt,
 	experiment: FiledExperiment,
 	version: string,
+	/** Another comparison with the original than the one on the cases worked on: what confirms it. */
+	confirming?: ComparisonRecord,
 ): VersionVerdict | undefined {
 	const original = originalIn(records, experiment);
-	const comparison = comparisonOf(records, experiment, original, version);
+	const comparison =
+		confirming ?? comparisonOf(records, experiment, original, version);
 	if (!comparison) return undefined;
-	const parent = parentIn(at, experiment, version);
+	// a confirmation is against the original alone
+	const parent = confirming ? undefined : parentIn(at, experiment, version);
 	const beside = parent
 		? comparisonOf(records, experiment, parent, version)
 		: undefined;
@@ -230,6 +240,8 @@ export function verdictOf(
 	const parentState = beside ? Compare.stateOf(records, beside.n) : undefined;
 	const { disputed, goodEnough } = experiment.setup.file.read;
 	const without = withoutCases(records, comparison, disputed);
+	const finalStep = finalStepOf(experiment.setup.file.read);
+	const use = finalUseOf(records, experiment);
 	const cost = records.samples
 		.headsNamed(
 			records.experiments
@@ -255,6 +267,9 @@ export function verdictOf(
 				name: verdict.reading,
 				says,
 				text: questionText(verdict, state),
+				...(finalStep && verdict.nodes.includes(finalStep)
+					? { isFinal: true as const }
+					: {}),
 				...(than ? { againstParent: standingOf(than) } : {}),
 				...(other && standingOf(other) !== says
 					? { withoutDisputed: standingOf(other) }
@@ -263,16 +278,27 @@ export function verdictOf(
 		}),
 		lost: casesLost(records, comparison),
 		...(goodEnough ? { goodEnough } : {}),
+		...(use?.doubt ? { finalUse: use } : {}),
 		cost,
 	};
 }
 
 const LABEL_WIDTH = 12;
-const line = (label: string, text: string) =>
+export const line = (label: string, text: string) =>
 	`  ${label.padEnd(LABEL_WIDTH)}${text}`;
 
+/** Each in a line, the first one under its label. */
+export const labelled = <T>(
+	label: string,
+	them: readonly T[],
+	textOf: (each: T) => string,
+): string[] => them.map((each, at) => line(at ? "" : label, textOf(each)));
+
 /** `79 of 84 right · v2 75 · original 70`, for each check that answers by how many were right. */
-function rightLines(records: Records, verdict: VersionVerdict): string[] {
+export function rightLines(
+	records: Records,
+	verdict: VersionVerdict,
+): string[] {
 	const rightOn = (n: number, side: "a" | "b") => {
 		const record = records.comparisons.get(n);
 		if (!record) return new Map<string, { right: number; of: number }>();
@@ -310,13 +336,15 @@ function rightLines(records: Records, verdict: VersionVerdict): string[] {
 }
 
 /** How far it can be trusted: chance, the judges against the person's labels, what is missing. */
-function sureLines(
+export function sureLines(
 	records: Records,
 	comparison: ComparisonRecord,
 	state: ComparisonState,
 	isBetterSomewhere: boolean,
 ): string[] {
-	const judges = Object.entries(judgesOf(records, comparison));
+	const judges = Object.entries(judgesOf(records, comparison)).filter(
+		([name]) => !isFirstAsked(name),
+	);
 	const unchecked = judges.flatMap(([name, { standing }]) =>
 		standing === "unchecked" ? [name] : [],
 	);
@@ -369,35 +397,44 @@ export function leftText(records: Records): string {
 	return `left ${moneyText(spending.left)}`;
 }
 
+/** `kind: 2 of 12 down, up to 4 could hide · against v2: worse`. */
+export const questionLine = (
+	each: QuestionSays,
+	parent?: string,
+	isSaid = each.isFinal,
+): string =>
+	[
+		`${each.name}: ${isSaid ? `${each.says} · ` : ""}${each.text}`,
+		...(each.withoutDisputed
+			? [`without the disputed cases: ${each.withoutDisputed}`]
+			: []),
+		...(each.againstParent ? [`against ${parent}: ${each.againstParent}`] : []),
+	].join(" · ");
 /** The verdict in lines; a state under which nothing stands is left out. */
 export function verdictLines(
 	records: Records,
 	verdict: VersionVerdict,
 ): string[] {
-	const { version, what, parent, questions, lost, goodEnough, cost } = verdict;
+	const { version, what, parent, questions, lost, finalUse, goodEnough, cost } =
+		verdict;
 	const record = records.comparisons.get(
 		verdict.comparison,
 	) as ComparisonRecord;
 	const state = Compare.stateOf(records, verdict.comparison) as ComparisonState;
 	const under = (says: Standing) =>
-		questions
-			.filter((each) => each.says === says)
-			.map((each, at) =>
-				line(
-					at ? "" : says,
-					[
-						`${each.name}: ${each.text}`,
-						...(each.withoutDisputed
-							? [`without the disputed cases: ${each.withoutDisputed}`]
-							: []),
-						...(each.againstParent
-							? [`against ${parent}: ${each.againstParent}`]
-							: []),
-					].join(" · "),
-				),
-			);
+		labelled(
+			says,
+			questions.filter((each) => !each.isFinal && each.says === says),
+			(each) => questionLine(each, parent),
+		);
 	return [
 		[version, what, parent && `built on ${parent}`].filter(Boolean).join(" · "),
+		...labelled(
+			"final step",
+			questions.filter(({ isFinal }) => isFinal),
+			(each) => questionLine(each, parent),
+		),
+		...(finalUse ? [line("final step", finalUseLine(finalUse))] : []),
 		...under("better"),
 		...under("worse"),
 		...under("can't tell"),
@@ -424,4 +461,44 @@ export function nextOfVerdict(
 ): string {
 	const [first] = lost;
 	return first ? `gbench show ${version}/${first.case}` : nextVersion(version);
+}
+
+/** `v3 · the day first · better says when · worse kind · can't tell length`. */
+export function versionLine(
+	records: Records,
+	n: number,
+	original: string,
+	version: string,
+): string {
+	const what = records.versions.get(version)?.why;
+	const record = records.comparisons
+		.of(n)
+		.findLast(
+			({ setup }) => setup.a === original && setup.b === version && !setup.set,
+		);
+	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
+	const says = [
+		...Map.groupBy(verdicts ?? [], (each) =>
+			each.standing === "not judged yet" ? "to judge" : standingOf(each),
+		),
+	].map(
+		([word, its]) => `${word} ${its.map(({ reading }) => reading).join(", ")}`,
+	);
+	const finished = records.decisions
+		.of(n)
+		.findLast(
+			(each) =>
+				each.version === version &&
+				(each.kind === "confirmed" || each.kind === "not confirmed"),
+		);
+	const setup = records.experiments.get(n)?.setup;
+	const askedThen = finished?.comparison
+		? records.comparisons.get(finished.comparison)?.setup.rubric
+		: undefined;
+	const isEarlier =
+		setup && askedThen && askedThen !== (rubricsOf(setup).length || 1);
+	const outcome =
+		finished &&
+		`${finished.kind}${isEarlier ? ` by questions ${askedThen}` : ""}`;
+	return `  ${[version, what, ...says, outcome].filter(Boolean).join(" · ")}`;
 }

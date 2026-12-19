@@ -65,7 +65,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 		"length: original passes (6 words, 2-12 asked) · v3 passes (3 words, 2-12 asked)",
 	);
 	expect(one.text).toContain(
-		"\n  original\n    thank you, it comes Monday (1)\n  v3\n    it comes (1)\n  call 1 write · claude-haiku-5-5 ",
+		"\n  original\n    thank you, it comes Monday (1)\n  v3\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v3 at send\n    it comes (1), the shop\n  call 1 write · claude-haiku-5-5 ",
 	);
 	expect(one.next).toEqual(["gbench show v3"]);
 	expect(one.data).toHaveProperty("sample.calls");

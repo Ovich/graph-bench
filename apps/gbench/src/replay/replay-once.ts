@@ -23,10 +23,12 @@ import {
 	ReplayFailed,
 	ReplayRefused,
 	ReplayTooLong,
+	ReplayUnsafe,
 } from "./replay-refused";
 import { type ReplayStart, replayStartOf } from "./replay-start";
 import { type PriceOfCall, SampleFold } from "./sample-fold";
 import { withSent } from "./sample-sent";
+import { isUsed } from "./words-used";
 
 /** The capture hook's calls of one Agent Server run, read now; none when the version's server captures nothing. */
 export type CapturedOfRun = (runId: string) => CapturedCallRecord[];
@@ -40,16 +42,23 @@ export async function replayOnce(
 	{
 		id,
 		through,
+		safe = [],
 		priceOf,
 		capturedOf,
 	}: {
 		id: string;
+		/** The later step it runs on to, stopping before any step not under `safe`. */
 		through?: string;
+		safe?: readonly string[];
 		priceOf: PriceOfCall;
 		capturedOf?: CapturedOfRun;
 	},
 ): Promise<Omit<SampleRecord, "at">> {
 	const { connection, assistantId } = target;
+	const own = (found.parent ?? found).node;
+	const unsafe = through
+		? target.steps.filter((step) => step !== own && !safe.includes(step))
+		: [];
 	const { threadId, start } = await threadAtNode(target, found);
 	const fold = new SampleFold(priceOf);
 	const startedMs = performance.now();
@@ -65,7 +74,8 @@ export async function replayOnce(
 			streamResumable: false,
 			metadata: { gbench_replay: id },
 			// a nested node: its subgraph runs on to its end, the parent stops after it (node-replay#D6)
-			interruptAfter: [through ?? (found.parent ?? found).node],
+			interruptAfter: [through ?? own],
+			...(unsafe.length ? { interruptBefore: unsafe } : {}),
 			config: {
 				configurable: {
 					...found.configurable,
@@ -88,10 +98,21 @@ export async function replayOnce(
 				(through !== undefined && !namespace.length && node !== parentNode)
 			: true,
 	);
+	if (through && !fold.error && !folded.nodes.some(isAt(through))) {
+		const { next } = await Threads.state(connection, threadId);
+		const stop = next.find((step) => unsafe.includes(step));
+		if (stop)
+			throw new ReplayUnsafe(
+				`${target.version.name} comes to ${stop} on ${found.name} before ${through}, and it is not under "safe to replay": list it once it writes and sends nothing for real`,
+			);
+	}
 	const captured =
 		capturedOf && fold.runId
 			? await settledCaptures(capturedOf, fold.runId, folded.calls.length)
 			: [];
+	const calls = captured.length
+		? withSent(folded.calls, captured)
+		: folded.calls;
 	const sample = {
 		id,
 		caseName: found.name,
@@ -100,7 +121,17 @@ export async function replayOnce(
 		...(through ? { through } : {}),
 		sources: found.input,
 		...folded,
-		calls: captured.length ? withSent(folded.calls, captured) : folded.calls,
+		...(through
+			? {
+					nodes: await withUse(
+						{ nodes: folded.nodes, calls },
+						found,
+						through,
+						() => stateBefore(target, threadId, through),
+					),
+				}
+			: {}),
+		calls,
 		ms: Math.round(performance.now() - startedMs),
 	};
 	if (!fold.error) return sample;
@@ -118,6 +149,52 @@ export async function replayOnce(
 		next,
 		{ ...sample, failed },
 	);
+}
+
+const isAt =
+	(step: string) =>
+	({ node }: { node: string }) =>
+		node === step;
+
+/**
+ * The sample's outputs, the later step's saying whether it was given words the case's node wrote: in its model calls, or,
+ * where it makes none, in the state it ran on. A state that cannot be read says nothing.
+ */
+async function withUse(
+	{ nodes, calls }: Pick<SampleRecord, "nodes" | "calls">,
+	found: CaseRecord,
+	through: string,
+	stateGiven: () => Promise<unknown>,
+): Promise<SampleRecord["nodes"]> {
+	if (!nodes.some(isAt(through))) return nodes;
+	const asked = calls.filter(({ step }) => step === through);
+	const read = asked.length
+		? asked.map(({ request }) => request)
+		: await stateGiven().catch(() => undefined);
+	if (read === undefined) return nodes;
+	const isUsing = isUsed({
+		wrote: nodes.filter(isAt(found.node)).map(({ output }) => output),
+		given: [found.input, found.parent?.values],
+		read,
+	});
+	return nodes.map((each) =>
+		each.node === through ? { ...each, isUsing } : each,
+	);
+}
+
+/** States read back from the end of a replay to the one before its last step. */
+const STATES_BACK = 10;
+
+/** The thread's values as the step was about to run. */
+async function stateBefore(
+	{ connection }: ReplayTarget,
+	threadId: string,
+	step: string,
+): Promise<unknown> {
+	const states = await Threads.history(connection, threadId, {
+		limit: STATES_BACK,
+	});
+	return states.find(({ next }) => next.includes(step))?.values;
 }
 
 /**
@@ -160,7 +237,6 @@ async function threadAtNode(
 		if (!(error instanceof ServerRefused)) throw error;
 		throw new ReplayRefused(
 			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
-			[`gbench show case ${found.name}`],
 		);
 	}
 }

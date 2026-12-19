@@ -7,7 +7,14 @@ const verbs = [...usageText().matchAll(/^ {2}gbench ([a-z]+)/gm)].map(
 );
 
 test("the experiment's verbs come before what reads and records runs", () => {
-	expect(verbs.slice(0, 4)).toEqual(["start", "try", "show", "judge"]);
+	expect(verbs.slice(0, 6)).toEqual([
+		"start",
+		"try",
+		"finish",
+		"show",
+		"why",
+		"judge",
+	]);
 	expect(verbs).toContain("run");
 });
 

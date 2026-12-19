@@ -19,6 +19,8 @@ export interface ExperimentSetup {
 	/** The questions in force; from their first change on, every set that held, it last. */
 	rubric?: Rubric;
 	rubrics?: (Rubric & { words?: string })[];
+	/** The replays of cases worked on that were made to confirm a version, by sample id: no verdict of a `try` reads them. */
+	fresh?: string[];
 	/** How many of its replays ran past the time limit, by `<set>/<version>`. */
 	tooLong?: Record<string, number>;
 	/** `<case>/<version>`, once each time a replay of it ran past the limit. */

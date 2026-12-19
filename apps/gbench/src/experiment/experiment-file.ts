@@ -32,6 +32,7 @@ const LINES = [
 	"cases",
 	"original",
 	"at the final step",
+	"how it gets there",
 	"better",
 	"must not worsen",
 	"read",
@@ -181,25 +182,23 @@ class FileReader {
 		const mustNotWorsen = (held.get("must not worsen") ?? []).flatMap(
 			({ by: who, value }) => questions([who, "must not worsen"], value),
 		);
-		const named = new Set<string>();
-		for (const { name } of [...better, ...mustNotWorsen])
-			if (named.has(name))
-				this.fault(
-					[by[name] ?? "agent", "must not worsen", name],
-					"a question once: better or must not worsen",
-				);
-			else named.add(name);
 		if (!better.length && !isBetterFaulty)
 			this.fault(
 				["agent", "better"],
 				"missing: at least one question a version can win on",
 			);
 		const atFinal = this.finalQuestions(held, final?.step, by);
+		this.eachNameOnce(better, mustNotWorsen, atFinal, by);
 		const optional = {
 			read: one("read", "the name of a reader", text),
 			references: one("references", "a file of references, by case", text),
 			goodEnough: one("good enough", "when to stop, in words", text),
 			original: one("original", "the branch or commit measured from", text),
+			howItGetsThere: one(
+				"how it gets there",
+				"how a change of the step reaches the final one, in words",
+				text,
+			),
 		};
 		const mayPayFor = one("may pay for", "[<model>, …]", texts) ?? [];
 		const safeToReplay = one("safe to replay", "[<step>, …]", texts) ?? [];
@@ -224,6 +223,28 @@ class FileReader {
 			disputed,
 			by,
 		};
+	}
+
+	/** A verdict names a question by its name alone: no two share one, at the final step either. */
+	private eachNameOnce(
+		better: readonly RubricCriterion[],
+		mustNotWorsen: readonly RubricCriterion[],
+		atFinal: ExperimentFile["atFinal"],
+		by: Readonly<Record<string, DecidedBy>>,
+	): void {
+		const named = new Set(better.map(({ name }) => name));
+		for (const [path, questions] of [
+			[["must not worsen"], mustNotWorsen],
+			[["at the final step", "better"], atFinal?.better ?? []],
+			[["at the final step", "must not worsen"], atFinal?.mustNotWorsen ?? []],
+		] as const)
+			for (const { name } of questions)
+				if (named.has(name))
+					this.fault(
+						[by[name] ?? "agent", ...path, name],
+						"another question has this name",
+					);
+				else named.add(name);
 	}
 
 	private finalQuestions(
@@ -270,7 +291,7 @@ class FileReader {
 		}
 		return Object.entries(map).flatMap(([name, value]) => {
 			const keys = [...path, name];
-			by[path.length > 2 ? `final ${name}` : name] = path[0] as DecidedBy;
+			by[name] = path[0] as DecidedBy;
 			if (!NAME.test(name)) {
 				this.fault(keys, "a name of words, digits or -");
 				return [];

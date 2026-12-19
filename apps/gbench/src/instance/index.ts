@@ -22,6 +22,7 @@ import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
+import { goesOn } from "../lib/verb-table";
 import { Project } from "../project";
 import { Records, RecordsTooNew, type UpgradeCopy } from "../records";
 import { Runs } from "../runs";
@@ -358,8 +359,8 @@ async function startOrJoin(folder: string): Promise<{
 /** How long the CLI holds a verb's request: the verb's bound, plus a margin (see-graph#D11, #D20). */
 function verbHoldMs(request: VerbRequest): number {
 	// its work has limits of its own, and goes on though this line is cut off: the same line joins it again
-	if (request.verb === "start" || request.verb === "try") return WORK_HOLD_MS;
 	if (request.verb === "judge") return 2 * VERB_BOUND_DEFAULT_S * 1000;
+	if (goesOn(request.verb)) return WORK_HOLD_MS;
 	const asked = Number(request.flags.for);
 	const boundSeconds =
 		Number.isFinite(asked) && asked > 0

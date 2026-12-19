@@ -54,7 +54,6 @@ test("neither path reaches the node: refused before any spend, both named", () =
 	expect(other.message).toBe(
 		"not replayable: written as route, routed_js on v2 runs next check, not reply; a goto to reply would run check with it",
 	);
-	expect(other.next).toEqual(["gbench show case t-r1-s2"]);
 	expect(refusalOf(nested, []).message).toBe(
 		"not replayable: written as plan, routed_js on v2 runs next nothing, not research; a goto reaches no node inside the subgraph research",
 	);

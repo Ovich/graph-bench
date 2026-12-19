@@ -2,8 +2,17 @@
 // every model call it made. What a sample means is `replay/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 
+/** A question put to one model call behind a sample, and its answer. */
+export interface CallQuestion {
+	question: string;
+	answer: string;
+	cost: number | null;
+}
+
 export interface SampleCallRecord {
 	node: string;
+	/** The graph's own step it was made under, its subgraph's node or it alone; none for one kept before that was. */
+	step?: string;
 	label?: string;
 	model?: string;
 	effort?: string;
@@ -23,7 +32,14 @@ export interface SampleRecord {
 	commit: string;
 	through?: string;
 	/** Each node's output; `at` its start and `ms` its time, from the run's start, when the sample recorded them. */
-	nodes: { node: string; output: unknown; at?: number; ms?: number }[];
+	nodes: {
+		node: string;
+		output: unknown;
+		at?: number;
+		ms?: number;
+		/** On the step it ran on to: whether what that step was given holds words the replayed step wrote. */
+		isUsing?: boolean;
+	}[];
 	/** The case's recorded input, as the sample was replayed from it. */
 	sources: unknown;
 	calls: SampleCallRecord[];
@@ -56,6 +72,7 @@ interface SampleRow {
 
 interface CallRow {
 	node: string;
+	step: string | null;
 	label: string | null;
 	model: string | null;
 	effort: string | null;
@@ -69,6 +86,7 @@ interface CallRow {
 
 const callOf = (row: CallRow): SampleCallRecord => ({
 	node: row.node,
+	...(row.step === null ? {} : { step: row.step }),
 	...(row.label === null ? {} : { label: row.label }),
 	...(row.model === null ? {} : { model: row.model }),
 	...(row.effort === null ? {} : { effort: row.effort }),
@@ -188,6 +206,20 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(text.toLowerCase(), most)
 					.map((row) => ({ id: row.id, nodes: JSON.parse(row.nodes) })),
+			/** What was asked of a sample's call before, and what it answered. */
+			questionsOf: (id: string, call: number): CallQuestion[] =>
+				database
+					.query<CallQuestion, [string, number]>(
+						"SELECT question, answer, cost FROM sample_questions WHERE sample_id = ? AND call_n = ? ORDER BY at",
+					)
+					.all(id, call),
+			/** Dollars the questions asked of samples' calls cost, since. */
+			questionsSpentSince: (since: string): number =>
+				database
+					.query<{ dollars: number }, [string]>(
+						"SELECT TOTAL(cost) AS dollars FROM sample_questions WHERE at >= ?",
+					)
+					.get(since)?.dollars ?? 0,
 			/** Dollars the samples whose ids start with the prefix (`exp:`, `scratch/`) cost, made at or after `since`. */
 			spentSince: (prefix: string, since: string): number =>
 				database
@@ -212,6 +244,12 @@ export function sampleWritesOf(database: Database, now: () => string) {
 						[id],
 					);
 			},
+			addQuestion: (id: string, call: number, asked: CallQuestion): void => {
+				database.run(
+					"INSERT INTO sample_questions (sample_id, call_n, question, answer, cost, at) VALUES (?, ?, ?, ?, ?, ?)",
+					[id, call, asked.question, asked.answer, asked.cost, now()],
+				);
+			},
 			add: (sample: Omit<SampleRecord, "at">) => {
 				database.transaction(() => {
 					database.run(
@@ -235,12 +273,13 @@ export function sampleWritesOf(database: Database, now: () => string) {
 					);
 					sample.calls.forEach((call, n) => {
 						database.run(
-							`INSERT INTO sample_calls (sample_id, n, node, label, model, effort, usage, cost, cache_read, cache_write, request, response)
-							 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+							`INSERT INTO sample_calls (sample_id, n, node, step, label, model, effort, usage, cost, cache_read, cache_write, request, response)
+							 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 							[
 								sample.id,
 								n + 1,
 								call.node,
+								call.step ?? null,
 								call.label ?? null,
 								call.model ?? null,
 								call.effort ?? null,

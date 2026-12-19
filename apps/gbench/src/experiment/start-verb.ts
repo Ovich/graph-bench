@@ -6,6 +6,7 @@ import {
 	EXIT,
 	type ExperimentFile,
 	type Rubric,
+	type RubricChange,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -24,16 +25,24 @@ import {
 	experimentOfFile,
 	type FiledExperiment,
 	judgedOf,
+	originalIn,
 	runningExperiment,
 } from "./experiment-state";
+import {
+	finalStepOf,
+	finalUseLine,
+	finalUseOf,
+	questionsOf,
+} from "./final-step";
 import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
 import { type Plan, planLines, planOf } from "./plan";
 import { replaysMissing, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
+import { scored } from "./scored";
 import { splitOf } from "./split";
-import { leftText, originalIn, parentIn } from "./verdict";
-import { type Ways, withJudges, withReplays, working } from "./working";
+import { leftText, parentIn } from "./verdict";
+import { type Ways, withReplays, working } from "./working";
 
 /** How many replays a case it asks of a version, unless `try --replays` says more. */
 const REPLAYS = 3;
@@ -195,19 +204,31 @@ async function started(
 		...permissionLines(context, request),
 	];
 	for (const each of said) context.say?.(each);
-	const { experiment, changed } = held
+	const { experiment, changes } = held
 		? takenAgain(records, held, plan, context.clock())
 		: await begun(context, plan, replays);
 	const at = Versions.at(context);
 	const original = originalIn(records, experiment);
+	// the first run of each case on to the final step, before any other: what is improved may never be seen there
+	const useLines = () => {
+		const use = finalUseOf(records, experiment);
+		return use ? [`  final step  ${finalUseLine(use)}`] : [];
+	};
 	const done = await withReplays(context, ways, {
 		experiment,
 		versions: [original],
 		againLine: again,
+		...(finalStepOf(plan.read)
+			? {
+					onFirstOfEach: () => {
+						for (const each of useLines()) context.say?.(each);
+					},
+				}
+			: {}),
 	});
 	const judged = judgedOf(records, experiment, plan.references);
 	const versions = experiment.setup.versions.filter(
-		(name) => name !== original && judged.samplesOf(name).length,
+		(name) => name !== original && judged.samplesOf(name, false).length,
 	);
 	const asked = [
 		{ a: original, b: original },
@@ -219,20 +240,27 @@ async function started(
 			];
 		}),
 	];
-	const [selfCheck] = await withJudges(records, ways, judged, asked, again);
+	const [selfCheck] = await scored(records, judged, asked, again, ways.wait);
 	offerLabels(records, experiment);
 	const next = versions.at(-1);
 	const worktree = worktreeOf(context);
+	const [askedAgain, dropped] = [false, true].map((isDropped) =>
+		changes
+			.filter(({ what }) => (what === "dropped") === isDropped)
+			.map(({ name }) => name),
+	) as [string[], string[]];
 	return answerOf(
 		context,
 		"start",
 		[
 			`${experimentAddress(experiment.n)} ${held ? "goes on" : "started"}: ${plan.read.see}`,
 			...(context.say ? [] : said),
-			...(changed.length
-				? [`  asked again of every version: ${changed.join(", ")}`]
+			...(askedAgain.length
+				? [`  asked again of every version: ${askedAgain.join(", ")}`]
 				: []),
+			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			`  the original: ${replaysText(done)}${crashedText(done.crashed)}`,
+			...useLines(),
 			...(selfCheck ? judgesLines(records, selfCheck.n) : []),
 			...(next
 				? []
@@ -296,7 +324,7 @@ function judgesLines(records: Records, n: number): string[] {
 }
 
 const rubricOfFile = (read: ExperimentFile, at: Date): Rubric => ({
-	criteria: [...read.better, ...read.mustNotWorsen],
+	criteria: questionsOf(read),
 	at: at.toISOString(),
 });
 
@@ -305,7 +333,7 @@ async function begun(
 	context: VerbContext<Records>,
 	{ path, read }: Plan,
 	replays: number,
-): Promise<{ experiment: FiledExperiment; changed: string[] }> {
+): Promise<{ experiment: FiledExperiment; changes: RubricChange[] }> {
 	const { records, folder } = context;
 	const { cases } = recordedCases(
 		records,
@@ -327,7 +355,7 @@ async function begun(
 		versions: [original.name],
 		rubric: rubricOfFile(read, context.clock()),
 	});
-	return { experiment: made as FiledExperiment, changed: [] };
+	return { experiment: made as FiledExperiment, changes: [] };
 }
 
 function endRunning(records: Records, but?: number): void {
@@ -341,7 +369,7 @@ function takenAgain(
 	{ n, setup }: FiledExperiment,
 	{ path, read }: Plan,
 	at: Date,
-): { experiment: FiledExperiment; changed: string[] } {
+): { experiment: FiledExperiment; changes: RubricChange[] } {
 	const rubric = rubricOfFile(read, at);
 	const isSame = Bun.deepEquals(
 		JSON.parse(JSON.stringify(rubric.criteria)),
@@ -362,8 +390,6 @@ function takenAgain(
 	}
 	return {
 		experiment: records.experiments.get(n) as FiledExperiment,
-		changed: isSame
-			? []
-			: (rubricsOf(taken).at(-1)?.changes ?? []).map(({ name }) => name),
+		changes: isSame ? [] : (rubricsOf(taken).at(-1)?.changes ?? []),
 	};
 }

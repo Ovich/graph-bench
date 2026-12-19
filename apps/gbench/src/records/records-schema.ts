@@ -109,10 +109,13 @@ CREATE TABLE IF NOT EXISTS samples (
 	cache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL, failed TEXT, aside TEXT
 );
 CREATE TABLE IF NOT EXISTS sample_calls (
-	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, label TEXT, model TEXT, effort TEXT,
+	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, step TEXT, label TEXT, model TEXT, effort TEXT,
 	usage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,
 	response TEXT, PRIMARY KEY (sample_id, n)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sample_questions (
+	sample_id TEXT NOT NULL, call_n INTEGER NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, cost REAL, at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS experiments (
 	n INTEGER PRIMARY KEY, question TEXT NOT NULL, why TEXT, state TEXT NOT NULL, setup TEXT NOT NULL,
 	opened TEXT NOT NULL, ended TEXT

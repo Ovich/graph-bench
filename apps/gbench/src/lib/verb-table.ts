@@ -67,6 +67,7 @@ const FILE_FORM = `  person:                        # decided by the person; whe
     read: <reader>               # optional: what a judge reads, where the step's own output is not enough
     references: <file>           # optional: what a good answer holds; read by checks alone
     good enough: <when to stop>
+    how it gets there: <how a change at work_on is seen at final, where start finds no case using it>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
     original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
     may pay for: [<model>, …]
@@ -103,6 +104,18 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: { only: "text", until: "text", replays: "text" },
 		answeredBy: "try",
+	},
+	{
+		verb: "finish",
+		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
+		usage: [
+			"gbench finish [<worktree> | <version>]   the version confirmed on the conversations held back from the start, and at the final step; the report written beside the experiment's file. A version confirmed ends the experiment. Beside it, the judging agent: gbench judge",
+			"  the same line again goes on, and once done says the same; each other look at the held-back conversations asks for more evidence, whatever the version or the questions",
+			"  none held back: new replays of the cases worked on stand in, which proves less",
+			"  with no version   the experiment ends with what was learnt",
+		].join("\n"),
+		flags: {},
+		answeredBy: "finish",
 	},
 	{
 		verb: "show",
@@ -176,6 +189,17 @@ const verbTable: VerbEntry[] = [
 			kind: "text",
 		},
 		answeredBy: "show",
+	},
+	{
+		verb: "why",
+		exits: [EXIT.done, EXIT.failed, EXIT.refused],
+		usage: [
+			"gbench why <version>/<case>[/<replay>[/<call>]] '<question>'   ask the model call behind an output why: its own request and answer sent back with the question, on the project's budget",
+			"  with no replay named, the one that lost on the most questions; with no call named, the step's last, the others in next:",
+			"  what it says is an account given afterwards: a lead to try, no proof",
+		].join("\n"),
+		flags: {},
+		answeredBy: "why",
 	},
 	{
 		verb: "judge",
@@ -595,7 +619,7 @@ export function parseCommand(
 
 /** Whether the verb's same line again goes on from where it ended, nothing sent twice, whatever interrupted it. */
 export const goesOn = (verb: string | undefined): boolean =>
-	["start", "try", "judge"].includes(verb ?? "");
+	["start", "try", "finish", "why", "judge"].includes(verb ?? "");
 
 /** One line per verb (trace#1264): its usage's first line; `<verb> --help` has the rest. */
 export function usageText(): string {

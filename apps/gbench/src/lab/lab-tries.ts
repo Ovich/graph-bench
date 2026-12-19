@@ -42,27 +42,6 @@ export interface RoundOutcome {
 	stoppedAfterFirst: boolean;
 }
 
-/** What one send of a body may cost, leaning high: its bytes / 4 in, its max_tokens out (default 4096); null with no price. */
-export function estimateOf(
-	context: LabContext,
-	model: string | null,
-	body: string,
-): number | null {
-	const input = Math.ceil(Buffer.byteLength(body) / 4);
-	const maxTokens = (JSON.parse(body) as { max_tokens?: unknown }).max_tokens;
-	return Cost.ofUsage(context, model, {
-		input,
-		plain: input,
-		read: 0,
-		written: 0,
-		output: typeof maxTokens === "number" ? maxTokens : 4096,
-		split: "not reported",
-		inferenceGeo: null,
-		reported: "whole",
-		outputFrom: "usage",
-	}).cost;
-}
-
 /** A refusal in HTTP, or no connection at all, was never billed; any other failure probably was. */
 const wasNeverBilled = (answer: Answer): boolean =>
 	answer.notConnected === true || answer.status >= 400;
@@ -199,7 +178,7 @@ function launchedRound(
 ): { round: number; done: Promise<RoundOutcome> } {
 	const { tries } = context.records;
 	const round = tries.lastRoundOf(request.variant) + 1;
-	const estimate = estimateOf(context, request.model, request.body);
+	const estimate = Cost.mostOfSend(context, request.model, request.body);
 	const costOf = Cost.fixed(context, request.model);
 	const isAsk = request.kind === "ask";
 	// every try of the round counts as in flight from here, those that leave after try 1's first content too; a try's

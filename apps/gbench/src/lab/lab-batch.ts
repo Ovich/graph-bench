@@ -1,13 +1,15 @@
 // `gbench resend --tag <t>` (lab-tags#1256 §4.2): each tagged lab's current variant, as it was stored, resent as one
 // batch, gated and priced once before any send, one round per lab, side by side as the room takes them; each lab planned
 // again at its turn; one row per lab, counted from the records.
+
 import { EXIT, type ExitCode, type VerbAnswer } from "@graph-bench/contracts";
+import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
+import { benchKeyMissing } from "../lib/send-key";
 import { refused } from "../lib/verb-answers";
 import { type LabRecord, type Records, Records as RecordsOf } from "../records";
-import { benchKeyMissing } from "./anthropic-endpoint";
 import {
 	IN_FLIGHT_LOOK_MS,
 	NEW_LAB_USER_FILE,
@@ -36,7 +38,7 @@ import {
 	spentText,
 	unknownCosts,
 } from "./lab-sending";
-import { estimateOf, type RoundOutcome } from "./lab-tries";
+import type { RoundOutcome } from "./lab-tries";
 import { roomOf } from "./send-room";
 
 /** A lab's current variant: its index's base, else its recorded baseline (named as the lab, never sent). */
@@ -327,7 +329,7 @@ const lacksOf = (context: LabContext, variant: string, n: number): number =>
 
 /** What one send of a plan may cost; null with no price. */
 const priceOf = (context: LabContext, { written }: PlannedVariant) =>
-	estimateOf(context, modelOf(written), written.body.toString("utf8"));
+	Cost.mostOfSend(context, modelOf(written), written.body.toString("utf8"));
 
 /** The labs sent side by side, as many as the room takes; it goes on past the answer, and the instance with it. */
 function started(

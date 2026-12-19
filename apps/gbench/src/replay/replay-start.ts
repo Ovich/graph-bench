@@ -26,7 +26,5 @@ export function replayStartOf(
 	const byGoto = found.parent
 		? `a goto reaches no node inside the subgraph ${found.parent.node}`
 		: `a goto to ${found.node} would run ${next.join(", ")} with it`;
-	throw new ReplayRefused(`not replayable: ${byState}; ${byGoto}`, [
-		`gbench show case ${found.name}`,
-	]);
+	throw new ReplayRefused(`not replayable: ${byState}; ${byGoto}`);
 }

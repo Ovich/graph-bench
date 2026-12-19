@@ -46,6 +46,14 @@ export function runningExperiment(
 	return isFiled(open) ? open : undefined;
 }
 
+/** The version the others are measured from. */
+export const originalIn = (
+	records: Records,
+	{ setup }: Pick<ExperimentRecord, "setup">,
+): string =>
+	(setup.versions ?? []).find((name) => records.versions.get(name)?.original) ??
+	"original";
+
 /** The experiment a version was tried in, from before the file too: the running one, else the newest that holds it. */
 export function experimentOfVersion(
 	records: Records,
@@ -162,19 +170,25 @@ export function stateOf(
 	};
 }
 
-/** Experiment `n`'s samples on one version, those reused from another experiment included. */
-export const samplesOf = (
+/** Experiment `n`'s samples on one version, those reused from another experiment included; those made to confirm it apart. */
+export function samplesOf(
 	records: Records,
 	n: number,
 	version: string,
-): SampleRecord[] =>
-	records.experiments
+	isFresh = false,
+): SampleRecord[] {
+	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
+	return records.experiments
 		.held(n)
-		.filter((each) => each.version === version)
+		.filter(
+			(each) =>
+				each.version === version && fresh.has(each.sampleId) === isFresh,
+		)
 		.flatMap((each) => {
 			const sample = records.samples.get(each.sampleId);
 			return sample && !sample.aside ? [sample] : [];
 		});
+}
 
 /** The experiment as compare/ is handed it; `references` as its file holds them now. */
 export function judgedOf(
@@ -195,6 +209,6 @@ export function judgedOf(
 		...(read ? { reader: read } : {}),
 		...(references ? { references } : {}),
 		replays: setup.replays,
-		samplesOf: (version) => samplesOf(records, n, version),
+		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),
 	};
 }

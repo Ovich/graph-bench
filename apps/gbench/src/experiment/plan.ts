@@ -16,6 +16,7 @@ import { Versions } from "../versions";
 import { type FileFault, readExperimentFile } from "./experiment-file";
 import { stepText } from "./experiment-state";
 import type { FileLines } from "./file-lines";
+import { finalStepOf, questionsOf } from "./final-step";
 import { isAgreed } from "./replays";
 import { CONVERSATIONS_LEAST, type Split, splitOf } from "./split";
 
@@ -92,7 +93,11 @@ export function planOf(
 			told: [original, ...referenceLines(read, recorded, references, records)],
 			replayCost: recorded.cases
 				.filter(({ name }) => worked.has(name))
-				.reduce((sum, each) => sum + Replay.estimate(records, each).cost, 0),
+				.reduce(
+					(sum, each) =>
+						sum + Replay.estimate(records, each, finalStepOf(read)).cost,
+					0,
+				),
 		},
 	};
 }
@@ -148,7 +153,7 @@ function originalLine(
 
 /** What the references leave out, told and never refused: the cases they do not cover, and that no check reads them. */
 function referenceLines(
-	{ better, mustNotWorsen, atFinal, references: file }: ExperimentFile,
+	read: ExperimentFile,
 	{ cases }: RecordedCases,
 	references: Record<string, unknown> | undefined,
 	{ project }: Records,
@@ -157,17 +162,12 @@ function referenceLines(
 	const bare = cases
 		.map(({ name }) => name)
 		.filter((name) => !(name in references));
-	const isRead = [
-		...better,
-		...mustNotWorsen,
-		...(atFinal?.better ?? []),
-		...(atFinal?.mustNotWorsen ?? []),
-	].some(
+	const isRead = questionsOf(read).some(
 		({ check }) =>
 			check && Compare.readsReferences(project.recordsFolder, check),
 	);
 	return [
-		`${file}: ${cases.length - bare.length} of ${plural(cases.length, "case")} covered${bare.length ? `, not ${shortList(bare)}` : ""}${isRead ? "" : "; no check here reads it"}`,
+		`${read.references}: ${cases.length - bare.length} of ${plural(cases.length, "case")} covered${bare.length ? `, not ${shortList(bare)}` : ""}${isRead ? "" : "; no check here reads it"}`,
 	];
 }
 
@@ -280,13 +280,20 @@ function questionFaults(
 	read: ExperimentFile,
 	{ project }: Records,
 ): void {
+	const { better, mustNotWorsen, atFinal } = read;
 	const checked = [
-		...read.better.map((each) => ["better", each] as const),
-		...read.mustNotWorsen.map((each) => ["must not worsen", each] as const),
+		...better.map((each) => [["better"], each] as const),
+		...mustNotWorsen.map((each) => [["must not worsen"], each] as const),
+		...(atFinal?.better ?? []).map(
+			(each) => [["at the final step", "better"], each] as const,
+		),
+		...(atFinal?.mustNotWorsen ?? []).map(
+			(each) => [["at the final step", "must not worsen"], each] as const,
+		),
 	];
-	for (const [line, { name, check }] of checked) {
+	for (const [[line, ...inside], { name, check }] of checked) {
 		const fault = check && Compare.checkFault(project.recordsFolder, check);
-		if (fault) found.at(line, fault, name);
+		if (fault) found.at(line as string, fault, ...inside, name);
 	}
 	const fault =
 		read.read && Compare.readerFault(project.recordsFolder, read.read);
@@ -337,11 +344,12 @@ function caseFaults(
 /** What replaying runs for real, and what it pays for. */
 function replayFaults(
 	found: Faults,
-	{ workOn, final, safeToReplay, mayPayFor }: ExperimentFile,
+	read: ExperimentFile,
 	{ cases }: RecordedCases,
 	records: Records,
 	tasksOf: (run: RunRow) => TaskIoRecord[],
 ): void {
+	const { workOn, final, safeToReplay, mayPayFor } = read;
 	const runs = cases.flatMap(
 		({ graph, sourceRun }) =>
 			records.runs.get({ graphId: graph, name: sourceRun }) ?? [],
@@ -377,7 +385,10 @@ function replayFaults(
 		);
 	const unpriced = [
 		...new Set(
-			cases.flatMap((each) => Replay.estimate(records, each).unpricedModels),
+			cases.flatMap(
+				(each) =>
+					Replay.estimate(records, each, finalStepOf(read)).unpricedModels,
+			),
 		),
 	];
 	if (unpriced.length)
@@ -434,6 +445,14 @@ export function referencesNow(
 	}
 }
 
+const finalAsked = ({ atFinal }: ExperimentFile): string[] => {
+	const names = [
+		...(atFinal?.better ?? []),
+		...(atFinal?.mustNotWorsen ?? []),
+	].map(({ name }) => name);
+	return names.length ? [`at the final step: ${names.join(", ")}`] : [];
+};
+
 /** What was recorded and left out, what it is measured from, and what the conversations can settle. */
 export function planLines({ read, recorded, split, told }: Plan): string[] {
 	const { cases, silent, refused } = recorded;
@@ -443,6 +462,14 @@ export function planLines({ read, recorded, split, told }: Plan): string[] {
 		`  ${shortList(cases.map(({ name }) => name))}`,
 		...told.map((each) => `  ${each}`),
 		`  ${Compare.settlesText(split.workedOn, split.heldBack)}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
-		`  better: ${read.better.map(({ name }) => name).join(", ")}${read.mustNotWorsen.length ? ` · must not worsen: ${read.mustNotWorsen.map(({ name }) => name).join(", ")}` : ""}`,
+		`  ${[
+			...finalAsked(read),
+			`better: ${read.better.map(({ name }) => name).join(", ")}`,
+			...(read.mustNotWorsen.length
+				? [
+						`must not worsen: ${read.mustNotWorsen.map(({ name }) => name).join(", ")}`,
+					]
+				: []),
+		].join(" · ")}`,
 	];
 }

@@ -1,0 +1,265 @@
+// What an experiment came to, told: in the answer of `finish`, and as a page beside the experiment's file, for the person and
+// for whoever finds the branch later. What the agent decided is told by where the file's lines stand.
+import { writeFileSync } from "node:fs";
+import type { ComparisonState, ExperimentFile } from "@graph-bench/contracts";
+import { Compare } from "../compare";
+import { moneyText } from "../lib/money-text";
+import type { ComparisonRecord, Records } from "../records";
+import {
+	experimentAddress,
+	type FiledExperiment,
+	originalIn,
+	stateOf,
+} from "./experiment-state";
+import { questionsOf } from "./final-step";
+import { type Finished, worseEverywhere } from "./finished";
+import {
+	labelled,
+	leftText,
+	line,
+	questionLine,
+	rightLines,
+	sureLines,
+	type VersionVerdict,
+	versionLine,
+} from "./verdict";
+
+/** Beside the file: `experiment.yaml` → `experiment.report.md`. */
+export const reportPathOf = ({ setup }: FiledExperiment): string =>
+	setup.file.path.replace(/\.[^.\\/]+$/, "").concat(".report.md");
+
+/** `the person: see, work_on · the agent: cases, says when`. */
+export function decidedText({ by }: ExperimentFile): string {
+	const of = (who: "person" | "agent") =>
+		Object.keys(by).filter((each) => by[each] === who);
+	return (["person", "agent"] as const)
+		.flatMap((who) =>
+			of(who).length ? [`the ${who}: ${of(who).join(", ")}`] : [],
+		)
+		.join(" · ");
+}
+
+/** How much was asked of the conversations held back, and why more than the first time. */
+function lookText({
+	look,
+	lookedIn = [],
+	confidence,
+	rubric,
+}: ComparisonState): string[] {
+	if (look === undefined) return [];
+	const asked = `${Number((confidence * 100).toFixed(1))} % asked`;
+	return [
+		look === 1
+			? `the first look at these conversations, ${asked}`
+			: `look ${look} at these conversations${lookedIn.length ? `, ${lookedIn.map(experimentAddress).join(", ")} among them` : ""}: ${asked}${rubric > 1 ? ", the questions changed on the way" : ""}`,
+	];
+}
+
+const outcomeOf = ({ isConfirmed, why, on }: Finished) =>
+	`${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
+
+const firstText = ({ first }: Finished): string | undefined =>
+	first &&
+	`${first.isConfirmed ? "confirmed" : "not confirmed"} under the questions first asked · ${first.why}`;
+
+/** A version's verdict on what confirms it, the final step first; what it was on the cases worked on, beside. */
+export function finishedLines(
+	records: Records,
+	experiment: FiledExperiment,
+	finished: Finished,
+): string[] {
+	const { version, what, held, workedOn, worse, provesLess } = finished;
+	const { cost, goodEnough, finalUse } = workedOn;
+	const asked = (
+		label: string,
+		{ questions, parent }: VersionVerdict,
+		isFinal?: boolean,
+	) =>
+		labelled(
+			label,
+			questions.filter(
+				(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
+			),
+			(each) => questionLine(each, parent, true),
+		);
+	const record = held && records.comparisons.get(held.comparison);
+	const first = firstText(finished);
+	return [
+		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
+		...(first ? [line("but", first)] : []),
+		...(held
+			? [
+					...asked("final step", held, true),
+					...asked(provesLess ? "new replays" : "held back", held, false),
+					...rightLines(records, held),
+				]
+			: []),
+		...(finalUse ? [line("final step", finalUse.text)] : []),
+		...asked("worked on", workedOn),
+		...labelled("reads worse", worse, (each) => each),
+		...(record ? sureOf(records, record) : []),
+		...(goodEnough ? [line("good enough", goodEnough)] : []),
+		line("decided by", decidedText(experiment.setup.file.read)),
+		line("cost", `${moneyText(cost)} · ${leftText(records)}`),
+	];
+}
+
+function sureOf(records: Records, record: ComparisonRecord): string[] {
+	const state = Compare.stateOf(records, record.n) as ComparisonState;
+	return [
+		...lookText(state).map((each) => line("how sure", each)),
+		...sureLines(records, record, state, false).map((each) =>
+			state.look === undefined
+				? each
+				: line("", each.slice(line("", "").length)),
+		),
+	];
+}
+
+/** What an experiment taught, with no version confirmed. */
+export function learntLines(
+	records: Records,
+	experiment: FiledExperiment,
+): string[] {
+	const { read } = experiment.setup.file;
+	const state = stateOf(records, experiment);
+	const original = originalIn(records, experiment);
+	const versions = experiment.setup.versions.filter(
+		(name) => name !== original,
+	);
+	const comparisons = records.comparisons
+		.of(experiment.n)
+		.filter(({ setup }) => setup.a === original && !setup.set)
+		.map(({ n }) => Compare.stateOf(records, n));
+	const isEverBetter = (name: string) =>
+		comparisons.some((each) =>
+			each?.verdicts.some(
+				({ reading, standing }) => reading === name && standing === "better",
+			),
+		);
+	const never = questionsOf(read)
+		.filter(({ guardrail, name }) => !guardrail && !isEverBetter(name))
+		.map(({ name }) => name);
+	return [
+		`${experimentAddress(experiment.n)} ended: ${read.see}`,
+		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the questions in force" : ""}`,
+		...versions.map((name) =>
+			versionLine(records, experiment.n, original, name),
+		),
+		...(versions.length && never.length
+			? [line("never won", never.join(", "))]
+			: []),
+		...labelled(
+			"reads worse",
+			worseEverywhere(records, experiment),
+			(each) => each,
+		),
+		...(read.disputed.length
+			? [line("disputed", read.disputed.join(", "))]
+			: []),
+		line("decided by", decidedText(read)),
+		line("cost", `${moneyText(state.spent)} · ${leftText(records)}`),
+	];
+}
+
+const cell = (text: string) => text.replaceAll("|", "\\|");
+const row = (...cells: string[]) => `| ${cells.map(cell).join(" | ")} |`;
+
+/** One question over both sets of cases. */
+function questionRows(
+	{ setup }: FiledExperiment,
+	{ held, workedOn }: Finished,
+): string[] {
+	const saysIn = (verdict: VersionVerdict | undefined, name: string) => {
+		const found = verdict?.questions.find((each) => each.name === name);
+		return found ? `**${found.says}** · ${found.text}` : "not asked";
+	};
+	return questionsOf(setup.file.read).map(({ name, asks, guardrail }) => {
+		const isFinal = workedOn.questions.find(
+			(each) => each.name === name,
+		)?.isFinal;
+		return row(
+			`${name}${isFinal ? ", at the final step" : ""}${guardrail ? ", must not worsen" : ""}`,
+			asks,
+			saysIn(workedOn, name),
+			saysIn(held, name),
+		);
+	});
+}
+
+/** The page: what was asked for, what came of it, what speaks against it, and who decided what. */
+export function reportText(
+	records: Records,
+	experiment: FiledExperiment,
+	finished: Finished | undefined,
+): string {
+	const { read } = experiment.setup.file;
+	const original = originalIn(records, experiment);
+	const pinned = records.versions.get(original);
+	const list = (title: string, them: readonly string[]) =>
+		them.length
+			? [`## ${title}`, "", ...them.map((each) => `- ${each.trim()}`), ""]
+			: [];
+	const spent = `${moneyText(stateOf(records, experiment).spent)} spent on replays · ${leftText(records)}`;
+	if (!finished) {
+		const [head = "", ...lines] = learntLines(records, experiment);
+		return [
+			`# ${read.see}`,
+			"",
+			`${head.split(":")[0]}, worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${pinned?.commit.slice(0, 7) ?? ""}\`.`,
+			"",
+			...lines.map((each) => `- ${each.trim().replace(/ {2,}/, ": ")}`),
+			"",
+		].join("\n");
+	}
+	const { version, what, held, worse } = finished;
+	const first = firstText(finished);
+	const record = held && records.comparisons.get(held.comparison);
+	return [
+		`# ${read.see}`,
+		"",
+		`**${version}${what ? `, ${what}` : ""}: ${outcomeOf(finished)}.**`,
+		"",
+		...(first ? [`**${first}.**`, ""] : []),
+		`Worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${pinned?.commit.slice(0, 7) ?? ""}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
+		"",
+		row("question", "asked", "on the cases worked on", `on ${finished.on}`),
+		row("---", "---", "---", "---"),
+		...questionRows(experiment, finished),
+		"",
+		...list("What speaks against it", [
+			...worse,
+			...(finished.workedOn.finalUse
+				? [`final step: ${finished.workedOn.finalUse.text}`]
+				: []),
+		]),
+		...list(
+			"How sure",
+			record
+				? sureOf(records, record).map((each) => each.replace("how sure", ""))
+				: [],
+		),
+		...list(
+			"Every version",
+			experiment.setup.versions
+				.filter((name) => name !== original)
+				.map((name) => versionLine(records, experiment.n, original, name)),
+		),
+		...list("Who decided", decidedText(read).split(" · ")),
+		...(read.disputed.length
+			? [`Disputed cases: ${read.disputed.join(", ")}.`, ""]
+			: []),
+		`${spent}.`,
+		"",
+	].join("\n");
+}
+
+export function writeReport(
+	records: Records,
+	experiment: FiledExperiment,
+	finished: Finished | undefined,
+): string {
+	const path = reportPathOf(experiment);
+	writeFileSync(path, reportText(records, experiment, finished));
+	return path;
+}

@@ -17,6 +17,7 @@ import {
 	experimentOfVersion,
 	type FiledExperiment,
 	isFiled,
+	originalIn,
 	runningExperiment,
 	samplesOf,
 	stateOf,
@@ -29,10 +30,10 @@ import {
 	comparisonOf,
 	leftText,
 	nextOfVerdict,
-	originalIn,
 	standingOf,
 	verdictLines,
 	verdictOf,
+	versionLine,
 } from "./verdict";
 import { Work } from "./work";
 
@@ -165,30 +166,6 @@ function standsAnswer(
 		EXIT.done,
 		{ experiment: state },
 	);
-}
-
-/** `v3 · the day first · better says when · worse kind · can't tell length`. */
-function versionLine(
-	records: Records,
-	n: number,
-	original: string,
-	version: string,
-): string {
-	const what = records.versions.get(version)?.why;
-	const record = records.comparisons
-		.of(n)
-		.findLast(
-			({ setup }) => setup.a === original && setup.b === version && !setup.set,
-		);
-	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
-	const says = [
-		...Map.groupBy(verdicts ?? [], (each) =>
-			each.standing === "not judged yet" ? "to judge" : standingOf(each),
-		),
-	].map(
-		([word, its]) => `${word} ${its.map(({ reading }) => reading).join(", ")}`,
-	);
-	return `  ${[version, what, ...says].filter(Boolean).join(" · ")}`;
 }
 
 function versionAnswer(

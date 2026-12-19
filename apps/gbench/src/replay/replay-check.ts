@@ -13,6 +13,8 @@ export interface ReplayTarget {
 	served: Served;
 	connection: ServerConnection;
 	assistantId: string;
+	/** The graph's own steps on this version. */
+	steps: string[];
 }
 
 export async function checkReplay(
@@ -45,13 +47,13 @@ async function readTarget(
 	const assistantId = await read("its graphs", () =>
 		assistantOf(connection, found.graph, versionName),
 	);
-	await read("its graph's nodes", () =>
-		refuseMissingNodes(connection, assistantId, found, versionName, through),
+	const steps = await read("its graph's nodes", () =>
+		stepsHolding(connection, assistantId, found, versionName, through),
 	);
 	await read("its state schema", () =>
 		refuseDrift(connection, assistantId, found, versionName),
 	);
-	return { version, served, connection, assistantId };
+	return { version, served, connection, assistantId, steps };
 }
 
 /**
@@ -108,14 +110,17 @@ async function assistantOf(
 	return served.assistant_id;
 }
 
-/** The node in the version's graph (`<parent>:<node>` one subgraph down); a later step at the top. */
-async function refuseMissingNodes(
+/**
+ * The version's steps, once the node is among them (`<parent>:<node>` one subgraph down), and a later step at the top:
+ * refused where either is missing.
+ */
+async function stepsHolding(
 	connection: ServerConnection,
 	assistantId: string,
 	found: CaseRecord,
 	versionName: string,
 	through: string | undefined,
-): Promise<void> {
+): Promise<string[]> {
 	const topIds = (await AgentServer.graph(connection, assistantId)).nodes.map(
 		(each) => each.id,
 	);
@@ -135,6 +140,7 @@ async function refuseMissingNodes(
 		throw new ReplayRefused(
 			`not replayable: ${versionName}'s ${found.graph} has no step ${through}; its steps: ${topIds.filter((id) => !id.startsWith("__")).join(", ")}`,
 		);
+	return topIds.filter((id) => !id.startsWith("__"));
 }
 
 /** A field of the case not in the version's state schema: drift, named. A schema of no known shape is not checked. */
