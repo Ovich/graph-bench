@@ -519,6 +519,8 @@ test("the shell and the tools carry every named component", async ({
 	// j steps to the next pair, Back to the one before, Escape out of the case
 	await page.locator("body").press("j");
 	await expect(page.getByTestId("address-bar")).not.toContainText("/p1");
+	// the step is an entry of the browser's a moment after it is shown: Back before that would leave the pair's place
+	await expect(page).not.toHaveURL(/p1$/);
 	await page.goBack();
 	await expect(page.getByTestId("address-bar")).toContainText("/p1");
 	await page.keyboard.press("Escape");
