@@ -107,7 +107,7 @@ export function comparisonState(
 			: { tried, ...(since > 0 ? { triedSince: since } : {}) }),
 		...(look === undefined
 			? { byChance: byChanceOf(confidence, tried) }
-			: { look }),
+			: { look, ...(setup.lookedIn ? { lookedIn: setup.lookedIn } : {}) }),
 		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
 		leftOut: setup.leftOut,
@@ -195,11 +195,21 @@ function verdictLines(
 	];
 }
 
+/** `look 3 at the test cases, exp:1 among them`; nothing on tuning cases. */
+export const lookText = ({
+	look,
+	lookedIn = [],
+}: Pick<ComparisonState, "look" | "lookedIn">): string | undefined =>
+	look === undefined
+		? undefined
+		: `look ${look} at the test cases${lookedIn.length ? `, ${lookedIn.map((each) => `exp:${each}`).join(", ")} among them` : ""}`;
+
 /** How sure it is: the versions tried, what chance alone gives over them, the look at the test cases; the parent beside. */
 function triedLines({
 	tried,
 	triedSince,
 	look,
+	lookedIn,
 	byChance,
 	confidence,
 	judging,
@@ -207,11 +217,13 @@ function triedLines({
 	beside,
 }: ComparisonState): string[] {
 	if (tried === undefined) return [];
-	const chance = look
-		? `look ${look} at the test cases`
-		: judging
-			? `judging ${judging} of the same samples`
-			: `about ${byChance} reads better on a criterion by chance`;
+	const chance =
+		lookText({ look, lookedIn }) ??
+		(judging
+			? isFresh
+				? `try ${judging} at confirming it`
+				: `judging ${judging} of the same samples`
+			: `about ${byChance} reads better on a criterion by chance`);
 	const fresh = isFresh ? " · fresh samples of the tuning cases" : "";
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`

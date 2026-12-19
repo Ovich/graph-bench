@@ -11,8 +11,13 @@ export { casesFromRunsVerb } from "./cases-from-runs";
 const runOf = ({ graph, sourceRun }: CaseRecord): string =>
 	`${graph}/${sourceRun}`;
 
+/** The recorded input a case is, whatever its tag: the same step of the same run. */
+const inputOf = (found: CaseRecord): string =>
+	`${runOf(found)}/${found.taskId}`;
+
 export const Cases = {
 	runOf,
+	inputOf,
 	/** How many cases, and from how many recorded runs. */
 	countedOf: (cases: readonly CaseRecord[]) => ({
 		count: cases.length,

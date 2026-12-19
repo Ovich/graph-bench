@@ -1,6 +1,6 @@
 // `gbench confirm <v> [--n <k>] [--dry]` (node-replay §3 experiment/: a keep stands only once confirmed): fresh samples of
 // the kept version and the original on the experiment's test cases, through the experiment's rounds (gated by its
-// mandate, priced, `--dry` sends nothing), compared blind on the criteria the keep rested on. Run again while the judges
+// mandate, priced, `--dry` sends nothing), compared blind on the whole rubric. Run again while the judges
 // answer; once they are in, what it found is recorded: confirmed, or not, with why. Labs never reach here (node-replay#D8).
 import {
 	type ConfirmationFound,
@@ -25,10 +25,11 @@ import {
 import {
 	comparisonLines,
 	comparisonState,
+	lookText,
 	percentText,
 	standingText,
 } from "./comparison-state";
-import { isJudgedWhole, originalOf } from "./decide-verb";
+import { isJudgedWhole, notJudged, originalOf } from "./decide-verb";
 import { rubricInForce, rubricOf, verdictBarOf } from "./verdict-bar";
 
 /** Samples a case and version are confirmed on, unless `--n` says otherwise. */
@@ -47,7 +48,8 @@ const refusedConfirm = (context: Context, why: string, next: string[]) =>
 
 /**
  * What the test samples found of the keep, on the criteria it rested on (those better in its comparison; all, when none
- * was): confirmed when one of them is better again, none worse or on too few cases, and no guardrail breached.
+ * was): confirmed when one of them is better again, none worse or on too few cases, and every guardrail read, none
+ * breached. Another criterion that got worse is said beside it.
  */
 export function confirmationOf(
 	kept: readonly CriterionVerdict[],
@@ -61,12 +63,21 @@ export function confirmationOf(
 	const worse = onFresh.filter((each) => each.standing === "worse");
 	const again = onFresh.filter((each) => each.standing === "better");
 	const tooFew = onFresh.filter((each) => each.standing === "too few cases");
+	const unchecked = fresh.filter((each) => each.guardrail === "not checked");
+	const elsewhere = fresh.filter(
+		(each) => each.standing === "worse" && !onFresh.includes(each),
+	);
 	const named = (verdicts: readonly CriterionVerdict[]) =>
 		verdicts.map((each) => each.reading).join(", ");
 	if (breached.length)
 		return {
 			found: "not confirmed",
 			why: `guardrail breached: ${named(breached)}`,
+		};
+	if (unchecked.length)
+		return {
+			found: "not confirmed",
+			why: `guardrail not checked on ${on}: ${named(unchecked)}`,
 		};
 	if (worse.length)
 		return {
@@ -81,7 +92,7 @@ export function confirmationOf(
 	return again.length
 		? {
 				found: "confirmed",
-				why: `better again on ${on}: ${named(again)}`,
+				why: `better again on ${on}: ${named(again)}${elsewhere.length ? `; worse: ${named(elsewhere)}` : ""}`,
 			}
 		: {
 				found: "not confirmed",
@@ -111,13 +122,21 @@ function neededText(
 	set: "test" | "fresh",
 	tag: string,
 ): string {
-	const { look, confidence, least } = verdictBarOf(
+	const tagged = Cases.tagged(records, tag);
+	const bar = verdictBarOf(
 		records,
-		{ ...setup, experiment, set, samples: { a: [], b: [] } },
+		{
+			...setup,
+			experiment,
+			set,
+			samples: { a: [], b: [] },
+			cases: tagged.map((each) => each.name),
+		},
 		0,
 	);
-	const { count, runs } = Cases.countedOf(Cases.tagged(records, tag));
-	return `${look ? `look ${look} at the test cases, ` : ""}${percentText(confidence)} intervals: a verdict needs cases from ${least} runs, ${tag} has ${casesText(count, runs)}`;
+	const { confidence, least } = bar;
+	const { count, runs } = Cases.countedOf(tagged);
+	return `${lookText(bar) ?? "fresh samples of the tuning cases"}, ${percentText(confidence)} intervals: a verdict needs cases from ${least} runs, ${tag} has ${casesText(count, runs)}`;
 }
 
 function keptComparison(
@@ -160,6 +179,13 @@ export function confirmVerbOf(
 					? `${version}'s keep is ${keep.state} already`
 					: `${version} is not kept: confirm bears out a keep`,
 				["gbench decide --help"],
+			);
+		const left = notJudged(experiment, kept.setup);
+		if (left.length)
+			return refusedConfirm(
+				context,
+				`${version}'s keep rests on compare:${kept.n}, which did not judge ${left.join(", ")}: judge the whole rubric, then keep it again`,
+				[gbenchLine("compare", original, version, "--again")],
 			);
 		const now = rubricInForce(experiment);
 		if (rubricOf(kept.setup) !== now)
@@ -217,9 +243,7 @@ export function confirmVerbOf(
 				...request,
 				verb: "compare",
 				args: [original, version],
-				flags: {
-					targets: kept.setup.criteria.map((each) => each.name).join(","),
-				},
+				flags: {},
 			},
 			experiments,
 			set,

@@ -33,6 +33,7 @@ import {
 } from "./comparison-state";
 import {
 	holdsAnswers,
+	isByJudge,
 	judgesFolderOf,
 	oversizedJudgeFileLines,
 	takePicks,
@@ -238,9 +239,7 @@ function isAsDrawn(asked: Asked, open: ComparisonRecord): boolean {
 /** Its judges answered: a file holds answers, or one was recorded. A comparison so is never drawn again. */
 const isAnswered = (records: Records, open: ComparisonRecord): boolean =>
 	open.setup.files.some((file) => holdsAnswers(file.answers)) ||
-	records.comparisons
-		.judgements(open.n)
-		.some((each) => each.from !== "checks" && each.from !== "settled");
+	records.comparisons.judgements(open.n).some(isByJudge);
 
 /** The recorded run of each case the samples are of; a case no longer there counts alone. */
 const runsOf = (records: Records, { a, b }: Asked["samples"]) =>
@@ -252,11 +251,16 @@ const runsOf = (records: Records, { a, b }: Asked["samples"]) =>
 	);
 
 function drawnFor(context: Context, asked: Asked, n: number) {
+	const runs = runsOf(context.records, asked.samples);
 	const drawn = drawComparison({
 		...asked,
 		experiment: asked.experiment.n,
-		bar: verdictBarOf(context.records, asked, n),
-		runs: runsOf(context.records, asked.samples),
+		bar: verdictBarOf(
+			context.records,
+			{ ...asked, cases: Object.keys(runs) },
+			n,
+		),
+		runs,
 		folder: judgesFolderOf(context.records.project, n),
 		scripts: {
 			recordsFolder: context.records.project.recordsFolder,

@@ -107,15 +107,16 @@ export interface ComparisonState {
 	confidence: number;
 	/** Drawn before today's rules, by which it stays as shown: what was otherwise. */
 	olderRules?: string;
-	/** Which judging of the same samples by the same rubric this is, from the second on: each is read stricter. */
+	/** Which judging of the same samples by the same rubric, or try at confirming on fresh ones, from the second on: each is read stricter. */
 	judging?: number;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
 	tried?: number;
 	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; on the tuning cases only. */
 	byChance?: string;
 	triedSince?: number;
-	/** On the test cases: which look at them this was. */
+	/** On the test cases: which look at them this was, and the other experiments that had looked. */
 	look?: number;
+	lookedIn?: number[];
 	/** A confirmation on samples of the tuning cases no comparison had read, the experiment having no test cases. */
 	isFresh?: true;
 	/** Against the original: the same version against the one it was made from, once compared. */

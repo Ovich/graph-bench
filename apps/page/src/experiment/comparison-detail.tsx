@@ -441,7 +441,12 @@ function Decision(props: { detail: ComparisonDetail }) {
 					the person: <q>{keep.words}</q>
 				</span>
 			)}
-			{keep?.found && <span className="faint found">{keep.found}</span>}
+			{keep?.found && (
+				<span className="faint found">
+					{/* what got worse has its own line */}
+					{keep.found.replace(/; worse: .*$/, "")}
+				</span>
+			)}
 			{worse.size > 0 && (
 				<span className="err-t found">
 					worse:{" "}

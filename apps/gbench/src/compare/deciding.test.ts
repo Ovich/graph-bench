@@ -470,6 +470,18 @@ test("with no test cases a keep is confirmed on fresh samples of the tuning ones
 	expect(asked).toHaveLength(1);
 	expect(records.comparisons.of(1)).toHaveLength(2);
 	expect(restingComparison(records, judged() as never, "v2")?.n).toBe(1);
+	// kept and confirmed once more, the second try is read stricter
+	await decideVerbOf(reads)(context, ask("decide", ["v2", "keep", "warmer"]));
+	const second = await confirm(
+		context,
+		ask("confirm", ["v2"], { again: true }),
+	);
+	expect(records.comparisons.of(1).at(-1)?.setup).toMatchObject({
+		judging: 2,
+		confidence: 0.975,
+		least: 7,
+	});
+	expect(second.text).toContain("try 2 at confirming it");
 });
 
 test("a version that reads worse or breaches a guardrail is kept on the person's own words alone, which stay with the keep", async () => {
@@ -916,4 +928,60 @@ test("judged again on the same samples each judging is read stricter; another ru
 	const anew = await again();
 	expect(anew.state.judging).toBeUndefined();
 	expect(anew.state.confidence).toBe(0.95);
+});
+
+test("a keep rests on the whole rubric: never on --targets or --checks-only, and a later partial look does not replace it", async () => {
+	const short: RubricCriterion = {
+		name: "short",
+		asks: "Short?",
+		grader: "programmatic",
+		nodes: ["write"],
+		check: "words -9 --node write",
+		guardrail: ["write"],
+	};
+	const bench = benchOf([tone, short], 8);
+	const { context, ask } = bench;
+	const compare = async (flags: VerbRequest["flags"]) => {
+		const line = ask("compare", ["original", "v2"], flags);
+		judgeAll(stateOf(await bench.compare(context, line)).files);
+	};
+	const keep = () =>
+		bench.decide(context, ask("decide", ["v2", "keep", "warmer"]));
+	await compare({ targets: "tone" });
+	const partial = await keep();
+	expect(partial.exit).toBe(EXIT.refused);
+	expect(partial.text).toContain(
+		"compare:1 did not judge short (a guardrail): a keep rests on a comparison of the whole rubric",
+	);
+	expect(partial.next).toEqual(["gbench compare original v2 --again"]);
+	await compare({ again: true });
+	await bench.compare(
+		context,
+		ask("compare", ["original", "v2"], { "checks-only": true }),
+	);
+	expect((await keep()).text).toContain("v2: keep on compare:2");
+});
+
+test("a confirmation reads the whole rubric, and says what got worse beside what it confirms", async () => {
+	const verdict = (reading: string, standing: string, guardrail?: string) =>
+		({ reading, standing, guardrail, n: 8 }) as unknown as CriterionVerdict;
+	const kept = [
+		verdict("tone", "better"),
+		verdict("kind", "no clear difference"),
+	];
+	expect(
+		confirmationOf(kept, [verdict("tone", "better"), verdict("kind", "worse")]),
+	).toEqual({
+		found: "confirmed",
+		why: "better again on the test set: tone; worse: kind",
+	});
+	expect(
+		confirmationOf(kept, [
+			verdict("tone", "better"),
+			verdict("facts", "not judged yet", "not checked"),
+		]),
+	).toEqual({
+		found: "not confirmed",
+		why: "guardrail not checked on the test set: facts",
+	});
 });

@@ -29,7 +29,7 @@ import {
 	wilsonOf,
 	winRateOf,
 } from "./intervals";
-import { answersNameOf } from "./judge-files";
+import { answersNameOf, isByJudge } from "./judge-files";
 import { type Reading, readingsOf } from "./readings";
 
 /** A self-check holds at this share of agreement; 70 to 90 % is usual for a pairwise judge. */
@@ -101,7 +101,7 @@ const filesOf = ({ setup, reading }: ReadingAnswers) =>
 const answeredOf = (input: ReadingAnswers) => {
 	const answered = new Set(
 		input.judgements
-			.filter((each) => each.from !== "settled" && each.from !== "checks")
+			.filter(isByJudge)
 			.map((each) => `${each.from}\n${each.item}`),
 	);
 	const files = filesOf(input);

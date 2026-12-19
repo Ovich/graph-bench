@@ -46,6 +46,7 @@ export const restingComparison = (
 	records: Records,
 	experiment: JudgedExperiment,
 	version: string,
+	isWhole = false,
 ): ComparisonRecord | undefined =>
 	records.comparisons
 		.of(experiment.n)
@@ -54,8 +55,18 @@ export const restingComparison = (
 				setup.a === originalOf(experiment) &&
 				setup.b === version &&
 				!setup.set &&
-				rubricOf(setup) === rubricInForce(experiment),
+				rubricOf(setup) === rubricInForce(experiment) &&
+				(!isWhole || !notJudged(experiment, setup).length),
 		);
+
+/** The criteria of the rubric a comparison left out (`--targets`, `--checks-only`): none when it can carry a keep. */
+export const notJudged = (
+	{ rubric }: JudgedExperiment,
+	{ criteria }: ComparisonRecord["setup"],
+): string[] =>
+	(rubric?.criteria ?? [])
+		.filter(({ name }) => !criteria.some((each) => each.name === name))
+		.map(({ name, guardrail }) => (guardrail ? `${name} (a guardrail)` : name));
 
 /** Whether every judge of the comparison answered whole. */
 export function isJudgedWhole(
@@ -102,9 +113,14 @@ function whyNotKept(
 ): { why: string; next: string[] } | undefined {
 	const { a: original } = comparison.setup;
 	const compareAgain = [gbenchLine("compare", original, version)];
-	const tooFew = comparisonState(context.records, comparison).verdicts.filter(
-		(each) => each.standing === "too few cases",
-	);
+	const { verdicts } = comparisonState(context.records, comparison);
+	const unchecked = verdicts.filter((each) => each.guardrail === "not checked");
+	if (unchecked.length)
+		return {
+			why: `compare:${comparison.n} could not check the guardrail ${unchecked.map((each) => each.reading).join(", ")} on any case: a keep rests on every guardrail read`,
+			next: [gbenchLine("show", `compare:${comparison.n}`)],
+		};
+	const tooFew = verdicts.filter((each) => each.standing === "too few cases");
 	if (tooFew.length)
 		return {
 			why: `compare:${comparison.n} reads ${tooFew.map((each) => `${each.reading} on ${standingText(each)}`).join(", ")}: no keep rests on so few (node-replay#D16)`,
@@ -152,7 +168,20 @@ export function decideVerbOf(
 				`${version}: decide on a version of exp:${experiment.n} other than its original (${names.filter((each) => each !== original).join(", ") || "none"})`,
 				usage,
 			);
-		const comparison = restingComparison(context.records, experiment, version);
+		const isKeep = kind === "keep";
+		const newest = restingComparison(context.records, experiment, version);
+		const comparison = restingComparison(
+			context.records,
+			experiment,
+			version,
+			isKeep,
+		);
+		if (newest && !comparison)
+			return refusedDecide(
+				context,
+				`compare:${newest.n} did not judge ${notJudged(experiment, newest.setup).join(", ")}: a keep rests on a comparison of the whole rubric, every guardrail read`,
+				[gbenchLine("compare", newest.setup.a, version, "--again")],
+			);
 		if (!comparison || !original)
 			return refusedDecide(
 				context,
@@ -167,7 +196,6 @@ export function decideVerbOf(
 		);
 		if (notDecided)
 			return refusedDecide(context, notDecided.why, notDecided.next);
-		const isKeep = kind === "keep";
 		const notKept =
 			isKeep && whyNotKept(context, experiment, version, comparison);
 		if (notKept) return refusedDecide(context, notKept.why, notKept.next);

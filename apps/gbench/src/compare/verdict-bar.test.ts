@@ -6,14 +6,23 @@ import { byChanceOf, verdictBarOf } from "./verdict-bar";
 
 const versions = (n: number) =>
 	[...Array(n + 1)].map((_, at) => ({ name: `v${at}`, original: at === 0 }));
-const looked = (looks: number) =>
+/** Looks at the test cases so far, each by an experiment on a case. */
+const looked = (looks: number, experiment = 1, of = "x1") =>
 	({
 		comparisons: {
-			of: () =>
+			onTest: () =>
 				[...Array(looks)].map((_, at) => ({
 					n: at + 1,
-					setup: { set: "test" },
+					setup: { set: "test", experiment, pairs: [{ case: of }] },
 				})),
+			of: () => [],
+		},
+		cases: {
+			get: (name: string) => ({
+				graph: "app",
+				sourceRun: name.replace(/^again-/, ""),
+				taskId: "t",
+			}),
 		},
 	}) as never;
 const askedOf = (
@@ -27,6 +36,7 @@ const askedOf = (
 	b: "v1",
 	criteria: [],
 	samples: { a: [], b: [] },
+	cases: ["x1", "x2"],
 });
 const cases = { tuning: { tag: "t" }, test: { tag: "x" } };
 
@@ -58,6 +68,18 @@ test("each look at the test cases is stricter; a comparison drawn again is the s
 	expect([0, 1, 2, 3].map((looks) => bar(looks, 9).least)).toEqual([
 		6, 7, 8, 9,
 	]);
+});
+
+test("looks at the same recorded inputs count across experiments, under whatever tag; those at other inputs do not", () => {
+	const bar = (experiment: number, of: string) =>
+		verdictBarOf(looked(2, experiment, of), askedOf("test", 1, cases), 9);
+	expect(bar(7, "again-x1")).toMatchObject({
+		look: 3,
+		lookedIn: [7],
+		confidence: 0.9875,
+	});
+	expect(bar(7, "y1").look).toBe(1);
+	expect(bar(1, "x2")).not.toHaveProperty("lookedIn");
 });
 
 test("a stricter bar widens the interval by the law's own figures, never past what it holds", () => {

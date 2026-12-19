@@ -55,12 +55,16 @@ export interface ComparisonSetup {
 	runs?: Record<string, string>;
 	/** The fewest of them a verdict is read on, as the confidence asks. */
 	least?: number;
-	/** Which judging of these samples under this rubric it is, from the second on. */
+	/**
+	 * Which judging of these samples under this rubric it is, from the second on; on fresh samples, which try at
+	 * confirming the version.
+	 */
 	judging?: number;
 	/** The versions tried by then, the original aside. */
 	tried?: number;
-	/** On the test cases: which look at them this was, from 1. */
+	/** On the test cases: which look at them this was, from 1, and the other experiments that had looked. */
 	look?: number;
+	lookedIn?: number[];
 	/** The criteria judged (`--targets`), all of the rubric's by default, as the rubric held them then. */
 	criteria: RubricCriterion[];
 	/** The project's own brief to the judges, as the rubric held it then. */
@@ -135,6 +139,14 @@ export function comparisonReadsOf(database: Database) {
 						"SELECT * FROM comparisons ORDER BY n DESC LIMIT ?",
 					)
 					.all(most)
+					.map(comparisonOf),
+			/** Every look at test cases, of any experiment, oldest first. */
+			onTest: (): ComparisonRecord[] =>
+				database
+					.query<ComparisonRow, []>(
+						"SELECT * FROM comparisons WHERE json_extract(setup, '$.set') = 'test' ORDER BY n",
+					)
+					.all()
 					.map(comparisonOf),
 			/** The samples an experiment's comparisons have read. */
 			readSamples: (experiment: number): Set<string> =>
