@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
 import { type CaseRecord, Records, type VersionRecord } from "../records";
-import type { ReplayTarget } from "../replay";
+import { type ReplayTarget, replayVerb } from "../replay";
 import { nextAfterPin } from "../versions/version-verb";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
 import { experimentVerbOf, showExperimentAnswer } from "./experiment-verb";
@@ -124,7 +124,7 @@ function bench(price = 0.01, calls = 1) {
 			folder,
 			...(inputText ? { inputText } : {}),
 		});
-	const round = (flags: VerbRequest["flags"]) =>
+	const round = (flags: VerbRequest["flags"], isConfirm = false) =>
 		roundVerb(
 			context,
 			{
@@ -134,6 +134,7 @@ function bench(price = 0.01, calls = 1) {
 				folder,
 			},
 			sender,
+			isConfirm,
 		);
 	/** The project's spending cap, in the person's words (node-replay#D17). */
 	const cap = (dollars: string) =>
@@ -527,4 +528,56 @@ test("FIX6 S-3: the draft, as shown and at its rubric step, names the readers an
 		expect(rubricStep.text).toContain(line);
 		expect(shown.text).toContain(line);
 	}
+});
+
+test("test cases are confirm's alone: a round or a scratch replay on them is refused before anything, whoever's they are", async () => {
+	const made = bench();
+	const { records } = made;
+	for (const each of records.cases.list("qb").slice(0, 1))
+		records.cases.add({ ...each, name: "x1", tag: "held", taskId: "t-x1" });
+	await made.cap("100");
+	await made.ask(["Fewer?"], { cases: "qb", test: "held", why: "q1" });
+	await made.ask([], { ok: "fine, cases" });
+	await made.ask([], { ok: "fine, versions" });
+	await made.ask([], { rubric: "rubric.json" }, RUBRIC);
+	await made.ask([], { ok: "fine, rubric" });
+	await made.ask([], { budget: "0.02", why: "one" });
+	await made.ask([], { ok: "fine, mandate" });
+	await made.ask([], { ok: "fine, start" });
+	const replay = (name: string) =>
+		replayVerb(made.context, {
+			verb: "replay",
+			args: [name],
+			flags: { version: "v2", dry: true },
+			folder: made.folder,
+		});
+	for (const dry of [true, false]) {
+		const refused = await made.round({ tag: "held", dry });
+		expect(refused.exit).toBe(EXIT.refused);
+		expect(refused.text).toContain("held: exp:1's test cases");
+		expect(refused.next).toEqual([
+			"gbench resend --tag qb --versions original,v2 --n 3 --dry",
+		]);
+	}
+	records.decisions.add(1, { version: "v2", kind: "keep", reason: "r" });
+	expect((await made.round({ tag: "held" })).next).toEqual([
+		"gbench confirm v2 --dry",
+	]);
+	const scratch = await replay("x1");
+	expect(scratch.exit).toBe(EXIT.refused);
+	expect(scratch.text).toContain("x1 is a test case of exp:1");
+	expect(scratch.next).toEqual(["gbench replay c1 --version v2 --dry"]);
+	expect(made.sent).toEqual([]);
+	// confirm's own round goes there, and its lines are confirm's
+	const dear = await made.round({ tag: "held", n: "3" }, true);
+	expect(dear.next.join("\n")).not.toContain("resend");
+	expect(dear.next[0]).toStartWith("gbench confirm v2 --n 2");
+	expect((await made.round({ tag: "held", n: "1" }, true)).exit).toBe(0);
+	expect(made.sent).toEqual(["exp:1/x1/original/1", "exp:1/x1/v2/1"]);
+	// ended, they stay held back, until a newer experiment tunes on them
+	records.experiments.state(1, "ended");
+	expect((await replay("x1")).text).toContain("a test case of exp:1");
+	await made.ask(["On the old ones?"], { cases: "held", why: "used up" });
+	expect((await replay("x1")).text).not.toContain("a test case");
+	expect((await replay("c1")).text).not.toContain("a test case");
 });

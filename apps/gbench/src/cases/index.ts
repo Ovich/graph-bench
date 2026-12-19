@@ -1,7 +1,7 @@
 // cases (node-replay §3): a case is one recorded node input (node-replay#D4): the state before the node, the node it is
 // written as, the run's configurable and start. Hides the checkpoints, tasks and calls it is read from.
 // Never imports replay/.
-import type { CaseRecord, Records } from "../records";
+import type { CaseRecord, ExperimentRecord, Records } from "../records";
 
 export { callsOfTask, casesOfRun, parentTaskOf } from "./case-extraction";
 export { showCaseAnswer } from "./case-show";
@@ -12,4 +12,16 @@ export const Cases = {
 		records.cases.get(name),
 	tagged: (records: Records, tag: string): CaseRecord[] =>
 		records.cases.list(tag),
+	/**
+	 * The experiment that holds a tag's cases back as its test cases, ended or not: only `confirm` replays them. The newest
+	 * one that uses the tag says: cases it tunes on are no test cases any more.
+	 */
+	heldBackBy: (records: Records, tag: string): ExperimentRecord | undefined => {
+		const newest = records.experiments
+			.list()
+			.find(({ setup: { cases } }) =>
+				[cases?.tuning, cases?.test].includes(tag),
+			);
+		return newest?.setup.cases?.test === tag ? newest : undefined;
+	},
 };

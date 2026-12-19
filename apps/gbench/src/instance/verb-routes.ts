@@ -71,7 +71,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	decide: decideVerbOf(Experiment),
 	verdict: decideVerbOf(Experiment),
 	confirm: confirmVerbOf(Experiment, (context, request) =>
-		roundVerb(context, request),
+		roundVerb(context, request, undefined, true),
 	),
 	golden: goldenVerb,
 	budget: budgetVerb,

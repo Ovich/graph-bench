@@ -79,6 +79,23 @@ async function replayAnswer(
 		return refused(context, "replay", `no case ${caseName}`, [
 			"gbench lab --from-runs <graph_id> --node <node> --tag <t>",
 		]);
+	const holder = Cases.heldBackBy(records, found.tag);
+	const [tuning] = Cases.tagged(records, holder?.setup.cases?.tuning ?? "");
+	if (holder)
+		return refused(
+			context,
+			"replay",
+			`${found.name} is a test case of exp:${holder.n}, held back from tuning: only gbench confirm replays it; nothing sent`,
+			[
+				gbenchLine(
+					"replay",
+					tuning?.name ?? "<case>",
+					"--version",
+					versionName,
+					"--dry",
+				),
+			],
+		);
 	const through =
 		typeof request.flags.through === "string"
 			? request.flags.through

@@ -5,7 +5,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { devServer } from "../instance/fixtures/dev-server-process";
 import { git, scratchRepository } from "../lib/git-fixture";
-import { ownServers, runningServers, serverOf } from "./running-servers";
+import {
+	namedByLocalhost,
+	ownServers,
+	runningServers,
+	serverOf,
+	startPort,
+} from "./running-servers";
 
 const started: { stop(): Promise<void> }[] = [];
 afterAll(() => Promise.all(started.map((each) => each.stop())));
@@ -72,3 +78,46 @@ test("each checkout's server is its own, a worktree kept inside the main one too
 	await ofOther.stop();
 	expect((await read()).map((each) => each.urls[0])).not.toContain(ofOther.url);
 }, 60_000);
+
+test("localhost names a server only where it reaches that one: two processes at the two loopbacks of one port keep theirs", async () => {
+	const { main } = scratchRepository();
+	const alone = await serve(main);
+	const literal = alone.url.replace("localhost", "127.0.0.1");
+	expect(await namedByLocalhost([literal, alone.url])).toEqual([alone.url]);
+	// loopback-guard: ::1, the other loopback
+	const other = Bun.serve({
+		hostname: "::1",
+		port: Number(new URL(alone.url).port),
+		fetch: () => new Response("another server"),
+	});
+	try {
+		expect(await namedByLocalhost([literal])).toEqual([literal]);
+	} finally {
+		other.stop(true);
+	}
+}, 30_000);
+
+test("a start command's port: the checkout's own, else the usual one; never another checkout's, nor one listened on", async () => {
+	const of = (own: string[], elsewhere: string[]) =>
+		startPort({
+			list: () => own.map((url) => ({ url })),
+			elsewhere: () => elsewhere,
+		});
+	expect(await startPort(undefined)).toBe(2024);
+	expect(await of([], ["http://localhost:2024", "http://[::1]:2025"])).toBe(
+		2026,
+	);
+	expect(await of(["http://localhost:2034"], ["http://localhost:2024"])).toBe(
+		2034,
+	);
+	expect(await of(["app:"], [])).toBe(2024);
+	const discover = process.env.GBENCH_NO_DISCOVER;
+	delete process.env.GBENCH_NO_DISCOVER;
+	try {
+		const { main } = scratchRepository();
+		const { url } = await serve(main);
+		expect(await of([url], [])).not.toBe(Number(new URL(url).port));
+	} finally {
+		if (discover !== undefined) process.env.GBENCH_NO_DISCOVER = discover;
+	}
+}, 30_000);

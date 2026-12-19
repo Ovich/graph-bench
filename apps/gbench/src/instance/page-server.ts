@@ -11,7 +11,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
-import { Discovery } from "../discovery";
+import { Discovery, startPort } from "../discovery";
 import { GBENCH_VERSION } from "../version";
 import {
 	calibrationActedResponse,
@@ -145,6 +145,7 @@ export function servePage(options: PageServerOptions) {
 			"/_instance/*": () => new Response("not found", { status: 404 }),
 			"/api/state": forPage(async () => {
 				await checkouts.checked();
+				const { servers } = checkouts.page.records;
 				return Response.json(
 					stateOf({
 						records,
@@ -154,6 +155,9 @@ export function servePage(options: PageServerOptions) {
 							discovery: Discovery.open(each.records, each),
 						})),
 						recording: checkouts.recording(),
+						...(servers.list().length === 0 && {
+							startPort: await startPort(servers),
+						}),
 					}),
 				);
 			}),

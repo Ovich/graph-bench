@@ -16,7 +16,12 @@ import {
 	type RedactionResult,
 } from "../capture";
 import { Cost } from "../cost";
-import { AUTH_ENV, DEFAULT_SERVERS, unreachableWords } from "../discovery";
+import {
+	AUTH_ENV,
+	DEFAULT_SERVERS,
+	startPort,
+	unreachableWords,
+} from "../discovery";
 import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
@@ -337,7 +342,11 @@ export async function doctor(
 		server.moved !== undefined ||
 		server.goneOnly === true;
 	const anyServerDown = judged ? servers.some(down) : servers.every(down);
-	const project = projectOf(projectConfig, folder);
+	const project = projectOf(
+		projectConfig,
+		folder,
+		await startPort(records?.servers),
+	);
 	const recordedNeeding = (
 		Records.readFor(folder, { home: opts.home })?.servers.list() ?? []
 	)
@@ -418,6 +427,7 @@ interface DoctorProject {
 function projectOf(
 	config: ProjectConfig | null,
 	folder: string,
+	port: number,
 ): DoctorProject | null {
 	if (!config) return null;
 	return {
@@ -426,7 +436,7 @@ function projectOf(
 		graphs: config.graphs.map((graph) => graph.id),
 		...(config.unreadable
 			? {}
-			: { startCommand: Project.startCommand(config, folder) }),
+			: { startCommand: Project.startCommand(config, folder, port) }),
 		problems: Project.problems(config),
 	};
 }

@@ -10,6 +10,7 @@ import { serveAgent } from "./fixtures/agent-server";
 import type { InstanceContext } from "./verb-routes";
 
 const server = serveAgent("agent");
+const shown = server.url.replace("127.0.0.1", "localhost");
 afterAll(() => server.stop());
 
 function project() {
@@ -25,7 +26,7 @@ function project() {
 		authHeader: undefined,
 		records,
 		defaultServers: [server.url],
-		runningServers: async () => [{ urls: [server.url] }],
+		runningServers: async () => [{ urls: [shown, server.url] }],
 	});
 	const started: string[] = [];
 	const make = () =>
@@ -50,11 +51,11 @@ test("alone, a checkout attaches the default server by itself; a second one is t
 	delete process.env.GBENCH_NO_DISCOVER;
 	try {
 		const checkouts = make();
-		expect((await brief(checkouts, one)).text).toContain(server.url);
-		expect(checkouts.ownerOf(server.url)).toBe(one);
+		expect((await brief(checkouts, one)).text).toContain(shown);
+		expect(checkouts.ownerOf(shown)).toBe(one);
 		const told = await brief(checkouts, two);
-		expect(told.text).toContain(`${server.url} runs too, attached from ${one}`);
-		expect(told.next.join()).not.toContain(server.url);
+		expect(told.text).toContain(`${shown} runs too, attached from ${one}`);
+		expect(told.next.join()).not.toContain(shown);
 		const [, second] = checkouts.contexts();
 		expect(second?.records.servers.list()).toHaveLength(1);
 		const ofTwo = checkouts.contexts().find((each) => each.folder === two);
@@ -73,7 +74,7 @@ test("with several in use, a server no one attached is named, never attached", a
 		checkouts.resume(one);
 		checkouts.resume(two);
 		const told = await brief(checkouts, two);
-		expect(told.next.at(-1)).toBe(`gbench attach ${server.url}`);
+		expect(told.next.at(-1)).toBe(`gbench attach ${shown}`);
 		for (const { records } of checkouts.contexts())
 			expect(records.servers.list()).toEqual([]);
 	} finally {

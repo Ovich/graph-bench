@@ -47,6 +47,8 @@ interface ReadApiOptions {
 	}[];
 	/** The switch over the checkouts in use; these records' own when not given. */
 	recording?: InstanceState["recording"];
+	/** The port the start command names, while nothing is attached. */
+	startPort?: number;
 	instance: InstanceState["instance"];
 }
 
@@ -279,7 +281,10 @@ const graphIdsOf = (records: Records): string[] =>
 	records.graphs.list().map((graph) => graph.graphId);
 
 /** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */
-function langgraphConfigOf(records: Records): LanggraphConfigState | null {
+function langgraphConfigOf(
+	records: Records,
+	port?: number,
+): LanggraphConfigState | null {
 	const { folder } = records.project;
 	const [first] = Project.several(folder);
 	const config =
@@ -291,7 +296,7 @@ function langgraphConfigOf(records: Records): LanggraphConfigState | null {
 				configFile: config.configFile,
 				language: config.language,
 				graphs: config.graphs.map((graph) => graph.id),
-				startCommand: Project.startCommand(config, folder),
+				startCommand: Project.startCommand(config, folder, port),
 			}
 		: null;
 }
@@ -327,7 +332,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
 		...homeField(),
-		langgraphConfig: langgraphConfigOf(records),
+		langgraphConfig: langgraphConfigOf(records, options.startPort),
 		servers: serversOfAll(options),
 		instance: options.instance,
 		runs: records.runs

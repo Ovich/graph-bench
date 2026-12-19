@@ -111,6 +111,16 @@ export function attachedReadsOf(
 		servers: {
 			list: (): ServerRow[] =>
 				rowsOf<StoredServer>("servers", "url").map(serverRow),
+			/** The URLs the project's other checkouts attached, up or not. */
+			elsewhere: (): string[] =>
+				hasCheckoutTables(database)
+					? database
+							.query<{ url: string }, [string]>(
+								"SELECT url FROM checkout_servers WHERE checkout != ?",
+							)
+							.all(checkout)
+							.map(({ url }) => url)
+					: [],
 		},
 		graphs: {
 			list: graphs,

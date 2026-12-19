@@ -39,7 +39,7 @@ const CONFIG_FILE = "langgraph.json";
 const PROJECT_CONFIG_FILE = "gbench.json";
 
 /** graph-bench-connect#D4: the person's own dev server's port. */
-const START_PORT = 2024;
+export const START_PORT = 2024;
 const PIP_INSTALL_LINE = `pip install "langgraph-cli[inmem]"`;
 
 /** `"./src/graph.py:graph"` → its file and export; the language from the extension. */
@@ -169,12 +169,12 @@ function opened(
 }
 
 /** graph-bench-connect#D4: runnable from `from`; `cd '<folder>'; ` first when the config lives elsewhere. */
-function startCommand(config: ProjectConfig, from: string): string {
-	const command = langGraphDevCommand(
-		config.language,
-		config.folder,
-		START_PORT,
-	);
+function startCommand(
+	config: ProjectConfig,
+	from: string,
+	port = START_PORT,
+): string {
+	const command = langGraphDevCommand(config.language, config.folder, port);
 	const away = relative(resolve(from), config.folder) !== "";
 	const cd = away
 		? `cd ${quotedWord(config.folder) ?? `'${config.folder}'`}; `

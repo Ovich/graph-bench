@@ -3,11 +3,11 @@
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { checkoutOf } from "../lib/repository";
-import { Project } from "../project";
-import { PROCESS_LIST_LIMIT_MS } from "./consts";
+import { Project, START_PORT } from "../project";
+import { discoveryOff, PROCESS_LIST_LIMIT_MS } from "./consts";
 
 export interface RunningServer {
-	/** Where it listens: one address, or both loopbacks. */
+	/** Where it listens, `localhost` first where that reaches it. */
 	urls: string[];
 	/** Its `langgraph.json`'s folder; none when its process does not tell: Python's on Windows, unless by `--config`. */
 	folder?: string | undefined;
@@ -58,6 +58,50 @@ async function listeners(): Promise<Listener[]> {
 		const url = `http://${LOOPBACK_OF[host] ?? host}:${port}`;
 		return port ? [{ pid: Number(pid), url, port: Number(port) }] : [];
 	});
+}
+
+const ON_LOOPBACK = /^(?:http:\/\/)?(?:127\.0\.0\.1|\[::1\]):(\d+)$/;
+
+/** A loopback address by `localhost`, where that reaches this very server: no other process holds its port there. */
+function byLocalhost(address: string, all: Listener[]): string {
+	const port = Number(ON_LOOPBACK.exec(address)?.[1]);
+	const there = all.filter(
+		(each) => each.port === port && ON_LOOPBACK.test(each.url),
+	);
+	const isOne = [
+		new Set(there.map(({ url }) => url)),
+		new Set(there.map(({ pid }) => pid)),
+	].some(({ size }) => size === 1);
+	return isOne ? `http://localhost:${port}` : address;
+}
+
+/** Addresses by `localhost` where it reaches the same server, each once. Listening ports read, none asked. */
+export async function namedByLocalhost(
+	addresses: readonly string[],
+): Promise<string[]> {
+	const all = await listeners();
+	return [...new Set(addresses.map((each) => byLocalhost(each, all)))];
+}
+
+const portOf = (url: string): number => Number(new URL(url).port);
+
+/**
+ * The port a start command names: the checkout's own server's, else the usual one or the next; never one that something
+ * listens on, or that another checkout's server has.
+ */
+export async function startPort(
+	servers: { list(): { url: string }[]; elsewhere(): string[] } | undefined,
+): Promise<number> {
+	const listening = discoveryOff() ? [] : await listeners().catch(() => []);
+	const taken = new Set([
+		0,
+		...(servers?.elsewhere() ?? []).map(portOf),
+		...listening.map(({ port }) => port),
+	]);
+	const own = (servers?.list() ?? []).map(({ url }) => portOf(url));
+	let port = own.find((each) => !taken.has(each)) ?? START_PORT;
+	while (taken.has(port)) port++;
+	return port;
 }
 
 /** The command lines that hold `named`, by pid. */
@@ -130,10 +174,11 @@ export async function runningServers(
 		const own = all.filter((each) => each.pid === pid);
 		// the port it was told, else the free one it took instead; never a debugger's beside it
 		const socket = own.find(({ port }) => port === server.port) ?? own[0];
+		const urls = own
+			.filter(({ port }) => port === socket?.port)
+			.map(({ url }) => url);
 		servers.push({
-			urls: own
-				.filter(({ port }) => port === socket?.port)
-				.map(({ url }) => url),
+			urls: [...new Set([byLocalhost(urls[0] ?? "", all), ...urls])],
 			folder: server.folder ?? (await folderOf(pid, server.config ?? "")),
 		});
 	}

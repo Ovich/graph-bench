@@ -19,6 +19,7 @@ import {
 	reachabilityFromRecord,
 } from "./reachability";
 import {
+	namedByLocalhost,
 	ownServers,
 	type RunningServer,
 	runningServers,
@@ -216,6 +217,8 @@ function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
 export class AttachedServers {
 	private readonly reachabilityByUrl = new Map<string, Reachability>();
 	private readonly checks = new Map<string, Promise<Reachability>>();
+	/** The servers whose address was looked at once: whether `localhost` reaches them. */
+	private readonly named = new Set<string>();
 	private readonly assistantByGraph = new Map<string, string>();
 	private readonly alsoServesByUrl = new Map<
 		string,
@@ -636,6 +639,8 @@ export class AttachedServers {
 			: probeOutcomeOf(probed.why);
 		let read: GraphsRead | undefined;
 		if (probed.ok) {
+			const byName = await this.nameByLocalhost(url);
+			if (byName) return this.checked(byName);
 			read = await readGraphs(probed.connection);
 			if (read.kind === "needs-credentials") outcome = "needs-credentials";
 		}
@@ -649,6 +654,24 @@ export class AttachedServers {
 		if (read?.kind === "read" && probed.ok)
 			this.reconcile(url, probed.info.language, read.graphs, previous);
 		return next;
+	}
+
+	/** A server found by itself at a loopback address is recorded by `localhost`, once that answers for the same one. */
+	private async nameByLocalhost(url: string): Promise<string | undefined> {
+		const isFound = this.attachSourceOf(url).attachedBy === "probe";
+		if (this.named.has(url) || !isFound || discoveryOff()) return undefined;
+		this.named.add(url);
+		const [byName = url] = await namedByLocalhost([url]).catch(() => [url]);
+		if (
+			this.recordedServerUrls().includes(byName) ||
+			!(await AgentServer.probe(this.connectionTo(byName))).ok
+		)
+			return undefined;
+		this.records.servers.moveTo(url, byName);
+		this.reachabilityByUrl.set(byName, this.reachabilityOf(url));
+		this.reachabilityByUrl.delete(url);
+		this.alsoServesByUrl.delete(url);
+		return byName;
 	}
 
 	/**
@@ -805,11 +828,12 @@ export class AttachedServers {
 		if (!running) return { own: [], unknown: [] };
 		const own = ownServers(this.folder, running);
 		const others = running.flatMap((each) => (each.folder ? each.urls : []));
+		const free = this.defaultServers.filter(
+			(address) => !others.some((url) => sameServerUrl(url, address)),
+		);
 		const addresses = own.length
 			? own.flatMap(({ urls }) => urls.slice(0, 1))
-			: this.defaultServers.filter(
-					(address) => !others.some((url) => sameServerUrl(url, address)),
-				);
+			: await namedByLocalhost(free).catch(() => free);
 		if (own.length === 1 || (own.length === 0 && withDefaults))
 			await Promise.allSettled(
 				addresses.map((address) =>

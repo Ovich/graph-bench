@@ -32,7 +32,11 @@ export async function devServer(folder: string, graph = "agent", port = 0) {
 	);
 	const { value } = await child.stdout.getReader().read();
 	return {
-		url: new TextDecoder().decode(value).trim(),
+		// as the bench names it: nothing else holds the port
+		url: new TextDecoder()
+			.decode(value)
+			.trim()
+			.replace("127.0.0.1", "localhost"),
 		async stop() {
 			child.kill();
 			await child.exited;

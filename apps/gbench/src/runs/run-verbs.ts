@@ -702,21 +702,14 @@ async function startAnswered(
 				error.exit,
 			);
 		if (!(error instanceof ServerRefused)) throw error;
-		const exit =
-			error.status === 0
-				? EXIT.serverUnreachable
-				: error.status < 500
-					? EXIT.refused
-					: EXIT.failed;
+		if (error.status === 0)
+			return unreachableAnswer(folderRunsOf(context), context, kind, graphId);
+		const exit = error.status < 500 ? EXIT.refused : EXIT.failed;
 		return answerOf(
 			context,
 			kind,
 			`${graphId}: the server refused the run (${error.message})`,
-			[
-				exit === 5
-					? "gbench doctor"
-					: gbenchLine("show", graphId, "--input-example"),
-			],
+			[gbenchLine("show", graphId, "--input-example")],
 			exit,
 		);
 	}

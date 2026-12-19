@@ -9,6 +9,7 @@ import { runningServers } from "../discovery/running-servers";
 import { scratchRepository } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
+import { runVerb } from "../runs";
 import { Checkouts } from "./checkouts";
 import { serveAgent } from "./fixtures/agent-server";
 import { devServer } from "./fixtures/dev-server-process";
@@ -204,6 +205,63 @@ test("the one server a checkout runs is attached by itself and said so; another 
 	expect(checkouts.ownerOf(ofFix.url)).toBe(fix);
 	expect(checkouts.ownerOf(ofMain.url)).toBe(main);
 }, 60_000);
+
+test("the attach is said after a busy day too: more happened since the last brief than one lists", async () => {
+	const { main } = served();
+	const server = await devServer(main);
+	stops.push(server.stop);
+	const { start } = bench(main, {
+		runningServers: async () => [{ urls: [server.url], folder: main }],
+	});
+	const { brief, records } = start();
+	for (let at = 0; at < 300; at++)
+		records.activity.add({ kind: "event", act: false, text: `event ${at}` });
+	expect((await brief()).text).toContain("(running from this checkout)");
+}, 30_000);
+
+test("a server found by itself and recorded at a loopback address is named by localhost, one server still", async () => {
+	const { main } = served();
+	const server = await devServer(main);
+	stops.push(server.stop);
+	const { start } = bench(main);
+	const { brief, records } = start();
+	const url = server.url.replace("localhost", "127.0.0.1");
+	records.servers.upsert({
+		url,
+		language: "js",
+		state: "up",
+		attachedBy: "probe",
+	});
+	records.graphs.upsert({ graphId: "agent", url, language: "js", state: "up" });
+	const { text } = await brief();
+	expect(text).toContain(`${server.url}  js  up\n  agent\n`);
+	expect(text).not.toContain(url);
+	expect(records.servers.list()).toHaveLength(1);
+	expect(records.graphs.list().map((graph) => graph.url)).toEqual([server.url]);
+	// typed at the other form, it is the same one
+	await brief(main, [url]);
+	expect(records.servers.list()).toHaveLength(1);
+}, 30_000);
+
+test("a run whose server has just stopped says it can't be reached, not that it was refused", async () => {
+	const server = serveAgent("agent");
+	const folder = scratchFolder();
+	const { brief, checkouts } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	server.stop();
+	const answer = await checkouts.answer(folder, "run", (context) =>
+		runVerb(context, {
+			verb: "run",
+			args: ["agent"],
+			flags: {},
+			inputText: "{}",
+			folder,
+		}),
+	);
+	expect(answer.text).toContain(`can't reach ${server.url} (agent)`);
+	expect(answer.text).not.toContain("refused");
+	expect(answer.exit).toBe(5);
+}, 30_000);
 
 test("several servers of one checkout are named, none attached; one whose folder is not known is named too", async () => {
 	const { scratch, main } = scratchRepository();

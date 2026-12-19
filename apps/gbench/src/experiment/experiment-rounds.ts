@@ -119,9 +119,17 @@ export function compareLinesAfterRound(
 		: [gbenchLine("compare", original, original), ...compared];
 }
 
-/** NEW-23: the round's own `resend` line again, its flags kept, `--through` and `--for` as the refusal says. */
+/** How a round's line starts: on the test cases it is `confirm`'s, which names them, the versions and the node itself. */
+const roundWords = ({ flags }: VerbRequest, isConfirm: boolean): string[] => {
+	const versions = text(flags.versions) ?? "";
+	return isConfirm
+		? ["confirm", versions.split(",")[1] ?? ""]
+		: ["resend", "--tag", text(flags.tag) ?? "", "--versions", versions];
+};
+
+/** NEW-23: the round's own line again, its flags kept, `--through` and `--for` as the refusal says. */
 export const roundAgainLine =
-	(request: VerbRequest): AgainLine =>
+	(request: VerbRequest, isConfirm = false): AgainLine =>
 	({ through, forS }) => {
 		const { flags } = request;
 		const kept = (name: string) => {
@@ -131,12 +139,10 @@ export const roundAgainLine =
 				: [];
 		};
 		return gbenchLine(
-			"resend",
-			...kept("tag"),
-			...kept("versions"),
+			...roundWords(request, isConfirm),
 			...kept("n"),
-			...(flags.missing === true ? ["--missing"] : []),
-			...(through ? ["--through", through] : []),
+			...(flags.missing === true && !isConfirm ? ["--missing"] : []),
+			...(through && !isConfirm ? ["--through", through] : []),
 			...(forS ? ["--for", String(forS)] : kept("for")),
 			...(flags.dry === true ? ["--dry"] : []),
 		);
@@ -149,6 +155,8 @@ export async function roundVerb(
 	context: ExperimentContext,
 	request: VerbRequest,
 	sender?: RoundSender,
+	/** Asked by `confirm`: on the test cases, which no other round is. */
+	isConfirm = false,
 ): Promise<VerbAnswer> {
 	const through = text(request.flags.through);
 	const readyLimitS = Number(request.flags.for);
@@ -158,10 +166,10 @@ export async function roundVerb(
 			context,
 			through,
 			Number.isFinite(readyLimitS) && readyLimitS > 0 ? readyLimitS : undefined,
-			roundAgainLine(request),
+			roundAgainLine(request, isConfirm),
 		);
 	try {
-		return await roundAnswer(context, request, sending);
+		return await roundAnswer(context, request, sending, isConfirm);
 	} catch (error) {
 		if (
 			error instanceof ExperimentRefused ||
@@ -183,6 +191,7 @@ async function roundAnswer(
 	context: ExperimentContext,
 	request: VerbRequest,
 	sender: RoundSender,
+	isConfirm: boolean,
 ): Promise<VerbAnswer> {
 	const { records } = context;
 	const { flags } = request;
@@ -201,7 +210,7 @@ async function roundAnswer(
 		.filter(Boolean);
 	const n = flags.n === undefined ? 3 : Number(flags.n);
 	const through = text(flags.through);
-	refuseOutOfExperiment(state, tag, versions, n);
+	refuseOutOfExperiment(state, tag, versions, n, isConfirm);
 	const plan = planRound(records, state, Cases.tagged(records, tag), versions, {
 		n,
 		missing: flags.missing === true,
@@ -219,14 +228,10 @@ async function roundAnswer(
 	);
 	const roundLine = (k: number, ...more: string[]) =>
 		gbenchLine(
-			"resend",
-			"--tag",
-			tag,
-			"--versions",
-			versions.join(","),
+			...roundWords(request, isConfirm),
 			"--n",
 			String(k),
-			...(through ? ["--through", through] : []),
+			...(through && !isConfirm ? ["--through", through] : []),
 			...more,
 		);
 	const overBudget = budgetGate(state, estimate, roundLine(Math.max(1, n - 1)));
@@ -310,7 +315,7 @@ async function roundAnswer(
 		].join("\n"),
 		complete
 			? compareLinesAfterRound(records, state.n, versions)
-			: [roundLine(n, "--missing")],
+			: [roundLine(n, ...(isConfirm ? [] : ["--missing"]))],
 		complete ? EXIT.done : sent.failed.length ? EXIT.failed : EXIT.stillRunning,
 		{
 			samples: sent.samples.map((each) => each.id),
@@ -327,15 +332,20 @@ function refuseOutOfExperiment(
 	tag: string,
 	versions: string[],
 	n: number,
+	isConfirm: boolean,
 ): void {
-	const tags = [state.cases?.tuning.tag, state.cases?.test?.tag].filter(
-		Boolean,
-	) as string[];
+	const { tuning, test } = state.cases ?? {};
 	const known = (state.versions ?? []).map((each) => each.name);
-	const line = `gbench resend --tag ${tags[0]} --versions ${liveVersionsOf(state).join(",")} --n 3 --dry`;
-	if (!tags.includes(tag))
+	const line = `gbench resend --tag ${tuning?.tag} --versions ${liveVersionsOf(state).join(",")} --n 3 --dry`;
+	const toConfirm = state.keeps.find((each) => each.state === "to confirm");
+	if (tag === test?.tag && !isConfirm)
 		throw new ExperimentRefused(
-			`--tag: ${state.address}'s cases are ${tags.join(" and test ")}`,
+			`${tag}: ${state.address}'s test cases, held back from tuning: only gbench confirm replays them; nothing sent`,
+			[toConfirm ? gbenchLine("confirm", toConfirm.version, "--dry") : line],
+		);
+	if (tag !== (isConfirm ? test : tuning)?.tag)
+		throw new ExperimentRefused(
+			`--tag: ${state.address}'s tuning cases are ${tuning?.tag}`,
 			[line],
 		);
 	if (versions.length < 1 || versions.some((each) => !known.includes(each)))

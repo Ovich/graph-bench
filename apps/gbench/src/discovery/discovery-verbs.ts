@@ -38,8 +38,14 @@ import {
 	servedGraphIds,
 	withServedFlags,
 } from "./brief-serving";
-import { AUTH_ENV, BRIEF_NOTICES_MAX, LAST_BRIEF_SEQ } from "./consts";
+import {
+	AUTH_ENV,
+	BRIEF_NOTICES_MAX,
+	BRIEF_ROWS_MOST,
+	LAST_BRIEF_SEQ,
+} from "./consts";
 import { firstRunLine } from "./graph-input";
+import { startPort } from "./running-servers";
 import { unreachableWords } from "./unreachable-words";
 
 /** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
@@ -438,10 +444,10 @@ const CONNECT_GUIDE_URL =
 	"https://github.com/Ovich/graph-bench#connect-your-project";
 
 /** Nothing attached by itself: this checkout's servers when it runs several, and any that could be its own, by name. */
-function notAttachedAnswer(
+async function notAttachedAnswer(
 	context: InstanceContext,
 	{ own, unknown }: FoundServers,
-): VerbAnswer {
+): Promise<VerbAnswer> {
 	const attach = ({ urls }: FoundServers["own"][number]) =>
 		gbenchLine("attach", urls[0] ?? "");
 	if (own.length)
@@ -461,9 +467,12 @@ function notAttachedAnswer(
 			EXIT.done,
 			{ servers: [], running: own },
 		);
-	const answer = notServedAnswer(context);
+	const answer = notServedAnswer(
+		context,
+		await startPort(context.records.servers),
+	);
 	const ownerOf = ({ urls }: FoundServers["own"][number]) =>
-		context.checkouts?.ownerOf(urls[0] ?? "");
+		urls.map((url) => context.checkouts?.ownerOf(url)).find(Boolean);
 	return {
 		...answer,
 		text: [
@@ -484,7 +493,7 @@ const NOTHING_FOUND =
 	"nothing attached; no Agent Server found for this checkout";
 
 /** graph-bench-connect §4: nothing attached and nothing found: the project found, and how to serve it. */
-function notServedAnswer(context: InstanceContext): VerbAnswer {
+function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	const config = Project.find(context.folder);
 	const several = config ? [] : Project.several(context.folder);
 	if (several.length)
@@ -557,7 +566,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 		"brief",
 		lines.join("\n"),
 		[
-			Project.startCommand(config, context.folder),
+			Project.startCommand(config, context.folder, port),
 			...(problems.length > 0 ? ["gbench doctor"] : []),
 		],
 		EXIT.done,
@@ -607,7 +616,9 @@ function noticesSinceLastBrief(context: InstanceContext): {
 	const foundHere = records.servers
 		.list()
 		.map(({ url }) => ` from ${url}${FOUND_HERE}`);
-	for (const row of records.activity.since(lastSeq, BRIEF_NOTICES_MAX)) {
+	// the newest rows: an attach of a moment ago is never behind a busy day's
+	const from = Math.max(lastSeq, records.seq() - BRIEF_ROWS_MOST);
+	for (const row of records.activity.since(from, BRIEF_ROWS_MOST)) {
 		if (row.act && foundHere.some((end) => row.text.endsWith(end)))
 			notices.push(row.text);
 		if (
@@ -634,5 +645,5 @@ function noticesSinceLastBrief(context: InstanceContext): {
 		waiting ??= thread;
 	}
 	records.meta.set(lastSeqKey, String(records.seq()));
-	return { notices, waiting };
+	return { notices: notices.slice(-BRIEF_NOTICES_MAX), waiting };
 }
