@@ -122,6 +122,14 @@ body:has(.app) {
 	font: 600 var(--t3) var(--sans);
 	color: var(--ink);
 }
+/* The bench's home, only when it is not the person's own. */
+.rail-home {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font: 400 var(--t1) var(--sans);
+	color: var(--faint);
+}
 .rail-icon {
 	display: inline-flex;
 	align-items: center;

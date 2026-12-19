@@ -1,7 +1,7 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Records } from "../records";
+import { type Records, Records as RecordsOf } from "../records";
 import { dropCallsFromCaptureFile } from "./capture-file-lines";
 import {
 	type CaptureFilesRemoval,
@@ -24,12 +24,14 @@ function purged(
 	isGone: (pid: number) => boolean,
 ): CapturedPurge {
 	const calls = rows();
-	const files = removeCaptureFiles(
-		records.project.captureFolder,
-		scope,
-		isGone,
-	);
-	for (const name of files.removed) records.captured.forgetFile(name);
+	const files: CaptureFilesRemoval = { removed: [], kept: [] };
+	// the rows are the project's, the files they came from each checkout's
+	for (const { project, captured } of RecordsOf.everyCheckout(records)) {
+		const of = removeCaptureFiles(project.captureFolder, scope, isGone);
+		for (const name of of.removed) captured.forgetFile(name);
+		files.removed.push(...of.removed);
+		files.kept.push(...of.kept);
+	}
 	return { calls, files };
 }
 
@@ -78,17 +80,18 @@ export function purgeCapturedOfRuns(
 		lineIdsByFile.set(file, lineIds);
 	}
 	const rewritten: string[] = [];
-	for (const [file, lineIds] of lineIdsByFile) {
-		const path = join(records.project.captureFolder, file);
-		if (!existsSync(path)) continue;
-		const settled = dropCallsFromCaptureFile(
-			path,
-			lineIds,
-			records.captured.fileOffset(file),
-		);
-		records.captured.setFileOffset(file, settled);
-		rewritten.push(file);
-	}
+	for (const { project, captured } of RecordsOf.everyCheckout(records))
+		for (const [file, lineIds] of lineIdsByFile) {
+			const path = join(project.captureFolder, file);
+			if (!existsSync(path)) continue;
+			const settled = dropCallsFromCaptureFile(
+				path,
+				lineIds,
+				captured.fileOffset(file),
+			);
+			captured.setFileOffset(file, settled);
+			rewritten.push(file);
+		}
 	return { calls, rewritten };
 }
 

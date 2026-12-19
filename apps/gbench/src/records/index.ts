@@ -416,6 +416,9 @@ export interface RunListingRow {
 	byBench: boolean;
 	startedBy: string;
 	calls: number;
+	worktree: string;
+	commit: string;
+	branch?: string;
 	startedAtNode?: string;
 	interrupt?: RunInterrupt;
 	/** An app run's nodes, distinct, in the order they first ran: a reading aid telling its runs apart. */
@@ -438,6 +441,9 @@ interface StoredListing {
 	started_at_node: string | null;
 	interrupt: string | null;
 	case_name?: string | null;
+	worktree: string;
+	commit_sha: string;
+	branch: string | null;
 }
 
 const listingOf = (row: StoredListing): RunListingRow => ({
@@ -452,6 +458,9 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 	byBench: row.by_bench === 1,
 	startedBy: row.started_by,
 	calls: row.model_calls,
+	worktree: row.worktree,
+	commit: row.commit_sha,
+	...(row.branch ? { branch: row.branch } : {}),
 	...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
 	...(row.interrupt
 		? { interrupt: fromJson(row.interrupt) as RunInterrupt }
@@ -556,6 +565,28 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			),
 		},
 		...attachedReadsOf(database, at),
+		checkouts: {
+			/** Every checkout the records know, by its runs, its recordings or its servers; the project's own folder first. */
+			seen: (): string[] => [
+				...new Set([
+					folder,
+					...database
+						.query<{ checkout: string }, []>(
+							`SELECT worktree AS checkout FROM runs UNION SELECT checkout FROM recordings
+							UNION SELECT checkout FROM checkout_servers`,
+						)
+						.all()
+						.flatMap((row) => row.checkout || []),
+				]),
+			],
+			/** Whether the runs come from more than one: only then is where each ran worth saying. */
+			haveRunsOfSeveral: (): boolean =>
+				(database
+					.query<{ count: number }, [string]>(
+						"SELECT COUNT(*) AS count FROM (SELECT DISTINCT COALESCE(NULLIF(worktree, ''), ?) FROM runs LIMIT 2)",
+					)
+					.get(folder)?.count ?? 0) > 1,
+		},
 		runs: {
 			get: (run: RunRef): RunRow | undefined => {
 				const row = database
@@ -659,7 +690,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
-							r.by_bench, r.started_by, r.started_at_node, r.interrupt,
+							r.by_bench, r.started_by, r.started_at_node, r.interrupt, r.worktree, r.commit_sha, r.branch,
 							CASE WHEN r.started_by = 'app' THEN (SELECT COUNT(*) FROM captured_calls cc WHERE cc.run_id = r.run_id)
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
 							CASE WHEN r.started_by = 'app' THEN (SELECT group_concat(node, char(31)) FROM (SELECT cc.node FROM captured_calls cc WHERE cc.run_id = r.run_id AND cc.node IS NOT NULL ORDER BY cc.started_at, cc.id)) END AS nodes
@@ -686,7 +717,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, started_at_node, case_name
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, started_at_node, case_name, branch
 						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -1152,6 +1183,10 @@ function at(records: Records, checkout: string): Records {
 	return view;
 }
 
+/** The project's records as each of its checkouts ever seen sees them: its capture folder, its file offsets. */
+const everyCheckout = (records: Records): Records[] =>
+	records.checkouts.seen().map((checkout) => at(records, checkout));
+
 /** Read-only (doctor, with no instance running); null when the folder has no records yet. */
 function read(
 	folder: string,
@@ -1195,6 +1230,7 @@ function captureFolder(
 export const Records = {
 	open,
 	at,
+	everyCheckout,
 	ofProject,
 	read,
 	readFor,

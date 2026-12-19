@@ -3,6 +3,7 @@
 // graph, then thread (prototype `recording-selector`, `recording-runs`). Only the run picked is read whole.
 import {
 	type RecordingSummary,
+	type RunCode,
 	type RunListing,
 	type RunStateView,
 	type RunSummary,
@@ -165,6 +166,7 @@ export function RunPicker(props: {
 		// Focus goes back to the page, so g and f work at once (v4-F10).
 		buttonRef.current?.blur();
 	};
+	const hasCode = props.runs.some((run) => run.code);
 	const recordings = listed.recordings;
 	const recording = recordings?.find((each) => each.id === pickedRecording);
 	return (
@@ -208,7 +210,10 @@ export function RunPicker(props: {
 					style={menuAt}
 					onKeyDown={(event) => moveInMenu(event, close)}
 				>
-					<div className="recruns here" data-component="graph-runs">
+					<div
+						className={hasCode ? "recruns here withcode" : "recruns here"}
+						data-component="graph-runs"
+					>
 						<div className="recst">
 							{shown?.graphId} · {countOf(props.runs.length, "run")}
 						</div>
@@ -216,6 +221,7 @@ export function RunPicker(props: {
 							<i />
 							<span>run</span>
 							<span>started</span>
+							{hasCode && <span>code</span>}
 							<span className="r">time</span>
 							<span className="r">calls</span>
 							<span className="r">cost</span>
@@ -251,6 +257,7 @@ export function RunPicker(props: {
 											<i className="rrcheck">{current ? "✓" : ""}</i>
 											<b>{run.name}</b>
 											<span className="f">{timeOf(run.startedAt)}</span>
+											{hasCode && <CodeOf code={run.code} />}
 											<span className="r">
 												{run.endedAt
 													? clockWords(
@@ -357,6 +364,12 @@ export function RunPicker(props: {
 																? "input"
 																: "resume"}{" "}
 														· {callsOf(run)} · {endOf(run)}
+														{run.code && (
+															<span title={run.code.checkout}>
+																{" "}
+																· {run.code.at}
+															</span>
+														)}
 														{run.byBench
 															? ""
 															: ` · started by ${run.startedBy}`}
@@ -380,6 +393,18 @@ export function RunPicker(props: {
 				</div>
 			)}
 		</div>
+	);
+}
+
+/** The branch and commit a run was at; a long branch is cut, never the commit that tells two runs apart. */
+export function CodeOf({ code }: { code?: RunCode }) {
+	const [, branch, commit = ""] =
+		/^(.*?)(@?[0-9a-f]{7}\+?)?$/.exec(code?.at ?? "") ?? [];
+	return (
+		<span className="rrcode" title={code && `${code.at} · ${code.checkout}`}>
+			<span>{branch}</span>
+			{commit}
+		</span>
 	);
 }
 

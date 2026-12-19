@@ -114,6 +114,11 @@ export function Rail(props: {
 				/>
 				<b data-testid="project-name" title={props.state?.project.folder}>
 					{props.state?.project.name ?? ""}
+					{props.state?.home && (
+						<span className="rail-home" title={props.state.home}>
+							{props.state.home.split(/[\\/]/).at(-1)}
+						</span>
+					)}
 				</b>
 				<a
 					className="rail-icon all-projects"

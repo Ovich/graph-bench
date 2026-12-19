@@ -94,10 +94,10 @@ test("the main checkout comes before another one; none that holds them all is re
 		(error: VersionRefused) => error,
 	)) as VersionRefused;
 	expect(refused.message).toContain("no checkout holds every path it names");
-	expect(refused.message).toContain(`${two} (lacks ${CASES})`);
-	for (const folder of [main, one])
-		expect(refused.message).toContain(`${folder} (lacks ${ENV}, ${CASES})`);
-	expect(refused.message).not.toContain("main checkout");
+	expect(refused.message).toContain(
+		`this one lacks ${CASES}, ${main} lacks ${ENV}, ${CASES}, and 1 more looked in`,
+	);
+	expect(refused.message).not.toContain(one);
 	expect(existsSync(join(original().worktree, ENV))).toBe(false);
 	give(one, "one");
 	give(main, "main");
@@ -175,6 +175,28 @@ test("a replay that outlasts the wait is named, nothing of it cut", async () => 
 	expect((await fetch(`${replaying.url}/ok`)).ok).toBe(true);
 	replaying.release();
 }, 90_000);
+
+test("a caller that is a version's own worktree: what gbench put in it is not its own, and one command takes one checkout's files (N1)", async () => {
+	const { one, two, give, at, envOf, original } = project();
+	give(one, "one");
+	give(two, "two", false);
+	for (const round of [1, 2]) {
+		const ofTwo = at(two);
+		if (round === 1) await Versions.add(ofTwo, "v2", { worktree: two });
+		// a round checks each case on each version, in turn
+		for (const name of ["original", "v2", "original", "v2"])
+			await Versions.serve(ofTwo, name, { readyLimitS: 30 });
+		expect(envOf()).toBe("MARK=one");
+		expect(existsSync(join(original().worktree, CASES, "one.json"))).toBe(true);
+		expect(ofTwo.notes).toEqual([
+			`files copied from ${one}: this checkout lacks ${CASES}`,
+			`v2 is served with its own ${ENV}, not the one other versions are given`,
+		]);
+	}
+	await Versions.stop(at(two), "v2");
+	expect(readFileSync(join(two, ENV), "utf8")).toBe("MARK=two\n");
+	expect(existsSync(join(two, CASES))).toBe(false);
+}, 60_000);
 
 test("a version's worktree keeps its own .env, and it is said when it differs from the one the others are given", async () => {
 	const { one, worktree, give, at } = project();

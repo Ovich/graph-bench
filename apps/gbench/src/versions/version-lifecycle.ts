@@ -3,13 +3,14 @@ import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { VersionDiff, VersionsSetup } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import type { VerbContext } from "../lib/verb-handler";
 import type { Records, VersionRecord } from "../records";
 import {
 	INSTALL_LIMIT_S,
 	ORIGINAL_NAME,
 	READY_LIMIT_DEFAULT_S,
 } from "./consts";
-import { copySourceOf } from "./copied-files";
+import { type CopySource, copySourceOf } from "./copied-files";
 import { copyPathsOf, projectPlaceOf, serveCommandOf } from "./project-config";
 import {
 	addDetachedWorktree,
@@ -34,9 +35,25 @@ import {
 export interface VersionsAt {
 	records: Records;
 	folder: string;
-	/** Told what a version is served with, when it is not the caller's own files. */
+	/** What a version is served with, when it is not the caller's own files: each line once. */
 	notes?: string[];
+	/** Told each of them as it is known, before anything is sent. */
+	say?: (line: string) => void;
+	/** Where the copied files come from, chosen once for a command: what it then puts in a worktree changes nothing. */
+	source?: CopySource;
 }
+
+/** A command's own: its lines go out at once where its caller listens, else with its answer. */
+export const versionsAt = ({
+	records,
+	folder,
+	notes,
+	say,
+}: VerbContext<Records>): VersionsAt => ({
+	records,
+	folder,
+	...(say ? { notes: [], say } : notes ? { notes } : {}),
+});
 
 const VERSION_NAME = /^[A-Za-z][\w.-]*$/;
 const RESERVED_NAMES = [ORIGINAL_NAME, "all"];
@@ -164,17 +181,20 @@ export async function serve(
 	const repoRoot = repoRootOf(at.folder);
 	const place = projectPlaceOf(at.folder);
 	const say = (line: string) => {
-		if (!at.notes?.includes(line)) at.notes?.push(line);
+		if (at.notes?.includes(line)) return;
+		at.notes?.push(line);
+		at.say?.(line);
 	};
+	at.source ??= copySourceOf(
+		place.config,
+		place.folder,
+		repoRoot,
+		at.records.versions.list(),
+		say,
+	);
 	return serveVersion(at.records, version, {
 		config: place.config,
-		source: copySourceOf(
-			place.config,
-			place.folder,
-			repoRoot,
-			at.records.versions.list(),
-			say,
-		),
+		source: at.source,
 		folder: at.folder,
 		holds,
 		say,

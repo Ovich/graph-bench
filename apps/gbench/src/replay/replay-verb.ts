@@ -13,7 +13,7 @@ import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { VersionRefused, versionHoldSeconds } from "../versions";
+import { VersionRefused, Versions, versionHoldSeconds } from "../versions";
 import { REPLAY_RUN_LIMIT_S, SCRATCH_SAMPLES_MOST } from "./consts";
 import { checkReplay } from "./replay-check";
 import { estimateSample } from "./replay-estimate";
@@ -94,21 +94,10 @@ async function replayAnswer(
 			[gbenchLine("show", "sample", `${prefix}${SCRATCH_SAMPLES_MOST}`)],
 		);
 	const readyLimitS = Number(request.flags.for);
-	const target = await checkReplay(
-		{
-			records,
-			folder: context.folder,
-			...(context.notes ? { notes: context.notes } : {}),
-		},
-		found,
-		versionName,
-		{
-			...(through ? { through } : {}),
-			...(Number.isFinite(readyLimitS) && readyLimitS > 0
-				? { readyLimitS }
-				: {}),
-		},
-	);
+	const target = await checkReplay(Versions.at(context), found, versionName, {
+		...(through ? { through } : {}),
+		...(Number.isFinite(readyLimitS) && readyLimitS > 0 ? { readyLimitS } : {}),
+	});
 	keep(target.served.release);
 	const estimate = estimateSample(records, found, through);
 	// node-replay#D17: a scratch sample is paid, under the project's cap; a node that called no model is free

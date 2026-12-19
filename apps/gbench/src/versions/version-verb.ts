@@ -22,7 +22,7 @@ import {
 	removeVersion,
 	serve,
 	stop,
-	type VersionsAt,
+	versionsAt,
 } from "./version-lifecycle";
 import { VersionRefused } from "./version-refused";
 import { isWorktreeGone, type Served } from "./version-server";
@@ -70,12 +70,6 @@ function readyLimitOf(flags: VerbRequest["flags"]): number {
 	const asked = Number(flags.for);
 	return Number.isFinite(asked) && asked > 0 ? asked : READY_LIMIT_DEFAULT_S;
 }
-
-const versionsAt = (context: VersionContext): VersionsAt => ({
-	records: context.records,
-	folder: context.folder,
-	...(context.notes ? { notes: context.notes } : {}),
-});
 
 async function addAnswer(
 	context: VersionContext,

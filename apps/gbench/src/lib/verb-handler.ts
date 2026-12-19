@@ -20,6 +20,8 @@ export interface VerbContext<R> {
 	boundMs?: number;
 	/** Lines an answer ends with, said by what it read on the way (`@last` of another checkout). */
 	notes?: string[];
+	/** A line its caller shows at once, before the answer; absent where the caller waits for the answer alone. */
+	say?: (line: string) => void;
 	/** The addresses tried while nothing is attached, in a test; the Agent Server's own otherwise. */
 	defaultServers?: readonly string[];
 	/** The checkouts using the bench, when an instance serves them. */

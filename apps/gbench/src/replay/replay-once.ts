@@ -176,9 +176,7 @@ async function settledCaptures(
 export function capturedOfRecords(records: Records): CapturedOfRun {
 	return (runId) => {
 		try {
-			Calls.captured.readNow(records, {
-				folder: records.project.captureFolder,
-			});
+			Calls.captured.readEvery(records);
 		} catch {
 			// a file the hook is writing, read half: what is stored so far is read
 		}

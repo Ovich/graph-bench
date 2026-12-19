@@ -43,6 +43,7 @@ import { configHashOf } from "./run-labels";
 import { runAddressOf } from "./run-names";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
+	codeWords,
 	interruptWords,
 	nodesText,
 	ranInWords,
@@ -50,8 +51,9 @@ import {
 	threadGone,
 } from "./run-words";
 
-function runLine(run: RunRow): string {
-	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
+function runLine(run: RunRow, hasSeveralCheckouts: boolean): string {
+	const code = hasSeveralCheckouts ? codeWords(run) : "";
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}${code && `  ${code}`}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
@@ -113,7 +115,9 @@ async function graphAnswer(
 			? drawingText(drawing)
 			: `structure: can't be read from ${row.url} now`,
 		graphRuns.length ? "runs, newest first:" : "no runs yet",
-		...graphRuns.map(runLine),
+		...graphRuns.map((run) =>
+			runLine(run, context.records.checkouts.haveRunsOfSeveral()),
+		),
 	].join("\n");
 	return aboutAddress(
 		context,

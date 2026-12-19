@@ -138,6 +138,7 @@ export const Calls = {
 		startIntake: CaptureIntake.start,
 		/** One read of the capture files now. */
 		readNow: CaptureIntake.readNow,
+		readEvery: CaptureIntake.readEvery,
 		/** A run's model calls: the stream's each with its captured call, then the captured calls no stream call matches (`seen by the hook only`). */
 		of: joinedCallsOf,
 		/** A captured call's response as the message it carries. */

@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -30,6 +36,19 @@ test("shims run the gbench entry with all arguments; state round-trips", () => {
 	expect(readFileSync(join(devHome(home), "state.json"), "utf8")).toContain(
 		"abc",
 	);
+});
+
+test("a pid the system gave to another program is no bench: nothing is started for it", async () => {
+	const home = mkdtempSync(join(tmpdir(), "dev-loop-reused-"));
+	mkdirSync(join(home, "instances"), { recursive: true });
+	const record = join(home, "instances", "0123456789abcdef.json");
+	// this test's own process: alive, and no bench of that folder
+	writeFileSync(
+		record,
+		JSON.stringify({ folder: home, port: 1, secret: "s", pid: process.pid }),
+	);
+	expect(liveInstances(home)).toEqual([]);
+	expect(await restartedOn(home, "no-such-main.ts", "b")).toEqual([]);
 });
 
 test("an instance of an older dev build is started again on the new one, same port; one of the same build is left", async () => {

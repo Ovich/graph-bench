@@ -226,7 +226,8 @@ export function isCaptureOn(
 	const target = serverEnvOf(config);
 	if ("inline" in target) return false;
 	const text = textOf(target.file);
-	const named = variableValue(text, CAPTURE_DIR_KEY) !== undefined;
+	// an env file copied from another checkout names that one's folder: not on here
+	const named = variableValue(text, CAPTURE_DIR_KEY) === sources.captureFolder;
 	if (config.language === "js") return named && hasNodeImport(text);
 	const environment = sources.environmentOf(config.folder);
 	return (

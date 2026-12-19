@@ -2,9 +2,10 @@
 // to without a bump: filled once, the older tables left for a build that knows no checkout.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Calls } from "../calls";
 import { latestRunOf, Records } from ".";
 import { makeCheckoutTables } from "./checkout-records";
 
@@ -112,6 +113,31 @@ test("two checkouts' capture folders are their own, a file of one pid read in ea
 	a.captured.setFileOffset("12.jsonl", 500);
 	expect(b.captured.fileOffset("12.jsonl")).toBe(0);
 	expect(a.captured.fileOffset("12.jsonl")).toBe(500);
+});
+
+test("a purge covers every checkout's capture files, each read first; one that no bench uses now included", () => {
+	const { a, b, project, main, linked } = twoCheckouts();
+	a.runs.create(run("r1", main, "2026-12-01T00:00:01Z"));
+	b.runs.create(run("r2", linked, "2026-12-01T00:00:02Z"));
+	expect(project.checkouts.seen()).toEqual([main, linked]);
+	// two ended processes, one in each checkout, the pids far past any live one
+	for (const [records, pid] of [
+		[a, 999_999_991],
+		[b, 999_999_992],
+	] as const) {
+		mkdirSync(records.project.captureFolder, { recursive: true });
+		writeFileSync(
+			join(records.project.captureFolder, `${pid}.jsonl`),
+			`${JSON.stringify({ t: 1, pid, type: "status", phase: "load" })}\n`,
+		);
+	}
+	const purge = Calls.captured.purgeAll(a);
+	expect(purge.files.removed.toSorted()).toEqual([
+		"999999991.jsonl",
+		"999999992.jsonl",
+	]);
+	for (const { project: each } of [a, b])
+		expect(readdirSync(each.captureFolder)).toEqual([]);
 });
 
 test("a schema 9 database from before: its attachments and recordings are the project folder's, filled once", () => {

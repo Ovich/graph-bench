@@ -7,7 +7,9 @@ import { dirname, parse } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
+	VERB_LINES,
 	type VerbAnswer,
+	type VerbLine,
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -396,6 +398,23 @@ function recordsRefusal(
 	}
 }
 
+/** The answer, each line said before it written to stderr as it comes: a paid send's are read before it ends. */
+async function answerIn(response: Response): Promise<VerbAnswer> {
+	let held = "";
+	const decoder = new TextDecoder();
+	for await (const chunk of response.body as ReadableStream<Uint8Array>) {
+		held += decoder.decode(chunk, { stream: true });
+		const lines = held.split("\n");
+		held = lines.pop() ?? "";
+		for (const text of lines) {
+			const line = JSON.parse(text) as VerbLine;
+			if ("answer" in line) return line.answer;
+			process.stderr.write(`${line.say}\n`);
+		}
+	}
+	throw new Error("the bench ended before it answered: run gbench, then look");
+}
+
 /** A verb through the control API (see-graph#D11): starts the instance when none runs, and says so in one line. */
 async function call(
 	folder: string,
@@ -413,6 +432,7 @@ async function call(
 			headers: {
 				authorization: `Bearer ${record.secret}`,
 				"content-type": "application/json",
+				accept: VERB_LINES,
 			},
 			body: JSON.stringify(request),
 			signal: AbortSignal.timeout(verbHoldMs(request)),
@@ -422,7 +442,7 @@ async function call(
 		throw new Error(
 			`the instance on port ${record.port} refused ${verb} (${response.status}): run gbench --stop, then gbench`,
 		);
-	const answer = (await response.json()) as VerbAnswer;
+	const answer = await answerIn(response);
 	if (!running.started) return answer;
 	return {
 		...answer,

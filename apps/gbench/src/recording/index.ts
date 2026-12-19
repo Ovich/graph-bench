@@ -2,8 +2,14 @@
 // in the open recording, their calls, states and the capture hook's exact calls; while off, nothing new is kept. The page's
 // Record button and `gbench record on|off` drive it. The capture hook reads the switch per call from a flag file in its
 // capture folder (recording#D5), so turning it on or off needs no server restart.
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	existsSync,
+	mkdirSync,
+	rmdirSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import {
 	EXIT,
 	type RecordingSummary,
@@ -17,6 +23,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { RecordingRecord, Records } from "../records";
 import { folderRunsOf } from "../runs/folder-runs";
+import { codeWords } from "../runs/run-words";
 
 type InstanceContext = VerbContext<Records>;
 
@@ -52,7 +59,12 @@ function syncFlag(records: Records): void {
 				...(process.platform === "win32" ? {} : { mode: 0o700 }),
 			});
 			if (!existsSync(flag)) writeFileSync(flag, "on\n");
-		} else rmSync(flag, { force: true });
+		} else {
+			rmSync(flag, { force: true });
+			// nothing else in it: the folder the switch made goes with it
+			rmdirSync(records.project.captureFolder);
+			rmdirSync(dirname(records.project.captureFolder));
+		}
 	} catch {
 		// the capture folder unwritable: the hook keeps what it kept before; the records' switch still holds
 	}
@@ -229,6 +241,7 @@ function recordingRunsAnswer(
 						window.from),
 		);
 	const lines = [recordingLine(recording)];
+	const isSeveral = context.records.checkouts.haveRunsOfSeveral();
 	for (const graphId of [...new Set(runs.map((run) => run.graphId))].sort()) {
 		lines.push(`  ${graphId}`);
 		const ofGraph = runs.filter((run) => run.graphId === graphId).reverse();
@@ -236,10 +249,12 @@ function recordingRunsAnswer(
 			lines.push(
 				`    ${threadId ? `thread ${threadId.slice(0, 8)}` : "no thread"}`,
 			);
-			for (const run of ofGraph.filter((each) => each.threadId === threadId))
+			for (const run of ofGraph.filter((each) => each.threadId === threadId)) {
+				const code = isSeveral ? codeWords(run) : "";
 				lines.push(
-					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
+					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${code && ` ${code}`}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
 				);
+			}
 		}
 	}
 	if (!runs.length) lines.push("  no run in that window");

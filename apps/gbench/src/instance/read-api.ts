@@ -5,6 +5,7 @@ import type {
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
+	RunCode,
 	RunDetail,
 	RunListing,
 	RunSummary,
@@ -17,9 +18,11 @@ import { Client } from "../client";
 import { Cost, spendingOf } from "../cost";
 import type { AttachedGraphs } from "../discovery";
 import { Lab } from "../lab";
+import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { Project } from "../project";
 import { Recording } from "../recording";
 import type { Records, RunListingRow, RunRow } from "../records";
+import { codeWords } from "../runs";
 import { State } from "../state";
 import { Versions } from "../versions";
 import {
@@ -48,9 +51,19 @@ interface ReadApiOptions {
 const isSettled = (run: RunRow): boolean =>
 	run.status !== "pending" && run.status !== "running";
 
+/** Where the run's code was, only when the project's runs come from several checkouts. */
+function codeField(
+	records: Records,
+	run: { branch?: string; commit: string; worktree: string },
+): { code?: RunCode } {
+	const at = records.checkouts.haveRunsOfSeveral() ? codeWords(run) : "";
+	return at ? { code: { at, checkout: run.worktree } } : {};
+}
+
 /** The run's summary without its price: what the poll reads, a still-running run's price being left to its own answer. */
 function runSummaryOf(records: Records, run: RunRow): RunSummary {
 	return {
+		...codeField(records, run),
 		graphId: run.graphId,
 		name: run.name,
 		address: `gbench://${records.project.name}/${run.graphId}/${run.name}`,
@@ -269,31 +282,42 @@ function langgraphConfigOf(folder: string): LanggraphConfigState | null {
 }
 
 /** The selector's row (recording#D7): stored fields only. */
-const listingOf = (row: RunListingRow): RunListing => ({
-	graphId: row.graphId,
-	name: row.name,
-	threadId: row.threadId,
-	status: row.status,
-	...(row.threadStatus ? { threadStatus: row.threadStatus } : {}),
-	...(row.interrupt ? { interrupt: row.interrupt } : {}),
-	startedAt: row.startedAt,
-	...(row.endedAt ? { endedAt: row.endedAt } : {}),
-	...(row.recording === undefined ? {} : { recording: row.recording }),
-	byBench: row.byBench,
-	startedBy: row.startedBy,
-	calls: row.calls,
-	...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
-});
+const listingOf =
+	(records: Records) =>
+	(row: RunListingRow): RunListing => ({
+		...codeField(records, row),
+		graphId: row.graphId,
+		name: row.name,
+		threadId: row.threadId,
+		status: row.status,
+		...(row.threadStatus ? { threadStatus: row.threadStatus } : {}),
+		...(row.interrupt ? { interrupt: row.interrupt } : {}),
+		startedAt: row.startedAt,
+		...(row.endedAt ? { endedAt: row.endedAt } : {}),
+		...(row.recording === undefined ? {} : { recording: row.recording }),
+		byBench: row.byBench,
+		startedBy: row.startedBy,
+		calls: row.calls,
+		...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
+	});
+
+function homeField(): Pick<InstanceState, "home"> {
+	const home = benchHomeOf();
+	return isOwnHome(home) ? {} : { home };
+}
 
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
+		...homeField(),
 		langgraphConfig: langgraphConfigOf(records.project.folder),
 		servers: serversOfAll(options),
 		instance: options.instance,
-		runs: records.runs.listings({ limit: NEWEST_RUNS_SIZE }).map(listingOf),
+		runs: records.runs
+			.listings({ limit: NEWEST_RUNS_SIZE })
+			.map(listingOf(records)),
 		activity: records.activity
 			.tail(ACTIVITY_TAIL_SIZE)
 			.map((row) => placedRow({ records }, row)),
@@ -342,7 +366,7 @@ export function runsResponse(records: Records, url: URL): Response {
 					...(graphId ? { graphId } : {}),
 					limit: RECORDING_RUNS_MOST,
 				})
-				.map(listingOf),
+				.map(listingOf(records)),
 		);
 	return Response.json(
 		records.runs

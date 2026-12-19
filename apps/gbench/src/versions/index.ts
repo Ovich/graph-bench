@@ -13,6 +13,7 @@ import {
 	stop,
 	versionDiffOf,
 	versionNamed,
+	versionsAt,
 	versionsSetupOf,
 } from "./version-lifecycle";
 import { servingsOf, startingMark } from "./version-server";
@@ -24,6 +25,8 @@ export type { Served } from "./version-server";
 export { versionHoldSeconds, versionVerb } from "./version-verb";
 
 export const Versions = {
+	/** A command's versions: its records, its folder, and where what is said of its files goes. */
+	at: versionsAt,
 	/** gbench.json, nearest the project's folder, or the defaults where there is none (node-replay#D18). */
 	projectPlace: projectPlaceOf,
 	add: addVersion,

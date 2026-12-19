@@ -44,8 +44,11 @@ function bench(home: string, build?: string) {
 		});
 	const gbench = async (folder: string, ...args: string[]) => {
 		const ran = start(folder, ...args);
-		const text = await new Response(ran.stdout).text();
-		return { text, exit: await ran.exited };
+		const [text, said] = await Promise.all([
+			new Response(ran.stdout).text(),
+			new Response(ran.stderr).text(),
+		]);
+		return { text, said, exit: await ran.exited };
 	};
 	/** The one instance record, or the one of the project `of` names. */
 	const record = (of?: string) => {
@@ -111,15 +114,32 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	// r1 is the first checkout's, r2 and r3 the second's
 	expect((await gbench(one, "show", "agent/@last")).text).toContain("agent/r1");
 	expect((await gbench(two, "show", "agent/@last")).text).toContain("agent/r3");
+	// each run's branch and commit, now that they come from two checkouts
+	const listed = (await gbench(one, "record", "2")).text;
+	expect(listed).toMatch(/r2 .* two@[0-9a-f]{7}/);
+	expect((await gbench(one, "show", "agent")).text).toMatch(
+		/agent\/r1 .* one@[0-9a-f]{7}/,
+	);
 	// an absolute address is the project's
 	expect((await gbench(one, "show", "agent/r3")).text).toContain("agent/r3");
 
 	const state = async () =>
 		(await (await fetch(`http://127.0.0.1:${port}/api/state`)).json()) as {
+			home?: string;
+			runs: { name: string; code?: { at: string; checkout: string } }[];
 			recording: unknown;
 			servers: { url: string }[];
 		};
 	expect((await state()).recording).toMatchObject({ on: true });
+	const graphRuns = (await (
+		await fetch(`http://127.0.0.1:${port}/api/runs?graph=agent`)
+	).json()) as { name: string; code?: { at: string } }[];
+	expect(graphRuns.find((run) => run.name === "r2")?.code?.at).toMatch(/^two@/);
+	expect((await state()).home).toBe(join(scratch, "bench-home"));
+	expect((await state()).runs.find((run) => run.name === "r2")?.code).toEqual({
+		at: expect.stringMatching(/^two@[0-9a-f]{7}$/),
+		checkout: two,
+	});
 	await gbench(one, "record", "off");
 	// neither on nor off on the page: one of the two records
 	expect((await state()).recording).toEqual({
@@ -173,7 +193,9 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	// a checkout's capture folder is there once something is written in it
 	const projects = join(scratch, "bench-home", "projects");
 	for (const key of readdirSync(projects))
-		expect(readdirSync(join(projects, key))).not.toEqual([]);
+		expect(readdirSync(join(projects, key), { recursive: true })).not.toEqual([
+			"capture",
+		]);
 	expect(processIsAlive(pid)).toBe(false);
 }, 120_000);
 
@@ -184,6 +206,8 @@ test("a checkout with no run of its own reads the project's latest, and is told 
 	await gbench(one, "attach", (servers[0] as { url: string }).url);
 	await gbench(one, "record", "on");
 	await runGraph(gbench, one);
+	// one checkout's runs alone: nothing to tell apart
+	expect((await gbench(one, "record", "1")).text).not.toContain("one@");
 	for (const typed of ["agent/@last", "@last"]) {
 		const shown = await gbench(two, "show", typed);
 		expect(shown.text).toContain("agent/r1");
@@ -389,4 +413,45 @@ test("an earlier project is opened in place and said, its runs read from another
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
 	expect((await gbench(two, "version", "list")).text).toContain("missing");
 	await gbench(two, "--stop");
+}, 60_000);
+
+test("a line on a version's files is out before the command ends; --worktree is read from the shell's folder", async () => {
+	const { scratch, main, folders } = checkouts("one", "v2");
+	const [one, v2] = folders as [string, string];
+	const fake = join(import.meta.dir, "..", "versions", "fixtures");
+	const serve = `"${process.execPath}" "${join(fake, "fake-agent-server.ts")}" {port}`;
+	for (const folder of [one, v2, main])
+		writeFileSync(
+			join(folder, "gbench.json"),
+			JSON.stringify({ versions: { serve, copy: ["private.txt"] } }),
+		);
+	writeFileSync(join(one, "private.txt"), "one");
+	writeFileSync(join(v2, "private.txt"), "v2");
+	const { gbench, start } = bench(scratch);
+	const here = join(one, "packages", "graph");
+	const adding = start(
+		here,
+		"version",
+		"add",
+		"v2",
+		"--worktree",
+		join("..", "..", "..", "v2"),
+	);
+	const line =
+		"v2 is served with its own private.txt, not the one other versions are given";
+	let said = "";
+	const decoder = new TextDecoder();
+	for await (const chunk of adding.stderr) {
+		said += decoder.decode(chunk);
+		if (said.includes(line)) break;
+	}
+	expect(said).toContain(line);
+	// said while its server was still starting
+	expect(adding.exitCode).toBeNull();
+	const answer = await new Response(adding.stdout).text();
+	expect(await adding.exited).toBe(0);
+	expect(answer).toContain("v2 · ");
+	expect(answer).not.toContain(line);
+	await gbench(one, "version", "stop", "--all");
+	await gbench(one, "--stop");
 }, 60_000);

@@ -386,6 +386,9 @@ async function instanceAnswer(
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
 		}
+		// a path typed is read where it was typed, not from the project's folder
+		if (typeof flags.worktree === "string")
+			flags.worktree = resolve(flags.worktree);
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;

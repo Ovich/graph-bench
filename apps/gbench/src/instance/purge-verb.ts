@@ -44,10 +44,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "purge", "purge takes one target at most", [
 			gbenchLine("purge", "<graph_id>"),
 		]);
-	Calls.captured.readNow(records, {
-		folder: records.project.captureFolder,
-		clock: context.clock,
-	});
+	Calls.captured.readEvery(records, context.clock);
 	if (all) return purgedEverything(context);
 	sayUpgradeCopies(context);
 	if (graphId !== undefined && isRunOrThreadAddress(graphId))
@@ -120,10 +117,7 @@ function purgedOlderThan(
 		return refused(context, "purge", "--older-than takes <n>m|h|d|w", [
 			gbenchLine("purge", "--older-than", "1d"),
 		]);
-	Calls.captured.readNow(records, {
-		folder: records.project.captureFolder,
-		clock: context.clock,
-	});
+	Calls.captured.readEvery(records, context.clock);
 	sayUpgradeCopies(context);
 	const home = records.project.recordsFolder;
 	const bytesBefore = folderSize(home);
@@ -275,10 +269,12 @@ function withWriters(
 ): CapturedPurge {
 	const { kept } = purge.files;
 	if (kept.length === 0) return purge;
-	const writers = Capture.writersIn(
-		records.project.captureFolder,
-		records.servers.list().map((server) => server.url),
-		probe,
+	const writers = Records.everyCheckout(records).flatMap((each) =>
+		Capture.writersIn(
+			each.project.captureFolder,
+			each.servers.list().map((server) => server.url),
+			probe,
+		),
 	);
 	const roles = new Map(
 		writers.map((writer) => [writer.pid, Capture.writerRole(writer)]),

@@ -12,6 +12,8 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { processIsAlive } from "../../apps/gbench/src/lib/process-alive";
+import { commandLineOf } from "../../apps/gbench/src/lib/process-tree";
 
 export const devHome = (home: string) => join(home, ".graph-bench-dev");
 
@@ -111,14 +113,12 @@ export function liveInstances(benchHome: string): string[] {
 		.filter((name) => name.endsWith(".json"))
 		.map((name) => join(folder, name))
 		.filter((path) => {
-			const { pid } = JSON.parse(readFileSync(path, "utf8"));
-			if (!pid) return false;
-			try {
-				process.kill(pid, 0);
-				return true;
-			} catch {
-				return false;
-			}
+			const { pid, folder } = JSON.parse(readFileSync(path, "utf8"));
+			// the system gives an ended bench's pid to another program: its command line says whether it is still this one
+			const runs = pid && processIsAlive(pid) ? commandLineOf(pid) : null;
+			return Boolean(
+				runs?.includes("__serve-instance") && runs.includes(folder),
+			);
 		});
 }
 

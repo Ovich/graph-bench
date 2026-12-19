@@ -2,7 +2,11 @@
 // folder's capture folder from where it stopped, keeps each complete call, drops what is older than the retention.
 import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { CapturedCallCreation, Records } from "../records";
+import {
+	type CapturedCallCreation,
+	type Records,
+	Records as RecordsOf,
+} from "../records";
 import { CaptureCallsFold } from "./capture-calls-fold";
 import { pidIsGone, removeCaptureFiles } from "./capture-files";
 import { retentionDaysOf } from "./capture-retention";
@@ -143,6 +147,14 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 
 export const CaptureIntake = {
 	start: startCaptureIntake,
+	/** One read of every checkout's: before a purge, so nothing just written comes back, and after a replay, whose server may hold another one's env file. */
+	readEvery: (records: Records, clock?: () => Date) => {
+		for (const each of RecordsOf.everyCheckout(records))
+			readCaptureFiles(each, {
+				folder: each.project.captureFolder,
+				...(clock ? { clock } : {}),
+			});
+	},
 	/** One read, for the verbs that must see what the hook just wrote. */
 	readNow: (records: Records, options: CaptureIntakeOptions) =>
 		readCaptureFiles(records, options),

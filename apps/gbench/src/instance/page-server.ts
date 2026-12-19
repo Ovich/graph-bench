@@ -3,7 +3,10 @@
 // no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool).
 import {
 	type InstancePing,
+	VERB_LINES,
 	VERB_NAMES,
+	type VerbAnswer,
+	type VerbLine,
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -77,6 +80,31 @@ interface PageServerOptions {
 	>;
 	/** Called once the stop route has answered. */
 	onStopAsked: () => void;
+}
+
+/** A verb's lines as they are said, then its answer; a caller gone meanwhile leaves the verb to its end. */
+function verbLines(
+	answered: (say: (line: string) => void) => Promise<VerbAnswer>,
+): ReadableStream<Uint8Array> {
+	return new ReadableStream({
+		async start(controller) {
+			const write = (line: VerbLine) => {
+				try {
+					controller.enqueue(
+						new TextEncoder().encode(`${JSON.stringify(line)}\n`),
+					);
+				} catch {
+					// its caller is gone
+				}
+			};
+			write({ answer: await answered((say) => write({ say })) });
+			try {
+				controller.close();
+			} catch {
+				// closed with its caller
+			}
+		},
+	});
 }
 
 export function servePage(options: PageServerOptions) {
@@ -293,16 +321,26 @@ export function servePage(options: PageServerOptions) {
 					server.timeout(request, 0);
 					// graph-bench-connect#D20: every verb, one-shot or held, is in progress until it answers
 					options.lifetime?.verbStarted();
-					try {
-						const verbRequest = (await request.json()) as VerbRequest;
-						return Response.json(
-							await checkouts.answer(verbRequest.folder, verb, (context) =>
-								answerVerb(context, verb, verbRequest),
-							),
-						);
-					} finally {
-						options.lifetime?.verbEnded();
-					}
+					const answered = async (say?: (line: string) => void) => {
+						try {
+							const verbRequest = (await request.json()) as VerbRequest;
+							return await checkouts.answer(
+								verbRequest.folder,
+								verb,
+								(context) =>
+									answerVerb(
+										say ? { ...context, say } : context,
+										verb,
+										verbRequest,
+									),
+							);
+						} finally {
+							options.lifetime?.verbEnded();
+						}
+					};
+					return request.headers.get("accept") === VERB_LINES
+						? new Response(verbLines(answered))
+						: Response.json(await answered());
 				},
 			},
 			"/_instance/stop": {

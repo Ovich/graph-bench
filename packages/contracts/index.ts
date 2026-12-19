@@ -231,6 +231,8 @@ export interface InstanceState {
 		startedAt: string;
 		version: string;
 	};
+	/** The bench's home, when it is not the person's own `~/.graph-bench`. */
+	home?: string;
 	/** The newest runs, newest first: the selector's fields only, read from stored rows, nothing computed per run (recording#D7). */
 	runs: RunListing[];
 	/** The newest Activity rows, oldest first. */
@@ -305,7 +307,19 @@ export interface RecordingSummary {
 }
 
 /** A run as the poll and the selector list it (recording#D7): stored fields only. */
+/** Where a run's code was, when the project's runs come from several checkouts. */
+export interface RunCode {
+	/** `fixes@1a2b3c4`, `+` after a commit with changes of its own; the part that is known. */
+	at: string;
+	checkout: string;
+}
+
+/** What a verb's request is answered with, a line at a time, when its caller asks for `VERB_LINES`. */
+export type VerbLine = { say: string } | { answer: VerbAnswer };
+export const VERB_LINES = "application/x-ndjson";
+
 export interface RunListing {
+	code?: RunCode;
 	graphId: string;
 	name: string;
 	threadId: string;
@@ -406,6 +420,7 @@ export function shownStatusOf(run: {
 }
 
 export interface RunSummary {
+	code?: RunCode;
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;
 	/** grades#1252: the case the run ran. */

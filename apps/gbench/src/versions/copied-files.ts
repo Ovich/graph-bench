@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import {
 	cpSync,
+	existsSync,
 	lstatSync,
 	readdirSync,
 	readFileSync,
@@ -40,34 +41,34 @@ const MADE_FOR_VERSION = /[\\/]projects[\\/][0-9a-f]{16}[\\/]versions[\\/]/;
 /**
  * The caller's checkout when it holds every path, else the main one, else another of the repository; never mixed. `say`
  * is told which, when it is not the caller's. The env file `langgraph.json` names is optional; a path gbench.json names
- * is not.
+ * is not. What gbench put in a version's worktree is not its checkout's own, the caller's included.
  */
 export function copySourceOf(
 	config: ProjectConfig,
 	folder: string,
 	repoRoot: string,
-	/** The versions: a worktree holding files gbench put there is no checkout's word on them. */
 	versions: VersionRecord[],
 	say: (line: string) => void,
 ): CopySource {
 	const named = config.versions.copy;
+	const inRepo = relative(resolve(repoRoot), folder);
 	const folders = [
 		folder,
 		...otherCheckoutsOf(folder)
-			.filter(
-				(root) =>
-					!MADE_FOR_VERSION.test(root) &&
-					!versions.some(
-						(each) =>
-							each.copied.length && relative(each.worktree, root) === "",
-					),
-			)
-			.map((root) => join(root, relative(resolve(repoRoot), folder))),
+			.filter((root) => !MADE_FOR_VERSION.test(root))
+			.map((root) => join(root, inRepo)),
 	];
+	const putByGbench = new Set(
+		versions.flatMap(({ worktree, copied }) =>
+			copied.map((path) => join(worktree, path)),
+		),
+	);
+	const holds = (each: string, path: string) =>
+		!putByGbench.has(join(each, path)) && existsSync(join(each, path));
 	const lackedBy = (each: string) =>
-		(named ?? []).filter((path) => !contentOf(join(each, path)));
+		(named ?? []).filter((path) => !holds(each, path));
 	for (const from of folders) {
-		const paths = copyPathsOf(config, from);
+		const paths = copyPathsOf(config, from).filter((path) => holds(from, path));
 		if (named ? lackedBy(from).length : !paths.length) continue;
 		if (from !== folder)
 			say(
@@ -76,8 +77,12 @@ export function copySourceOf(
 		return { from, paths };
 	}
 	if (!named) return { from: folder, paths: [] };
+	// the one that lacks the least is the one to complete
+	const [nearest, ...rest] = folders
+		.slice(1)
+		.sort((one, other) => lackedBy(one).length - lackedBy(other).length);
 	throw new VersionRefused(
-		`versions.copy: no checkout holds every path it names; looked in ${folders.map((each) => `${each} (lacks ${lackedBy(each).join(", ")})`).join(", ")}`,
+		`versions.copy: no checkout holds every path it names; this one lacks ${lackedBy(folder).join(", ")}${nearest ? `, ${nearest} lacks ${lackedBy(nearest).join(", ")}` : ""}${rest.length ? `, and ${rest.length} more looked in` : ""}`,
 		[`put ${lackedBy(folder).join(", ")} in ${folder}, or fix gbench.json`],
 	);
 }

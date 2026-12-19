@@ -71,20 +71,16 @@ export function replaySender(
 	readyLimitS?: number,
 	againLine?: AgainLine,
 ): RoundSender {
-	const { records, folder, notes } = context;
+	const { records } = context;
+	const at = Versions.at(context);
 	const held: (() => void)[] = [];
 	return {
 		check: async (found, version) => {
-			const target = await Replay.check(
-				{ records, folder, ...(notes ? { notes } : {}) },
-				found,
-				version,
-				{
-					...(through ? { through } : {}),
-					...(readyLimitS ? { readyLimitS } : {}),
-					...(againLine ? { againLine } : {}),
-				},
-			);
+			const target = await Replay.check(at, found, version, {
+				...(through ? { through } : {}),
+				...(readyLimitS ? { readyLimitS } : {}),
+				...(againLine ? { againLine } : {}),
+			});
 			held.push(target.served.release);
 			return target;
 		},
