@@ -7,7 +7,6 @@ import {
 	type GraphState,
 	type InstanceState,
 	isAppServer,
-	type VersionServing,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
@@ -203,7 +202,6 @@ export function Rail(props: {
 				</div>
 			</section>
 			{isShared && <CheckoutServers servers={servers} />}
-			<VersionServers versions={props.state?.versions} />
 			<div
 				className="rail-foot"
 				data-testid="sources-line"
@@ -298,13 +296,10 @@ function servedByWords(
 		: `served by ${giving.map(({ checkout }) => checkout?.name).join(", ") || "no server now"}`;
 }
 
-/** Each checkout's server, as a version's: its branch, its port, its state when it is not up. */
+/** Each checkout's server: its branch, its port, its state when it is not up. */
 function CheckoutServers(props: { servers: AgentServerState[] }) {
 	return (
-		<section
-			className="rail-versions rail-checkouts"
-			data-testid="rail-checkouts"
-		>
+		<section className="rail-checkouts" data-testid="rail-checkouts">
 			<h2 className="rail-head">Servers</h2>
 			{props.servers.map((server) => (
 				<div
@@ -422,44 +417,6 @@ function GraphRow(props: {
 				</span>
 			)}
 		</button>
-	);
-}
-
-/** The versions' own servers (node-replay T10): each with its port while it serves, then how many are up. */
-function VersionServers(props: { versions?: VersionServing[] }) {
-	const versions = props.versions ?? [];
-	if (!versions.length) return null;
-	const up = versions.filter((each) => each.state === "ready").length;
-	return (
-		<section
-			className="rail-versions"
-			data-component="Rail"
-			data-testid="rail-versions"
-		>
-			<h2 className="rail-head">Versions</h2>
-			{versions.map((version) => (
-				<div
-					className="rail-v"
-					key={version.name}
-					title={`${version.name}: ${version.state}${version.original ? " · the pinned original" : ""}`}
-				>
-					<i
-						className={
-							version.state === "ready"
-								? "dot"
-								: version.state === "starting"
-									? "dot starting"
-									: "dot off"
-						}
-					/>
-					<span className="rail-v-name">{version.name}</span>
-					{version.port !== undefined && <code>:{version.port}</code>}
-				</div>
-			))}
-			<div className="rail-v-sum faint">
-				{up === 0 ? "no version serving" : `${countOf(up, "server")} up`}
-			</div>
-		</section>
 	);
 }
 

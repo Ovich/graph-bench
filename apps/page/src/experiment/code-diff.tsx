@@ -1,48 +1,7 @@
-// What changed between the two sides (prototype `DiffSummary`, `DiffBlock`): the version's code against the original,
-// its files counted then each file's hunks; and each model call's context, the first version's request beside the second's.
-import type { ComparedVersion, VersionDiff } from "@graph-bench/contracts";
+// What changed between two sides: a version's code against the original, file by file; and each model call's context, the
+// first side's request beside the second's.
+import type { VersionDiff } from "@graph-bench/contracts";
 import { type DiffLine, lineDiffOf } from "../lib/line-diff";
-
-const shortCommit = (commit: string) => commit.slice(0, 7);
-
-/** `3 files +38 −13`. */
-function countWords(files: ComparedVersion["changes"]): string {
-	const added = files.reduce((sum, each) => sum + each.added, 0);
-	const removed = files.reduce((sum, each) => sum + each.removed, 0);
-	return `${files.length} ${files.length === 1 ? "file" : "files"} +${added} −${removed}`;
-}
-
-/** The version's files against the original, counted. */
-export function DiffSummary(props: {
-	version: ComparedVersion;
-	original?: ComparedVersion;
-}) {
-	const { version, original } = props;
-	return (
-		<div
-			className="xd-diffsum"
-			data-component="DiffSummary"
-			title={
-				original
-					? `git diff ${shortCommit(original.commit)}..${shortCommit(version.commit)} --stat`
-					: undefined
-			}
-		>
-			<span className="faint">
-				{version.name} vs original
-				{original ? ` ${shortCommit(original.commit)}` : ""} ·{" "}
-				{countWords(version.changes)}
-			</span>
-			{version.changes.map((each) => (
-				<div key={each.path}>
-					<span className="f">{each.path}</span>
-					<span className="p">+{each.added}</span>
-					<span className="m">−{each.removed}</span>
-				</div>
-			))}
-		</div>
-	);
-}
 
 /** How one diff line is drawn: added, removed, a hunk's head, or kept. */
 const lineClassOf = (text: string): string => {
@@ -52,56 +11,42 @@ const lineClassOf = (text: string): string => {
 	return "";
 };
 
-/** Each file's hunks as `git diff` gave them. */
-export function DiffBlock(props: { diff: VersionDiff }) {
-	const { diff } = props;
-	return (
-		<details className="xd-codediff" data-component="DiffBlock">
-			<summary>
-				<span>Code</span>
-				<span className="faint">
-					{diff.version} vs {diff.against} ·{" "}
-					{diff.files.length === 1 ? "1 file" : `${diff.files.length} files`}
-				</span>
-			</summary>
-			{diff.files.map((file) => (
-				<div className="df" key={file.path}>
-					<div className="df-file">
-						<span>{file.path}</span>
-						<span>
-							<span className="ok-t">+{file.added}</span>{" "}
-							<span className="err-t">−{file.removed}</span>
-						</span>
-					</div>
-					{file.hunks ? (
-						<pre>
-							{file.hunks
-								.replace(/\n$/, "")
-								.split("\n")
-								.map((line, at) => (
-									// biome-ignore lint/suspicious/noArrayIndexKey: a hunk's lines never move
-									<span key={at} className={lineClassOf(line)}>
-										{line || " "}
-									</span>
-								))}
-						</pre>
-					) : (
-						<pre>
-							<span className="fold">past what the page is sent</span>
-						</pre>
-					)}
+/** Each file's hunks as `git diff` gave them, the version against the original. */
+export const CodeDiff = ({ diff }: { diff: VersionDiff }) => (
+	<div className="xp-code" data-component="CodeDiff">
+		{diff.files.map((file) => (
+			<div key={file.path}>
+				<div className="xp-file">
+					<span>{file.path}</span>
+					<span className="xp-ok">+{file.added}</span>
+					<span className="xp-err">−{file.removed}</span>
 				</div>
-			))}
-			{diff.cut && (
 				<pre>
-					<span className="fold">
-						the diff is longer than the page is sent: git diff shows it whole
-					</span>
+					{file.hunks ? (
+						file.hunks
+							.replace(/\n$/, "")
+							.split("\n")
+							.map((line, at) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: a hunk's lines never move
+								<span key={at} className={lineClassOf(line)}>
+									{line || " "}
+								</span>
+							))
+					) : (
+						<span className="fold">past what the page is sent</span>
+					)}
 				</pre>
-			)}
-		</details>
-	);
-}
+			</div>
+		))}
+		{diff.cut && (
+			<pre>
+				<span className="fold">
+					the diff is longer than the page is sent: git diff shows it whole
+				</span>
+			</pre>
+		)}
+	</div>
+);
 
 /** Kept lines around a change; a longer run of kept lines is folded. */
 const CONTEXT_KEPT = 2;

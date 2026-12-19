@@ -1,6 +1,5 @@
-// One pair whole (prototype `PairView`, `PairSide`, `ReplayChain`): a node switcher over the nodes the samples ran, both
-// sides' output of that node, each side's grades and checks with the judges' why, the picks on the pair, every call with
-// its model · effort · cost · cache, then each call's context, the first version's request beside the second's.
+// One pair whole, the case panel: what was asked, both versions' outputs, the judges' words a line a question; under them,
+// on demand, what the judges read, the model calls, what each call was sent on one side and the other, the case's input.
 import {
 	type PairDetail,
 	type PairJudgement,
@@ -9,13 +8,13 @@ import {
 	type SampleCallView,
 	type SampleView,
 } from "@graph-bench/contracts";
-import { useState } from "react";
-import { denseDollarsOf } from "../lib/amount-words";
+import { Fragment, useState } from "react";
+import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
+import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { answerWords } from "./answer-words";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
-import { ReadableOutput } from "./readable-output";
-import { Tag } from "./verdict-parts";
+import { askedIn, ReadableOutput } from "./readable-output";
 
 /** Dollars by the page's rule for a dense place; a model with no price says so. */
 const dollars = (value: number | null) =>
@@ -31,11 +30,6 @@ const nodesOf = (pair: PairDetail): string[] => [
 		),
 	),
 ];
-
-/** A value as the person reads it (readable-output): a transcript or fields, raw JSON behind a toggle. */
-export function OutputOf(props: { output: unknown }) {
-	return <ReadableOutput output={props.output} />;
-}
 
 /** The share of the input read from the cache, of what the calls sent. */
 const cacheShare = (calls: readonly SampleCallView[]) => {
@@ -103,51 +97,31 @@ const stepsOf = (calls: readonly SampleCallView[]) => {
 	return steps;
 };
 
-/**
- * A side's calls, on demand: folded, the path the calls took with their totals and model · effort; opened, the path
- * node by node, each call by its label with cost, model and effort, cache muted.
- */
-export function CallRows(props: {
-	calls: SampleCallView[];
-	cost: number | null;
-	ms: number;
+/** A side's calls, node by node, each with its cost, model and effort; a call opens on what it was sent. */
+function CallPath(props: {
+	sample: SampleView;
 	/** Opens the sample's run, where each call is shown (GUI-4). */
 	onRun?: () => void;
 }) {
-	if (!props.calls.length)
-		return <p className="faint xd-empty-line pmeta">No model call.</p>;
-	const steps = stepsOf(props.calls);
-	const path = steps
-		.map((step) =>
-			step.calls.length > 1 ? `${step.node} ×${step.calls.length}` : step.node,
-		)
-		.join(" → ");
-	const model = sharedOf(props.calls.map((call) => shortModel(call.model)));
-	const effort = sharedOf(props.calls.map((call) => call.effort ?? ""));
-	const named = (call: SampleCallView, at: number) => (
-		<code>{callLabelOf(call) ?? `call ${at + 1}`}</code>
-	);
-
+	const { calls, ms } = props.sample;
+	if (!calls.length) return <p className="xp-faint">No model call.</p>;
+	const model = sharedOf(calls.map((call) => shortModel(call.model)));
+	const effort = sharedOf(calls.map((call) => call.effort ?? ""));
 	return (
-		<details className="xd-calls pmeta" data-component="CallList">
-			<summary title="the model calls behind this output">
-				{path} · {dollars(props.cost)}
-				{model.shown && <span title={model.title}> · {model.shown}</span>}
-				{effort.shown && <span title={effort.title}> · {effort.shown}</span>}
-			</summary>
+		<div data-component="CallList">
 			<ol className="calls-path">
-				{steps.map((step, n) => (
+				{stepsOf(calls).map((step, n) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a sample's path never moves
 					<li key={n}>
 						<code className="calls-node">{step.node}</code>
 						<ul>
 							{step.calls.map(({ call, at }) => (
 								<li key={at}>
-									<details className="call-req">
+									<details>
 										<summary>
-											{named(call, at)}
-											<span className="num">{dollars(call.cost)}</span>
-											<span className="faint">
+											<code>{callLabelOf(call) ?? `call ${at + 1}`}</code>
+											<span>{dollars(call.cost)}</span>
+											<span className="xp-faint">
 												{model.title || effort.title
 													? `${shortModel(call.model)}${call.effort ? ` · ${call.effort}` : ""} · `
 													: ""}
@@ -157,16 +131,16 @@ export function CallRows(props: {
 											</span>
 										</summary>
 										{call.request === undefined ? (
-											<p className="faint">request not recorded</p>
+											<p className="xp-faint">request not recorded</p>
 										) : (
 											<pre className="req">{requestWordsOf(call.request)}</pre>
 										)}
 										{props.onRun && (
 											<button
 												type="button"
-												className="linkish faint"
+												className="xp-link"
 												data-testid="call-run-link"
-												title="this call in the sample's run"
+												title="this call in the replay's run"
 												onClick={props.onRun}
 											>
 												in the run
@@ -179,246 +153,258 @@ export function CallRows(props: {
 					</li>
 				))}
 			</ol>
-			<div className="faint calls-total">
-				{props.calls.length} {props.calls.length === 1 ? "call" : "calls"}
-				{cacheShare(props.calls) ? ` · ${cacheShare(props.calls)}` : ""} ·{" "}
-				{seconds(props.ms)}
+			<div className="xp-faint">
+				{[
+					countOf(calls.length, "call"),
+					model.shown,
+					effort.shown,
+					cacheShare(calls),
+					seconds(ms),
+				]
+					.filter(Boolean)
+					.join(" · ")}
 			</div>
-		</details>
-	);
-}
-
-function JudgementLine(props: { judgement: PairJudgement; other?: number }) {
-	const { judgement, other } = props;
-	const tone =
-		other === undefined || judgement.value === other
-			? "plain"
-			: judgement.value > other
-				? "ok"
-				: "err";
-	return (
-		<div className="jw">
-			<Tag tone={tone}>
-				{judgement.reading} {answerWords(judgement.value, judgement.grader)}
-			</Tag>
-			{judgement.why && <span>{judgement.why}</span>}
 		</div>
 	);
 }
 
 /** What the judges read of this side, each text once with the criteria that read it (GUI-2). */
-function ReadLines(props: { read: ReadText[] }) {
-	return (
-		<div className="plines" data-testid="read-text">
-			{props.read.map((each) => (
-				<div key={each.readings.join(",")}>
-					{props.read.length > 1 && (
-						<span className="faint">{each.readings.join(", ")}</span>
-					)}
-					<pre className="xd-output">{each.text}</pre>
-				</div>
-			))}
-		</div>
-	);
+const ReadLines = (props: { read: readonly ReadText[] }) => (
+	<div data-testid="read-text">
+		{props.read.map((each) => (
+			<div key={each.readings.join(",")}>
+				{props.read.length > 1 && (
+					<span className="xp-faint">{each.readings.join(", ")}</span>
+				)}
+				<pre className="xd-output">{each.text}</pre>
+			</div>
+		))}
+	</div>
+);
+
+interface Side {
+	label: string;
+	sample?: SampleView;
+	/** Its text as the judges read it, when the draw kept it. */
+	read: readonly ReadText[];
 }
 
+/** One version's output of the node shown: a card, read as one thing. */
 function PairSide(props: {
-	sample?: SampleView;
-	side: "a" | "b";
-	label: string;
+	side: Side;
 	node: string;
-	judgements: PairJudgement[];
-	isWinner: boolean;
-	/** The side's text as the judges read it, when the draw kept it. */
-	read?: ReadText[];
-	/** That text is shown and the node's output folded: the project's reader made it, and the node judged is the one shown. */
+	/** The project's reader made the text judged: that is shown, the node's output behind a fold. */
 	isReadFirst: boolean;
 	onSample?: (id: string) => void;
 }) {
-	const { sample, side, node, judgements } = props;
-	if (!sample)
-		return (
-			<article className="side" data-component="PairSide">
-				<div className="side-head">
-					<b>{props.label}</b>
-				</div>
-				<p className="faint xd-empty-line">
-					This sample is gone from the records.
-				</p>
-			</article>
-		);
-	const output = sample.nodes.find((each) => each.node === node);
-	const read = props.read?.length ? props.read : undefined;
-	const isReadFirst = props.isReadFirst && read !== undefined;
-	const mine = judgements.filter(
-		(each) => each.side === side || each.side === "both",
-	);
-	const otherValue = (judgement: PairJudgement) =>
-		judgements.find(
-			(each) =>
-				each.reading === judgement.reading &&
-				each.side === (side === "a" ? "b" : "a"),
-		)?.value;
+	const { label, sample, read } = props.side;
+	const output = sample?.nodes.find((each) => each.node === props.node);
 	return (
-		<article
-			className={`side${props.isWinner ? " win" : ""}`}
-			data-component="PairSide"
-		>
-			<div className="side-head">
-				<b>{props.label}</b>
-				<code className="meta" data-testid="sample-commit" title="its code">
-					{sample.commit.slice(0, 7)}
-				</code>
-				{props.onSample && (
+		<article className="side" data-component="PairSide">
+			<header>
+				<b title={sample && `its code at ${sample.commit.slice(0, 7)}`}>
+					{label}
+				</b>
+				{sample && props.onSample && (
 					<button
 						type="button"
-						className="linkish meta"
+						className="xp-link"
 						data-testid="sample-run-link"
-						title={`${sample.id}: the sample's run, every node and call`}
+						title="the replay's run, every node and call"
 						onClick={() => props.onSample?.(sample.id)}
 					>
 						run
 					</button>
 				)}
-			</div>
-			{sample.failed && (
-				<p className="err-t xd-empty-line" data-testid="sample-failed">
+			</header>
+			{!sample && (
+				<p className="xp-faint">This replay is gone from the records.</p>
+			)}
+			{sample?.failed && (
+				<p className="xp-err" data-testid="sample-failed">
 					failed · {sample.failed}
 				</p>
 			)}
-			{isReadFirst ? (
+			{props.isReadFirst && read.length > 0 ? (
 				<div data-testid="read-first">
-					<span className="faint xd-read-of">as the judges read it</span>
 					<ReadLines read={read} />
 				</div>
 			) : output ? (
-				<OutputOf output={output.output} />
-			) : sample.failed ? null : (
-				<p className="faint xd-empty-line">{node} did not run on this side.</p>
+				<ReadableOutput output={output.output} />
+			) : (
+				sample &&
+				!sample.failed && (
+					<p className="xp-faint">{props.node} did not run on this side.</p>
+				)
 			)}
-			{isReadFirst
-				? output && (
-						<details className="xd-judges-read" data-testid="node-output">
-							<summary>{node}'s raw output</summary>
-							<OutputOf output={output.output} />
-						</details>
-					)
-				: read && (
-						<details className="xd-judges-read" data-testid="judges-read">
-							<summary>as the judges read it</summary>
-							<ReadLines read={read} />
-						</details>
-					)}
-			{mine.map((each, at) => (
-				<JudgementLine
-					// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
-					key={at}
-					judgement={each}
-					other={otherValue(each)}
-				/>
-			))}
-			<CallRows
-				calls={sample.calls}
-				cost={sample.cost}
-				ms={sample.ms}
-				{...(props.onSample
-					? { onRun: () => props.onSample?.(sample.id) }
-					: {})}
-			/>
 		</article>
 	);
 }
 
-/** The pairwise judges on top (prototype layout A): one row per criterion in the versions' names, stable when both
- * orders agree, unstable when they split; the reasons folded, each tagged with the version shown first. */
-function Picks(props: { picks: PairJudgement[]; a: string; b: string }) {
-	if (!props.picks.length) return null;
-	const named = (value: number) =>
-		value === 1 ? props.a : value === 0 ? props.b : "tie";
-	const readings = [...new Set(props.picks.map((each) => each.reading))];
-	return (
-		<div className="xd-judges" data-component="PairPicks">
-			{readings.map((reading) => {
-				const mine = props.picks.filter((each) => each.reading === reading);
-				const values = [...new Set(mine.map((each) => each.value))];
-				const isSettled = mine.every((each) => each.settled);
-				const isFailed = mine.some((each) => each.failed);
-				const isSplit = values.length > 1;
-				const value = values[0] ?? 0.5;
-				const reasons = mine.filter((each) => each.why);
-				return (
-					<div key={reading} data-testid="pick-row">
-						<div className="jrow">
-							<span className="crit">
-								{reading}{" "}
-								<span className="xd-gchip pairwise" title="LLM · pairwise">
-									P
-								</span>
-							</span>
-							{isSettled ? (
-								<span>identical · tie</span>
-							) : isFailed ? (
-								<span>
-									<b>{named(value)}</b> ·{" "}
-									{value === 0.5 ? "both" : value === 1 ? props.b : props.a}{" "}
-									failed
-								</span>
-							) : isSplit ? (
-								<span>split · {values.map(named).join(" / ")}</span>
-							) : (
-								<span>
-									<b>{named(value)}</b>
-									{mine.length > 1 ? " · both orders agree" : ""}
-								</span>
-							)}
-							{isSettled ? (
-								<span />
-							) : isSplit ? (
-								<Tag
-									tone="wait"
-									title="the two orders disagree: position bias or a close call"
-								>
-									unstable
-								</Tag>
-							) : mine.length > 1 ? (
-								<Tag tone="ok" title="both orders agree">
-									stable
-								</Tag>
-							) : (
-								<span />
-							)}
-						</div>
-						{reasons.length > 0 && (
-							<details className="jfold">
-								<summary className="faint">
-									{reasons.length === 1
-										? "reason"
-										: `${reasons.length} reasons`}
-								</summary>
-								{reasons.map((each, at) => (
-									// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
-									<div className="reason" key={at}>
-										{each.shownFirst && (
-											<span className="xd-order">
-												{each.shownFirst === "a" ? props.a : props.b} first
-											</span>
-										)}
-										{reasonInNames(
-											each.why ?? "",
-											each.shownFirst,
-											props.a,
-											props.b,
-										)}
-									</div>
-								))}
-							</details>
-						)}
-					</div>
-				);
-			})}
-		</div>
+interface Answer {
+	reading: string;
+	/** Which side it leans to, in the side's colour. */
+	tone: "xp-ok" | "xp-err" | "xp-faint";
+	/** `v7`, `tie`, `split`; `5 · 4`; `✓ · ✕`. */
+	picked: string;
+	title?: string;
+	/** Each reason, whose it is said before it when two differ. */
+	reasons: { of?: string; why: string }[];
+}
+
+const toneOf = (lean: number): Answer["tone"] =>
+	lean > 0 ? "xp-ok" : lean < 0 ? "xp-err" : "xp-faint";
+
+/** A pick's answers on one question: who was picked, both ways round. */
+function pickedOn(
+	reading: string,
+	picks: readonly PairJudgement[],
+	a: string,
+	b: string,
+): Answer {
+	const named = (value: number) => (value === 1 ? a : value === 0 ? b : "tie");
+	const values = [...new Set(picks.map((each) => each.value))];
+	const [value = 0.5] = values;
+	const isSplit = values.length > 1;
+	const title = picks.every((each) => each.settled)
+		? "the two outputs are identical"
+		: picks.some((each) => each.failed)
+			? `${value === 0.5 ? "both" : value === 1 ? b : a} failed`
+			: isSplit
+				? `${values.map(named).join(", then ")}, shown the other way round`
+				: undefined;
+	return {
+		reading,
+		picked: isSplit ? "split" : named(value),
+		tone: isSplit ? "xp-faint" : toneOf(0.5 - value),
+		...(title ? { title } : {}),
+		reasons: picks.flatMap(({ why, shownFirst }) =>
+			why
+				? [
+						{
+							why: reasonInNames(why, shownFirst, a, b),
+							...(shownFirst
+								? { of: `${shownFirst === "a" ? a : b} first` }
+								: {}),
+						},
+					]
+				: [],
+		),
+	};
+}
+
+/** Every answer on the pair, a line a question: a pick, or each side's grade, yes or check. */
+export function answersOf(
+	judgements: readonly PairJudgement[],
+	a: string,
+	b: string,
+): Answer[] {
+	return [...Map.groupBy(judgements, (each) => each.reading)].map(
+		([reading, held]) => {
+			const picks = held.filter((each) => each.side === "pair");
+			if (picks.length) return pickedOn(reading, picks, a, b);
+			const on = (side: "a" | "b") =>
+				held.find((each) => each.side === side || each.side === "both");
+			const [before, now] = [on("a"), on("b")];
+			const words = (each?: PairJudgement) =>
+				each ? answerWords(each.value, each.grader) : "–";
+			return {
+				reading,
+				picked: `${words(before)} · ${words(now)}`,
+				tone: toneOf(before && now ? now.value - before.value : 0),
+				reasons: held.flatMap(({ side, why }) =>
+					why
+						? [
+								{
+									why,
+									...(side === "both" ? {} : { of: side === "a" ? a : b }),
+								},
+							]
+						: [],
+				),
+			};
+		},
 	);
 }
+
+const answerColumns: GridColumn<Answer>[] = [
+	{
+		key: "criterion",
+		head: "Criterion",
+		isKey: true,
+		cell: ({ reading }) => reading,
+	},
+	{
+		key: "picked",
+		head: "Picked",
+		cell: ({ picked, tone, title }) => (
+			<code className={tone} title={title}>
+				{picked}
+			</code>
+		),
+	},
+	{
+		key: "why",
+		head: "Why",
+		width: "minmax(0, max-content)",
+		cell: ({ reasons }) => (
+			<span className="xp-mute">
+				{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
+			</span>
+		),
+	},
+];
+
+/** The judges' words, a line a question; pressed, each reason whole and whose it is. */
+const JudgesWords = (props: { answers: Answer[] }) => (
+	<DataGrid
+		component="JudgesWords"
+		label="the judges' words"
+		columns={answerColumns}
+		groups={[{ rows: props.answers }]}
+		keyOf={({ reading }) => reading}
+		rowOf={({ reasons }) =>
+			reasons.length
+				? {
+						more: reasons.map(({ of, why }) => (
+							<p key={`${of} ${why}`} className="reason">
+								{of && <span className="xp-faint">{of} · </span>}
+								{why}
+							</p>
+						)),
+					}
+				: {}
+		}
+	/>
+);
+
+/** What stands under the words, read on demand. */
+const Fold = (props: {
+	name: string;
+	fact?: string;
+	component?: string;
+	testId?: string;
+	children: React.ReactNode;
+}) => (
+	<details
+		className="xp-fold"
+		data-component={props.component}
+		data-testid={props.testId}
+	>
+		<summary>
+			{props.name}
+			{props.fact && <span className="xp-faint">{props.fact}</span>}
+		</summary>
+		{props.children}
+	</details>
+);
+
+const Both = (props: { children: (at: 0 | 1) => React.ReactNode }) => (
+	<div className="both">
+		<div>{props.children(0)}</div>
+		<div>{props.children(1)}</div>
+	</div>
+);
 
 /** Each call of the first version beside the same call of the second, by order: what its context changed. */
 interface CallChange {
@@ -458,17 +444,13 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 	const changed = calls.filter(
 		(each) => each.isRecorded && each.change.changed > 0,
 	);
-	const changedNodes = [...new Set(changed.map((each) => each.call.node))];
 	const nodes = [...new Set(calls.map((each) => each.call.node))];
 	return (
-		<details className="xd-ctx" data-component="ContextDiff">
-			<summary>
-				<b>Prompt changes</b>{" "}
-				<span className="faint">
-					· {changed.length} of {count} {count === 1 ? "call" : "calls"} changed
-					{changedNodes.length ? ` · ${changedNodes.join(", ")}` : ""}
-				</span>
-			</summary>
+		<Fold
+			name="Prompt changes"
+			component="ContextDiff"
+			fact={`${changed.length} of ${countOf(count, "call")}`}
+		>
 			<ol className="calls-path">
 				{nodes.map((node) => {
 					const mine = calls.filter((each) => each.call.node === node);
@@ -483,21 +465,16 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 							<code className="calls-node">{node}</code>
 							<ul>
 								{shown.map(({ at, call, change, isRecorded }) => (
-									<li
-										key={at}
-										className="ctx-call"
-										data-testid="ctx-changed-call"
-									>
-										<div className="ctx-call-h">
+									<li key={at} data-testid="ctx-changed-call">
+										<div className="xp-file">
 											<code>{ctxNameOf(call, at)}</code>
-											<span className="faint">call {at + 1}</span>
 											{isRecorded ? (
-												<span className="ctx-count">
-													<span className="a">+{change.added}</span>{" "}
-													<span className="d">−{change.removed}</span>
-												</span>
+												<>
+													<span className="xp-ok">+{change.added}</span>
+													<span className="xp-err">−{change.removed}</span>
+												</>
 											) : (
-												<span className="faint">request not recorded</span>
+												<span>request not recorded</span>
 											)}
 										</div>
 										{isRecorded && <FoldedDiff lines={change.lines} />}
@@ -505,7 +482,7 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 								))}
 								{same.length > 0 && (
 									<li
-										className="faint"
+										className="xp-faint"
 										data-testid="ctx-unchanged"
 										title={same
 											.map((each) => ctxNameOf(each.call, each.at))
@@ -519,113 +496,130 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 					);
 				})}
 			</ol>
-		</details>
+		</Fold>
 	);
 }
 
+/** One pair whole. */
 export function PairView(props: {
-	pair?: PairDetail;
-	problem?: string;
+	pair: PairDetail;
 	a: string;
 	b: string;
 	/** The case's node: the one shown first. */
 	node?: string;
 	/** Opens a sample's run screen (GUI-4). */
 	onSample?: (id: string) => void;
+	/** The questions in the order the results have them. */
+	order?: readonly string[];
 }) {
-	const { pair, a, b } = props;
+	const { pair, a, b, onSample, order = [] } = props;
 	const [chosen, setChosen] = useState<string>();
-	if (!pair)
-		return (
-			<div className="xd-col-empty faint">
-				{props.problem ?? "Reading the pair…"}
-			</div>
-		);
 	const nodes = nodesOf(pair);
 	const node =
-		chosen && nodes.includes(chosen)
-			? chosen
-			: props.node && nodes.includes(props.node)
-				? props.node
-				: (nodes[0] ?? "");
+		[chosen, props.node].find((each) => each && nodes.includes(each)) ??
+		nodes[0] ??
+		"";
+	const sides: [Side, Side] = [
+		{
+			label: a,
+			read: pair.read?.a ?? [],
+			...(pair.a ? { sample: pair.a } : {}),
+		},
+		{
+			label: b,
+			read: pair.read?.b ?? [],
+			...(pair.b ? { sample: pair.b } : {}),
+		},
+	];
 	const isReadFirst =
 		pair.reader !== undefined && node === (props.node ?? nodes[0]);
-	const picks = pair.judgements.filter((each) => each.side === "pair");
-	const total = (side: "a" | "b") =>
-		pair.judgements
-			.filter((each) => each.side === side && each.grader !== "pairwise")
-			.reduce((sum, each) => sum + each.value, 0);
+	const outputOn = (at: 0 | 1) =>
+		sides[at].sample?.nodes.find((each) => each.node === node)?.output;
+	const asked = askedIn(pair.sources);
 	return (
 		<>
-			<div className="dh pair-head">
-				<b>
-					<code>{pair.case}</code> · pair {pair.id}
-				</b>
-				{new Set(picks.map((each) => each.shownFirst).filter(Boolean)).size >
-					1 && <Tag title="judged in both orders">2 orders</Tag>}
-			</div>
-			<div className="chain" data-component="ReplayChain">
-				<span className="faint">path</span>
-				{nodes.map((each, at) => (
-					<span key={each} className="chain-step">
-						{at > 0 && <span className="arr">→</span>}
-						<button
-							type="button"
-							className={`node${each === props.node ? " start" : ""}`}
-							aria-pressed={each === node}
-							onClick={() => setChosen(each)}
-							title={`show ${each}'s output`}
-						>
-							{each}
-						</button>
-					</span>
+			{asked && (
+				<p className="asked" title={asked}>
+					{asked}
+				</p>
+			)}
+			{nodes.length > 1 && (
+				<div className="steps" data-component="ReplayChain">
+					{nodes.map((each, at) => (
+						<Fragment key={each}>
+							{at > 0 && <span aria-hidden="true">→</span>}
+							<button
+								type="button"
+								aria-pressed={each === node}
+								onClick={() => setChosen(each)}
+							>
+								{each}
+							</button>
+						</Fragment>
+					))}
+				</div>
+			)}
+			<div className="both" data-component="AtlasPair">
+				{([0, 1] as const).map((at) => (
+					<PairSide
+						key={at}
+						side={sides[at]}
+						node={node}
+						isReadFirst={isReadFirst}
+						{...(onSample ? { onSample } : {})}
+					/>
 				))}
-				{props.node && (
-					<span
-						className="faint"
-						title={`the judges read ${props.node}'s output`}
-					>
-						· judged on {props.node}
-					</span>
+			</div>
+			{pair.judgements.length > 0 && (
+				<JudgesWords
+					answers={answersOf(pair.judgements, a, b).sort(
+						(one, other) =>
+							order.indexOf(one.reading) - order.indexOf(other.reading),
+					)}
+				/>
+			)}
+			<div className="xp-folds">
+				{isReadFirst ? (
+					<Fold name={`${node}'s output`} testId="node-output">
+						<Both>{(at) => <ReadableOutput output={outputOn(at)} />}</Both>
+					</Fold>
+				) : (
+					sides.some(({ read }) => read.length) && (
+						<Fold name="As the judges read it" testId="judges-read">
+							<Both>{(at) => <ReadLines read={sides[at].read} />}</Both>
+						</Fold>
+					)
 				)}
-			</div>
-			<Picks picks={picks} a={a} b={b} />
-			<div className="pair-split" data-component="AtlasPair">
-				<PairSide
-					sample={pair.a}
-					side="a"
-					label={a}
-					node={node}
-					judgements={pair.judgements}
-					isWinner={total("a") > total("b")}
-					isReadFirst={isReadFirst}
-					{...(pair.read ? { read: pair.read.a } : {})}
-					{...(props.onSample ? { onSample: props.onSample } : {})}
-				/>
-				<PairSide
-					sample={pair.b}
-					side="b"
-					label={b}
-					node={node}
-					judgements={pair.judgements}
-					isWinner={total("b") > total("a")}
-					isReadFirst={isReadFirst}
-					{...(pair.read ? { read: pair.read.b } : {})}
-					{...(props.onSample ? { onSample: props.onSample } : {})}
-				/>
-			</div>
-			<ContextDiffs a={pair.a} b={pair.b} />
-			<div className="pair-foot">
-				<details className="xd-sources" data-testid="case-input">
-					<summary title="the case's recorded input; the judges read the outputs only">
-						case input
-					</summary>
-					<OutputOf output={pair.sources} />
-				</details>
-				<span className="faint">
-					sample ids{" "}
-					<code>{[pair.a?.id, pair.b?.id].filter(Boolean).join(" · ")}</code>
-				</span>
+				{sides.some(({ sample }) => sample?.calls.length) && (
+					<Fold
+						name="Model calls"
+						fact={sides
+							.flatMap(({ label, sample }) =>
+								sample ? [`${label} ${dollars(sample.cost)}`] : [],
+							)
+							.join(" · ")}
+					>
+						<Both>
+							{(at) => {
+								const { sample } = sides[at];
+								return (
+									sample && (
+										<CallPath
+											sample={sample}
+											{...(onSample
+												? { onRun: () => onSample(sample.id) }
+												: {})}
+										/>
+									)
+								);
+							}}
+						</Both>
+					</Fold>
+				)}
+				<ContextDiffs a={pair.a} b={pair.b} />
+				<Fold name="Case input" testId="case-input">
+					<ReadableOutput output={pair.sources} />
+				</Fold>
 			</div>
 		</>
 	);

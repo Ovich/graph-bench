@@ -15,7 +15,6 @@ import {
 	versionOfWorktree,
 	versionsAt,
 } from "./version-lifecycle";
-import { servingsOf, startingMark } from "./version-server";
 
 export type { ProjectConfig } from "./project-config";
 export type { StoppedServer, VersionsAt } from "./version-lifecycle";
@@ -42,8 +41,4 @@ export const Versions = {
 	/** The version's code against the original, for the page's diff (node-replay T11). */
 	diffOf: versionDiffOf,
 	replayRequires: replayRequiresOf,
-	/** Each version's server as the page shows it: ready, starting since, stopped (node-replay T10). */
-	servings: servingsOf,
-	/** Moves when a version starts or is done starting: the live feed's cue to read the servings again (GUI-13). */
-	startingMark,
 };

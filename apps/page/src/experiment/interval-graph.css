@@ -1,0 +1,132 @@
+/* the middle, no difference, a tick; the interval a bar over the scale; the score its own tick */
+.interval-graph {
+	position: relative;
+	display: block;
+	width: 120px;
+	height: 14px;
+	cursor: pointer;
+}
+.interval-graph::before {
+	content: "";
+	position: absolute;
+	inset: 6.5px 0 auto;
+	height: 1px;
+	background: var(--line2);
+}
+.interval-graph::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 2px;
+	width: 1px;
+	height: 10px;
+	background: var(--plain-edge);
+}
+.interval-graph i {
+	position: absolute;
+	top: 4px;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--plain-edge);
+	opacity: 0.55;
+}
+.interval-graph b {
+	position: absolute;
+	top: 1px;
+	width: 2px;
+	height: 12px;
+	margin-left: -1px;
+	background: var(--mute);
+}
+.interval-graph.ok :is(i, b) {
+	background: var(--ok);
+}
+.interval-graph.err :is(i, b) {
+	background: var(--err);
+}
+
+/* the same graph, larger */
+.interval-tip {
+	padding: 4px 2px 2px;
+	color: var(--mute);
+	font: var(--t2) / 1.5 var(--sans);
+}
+.interval-tip .plot {
+	position: relative;
+	height: 96px;
+	margin: 0 8px;
+	background:
+		linear-gradient(var(--line2), var(--line2)) center / 1px 100% no-repeat;
+}
+.interval-tip u {
+	position: absolute;
+	width: 7px;
+	height: 7px;
+	margin-left: -3.5px;
+	border-radius: 50%;
+	background: var(--acc);
+}
+.interval-tip i {
+	position: absolute;
+	bottom: 2px;
+	height: 8px;
+	border-radius: 4px;
+	background: var(--plain-edge);
+}
+.interval-tip b {
+	position: absolute;
+	bottom: 0;
+	width: 2px;
+	height: 12px;
+	margin-left: -1px;
+	background: var(--ink);
+}
+.interval-tip.ok i {
+	background: var(--ok);
+}
+.interval-tip.err i {
+	background: var(--err);
+}
+.interval-tip .ends {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	margin: 4px 0 12px;
+	color: var(--faint);
+	font-size: var(--t1);
+}
+.interval-tip .ends span:last-child {
+	text-align: right;
+}
+.interval-tip dl {
+	display: grid;
+	grid-template-columns: 16px 1fr;
+	gap: 3px 8px;
+	margin: 0;
+}
+.interval-tip dt {
+	display: grid;
+	place-items: center;
+	height: 18px;
+}
+.interval-tip dt > * {
+	position: static;
+	margin: 0;
+}
+.interval-tip dt i {
+	width: 14px;
+	height: 6px;
+}
+.interval-tip dd {
+	margin: 0;
+}
+.interval-tip p {
+	margin: 10px 0 0;
+	color: var(--ink);
+	font-weight: 500;
+}
+.interval-tip.ok .word {
+	color: var(--ok);
+}
+.interval-tip.err .word {
+	color: var(--err);
+}

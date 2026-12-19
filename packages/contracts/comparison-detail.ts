@@ -1,7 +1,7 @@
 // What the page reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): read-only, every
 // figure worked out on the instance from the records, never a reader or a judge run on a page read (AGENTS.md rule 0f).
 import type { JudgeStanding } from "./calibration";
-import type { ComparisonState, CriterionVerdict } from "./comparison";
+import type { ComparisonState } from "./comparison";
 import type { ExperimentState } from "./experiment";
 import type { CriterionGrader } from "./rubric";
 
@@ -46,6 +46,8 @@ export interface WinsTiesLosses {
 /** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
 export interface CaseSummary {
 	case: string;
+	/** What a result counts it with: its thread or its recorded input, which other cases may share. */
+	conversation?: string;
 	pairs: number;
 	/** Over every pair and reading: the second version better (win), even (tie) or worse (loss). */
 	wtl: WinsTiesLosses;
@@ -57,13 +59,29 @@ export interface CaseSummary {
 	unstable: boolean;
 }
 
-/** A version of the experiment as it stands: its newest comparison with the original on the tuning cases. */
-export interface VersionStanding {
-	name: string;
-	why?: string;
-	verdicts: CriterionVerdict[];
-	/** Kept: what it read worse on or breached, in the comparison the keep rests on and in its confirmation. */
-	worse?: { reading: string; on: string }[];
+/** Which way a conversation went on a question. */
+export type Way = "better" | "same" | "worse";
+
+/**
+ * The cases behind each number of a question's result: what a verdict counts is the conversation, by the mean of its cases,
+ * so the cases of one go together. A case with no answer on both sides is in none.
+ */
+export function casesByWay(
+	cases: readonly Pick<CaseSummary, "case" | "conversation" | "deltas">[],
+	reading: string,
+): Record<Way, string[][]> {
+	const went: Record<Way, string[][]> = { better: [], same: [], worse: [] };
+	const read = cases.flatMap(({ case: name, conversation = name, deltas }) => {
+		const found = deltas.find((each) => each.reading === reading);
+		return found ? [{ name, conversation, delta: found.delta }] : [];
+	});
+	for (const held of Map.groupBy(read, (each) => each.conversation).values()) {
+		const mean = held.reduce((sum, each) => sum + each.delta, 0) / held.length;
+		went[mean > 0 ? "better" : mean < 0 ? "worse" : "same"].push(
+			held.map((each) => each.name),
+		);
+	}
+	return went;
 }
 
 /** `GET /api/comparisons/:n`: a comparison with what it rests on, its pairs listed. */
@@ -74,10 +92,6 @@ export interface ComparisonDetail {
 	versions: { a?: ComparedVersion; b?: ComparedVersion };
 	/** The node its cases replay, and its graph; absent when the cases are gone. */
 	node?: { name: string; graph: string };
-	/** The experiment's versions, in the order they joined. */
-	standings: VersionStanding[];
-	/** The experiment's comparisons, newest first: the detail steps through them. */
-	siblings: { n: number; a: string; b: string; at: string }[];
 	/** The model and effort its samples' calls were sent with, the most used; absent when no call says. */
 	sentWith?: { model: string; effort?: string };
 	pairs: PairRow[];
@@ -85,8 +99,6 @@ export interface ComparisonDetail {
 	cases: CaseSummary[];
 	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */
 	judges?: Record<string, JudgeStanding>;
-	/** Per reading, over every pair: the verdict table's W·T·L. */
-	tallies: { reading: string; wtl: WinsTiesLosses }[];
 }
 
 /** One model call of a sample, as the pair view and the run screen show it. */

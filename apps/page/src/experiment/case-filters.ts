@@ -1,16 +1,19 @@
 // Which pairs the cases list shows and in what order its cases go (prototype `CaseFilters`, node-replay T13): the pairs
 // narrowed to where a reading differs, a check fails, the judges disagree across orders or the case is unstable; the
 // cases ordered by their paired difference on one reading (lowest first unless turned), by spread, or by name.
-import type {
-	CaseSummary,
-	PairReadingSummary,
-	PairRow,
+import {
+	type CaseSummary,
+	casesByWay,
+	type PairReadingSummary,
+	type PairRow,
+	type Way,
 } from "@graph-bench/contracts";
 
-/** What a filter keeps: every pair, those where a reading differs, those where a check fails, the judges disagree
- * across orders, or the case is unstable. */
+/** What a filter keeps: every pair; those behind a number of a question's result; those where a reading differs, where a
+ * check fails, the judges disagree across orders, or the case is unstable. */
 export type CaseFilter =
 	| { all: true }
+	| { went: Way; on: string }
 	| { differs: string }
 	| { checkFails: true }
 	| { ordersDisagree: true }
@@ -29,11 +32,38 @@ const failsCheck = (row: PairRow) =>
 			((reading.a ?? 1) < 1 || (reading.b ?? 1) < 1),
 	);
 
-/** Whether the filter keeps this pair; `unstable` names the unstable cases. */
-export function keepsPair(
+/** The pairs a filter keeps. */
+export function pairsKept(
+	filter: CaseFilter,
+	pairs: readonly PairRow[],
+	cases: readonly CaseSummary[],
+): PairRow[] {
+	const named = new Set(
+		"went" in filter
+			? casesByWay(cases, filter.on)[filter.went].flat()
+			: cases.filter((each) => each.unstable).map((each) => each.case),
+	);
+	return pairs.filter((row) => keepsPair(filter, row, named));
+}
+
+/** `4 cases`, or `2 conversations, 9 cases` where a number counts conversations of several. */
+export function wentWords(
+	{ went, on }: { went: Way; on: string },
+	cases: readonly CaseSummary[],
+): string {
+	const behind = casesByWay(cases, on)[went];
+	const count = behind.flat().length;
+	const said = `${count} ${count === 1 ? "case" : "cases"}`;
+	return count === behind.length
+		? said
+		: `${behind.length} ${behind.length === 1 ? "conversation" : "conversations"}, ${said}`;
+}
+
+/** Whether the filter keeps this pair; `named`, the cases it names: those that went so, or the unstable ones. */
+function keepsPair(
 	filter: CaseFilter,
 	row: PairRow,
-	unstable: ReadonlySet<string>,
+	named: ReadonlySet<string>,
 ): boolean {
 	if ("differs" in filter)
 		return row.readings.some(
@@ -43,7 +73,7 @@ export function keepsPair(
 	if ("checkFails" in filter) return failsCheck(row);
 	if ("ordersDisagree" in filter)
 		return row.readings.some((reading) => reading.ordersDisagree);
-	if ("unstable" in filter) return unstable.has(row.case);
+	if ("unstable" in filter || "went" in filter) return named.has(row.case);
 	return true;
 }
 

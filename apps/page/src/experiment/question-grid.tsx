@@ -1,0 +1,68 @@
+// An experiment's questions, as it asks them: each by its name, what it asks, who answers it. Pressed, a graded one says
+// what each grade means.
+import {
+	type CriterionGrader,
+	checkWordsOf,
+	type RubricCriterion,
+} from "@graph-bench/contracts";
+import { DataGrid, type GridColumn } from "../lib/data-grid";
+
+const ANSWERED_BY: Record<CriterionGrader, string> = {
+	pairwise: "a judge, side by side",
+	single: "a judge, 1 to 5",
+	"yes or no": "a judge, yes or no",
+	programmatic: "a check",
+};
+
+const columns: GridColumn<RubricCriterion>[] = [
+	{
+		key: "name",
+		head: "Question",
+		isKey: true,
+		cell: ({ name }) => name,
+	},
+	{
+		key: "asks",
+		head: "Asks",
+		width: "minmax(0, max-content)",
+		cell: ({ asks, check }) => (check ? checkWordsOf(check) : asks),
+	},
+	{
+		key: "by",
+		head: "Answered by",
+		cell: ({ grader }) => (
+			<span className="xp-faint">{ANSWERED_BY[grader]}</span>
+		),
+	},
+];
+
+export function QuestionGrid(props: { questions: readonly RubricCriterion[] }) {
+	const guarded = props.questions.filter((each) => each.guardrail);
+	return (
+		<DataGrid
+			component="QuestionGrid"
+			label="questions"
+			columns={columns}
+			groups={[
+				{ rows: props.questions.filter((each) => !each.guardrail) },
+				...(guarded.length
+					? [{ name: "Must not get worse", rows: guarded }]
+					: []),
+			]}
+			keyOf={({ name }) => name}
+			rowOf={({ scale, asks, check }) =>
+				scale
+					? {
+							more: (
+								<ol className="xp-scale">
+									{scale.map((means) => (
+										<li key={means}>{means}</li>
+									))}
+								</ol>
+							),
+						}
+					: { title: check ? undefined : asks }
+			}
+		/>
+	);
+}

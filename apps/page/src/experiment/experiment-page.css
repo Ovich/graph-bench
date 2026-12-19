@@ -1,0 +1,632 @@
+/* The experiment page: its crumbs, its panels side by side, what stands in each. Lines stand between panels and under the
+   crumbs only; everything else is told apart by space, a band or a fill (AGENTS.md rule 0g). */
+.xp {
+	color: var(--ink);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.xp[data-testid="experiment-page"] {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	background: var(--bg2);
+}
+.xp :is(p, h1, h2, h3) {
+	margin: 0;
+}
+.xp code {
+	font: var(--t2) var(--mono);
+}
+.xp-faint {
+	color: var(--faint);
+}
+.xp-mute {
+	color: var(--mute);
+}
+.xp-ok {
+	color: var(--ok);
+}
+.xp-err {
+	color: var(--err);
+}
+.xp-zero {
+	color: var(--plain-edge);
+}
+.xp button {
+	border: 0;
+	background: none;
+	font: inherit;
+	cursor: pointer;
+}
+.xp button:disabled {
+	cursor: default;
+	opacity: 0.4;
+}
+.xp button.xp-link {
+	padding: 0;
+	color: var(--acc);
+}
+.xp button.xp-link:hover {
+	text-decoration: underline;
+}
+.xp :is(button, a, summary, select, [tabindex]):focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: 1px;
+	border-radius: var(--r);
+}
+/* a number that opens the cases behind it: it stands where a plain one would */
+.xp button.xp-count {
+	min-width: 24px;
+	margin-right: -6px;
+	padding: 1px 6px;
+	border-radius: var(--r);
+	color: var(--ink);
+	text-align: right;
+}
+.xp button.xp-count.xp-faint {
+	color: var(--faint);
+}
+.xp button.xp-count.xp-err {
+	color: var(--err);
+}
+.xp button.xp-count:is(:hover, [aria-pressed="true"]) {
+	background: var(--sel);
+	color: var(--acc);
+}
+/* every experiment, and what stands in its place */
+.xp-list {
+	max-width: 1100px;
+	padding: 18px 20px 40px;
+}
+.xp-note {
+	padding: 24px 20px;
+	color: var(--faint);
+}
+.xp-empty {
+	display: grid;
+	gap: 4px;
+	padding: 40px 20px;
+}
+.xp-empty b {
+	font: 600 var(--t4) var(--sans);
+}
+
+/* Crumbs */
+.xp-crumbs {
+	display: flex;
+	flex: none;
+	gap: 8px;
+	align-items: center;
+	height: 41px;
+	padding: 0 20px;
+	border-bottom: 1px solid var(--line);
+	color: var(--mute);
+	font-size: var(--t2);
+	white-space: nowrap;
+	overflow: hidden;
+}
+.xp .xp-crumbs button {
+	min-width: 0;
+	padding: 0;
+	color: var(--acc);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp-crumbs span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp-crumbs span[aria-hidden] {
+	flex: none;
+}
+/* where one is, and the way out, are read whole; what is between gives way */
+.xp .xp-crumbs > :first-child,
+.xp-crumbs > :last-child {
+	flex: none;
+}
+.xp-crumbs > span:last-child {
+	max-width: 60%;
+	color: var(--ink);
+}
+
+/* the panels, each scrolled on its own, and the line between two */
+.xp-panels {
+	display: grid;
+	flex: 1;
+	grid-template-columns: var(--xp-tracks);
+	grid-template-rows: minmax(0, 1fr);
+	min-height: 0;
+}
+.xp-panel {
+	min-width: 0;
+	padding: 0 20px 40px;
+	overflow: auto;
+}
+/* its room above is in what scrolls, so a head that sticks stands at the very top */
+.xp-panel::before {
+	content: "";
+	display: block;
+	height: 18px;
+}
+.xp-grip {
+	display: grid;
+	place-items: center;
+	border-left: 1px solid var(--line);
+	cursor: col-resize;
+	touch-action: none;
+}
+.xp-grip::after {
+	content: "";
+	width: 3px;
+	height: 32px;
+	border-radius: 2px;
+	background: var(--line2);
+}
+.xp-grip:is(:hover, :active, :focus-visible)::after {
+	background: var(--acc);
+}
+
+/* a panel's head: a title, then one quiet line of figures and controls */
+.xp-top {
+	display: flex;
+	gap: 4px 12px;
+	align-items: center;
+	min-height: 28px;
+}
+.xp-top :is(h1, h2) {
+	min-width: 0;
+	font: 600 var(--t4) / 1.35 var(--sans);
+}
+.xp .xp-top > code {
+	font: 600 var(--t4) / 1.35 var(--mono);
+}
+.xp-steps {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	margin-left: auto;
+	color: var(--mute);
+	font-size: var(--t2);
+	white-space: nowrap;
+}
+.xp .xp-steps button {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--ink);
+}
+.xp .xp-steps button:hover:not(:disabled) {
+	background: var(--sel);
+	color: var(--acc);
+}
+.xp-sub {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	align-items: center;
+	min-height: 28px;
+	margin: 4px 0 14px;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.xp-against {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
+}
+.xp-seg {
+	display: inline-flex;
+	flex-wrap: wrap;
+	border-radius: var(--r);
+	background: var(--bg);
+}
+.xp .xp-seg button {
+	min-height: 26px;
+	padding: 0 10px;
+	border-radius: var(--r);
+	color: inherit;
+}
+.xp .xp-seg button[aria-pressed="true"] {
+	background: var(--sel);
+	color: var(--acc);
+}
+.xp button.xp-earlier {
+	min-height: 32px;
+	padding: 0 10px;
+}
+.xp-block {
+	margin-bottom: 22px;
+}
+.xp-scale {
+	margin: 0;
+	padding-left: 20px;
+}
+/* a list over the page */
+.xp-over {
+	position: fixed;
+	z-index: 20;
+	max-width: calc(100vw - 24px);
+	max-height: 60vh;
+	padding: 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+	overflow: auto;
+}
+
+/* CodeDiff and each call's context: a file in a band, its lines in their own fill */
+.xp-code {
+	display: grid;
+	gap: 8px;
+	margin-bottom: 16px;
+}
+.xp-file {
+	display: flex;
+	gap: 10px;
+	padding: 5px 10px;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--mute);
+	font: var(--t2) var(--mono);
+}
+.xp-file > :first-child {
+	min-width: 0;
+	margin-right: auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp pre:not(.xd-output) {
+	margin: 0;
+	font: var(--t2) / 1.6 var(--mono);
+}
+/* a long line wraps, never cut (GP1 GUI-19); its continuation indented under its sign */
+.xp :is(.xp-code, .calls-path) pre > span {
+	display: block;
+	padding: 0 10px 0 calc(10px + 2ch);
+	text-indent: -2ch;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.xp pre .a {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.xp pre .d {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.xp pre :is(.hn, .fold) {
+	color: var(--faint);
+}
+
+/* NodeCases and its filters */
+.xp .cases-h {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	align-items: baseline;
+	margin-bottom: 8px;
+}
+.xp .cases-h h3 {
+	font: 600 var(--t3) var(--sans);
+}
+.xp .corder {
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+	margin-left: auto;
+	font-size: var(--t2);
+}
+.xp .corder label {
+	display: flex;
+	gap: 4px;
+	align-items: baseline;
+}
+.xp .corder :is(select, button) {
+	height: 24px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--ink);
+	font: var(--t2) var(--sans);
+}
+.xp .filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px 6px;
+	margin: 0 0 10px;
+	padding: 0;
+	border: 0;
+}
+.xp .filters button {
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: var(--bg);
+	color: var(--ink);
+	font-size: var(--t2);
+}
+.xp .filters button:hover {
+	background: var(--plain);
+}
+.xp .filters button span {
+	margin-left: 4px;
+	color: var(--faint);
+}
+.xp .filters button[aria-pressed="true"],
+.xp .filters button[aria-pressed="true"] span {
+	background: var(--sel);
+	color: var(--acc);
+}
+.xp .pcase[open] {
+	margin-bottom: 10px;
+}
+.xp .pcase > summary {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 6px;
+	border-radius: var(--r);
+	font-size: var(--t2);
+	list-style: none;
+	cursor: pointer;
+}
+.xp .pcase > summary::-webkit-details-marker {
+	display: none;
+}
+.xp .pcase > summary:hover {
+	background: var(--hov);
+}
+.xp .pcase > summary > * {
+	white-space: nowrap;
+}
+.xp .pcase > summary code {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp .pcase :is(.wtl, .delta) {
+	min-width: 56px;
+	color: var(--mute);
+	font: var(--t2) var(--mono);
+	text-align: right;
+}
+.xp .pcase .wtl {
+	margin-left: auto;
+}
+.xp .pcase .delta.xp-ok {
+	color: var(--ok);
+}
+.xp .pcase .delta.xp-err {
+	color: var(--err);
+}
+.xp :is(.phead, .prow) {
+	display: grid;
+	gap: 6px;
+	align-items: center;
+	width: 100%;
+	padding: 0 6px;
+}
+.xp .phead {
+	padding-bottom: 2px;
+	color: var(--faint);
+	font-size: var(--t1);
+}
+/* a head over the middle of its cells, as what they hold stands */
+.xp .phead span + span {
+	overflow: hidden;
+	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.xp .prow {
+	min-height: 24px;
+	border-radius: var(--r);
+	font-size: var(--t2);
+	text-align: left;
+}
+.xp .prow:hover {
+	background: var(--hov);
+}
+.xp .prow[aria-pressed="true"] {
+	background: var(--sel);
+	box-shadow: inset 0 0 0 1px var(--acc);
+}
+.xp .ab {
+	height: 18px;
+	border-radius: 3px;
+	background: var(--plain);
+	color: var(--mute);
+	font: var(--t1) / 18px var(--mono);
+	text-align: center;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp .ab.b {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.xp .ab.a {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.xp .ab.split {
+	outline: 1px dashed var(--wait);
+	outline-offset: -1px;
+}
+
+/* the case panel */
+.xp .asked {
+	display: -webkit-box;
+	max-width: 70ch;
+	margin-bottom: 14px;
+	color: var(--mute);
+	overflow: hidden;
+	white-space: pre-line;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+}
+.xp .steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	margin-bottom: 12px;
+	color: var(--faint);
+}
+.xp .steps button {
+	padding: 3px 9px;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--ink);
+	font: var(--t2) var(--mono);
+}
+.xp .steps button[aria-pressed="true"] {
+	background: var(--sel);
+	color: var(--acc);
+}
+.xp .both {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 12px;
+}
+.xp .both > div {
+	min-width: 0;
+}
+.xp .both[data-component="AtlasPair"] {
+	margin-bottom: 20px;
+}
+/* an output is read as one thing: the only card */
+.xp .side {
+	min-width: 0;
+	padding: 12px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+}
+.xp .side header {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	justify-content: space-between;
+	margin-bottom: 6px;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.xp .side header b {
+	font: 600 var(--t2) var(--mono);
+}
+.xp .reason {
+	white-space: pre-line;
+}
+.xp-folds {
+	display: grid;
+	gap: 2px;
+	margin-top: 20px;
+}
+.xp-fold > summary {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 10px;
+	border-radius: var(--r);
+	list-style: none;
+	cursor: pointer;
+}
+.xp-fold > summary::-webkit-details-marker {
+	display: none;
+}
+.xp-fold > summary::before {
+	content: "›";
+	color: var(--faint);
+	transition: transform 0.12s;
+}
+.xp-fold[open] > summary::before {
+	transform: rotate(90deg);
+}
+.xp-fold > summary:hover,
+.xp-fold[open] > summary {
+	background: var(--bg);
+}
+.xp-fold > summary span {
+	font-size: var(--t2);
+}
+.xp .xp-fold > :not(summary) {
+	padding: 10px 10px 16px;
+}
+.xp .calls-path,
+.xp .calls-path ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.xp .calls-path ul {
+	display: grid;
+	gap: 6px;
+	margin: 4px 0 10px 12px;
+}
+.xp .calls-node {
+	color: var(--mute);
+}
+.xp .calls-path summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	font-size: var(--t2);
+	list-style: none;
+	cursor: pointer;
+}
+.xp .calls-path summary::-webkit-details-marker {
+	display: none;
+}
+.xp pre.req {
+	max-height: 280px;
+	margin: 4px 0 6px;
+	padding: 6px 10px;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--mute);
+	font-size: var(--t1);
+	white-space: pre-wrap;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.xp [data-testid="read-text"] {
+	display: grid;
+	gap: 8px;
+}
+
+@media (max-width: 640px) {
+	.xp-panel {
+		padding: 0 14px 28px;
+	}
+	.xp-list {
+		padding: 14px 14px 28px;
+	}
+	.xp-crumbs {
+		padding: 0 14px;
+	}
+	.xp .both {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.xp .xp-steps button {
+		width: 34px;
+		height: 34px;
+	}
+	.xp .pcase > summary {
+		flex-wrap: wrap;
+		padding-block: 6px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.xp-fold > summary::before {
+		transition: none;
+	}
+}

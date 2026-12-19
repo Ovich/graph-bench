@@ -41,25 +41,13 @@ body:has(.app) {
 .dot.down {
 	background: var(--err);
 }
-.dot.starting {
-	background: var(--wait);
-	animation: dot-starting 1.2s infinite;
-}
-@keyframes dot-starting {
-	50% {
-		opacity: 0.3;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.dot.starting {
-		animation: none;
-	}
-}
-/* the versions' own servers (node-replay T10), under the graphs */
-.rail-versions {
+/* the checkouts' servers, under the graphs */
+.rail-checkouts {
 	flex: none;
+	max-height: 30%;
 	padding: 10px 0 6px;
 	border-top: 1px solid var(--line);
+	overflow: auto;
 }
 .rail-v {
 	display: flex;
@@ -82,14 +70,6 @@ body:has(.app) {
 }
 .rail-v-state {
 	color: var(--wait);
-	font: var(--t1) var(--sans);
-}
-.rail-checkouts {
-	max-height: 30%;
-	overflow: auto;
-}
-.rail-v-sum {
-	padding: 2px 10px 0 24px;
 	font: var(--t1) var(--sans);
 }
 .app button:focus-visible,
@@ -881,7 +861,7 @@ button.cl:hover {
 	.rail .c,
 	.rail .rect,
 	.rail-servers,
-	.rail-versions,
+	.rail-checkouts,
 	.srvsum > span {
 		display: none;
 	}

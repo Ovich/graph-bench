@@ -1203,12 +1203,8 @@ function at(records: Records, checkout: string): Records {
 const everyCheckout = (records: Records): Records[] =>
 	records.checkouts.seen().map((checkout) => at(records, checkout));
 
-/** Read-only (doctor, with no instance running); null when the folder has no records yet. */
-function read(
-	folder: string,
-	options: { home?: string; checkout?: string } = {},
-): RecordsReader | null {
-	const path = recordsPath(folder, options.home);
+/** A database opened read-only, refused when a newer gbench wrote it; null when there is none. */
+function readDatabase(path: string, of: CheckoutOf): RecordsReader | null {
 	let database: Database;
 	try {
 		database = new Database(path, { readonly: true, strict: true });
@@ -1222,9 +1218,25 @@ function read(
 		database.close();
 		throw error;
 	}
-	const checkout = options.checkout ?? folder;
-	return readsOf(database, { checkout, project: folder }, path);
+	return readsOf(database, of, path);
 }
+
+/** Read-only (doctor, with no instance running); null when the folder has no records yet. */
+const read = (
+	folder: string,
+	options: { home?: string; checkout?: string } = {},
+): RecordsReader | null =>
+	readDatabase(recordsPath(folder, options.home), {
+		checkout: options.checkout ?? folder,
+		project: folder,
+	});
+
+/** A project's records by its home's folder, read-only: nothing upgraded, no git asked, its own folder gone or not. */
+const readHome = (homeDir: string, folder: string): RecordsReader | null =>
+	readDatabase(join(homeDir, "records.sqlite"), {
+		checkout: folder,
+		project: folder,
+	});
 
 /**
  * What `reading` takes from the records of the project `folder` belongs to, as its checkout sees them; undefined when it
@@ -1270,6 +1282,7 @@ export const Records = {
 	everyCheckout,
 	ofProject,
 	read,
+	readHome,
 	readFor,
 	captureFolder,
 	scriptFolders,

@@ -9,9 +9,9 @@ import {
 	deltaWords,
 	filtersOf,
 	firstOrderOf,
-	keepsPair,
+	pairsKept,
 } from "./case-filters";
-import { CaseList } from "./case-list";
+import { CaseList, useCaseChoice } from "./case-list";
 
 const summary = (
 	name: string,
@@ -98,11 +98,8 @@ test("cases go lowest paired difference first by default; turned, highest first;
 });
 
 test("each filter keeps its pairs: a reading differs, a check fails, judges disagree across orders, an unstable case", () => {
-	const unstable = new Set(["c2"]);
-	const kept = (filter: Parameters<typeof keepsPair>[0]) =>
-		pairs
-			.filter((each) => keepsPair(filter, each, unstable))
-			.map((each) => each.id);
+	const kept = (filter: Parameters<typeof pairsKept>[0]) =>
+		pairsKept(filter, pairs, cases).map((each) => each.id);
 	expect(kept({ all: true })).toEqual(["p1", "p2", "p3", "p4"]);
 	expect(kept({ differs: "tone" })).toEqual(["p2"]);
 	expect(kept({ differs: "pick" })).toEqual(["p3"]);
@@ -126,18 +123,23 @@ test("each filter keeps its pairs: a reading differs, a check fails, judges disa
 	).toEqual(["all", "where tone differs", "unstable case"]);
 });
 
-test("each case's line: wins · ties · losses, its paired difference, unstable flagged; the cases in order", () => {
-	const html = renderToStaticMarkup(
+function Listed() {
+	return (
 		<CaseList
 			pairs={pairs}
 			cases={cases}
 			threads={1}
 			a="original"
 			b="v2"
+			choice={useCaseChoice(1, pairs, cases)}
 			shown="p1"
 			onPair={() => {}}
-		/>,
+		/>
 	);
+}
+
+test("each case's line: wins · ties · losses, its paired difference, unstable flagged; the cases in order", () => {
+	const html = renderToStaticMarkup(<Listed />);
 	expect(html).toContain("4 pairs · 4 cases from 1 thread");
 	expect(html).toContain(">1·2·3<");
 	expect(html).toContain("Δ −1");

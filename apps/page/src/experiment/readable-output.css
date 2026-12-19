@@ -1,0 +1,115 @@
+/* A node's output readable: a transcript, fields, plain text; told apart by fills, no line. */
+.xd-readable {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+button.xd-raw {
+	justify-self: end;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--faint);
+	font: var(--t1) var(--sans);
+	cursor: pointer;
+}
+button.xd-raw:hover {
+	color: var(--acc);
+}
+.xd-fields {
+	display: grid;
+	gap: 6px;
+}
+.xd-field {
+	display: grid;
+	gap: 1px;
+	min-width: 0;
+}
+.xd-field > span {
+	color: var(--faint);
+	font: var(--t1) var(--mono);
+}
+.xd-text,
+pre.xd-output {
+	margin: 0;
+	font: var(--t3) / 1.55 var(--sans);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+pre.xd-output {
+	max-height: 420px;
+	overflow: auto;
+}
+.xd-chat {
+	display: grid;
+	gap: 6px;
+	max-height: 520px;
+	overflow: auto;
+}
+.xd-chat .msg {
+	display: grid;
+	gap: 2px;
+	padding: 6px 8px;
+	border-radius: var(--r);
+	background: var(--bg);
+	font: var(--t3) / 1.55 var(--sans);
+}
+.xd-chat .msg.role-assistant {
+	padding: 0;
+	background: none;
+}
+.xd-chat .role {
+	color: var(--faint);
+	font: var(--t1) var(--mono);
+}
+.xd-chat .text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.xd-chat details.msg summary {
+	display: flex;
+	gap: 8px;
+	color: var(--mute);
+	cursor: pointer;
+}
+/* a tool call's args wrap; long ones show two lines, whole once opened */
+.xd-chat .tools {
+	display: grid;
+	gap: 4px;
+}
+.xd-chat .tool-call {
+	display: grid;
+	gap: 1px;
+	min-width: 0;
+	padding: 3px 8px;
+	border-radius: var(--r);
+	background: var(--sel);
+}
+.xd-chat .tool-call > summary {
+	display: grid;
+	gap: 1px;
+	list-style: none;
+	cursor: pointer;
+}
+.xd-chat .tool-call > summary::-webkit-details-marker {
+	display: none;
+}
+.xd-chat .tool-name {
+	color: var(--acc);
+	font-size: var(--t1);
+}
+.xd-chat .tool-args {
+	color: var(--mute);
+	font-size: var(--t1);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.xd-chat .tool-args.short {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.xd-chat details.tool-call[open] .tool-args.short {
+	display: none;
+}

@@ -1,0 +1,218 @@
+// The case panel: what was asked, both outputs, the judges' words a line a question; under them, on demand, what the judges
+// read, the calls, what each was sent on one side and the other, the case's input.
+import { expect, test } from "bun:test";
+import type { PairDetail, PairJudgement } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { answersOf, PairView } from "./pair-view";
+
+const request = (text: string) => ({
+	max_tokens: 256,
+	messages: [{ role: "user", content: text }],
+});
+
+const sampleOf = (version: string, sent: string[] = ["one"]) => ({
+	id: `exp:1/c1/${version}/1`,
+	case: "c1",
+	version,
+	commit: version === "v4" ? "6f20621bbbb" : "a41c9e2aaaa",
+	nodes: [
+		{
+			node: "write",
+			output: { messages: [{ type: "ai", content: `${version} said` }] },
+		},
+	],
+	calls: sent.map((text, at) => ({
+		node: "write",
+		label: at === 0 ? "offer.settle" : "CachedChatAnthropic",
+		model: "claude-haiku-5-5",
+		cost: 0.001,
+		cache: { read: 0, write: 0 },
+		request: request(text),
+	})),
+	cost: 0.001,
+	cache: { read: 0, write: 0 },
+	ms: 1200,
+	at: "2026-12-18T11:00:00.000Z",
+});
+
+const pairOf = (more: Partial<PairDetail> = {}): PairDetail => ({
+	id: "p1",
+	case: "c1",
+	sources: { messages: [{ type: "human", content: "Where is my order?" }] },
+	a: sampleOf("original"),
+	b: sampleOf("v4"),
+	judgements: [],
+	...more,
+});
+
+const viewOf = (pair: PairDetail, order?: string[]) =>
+	renderToStaticMarkup(
+		<PairView
+			pair={pair}
+			a="original"
+			b="v4"
+			node="write"
+			order={order}
+			onSample={() => {}}
+		/>,
+	);
+
+/** What is in sight before anything is unfolded. */
+const shownIn = (html: string) =>
+	html.replace(/<details[\s\S]*<\/details>/, "").replace(/<[^>]*>/g, " ");
+
+const pick = (
+	reading: string,
+	value: number,
+	shownFirst: "a" | "b",
+	why: string,
+): PairJudgement => ({
+	reading,
+	criterion: reading,
+	grader: "pairwise",
+	side: "pair",
+	value,
+	shownFirst,
+	why,
+});
+const graded = (
+	reading: string,
+	side: "a" | "b",
+	value: number,
+	why?: string,
+): PairJudgement => ({
+	reading,
+	criterion: reading,
+	grader: "single",
+	side,
+	value,
+	...(why ? { why } : {}),
+});
+
+test("what was asked and both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
+	const html = viewOf(pairOf());
+	const shown = shownIn(html);
+	expect(shown).toContain("Where is my order?");
+	expect(shown).toContain("original said");
+	expect(shown).toContain("v4 said");
+	expect(html).toContain('title="its code at a41c9e2"');
+	expect(html).toContain('title="its code at 6f20621"');
+	expect(html.match(/data-testid="sample-run-link"/g)).toHaveLength(2);
+	for (const gone of ["exp:1/c1", "2 orders", "stable", "pair p1"])
+		expect(html).not.toContain(gone);
+});
+
+test("a question's answers in one line: who was picked, split when the two ways round differ, each side's grade; the reasons in names", () => {
+	const answers = answersOf(
+		[
+			graded("facts", "b", 2, "a discount"),
+			graded("facts", "a", 5, "only the shop's"),
+			pick("says when", 0, "b", "the day comes sooner in A"),
+			pick("says when", 0, "a", "the day comes sooner in B"),
+			pick("kind", 1, "a", "A is warmer"),
+			pick("kind", 0.5, "b", "as kind"),
+		],
+		"original",
+		"v4",
+	);
+	expect(
+		answers.map(({ reading, picked, tone }) => [reading, picked, tone]),
+	).toEqual([
+		["facts", "5 · 2", "xp-err"],
+		["says when", "v4", "xp-ok"],
+		["kind", "split", "xp-faint"],
+	]);
+	expect(answers[1]?.reasons).toEqual([
+		{ of: "v4 first", why: "the day comes sooner in v4" },
+		{ of: "original first", why: "the day comes sooner in v4" },
+	]);
+	expect(answers[2]?.title).toBe(
+		"original, then tie, shown the other way round",
+	);
+	const html = viewOf(
+		pairOf({
+			judgements: [
+				graded("facts", "a", 5, "fine"),
+				graded("facts", "b", 5, "fine"),
+				pick("kind", 1, "a", "A is warmer"),
+			],
+		}),
+		["kind", "facts"],
+	);
+	// in the order of the results, a reason said twice said once
+	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
+		"Criterion Picked Why kind original original is warmer facts 5 · 5 fine",
+	);
+});
+
+test("two outputs alike, or one that failed, need no judge: the pick says why on its tooltip", () => {
+	const settled = { ...pick("kind", 0.5, "a", ""), settled: true as const };
+	expect(answersOf([settled], "original", "v4")[0]).toMatchObject({
+		picked: "tie",
+		title: "the two outputs are identical",
+	});
+	const failed = { ...pick("kind", 1, "a", ""), failed: true as const };
+	expect(answersOf([failed], "original", "v4")[0]).toMatchObject({
+		picked: "original",
+		title: "v4 failed",
+	});
+});
+
+test("GUI-2: what the judges read stands behind a fold; made by the project's reader it stands first, the output behind it", () => {
+	const read = {
+		a: [{ readings: ["tone"], text: "the original as read" }],
+		b: [{ readings: ["tone"], text: "v4 as read" }],
+	};
+	const plain = viewOf(pairOf({ read }));
+	expect(shownIn(plain)).not.toContain("v4 as read");
+	expect(plain).toMatch(/<details[^>]*judges-read.*v4 as read/);
+	const byReader = viewOf(pairOf({ read, reader: "threads" }));
+	expect(shownIn(byReader)).toContain("v4 as read");
+	expect(shownIn(byReader)).not.toContain("v4 said");
+	expect(byReader).toMatch(/<details[^>]*node-output.*v4 said/);
+	expect(byReader).not.toContain('data-testid="judges-read"');
+});
+
+test("the calls a fold away: the path, each call's cost and what it was sent, in its run; the case's input another", () => {
+	const html = viewOf(pairOf());
+	expect(html).toContain("Model calls");
+	expect(html).toContain("original $0.0010 · v4 $0.0010");
+	expect(html).toContain("1 call · haiku-5-5 · 1.2 s");
+	expect(html.match(/data-testid="call-run-link"/g)).toHaveLength(2);
+	expect(html).toMatch(/<details[^>]*data-testid="case-input"/);
+	expect(html).toContain('data-testid="raw-output-toggle"');
+});
+
+test("GP1 context: a call named by its label, never a class name; only those changed shown, the rest one line", () => {
+	const html = viewOf(
+		pairOf({
+			a: sampleOf("original", ["one", "same", "same", "same"]),
+			b: sampleOf("v4", ["two", "same", "same", "same"]),
+		}),
+	);
+	expect(html).not.toContain("CachedChatAnthropic");
+	expect(html.match(/data-testid="ctx-changed-call"/g)).toHaveLength(1);
+	expect(html).toContain("1 of 4 calls");
+	expect(html).toMatch(/>\+1<\/span><span class="xp-err">−1</);
+	expect(html).toContain("3 unchanged");
+	expect(html).toContain("call 2, call 3, call 4");
+});
+
+test("a side gone from the records, and one whose replay failed, are said in its place", () => {
+	const gone = viewOf(pairOf({ a: undefined }));
+	expect(shownIn(gone)).toContain("This replay is gone from the records.");
+	const failed = viewOf(
+		pairOf({ b: { ...sampleOf("v4"), nodes: [], failed: "TypeError" } }),
+	);
+	expect(shownIn(failed)).toContain("failed · TypeError");
+});
+
+test("GP1 GUI-19: a diff's long lines wrap, never cut", async () => {
+	const css = await Bun.file(
+		new URL("./experiment-page.css", import.meta.url),
+	).text();
+	const rule =
+		/\.xp :is\(\.xp-code, \.calls-path\) pre > span \{([^}]*)\}/.exec(css)?.[1];
+	expect(rule).toContain("white-space: pre-wrap");
+	expect(rule).toContain("overflow-wrap: anywhere");
+});

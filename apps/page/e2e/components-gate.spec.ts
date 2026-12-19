@@ -36,7 +36,6 @@ const PLACES = {
 		"all-projects-link",
 		"record-toggle",
 		"experiments-nav",
-		"Rail",
 		"SpendingCap",
 		"server-row",
 		"capture-status",
@@ -110,34 +109,30 @@ const PLACES = {
 		"call-cache",
 	],
 	experiments: [
-		"Overview",
-		"GraphStrip",
-		"MainChart",
-		"NodeCell",
-		"Spent",
-		"LevelBar",
-		"ComparisonDetail",
-		"ExperimentHeader",
-		"VersionLine",
-		"ComparisonHead",
-		"Decision",
-		"RubricTable",
-		"DiffSummary",
+		"ProjectList",
+		"Crumbs",
+		"Panel",
+		"ExperimentHead",
+		"VersionList",
+		"VersionHead",
+		"ComparisonsRun",
+		"CriterionGrid",
+		"IntervalTip",
 		"NodeCases",
 		"CaseOrder",
 		"CaseFilters",
 		"CasePick",
-		"PairView",
-		"PairPicks",
+		"CaseHead",
 		"AtlasPair",
 		"PairSide",
+		"JudgesWords",
 		"CallList",
 		"ContextDiff",
-		"VersionsTab",
 		"ExperimentSetup",
 		"SetupCases",
-		"SetupVersions",
+		"SetupCaseGrid",
 		"SetupQuestions",
+		"QuestionGrid",
 		"CalibrationScreen",
 		"CalibrationLabel",
 	],
@@ -487,23 +482,48 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
-	// The Experiments screens on experiment 1: the overview, a comparison with its cases and a pair, its versions, the
-	// setup, the pairs to label (node-replay T10, T11, T13).
+	// The Experiments screens on experiment 1: the list, the experiment in its panels down to a pair, what it is made of,
+	// the pairs to label.
 	await goTo(page, "experiments");
-	await expect(page.locator('[data-component="Overview"]')).toBeVisible();
+	await expect(page.locator('[data-component="ProjectList"]')).toBeVisible();
 	await seen(page, "experiments");
-	await goTo(page, "exp:1/compare:1");
-	await expect(
-		page.locator('[data-component="ComparisonDetail"]'),
-	).toBeVisible();
+	await page.getByTestId("experiment-line-1").click();
+	await expect(page.getByTestId("panel-version")).toContainText("clear");
+	await seen(page, "experiments");
+	// its comparisons on demand; Escape closes the list and leaves the experiment
+	await page.getByTestId("comparisons-run").click();
+	await expect(page.getByTestId("comparison-1")).toBeVisible();
+	await seen(page, "experiments");
+	await page.keyboard.press("Escape");
+	await expect(page.getByTestId("comparison-1")).toBeHidden();
+	// a number opens the cases behind it, and lets go of them
+	const number = page
+		.getByRole("button", { name: /^clear: \d+ (better|same|worse)$/ })
+		.first();
+	// the six cases seeded share one input: the number counts them as one conversation, and says both
+	await expect(number).toHaveText("1");
+	await number.click();
+	await expect(page.getByTestId("went-filter")).toContainText(
+		"1 conversation, 6 cases",
+	);
+	await expect(page.locator(".pcase")).toHaveCount(6);
+	await number.click();
+	await expect(page.getByTestId("went-filter")).toBeHidden();
+	await page.locator(".interval-graph").first().hover();
+	await expect(page.locator('[data-component="IntervalTip"]')).toBeVisible();
 	await seen(page, "experiments");
 	await goTo(page, "exp:1/compare:1/p1");
-	await expect(page.locator('[data-component="PairView"]')).toBeVisible();
+	await expect(page.getByTestId("panel-case")).toContainText("p1");
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
-	await page.getByRole("tab", { name: /versions/i }).click();
-	await expect(page.locator('[data-component="VersionsTab"]')).toBeVisible();
-	await seen(page, "experiments");
+	// j steps to the next pair, Back to the one before, Escape out of the case
+	await page.locator("body").press("j");
+	await expect(page.getByTestId("address-bar")).not.toContainText("/p1");
+	await page.goBack();
+	await expect(page.getByTestId("address-bar")).toContainText("/p1");
+	await page.keyboard.press("Escape");
+	await expect(page.getByTestId("panel-case")).toBeHidden();
+	await expect(page.getByTestId("address-bar")).toContainText("compare:1");
 	await goTo(page, "exp:1/setup");
 	// the setup reads its experiment first ("Reading exp:1…")
 	await expect(page.getByTestId("experiment-setup")).toBeVisible();
@@ -524,7 +544,7 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
 	// with an experiment, and no run, the page would open on that
 	await page.route("**/api/experiments", (route) =>
-		route.fulfill({ json: { nodes: [] } }),
+		route.fulfill({ json: { experiments: [] } }),
 	);
 	await page.route("**/api/state", async (route) => {
 		const real = await (await route.fetch()).json();

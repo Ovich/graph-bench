@@ -28,7 +28,7 @@ import {
 } from "./calibration-place";
 import { calibrationPathOf, sendCalibrationAct } from "./calibration-reads";
 import "./calibration-screen.css";
-import { OutputOf } from "./pair-view";
+import { ReadableOutput } from "./readable-output";
 
 const LABELS: readonly CalibrationLabel[] = ["A", "tie", "B"];
 const KEYS: Record<string, CalibrationLabel> = { a: "A", t: "tie", b: "B" };
@@ -496,7 +496,7 @@ export function Labelling(props: {
 			{pair.input !== undefined && (
 				<details className="cal-input" data-testid="case-input">
 					<summary>the case's input</summary>
-					<OutputOf output={pair.input} />
+					<ReadableOutput output={pair.input} />
 				</details>
 			)}
 			<div className="cal-question" data-testid="calibration-question">

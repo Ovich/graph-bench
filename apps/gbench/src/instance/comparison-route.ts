@@ -4,12 +4,10 @@
 import type {
 	ComparedVersion,
 	ComparisonDetail,
-	ExperimentState,
 	PairDetail,
 	SampleCallView,
 	SampleRun,
 	SampleView,
-	VersionStanding,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -17,7 +15,6 @@ import {
 	judgesOf,
 	pairAnswersOf,
 	pairRowsOf,
-	readingTalliesOf,
 	readTextsOf,
 } from "../compare";
 import { Experiment } from "../experiment";
@@ -109,47 +106,6 @@ function sentWithOf(
 		: undefined;
 }
 
-/** What a kept version read worse on or breached, where it was decided and where it was confirmed. */
-function worseOf(
-	records: Records,
-	{ decisions, keeps }: ExperimentState,
-	version: string,
-): VersionStanding["worse"] {
-	if (!keeps.some((each) => each.version === version)) return [];
-	const its = decisions.filter((each) => each.version === version);
-	return its
-		.slice(its.findLastIndex((each) => each.kind === "keep"))
-		.flatMap(({ kind, onTuning, comparison = 0 }) => {
-			const isTuning = kind === "keep";
-			const on = onTuning ? "fresh samples" : "test set";
-			return (Compare.stateOf(records, comparison)?.verdicts ?? [])
-				.filter(
-					(each) => each.standing === "worse" || each.guardrail === "breached",
-				)
-				.map(({ reading }) => ({
-					reading,
-					on: isTuning ? "tuning cases" : on,
-				}));
-		});
-}
-
-const standingsOf = (
-	records: Records,
-	experiment: ExperimentState,
-): VersionStanding[] =>
-	(experiment.versions ?? []).map(({ name, original }) => {
-		const resting = original
-			? undefined
-			: Experiment.againstOriginal(records, experiment, name);
-		const why = records.versions.get(name)?.why;
-		return {
-			name,
-			...(why ? { why } : {}),
-			verdicts: Compare.stateOf(records, resting?.n ?? 0)?.verdicts ?? [],
-			worse: worseOf(records, experiment, name),
-		};
-	});
-
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
 export function comparisonDetailResponse(
 	records: Records,
@@ -182,21 +138,14 @@ export function comparisonDetailResponse(
 		...(firstCase
 			? { node: { name: firstCase.node, graph: firstCase.graph } }
 			: {}),
-		standings: standingsOf(records, experiment),
 		judges: judgesOf(records, record),
-		siblings: records.comparisons
-			.of(record.setup.experiment)
-			.map((each) => ({
-				n: each.n,
-				a: each.setup.a,
-				b: each.setup.b,
-				at: each.at,
-			}))
-			.sort((one, other) => other.n - one.n),
 		...(sentWith ? { sentWith } : {}),
 		pairs,
-		cases: caseSummariesOf(pairs, comparison.verdicts),
-		tallies: readingTalliesOf(pairs),
+		cases: caseSummariesOf(
+			pairs,
+			comparison.verdicts,
+			record.setup.threads ?? record.setup.runs,
+		),
 	};
 	return Response.json(detail);
 }

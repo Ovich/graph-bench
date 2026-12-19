@@ -1,6 +1,5 @@
-// What stands behind a result, for who asks: the page shows the result alone (the evaluations design), and how sure it is,
-// whether its judge was checked, what it was compared on are read in a tooltip or once unfolded. The agent has all of it in
-// its answers.
+// What stands behind a result, for who points at it: the page shows the result alone (the evaluations design). How sure it
+// is, whether its judge was checked, what it was compared on are in tooltips; the agent has all of it in its answers.
 import {
 	type ComparisonDetail,
 	type ComparisonState,
@@ -12,29 +11,31 @@ import {
 	tooFewText,
 	tooLongText,
 } from "@graph-bench/contracts";
-import { verdictRangeOf } from "./overview-figures";
-import { resultOf } from "./verdict-parts";
+import { intervalWordsOf, resultOf } from "./verdict-figures";
 
-/** What one result rests on: its cases, how many lost, its interval, what could still hide, its judge, the parent's. */
-export function verdictDetailsOf(
+/** What one result rests on: its cases, its interval, what could still hide, its judge, the version it was built on. */
+export function resultDetailsOf(
 	verdict: CriterionVerdict,
 	judge?: JudgeStanding,
 	beside?: ComparisonState["beside"],
 ): string[] {
-	const { n, cases, countedBy, moved, breaksFrom, guardrail } = verdict;
+	const { n, cases, countedBy, breaksFrom, guardrail, olderRules } = verdict;
 	const few =
 		verdict.standing === "too few cases" &&
 		tooFewText(cases, n, verdict.needed, countedBy);
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
 	);
+	const interval = intervalWordsOf(verdict);
+	const { count, of } = verdict.answered;
 	return [
-		verdictRangeOf(verdict),
+		`${verdict.standing}${olderRules ? " by older rules" : ""}`,
 		few || casesText(cases, n, countedBy),
-		`${moved.up} up, ${moved.down} down`,
+		count < of && `${count} of ${of} answers in`,
+		interval && `confidence interval ${interval}`,
 		guardrail &&
-			`must not worsen${breaksFrom ? `, ${breaksFrom} down would say it did` : ""}`,
-		judge && verdict.answered.of > 0 && `its judge ${judgeText(judge)}`,
+			`must not get worse${breaksFrom ? `, ${breaksFrom} worse would say it did` : ""}`,
+		judge && of > 0 && `its judge ${judgeText(judge)}`,
 		than && `against ${beside?.version}: ${resultOf(than).word}`,
 	].filter((line): line is string => Boolean(line));
 }
@@ -44,8 +45,7 @@ export function comparisonDetailsOf({
 	comparison,
 	sentWith,
 }: ComparisonDetail): string[] {
-	const { olderLeftOut = [], mixedCommits = [] } = comparison;
-	const tried = comparison.tried;
+	const { olderLeftOut = [], mixedCommits = [], tried } = comparison;
 	return [
 		sentWith &&
 			`sent with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`,
@@ -60,11 +60,10 @@ export function comparisonDetailsOf({
 			[
 				`${tried} ${tried === 1 ? "version" : "versions"} tried`,
 				comparison.triedSince && `${comparison.triedSince} since`,
-				comparison.look && `look ${comparison.look} at the test cases`,
+				comparison.look && `look ${comparison.look} at the cases held back`,
 				comparison.judging && `judging ${comparison.judging}`,
-				comparison.isFresh && "fresh samples of the tuning cases",
 				comparison.byChance && `${comparison.byChance} by chance`,
-				`${Number((100 * comparison.confidence).toFixed(2))} % intervals`,
+				`${Number((100 * comparison.confidence).toFixed(2))} % ranges`,
 			]
 				.filter(Boolean)
 				.join(" · "),
@@ -72,7 +71,7 @@ export function comparisonDetailsOf({
 			`read by older rules, as it was shown then: ${comparison.olderRules}`,
 		...olderLeftOut.map(
 			(each) =>
-				`${each.version}: ${each.samples} ${each.samples === 1 ? "sample" : "samples"} of an older commit (${each.commit}) left out`,
+				`${each.version}: ${each.samples} ${each.samples === 1 ? "replay" : "replays"} of an older commit (${each.commit}) left out`,
 		),
 		...mixedCommits.map(
 			(each) => `${each.version} mixes commits ${each.commits.join(", ")}`,

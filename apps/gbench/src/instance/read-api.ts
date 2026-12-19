@@ -18,6 +18,7 @@ import { Capture, captureFieldsOf } from "../capture";
 import { Client } from "../client";
 import { Cost, spendingOf } from "../cost";
 import type { AttachedGraphs } from "../discovery";
+import { Overview } from "../experiment";
 import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { checkoutNameOf } from "../lib/repository";
@@ -26,7 +27,6 @@ import { Recording } from "../recording";
 import type { Records, RunListingRow, RunRow } from "../records";
 import { codeWords } from "../runs";
 import { State } from "../state";
-import { Versions } from "../versions";
 import {
 	ACTIVITY_PAGE_MAX,
 	ACTIVITY_TAIL_SIZE,
@@ -343,7 +343,6 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 			.map((row) => placedRow({ records }, row)),
 		recording: options.recording ?? Recording.switchOf(records),
 		...spendingField(records),
-		...versionsField(records),
 		...experimentsField(records),
 	};
 }
@@ -354,12 +353,6 @@ function experimentsField(
 ): Pick<InstanceState, "experiments"> {
 	const count = records.experiments.count();
 	return count ? { experiments: { count } } : {};
-}
-
-/** Each version's server (node-replay T10): its row and whether its PID runs; nothing asked of the server. */
-function versionsField(records: Records): Pick<InstanceState, "versions"> {
-	const versions = Versions.servings(records);
-	return versions.length ? { versions } : {};
 }
 
 /** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */
@@ -569,13 +562,11 @@ export function liveResponse(
 					encoder.encode(`data: ${JSON.stringify(message)}\n\n`),
 				);
 			};
-			// GUI-13: a version starting writes no records; its start and its end move the feed too
-			const markNow = () =>
-				`${records.changeMark()}|${Versions.startingMark()}`;
-			let lastMark = markNow();
+			// a line on an experiment that starts or ends may write no record, and what is under way shows: both move the feed
+			let lastMark = Overview.markOf(records);
 			send();
 			timer = setInterval(() => {
-				const mark = markNow();
+				const mark = Overview.markOf(records);
 				if (mark === lastMark) return;
 				lastMark = mark;
 				writesSeen++;

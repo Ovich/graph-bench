@@ -1,30 +1,17 @@
-// What the page reads of the experiments as a whole and of one being set up (node-replay T10): the overview's nodes, each
-// with its experiments and their comparisons' verdicts; what one is made of; and each version's server as the rail shows it. Read-only, worked out on the instance from the records (AGENTS.md rule 0f).
+// What the page reads of the experiments: each with its versions, its comparisons' results and its best version so far; one
+// in a line, as the index lists every project's; and what one is made of. Read-only, worked out from the records (AGENTS.md
+// rule 0f).
 
 import type {
 	CaseInterval,
 	CriterionStanding,
 	GuardrailState,
 } from "./comparison";
-import type { ComparedVersion } from "./comparison-detail";
 import type { Decision } from "./decision";
 import type { ExperimentPhase, ExperimentState } from "./experiment";
-import type { CriterionGrader, HeldRubric } from "./rubric";
+import type { CriterionGrader, RubricCriterion } from "./rubric";
 
-/** A version's server: up and answering, being installed or started (since when), not serving, or its worktree gone (FIX5). */
-export type VersionServingState = "ready" | "starting" | "stopped" | "missing";
-
-/** `InstanceState.versions`: each version's server, the pinned original first. */
-export interface VersionServing {
-	name: string;
-	original: boolean;
-	port?: number;
-	state: VersionServingState;
-	/** While starting: when its serve began, ISO. */
-	since?: string;
-}
-
-/** One criterion's verdict as the overview draws it: a chip and a point of its line. */
+/** One question's result as a mark is drawn from it. */
 export interface OverviewVerdict {
 	criterion: string;
 	grader: CriterionGrader;
@@ -36,56 +23,81 @@ export interface OverviewVerdict {
 	olderRules?: true;
 }
 
+/** Two versions compared; a version's own comparisons are those it is `b` of. */
 export interface OverviewComparison {
 	n: number;
 	at: string;
 	a: string;
 	b: string;
-	selfCheck: boolean;
-	/** The number of the rubric that judged it. */
-	rubric: number;
-	/** Every judge's answers are in. */
-	judged: boolean;
-	/** What it was drawn on, a keep's confirmation; absent: the tuning cases, as they are. */
+	/** What it was drawn on, to confirm on; absent: the cases worked on. */
 	set?: "test" | "fresh";
-	/** The last decision that rests on it. */
-	decided?: Pick<Decision, "kind" | "reason" | "words">;
-	/** A newer comparison of the same versions, cases and kind replaced it: its number (GP1 GUI-15). */
-	supersededBy?: number;
 	verdicts: OverviewVerdict[];
-	/** The cases a check passed before and fails now. */
-	failsNow?: string[];
 }
 
-export interface OverviewExperiment {
+/** How far a version's replays, or its judges' answers, are in while a line is under way. */
+export interface VersionProgress {
+	doing: "replaying" | "judging";
+	done: number;
+	of: number;
+}
+
+export interface OverviewVersion {
+	name: string;
+	original: boolean;
+	commit: string;
+	/** Its last commit's subject. */
+	why?: string;
+	/** The comparison its result is read from: with the original, on the cases worked on. */
+	result?: number;
+	/** The last decision on it, when it was kept, confirmed or dropped. */
+	decided?: Pick<Decision, "kind" | "reason" | "words">;
+	progress?: VersionProgress;
+}
+
+/** An experiment in one line, as a list of them shows it. */
+export interface ExperimentLine {
 	n: number;
-	/** `exp:<n>`. */
-	address: string;
 	question: string;
 	phase: ExperimentPhase;
-	opened: string;
-	spent: number;
-	/** Its questions, oldest first; none while it has those it started with. */
-	rubrics?: HeldRubric[];
-	/** In the order they joined; `kept`: a keep that stands. */
-	versions: { name: string; original: boolean; kept?: true }[];
-	/** Newest first. */
-	comparisons: OverviewComparison[];
+	/** When something last came in. */
+	at: string;
+	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
+	best?: {
+		version: string;
+		results: { criterion: string; standing: "better" | "worse" }[];
+	};
 }
 
-/** A node experimented on: the node its cases replay, and its graph. */
-export interface OverviewNode {
-	node: string;
-	graph: string;
-	/** Newest first. */
+/** An experiment with its versions and comparisons, every result on it. */
+export interface OverviewExperiment extends ExperimentLine {
+	/** The step it works on, and the one finally seen. */
+	step?: string;
+	final?: string;
+	cases: number;
+	spent: number;
+	/** The questions in force. */
+	questions: RubricCriterion[];
+	/** In the order they joined, the original first. */
+	versions: OverviewVersion[];
+	/** Newest first; a version compared with itself is none of them. */
+	comparisons: OverviewComparison[];
+	/** Pairs offered to the person to label, still without their labels. */
+	toLabel?: number;
+}
+
+/** `GET /api/experiments`: newest first. */
+export interface ExperimentsOverview {
 	experiments: OverviewExperiment[];
 }
 
-/** `GET /api/experiments`. */
-export interface ExperimentsOverview {
-	/** Nodes by graph, each graph's nodes in the order they were first experimented on. */
-	nodes: OverviewNode[];
-}
+/** The index's `GET /api/experiments`: what each project's records say of its experiments and its budget, by its key. */
+export type ProjectsExperiments = Record<
+	string,
+	{
+		experiments: ExperimentLine[];
+		budget?: { spent: number; dollars: number };
+	}
+>;
 
 /** A case as an experiment's setup lists it. */
 export interface SetupCase {
@@ -99,12 +111,6 @@ export interface SetupCase {
 	set: "tuning" | "test";
 }
 
-/** A version as the setup shows it; its server's state comes from `InstanceState.versions`. */
-export interface SetupVersion extends ComparedVersion {
-	/** The original's samples this experiment reuses, at its commit. */
-	reused?: number;
-}
-
 /** `GET /api/experiments/:n/setup`: what an experiment is made of, to look at. */
 export interface SetupView {
 	experiment: ExperimentState;
@@ -113,6 +119,4 @@ export interface SetupView {
 	cases: SetupCase[];
 	/** How many recorded runs its cases come from. */
 	recordings: number;
-	/** In the order they joined, the original first. */
-	versions: SetupVersion[];
 }

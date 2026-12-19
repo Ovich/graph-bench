@@ -31,7 +31,6 @@
 	gap: 12px;
 	flex-wrap: wrap;
 	padding-bottom: 10px;
-	border-bottom: 1px solid var(--line);
 }
 .cal-back {
 	border: 0;
@@ -146,11 +145,11 @@
 .cal-page td {
 	text-align: left;
 	padding: 6px 8px;
-	border-bottom: 1px solid var(--line);
 	vertical-align: middle;
 }
 .cal-page th {
-	font-weight: 400;
+	background: var(--bg);
+	font-weight: 500;
 	color: var(--faint);
 	font-size: var(--t1);
 }
@@ -176,14 +175,10 @@
 .cal-seg button {
 	padding: 3px 14px;
 	border: 0;
-	border-right: 1px solid var(--line2);
 	background: none;
 	color: inherit;
 	cursor: pointer;
 	font-size: var(--t2);
-}
-.cal-seg button:last-child {
-	border-right: 0;
 }
 .cal-seg button[aria-pressed="true"] {
 	background: var(--acc);
@@ -293,7 +288,6 @@
 	font: 600 var(--t3) var(--sans);
 }
 .cal-dis-row {
-	border-bottom: 1px solid var(--line);
 	padding: 6px 4px;
 }
 .cal-dis-row summary {
@@ -401,8 +395,7 @@ fieldset.cal-seg {
 	color: var(--acc);
 }
 .cal-dis-card {
-	padding: 12px 0;
-	border-top: 1px solid var(--line);
+	padding: 16px 0;
 }
 @media (max-width: 600px) {
 	.cal-pane {

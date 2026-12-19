@@ -1,11 +1,14 @@
-// The index at http://localhost:4174: every project on this machine, the ones at work first, then by their newest run. A
-// line opens its project. What the bench keeps on disk, and clearing it, stands under the projects: asked for rarely.
+// The index at http://localhost:4174: every project on this machine, the ones at work first, then by their newest run, each
+// with its budget and its experiments. A project's name opens it, an experiment's line opens it there. What the bench keeps
+// on disk, and clearing it, stands under the projects: asked for rarely.
 import type {
 	ProjectEntry,
 	ProjectsAnswer,
+	ProjectsExperiments,
 	PurgeOlderAnswer,
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useState } from "react";
+import { type ListedProject, ProjectList } from "../experiment";
 import { useThemeToggle } from "../theme";
 import { agoWords, purgeWords, sizeWords } from "./index-words";
 import { type Confirming, PurgeConfirm } from "./purge-confirm";
@@ -34,6 +37,7 @@ function goneNote(): string | null {
 export function IndexPage() {
 	const { theme, toggleTheme } = useThemeToggle();
 	const [listing, setListing] = useState<ProjectsAnswer | null>(null);
+	const [experiments, setExperiments] = useState<ProjectsExperiments>({});
 	const [failed, setFailed] = useState<string | null>(null);
 	const [results, setResults] = useState<Record<string, string>>({});
 	const [busy, setBusy] = useState(false);
@@ -42,8 +46,13 @@ export function IndexPage() {
 
 	const load = useCallback(async () => {
 		try {
-			const response = await fetch("/api/projects");
-			setListing((await response.json()) as ProjectsAnswer);
+			const [projects, held] = await Promise.all(
+				["/api/projects", "/api/experiments"].map(async (path) =>
+					(await fetch(path)).json(),
+				),
+			);
+			setListing(projects as ProjectsAnswer);
+			setExperiments(held as ProjectsExperiments);
 			setFailed(null);
 		} catch (error) {
 			setFailed(error instanceof Error ? error.message : String(error));
@@ -117,7 +126,7 @@ export function IndexPage() {
 
 	const note = goneNote();
 	const isAtWork = (entry: ProjectEntry) =>
-		entry.state === "running" && !entry.folderGone && !entry.newer;
+		entry.state === "running" && isOpenable(entry);
 	const projects = [...(listing?.projects ?? [])].sort(
 		(a, b) =>
 			Number(isAtWork(b)) - Number(isAtWork(a)) ||
@@ -182,38 +191,36 @@ export function IndexPage() {
 					folder.
 				</p>
 			) : (
-				// biome-ignore lint/a11y/useSemanticElements: a grid of divs, its columns set by CSS
-				<div className="hubt" role="table" aria-label="projects">
-					{/* biome-ignore lint/a11y/useSemanticElements: as the table */}
-					{/* biome-ignore lint/a11y/useFocusableInteractive: a header row, not a control */}
-					<div className="hubhead" role="row">
-						<span>project</span>
-						<span>last run</span>
-						<span>status</span>
-						<span className="r">runs</span>
-						<span className="r">on disk</span>
-						<span>folder</span>
-						<span />
-					</div>
-					{projects.map((entry) => (
-						<ProjectRow
-							key={entry.key}
-							entry={entry}
-							busy={busy}
-							result={results[entry.key]}
-							onDelete={() => askDelete(entry)}
-						/>
-					))}
-				</div>
+				<ProjectList
+					projects={projects.map(
+						(entry): ListedProject => ({
+							key: entry.key,
+							name: <ProjectName entry={entry} />,
+							...experimentsOf(experiments, entry),
+							aside: (
+								<ProjectFacts
+									entry={entry}
+									busy={busy}
+									result={results[entry.key]}
+									onDelete={() => askDelete(entry)}
+								/>
+							),
+						}),
+					)}
+					rowOf={(key, n) => {
+						const entry = projects.find((each) => each.key === key);
+						return entry && isOpenable(entry)
+							? { href: `${openPathOf(entry)}#exp:${n}` }
+							: {};
+					}}
+				/>
 			)}
 			{listing && listing.projects.length > 0 && (
 				<section className="hubclean" id="on-disk" data-component="app-data">
 					<b>{sizeWords(listing.totalBytes)}</b> on disk in{" "}
 					<code>{listing.home}</code>
 					<PurgeControl
-						projects={listing.projects.filter(
-							(each) => !each.folderGone && !each.newer,
-						)}
+						projects={listing.projects.filter(isOpenable)}
 						busy={busy}
 						onPurge={(cutoff, words, entry) => askPurge(cutoff, words, entry)}
 					/>
@@ -233,93 +240,71 @@ export function IndexPage() {
 	);
 }
 
-/** One project: the whole line is its link. */
-function ProjectRow(props: {
+/** Opening it starts its bench when it is stopped. */
+const openPathOf = ({ key }: ProjectEntry) =>
+	`/open/${encodeURIComponent(key)}`;
+
+const isOpenable = ({ folderGone, newer }: ProjectEntry) =>
+	!folderGone && !newer;
+
+const experimentsOf = (
+	held: ProjectsExperiments,
+	{ key }: ProjectEntry,
+): Pick<ListedProject, "experiments" | "budget"> =>
+	held[key] ?? { experiments: [] };
+
+/** Its name, the way in, and what it is doing. */
+function ProjectName({ entry }: { entry: ProjectEntry }) {
+	const isRunning = isOpenable(entry) && entry.state === "running";
+	const kind = entry.kind === "app" ? "an app, no Agent Server" : undefined;
+	const state = entry.newer
+		? "kept by a newer gbench"
+		: entry.folderGone
+			? "folder gone"
+			: isRunning
+				? entry.graphRunning
+					? "a graph is at work"
+					: "running"
+				: "stopped; opening it starts it";
+	return (
+		<span className="hubname" data-component="project-name">
+			<i className={isRunning ? "dot" : "dot off"} title={state} />
+			{isOpenable(entry) ? (
+				<a
+					href={openPathOf(entry)}
+					title={[entry.folder, kind, entry.port && `localhost:${entry.port}`]
+						.filter(Boolean)
+						.join("\n")}
+				>
+					{entry.name}
+				</a>
+			) : (
+				<span title={entry.folder ?? undefined}>{entry.name}</span>
+			)}
+		</span>
+	);
+}
+
+/** Its last run and its size, at the end of its band; a project whose folder is gone can only be deleted. */
+function ProjectFacts(props: {
 	entry: ProjectEntry;
 	busy: boolean;
 	result?: string;
 	onDelete: () => void;
 }) {
 	const { entry } = props;
-	const dead = entry.folderGone || entry.newer;
-	const running = !dead && entry.state === "running";
-	const state = entry.newer
-		? "kept by a newer gbench"
-		: entry.folderGone
-			? "folder gone"
-			: running
-				? entry.graphRunning
-					? "a graph is at work"
-					: "running"
-				: "stopped; opening it starts it";
+	const { lastRun } = entry;
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: as the table
-		// biome-ignore lint/a11y/useFocusableInteractive: its name inside is the control
-		<div
-			className={dead ? "hubrow gone" : "hubrow"}
-			role="row"
-			data-component="project-row"
-		>
-			<span className="hubname">
-				<i className={running ? "dot" : "dot off"} />
-				{dead ? (
-					<b>{entry.name}</b>
-				) : (
-					<a
-						href={`/open/${encodeURIComponent(entry.key)}`}
-						title={entry.port === null ? undefined : `localhost:${entry.port}`}
-					>
-						{entry.name}
-					</a>
-				)}
-				<small data-component="project-state">{state}</small>
-				{entry.kind === "app" && (
-					<small data-component="project-kind">app</small>
-				)}
-			</span>
-			<span
-				className="hublast"
-				data-component="project-last-run"
-				title={
-					entry.lastRun
-						? `${entry.lastRun.graph}/${entry.lastRun.run}`
-						: undefined
-				}
-			>
-				{entry.lastRun ? (
-					<>
-						{agoWords(entry.lastRun.startedAt)}{" "}
-						<code>
-							{entry.lastRun.graph}/{entry.lastRun.run}
-						</code>
-					</>
-				) : (
-					<span className="f">none</span>
-				)}
-			</span>
-			<span data-component="project-last-status">
-				{entry.lastRun && (
-					<span
-						className={`pill s-${entry.lastRun.status}`}
-						title={
-							entry.lastRun.status === "unknown"
-								? "the bench stopped while it ran: how it ended is not known"
-								: undefined
-						}
-					>
-						{entry.lastRun.status}
-					</span>
-				)}
-			</span>
-			<span className="r">{entry.runs}</span>
-			<span className="r" data-component="project-size">
-				{sizeWords(entry.bytes)}
-			</span>
-			<span className="hubfolder" title={entry.folder ?? undefined}>
-				<bdi>{entry.folder ?? ""}</bdi>
-			</span>
-			<span className="r">
-				{entry.folderGone && !entry.newer && (
+		<>
+			{props.result && (
+				<span className="hubres" data-component="purge-result">
+					{props.result}
+				</span>
+			)}
+			{entry.newer && <span>kept by a newer gbench</span>}
+			{entry.folderGone && !entry.newer && (
+				<>
+					<span>folder gone</span>
 					<button
 						type="button"
 						className="btn"
@@ -330,13 +315,26 @@ function ProjectRow(props: {
 					>
 						Delete
 					</button>
-				)}
-				{props.result && (
-					<span className="hubres" data-component="purge-result">
-						{props.result}
-					</span>
-				)}
+				</>
+			)}
+			{lastRun && (
+				<span
+					data-component="project-last-run"
+					title={`${lastRun.graph}/${lastRun.run} · ${
+						lastRun.status === "unknown"
+							? "the bench stopped while it ran: how it ended is not known"
+							: lastRun.status
+					}`}
+				>
+					last run {agoWords(lastRun.startedAt)}
+				</span>
+			)}
+			<span data-component="project-size" title={runsWords(entry.runs)}>
+				{sizeWords(entry.bytes)}
 			</span>
-		</div>
+		</>
 	);
 }
+
+const runsWords = (runs: number) =>
+	`${runs} ${runs === 1 ? "run" : "runs"} kept`;

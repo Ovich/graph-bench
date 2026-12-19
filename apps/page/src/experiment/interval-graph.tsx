@@ -1,0 +1,157 @@
+// Where a question's score stands and where more cases would likely put it: a bar over its scale, no difference in the
+// middle. Pointed at or reached by Tab, the same graph larger with a dot a case, and how it is read: the one place of the
+// page where a sentence stands. Pressed, the cases behind it.
+import {
+	type CaseSummary,
+	type ComparisonState,
+	type CriterionVerdict,
+	casesByWay,
+} from "@graph-bench/contracts";
+import type { ReactNode } from "react";
+import { Explained } from "../lib/explained";
+import {
+	figureOf,
+	intervalWordsOf,
+	placeOn,
+	placesOf,
+	resultOf,
+} from "./verdict-figures";
+import "./interval-graph.css";
+
+/** Dots over each other: this far apart, closer where the highest pile would not fit. */
+const DOT_STEP = 8;
+const PILE_HIGH = 80;
+
+const Bar = (props: {
+	places: { value: number; low: number; high: number };
+}) => {
+	const { value, low, high } = props.places;
+	return (
+		<>
+			<i style={{ left: `${low}%`, width: `${Math.max(high - low, 1)}%` }} />
+			<b style={{ left: `${value}%` }} />
+		</>
+	);
+};
+
+/** How the bar is read, true to the record: the result it says, and why where the bar alone would say otherwise. */
+export function readingOf(verdict: CriterionVerdict): {
+	said: string;
+	word: string;
+	tone: string;
+} {
+	const { standing, olderRules, moved, n, needed, cases } = verdict;
+	const { word, tone } = resultOf(verdict);
+	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
+	const isTouching = low <= 50 && high >= 50;
+	const unit = n === cases ? "cases" : "conversations";
+	const said = olderRules
+		? "Read by older rules"
+		: standing === "too few cases" && tone === "plain"
+			? `${n} ${unit}, a result needs ${needed}`
+			: word === "worse" && isTouching
+				? `${moved.down} ${unit} went down and ${moved.up} up, too many to be chance`
+				: isTouching
+					? "The bar touches the middle"
+					: "The bar is clear of the middle";
+	return { said, word, tone };
+}
+
+/** The graph larger: a dot a case where it stands, the score, the interval, whose each side is. */
+export function IntervalTip(props: {
+	verdict: CriterionVerdict;
+	cases: readonly CaseSummary[];
+	a: string;
+	b: string;
+}) {
+	const { verdict, cases, a, b } = props;
+	const places = placesOf(verdict);
+	if (!places) return null;
+	const piles = Map.groupBy(
+		cases.flatMap((each) => {
+			const found = each.deltas.find(
+				({ reading }) => reading === verdict.reading,
+			);
+			return found
+				? [
+						{
+							name: each.case,
+							left: Math.round(placeOn(verdict, found.delta)),
+						},
+					]
+				: [];
+		}),
+		({ left }) => left,
+	);
+	const highest = Math.max(
+		1,
+		...[...piles.values()].map(({ length }) => length),
+	);
+	const step = Math.min(DOT_STEP, PILE_HIGH / highest);
+	const dots = [...piles.values()].flatMap((pile) =>
+		pile.map((each, under) => ({ ...each, bottom: 14 + under * step })),
+	);
+	const { said, word, tone } = readingOf(verdict);
+	const conversations = Object.values(casesByWay(cases, verdict.reading)).flat()
+		.length;
+	const average =
+		conversations < dots.length
+			? `the average of their ${conversations} conversations`
+			: "their average";
+	return (
+		<div className={`interval-tip ${tone}`} data-component="IntervalTip">
+			<div className="plot" aria-hidden="true">
+				{dots.map(({ name, left, bottom }) => (
+					<u key={name} style={{ left: `${left}%`, bottom }} />
+				))}
+				<Bar places={places} />
+			</div>
+			<div className="ends">
+				<span>{a} better</span>
+				<span>no difference</span>
+				<span>{b} better</span>
+			</div>
+			<dl>
+				<dt aria-hidden="true">
+					<u />
+				</dt>
+				<dd>a case</dd>
+				<dt aria-hidden="true">
+					<b />
+				</dt>
+				<dd>
+					the score, {average}: {figureOf(verdict)}
+				</dd>
+				<dt aria-hidden="true">
+					<i />
+				</dt>
+				<dd>
+					confidence interval: {intervalWordsOf(verdict)}, where more cases
+					would likely put it
+				</dd>
+			</dl>
+			<p>
+				{said}: <span className="word">{word}</span>
+			</p>
+		</div>
+	);
+}
+
+export function IntervalGraph(props: {
+	verdict: CriterionVerdict;
+	says: ReactNode;
+	onCases: () => void;
+}) {
+	const places = placesOf(props.verdict);
+	if (!places) return null;
+	return (
+		<Explained
+			className={`interval-graph ${resultOf(props.verdict).tone}`}
+			label={`${props.verdict.reading}: ${figureOf(props.verdict)}, confidence interval ${intervalWordsOf(props.verdict)}`}
+			says={props.says}
+			onPress={props.onCases}
+		>
+			<Bar places={places} />
+		</Explained>
+	);
+}

@@ -20,7 +20,7 @@ export {
 	labelledOtherwise,
 	offerPairs,
 } from "./calibration";
-export { caseSummariesOf, readingTalliesOf } from "./case-summaries";
+export { caseSummariesOf } from "./case-summaries";
 export { shareOf } from "./checks";
 export type { JudgedExperiment } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";

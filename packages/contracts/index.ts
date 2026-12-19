@@ -1,7 +1,5 @@
 // The types the instance, the CLI and the page share (see-graph#D11, #D25): the control API and the read API.
 
-import type { VersionServing } from "./experiments-overview";
-
 // ---------- the control API (the CLI's, behind the instance's secret; see-graph#D11) ----------
 
 /** The verbs that reach the instance; `doctor` and `--stop` stay in the CLI (see-graph#D11). */
@@ -219,8 +217,6 @@ export interface InstanceState {
 	recording: RecordingSwitch;
 	/** The project's spending cap and its spend (node-replay#D17); absent while none is set. */
 	spending?: ProjectSpending;
-	/** Each version's server, the pinned original first (node-replay T10); absent while there is no version. */
-	versions?: VersionServing[];
 	/** How many experiments the project holds: the rail's count. */
 	experiments?: { count: number };
 }

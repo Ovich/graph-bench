@@ -1,6 +1,7 @@
 // A node's output as the person reads it: a messages list as a transcript (role, text, tool calls as chips, tool
 // results folded), any other key as a field, the raw JSON only behind a toggle. Never the stored shape first.
 import { useState } from "react";
+import "./readable-output.css";
 
 type Role = "user" | "assistant" | "system" | "tool";
 
@@ -111,6 +112,8 @@ function messagesOf(value: unknown): ReadMessage[] | undefined {
 }
 
 function Transcript(props: { messages: ReadMessage[] }) {
+	// an answer alone is read as it is: whose it is needs no word
+	const isAlone = props.messages.length === 1;
 	return (
 		<div className="xd-chat" data-testid="transcript">
 			{props.messages.map((each, at) =>
@@ -126,7 +129,9 @@ function Transcript(props: { messages: ReadMessage[] }) {
 				) : (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a sample's messages never move
 					<div className={`msg role-${each.role}`} key={at}>
-						<span className="role">{each.role}</span>
+						{!(isAlone && each.role === "assistant") && (
+							<span className="role">{each.role}</span>
+						)}
 						{each.text && <div className="text">{each.text}</div>}
 						{each.tools.length > 0 && (
 							<div className="tools">
@@ -157,6 +162,16 @@ function Transcript(props: { messages: ReadMessage[] }) {
 	);
 }
 
+/** The last thing a person wrote in a value that holds messages, itself or under one of its keys. */
+export function askedIn(value: unknown): string | undefined {
+	const held = isRecord(value) ? Object.values(value) : [];
+	const messages = [value, ...held].map(messagesOf).find(Boolean) ?? [];
+	return (
+		messages.findLast(({ role, text }) => role === "user" && text)?.text ||
+		undefined
+	);
+}
+
 function ValueOf(props: { value: unknown }) {
 	const { value } = props;
 	const messages = messagesOf(value);
@@ -166,7 +181,15 @@ function ValueOf(props: { value: unknown }) {
 	if (typeof value === "string") return <div className="xd-text">{value}</div>;
 	if (typeof value === "number" || typeof value === "boolean" || value === null)
 		return <code className="xd-scalar">{String(value)}</code>;
-	if (isRecord(value)) return <Fields record={value} />;
+	if (isRecord(value)) {
+		const [only, ...others] = Object.values(value);
+		// a step that gives messages alone: the key says nothing more
+		return others.length === 0 && messagesOf(only) ? (
+			<ValueOf value={only} />
+		) : (
+			<Fields record={value} />
+		);
+	}
 	return <pre className="xd-output">{JSON.stringify(value, null, 2)}</pre>;
 }
 
@@ -195,7 +218,7 @@ export function ReadableOutput(props: { output: unknown }) {
 			)}
 			<button
 				type="button"
-				className="linkish faint xd-raw"
+				className="xd-raw"
 				data-testid="raw-output-toggle"
 				aria-pressed={isRaw}
 				onClick={() => setRaw(!isRaw)}

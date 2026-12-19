@@ -8,7 +8,7 @@ import {
 	type PairReadingSummary,
 	type PairRow,
 } from "@graph-bench/contracts";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { answerWords } from "./answer-words";
 import {
 	type CaseFilter,
@@ -18,8 +18,9 @@ import {
 	deltaWords,
 	filtersOf,
 	firstOrderOf,
-	keepsPair,
+	pairsKept,
 	sameFilter,
+	wentWords,
 } from "./case-filters";
 import { Tag } from "./verdict-parts";
 
@@ -77,7 +78,7 @@ function CaseOrderPick(props: {
 	return (
 		<span className="corder" data-component="CaseOrder">
 			<label>
-				<span className="faint">by</span>
+				<span className="xp-faint">by</span>
 				<select
 					value={chosen}
 					aria-label="order the cases by"
@@ -116,9 +117,9 @@ function CaseHead(props: {
 	const { summary, deltaReading } = props;
 	const delta = deltaReading ? deltaOf(summary, deltaReading) : undefined;
 	return (
-		<summary className="pcase-h">
+		<summary>
 			<code>{props.name}</code>
-			<span className="faint">
+			<span className="xp-faint">
 				{props.pairs} {props.pairs === 1 ? "pair" : "pairs"}
 			</span>
 			{summary?.unstable && (
@@ -131,15 +132,15 @@ function CaseHead(props: {
 			)}
 			{summary && (
 				<span
-					className="num wtl"
-					title="wins · ties · losses of the second version, over every pair and criterion"
+					className="wtl"
+					title="better · the same · worse, over every pair and criterion"
 				>
 					{summary.wtl.wins}·{summary.wtl.ties}·{summary.wtl.losses}
 				</span>
 			)}
 			{delta !== undefined && (
 				<span
-					className={`num pdelta ${delta > 0 ? "ok" : delta < 0 ? "err" : ""}`}
+					className={`delta ${delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : "xp-faint"}`}
 					title={`paired difference on ${deltaReading}, second version minus first, on this case`}
 				>
 					Δ {deltaWords(delta)}
@@ -149,32 +150,36 @@ function CaseHead(props: {
 	);
 }
 
-export function CaseList(props: {
-	pairs: PairRow[];
-	cases: CaseSummary[];
-	/** The threads the cases come from: what a verdict counts. */
-	threads: number;
-	a: string;
-	b: string;
-	shown?: string;
-	onPair: (pair: string) => void;
-}) {
-	const { pairs, a, b, cases } = props;
-	const [filter, setFilter] = useState<CaseFilter>({ all: true });
-	const [order, setOrder] = useState<CaseOrder>(() => firstOrderOf(cases));
-	const readings = pairs[0]?.readings ?? [];
-	const unstable = useMemo(
-		() =>
-			new Set(cases.filter((each) => each.unstable).map((each) => each.case)),
-		[cases],
-	);
-	const summaryOf = useMemo(
-		() => new Map(cases.map((each) => [each.case, each])),
-		[cases],
-	);
+/** Which pairs are listed and in what order: chosen over the list, and walked through beside it. */
+export interface CaseChoice {
+	filter: CaseFilter;
+	order: CaseOrder;
+	/** The pairs kept, grouped by case, in that order. */
+	byCase: [string, PairRow[]][];
+	onFilter: (filter: CaseFilter, order?: CaseOrder) => void;
+	onOrder: (order: CaseOrder) => void;
+}
+
+const EVERY_PAIR: CaseFilter = { all: true };
+
+/** The choice for one comparison's pairs; another comparison begins with its own. */
+export function useCaseChoice(
+	comparison: number | undefined,
+	pairs: readonly PairRow[],
+	cases: CaseSummary[],
+): CaseChoice {
+	const [chosen, setChosen] = useState<{
+		comparison?: number;
+		filter?: CaseFilter;
+		order?: CaseOrder;
+	}>({});
+	const held = chosen.comparison === comparison ? chosen : {};
+	const { filter = EVERY_PAIR } = held;
+	const first = useMemo(() => firstOrderOf(cases), [cases]);
+	const order = held.order ?? first;
 	const byCase = useMemo(() => {
 		const kept = Map.groupBy(
-			pairs.filter((row) => keepsPair(filter, row, unstable)),
+			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
 		const ordered = casesInOrder(cases, order).map((each) => each.case);
@@ -183,19 +188,56 @@ export function CaseList(props: {
 			return at === -1 ? ordered.length : at;
 		};
 		return [...kept].sort(([one], [other]) => rank(one) - rank(other));
-	}, [pairs, filter, unstable, cases, order]);
+	}, [pairs, filter, cases, order]);
+	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
+		setChosen({ ...held, ...more, ...(comparison ? { comparison } : {}) });
+	return {
+		filter,
+		order,
+		byCase,
+		onFilter: (next, by) =>
+			choose({ filter: next, ...(by ? { order: by } : {}) }),
+		onOrder: (next) => choose({ order: next }),
+	};
+}
+
+export function CaseList(props: {
+	pairs: readonly PairRow[];
+	cases: CaseSummary[];
+	/** The threads the cases come from: what a verdict counts. */
+	threads: number;
+	a: string;
+	b: string;
+	choice: CaseChoice;
+	shown?: string;
+	onPair: (pair: string) => void;
+}) {
+	const { pairs, a, b, cases } = props;
+	const { filter, order, byCase, onFilter, onOrder } = props.choice;
+	const list = useRef<HTMLDivElement>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it changes.
+	useEffect(() => {
+		list.current
+			?.querySelector('[aria-pressed="true"]')
+			?.scrollIntoView({ block: "nearest" });
+	}, [props.shown]);
+	const readings = pairs[0]?.readings ?? [];
+	const summaryOf = useMemo(
+		() => new Map(cases.map((each) => [each.case, each])),
+		[cases],
+	);
 	const deltaReading = "delta" in order.by ? order.by.delta : undefined;
 	const deltaReadings = [
 		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
 	];
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
 	return (
-		<section className="xd-cases" data-component="NodeCases">
+		<section data-component="NodeCases">
 			<div className="cases-h">
-				<b>Cases</b>
+				<h3>Cases</h3>
 				<span
-					className="faint"
-					title="a verdict counts the threads: cases of one conversation, or of one input, count as one"
+					className="xp-faint"
+					title="a result counts the threads: cases of one conversation, or of one input, count as one"
 				>
 					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
 					{casesText(caseCount, props.threads)}
@@ -204,7 +246,7 @@ export function CaseList(props: {
 					<CaseOrderPick
 						order={order}
 						readings={deltaReadings}
-						onOrder={setOrder}
+						onOrder={onOrder}
 					/>
 				)}
 			</div>
@@ -213,27 +255,31 @@ export function CaseList(props: {
 				aria-label="which pairs"
 				data-component="CaseFilters"
 			>
+				{"went" in filter && (
+					<button
+						type="button"
+						aria-pressed="true"
+						title="every case again"
+						data-testid="went-filter"
+						onClick={() => onFilter(EVERY_PAIR)}
+					>
+						{filter.on} {filter.went} <span>{wentWords(filter, cases)}</span> ×
+					</button>
+				)}
 				{filtersOf(readings).map((each) => (
 					<button
 						type="button"
 						key={each.words}
 						aria-pressed={sameFilter(each.filter, filter)}
-						onClick={() => setFilter(each.filter)}
+						onClick={() => onFilter(each.filter)}
 					>
 						{each.words}
-						<span>
-							{
-								pairs.filter((row) => keepsPair(each.filter, row, unstable))
-									.length
-							}
-						</span>
+						<span>{pairsKept(each.filter, pairs, cases).length}</span>
 					</button>
 				))}
 			</fieldset>
-			{byCase.length === 0 && (
-				<p className="faint xd-empty-line">No pair here.</p>
-			)}
-			<div className="pairs" data-component="CasePick">
+			{byCase.length === 0 && <p className="xp-faint">No pair here.</p>}
+			<div data-component="CasePick" ref={list}>
 				{byCase.map(([name, rows]) => (
 					<details
 						className="pcase"
@@ -271,7 +317,7 @@ export function CaseList(props: {
 								style={{ gridTemplateColumns: columnsOf(readings.length) }}
 								onClick={() => props.onPair(row.id)}
 							>
-								<span className="faint">{row.id}</span>
+								<span className="xp-faint">{row.id}</span>
 								{row.readings.map((reading) => {
 									const cell = cellWords(reading, a, b);
 									return (

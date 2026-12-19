@@ -1,4 +1,4 @@
-/* The index: a line a project, the line its link; what is on disk stands under them. */
+/* The index: a band a project, its experiments under it; what is on disk stands under them all. */
 .hubidx {
 	box-sizing: border-box;
 	max-width: 1280px;
@@ -84,89 +84,22 @@ body:has(.hubidx) {
 	font: inherit;
 	cursor: pointer;
 }
-.hubhead,
-.hubrow {
-	display: grid;
-	grid-template-columns:
-		minmax(220px, 1.4fr) minmax(170px, 1.1fr) 92px 44px 66px
-		minmax(120px, 1.2fr) 62px;
-	gap: 16px;
-	align-items: center;
-	margin: 0 -8px;
-	padding: 0 8px;
-	border-bottom: 1px solid var(--line);
-}
-.hubhead {
-	padding-bottom: 4px;
-	font: 500 var(--t1) var(--sans);
-	color: var(--faint);
-}
-.hubrow {
-	position: relative;
-	min-height: 34px;
-}
-.hubrow:not(.gone):hover,
-.hubrow:has(a:focus-visible) {
-	background: var(--hov);
-}
-.hubrow > *,
-.hubhead > * {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.hubidx .r {
-	text-align: right;
-}
 .hubname {
-	display: flex;
-	align-items: baseline;
+	display: inline-flex;
 	gap: 9px;
+	align-items: center;
 }
-.hubname .dot {
-	align-self: center;
-}
-.hubname a,
-.hubname b {
-	color: var(--ink);
-	font-weight: 600;
+.hubname a {
+	color: inherit;
 	text-decoration: none;
 }
-/* the link covers its line */
-.hubname a::after {
-	content: "";
-	position: absolute;
-	inset: 0;
+.hubname a:hover {
+	color: var(--acc);
 }
 .hubname a:focus-visible {
-	outline: none;
-}
-.hubrow:has(a:focus-visible) {
 	outline: 2px solid var(--acc);
-	outline-offset: -2px;
-}
-.hubname small {
-	color: var(--faint);
-	font-size: var(--t2);
-}
-.hubrow.gone b {
-	color: var(--mute);
-	font-weight: 500;
-}
-.hublast code {
-	color: var(--mute);
-}
-/* a long path is cut at its start: its end says which folder it is */
-.hubfolder {
-	direction: rtl;
-	text-align: left;
-	color: var(--faint);
-	font-size: var(--t2);
-}
-.hubrow .btn {
-	position: relative;
-	z-index: 1;
+	outline-offset: 2px;
+	border-radius: var(--r);
 }
 .hubclean {
 	display: flex;
@@ -211,8 +144,8 @@ body:has(.hubidx) {
 	font: var(--t2) var(--sans);
 	cursor: pointer;
 }
-.hubrow .btn {
-	height: 24px;
+.hubidx .dg-group .btn {
+	height: 22px;
 }
 .hubidx .btn:hover {
 	border-color: var(--mute);
@@ -228,24 +161,6 @@ body:has(.hubidx) {
 .hubf {
 	margin-top: 18px;
 	font-size: var(--t2);
-}
-@media (max-width: 1140px) {
-	.hubhead,
-	.hubrow {
-		grid-template-columns:
-			minmax(220px, 1.6fr) minmax(170px, 1.15fr) 92px 44px 66px
-			minmax(90px, 0.6fr) 62px;
-	}
-}
-@media (max-width: 1000px) {
-	.hubhead,
-	.hubrow {
-		grid-template-columns: minmax(200px, 1.2fr) minmax(170px, 1fr) 92px 40px 62px 62px;
-	}
-	.hubhead > :nth-child(6),
-	.hubrow > :nth-child(6) {
-		display: none;
-	}
 }
 .hubdlgbg {
 	position: fixed;

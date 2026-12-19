@@ -71,30 +71,19 @@ function tallyOf(readings: PairReadingSummary[]): WinsTiesLosses {
 	return wtl;
 }
 
-/** Per reading, wins, ties and losses of the second version over the pairs: the verdict table's W·T·L. */
-export function readingTalliesOf(
-	rows: PairRow[],
-): { reading: string; wtl: WinsTiesLosses }[] {
-	const byReading = Map.groupBy(
-		rows.flatMap((row) => row.readings),
-		(each) => each.reading,
-	);
-	return [...byReading].map(([reading, on]) => ({
-		reading,
-		wtl: tallyOf(on),
-	}));
-}
-
-/** Each case of the pairs, in the draw's order, with its paired differences from the verdicts. */
+/** Each case of the pairs, in the draw's order, with its paired differences from the verdicts and what they count it with. */
 export function caseSummariesOf(
 	rows: PairRow[],
 	verdicts: CriterionVerdict[],
+	conversations: Record<string, string> = {},
 ): CaseSummary[] {
 	return [...Map.groupBy(rows, (row) => row.case)].map(([name, held]) => {
 		const wtl = tallyOf(held.flatMap((row) => row.readings));
 		const spread = spreadOf(held);
+		const conversation = conversations[name];
 		return {
 			case: name,
+			...(conversation ? { conversation } : {}),
 			pairs: held.length,
 			wtl,
 			deltas: verdicts.flatMap((verdict) => {
