@@ -1143,3 +1143,35 @@ test("a version's cases that were not replayed are said beside the verdicts, and
 		words: words.ok,
 	});
 });
+
+test("a keep dropped and made again is confirmed again, and holds no other back", async () => {
+	const bench = benchOf();
+	const { context, ask, records } = bench;
+	judgeAll(
+		stateOf(await bench.compare(context, ask("compare", ["original", "v2"])))
+			.files,
+	);
+	const decide = (kind: string) =>
+		bench.decide(context, ask("decide", ["v2", kind, "its figures"]));
+	const confirm = confirmVerbOf(bench.experiments, bench.roundOf("warm"));
+	await decide("keep");
+	await confirm(context, ask("confirm", ["v2"]));
+	judgeAll(records.comparisons.of(1).at(-1)?.setup.files ?? []);
+	await confirm(context, ask("confirm", ["v2"]));
+	await decide("drop");
+	await decide("keep");
+	expect(keepsOf(records.decisions.of(1))[0]?.state).toBe("to confirm");
+	expect((await confirm(context, ask("confirm", ["v2"]))).text).toContain(
+		"v2's keep confirmed",
+	);
+	expect(keepsOf(records.decisions.of(1))[0]?.state).toBe("confirmed");
+	expect(records.decisions.of(1).map((each) => each.kind)).toEqual([
+		"keep",
+		"confirmed",
+		"drop",
+		"keep",
+		"confirmed",
+	]);
+	// the same samples, no new look
+	expect(records.comparisons.of(1)).toHaveLength(2);
+});

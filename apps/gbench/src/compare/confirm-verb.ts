@@ -376,8 +376,14 @@ function confirmationAnswer(
 		[...verdictsOf(records, fresh), ...earlier],
 		on,
 	);
-	const recorded = records.decisions
-		.of(experiment.n)
+	const decisions = records.decisions.of(experiment.n);
+	// said once a keep: one dropped and made again is borne out again, by what its samples already showed
+	const recorded = decisions
+		.slice(
+			decisions.findLastIndex(
+				(each) => each.version === version && each.kind === "keep",
+			),
+		)
 		.some((each) => each.comparison === fresh.n && each.kind === found);
 	if (!recorded)
 		records.decisions.add(experiment.n, {
