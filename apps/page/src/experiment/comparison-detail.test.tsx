@@ -347,17 +347,17 @@ test("a guardrail's cases and a check's new failures stand beside the verdict, t
 	expect(html).toMatch(/title="r4 3\/3 → 0\/3">1 fail now</);
 });
 
-test("each judge's standing against the person's labels, a mark beside its criterion, the words in the tooltip", () => {
+test("a judge the person's labels do not back is named under its criterion, one they back is not", () => {
 	const of = (judge: JudgeStanding) =>
 		columnOf({ ...detailOf(true), judges: { tone: judge } });
-	expect(of({ standing: "agrees", same: 26, of: 30 })).toMatch(
-		/title="its judge agrees with you on 26 of 30 pairs">✓</,
+	expect(of({ standing: "agrees", same: 26, of: 30 })).not.toContain(
+		"xd-judge",
 	);
 	expect(of({ standing: "disagrees", same: 14, of: 30 })).toMatch(
-		/err-t" title="its judge does not agree with you on 14 of 30 pairs">✗</,
+		/title="its judge does not agree with you on 14 of 30 pairs">judge unreliable</,
 	);
 	expect(of({ standing: "unchecked" })).toMatch(
-		/title="its judge is not checked against you yet">\?</,
+		/title="its judge is not checked against you yet">judge not checked</,
 	);
 });
 

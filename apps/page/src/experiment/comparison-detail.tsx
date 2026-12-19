@@ -485,17 +485,18 @@ function TallyCell(props: { verdict: CriterionVerdict; wtl?: WinsTiesLosses }) {
 	);
 }
 
-const JUDGE_MARK = { agrees: "✓", disagrees: "✗", unchecked: "?" } as const;
+/** A judge to read with care, against the person's own labels: in words, as a mark would read as the criterion's own. */
+const JUDGE_DOUBT = {
+	disagrees: "judge unreliable",
+	unchecked: "judge not checked",
+} as const;
 
-/** How the criterion's judge stands against the person's own labels. */
-const JudgeMark = ({ judge }: { judge: JudgeStanding }) => (
-	<span
-		className={`xd-judge ${judge.standing === "disagrees" ? "err-t" : "faint"}`}
-		title={`its judge ${judgeText(judge)}`}
-	>
-		{JUDGE_MARK[judge.standing]}
-	</span>
-);
+const JudgeDoubt = ({ judge }: { judge: JudgeStanding }) =>
+	judge.standing === "agrees" ? null : (
+		<span className="xd-judge faint" title={`its judge ${judgeText(judge)}`}>
+			{JUDGE_DOUBT[judge.standing]}
+		</span>
+	);
 
 /** A guardrail as its cases say it; what would breach it in the tooltip. */
 function GuardrailTag(props: { verdict: CriterionVerdict }) {
@@ -526,10 +527,12 @@ function VerdictRow(props: {
 	);
 	return (
 		<tr>
-			<td title={verdict.reading}>{verdict.reading}</td>
+			<td title={verdict.reading}>
+				{verdict.reading}
+				{props.judge && <JudgeDoubt judge={props.judge} />}
+			</td>
 			<td>
 				<GraderChip grader={verdict.grader} />
-				{props.judge && <JudgeMark judge={props.judge} />}
 			</td>
 			<TallyCell verdict={verdict} wtl={props.wtl} />
 			<td>

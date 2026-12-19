@@ -229,8 +229,10 @@
 	color: var(--acc);
 }
 .xd-judge {
-	margin-left: 4px;
+	display: block;
+	overflow: hidden;
 	font-size: var(--t1);
+	text-overflow: ellipsis;
 	cursor: help;
 }
 .xd-hint {
@@ -501,10 +503,10 @@
 	font-size: var(--t2);
 }
 .xd .rtab th:nth-child(1) {
-	width: 19%;
+	width: 22%;
 }
 .xd .rtab th:nth-child(2) {
-	width: 8%;
+	width: 5%;
 }
 .xd .rtab th:nth-child(3) {
 	width: 10%;
