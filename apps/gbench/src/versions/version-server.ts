@@ -83,7 +83,7 @@ let startingChanges = 0;
 export const startingMark = (): number => startingChanges;
 
 /** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
-export const runFolderOf = (
+const runFolderOf = (
 	{ project }: Pick<Records, "project">,
 	{ original, worktree }: Pick<VersionRecord, "original" | "worktree">,
 ): string =>

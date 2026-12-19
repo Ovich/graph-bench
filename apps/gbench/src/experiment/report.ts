@@ -25,11 +25,11 @@ import {
 } from "./verdict";
 
 /** Beside the file: `experiment.yaml` → `experiment.report.md`. */
-export const reportPathOf = ({ setup }: FiledExperiment): string =>
+const reportPathOf = ({ setup }: FiledExperiment): string =>
 	setup.file.path.replace(/\.[^.\\/]+$/, "").concat(".report.md");
 
 /** `the person: see, work_on · the agent: cases, says when`. */
-export function decidedText({ by }: ExperimentFile): string {
+function decidedText({ by }: ExperimentFile): string {
 	const of = (who: "person" | "agent") =>
 		Object.keys(by).filter((each) => by[each] === who);
 	return (["person", "agent"] as const)
@@ -87,14 +87,21 @@ export function finishedLines(
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
 		...(first ? [line("but", first)] : []),
+		...(held ? asked("final step", held, true) : []),
+		...(finalUse
+			? [
+					line(
+						held?.questions.some(({ isFinal }) => isFinal) ? "" : "final step",
+						finalUse.text,
+					),
+				]
+			: []),
 		...(held
 			? [
-					...asked("final step", held, true),
 					...asked(provesLess ? "new replays" : "held back", held, false),
 					...rightLines(records, held),
 				]
 			: []),
-		...(finalUse ? [line("final step", finalUse.text)] : []),
 		...asked("worked on", workedOn),
 		...labelled("reads worse", worse, (each) => each),
 		...(record ? sureOf(records, record) : []),
@@ -188,7 +195,7 @@ function questionRows(
 }
 
 /** The page: what was asked for, what came of it, what speaks against it, and who decided what. */
-export function reportText(
+function reportText(
 	records: Records,
 	experiment: FiledExperiment,
 	finished: Finished | undefined,

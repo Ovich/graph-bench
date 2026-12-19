@@ -60,10 +60,7 @@ export function confirmingOf(
 }
 
 /** What a version is confirmed on, in words. */
-export function confirmedOn(
-	records: Records,
-	{ setup }: FiledExperiment,
-): string {
+function confirmedOn(records: Records, { setup }: FiledExperiment): string {
 	const { test, tuning } = setup.cases;
 	const { threads } = Cases.countedOf(Cases.inSet(records, test ?? tuning));
 	const conversations = plural(threads, "conversation");

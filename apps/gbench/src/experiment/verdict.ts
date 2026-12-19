@@ -436,7 +436,14 @@ export function verdictLines(
 			questions.filter(({ isFinal }) => isFinal),
 			(each) => questionLine(each, parent),
 		),
-		...(finalUse ? [line("final step", finalUseLine(finalUse))] : []),
+		...(finalUse
+			? [
+					line(
+						questions.some(({ isFinal }) => isFinal) ? "" : "final step",
+						finalUseLine(finalUse),
+					),
+				]
+			: []),
 		...under("better"),
 		...under("worse"),
 		...under("can't tell"),

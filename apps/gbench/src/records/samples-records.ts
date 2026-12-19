@@ -3,7 +3,7 @@
 import type { Database } from "bun:sqlite";
 
 /** A question put to one model call behind a sample, and its answer. */
-export interface CallQuestion {
+interface CallQuestion {
 	question: string;
 	answer: string;
 	cost: number | null;
