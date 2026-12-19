@@ -1,7 +1,7 @@
 // The experiment page's panels, as Finder shows folders: its versions, one of them, one of its cases. As many stand side by
 // side as the window has room for, the deepest always among them; how wide each is, the person drags, and it is kept.
 import { useCallback, useState, useSyncExternalStore } from "react";
-import type { ExperimentPlace } from "./experiment-places";
+import { type ExperimentPlace, openedIn } from "./experiment-places";
 
 export type Pane = "versions" | "version" | "case";
 
@@ -17,7 +17,7 @@ export function panesAt(place: ExperimentPlace, room: number): Pane[] {
 	const all: Pane[] = ["versions", "version", "case"];
 	const depth = place.pair
 		? 3
-		: place.comparison !== undefined || room > 1
+		: openedIn(place) !== undefined || room > 1
 			? Math.max(2, room)
 			: 1;
 	return all.slice(Math.max(0, depth - room), depth);
@@ -25,12 +25,12 @@ export function panesAt(place: ExperimentPlace, room: number): Pane[] {
 
 /** Where Escape goes: out of what the window shows a panel for, then out of the experiment. */
 export function placeAbove(
-	{ experiment, comparison, pair }: ExperimentPlace,
+	{ pair, ...version }: ExperimentPlace,
 	room: number,
 ): ExperimentPlace | undefined {
-	if (pair && room < 3)
-		return { experiment, ...(comparison === undefined ? {} : { comparison }) };
-	if (comparison !== undefined && room === 1) return { experiment };
+	if (pair && room < 3) return version;
+	if (openedIn(version) !== undefined && room === 1)
+		return { experiment: version.experiment };
 	return undefined;
 }
 

@@ -4,6 +4,7 @@
 import type {
 	ComparedVersion,
 	ComparisonDetail,
+	ExperimentState,
 	PairDetail,
 	SampleCallView,
 	SampleRun,
@@ -106,6 +107,30 @@ function sentWithOf(
 		: undefined;
 }
 
+/** What the two sides are, whatever was judged of them: their code, the step, what their calls were sent with. */
+function sidesOf(
+	records: Records,
+	experiment: ExperimentState,
+	of: { a: string; b: string },
+	first?: { case: string; a: string; b: string },
+) {
+	const [a, b] = [versionOf(records, of.a), versionOf(records, of.b)];
+	const found = records.cases.get(first?.case ?? "");
+	const sentWith = sentWithOf(
+		(first ? [first.a, first.b] : []).flatMap(
+			(id) => records.samples.get(id)?.calls ?? [],
+		),
+	);
+	return {
+		a: of.a,
+		b: of.b,
+		experiment,
+		versions: { ...(a ? { a } : {}), ...(b ? { b } : {}) },
+		...(found ? { node: { name: found.node, graph: found.graph } } : {}),
+		...(sentWith ? { sentWith } : {}),
+	} satisfies Partial<ComparisonDetail>;
+}
+
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
 export function comparisonDetailResponse(
 	records: Records,
@@ -117,38 +142,38 @@ export function comparisonDetailResponse(
 	const experiment = Experiment.numbered(records, record.setup.experiment);
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
-	const [firstPair] = record.setup.pairs;
-	const firstCase = records.cases.get(firstPair?.case ?? "");
-	const firstSamples = firstPair
-		? [firstPair.a, firstPair.b].flatMap((id) => records.samples.get(id) ?? [])
-		: [];
-	const sentWith = sentWithOf(firstSamples.flatMap((each) => each.calls));
 	const pairs = pairRowsOf(records, record);
 	const detail: ComparisonDetail = {
+		...sidesOf(records, experiment, record.setup, record.setup.pairs[0]),
 		comparison,
-		experiment,
-		versions: {
-			...(versionOf(records, record.setup.a)
-				? { a: versionOf(records, record.setup.a) }
-				: {}),
-			...(versionOf(records, record.setup.b)
-				? { b: versionOf(records, record.setup.b) }
-				: {}),
-		},
-		...(firstCase
-			? { node: { name: firstCase.node, graph: firstCase.graph } }
-			: {}),
 		judges: judgesOf(records, record),
-		...(sentWith ? { sentWith } : {}),
 		pairs,
 		cases: caseSummariesOf(
 			pairs,
 			comparison.verdicts,
 			record.setup.threads ?? record.setup.runs,
 		),
+		conversations: comparison.threads,
 	};
 	return Response.json(detail);
 }
+
+const pairResponse = (
+	records: Records,
+	pair: { id: string; case: string; a: string; b: string },
+	judged: Pick<PairDetail, "judgements" | "read" | "reader">,
+): Response => {
+	const [a, b] = [records.samples.get(pair.a), records.samples.get(pair.b)];
+	const detail: PairDetail = {
+		id: pair.id,
+		case: pair.case,
+		sources: (a ?? b)?.sources ?? null,
+		...(a ? { a: sampleViewOf(a) } : {}),
+		...(b ? { b: sampleViewOf(b) } : {}),
+		...judged,
+	};
+	return Response.json(detail);
+};
 
 /** `GET /api/comparisons/:n/pairs/:pair`: `PairDetail`. */
 export function pairDetailResponse(
@@ -162,15 +187,10 @@ export function pairDetailResponse(
 		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
 	if (!record || !pair || !judgements)
 		return missing(`no pair ${pairId} in compare:${n}`);
-	const a = records.samples.get(pair.a);
-	const b = records.samples.get(pair.b);
-	const detail: PairDetail = {
-		id: pair.id,
-		case: pair.case,
-		sources: (a ?? b)?.sources ?? null,
-		...(a ? { a: sampleViewOf(a) } : {}),
-		...(b ? { b: sampleViewOf(b) } : {}),
-		...(record.setup.readTexts
+	const { readTexts, reader } = record.setup;
+	return pairResponse(records, pair, {
+		judgements,
+		...(readTexts
 			? {
 					read: {
 						a: readTextsOf(record.setup, pair.a),
@@ -178,10 +198,55 @@ export function pairDetailResponse(
 					},
 				}
 			: {}),
-		...(record.setup.reader ? { reader: record.setup.reader } : {}),
-		judgements,
+		...(reader ? { reader } : {}),
+	});
+}
+
+/** `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside the original's, nothing judged. */
+export function versionReplaysResponse(
+	records: Records,
+	n: string | undefined,
+	version: string | undefined,
+): Response {
+	const experiment = Experiment.numbered(records, Number(n));
+	const replays = Experiment.replaysOf(records, Number(n), version ?? "");
+	if (!experiment || !replays?.pairs.length)
+		return missing(`no replay of ${version} in exp:${n}`);
+	const { original, pairs, conversations } = replays;
+	const rows = pairs.map((each) => ({
+		id: each.id,
+		case: each.case,
+		readings: [],
+	}));
+	const detail: ComparisonDetail = {
+		...sidesOf(
+			records,
+			experiment,
+			{ a: original, b: version ?? "" },
+			pairs[0],
+		),
+		pairs: rows,
+		cases: caseSummariesOf(rows, []),
+		conversations,
 	};
 	return Response.json(detail);
+}
+
+/** `GET /api/experiments/:n/versions/:version/pairs/:pair`: `PairDetail`, two outputs no judge has read. */
+export function replayPairResponse(
+	records: Records,
+	n: string | undefined,
+	version: string | undefined,
+	pairId: string | undefined,
+): Response {
+	const pair = Experiment.replaysOf(
+		records,
+		Number(n),
+		version ?? "",
+	)?.pairs.find((each) => each.id === pairId);
+	return pair
+		? pairResponse(records, pair, { judgements: [] })
+		: missing(`no replay ${pairId} of ${version} in exp:${n}`);
 }
 
 /** `GET /api/samples?id=<sample id>`: `SampleRun`. */

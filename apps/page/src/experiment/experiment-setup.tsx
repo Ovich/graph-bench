@@ -147,6 +147,8 @@ function SetupCases({ view }: { view: SetupView }) {
 						{
 							key: "case",
 							head: "Case",
+							givesWay: 1,
+							least: 80,
 							cell: ({ name }: SetupCase) => <code>{name}</code>,
 						},
 						{
@@ -157,7 +159,6 @@ function SetupCases({ view }: { view: SetupView }) {
 						},
 						{
 							key: "disputed",
-							width: "max-content",
 							cell: ({ name }: SetupCase) =>
 								disputed.includes(name) && (
 									<Tag tone="wait" title="it is unclear what is right here">

@@ -457,9 +457,38 @@
 	background: var(--err-bg);
 	color: var(--err);
 }
-.xp .ab.split {
+/* an answer that changed with the order the outputs were shown in */
+.xp .split {
 	outline: 1px dashed var(--wait);
 	outline-offset: -1px;
+	border-radius: 3px;
+}
+.xp code.split {
+	padding: 1px 5px;
+}
+/* a case no judge was asked about: its replays, to open */
+.xp .unjudged {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 6px;
+	font-size: var(--t2);
+}
+.xp .unjudged code {
+	margin-right: 10px;
+}
+.xp .unjudged button {
+	min-width: 34px;
+	padding: 3px 8px;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--mute);
+}
+.xp .unjudged button:is(:hover, [aria-pressed="true"]) {
+	background: var(--sel);
+	color: var(--acc);
 }
 
 /* the case panel */

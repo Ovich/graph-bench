@@ -131,7 +131,7 @@ function Listed() {
 			threads={1}
 			a="original"
 			b="v2"
-			choice={useCaseChoice(1, pairs, cases)}
+			choice={useCaseChoice("compare:1", pairs, cases)}
 			shown="p1"
 			onPair={() => {}}
 		/>

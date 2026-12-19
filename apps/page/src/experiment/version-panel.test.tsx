@@ -3,13 +3,13 @@
 import { expect, test } from "bun:test";
 import type {
 	CaseSummary,
-	ComparisonDetail,
+	ComparisonState,
 	CriterionVerdict,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type CaseFilter, pairsKept, wentWords } from "./case-filters";
-import type { CaseChoice } from "./case-list";
+import { type CaseChoice, useCaseChoice } from "./case-list";
 import { ComparisonsGrid } from "./comparisons-run";
 import { CriterionGrid, groupsOf } from "./criterion-grid";
 import {
@@ -17,6 +17,7 @@ import {
 	detail,
 	experiment,
 	length,
+	replayed,
 	tone,
 	versionNamed,
 } from "./experiment.fixture";
@@ -46,7 +47,7 @@ const rowsOf = (html: string) =>
 
 const listOf = (held: OverviewExperiment, shown?: string) =>
 	renderToStaticMarkup(
-		<VersionList experiment={held} shown={shown} onVersion={() => {}} />,
+		<VersionList experiment={held} shown={shown} onPlace={() => {}} />,
 	);
 
 test("the versions newest first, a mark a question against the original, what became of each, how many comparisons it is in", () => {
@@ -80,6 +81,57 @@ test("a version under way says how far it is in place of its marks; one never co
 		"v4 one warm line replaying 14 of 30",
 	);
 	expect(html).not.toMatch(/<button[^>]*version-v4/);
+});
+
+/** v4 tried as far as its replays. */
+const withReplays: OverviewExperiment = {
+	...experiment,
+	versions: [
+		...experiment.versions,
+		versionNamed("v4", { why: "one warm line", unjudged: true }),
+	],
+};
+
+test("a version replayed and not judged says so where its marks would be, and opens", () => {
+	const html = listOf(withReplays, "v4");
+	expect(textOf(rowsOf(html)[1] ?? "")).toBe("v4 one warm line not judged");
+	expect(html).toMatch(/<button[^>]*version-v4/);
+	// its replays still coming in: how far they are, and what is in can be read
+	const under = listOf({
+		...withReplays,
+		versions: withReplays.versions.map((each) =>
+			each.unjudged
+				? {
+						...each,
+						progress: { doing: "replaying" as const, done: 14, of: 30 },
+					}
+				: each,
+		),
+	});
+	expect(textOf(rowsOf(under)[1] ?? "")).toContain("replaying 14 of 30");
+	expect(under).toMatch(/<button[^>]*version-v4/);
+});
+
+function Opened() {
+	return (
+		<VersionPanel
+			experiment={withReplays}
+			detail={replayed}
+			choice={useCaseChoice("v4", replayed.pairs, replayed.cases)}
+			pair="p2"
+			onAddress={() => {}}
+		/>
+	);
+}
+
+test("its panel has its cases and each one's replays to open; no result, no mark, nothing to narrow them by", () => {
+	const html = renderToStaticMarkup(<Opened />);
+	expect(textOf(html)).toBe(
+		"v4 not judged ‹ 3 of 3 › against original Cases 3 pairs · 2 cases from 1 thread c1 p1 p2 c2 p3",
+	);
+	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
+	for (const gone of ["CriterionGrid", "CaseFilters", "comparisons ▾"])
+		expect(html).not.toContain(gone);
 });
 
 test("a long run: the newest ten, any kept and the one open wherever they stand, the rest behind how many they are", () => {
@@ -139,7 +191,7 @@ test("what a version is read against: the original first, held back its own, an 
 });
 
 const panelOf = (
-	changes: Partial<ComparisonDetail["comparison"]> = {},
+	changes: Partial<ComparisonState> = {},
 	held: Partial<OverviewExperiment> = {},
 ) =>
 	renderToStaticMarkup(
@@ -199,7 +251,8 @@ test("judges still at work, replays that failed and a check that broke are said 
 const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 	renderToStaticMarkup(
 		<CriterionGrid
-			detail={{ ...detail, comparison: { ...detail.comparison, verdicts } }}
+			detail={detail}
+			comparison={{ ...detail.comparison, verdicts }}
 			choice={choiceOf(filter)}
 			onShow={() => {}}
 		/>,
@@ -269,7 +322,17 @@ test("a number opens the cases behind it, a conversation's together; a zero open
 	expect(kept({ went: "better", on: "tone" })).toEqual([]);
 });
 
-test("figures: a real minus, an interval in words", () => {
+test("figures: a real minus, a small difference never written as none, an interval in words", () => {
+	const graded = {
+		...tone,
+		grader: "single" as const,
+		winRate: undefined,
+		difference: { value: 0.03, low: -0.1, high: 0.16 },
+	};
+	expect([figureOf(graded), intervalWordsOf(graded)]).toEqual([
+		"+0.03",
+		"−0.10 to 0.16",
+	]);
 	expect([figureOf(tone), intervalWordsOf(tone)]).toEqual([
 		"83 %",
 		"54 to 100 %",

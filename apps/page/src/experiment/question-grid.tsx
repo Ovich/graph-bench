@@ -19,17 +19,22 @@ const columns: GridColumn<RubricCriterion>[] = [
 		key: "name",
 		head: "Question",
 		isKey: true,
+		givesWay: 3,
+		least: 80,
 		cell: ({ name }) => name,
 	},
 	{
 		key: "asks",
 		head: "Asks",
-		width: "minmax(0, max-content)",
+		givesWay: 1,
+		least: 80,
 		cell: ({ asks, check }) => (check ? checkWordsOf(check) : asks),
 	},
 	{
 		key: "by",
 		head: "Answered by",
+		givesWay: 2,
+		least: 60,
 		cell: ({ grader }) => (
 			<span className="xp-faint">{ANSWERED_BY[grader]}</span>
 		),

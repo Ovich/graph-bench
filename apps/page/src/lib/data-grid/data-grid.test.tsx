@@ -16,10 +16,18 @@ const columns: GridColumn<Version>[] = [
 	{
 		key: "what",
 		head: "What changed",
-		width: "minmax(130px, max-content)",
+		givesWay: 1,
+		least: 130,
 		cell: ({ what }) => what,
 	},
-	{ key: "kind", head: "kind", holds: "mark", cell: () => "▲" },
+	{
+		key: "kind",
+		head: "kind",
+		holds: "mark",
+		givesWay: 2,
+		least: 40,
+		cell: () => "▲",
+	},
 	{
 		key: "compared",
 		head: "Comparisons",
@@ -43,11 +51,13 @@ const gridOf = (props: Partial<Parameters<typeof DataGrid<Version>>[0]> = {}) =>
 		/>,
 	);
 
-test("each column is as wide as what it holds, a number never less; the room left over is after the last one", () => {
+test("each column is as wide as what it holds, cut only where it says to what least; the room left over is after the last one", () => {
 	expect(tracksOf(columns)).toBe(
-		"minmax(60px, max-content) minmax(130px, max-content) minmax(40px, max-content) max-content minmax(0, 1fr)",
+		"max-content minmax(130px, max-content) minmax(40px, max-content) max-content minmax(0, 1fr)",
 	);
-	expect(gridOf()).toContain("--dg-tracks:minmax(60px, max-content)");
+	expect(gridOf()).toContain(
+		"--dg-tracks:max-content minmax(130px, max-content)",
+	);
 });
 
 test("a head stands as its cells do: text left, marks in the middle, numbers right", () => {
@@ -85,4 +95,18 @@ test("a row that opens something is a control, the one shown marked; one with mo
 	expect(more).toContain('aria-expanded="false"');
 	expect(more).not.toContain("every reason, whole");
 	expect(gridOf()).not.toContain("<button");
+});
+
+test("what is said over several columns stands where their cells would, the others in their places", () => {
+	const html = gridOf({
+		rowOf: ({ name }) =>
+			name === "v3"
+				? { across: { from: "what", to: "kind", says: "replaying 14 of 30" } }
+				: {},
+	});
+	expect(html).toContain(
+		'>v3</span><span class="dg-across" style="grid-column:span 2">replaying 14 of 30</span><span class="dg-num">3</span>',
+	);
+	expect(html).not.toContain("under ten words");
+	expect(html).toContain("the day first");
 });

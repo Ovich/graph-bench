@@ -4,7 +4,6 @@ import type {
 	ComparisonDetail,
 	OverviewComparison,
 	OverviewExperiment,
-	OverviewVersion,
 	VersionDiff,
 } from "@graph-bench/contracts";
 import { type ReactNode, useRef, useState } from "react";
@@ -15,17 +14,17 @@ import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
 import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
-import { experimentAddressOf } from "./experiment-places";
+import { type ExperimentPlace, experimentAddressOf } from "./experiment-places";
 import { comparisonDetailsOf } from "./result-details";
 import { dayTimeOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import { DecidedTag, openedWith, progressWordsOf } from "./version-list";
+import { DecidedTag, placeOf, progressWordsOf } from "./version-list";
 
 /** What a version can be read against: its newest comparison with each, the original first, then those held back. */
 export function sidesOf(
 	{ comparisons, versions }: OverviewExperiment,
 	version: string,
-	shown: number,
+	shown?: number,
 ): OverviewComparison[] {
 	const original = versions.find((each) => each.original)?.name;
 	const own = comparisons.filter(({ b }) => b === version);
@@ -89,6 +88,7 @@ function VersionCode(props: { version: string; commit: string }) {
 
 /** What is wrong with the comparison itself, and judges still at work: a result is never read without it. */
 function StateTags({ comparison }: ComparisonDetail) {
+	if (!comparison) return <Tag>not judged</Tag>;
 	const [done, of] = [
 		comparison.files.reduce((sum, file) => sum + file.answered, 0),
 		comparison.files.reduce((sum, file) => sum + file.items, 0),
@@ -131,32 +131,32 @@ export function VersionPanel(props: {
 	onAddress: (address: string) => void;
 }) {
 	const { experiment, detail, onAddress } = props;
-	const { comparison } = detail;
+	const { comparison, a, b: name } = detail;
 	const [openCode, setOpenCode] = useState<string>();
 	const cases = useRef<HTMLDivElement>(null);
 	const version = detail.versions.b;
-	const name = comparison.b;
-	const place = { experiment: experiment.n, comparison: comparison.n };
-	const readable = experiment.versions.filter(
-		(each) => !each.original && openedWith(experiment, each) !== undefined,
-	);
+	const opened = {
+		experiment: experiment.n,
+		...(comparison ? { comparison: comparison.n } : { version: name }),
+	};
+	const goTo = (place: ExperimentPlace) =>
+		onAddress(experimentAddressOf(place));
+	const openComparison = (n: number) =>
+		goTo({ experiment: experiment.n, comparison: n });
+	const readable = experiment.versions.flatMap((each) => {
+		const place = each.original ? undefined : placeOf(experiment, each);
+		return place ? [{ ...each, place }] : [];
+	});
 	const at = readable.findIndex((each) => each.name === name);
-	const listed: OverviewVersion | undefined = readable[at];
-	const openComparison = (n?: number) =>
-		onAddress(
-			experimentAddressOf({
-				experiment: experiment.n,
-				...(n === undefined ? {} : { comparison: n }),
-			}),
-		);
-	const sides = sidesOf(experiment, name, comparison.n);
+	const sides = sidesOf(experiment, name, comparison?.n);
+	const restsOn = comparisonDetailsOf(detail).join("\n") || undefined;
 	const isCodeOpen = openCode === name;
 	return (
 		<>
 			<header className="xp-top" data-component="VersionHead">
 				<code title={version?.commit.slice(0, 7)}>{name}</code>
 				{version?.why && <h2>{version.why}</h2>}
-				<DecidedTag decided={listed?.decided} />
+				<DecidedTag decided={readable[at]?.decided} />
 				<StateTags {...detail} />
 				{at >= 0 && (
 					<Steps
@@ -165,7 +165,7 @@ export function VersionPanel(props: {
 						what="version"
 						onStep={(by) => {
 							const next = readable[at + by];
-							if (next) openComparison(openedWith(experiment, next));
+							if (next) goTo(next.place);
 						}}
 					/>
 				)}
@@ -174,35 +174,34 @@ export function VersionPanel(props: {
 				<span className="xp-against">
 					against
 					<span className="xp-seg">
-						{(sides.length ? sides : [comparison]).map((each) => (
-							<button
-								type="button"
-								key={each.n}
-								aria-pressed={each.n === comparison.n}
-								title={
-									each.n === comparison.n
-										? comparisonDetailsOf(detail).join("\n")
-										: undefined
-								}
-								onClick={() => openComparison(each.n)}
-							>
-								{[
-									each.a,
-									"set" in each && each.set && SET_WORDS[each.set],
-									isEarlier(sides, each) && dayTimeOf(each.at),
-								]
-									.filter(Boolean)
-									.join(" · ")}
+						{sides.length ? (
+							sides.map((each) => (
+								<button
+									type="button"
+									key={each.n}
+									aria-pressed={each.n === comparison?.n}
+									title={each.n === comparison?.n ? restsOn : undefined}
+									onClick={() => openComparison(each.n)}
+								>
+									{sideWordsOf(sides, each)}
+								</button>
+							))
+						) : (
+							// against itself, or read before any judge: there is no other side to choose
+							<button type="button" aria-pressed="true" title={restsOn}>
+								{a}
 							</button>
-						))}
+						)}
 					</span>
 				</span>
-				<ComparisonsRun
-					experiment={experiment}
-					version={name}
-					shown={comparison.n}
-					onComparison={openComparison}
-				/>
+				{comparison && (
+					<ComparisonsRun
+						experiment={experiment}
+						version={name}
+						shown={comparison.n}
+						onComparison={openComparison}
+					/>
+				)}
 				{version && version.changes.length > 0 && (
 					<button
 						type="button"
@@ -229,32 +228,41 @@ export function VersionPanel(props: {
 			{isCodeOpen && version && (
 				<VersionCode version={name} commit={version.commit} />
 			)}
-			<div className="xp-block">
-				<CriterionGrid
-					detail={detail}
-					choice={props.choice}
-					onShow={() => intoView(cases.current)}
-				/>
-			</div>
+			{comparison && (
+				<div className="xp-block">
+					<CriterionGrid
+						detail={detail}
+						comparison={comparison}
+						choice={props.choice}
+						onShow={() => intoView(cases.current)}
+					/>
+				</div>
+			)}
 			<div ref={cases}>
 				<CaseList
 					pairs={detail.pairs}
 					cases={detail.cases}
-					threads={comparison.threads}
-					a={comparison.a}
+					threads={detail.conversations}
+					a={a}
 					b={name}
 					choice={props.choice}
 					shown={props.pair}
-					onPair={(pair) => onAddress(experimentAddressOf({ ...place, pair }))}
+					onPair={(pair) => goTo({ ...opened, pair })}
 				/>
 			</div>
 		</>
 	);
 }
 
-/** One of two with the same version on the same cases that isn't the newest: told apart by when it was judged. */
-const isEarlier = (
+/** `original`, `original · held back`; one that isn't the newest of its kind says when it was judged. */
+const sideWordsOf = (
 	sides: readonly OverviewComparison[],
-	{ n, a, ...each }: { n: number; a: string; set?: "test" | "fresh" },
-) =>
-	sides.some((other) => other.a === a && other.set === each.set && other.n > n);
+	{ n, a, set, at }: OverviewComparison,
+): string =>
+	[
+		a,
+		...(set ? [SET_WORDS[set]] : []),
+		...(sides.some((each) => each.a === a && each.set === set && each.n > n)
+			? [dayTimeOf(at)]
+			: []),
+	].join(" · ");

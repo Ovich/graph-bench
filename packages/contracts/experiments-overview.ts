@@ -49,6 +49,8 @@ export interface OverviewVersion {
 	why?: string;
 	/** The comparison its result is read from: with the original, on the cases worked on. */
 	result?: number;
+	/** It has replays and nothing a judge said of them yet: they can be read. */
+	unjudged?: true;
 	/** The last decision on it, when it was kept, confirmed or dropped. */
 	decided?: Pick<Decision, "kind" | "reason" | "words">;
 	progress?: VersionProgress;

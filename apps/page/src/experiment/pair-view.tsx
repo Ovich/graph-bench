@@ -3,6 +3,7 @@
 import {
 	type PairDetail,
 	type PairJudgement,
+	type PairReadingSummary,
 	type ReadText,
 	reasonInNames,
 	type SampleCallView,
@@ -14,6 +15,7 @@ import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { answerWords } from "./answer-words";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
+import { type PairAnswer, pairAnswerOf } from "./pair-answer";
 import { askedIn, ReadableOutput } from "./readable-output";
 
 /** Dollars by the page's rule for a dense place; a model with no price says so. */
@@ -195,6 +197,8 @@ function PairSide(props: {
 	node: string;
 	/** The project's reader made the text judged: that is shown, the node's output behind a fold. */
 	isReadFirst: boolean;
+	/** A replay is judged once both sides are in: before that, one missing is still to come. */
+	isJudged: boolean;
 	onSample?: (id: string) => void;
 }) {
 	const { label, sample, read } = props.side;
@@ -218,7 +222,11 @@ function PairSide(props: {
 				)}
 			</header>
 			{!sample && (
-				<p className="xp-faint">This replay is gone from the records.</p>
+				<p className="xp-faint">
+					{props.isJudged
+						? "This replay is gone from the records."
+						: "Not replayed yet."}
+				</p>
 			)}
 			{sample?.failed && (
 				<p className="xp-err" data-testid="sample-failed">
@@ -241,90 +249,70 @@ function PairSide(props: {
 	);
 }
 
-interface Answer {
+interface Answer extends PairAnswer {
 	reading: string;
-	/** Which side it leans to, in the side's colour. */
-	tone: "xp-ok" | "xp-err" | "xp-faint";
-	/** `v7`, `tie`, `split`; `5 · 4`; `✓ · ✕`. */
-	picked: string;
-	title?: string;
-	/** Each reason, whose it is said before it when two differ. */
+	/** Each reason, whose it is said before it. */
 	reasons: { of?: string; why: string }[];
 }
 
-const toneOf = (lean: number): Answer["tone"] =>
-	lean > 0 ? "xp-ok" : lean < 0 ? "xp-err" : "xp-faint";
+const TONE_OF: Record<PairAnswer["lean"], string> = {
+	b: "xp-ok",
+	a: "xp-err",
+	t: "xp-faint",
+	none: "xp-faint",
+};
 
-/** A pick's answers on one question: who was picked, both ways round. */
-function pickedOn(
-	reading: string,
-	picks: readonly PairJudgement[],
+/** Two outputs alike, or one that failed: why no judge was asked. */
+const unaskedOf = (held: readonly PairJudgement[], a: string, b: string) => {
+	if (held.length && held.every((each) => each.settled))
+		return "the two outputs are identical";
+	const failed = held.find((each) => each.failed && each.side === "pair");
+	return (
+		failed &&
+		`${failed.value === 0.5 ? "both" : failed.value === 1 ? b : a} failed`
+	);
+};
+
+/** Whose reason it is: the output a judge was shown first, or the side it was given on. */
+const saidOf = (
+	{ side, shownFirst }: PairJudgement,
 	a: string,
 	b: string,
-): Answer {
-	const named = (value: number) => (value === 1 ? a : value === 0 ? b : "tie");
-	const values = [...new Set(picks.map((each) => each.value))];
-	const [value = 0.5] = values;
-	const isSplit = values.length > 1;
-	const title = picks.every((each) => each.settled)
-		? "the two outputs are identical"
-		: picks.some((each) => each.failed)
-			? `${value === 0.5 ? "both" : value === 1 ? b : a} failed`
-			: isSplit
-				? `${values.map(named).join(", then ")}, shown the other way round`
-				: undefined;
-	return {
-		reading,
-		picked: isSplit ? "split" : named(value),
-		tone: isSplit ? "xp-faint" : toneOf(0.5 - value),
-		...(title ? { title } : {}),
-		reasons: picks.flatMap(({ why, shownFirst }) =>
-			why
-				? [
-						{
-							why: reasonInNames(why, shownFirst, a, b),
-							...(shownFirst
-								? { of: `${shownFirst === "a" ? a : b} first` }
-								: {}),
-						},
-					]
-				: [],
-		),
-	};
-}
+): string | undefined =>
+	shownFirst
+		? `${shownFirst === "a" ? a : b} first`
+		: side === "a" || side === "b"
+			? { a, b }[side]
+			: undefined;
 
-/** Every answer on the pair, a line a question: a pick, or each side's grade, yes or check. */
+/** Every answer on the pair, a line a question, as the cases list has it; each judge's reason with it. */
 export function answersOf(
+	readings: readonly PairReadingSummary[],
 	judgements: readonly PairJudgement[],
 	a: string,
 	b: string,
 ): Answer[] {
-	return [...Map.groupBy(judgements, (each) => each.reading)].map(
-		([reading, held]) => {
-			const picks = held.filter((each) => each.side === "pair");
-			if (picks.length) return pickedOn(reading, picks, a, b);
-			const on = (side: "a" | "b") =>
-				held.find((each) => each.side === side || each.side === "both");
-			const [before, now] = [on("a"), on("b")];
-			const words = (each?: PairJudgement) =>
-				each ? answerWords(each.value, each.grader) : "–";
-			return {
-				reading,
-				picked: `${words(before)} · ${words(now)}`,
-				tone: toneOf(before && now ? now.value - before.value : 0),
-				reasons: held.flatMap(({ side, why }) =>
-					why
-						? [
-								{
-									why,
-									...(side === "both" ? {} : { of: side === "a" ? a : b }),
-								},
-							]
-						: [],
-				),
-			};
-		},
-	);
+	return readings.map((each) => {
+		const held = judgements.filter(({ reading }) => reading === each.reading);
+		const answer = pairAnswerOf(each, a, b);
+		return {
+			reading: each.reading,
+			...answer,
+			title: unaskedOf(held, a, b) ?? answer.title,
+			reasons: held.flatMap((judgement) => {
+				const { why, shownFirst } = judgement;
+				const of = saidOf(judgement, a, b);
+				return why
+					? [
+							{
+								why: reasonInNames(why, shownFirst, a, b),
+								...(of ? { of } : {}),
+							},
+						]
+					: [];
+			}),
+		};
+	});
 }
 
 const answerColumns: GridColumn<Answer>[] = [
@@ -332,21 +320,27 @@ const answerColumns: GridColumn<Answer>[] = [
 		key: "criterion",
 		head: "Criterion",
 		isKey: true,
+		givesWay: 2,
+		least: 80,
 		cell: ({ reading }) => reading,
 	},
 	{
 		key: "picked",
 		head: "Picked",
-		cell: ({ picked, tone, title }) => (
-			<code className={tone} title={title}>
-				{picked}
+		cell: ({ words, lean, isSplit, title }) => (
+			<code
+				className={`${TONE_OF[lean]}${isSplit ? " split" : ""}`}
+				title={title}
+			>
+				{words}
 			</code>
 		),
 	},
 	{
 		key: "why",
 		head: "Why",
-		width: "minmax(0, max-content)",
+		givesWay: 1,
+		least: 60,
 		cell: ({ reasons }) => (
 			<span className="xp-mute">
 				{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
@@ -509,10 +503,10 @@ export function PairView(props: {
 	node?: string;
 	/** Opens a sample's run screen (GUI-4). */
 	onSample?: (id: string) => void;
-	/** The questions in the order the results have them. */
-	order?: readonly string[];
+	/** What the cases list says of it, question by question; none before a judge was asked. */
+	readings?: readonly PairReadingSummary[];
 }) {
-	const { pair, a, b, onSample, order = [] } = props;
+	const { pair, a, b, onSample, readings = [] } = props;
 	const [chosen, setChosen] = useState<string>();
 	const nodes = nodesOf(pair);
 	const node =
@@ -566,17 +560,13 @@ export function PairView(props: {
 						side={sides[at]}
 						node={node}
 						isReadFirst={isReadFirst}
+						isJudged={readings.length > 0}
 						{...(onSample ? { onSample } : {})}
 					/>
 				))}
 			</div>
-			{pair.judgements.length > 0 && (
-				<JudgesWords
-					answers={answersOf(pair.judgements, a, b).sort(
-						(one, other) =>
-							order.indexOf(one.reading) - order.indexOf(other.reading),
-					)}
-				/>
+			{readings.length > 0 && (
+				<JudgesWords answers={answersOf(readings, pair.judgements, a, b)} />
 			)}
 			<div className="xp-folds">
 				{isReadFirst ? (

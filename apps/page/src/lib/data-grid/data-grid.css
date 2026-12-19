@@ -1,7 +1,7 @@
 /* The one grid: rows on the same tracks, told apart by space; bands for its head and its groups; no line anywhere. */
 .dg {
 	display: grid;
-	grid-template-columns: var(--dg-tracks);
+	grid-template-columns: var(--dg-fitted, var(--dg-tracks));
 	font: var(--t3) / 1.5 var(--sans);
 	font-variant-numeric: tabular-nums;
 }
@@ -41,6 +41,10 @@
 }
 .dg-key {
 	font-weight: 500;
+}
+.dg.tight .dg-row > .dg-spare {
+	padding: 0;
+	visibility: hidden;
 }
 .dg-row:hover {
 	background: var(--hov);

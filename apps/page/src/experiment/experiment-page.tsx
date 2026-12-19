@@ -18,7 +18,11 @@ import { isTextField } from "../lib/text-field";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { useCaseChoice } from "./case-list";
-import { type ExperimentPlace, experimentAddressOf } from "./experiment-places";
+import {
+	type ExperimentPlace,
+	experimentAddressOf,
+	openedIn,
+} from "./experiment-places";
 import { PairView } from "./pair-view";
 import {
 	type Pane,
@@ -27,18 +31,28 @@ import {
 	usePanelShares,
 	useRoom,
 } from "./panes";
-import { openedWith, VersionsPanel } from "./version-list";
+import { placeOf, VersionsPanel } from "./version-list";
 import { Steps, VersionPanel } from "./version-panel";
 import "./experiment-page.css";
 
-/** The comparison an experiment opens on when its address names none: its newest version's result. */
-export const firstComparisonOf = (
+/** Where an experiment opens when its address names no version: at the newest that has something to read. */
+export const firstPlaceOf = (
 	experiment: OverviewExperiment,
-): number | undefined =>
+): ExperimentPlace | undefined =>
 	experiment.versions
 		.filter((each) => !each.original)
-		.map((each) => openedWith(experiment, each))
-		.findLast((n) => n !== undefined);
+		.map((each) => placeOf(experiment, each))
+		.findLast((place) => place !== undefined);
+
+/** Where the version open is read from: its comparison, or its replays alone. */
+const pathOf = ({
+	experiment,
+	comparison,
+	version,
+}: ExperimentPlace): string =>
+	comparison === undefined
+		? `/api/experiments/${experiment}/versions/${encodeURIComponent(version ?? "")}`
+		: `/api/comparisons/${comparison}`;
 
 /** The keys that step through the pairs: ↓ or j the next, ↑ or k the one before (GP1 GUI-10). */
 const STEP_OF_KEY: Record<string, 1 | -1> = {
@@ -119,40 +133,42 @@ export function ExperimentPage(props: {
 	const { experiment, place, onAddress } = props;
 	const room = useRoom();
 	const goTo = (next: ExperimentPlace) => onAddress(experimentAddressOf(next));
-	const comparison = place.comparison ?? firstComparisonOf(experiment);
+	const { pair: named, ...version } =
+		openedIn(place) === undefined
+			? (firstPlaceOf(experiment) ?? { experiment: experiment.n })
+			: place;
+	const opened = openedIn(version);
+	const path = opened === undefined ? undefined : pathOf(version);
 	const { reading, retry } = useRetriedRead<ComparisonDetail>(
-		comparison === undefined ? undefined : `/api/comparisons/${comparison}`,
+		path,
 		props.liveSeq,
 	);
 	const detail = reading && "value" in reading ? reading.value : undefined;
 	const choice = useCaseChoice(
-		comparison,
+		`${opened}`,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
 	);
 	const listed = choice.byCase.flatMap(([, rows]) => rows);
 	// one the filter leaves out gives way to the first one listed
 	const pair =
-		!listed.length || listed.some((each) => each.id === place.pair)
-			? place.pair
+		!listed.length || listed.some((each) => each.id === named)
+			? named
 			: listed[0]?.id;
-	const answered = detail?.comparison.files.reduce(
+	const answered = detail?.comparison?.files.reduce(
 		(sum, file) => sum + file.answered,
 		0,
 	);
 	const pairReading = useVersionedRead<PairDetail>(
-		detail && pair
-			? `/api/comparisons/${comparison}/pairs/${encodeURIComponent(pair)}`
-			: "",
+		detail && pair ? `${path}/pairs/${encodeURIComponent(pair)}` : "",
 		`${answered}`,
 	);
 	const panes =
-		comparison === undefined ? (["versions"] as Pane[]) : panesAt(place, room);
+		opened === undefined ? (["versions"] as Pane[]) : panesAt(place, room);
 	const { shares, lineAfter } = usePanelShares(panes.length);
 	const stepPair = (by: 1 | -1) => {
 		const next = pairAfter(listed, pair, by);
-		if (next && comparison !== undefined)
-			goTo({ experiment: experiment.n, comparison, pair: next });
+		if (next) goTo({ ...version, pair: next });
 		return next !== undefined;
 	};
 	const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
@@ -183,11 +199,15 @@ export function ExperimentPage(props: {
 				onAddress={onAddress}
 			/>
 		) : problem && isNotThere(problem) ? (
-			<Note>No comparison {comparison}.</Note>
+			<Note>
+				{version.version
+					? `No replay of ${version.version}.`
+					: `No comparison ${version.comparison}.`}
+			</Note>
 		) : problem ? (
 			<ReadProblem
 				testId="comparison-problem"
-				what={`compare:${comparison}`}
+				what={`${opened}`}
 				problem={problem}
 				onRetry={retry}
 			/>
@@ -209,9 +229,7 @@ export function ExperimentPage(props: {
 								type="button"
 								aria-label="close the case"
 								title="Esc"
-								onClick={() =>
-									goTo(placeAbove(place, room) ?? { experiment: experiment.n })
-								}
+								onClick={() => goTo(version)}
 							>
 								×
 							</button>
@@ -223,11 +241,11 @@ export function ExperimentPage(props: {
 				<PairView
 					key={pair}
 					pair={read}
-					a={detail.comparison.a}
-					b={detail.comparison.b}
+					a={detail.a}
+					b={detail.b}
 					node={detail.node?.name}
 					onSample={onAddress}
-					order={detail.comparison.verdicts.map(({ reading }) => reading)}
+					readings={listed[row]?.readings}
 				/>
 			) : (
 				<Note>
@@ -246,13 +264,13 @@ export function ExperimentPage(props: {
 			draw: () => (
 				<VersionsPanel
 					experiment={experiment}
-					shown={panes.length > 1 ? detail?.comparison.b : undefined}
+					shown={panes.length > 1 ? detail?.b : undefined}
 					onAddress={onAddress}
 				/>
 			),
 		},
-		version: { of: `${detail?.comparison.b}`, draw: versionPanel },
-		case: { of: `${comparison}/${pair}`, draw: casePanel },
+		version: { of: `${detail?.b}`, draw: versionPanel },
+		case: { of: `${opened}/${pair}`, draw: casePanel },
 	};
 	const caseName = detail?.pairs.find((each) => each.id === pair)?.case;
 	const isShown = (pane: Pane) => panes.includes(pane);
@@ -269,12 +287,7 @@ export function ExperimentPage(props: {
 					{ name: "Experiments", onGo: () => onAddress("") },
 					step("versions", experiment.question, top),
 					...(detail && (isShown("version") || isShown("case"))
-						? [
-								step("version", detail.comparison.b, {
-									...top,
-									comparison: detail.comparison.n,
-								}),
-							]
+						? [step("version", detail.b, version)]
 						: []),
 					...(isShown("case") && caseName
 						? [{ name: `${caseName} ${pair}` }]

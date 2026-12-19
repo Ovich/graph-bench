@@ -48,13 +48,13 @@ type Line = ExperimentLine & { project: string };
 const columns = (now: number): GridColumn<Line>[] => [
 	{
 		key: "live",
-		width: "30px",
 		cell: ({ phase }) => phase === "running" && <LiveDot title="running" />,
 	},
 	{
 		key: "question",
 		head: "Experiment",
-		width: "minmax(120px, max-content)",
+		givesWay: 2,
+		least: 120,
 		cell: ({ question, phase }) => (
 			<span className={phase === "running" ? undefined : "pl-ended"}>
 				{question}
@@ -70,7 +70,8 @@ const columns = (now: number): GridColumn<Line>[] => [
 	{
 		key: "results",
 		head: "Results",
-		width: "minmax(0, max-content)",
+		givesWay: 1,
+		least: 40,
 		cell: Results,
 	},
 	{

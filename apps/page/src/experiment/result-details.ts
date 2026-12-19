@@ -45,10 +45,13 @@ export function comparisonDetailsOf({
 	comparison,
 	sentWith,
 }: ComparisonDetail): string[] {
+	const sent =
+		sentWith &&
+		`sent with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`;
+	if (!comparison) return sent ? [sent] : [];
 	const { olderLeftOut = [], mixedCommits = [], tried } = comparison;
 	return [
-		sentWith &&
-			`sent with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`,
+		sent,
 		...(comparison.missing ?? []).map(
 			(each) =>
 				`${missingText(each)}: ${[...each.cases, ...each.short].join(", ")}${each.why ? ` (${each.why})` : ""}`,

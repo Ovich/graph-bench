@@ -1,14 +1,24 @@
 // The one grid every list is drawn with, so a list is read the same way wherever it stands. Its columns are as wide as
-// what they hold and the room left over comes after the last one, never between two; a head stands as its cells do; a row
-// is one line, what is cut read by pointing at it, what is longer under it once pressed; a band is where the grid starts
-// and where a group does, and nothing is drawn between rows. Callers say the columns and the rows, and no width or line.
-import { type CSSProperties, Fragment, type ReactNode, useState } from "react";
+// what they hold and the room left over comes after the last one, never between two; where there is too little they give
+// way in an order, names last; a head stands as its cells do; a row is one line, what is cut read by pointing at it, what
+// is longer under it once pressed; a band is where the grid starts and where a group does, and nothing is drawn between
+// rows. Callers say the columns, the rows and which column gives way first; no width, no line.
+import {
+	type CSSProperties,
+	Fragment,
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { type ColumnFit, fitted } from "./fitted";
 import "./data-grid.css";
 
 /** Text stands left, numbers right, marks in the middle. */
 type Holds = "text" | "num" | "mark";
 
-export interface GridColumn<Row> {
+export interface GridColumn<Row> extends ColumnFit {
 	key: string;
 	/** Every column that holds something has one; only tags or a live dot go without. */
 	head?: ReactNode;
@@ -16,8 +26,6 @@ export interface GridColumn<Row> {
 	title?: string;
 	/** Text unless said. */
 	holds?: Holds;
-	/** A grid track, when what it holds cannot say its own width (a drawing), or must not go under one. */
-	width?: string;
 	/** What the row is known by: in the stronger weight. */
 	isKey?: boolean;
 	cell: (row: Row) => ReactNode;
@@ -38,25 +46,59 @@ export interface GridRow {
 	more?: ReactNode;
 	testId?: string;
 	title?: string;
+	/** Said over several columns, from one to another by their keys, where their cells would be. */
+	across?: { from: string; to: string; says: ReactNode };
 }
 
-const WIDTH: Record<Holds, string> = {
-	text: "minmax(60px, max-content)",
-	num: "max-content",
-	mark: "minmax(40px, max-content)",
-};
+/** After the last column, the room left over. */
+const REST = "minmax(0, 1fr)";
 
-/** The grid's tracks: each column's, then the room left over. */
-export const tracksOf = (
-	columns: readonly Pick<GridColumn<never>, "holds" | "width">[],
-): string =>
+/** The tracks as they are asked: whole, or cut to their least by one that cannot measure. */
+export const tracksOf = (columns: readonly ColumnFit[]): string =>
 	[
-		...columns.map(({ holds = "text", width }) => width ?? WIDTH[holds]),
-		"minmax(0, 1fr)",
+		...columns.map(({ least }) =>
+			least === undefined ? "max-content" : `minmax(${least}px, max-content)`,
+		),
+		REST,
 	].join(" ");
 
-const cellClass = <Row,>({ holds = "text", isKey }: GridColumn<Row>) =>
-	`dg-${holds}${isKey ? " dg-key" : ""}`;
+/** Gives each column its width in the room there is: at each drawing, and as the room changes. */
+function useFitted(columns: readonly ColumnFit[]) {
+	const grid = useRef<HTMLElement>(null);
+	const fit = useRef(() => {});
+	fit.current = () => {
+		const box = grid.current;
+		if (!box) return;
+		const draw = (tracks: string) =>
+			box.style.setProperty("--dg-fitted", tracks);
+		box.classList.remove("tight");
+		draw([...columns.map(() => "max-content"), REST].join(" "));
+		const natural = getComputedStyle(box)
+			.gridTemplateColumns.split(" ")
+			.slice(0, columns.length)
+			.map(Number.parseFloat);
+		// not drawn yet: there is nothing to measure
+		if (natural.some(Number.isNaN)) return;
+		const widths = fitted(columns, natural, box.clientWidth);
+		box.classList.toggle(
+			"tight",
+			columns.some(({ isSpare }, at) => isSpare && widths[at] === 0),
+		);
+		draw([...widths.map((width) => `${width}px`), REST].join(" "));
+	};
+	useLayoutEffect(() => fit.current());
+	useEffect(() => {
+		const watch = new ResizeObserver(() => fit.current());
+		if (grid.current) watch.observe(grid.current);
+		// the widths are the words': measured again once their own font is there
+		void document.fonts.ready.then(() => fit.current());
+		return () => watch.disconnect();
+	}, []);
+	return grid;
+}
+
+const cellClass = <Row,>({ holds = "text", isKey, isSpare }: GridColumn<Row>) =>
+	`dg-${holds}${isKey ? " dg-key" : ""}${isSpare ? " dg-spare" : ""}`;
 
 export function DataGrid<Row>(props: {
 	/** Its name on the page, and for a reader who does not see it. */
@@ -68,8 +110,10 @@ export function DataGrid<Row>(props: {
 	rowOf?: (row: Row) => GridRow;
 }) {
 	const { columns, groups, keyOf } = props;
+	const grid = useFitted(columns);
 	return (
 		<section
+			ref={grid}
 			className="dg"
 			aria-label={props.label}
 			data-component={props.component}
@@ -108,13 +152,26 @@ function Line<Row>(props: {
 	columns: readonly GridColumn<Row>[];
 	children: GridRow;
 }) {
-	const { isShown, onOpen, href, more, testId, title } = props.children;
+	const { isShown, onOpen, href, more, testId, title, across } = props.children;
 	const [isOpen, setOpen] = useState(false);
-	const cells = props.columns.map((each) => (
-		<span key={each.key} className={cellClass(each)}>
-			{each.cell(props.row)}
-		</span>
-	));
+	const placeOf = (key?: string) =>
+		props.columns.findIndex((each) => each.key === key);
+	const [from, to] = [placeOf(across?.from), placeOf(across?.to)];
+	const cells = props.columns.map((each, at) =>
+		across && at === from ? (
+			<span
+				key={each.key}
+				className="dg-across"
+				style={{ gridColumn: `span ${to - from + 1}` }}
+			>
+				{across.says}
+			</span>
+		) : across && at > from && at <= to ? null : (
+			<span key={each.key} className={cellClass(each)}>
+				{each.cell(props.row)}
+			</span>
+		),
+	);
 	const own = {
 		className: `dg-row${isShown ? " on" : ""}`,
 		"data-testid": testId,

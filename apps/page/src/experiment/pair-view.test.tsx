@@ -1,7 +1,11 @@
 // The case panel: what was asked, both outputs, the judges' words a line a question; under them, on demand, what the judges
 // read, the calls, what each was sent on one side and the other, the case's input.
 import { expect, test } from "bun:test";
-import type { PairDetail, PairJudgement } from "@graph-bench/contracts";
+import type {
+	PairDetail,
+	PairJudgement,
+	PairReadingSummary,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { answersOf, PairView } from "./pair-view";
 
@@ -45,14 +49,14 @@ const pairOf = (more: Partial<PairDetail> = {}): PairDetail => ({
 	...more,
 });
 
-const viewOf = (pair: PairDetail, order?: string[]) =>
+const viewOf = (pair: PairDetail, readings?: PairReadingSummary[]) =>
 	renderToStaticMarkup(
 		<PairView
 			pair={pair}
 			a="original"
 			b="v4"
 			node="write"
-			order={order}
+			readings={readings}
 			onSample={() => {}}
 		/>,
 	);
@@ -89,6 +93,17 @@ const graded = (
 	...(why ? { why } : {}),
 });
 
+const gradesOf = (reading: string, a: number, b: number) =>
+	({ reading, criterion: reading, grader: "single", a, b }) as const;
+const picksOf = (reading: string, bShare: number, ordersDisagree = false) =>
+	({
+		reading,
+		criterion: reading,
+		grader: "pairwise",
+		bShare,
+		...(ordersDisagree ? { ordersDisagree } : {}),
+	}) as const;
+
 test("what was asked and both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
 	const html = viewOf(pairOf());
 	const shown = shownIn(html);
@@ -102,8 +117,13 @@ test("what was asked and both outputs, each with its run and its commit; no id, 
 		expect(html).not.toContain(gone);
 });
 
-test("a question's answers in one line: who was picked, split when the two ways round differ, each side's grade; the reasons in names", () => {
+test("a question's answers in one line, as the cases list has them: who was picked, marked when the two ways round differ, each side's grade; the reasons in names", () => {
 	const answers = answersOf(
+		[
+			gradesOf("facts", 5, 2),
+			picksOf("says when", 1),
+			picksOf("kind", 0.25, true),
+		],
 		[
 			graded("facts", "b", 2, "a discount"),
 			graded("facts", "a", 5, "only the shop's"),
@@ -116,18 +136,23 @@ test("a question's answers in one line: who was picked, split when the two ways 
 		"v4",
 	);
 	expect(
-		answers.map(({ reading, picked, tone }) => [reading, picked, tone]),
+		answers.map(({ reading, words, lean, isSplit }) => [
+			reading,
+			words,
+			lean,
+			isSplit,
+		]),
 	).toEqual([
-		["facts", "5 · 2", "xp-err"],
-		["says when", "v4", "xp-ok"],
-		["kind", "split", "xp-faint"],
+		["facts", "5 · 2", "a", false],
+		["says when", "v4", "b", false],
+		["kind", "original", "a", true],
 	]);
 	expect(answers[1]?.reasons).toEqual([
 		{ of: "v4 first", why: "the day comes sooner in v4" },
 		{ of: "original first", why: "the day comes sooner in v4" },
 	]);
 	expect(answers[2]?.title).toBe(
-		"original, then tie, shown the other way round",
+		"kind · v4 picked in 25 % of the judgings · the judges picked differently one way round and the other",
 	);
 	const html = viewOf(
 		pairOf({
@@ -137,8 +162,9 @@ test("a question's answers in one line: who was picked, split when the two ways 
 				pick("kind", 1, "a", "A is warmer"),
 			],
 		}),
-		["kind", "facts"],
+		[picksOf("kind", 0.25, true), gradesOf("facts", 5, 5)],
 	);
+	expect(html).toContain('class="xp-err split"');
 	// in the order of the results, a reason said twice said once
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
 		"Criterion Picked Why kind original original is warmer facts 5 · 5 fine",
@@ -147,13 +173,17 @@ test("a question's answers in one line: who was picked, split when the two ways 
 
 test("two outputs alike, or one that failed, need no judge: the pick says why on its tooltip", () => {
 	const settled = { ...pick("kind", 0.5, "a", ""), settled: true as const };
-	expect(answersOf([settled], "original", "v4")[0]).toMatchObject({
-		picked: "tie",
+	expect(
+		answersOf([picksOf("kind", 0.5)], [settled], "original", "v4")[0],
+	).toMatchObject({
+		words: "tie",
 		title: "the two outputs are identical",
 	});
 	const failed = { ...pick("kind", 1, "a", ""), failed: true as const };
-	expect(answersOf([failed], "original", "v4")[0]).toMatchObject({
-		picked: "original",
+	expect(
+		answersOf([picksOf("kind", 0)], [failed], "original", "v4")[0],
+	).toMatchObject({
+		words: "original",
 		title: "v4 failed",
 	});
 });
@@ -199,8 +229,12 @@ test("GP1 context: a call named by its label, never a class name; only those cha
 });
 
 test("a side gone from the records, and one whose replay failed, are said in its place", () => {
-	const gone = viewOf(pairOf({ a: undefined }));
+	const gone = viewOf(pairOf({ a: undefined }), [picksOf("kind", 1)]);
 	expect(shownIn(gone)).toContain("This replay is gone from the records.");
+	// before any judge, one missing is one still to come
+	expect(shownIn(viewOf(pairOf({ a: undefined })))).toContain(
+		"Not replayed yet.",
+	);
 	const failed = viewOf(
 		pairOf({ b: { ...sampleOf("v4"), nodes: [], failed: "TypeError" } }),
 	);

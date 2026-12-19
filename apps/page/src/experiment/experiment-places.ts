@@ -6,12 +6,21 @@ import {
 	calibrationPlaceOf,
 } from "./calibration-address";
 
-/** An experiment, one of its comparisons (a version against another), one pair of it. */
+/** An experiment; a version of it, as a comparison reads it against another or by itself before any is; one pair. */
 export interface ExperimentPlace {
 	experiment: number;
 	comparison?: number;
+	/** Replayed and not judged: there is no comparison to name. */
+	version?: string;
 	pair?: string;
 }
+
+/** What is open of an experiment: a comparison, or a version no judge was asked about. */
+export const openedIn = ({
+	comparison,
+	version,
+}: Pick<ExperimentPlace, "comparison" | "version">): string | undefined =>
+	comparison === undefined ? version : `compare:${comparison}`;
 
 export type ExperimentsPlace =
 	| { screen: "overview" }
@@ -35,21 +44,19 @@ const SETUP = /^exp:(\d+)\/setup(?:\/rubric:(\d+))?$/;
 export const setupAddressOf = (experiment: number, rubric?: number): string =>
 	`exp:${experiment}/setup${rubric ? `/rubric:${rubric}` : ""}`;
 
-const EXPERIMENT = /^exp:(\d+)(?:\/compare:(\d+)(?:\/(p\d+))?)?$/;
+const EXPERIMENT = /^exp:(\d+)(?:\/(?:compare:(\d+)|([^/:]+))(?:\/(p\d+))?)?$/;
 /** A sample's id: `exp:<n>/<case>/<version>/<k>` or `scratch/<case>/<version>/<k>`. */
 const SAMPLE = /^(?:exp:\d+|scratch)\/[^/]+\/[^/]+\/\d+$/;
 
-/** `exp:<n>[/compare:<m>[/<pair>]]`, as the bench prints them. */
-export const experimentAddressOf = ({
-	experiment,
-	comparison,
-	pair,
-}: ExperimentPlace): string =>
-	[
-		`exp:${experiment}`,
-		...(comparison === undefined ? [] : [`compare:${comparison}`]),
-		...(comparison !== undefined && pair ? [pair] : []),
+/** `exp:<n>[/compare:<m>[/<pair>]]`, as the bench prints them; `exp:<n>/<version>[/<pair>]` before its judges. */
+export const experimentAddressOf = (place: ExperimentPlace): string => {
+	const opened = openedIn(place);
+	return [
+		`exp:${place.experiment}`,
+		...(opened === undefined ? [] : [opened]),
+		...(opened !== undefined && place.pair ? [place.pair] : []),
 	].join("/");
+};
 
 export function experimentsPlaceOf(address: string): ExperimentsPlace {
 	if (!address) return { screen: "overview" };
@@ -63,12 +70,14 @@ export function experimentsPlaceOf(address: string): ExperimentsPlace {
 		};
 	const calibration = calibrationPlaceOf(address);
 	if (calibration) return { screen: "calibration", calibration };
-	const [, experiment, comparison, pair] = EXPERIMENT.exec(address) ?? [];
+	const [, experiment, comparison, version, pair] =
+		EXPERIMENT.exec(address) ?? [];
 	if (experiment)
 		return {
 			screen: "experiment",
 			experiment: Number(experiment),
 			...(comparison ? { comparison: Number(comparison) } : {}),
+			...(version ? { version } : {}),
 			...(pair ? { pair } : {}),
 		};
 	if (SAMPLE.test(address)) return { screen: "sample", id: address };

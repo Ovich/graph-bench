@@ -1,8 +1,9 @@
 // What a comparison says, question by question: the result in a word, the cases that got better, stayed the same or got
-// worse, the score and its confidence interval; a number opens the cases behind it. What you finally see comes first, then what is being improved, then
-// what must not get worse.
+// worse, the score and its confidence interval; a number opens the cases behind it. What you finally see comes first,
+// then what is being improved, then what must not get worse.
 import {
 	type ComparisonDetail,
+	type ComparisonState,
 	type CriterionVerdict,
 	casesByWay,
 	type ExperimentState,
@@ -86,10 +87,11 @@ const worstFirst = (reading: string): CaseOrder => ({
 
 function columnsOf({
 	detail,
+	comparison,
 	choice,
 	onShow,
 }: GridProps): GridColumn<CriterionVerdict>[] {
-	const { judges, comparison, cases } = detail;
+	const { judges, cases, a, b } = detail;
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, detail, choice, onShow }} />
 	);
@@ -98,13 +100,13 @@ function columnsOf({
 			key: "criterion",
 			head: "Criterion",
 			isKey: true,
-			width: "minmax(96px, max-content)",
+			givesWay: 2,
+			least: 96,
 			cell: ({ reading }) => reading,
 		},
 		{
 			key: "result",
 			head: "Result",
-			width: "88px",
 			cell: (verdict) => {
 				const { word, mark, tone } = resultOf(verdict);
 				return (
@@ -151,18 +153,13 @@ function columnsOf({
 		{
 			key: "interval",
 			head: "Confidence interval",
-			width: "144px",
+			// the graph shrinks before a name is cut
+			givesWay: 1,
+			least: 100,
 			cell: (verdict) => (
 				<IntervalGraph
 					verdict={verdict}
-					says={
-						<IntervalTip
-							verdict={verdict}
-							cases={cases}
-							a={comparison.a}
-							b={comparison.b}
-						/>
-					}
+					says={<IntervalTip verdict={verdict} cases={cases} a={a} b={b} />}
 					onCases={() => {
 						choice.onFilter({ all: true }, worstFirst(verdict.reading));
 						onShow();
@@ -175,6 +172,8 @@ function columnsOf({
 
 interface GridProps {
 	detail: ComparisonDetail;
+	/** What its judges said. */
+	comparison: ComparisonState;
 	/** Which cases are listed under it. */
 	choice: CaseChoice;
 	/** The cases were chosen from here: they are brought into view. */
@@ -186,7 +185,7 @@ export const CriterionGrid = (props: GridProps) => (
 		component="CriterionGrid"
 		label="results by question"
 		columns={columnsOf(props)}
-		groups={groupsOf(props.detail.comparison.verdicts, props.detail.experiment)}
+		groups={groupsOf(props.comparison.verdicts, props.detail.experiment)}
 		keyOf={({ reading }) => reading}
 	/>
 );

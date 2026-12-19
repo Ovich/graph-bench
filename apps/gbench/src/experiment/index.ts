@@ -6,6 +6,7 @@ import type { Records } from "../records";
 import { stateOf } from "./experiment-state";
 
 import { calibratedOf } from "./labels";
+import { replaysOf } from "./replay-pairs";
 
 export { judgeVerbOf } from "./judge-verb";
 export { Overview } from "./overview";
@@ -17,6 +18,8 @@ export const Experiment = {
 	stateOf,
 	/** An experiment as its labels are read: its questions and the cases nobody is asked. */
 	calibrated: calibratedOf,
+	/** A version's replays beside the original's, case by case, before any judge. */
+	replaysOf,
 	/** Experiment `n` as it stands, ended too; undefined when there is none. */
 	numbered(records: Records, n: number): ExperimentState | undefined {
 		const record = records.experiments.get(n);

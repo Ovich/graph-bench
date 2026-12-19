@@ -4,7 +4,9 @@ import {
 	type OverviewVerdict,
 	valueReachOf,
 } from "@graph-bench/contracts";
-import { digitsOf } from "./answer-words";
+
+/** Decimals a difference is written with: less would read as none. */
+const DIGITS = 2;
 
 export type ResultTone = "ok" | "err" | "plain";
 
@@ -34,21 +36,19 @@ export function resultOf({
 /** A real minus sign, never a hyphen (GP1 GUI-7). */
 const withMinus = (text: string) => text.replace(/^-/, "−");
 
-/** `57 %` for a win rate, `+0.4` for a grade difference, `+0.25` for a pass rate's; "" before it is judged. */
+/** `57 %` for a win rate, `+0.25` for a difference in grade or pass rate; "" before it is judged. */
 export function figureOf(verdict: OverviewVerdict): string {
 	if (verdict.winRate) return `${Math.round(verdict.winRate.value * 100)} %`;
 	if (!verdict.difference) return "";
 	const { value } = verdict.difference;
-	return `${value > 0 ? "+" : ""}${withMinus(value.toFixed(digitsOf(verdict.grader)))}`;
+	return `${value > 0 ? "+" : ""}${withMinus(value.toFixed(DIGITS))}`;
 }
 
 /** `89 to 100 %`, `−0.65 to 0.05`; "" before it is judged. */
 export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
 	if (!interval) return "";
-	const [scale, digits] = verdict.winRate
-		? [100, 0]
-		: [1, digitsOf(verdict.grader)];
+	const [scale, digits] = verdict.winRate ? [100, 0] : [1, DIGITS];
 	const bound = (value: number) =>
 		Number.isFinite(value) ? withMinus((value * scale).toFixed(digits)) : "?";
 	return `${bound(interval.low)} to ${bound(interval.high)}${verdict.winRate ? " %" : ""}`;

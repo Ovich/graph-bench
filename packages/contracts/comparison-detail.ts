@@ -84,11 +84,17 @@ export function casesByWay(
 	return went;
 }
 
-/** `GET /api/comparisons/:n`: a comparison with what it rests on, its pairs listed. */
+/**
+ * One version beside another, every case both were run on: `GET /api/comparisons/:n`, or, before any judge was asked,
+ * `GET /api/experiments/:n/versions/:version`, the version beside the original as their replays come in.
+ */
 export interface ComparisonDetail {
-	comparison: ComparisonState;
+	a: string;
+	b: string;
+	/** What the judges were asked and said; absent while the version is replayed and not judged. */
+	comparison?: ComparisonState;
 	experiment: ExperimentState;
-	/** The comparison's two versions, `a` then `b`; absent when its version is gone from the records. */
+	/** The two versions; absent when one is gone from the records. */
 	versions: { a?: ComparedVersion; b?: ComparedVersion };
 	/** The node its cases replay, and its graph; absent when the cases are gone. */
 	node?: { name: string; graph: string };
@@ -97,6 +103,8 @@ export interface ComparisonDetail {
 	pairs: PairRow[];
 	/** Each case of the pairs, in the draw's order. */
 	cases: CaseSummary[];
+	/** The conversations those cases come from: what a result counts. */
+	conversations: number;
 	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */
 	judges?: Record<string, JudgeStanding>;
 }
@@ -161,7 +169,7 @@ export interface ReadText {
 	text: string;
 }
 
-/** `GET /api/comparisons/:n/pairs/:pair`: one pair whole, both samples and every answer on it. */
+/** One pair whole, both samples and every answer on it: `/pairs/:pair` under either of the two above. */
 export interface PairDetail {
 	id: string;
 	case: string;

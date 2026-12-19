@@ -82,6 +82,23 @@ test("the version under way says how far its replays are, then its judges; nothi
 	expect(Overview.markOf(shop.records)).not.toBe(mark);
 });
 
+test("a version replayed and not judged can be read, from its first replay until a judge has answered", async () => {
+	const shop = await shopStarted();
+	const told = new Set<string>();
+	const readable = () => versionIn(shop, "v2")?.unjudged ?? false;
+	shop.ways.onReplay = (id) =>
+		told.add(`${id.split("/")[2]} ${readable() ? "some in" : "none in"}`);
+	const made = shop.worktree("a", SOONER);
+	await shop.tryIt(made, { until: "replays" });
+	expect([...told]).toContain("v2 some in");
+	expect(versionIn(shop, "v2")).toMatchObject({ unjudged: true });
+	expect(versionIn(shop, "v2")?.result).toBeUndefined();
+	expect(versionIn(shop, "original")?.unjudged).toBeUndefined();
+	await shop.judged(shop.tryIt(made));
+	expect(versionIn(shop, "v2")?.unjudged).toBeUndefined();
+	expect(versionIn(shop, "v2")?.result).toBeDefined();
+});
+
 test("a version kept is the best whatever else reads better, one dropped is not; what was decided is said, a go-on not", async () => {
 	const shop = await shopStarted();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));

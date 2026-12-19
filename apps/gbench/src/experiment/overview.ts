@@ -150,9 +150,17 @@ function experimentShown(
 		.map((each) => comparisonShown(records, each))
 		.sort((one, other) => other.n - one.n);
 	const isUnderway = state.phase === "running" && Work.isUnderway(records);
+	const replayed = new Set(
+		records.experiments.held(state.n).map(({ version }) => version),
+	);
 	const versions = (state.versions ?? []).map(
 		({ name, original, commit }): OverviewVersion => {
 			const result = resultOf(drawn, state, name);
+			const isUnjudged = comparisons
+				.filter(({ b }) => b === name)
+				.every(({ verdicts }) =>
+					verdicts.every(({ standing }) => standing === "not judged yet"),
+				);
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
 			const progress = isUnderway && progressOf(records, record, name, result);
@@ -162,6 +170,9 @@ function experimentShown(
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
+				...(isUnjudged && !original && replayed.has(name)
+					? { unjudged: true as const }
+					: {}),
 				...(decided ? { decided } : {}),
 				...(progress ? { progress } : {}),
 			};

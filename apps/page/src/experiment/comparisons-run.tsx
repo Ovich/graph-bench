@@ -38,6 +38,8 @@ const columnsOf = (
 			head: name,
 			title: asks,
 			holds: "mark",
+			givesWay: 1,
+			least: 40,
 			cell: ({ verdicts }) => (
 				<ResultMark
 					verdict={verdicts.find((each) => each.criterion === name)}
@@ -47,7 +49,6 @@ const columnsOf = (
 	),
 	{
 		key: "set",
-		width: "max-content",
 		cell: ({ set }) => set && <Tag>{SET_WORDS[set]}</Tag>,
 	},
 	{

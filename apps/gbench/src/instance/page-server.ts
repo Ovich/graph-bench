@@ -21,8 +21,10 @@ import { Checkouts, type CheckoutUse } from "./checkouts";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
+	replayPairResponse,
 	sampleRunResponse,
 	versionDiffResponse,
+	versionReplaysResponse,
 } from "./comparison-route";
 import { answerVerb } from "./control-api";
 import {
@@ -262,6 +264,19 @@ export function servePage(options: PageServerOptions) {
 			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
 			"/api/experiments/:n/setup": forPage((request: Bun.BunRequest<string>) =>
 				setupResponse(records, request.params.n),
+			),
+			// a version before any judge was asked: its replays beside the original's
+			"/api/experiments/:n/versions/:version": forPage(
+				(request: Bun.BunRequest<string>) =>
+					versionReplaysResponse(
+						records,
+						request.params.n,
+						request.params.version,
+					),
+			),
+			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					replayPairResponse(records, params.n, params.version, params.pair),
 			),
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {

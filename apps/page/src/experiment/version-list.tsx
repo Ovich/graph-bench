@@ -7,8 +7,12 @@ import type {
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
-import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { experimentAddressOf, setupAddressOf } from "./experiment-places";
+import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
+import {
+	type ExperimentPlace,
+	experimentAddressOf,
+	setupAddressOf,
+} from "./experiment-places";
 import { QuestionGrid } from "./question-grid";
 import { LiveDot, ResultMark, Tag } from "./verdict-parts";
 
@@ -49,11 +53,15 @@ export const comparisonsWith = (
 	version: string,
 ) => comparisons.filter(({ a, b }) => a === version || b === version);
 
-/** What opens when a version is chosen: its result, else its newest comparison. */
-export const openedWith = (
-	{ comparisons }: OverviewExperiment,
-	{ name, result }: OverviewVersion,
-): number | undefined => result ?? comparisons.find(({ b }) => b === name)?.n;
+/** Where a version opens: at its result, else its newest comparison, else its replays; nowhere with none of them. */
+export function placeOf(
+	{ n: experiment, comparisons }: OverviewExperiment,
+	{ name, result, unjudged }: OverviewVersion,
+): ExperimentPlace | undefined {
+	const comparison = result ?? comparisons.find(({ b }) => b === name)?.n;
+	if (comparison !== undefined) return { experiment, comparison };
+	return unjudged ? { experiment, version: name } : undefined;
+}
 
 function columnsOf(
 	experiment: OverviewExperiment,
@@ -67,7 +75,6 @@ function columnsOf(
 			key: "version",
 			head: "Version",
 			isKey: true,
-			width: "max-content",
 			cell: ({ name, commit }) => (
 				<code title={commit.slice(0, 7)}>{name}</code>
 			),
@@ -75,7 +82,9 @@ function columnsOf(
 		{
 			key: "what",
 			head: "What changed",
-			width: "minmax(100px, max-content)",
+			givesWay: 1,
+			least: 100,
+			reads: 180,
 			cell: ({ why }) => why,
 		},
 		...experiment.questions.map(
@@ -84,29 +93,34 @@ function columnsOf(
 				head: name,
 				title: asks,
 				holds: "mark",
-				cell: (version) =>
-					!version.progress && <ResultMark verdict={resultOn(version, name)} />,
+				givesWay: 2,
+				least: 40,
+				cell: (version) => <ResultMark verdict={resultOn(version, name)} />,
 			}),
 		),
 		{
 			key: "state",
-			width: "max-content",
-			cell: ({ decided, progress }) =>
-				progress ? (
-					<Tag tone="wait">{progressWordsOf(progress)}</Tag>
-				) : (
-					<DecidedTag decided={decided} />
-				),
+			cell: ({ decided }) => <DecidedTag decided={decided} />,
 		},
 		{
 			key: "comparisons",
 			head: "Comparisons",
 			holds: "num",
+			// the panel beside the list says it too
+			isSpare: true,
 			cell: ({ name, original }) =>
 				!original && (comparisonsWith(experiment, name).length || ""),
 		},
 	];
 }
+
+/** What stands where a version's marks would, until its judges have said something. */
+const beforeMarks = ({ progress, unjudged }: OverviewVersion) =>
+	progress ? (
+		<Tag tone="wait">{progressWordsOf(progress)}</Tag>
+	) : unjudged ? (
+		<span className="xp-faint">not judged</span>
+	) : undefined;
 
 /** The newest versions listed before the rest wait behind "+n earlier". */
 const NEWEST = 10;
@@ -130,10 +144,21 @@ export function versionsListed(
 	return { listed, earlier: versions.length - listed.length };
 }
 
+function acrossMarks(
+	{ questions }: OverviewExperiment,
+	version: OverviewVersion,
+): Pick<GridRow, "across"> {
+	const says = beforeMarks(version);
+	const [from, to] = [questions[0], questions.at(-1)];
+	return says && from && to
+		? { across: { from: `on ${from.name}`, to: `on ${to.name}`, says } }
+		: {};
+}
+
 export function VersionList(props: {
 	experiment: OverviewExperiment;
 	shown?: string;
-	onVersion: (version: OverviewVersion) => void;
+	onPlace: (place: ExperimentPlace) => void;
 }) {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
@@ -146,13 +171,17 @@ export function VersionList(props: {
 				columns={columnsOf(experiment)}
 				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
 				keyOf={({ name }) => name}
-				rowOf={(version) => ({
-					testId: `version-${version.name}`,
-					isShown: version.name === props.shown,
-					...(!version.original && openedWith(experiment, version) !== undefined
-						? { onOpen: () => props.onVersion(version) }
-						: {}),
-				})}
+				rowOf={(version) => {
+					const place = version.original
+						? undefined
+						: placeOf(experiment, version);
+					return {
+						testId: `version-${version.name}`,
+						isShown: version.name === props.shown,
+						...acrossMarks(experiment, version),
+						...(place ? { onOpen: () => props.onPlace(place) } : {}),
+					};
+				}}
 			/>
 			{earlier > 0 && (
 				<button
@@ -224,14 +253,7 @@ export function VersionsPanel(props: {
 			<VersionList
 				experiment={experiment}
 				shown={props.shown}
-				onVersion={(version) =>
-					onAddress(
-						experimentAddressOf({
-							experiment: experiment.n,
-							comparison: openedWith(experiment, version),
-						}),
-					)
-				}
+				onPlace={(place) => onAddress(experimentAddressOf(place))}
 			/>
 		</>
 	);

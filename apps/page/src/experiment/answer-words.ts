@@ -9,7 +9,3 @@ export function answerWords(value: number, grader: CriterionGrader): string {
 	if (valueReachOf(grader) === 1) return `${Math.round(value * 100)} %`;
 	return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
-
-/** Decimals a difference is written with: a share moves by 1 at most, a grade by 4. */
-export const digitsOf = (grader: CriterionGrader): number =>
-	valueReachOf(grader) === 1 ? 2 : 1;

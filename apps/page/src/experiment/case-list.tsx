@@ -3,13 +3,10 @@
 // pair's answers per criterion, narrowed by the filters (`case-filters.ts`); a row opens the pair.
 import {
 	type CaseSummary,
-	type CriterionGrader,
 	casesText,
-	type PairReadingSummary,
 	type PairRow,
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { answerWords } from "./answer-words";
 import {
 	type CaseFilter,
 	type CaseOrder,
@@ -22,40 +19,8 @@ import {
 	sameFilter,
 	wentWords,
 } from "./case-filters";
+import { pairAnswerOf } from "./pair-answer";
 import { Tag } from "./verdict-parts";
-
-/** Which side a reading's answers lean to on this pair: drawn green for the second version, red for the first. */
-function leanOf(reading: PairReadingSummary): "b" | "a" | "t" | "none" {
-	if (reading.bShare !== undefined)
-		return reading.bShare > 0.5 ? "b" : reading.bShare < 0.5 ? "a" : "t";
-	if (reading.a === undefined || reading.b === undefined) return "none";
-	return reading.b > reading.a ? "b" : reading.b < reading.a ? "a" : "t";
-}
-
-const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
-	value === undefined ? "–" : answerWords(value, grader);
-
-/** A pair's answer on one reading in a cell: `3 · 5`, `✓ · ✕`, or the second version's share of the picks. */
-function cellWords(
-	reading: PairReadingSummary,
-	a: string,
-	b: string,
-): {
-	words: string;
-	title: string;
-} {
-	if (reading.bShare !== undefined) {
-		const pick = reading.bShare > 0.5 ? b : reading.bShare < 0.5 ? a : "tie";
-		return {
-			words: pick,
-			title: `${reading.criterion} · ${b} picked in ${Math.round(reading.bShare * 100)} % of the judgings`,
-		};
-	}
-	return {
-		words: `${gradeWords(reading.a, reading.grader)} · ${gradeWords(reading.b, reading.grader)}`,
-		title: `${reading.criterion} · ${a} ${gradeWords(reading.a, reading.grader)} · ${b} ${gradeWords(reading.b, reading.grader)}`,
-	};
-}
 
 /** The order picker: which reading's paired difference, spread, or name; and which end first. */
 function CaseOrderPick(props: {
@@ -164,16 +129,17 @@ const EVERY_PAIR: CaseFilter = { all: true };
 
 /** The choice for one comparison's pairs; another comparison begins with its own. */
 export function useCaseChoice(
-	comparison: number | undefined,
+	/** What the pairs are of: another begins with its own choice. */
+	of: string,
 	pairs: readonly PairRow[],
 	cases: CaseSummary[],
 ): CaseChoice {
 	const [chosen, setChosen] = useState<{
-		comparison?: number;
+		of?: string;
 		filter?: CaseFilter;
 		order?: CaseOrder;
 	}>({});
-	const held = chosen.comparison === comparison ? chosen : {};
+	const held = chosen.of === of ? chosen : {};
 	const { filter = EVERY_PAIR } = held;
 	const first = useMemo(() => firstOrderOf(cases), [cases]);
 	const order = held.order ?? first;
@@ -190,7 +156,7 @@ export function useCaseChoice(
 		return [...kept].sort(([one], [other]) => rank(one) - rank(other));
 	}, [pairs, filter, cases, order]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
-		setChosen({ ...held, ...more, ...(comparison ? { comparison } : {}) });
+		setChosen({ ...held, ...more, of });
 	return {
 		filter,
 		order,
@@ -231,17 +197,47 @@ export function CaseList(props: {
 		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
 	];
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
+	const counted = (
+		<>
+			<h3>Cases</h3>
+			<span
+				className="xp-faint"
+				title="a result counts the threads: cases of one conversation, or of one input, count as one"
+			>
+				{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
+				{casesText(caseCount, props.threads)}
+			</span>
+		</>
+	);
+	// nothing asked of them yet: each case is a line, its replays to open
+	if (!readings.length)
+		return (
+			<section data-component="NodeCases">
+				<div className="cases-h">{counted}</div>
+				<div ref={list}>
+					{byCase.map(([name, rows]) => (
+						<div className="unjudged" key={name}>
+							<code>{name}</code>
+							{rows.map(({ id }) => (
+								<button
+									type="button"
+									key={id}
+									aria-pressed={id === props.shown}
+									data-pair={id}
+									onClick={() => props.onPair(id)}
+								>
+									{id}
+								</button>
+							))}
+						</div>
+					))}
+				</div>
+			</section>
+		);
 	return (
 		<section data-component="NodeCases">
 			<div className="cases-h">
-				<h3>Cases</h3>
-				<span
-					className="xp-faint"
-					title="a result counts the threads: cases of one conversation, or of one input, count as one"
-				>
-					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
-					{casesText(caseCount, props.threads)}
-				</span>
+				{counted}
 				{cases.length > 1 && (
 					<CaseOrderPick
 						order={order}
@@ -319,18 +315,18 @@ export function CaseList(props: {
 							>
 								<span className="xp-faint">{row.id}</span>
 								{row.readings.map((reading) => {
-									const cell = cellWords(reading, a, b);
+									const { words, lean, isSplit, title } = pairAnswerOf(
+										reading,
+										a,
+										b,
+									);
 									return (
 										<span
 											key={reading.reading}
-											className={`ab ${leanOf(reading)}${reading.ordersDisagree ? " split" : ""}`}
-											title={
-												reading.ordersDisagree
-													? `${cell.title} · the judges picked differently one way round and the other`
-													: cell.title
-											}
+											className={`ab ${lean}${isSplit ? " split" : ""}`}
+											title={title}
 										>
-											{cell.words}
+											{words}
 										</span>
 									);
 								})}
