@@ -20,7 +20,7 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | cache-header, cache-bar, cache-tool, cache-stats | `agent` (run 2 reads what run 1 wrote), `thread` |
 | cache-node-filter, cache-legend, cache-calls, cache-request-bar, cache-timeline | `agent`, `thread` (5m and 1h markers, a write then reads) |
 | experiments-nav | any (the rail's entry) |
-| the Experiments screens (node-replay: `Overview`, `StartWizard`, `ComparisonDetail`, `PairView`, `RunPage`, `CalibrationScreen`) | no scenario: each screen's states are in the page's unit tests (`apps/page/src/experiment/*.test.tsx`); a live walk fills them on `js-graph` and the stand-in with `lab --from-runs <graph_id> --node <node> --tag <t>`, `version pin`, `version add`, `experiment`, `budget`, `resend --tag <t> --versions original,<v>`, `compare` |
+| the Experiments screens (node-replay: `Overview`, `ExperimentSetup`, `ComparisonDetail`, `PairView`, `RunPage`, `CalibrationScreen`) | no scenario: each screen's states are in the page's unit tests (`apps/page/src/experiment/*.test.tsx`); a live walk fills them on `js-graph` and the stand-in with `lab --from-runs <graph_id> --node <node> --tag <t>`, `version pin`, `version add`, `experiment`, `budget`, `resend --tag <t> --versions original,<v>`, `compare` |
 | lab-mode, lab-round-context | `lab` |
 | call-model, call-parameters, call-block, call-context | `agent`, `steps` (parameters `thinking` and `effort`, kept because capture is exact) |
 | top-bar, tool-tabs, address-bar | any |
@@ -60,6 +60,6 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | `run`, `wait`, `resume` | `agent`, `thread` (`--thread`), `client` (`resume`) |
 | `show` (graph, run, call, `--state`, `--client`, `--cost`, `--cache`, `--changed`, `--check`) | after any scenario |
 | `lab`, `resend` | `lab` |
-| `version`, `replay`, `experiment`, `human`, `note`, `notes`, `compare`, `decide`, `confirm`, `calibrate`, `golden`, `export`, `budget` | no scenario: their own tests (`apps/gbench/src/{versions,replay,experiment,compare,cost}/*.test.ts`) and the live walk above |
+| `start`, `try`, `judge`, `budget` | no scenario: their own tests (`apps/gbench/src/{versions,replay,experiment,compare,cost}/*.test.ts`) and the live walk above |
 | `capture` | `--examples` runs `capture on` for the example project and `capture off` at Ctrl+C |
 | `purge` | not scripted: it deletes the records the page shows |
