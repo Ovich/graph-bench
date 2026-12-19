@@ -82,8 +82,14 @@ export interface ComparisonSetup {
 	 * one reading nothing to read where the version they are compared with did.
 	 */
 	failed?: { sample: string; why: string; reading?: string }[];
-	/** Each version's cases with no sample, or fewer than its other cases have, of those there are. */
-	missing?: { version: string; cases: string[]; short: string[]; of: number }[];
+	/** Each version's cases with no sample, or fewer than the `n` its rounds asked for, of those there are. */
+	missing?: {
+		version: string;
+		cases: string[];
+		short: string[];
+		of: number;
+		n: number;
+	}[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */

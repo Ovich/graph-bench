@@ -1059,6 +1059,7 @@ test("a version's cases that were not replayed are said beside the verdicts, and
 			oks: [],
 			versions: ["original", "v2"],
 			cases: { tuning: "t", test: "x" },
+			asked: { "t/original": 2, "t/v2": 2 },
 		},
 	});
 	// cases the original answered, v2 not yet: two with no sample, one short of its second

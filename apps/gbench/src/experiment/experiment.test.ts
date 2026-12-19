@@ -878,6 +878,13 @@ test("a replay the version's own run fails is a sample, kept with its error and 
 	const again = await made.round({ versions: "v2", n: "1", missing: true });
 	expect(again.exit).toBe(EXIT.done);
 	expect(made.sent.slice(before)).toEqual(["exp:1/c2/v2/1"]);
+	// what the rounds asked for is kept: a shortage shows though every case has the same
+	const asked = () => made.records.experiments.get(1)?.setup.asked;
+	expect(asked()).toEqual({ "qb/v2": 1 });
+	await made.round({ versions: "original,v2", n: "2" });
+	expect(asked()).toEqual({ "qb/original": 2, "qb/v2": 3 });
+	await made.round({ versions: "v2", n: "3", missing: true });
+	expect(asked()).toEqual({ "qb/original": 2, "qb/v2": 3 });
 });
 
 test("the cases step says what its cases cannot do: too few threads, several cases of one, one in both tags; a round too small says so before it is sent", async () => {

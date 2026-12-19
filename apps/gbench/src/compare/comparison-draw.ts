@@ -42,7 +42,7 @@ export interface DrawAsked {
 	bar?: ReturnType<typeof verdictBarOf>;
 	/** What each case counts as. */
 	threads?: Record<string, string>;
-	/** Each version's cases with no sample, or fewer than its others have. */
+	/** Each version's cases with no sample, or fewer than asked for. */
 	missing?: ComparisonSetup["missing"];
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };

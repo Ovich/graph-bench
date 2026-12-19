@@ -23,6 +23,8 @@ export interface ExperimentSetup {
 	mandate?: ExperimentMandate;
 	/** The person's ok on each closed step, in their words (SH-3; none on an ok recorded before). */
 	oks: { step: WizardStep; at: string; words?: string }[];
+	/** How many samples a case its rounds asked for, by `<tag>/<version>` (`fresh/<version>`: on fresh tuning samples). */
+	asked?: Record<string, number>;
 }
 
 export interface ExperimentRecord {

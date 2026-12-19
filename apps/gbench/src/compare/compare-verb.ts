@@ -253,24 +253,28 @@ function threadsOf(records: Records, { a, b }: Asked["samples"]) {
 	);
 }
 
-/** Each version's cases with no sample on the set, or fewer than its others have: a replay past the time limit, or not sent. */
+/** Each version's cases with no sample on the set, or fewer than its rounds asked for: a replay past the time limit, or not sent. */
 function missingOf(
 	records: Records,
 	{ experiment, set, a, b, samples }: Asked,
 ): NonNullable<ComparisonRecord["setup"]["missing"]> {
 	const tag = experiment.cases?.[set === "fresh" ? "tuning" : set]?.tag;
 	const names = tag ? Cases.tagged(records, tag).map(({ name }) => name) : [];
+	const { asked = {} } = records.experiments.get(experiment.n)?.setup ?? {};
 	return (a === b ? (["b"] as const) : (["a", "b"] as const)).flatMap(
 		(side) => {
 			const held = Map.groupBy(samples[side], (each) => each.caseName);
 			const countOf = (name: string) => held.get(name)?.length ?? 0;
-			const most = Math.max(0, ...names.map(countOf));
+			const version = side === "a" ? a : b;
+			const most =
+				asked[`${set === "fresh" ? set : tag}/${version}`] ??
+				Math.max(0, ...names.map(countOf));
 			const cases = names.filter((name) => !countOf(name));
 			const short = names.filter(
 				(name) => countOf(name) && countOf(name) < most,
 			);
 			return cases.length || short.length
-				? [{ version: side === "a" ? a : b, cases, short, of: names.length }]
+				? [{ version, cases, short, of: names.length, n: most }]
 				: [];
 		},
 	);
@@ -360,7 +364,6 @@ export function missingLines(
 ): string[] {
 	const tag = records.experiments.get(setup.experiment)?.setup.cases?.tuning;
 	if (!setup.missing || setup.set || !tag) return [];
-	const each = Map.groupBy(setup.pairs, (pair) => pair.case);
 	return [
 		gbenchLine(
 			"resend",
@@ -369,7 +372,7 @@ export function missingLines(
 			"--versions",
 			setup.missing.map(({ version }) => version).join(","),
 			"--n",
-			String(Math.max(1, ...[...each.values()].map((held) => held.length))),
+			String(Math.max(1, ...setup.missing.map(({ n }) => n))),
 			"--missing",
 		),
 	];

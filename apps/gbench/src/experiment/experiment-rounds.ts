@@ -319,14 +319,32 @@ async function roundAnswer(
 		? failedHeld(records, state.n, Cases.tagged(records, tag), versions)
 		: [];
 	if (asideWords) records.samples.setAside(aside, asideWords);
-	if (joining.length)
-		records.experiments.setup(experiment.n, {
-			...experiment.setup,
-			versions: [
-				...(state.versions ?? []).map((each) => each.name),
-				...joining,
-			],
-		});
+	// confirmed on fresh tuning samples, they are counted apart
+	const on = isConfirm && !state.cases?.test ? "fresh" : tag;
+	const { asked = {} } = experiment.setup;
+	records.experiments.setup(experiment.n, {
+		...experiment.setup,
+		...(joining.length
+			? {
+					versions: [
+						...(state.versions ?? []).map((each) => each.name),
+						...joining,
+					],
+				}
+			: {}),
+		asked: {
+			...asked,
+			...Object.fromEntries(
+				versions.map((version) => {
+					const before = asked[`${on}/${version}`] ?? 0;
+					return [
+						`${on}/${version}`,
+						flags.missing === true ? Math.max(before, n) : before + n,
+					];
+				}),
+			),
+		},
+	});
 	for (const each of plan)
 		if (each.reused)
 			records.experiments.hold(experiment.n, {

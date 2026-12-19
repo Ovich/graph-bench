@@ -106,7 +106,7 @@ function missingOf({
 }: ComparisonRecord["setup"]): NonNullable<ComparisonState["missing"]> {
 	const byCase = [...Map.groupBy(pairs, (pair) => pair.case)];
 	return [
-		...missing.map(({ version, ...each }) => ({ who: version, ...each })),
+		...missing.map(({ version, n: _, ...each }) => ({ who: version, ...each })),
 		...[...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
 			([who, held]) => {
 				const out = new Set(held.map((each) => each.sample));
