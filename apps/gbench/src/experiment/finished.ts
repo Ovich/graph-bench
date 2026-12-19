@@ -1,6 +1,10 @@
 // What an experiment came to, read from the records alone: a version confirmed or not, on which conversations, by the
 // questions in force and by those first asked; or, with no version, what each one showed.
-import type { ComparisonState, CriterionVerdict } from "@graph-bench/contracts";
+import {
+	type ComparisonState,
+	type CriterionVerdict,
+	standingWordOf,
+} from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import {
 	type CaseSet,
@@ -14,12 +18,7 @@ import type { VersionsAt } from "../versions";
 import { type FiledExperiment, originalIn } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
-import {
-	comparisonOf,
-	standingOf,
-	type VersionVerdict,
-	verdictOf,
-} from "./verdict";
+import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict";
 
 export interface Finished extends Confirmation {
 	version: string;
@@ -90,7 +89,7 @@ function badBefore(
 				each.setup.pairs.some(({ b }) => read.has(b)),
 		)
 		.flatMap((each) => verdictsOf(records, each))
-		.filter((each) => standingOf(each) === "worse");
+		.filter((each) => standingWordOf(each) === "worse");
 }
 
 const SET_WORDS = {
@@ -117,7 +116,7 @@ function worseOf(
 		.flatMap((each) => {
 			const worse = verdictsOf(records, each).filter(
 				(verdict) =>
-					standingOf(verdict) === "worse" && !isFirstAsked(verdict.reading),
+					standingWordOf(verdict) === "worse" && !isFirstAsked(verdict.reading),
 			);
 			const { a, b, set = "tuning" } = each.setup;
 			return worse.length

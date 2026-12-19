@@ -18,8 +18,10 @@ export function resultDetailsOf(
 	verdict: CriterionVerdict,
 	judge?: JudgeStanding,
 	beside?: ComparisonState["beside"],
+	couldHide?: number,
 ): string[] {
 	const { n, cases, countedBy, breaksFrom, guardrail, olderRules } = verdict;
+	const { down } = verdict.moved;
 	const few =
 		verdict.standing === "too few cases" &&
 		tooFewText(cases, n, verdict.needed, countedBy);
@@ -29,7 +31,11 @@ export function resultDetailsOf(
 	const interval = intervalWordsOf(verdict);
 	const { count, of } = verdict.answered;
 	return [
-		`${verdict.standing}${olderRules ? " by older rules" : ""}`,
+		`${
+			couldHide === undefined
+				? verdict.standing
+				: `${down} of ${n} ${n === cases ? "cases" : "conversations"} down, up to ${couldHide} could hide`
+		}${olderRules ? " by older rules" : ""}`,
 		few || casesText(cases, n, countedBy),
 		count < of && `${count} of ${of} answers in`,
 		interval && `confidence interval ${interval}`,

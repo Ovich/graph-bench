@@ -65,6 +65,31 @@ export type GuardrailState =
 	| "cannot break"
 	| "not checked";
 
+/** A verdict in one word, as the CLI, the report and the page say it. */
+export type StandingWord =
+	| "better"
+	| "worse"
+	| "same"
+	/** A question that must not worsen, no case down on it: the best it can read, whatever could still hide. */
+	| "no loss seen"
+	| "can't tell";
+
+/** The word for a question's verdict; one not judged yet, or on too few cases, can't tell. */
+export function standingWordOf({
+	standing,
+	guardrail,
+}: {
+	standing: CriterionStanding;
+	guardrail?: GuardrailState;
+}): StandingWord {
+	if (standing === "tied") return "same";
+	if (standing === "worse" || guardrail === "breached") return "worse";
+	if (standing === "better") return "better";
+	return standing === "no clear difference" && guardrail === "no drop seen"
+		? "no loss seen"
+		: "can't tell";
+}
+
 /** Cases missing for a version (`v2`) or on a criterion, or short of samples, of those there are. */
 export interface MissingCases {
 	who: string;

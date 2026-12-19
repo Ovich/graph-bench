@@ -9,7 +9,9 @@ export const INSTALL_LIMIT_S = 300;
 export const READY_PROBE_LIMIT_MS = 2_000;
 /** How long a stopped server's port has to come free. */
 export const PORT_FREE_LIMIT_MS = 10_000;
-/** The lockfiles whose bytes key an install: a worktree is installed again only when they differ from what it holds. */
+/** A switch to another commit that takes longer, its install included, is told. */
+export const SWITCH_SAID_S = 20;
+/** The lockfiles that say what an install leaves. */
 export const LOCKFILE_NAMES = [
 	"pnpm-lock.yaml",
 	"bun.lock",
@@ -30,8 +32,6 @@ export const INSTALLED_FOLDER_OF: Record<string, string> = {
 	"uv.lock": ".venv",
 	"poetry.lock": ".venv",
 };
-/** What keys it where no lockfile is. */
-export const MANIFEST_NAMES = ["package.json", "pyproject.toml"];
 /** What a LangGraph dev server keeps beside the code: the threads and the store of the runs before. */
 export const SERVER_STATE_FOLDER = ".langgraph_api";
 /** The name the pinned original takes (node-replay#D2). */

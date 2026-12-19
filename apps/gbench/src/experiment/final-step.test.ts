@@ -18,7 +18,7 @@ test("told once each case ran once, before the other replays; its question is th
 	await shop.judged(shop.start());
 	expect(told).toEqual([
 		{
-			line: "  final step  6 of 6 cases where what write writes reaches send, a program: only its output tells what it uses",
+			line: "  final step    6 of 6 cases where what write writes reaches send, a program: only its output tells what it uses",
 			sent: 6,
 		},
 	]);
@@ -26,9 +26,9 @@ test("told once each case ran once, before the other replays; its question is th
 		shop.tryIt(shop.worktree("a", "Monday, 10 % off, thank you")),
 	);
 	expect(answer.text.split("\n")[1]).toBe(
-		"  final step  facts: worse · 6 of 6 cases down",
+		"  final step    facts: worse · 6 of 6 cases down",
 	);
-	expect(answer.text).toContain("better      says when");
+	expect(answer.text).toContain("better        says when");
 	expect(answer.text).not.toContain("reaches send");
 });
 

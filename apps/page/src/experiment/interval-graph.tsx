@@ -51,9 +51,11 @@ export function readingOf(verdict: CriterionVerdict): {
 			? `${n} ${unit}, a result needs ${needed}`
 			: word === "worse" && isTouching
 				? `${moved.down} ${unit} went down and ${moved.up} up, too many to be chance`
-				: isTouching
-					? "The bar touches the middle"
-					: "The bar is clear of the middle";
+				: word === "no loss"
+					? `None of the ${n} ${unit} went down`
+					: isTouching
+						? "The bar touches the middle"
+						: "The bar is clear of the middle";
 	return { said, word, tone };
 }
 

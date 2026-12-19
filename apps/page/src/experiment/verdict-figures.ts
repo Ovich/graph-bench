@@ -2,6 +2,8 @@
 import {
 	type CriterionVerdict,
 	type OverviewVerdict,
+	type StandingWord,
+	standingWordOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
 
@@ -10,27 +12,30 @@ const DIGITS = 2;
 
 export type ResultTone = "ok" | "err" | "plain";
 
-/** A result in one word and a mark, in colour once it is settled by today's rules; a question not judged yet says so. */
-export function resultOf({
-	standing,
-	guardrail,
-	olderRules,
-}: Pick<OverviewVerdict, "standing" | "guardrail" | "olderRules">): {
+interface Result {
 	word: string;
 	mark: string;
 	tone: ResultTone;
-} {
-	if (standing === "not judged yet")
+}
+
+const RESULTS: Record<StandingWord, Result> = {
+	better: { word: "better", mark: "▲", tone: "ok" },
+	worse: { word: "worse", mark: "▼", tone: "err" },
+	same: { word: "same", mark: "=", tone: "plain" },
+	"no loss seen": { word: "no loss", mark: "=", tone: "plain" },
+	"can't tell": { word: "not clear", mark: "~", tone: "plain" },
+};
+
+/** A result in one word and a mark, in colour once it is settled by today's rules; a question not judged yet says so. */
+export function resultOf(
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "olderRules">,
+): Result {
+	if (verdict.standing === "not judged yet")
 		return { word: "judging", mark: "·", tone: "plain" };
-	if (standing === "tied") return { word: "same", mark: "=", tone: "plain" };
-	const isWorse = standing === "worse" || guardrail === "breached";
-	if (!isWorse && standing !== "better")
-		return { word: "not clear", mark: "~", tone: "plain" };
-	if (olderRules)
-		return { word: isWorse ? "worse" : "better", mark: "~", tone: "plain" };
-	return isWorse
-		? { word: "worse", mark: "▼", tone: "err" }
-		: { word: "better", mark: "▲", tone: "ok" };
+	const result = RESULTS[standingWordOf(verdict)];
+	return verdict.olderRules && result.tone !== "plain"
+		? { ...result, mark: "~", tone: "plain" }
+		: result;
 }
 
 /** A real minus sign, never a hyphen (GP1 GUI-7). */
@@ -54,13 +59,19 @@ export function intervalWordsOf(verdict: OverviewVerdict): string {
 	return `${bound(interval.low)} to ${bound(interval.high)}${verdict.winRate ? " %" : ""}`;
 }
 
+/** The standing as the record has it; one that lost nothing says that. */
+const standingTold = (verdict: OverviewVerdict): string => {
+	const word = standingWordOf(verdict);
+	return word === "no loss seen" ? word : verdict.standing;
+};
+
 /** A mark's tooltip: `kind · 47 %, interval 34 to 60 % · no clear difference`. */
 export const toldOf = (verdict: OverviewVerdict): string =>
 	[
 		verdict.criterion,
 		figureOf(verdict) &&
 			`${figureOf(verdict)}, interval ${intervalWordsOf(verdict)}`,
-		`${verdict.standing}${verdict.olderRules ? " by older rules" : ""}`,
+		`${standingTold(verdict)}${verdict.olderRules ? " by older rules" : ""}`,
 	]
 		.filter(Boolean)
 		.join(" · ");

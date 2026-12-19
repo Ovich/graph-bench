@@ -1,20 +1,20 @@
 // The experiments as the page and the index list them: each with its versions, their results against the original, how far
 // the one under way is, and its best version so far. Worked out from the records alone: no reader, judge or git runs here.
-import type {
-	ExperimentLine,
-	ExperimentState,
-	ExperimentsOverview,
-	OverviewComparison,
-	OverviewExperiment,
-	OverviewVersion,
-	VersionProgress,
+import {
+	type ExperimentLine,
+	type ExperimentState,
+	type ExperimentsOverview,
+	type OverviewComparison,
+	type OverviewExperiment,
+	type OverviewVersion,
+	standingWordOf,
+	type VersionProgress,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
-import { standingOf } from "./verdict";
 import { Work } from "./work";
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
@@ -126,7 +126,7 @@ function bestOf(
 		const verdicts =
 			comparisons.find((each) => each.n === result)?.verdicts ?? [];
 		const results = verdicts.flatMap((each) => {
-			const standing = standingOf(each);
+			const standing = standingWordOf(each);
 			return !each.olderRules && (standing === "better" || standing === "worse")
 				? [{ criterion: each.criterion, standing }]
 				: [];

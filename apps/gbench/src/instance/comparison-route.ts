@@ -1,14 +1,16 @@
 // The page's reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): the records as they
 // stand, composed here from compare/, experiment/ and versions/; no judge file, reader or check is run on a page read
 // (AGENTS.md rule 0f), the instance's watch reads the judges' answers in.
-import type {
-	ComparedVersion,
-	ComparisonDetail,
-	ExperimentState,
-	PairDetail,
-	SampleCallView,
-	SampleRun,
-	SampleView,
+import {
+	type ComparedVersion,
+	type ComparisonDetail,
+	type ComparisonState,
+	type ExperimentState,
+	type PairDetail,
+	type SampleCallView,
+	type SampleRun,
+	type SampleView,
+	standingWordOf,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -131,6 +133,25 @@ function sidesOf(
 	} satisfies Partial<ComparisonDetail>;
 }
 
+/** What could still hide under a question that must not worsen, where its cases settled nothing. */
+const couldHideIn = ({
+	verdicts,
+	confidence,
+}: ComparisonState): Record<string, number> =>
+	Object.fromEntries(
+		verdicts
+			.filter(
+				(verdict) =>
+					verdict.guardrail &&
+					verdict.standing === "no clear difference" &&
+					standingWordOf(verdict) !== "worse",
+			)
+			.map((verdict) => [
+				verdict.reading,
+				Compare.doubtOf(verdict, confidence).couldHide,
+			]),
+	);
+
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
 export function comparisonDetailResponse(
 	records: Records,
@@ -157,6 +178,7 @@ export function comparisonDetailResponse(
 			record.setup.threads ?? record.setup.runs,
 		),
 		conversations: comparison.threads,
+		couldHide: couldHideIn(comparison),
 		...(firstAsked.length ? { firstAsked } : {}),
 	};
 	return Response.json(detail);

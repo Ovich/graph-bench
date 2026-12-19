@@ -286,6 +286,46 @@ test("the results: one word a question in colour once settled, its score, its in
 	]);
 });
 
+test("a question that must not worsen and lost nothing reads no loss, in grey, what could still hide in its tooltip", () => {
+	const kept: CriterionVerdict = {
+		...tone,
+		reading: "facts",
+		criterion: "facts",
+		n: 12,
+		cases: 12,
+		moved: { up: 0, down: 0 },
+		winRate: { value: 0.5, low: 0.4, high: 0.6 },
+		standing: "no clear difference",
+		guardrail: "no drop seen",
+	};
+	const wary: CriterionVerdict = {
+		...kept,
+		reading: "kind",
+		criterion: "kind",
+		moved: { up: 0, down: 2 },
+		guardrail: "drop not clear",
+	};
+	const html = renderToStaticMarkup(
+		<CriterionGrid
+			detail={{ ...detail, couldHide: { facts: 3, kind: 5 } }}
+			comparison={{ ...detail.comparison, verdicts: [kept, wary] }}
+			choice={choiceOf()}
+			onShow={() => {}}
+		/>,
+	);
+	expect(html).toMatch(
+		/class="xp-faint" title="0 of 12 cases down, up to 3 could hide[^"]*">no loss</,
+	);
+	expect(html).toMatch(
+		/class="xp-faint" title="2 of 12 cases down, up to 5 could hide[^"]*">not clear</,
+	);
+	expect(readingOf(kept)).toMatchObject({
+		said: "None of the 12 cases went down",
+		word: "no loss",
+	});
+	expect(toldOf(kept)).toBe("facts · 50 %, interval 40 to 60 % · no loss seen");
+});
+
 test("what you finally see comes first, and then what is improved has its name too", () => {
 	const seen = { ...tone, reading: "answers", nodes: ["send"] };
 	const names = (final?: string) =>

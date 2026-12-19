@@ -1,11 +1,13 @@
-// What a version's comparisons say, as the agent reads it (the evaluations design): each question under better, worse or
-// can't tell, with what could still hide; how sure that is; the cases to look at; what it cost. No overall winner.
+// What a version's comparisons say, as the agent reads it (the evaluations design): each question under its word
+// (better, worse, can't tell, no loss seen, same), with what could still hide; how sure that is; the cases to look at; what it cost. No overall winner.
 import {
 	type ComparisonState,
 	type CriterionVerdict,
 	judgeText,
 	missingText,
 	reasonInNames,
+	type StandingWord,
+	standingWordOf,
 	tooLongText,
 } from "@graph-bench/contracts";
 import { Compare, judgesOf, pairAnswersOf, shareOf } from "../compare";
@@ -26,17 +28,15 @@ import { isFirstAsked } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
 import { nextVersionOn } from "./work-folder";
 
-export type Standing = "better" | "worse" | "can't tell" | "same";
-
 interface QuestionSays {
 	name: string;
-	says: Standing;
+	says: StandingWord;
 	/** `9 of 10 cases up, 0 down`. */
 	text: string;
 	/** Against the version it was built on. */
-	againstParent?: Standing;
+	againstParent?: StandingWord;
 	/** Leaving out the disputed cases says otherwise. */
-	withoutDisputed?: Standing;
+	withoutDisputed?: StandingWord;
 	/** Asked at the step finally seen. */
 	isFinal?: true;
 }
@@ -97,15 +97,6 @@ export function parentIn(
 		: undefined;
 }
 
-export function standingOf({
-	standing,
-	guardrail,
-}: Pick<CriterionVerdict, "standing" | "guardrail">): Standing {
-	if (standing === "tied") return "same";
-	if (standing === "worse" || guardrail === "breached") return "worse";
-	return standing === "better" ? "better" : "can't tell";
-}
-
 const unitOf = ({ n, cases }: CriterionVerdict) =>
 	n === cases ? "cases" : "conversations";
 
@@ -120,7 +111,7 @@ function questionText(
 		return `${n} ${unit}, a result needs ${needed}`;
 	if (standing === "not judged yet") return "not judged yet";
 	const down = `${moved.down} of ${n} down`;
-	switch (standingOf(verdict)) {
+	switch (standingWordOf(verdict)) {
 		case "better":
 			return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
 		case "worse":
@@ -260,7 +251,7 @@ export function verdictOf(
 		comparison: comparison.n,
 		...(beside ? { parentComparison: beside.n } : {}),
 		questions: state.verdicts.map((verdict) => {
-			const says = standingOf(verdict);
+			const says = standingWordOf(verdict);
 			const than = parentState?.verdicts.find(
 				(each) => each.reading === verdict.reading,
 			);
@@ -272,9 +263,9 @@ export function verdictOf(
 				...(finalStep && verdict.nodes.includes(finalStep)
 					? { isFinal: true as const }
 					: {}),
-				...(than ? { againstParent: standingOf(than) } : {}),
-				...(other && standingOf(other) !== says
-					? { withoutDisputed: standingOf(other) }
+				...(than ? { againstParent: standingWordOf(than) } : {}),
+				...(other && standingWordOf(other) !== says
+					? { withoutDisputed: standingWordOf(other) }
 					: {}),
 			};
 		}),
@@ -285,7 +276,7 @@ export function verdictOf(
 	};
 }
 
-const LABEL_WIDTH = 12;
+const LABEL_WIDTH = 14;
 export const line = (label: string, text: string) =>
 	`  ${label.padEnd(LABEL_WIDTH)}${text}`;
 
@@ -423,7 +414,7 @@ export function verdictLines(
 		verdict.comparison,
 	) as ComparisonRecord;
 	const state = Compare.stateOf(records, verdict.comparison) as ComparisonState;
-	const under = (says: Standing) =>
+	const under = (says: StandingWord) =>
 		labelled(
 			says,
 			questions.filter((each) => !each.isFinal && each.says === says),
@@ -447,6 +438,7 @@ export function verdictLines(
 		...under("better"),
 		...under("worse"),
 		...under("can't tell"),
+		...under("no loss seen"),
 		...under("same"),
 		...rightLines(records, verdict),
 		...sureLines(
@@ -489,10 +481,17 @@ export function versionLine(
 		);
 	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
 	const byWord = Map.groupBy(verdicts ?? [], (each) =>
-		each.standing === "not judged yet" ? "to judge" : standingOf(each),
+		each.standing === "not judged yet" ? "to judge" : standingWordOf(each),
 	);
 	const says = (
-		["better", "worse", "same", "can't tell", "to judge"] as const
+		[
+			"better",
+			"worse",
+			"can't tell",
+			"no loss seen",
+			"same",
+			"to judge",
+		] as const
 	).flatMap((word) => {
 		const its = byWord.get(word);
 		return its

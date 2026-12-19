@@ -119,6 +119,7 @@ function columnsOf({
 							verdict,
 							judges?.[verdict.criterion],
 							comparison.beside,
+							detail.couldHide?.[verdict.reading],
 						).join("\n")}
 					>
 						{tone === "plain" ? word : `${mark} ${word}`}

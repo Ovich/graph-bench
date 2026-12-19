@@ -1,14 +1,14 @@
 // A version's Agent Server (node-replay#D3, #D7): the original's in a worktree of its own, any other's in the one worktree
-// the bench switches to its commit first. Installed again only when the lockfile's bytes differ from what is installed there,
-// given the copied files, started detached on a free port at `localhost`, waited on until `/ok` answers, and stopped by its
-// PID tree with the port confirmed free.
+// the bench switches to its commit first. A switch gives what a new folder would: nothing of the commit before is left, its
+// packages neither, as one may have built itself from the code there, and the project's install runs again. Then given the
+// copied files, started detached on a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree
+// with the port confirmed free.
 // Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
 // never left serving (GUI-3).
 import type { ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { waitUntil } from "../lib/bounded-wait";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
@@ -19,14 +19,14 @@ import {
 	FREE_PORT_TRIES,
 	INSTALLED_FOLDER_OF,
 	LOCKFILE_NAMES,
-	MANIFEST_NAMES,
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
 	SERVER_STATE_FOLDER,
+	SWITCH_SAID_S,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { type ProjectConfig, serveCommandOf } from "./project-config";
-import { placeCommit, unlinkLinksIn } from "./version-git";
+import { placeCommit, removeUntracked, unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
 
 export interface ServeSetting {
@@ -104,14 +104,45 @@ export async function serveVersion(
 			readyMs: 0,
 			readyLimitMs: setting.readyLimitMs,
 		};
+	mkdirSync(setting.logsFolder, { recursive: true });
 	for (const each of records.versions.list())
 		if (
 			runFolderOf(records, each) === root &&
 			(each.pid !== undefined || each.copied.length)
 		)
 			await stopVersion(records, each);
-	await placeCommit(setting.repoRoot, root, version.commit);
-	return startServed(records, version, root, setting);
+	const switchedMs = performance.now();
+	const isReady = await placed(records, version, root, setting);
+	const installed = !isReady && (await install(version.name, root, setting));
+	records.meta.set(readyKey(root), version.commit);
+	const tookS = Math.round((performance.now() - switchedMs) / 1000);
+	if (tookS > SWITCH_SAID_S)
+		setting.say(`${version.name}: its code and its install took ${tookS} s`);
+	return {
+		...(await startServed(records, version, root, setting)),
+		installed,
+	};
+}
+
+/** The commit a worktree was last made ready for, its install done, kept by the worktree's path. */
+const readyKey = (root: string) => `ready:${root}`;
+
+/** The version's commit in the worktree; whether it was ready there before. One cut off in the middle is made anew. */
+async function placed(
+	records: Records,
+	{ commit }: VersionRecord,
+	root: string,
+	{ repoRoot, inRepo }: ServeSetting,
+): Promise<boolean> {
+	const key = readyKey(root);
+	const isReady =
+		records.meta.get(key) === commit &&
+		existsSync(root) &&
+		hasInstalledFolders(levelsOf(root, inRepo));
+	if (!isReady) records.meta.set(key, "");
+	await placeCommit(repoRoot, root, commit);
+	if (!isReady) removeUntracked(root);
+	return isReady;
 }
 
 async function startServed(
@@ -119,8 +150,7 @@ async function startServed(
 	version: VersionRecord,
 	root: string,
 	setting: ServeSetting,
-): Promise<Served> {
-	mkdirSync(setting.logsFolder, { recursive: true });
+): Promise<Omit<Served, "installed">> {
 	const folder = join(root, setting.inRepo);
 	// no version starts on the threads and the store another one's runs left
 	rmSync(join(folder, SERVER_STATE_FOLDER), {
@@ -128,7 +158,6 @@ async function startServed(
 		force: true,
 		maxRetries: 10,
 	});
-	const installed = await installOnce(records, version.name, root, setting);
 	const files = copiedFilesOf(root, setting.source, setting.inRepo);
 	for (const { path } of files.filter(
 		({ isOurs, state }) => !isOurs && state === "different",
@@ -177,7 +206,6 @@ async function startServed(
 		url: urlOf(freePort),
 		port: freePort,
 		pid: started.pid,
-		installed,
 		reused: false,
 		readyMs: Math.round(performance.now() - startedMs),
 		readyLimitMs: setting.readyLimitMs,
@@ -240,41 +268,30 @@ function isServerOf(pid: number, port: number): boolean {
 	return line?.includes(String(port)) ?? false;
 }
 
-/** What a worktree was last installed at, kept by its path. */
-const installedKey = (root: string) => `installed:${root}`;
-
-async function installOnce(
-	records: Records,
+/** The project's install run; false where it names none. */
+async function install(
 	name: string,
 	root: string,
-	setting: ServeSetting,
+	{ config, inRepo, logsFolder, installLimitMs }: ServeSetting,
 ): Promise<boolean> {
-	const { install } = setting.config.versions;
-	if (!install) return false;
-	const key = installedKey(root);
-	const folder = join(root, setting.inRepo);
-	const levels = levelsOf(root, setting.inRepo);
-	const lock = lockHashOf(root, levels);
-	if (records.meta.get(key) === lock && hasInstalledFolders(levels))
-		return false;
-	// cut off in the middle, it is installed again
-	records.meta.set(key, "");
-	const log = join(setting.logsFolder, `${name}.install.log`);
-	const started = spawnServed(install, folder, log);
-	const exitCode = await exitOf(started.child, setting.installLimitMs);
+	const command = config.versions.install;
+	if (!command) return false;
+	const folder = join(root, inRepo);
+	const log = join(logsFolder, `${name}.install.log`);
+	const started = spawnServed(command, folder, log);
+	const exitCode = await exitOf(started.child, installLimitMs);
 	if (exitCode === undefined) {
 		await endProcessTree(started.pid);
 		throw new VersionRefused(
-			`${name}'s install (${install}) ran past ${setting.installLimitMs / 1000} s; its log: ${log}`,
-			[`run ${install} in ${folder}, then the same command again`],
+			`${name}'s install (${command}) ran past ${installLimitMs / 1000} s; its log: ${log}`,
+			[`run ${command} in ${folder}, then the same command again`],
 		);
 	}
 	if (exitCode !== 0)
 		throw new VersionRefused(
-			`${name}'s install (${install}) exited ${exitCode}; its log: ${log}`,
-			[`run ${install} in ${folder}, then the same command again`],
+			`${name}'s install (${command}) exited ${exitCode}; its log: ${log}`,
+			[`run ${command} in ${folder}, then the same command again`],
 		);
-	records.meta.set(key, lock);
 	return true;
 }
 
@@ -298,21 +315,6 @@ function hasInstalledFolders(levels: readonly string[]): boolean {
 			return !installed || existsSync(join(nearest, installed));
 		})
 	);
-}
-
-/** The lockfiles' bytes in one word; the project's manifest's where there is none. */
-function lockHashOf(root: string, levels: readonly string[]): string {
-	const held = (folders: readonly string[], names: readonly string[]) =>
-		folders
-			.flatMap((folder) => names.map((name) => join(folder, name)))
-			.filter((path) => existsSync(path));
-	const locks = held(levels, LOCKFILE_NAMES);
-	const hash = createHash("sha256");
-	for (const path of locks.length
-		? locks
-		: held(levels.slice(0, 1), MANIFEST_NAMES))
-		hash.update(relative(root, path)).update(readFileSync(path));
-	return hash.digest("hex").slice(0, 16);
 }
 
 /** A command of the person's config, in the worktree, detached, its output to `log`; its PID. */

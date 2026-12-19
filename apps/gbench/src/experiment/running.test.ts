@@ -34,14 +34,17 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	expect(answer.exit).toBe(0);
 	expect(saysOf(answer)).toEqual({
 		"says when": "better",
-		kind: "can't tell",
-		length: "can't tell",
+		kind: "no loss seen",
+		length: "no loss seen",
 	});
 	expect(answer.text).toContain(`v2 · it says: ${FIRST}`);
 	expect(answer.text).toContain(
-		"better      says when: 6 of 6 cases up, 0 down",
+		"better        says when: 6 of 6 cases up, 0 down",
 	);
-	expect(answer.text).toContain("cost        $0.18 · left $49.64");
+	expect(answer.text).toContain(
+		"no loss seen  kind: 0 of 6 down, up to 3 could hide",
+	);
+	expect(answer.text).toContain("cost          $0.18 · left $49.64");
 	expect(answer.text).toContain(
 		"the next version: change ../a, commit, then the same line",
 	);

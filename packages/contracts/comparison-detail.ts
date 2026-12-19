@@ -105,6 +105,8 @@ export interface ComparisonDetail {
 	cases: CaseSummary[];
 	/** The conversations those cases come from: what a result counts. */
 	conversations: number;
+	/** For each question that must not worsen and reads neither better nor worse: how many of those counted could be down. */
+	couldHide?: Record<string, number>;
 	/** Those of its questions asked as they were at the start, beside those in force: what confirms a version reads both. */
 	firstAsked?: string[];
 	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */

@@ -1,7 +1,11 @@
 // What the page reads of a version before any judge was asked: its replays beside the original's, case by case, and one
 // of them whole; then the same version by its comparison, the same outputs with what was said of them.
 import { expect, test } from "bun:test";
-import type { ComparisonDetail, PairDetail } from "@graph-bench/contracts";
+import {
+	type ComparisonDetail,
+	type PairDetail,
+	standingWordOf,
+} from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
 import {
 	comparisonDetailResponse,
@@ -62,6 +66,13 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect(judged).toMatchObject({ a: "original", b: "v2" });
 	expect(judged.comparison?.verdicts.length).toBeGreaterThan(0);
 	expect(judged.conversations).toBe(detail.conversations);
+	// what must not worsen and lost nothing: the word of the record, and what could still hide under it
+	const length = judged.comparison?.verdicts.find(
+		({ reading }) => reading === "length",
+	);
+	expect(length && standingWordOf(length)).toBe("no loss seen");
+	expect(judged.couldHide?.length).toBeGreaterThan(0);
+	expect(judged.couldHide).not.toHaveProperty("says when");
 	// a pair is named the same in both, and holds the same two outputs
 	const named = ({ pairs }: ComparisonDetail) =>
 		pairs.map((each) => `${each.id} ${each.case}`);
