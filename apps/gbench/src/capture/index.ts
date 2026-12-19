@@ -139,9 +139,9 @@ function portHoldersOf(
 	probe: ProcessProbe = systemProbe,
 ): PortHolder[] {
 	const urls =
-		Records.readFor(folder, { home })
-			?.servers.list()
-			.map((server) => server.url) ?? [];
+		Records.readFor(folder, { home }, ({ servers }) =>
+			servers.list().map((server) => server.url),
+		) ?? [];
 	const held = urls.flatMap((url) => {
 		const parsed = new URL(url);
 		if (!LOOPBACK_HOSTS.has(parsed.hostname)) return [];
@@ -320,9 +320,9 @@ function serverCaptureState(
 }
 
 const servedGraphIds = (folder: string, home?: string): string[] =>
-	Records.readFor(folder, { home })
-		?.graphs.list()
-		.map((graph) => graph.graphId) ?? [];
+	Records.readFor(folder, { home }, ({ graphs }) =>
+		graphs.list().map((graph) => graph.graphId),
+	) ?? [];
 
 export const Capture = {
 	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */

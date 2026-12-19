@@ -26,7 +26,7 @@ import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
 import { Project, type ProjectConfig } from "../project";
-import { Records } from "../records";
+import { type GraphRow, Records, type ServerRow } from "../records";
 import { GBENCH_VERSION } from "../version";
 import {
 	CALLS_CAPTURED_LINE,
@@ -256,6 +256,12 @@ const credentialsFix = [
 	"gbench",
 ];
 
+const nothingKnown: {
+	servers: ServerRow[];
+	graphs: GraphRow[];
+	elsewhere: string[];
+} = { servers: [], graphs: [], elsewhere: [] };
+
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
 	folder: string,
@@ -265,12 +271,17 @@ export async function doctor(
 	const headers: Record<string, string> = authorization
 		? { authorization }
 		: {};
-	const records =
-		opts.url === undefined
-			? Records.readFor(folder, { home: opts.home })
-			: null;
-	const recordedServers = records?.servers.list() ?? [];
-	const recordedGraphs = records?.graphs.list() ?? [];
+	const known = () =>
+		Records.readFor(folder, { home: opts.home }, (records) => ({
+			servers: records.servers.list(),
+			graphs: records.graphs.list(),
+			elsewhere: records.servers.elsewhere(),
+		})) ?? nothingKnown;
+	const {
+		servers: recordedServers,
+		graphs: recordedGraphs,
+		elsewhere,
+	} = opts.url === undefined ? known() : nothingKnown;
 	const asked =
 		opts.url !== undefined
 			? [opts.url]
@@ -295,7 +306,8 @@ export async function doctor(
 		),
 	);
 	// The instance's states read after doctor's own checks, so both speak of the same moment.
-	const instanceStates = records?.servers.list() ?? [];
+	const now = known();
+	const instanceStates = opts.url === undefined ? now.servers : [];
 	const projectConfig = Project.find(folder, {
 		...(opts.from ? { from: opts.from } : {}),
 		served: recordedGraphs.map((graph) => graph.graphId),
@@ -345,11 +357,12 @@ export async function doctor(
 	const project = projectOf(
 		projectConfig,
 		folder,
-		await startPort(records?.servers),
+		await startPort({
+			list: () => recordedServers,
+			elsewhere: () => elsewhere,
+		}),
 	);
-	const recordedNeeding = (
-		Records.readFor(folder, { home: opts.home })?.servers.list() ?? []
-	)
+	const recordedNeeding = now.servers
 		.filter((server) => server.state === "needs-credentials")
 		.map((server) => server.url);
 	const auth = authLine(
@@ -359,11 +372,7 @@ export async function doctor(
 		recordedNeeding,
 	);
 	// D24 (v1-F8): a server `--url` checked that answers and is not attached yet: attach it
-	const attachedUrls = new Set(
-		(Records.readFor(folder, { home: opts.home })?.graphs.list() ?? []).map(
-			(graph) => graph.url,
-		),
-	);
+	const attachedUrls = new Set(now.graphs.map((graph) => graph.url));
 	const toAttach = servers.find(
 		(server) =>
 			opts.url !== undefined &&
@@ -402,9 +411,7 @@ export async function doctor(
 			folder,
 			[
 				...new Set([
-					...(
-						Records.readFor(folder, { home: opts.home })?.servers.list() ?? []
-					).map((server) => server.url),
+					...now.servers.map((server) => server.url),
 					...servers.map((server) => server.finding.asked),
 				]),
 			],

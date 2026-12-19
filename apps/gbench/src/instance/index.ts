@@ -382,7 +382,7 @@ function recordsRefusal(
 	verb: VerbName | "instance" = "instance",
 ): VerbAnswer | null {
 	try {
-		Records.readFor(canonicalFolder(folder))?.close();
+		Records.readFor(canonicalFolder(folder), {}, () => {});
 		return null;
 	} catch (error) {
 		if (!(error instanceof RecordsTooNew)) throw error;

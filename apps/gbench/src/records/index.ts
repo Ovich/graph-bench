@@ -78,7 +78,7 @@ export type {
 	CaseRecord,
 	CaseSet,
 } from "./cases-records";
-export type { AttachSource } from "./checkout-records";
+export type { AttachSource, GraphRow, ServerRow } from "./checkout-records";
 export type {
 	ComparisonRecord,
 	ComparisonSetup,
@@ -841,6 +841,7 @@ function open(folder: string, options: RecordsOptions) {
 	restrictToOwner(path, 0o600);
 	let foundVersion: number | undefined;
 	try {
+		database.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
 		database.run("PRAGMA journal_mode = WAL");
 		foundVersion = createVersion(database, path);
 	} catch (error) {
@@ -1235,13 +1236,24 @@ function read(
 	return readsOf(database, { checkout, project: folder }, path);
 }
 
-/** The records of the project `folder` belongs to, as its checkout sees them; null when it has none yet. */
-function readFor(
+/**
+ * What `reading` takes from the records of the project `folder` belongs to, as its checkout sees them; undefined when it
+ * has none yet. Closed at once: a connection a command leaves open is closed by its end, which keeps the bench from
+ * writing for seconds.
+ */
+function readFor<T>(
 	folder: string,
-	options: { home?: string } = {},
-): RecordsReader | null {
+	options: { home?: string },
+	reading: (records: RecordsReader) => T,
+): T | undefined {
 	const place = placeOf(folder, benchHomeOf(options.home));
-	return read(place.folder, { ...options, checkout: folder });
+	const records = read(place.folder, { ...options, checkout: folder });
+	if (!records) return undefined;
+	try {
+		return reading(records);
+	} finally {
+		records.close();
+	}
 }
 
 /** The folder the hook is told as `GBENCH_CAPTURE_DIR`, for a caller with no records open (capture-hook#D5). */

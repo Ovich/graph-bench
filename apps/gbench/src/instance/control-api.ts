@@ -124,6 +124,14 @@ function sentWordsOf(
 export const instanceLogOf = ({ records }: InstanceContext) =>
 	join(records.project.recordsFolder, "instance.log");
 
+function logged(context: InstanceContext, what: string, error: unknown): void {
+	const cause = error instanceof Error ? (error.stack ?? error.message) : error;
+	appendFileSync(
+		instanceLogOf(context),
+		`${context.clock().toISOString()} ${what}: ${cause}\n`,
+	);
+}
+
 /**
  * A verb that threw what it does not answer: its cause in the answer and in the instance log, exit 1, never a bare 500
  * the CLI can only call refused (SH-MJ1).
@@ -134,15 +142,11 @@ function failedAnswer(
 	error: unknown,
 ): VerbAnswer {
 	const cause = error instanceof Error ? error.message : String(error);
-	const log = instanceLogOf(context);
-	appendFileSync(
-		log,
-		`${context.clock().toISOString()} ${verb} failed: ${error instanceof Error ? (error.stack ?? cause) : cause}\n`,
-	);
+	logged(context, `${verb} failed`, error);
 	return answerOf(
 		context,
 		verb,
-		`${verb} failed: ${cause}; the instance's log: ${log}`,
+		`${verb} failed: ${cause}; the instance's log: ${instanceLogOf(context)}`,
 		[],
 		EXIT.failed,
 		{ failed: cause },
@@ -157,14 +161,20 @@ export async function answerVerb(
 	const answer = await verbRoutes[verb](context, request).catch((error) =>
 		failedAnswer(context, verb, error),
 	);
-	context.records.activity.add({
-		kind: "verb",
-		act: isAct(verb, answer),
-		...addressedPlace(answer.address),
-		command: request.command ?? commandOf(verb, request),
-		text:
-			sentWordsOf(context, request, answer) ?? activitySummaryOf(verb, answer),
-	});
+	try {
+		context.records.activity.add({
+			kind: "verb",
+			act: isAct(verb, answer),
+			...addressedPlace(answer.address),
+			command: request.command ?? commandOf(verb, request),
+			text:
+				sentWordsOf(context, request, answer) ??
+				activitySummaryOf(verb, answer),
+		});
+	} catch (error) {
+		// the answer is worth more than its line in the activity
+		logged(context, `${verb} not noted in the activity`, error);
+	}
 	const notes = context.notes ?? [];
 	return notes.length
 		? { ...answer, text: [answer.text, ...notes].join("\n") }
