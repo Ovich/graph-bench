@@ -1,5 +1,6 @@
-// A version's life (node-replay#D2): added from a worktree or pinned from a ref, served, stopped.
-import { join, relative } from "node:path";
+// A version's life: a commit of the folder the agent works in, or the pinned original; held, served, stopped. What is edited
+// there since changes nothing: the bench replays the commit from a worktree of its own.
+import { basename, join, relative } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records, VersionRecord } from "../records";
@@ -11,13 +12,13 @@ import {
 import { type CopySource, copySourceOf } from "./copied-files";
 import { projectPlaceOf } from "./project-config";
 import {
-	addDetachedWorktree,
-	changesAgainst,
+	changesBetween,
 	checkoutOf,
-	codeIdOf,
+	codeOf,
 	commitOf,
 	commitsOver,
-	diffAgainst,
+	diffBetween,
+	holdCommit,
 	isSameCommit,
 	removeWorktree,
 	repoRootOf,
@@ -27,7 +28,6 @@ import {
 } from "./version-git";
 import { VersionRefused } from "./version-refused";
 import {
-	isWorktreeGone,
 	type Served,
 	serveVersion,
 	stopSuperseded,
@@ -58,54 +58,79 @@ export const versionsAt = ({
 	...(say ? { notes: [], say } : notes ? { notes } : {}),
 });
 
-/** A worktree as a version: the one made of this commit, or the next (`v2`, `v3`), its words the commit's own. */
-export async function versionOfWorktree(
-	at: VersionsAt,
-	given: string,
-): Promise<VersionRecord> {
-	const worktree = worktreeRootOf(given);
-	const checkout = checkoutOf(worktree);
-	const versions = at.records.versions.list();
-	const its = versions.filter((each) => each.worktree === worktree);
-	const changed = uncommittedIn(
-		worktree,
-		its.flatMap((each) => each.copied),
-	);
+/** What a folder has committed: what `try` is asked of, read when it is typed. */
+export interface Committed {
+	commit: string;
+	/** Its branch, or the commit where it is on none. */
+	ref: string;
+	folder: string;
+}
+
+export function committedIn(given: string): Committed {
+	const folder = worktreeRootOf(given);
+	const checkout = checkoutOf(folder);
+	const changed = uncommittedIn(folder);
 	if (changed.length)
 		throw new VersionRefused(
 			`${changed.length} ${changed.length === 1 ? "file" : "files"} not committed in ${given}: ${changed.slice(0, 5).join(", ")}${changed.length > 5 ? ", …" : ""}; commit them, the message saying what the version changes`,
 			[],
 		);
-	const held = its.find((each) => isSameCommit(each.commit, checkout.commit));
+	return { ...checkout, folder };
+}
+
+/** The version a commit is already; none is made. */
+export const versionHeldAs = (
+	records: Pick<Records, "versions">,
+	commit: string,
+): VersionRecord | undefined =>
+	records.versions
+		.list()
+		.find((each) => !each.original && isSameCommit(each.commit, commit));
+
+/** A commit as a version: the one made of it, or the next (`v2`, `v3`), its words the commit's own. */
+export function versionOfCommit(
+	at: VersionsAt,
+	{ commit, ref, folder }: Committed,
+): VersionRecord {
+	const { records } = at;
+	const held = versionHeldAs(records, commit);
 	if (held) return held;
+	const original = originalOf(at);
+	const repoRoot = repoRootOf(at.folder);
+	// a clone's commit is no commit of this repository
+	commitOf(repoRoot, commit);
+	const versions = records.versions.list();
+	const code = codeOf(repoRoot, commit);
+	const twin = versions.find(
+		(each) => codeOf(repoRoot, each.commit) === code,
+	)?.name;
+	if (twin)
+		throw new VersionRefused(
+			twin === ORIGINAL_NAME
+				? `${folder} holds the original's very code: commit a change first`
+				: `${folder} holds the very code of ${twin}: its results would be noise`,
+			twin === ORIGINAL_NAME ? [] : [`gbench show ${twin}`],
+		);
 	const numbers = versions.map(({ name }) =>
 		Number(/^v(\d+)$/.exec(name)?.[1] ?? 1),
 	);
 	const name = `v${Math.max(1, ...numbers) + 1}`;
-	const original = originalOf(at);
-	// the worktree moves on to this version: the one before it there has its replays, never served again
-	for (const before of its) await stopVersion(at.records, before);
-	at.records.versions.put({
+	records.versions.put({
 		name,
-		...checkout,
-		worktree,
-		why: subjectOf(worktree),
+		commit,
+		ref,
+		worktree: folder,
+		why: subjectOf(repoRoot, commit),
 		original: false,
-		madeWorktree: false,
-		changes: changesAgainst(worktree, original.commit),
+		changes: changesBetween(repoRoot, original.commit, commit),
 	});
-	const twin = sameCodeAs(
-		at,
-		name,
-		versions.map((each) => each.name),
-	);
-	if (!twin) return versionNamed(at, name);
-	at.records.versions.remove(name);
-	throw new VersionRefused(
-		`${given} holds the very code of ${twin}: its results would be noise`,
-		[`gbench show ${twin}`],
-	);
+	holdCommit(repoRoot, projectIdOf(records), name, commit);
+	return versionNamed(at, name);
 }
+
+/** The project in the names the bench gives in its repository: its records' folder. */
+const projectIdOf = ({ project }: Pick<Records, "project">): string =>
+	basename(project.recordsFolder);
 
 /** The checkout's HEAD, pinned when no original is (node-replay#D18: a project with no gbench.json and no pin works). */
 const DEFAULT_ORIGINAL_REF = "HEAD";
@@ -129,7 +154,8 @@ export async function pinOriginal(
 	if (held?.commit === commit) return held;
 	if (held) {
 		await stopVersion(at.records, held);
-		if (held.madeWorktree) removeWorktree(repoRoot, held.worktree);
+		if (held.worktree.startsWith(at.records.project.recordsFolder))
+			removeWorktree(repoRoot, held.worktree);
 	}
 	return pinCommit(at, ref);
 }
@@ -143,21 +169,19 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 		"versions",
 		`${ORIGINAL_NAME}-${commit.slice(0, 12)}`,
 	);
-	addDetachedWorktree(repoRoot, worktree, commit);
 	at.records.versions.put({
 		name: ORIGINAL_NAME,
 		ref,
 		commit,
 		worktree,
 		original: true,
-		madeWorktree: true,
 		changes: [],
 	});
 	for (const version of at.records.versions.list())
 		if (!version.original)
 			at.records.versions.put({
 				...version,
-				changes: changesAgainst(version.worktree, commit),
+				changes: changesBetween(repoRoot, commit, version.commit),
 			});
 	return at.records.versions.get(ORIGINAL_NAME) as VersionRecord;
 }
@@ -166,41 +190,24 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 export async function serve(
 	at: VersionsAt,
 	name: string,
-	{
-		readyLimitS = READY_LIMIT_DEFAULT_S,
-		holds = false,
-	}: { readyLimitS?: number; holds?: boolean } = {},
+	{ readyLimitS = READY_LIMIT_DEFAULT_S }: { readyLimitS?: number } = {},
 ): Promise<Served> {
 	const version = versionNamed(at, name);
-	if (isWorktreeGone(version))
-		throw new VersionRefused(
-			`${name} is missing: its worktree ${version.worktree} is gone`,
-			[],
-		);
-	if (!holdsItsCode(at.records, version))
-		throw new VersionRefused(
-			`${name}'s worktree holds a later version's code: its samples stay, none is added`,
-			["gbench show"],
-		);
 	const repoRoot = repoRootOf(at.folder);
+	// one from before the bench held its commits is held from now on
+	if (!version.original)
+		holdCommit(repoRoot, projectIdOf(at.records), name, version.commit);
 	const place = projectPlaceOf(at.folder);
 	const say = (line: string) => {
 		if (at.notes?.includes(line)) return;
 		at.notes?.push(line);
 		at.say?.(line);
 	};
-	at.source ??= copySourceOf(
-		place.config,
-		place.folder,
-		repoRoot,
-		at.records.versions.list(),
-		say,
-	);
+	at.source ??= copySourceOf(place.config, place.folder, repoRoot, say);
 	return serveVersion(at.records, version, {
 		config: place.config,
 		source: at.source,
-		folder: at.folder,
-		holds,
+		repoRoot,
 		say,
 		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
 		logsFolder: join(at.records.project.recordsFolder, "versions", "logs"),
@@ -261,70 +268,6 @@ function parentOf(
 	)[0];
 }
 
-/** Its worktree is on disk, and no version added later took it over. */
-const holdsItsCode = (
-	records: Pick<Records, "versions">,
-	version: VersionRecord,
-): boolean =>
-	!isWorktreeGone(version) &&
-	!records.versions
-		.list()
-		.some(
-			(each) =>
-				each.worktree === version.worktree && each.added > version.added,
-		);
-
-/** The versions that can be served: their worktrees on disk with their code (node-replay FIX5). */
-export const presentVersionsOf = (
-	records: Pick<Records, "versions">,
-): VersionRecord[] =>
-	records.versions.list().filter((each) => holdsItsCode(records, each));
-
-const codeKeyOf = ({ name, commit }: VersionRecord) =>
-	`version_code:${name}:${commit}`;
-
-/** A version's code in one word: the one its samples are of, else its worktree's. */
-const codeOf = (
-	at: VersionsAt,
-	repoRoot: string,
-	version: VersionRecord,
-): string =>
-	at.records.meta.get(codeKeyOf(version)) ?? codeIdOf(repoRoot, version);
-
-/** The version among `names` that holds the very code of `name`. */
-function sameCodeAs(
-	at: VersionsAt,
-	name: string,
-	names: readonly string[],
-): string | undefined {
-	const repoRoot = repoRootOf(at.folder);
-	const code = codeOf(at, repoRoot, versionNamed(at, name));
-	return names.find(
-		(each) =>
-			each !== name && codeOf(at, repoRoot, versionNamed(at, each)) === code,
-	);
-}
-
-/**
- * The code of a version's samples, fixed by its first one in an experiment: refused once its worktree holds another, so
- * samples of two codes never count as one version. Asked before a round sends, and again after it.
- */
-export function holdCode(at: VersionsAt, name: string): void {
-	const version = versionNamed(at, name);
-	const code = codeIdOf(repoRootOf(at.folder), version);
-	const key = codeKeyOf(version);
-	const held = at.records.meta.get(key);
-	if (held === code) return;
-	if (!held || !at.records.samples.isReplayed(name, version.commit)) {
-		at.records.meta.set(key, code);
-		return;
-	}
-	throw new VersionRefused(
-		`${name}'s worktree holds other code than its replays are of: commit it, and it is the next version`,
-		[`gbench try ${version.worktree}`],
-	);
-}
-
 /** The version a version was made from, as git shows it, the original aside. */
 export function parentNameOf(at: VersionsAt, name: string): string | undefined {
 	const versions = at.records.versions
@@ -347,18 +290,21 @@ export function versionNamed(at: VersionsAt, name: string): VersionRecord {
 	return version;
 }
 
-/** A version's code against the original's commit, file by file with its counts; the original against itself has none. */
+/** A version's code against the original's, file by file with its counts; the original against itself has none. */
 export function versionDiffOf(
-	records: Pick<Records, "versions">,
+	records: Pick<Records, "versions" | "project">,
 	name: string,
 ): VersionDiff | undefined {
 	const version = records.versions.get(name);
 	const original = records.versions.list().find((each) => each.original);
 	if (!version || !original) return undefined;
-	// its worktree gone, or another version's now: the counts kept at its add are all there is
-	if (version.original || !holdsItsCode(records, version))
+	if (version.original)
 		return { version: name, against: original.name, files: [] };
-	const { files, cut } = diffAgainst(version.worktree, original.commit);
+	const { files, cut } = diffBetween(
+		records.project.folder,
+		original.commit,
+		version.commit,
+	);
 	const counts = new Map(version.changes.map((each) => [each.path, each]));
 	return {
 		version: name,

@@ -487,11 +487,11 @@ test("a line on a version's files is out before the command ends; a worktree is 
 		git(folder, "add", ".");
 		git(folder, "commit", "-qm", "served");
 	}
-	writeFileSync(join(v2, "changed.txt"), "other code\n");
-	git(v2, "add", ".");
+	// a copied file this version's commit holds itself
+	writeFileSync(join(v2, "private.txt"), "v2");
+	git(v2, "add", "--force", "private.txt");
 	git(v2, "commit", "-qm", "changed");
 	writeFileSync(join(one, "private.txt"), "one");
-	writeFileSync(join(v2, "private.txt"), "v2");
 	const { gbench, start, record } = bench(scratch);
 	const held = Records.open(main, { home: scratch, clock: () => new Date() });
 	recordConversations(held, 6, { graph: "agent_js" });
@@ -505,13 +505,13 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	const here = join(one, "packages", "graph");
 	writeFileSync(
 		join(here, "experiment.yaml"),
-		FILE.replaceAll("shop/", "agent_js/"),
+		FILE.replace("  final: shop/send\n", "").replaceAll("shop/", "agent_js/"),
 	);
 	// its stand-in server runs nothing: the experiment is there, and the version is served beside the original
 	await gbench(here, "start", "experiment.yaml");
 	const trying = start(here, "try", join("..", "..", "..", "v2"));
 	const line =
-		"v2 is served with its own private.txt, not the one other versions are given";
+		"v2 is served with the private.txt its commit holds, not this checkout's";
 	let said = "";
 	const decoder = new TextDecoder();
 	for await (const chunk of trying.stderr) {
@@ -525,7 +525,8 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	const answer = await new Response(trying.stdout).text();
 	expect(await trying.exited).not.toBe(0);
 	expect(answer).not.toContain(line);
-	expect(answer).toMatch(/next: gbench try '?\.\./);
+	// the version by its name: another commit there since is another one
+	expect(answer).toContain("next: gbench try v2");
 	// the bench killed in the middle: not finished, and the same line is the next one
 	const cut = start(here, "try", join("..", "..", "..", "v2"));
 	for await (const chunk of cut.stderr)

@@ -236,6 +236,7 @@ const RECORDS_PURGED_TABLES = [
 	"cases",
 	"samples",
 	"sample_calls",
+	"sample_questions",
 	"experiment_samples",
 	"comparisons",
 	"judgements",
@@ -902,6 +903,12 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE samples ADD COLUMN failed TEXT");
 	if (!sampleColumns.some((column) => column.name === "aside"))
 		database.run("ALTER TABLE samples ADD COLUMN aside TEXT");
+	// The step a sample's call was made under: the column added in place; the old rows none.
+	const sampleCallColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(sample_calls)")
+		.all();
+	if (!sampleCallColumns.some((column) => column.name === "step"))
+		database.run("ALTER TABLE sample_calls ADD COLUMN step TEXT");
 	// A case's thread: the column added in place; a case made without it has that of the run it was recorded in.
 	const caseColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(cases)")

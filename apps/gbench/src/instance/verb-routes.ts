@@ -3,7 +3,13 @@
 import type { VerbName } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
-import { judgeVerbOf, startVerbOf, tryVerbOf } from "../experiment";
+import {
+	finishVerbOf,
+	judgeVerbOf,
+	startVerbOf,
+	tryVerbOf,
+	whyVerb,
+} from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import type {
 	VerbContext,
@@ -34,6 +40,8 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	find: findVerb,
 	start: startVerbOf(),
 	try: tryVerbOf(),
+	finish: finishVerbOf(),
+	why: whyVerb,
 	judge: judgeVerbOf(),
 	budget: budgetVerb,
 };

@@ -3,36 +3,40 @@
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import type { JudgedExperiment } from "../compare";
+import type { CaseSet } from "../compare";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { CaseRecord, ExperimentSetup, Records } from "../records";
 import { ReplayFailed, ReplayRefused } from "../replay";
 import { VersionRefused, Versions } from "../versions";
 import type { FiledExperiment } from "./experiment-state";
+import { finalStepOf } from "./final-step";
 import {
+	type ReplayReach,
 	type ReplaySender,
 	type ReplaysDone,
 	replayed,
 	replaySender,
 	Stopped,
 } from "./replays";
-import { type Compared, type JudgesWait, scored } from "./scored";
+import type { JudgesWait } from "./scored";
 import { Work } from "./work";
 
 /** How the work reaches the world; a test gives its own. */
 export interface Ways {
-	sender?: (records: Records) => ReplaySender;
+	sender?: (records: Records, reach: ReplayReach) => ReplaySender;
 	wait?: JudgesWait;
 }
 
-export async function working(
+/** The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same line. */
+export const working = (
 	context: VerbContext<Records>,
 	kind: string,
 	line: string,
 	work: () => Promise<VerbAnswer>,
-): Promise<VerbAnswer> {
-	return Work.done(context, line, async () => {
+	key = "",
+): Promise<VerbAnswer> =>
+	Work.done(context, `${line} ${key}`, async () => {
 		try {
 			return await work();
 		} catch (error) {
@@ -57,17 +61,18 @@ export async function working(
 			throw error;
 		}
 	});
-}
 
-/** The cases an experiment works on, or one of them. */
-export const casesOf = (
+/** The cases an experiment works on, or those it holds back; or one of them. */
+const casesOf = (
 	records: Records,
 	{ setup }: { setup: ExperimentSetup },
+	set: CaseSet,
 	only?: string,
 ): CaseRecord[] =>
-	Cases.inSet(records, setup.cases?.tuning).filter(
-		({ name }) => !only || name === only,
-	);
+	Cases.inSet(
+		records,
+		set === "test" ? setup.cases?.test : setup.cases?.tuning,
+	).filter(({ name }) => !only || name === only);
 
 /** The experiment's replays on these versions, what is missing sent; their servers stopped after. */
 export async function withReplays(
@@ -79,6 +84,8 @@ export async function withReplays(
 		againLine,
 		only,
 		replays = experiment.setup.replays,
+		set = "tuning",
+		onFirstOfEach,
 	}: {
 		experiment: FiledExperiment;
 		versions: readonly string[];
@@ -86,36 +93,38 @@ export async function withReplays(
 		/** One case alone. */
 		only?: string;
 		replays?: number;
+		/** Which cases, and whether on replays no comparison has read. */
+		set?: CaseSet;
+		onFirstOfEach?: () => void;
 	},
 ): Promise<ReplaysDone> {
 	const { records } = context;
 	const at = Versions.at(context);
-	const sender = given?.(records) ?? replaySender(records, at);
+	const { read } = experiment.setup.file;
+	const through = finalStepOf(read);
+	const reach: ReplayReach = {
+		...(through ? { through } : {}),
+		safe: read.safeToReplay,
+	};
+	const sender = given?.(records, reach) ?? replaySender(records, at, reach);
 	try {
 		return await replayed(
 			records,
 			{
 				n: experiment.n,
-				cases: casesOf(records, experiment, only),
+				cases: casesOf(records, experiment, set, only),
 				versions,
 				replays,
-				mayPayFor: experiment.setup.file.read.mayPayFor,
+				...(through ? { through } : {}),
+				isFresh: set === "fresh",
+				mayPayFor: read.mayPayFor,
 				againLine,
+				...(onFirstOfEach ? { onFirstOfEach } : {}),
 			},
 			sender,
 			(doing) => Work.says(records, doing),
 		);
 	} finally {
-		sender.done();
 		if (!given) await Versions.stop(at, "all").catch(() => []);
 	}
 }
-
-/** The comparisons asked, judged whole. */
-export const withJudges = (
-	records: Records,
-	{ wait }: Ways,
-	experiment: JudgedExperiment,
-	asked: readonly Compared[],
-	againLine: string,
-) => scored(records, experiment, asked, againLine, wait);

@@ -117,10 +117,32 @@ function countOlder(context: CostContext): number[] {
 	});
 }
 
+/** What one send of a body may cost, leaning high: its bytes / 4 in, its max_tokens out (default 4096); null with no price. */
+function mostOfSend(
+	context: CostContext,
+	model: string | null,
+	body: string,
+): number | null {
+	const input = Math.ceil(Buffer.byteLength(body) / 4);
+	const maxTokens = (JSON.parse(body) as { max_tokens?: unknown }).max_tokens;
+	return ofUsage(context, model, {
+		input,
+		plain: input,
+		read: 0,
+		written: 0,
+		output: typeof maxTokens === "number" ? maxTokens : 4096,
+		split: "not reported",
+		inferenceGeo: null,
+		reported: "whole",
+		outputFrom: "usage",
+	}).cost;
+}
+
 export const Cost = {
 	countOlder,
 	ofCall,
 	ofUsage,
+	mostOfSend,
 	ofRun,
 	table,
 	show,

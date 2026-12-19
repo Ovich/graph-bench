@@ -7,12 +7,9 @@ export const READY_LIMIT_DEFAULT_S = 300;
 export const INSTALL_LIMIT_S = 300;
 /** One `/ok` probe, one connect. */
 export const READY_PROBE_LIMIT_MS = 2_000;
-/** How long a version waits for another checkout's replay on it, before its files are changed: a build replacement's wait. */
-export const BUSY_LIMIT_MS = 45_000;
-export const BUSY_PAUSE_MS = 250;
 /** How long a stopped server's port has to come free. */
 export const PORT_FREE_LIMIT_MS = 10_000;
-/** The lockfiles whose bytes key an install: one install per worktree and lockfile. */
+/** The lockfiles whose bytes key an install: a worktree is installed again only when they differ from what it holds. */
 export const LOCKFILE_NAMES = [
 	"pnpm-lock.yaml",
 	"bun.lock",
@@ -33,5 +30,9 @@ export const INSTALLED_FOLDER_OF: Record<string, string> = {
 	"uv.lock": ".venv",
 	"poetry.lock": ".venv",
 };
+/** What keys it where no lockfile is. */
+export const MANIFEST_NAMES = ["package.json", "pyproject.toml"];
+/** What a LangGraph dev server keeps beside the code: the threads and the store of the runs before. */
+export const SERVER_STATE_FOLDER = ".langgraph_api";
 /** The name the pinned original takes (node-replay#D2). */
 export const ORIGINAL_NAME = "original";

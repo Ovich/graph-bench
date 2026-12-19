@@ -1,6 +1,7 @@
 // `gbench resend` (call-labs#D14, #D16–#D21, D35 (1), (4)): the lab's files as a variant (the baseline first),
 // refused or sent in the method's order, its match checked, its tries said; `--ask` on one try.
 
+import { askedBody } from "@graph-bench/anthropic";
 import {
 	EXIT,
 	type ExitCode,
@@ -14,15 +15,13 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerText } from "../lib/reply-paths";
+import { benchKeyMissing, KEY_HINT } from "../lib/send-key";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
-import { benchKeyMissing } from "./anthropic-endpoint";
 import {
 	ANTHROPIC_VERSION_OF,
-	ASKED_INSTEAD,
 	FIRST_LINE_CHARS,
 	FREE_TRIES,
-	KEY_HINT,
 	NEW_LAB_SYSTEM_FILE,
 	NEW_LAB_USER_FILE,
 	REQUIRED_FILLS,
@@ -65,7 +64,7 @@ import {
 	writeIndex,
 } from "./lab-folder";
 import { foundCall } from "./lab-opening";
-import { estimateOf, type RoundOutcome, sentRound } from "./lab-tries";
+import { type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
 import { roomOf } from "./send-room";
@@ -174,7 +173,11 @@ export function planRefusal(
 	const kind = sendKindOf(context, plan, n);
 	if (kind !== "counted") return undefined;
 	const model = modelOf(plan.written);
-	const price = estimateOf(context, model, plan.written.body.toString("utf8"));
+	const price = Cost.mostOfSend(
+		context,
+		model,
+		plan.written.body.toString("utf8"),
+	);
 	return paidSendRefusal(
 		context,
 		kind,
@@ -1105,37 +1108,10 @@ export function askBodyOf(
 	response: unknown,
 	question: string,
 ): { body: string; dropped: string[] } {
-	const request = JSON.parse(written.body.toString("utf8")) as Record<
-		string,
-		unknown
-	>;
-	const content = ((response as { content?: unknown[] })?.content ?? []) as {
-		type?: string;
-		id?: string;
-	}[];
-	const answers = content
-		.filter((block) => block.type === "tool_use")
-		.map((block) => ({
-			type: "tool_result",
-			tool_use_id: block.id,
-			content: ASKED_INSTEAD,
-		}));
-	const dropped: string[] = [];
-	if ("tool_choice" in request) {
-		delete request.tool_choice;
-		dropped.push("tool_choice");
-	}
-	const output = request.output_config as Record<string, unknown> | undefined;
-	if (output && "format" in output) {
-		delete output.format;
-		dropped.push("the format");
-	}
-	if (answers.length)
-		dropped.push(`${answers.length} tool_use answered "${ASKED_INSTEAD}"`);
-	request.messages = [
-		...((request.messages as unknown[]) ?? []),
-		{ role: "assistant", content },
-		{ role: "user", content: [...answers, { type: "text", text: question }] },
-	];
-	return { body: JSON.stringify(request), dropped };
+	const { body, dropped } = askedBody(
+		JSON.parse(written.body.toString("utf8")),
+		(response as { content?: { type?: string; id?: string }[] })?.content ?? [],
+		question,
+	);
+	return { body: JSON.stringify(body), dropped };
 }

@@ -22,6 +22,8 @@ export interface ExperimentFile {
 	mustNotWorsen: RubricCriterion[];
 	/** What is asked at the final step. */
 	atFinal?: { better: RubricCriterion[]; mustNotWorsen: RubricCriterion[] };
+	/** How a change of the step worked on gets to the final one, where none of its words are seen there. */
+	howItGetsThere?: string;
 	/** The project's reader the judges read through. */
 	read?: string;
 	/** The file of what a good answer holds, by case: the checks read it, no judge does. */
@@ -36,6 +38,6 @@ export interface ExperimentFile {
 	safeToReplay: string[];
 	/** The cases where it is unclear what is right: results are given with and without them. */
 	disputed: string[];
-	/** Who decided each line, and each question by its name (`final <name>` at the final step). */
+	/** Who decided each line, and each question by its name. */
 	by: Record<string, DecidedBy>;
 }

@@ -12,8 +12,9 @@ import {
 	ReplayRefused,
 	type ReplayTarget,
 	ReplayTooLong,
+	ReplayUnsafe,
 } from "../replay";
-import { VersionRefused, Versions, type VersionsAt } from "../versions";
+import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 
 /** Samples replayed at once. */
@@ -24,37 +25,36 @@ const FAILURES_MOST = 3;
 /** What replays are sent through: a version's own server, or a stand-in in a test. */
 export interface ReplaySender {
 	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
-	/** Fixes the code a version's samples are of; throws once its worktree holds another. */
-	holdCode(version: string): void;
 	replay(
 		target: ReplayTarget,
 		found: CaseRecord,
 		id: string,
 	): Promise<Omit<SampleRecord, "at">>;
 	estimate(found: CaseRecord): { cost: number; unpricedModels: string[] };
-	/** The versions it checked may be given other files. */
-	done(): void;
 }
 
-export function replaySender(records: Records, at: VersionsAt): ReplaySender {
-	const held: (() => void)[] = [];
+/** How far a replay runs: to a later step, past none that is not safe to run for real. */
+export interface ReplayReach {
+	through?: string;
+	safe: readonly string[];
+}
+
+export function replaySender(
+	records: Records,
+	at: VersionsAt,
+	{ through, safe }: ReplayReach,
+): ReplaySender {
 	return {
-		check: async (found, version) => {
-			const target = await Replay.check(at, found, version);
-			held.push(target.served.release);
-			return target;
-		},
-		holdCode: (version) => Versions.holdCode(at, version),
+		check: (found, version) => Replay.check(at, found, version, through),
 		replay: (target, found, id) =>
 			Replay.replayOnce(target, found, {
 				id,
+				...(through ? { through } : {}),
+				safe,
 				priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
 				capturedOf: Replay.capturedOf(records),
 			}),
-		estimate: (found) => Replay.estimate(records, found),
-		done: () => {
-			for (const release of held.splice(0)) release();
-		},
+		estimate: (found) => Replay.estimate(records, found, through),
 	};
 }
 
@@ -83,6 +83,12 @@ interface ReplaysAsked {
 	versions: readonly string[];
 	/** How many a case in all. */
 	replays: number;
+	/** The later step they run on to. */
+	through?: string;
+	/** Made to confirm a version on cases worked on: those no comparison has read. */
+	isFresh?: boolean;
+	/** Told once every case has its first replay, before any other is sent. */
+	onFirstOfEach?: () => void;
 	mayPayFor: readonly string[];
 	/** The line that asked, run again to go on. */
 	againLine: string;
@@ -91,9 +97,11 @@ interface ReplaysAsked {
 /** What is missing of the replays asked; a version's are first taken from other experiments, its code the same. */
 export function replaysMissing(
 	records: Records,
-	{ n, cases, versions, replays }: ReplaysAsked,
+	{ n, cases, versions, replays, through, isFresh = false }: ReplaysAsked,
 ): ToReplay[] {
 	const held = records.experiments.held(n);
+	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
+	const read = isFresh ? records.comparisons.readSamples(n) : new Set();
 	const heldIds = new Set(held.map((each) => each.sampleId));
 	const headOf = new Map(
 		records.samples.headsNamed([...heldIds]).map((each) => [each.id, each]),
@@ -108,24 +116,28 @@ export function replaysMissing(
 			const counted = its.filter(({ sampleId }) => {
 				const head = headOf.get(sampleId);
 				return (
+					fresh.has(sampleId) === isFresh &&
+					!read.has(sampleId) &&
+					head?.through === through &&
 					!head?.isAside &&
 					(!record || Versions.isSameCommit(head?.commit ?? "", record.commit))
 				);
 			});
-			const reusable = record
-				? records.samples
-						.headsOf(found.name, version)
-						.filter(
-							(each) =>
-								!each.isAside &&
-								!each.through &&
-								each.id.startsWith("exp:") &&
-								!each.id.startsWith(ownPrefix(n)) &&
-								!heldIds.has(each.id) &&
-								each.commit === record.commit,
-						)
-						.map((each) => each.id)
-				: [];
+			const reusable =
+				record && !isFresh
+					? records.samples
+							.headsOf(found.name, version)
+							.filter(
+								(each) =>
+									!each.isAside &&
+									each.through === through &&
+									each.id.startsWith("exp:") &&
+									!each.id.startsWith(ownPrefix(n)) &&
+									!heldIds.has(each.id) &&
+									each.commit === record.commit,
+							)
+							.map((each) => each.id)
+					: [];
 			const last = Math.max(0, ...its.map((each) => each.k));
 			return Array.from(
 				{ length: Math.max(0, replays - counted.length) },
@@ -189,7 +201,10 @@ export async function replayed(
 			});
 		}
 	const toSend = missing.filter((each) => !each.reused);
-	if (!toSend.length) return done;
+	if (!toSend.length) {
+		asked.onFirstOfEach?.();
+		return done;
+	}
 	refuseOverCap(records, toSend, sender);
 	const names = [...new Set(toSend.map((each) => each.version))];
 	say(`${names.join(", ")}: starting its server`);
@@ -198,11 +213,10 @@ export async function replayed(
 	for (const each of toSend)
 		if (!targets.has(keyOf(each)))
 			targets.set(keyOf(each), await sender.check(each.found, each.version));
-	for (const version of names) sender.holdCode(version);
-	const queue = [...toSend];
+	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
+	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
 	let failedInARow = 0;
-	const sentIds: string[] = [];
 	const worker = async () => {
 		for (let each = queue.shift(); each && !stopped; each = queue.shift()) {
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
@@ -214,7 +228,8 @@ export async function replayed(
 				.catch((error) => {
 					if (error instanceof ReplayCrashed) return error.sample;
 					if (error instanceof ReplayTooLong)
-						return hungAgain(records, asked.n, each, id);
+						return hungAgain(records, asked, each, id);
+					if (error instanceof ReplayUnsafe) throw error;
 					if (error instanceof ReplayRefused) return error.message;
 					throw error;
 				});
@@ -236,7 +251,7 @@ export async function replayed(
 				k: each.k,
 				sampleId: id,
 			});
-			sentIds.push(id);
+			if (asked.isFresh) keptFresh(records, asked.n, id);
 			done.sent++;
 			done.cost += sample.cost;
 			if (sample.failed) done.crashed.push({ id, why: sample.failed });
@@ -253,16 +268,31 @@ export async function replayed(
 		worker().catch((error) => {
 			stopped ??= error;
 		});
-	await Promise.all(Array.from({ length: AT_ONCE }, oneOfThem));
-	refuseEdited(records, names, sender, sentIds);
+	const isFirst = new Set(firsts);
+	for (const round of [firsts, toSend.filter((each) => !isFirst.has(each))]) {
+		queue.push(...round);
+		await Promise.all(Array.from({ length: AT_ONCE }, oneOfThem));
+		if (stopped) break;
+		if (round === firsts) asked.onFirstOfEach?.();
+	}
 	if (stopped) throw stopped;
 	return done;
+}
+
+/** A replay made to confirm a version: no verdict of a `try` reads it. */
+function keptFresh(records: Records, n: number, id: string): void {
+	const setup = records.experiments.get(n)?.setup;
+	if (setup)
+		records.experiments.setup(n, {
+			...setup,
+			fresh: [...(setup.fresh ?? []), id],
+		});
 }
 
 /** A case that ran past the time limit on a version once before: it counts as failed, or the same line would never end. */
 function hungAgain(
 	records: Records,
-	n: number,
+	{ n, through, isFresh }: ReplaysAsked,
 	{ found, version }: ToReplay,
 	id: string,
 ): (Omit<SampleRecord, "at"> & { failed: string }) | undefined {
@@ -271,7 +301,8 @@ function hungAgain(
 	const isHeldBack = Array.isArray(setup.cases?.test)
 		? setup.cases.test.includes(found.name)
 		: false;
-	const key = `${isHeldBack ? "test" : "tuning"}/${version}`;
+	const set = isFresh ? "fresh" : isHeldBack ? "test" : "tuning";
+	const key = `${set}/${version}`;
 	const hung = setup.hung ?? [];
 	const before = hung.includes(`${found.name}/${version}`);
 	records.experiments.setup(n, {
@@ -285,6 +316,7 @@ function hungAgain(
 		caseName: found.name,
 		version,
 		commit: records.versions.get(version)?.commit ?? "",
+		...(through ? { through } : {}),
 		sources: found.input,
 		nodes: [],
 		calls: [],
@@ -376,28 +408,6 @@ function pastCap(
 	return over
 		? new Stopped(`${over.refused} more`, [...over.next, againLine])
 		: undefined;
-}
-
-/** A worktree edited while its version was replayed: those samples are of no one code, and are left out. */
-function refuseEdited(
-	records: Records,
-	versions: readonly string[],
-	sender: ReplaySender,
-	sentIds: readonly string[],
-): void {
-	for (const version of versions)
-		try {
-			sender.holdCode(version);
-		} catch (error) {
-			if (!(error instanceof VersionRefused)) throw error;
-			records.samples.markEdited(
-				sentIds.filter((id) => id.split("/")[2] === version),
-			);
-			throw new Stopped(
-				`${version}'s worktree was edited while it was replayed: those replays are left out; commit, and it is the next version`,
-				[],
-			);
-		}
 }
 
 /** `$0.21 for 27 replays, 4 reused`. */

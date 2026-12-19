@@ -1,7 +1,7 @@
 // A version scored: the comparisons its verdict rests on drawn, then their judges waited for. It ends without them when
 // nobody takes the files, or no answer comes any more; the same line goes on from there.
 import { EXIT } from "@graph-bench/contracts";
-import { Compare, type JudgedExperiment } from "../compare";
+import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
 import { Stopped } from "./replays";
@@ -25,6 +25,7 @@ const JUDGES_WAIT: JudgesWait = {
 export interface Compared {
 	a: string;
 	b: string;
+	set?: CaseSet;
 }
 
 /** The comparisons asked, drawn as the samples are now and judged whole. */
@@ -33,15 +34,25 @@ export async function scored(
 	experiment: JudgedExperiment,
 	asked: readonly Compared[],
 	againLine: string,
-	wait: JudgesWait = JUDGES_WAIT,
+	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
-	const drawn = asked.map(({ a, b }) => {
-		const record = Compare.drawn({ records }, experiment, { a, b });
+	const drawn = asked.map((each) => {
+		const record = Compare.drawn({ records }, experiment, each);
 		refuseUnreadable(record);
 		refuseTooFew(record);
 		return record;
 	});
-	const name = asked.at(-1)?.b;
+	return await judged(records, drawn, againLine, wait);
+}
+
+/** Comparisons drawn already, once their judges were all heard. */
+export async function judged(
+	records: Records,
+	drawn: ComparisonRecord[],
+	againLine: string,
+	wait: JudgesWait = JUDGES_WAIT,
+): Promise<ComparisonRecord[]> {
+	const name = drawn.at(-1)?.setup.b;
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
 	for (;;) {

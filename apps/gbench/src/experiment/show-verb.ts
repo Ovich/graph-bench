@@ -17,6 +17,7 @@ import {
 	experimentOfVersion,
 	type FiledExperiment,
 	isFiled,
+	originalIn,
 	runningExperiment,
 	samplesOf,
 	stateOf,
@@ -24,17 +25,17 @@ import {
 import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
 import { caseOf, shownLines } from "./show-case";
-import { worktreeOf } from "./start-verb";
 import {
 	comparisonOf,
 	leftText,
 	nextOfVerdict,
-	originalIn,
 	standingOf,
 	verdictLines,
 	verdictOf,
+	versionLine,
 } from "./verdict";
 import { Work } from "./work";
+import { nextVersionOn } from "./work-folder";
 
 const EXPERIMENT = /^exp:(\d+)$/;
 const versionIn = (typed: string) => typed.split("/")[0] as string;
@@ -159,36 +160,12 @@ function standsAnswer(
 			? [`gbench show ${newest.name}`]
 			: [
 					phase === "running"
-						? worktreeOf(context).line
+						? nextVersionOn(context, original ?? "original").line
 						: "gbench start --help",
 				],
 		EXIT.done,
 		{ experiment: state },
 	);
-}
-
-/** `v3 · the day first · better says when · worse kind · can't tell length`. */
-function versionLine(
-	records: Records,
-	n: number,
-	original: string,
-	version: string,
-): string {
-	const what = records.versions.get(version)?.why;
-	const record = records.comparisons
-		.of(n)
-		.findLast(
-			({ setup }) => setup.a === original && setup.b === version && !setup.set,
-		);
-	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
-	const says = [
-		...Map.groupBy(verdicts ?? [], (each) =>
-			each.standing === "not judged yet" ? "to judge" : standingOf(each),
-		),
-	].map(
-		([word, its]) => `${word} ${its.map(({ reading }) => reading).join(", ")}`,
-	);
-	return `  ${[version, what, ...says].filter(Boolean).join(" · ")}`;
 }
 
 function versionAnswer(
@@ -198,8 +175,7 @@ function versionAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const at: VersionsAt = Versions.at(context);
-	const worktree = records.versions.get(version)?.worktree;
-	const tryLine = worktree ? gbenchLine("try", worktree) : "gbench show";
+	const tryLine = gbenchLine("try", version);
 	if (version === originalIn(records, experiment))
 		return standsAnswer(context, experiment);
 	const verdict = verdictOf(records, at, experiment, version);
@@ -231,11 +207,7 @@ function versionAnswer(
 				),
 			]),
 		].join("\n"),
-		[
-			isWaiting
-				? tryLine
-				: nextOfVerdict(verdict, (from) => worktreeOf(context, from).line),
-		],
+		[isWaiting ? tryLine : nextOfVerdict(context, verdict).line],
 		EXIT.done,
 		{ verdict },
 	);
@@ -272,7 +244,12 @@ function caseAnswer(
 			experiment,
 			originalIn(records, experiment),
 		).join("\n"),
-		[`gbench show ${version}`],
+		[
+			...(experiment.state === "running" && isFiled(experiment)
+				? [nextVersionOn(context, version).line]
+				: []),
+			`gbench show ${version}`,
+		],
 		EXIT.done,
 		{
 			sample: shown.sample,

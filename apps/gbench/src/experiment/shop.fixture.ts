@@ -1,5 +1,5 @@
 // A made-up shop for the tests of an experiment: a git repository whose one step writes a reply, its recorded
-// conversations, a sender that "replays" what a worktree's `reply.txt` says, and judges that answer by a fixed rule. No
+// conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
 // server, no model, $0.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,6 +10,7 @@ import { setCap } from "../cost/spending-cap";
 import type { VerbContext } from "../lib/verb-handler";
 import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { ReplayCrashed } from "../replay/replay-refused";
+import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
 import type { ReplaySender } from "./replays";
 import { startVerbOf } from "./start-verb";
@@ -52,7 +53,8 @@ const LIKES: Record<string, (text: string) => number> = {
 
 export function answerJudgeFile(path: string): void {
 	const text = readFileSync(path, "utf8");
-	const likes = LIKES[/^criterion: ([^:]+):/m.exec(text)?.[1] ?? ""];
+	const likes =
+		LIKES[/^criterion: ([^:(]+?)(?: \(first\))?:/m.exec(text)?.[1] ?? ""];
 	if (!likes) throw new Error(`no stand-in judge for ${path}`);
 	const pairs = [
 		...text.matchAll(
@@ -89,11 +91,15 @@ export interface Shop {
 	write: (text: string) => void;
 	/** A worktree whose step answers this; `null`: it throws. Its last commit says what it is. */
 	worktree: (name: string, reply: string | null, from?: string) => string;
+	/** The same in a worktree there is: its next commit. */
+	commit: (worktree: string, reply: string) => void;
 	start: (flags?: Record<string, string | boolean>) => Promise<VerbAnswer>;
 	tryIt: (
 		worktree: string,
 		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
+	/** With no worktree: the experiment ends with what was learnt. */
+	finish: (worktree?: string) => Promise<VerbAnswer>;
 	/** A judging agent until nothing is left: the files it was given. */
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
@@ -104,7 +110,11 @@ export interface Shop {
 	cases: () => string[];
 	/** The ids replayed so far, in order. */
 	sent: string[];
-	ways: Ways & { onReplay?: (id: string) => void };
+	ways: Ways & {
+		onReplay?: (id: string) => void;
+		/** What the last step makes of a reply, and whether it was seen using its words; as it sends it, unless told. */
+		sendOf?: (reply: string) => { output: unknown; isUsing: boolean };
+	};
 }
 
 export interface ShopMade {
@@ -144,11 +154,21 @@ export function shopWith({
 	const ways: Shop["ways"] = {
 		wait: { pollMs: 5, takenMs: 4_000, answerMs: 4_000 },
 	};
-	ways.sender = () => senderOf(records, sent, (id) => ways.onReplay?.(id));
-	const request = (verb: "start" | "try", typed: string, flags = {}) => ({
+	ways.sender = (_, { through }) =>
+		senderOf(records, sent, {
+			...(through ? { through } : {}),
+			onReplay: (id) => ways.onReplay?.(id),
+			sendOf: (reply) =>
+				ways.sendOf?.(reply) ?? { output: `${reply}, the shop`, isUsing: true },
+		});
+	const request = (
+		verb: "start" | "try" | "finish",
+		typed?: string,
+		flags = {},
+	) => ({
 		verb,
-		args: [resolve(folder, typed)],
-		typed,
+		args: typed ? [resolve(folder, typed)] : [],
+		...(typed ? { typed } : {}),
 		flags,
 		folder,
 	});
@@ -178,9 +198,14 @@ export function shopWith({
 			git(made, "commit", "-qam", `it says: ${reply ?? "nothing"}`);
 			return made;
 		},
+		commit: (worktree, reply) => {
+			writeFileSync(join(worktree, "reply.txt"), reply);
+			git(worktree, "commit", "-qam", `it says: ${reply}`);
+		},
 		start: (flags) => startVerbOf(ways)(context, request("start", path, flags)),
 		tryIt: (made, flags) =>
 			tryVerbOf(ways)(context, request("try", made, flags)),
+		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),
 		judging,
 		record: (count, threadOf) => {
 			records.recordings.stop();
@@ -279,16 +304,28 @@ function recordRun(
 function senderOf(
 	records: Records,
 	sent: string[],
-	onReplay: (id: string) => void,
+	{
+		through,
+		onReplay,
+		sendOf,
+	}: {
+		through?: string;
+		onReplay: (id: string) => void;
+		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
+	},
 ): ReplaySender {
-	const replyOf = (version: string) =>
-		readFileSync(
-			join(records.versions.get(version)?.worktree ?? "", "reply.txt"),
-			"utf8",
-		);
+	// what its commit says, whatever its folder holds since
+	const replies = new Map<string, string>();
+	const replyOf = (version: string) => {
+		const commit = records.versions.get(version)?.commit ?? "";
+		const reply =
+			replies.get(commit) ??
+			git(records.project.folder, "show", `${commit}:reply.txt`);
+		replies.set(commit, reply);
+		return reply;
+	};
 	return {
 		check: async (_, version) => ({ version }) as never,
-		holdCode: () => {},
 		replay: async (_, found: CaseRecord, id) => {
 			onReplay(id);
 			sent.push(id);
@@ -301,7 +338,13 @@ function senderOf(
 				caseName: found.name,
 				version,
 				commit: records.versions.get(version)?.commit ?? "",
-				nodes: reply ? [{ node: "write", output: reply }] : [],
+				...(through ? { through } : {}),
+				nodes: reply
+					? [
+							{ node: "write", output: reply },
+							...(through ? [{ node: through, ...sendOf(reply) }] : []),
+						]
+					: [],
 				sources: found.input,
 				calls: [
 					{
@@ -324,6 +367,5 @@ function senderOf(
 			});
 		},
 		estimate: () => ({ cost: PRICE, unpricedModels: [] }),
-		done: () => {},
 	};
 }

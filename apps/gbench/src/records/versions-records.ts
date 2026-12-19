@@ -1,4 +1,4 @@
-// The project's versions in the records (node-replay#D1, #D2): code at a commit, its worktree, and its server while up.
+// The project's versions in the records (node-replay#D1, #D2): code at a commit, and its server while up.
 // What a version does is `versions/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 
@@ -14,20 +14,17 @@ export interface VersionRecord {
 	/** The ref it was named by (a branch, a tag, a commit), or its commit when detached. */
 	ref: string;
 	commit: string;
+	/** The folder it was committed in; the original's, the bench's own worktree it is replayed from. */
 	worktree: string;
 	why?: string;
 	/** The pinned original (node-replay#D2): one per project. */
 	original: boolean;
-	/** gbench made its worktree (a pinned original), so gbench removes it. */
-	madeWorktree: boolean;
 	/** Its files against the original's commit; empty for the original. */
 	changes: VersionFileChange[];
-	/** The lockfile hash its worktree was last installed at. */
-	installedLock?: string;
 	/** While its server is up. */
 	port?: number;
 	pid?: number;
-	/** The paths copied into its worktree, relative, deleted at stop. */
+	/** The paths copied into the worktree it is served from, relative, deleted at stop. */
 	copied: string[];
 	/** Its server's log. */
 	log?: string;
@@ -41,9 +38,7 @@ interface Row {
 	worktree: string;
 	why: string | null;
 	original: number;
-	made_worktree: number;
 	changes: string;
-	installed_lock: string | null;
 	port: number | null;
 	pid: number | null;
 	copied: string | null;
@@ -58,9 +53,7 @@ const versionOf = (row: Row): VersionRecord => ({
 	worktree: row.worktree,
 	...(row.why === null ? {} : { why: row.why }),
 	original: row.original === 1,
-	madeWorktree: row.made_worktree === 1,
 	changes: JSON.parse(row.changes) as VersionFileChange[],
-	...(row.installed_lock === null ? {} : { installedLock: row.installed_lock }),
 	...(row.port === null ? {} : { port: row.port }),
 	...(row.pid === null ? {} : { pid: row.pid }),
 	copied: row.copied === null ? [] : (JSON.parse(row.copied) as string[]),
@@ -92,7 +85,7 @@ export function versionReadsOf(database: Database) {
 /** What a version is when it is added or pinned; its server's state comes later. */
 export type VersionAdding = Omit<
 	VersionRecord,
-	"added" | "installedLock" | "port" | "pid" | "copied" | "log"
+	"added" | "port" | "pid" | "copied" | "log"
 >;
 
 /** Its server's state: set while up, every field cleared at stop. */
@@ -108,14 +101,12 @@ export function versionWritesOf(database: Database, now: () => string) {
 	return {
 		versions: {
 			...reads.versions,
-			/** Adds it, or replaces the one of that name (its server state and install kept only when the worktree is the same: a
-			 * re-pinned original's new worktree is installed again, SH-MJ1). */
+			/** Adds it, or replaces the one of that name, its server's state kept. */
 			put: (version: VersionAdding) => {
 				database.run(
 					`INSERT INTO versions (name, ref, commit_sha, worktree, why, original, made_worktree, changes, added)
 					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 					 ON CONFLICT (name) DO UPDATE SET ref = excluded.ref, commit_sha = excluded.commit_sha,
-					 installed_lock = CASE WHEN versions.worktree = excluded.worktree THEN versions.installed_lock END,
 					 worktree = excluded.worktree, why = excluded.why, original = excluded.original,
 					 made_worktree = excluded.made_worktree, changes = excluded.changes`,
 					[
@@ -125,17 +116,12 @@ export function versionWritesOf(database: Database, now: () => string) {
 						version.worktree,
 						version.why ?? null,
 						version.original ? 1 : 0,
-						version.madeWorktree ? 1 : 0,
+						// what an older gbench reads: whether the worktree is the bench's own
+						version.original ? 1 : 0,
 						JSON.stringify(version.changes),
 						now(),
 					],
 				);
-			},
-			installed: (name: string, lock: string) => {
-				database.run("UPDATE versions SET installed_lock = ? WHERE name = ?", [
-					lock,
-					name,
-				]);
 			},
 			serving: (name: string, serving: VersionServing) => {
 				database.run(
@@ -148,9 +134,6 @@ export function versionWritesOf(database: Database, now: () => string) {
 						name,
 					],
 				);
-			},
-			remove: (name: string) => {
-				database.run("DELETE FROM versions WHERE name = ?", [name]);
 			},
 		},
 	};

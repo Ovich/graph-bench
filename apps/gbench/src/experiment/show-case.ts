@@ -11,8 +11,9 @@ import type {
 	SampleCallRecord,
 	SampleRecord,
 } from "../records";
-import { samplesOf } from "./experiment-state";
-import { comparisonOf, originalIn } from "./verdict";
+import { originalIn, samplesOf } from "./experiment-state";
+import { finalStepOf } from "./final-step";
+import { comparisonOf } from "./verdict";
 
 /** An output or an answer printed up to here; `--json` has it whole. */
 const SHOWN_MOST = 4_000;
@@ -74,7 +75,7 @@ export function caseOf(
 	const comparison =
 		version === original
 			? undefined
-			: comparisonOf(records, experiment, original, version);
+			: holding(records, experiment, original, version, name);
 	const pairs = (comparison?.setup.pairs ?? [])
 		.filter((pair) => pair.case === name)
 		.map((pair) => ({
@@ -110,6 +111,29 @@ export function caseOf(
 		...(comparison ? { comparison } : {}),
 		...(found ? { pair: found.pair } : {}),
 	};
+}
+
+/** The version's comparison with the original that holds the case: on those worked on, else what confirmed it. */
+function holding(
+	records: Records,
+	experiment: ExperimentRecord,
+	original: string,
+	version: string,
+	name: string,
+): ComparisonRecord | undefined {
+	const holds = ({ setup }: ComparisonRecord) =>
+		setup.pairs.some((pair) => pair.case === name);
+	const workedOn = comparisonOf(records, experiment, original, version);
+	return workedOn && !holds(workedOn)
+		? (records.comparisons
+				.of(experiment.n)
+				.findLast(
+					(each) =>
+						each.setup.a === original &&
+						each.setup.b === version &&
+						holds(each),
+				) ?? workedOn)
+		: workedOn;
 }
 
 const numberOf = ({ id }: SampleRecord) => Number(id.split("/").at(-1)) || 0;
@@ -223,8 +247,26 @@ export function shownLines(
 		...(against ? [`  ${original}`, ...read(against)] : []),
 		`  ${version}`,
 		...read(sample),
+		...finalLines(shown, experiment, original),
 		...sample.calls.flatMap(callLines),
 	];
+}
+
+/** What each side came to at the final step, where the replays run on to one. */
+function finalLines(
+	{ sample, against, version }: CaseShown,
+	{ setup }: ExperimentRecord,
+	original: string,
+): string[] {
+	const finalStep = setup.file && finalStepOf(setup.file.read);
+	if (!finalStep) return [];
+	const sideOf = (name: string, of: SampleRecord | undefined) => {
+		const found = of?.nodes.find(({ node }) => node === finalStep);
+		return found
+			? [`  ${name} at ${finalStep}`, ...block(asText(found.output))]
+			: [];
+	};
+	return [...sideOf(original, against), ...sideOf(version, sample)];
 }
 
 /** One case of a version in lines; nothing when it has no replay of it. */

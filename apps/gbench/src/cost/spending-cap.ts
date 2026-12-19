@@ -67,7 +67,9 @@ function runDollars(records: Records, run: RunRow): number {
 
 /** What was spent since `since`, by where it went. */
 function spentSince(records: Records, since: string): ProjectSpending["spent"] {
-	const experiments = records.samples.spentSince("exp:", since);
+	const experiments =
+		records.samples.spentSince("exp:", since) +
+		records.samples.questionsSpentSince(since);
 	const scratch = records.samples.spentSince("scratch/", since);
 	const labs = records.tries.spentSince(Date.parse(since));
 	const recordings = records.runs

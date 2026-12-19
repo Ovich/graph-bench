@@ -286,7 +286,6 @@ test("a version re-pointed is compared at its current commit only; a comparison 
 		commit: "6f20621aaaa",
 		worktree: "",
 		original: false,
-		madeWorktree: false,
 		changes: [],
 	});
 	for (const name of CASES) {

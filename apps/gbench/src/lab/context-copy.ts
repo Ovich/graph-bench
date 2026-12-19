@@ -2,6 +2,7 @@
 // body}` from the call's rebuild, checked sendable or said why not; the blocks holding some words, as `--patch` takes them.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { ASKED_INSTEAD } from "@graph-bench/anthropic";
 import {
 	type ContextCopy,
 	EXIT,
@@ -9,7 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
-import { ANTHROPIC_VERSION_OF, ASKED_INSTEAD, COPIES_DIR } from "./consts";
+import { ANTHROPIC_VERSION_OF, COPIES_DIR } from "./consts";
 import { callAddressOf } from "./lab-addresses";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { type FoundCall, foundCall, rebuiltOf } from "./lab-opening";

@@ -4,15 +4,16 @@
 import type { ExperimentState } from "@graph-bench/contracts";
 import type { Records } from "../records";
 import { stateOf } from "./experiment-state";
-
 import { calibratedOf } from "./labels";
 import { replaysOf } from "./replay-pairs";
 
+export { finishVerbOf } from "./finish-verb";
 export { judgeVerbOf } from "./judge-verb";
 export { Overview } from "./overview";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerbOf } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
+export { whyVerb } from "./why-verb";
 
 export const Experiment = {
 	stateOf,

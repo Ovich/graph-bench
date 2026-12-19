@@ -81,7 +81,7 @@ test("every line read; a question in each of its four forms, on the step worked 
 		short: "person",
 		"says when": "agent",
 		facts: "agent",
-		"final answers": "agent",
+		answers: "agent",
 	});
 });
 
@@ -129,7 +129,7 @@ test("what is missing is said where it would stand; a name asked twice, a key gi
 	]);
 	const twice = WHOLE.replace("    tone:\n", "    says when:\n");
 	expect(faultsIn(twice)).toEqual([
-		"16: must not worsen › says when: a question once: better or must not worsen",
+		"16: must not worsen › says when: another question has this name",
 	]);
 	expect(faultsIn(`${WHOLE}  read: another\n`)).toEqual([
 		"29: agent › read: given twice",

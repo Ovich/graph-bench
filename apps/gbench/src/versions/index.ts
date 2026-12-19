@@ -1,31 +1,45 @@
-// versions (node-replay §3): a version is code at a commit (a worktree, or the pinned original), served by its own Agent
-// Server. Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
+// versions (node-replay §3): a version is code at a commit, served by an Agent Server from a worktree of the bench's own.
+// Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
-import { isCheckout, isSameCommit, refNamed } from "./version-git";
 import {
-	holdCode,
+	freeBranch,
+	isBuiltOn,
+	isCheckout,
+	isSameCommit,
+	refNamed,
+} from "./version-git";
+import {
+	committedIn,
 	parentNameOf,
 	pinOriginal,
-	presentVersionsOf,
 	replayRequiresOf,
 	serve,
 	stop,
 	versionDiffOf,
+	versionHeldAs,
 	versionNamed,
-	versionOfWorktree,
+	versionOfCommit,
 	versionsAt,
 } from "./version-lifecycle";
 
 export type { ProjectConfig } from "./project-config";
-export type { StoppedServer, VersionsAt } from "./version-lifecycle";
+export type {
+	Committed,
+	StoppedServer,
+	VersionsAt,
+} from "./version-lifecycle";
 export { VersionRefused } from "./version-refused";
 export type { Served } from "./version-server";
 
 export const Versions = {
 	/** A command's versions: its records, its folder, and where what is said of its files goes. */
 	at: versionsAt,
-	ofWorktree: versionOfWorktree,
+	committedIn,
+	ofCommit: versionOfCommit,
+	heldAs: versionHeldAs,
 	isCheckout,
+	isBuiltOn,
+	freeBranch,
 	refNamed,
 	pinOriginal,
 	serve,
@@ -33,11 +47,7 @@ export const Versions = {
 	named: versionNamed,
 	/** Two commits name the same code: one comparison, one code a version (node-replay FIX8). */
 	isSameCommit,
-	/** A version's code fixed by its first sample in an experiment, and refused once its worktree holds another. */
-	holdCode,
 	parentOf: parentNameOf,
-	/** The versions whose worktrees are on disk: what is offered by default (node-replay FIX5). */
-	present: presentVersionsOf,
 	/** The version's code against the original, for the page's diff (node-replay T11). */
 	diffOf: versionDiffOf,
 	replayRequires: replayRequiresOf,

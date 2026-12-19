@@ -2,7 +2,7 @@
 // together before any judge does.
 import { Cases } from "../cases";
 import type { Records } from "../records";
-import { originalIn } from "./verdict";
+import { originalIn } from "./experiment-state";
 
 interface ReplayPair {
 	/** Its own from the first replay on, and the one a comparison of them all gives it. */

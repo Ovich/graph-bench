@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS grades (
 CREATE INDEX IF NOT EXISTS grades_run ON grades (graph_id, run_name);
 CREATE TABLE IF NOT EXISTS versions (
 	name TEXT PRIMARY KEY, ref TEXT NOT NULL, commit_sha TEXT NOT NULL, worktree TEXT NOT NULL, why TEXT,
-	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL, installed_lock TEXT,
+	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL,
 	port INTEGER, pid INTEGER, copied TEXT, log TEXT, added TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cases (
@@ -109,10 +109,13 @@ CREATE TABLE IF NOT EXISTS samples (
 	cache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL, failed TEXT, aside TEXT
 );
 CREATE TABLE IF NOT EXISTS sample_calls (
-	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, label TEXT, model TEXT, effort TEXT,
+	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, step TEXT, label TEXT, model TEXT, effort TEXT,
 	usage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,
 	response TEXT, PRIMARY KEY (sample_id, n)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sample_questions (
+	sample_id TEXT NOT NULL, call_n INTEGER NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, cost REAL, at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS experiments (
 	n INTEGER PRIMARY KEY, question TEXT NOT NULL, why TEXT, state TEXT NOT NULL, setup TEXT NOT NULL,
 	opened TEXT NOT NULL, ended TEXT

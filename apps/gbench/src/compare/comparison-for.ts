@@ -38,8 +38,8 @@ export interface JudgedExperiment {
 	references?: Record<string, unknown>;
 	/** How many samples a case it asks of each version. */
 	replays: number;
-	/** The samples it holds of a version. */
-	samplesOf: (version: string) => SampleRecord[];
+	/** The samples it holds of a version; `isFresh`: those made to confirm it on cases worked on, else the others. */
+	samplesOf: (version: string, isFresh: boolean) => SampleRecord[];
 }
 
 /** Which of the experiment's cases a comparison reads. */
@@ -74,7 +74,7 @@ export function askedOf(
 			records,
 			version,
 			experiment
-				.samplesOf(version)
+				.samplesOf(version, set === "fresh")
 				.filter(({ id, caseName }) => names.has(caseName) && !read.has(id)),
 		);
 	const onA = on(a);

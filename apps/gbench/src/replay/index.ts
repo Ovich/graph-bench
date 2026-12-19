@@ -10,6 +10,7 @@ export {
 	ReplayFailed,
 	ReplayRefused,
 	ReplayTooLong,
+	ReplayUnsafe,
 } from "./replay-refused";
 export { SampleFold } from "./sample-fold";
 

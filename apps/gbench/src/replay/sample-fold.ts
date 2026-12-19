@@ -63,6 +63,7 @@ export class SampleFold {
 		if (event?.kind === "chat-model-start") {
 			const call: SampleCallRecord = {
 				node: event.at.node,
+				step: stepOf(event.at.checkpointNs) || event.at.node,
 				...(event.labels[0] ? { label: event.labels[0] } : {}),
 				...(event.model ? { model: event.model } : {}),
 				usage: null,
@@ -120,6 +121,10 @@ export class SampleFold {
 		if (ended) this.lastEndMs = endMs;
 	}
 }
+
+/** `write:<task>|draft:<task>` → `write`: the graph's own step a checkpoint's namespace stands under. */
+const stepOf = (checkpointNs: string): string =>
+	checkpointNs.split("|")[0]?.split(":")[0] ?? "";
 
 function errorOf(data: unknown): RunError {
 	const { error, message } = (data ?? {}) as {

@@ -183,7 +183,6 @@ test("the client's other home: the worktree's schema 9 records, with their versi
 		commit: "4013f4750a66",
 		worktree: original,
 		original: true,
-		madeWorktree: true,
 		changes: [],
 	});
 	const raw = new Database(pathOf(drafts));

@@ -1,42 +1,41 @@
-// A version's own Agent Server (node-replay#D3, #D7): installed once per lockfile (again when what it installs is gone), given the copied files, started detached on
-// a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree with the port confirmed free.
+// A version's Agent Server (node-replay#D3, #D7): the original's in a worktree of its own, any other's in the one worktree
+// the bench switches to its commit first. Installed again only when the lockfile's bytes differ from what is installed there,
+// given the copied files, started detached on a free port at `localhost`, waited on until `/ok` answers, and stopped by its
+// PID tree with the port confirmed free.
 // Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
 // never left serving (GUI-3).
 import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { waitUntil } from "../lib/bounded-wait";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import type { Records, VersionRecord } from "../records";
 import {
-	BUSY_LIMIT_MS,
-	BUSY_PAUSE_MS,
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
 	INSTALLED_FOLDER_OF,
 	LOCKFILE_NAMES,
+	MANIFEST_NAMES,
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
+	SERVER_STATE_FOLDER,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { type ProjectConfig, serveCommandOf } from "./project-config";
-import { unlinkLinksIn } from "./version-git";
+import { placeCommit, unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
 
 export interface ServeSetting {
 	config: ProjectConfig;
 	/** The checkout folder the copied files come from, and which. */
 	source: CopySource;
-	/** The project's folder in the caller's checkout: who is named while it replays on the version. */
-	folder: string;
-	/** The caller replays on it: its files stay until `release`. */
-	holds: boolean;
+	repoRoot: string;
 	say(line: string): void;
-	/** That folder relative to the repository's root, with `/`: where in a version's worktree it is installed and served. */
+	/** The project's folder relative to the repository's root, with `/`: where in a worktree it is installed and served. */
 	inRepo: string;
 	/** Where the install and server logs go. */
 	logsFolder: string;
@@ -56,8 +55,6 @@ export interface Served {
 	readyMs: number;
 	/** The ready wait it was given: what is left of it after `readyMs` is the graphs' to load (SH-MJ1). */
 	readyLimitMs: number;
-	/** The caller's replay on it ended; nothing to do for a serve that holds nothing. */
-	release(): void;
 }
 
 const urlOf = (port: number) => `http://localhost:${port}`;
@@ -72,100 +69,32 @@ export interface StartedServer {
 /** Every server this instance started and has not stopped, by PID: the current ones and any superseded (GUI-3). */
 const startedHere = new Map<number, StartedServer>();
 
-/** Its worktree is gone from disk: it cannot be served, and is never offered by default (node-replay FIX5). */
-export const isWorktreeGone = (version: Pick<VersionRecord, "worktree">) =>
-	!existsSync(version.worktree);
+/** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
+const runFolderOf = (
+	{ project }: Pick<Records, "project">,
+	{ original, worktree }: Pick<VersionRecord, "original" | "worktree">,
+): string =>
+	original ? worktree : join(project.recordsFolder, "versions", "replayed");
 
-/** The checkouts replaying on each version now, one entry a replay. */
-const replaying = new Map<string, string[]>();
-/** Each version's serve under way: two checkouts never start, or re-copy, the same one at once. */
-const underWay = new Map<string, Promise<unknown>>();
-
-/**
- * The version up with the caller's files: one that runs with others is given them and started again, never while another
- * checkout replays on it. Waited for, then refused by that checkout's name.
- */
+/** The version up with the caller's files: reused while it runs with them, else what runs in its worktree is stopped first. */
 export async function serveVersion(
 	records: Records,
-	{ name }: VersionRecord,
+	version: VersionRecord,
 	setting: ServeSetting,
 ): Promise<Served> {
-	const deadline = performance.now() + BUSY_LIMIT_MS;
-	for (;;) {
-		const before = underWay.get(name) ?? Promise.resolve();
-		const serving = before.then(() =>
-			servedUnlessBusy(
-				records,
-				records.versions.get(name) as VersionRecord,
-				setting,
-			),
-		);
-		underWay.set(
-			name,
-			serving.catch(() => undefined),
-		);
-		const served = await serving;
-		if (!Array.isArray(served)) return served;
-		if (performance.now() > deadline)
-			throw new VersionRefused(
-				`${name} runs with other files than this checkout's, and ${served.join(", ")} is replaying on it: not started again, nothing cut`,
-				["gbench show"],
-			);
-		await Bun.sleep(BUSY_PAUSE_MS);
-	}
-}
-
-/** The checkouts that keep it as it is, or it served. */
-async function servedUnlessBusy(
-	records: Records,
-	version: VersionRecord,
-	setting: ServeSetting,
-): Promise<Served | string[]> {
-	const files = copiedFilesOf(version, setting.source, setting.inRepo);
-	const others = [...new Set(replaying.get(version.name))].filter(
-		(folder) => folder !== setting.folder,
-	);
-	const isStale = files.some((each) => each.isOurs && each.state !== "same");
-	if (isStale && others.length) return others;
-	for (const { path, isOurs } of files.filter(
-		(each) => each.state === "different",
-	))
-		setting.say(
-			isOurs
-				? `${version.name}'s ${path} was not this checkout's: replaced`
-				: `${version.name} is served with its own ${path}, not the one other versions are given`,
-		);
-	const served = await serveWithFiles(records, version, setting, isStale);
-	if (!setting.holds) return { ...served, release: () => undefined };
-	replaying.set(version.name, [
-		...(replaying.get(version.name) ?? []),
-		setting.folder,
-	]);
-	return { ...served, release: once(() => released(version.name, setting)) };
-}
-
-const once = (act: () => void) => {
-	let isDone = false;
-	return () => {
-		if (!isDone) act();
-		isDone = true;
-	};
-};
-
-function released(name: string, { folder }: ServeSetting): void {
-	const left = [...(replaying.get(name) ?? [])];
-	left.splice(left.indexOf(folder), 1);
-	replaying.set(name, left);
-}
-
-async function serveWithFiles(
-	records: Records,
-	version: VersionRecord,
-	setting: ServeSetting,
-	isStale: boolean,
-): Promise<Omit<Served, "release">> {
 	const { port, pid } = version;
-	if (!isStale && port && pid && processIsAlive(pid) && (await answersOk(port)))
+	const root = runFolderOf(records, version);
+	const isAsGiven = () =>
+		copiedFilesOf(root, setting.source, setting.inRepo).every(
+			(each) => !each.isOurs || each.state === "same",
+		);
+	if (
+		port &&
+		pid &&
+		processIsAlive(pid) &&
+		(await answersOk(port)) &&
+		isAsGiven()
+	)
 		return {
 			url: urlOf(port),
 			port,
@@ -175,24 +104,40 @@ async function serveWithFiles(
 			readyMs: 0,
 			readyLimitMs: setting.readyLimitMs,
 		};
-	// GUI-3: a recorded server that runs and no longer answers is stopped before another takes its place
-	if (pid && processIsAlive(pid)) await stopVersion(records, version);
-	return startServed(records, version, setting);
+	for (const each of records.versions.list())
+		if (
+			runFolderOf(records, each) === root &&
+			(each.pid !== undefined || each.copied.length)
+		)
+			await stopVersion(records, each);
+	await placeCommit(setting.repoRoot, root, version.commit);
+	return startServed(records, version, root, setting);
 }
 
 async function startServed(
 	records: Records,
 	version: VersionRecord,
+	root: string,
 	setting: ServeSetting,
-): Promise<Omit<Served, "release">> {
+): Promise<Served> {
 	mkdirSync(setting.logsFolder, { recursive: true });
-	const folder = join(version.worktree, setting.inRepo);
-	const installed = await installOnce(records, version, folder, setting);
-	// read again: a stop on the way here took its files
-	const copied = putFiles(
-		version,
-		copiedFilesOf(version, setting.source, setting.inRepo),
-		(put) => records.versions.serving(version.name, { copied: put }),
+	const folder = join(root, setting.inRepo);
+	// no version starts on the threads and the store another one's runs left
+	rmSync(join(folder, SERVER_STATE_FOLDER), {
+		recursive: true,
+		force: true,
+		maxRetries: 10,
+	});
+	const installed = await installOnce(records, version.name, root, setting);
+	const files = copiedFilesOf(root, setting.source, setting.inRepo);
+	for (const { path } of files.filter(
+		({ isOurs, state }) => !isOurs && state === "different",
+	))
+		setting.say(
+			`${version.name} is served with the ${path} its commit holds, not this checkout's`,
+		);
+	const copied = putFiles(root, files, (put) =>
+		records.versions.serving(version.name, { copied: put }),
 	);
 	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
@@ -247,10 +192,11 @@ export async function stopVersion(
 	const { pid, port } = version;
 	if (pid && port) await endServer({ name: version.name, pid, port });
 	else if (port) await waitPortFree(port, version.name);
+	const root = runFolderOf(records, version);
 	for (const path of version.copied) {
 		// a copy holding a link is unlinked first: never followed
-		unlinkLinksIn(join(version.worktree, path));
-		rmSync(join(version.worktree, path), { recursive: true, force: true });
+		unlinkLinksIn(join(root, path));
+		rmSync(join(root, path), { recursive: true, force: true });
 	}
 	records.versions.serving(version.name, { copied: [] });
 }
@@ -294,60 +240,78 @@ function isServerOf(pid: number, port: number): boolean {
 	return line?.includes(String(port)) ?? false;
 }
 
+/** What a worktree was last installed at, kept by its path. */
+const installedKey = (root: string) => `installed:${root}`;
+
 async function installOnce(
 	records: Records,
-	version: VersionRecord,
-	folder: string,
+	name: string,
+	root: string,
 	setting: ServeSetting,
 ): Promise<boolean> {
-	const install = setting.config.versions.install;
+	const { install } = setting.config.versions;
 	if (!install) return false;
-	const lock = lockfileHash(folder);
-	const keyed = records.versions
-		.list()
-		.some(
-			(each) =>
-				each.worktree === version.worktree && each.installedLock === lock,
-		);
-	if (keyed && hasInstalledFolders(folder)) return false;
-	const log = join(setting.logsFolder, `${version.name}.install.log`);
+	const key = installedKey(root);
+	const folder = join(root, setting.inRepo);
+	const levels = levelsOf(root, setting.inRepo);
+	const lock = lockHashOf(root, levels);
+	if (records.meta.get(key) === lock && hasInstalledFolders(levels))
+		return false;
+	// cut off in the middle, it is installed again
+	records.meta.set(key, "");
+	const log = join(setting.logsFolder, `${name}.install.log`);
 	const started = spawnServed(install, folder, log);
 	const exitCode = await exitOf(started.child, setting.installLimitMs);
 	if (exitCode === undefined) {
 		await endProcessTree(started.pid);
 		throw new VersionRefused(
-			`${version.name}'s install (${install}) ran past ${setting.installLimitMs / 1000} s; its log: ${log}`,
+			`${name}'s install (${install}) ran past ${setting.installLimitMs / 1000} s; its log: ${log}`,
 			[`run ${install} in ${folder}, then the same command again`],
 		);
 	}
 	if (exitCode !== 0)
 		throw new VersionRefused(
-			`${version.name}'s install (${install}) exited ${exitCode}; its log: ${log}`,
+			`${name}'s install (${install}) exited ${exitCode}; its log: ${log}`,
 			[`run ${install} in ${folder}, then the same command again`],
 		);
-	records.versions.installed(version.name, lock);
+	records.meta.set(key, lock);
 	return true;
 }
 
-/** Whether what each of its lockfiles installs is there: a worktree re-created at the same path has none (FIX2). */
-function hasInstalledFolders(folder: string): boolean {
-	return LOCKFILE_NAMES.every((name) => {
-		const installedFolder = INSTALLED_FOLDER_OF[name];
-		return (
-			!installedFolder ||
-			!existsSync(join(folder, name)) ||
-			existsSync(join(folder, installedFolder))
-		);
-	});
+/** The project's folder, then each one above it to the worktree's root: a workspace's lockfile is there. */
+const levelsOf = (root: string, inRepo: string): string[] => {
+	const parts = inRepo.split("/").filter(Boolean);
+	return [...parts, ""].map((_, up) =>
+		join(root, ...parts.slice(0, parts.length - up)),
+	);
+};
+
+/** Whether what the nearest lockfile installs is there: a worktree made again at the same path has none (FIX2). */
+function hasInstalledFolders(levels: readonly string[]): boolean {
+	const locksIn = (folder: string) =>
+		LOCKFILE_NAMES.filter((name) => existsSync(join(folder, name)));
+	const nearest = levels.find((folder) => locksIn(folder).length);
+	return (
+		!nearest ||
+		locksIn(nearest).every((name) => {
+			const installed = INSTALLED_FOLDER_OF[name];
+			return !installed || existsSync(join(nearest, installed));
+		})
+	);
 }
 
-/** The version folder's lockfiles hashed together; the empty hash when it has none. */
-function lockfileHash(folder: string): string {
+/** The lockfiles' bytes in one word; the project's manifest's where there is none. */
+function lockHashOf(root: string, levels: readonly string[]): string {
+	const held = (folders: readonly string[], names: readonly string[]) =>
+		folders
+			.flatMap((folder) => names.map((name) => join(folder, name)))
+			.filter((path) => existsSync(path));
+	const locks = held(levels, LOCKFILE_NAMES);
 	const hash = createHash("sha256");
-	for (const name of LOCKFILE_NAMES) {
-		const path = join(folder, name);
-		if (existsSync(path)) hash.update(name).update(readFileSync(path));
-	}
+	for (const path of locks.length
+		? locks
+		: held(levels.slice(0, 1), MANIFEST_NAMES))
+		hash.update(relative(root, path)).update(readFileSync(path));
 	return hash.digest("hex").slice(0, 16);
 }
 

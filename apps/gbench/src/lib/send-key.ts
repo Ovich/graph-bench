@@ -24,3 +24,14 @@ export const sendsLineOf = (word: LabSendsWord): string =>
 	word === "set"
 		? `lab sends: on (this shell has ${BENCH_KEY_VARIABLE})`
 		: `lab sends: off · no ${BENCH_KEY_VARIABLE} in this shell`;
+
+/** Why a send cannot leave, in the bench's words: no key came from the shell running it. The key alone decides. */
+export const benchKeyMissing = (
+	send: SendKey | undefined,
+	verb = "resend",
+): string | undefined =>
+	send?.apiKey
+		? undefined
+		: `no ${BENCH_KEY_VARIABLE} in this shell (the one running gbench ${verb})`;
+
+export const KEY_HINT = `hint: set ${BENCH_KEY_VARIABLE} in this shell, then run the same command`;
