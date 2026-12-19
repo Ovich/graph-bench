@@ -44,6 +44,23 @@ export const firstPlaceOf = (
 		.map((each) => placeOf(experiment, each))
 		.findLast((place) => place !== undefined);
 
+/** The place to read: a version once its judges are asked is its comparison, the same pair of it open. */
+export function placeRead(
+	experiment: OverviewExperiment,
+	place: ExperimentPlace,
+): ExperimentPlace {
+	if (openedIn(place) === undefined)
+		return firstPlaceOf(experiment) ?? { experiment: experiment.n };
+	const version = experiment.versions.find(
+		({ name }) => name === place.version,
+	);
+	const { pair } = place;
+	return {
+		...((version && placeOf(experiment, version)) ?? place),
+		...(pair ? { pair } : {}),
+	};
+}
+
 /** Where the version open is read from: its comparison, or its replays alone. */
 const pathOf = ({
 	experiment,
@@ -69,6 +86,17 @@ export const pairAfter = (
 	by: 1 | -1,
 ): string | undefined =>
 	pairs[pairs.findIndex((each) => each.id === current) + by]?.id;
+
+/** The pair open: the one named, else the one already being read, else the first; one no longer listed gives way. */
+export const pairShown = (
+	listed: readonly { id: string }[],
+	named: string | undefined,
+	read: string | undefined,
+): string | undefined =>
+	listed.length
+		? ([named, read].find((id) => listed.some((each) => each.id === id)) ??
+			listed[0]?.id)
+		: named;
 
 /** Where this is, each step of it a way back. */
 export function Crumbs(props: {
@@ -133,10 +161,7 @@ export function ExperimentPage(props: {
 	const { experiment, place, onAddress } = props;
 	const room = useRoom();
 	const goTo = (next: ExperimentPlace) => onAddress(experimentAddressOf(next));
-	const { pair: named, ...version } =
-		openedIn(place) === undefined
-			? (firstPlaceOf(experiment) ?? { experiment: experiment.n })
-			: place;
+	const { pair: named, ...version } = placeRead(experiment, place);
 	const opened = openedIn(version);
 	const path = opened === undefined ? undefined : pathOf(version);
 	const { reading, retry } = useRetriedRead<ComparisonDetail>(
@@ -150,11 +175,16 @@ export function ExperimentPage(props: {
 		detail?.cases ?? NO_CASES,
 	);
 	const listed = choice.byCase.flatMap(([, rows]) => rows);
-	// one the filter leaves out gives way to the first one listed
-	const pair =
-		!listed.length || listed.some((each) => each.id === named)
-			? named
-			: listed[0]?.id;
+	const readFor = `${version.version ?? detail?.b} ${choice.chosen}`;
+	const beingRead = useRef<{ readFor: string; pair?: string }>(undefined);
+	const pair = pairShown(
+		listed,
+		named,
+		beingRead.current?.readFor === readFor ? beingRead.current.pair : undefined,
+	);
+	useEffect(() => {
+		if (listed.length) beingRead.current = { readFor, pair };
+	});
 	const answered = detail?.comparison?.files.reduce(
 		(sum, file) => sum + file.answered,
 		0,

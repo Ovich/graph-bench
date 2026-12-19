@@ -121,6 +121,8 @@ export interface CaseChoice {
 	order: CaseOrder;
 	/** The pairs kept, grouped by case, in that order. */
 	byCase: [string, PairRow[]][];
+	/** What the person chose of the two: another choice begins at its first pair. */
+	chosen: string;
 	onFilter: (filter: CaseFilter, order?: CaseOrder) => void;
 	onOrder: (order: CaseOrder) => void;
 }
@@ -161,6 +163,7 @@ export function useCaseChoice(
 		filter,
 		order,
 		byCase,
+		chosen: JSON.stringify([held.filter, held.order]),
 		onFilter: (next, by) =>
 			choose({ filter: next, ...(by ? { order: by } : {}) }),
 		onOrder: (next) => choose({ order: next }),
@@ -214,21 +217,23 @@ export function CaseList(props: {
 		return (
 			<section data-component="NodeCases">
 				<div className="cases-h">{counted}</div>
-				<div ref={list}>
+				<div className="unjudged" ref={list}>
 					{byCase.map(([name, rows]) => (
-						<div className="unjudged" key={name}>
+						<div key={name}>
 							<code>{name}</code>
-							{rows.map(({ id }) => (
-								<button
-									type="button"
-									key={id}
-									aria-pressed={id === props.shown}
-									data-pair={id}
-									onClick={() => props.onPair(id)}
-								>
-									{id}
-								</button>
-							))}
+							<span>
+								{rows.map(({ id }) => (
+									<button
+										type="button"
+										key={id}
+										aria-pressed={id === props.shown}
+										data-pair={id}
+										onClick={() => props.onPair(id)}
+									>
+										{id}
+									</button>
+								))}
+							</span>
 						</div>
 					))}
 				</div>

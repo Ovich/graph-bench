@@ -93,7 +93,8 @@ function columnsOf(
 				head: name,
 				title: asks,
 				holds: "mark",
-				givesWay: 2,
+				// with what changed, a name too: neither is cut to its least while the other is whole
+				givesWay: 1,
 				least: 40,
 				cell: (version) => <ResultMark verdict={resultOn(version, name)} />,
 			}),

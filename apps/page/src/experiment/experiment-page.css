@@ -468,19 +468,26 @@
 }
 /* a case no judge was asked about: its replays, to open */
 .xp .unjudged {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	align-items: center;
-	min-height: 32px;
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 0 14px;
 	padding: 0 6px;
 	font-size: var(--t2);
 }
-.xp .unjudged code {
-	margin-right: 10px;
+.xp .unjudged > div {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: center;
+	min-height: 32px;
+}
+.xp .unjudged span {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
 }
 .xp .unjudged button {
-	min-width: 34px;
+	min-width: 42px;
 	padding: 3px 8px;
 	border-radius: var(--r);
 	background: var(--bg);

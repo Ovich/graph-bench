@@ -1,7 +1,12 @@
 // The addresses the bench prints, each opening its place; how many panels show one, and where Escape goes from it.
 import { expect, test } from "bun:test";
 import { experiment, versionNamed } from "./experiment.fixture";
-import { firstPlaceOf, pairAfter } from "./experiment-page";
+import {
+	firstPlaceOf,
+	pairAfter,
+	pairShown,
+	placeRead,
+} from "./experiment-page";
 import {
 	experimentAddressOf,
 	experimentsPlaceOf,
@@ -70,6 +75,25 @@ test("an experiment alone opens on its newest version there is something to read
 	expect(firstOf([versionNamed("original")])).toBeUndefined();
 });
 
+test("the address of a version's replays is its comparison's once its judges are asked, the same pair open", () => {
+	const replays = { experiment: 1, version: "v4", pair: "p2" };
+	const with4 = (more: Parameters<typeof versionNamed>[1]) => ({
+		...experiment,
+		versions: [...experiment.versions, versionNamed("v4", more)],
+	});
+	expect(placeRead(with4({ unjudged: true }), replays)).toEqual(replays);
+	expect(placeRead(with4({ result: 7 }), replays)).toEqual({
+		experiment: 1,
+		comparison: 7,
+		pair: "p2",
+	});
+	const compared = { experiment: 1, comparison: 2, pair: "p1" };
+	expect(placeRead(experiment, compared)).toEqual(compared);
+	// one there is nothing of is asked for by its name, and said not to be there
+	const none = { experiment: 1, version: "v9" };
+	expect(placeRead(experiment, none)).toEqual(none);
+});
+
 test("as many panels as the window has room for, the deepest always among them", () => {
 	expect([2560, 1900, 1899, 900, 899].map(roomIn)).toEqual([3, 3, 2, 2, 1]);
 	const [list, version, one] = [
@@ -119,6 +143,16 @@ test("a line moves the two panels beside it, neither under its least; the widths
 	expect(keptShares(3, storage)).toEqual([1 / 3, 1 / 3, 1 / 3]);
 	for (const held of ["[0.6]", "[1,1]", "nonsense", "null"])
 		expect(keptShares(2, { getItem: () => held })).toEqual([0.5, 0.5]);
+});
+
+test("the pair open stays while others come in before it; one filtered out gives way to the first", () => {
+	const listed = [{ id: "p1" }, { id: "p22" }, { id: "p23" }];
+	expect(pairShown(listed.slice(1), undefined, undefined)).toBe("p22");
+	expect(pairShown(listed, undefined, "p22")).toBe("p22");
+	expect(pairShown(listed, "p23", "p22")).toBe("p23");
+	expect(pairShown(listed, "p9", undefined)).toBe("p1");
+	// none listed yet: the one asked for is waited for
+	expect(pairShown([], "p9", "p1")).toBe("p9");
 });
 
 test("a step goes to the pair after or before as the cases are listed, and not past either end", () => {

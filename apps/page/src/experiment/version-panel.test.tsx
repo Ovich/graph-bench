@@ -30,6 +30,7 @@ const choiceOf = (filter: CaseFilter = { all: true }): CaseChoice => ({
 	filter,
 	order: { by: { name: true }, lowestFirst: true },
 	byCase: [],
+	chosen: "",
 	onFilter: () => {},
 	onOrder: () => {},
 });

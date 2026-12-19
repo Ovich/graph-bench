@@ -30,7 +30,9 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect(detail.comparison).toBeUndefined();
 	expect(detail.versions.b?.why).toBe("it says: Monday it comes, thank you");
 	expect(detail.node?.name).toBe("write");
-	expect(detail.cases.map((each) => each.case)).toEqual(shop.cases());
+	expect(detail.cases.map((each) => each.case).sort()).toEqual(
+		shop.cases().sort(),
+	);
 	expect(detail.conversations).toBe(shop.cases().length);
 	expect(detail.pairs.every((each) => !each.readings.length)).toBe(true);
 	expect(new Set(detail.pairs.map(({ id }) => id)).size).toBe(
@@ -60,11 +62,15 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect(judged).toMatchObject({ a: "original", b: "v2" });
 	expect(judged.comparison?.verdicts.length).toBeGreaterThan(0);
 	expect(judged.conversations).toBe(detail.conversations);
+	// a pair is named the same in both, and holds the same two outputs
+	const named = ({ pairs }: ComparisonDetail) =>
+		pairs.map((each) => `${each.id} ${each.case}`);
+	expect(named(judged)).toEqual(named(detail));
 	const same = (await pairDetailResponse(
 		shop.records,
 		`${last?.n}`,
-		judged.pairs.find((each) => each.case === first?.case)?.id,
+		first?.id,
 	).json()) as PairDetail;
-	expect(outputOf(same.b)).toContain("Monday it comes, thank you");
+	expect([same.a?.id, same.b?.id]).toEqual([pair.a?.id, pair.b?.id]);
 	expect(same.judgements.length).toBeGreaterThan(0);
 });

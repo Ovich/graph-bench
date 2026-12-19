@@ -5,7 +5,7 @@ import type { Records } from "../records";
 import { originalIn } from "./verdict";
 
 interface ReplayPair {
-	/** Its own from the first replay on, whatever comes in after it. */
+	/** Its own from the first replay on, and the one a comparison of them all gives it. */
 	id: string;
 	case: string;
 	a: string;
@@ -23,7 +23,10 @@ export function replaysOf(
 	if (!experiment) return undefined;
 	const original = originalIn(records, experiment);
 	const held = records.experiments.held(n);
-	const cases = Cases.inSet(records, experiment.setup.cases?.tuning);
+	// the order a comparison has its cases in
+	const cases = Cases.inSet(records, experiment.setup.cases?.tuning).sort(
+		(one, other) => one.name.localeCompare(other.name),
+	);
 	const most = Math.max(
 		experiment.setup.replays ?? 1,
 		...held.map(({ k }) => k),
@@ -35,7 +38,7 @@ export function replaysOf(
 		return on(name, version).map(({ k, sampleId }) => ({
 			id: `p${at * most + k}`,
 			case: name,
-			a: (before.find((each) => each.k === k) ?? before[0])?.sampleId ?? "",
+			a: before.find((each) => each.k === k)?.sampleId ?? "",
 			b: sampleId,
 		}));
 	});

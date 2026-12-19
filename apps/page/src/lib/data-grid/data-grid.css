@@ -31,7 +31,9 @@
 .dg-row code {
 	font: var(--t2) var(--mono);
 }
-.dg-num {
+/* numbers stand close, so that a name beside them keeps its room */
+.dg-row > .dg-num {
+	padding: 0 8px;
 	text-align: right;
 }
 /* a mark is narrow: its head has the room */
