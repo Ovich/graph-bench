@@ -159,6 +159,8 @@ export interface PairDetail {
 	b?: SampleView;
 	/** Each side's text as the judges read it, kept at the draw; absent for a comparison drawn before it was kept. */
 	read?: { a: ReadText[]; b: ReadText[] };
+	/** The project's reader that made those texts; none: they are the node's output as it is. */
+	reader?: string;
 	judgements: PairJudgement[];
 }
 

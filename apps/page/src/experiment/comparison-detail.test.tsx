@@ -523,26 +523,36 @@ test("GUI-2, GUI-4: each side shows what the judges read, its raw output behind 
 		ms: 1,
 		at: "2026-12-18T11:00:00.000Z",
 	});
-	const html = renderToStaticMarkup(
-		<PairView
-			pair={{
-				id: "p1",
-				case: "c1",
-				sources: { topic: "what the node was given" },
-				a: sampleOf("original"),
-				b: sampleOf("v2"),
-				read: {
-					a: [{ readings: ["tone"], text: "the original as read" }],
-					b: [{ readings: ["tone"], text: "v2 as read" }],
-				},
-				judgements: [],
-			}}
-			a="original"
-			b="v2"
-			node="write"
-			onSample={() => {}}
-		/>,
+	const viewOf = (reader?: string) =>
+		renderToStaticMarkup(
+			<PairView
+				pair={{
+					id: "p1",
+					case: "c1",
+					sources: { topic: "what the node was given" },
+					a: sampleOf("original"),
+					b: sampleOf("v2"),
+					read: {
+						a: [{ readings: ["tone"], text: "the original as read" }],
+						b: [{ readings: ["tone"], text: "v2 as read" }],
+					},
+					...(reader ? { reader } : {}),
+					judgements: [],
+				}}
+				a="original"
+				b="v2"
+				node="write"
+				onSample={() => {}}
+			/>,
+		);
+	const html = viewOf();
+	// read by the project's reader: its text open, the node's output folded
+	expect(html).toMatch(/<details[^>]*data-testid="judges-read"/);
+	const byReader = viewOf("threads");
+	expect(byReader).toMatch(
+		/data-testid="read-first".*the original as read.*<details[^>]*data-testid="node-output"/,
 	);
+	expect(byReader).not.toContain('data-testid="judges-read"');
 	expect(html).toContain("the original as read");
 	expect(html).toContain("v2 as read");
 	expect(html).not.toContain("additional_kwargs");

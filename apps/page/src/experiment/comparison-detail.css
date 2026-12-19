@@ -1168,6 +1168,9 @@
 .xd-scalar {
 	font-size: var(--t2);
 }
+.xd-read-of {
+	font-size: var(--t1);
+}
 .xd-judges-read summary {
 	width: fit-content;
 	color: var(--faint);

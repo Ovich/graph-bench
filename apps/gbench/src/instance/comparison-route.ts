@@ -231,6 +231,7 @@ export function pairDetailResponse(
 					},
 				}
 			: {}),
+		...(record.setup.reader ? { reader: record.setup.reader } : {}),
 		judgements,
 	};
 	return Response.json(detail);

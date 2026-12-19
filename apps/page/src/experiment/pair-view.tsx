@@ -235,6 +235,8 @@ function PairSide(props: {
 	isWinner: boolean;
 	/** The side's text as the judges read it, when the draw kept it. */
 	read?: ReadText[];
+	/** That text is shown and the node's output folded: the project's reader made it, and the node judged is the one shown. */
+	isReadFirst: boolean;
 	onSample?: (id: string) => void;
 }) {
 	const { sample, side, node, judgements } = props;
@@ -250,6 +252,8 @@ function PairSide(props: {
 			</article>
 		);
 	const output = sample.nodes.find((each) => each.node === node);
+	const read = props.read?.length ? props.read : undefined;
+	const isReadFirst = props.isReadFirst && read !== undefined;
 	const mine = judgements.filter(
 		(each) => each.side === side || each.side === "both",
 	);
@@ -286,17 +290,29 @@ function PairSide(props: {
 					failed · {sample.failed}
 				</p>
 			)}
-			{output ? (
+			{isReadFirst ? (
+				<div data-testid="read-first">
+					<span className="faint xd-read-of">as the judges read it</span>
+					<ReadLines read={read} />
+				</div>
+			) : output ? (
 				<OutputOf output={output.output} />
 			) : sample.failed ? null : (
 				<p className="faint xd-empty-line">{node} did not run on this side.</p>
 			)}
-			{props.read?.length ? (
-				<details className="xd-judges-read" data-testid="judges-read">
-					<summary>as the judges read it</summary>
-					<ReadLines read={props.read} />
-				</details>
-			) : null}
+			{isReadFirst
+				? output && (
+						<details className="xd-judges-read" data-testid="node-output">
+							<summary>{node}'s raw output</summary>
+							<OutputOf output={output.output} />
+						</details>
+					)
+				: read && (
+						<details className="xd-judges-read" data-testid="judges-read">
+							<summary>as the judges read it</summary>
+							<ReadLines read={read} />
+						</details>
+					)}
 			{mine.map((each, at) => (
 				<JudgementLine
 					// biome-ignore lint/suspicious/noArrayIndexKey: a pair's answers never move
@@ -551,6 +567,8 @@ export function PairView(props: {
 			: props.node && nodes.includes(props.node)
 				? props.node
 				: (nodes[0] ?? "");
+	const isReadFirst =
+		pair.reader !== undefined && node === (props.node ?? nodes[0]);
 	const picks = pair.judgements.filter((each) => each.side === "pair");
 	const total = (side: "a" | "b") =>
 		pair.judgements
@@ -599,6 +617,7 @@ export function PairView(props: {
 					node={node}
 					judgements={pair.judgements}
 					isWinner={total("a") > total("b")}
+					isReadFirst={isReadFirst}
 					{...(pair.read ? { read: pair.read.a } : {})}
 					{...(props.onSample ? { onSample: props.onSample } : {})}
 				/>
@@ -609,6 +628,7 @@ export function PairView(props: {
 					node={node}
 					judgements={pair.judgements}
 					isWinner={total("b") > total("a")}
+					isReadFirst={isReadFirst}
 					{...(pair.read ? { read: pair.read.b } : {})}
 					{...(props.onSample ? { onSample: props.onSample } : {})}
 				/>
