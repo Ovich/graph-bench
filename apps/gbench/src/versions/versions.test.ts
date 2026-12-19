@@ -268,30 +268,71 @@ describe("a version's server", () => {
 		await Versions.stop(at, "all");
 	}, 60_000);
 
-	test("one worktree for every version: installed again when the lockfile's bytes differ from what is there, or what it installed is gone", async () => {
-		const { worktree, at } = project("locks");
-		const lockedAt = (n: number) => ({ "yarn.lock": `# ${n}\n` });
-		commit(worktree, lockedAt(1), "locked");
+	test("a switch gives what a new folder would, the lockfile the same: built again from its own source, a package that builds itself from it too, and nothing the one before wrote or ignored", async () => {
+		const { worktree, at } = project("switch");
+		commit(
+			worktree,
+			{
+				"yarn.lock": "# lock\n",
+				"tone.txt": "kind",
+				".gitignore": ".env\nfixtures/\ninstalls.txt\nnode_modules/\nbuilt/\n",
+			},
+			"kind",
+		);
 		added(at, worktree);
-		commit(worktree, lockedAt(2), "another library");
+		commit(worktree, { "tone.txt": "short" }, "short");
 		added(at, worktree);
-		commit(worktree, { "graph.ts": "export const a = 4;\n" }, "four");
-		added(at, worktree);
-		const installed = async (name: string) => {
-			const served = await Versions.serve(at, name, { readyLimitS: 30 });
-			expect(
-				readFileSync(join(replayedIn(at), "yarn.lock"), "utf8").trim(),
-			).toBe(name === "v2" ? "# 1" : "# 2");
-			return served.installed;
-		};
+		const copy = replayedIn(at);
+		const built = () => readFileSync(join(copy, "built", "tone.txt"), "utf8");
+		const installed = async (name: string) =>
+			(await Versions.serve(at, name, { readyLimitS: 30 })).installed;
 		expect(await installed("v2")).toBe(true);
+		expect(built()).toBe("kind");
+		const packaged = () =>
+			readFileSync(join(copy, "node_modules", "client", "made.txt"), "utf8");
+		expect(packaged()).toBe("kind");
+		// what a run or a build leaves, ignored or not
+		writeFileSync(join(copy, "built", "leftover.js"), "");
+		writeFileSync(join(copy, "notes.txt"), "");
 		expect(await installed("v3")).toBe(true);
-		expect(await installed("v4")).toBe(false);
-		expect(await installed("v2")).toBe(true);
-		expect(await installed("v2")).toBe(false);
+		expect(built()).toBe("short");
+		expect(existsSync(join(copy, "built", "leftover.js"))).toBe(false);
+		expect(existsSync(join(copy, "notes.txt"))).toBe(false);
+		expect(packaged()).toBe("short");
 		await Versions.stop(at, "all");
-		rmSync(join(replayedIn(at), "node_modules"), { recursive: true });
+		// the same commit and nothing missing: as it is
+		expect(await installed("v3")).toBe(false);
+		await Versions.stop(at, "all");
+		rmSync(join(copy, "node_modules"), { recursive: true });
+		expect(await installed("v3")).toBe(true);
 		expect(await installed("v2")).toBe(true);
+		expect(built()).toBe("kind");
+		await Versions.stop(at, "all");
+	}, 60_000);
+
+	test("a link a version's run left is unlinked at the switch, never followed; an install cut off is run again", async () => {
+		const { repo, worktree, at } = project("cut");
+		added(at, worktree);
+		commit(worktree, { "graph.ts": "export const a = 3;\n" }, "three");
+		added(at, worktree);
+		await Versions.serve(at, "v2", { readyLimitS: 30 });
+		const outside = join(root, "cut", "outside");
+		mkdirSync(outside);
+		writeFileSync(join(outside, "keep.txt"), "kept\n");
+		mkdirSync(join(replayedIn(at), "left"));
+		symlinkSync(outside, join(replayedIn(at), "left", "link"), "junction");
+		const config = readFileSync(join(repo, "gbench.json"), "utf8");
+		writeFileSync(
+			join(repo, "gbench.json"),
+			config.replace("fake-install.ts", "no-such-install.ts"),
+		);
+		await expect(Versions.serve(at, "v3")).rejects.toThrow("install");
+		expect(existsSync(join(replayedIn(at), "left"))).toBe(false);
+		expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("kept\n");
+		writeFileSync(join(repo, "gbench.json"), config);
+		expect(
+			(await Versions.serve(at, "v3", { readyLimitS: 30 })).installed,
+		).toBe(true);
 		await Versions.stop(at, "all");
 	}, 60_000);
 

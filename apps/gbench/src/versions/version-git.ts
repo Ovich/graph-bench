@@ -1,7 +1,13 @@
 // What a version is in git: its commit, held by a ref of the bench's own, the worktree of the bench it is replayed from, its
 // files against the original's.
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, unlinkSync } from "node:fs";
+import {
+	existsSync,
+	lstatSync,
+	readdirSync,
+	rmSync,
+	unlinkSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import type { VersionFileChange } from "../records";
 import { VersionRefused } from "./version-refused";
@@ -102,7 +108,7 @@ export const uncommittedIn = (worktree: string): string[] =>
 const SWITCH_TRIES = 5;
 const SWITCH_PAUSE_MS = 500;
 
-/** The bench's own worktree at `path` holding `commit`, made where it is not there; what was changed in it goes, what was installed stays. */
+/** The bench's own worktree at `path` holding `commit`, made where it is not there; what was changed in it goes. */
 export async function placeCommit(
 	repoRoot: string,
 	path: string,
@@ -121,6 +127,18 @@ export async function placeCommit(
 		`git could not put ${commit.slice(0, 7)} in ${path}: ${said.split("\n").at(-1)}`,
 		[`git -C ${repoRoot} worktree prune`],
 	);
+}
+
+/** Everything git does not track in a worktree removed, what it ignores too: what is left is the commit. */
+export function removeUntracked(worktree: string): void {
+	const untracked =
+		git(worktree, "ls-files", "-z", "--others", "--directory", "--", ":/") ??
+		"";
+	for (const path of untracked.split("\0").filter(Boolean)) {
+		const full = join(worktree, path);
+		unlinkLinksIn(full.replace(/[\\/]$/, ""));
+		rmSync(full, { recursive: true, force: true, maxRetries: 10 });
+	}
 }
 
 /** The commit held from git's clean-up under a name of the bench's own, whatever becomes of its branch. */
