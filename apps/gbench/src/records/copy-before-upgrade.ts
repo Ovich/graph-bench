@@ -1,15 +1,16 @@
 // An upgrade that drops or clears rows keeps them first: the whole database as it was, WAL included, in a copy beside
 // it. Read-only on the records, so a copy that cannot be made leaves them byte for byte as they were.
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import {
 	closeSync,
 	existsSync,
 	fsyncSync,
 	openSync,
 	readdirSync,
+	readSync,
 	renameSync,
 	rmSync,
-	statSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { RECORDS_BUSY_TIMEOUT_MS } from "./consts";
@@ -112,14 +113,28 @@ const hasRows = (records: Database, table: string): boolean =>
 	hasTable(records, table) &&
 	records.query(`SELECT 1 FROM ${table} LIMIT 1`).get() !== null;
 
-/** Which state of the records a copy holds: their files' sizes and times, in the 32 bits SQLite keeps for its user. */
+/**
+ * Which state of the records a copy holds: their files' bytes hashed, in the 32 bits SQLite keeps for its user. Never
+ * their times: a write can leave a file's size and time as they were.
+ */
 function stateOf(path: string): number {
-	const files = [path, `${path}-wal`].map((file) => {
-		const stat = statSync(file, { throwIfNoEntry: false });
-		return stat?.size ? `${stat.size}:${stat.mtimeMs}` : "";
-	});
-	return Number(Bun.hash.crc32(files.join("|"))) | 0;
+	const hash = createHash("sha256");
+	const chunk = Buffer.alloc(HASHED_AT_ONCE);
+	for (const file of [path, `${path}-wal`]) {
+		if (!existsSync(file)) continue;
+		const open = openSync(file, "r");
+		try {
+			for (let read = 1; read > 0; ) {
+				read = readSync(open, chunk);
+				hash.update(chunk.subarray(0, read));
+			}
+		} finally {
+			closeSync(open);
+		}
+	}
+	return hash.digest().readInt32BE();
 }
+const HASHED_AT_ONCE = 4 * 1024 * 1024;
 
 /** Undefined for a file of that name that is no database: kept too. */
 function stateCopiedIn(copy: string): number | undefined {

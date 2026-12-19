@@ -10,6 +10,8 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +20,9 @@ import { scratchRepository } from "../lib/git-fixture";
 import { Records, RecordsNotCopied } from ".";
 
 const clock = () => new Date("2026-12-01T00:00:00Z");
+
+/** Held, or collecting one would close it and fold its WAL in. */
+const leftOpen: Database[] = [];
 
 /** A project's records as an older build left them, its old experiments in its own tables, in the WAL alone when asked. */
 function olderRecords(
@@ -49,7 +54,8 @@ function olderRecords(
 	for (let id = 1; id <= experiments; id++)
 		raw.run("INSERT INTO experiments VALUES (?, 'old')", [id]);
 	// a connection left open keeps its rows in the WAL, as an instance that ended by its exit does
-	if (!inWal) raw.close();
+	if (inWal) leftOpen.push(raw);
+	else raw.close();
 	const copies = () =>
 		readdirSync(recordsFolder)
 			.filter((name) => name.startsWith("records-schema"))
@@ -167,6 +173,7 @@ test("an existing copy of another state is kept, whatever it is; the new one is 
 	const { home, folder } = scratchProject();
 	const { recordsFolder, copies, path } = olderRecords(folder, home);
 	Records.copyBeforeUpgrade(folder, { home });
+	const before = statSync(path);
 	const first = join(recordsFolder, "records-schema8.sqlite");
 	const kept = readFileSync(first).toString("base64");
 	writeFileSync(join(recordsFolder, "records-schema8-2.sqlite"), "not ours");
@@ -174,6 +181,9 @@ test("an existing copy of another state is kept, whatever it is; the new one is 
 	const raw = new Database(path);
 	raw.run("INSERT INTO experiments VALUES (3, 'later')");
 	raw.close();
+	// with the size and the time it had: Windows may leave both as they were
+	expect(statSync(path).size).toBe(before.size);
+	utimesSync(path, before.atime, before.mtime);
 	Records.open(folder, { home, clock }).close();
 	expect(copies()).toEqual([
 		"records-schema8-2.sqlite",
