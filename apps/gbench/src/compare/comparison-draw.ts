@@ -25,9 +25,9 @@ import { drawnPairs, type Reading, readingsOf } from "./readings";
 import { isEmptyText, type SampleText, samplesRead } from "./sample-reading";
 import type { verdictBarOf } from "./verdict-bar";
 
-/** Pairs a pairwise file holds at most, outputs a single grader's: few, as one judge's leaning is all its answers'. */
-const PAIRS_PER_FILE = 10;
-const OUTPUTS_PER_FILE = 20;
+/** Pairs a pairwise file holds at most, outputs a single grader's: with the sides by lot, smaller files gain 1 to 2 points. */
+const PAIRS_PER_FILE = 20;
+const OUTPUTS_PER_FILE = 30;
 
 export interface DrawAsked {
 	experiment: number;

@@ -55,12 +55,10 @@ const filesOf = <G extends "pairwise" | "single">(
 	grader: G,
 ) => files.filter((file): file is Of<G> => file.grader === grader);
 
-test("pairwise: at most 10 pairs a file, each pair's side by lot and turned round in the second file", () => {
+test("pairwise: at most 20 pairs a file, each pair's side by lot and turned round in the second file", () => {
 	const { setup, texts } = drawnOf("old", "new");
 	const files = filesOf(setup.files, "pairwise");
-	expect(files.map((file) => file.items.length)).toEqual([
-		10, 10, 10, 10, 10, 10, 6, 6,
-	]);
+	expect(files.map((file) => file.items.length)).toEqual([20, 20, 16, 16]);
 	for (let at = 0; at < files.length; at += 2)
 		expect(files[at]?.items.map(({ pair, first }) => [pair, first])).toEqual(
 			files[at + 1]?.items.map(({ pair, first }) => [
@@ -80,9 +78,9 @@ test("pairwise: at most 10 pairs a file, each pair's side by lot and turned roun
 			).toMatch(first === "a" ? /^old/ : /^new/);
 });
 
-test("single: at most 20 outputs a file, whichever version's first; a self-check's second reading in another order", () => {
+test("single: at most 30 outputs a file, whichever version's first; a self-check's second reading in another order", () => {
 	const files = filesOf(drawnOf("old", "new").setup.files, "single");
-	expect(files.map((file) => file.items.length)).toEqual([18, 18, 18, 18]);
+	expect(files.map((file) => file.items.length)).toEqual([30, 30, 12]);
 	// a case's outputs are one judge's
 	const casesOf = files.map(
 		(file) =>
