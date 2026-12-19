@@ -268,9 +268,11 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 				[gbenchLine("calibrate")],
 			);
 		const outdated =
-			open && !isAgain && outdatedDraw(context.records, experiment, open);
+			open && !isAgain
+				? outdatedDraw(context.records, experiment, open)
+				: undefined;
 		const held = openDrawOf(context.records, experiment.n);
-		if (held && !isAgain && !(outdated && outdated.isDrawnAgain)) {
+		if (held && !isAgain && !outdated?.isDrawnAgain) {
 			const count = labelledCount(held);
 			const left = outdated
 				? `pairs no one labelled left the draw: ${outdated.why}; --again draws others for them, the labels kept\n`
