@@ -527,6 +527,9 @@ function ComparisonRow(props: {
 						{comparison.failsNow.length} fail now
 					</span>
 				)}
+				{comparison.verdicts.some((each) => each.olderRules) && (
+					<span className="xo-f-dec old">older rules</span>
+				)}
 				<SetTag set={comparison.set} />
 				<ComparisonMark comparison={comparison} />
 			</span>

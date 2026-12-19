@@ -33,7 +33,7 @@ import {
 	GraderChip,
 	IntervalBar,
 	SetTag,
-	STANDING_TONE,
+	standingToneOf,
 	Tag,
 	type TagTone,
 } from "./verdict-parts";
@@ -256,6 +256,9 @@ export function VersionsTab(props: {
 						})}
 						<span>
 							{version.original && <Tag>original</Tag>}
+							{verdicts.some((each) => each.olderRules) && (
+								<Tag>older rules</Tag>
+							)}
 							{decision && (
 								<Tag
 									tone={DECISION_TONE[decision.kind]}
@@ -334,6 +337,11 @@ function ComparisonHead(props: {
 				</Tag>
 			) : (
 				<Tag>judged</Tag>
+			)}
+			{comparison.olderRules && (
+				<Tag title={`it stays as it was shown: ${comparison.olderRules}`}>
+					older rules
+				</Tag>
 			)}
 			<CodeNotes comparison={comparison} />
 			<span className="nav3">
@@ -507,11 +515,11 @@ const JudgeDoubt = ({ judge }: { judge: JudgeStanding }) =>
 
 /** A guardrail as its cases say it; what would breach it in the tooltip. */
 function GuardrailTag(props: { verdict: CriterionVerdict }) {
-	const { guardrail, moved, breaksFrom, n } = props.verdict;
+	const { guardrail, moved, breaksFrom, n, olderRules } = props.verdict;
 	if (!guardrail) return null;
 	return (
 		<Tag
-			tone={guardrail === "breached" ? "err" : "plain"}
+			tone={guardrail === "breached" && !olderRules ? "err" : "plain"}
 			title={`${moved.down} of ${n} down${breaksFrom ? `; ${breaksFrom} down would breach it` : ""}`}
 		>
 			{guardrail === "drop not clear"
@@ -555,9 +563,10 @@ function VerdictRow(props: {
 			</td>
 			<td>
 				<Tag
-					tone={STANDING_TONE[verdict.standing]}
+					tone={standingToneOf(verdict)}
 					title={`${verdict.standing} · ${casesText(verdict.cases, verdict.n, verdict.countedBy)}${verdict.standing === "too few cases" ? `, ${verdict.needed} needed for a verdict` : ""}`}
 				>
+					{verdict.olderRules && "was "}
 					{verdict.standing}
 				</Tag>
 				{verdict.standing === "better" && (
@@ -697,9 +706,6 @@ function Facts(props: { detail: ComparisonDetail }) {
 						.join(" · ")}
 				</span>
 			)}
-			{comparison.olderRules && (
-				<span title={comparison.olderRules}>older rules</span>
-			)}
 			{comparison.leftOut.length > 0 && (
 				<span title={comparison.leftOut.map((each) => each.why).join("\n")}>
 					{comparison.leftOut.length} left out
@@ -774,6 +780,7 @@ export function ComparisonColumn(props: {
 				<CaseList
 					pairs={detail.pairs}
 					cases={detail.cases}
+					threads={detail.comparison.threads}
 					a={detail.comparison.a}
 					b={detail.comparison.b}
 					shown={props.pair}

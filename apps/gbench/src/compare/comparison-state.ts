@@ -10,6 +10,7 @@ import {
 	missingText,
 	type PairJudgement,
 } from "@graph-bench/contracts";
+import { Cases } from "../cases";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
@@ -31,8 +32,23 @@ export function judgesRead(
 
 type ReadForState = Pick<
 	Records,
-	"comparisons" | "samples" | "experiments" | "versions"
+	"cases" | "comparisons" | "samples" | "experiments" | "versions"
 >;
+
+/** The cases compared and the threads they come from: as the draw counted them, else as they are known now. */
+function countsOf(
+	records: Pick<Records, "cases">,
+	{ pairs, threads }: ComparisonRecord["setup"],
+): { cases: number; threads: number } {
+	const names = [...new Set(pairs.map((pair) => pair.case))];
+	const keys = threads
+		? new Map(Object.entries(threads))
+		: Cases.threadsOf(names.flatMap((name) => records.cases.get(name) ?? []));
+	return {
+		cases: names.length,
+		threads: new Set(names.map((name) => keys.get(name) ?? name)).size,
+	};
+}
 
 /** The same version against the one it was made from, the newest; only beside the verdict against the original. */
 function besideOf(
@@ -160,6 +176,7 @@ export function comparisonState(
 		selfCheck: setup.selfCheck,
 		at,
 		pairs: setup.pairs.length,
+		...countsOf(records, setup),
 		files: setup.files.map((file) => ({
 			path: file.path,
 			answers: file.answers,
@@ -214,17 +231,18 @@ export const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
-/** `better`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
+/** `better`, `better by older rules`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
 export const standingText = ({
 	standing,
 	n,
 	cases,
 	needed,
 	countedBy,
+	olderRules,
 }: CriterionVerdict) =>
-	standing === "too few cases"
+	(standing === "too few cases"
 		? `${standing} (${casesText(cases, n, countedBy)}, ${needed} needed)`
-		: standing;
+		: standing) + (olderRules ? " by older rules" : "");
 
 /** `3 of 10 cases`. */
 const ofCases = (count: number, { n }: CriterionVerdict) =>
@@ -359,6 +377,10 @@ function triedLines({
 	];
 }
 
+/** `27 pairs · 9 cases from 2 threads`; the pairs alone when every case is a thread of its own. */
+export const pairsText = ({ pairs, cases, threads }: ComparisonState) =>
+	`${pairs} pairs${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
+
 /** The judge files whose answers are not all in. */
 export const filesWaiting = (state: ComparisonState) =>
 	state.files.filter((file) => file.answered < file.items);
@@ -374,7 +396,7 @@ export function comparisonLines(
 			state.address,
 			`exp:${state.experiment}`,
 			state.selfCheck ? `self-check of ${state.a}` : `${state.a} vs ${state.b}`,
-			`${state.rubricNow > 1 ? `rubric ${state.rubric} of ${state.rubricNow} · ` : ""}${state.pairs} pairs`,
+			`${state.rubricNow > 1 ? `rubric ${state.rubric} of ${state.rubricNow} · ` : ""}${pairsText(state)}`,
 			state.files.length
 				? `judges: ${state.files.length - waiting.length} of ${state.files.length} files in`
 				: "no judge",

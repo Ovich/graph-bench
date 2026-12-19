@@ -78,6 +78,7 @@ function overviewComparisonsOf(
 							...(each.winRate ? { winRate: each.winRate } : {}),
 							...(each.difference ? { difference: each.difference } : {}),
 							...(each.guardrail ? { guardrail: each.guardrail } : {}),
+							...(each.olderRules ? { olderRules: each.olderRules } : {}),
 						})),
 				},
 			];

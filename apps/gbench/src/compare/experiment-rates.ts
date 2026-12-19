@@ -13,7 +13,12 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import type { ExperimentReads } from "./compare-verb";
-import { comparisonState, judgesRead, standingText } from "./comparison-state";
+import {
+	comparisonState,
+	judgesRead,
+	pairsText,
+	standingText,
+} from "./comparison-state";
 
 const pct = (share: number) => `${Math.round(share * 100)} %`;
 const signed = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}`;
@@ -80,7 +85,7 @@ export function experimentRatesAnswer(
 		);
 	});
 	const lines = rated.flatMap((state) => [
-		`${state.address} · ${state.a} vs ${state.b}${tag ? ` · cases tagged ${tag}` : ""} · ${state.pairs} pairs${state.olderRules ? ` · drawn under older rules: ${state.olderRules}` : ""}`,
+		`${state.address} · ${state.a} vs ${state.b}${tag ? ` · cases tagged ${tag}` : ""} · ${pairsText(state)}${state.olderRules ? ` · drawn under older rules: ${state.olderRules}` : ""}`,
 		...state.verdicts.flatMap((verdict) => [
 			rateLine(state.b, state.a, verdict),
 			...(verdict.deltas.length

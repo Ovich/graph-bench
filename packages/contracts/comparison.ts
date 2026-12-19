@@ -138,6 +138,8 @@ export interface CriterionVerdict {
 	/** Each side's mean grade (single) or pass rate (programmatic). */
 	sides?: { a: number; b: number };
 	standing: CriterionStanding;
+	/** Read by rules older than today's: it stays as it was shown, and is never marked as a verdict of today. */
+	olderRules?: true;
 	threshold?: { a: ThresholdStanding; b: ThresholdStanding };
 	guardrail?: GuardrailState;
 	/** How many of those counted must go down to breach it, as many going up as did; none when it cannot. */
@@ -167,6 +169,9 @@ export interface ComparisonState {
 	selfCheck: boolean;
 	at: string;
 	pairs: number;
+	/** The cases they are of, and the threads those come from. */
+	cases: number;
+	threads: number;
 	files: JudgeFileState[];
 	verdicts: CriterionVerdict[];
 	/** The number of the rubric that judged it, and of the one in force: never read again under another. */

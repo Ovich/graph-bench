@@ -78,6 +78,8 @@ const detailOf = (
 		selfCheck: false,
 		at: "2026-12-18T11:00:00.000Z",
 		pairs: 2,
+		cases: 2,
+		threads: 2,
 		files: [
 			{
 				path: "pairwise-tone-1.txt",
@@ -423,6 +425,34 @@ test("the split: ← widens the pair, → narrows it, within 30–65 %; a drag s
 	expect(keptPairWidth({ getItem: (key) => kept.get(key) ?? null })).toBe(44);
 	expect(keptPairWidth({ getItem: () => null })).toBe(PAIR_WIDTH_BEGIN);
 	expect(keptPairWidth({ getItem: () => "99" })).toBe(65);
+});
+
+test("what older rules read is no verdict of today: no green, no ▲, said in words on the head and its version", () => {
+	const detail = detailOf(true);
+	const [first] = detail.comparison.verdicts;
+	const older = { ...(first as CriterionVerdict), olderRules: true as const };
+	const html = columnOf({
+		...detail,
+		comparison: {
+			...detail.comparison,
+			olderRules: "a verdict from 5 cases, each counted alone",
+			verdicts: [older],
+		},
+	});
+	expect(html).toMatch(/>older rules<\/span>/);
+	expect(html).toMatch(/tone-plain"[^>]*>was better</);
+	expect(html).not.toContain("tone-ok");
+	expect(html).not.toContain("xd-cd ok");
+	const standings = detail.standings.map((each) => ({
+		...each,
+		verdicts: each.verdicts.map(() => older),
+	}));
+	const versions = renderToStaticMarkup(
+		<VersionsTab detail={{ ...detail, standings }} onComparison={() => {}} />,
+	);
+	expect(versions).not.toContain("▲");
+	expect(versions).toContain("◦");
+	expect(versions).toContain(">older rules<");
 });
 
 test("FIX8: one code a version: the older samples left out and a mixed draw said on the head; each side's commit in the pair view", () => {

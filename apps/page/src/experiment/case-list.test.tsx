@@ -131,12 +131,14 @@ test("each case's line: wins · ties · losses, its paired difference, unstable 
 		<CaseList
 			pairs={pairs}
 			cases={cases}
+			threads={1}
 			a="original"
 			b="v2"
 			shown="p1"
 			onPair={() => {}}
 		/>,
 	);
+	expect(html).toContain("4 pairs · 4 cases from 1 thread");
 	expect(html).toContain(">1·2·3<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");

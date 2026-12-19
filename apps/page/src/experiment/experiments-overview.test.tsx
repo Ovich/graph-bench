@@ -222,6 +222,33 @@ test("figures: marks by standing, a win rate in percent, a difference signed; cl
 	expect(dots[1]?.breached).toBe(true);
 });
 
+test("a comparison read by older rules has no mark of today, and says so on its line", () => {
+	const older = { ...tone(0.9, "better"), olderRules: true as const };
+	const html = render({
+		nodes: [
+			{
+				node: "summarize",
+				graph: "writer",
+				experiments: [
+					{
+						n: 1,
+						address: "exp:1",
+						question: "Warmer?",
+						phase: "running",
+						opened: "2026-12-18T10:00:00.000Z",
+						spent: 0,
+						versions,
+						comparisons: [comparison(1, "2026-12-18T10:05:00.000Z", [older])],
+					},
+				],
+			},
+		],
+	});
+	expect(html).not.toContain("▲");
+	expect(html).toContain("◦");
+	expect(html).toContain(">older rules<");
+});
+
 test("each rubric heads the comparisons it judged, with the date it holds from, one proposed apart above them all; no line joins two rubrics' figures", () => {
 	const rubric = (n: number, more: Partial<HeldRubric> = {}): HeldRubric => ({
 		n,

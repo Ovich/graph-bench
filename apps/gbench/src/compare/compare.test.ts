@@ -379,6 +379,18 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 		bench.context.records.comparisons.judgements(1),
 	);
 	expect(older?.winRate?.low).toBeCloseTo(0.6097, 3);
+	// and is told apart from one read today
+	const { records } = bench.context;
+	records.comparisons.add(1, () => ({
+		...setup,
+		winRateBy: undefined,
+		threads: undefined,
+	}));
+	records.comparisons.judged(2, records.comparisons.judgements(1));
+	expect(showComparisonAnswer(bench.context, "compare:2").text).toContain(
+		"v2 better by older rules, 0 of 6 cases lost",
+	);
+	expect(read.text).not.toContain("older rules");
 	expect(tone?.guardrail).toBe("no drop seen");
 	expect(read.text).toContain("v2 better, 0 of 6 cases lost");
 	expect(read.text).toContain(

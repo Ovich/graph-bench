@@ -464,6 +464,7 @@ export function verdictsOf(
 				? { ...tooFew, standing: "too few cases" as const }
 				: {}),
 			...rest,
+			...(setup.threads ? {} : { olderRules: true as const }),
 			...(threshold ? { threshold } : {}),
 			...(reading.isGuardrail && !setup.selfCheck
 				? guardrailOf(moved, counted.length)

@@ -1,10 +1,11 @@
 // A comparison's cases and their pairs (prototype `CaseFilters`, `NodeCases`): the pairs grouped by case, each case with
 // its wins, ties and losses, its paired difference and its spread (unstable flagged), in the order chosen; each row a
 // pair's answers per criterion, narrowed by the filters (`case-filters.ts`); a row opens the pair.
-import type {
-	CaseSummary,
-	PairReadingSummary,
-	PairRow,
+import {
+	type CaseSummary,
+	casesText,
+	type PairReadingSummary,
+	type PairRow,
 } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
 import {
@@ -152,6 +153,8 @@ function CaseHead(props: {
 export function CaseList(props: {
 	pairs: PairRow[];
 	cases: CaseSummary[];
+	/** The threads the cases come from: what a verdict counts. */
+	threads: number;
 	a: string;
 	b: string;
 	shown?: string;
@@ -191,9 +194,12 @@ export function CaseList(props: {
 		<section className="xd-cases" data-component="NodeCases">
 			<div className="cases-h">
 				<b>Cases</b>
-				<span className="faint">
-					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} · {caseCount}{" "}
-					{caseCount === 1 ? "case" : "cases"}
+				<span
+					className="faint"
+					title="a verdict counts the threads: cases of one conversation, or of one input, count as one"
+				>
+					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
+					{casesText(caseCount, props.threads)}
 				</span>
 				{cases.length > 1 && (
 					<CaseOrderPick

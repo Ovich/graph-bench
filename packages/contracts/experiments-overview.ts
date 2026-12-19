@@ -37,6 +37,8 @@ export interface OverviewVerdict {
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
 	guardrail?: GuardrailState;
+	/** Read by rules older than today's. */
+	olderRules?: true;
 }
 
 export interface OverviewComparison {

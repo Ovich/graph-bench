@@ -10,11 +10,15 @@ import type {
 
 export type VerdictTone = "ok" | "err" | "eq";
 
-/** ▲ better, ▼ worse, ~ no clear difference, ? too few cases, = every pair identical; · before it is judged. */
+/**
+ * ▲ better, ▼ worse, ~ no clear difference, ? too few cases, = every pair identical; · before it is judged; ◦ whatever older
+ * rules read, as it does not stand today.
+ */
 export function verdictMarkOf(verdict: OverviewVerdict): {
 	mark: string;
 	tone: VerdictTone;
 } {
+	if (verdict.olderRules) return { mark: "◦", tone: "eq" };
 	if (verdict.standing === "better") return { mark: "▲", tone: "ok" };
 	if (verdict.standing === "worse") return { mark: "▼", tone: "err" };
 	const mark =
@@ -49,7 +53,8 @@ export function verdictFigureOf(verdict: OverviewVerdict): string {
 /** The 95 % interval in words, for a chip's title. */
 export function verdictRangeOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
-	if (!interval) return verdict.standing;
+	const standing = `${verdict.standing}${verdict.olderRules ? " by older rules" : ""}`;
+	if (!interval) return standing;
 	const scale = verdict.winRate ? 100 : 1;
 	const digits = verdict.winRate ? 0 : 1;
 	const bound = (value: number) =>
@@ -57,7 +62,7 @@ export function verdictRangeOf(verdict: OverviewVerdict): string {
 			? (value * scale).toFixed(digits).replace(/^-/, "−")
 			: "?";
 	// GP1 GUI-7: a clear range with a real minus, never `-0.8–-0.2`
-	return `${verdictFigureOf(verdict)} [${bound(interval.low)}, ${bound(interval.high)}] · ${verdict.standing}`;
+	return `${verdictFigureOf(verdict)} [${bound(interval.low)}, ${bound(interval.high)}] · ${standing}`;
 }
 
 /** A criterion's trend: each version against the original, in the order they joined; the figure beside it is one version's. */

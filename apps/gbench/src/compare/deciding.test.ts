@@ -70,9 +70,10 @@ function benchOf(
 	const records = Records.open(folder, { home, clock });
 	const rubric: Rubric = { criteria, at: clock().toISOString() };
 	const samples: SampleRecord[] = [];
-	const caseOf = (name: string, tag: string) =>
+	const caseOf = (name: string, tag: string, thread?: string) =>
 		records.cases.add({
 			name,
+			...(thread ? { thread } : {}),
 			tag,
 			graph: "agent_js",
 			node: "write",
@@ -829,9 +830,9 @@ test("cases no verdict can come from: no judge is asked, said with what is count
 		"compare:2 drawn again: no judge had answered, and they are asked now\n2 cases: a verdict needs 6, record 4 more threads; whatever its judges answer, no criterion has one",
 	);
 	expect(stateOf(asked).files.length).toBeGreaterThan(0);
-	// enough cases since: judged without being told to
-	for (const of of ["c3", "c4", "c5", "c6"]) {
-		bench.caseOf(of, "t");
+	// enough cases since: judged without being told to, two turns of one conversation counted as one
+	for (const of of ["c3", "c4", "c5", "c6", "c7"]) {
+		bench.caseOf(of, "t", of === "c6" || of === "c7" ? "one" : undefined);
 		bench.add(`exp:1/${of}/original/1`, `plain ${of}`);
 		bench.add(`exp:1/${of}/v2/1`, `warm ${of}`);
 	}
@@ -839,6 +840,7 @@ test("cases no verdict can come from: no judge is asked, said with what is count
 		context,
 		ask("compare", ["original", "v2"], { again: true }),
 	);
+	expect(enough.text).toContain(" · 7 pairs · 7 cases from 6 threads · judges");
 	expect(enough.text).not.toContain("record");
 	expect(stateOf(enough).files.length).toBeGreaterThan(0);
 });

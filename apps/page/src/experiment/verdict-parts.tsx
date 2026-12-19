@@ -53,7 +53,7 @@ export const GraderChip = (props: { grader: CriterionGrader }) => (
 	</span>
 );
 
-export const STANDING_TONE: Record<CriterionStanding, TagTone> = {
+const STANDING_TONE: Record<CriterionStanding, TagTone> = {
 	better: "ok",
 	worse: "err",
 	"no clear difference": "plain",
@@ -61,6 +61,13 @@ export const STANDING_TONE: Record<CriterionStanding, TagTone> = {
 	"not judged yet": "wait",
 	tied: "plain",
 };
+
+/** A verdict's colour; none on one older rules read: it does not stand today. */
+export const standingToneOf = ({
+	standing,
+	olderRules,
+}: Pick<CriterionVerdict, "standing" | "olderRules">): TagTone =>
+	olderRules ? "plain" : STANDING_TONE[standing];
 
 /** The scale a verdict's figure is drawn on: a win rate 0 to 1 even at ½; a difference around 0. */
 function scaleOf(verdict: CriterionVerdict):
@@ -91,7 +98,7 @@ export function IntervalBar(props: { verdict: CriterionVerdict }) {
 	const to = shareOn(interval.high, low, high);
 	return (
 		<span
-			className={`xd-cd ${STANDING_TONE[props.verdict.standing]}`}
+			className={`xd-cd ${standingToneOf(props.verdict)}`}
 			aria-hidden="true"
 		>
 			<span className="z" style={{ left: `${shareOn(even, low, high)}%` }} />
