@@ -58,13 +58,16 @@ const normal = () =>
 	Math.sqrt(-2 * Math.log(1 - by())) * Math.cos(2 * Math.PI * by());
 
 /** A case of made-up judges: `pairs` of them, each read in both orders, by the case's own edge and what a run adds. */
-function caseOf(edge: number, pairs = 3, run = normal): number {
+function caseOf(
+	edge: number,
+	{ pairs = 3, run = normal, pull = 0.2, tie = 0.3 } = {},
+): number {
 	let sum = 0;
 	for (let pair = 0; pair < pairs; pair++) {
 		const apart = edge + run();
-		for (const lean of [-0.2, 0.2]) {
+		for (const lean of [-pull, pull]) {
 			const seen = apart + normal() * 0.5 + lean;
-			sum += seen > 0.3 ? 1 : seen < -0.3 ? -1 : 0;
+			sum += seen > tie ? 1 : seen < -tie ? -1 : 0;
 		}
 	}
 	return sum / (2 * pairs);
@@ -73,26 +76,52 @@ function caseOf(edge: number, pairs = 3, run = normal): number {
 const lopsided = (lost: number, gain: number) => () =>
 	caseOf(by() < lost ? -4 : gain);
 
+/** A case won or lost outright as a coin falls, a share of them tied. */
+const coin = (tied: number) => () => (by() < tied ? 0 : by() < 0.5 ? 1 : -1);
+/** Laplace's law: more far-off values than the normal's. */
+const doubled = () => {
+	const at = by() - 0.5;
+	return -Math.sign(at) * Math.log(1 - 2 * Math.abs(at));
+};
+
 /** Versions no better overall, and the most one read "better" at any of these numbers of cases, measured, in %. */
 const EVEN: [string, () => number, number][] = [
 	["the same code", () => caseOf(0), 2.4],
 	["cases differ", () => caseOf(normal()), 2.5],
-	["cases differ, one sample each", () => caseOf(normal(), 1), 3.2],
-	["cases differ, ten samples each", () => caseOf(normal(), 10), 2.4],
+	["cases differ, one sample each", () => caseOf(normal(), { pairs: 1 }), 3.2],
 	[
-		"runs differ wildly",
-		() => caseOf(normal(), 3, () => normal() / Math.sqrt(-Math.log(1 - by()))),
+		"cases differ, ten samples each",
+		() => caseOf(normal(), { pairs: 10 }),
 		2.4,
 	],
+	[
+		"runs differ wildly",
+		() =>
+			caseOf(normal(), {
+				run: () => normal() / Math.sqrt(-Math.log(1 - by())),
+			}),
+		2.4,
+	],
+	["some cases differ wildly", () => caseOf(2 * doubled()), 2.8],
+	[
+		"a strong pull to the first output",
+		() => caseOf(normal(), { pull: 1 }),
+		2.3,
+	],
+	["judges tie often", () => caseOf(normal(), { tie: 1.2 }), 2.2],
+	["two camps, for and against", () => caseOf(by() < 0.5 ? 1.2 : -1.2), 2.6],
+	["each case won or lost outright", coin(0), 3.5],
+	["the same, a third tied", coin(1 / 3), 3],
+	["the same, two thirds tied", coin(2 / 3), 2.6],
 	["10 % of cases lose outright", lopsided(0.1, 0.164), 3.1],
 	["20 % of cases lose outright", lopsided(0.2, 0.375), 3.9],
 	["30 % of cases lose outright", lopsided(0.3, 0.664), 4.7],
 ];
 
-test("how often a version no better reads better on made-up judges: about the 2.5 % promised where cases differ evenly, up to 4.7 % where some lose outright", () => {
+test("how often a version no better reads better on made-up judges: about the 2.5 % promised where cases differ evenly, up to 3.5 % where each is won or lost outright, 4.7 % where most gain a little and some lose outright", () => {
 	const draws = 10_000;
 	for (const [name, next, most] of EVEN)
-		for (const n of [6, 9, 12, 25]) {
+		for (const n of [6, 8, 12, 25]) {
 			let wins = 0;
 			for (let at = 0; at < draws; at++)
 				if (winRateOf(Array.from({ length: n }, next)).low > 0.5) wins++;
