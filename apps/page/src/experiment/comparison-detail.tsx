@@ -536,7 +536,9 @@ function VerdictRow(props: {
 		<tr>
 			<td title={verdict.reading}>
 				{verdict.reading}
-				{props.judge && <JudgeDoubt judge={props.judge} />}
+				{props.judge && verdict.answered.of > 0 && (
+					<JudgeDoubt judge={props.judge} />
+				)}
 			</td>
 			<td>
 				<GraderChip grader={verdict.grader} />

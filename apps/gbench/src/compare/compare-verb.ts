@@ -1,4 +1,4 @@
-// `gbench compare <a> <b> [--targets c,..] [--checks-only] [--again] [--reader <name>]` (node-replay §3 compare): two
+// `gbench compare <a> <b> [--targets c,..] [--checks-only] [--again] [--judge-anyway] [--reader <name>]` (node-replay §3 compare): two
 // versions of the open experiment judged on the samples its rounds replayed. The first line draws the comparison and
 // writes the judges' files; the same line again reads their answers and says the verdicts. A comparison whose judges
 // answered is never drawn again (7fbceca): new samples are judged by `--again`, a new comparison beside it.
@@ -7,6 +7,7 @@ import {
 	EXIT,
 	type Rubric,
 	type RubricCriterion,
+	tooFewText,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -44,6 +45,7 @@ import { drawnPairs } from "./readings";
 import { readerError } from "./sample-reading";
 import { translationsAnswer } from "./translations";
 import { rubricInForce, rubricOf, verdictBarOf } from "./verdict-bar";
+import { tooFewOf } from "./verdicts";
 import { type OlderCode, samplesAtCurrentCode } from "./version-codes";
 
 /** The open experiment as compare judges it (experiment/'s `ExperimentState` is one). */
@@ -78,6 +80,8 @@ export interface Asked {
 	judge?: Rubric["judge"];
 	reader?: string;
 	isChecksOnly: boolean;
+	/** Its judges asked though its cases are too few for any verdict. */
+	isJudgedAnyway: boolean;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out: one comparison, one code a version (FIX8). */
 	olderLeftOut: OlderCode[];
@@ -218,6 +222,7 @@ export function askedOf(
 		...(rubric.judge ? { judge: rubric.judge } : {}),
 		...(reader ? { reader } : {}),
 		isChecksOnly: request.flags["checks-only"] === true,
+		isJudgedAnyway: request.flags["judge-anyway"] === true,
 		samples,
 		olderLeftOut,
 	};
@@ -231,6 +236,7 @@ function isAsDrawn(asked: Asked, open: ComparisonRecord): boolean {
 		asked.a === asked.b,
 	);
 	return (
+		!(asked.isJudgedAnyway && !open.setup.files.length) &&
 		JSON.stringify(pairs) === JSON.stringify(open.setup.pairs) &&
 		JSON.stringify(asked.criteria) === JSON.stringify(open.setup.criteria) &&
 		asked.reader === open.setup.reader
@@ -298,6 +304,13 @@ function drawnFor(context: Context, asked: Asked, n: number) {
 			self: selfCommand(),
 		},
 	});
+	// no judge is asked what no answer could settle
+	if (!asked.isJudgedAnyway && tooFewOf(drawn.setup))
+		return {
+			...drawn,
+			setup: { ...drawn.setup, files: [] },
+			texts: new Map<string, string>(),
+		};
 	for (const [path, text] of drawn.texts) writeJudgeFile(path, text);
 	return drawn;
 }
@@ -378,6 +391,35 @@ export function missingLines(
 	];
 }
 
+/** More cases under a tag, from runs recorded since, of the node its cases are of. */
+export function moreCasesLine(records: Records, tag: string | undefined) {
+	const [first] = tag ? Cases.tagged(records, tag) : [];
+	return first
+		? gbenchLine(
+				"lab",
+				"--from-runs",
+				first.graph,
+				"--node",
+				first.node,
+				"--tag",
+				first.tag,
+			)
+		: "gbench lab --from-runs <graph_id> --node <node> --tag <tag>";
+}
+
+/** What a comparison with too few cases for any verdict has, what it takes, and how it is judged all the same. */
+function tooFewLines({ setup }: ComparisonRecord): string[] {
+	const few = tooFewOf(setup);
+	const isByLlm = setup.criteria.some((each) => each.grader !== "programmatic");
+	if (!few) return [];
+	const text = tooFewText(few.cases, few.n, few.needed);
+	return [
+		setup.files.length
+			? `${text}; whatever its judges answer, no criterion has one`
+			: `${text}${isByLlm ? "; no judge is asked, --judge-anyway asks them" : ""}`,
+	];
+}
+
 export function answerFor(
 	context: Context,
 	record: ComparisonRecord,
@@ -385,14 +427,17 @@ export function answerFor(
 ): VerbAnswer {
 	judgesRead(context.records, record);
 	const state = comparisonState(context.records, record);
-	const { a, b } = record.setup;
+	const { a, b, pairs } = record.setup;
 	const isWaiting = filesWaiting(state).length > 0;
+	const few = tooFewLines(record);
+	const { tag } = context.records.cases.get(pairs[0]?.case ?? "") ?? {};
 	const parent = isWaiting ? undefined : parentToCompare(context, record);
 	return answerOf(
 		context,
 		"compare",
 		[
 			...said,
+			...few,
 			...comparisonLines(state, judgesOf(context.records, record)),
 			...scriptFolderLines(context.records.project.recordsFolder),
 		].join("\n"),
@@ -401,6 +446,7 @@ export function answerFor(
 			...(isUnread(context.records, record)
 				? missingLines(context.records, record)
 				: []),
+			...(few.length ? [moreCasesLine(context.records, tag)] : []),
 			...(isWaiting ? [gbenchLine("compare", a, b)] : []),
 			...(parent ? [gbenchLine("compare", parent, b)] : []),
 			gbenchLine("show", state.address),
@@ -473,7 +519,7 @@ export function comparisonFor(
 	return {
 		record,
 		said: [
-			`compare:${open.n} drawn again: no judge had answered, and its samples, criteria or reader changed`,
+			`compare:${open.n} drawn again: no judge had answered, and ${asked.isJudgedAnyway ? "they are asked now" : "its samples, criteria or reader changed"}`,
 			...oversized,
 			...inputWithoutReader(asked),
 		],

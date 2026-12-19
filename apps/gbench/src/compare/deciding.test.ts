@@ -2,7 +2,13 @@
 // set → confirmed or not, a keep refused while another waits or on too few cases, reopen; rates with intervals and paired deltas; golden
 // samples in the sample shape and their blind check; find a node. Judges and rounds are stubbed: $0.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -157,6 +163,7 @@ function benchOf(
 		records,
 		context,
 		add,
+		caseOf,
 		experiments,
 		ask,
 		compare: compareVerbOf(experiments),
@@ -417,6 +424,23 @@ test("a second look at the test cases is read stricter, the first one left as it
 	judgeAll(first?.setup.files ?? []);
 	await confirm(bench.context, bench.ask("confirm", ["v2"]));
 	await keep();
+	// six threads are too few for a second look: said before anything is sent
+	const rounds = bench.rounds();
+	const tooFew = await confirm(
+		bench.context,
+		bench.ask("confirm", ["v2"], { again: true }),
+	);
+	expect(tooFew.exit).toBe(EXIT.refused);
+	expect(tooFew.text).toBe(
+		"v2 cannot be confirmed on the test set, look 2 at the test cases, 97.5 % intervals: x has 6 cases: a verdict needs 7, record 1 more thread; nothing is sent",
+	);
+	expect(tooFew.next).toEqual([
+		"gbench lab --from-runs agent_js --node write --tag x",
+	]);
+	expect(bench.rounds()).toBe(rounds);
+	bench.caseOf("x7", "x");
+	bench.add("exp:1/x7/original/1", "plain x7");
+	bench.add("exp:1/x7/v2/1", "cold x7");
 	const second = await confirm(
 		bench.context,
 		bench.ask("confirm", ["v2"], { again: true }),
@@ -443,10 +467,11 @@ test("with no test cases a keep is confirmed on fresh samples of the tuning ones
 	await decideVerbOf(reads)(context, ask("decide", ["v2", "keep", "warmer"]));
 	const asked: VerbRequest["flags"][] = [];
 	let k = 1;
+	const names = ["c1", "c2", "c3", "c4", "c5", "c6"];
 	const confirm = confirmVerbOf(reads, async (_, request) => {
 		asked.push(request.flags);
 		k++;
-		for (const of of ["c1", "c2", "c3", "c4", "c5", "c6"]) {
+		for (const of of names) {
 			bench.add(`exp:1/${of}/original/${k}`, `plain ${of} again`);
 			bench.add(`exp:1/${of}/v2/${k}`, `warm ${of} again`);
 		}
@@ -476,6 +501,8 @@ test("with no test cases a keep is confirmed on fresh samples of the tuning ones
 	expect(restingComparison(records, judged() as never, "v2")?.n).toBe(1);
 	// kept and confirmed once more, the second try is read stricter
 	await decideVerbOf(reads)(context, ask("decide", ["v2", "keep", "warmer"]));
+	names.push("c7");
+	bench.caseOf("c7", "t");
 	const second = await confirm(
 		context,
 		ask("confirm", ["v2"], { again: true }),
@@ -763,11 +790,64 @@ test("find: a sample's node holding the text, by output or name; --node keeps th
 	expect(other.text).not.toContain("sample node");
 });
 
+test("cases no verdict can come from: no judge is asked, said with what is counted and needed, every criterion too few cases; --judge-anyway asks them", async () => {
+	const bench = benchOf([tone, { ...facts, guardrail: ["write"] }], 2);
+	const { context, ask, compare, records } = bench;
+	const held = await compare(context, ask("compare", ["original", "v2"]));
+	expect(held.text).toStartWith(
+		"2 cases: a verdict needs 6, record 4 more threads; no judge is asked, --judge-anyway asks them\ncompare:1 · exp:1 · original vs v2 · 2 pairs · no judge",
+	);
+	expect(held.text).not.toContain("not judged yet");
+	expect(held.text).not.toContain("answered");
+	expect(held.next).toEqual([
+		"gbench lab --from-runs agent_js --node write --tag t",
+		"gbench show compare:1",
+	]);
+	expect(stateOf(held).verdicts).toMatchObject([
+		{ standing: "too few cases", n: 2, cases: 2, needed: 6 },
+		{ standing: "too few cases", guardrail: "not checked" },
+	]);
+	expect(existsSync(records.comparisons.get(1)?.setup.folder ?? "")).toBe(
+		false,
+	);
+	const again = await compare(
+		context,
+		ask("compare", ["original", "v2"], { again: true }),
+	);
+	expect(stateOf(again).files).toEqual([]);
+	// a keep says the cases first, not the guardrail no one could check
+	const kept = await bench.decide(
+		context,
+		ask("decide", ["v2", "keep", "warmer"]),
+	);
+	expect(kept.text).toContain("compare:2 has too few cases on tone, 2 cases");
+	const asked = await compare(
+		context,
+		ask("compare", ["original", "v2"], { "judge-anyway": true }),
+	);
+	expect(asked.text).toContain(
+		"compare:2 drawn again: no judge had answered, and they are asked now\n2 cases: a verdict needs 6, record 4 more threads; whatever its judges answer, no criterion has one",
+	);
+	expect(stateOf(asked).files.length).toBeGreaterThan(0);
+	// enough cases since: judged without being told to
+	for (const of of ["c3", "c4", "c5", "c6"]) {
+		bench.caseOf(of, "t");
+		bench.add(`exp:1/${of}/original/1`, `plain ${of}`);
+		bench.add(`exp:1/${of}/v2/1`, `warm ${of}`);
+	}
+	const enough = await compare(
+		context,
+		ask("compare", ["original", "v2"], { again: true }),
+	);
+	expect(enough.text).not.toContain("record");
+	expect(stateOf(enough).files.length).toBeGreaterThan(0);
+});
+
 test("the 2-identical-cases trap: too few cases, its intervals not zero-width; decide keep refused with what to do", async () => {
 	const bench = benchOf([tone, facts], 2);
 	const drawn = await bench.compare(
 		bench.context,
-		bench.ask("compare", ["original", "v2"]),
+		bench.ask("compare", ["original", "v2"], { "judge-anyway": true }),
 	);
 	judgeAll(stateOf(drawn).files);
 	const read = await bench.compare(
@@ -801,7 +881,7 @@ test("the 2-identical-cases trap: too few cases, its intervals not zero-width; d
 		"has too few cases on tone, 2 cases: a verdict needs 6, record 4 more threads; facts, 2 cases: a verdict needs 6, record 4 more threads",
 	);
 	expect(kept.next).toEqual([
-		"gbench lab --from-runs <graph_id> --node <node> --tag t",
+		"gbench lab --from-runs agent_js --node write --tag t",
 		"gbench compare original v2",
 	]);
 	expect(bench.records.decisions.of(1)).toHaveLength(0);

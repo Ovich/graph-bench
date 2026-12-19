@@ -20,6 +20,7 @@ import {
 	type ExperimentReads,
 	type JudgedExperiment,
 	missingLines,
+	moreCasesLine,
 } from "./compare-verb";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { isByJudge } from "./judge-files";
@@ -175,20 +176,20 @@ function whyNotKept(
 			next: compareAgain,
 		};
 	const { verdicts } = comparisonState(context.records, comparison);
-	const unchecked = verdicts.filter((each) => each.guardrail === "not checked");
-	if (unchecked.length)
-		return {
-			why: `compare:${comparison.n} could not check the guardrail ${unchecked.map((each) => each.reading).join(", ")} on any case: a keep rests on every guardrail read`,
-			next: [gbenchLine("show", `compare:${comparison.n}`)],
-		};
 	const tooFew = verdicts.filter((each) => each.standing === "too few cases");
 	if (tooFew.length)
 		return {
 			why: `compare:${comparison.n} has too few cases on ${tooFew.map((each) => `${each.reading}, ${tooFewText(each.cases, each.n, each.needed, each.countedBy)}`).join("; ")}`,
 			next: [
-				`gbench lab --from-runs <graph_id> --node <node> --tag ${experiment.cases?.tuning?.tag ?? "<tuning tag>"}`,
+				moreCasesLine(context.records, experiment.cases?.tuning?.tag),
 				...compareAgain,
 			],
+		};
+	const unchecked = verdicts.filter((each) => each.guardrail === "not checked");
+	if (unchecked.length)
+		return {
+			why: `compare:${comparison.n} could not check the guardrail ${unchecked.map((each) => each.reading).join(", ")} on any case: a keep rests on every guardrail read`,
+			next: [gbenchLine("show", `compare:${comparison.n}`)],
 		};
 	const waiting = keepsOf(context.records.decisions.of(experiment.n)).find(
 		(each) => each.version !== version && each.state === "to confirm",

@@ -23,6 +23,7 @@ import {
 	comparisonFor,
 	type ExperimentReads,
 	type JudgedExperiment,
+	moreCasesLine,
 } from "./compare-verb";
 import {
 	comparisonLines,
@@ -124,14 +125,14 @@ const WORDS_OF_SET = {
 	fresh: "fresh samples of the tuning cases",
 } as const;
 
-/** How sure this confirmation must be and how many cases that takes, said before it is sent. */
-function neededText(
+/** How sure this confirmation must be, and how many cases that takes: `tooFew` when there are not as many. */
+function neededFor(
 	{ records }: Context,
 	experiment: JudgedExperiment,
 	{ setup }: ComparisonRecord,
 	set: "test" | "fresh",
 	tag: string,
-): string {
+): { text: string; tooFew?: string } {
 	const tagged = Cases.tagged(records, tag);
 	const bar = verdictBarOf(
 		records,
@@ -146,7 +147,11 @@ function neededText(
 	);
 	const { confidence, least } = bar;
 	const { count, threads } = Cases.countedOf(tagged);
-	return `${lookText(bar) ?? "fresh samples of the tuning cases"}, ${percentText(confidence)} intervals: ${tag} has ${tooFewText(count, threads, least ?? 0) ?? `${casesText(count, threads)}, a verdict needs ${least}`}`;
+	const tooFew = tooFewText(count, threads, least ?? 0);
+	return {
+		text: `${lookText(bar) ?? "fresh samples of the tuning cases"}, ${percentText(confidence)} intervals: ${tag} has ${tooFew ?? `${casesText(count, threads)}, a verdict needs ${least}`}`,
+		...(tooFew ? { tooFew } : {}),
+	};
 }
 
 const keptDecision = (
@@ -236,15 +241,16 @@ export function confirmVerbOf(
 		const tag = (experiment.cases?.test ?? experiment.cases?.tuning)?.tag ?? "";
 		const on = WORDS_OF_SET[set];
 		// asked again it reads the one drawn, as on test cases; another is --again
-		const drawn = context.records.comparisons
+		const held = context.records.comparisons
 			.of(experiment.n)
 			.findLast(
-				({ setup, at }) =>
-					setup.set === set &&
-					setup.b === version &&
-					rubricOf(setup) === now &&
-					(set === "fresh" || at > (keptAt?.at ?? "")),
+				({ setup }) =>
+					setup.set === set && setup.b === version && rubricOf(setup) === now,
 			);
+		const drawn =
+			set === "fresh" || (held && held.at > (keptAt?.at ?? ""))
+				? held
+				: undefined;
 		// the person's words accept what could not be replayed: what is there is read, nothing more is sent
 		const ok =
 			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
@@ -264,6 +270,14 @@ export function confirmVerbOf(
 				kept,
 				drawn,
 				words,
+			);
+		const needed = neededFor(context, experiment, kept, set, tag);
+		// the one drawn before is read as it was; another look takes as many as it needs
+		if (needed.tooFew && (!held || request.flags.again === true))
+			return refusedConfirm(
+				context,
+				`${version} cannot be confirmed on ${on}, ${needed.text}; nothing is sent`,
+				[moreCasesLine(context.records, tag)],
 			);
 		const through = throughOf(context.records, kept);
 		const round = await sendRound(context, {
@@ -294,7 +308,7 @@ export function confirmVerbOf(
 			return {
 				...round,
 				kind: "confirm",
-				text: `confirm ${version} on ${on} (${tag}), against ${original}:\n${round.text}\n${neededText(context, experiment, kept, set, tag)}`,
+				text: `confirm ${version} on ${on} (${tag}), against ${original}:\n${round.text}\n${needed.text}`,
 				next:
 					request.flags.dry === true && round.exit === EXIT.done
 						? [gbenchLine("confirm", version)]
@@ -319,7 +333,8 @@ export function confirmVerbOf(
 		if ("exit" in asked) return asked;
 		const found = comparisonFor(
 			context,
-			asked,
+			// what there is was accepted in the person's words: it is judged
+			{ ...asked, isJudgedAnyway: true },
 			set === "fresh" || request.flags.again === true || isResent,
 		);
 		if ("exit" in found) return found;

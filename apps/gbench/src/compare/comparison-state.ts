@@ -285,7 +285,7 @@ function verdictLines(
 	const said = [
 		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${standingText(verdict)}${beyondText(verdict)}`}`,
 		...figures,
-		verdict.grader === "programmatic"
+		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
 		verdict.threshold &&
@@ -293,7 +293,7 @@ function verdictLines(
 		verdict.guardrail && guardrailText(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
-		judge && `judge ${judge.standing}`,
+		judge && verdict.answered.of && `judge ${judge.standing}`,
 	].filter(Boolean);
 	const deltas = verdict.deltas
 		.slice(0, DELTAS_SHOWN)

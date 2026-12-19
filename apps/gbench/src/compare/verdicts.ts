@@ -49,6 +49,22 @@ type CaseValue = { case: string; delta: number };
 const OLDER_LEAST = 5;
 const leastOf = ({ least = OLDER_LEAST }: ComparisonSetup) => least;
 
+/**
+ * What a comparison of two versions counts at most, when that is too few for any verdict whatever its judges say: its cases
+ * and the threads they are from. One drawn under older rules is read as it was.
+ */
+export function tooFewOf(
+	setup: ComparisonSetup,
+): { cases: number; n: number; needed: number } | undefined {
+	const { pairs, threads, selfCheck } = setup;
+	const names = [...new Set(pairs.map((pair) => pair.case))];
+	const n = new Set(names.map((name) => threads?.[name])).size;
+	const needed = leastOf(setup);
+	return threads && !selfCheck && n < Math.min(needed, leastCasesAt(CONFIDENCE))
+		? { cases: names.length, n, needed }
+		: undefined;
+}
+
 /** What a verdict counts: a value a thread, the mean of its cases'; a case its own where none was kept. */
 const countedOf = (
 	{ threads, runs }: ComparisonSetup,
@@ -411,6 +427,7 @@ export function verdictsOf(
 	setup: ComparisonSetup,
 	judgements: readonly JudgementRecord[],
 ): CriterionVerdict[] {
+	const tooFew = tooFewOf(setup);
 	return readingsOf(setup.criteria).map((reading) => {
 		const input = {
 			setup,
@@ -442,6 +459,10 @@ export function verdictsOf(
 			needed: leastOf(setup),
 			moved,
 			standing: "not judged yet" as CriterionStanding,
+			// nothing read, and nothing that could be
+			...(tooFew && !counted.length
+				? { ...tooFew, standing: "too few cases" as const }
+				: {}),
 			...rest,
 			...(threshold ? { threshold } : {}),
 			...(reading.isGuardrail && !setup.selfCheck

@@ -511,6 +511,7 @@ const verbTable: VerbEntry[] = [
 			"gbench compare <a> <b> [--targets <criterion>[,..]] [--checks-only] [--again] [--reader <name>]   two versions of the open experiment judged on the samples its rounds replayed, per criterion of its rubric, blind: pairwise both ways round, single graders 1-5 by the anchors, programmatic checks; the first line writes the judges' files, the same line again reads their answers",
 			"gbench compare <a> <a>   the self-check: position consistency (pairwise), test-retest (single); an unmeasured criterion is never failed",
 			"  --targets   only these criteria   --checks-only   only the programmatic ones, no judge   --again   judged again as a new comparison, the old kept",
+			"  --judge-anyway   cases from fewer threads than a verdict takes: no judge is asked, as no answer could give one, and the line says how many more to record; this asks them all the same",
 			"  --reader <name>   readers/<name>.mjs in the project's bench folder: export default ({ nodes, sources }) => text, or { leftOut: '<why>' }; without one, a node whose output holds messages reads as its last AI message's text, any other as its output pretty-printed, several nodes each under ### <node>",
 			'  --picks <file|->   a judge\'s answer lines, when it could not write them beside its file: {"pair","why","pick"} or {"reply","why","grade"}, each taken into the judge file holding its id; the first answer on an item stands, a line set aside is named (exit 1)',
 			'  checks/<name>.mjs: export const nodes = ["n"] | "*"; export default ({ nodes, sources, arg }) => ({ pass, why }); built-ins: words <range> [--node <n>], numbers-in-sources [ignore <regex>] [--node <n>]',
@@ -521,6 +522,7 @@ const verbTable: VerbEntry[] = [
 			targets: "text",
 			"checks-only": "switch",
 			again: "switch",
+			"judge-anyway": "switch",
 			reader: "text",
 			translations: "text",
 			picks: "text",
@@ -598,6 +600,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench confirm <v> [--n <k>] [--dry]   bear out a keep: fresh samples of <v> and the original on the experiment's test cases (with none, on the tuning cases, samples no comparison has read: it proves less), through its rounds (gated by the mandate, priced), compared blind on the whole rubric",
 			"  --dry   the round checked and priced, nothing sent   --n <k>   samples a case and version (default 3; only the missing ones are sent)",
+			"  refused before anything is sent when those cases come from fewer threads than a confirmation takes",
 			"  --unpriced-ok '<their words>'   send it though the cases' recorded calls name a model with no price (they count as $0)",
 			"  run again while its comparison waits for its judges; once they are in, it records confirmed (a criterion the keep rested on better again, none of them worse, every guardrail read and none breached) or not confirmed, with why; another criterion that got worse is said beside",
 			"  --ok '<their words>'   the person accepts cases that cannot be replayed whole (past the time limit, not sent): what is there is read, the missing ones said",

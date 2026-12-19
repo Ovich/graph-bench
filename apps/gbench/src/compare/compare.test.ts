@@ -250,7 +250,9 @@ test("FIX5 NEW-9: a judge file holds the nodes' outputs, never what the node was
 			),
 		);
 	}
-	const drawn = await bench.compare(["original", "v2"]);
+	const drawn = await bench.compare(["original", "v2"], {
+		"judge-anyway": true,
+	});
 	const [file] = stateOf(drawn).files;
 	const text = readFileSync(file?.path ?? "", "utf8");
 	expect(text).toContain("plain c1");
