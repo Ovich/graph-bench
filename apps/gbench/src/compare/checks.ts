@@ -12,7 +12,7 @@ import {
 	runScript,
 } from "../lib/check-scripts";
 import { checksFolderOf, type SampleRecord } from "../records";
-import { nodeOutputText, outputText } from "./sample-reading";
+import { isEmptyText, nodeOutputText, outputText } from "./sample-reading";
 
 export interface CheckMark {
 	pass: boolean;
@@ -157,29 +157,29 @@ function markOf(answer: unknown): CheckMark | null | string {
 	return { pass, ...(typeof why === "string" && why ? { why } : {}) };
 }
 
-/** One check on the samples, by sample id: a mark or null; and why the script failed, when it did. */
+/** One check on the samples, by sample id: a mark, null with nothing to read, or how it broke on it; `failed`: the script itself. */
 export function marksOf(
 	samples: readonly SampleRecord[],
 	check: string,
 	wanted: NodesWanted,
 	scripts: { recordsFolder: string; self: readonly string[] },
-): { marks: Map<string, CheckMark | null>; failed?: string } {
+): { marks: Map<string, CheckMark | null | string>; failed?: string } {
 	const { name, arg, node } = checkParts(check);
 	const builtIn = BUILT_IN[name];
 	if (builtIn) {
 		const read = node ? [node] : wanted;
 		return {
 			marks: new Map(
-				samples.map((sample) => [
-					sample.id,
-					builtIn.mark({
-						text: nodesIn(sample.nodes, read)
-							.map(({ output }) => nodeOutputText(output))
-							.join("\n\n"),
-						sources: outputText(sample.sources ?? ""),
-						arg,
-					}),
-				]),
+				samples.map((sample) => {
+					const text = nodesIn(sample.nodes, read)
+						.map(({ output }) => nodeOutputText(output))
+						.join("\n\n");
+					const sources = outputText(sample.sources ?? "");
+					return [
+						sample.id,
+						isEmptyText(text) ? null : builtIn.mark({ text, sources, arg }),
+					];
+				}),
 			),
 		};
 	}
@@ -193,19 +193,12 @@ export function marksOf(
 			marks: new Map(samples.map((sample) => [sample.id, null])),
 			failed: `${name} ${ran.failed}`,
 		};
-	const read = samples.map((sample, at) => ({
-		id: sample.id,
-		mark: markOf(ran.answers[at]),
-	}));
-	const reasons = read.flatMap(({ mark }) =>
-		typeof mark === "string" ? [mark] : [],
-	);
 	return {
 		marks: new Map(
-			read.map(({ id, mark }) => [id, typeof mark === "string" ? null : mark]),
+			samples.map((sample, at) => {
+				const mark = markOf(ran.answers[at]);
+				return [sample.id, typeof mark === "string" ? `${name} ${mark}` : mark];
+			}),
 		),
-		...(reasons.length
-			? { failed: `${name} ${reasons[0]} (${reasons.length} samples)` }
-			: {}),
 	};
 }

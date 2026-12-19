@@ -22,7 +22,7 @@ import { comparisonDetailResponse } from "../instance/comparison-route";
 import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import { Records, type SampleRecord } from "../records";
+import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { findVerb } from "../runs/find-verb";
 import { compareVerbOf, inputWithoutReader } from "./compare-verb";
 import { confirmationOf, confirmVerbOf } from "./confirm-verb";
@@ -502,7 +502,7 @@ test("a version that reads worse or breaches a guardrail is kept on the person's
 		const refused = await keep(flags);
 		expect(refused.exit).toBe(EXIT.refused);
 		expect(refused.text).toContain(
-			"v2 reads worse on tone (compare:1), guardrail breached on tone (compare:1): only the person keeps it",
+			"v2: worse on tone (compare:1), guardrail breached on tone (compare:1): only the person keeps it",
 		);
 		expect(refused.next).toEqual([
 			"gbench decide v2 keep shorter --ok '<their words>'",
@@ -1031,7 +1031,7 @@ test("a worse stands: judged again until it is gone, or read in a partial compar
 	const washed = await keep();
 	expect(washed.exit).toBe(EXIT.refused);
 	expect(washed.text).toContain(
-		"v2 reads worse on tone (compare:1), worse on facts (compare:1), guardrail breached on facts (compare:1): only the person keeps it",
+		"v2: worse on tone (compare:1), worse on facts (compare:1), guardrail breached on facts (compare:1): only the person keeps it",
 	);
 	expect((await keep({ ok: "I read them myself" })).exit).toBe(EXIT.done);
 	// read since it was kept, on facts alone: the words did not cover it
@@ -1044,4 +1044,102 @@ test("a worse stands: judged again until it is gone, or read in a partial compar
 	expect(refused.text).toContain("worse on facts (compare:3)");
 	expect(refused.text).not.toContain("compare:1");
 	expect(records.decisions.of(1)).toHaveLength(1);
+});
+
+test("a version's cases that were not replayed are said beside the verdicts, and a keep waits for them or for the person's words", async () => {
+	const bench = benchOf([tone], 8);
+	const { context, ask, records } = bench;
+	records.experiments.add({
+		question: "warmer?",
+		setup: {
+			oks: [],
+			versions: ["original", "v2"],
+			cases: { tuning: "t", test: "x" },
+		},
+	});
+	// cases the original answered, v2 not yet: two with no sample, one short of its second
+	for (const of of ["c9", "c10"]) {
+		records.cases.add({
+			...(records.cases.get("c1") as CaseRecord),
+			name: of,
+			sourceRun: of,
+			taskId: of,
+		});
+		bench.add(`exp:1/${of}/original/1`, `plain ${of}`);
+	}
+	for (const of of ["c1", "c2", "c3", "c4", "c5", "c6", "c7"])
+		bench.add(`exp:1/${of}/v2/2`, `warm again ${of}`);
+	for (const of of [
+		"c1",
+		"c2",
+		"c3",
+		"c4",
+		"c5",
+		"c6",
+		"c7",
+		"c8",
+		"c9",
+		"c10",
+	])
+		bench.add(`exp:1/${of}/original/2`, `plain again ${of}`);
+	const line = ask("compare", ["original", "v2"]);
+	const drawn = await bench.compare(context, line);
+	expect(drawn.text).toContain("v2: 2 of 10 cases missing, 1 short of samples");
+	// to send before a judge is asked
+	expect(drawn.next[0]).toBe(
+		"gbench resend --tag t --versions v2 --n 2 --missing",
+	);
+	judgeAll(stateOf(drawn).files);
+	expect((await bench.compare(context, line)).next.join()).not.toContain(
+		"--missing",
+	);
+	const keep = (flags = {}) =>
+		bench.decide(context, ask("decide", ["v2", "keep", "warmer"], flags));
+	const refused = await keep();
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain(
+		"v2: 2 of 10 cases missing, 1 short of samples (compare:1): only the person keeps it",
+	);
+	expect(refused.next).toEqual([
+		"gbench resend --tag t --versions v2 --n 2 --missing",
+		"gbench compare original v2 --again",
+		"gbench decide v2 keep warmer --ok '<their words>'",
+	]);
+	expect((await keep({ ok: "those two never ran anyway" })).exit).toBe(
+		EXIT.done,
+	);
+	// a confirmation too: the round stays short, the words read what is there and say what is not
+	let sent = 0;
+	const confirm = confirmVerbOf(bench.experiments, async () => {
+		sent++;
+		for (const of of ["x1", "x2", "x3", "x4", "x5", "x6"]) {
+			if (sent > 1) break;
+			bench.add(`exp:1/${of}/original/1`, `plain ${of}`);
+		}
+		for (const of of ["x1", "x2", "x3", "x4", "x5"])
+			if (sent === 1) bench.add(`exp:1/${of}/v2/1`, `warm ${of}`);
+		return answerOf(
+			context,
+			"resend",
+			"past the limit",
+			["gbench confirm v2"],
+			EXIT.failed,
+		);
+	});
+	const short = await confirm(context, ask("confirm", ["v2"]));
+	expect(short.next).toEqual([
+		"gbench confirm v2",
+		"gbench confirm v2 --ok '<their words>'",
+	]);
+	expect(records.comparisons.of(1)).toHaveLength(1);
+	const words = { ok: "x6 hangs on every version" };
+	await confirm(context, ask("confirm", ["v2"], words));
+	judgeAll(records.comparisons.of(1).at(-1)?.setup.files ?? []);
+	const read = await confirm(context, ask("confirm", ["v2"], words));
+	expect(sent).toBe(2);
+	expect(read.text).toContain("1 of 6 cases missing (compare:2)");
+	expect(records.decisions.of(1).at(-1)).toMatchObject({
+		kind: "not confirmed",
+		words: words.ok,
+	});
 });

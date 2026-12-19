@@ -7,6 +7,7 @@ import {
 	type CriterionVerdict,
 	casesText,
 	type Decision as DecisionRecord,
+	missingText,
 	type PairDetail,
 	type VersionDiff,
 	type VersionKeep,
@@ -634,6 +635,17 @@ function Facts(props: { detail: ComparisonDetail }) {
 				</span>
 			)}
 			<span>{comparison.pairs} pairs</span>
+			{comparison.missing?.map((each) => (
+				<span
+					key={each.who}
+					className="wait-t"
+					title={[each.why, ...each.cases, ...each.short]
+						.filter(Boolean)
+						.join("\n")}
+				>
+					{missingText(each)}
+				</span>
+			))}
 			{comparison.failures?.map((each) => (
 				<span
 					key={each.version}

@@ -29,6 +29,10 @@ export function readerError(
 export const outputText = (output: unknown): string =>
 	typeof output === "string" ? output : JSON.stringify(output, null, 2);
 
+/** An output there is nothing in: no word, no field. */
+export const isEmptyText = (text: string): boolean =>
+	/^\s*(null|""|\{\s*\}|\[\s*\])?\s*$/.test(text);
+
 /** The AI messages of every list in a node's output (`messages`, or any key a dict state keeps them under). */
 const aiMessagesIn = (output: unknown) =>
 	typeof output === "object" && output !== null && !Array.isArray(output)

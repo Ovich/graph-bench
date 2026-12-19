@@ -358,6 +358,16 @@ test("a version's failed samples stand with the figures, their errors in the too
 		},
 	});
 	expect(html).toMatch(/class="err-t" title="TypeError">v2 failed 2 of 30</);
+	const short = columnOf({
+		...detail,
+		comparison: {
+			...detail.comparison,
+			missing: [{ who: "v2", cases: ["c1", "c2"], short: ["c3"], of: 9 }],
+		},
+	});
+	expect(short).toMatch(
+		/class="wait-t" title="c1\nc2\nc3">v2: 2 of 9 cases missing, 1 short of samples</,
+	);
 });
 
 test("places: a comparison and its pair, a sample's run, the labs; a lab's bare name stays a lab", () => {

@@ -573,7 +573,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench decide <v> continue|keep|drop '<reason>'   a decision on a version of the running experiment, resting on its comparison with the original (never on your judgment alone: without one it is refused, and says what to run)",
 			"  keep: on a comparison its judges answered whole; it stands only once confirmed (gbench confirm <v>), and while it waits no other version is kept; a later continue or drop on the version withdraws it",
-			"  --ok '<their words>'   the person keeps a version that reads worse on a criterion or breaches a guardrail; refused without",
+			"  --ok '<their words>'   the person keeps a version that read worse on a criterion or breached a guardrail in any comparison on the same samples, or whose cases are missing; refused without",
 			"  --why-file <file|->   read '<reason>' from a file or stdin, out of the shell's quoting",
 		].join("\n"),
 		flags: { why: "text", ok: "text" },
@@ -591,10 +591,11 @@ const verbTable: VerbEntry[] = [
 		verb: "confirm",
 		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [
-			"gbench confirm <v> [--n <k>] [--dry]   bear out a keep: fresh samples of <v> and the original on the experiment's test cases (with none, on the tuning cases, samples no comparison has read: it proves less), through its rounds (gated by the mandate, priced), compared blind on the criteria of the comparison the keep rested on",
+			"gbench confirm <v> [--n <k>] [--dry]   bear out a keep: fresh samples of <v> and the original on the experiment's test cases (with none, on the tuning cases, samples no comparison has read: it proves less), through its rounds (gated by the mandate, priced), compared blind on the whole rubric",
 			"  --dry   the round checked and priced, nothing sent   --n <k>   samples a case and version (default 3; only the missing ones are sent)",
 			"  --unpriced-ok '<their words>'   send it though the cases' recorded calls name a model with no price (they count as $0)",
-			"  run again while its comparison waits for its judges; once they are in, it records confirmed (a criterion the keep rested on better again, none worse, no guardrail breached) or not confirmed, with why",
+			"  run again while its comparison waits for its judges; once they are in, it records confirmed (a criterion the keep rested on better again, none of them worse, every guardrail read and none breached) or not confirmed, with why; another criterion that got worse is said beside",
+			"  --ok '<their words>'   the person accepts cases that cannot be replayed whole (past the time limit, not sent): what is there is read, the missing ones said",
 			"  --again   another comparison on the test cases as they are now (more cases, more samples), the earlier one kept",
 		].join("\n"),
 		flags: {
@@ -602,6 +603,7 @@ const verbTable: VerbEntry[] = [
 			dry: "switch",
 			for: "text",
 			again: "switch",
+			ok: "text",
 			"unpriced-ok": "text",
 		},
 		answeredBy: "confirm",

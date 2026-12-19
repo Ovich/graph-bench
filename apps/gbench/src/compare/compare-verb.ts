@@ -252,6 +252,29 @@ function threadsOf(records: Records, { a, b }: Asked["samples"]) {
 	);
 }
 
+/** Each version's cases with no sample on the set, or fewer than its others have: a replay past the time limit, or not sent. */
+function missingOf(
+	records: Records,
+	{ experiment, set, a, b, samples }: Asked,
+): NonNullable<ComparisonRecord["setup"]["missing"]> {
+	const tag = experiment.cases?.[set === "fresh" ? "tuning" : set]?.tag;
+	const names = tag ? Cases.tagged(records, tag).map(({ name }) => name) : [];
+	return (a === b ? (["b"] as const) : (["a", "b"] as const)).flatMap(
+		(side) => {
+			const held = Map.groupBy(samples[side], (each) => each.caseName);
+			const countOf = (name: string) => held.get(name)?.length ?? 0;
+			const most = Math.max(0, ...names.map(countOf));
+			const cases = names.filter((name) => !countOf(name));
+			const short = names.filter(
+				(name) => countOf(name) && countOf(name) < most,
+			);
+			return cases.length || short.length
+				? [{ version: side === "a" ? a : b, cases, short, of: names.length }]
+				: [];
+		},
+	);
+}
+
 function drawnFor(context: Context, asked: Asked, n: number) {
 	const threads = threadsOf(context.records, asked.samples);
 	const drawn = drawComparison({
@@ -263,6 +286,7 @@ function drawnFor(context: Context, asked: Asked, n: number) {
 			n,
 		),
 		threads,
+		missing: missingOf(context.records, asked),
 		folder: judgesFolderOf(context.records.project, n),
 		scripts: {
 			recordsFolder: context.records.project.recordsFolder,
@@ -325,6 +349,31 @@ function parentToCompare(
 	return parent && held.includes(parent) && !isCompared ? parent : undefined;
 }
 
+const isUnread = (records: Records, { n, setup }: ComparisonRecord) =>
+	setup.files.length > 0 && !records.comparisons.judgements(n).some(isByJudge);
+
+/** The round's line that fills what a comparison on tuning cases misses. */
+export function missingLines(
+	records: Records,
+	{ setup }: ComparisonRecord,
+): string[] {
+	const tag = records.experiments.get(setup.experiment)?.setup.cases?.tuning;
+	if (!setup.missing || setup.set || !tag) return [];
+	const each = Map.groupBy(setup.pairs, (pair) => pair.case);
+	return [
+		gbenchLine(
+			"resend",
+			"--tag",
+			tag,
+			"--versions",
+			setup.missing.map(({ version }) => version).join(","),
+			"--n",
+			String(Math.max(1, ...[...each.values()].map((held) => held.length))),
+			"--missing",
+		),
+	];
+}
+
 export function answerFor(
 	context: Context,
 	record: ComparisonRecord,
@@ -344,6 +393,10 @@ export function answerFor(
 			...scriptFolderLines(context.records.project.recordsFolder),
 		].join("\n"),
 		[
+			// what is missing is sent before any judge is asked: judged without it, it is judged again
+			...(isUnread(context.records, record)
+				? missingLines(context.records, record)
+				: []),
 			...(isWaiting ? [gbenchLine("compare", a, b)] : []),
 			...(parent ? [gbenchLine("compare", parent, b)] : []),
 			gbenchLine("show", state.address),

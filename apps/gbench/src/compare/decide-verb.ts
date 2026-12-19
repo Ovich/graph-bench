@@ -7,6 +7,7 @@ import {
 	type DecisionKind,
 	EXIT,
 	keepsOf,
+	missingWords,
 	tooFewText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
@@ -14,7 +15,11 @@ import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
-import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
+import {
+	type ExperimentReads,
+	type JudgedExperiment,
+	missingLines,
+} from "./compare-verb";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { isByJudge } from "./judge-files";
 import { rubricInForce, rubricOf } from "./verdict-bar";
@@ -69,6 +74,13 @@ export function againstOf(
 		([what, all]) => `${what} (${all.map((each) => each.in).join(", ")})`,
 	);
 }
+
+/** What its versions lack of the cases: to send, or for the person to accept. */
+export const shortOf = ({ n, setup }: ComparisonRecord): string[] =>
+	(setup.missing ?? []).map(
+		({ version, ...each }) =>
+			`${missingWords(each)}${version === setup.b ? "" : ` for ${version}`} (compare:${n})`,
+	);
 
 const KINDS: readonly DecisionKind[] = ["continue", "keep", "drop"];
 
@@ -248,15 +260,25 @@ export function decideVerbOf(
 			isKeep && whyNotKept(context, experiment, version, comparison);
 		if (notKept) return refusedDecide(context, notKept.why, notKept.next);
 		const against = isKeep
-			? againstOf(context.records, sameSamples(context.records, comparison))
+			? [
+					...againstOf(
+						context.records,
+						sameSamples(context.records, comparison),
+					),
+					...shortOf(comparison),
+				]
 			: [];
 		const words =
 			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
 		if (against.length && !words)
 			return refusedDecide(
 				context,
-				`${version} reads ${against.join(", ")}: only the person keeps it, in their own words`,
+				`${version}: ${against.join(", ")}: only the person keeps it, in their own words`,
 				[
+					...missingLines(context.records, comparison),
+					...(comparison.setup.missing
+						? [gbenchLine("compare", original, version, "--again")]
+						: []),
 					gbenchLine(
 						"decide",
 						version,

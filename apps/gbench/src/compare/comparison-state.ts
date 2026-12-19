@@ -6,6 +6,7 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesText,
+	missingText,
 	type PairJudgement,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
@@ -61,28 +62,72 @@ function besideOf(
 	);
 }
 
-/** The failed samples by version, of those compared. */
-function failuresOf(
-	{ a, b, pairs }: ComparisonRecord["setup"],
-	failed: { sample: string; why: string }[],
-): ComparisonState["failures"] {
-	const whyOf = new Map(failed.map((each) => [each.sample, each.why]));
-	const sides =
-		a === b
-			? ([[a, ["a", "b"]]] as const)
-			: ([
-					[a, ["a"]],
-					[b, ["b"]],
-				] as const);
-	return sides.flatMap(([version, its]) => {
-		const samples = [
-			...new Set(pairs.flatMap((pair) => its.map((side) => pair[side]))),
-		];
-		const why = samples.flatMap((id) => whyOf.get(id) ?? []);
-		return why.length
-			? [{ version, failed: why.length, of: samples.length, why }]
+/** The samples that count as failed, by version, of those compared; one on a single criterion names it. */
+function failuresOf({
+	a,
+	b,
+	pairs,
+	failed = [],
+}: ComparisonRecord["setup"]): NonNullable<ComparisonState["failures"]> {
+	const versionOf = new Map(
+		pairs.flatMap((pair): [string, string][] => [
+			[pair.a, a],
+			[pair.b, b],
+		]),
+	);
+	return [...new Set([a, b])].flatMap((version) => {
+		const its = failed.filter(
+			({ sample }) => versionOf.get(sample) === version,
+		);
+		const of = [...versionOf.values()].filter(
+			(each) => each === version,
+		).length;
+		return its.length
+			? [
+					{
+						version,
+						failed: new Set(its.map(({ sample }) => sample)).size,
+						of,
+						why: its.map(({ why, reading }) =>
+							reading ? `${reading}: ${why}` : why,
+						),
+					},
+				]
 			: [];
 	});
+}
+
+/** What the verdicts lack: a version's cases not replayed whole, and on a criterion those no pair of which could be read. */
+function missingOf({
+	pairs,
+	leftOut,
+	missing = [],
+}: ComparisonRecord["setup"]): NonNullable<ComparisonState["missing"]> {
+	const byCase = [...Map.groupBy(pairs, (pair) => pair.case)];
+	return [
+		...missing.map(({ version, ...each }) => ({ who: version, ...each })),
+		...[...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
+			([who, held]) => {
+				const out = new Set(held.map((each) => each.sample));
+				const cases = byCase
+					.filter(([, its]) =>
+						its.every(({ a, b }) => out.has(a) || out.has(b)),
+					)
+					.map(([name]) => name);
+				return cases.length
+					? [
+							{
+								who,
+								cases,
+								short: [],
+								of: byCase.length,
+								why: held[0]?.why ?? "",
+							},
+						]
+					: [];
+			},
+		),
+	];
 }
 
 /** What the rules were when it was drawn, where they were otherwise: it stays as it was shown. */
@@ -96,6 +141,7 @@ export function comparisonState(
 	{ n, setup, at }: ComparisonRecord,
 ): ComparisonState {
 	const judgements = records.comparisons.judgements(n);
+	const missing = setup.threads ? missingOf(setup) : [];
 	const { confidence = CONFIDENCE, tried, look } = setup;
 	const { versions: held = [], rubrics } =
 		records.experiments.get(setup.experiment)?.setup ?? {};
@@ -136,7 +182,8 @@ export function comparisonState(
 			: { look, ...(setup.lookedIn ? { lookedIn: setup.lookedIn } : {}) }),
 		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
-		...(setup.failed ? { failures: failuresOf(setup, setup.failed) } : {}),
+		...(missing.length ? { missing } : {}),
+		...(setup.failed ? { failures: failuresOf(setup) } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
 		...(setup.olderLeftOut?.length ? { olderLeftOut: setup.olderLeftOut } : {}),
@@ -326,9 +373,12 @@ export function comparisonLines(state: ComparisonState): string[] {
 				: "no judge",
 		].join(" · "),
 		...state.verdicts.flatMap((verdict) => verdictLines(state, verdict)),
+		...(state.missing ?? []).map(
+			(each) => `  ${missingText(each)}${each.why ? ` (${each.why})` : ""}`,
+		),
 		...(state.failures ?? []).map(
 			(each) =>
-				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "sample")}, each the worst there is on every criterion: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
+				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "sample")}, each the worst there is where the other side answered: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
 		),
 		...triedLines(state),
 		...(state.olderRules

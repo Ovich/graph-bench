@@ -77,8 +77,13 @@ export interface ComparisonSetup {
 	folder: string;
 	pairs: DrawnPair[];
 	files: JudgeFileRecord[];
-	/** The samples whose replay failed on the version itself: each counts as the worst there is on every criterion. */
-	failed?: { sample: string; why: string }[];
+	/**
+	 * The samples that count as the worst there is, no judge asked: their replay failed on the version itself, or they gave
+	 * one reading nothing to read where the version they are compared with did.
+	 */
+	failed?: { sample: string; why: string; reading?: string }[];
+	/** Each version's cases with no sample, or fewer than its other cases have, of those there are. */
+	missing?: { version: string; cases: string[]; short: string[]; of: number }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */

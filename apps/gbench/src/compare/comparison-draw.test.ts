@@ -1,9 +1,15 @@
 // What a judge could lean on is left to chance: the side each version is shown on, pair by pair and reversed in the second
 // file, the order a single grader reads outputs in; and few of them a file.
 import { expect, test } from "bun:test";
-import type { RubricCriterion } from "@graph-bench/contracts";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { missingText, type RubricCriterion } from "@graph-bench/contracts";
+import { selfCommand } from "../lib/self-command";
 import type { JudgeFileRecord, SampleRecord } from "../records";
 import { drawComparison } from "./comparison-draw";
+import { comparisonState } from "./comparison-state";
+import { answersNameOf } from "./judge-files";
 import { verdictsOf } from "./verdicts";
 
 /** 12 cases, 3 samples each. */
@@ -141,10 +147,13 @@ test("a failed sample is the worst there is on every criterion, no judge asked: 
 	expect(given("tone")).toEqual([
 		["p1", 1],
 		["p5", 1],
-		["p6", 0.5],
 	]);
-	expect(given("facts").map(([, value]) => value)).toEqual([1, 1, 1, 1]);
-	expect(given("short").map(([, value]) => value)).toEqual([0, 0, 0, 0]);
+	expect(given("facts").map(([, value]) => value)).toEqual([1, 1]);
+	expect(given("short").map(([, value]) => value)).toEqual([0, 0]);
+	// neither side answered: the pair is out, and said
+	expect(setup.leftOut.filter((each) => each.reading === "tone")).toHaveLength(
+		2,
+	);
 	// the judges never see them; the other side of a failed pair is still graded
 	expect([...texts.values()].join()).not.toContain("no draft");
 	const graded = filesOf(setup.files, "single").flatMap((file) => file.items);
@@ -168,4 +177,101 @@ test("a failed sample is the worst there is on every criterion, no judge asked: 
 		standing: "worse",
 		winRate: { value: 0 },
 	});
+});
+
+test("a version that gives nothing where the original answered counts as failed, however: an empty output, the reader, a check that breaks on it", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-nothing-"));
+	mkdirSync(join(home, "readers"));
+	mkdirSync(join(home, "checks"));
+	writeFileSync(
+		join(home, "readers", "lines.mjs"),
+		"export default ({ nodes }) => nodes[0].output.lines ?? { leftOut: 'no lines' };",
+	);
+	writeFileSync(
+		join(home, "checks", "shape.mjs"),
+		"export const nodes = ['reply']; export default ({ nodes }) => ({ pass: nodes[0].output.lines.length > 0 });",
+	);
+	const given = (version: string, of: (at: number) => unknown) =>
+		samplesOf(version).map((sample, at) => ({
+			...sample,
+			nodes: [{ node: "reply", output: of(at) }],
+		}));
+	const shape: RubricCriterion = {
+		name: "shape",
+		asks: "Right?",
+		grader: "programmatic",
+		nodes: "*",
+		check: "shape",
+		guardrail: "*",
+	};
+	// cases c0 to c2 (samples 0 to 8): nothing of the new one; c3: nothing of either; c4: nothing of the old one alone
+	const draw = (reader?: string) =>
+		drawComparison({
+			experiment: 1,
+			set: "tuning",
+			a: "old",
+			b: "new",
+			criteria: [...criteria, shape],
+			isChecksOnly: false,
+			folder: "judge",
+			...(reader ? { reader } : {}),
+			samples: {
+				a: given("old", (at) =>
+					at >= 9 && at < 15 ? {} : { lines: `old ${at}` },
+				),
+				b: given("new", (at) => (at < 12 ? {} : { lines: `new ${at}` })),
+			},
+			scripts: { recordsFolder: home, self: selfCommand() },
+		});
+	for (const reader of ["lines", undefined]) {
+		const { setup, judgements } = draw(reader);
+		// the judges found the new one better wherever they read both
+		const answers = setup.files.flatMap((file) =>
+			file.grader === "pairwise"
+				? file.items.map(({ id }) => ({
+						from: answersNameOf(file),
+						item: id,
+						reading: file.reading,
+						value: 0,
+					}))
+				: file.items.map(({ id }) => ({
+						from: answersNameOf(file),
+						item: id,
+						reading: file.reading,
+						value: 4,
+					})),
+		);
+		const verdicts = verdictsOf(setup, [...judgements, ...answers]);
+		const [onTone, onFacts, onShape] = verdicts;
+		// 12 cases: 3 lost, 7 won, 2 out
+		expect([onTone?.n, onTone?.moved]).toEqual([10, { up: 7, down: 3 }]);
+		expect(onFacts?.moved).toEqual({ up: 0, down: 3 });
+		expect(onShape?.failsNow?.map((each) => each.case)).toEqual([
+			"c0",
+			"c1",
+			"c2",
+		]);
+		expect(new Set(setup.failed?.map((each) => each.reading))).toEqual(
+			new Set(["tone", "facts", "shape"]),
+		);
+		// it broke on the original too
+		expect(setup.checksFailed).toEqual([
+			expect.stringMatching(/^shape throws: TypeError.*\(6 samples\)$/),
+		]);
+		const { missing, failures } = comparisonState(
+			{
+				comparisons: { judgements: () => [], of: () => [] },
+				experiments: { get: () => undefined },
+				versions: { get: () => undefined },
+				samples: { headsNamed: () => [] },
+			} as never,
+			{ n: 1, at: "", setup: { ...setup, threads: {} } },
+		);
+		expect(missing?.map(missingText)).toEqual([
+			"tone: 2 of 12 cases missing, neither side usable",
+			"facts: 2 of 12 cases missing, neither side usable",
+			"shape: 2 of 12 cases missing, neither side usable",
+		]);
+		expect(failures).toMatchObject([{ version: "new", failed: 9, of: 36 }]);
+	}
 });

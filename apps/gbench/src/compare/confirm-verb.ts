@@ -37,6 +37,7 @@ import {
 	notJudged,
 	originalOf,
 	sameSamples,
+	shortOf,
 } from "./decide-verb";
 import { rubricInForce, rubricOf, verdictBarOf } from "./verdict-bar";
 
@@ -217,7 +218,7 @@ export function confirmVerbOf(
 		if (against.length)
 			return refusedConfirm(
 				context,
-				`${version} reads ${against.join(", ")}: the keep needs the person's own words first`,
+				`${version}: ${against.join(", ")}: the keep needs the person's own words first`,
 				[
 					gbenchLine(
 						"decide",
@@ -237,13 +238,24 @@ export function confirmVerbOf(
 		const drawn = context.records.comparisons
 			.of(experiment.n)
 			.findLast(
-				({ setup }) =>
-					setup.set === "fresh" &&
+				({ setup, at }) =>
+					setup.set === set &&
 					setup.b === version &&
-					rubricOf(setup) === now,
+					rubricOf(setup) === now &&
+					(set === "fresh" || at > (keptAt?.at ?? "")),
 			);
-		if (set === "fresh" && drawn && !request.flags.again)
-			return confirmationAnswer(context, experiment, version, kept, drawn, []);
+		// the person's words accept what could not be replayed: what is there is read, nothing more is sent
+		const words =
+			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
+		if ((set === "fresh" || words) && drawn && !request.flags.again)
+			return confirmationAnswer(
+				context,
+				experiment,
+				version,
+				kept,
+				drawn,
+				words,
+			);
 		const through = throughOf(context.records, kept);
 		const round = await sendRound(context, {
 			...request,
@@ -262,7 +274,13 @@ export function confirmVerbOf(
 					: {}),
 			},
 		});
-		if (request.flags.dry === true || round.exit !== EXIT.done)
+		const isShort = [EXIT.failed, EXIT.stillRunning].some(
+			(exit) => exit === round.exit,
+		);
+		if (
+			request.flags.dry === true ||
+			(round.exit !== EXIT.done && !(isShort && words))
+		)
 			return {
 				...round,
 				kind: "confirm",
@@ -270,7 +288,12 @@ export function confirmVerbOf(
 				next:
 					request.flags.dry === true && round.exit === EXIT.done
 						? [gbenchLine("confirm", version)]
-						: round.next,
+						: [
+								...round.next,
+								...(isShort
+									? [gbenchLine("confirm", version, "--ok", "<their words>")]
+									: []),
+							],
 			};
 		const asked = askedOf(
 			context,
@@ -296,6 +319,7 @@ export function confirmVerbOf(
 			version,
 			kept,
 			found.record,
+			words,
 			[`round on ${tag}: ${round.text.split("\n")[0]}`, ...found.said],
 		);
 	};
@@ -307,7 +331,9 @@ function confirmationAnswer(
 	version: string,
 	kept: ComparisonRecord,
 	fresh: ComparisonRecord,
-	said: string[],
+	/** The person's, accepting what is missing. */
+	words: string,
+	said: string[] = [],
 ): VerbAnswer {
 	const { records } = context;
 	const isWhole = isJudgedWhole(records, fresh);
@@ -322,7 +348,13 @@ function confirmationAnswer(
 				`confirm ${version}: compare:${fresh.n} on ${on} waits for its judges`,
 				...lines,
 			].join("\n"),
-			[gbenchLine("confirm", version)],
+			[
+				gbenchLine(
+					"confirm",
+					version,
+					...(words ? ["--ok", "<the same words>"] : []),
+				),
+			],
 			EXIT.done,
 			{ comparison: fresh.n },
 		);
@@ -342,7 +374,8 @@ function confirmationAnswer(
 		records.decisions.add(experiment.n, {
 			version,
 			kind: found,
-			reason: why,
+			reason: [why, ...shortOf(fresh)].join("; "),
+			...(words ? { words } : {}),
 			comparison: fresh.n,
 		});
 	return answerOf(
@@ -350,7 +383,7 @@ function confirmationAnswer(
 		"confirm",
 		[
 			...said,
-			`${version}'s keep ${found} on compare:${fresh.n}: ${why}`,
+			`${version}'s keep ${found} on compare:${fresh.n}: ${[why, ...shortOf(fresh)].join("; ")}`,
 			...lines,
 		].join("\n"),
 		[gbenchLine("show", `exp:${experiment.n}`)],

@@ -65,6 +65,35 @@ export type GuardrailState =
 	| "cannot break"
 	| "not checked";
 
+/** Cases missing for a version (`v2`) or on a criterion, or short of samples, of those there are. */
+export interface MissingCases {
+	who: string;
+	cases: string[];
+	short: string[];
+	of: number;
+	why?: string;
+}
+
+/** `3 of 9 cases missing, 1 short of samples`; `2 of 9 cases missing, neither side usable`. */
+export const missingWords = ({
+	cases,
+	short,
+	of,
+	why,
+}: Omit<MissingCases, "who">): string =>
+	[
+		cases.length && `${cases.length} of ${of} cases missing`,
+		short.length &&
+			`${short.length}${cases.length ? "" : ` of ${of} cases`} short of samples`,
+		why && "neither side usable",
+	]
+		.filter(Boolean)
+		.join(", ");
+
+/** `v2: 3 of 9 cases missing`. */
+export const missingText = ({ who, ...each }: MissingCases): string =>
+	`${who}: ${missingWords(each)}`;
+
 /** A case whose check passed more often before than now: `3/3` of its samples, then `0/3`. */
 export interface FailsNow {
 	case: string;
@@ -161,7 +190,9 @@ export interface ComparisonState {
 	isFresh?: true;
 	/** Against the original: the same version against the one it was made from, once compared. */
 	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
-	/** A version's samples that failed on it, of those compared, and each error: they count as the worst there is. */
+	/** Cases the verdicts lack: by version, not replayed whole; by criterion, neither side usable, `why`. */
+	missing?: MissingCases[];
+	/** A version's samples that failed, of those compared, and each reason: they count as the worst there is. */
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];

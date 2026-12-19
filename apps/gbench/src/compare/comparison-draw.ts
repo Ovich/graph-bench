@@ -13,7 +13,7 @@ import type {
 	SampleRecord,
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
-import { marksOf } from "./checks";
+import { type CheckMark, marksOf } from "./checks";
 import {
 	answersPathOf,
 	type CaseShown,
@@ -22,7 +22,7 @@ import {
 	slugOf,
 } from "./judge-files";
 import { drawnPairs, type Reading, readingsOf } from "./readings";
-import { type SampleText, samplesRead } from "./sample-reading";
+import { isEmptyText, type SampleText, samplesRead } from "./sample-reading";
 import type { verdictBarOf } from "./verdict-bar";
 
 /** Pairs a pairwise file holds at most, outputs a single grader's: few, as one judge's leaning is all its answers'. */
@@ -42,6 +42,8 @@ export interface DrawAsked {
 	bar?: ReturnType<typeof verdictBarOf>;
 	/** What each case counts as. */
 	threads?: Record<string, string>;
+	/** Each version's cases with no sample, or fewer than its others have. */
+	missing?: ComparisonSetup["missing"];
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out before the draw (FIX8). */
@@ -91,6 +93,8 @@ interface DrawState {
 	judgements: JudgementRecord[];
 	leftOut: ComparisonSetup["leftOut"];
 	checksFailed: string[];
+	/** The samples that count as failed, on one reading or, their run failed, on all. */
+	failed: NonNullable<ComparisonSetup["failed"]>;
 }
 
 function keepReadText(
@@ -106,40 +110,88 @@ function keepReadText(
 	bySample.set(text, readings);
 }
 
-/** What failed samples settle on a reading, no judge asked: in a pair the other side wins, graded alone the lowest. */
-function settleFailed(
+/** What a sample gives a reading, or why it gives nothing a judge or a check can read. */
+type Given<T> = { is: T } | { nothing: string };
+
+/**
+ * The pairs of a reading with what each side gave. Where the other side answered, a version that gave nothing counts as
+ * the worst there is, no judge asked, however it came to it: its run failed, its output is empty, the reader leaves it out,
+ * the check breaks on it. Where the first gave nothing either, or nothing without failing, the pair proves nothing: it is
+ * out, and said.
+ */
+function givenPairs<T>(
 	state: DrawState,
 	reading: Reading,
 	pairs: readonly DrawnPair[],
-) {
-	const whyOf = (id: string) => state.byId.get(id)?.failed;
-	const isPairwise = reading.criterion.grader === "pairwise";
-	const settle = (item: string, value: number, why: string) =>
+	givenOf: (sample: SampleRecord) => Given<T>,
+): { pair: DrawnPair; a?: T; b?: T }[] {
+	const isSelfCheck = state.asked.a === state.asked.b;
+	const { grader } = reading.criterion;
+	const gaveOf = (id: string) => {
+		const sample = state.byId.get(id);
+		const given: Given<T> = !sample
+			? { nothing: "no sample" }
+			: sample.failed
+				? { nothing: sample.failed }
+				: givenOf(sample);
+		return { id, given, isCrash: Boolean(sample?.failed) };
+	};
+	const worst = (
+		pair: DrawnPair,
+		side: "a" | "b",
+		{ id, isCrash }: { id: string; isCrash: boolean },
+		why: string,
+	) => {
+		if (!isCrash) state.failed.push({ sample: id, why, reading: reading.key });
 		state.judgements.push({
-			from: "failed",
-			item,
+			from: grader === "programmatic" ? "checks" : "failed",
+			item: grader === "pairwise" ? pair.id : id,
 			reading: reading.key,
-			value,
+			value:
+				grader === "pairwise"
+					? Number(side === "b")
+					: grader === "single"
+						? LOWEST_GRADE
+						: 0,
 			why: `failed: ${why}`,
 		});
-	if (isPairwise)
-		for (const pair of pairs) {
-			const [a, b] = [whyOf(pair.a), whyOf(pair.b)];
-			if (a || b) settle(pair.id, a && b ? 0.5 : a ? 0 : 1, a ?? b ?? "");
+	};
+	return pairs.flatMap((pair) => {
+		const [a, b] = [gaveOf(pair.a), gaveOf(pair.b)];
+		if ("is" in a.given && "is" in b.given)
+			return [{ pair, a: a.given.is, b: b.given.is }];
+		const bad = "nothing" in a.given ? a : b;
+		if (
+			("nothing" in a.given && "nothing" in b.given) ||
+			(!bad.isCrash && (bad === a || isSelfCheck))
+		) {
+			for (const { id, given } of [a, b])
+				if ("nothing" in given)
+					state.leftOut.push({
+						sample: id,
+						reading: reading.key,
+						why: given.nothing,
+					});
+			return [];
 		}
-	else
-		for (const id of new Set(pairs.flatMap((pair) => [pair.a, pair.b]))) {
-			const why = whyOf(id);
-			if (why) settle(id, LOWEST_GRADE, why);
-		}
+		if ("nothing" in a.given) worst(pair, "a", a, a.given.nothing);
+		if ("nothing" in b.given) worst(pair, "b", b, b.given.nothing);
+		return [
+			{
+				pair,
+				...("is" in a.given ? { a: a.given.is } : {}),
+				...("is" in b.given ? { b: b.given.is } : {}),
+			},
+		];
+	});
 }
 
-/** Each pair's two texts on this reading, none on a failed side; a pair with an output left out is not judged, and said. */
+/** The pairs of a reading, each side's text as its judges read it. */
 function readablePairs(
 	state: DrawState,
 	reading: Reading,
 	pairs: readonly DrawnPair[],
-): { pair: DrawnPair; a: string | undefined; b: string | undefined }[] {
+) {
 	const read = samplesRead(
 		[...new Set(pairs.flatMap((pair) => [pair.a, pair.b]))].flatMap((id) => {
 			const sample = state.byId.get(id);
@@ -148,29 +200,12 @@ function readablePairs(
 		reading.nodes,
 		{ ...state.asked.scripts, name: state.asked.reader },
 	);
-	const said = new Set<string>();
-	const textOf = (id: string): string | undefined => {
-		if (state.byId.get(id)?.failed) return undefined;
+	return givenPairs<string>(state, reading, pairs, ({ id }) => {
 		const text: SampleText = read.get(id) ?? { leftOut: "no sample" };
-		if (typeof text === "string") {
-			keepReadText(state, id, reading.key, text);
-			return text;
-		}
-		if (!said.has(id))
-			state.leftOut.push({
-				sample: id,
-				reading: reading.key,
-				why: text.leftOut,
-			});
-		said.add(id);
-		return undefined;
-	};
-	return pairs.flatMap((pair) => {
-		const a = textOf(pair.a);
-		const b = textOf(pair.b);
-		const isRead = (id: string, text: string | undefined) =>
-			text !== undefined || state.byId.get(id)?.failed;
-		return isRead(pair.a, a) && isRead(pair.b, b) ? [{ pair, a, b }] : [];
+		if (typeof text !== "string") return { nothing: text.leftOut };
+		if (isEmptyText(text)) return { nothing: "an empty output" };
+		keepReadText(state, id, reading.key, text);
+		return { is: text };
 	});
 }
 
@@ -179,7 +214,6 @@ function drawPairwise(
 	reading: Reading,
 	pairs: readonly DrawnPair[],
 ) {
-	settleFailed(state, reading, pairs);
 	const judged = readablePairs(state, reading, pairs).flatMap(
 		({ pair, a, b }) => {
 			if (a === undefined || b === undefined) return [];
@@ -258,7 +292,6 @@ function drawSingle(
 		samples: string[];
 	}
 	const outputs = new Map<string, Output>();
-	settleFailed(state, reading, pairs);
 	for (const { pair, a, b } of readablePairs(state, reading, pairs))
 		for (const [sample, text] of [
 			[pair.a, a],
@@ -318,33 +351,45 @@ function drawChecks(
 	reading: Reading,
 	pairs: readonly DrawnPair[],
 ) {
-	const ids = [...new Set(pairs.flatMap((pair) => [pair.a, pair.b]))];
-	const samples = ids.flatMap((id) => state.byId.get(id) ?? []);
-	for (const { id, failed } of samples)
-		if (failed)
-			state.judgements.push({
-				from: "checks",
-				item: id,
-				reading: reading.key,
-				value: 0,
-				why: `failed: ${failed}`,
-			});
+	const idsOf = (side: "a" | "b") => new Set(pairs.map((pair) => pair[side]));
 	const { marks, failed } = marksOf(
-		samples.filter((each) => !each.failed),
+		[...idsOf("a").union(idsOf("b"))].flatMap((id) => {
+			const sample = state.byId.get(id);
+			return sample && !sample.failed ? sample : [];
+		}),
 		reading.criterion.check ?? "",
 		reading.nodes,
 		state.asked.scripts,
 	);
-	if (failed) state.checksFailed.push(failed);
-	for (const [item, mark] of marks)
-		if (mark)
-			state.judgements.push({
-				from: "checks",
-				item,
-				reading: reading.key,
-				value: mark.pass ? 1 : 0,
-				...(mark.why ? { why: mark.why } : {}),
-			});
+	// a check that breaks on the first version too is a broken check
+	const broke = [...idsOf("a")].flatMap((id) => {
+		const mark = marks.get(id);
+		return typeof mark === "string" ? [mark] : [];
+	});
+	if (failed || broke.length)
+		state.checksFailed.push(failed ?? `${broke[0]} (${broke.length} samples)`);
+	for (const { pair, ...sides } of givenPairs<CheckMark>(
+		state,
+		reading,
+		pairs,
+		({ id }) => {
+			const mark = marks.get(id);
+			return mark && typeof mark === "object"
+				? { is: mark }
+				: { nothing: mark ?? failed ?? "nothing for the check to read" };
+		},
+	))
+		for (const side of ["a", "b"] as const) {
+			const mark = sides[side];
+			if (mark)
+				state.judgements.push({
+					from: "checks",
+					item: pair[side],
+					reading: reading.key,
+					value: mark.pass ? 1 : 0,
+					...(mark.why ? { why: mark.why } : {}),
+				});
+		}
 }
 
 const DRAW_BY_GRADER = {
@@ -357,29 +402,27 @@ const DRAW_BY_GRADER = {
 export function drawComparison(asked: DrawAsked): Drawn {
 	const isSelfCheck = asked.a === asked.b;
 	const pairs = drawnPairs(asked.samples.a, asked.samples.b, isSelfCheck);
+	const byId = new Map(
+		[...asked.samples.a, ...asked.samples.b].map((each) => [each.id, each]),
+	);
 	const state: DrawState = {
 		asked,
-		byId: new Map(
-			[...asked.samples.a, ...asked.samples.b].map((sample) => [
-				sample.id,
-				sample,
-			]),
-		),
+		byId,
 		files: [],
 		texts: new Map(),
 		readTexts: new Map(),
 		judgements: [],
 		leftOut: [],
 		checksFailed: [],
+		failed: pairs.flatMap(({ a, b }) =>
+			[a, b].flatMap((sample) => {
+				const why = byId.get(sample)?.failed;
+				return why ? [{ sample, why }] : [];
+			}),
+		),
 	};
 	for (const reading of readingsOf(asked.criteria))
 		DRAW_BY_GRADER[reading.criterion.grader](state, reading, pairs);
-	const failed = [
-		...new Set(pairs.flatMap((pair) => [pair.a, pair.b])),
-	].flatMap((sample) => {
-		const why = state.byId.get(sample)?.failed;
-		return why ? [{ sample, why }] : [];
-	});
 	return {
 		setup: {
 			experiment: asked.experiment,
@@ -397,7 +440,8 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			folder: asked.folder,
 			pairs,
 			files: state.files,
-			...(failed.length ? { failed } : {}),
+			...(state.failed.length ? { failed: state.failed } : {}),
+			...(asked.missing?.length ? { missing: asked.missing } : {}),
 			leftOut: state.leftOut,
 			checksFailed: state.checksFailed,
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
