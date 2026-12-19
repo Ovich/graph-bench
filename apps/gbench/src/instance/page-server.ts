@@ -143,8 +143,9 @@ export function servePage(options: PageServerOptions) {
 			"/*": pageHtml,
 			"/api/*": () => new Response("not found", { status: 404 }),
 			"/_instance/*": () => new Response("not found", { status: 404 }),
-			"/api/state": forPage(() =>
-				Response.json(
+			"/api/state": forPage(async () => {
+				await checkouts.checked();
+				return Response.json(
 					stateOf({
 						records,
 						instance,
@@ -154,8 +155,8 @@ export function servePage(options: PageServerOptions) {
 						})),
 						recording: checkouts.recording(),
 					}),
-				),
-			),
+				);
+			}),
 			"/api/runs": forPage((request) =>
 				runsResponse(records, new URL(request.url)),
 			),
@@ -349,6 +350,7 @@ export function servePage(options: PageServerOptions) {
 					if (!fromSecretHolder(request))
 						return new Response(null, { status: 401 });
 					const asked = (await request.json().catch(() => ({}))) as StopAsked;
+					await checkouts.checked();
 					const answer: StopAnswer = asked.isReplacing
 						? { stopping: false, sending: checkouts.sending() }
 						: {

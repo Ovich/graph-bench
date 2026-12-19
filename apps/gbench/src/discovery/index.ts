@@ -16,6 +16,7 @@ export type {
 	ServerView,
 } from "./attached-servers";
 export {
+	ATTACH_EVERY_TICKS,
 	AUTH_ENV,
 	DEFAULT_SERVERS,
 	SERVER_WATCH_EVERY_MS,
@@ -44,13 +45,13 @@ async function structure(
 export type AttachedGraphs = Pick<
 	AttachedServers,
 	| "attach"
-	| "attachDefaultServers"
-	| "answeringDefaults"
+	| "attachFound"
 	| "detach"
 	| "check"
 	| "isEmpty"
 	| "serverUrls"
 	| "view"
+	| "viewNow"
 	| "graphRow"
 	| "reachabilityOf"
 	| "connectionOf"

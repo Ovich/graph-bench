@@ -19,7 +19,9 @@ import {
 	checkoutOf,
 	codeIdOf,
 	commitOf,
+	commitsOver,
 	diffAgainst,
+	isSameCommit,
 	removeWorktree,
 	repoRootOf,
 	worktreeRootOf,
@@ -257,10 +259,13 @@ export async function removeVersion(
 	return version;
 }
 
-/** What a version changes against the one added just before it, or the version whose very code it has. */
+/**
+ * What a version changes against the one it was branched from, where git shows it, else the one added just before it; or
+ * the version whose very code it has.
+ */
 export type VersionStep =
 	| { sameCodeAs: string }
-	| { since: string; changes: VersionFileChange[] };
+	| { since: string; isParent: boolean; changes: VersionFileChange[] };
 
 /** Each added version's step, by name: against the original alone, versions of one size look the same. */
 export function versionStepsOf(at: VersionsAt): Map<string, VersionStep> {
@@ -276,20 +281,39 @@ export function versionStepsOf(at: VersionsAt): Map<string, VersionStep> {
 	return new Map(
 		versions.slice(1).map((version, index) => {
 			const twin = ids.indexOf(ids[index + 1] as string);
-			const previous = versions[index] as VersionRecord;
+			const parent = parentOf(repoRoot, version, versions);
+			const base = parent ?? (versions[index] as VersionRecord);
 			return [
 				version.name,
 				twin <= index
 					? { sameCodeAs: (versions[twin] as VersionRecord).name }
 					: {
-							since: previous.name,
+							since: base.name,
+							isParent: parent !== undefined,
 							changes: isWorktreeGone(version)
-								? changesBetween(repoRoot, previous.commit, version.commit)
-								: changesAgainst(version.worktree, previous.commit),
+								? changesBetween(repoRoot, base.commit, version.commit)
+								: changesAgainst(version.worktree, base.commit),
 						},
 			];
 		}),
 	);
+}
+
+/** The added version whose commit is the nearest ancestor; one the original already holds shows nothing. */
+function parentOf(
+	repoRoot: string,
+	version: VersionRecord,
+	byAdded: VersionRecord[],
+): VersionRecord | undefined {
+	const [original, ...added] = byAdded as [VersionRecord, ...VersionRecord[]];
+	// two at one commit: the one added later was branched from the other
+	const before = added.slice(0, added.indexOf(version));
+	return commitsOver(repoRoot, version.commit, original.commit).flatMap(
+		(commit, depth) =>
+			(depth ? added : before).filter((each) =>
+				isSameCommit(each.commit, commit),
+			),
+	)[0];
 }
 
 /** The versions that can be served: their worktrees on disk (node-replay FIX5). */

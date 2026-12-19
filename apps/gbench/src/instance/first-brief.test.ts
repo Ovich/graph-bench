@@ -1,0 +1,265 @@
+// What the first command after a start says of the servers: as they answer now, never as the last instance left them; and
+// the server this checkout runs attached by itself, whatever its port. Scratch servers only.
+import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { briefVerb, Discovery } from "../discovery";
+import { runningServers } from "../discovery/running-servers";
+import { scratchRepository } from "../lib/git-fixture";
+import type { VerbContext } from "../lib/verb-handler";
+import { Records } from "../records";
+import { Checkouts } from "./checkouts";
+import { serveAgent } from "./fixtures/agent-server";
+import { devServer } from "./fixtures/dev-server-process";
+import { startServerWatch } from "./server-watch";
+import type { InstanceContext } from "./verb-routes";
+
+const before = process.env.GBENCH_NO_DISCOVER;
+beforeEach(() => {
+	delete process.env.GBENCH_NO_DISCOVER;
+});
+const stops: (() => unknown)[] = [];
+afterEach(async () => {
+	if (before !== undefined) process.env.GBENCH_NO_DISCOVER = before;
+	await Promise.all(stops.splice(0).map((stop) => stop()));
+});
+afterAll(() => {
+	if (before !== undefined) process.env.GBENCH_NO_DISCOVER = before;
+});
+
+/** An instance's checkouts over a project's records, started again as often as asked. */
+function bench(
+	folder: string,
+	looks: Pick<VerbContext<Records>, "defaultServers" | "runningServers"> = {},
+) {
+	const home = mkdtempSync(join(tmpdir(), "gbench-first-"));
+	const clock = () => new Date();
+	return {
+		start() {
+			const records = Records.open(folder, { home, clock });
+			const page: InstanceContext = {
+				folder,
+				clock,
+				authHeader: undefined,
+				records,
+				defaultServers: [],
+				runningServers: () => Promise.resolve([]),
+				...looks,
+			};
+			const checkouts: Checkouts = new Checkouts(page, (context, isFirst) =>
+				startServerWatch(context, undefined, {
+					attaches: true,
+					defaults: () => !checkouts.several(),
+					isFirst,
+				}),
+			);
+			const stop = () => {
+				checkouts.leaveAll();
+				records.close();
+			};
+			stops.push(stop);
+			return {
+				checkouts,
+				records,
+				stop() {
+					stops.splice(stops.indexOf(stop), 1);
+					stop();
+				},
+				brief: (from = folder, args: string[] = []) =>
+					checkouts.answer(from, "brief", (context) =>
+						briefVerb(context, {
+							verb: "brief",
+							args,
+							flags: {},
+							folder: from,
+						}),
+					),
+			};
+		},
+	};
+}
+
+function scratchFolder(): string {
+	const folder = join(mkdtempSync(join(tmpdir(), "gbench-first-")), "app");
+	mkdirSync(folder);
+	return folder;
+}
+
+/** A repository whose main checkout, and each worktree, has a server to run. */
+function served() {
+	const { scratch, main, worktree } = scratchRepository();
+	const config = (folder: string) => {
+		writeFileSync(
+			join(folder, "langgraph.json"),
+			'{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}',
+		);
+		return folder;
+	};
+	return {
+		scratch,
+		main: config(main),
+		worktree: (name: string) => config(worktree(name)),
+	};
+}
+
+const stateOf = (records: Records, url: string) =>
+	records.servers.list().find((server) => server.url === url)?.state;
+
+test("a server stopped while no bench ran is not up in the first brief, nor in the page's first state", async () => {
+	const server = serveAgent("agent");
+	const { start } = bench(scratchFolder());
+	const first = start();
+	expect((await first.brief(undefined, [server.url])).text).toContain("  up");
+	first.stop();
+	server.stop();
+	const second = start();
+	expect(stateOf(second.records, server.url)).toBe("up");
+	const told = await second.brief();
+	expect(told.text).toContain(`can't reach ${server.url}`);
+	expect(told.text).toContain("not served now: agent");
+	second.stop();
+	const third = start();
+	third.records.servers.upsert({
+		url: server.url,
+		language: "js",
+		state: "up",
+	});
+	third.checkouts.resume(third.records.project.folder);
+	await third.checkouts.checked();
+	expect(stateOf(third.records, server.url)).toBe("cant-reach");
+}, 30_000);
+
+test("a server back since the last bench is up in the first brief, and a run is not refused", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const { start } = bench(scratchFolder());
+	const first = start();
+	await first.brief(undefined, [server.url]);
+	for (const list of [first.records.servers, first.records.graphs] as const)
+		for (const row of list.list())
+			(list.upsert as (row: object) => void)({ ...row, state: "cant-reach" });
+	first.stop();
+	const second = start();
+	const state = await second.checkouts.answer(
+		second.records.project.folder,
+		"run",
+		async (context) => context.records.graphs.get("agent")?.state,
+	);
+	expect(state).toBe("up");
+	expect((await second.brief()).text).toContain(`${server.url}  js  up`);
+}, 30_000);
+
+test("a server that stops between two briefs, or hangs, is never up in the next one", async () => {
+	let isHanging = false;
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		idleTimeout: 0,
+		fetch: async (request) => {
+			if (isHanging) await Bun.sleep(20_000);
+			return new URL(request.url).pathname === "/assistants/search"
+				? Response.json([{ graph_id: "agent", assistant_id: "a" }])
+				: Response.json({ ok: true, langgraph_js_version: "0" });
+		},
+	});
+	stops.push(() => server.stop(true));
+	const url = `http://127.0.0.1:${server.port}`;
+	const { brief } = bench(scratchFolder()).start();
+	expect((await brief(undefined, [url])).text).toContain(`${url}  js  up`);
+	isHanging = true;
+	const asked = performance.now();
+	const told = await brief();
+	expect(performance.now() - asked).toBeLessThan(4_000);
+	expect(told.text).toContain(`${url}  js  does not answer now`);
+	expect(told.next.join()).not.toContain("gbench run");
+}, 30_000);
+
+test("the one server a checkout runs is attached by itself and said so; another checkout's never, at a default address either", async () => {
+	const { scratch, main, worktree } = served();
+	const fix = worktree("fix");
+	const ofMain = await devServer(main);
+	stops.push(ofMain.stop);
+	const { start } = bench(main, {
+		defaultServers: [ofMain.url],
+		runningServers: () => runningServers(basename(scratch)),
+	});
+	const { brief, checkouts } = start();
+	// alone, at the default address: main's server is not the worktree's
+	const alone = await brief(fix);
+	expect(alone.text).toContain("nothing attached");
+	expect(alone.next.join()).not.toContain(ofMain.url);
+	const told = await brief(main);
+	expect(told.text).toContain(`${ofMain.url}  js  up`);
+	expect(told.text).toContain(
+		`attached agent from ${ofMain.url} (running from this checkout)`,
+	);
+	expect((await brief(main)).text).not.toContain("running from this checkout");
+	// a server started later, with several checkouts in use
+	const ofFix = await devServer(fix);
+	stops.push(ofFix.stop);
+	const toldFix = (await brief(fix)).text;
+	expect(toldFix).toContain(`${ofFix.url}  js  up`);
+	expect(toldFix).not.toContain(ofMain.url);
+	expect(checkouts.ownerOf(ofFix.url)).toBe(fix);
+	expect(checkouts.ownerOf(ofMain.url)).toBe(main);
+}, 60_000);
+
+test("several servers of one checkout are named, none attached; one whose folder is not known is named too", async () => {
+	const { scratch, main } = scratchRepository();
+	const graph = join(main, "packages", "graph");
+	const [one, two] = [
+		await devServer(main, "one"),
+		await devServer(graph, "two"),
+	];
+	stops.push(one.stop, two.stop);
+	const found = () => runningServers(basename(scratch));
+	const { brief, records } = bench(main, { runningServers: found }).start();
+	const told = await brief();
+	expect(told.text).toContain("several servers run from this checkout");
+	expect(told.text).toContain(`${two.url}  ${join("packages", "graph")}`);
+	expect([...told.next].sort()).toEqual(
+		[`gbench attach ${one.url}`, `gbench attach ${two.url}`].sort(),
+	);
+	expect(records.servers.list()).toEqual([]);
+	const unknown = await bench(main, {
+		runningServers: async () => [{ urls: [one.url] }],
+	})
+		.start()
+		.brief();
+	expect(unknown.text).toContain(`${one.url} runs too, its folder not known`);
+	expect(unknown.next.at(-1)).toBe(`gbench attach ${one.url}`);
+}, 60_000);
+
+test("a version's server run from this checkout, and any while GBENCH_NO_DISCOVER is set, is not attached", async () => {
+	const { scratch, main } = served();
+	const server = await devServer(main);
+	stops.push(server.stop);
+	const found = () => runningServers(basename(scratch));
+	const { brief, records } = bench(main, { runningServers: found }).start();
+	process.env.GBENCH_NO_DISCOVER = "1";
+	expect((await brief()).text).toContain("nothing attached");
+	delete process.env.GBENCH_NO_DISCOVER;
+	records.versions.put({
+		name: "v2",
+		ref: "main",
+		commit: "c",
+		worktree: main,
+		original: false,
+		madeWorktree: false,
+		changes: [],
+	});
+	records.versions.serving("v2", {
+		port: Number(new URL(server.url).port),
+		pid: 1,
+		copied: [],
+		log: "",
+	});
+	expect((await brief()).text).toContain("nothing attached");
+	expect(
+		Discovery.open(records, {
+			authHeader: undefined,
+			clock: () => new Date(),
+		}).isEmpty(),
+	).toBe(true);
+}, 60_000);

@@ -682,8 +682,9 @@ function startCheckoutWatch(
 		}),
 	});
 	const watch = startServerWatch(context, lifetime, {
+		attaches: !app,
 		// whose server answers at a default address is not known once several checkouts use the bench
-		attach: () => !app && !context.checkouts?.several(),
+		defaults: () => !context.checkouts?.several(),
 		isFirst,
 	});
 	return {

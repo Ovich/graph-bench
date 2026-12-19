@@ -9,7 +9,7 @@ import type { InstanceContext } from "./verb-routes";
 /** What runs for one checkout while it uses the bench. */
 interface CheckoutWatch {
 	stop(): void;
-	/** Settles once its start attach is done, or at its bound (experience-fixes#D16). */
+	/** Settles once its start attach and first checks are done, or at its bound (experience-fixes#D16). */
 	startAttached: Promise<void>;
 }
 
@@ -153,6 +153,13 @@ export class Checkouts {
 		return contexts.length
 			? contexts.sort((one, other) => +isLast(other) - +isLast(one))
 			: [this.page];
+	}
+
+	/** Every checkout's servers asked once since the bench started: until then their states are the last instance's. */
+	async checked(): Promise<void> {
+		await Promise.all(
+			this.inUse().map(([, { watch }]) => watch?.startAttached),
+		);
 	}
 
 	several(): boolean {

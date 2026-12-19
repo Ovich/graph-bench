@@ -7,7 +7,10 @@ interface FakeRun {
 	metadata: Record<string, unknown>;
 }
 
-export function serveAgent(graphId: string, options: { holds?: boolean } = {}) {
+export function serveAgent(
+	graphId: string,
+	options: { holds?: boolean; port?: number } = {},
+) {
 	const runs: FakeRun[] = [];
 	const threads = new Map<string, string>();
 	let release = () => {};
@@ -51,7 +54,7 @@ export function serveAgent(graphId: string, options: { holds?: boolean } = {}) {
 	};
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
-		port: 0,
+		port: options.port ?? 0,
 		idleTimeout: 0,
 		async fetch(request) {
 			const [, area, id = "", under, runId] = new URL(

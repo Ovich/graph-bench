@@ -330,7 +330,7 @@ describe("a version's server", () => {
 	}, 60_000);
 });
 
-describe("a version against the one added before it", () => {
+describe("a version against the one it was branched from", () => {
 	const commit = (folder: string, message: string) =>
 		git(
 			folder,
@@ -364,9 +364,9 @@ describe("a version against the one added before it", () => {
 			]);
 			raw.close();
 		};
-		const other = (name: string, line: string | undefined) => {
+		const other = (name: string, line: string | undefined, from = "v2") => {
 			const folder = join(root, "steps", name);
-			git(repo, "worktree", "add", "-q", "-b", name, folder, "v2");
+			git(repo, "worktree", "add", "-q", "-b", name, folder, from);
 			if (line) {
 				writeFileSync(join(folder, "graph.ts"), line);
 				commit(folder, name);
@@ -393,15 +393,43 @@ describe("a version against the one added before it", () => {
 		const text = await listed();
 		expect(text.match(/ 1 file \+2 −1 ·/g)).toHaveLength(3);
 		expect(text).toContain("  vs original: 1 file +2 −1 (graph.ts)");
-		expect(text).toContain("  vs v2: 1 file +1 −1 (graph.ts)");
+		expect(text).toContain("  vs v2, its parent: 1 file +1 −1 (graph.ts)");
 		expect(text).toMatch(/v4 · .*\n {2}the same code as v2/);
 		expect(text).toMatch(/v5 · .*\n {2}the same code as original/);
 		// a change not committed, or in a file git does not know, is code too
 		writeFileSync(join(same, "new-node.ts"), "export const n = 1;\n");
-		expect(await listed()).not.toContain("the same code as original");
+		const changed = await listed();
+		expect(changed).not.toContain("the same code as original");
+		// nothing of its own over the original: git shows no parent
+		expect(changed).toContain(
+			"  vs v4, added before it: 1 file +1 −2 (graph.ts)",
+		);
+		// branched from v3 though v5 was added last, then changed without a commit
+		const sixth = other(
+			"v6",
+			"export const a = 2;\nexport const b = 5;\n",
+			"v3",
+		);
+		await add("v6", sixth);
+		writeFileSync(
+			join(sixth, "graph.ts"),
+			"export const a = 9;\nexport const b = 5;\n",
+		);
+		expect(await listed()).toContain(
+			"  vs v3, its parent: 1 file +2 −2 (graph.ts)",
+		);
+		// at v6's very commit, changed only in its worktree: v6 is its parent, and it is not v6's
+		const seventh = other("v7", undefined, "v6");
+		writeFileSync(join(seventh, "graph.ts"), "export const a = 2;\n");
+		await add("v7", seventh);
+		const last = await listed();
+		expect(last).toContain("  vs v6, its parent: 1 file +0 −1 (graph.ts)");
+		expect(last).toContain("  vs v3, its parent: 1 file +2 −2 (graph.ts)");
 		// a worktree that is gone is compared by its commit
 		git(repo, "worktree", "remove", "--force", join(root, "steps", "v3"));
-		expect(await listed()).toContain("  vs v2: 1 file +1 −1 (graph.ts)");
+		expect(await listed()).toContain(
+			"  vs v2, its parent: 1 file +1 −1 (graph.ts)",
+		);
 	}, 60_000);
 });
 

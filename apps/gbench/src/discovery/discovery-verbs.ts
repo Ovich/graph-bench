@@ -1,6 +1,6 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
 	EXIT,
 	resumeLineOf,
@@ -26,6 +26,8 @@ import {
 	type AttachedServers,
 	type AttachOutcome,
 	type AttachRefusal,
+	FOUND_HERE,
+	type FoundServers,
 	openDiscovery,
 	type ServerView,
 } from "./attached-servers";
@@ -36,12 +38,7 @@ import {
 	servedGraphIds,
 	withServedFlags,
 } from "./brief-serving";
-import {
-	AUTH_ENV,
-	BRIEF_NOTICES_MAX,
-	DEFAULT_SERVERS_WORDS,
-	LAST_BRIEF_SEQ,
-} from "./consts";
+import { AUTH_ENV, BRIEF_NOTICES_MAX, LAST_BRIEF_SEQ } from "./consts";
 import { firstRunLine } from "./graph-input";
 import { unreachableWords } from "./unreachable-words";
 
@@ -284,7 +281,7 @@ function stateWords(server: ServerView): string {
 		case "up":
 			return "up";
 		case "reloading":
-			return "reloading";
+			return "does not answer now: reloading, or stopped";
 		case "cant-reach":
 			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console`;
 		case "unhealthy":
@@ -359,7 +356,7 @@ function captureWordsOf(context: InstanceContext, server: ServerView): string {
 	);
 }
 
-/** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `127.0.0.1:2024` and `[::1]:2024` while none; then brief. */
+/** The bare `gbench [<url>]` (D23): attach the URL if given, else, while none is, the server found for this checkout; then brief. */
 export const briefVerb: VerbHandler = async (context, request) => {
 	const discovery = discoveryOf(context);
 	const url = request.args[0];
@@ -375,17 +372,12 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		);
 		if (attached.exit !== 0) return attached;
 		attachedText = attached.text;
-	} else if (discovery.isEmpty() && context.checkouts?.several()) {
-		return notAttachedByItselfAnswer(
-			context,
-			await discovery.answeringDefaults(),
-		);
 	} else if (discovery.isEmpty()) {
-		if (!(await discovery.attachDefaultServers()))
-			return notServedAnswer(context);
+		const found = await discovery.attachFound(!context.checkouts?.several());
+		if (discovery.isEmpty()) return notAttachedAnswer(context, found);
 	}
-	// the states are the watch's own (R4): the brief checks nothing itself
-	const servers = discovery.view();
+	// asked now: the watch's states are up to its grace old, and an instance just started has only the last one's
+	const servers = await discovery.viewNow();
 	// field-fixes#D1: every `next:` names a served graph; a down server's fix leads only while nothing is served
 	const servedIds = servedGraphIds(servers);
 	const firstGraph = servedIds[0];
@@ -445,42 +437,53 @@ function clearedOnceLine(records: InstanceContext["records"]): string[] {
 const CONNECT_GUIDE_URL =
 	"https://github.com/Ovich/graph-bench#connect-your-project";
 
-/**
- * Several checkouts use the bench: a server that answers could be another one's, so it is named, never attached by
- * itself. Attached once by name, it stays this checkout's.
- */
-function notAttachedByItselfAnswer(
+/** Nothing attached by itself: this checkout's servers when it runs several, and any that could be its own, by name. */
+function notAttachedAnswer(
 	context: InstanceContext,
-	answering: string[],
+	{ own, unknown }: FoundServers,
 ): VerbAnswer {
-	const owned = answering.map((url) => ({
-		url,
-		owner: context.checkouts?.ownerOf(url),
-	}));
-	const free = owned.filter((each) => !each.owner);
-	return answerOf(
-		context,
-		"brief",
-		[
-			"nothing attached from this checkout; several checkouts use this project, so each attaches its own server by name, once",
-			...owned.map(
-				({ url, owner }) =>
-					`${url} answers${owner ? `, attached from ${owner}` : ""}`,
-			),
+	const attach = ({ urls }: FoundServers["own"][number]) =>
+		gbenchLine("attach", urls[0] ?? "");
+	if (own.length)
+		return answerOf(
+			context,
+			"brief",
+			[
+				own.length > 1
+					? "nothing attached; several servers run from this checkout, so one is attached by name, once"
+					: "nothing attached; this checkout's server does not answer yet, and is attached once it does",
+				...own.map(
+					({ urls, folder = "" }) =>
+						`${urls[0]}  ${relative(context.folder, folder) || "."}`,
+				),
+			].join("\n"),
+			own.length > 1 ? own.map(attach) : ["gbench"],
+			EXIT.done,
+			{ servers: [], running: own },
+		);
+	const answer = notServedAnswer(context);
+	const ownerOf = ({ urls }: FoundServers["own"][number]) =>
+		context.checkouts?.ownerOf(urls[0] ?? "");
+	return {
+		...answer,
+		text: [
+			answer.text,
+			...unknown.map((server) => {
+				const owner = ownerOf(server);
+				return `${server.urls[0]} runs too, ${owner ? `attached from ${owner}` : "its folder not known: attach it only if it is this checkout's"}`;
+			}),
 		].join("\n"),
-		free.length
-			? free.map(({ url }) => gbenchLine("attach", url))
-			: ["gbench attach <url>"],
-		EXIT.done,
-		{
-			servers: [],
-			answering: owned,
-			langgraphConfig: Project.find(context.folder),
-		},
-	);
+		next: [
+			...answer.next,
+			...unknown.filter((server) => !ownerOf(server)).map(attach),
+		],
+	};
 }
 
-/** graph-bench-connect §4: nothing attached and nothing at the default servers: the project found, and how to serve it. */
+const NOTHING_FOUND =
+	"nothing attached; no Agent Server found for this checkout";
+
+/** graph-bench-connect §4: nothing attached and nothing found: the project found, and how to serve it. */
 function notServedAnswer(context: InstanceContext): VerbAnswer {
 	const config = Project.find(context.folder);
 	const several = config ? [] : Project.several(context.folder);
@@ -488,7 +491,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 		return answerOf(
 			context,
 			"brief",
-			`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}\nseveral servers here: ${several.join(", ")}; serve one, then attach it`,
+			`${NOTHING_FOUND}\nseveral servers here: ${several.join(", ")}; serve one, then attach it`,
 			["gbench attach <url>"],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null, several },
@@ -536,7 +539,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 		return answerOf(
 			context,
 			"brief",
-			`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}\n${config.configFile} ${config.unreadable}`,
+			`${NOTHING_FOUND}\n${config.configFile} ${config.unreadable}`,
 			["gbench doctor"],
 			EXIT.done,
 			{ servers: [], langgraphConfig: config },
@@ -544,7 +547,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 	const install = Project.installLine(config);
 	const problems = Project.problems(config);
 	const lines = [
-		`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}`,
+		NOTHING_FOUND,
 		`project: ${config.configFile} (${config.language})`,
 		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: start it in its own terminal; the bench attaches by itself`,
 		...(install ? [`first, once: ${install}`] : []),
@@ -601,7 +604,12 @@ function noticesSinceLastBrief(context: InstanceContext): {
 	const notices: string[] = [];
 	const listedThreads = new Set<string>();
 	let waiting: WaitingThread | undefined;
+	const foundHere = records.servers
+		.list()
+		.map(({ url }) => ` from ${url}${FOUND_HERE}`);
 	for (const row of records.activity.since(lastSeq, BRIEF_NOTICES_MAX)) {
+		if (row.act && foundHere.some((end) => row.text.endsWith(end)))
+			notices.push(row.text);
 		if (
 			row.kind !== "event" ||
 			row.graphId === undefined ||

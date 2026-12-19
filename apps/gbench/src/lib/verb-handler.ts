@@ -24,6 +24,8 @@ export interface VerbContext<R> {
 	say?: (line: string) => void;
 	/** The addresses tried while nothing is attached, in a test; the Agent Server's own otherwise. */
 	defaultServers?: readonly string[];
+	/** The dev servers running on the machine, in a test; the process list's own otherwise. */
+	runningServers?: () => Promise<{ urls: string[]; folder?: string }[]>;
 	/** The checkouts using the bench, when an instance serves them. */
 	checkouts?: {
 		several(): boolean;

@@ -71,9 +71,9 @@ Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv
 
 ## Connect your project
 
-Run `gbench` from your LangGraph project's folder. It finds your `langgraph.json` (in that folder, then its parents up to the git root) and attaches to the Agent Server at `localhost:2024` by itself, the moment it answers. gbench never starts your server and writes nothing into your project.
+Run `gbench` from your LangGraph project's folder. It finds your `langgraph.json` (in that folder, then its parents up to the git root) and attaches by itself to the Agent Server you run from this checkout, on any port, the moment it answers; without one, to a server at `localhost:2024`. gbench never starts your server and writes nothing into your project.
 
-**A server is already running** on `localhost:2024`: `gbench` attaches and lists its graphs. A server elsewhere: `gbench attach <graph_id> <url>`.
+**A server is already running**: `gbench` attaches and lists its graphs. It reads the machine's process list, so a server another checkout runs is never attached, and of several servers from one checkout none is: they are named. A Python server on Windows does not tell its folder unless started with `--config <full path>`; on another port than 2024 it is named only. Any other server: `gbench attach <url>`.
 
 **A `langgraph.json` is there, nothing served**: `gbench` prints the project, its graphs and language, and `next:` the command that serves it. Run it in its own terminal; the bench attaches by itself as soon as it answers, no `attach` to type. `gbench doctor` lists what is wrong in the config, each problem with what to change.
 

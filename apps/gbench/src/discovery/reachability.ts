@@ -60,10 +60,12 @@ export function nextReachability(
 	}
 }
 
-/** A state read back from the records at the instance's start (R1): down states keep counting from long ago. */
+/**
+ * A state read back from the records at the instance's start (R1), as old as the instance before it: down states keep
+ * counting from long ago, and one first check without an answer ends an up one.
+ */
 export function reachabilityFromRecord(
 	state: string | undefined,
-	now: number,
 ): Reachability {
 	switch (state) {
 		case "cant-reach":
@@ -74,6 +76,6 @@ export function reachabilityFromRecord(
 		case "needs-credentials":
 			return { kind: "needs-credentials" };
 		default:
-			return { kind: "up", answeredAt: now };
+			return { kind: "up", answeredAt: 0, misses: MISSES_BEFORE_DOWN - 1 };
 	}
 }

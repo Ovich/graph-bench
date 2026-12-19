@@ -11,13 +11,18 @@ import {
 } from "@graph-bench/langgraph";
 import { COMMAND_SAFE_GRAPH_ID } from "../lib/command-lines";
 import { type AttachSource, graphMarkNow, type Records } from "../records";
-import { DEFAULT_SERVERS, discoveryOff } from "./consts";
+import { BRIEF_CHECK_MS, DEFAULT_SERVERS, discoveryOff } from "./consts";
 import {
 	nextReachability,
 	type ProbeOutcome,
 	type Reachability,
 	reachabilityFromRecord,
 } from "./reachability";
+import {
+	ownServers,
+	type RunningServer,
+	runningServers,
+} from "./running-servers";
 
 /** What discovery reads and writes in the records (records/ is the only store; discovery keeps no file). */
 export interface DiscoveryRecords {
@@ -94,6 +99,17 @@ export interface AttachRefusal {
 	attachedAt?: string;
 	attachedBy?: AttachSource;
 }
+
+/** The servers found while nothing is attached. */
+export interface FoundServers {
+	/** This checkout's: one is attached, several only named. */
+	own: RunningServer[];
+	/** Those whose process does not tell which folder it serves. */
+	unknown: RunningServer[];
+}
+
+/** How Activity ends the line of a server attached by itself, because this checkout runs it. */
+export const FOUND_HERE = " (running from this checkout)";
 
 /** What `detach` took away, and what it could not find. */
 type DetachOutcome =
@@ -199,6 +215,7 @@ function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
 /** The servers and graphs one instance attached, their state kept in the records and in memory. */
 export class AttachedServers {
 	private readonly reachabilityByUrl = new Map<string, Reachability>();
+	private readonly checks = new Map<string, Promise<Reachability>>();
 	private readonly assistantByGraph = new Map<string, string>();
 	private readonly alsoServesByUrl = new Map<
 		string,
@@ -214,6 +231,9 @@ export class AttachedServers {
 		/** The mark its recorded runs give a graph: waiting, running, or none. */
 		private readonly runsMarkOf: (graphId: string) => GraphMark | null = () =>
 			null,
+		/** The project's folder in this checkout, and the dev servers running on the machine. */
+		private readonly folder = "",
+		private readonly running: () => Promise<RunningServer[]> = runningServers,
 	) {}
 
 	/** The watch's state of a server; at the instance's start, the one the records kept (R1). */
@@ -223,7 +243,7 @@ export class AttachedServers {
 		const recorded = this.records.servers
 			.list()
 			.find((row) => row.url === url)?.state;
-		const fromRecord = reachabilityFromRecord(recorded, this.now());
+		const fromRecord = reachabilityFromRecord(recorded);
 		this.reachabilityByUrl.set(url, fromRecord);
 		return fromRecord;
 	}
@@ -332,9 +352,14 @@ export class AttachedServers {
 	async attach(
 		address: string,
 		attachedBy: AttachSource,
+		how = attachedBy === "probe" ? " (found by the start probe)" : "",
 	): Promise<AttachOutcome> {
 		this.dropGoneOnlyServers();
-		const found = await AgentServer.connect(address, { headers: this.headers });
+		const found = await AgentServer.connect(address, {
+			headers: this.headers,
+			// one tried by itself is tried again by the watch
+			...(attachedBy === "probe" ? { timeoutMs: 0 } : {}),
+		});
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
 		const alias = this.recordedServerUrls().find((url) =>
@@ -414,7 +439,7 @@ export class AttachedServers {
 				kind: "event",
 				act: each.graphId === firstGraphId,
 				graphId: each.graphId,
-				text: `attached ${each.graphId} from ${server.url}${attachedBy === "probe" ? " (found by the start probe)" : ""}`,
+				text: `attached ${each.graphId} from ${server.url}${how}`,
 				...(isNew ? { mark: this.runsMarkOf(each.graphId) ?? "new" } : {}),
 				...SAID_BY_VERB,
 			});
@@ -576,8 +601,34 @@ export class AttachedServers {
 		return { kind: "detached", what: url, graphIds };
 	}
 
-	/** One tick of the instance's watch for one server (D12); returns its reachability. */
-	async check(url: string): Promise<Reachability> {
+	/** Every attached server as it answers now, asked together; one without an answer in time is not up. */
+	async viewNow(): Promise<ServerView[]> {
+		const askedAt = this.now();
+		await Promise.race([
+			Promise.allSettled(this.serverUrls().map((url) => this.check(url))),
+			Bun.sleep(BRIEF_CHECK_MS),
+		]);
+		return this.view().map((server) => {
+			const { reachability: last } = server;
+			return last.kind === "up" && last.answeredAt < askedAt
+				? {
+						...server,
+						reachability: { kind: "reloading", lastAnswerAt: last.answeredAt },
+					}
+				: server;
+		});
+	}
+
+	/** One check of a server (D12), shared by the watch's tick and a brief that ask at once; returns its reachability. */
+	check(url: string): Promise<Reachability> {
+		const underWay = this.checks.get(url);
+		if (underWay) return underWay;
+		const check = this.checked(url).finally(() => this.checks.delete(url));
+		this.checks.set(url, check);
+		return check;
+	}
+
+	private async checked(url: string): Promise<Reachability> {
 		const previous = this.reachabilityOf(url);
 		const probed = await AgentServer.probe(this.connectionTo(url));
 		let outcome: ProbeOutcome = probed.ok
@@ -742,32 +793,30 @@ export class AttachedServers {
 	}
 
 	/**
-	 * Attach each default address that answers, each on its own (graph-bench-connect#D25): two servers when both do.
-	 * Whether any attached.
+	 * While nothing is attached: the server this checkout runs, whatever its port; of several, none. Without one, each
+	 * default address that answers (graph-bench-connect#D25), where `withDefaults` and no other checkout runs it.
+	 * Returns those it could only name.
 	 */
-	async attachDefaultServers(): Promise<boolean> {
-		if (discoveryOff()) return false;
-		const outcomes = await Promise.all(
-			this.defaultServers.map((address) =>
-				this.attach(address, "probe").catch(() => undefined),
-			),
-		);
-		return outcomes.some((outcome) => outcome?.kind === "attached");
-	}
-
-	/** The default servers that answer, attached or not: named when whose they are is not known. */
-	async answeringDefaults(): Promise<string[]> {
-		if (discoveryOff()) return [];
-		const found = await Promise.all(
-			this.defaultServers.map((address) =>
-				AgentServer.connect(address, { headers: this.headers }).catch(
-					() => undefined,
+	async attachFound(withDefaults: boolean): Promise<FoundServers> {
+		// the process list without an answer: whose a server is is not known now
+		const running = discoveryOff()
+			? undefined
+			: await this.running().catch(() => undefined);
+		if (!running) return { own: [], unknown: [] };
+		const own = ownServers(this.folder, running);
+		const others = running.flatMap((each) => (each.folder ? each.urls : []));
+		const addresses = own.length
+			? own.flatMap(({ urls }) => urls.slice(0, 1))
+			: this.defaultServers.filter(
+					(address) => !others.some((url) => sameServerUrl(url, address)),
+				);
+		if (own.length === 1 || (own.length === 0 && withDefaults))
+			await Promise.allSettled(
+				addresses.map((address) =>
+					this.attach(address, "probe", own.length ? FOUND_HERE : undefined),
 				),
-			),
-		);
-		return [
-			...new Set(found.flatMap((each) => (each?.ok ? [each.info.url] : []))),
-		];
+			);
+		return { own, unknown: running.filter((each) => !each.folder) };
 	}
 
 	/** At the instance's start, and by every bare `gbench` while nothing is attached: the default servers (D40 (4)). */
@@ -819,6 +868,7 @@ export function openDiscovery(
 		authHeader: string | undefined;
 		clock: () => Date;
 		defaultServers?: readonly string[];
+		runningServers?: () => Promise<RunningServer[]>;
 		folder?: string;
 		checkouts?: { isUpElsewhere(folder: string, graphId: string): boolean };
 	},
@@ -836,6 +886,15 @@ export function openDiscovery(
 		(graphId) =>
 			opts.checkouts?.isUpElsewhere(opts.folder ?? "", graphId) ?? false,
 		(graphId) => graphMarkNow(records, { graphId, name: "" }),
+		opts.folder,
+		async () => {
+			// a version's server runs from a checkout too, and is never the project's
+			const ports = records.versions.list().map(({ port }) => `:${port}`);
+			const running = await (opts.runningServers ?? runningServers)();
+			return running.filter(
+				({ urls }) => !ports.some((port) => urls[0]?.endsWith(port)),
+			);
+		},
 	);
 	discoveryByRecords.set(records, opened);
 	return opened;

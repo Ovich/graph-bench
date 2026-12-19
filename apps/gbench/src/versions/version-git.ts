@@ -87,6 +87,16 @@ export const isHeldByGit = (worktree: string, path: string): boolean =>
 export const isSameCommit = (one: string, other: string): boolean =>
 	one.startsWith(other) || other.startsWith(one);
 
+/** What `commit` holds that `original` does not, itself first, then its ancestors, the nearest before the farther. */
+export const commitsOver = (
+	repoRoot: string,
+	commit: string,
+	original: string,
+): string[] =>
+	(git(repoRoot, "rev-list", "--topo-order", commit, `^${original}`) ?? "")
+		.split("\n")
+		.filter(Boolean);
+
 export function removeWorktree(repoRoot: string, path: string): void {
 	unlinkLinksIn(path);
 	git(repoRoot, "worktree", "remove", "--force", path);

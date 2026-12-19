@@ -24,8 +24,7 @@ export function NoGraphYet(props: {
 			data-component="no-graph-yet"
 		>
 			No graph attached yet. The bench never starts your server: run it your own
-			way; it attaches by itself once{" "}
-			<span className="mono">localhost:2024</span> answers.
+			way; it attaches by itself once it answers.
 			<br />
 			<br />
 			{/* undefined: the state not read yet, so neither the command nor "none found" */}

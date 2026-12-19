@@ -271,14 +271,19 @@ function sizeWords(changes: VersionFileChange[]): string {
 	return `${plural(changes.length, "file")} +${added} −${removed}`;
 }
 
-/** `vs v2: 1 file +3 −1 (src/graph.ts)`, or that it is the same code. */
+/** `vs v2, its parent: 1 file +3 −1 (src/graph.ts)`, or that it is the same code. */
 function stepLine(step: VersionStep | undefined): string[] {
 	if (!step) return [];
 	if ("sameCodeAs" in step) return [`  the same code as ${step.sameCodeAs}`];
 	const paths = step.changes.map((each) => each.path);
 	const named = paths.slice(0, STEP_PATHS_MOST).join(", ");
+	const why = step.isParent
+		? ", its parent"
+		: step.since === ORIGINAL_NAME
+			? ""
+			: ", added before it";
 	return [
-		`  vs ${step.since}: ${sizeWords(step.changes)}${named && ` (${named}${paths.length > STEP_PATHS_MOST ? ", …" : ""})`}`,
+		`  vs ${step.since}${why}: ${sizeWords(step.changes)}${named && ` (${named}${paths.length > STEP_PATHS_MOST ? ", …" : ""})`}`,
 	];
 }
 const STEP_PATHS_MOST = 3;

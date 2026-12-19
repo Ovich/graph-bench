@@ -339,7 +339,7 @@ test("detach <url> takes the server and every graph row, gone ones too; detach <
 	expect(records.servers.list()).toEqual([]);
 });
 
-test("GBENCH_NO_DISCOVER: the default addresses are never tried", async () => {
+test("GBENCH_NO_DISCOVER: no server is looked for", async () => {
 	const before = process.env.GBENCH_NO_DISCOVER;
 	process.env.GBENCH_NO_DISCOVER = "1";
 	try {
@@ -349,7 +349,7 @@ test("GBENCH_NO_DISCOVER: the default addresses are never tried", async () => {
 			tried.push(address);
 			return undefined;
 		}) as unknown as typeof discovery.attach;
-		expect(await discovery.attachDefaultServers()).toBe(false);
+		expect(await discovery.attachFound(true)).toEqual({ own: [], unknown: [] });
 		expect(tried).toEqual([]);
 	} finally {
 		if (before === undefined) delete process.env.GBENCH_NO_DISCOVER;

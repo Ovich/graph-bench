@@ -7,8 +7,12 @@ export const MISSES_BEFORE_DOWN = 3;
  * binds `[::1]` while another server may hold `127.0.0.1`, and `localhost` reaches either.
  */
 export const DEFAULT_SERVERS = ["127.0.0.1:2024", "[::1]:2024"] as const;
-/** How a line names them, never `localhost` (graph-bench-connect#D25). */
-export const DEFAULT_SERVERS_WORDS = DEFAULT_SERVERS.join(" or ");
+/** While nothing is attached, how often the watch looks for a server to attach. */
+export const ATTACH_EVERY_TICKS = 3;
+/** The longest the machine's process list is waited for: about 0.3 s on Windows, the first reading after a boot more. */
+export const PROCESS_LIST_LIMIT_MS = 2_500;
+/** The longest a brief waits for the servers it names; one without an answer by then is not up. */
+export const BRIEF_CHECK_MS = 2_000;
 /** The environment variable whose value is sent as `Authorization` to every attached server (D13). */
 export const AUTH_ENV = "GBENCH_ATTACH_AUTHORIZATION";
 /** The instance watch's period, per attached server (D12). */
@@ -22,7 +26,7 @@ export const SCHEMA_DEPTH_MOST = 8;
 export const RECORDED_INPUTS_SCAN = 50;
 
 /**
- * GBENCH_NO_DISCOVER: no default address is tried by itself, so a test home never probes a graph server (port 2024)
+ * GBENCH_NO_DISCOVER: no server is looked for, the checkout's own processes nor a default address, so a test home never probes a graph server (port 2024)
  * unless one is attached by name.
  */
 export function discoveryOff(
