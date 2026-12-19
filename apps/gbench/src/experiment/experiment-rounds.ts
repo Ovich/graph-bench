@@ -228,10 +228,13 @@ async function roundAnswer(
 	const n = flags.n === undefined ? 3 : Number(flags.n);
 	const through = text(flags.through);
 	refuseOutOfExperiment(state, tag, versions, n, isConfirm);
+	// the person's words on --missing: failures of these versions are sent again, the old ones kept aside
+	const asideWords = flags.missing === true ? text(flags.ok) : undefined;
 	const joining = joiningOf(records, state, versions, sender);
 	const plan = planRound(records, state, Cases.tagged(records, tag), versions, {
 		n,
 		missing: flags.missing === true,
+		...(asideWords ? { isFailedAside: true } : {}),
 		// confirmed on the tuning cases: none but samples no comparison has read
 		...(isConfirm && !state.cases?.test
 			? { read: records.comparisons.readSamples(state.n) }
@@ -312,6 +315,10 @@ async function roundAnswer(
 				spent: state.spent,
 			},
 		);
+	const aside = asideWords
+		? failedHeld(records, state.n, Cases.tagged(records, tag), versions)
+		: [];
+	if (asideWords) records.samples.setAside(aside, asideWords);
 	if (joining.length)
 		records.experiments.setup(experiment.n, {
 			...experiment.setup,
@@ -357,6 +364,11 @@ async function roundAnswer(
 		"resend",
 		[
 			...joining.map((each) => `${each} joined ${state.address}`),
+			...(aside.length
+				? [
+						`${plural(aside.length, "failed sample")} set aside in the person's words, kept and not counted: “${asideWords}”`,
+					]
+				: []),
 			`${plural(sent.samples.length + reused, "sample")} · ${plural(calls, "call")} · ${moneyText(cost)}${reusedWords}`,
 			...sent.samples.flatMap((each) =>
 				each.failed
@@ -380,6 +392,26 @@ async function roundAnswer(
 			failed: sent.failed,
 		},
 	);
+}
+
+/** The failed samples an experiment holds of these versions on these cases, those set aside already left out. */
+function failedHeld(
+	records: Records,
+	n: number,
+	cases: CaseRecord[],
+	versions: string[],
+): string[] {
+	const names = new Set(cases.map(({ name }) => name));
+	const ids = records.experiments
+		.held(n)
+		.filter(
+			(each) => names.has(each.caseName) && versions.includes(each.version),
+		)
+		.map((each) => each.sampleId);
+	return records.samples
+		.headsNamed(ids)
+		.filter((each) => each.isFailed && !each.isAside)
+		.map(({ id }) => id);
 }
 
 /** How many a verdict needs of the cases the round is of. */
@@ -457,15 +489,21 @@ export function planRound(
 		missing,
 		through,
 		read,
-	}: { n: number; missing: boolean; through?: string; read?: Set<string> },
+		isFailedAside = false,
+	}: {
+		n: number;
+		missing: boolean;
+		through?: string;
+		read?: Set<string>;
+		/** Failed samples are sent again. */
+		isFailedAside?: boolean;
+	},
 ): Planned[] {
 	const held = records.experiments.held(state.n);
 	const heldIds = new Set(held.map((each) => each.sampleId));
 	// FIX8: --missing counts only the samples of each version's current commit
-	const commitOfHeld = new Map(
-		records.samples
-			.headsNamed([...heldIds])
-			.map((each) => [each.id, each.commit]),
+	const headOfHeld = new Map(
+		records.samples.headsNamed([...heldIds]).map((each) => [each.id, each]),
 	);
 	const prefix = ownPrefix(state.n);
 	const plan: Planned[] = [];
@@ -476,15 +514,15 @@ export function planRound(
 				(each: HeldSample) =>
 					each.caseName === found.name && each.version === version,
 			);
-			const atCurrentCode = have.filter(
-				(each) =>
+			const atCurrentCode = have.filter((each) => {
+				const head = headOfHeld.get(each.sampleId);
+				return (
 					!read?.has(each.sampleId) &&
-					(!record ||
-						Versions.isSameCommit(
-							commitOfHeld.get(each.sampleId) ?? "",
-							record.commit,
-						)),
-			);
+					!head?.isAside &&
+					!(isFailedAside && head?.isFailed) &&
+					(!record || Versions.isSameCommit(head?.commit ?? "", record.commit))
+				);
+			});
 			const want = missing ? Math.max(0, n - atCurrentCode.length) : n;
 			const reusable =
 				record?.original && !read
@@ -492,6 +530,8 @@ export function planRound(
 							.headsOf(found.name, version)
 							.filter(
 								(each) =>
+									// an outage the original had is not its next experiment's
+									!each.isFailed &&
 									each.id.startsWith("exp:") &&
 									!each.id.startsWith(prefix) &&
 									!heldIds.has(each.id) &&

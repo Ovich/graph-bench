@@ -50,6 +50,9 @@ export function showSampleAnswer(
 		[
 			sampleHead(sample, found?.node ?? sample.caseName),
 			...(sample.failed ? [`  failed: ${sample.failed}`] : []),
+			...(sample.aside
+				? [`  set aside, not counted, in the person's words: “${sample.aside}”`]
+				: []),
 			...calls.map(callLine),
 			...nodes.map(
 				(each) =>

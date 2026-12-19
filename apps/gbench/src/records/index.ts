@@ -908,6 +908,8 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!sampleColumns.some((column) => column.name === "failed"))
 		database.run("ALTER TABLE samples ADD COLUMN failed TEXT");
+	if (!sampleColumns.some((column) => column.name === "aside"))
+		database.run("ALTER TABLE samples ADD COLUMN aside TEXT");
 	// A case's thread: the column added in place; a case made without it has that of the run it was recorded in.
 	const caseColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(cases)")

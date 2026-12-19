@@ -18,6 +18,7 @@ import { nextAfterPin } from "../versions/version-verb";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
 import { experimentVerbOf, showExperimentAnswer } from "./experiment-verb";
 import { humanVerb } from "./human-verb";
+import { Experiment } from "./index";
 
 /** compare/'s check faults stood in for: the built-in `words` and nothing else. */
 const experimentVerb = experimentVerbOf({
@@ -915,4 +916,58 @@ test("the cases step says what its cases cannot do: too few threads, several cas
 	expect((await few.round({ n: "1", dry: true })).text).toContain(
 		"qb has 2 cases from 1 thread: a verdict needs 6, record 5 more threads",
 	);
+});
+
+test("failures are set aside in the person's words alone: sent again, the old ones kept with the words; the original's are never reused", async () => {
+	const made = bench();
+	await started(made);
+	const { replay } = made.sender;
+	let isDown = true;
+	made.sender.replay = async (target, found, id) => {
+		const sample = await replay(target, found, id);
+		if (isDown)
+			throw new ReplayCrashed(`${id} failed: boom`, [], {
+				...sample,
+				nodes: [],
+				failed: "boom",
+			});
+		return sample;
+	};
+	await made.round({ versions: "original,v2", n: "1" });
+	isDown = false;
+	// without the words they stay, counted
+	const before = made.sent.length;
+	await made.round({ versions: "v2", n: "1", missing: true });
+	expect(made.sent.length).toBe(before);
+	const words = {
+		ok: "our search was down that hour",
+		missing: true,
+		versions: "v2",
+		n: "1",
+	};
+	expect((await made.round({ ...words, dry: true })).text).toContain(
+		"2 samples",
+	);
+	expect(made.records.samples.get("exp:1/c1/v2/1")).not.toHaveProperty("aside");
+	const again = await made.round(words);
+	expect(again.text).toContain(
+		"2 failed samples set aside in the person's words, kept and not counted: “our search was down that hour”",
+	);
+	expect(made.sent.slice(before)).toEqual(["exp:1/c1/v2/2", "exp:1/c2/v2/2"]);
+	expect(made.records.samples.get("exp:1/c1/v2/1")).toMatchObject({
+		failed: "boom",
+		aside: "our search was down that hour",
+	});
+	expect(
+		Experiment.samplesOf(made.records, 1, "v2").map(({ id }) => id),
+	).toEqual(["exp:1/c1/v2/2", "exp:1/c2/v2/2"]);
+	expect(made.sent.length).toBe(before + 2);
+	await made.round(words);
+	expect(made.sent.length).toBe(before + 2);
+	// the next experiment sends the original anew rather than take its outage over
+	await made.ask([], { end: true });
+	await started(made, 5, null);
+	const next = await made.round({ versions: "original", n: "1" });
+	expect(next.text).not.toContain("reused");
+	expect(made.sent.at(-1)).toBe("exp:2/c2/original/1");
 });

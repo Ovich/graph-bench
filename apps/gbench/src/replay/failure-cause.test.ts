@@ -16,6 +16,7 @@ test("what the version's own code raised, or a request the API found wrong, is i
 		{ name: "ValidationError", text: "draft: field required" },
 		{ name: "BadRequestError", text: "400 prompt is too long" },
 		{ name: "NotFoundError", text: "404 model: claude-nope" },
+		{ name: "ValueError", text: "expected 512 tokens, got 700" },
 		{ text: "boom" },
 	])
 		expect(of(error, 200), error.text).toBeUndefined();
@@ -30,13 +31,32 @@ test("the API's refusals, a broken connection and a cancelled run are not", () =
 		expect(of({ name: "Error", text: "x" }, 200, status)).toBe(
 			`the model's API answered ${status}`,
 		);
-	for (const name of [
-		"RateLimitError",
-		"OverloadedError",
-		"InternalServerError",
-		"AuthenticationError",
-	])
-		expect(of({ name, text: "x" })).toContain(name);
+	for (const [name, text] of [
+		["RateLimitError", "x"],
+		["OverloadedError", "x"],
+		["InternalServerError", "x"],
+		["ResourceExhausted", "429 Quota exceeded"],
+		["ServiceUnavailable", "503 overloaded"],
+		["ThrottlingException", "Too many requests"],
+		["APIStatusError", "Overloaded"],
+		// a tool's, though the model's own calls went well
+		[
+			"HTTPStatusError",
+			"Server error '503 Service Unavailable' for url 'https://search.example'",
+		],
+		["Error", "Request failed with status code 502"],
+	] as const)
+		expect(of({ name, text }, 200), `${name}: ${text}`).toBe(
+			"a service was down or refused more",
+		);
+	for (const [name, text] of [
+		["AuthenticationError", "invalid x-api-key"],
+		["KeyError", "'TAVILY_API_KEY'"],
+		["Error", "OPENAI_API_KEY is not set"],
+	] as const)
+		expect(of({ name, text }, 200), `${name}: ${text}`).toBe(
+			"a key is missing or refused",
+		);
 	for (const error of [
 		{ name: "APIConnectionError", text: "Connection error." },
 		{ name: "APITimeoutError", text: "Request timed out." },

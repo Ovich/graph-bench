@@ -32,6 +32,8 @@ export interface SampleRecord {
 	ms: number;
 	/** The error the version's own run ended on: a failed sample, its outputs those before it. */
 	failed?: string;
+	/** The person's words that set this failure aside: recorded, sent again, never counted. */
+	aside?: string;
 	at: string;
 }
 
@@ -48,6 +50,7 @@ interface SampleRow {
 	cache_write: number;
 	ms: number;
 	failed: string | null;
+	aside: string | null;
 	at: string;
 }
 
@@ -85,6 +88,8 @@ export interface SampleHead {
 	through?: string;
 	cost: number;
 	calls: number;
+	isFailed: boolean;
+	isAside: boolean;
 }
 
 interface HeadRow {
@@ -95,6 +100,8 @@ interface HeadRow {
 	through: string | null;
 	cost: number;
 	calls: number;
+	is_failed: number;
+	is_aside: number;
 }
 
 const headOf = (row: HeadRow): SampleHead => ({
@@ -105,9 +112,12 @@ const headOf = (row: HeadRow): SampleHead => ({
 	...(row.through === null ? {} : { through: row.through }),
 	cost: row.cost,
 	calls: row.calls,
+	isFailed: row.is_failed === 1,
+	isAside: row.is_aside === 1,
 });
 
 const HEADS = `SELECT id, case_name, version, commit_sha, through, cost,
+	failed IS NOT NULL AS is_failed, aside IS NOT NULL AS is_aside,
 	(SELECT COUNT(*) FROM sample_calls WHERE sample_id = samples.id) AS calls FROM samples`;
 
 export function sampleReadsOf(database: Database) {
@@ -131,6 +141,7 @@ export function sampleReadsOf(database: Database) {
 		cache: { read: row.cache_read, write: row.cache_write },
 		ms: row.ms,
 		...(row.failed === null ? {} : { failed: row.failed }),
+		...(row.aside === null ? {} : { aside: row.aside }),
 		at: row.at,
 	});
 	return {
@@ -206,6 +217,14 @@ export function sampleWritesOf(database: Database, now: () => string) {
 					database.run(
 						"UPDATE samples SET commit_sha = 'edited' WHERE id = ?",
 						[id],
+					);
+			},
+			/** Failures set aside on the person's words. */
+			setAside: (ids: string[], words: string) => {
+				for (const id of ids)
+					database.run(
+						"UPDATE samples SET aside = ? WHERE id = ? AND failed IS NOT NULL",
+						[words, id],
 					);
 			},
 			add: (sample: Omit<SampleRecord, "at">) => {

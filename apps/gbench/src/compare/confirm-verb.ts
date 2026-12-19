@@ -245,9 +245,17 @@ export function confirmVerbOf(
 					(set === "fresh" || at > (keptAt?.at ?? "")),
 			);
 		// the person's words accept what could not be replayed: what is there is read, nothing more is sent
-		const words =
+		const ok =
 			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
-		if ((set === "fresh" || words) && drawn && !request.flags.again)
+		// on --missing they set its failed samples aside, which are then sent again
+		const isResent = request.flags.missing === true && ok !== "";
+		const words = isResent ? "" : ok;
+		if (
+			(set === "fresh" || words) &&
+			drawn &&
+			!request.flags.again &&
+			!isResent
+		)
 			return confirmationAnswer(
 				context,
 				experiment,
@@ -266,6 +274,7 @@ export function confirmVerbOf(
 				versions: `${original},${version}`,
 				n: String(request.flags.n ?? CONFIRM_SAMPLES),
 				missing: true,
+				...(isResent ? { ok } : {}),
 				...(through ? { through } : {}),
 				...(request.flags.dry === true ? { dry: true } : {}),
 				...(request.flags.for !== undefined ? { for: request.flags.for } : {}),
@@ -310,7 +319,7 @@ export function confirmVerbOf(
 		const found = comparisonFor(
 			context,
 			asked,
-			set === "fresh" || request.flags.again === true,
+			set === "fresh" || request.flags.again === true || isResent,
 		);
 		if ("exit" in found) return found;
 		return confirmationAnswer(

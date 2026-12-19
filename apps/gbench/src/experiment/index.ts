@@ -37,7 +37,7 @@ export const Experiment = {
 			.filter((each) => each.version === version)
 			.flatMap((each) => {
 				const sample = records.samples.get(each.sampleId);
-				return sample ? [sample] : [];
+				return sample && !sample.aside ? [sample] : [];
 			});
 	},
 	stateOf,
