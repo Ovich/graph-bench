@@ -14,20 +14,22 @@ import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { IntervalGraph, IntervalTip } from "./interval-graph";
 import { resultDetailsOf } from "./result-details";
+import { finalStepOf, isAskedAt } from "./steps";
 import { figureOf, resultOf } from "./verdict-figures";
-
-const stepOf = (name?: string) => name?.split("/").at(-1);
 
 /** The questions in their groups; a lone group of those improved needs no name. */
 export function groupsOf(
 	verdicts: readonly CriterionVerdict[],
-	{ workOn, final }: Pick<ExperimentState, "workOn" | "final">,
+	experiment: Pick<ExperimentState, "workOn" | "final">,
+	firstAsked: readonly string[] = [],
 ): GridGroup<CriterionVerdict>[] {
-	const last = final !== workOn && stepOf(final);
-	const isFinal = ({ nodes }: CriterionVerdict) =>
-		Boolean(last) && nodes !== "*" && nodes.every((each) => each === last);
+	const final = finalStepOf(experiment);
+	const isFinal = (each: CriterionVerdict) => isAskedAt(final, each);
+	const isFirst = ({ reading }: CriterionVerdict) =>
+		firstAsked.includes(reading);
 	const part = (holds: (each: CriterionVerdict) => boolean) =>
-		verdicts.filter(holds);
+		verdicts.filter((each) => !isFirst(each) && holds(each));
+	const first = verdicts.filter(isFirst);
 	const seen = part(isFinal);
 	const improved = part((each) => !isFinal(each) && !each.guardrail);
 	const guarded = part((each) => !isFinal(each) && Boolean(each.guardrail));
@@ -37,6 +39,7 @@ export function groupsOf(
 			? [{ ...(seen.length ? { name: "To improve" } : {}), rows: improved }]
 			: []),
 		...(guarded.length ? [{ name: "Must not get worse", rows: guarded }] : []),
+		...(first.length ? [{ name: "As first asked", rows: first }] : []),
 	];
 }
 
@@ -185,7 +188,11 @@ export const CriterionGrid = (props: GridProps) => (
 		component="CriterionGrid"
 		label="results by question"
 		columns={columnsOf(props)}
-		groups={groupsOf(props.comparison.verdicts, props.detail.experiment)}
+		groups={groupsOf(
+			props.comparison.verdicts,
+			props.detail.experiment,
+			props.detail.firstAsked,
+		)}
 		keyOf={({ reading }) => reading}
 	/>
 );

@@ -4,6 +4,7 @@
 import type { ExperimentState } from "@graph-bench/contracts";
 import type { Records } from "../records";
 import { stateOf } from "./experiment-state";
+import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { replaysOf } from "./replay-pairs";
 
@@ -19,6 +20,8 @@ export const Experiment = {
 	stateOf,
 	/** An experiment as its labels are read: its questions and the cases nobody is asked. */
 	calibrated: calibratedOf,
+	/** A question as it was first asked, under a name of its own beside the one in force. */
+	isFirstAsked,
 	/** A version's replays beside the original's, case by case, before any judge. */
 	replaysOf,
 	/** Experiment `n` as it stands, ended too; undefined when there is none. */

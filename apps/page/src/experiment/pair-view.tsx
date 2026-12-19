@@ -9,7 +9,6 @@ import {
 	type SampleCallView,
 	type SampleView,
 } from "@graph-bench/contracts";
-import { Fragment, useState } from "react";
 import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
@@ -494,25 +493,47 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 	);
 }
 
+/**
+ * The steps whose outputs can be read: the one improved and the one finally seen, where the replay was to run on to it;
+ * with no such step, every one it ran.
+ */
+const stepsShown = (
+	{ a, b }: PairDetail,
+	ran: readonly string[],
+	improved: string | undefined,
+	final: string | undefined,
+): readonly string[] =>
+	improved && final && [a, b].some((each) => each?.through === final)
+		? [improved, final]
+		: ran;
+
 /** One pair whole. */
 export function PairView(props: {
 	pair: PairDetail;
 	a: string;
 	b: string;
-	/** The case's node: the one shown first. */
+	/** The case's step: the one improved. */
 	node?: string;
+	/** The step finally seen, when it is another, and the questions asked there: it is the one shown first. */
+	final?: { step: string; readings: readonly string[] };
+	/** The step chosen: kept from one case to the next. */
+	step?: string;
+	onStep?: (step: string) => void;
 	/** Opens a sample's run screen (GUI-4). */
 	onSample?: (id: string) => void;
 	/** What the cases list says of it, question by question; none before a judge was asked. */
 	readings?: readonly PairReadingSummary[];
 }) {
-	const { pair, a, b, onSample, readings = [] } = props;
-	const [chosen, setChosen] = useState<string>();
-	const nodes = nodesOf(pair);
+	const { pair, a, b, onSample, final, readings = [] } = props;
+	const ran = nodesOf(pair);
+	const steps = stepsShown(pair, ran, props.node, final?.step);
 	const node =
-		[chosen, props.node].find((each) => each && nodes.includes(each)) ??
-		nodes[0] ??
+		[props.step, ran.find((each) => each === final?.step), props.node].find(
+			(each) => each && steps.includes(each),
+		) ??
+		steps[0] ??
 		"";
+	const isFinal = node === final?.step;
 	const sides: [Side, Side] = [
 		{
 			label: a,
@@ -526,7 +547,15 @@ export function PairView(props: {
 		},
 	];
 	const isReadFirst =
-		pair.reader !== undefined && node === (props.node ?? nodes[0]);
+		pair.reader !== undefined && (isFinal || node === (props.node ?? steps[0]));
+	/** What the judges of this step's questions read. */
+	const readHere = (side: Side): Side => ({
+		...side,
+		read: side.read.filter(
+			(each) =>
+				each.readings.some((on) => final?.readings.includes(on)) === isFinal,
+		),
+	});
 	const outputOn = (at: 0 | 1) =>
 		sides[at].sample?.nodes.find((each) => each.node === node)?.output;
 	const asked = askedIn(pair.sources);
@@ -537,19 +566,17 @@ export function PairView(props: {
 					{asked}
 				</p>
 			)}
-			{nodes.length > 1 && (
-				<div className="steps" data-component="ReplayChain">
-					{nodes.map((each, at) => (
-						<Fragment key={each}>
-							{at > 0 && <span aria-hidden="true">→</span>}
-							<button
-								type="button"
-								aria-pressed={each === node}
-								onClick={() => setChosen(each)}
-							>
-								{each}
-							</button>
-						</Fragment>
+			{steps.length > 1 && (
+				<div className="xp-seg steps" data-component="ReplayChain">
+					{steps.map((each) => (
+						<button
+							type="button"
+							key={each}
+							aria-pressed={each === node}
+							onClick={() => props.onStep?.(each)}
+						>
+							{each}
+						</button>
 					))}
 				</div>
 			)}
@@ -557,7 +584,7 @@ export function PairView(props: {
 				{([0, 1] as const).map((at) => (
 					<PairSide
 						key={at}
-						side={sides[at]}
+						side={isReadFirst ? readHere(sides[at]) : sides[at]}
 						node={node}
 						isReadFirst={isReadFirst}
 						isJudged={readings.length > 0}

@@ -12,6 +12,7 @@ import {
 	useEffect,
 	useLayoutEffect,
 	useRef,
+	useState,
 } from "react";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
@@ -31,6 +32,7 @@ import {
 	usePanelShares,
 	useRoom,
 } from "./panes";
+import { finalStepOf, isAskedAt } from "./steps";
 import { placeOf, VersionsPanel } from "./version-list";
 import { Steps, VersionPanel } from "./version-panel";
 import "./experiment-page.css";
@@ -160,6 +162,7 @@ export function ExperimentPage(props: {
 }) {
 	const { experiment, place, onAddress } = props;
 	const room = useRoom();
+	const [chosenStep, setChosenStep] = useState<string>();
 	const goTo = (next: ExperimentPlace) => onAddress(experimentAddressOf(next));
 	const { pair: named, ...version } = placeRead(experiment, place);
 	const opened = openedIn(version);
@@ -274,6 +277,9 @@ export function ExperimentPage(props: {
 					a={detail.a}
 					b={detail.b}
 					node={detail.node?.name}
+					final={finalOf(detail)}
+					step={chosenStep}
+					onStep={setChosenStep}
 					onSample={onAddress}
 					readings={listed[row]?.readings}
 				/>
@@ -359,6 +365,16 @@ export function ExperimentPage(props: {
 			</div>
 		</div>
 	);
+}
+
+/** The step finally seen and what is asked there, when it is another than the one improved. */
+function finalOf({ experiment, comparison }: ComparisonDetail) {
+	const step = finalStepOf(experiment);
+	if (!step) return undefined;
+	const readings = (comparison?.verdicts ?? [])
+		.filter((each) => isAskedAt(step, each))
+		.map(({ reading }) => reading);
+	return { step, readings };
 }
 
 const NO_PAIRS: ComparisonDetail["pairs"] = [];

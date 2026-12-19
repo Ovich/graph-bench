@@ -3,6 +3,7 @@
 import { Cases } from "../cases";
 import type { Records } from "../records";
 import { originalIn } from "./experiment-state";
+import { heldReplays } from "./held-replays";
 
 interface ReplayPair {
 	/** Its own from the first replay on, and the one a comparison of them all gives it. */
@@ -22,7 +23,7 @@ export function replaysOf(
 	const experiment = records.experiments.get(n);
 	if (!experiment) return undefined;
 	const original = originalIn(records, experiment);
-	const held = records.experiments.held(n);
+	const held = heldReplays(records, experiment);
 	// the order a comparison has its cases in
 	const cases = Cases.inSet(records, experiment.setup.cases?.tuning).sort(
 		(one, other) => one.name.localeCompare(other.name),

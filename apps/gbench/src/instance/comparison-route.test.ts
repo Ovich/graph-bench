@@ -2,7 +2,7 @@
 // of them whole; then the same version by its comparison, the same outputs with what was said of them.
 import { expect, test } from "bun:test";
 import type { ComparisonDetail, PairDetail } from "@graph-bench/contracts";
-import { shopWith } from "../experiment/shop.fixture";
+import { FILE, shopWith } from "../experiment/shop.fixture";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -74,3 +74,50 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect([same.a?.id, same.b?.id]).toEqual([pair.a?.id, pair.b?.id]);
 	expect(same.judgements.length).toBeGreaterThan(0);
 });
+
+test("a version finished with: both outputs of the final step; replays made to confirm it are no pair of its replays; the questions first asked are named", async () => {
+	const atFinal = `  at the final step:
+    better:
+      facts: Which promises only what the shop can keep?
+`;
+	const shop = shopWith({ conversations: 8 });
+	shop.write(FILE.replace("  may pay for:", `${atFinal}  may pay for:`));
+	await shop.judged(shop.start());
+	shop.write(
+		FILE.replace("rather receive", "rather get").replace(
+			"  may pay for:",
+			`${atFinal}  may pay for:`,
+		),
+	);
+	await shop.judged(shop.start());
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"), {
+		until: "replays",
+	});
+	const replays = async () =>
+		(await versionReplaysResponse(
+			shop.records,
+			"1",
+			"v2",
+		).json()) as ComparisonDetail;
+	const before = await replays();
+	const pair = (await replayPairResponse(
+		shop.records,
+		"1",
+		"v2",
+		before.pairs[0]?.id,
+	).json()) as PairDetail;
+	expect(pair.b?.nodes.map(({ node }) => node)).toEqual(["write", "send"]);
+	expect(pair.b?.through).toBe("send");
+	await shop.judged(shop.finish("v2"));
+	expect((await replays()).pairs).toEqual(before.pairs);
+	const [confirming] = shop.records.comparisons.newest(1);
+	const detail = (await comparisonDetailResponse(
+		shop.records,
+		`${confirming?.n}`,
+	).json()) as ComparisonDetail;
+	expect(detail.firstAsked).toEqual(["kind (first)"]);
+	expect(detail.comparison?.verdicts[0]).toMatchObject({
+		reading: "facts",
+		nodes: ["send"],
+	});
+}, 20_000);

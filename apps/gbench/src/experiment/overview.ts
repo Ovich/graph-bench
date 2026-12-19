@@ -13,6 +13,7 @@ import { Cases } from "../cases";
 import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
+import { heldReplays } from "./held-replays";
 import { standingOf } from "./verdict";
 import { Work } from "./work";
 
@@ -61,31 +62,44 @@ function resultOf(
 	);
 }
 
-/** How far the line under way is on a version: its replays first, then its judges. */
+/** How far the line under way is on a version: its replays, then its judges, then the same on what confirms it. */
 function progressOf(
 	records: Records,
-	{ n, setup }: ExperimentRecord,
+	experiment: ExperimentRecord,
 	version: string,
-	result: ComparisonRecord | undefined,
+	judgedIn: readonly ComparisonRecord[],
 ): VersionProgress | undefined {
+	const { cases, replays = 0 } = experiment.setup;
 	const [named = ""] = Work.doing(records).split(": ");
-	const cases = new Set(
-		Cases.inSet(records, setup.cases?.tuning).map(({ name }) => name),
-	);
-	const replays = cases.size * (setup.replays ?? 0);
-	const held = records.experiments
-		.held(n)
-		.filter(
-			(each) => each.version === version && cases.has(each.caseName),
+	const isNamed = named.split(", ").includes(version);
+	const replaysIn = (
+		set: string | readonly string[] | undefined,
+		isFresh = false,
+	): VersionProgress => {
+		const names = new Set(Cases.inSet(records, set).map(({ name }) => name));
+		const done = heldReplays(records, experiment, isFresh).filter(
+			(each) => each.version === version && names.has(each.caseName),
 		).length;
-	if (named.split(", ").includes(version) && held < replays)
-		return { doing: "replaying", done: held, of: replays };
-	const files = (result && Compare.stateOf(records, result.n)?.files) ?? [];
-	const [done, of] = [
-		files.reduce((sum, file) => sum + file.answered, 0),
-		files.reduce((sum, file) => sum + file.items, 0),
-	];
-	return done < of ? { doing: "judging", done, of } : undefined;
+		return { doing: "replaying", done, of: names.size * replays };
+	};
+	const judgesIn = ({ n }: ComparisonRecord): VersionProgress => {
+		const files = Compare.stateOf(records, n)?.files ?? [];
+		return {
+			doing: "judging",
+			done: files.reduce((sum, file) => sum + file.answered, 0),
+			of: files.reduce((sum, file) => sum + file.items, 0),
+		};
+	};
+	const isLeft = ({ done, of }: VersionProgress) => done < of;
+	const worked = replaysIn(cases?.tuning);
+	if (isNamed && isLeft(worked)) return worked;
+	const judging = judgedIn.map(judgesIn).find(isLeft);
+	if (judging || !isNamed) return judging;
+	// what confirms it is replayed by `finish` alone: no other line has any of these in
+	const confirming = cases?.test
+		? replaysIn(cases.test)
+		: replaysIn(cases?.tuning, true);
+	return confirming.done && isLeft(confirming) ? confirming : undefined;
 }
 
 /** What is said of a version on the page: a go-on says nothing. */
@@ -151,7 +165,7 @@ function experimentShown(
 		.sort((one, other) => other.n - one.n);
 	const isUnderway = state.phase === "running" && Work.isUnderway(records);
 	const replayed = new Set(
-		records.experiments.held(state.n).map(({ version }) => version),
+		heldReplays(records, record).map(({ version }) => version),
 	);
 	const versions = (state.versions ?? []).map(
 		({ name, original, commit }): OverviewVersion => {
@@ -163,7 +177,17 @@ function experimentShown(
 				);
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
-			const progress = isUnderway && progressOf(records, record, name, result);
+			const confirming = drawn.findLast(
+				({ setup }) => setup.b === name && setup.set,
+			);
+			const progress =
+				isUnderway &&
+				progressOf(
+					records,
+					record,
+					name,
+					[result, confirming].filter((each) => each !== undefined),
+				);
 			return {
 				name,
 				original,

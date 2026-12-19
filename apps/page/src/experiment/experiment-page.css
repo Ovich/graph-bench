@@ -510,23 +510,10 @@
 	-webkit-line-clamp: 4;
 }
 .xp .steps {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	align-items: center;
 	margin-bottom: 12px;
-	color: var(--faint);
 }
 .xp .steps button {
-	padding: 3px 9px;
-	border-radius: var(--r);
-	background: var(--bg);
-	color: var(--ink);
 	font: var(--t2) var(--mono);
-}
-.xp .steps button[aria-pressed="true"] {
-	background: var(--sel);
-	color: var(--acc);
 }
 .xp .both {
 	display: grid;

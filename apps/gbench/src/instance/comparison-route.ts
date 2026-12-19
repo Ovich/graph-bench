@@ -143,6 +143,9 @@ export function comparisonDetailResponse(
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
 	const pairs = pairRowsOf(records, record);
+	const firstAsked = comparison.verdicts
+		.map(({ reading }) => reading)
+		.filter(Experiment.isFirstAsked);
 	const detail: ComparisonDetail = {
 		...sidesOf(records, experiment, record.setup, record.setup.pairs[0]),
 		comparison,
@@ -154,6 +157,7 @@ export function comparisonDetailResponse(
 			record.setup.threads ?? record.setup.runs,
 		),
 		conversations: comparison.threads,
+		...(firstAsked.length ? { firstAsked } : {}),
 	};
 	return Response.json(detail);
 }

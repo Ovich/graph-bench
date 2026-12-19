@@ -303,6 +303,15 @@ test("what you finally see comes first, and then what is improved has its name t
 	]);
 	expect(names()).toEqual(["-: tone, answers", "Must not get worse: length"]);
 	expect(names("agent/write")).toEqual(names());
+	// what confirms a version reads the first questions too: told apart, whatever they are asked of
+	const first = { ...seen, reading: "answers (first)" };
+	expect(
+		groupsOf(
+			[seen, tone, first],
+			{ workOn: "agent/write", final: "agent/send" },
+			["answers (first)"],
+		).map(({ name }) => name),
+	).toEqual(["What you see", "To improve", "As first asked"]);
 });
 
 test("a number opens the cases behind it, a conversation's together; a zero opens nothing; the one shown is pressed", () => {

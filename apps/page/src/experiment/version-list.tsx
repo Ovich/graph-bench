@@ -14,6 +14,7 @@ import {
 	setupAddressOf,
 } from "./experiment-places";
 import { QuestionGrid } from "./question-grid";
+import { stepOf } from "./steps";
 import { LiveDot, ResultMark, Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
@@ -197,8 +198,6 @@ export function VersionList(props: {
 		</>
 	);
 }
-
-const stepOf = (name?: string) => name?.split("/").at(-1);
 
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {

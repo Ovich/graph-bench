@@ -49,7 +49,11 @@ const pairOf = (more: Partial<PairDetail> = {}): PairDetail => ({
 	...more,
 });
 
-const viewOf = (pair: PairDetail, readings?: PairReadingSummary[]) =>
+const viewOf = (
+	pair: PairDetail,
+	readings?: PairReadingSummary[],
+	more: Partial<Parameters<typeof PairView>[0]> = {},
+) =>
 	renderToStaticMarkup(
 		<PairView
 			pair={pair}
@@ -58,6 +62,7 @@ const viewOf = (pair: PairDetail, readings?: PairReadingSummary[]) =>
 			node="write"
 			readings={readings}
 			onSample={() => {}}
+			{...more}
 		/>,
 	);
 
@@ -186,6 +191,84 @@ test("two outputs alike, or one that failed, need no judge: the pick says why on
 		words: "original",
 		title: "v4 failed",
 	});
+});
+
+/** A replay that ran on to the step finally seen, through one between. */
+const ranOn = (version: string) => ({
+	...sampleOf(version),
+	through: "send",
+	nodes: [
+		...sampleOf(version).nodes,
+		{ node: "sign", output: { signed: true } },
+		{
+			node: "send",
+			output: { messages: [{ type: "ai", content: `${version} sent` }] },
+		},
+	],
+});
+
+test("a replay that runs on to the final step shows what is finally seen; the step improved is one press away, no other", () => {
+	const ran = pairOf({ a: ranOn("original"), b: ranOn("v4") });
+	const final = { step: "send", readings: ["answers"] };
+	const html = viewOf(ran, undefined, { final });
+	expect(shownIn(html)).toContain("v4 sent");
+	expect(shownIn(html)).not.toContain("v4 said");
+	const pressed = (view: string) => {
+		const [, steps = ""] =
+			/data-component="ReplayChain">(.*?)<\/div>/.exec(view) ?? [];
+		return [...steps.matchAll(/aria-pressed="(\w+)">(\w+)</g)].map(
+			([, is, step]) => [step, is],
+		);
+	};
+	expect(pressed(html)).toEqual([
+		["write", "false"],
+		["send", "true"],
+	]);
+	const improved = viewOf(ran, undefined, { final, step: "write" });
+	expect(shownIn(improved)).toContain("v4 said");
+	expect(shownIn(improved)).not.toContain("v4 sent");
+	// one replayed before the final step was asked for has the one step it ran
+	const before = viewOf(pairOf(), undefined, { final, step: "send" });
+	expect(shownIn(before)).toContain("v4 said");
+	expect(before).not.toContain("ReplayChain");
+});
+
+test("on one side the final step never ran: said there, the other's output beside it; on neither, the step improved", () => {
+	const final = { step: "send", readings: [] };
+	const ended = { ...sampleOf("v4"), through: "send" };
+	const one = viewOf(pairOf({ a: ranOn("original"), b: ended }), undefined, {
+		final,
+	});
+	expect(shownIn(one)).toContain("original sent");
+	expect(shownIn(one)).toContain("send did not run on this side.");
+	const none = viewOf(
+		pairOf({ a: { ...sampleOf("original"), through: "send" }, b: ended }),
+		undefined,
+		{ final },
+	);
+	expect(shownIn(none)).toContain("v4 said");
+	expect(none).toContain(">send</button>");
+});
+
+test("the project's reader made both steps' texts: each step shows what its own questions read", () => {
+	const lines = (version: string) => [
+		{ readings: ["answers"], text: `${version} as sent` },
+		{ readings: ["tone"], text: `${version} as written` },
+	];
+	const ran = pairOf({
+		a: ranOn("original"),
+		b: ranOn("v4"),
+		reader: "threads",
+		read: { a: lines("original"), b: lines("v4") },
+	});
+	const final = { step: "send", readings: ["answers"] };
+	expect(shownIn(viewOf(ran, undefined, { final }))).toContain("v4 as sent");
+	expect(shownIn(viewOf(ran, undefined, { final }))).not.toContain(
+		"v4 as written",
+	);
+	expect(shownIn(viewOf(ran, undefined, { final, step: "write" }))).toContain(
+		"v4 as written",
+	);
 });
 
 test("GUI-2: what the judges read stands behind a fold; made by the project's reader it stands first, the output behind it", () => {
