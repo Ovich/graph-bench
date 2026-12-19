@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type {
@@ -17,6 +17,7 @@ import { expect, type Page, test } from "@playwright/test";
 // stood in for, the picked run's held back, so the frame between the click and its answer is the one checked.
 // The instance runs under a scratch HOME; no graph server and no model are needed, and none served here is read.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
+const recordsEntry = resolve(import.meta.dirname, "../../gbench/src/records");
 const GRAPH = "switch_graph";
 const HELD_MS = 1_500;
 // A second graph with a run, its runs held back: the jump's skeleton is the frame checked (v2-F11).
@@ -368,18 +369,18 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 	}
 });
 
-/** The newest act is an experiment's, as after a `resend` under one. */
-const experimentAct: ActivityRow = {
+/** The newest act is a lab's, as after a `resend`. */
+const labAct: ActivityRow = {
 	seq: 2,
 	at: "2026-12-05T07:57:00.000Z",
 	kind: "verb",
 	command: "gbench resend a",
 	text: "sent",
 	act: true,
-	experiment: { id: "exp:1", act: "round", needsHuman: false },
-} as ActivityRow;
+	lab: "a",
+};
 
-test("a fresh page lands on the newest act, an experiment, however late Activity answers; its line opens it again", async ({
+test("a fresh page lands on the newest act, a lab's, however late Activity answers; its line opens it again", async ({
 	page,
 }) => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-landing-"));
@@ -400,7 +401,7 @@ test("a fresh page lands on the newest act, an experiment, however late Activity
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
 		};
-		await standInForTheReadApi(page, [experimentAct]);
+		await standInForTheReadApi(page, [labAct]);
 		await page.route("**/api/activity*", async (route) => {
 			await new Promise((resolve) => setTimeout(resolve, HELD_MS));
 			await route.fallback();
@@ -409,7 +410,7 @@ test("a fresh page lands on the newest act, an experiment, however late Activity
 		await page.goto(opened.data.url);
 		const shown = () =>
 			page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
-		const there = "exp:1";
+		const there = "lab:a";
 		await expect.poll(shown).toEqual(there);
 
 		await page.keyboard.press("g");
@@ -448,36 +449,30 @@ test("an experiment's address holds no tool; an address typed over another is re
 		page.evaluate((typed) => {
 			location.hash = encodeURIComponent(typed);
 		}, key);
-	const experiment = "exp:1";
+	const experiment = "exp:1/setup";
 	const run = JSON.stringify({
 		address: { graphId: GRAPH, run: "r2" },
 		tool: "calls",
 	});
 	try {
-		// the experiment its act names is in the records: a link to one that is not keeps the page where it is
-		const mandate = join(home, "mandate.json");
-		writeFileSync(
-			mandate,
-			JSON.stringify({
-				good: "a shorter plan",
-				read: ["response.content[0].text"],
-				budget: 0.05,
-				baseline: "w",
-				cases: 1,
-				self_check: false,
-				involve: "on [keep]",
-				peers: [],
-			}),
+		// the experiment is in the records: a link to one that is not keeps the page where it is
+		const seeded = spawnSync(
+			"bun",
+			[
+				"-e",
+				`const { Records } = await import(${JSON.stringify(recordsEntry)});
+const records = Records.open(process.cwd(), { ${process.env.GBENCH_HOME ? "" : `home: ${JSON.stringify(home)}, `}clock: () => new Date() });
+records.experiments.add("Which plan is shorter?", {});
+records.close();`,
+			],
+			{ cwd: home, encoding: "utf8", windowsHide: true },
 		);
-		expect(
-			gbench("experiment", "Which plan is shorter?", "--mandate", mandate)
-				.status,
-		).toBe(0);
+		expect(seeded.status, seeded.stderr).toBe(0);
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
 		};
-		await standInForTheReadApi(page, [experimentAct]);
-		await page.goto(opened.data.url);
+		await standInForTheReadApi(page, [labAct]);
+		await page.goto(`${opened.data.url}#${encodeURIComponent(experiment)}`);
 		// an experiment's address names no tool, whichever one was shown before it
 		await expect.poll(hashPlace).toEqual(experiment);
 

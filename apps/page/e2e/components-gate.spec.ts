@@ -18,6 +18,8 @@ import { expect, type Page, test } from "@playwright/test";
 const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
 const recordsEntry = join(root, "apps/gbench/src/records");
+const experimentEntry = join(root, "apps/gbench/src/experiment");
+const compareEntry = join(root, "apps/gbench/src/compare");
 const examples = join(root, "examples");
 const STUB_PORT = Number(process.env.GB_E2E_STUB_PORT ?? 2175);
 const JS_PORT = Number(process.env.GB_E2E_JS_PORT ?? 2176);
@@ -112,7 +114,7 @@ const PLACES = {
 		"GraphStrip",
 		"MainChart",
 		"NodeCell",
-		"MandateMenu",
+		"Spent",
 		"LevelBar",
 		"ComparisonDetail",
 		"ExperimentHeader",
@@ -132,9 +134,10 @@ const PLACES = {
 		"CallList",
 		"ContextDiff",
 		"VersionsTab",
-		"StartWizard",
-		"Stepper",
-		"StartStep",
+		"ExperimentSetup",
+		"SetupCases",
+		"SetupVersions",
+		"SetupQuestions",
 		"CalibrationScreen",
 		"CalibrationLabel",
 	],
@@ -217,22 +220,41 @@ records.close();`,
 }
 
 /**
- * What experiment 1 replays, seeded as its rounds would leave it (node-replay T10/T11/T13, FIX4): six cases of agent_js's
- * callModel from the recorded run \`ok\`, the original and v2, and a sample of each version per case, held by the
- * experiment the walk opens. No version server is started: the screens read the records alone.
+ * Experiment 1 as its file, its replays and its judges would leave it: six cases of agent_js's callModel from the recorded
+ * run \`ok\`, the original and v2 four times a case, a comparison whose judges answer from files written here (the two
+ * orders split on the first pairs), a decision, and the pairs offered to label. No version server is started: the screens
+ * read the records alone.
  */
 const seededExperiment = `const at = new Date().toISOString();
+const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/experiment-state`)});
+const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels`)});
+const { Compare } = await import(${JSON.stringify(compareEntry)});
+const { readFileSync, writeFileSync } = await import("node:fs");
 const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
 for (const [k, name] of cases.entries())
-	records.cases.add({ name, tag: "gate", graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1, set: "tuning" });
+	records.cases.add({ name, tag: "agent_js/callModel", graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1, set: "tuning" });
 records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", worktree: process.cwd(), original: true, madeWorktree: true, changes: [] });
 records.versions.put({ name: "v2", ref: "shorter", commit: "7d02b11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", worktree: process.cwd(), why: "a shorter answer", original: false, madeWorktree: false, changes: [{ path: "src/agent/graph.ts", added: 1, removed: 1 }] });
+const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: ["callModel"] }];
+const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { recording: 1 }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
+records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], rubric: { criteria: asked, at } });
+records.experiments.state(1, "running");
 for (const name of cases)
-	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]]) {
-		const id = "exp:1/" + name + "/" + version + "/1";
-		records.samples.add({ id, caseName: name, version, commit: version === "v2" ? "7d02b11" : "a41c9e2", nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300, at });
-		records.experiments.hold(1, { caseName: name, version, k: 1, sampleId: id });
-	}`;
+	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]])
+		for (const k of [1, 2, 3, 4]) {
+			const id = "exp:1/" + name + "/" + version + "/" + k;
+			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? "7d02b11" : "a41c9e2", nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
+			records.experiments.hold(1, { caseName: name, version, k, sampleId: id });
+		}
+const experiment = records.experiments.get(1);
+const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "v2" });
+for (const { path, answers } of drawn.setup.files) {
+	const pairs = [...new Set(readFileSync(path, "utf8").match(/\\bp-[0-9a-f]{8}\\b/g))];
+	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
+}
+Compare.readJudgesNow(records);
+records.decisions.add(1, { version: "v2", kind: "continue", reason: "plainer on most cases, judged once", comparison: drawn.n });
+offerLabels(records, experiment);`;
 
 test.describe.configure({ mode: "serial" });
 
@@ -383,71 +405,6 @@ test.beforeAll(async () => {
 		0,
 	);
 	expect(gbench("resend", "cold", "--n", "1").exit).toBe(0);
-	// Experiment 1 on the seeded cases (node-replay T10/T11/T13): its wizard closed step by step in the person's words, a
-	// comparison whose judges answer from files written here, checks, a decision and a calibration drawn.
-	const step = (...args: string[]) => {
-		const ran = gbench(...args);
-		expect(ran.exit, ran.said).toBe(0);
-		return ran;
-	};
-	const rubric = join(scratch, "rubric.json");
-	writeFileSync(
-		rubric,
-		JSON.stringify({
-			criteria: [
-				{
-					name: "clear",
-					asks: "Which answers more plainly?",
-					nodes: ["callModel"],
-				},
-				{
-					name: "short",
-					asks: "At most 12 words?",
-					grader: "programmatic",
-					check: "words 1-12 --node callModel",
-					nodes: ["callModel"],
-				},
-			],
-		}),
-	);
-	step(
-		"experiment",
-		"Does a shorter answer read as plainly?",
-		"--cases",
-		"gate",
-		"--why",
-		"the components gate",
-	);
-	step("experiment", "--ok", "cases, yes");
-	step("experiment", "--versions", "original,v2");
-	step("experiment", "--ok", "versions, yes");
-	step("experiment", "--rubric", rubric, "--why", "plain and short");
-	step("experiment", "--ok", "rubric, yes");
-	step("experiment", "--budget", "0", "--why", "seeded samples only");
-	step("experiment", "--ok", "mandate, yes");
-	step("experiment", "--ok", "start it");
-	const drawn = JSON.parse(step("compare", "original", "v2", "--json").out) as {
-		data: { comparison: { files: { path: string; answers: string }[] } };
-	};
-	// each file names its pairs `p-<id>`, blind; answered so that the two orders split on the first two pairs
-	for (const file of drawn.data.comparison.files) {
-		const pairs = [
-			...new Set(readFileSync(file.path, "utf8").match(/\bp-[0-9a-f]{6,}\b/g)),
-		];
-		writeFileSync(
-			file.answers,
-			pairs
-				.map((pair, at) =>
-					JSON.stringify({ pair, why: "plainer", pick: at < 2 ? "A" : "B" }),
-				)
-				.join("\n"),
-		);
-	}
-	step("compare", "original", "v2");
-	step("decide", "v2", "continue", "plainer on most cases, judged once");
-	// a draw waits on the person's labels (exit 7): drawn is what the screen needs
-	const calibration = gbench("calibrate");
-	expect(calibration.said).toContain("pairs drawn");
 });
 
 test.afterAll(() => {
@@ -531,7 +488,7 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
 	// The Experiments screens on experiment 1: the overview, a comparison with its cases and a pair, its versions, the
-	// start wizard, the calibration (node-replay T10, T11, T13).
+	// setup, the pairs to label (node-replay T10, T11, T13).
 	await goTo(page, "experiments");
 	await expect(page.locator('[data-component="Overview"]')).toBeVisible();
 	await seen(page, "experiments");
@@ -547,9 +504,9 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByRole("tab", { name: /versions/i }).click();
 	await expect(page.locator('[data-component="VersionsTab"]')).toBeVisible();
 	await seen(page, "experiments");
-	await goTo(page, "exp:1/wizard");
-	// the wizard reads its experiment first ("Reading exp:1…"): its steps are the page to see
-	await expect(page.getByTestId("start-wizard")).toBeVisible();
+	await goTo(page, "exp:1/setup");
+	// the setup reads its experiment first ("Reading exp:1…")
+	await expect(page.getByTestId("experiment-setup")).toBeVisible();
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 	await goTo(page, "exp:1/calibration");
