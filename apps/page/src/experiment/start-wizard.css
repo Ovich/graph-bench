@@ -147,6 +147,9 @@
 .xw-figure b.muted {
 	color: var(--mute);
 }
+.xw-figure .xw-short {
+	color: var(--wait);
+}
 .xw-figure span {
 	color: var(--mute);
 	font-size: var(--t2);

@@ -300,7 +300,7 @@ async function roundAnswer(
 				...(isConfirm || !state.cases
 					? []
 					: [
-							`a verdict needs cases from ${state.cases.tuning.needed} runs: ${tag} has ${casesText(state.cases.tuning.count, state.cases.tuning.runs)}`,
+							`a verdict needs cases from ${state.cases.tuning.needed} runs: ${tag} has ${casesText(state.cases.tuning.count, state.cases.tuning.runs)}${state.cases.tuning.runs < state.cases.tuning.needed ? ", too few for any" : ""}`,
 						]),
 				...callless.map(noCallsWords),
 			].join("\n"),

@@ -100,12 +100,40 @@ const neededText = ({
 }: NonNullable<ExperimentState["cases"]>): string =>
 	`a verdict needs cases from ${tuning.needed} runs${test ? `, on the test cases ${test.needed} and one more at each later look` : ""}`;
 
+/** What these cases cannot do, said while they can still be changed: after the start they are fixed. */
+function caseWarnings({
+	tuning,
+	test,
+	inBoth,
+}: NonNullable<ExperimentState["cases"]>): string[] {
+	const of = (cases: TaggedCases, lost: string) =>
+		cases.runs < cases.needed
+			? [
+					`⚠ ${taggedText(cases)}: ${cases.needed} runs needed, so ${lost}; record more runs first`,
+				]
+			: cases.runs < cases.count
+				? [`⚠ ${taggedText(cases)}: cases of one run count as one`]
+				: [];
+	return [
+		...of(tuning, "every criterion would read too few cases"),
+		...(test ? of(test, "no keep could be confirmed") : []),
+		...(inBoth
+			? [
+					`⚠ ${plural(inBoth, "run")} ${inBoth === 1 ? "gives" : "give"} cases to both tags: what is tuned on is no test`,
+				]
+			: []),
+	];
+}
+
 function partLines(state: ExperimentState, bullet: string): string[] {
 	const { cases, versions, rubric, mandate } = state;
 	return [
 		...(cases
 			? [
 					`${bullet}cases: ${taggedText(cases.tuning)}${cases.test ? ` · test ${taggedText(cases.test)}, kept apart` : ""} · ${neededText(cases)}`,
+					...(state.phase === "draft"
+						? caseWarnings(cases).map((each) => `${bullet}${each}`)
+						: []),
 				]
 			: []),
 		...(versions

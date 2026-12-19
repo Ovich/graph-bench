@@ -92,6 +92,17 @@ export function spendOf(
 	};
 }
 
+/** The recorded runs that give cases to both tags, when there are any. */
+function inBothOf(records: Records, tuning: string, test: string) {
+	const runs = new Set(Cases.tagged(records, tuning).map(Cases.runOf));
+	const inBoth = new Set(
+		Cases.tagged(records, test)
+			.map(Cases.runOf)
+			.filter((run) => runs.has(run)),
+	).size;
+	return inBoth ? { inBoth } : {};
+}
+
 /** Samples per case and version a round is priced at before it names `--n`. */
 export const ESTIMATE_N = 3;
 
@@ -154,7 +165,10 @@ export function stateOf(
 							tuningConfidence(Boolean(setup.cases.test), tried),
 						),
 						...(setup.cases.test
-							? { test: tagged(setup.cases.test, CONFIDENCE) }
+							? {
+									test: tagged(setup.cases.test, CONFIDENCE),
+									...inBothOf(records, setup.cases.tuning, setup.cases.test),
+								}
 							: {}),
 					},
 				}

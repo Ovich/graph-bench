@@ -4,6 +4,7 @@
 import {
 	type ExperimentState,
 	type ExperimentsOverview,
+	type TaggedCases,
 	type VersionServing,
 	type VersionServingState,
 	WIZARD_STEPS,
@@ -274,6 +275,37 @@ function Figure(props: {
 	);
 }
 
+/** One set's cases; the recorded runs they come from when fewer, and how many a verdict needs when there are not enough. */
+function SetFigure(props: {
+	count: number;
+	words: string;
+	cases: TaggedCases | undefined;
+}) {
+	const { count, words, cases } = props;
+	const isShort = cases !== undefined && cases.runs < cases.needed;
+	return (
+		<Figure
+			value={count}
+			muted={count === 0}
+			words={
+				<>
+					{words}
+					{cases && cases.runs < count && ` · ${cases.runs} runs`}
+					{isShort && (
+						<span
+							className="xw-short"
+							title="a verdict counts the recorded runs its cases come from"
+						>
+							{" "}
+							· {cases.needed} needed
+						</span>
+					)}
+				</>
+			}
+		/>
+	);
+}
+
 function CasesStep(props: { view: WizardView }) {
 	const { view } = props;
 	const { cases } = view.experiment;
@@ -284,8 +316,8 @@ function CasesStep(props: { view: WizardView }) {
 			<h2>Cases</h2>
 			<div className="xw-figures">
 				<Figure value={view.cases.length} words="cases" />
-				<Figure value={tuning} words="tuning set" />
-				<Figure value={test} words="test set" muted={test === 0} />
+				<SetFigure count={tuning} words="tuning set" cases={cases?.tuning} />
+				<SetFigure count={test} words="test set" cases={cases?.test} />
 				<Figure value={view.recordings} words="recordings" />
 			</div>
 			{view.node && cases && (

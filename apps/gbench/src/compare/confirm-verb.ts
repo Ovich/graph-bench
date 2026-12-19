@@ -136,7 +136,7 @@ function neededText(
 	);
 	const { confidence, least } = bar;
 	const { count, runs } = Cases.countedOf(tagged);
-	return `${lookText(bar) ?? "fresh samples of the tuning cases"}, ${percentText(confidence)} intervals: a verdict needs cases from ${least} runs, ${tag} has ${casesText(count, runs)}`;
+	return `${lookText(bar) ?? "fresh samples of the tuning cases"}, ${percentText(confidence)} intervals: a verdict needs cases from ${least} runs, ${tag} has ${casesText(count, runs)}${runs < (least ?? 0) ? ": too few, it cannot be confirmed on them" : ""}`;
 }
 
 function keptComparison(

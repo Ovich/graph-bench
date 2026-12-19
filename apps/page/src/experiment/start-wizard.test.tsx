@@ -174,6 +174,10 @@ test("the cases step: figures, the node and tag, the replay chain, each case wit
 	expect(html).toContain("r44");
 	expect(html).toContain("tuning set");
 	expect(html).toContain('data-component="ReplayChain"');
+	// two recorded runs: short of what a verdict needs, said beside the figure
+	expect(html).toMatch(
+		/<b>2<\/b><span>tuning set<span class="xw-short"[^>]*> · 6 needed</,
+	);
 });
 
 test("the versions step: a card per version, a version starting with its seconds, the diff, the estimate and the setup", () => {
