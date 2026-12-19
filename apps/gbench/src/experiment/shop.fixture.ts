@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { setCap } from "../cost/spending-cap";
 import type { VerbContext } from "../lib/verb-handler";
@@ -145,7 +145,8 @@ export function shopWith({
 	ways.sender = () => senderOf(records, sent, (id) => ways.onReplay?.(id));
 	const request = (verb: "start" | "try", typed: string, flags = {}) => ({
 		verb,
-		args: [typed],
+		args: [resolve(folder, typed)],
+		typed,
 		flags,
 		folder,
 	});

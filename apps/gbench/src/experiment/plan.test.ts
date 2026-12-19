@@ -59,7 +59,7 @@ test("every fault against what was recorded, at once and at its line", async () 
 	const { answer } = await check(
 		undefined,
 		FILE.replace("shop/send", "shop/post")
-			.replace("words 2-12", "words lots")
+			.replace("words 2-12", "wordz 10-45")
 			.replace("[write, send]", "[send]")
 			.replace("claude-haiku-5-5", "claude-opus-5-5")
 			.concat("  disputed: [r99]\n  read: nothing-there\n"),
@@ -70,7 +70,9 @@ test("every fault against what was recorded, at once and at its line", async () 
 	expect(lines[0]).toBe("experiment.yaml: 6 faults");
 	expect(lines.slice(1).map((line) => line.trim().slice(0, 60))).toEqual([
 		expect.stringContaining("line 3: final: no step post in shop; its steps: "),
-		expect.stringContaining("line 11: must not worsen › length: words takes"),
+		expect.stringContaining(
+			"line 11: must not worsen › length: check wordz: no",
+		),
 		expect.stringContaining("line 12: may pay for: write called claude-haiku"),
 		expect.stringContaining("line 13: safe to replay: write runs at every"),
 		expect.stringContaining("line 14: disputed: no case r99"),

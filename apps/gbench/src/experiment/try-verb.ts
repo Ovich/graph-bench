@@ -12,8 +12,8 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
-import { Versions } from "../versions";
+import type { Records, VersionRecord } from "../records";
+import { Versions, type VersionsAt } from "../versions";
 import { readExperimentFile } from "./experiment-file";
 import {
 	type FiledExperiment,
@@ -111,7 +111,7 @@ async function tried(
 			`--only ${only}: no case to work on; they are ${tuning.join(", ")}`,
 			[gbenchLine("try", asked.typed, "--only", tuning[0] ?? "")],
 		);
-	const version = await Versions.ofWorktree(at, asked.worktree);
+	const version = await versionAsked(records, at, asked);
 	const { name } = version;
 	const experiment = joined(records, running, name, only, asked.replays);
 	const original = originalIn(records, experiment);
@@ -176,6 +176,18 @@ async function tried(
 		EXIT.done,
 		{ verdict },
 	);
+}
+
+/** A version there is, by its name, unless a checkout has that name; else the worktree's commit as one. */
+async function versionAsked(
+	records: Records,
+	at: VersionsAt,
+	{ typed, worktree }: TryAsked,
+): Promise<VersionRecord> {
+	const named = records.versions.get(typed);
+	return named && !named.original && !Versions.isCheckout(worktree)
+		? named
+		: Versions.ofWorktree(at, worktree);
 }
 
 /** The line that starts an experiment: the last one's file again, or what a file says. */

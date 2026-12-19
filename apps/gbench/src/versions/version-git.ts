@@ -52,6 +52,10 @@ export function commitOf(repoRoot: string, ref: string): string {
 	return commit;
 }
 
+/** Whether a folder is a checkout of its own, not only a folder inside one. */
+export const isCheckout = (folder: string): boolean =>
+	existsSync(join(folder, ".git"));
+
 /** A worktree's checkout: its HEAD commit and its branch, or its commit when detached. */
 export function checkoutOf(worktree: string): { commit: string; ref: string } {
 	const commit = existsSync(worktree)

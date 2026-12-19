@@ -314,13 +314,14 @@ function sureLines(
 	records: Records,
 	comparison: ComparisonRecord,
 	state: ComparisonState,
+	isBetterSomewhere: boolean,
 ): string[] {
 	const judges = Object.entries(judgesOf(records, comparison));
 	const unchecked = judges.flatMap(([name, { standing }]) =>
 		standing === "unchecked" ? [name] : [],
 	);
 	const said = [
-		...(state.byChance
+		...(state.byChance && isBetterSomewhere
 			? [
 					`${state.byChance.replace(/^(\d+) in (\d+)$/, "$1 version in $2")} that is no better would read like this`,
 				]
@@ -402,7 +403,12 @@ export function verdictLines(
 		...under("can't tell"),
 		...under("same"),
 		...rightLines(records, verdict),
-		...sureLines(records, record, state),
+		...sureLines(
+			records,
+			record,
+			state,
+			questions.some(({ says }) => says === "better"),
+		),
 		...(lost.length
 			? [line("look at", toLookAt(lost).map(lostText).join(" · "))]
 			: []),

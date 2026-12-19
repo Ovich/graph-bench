@@ -1,7 +1,7 @@
 // An experiment the whole way, on a made-up shop with stand-in judges: started from its file, a version tried, its verdict,
 // what the same line does again, what stops it and what an edit of the file does.
 import { expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FILE, shopWith } from "./shop.fixture";
 import type { VersionVerdict } from "./verdict";
@@ -98,6 +98,9 @@ test("two lines at once: the second waits its turn; the same line twice is one; 
 	expect(one.text).toStartWith("v2 · ");
 	expect(other.text).toStartWith("v3 · ");
 	expect(saysOf(other)).toMatchObject({ "says when": "worse", kind: "worse" });
+	// how often chance alone would read better is said of a better alone
+	expect(one.text).toContain("that is no better would read like this");
+	expect(other.text).not.toContain("would read like this");
 	expect(shop.sent).toHaveLength(54);
 	expect(new Set([...files, ...others]).size).toBe(
 		files.length + others.length,
@@ -130,7 +133,9 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	const read = await shop.tryIt(worktree, { until: "replays" });
 	expect(read.text).toContain("no judge was asked");
 	expect(shop.sent).toHaveLength(18 + 18);
-	const more = await shop.judged(shop.tryIt(worktree, { replays: "5" }));
+	// a version there is, by its name; a folder of that name that is no checkout changes nothing
+	mkdirSync(join(shop.folder, "v2"));
+	const more = await shop.judged(shop.tryIt("v2", { replays: "5" }));
 	expect(more.exit).toBe(0);
 	// five a case in all, of both
 	expect(shop.sent).toHaveLength(2 * 30);

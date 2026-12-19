@@ -1,7 +1,7 @@
 // versions (node-replay §3): a version is code at a commit (a worktree, or the pinned original), served by its own Agent
 // Server. Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
-import { isSameCommit } from "./version-git";
+import { isCheckout, isSameCommit } from "./version-git";
 import {
 	holdCode,
 	parentNameOf,
@@ -26,6 +26,7 @@ export const Versions = {
 	/** A command's versions: its records, its folder, and where what is said of its files goes. */
 	at: versionsAt,
 	ofWorktree: versionOfWorktree,
+	isCheckout,
 	pinOriginal,
 	serve,
 	stop,
