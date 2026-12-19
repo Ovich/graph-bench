@@ -8,7 +8,7 @@ import { type Served, Versions, type VersionsAt } from "../versions";
 import { WARMING_PAUSE_MS } from "./consts";
 import { ReplayRefused } from "./replay-refused";
 
-/** Where a checked case is replayed: the version's served graph. */
+/** Where a checked case is replayed: the version's served graph, kept as it is until `served.release()`. */
 export interface ReplayTarget {
 	version: VersionRecord;
 	served: Served;
@@ -49,11 +49,27 @@ export async function checkReplay(
 ): Promise<ReplayTarget> {
 	const version = Versions.named(at, versionName);
 	refuseMissingRequires(at, found);
-	const served = await Versions.serve(
-		at,
-		versionName,
-		readyLimitS ? { readyLimitS } : {},
-	);
+	const served = await Versions.serve(at, versionName, {
+		holds: true,
+		...(readyLimitS ? { readyLimitS } : {}),
+	});
+	try {
+		return await readTarget(at, found, version, served, through, againLine);
+	} catch (error) {
+		served.release();
+		throw error;
+	}
+}
+
+async function readTarget(
+	at: VersionsAt,
+	found: CaseRecord,
+	version: VersionRecord,
+	served: Served,
+	through: string | undefined,
+	againLine: AgainLine,
+): Promise<ReplayTarget> {
+	const versionName = version.name;
 	const connection = { url: served.url, headers: {} };
 	const read = serverReadsOf(at, versionName, served, through, againLine);
 	const assistantId = await read("its graphs", () =>

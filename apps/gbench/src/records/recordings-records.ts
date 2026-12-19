@@ -5,6 +5,8 @@ import type { CheckoutOf } from "./checkout-records";
 
 export interface RecordingRecord {
 	id: number;
+	/** The checkout it records. */
+	checkout: string;
 	startedAt: string;
 	endedAt?: string;
 	/** The recording made by the upgrade for the runs kept before recordings existed. */
@@ -17,6 +19,7 @@ export interface RecordingRecord {
 
 interface StoredRecording {
 	id: number;
+	checkout: string | null;
 	started_at: string;
 	ended_at: string | null;
 	before: number;
@@ -25,8 +28,12 @@ interface StoredRecording {
 	cut: number;
 }
 
-const recordingOf = (row: StoredRecording): RecordingRecord => ({
+const recordingOf = (
+	row: StoredRecording,
+	{ project }: CheckoutOf,
+): RecordingRecord => ({
 	id: row.id,
+	checkout: row.checkout ?? project,
 	startedAt: row.started_at,
 	...(row.ended_at ? { endedAt: row.ended_at } : {}),
 	before: row.before === 1,
@@ -35,7 +42,7 @@ const recordingOf = (row: StoredRecording): RecordingRecord => ({
 	cut: row.cut,
 });
 
-const SELECT_RECORDINGS = `SELECT r.id, r.started_at, r.ended_at, r.before,
+const SELECT_RECORDINGS = `SELECT r.id, r.checkout, r.started_at, r.ended_at, r.before,
 	(SELECT COUNT(*) FROM runs WHERE recording = r.id) AS run_count,
 	(SELECT GROUP_CONCAT(DISTINCT graph_id) FROM runs WHERE recording = r.id) AS graphs,
 	(SELECT COUNT(*) FROM runs WHERE recording = r.id AND status = 'cut') AS cut
@@ -69,7 +76,7 @@ export function recordingReadsOf(database: Database, at: CheckoutOf) {
 		const row = database
 			.query<StoredRecording, [number]>(`${SELECT_RECORDINGS} WHERE r.id = ?`)
 			.get(id);
-		return row ? recordingOf(row) : undefined;
+		return row ? recordingOf(row, at) : undefined;
 	};
 	return {
 		recordings: {
@@ -83,7 +90,7 @@ export function recordingReadsOf(database: Database, at: CheckoutOf) {
 				database
 					.query<StoredRecording, []>(`${SELECT_RECORDINGS} ORDER BY r.id DESC`)
 					.all()
-					.map(recordingOf),
+					.map((row) => recordingOf(row, at)),
 			/** The bytes its runs keep (calls, run state, node I/O, checkpoints, captures), approximate: shared state blobs are not counted. */
 			bytesOf: (id: number): number =>
 				database

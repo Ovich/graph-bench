@@ -9,6 +9,7 @@ import {
 	ORIGINAL_NAME,
 	READY_LIMIT_DEFAULT_S,
 } from "./consts";
+import { copySourceOf } from "./copied-files";
 import { copyPathsOf, projectPlaceOf, serveCommandOf } from "./project-config";
 import {
 	addDetachedWorktree,
@@ -33,6 +34,8 @@ import {
 export interface VersionsAt {
 	records: Records;
 	folder: string;
+	/** Told what a version is served with, when it is not the caller's own files. */
+	notes?: string[];
 }
 
 const VERSION_NAME = /^[A-Za-z][\w.-]*$/;
@@ -136,7 +139,10 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 export async function serve(
 	at: VersionsAt,
 	name: string,
-	{ readyLimitS = READY_LIMIT_DEFAULT_S }: { readyLimitS?: number } = {},
+	{
+		readyLimitS = READY_LIMIT_DEFAULT_S,
+		holds = false,
+	}: { readyLimitS?: number; holds?: boolean } = {},
 ): Promise<Served> {
 	const version = versionNamed(at, name);
 	if (isWorktreeGone(version))
@@ -157,9 +163,21 @@ export async function serve(
 		);
 	const repoRoot = repoRootOf(at.folder);
 	const place = projectPlaceOf(at.folder);
+	const say = (line: string) => {
+		if (!at.notes?.includes(line)) at.notes?.push(line);
+	};
 	return serveVersion(at.records, version, {
 		config: place.config,
-		mainFolder: place.folder,
+		source: copySourceOf(
+			place.config,
+			place.folder,
+			repoRoot,
+			at.records.versions.list(),
+			say,
+		),
+		folder: at.folder,
+		holds,
+		say,
 		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
 		logsFolder: join(at.records.project.recordsFolder, "versions", "logs"),
 		installLimitMs: INSTALL_LIMIT_S * 1000,

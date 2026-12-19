@@ -25,6 +25,8 @@ export interface VerbContext<R> {
 	/** The checkouts using the bench, when an instance serves them. */
 	checkouts?: {
 		several(): boolean;
+		/** Whether the checkout uses the bench now: after its `--stop`, nothing of it is recorded until it does again. */
+		uses(folder: string): boolean;
 		/** The checkout a server is attached from. */
 		ownerOf(url: string): string | undefined;
 	};

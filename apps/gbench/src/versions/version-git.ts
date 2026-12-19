@@ -72,6 +72,10 @@ export function addDetachedWorktree(
 		);
 }
 
+/** Whether git holds `path`, or a file under it. */
+export const isHeldByGit = (worktree: string, path: string): boolean =>
+	Boolean(git(worktree, "ls-files", "--", path));
+
 /** Two commits name the same code: equal, or one a short form of the other (node-replay FIX8). */
 export const isSameCommit = (one: string, other: string): boolean =>
 	one.startsWith(other) || other.startsWith(one);

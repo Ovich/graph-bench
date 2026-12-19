@@ -132,6 +132,19 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	expect((await runGraph(gbench, one)).text).toContain("not kept");
 	expect((await runGraph(gbench, two)).text).toContain("success");
 
+	// a label held by the other checkout's run is refused by its name
+	await runGraph(gbench, two, "--label", "try");
+	expect((await runGraph(gbench, one, "--label", "try")).text).toContain(
+		`label try is taken on this graph, by a run from ${two}`,
+	);
+	// an open recording's size is read as it stands, from any checkout
+	const sizeOf = async (folder: string, ...id: string[]) =>
+		/rec 2 .* · (\d+ kB)/.exec(
+			(await gbench(folder, "record", ...id)).text,
+		)?.[1];
+	expect(await sizeOf(one)).not.toBe("0 kB");
+	expect(await sizeOf(one)).toBe(await sizeOf(two, "2"));
+
 	const left = await gbench(one, "--stop");
 	expect(left.exit).toBe(0);
 	expect(left.text).toContain(
@@ -144,8 +157,23 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	expect((await runGraph(gbench, one)).exit).toBe(0);
 	expect(ofOne.runCount()).toBe(sent + 1);
 
+	await gbench(one, "record", "on");
+	await gbench(one, "--stop");
+	// still open, as when the bench itself stops, and said to record nothing until the checkout is back
+	const shownRec3 = (text: string) =>
+		text.split("\n").find((line) => line.includes("rec 3 "));
+	expect(shownRec3((await gbench(two, "record")).text)).toContain(
+		"(on hold: its checkout stopped)",
+	);
+	expect(shownRec3((await gbench(one, "record")).text)).toContain(
+		"(recording)",
+	);
 	await gbench(one, "--stop");
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");
+	// a checkout's capture folder is there once something is written in it
+	const projects = join(scratch, "bench-home", "projects");
+	for (const key of readdirSync(projects))
+		expect(readdirSync(join(projects, key))).not.toEqual([]);
 	expect(processIsAlive(pid)).toBe(false);
 }, 120_000);
 
@@ -346,5 +374,19 @@ test("an earlier project is opened in place and said, its runs read from another
 	expect(brief.text).toContain(`${graph} (1 runs, schema 8)`);
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
 	expect(record(one).pid).not.toBeNull();
+	await gbench(two, "--stop");
+	// its own worktree deleted: the records stay this project's, its version whose worktree is gone is named missing
+	const held = new Database(
+		join(scratch, "bench-home", "projects", folderHash(one), "records.sqlite"),
+	);
+	held.run(
+		"INSERT INTO versions (name, ref, commit_sha, worktree, original, made_worktree, changes, added) VALUES ('v2', 'one', 'c', ?, 0, 0, '[]', '2026')",
+		[one],
+	);
+	held.close();
+	rmSync(one, { recursive: true, force: true });
+	expect((await gbench(two)).text).toContain(`records of ${one}:`);
+	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
+	expect((await gbench(two, "version", "list")).text).toContain("missing");
 	await gbench(two, "--stop");
 }, 60_000);

@@ -294,6 +294,8 @@ export interface RecordingSummary {
 	/** Absent while it records. */
 	endedAt?: string;
 	live: boolean;
+	/** Open, its checkout not using the bench: nothing is recorded until its next command, which goes on with it. */
+	onHold?: true;
 	runCount: number;
 	graphs: string[];
 	/** The bytes its runs keep in the records (calls, states, captures), approximate. */

@@ -1,13 +1,6 @@
 // The capture hook's files into the records (capture-hook#D6, #D14, #D24): the instance reads each `<pid>.jsonl` of its
 // folder's capture folder from where it stopped, keeps each complete call, drops what is older than the retention.
-import {
-	closeSync,
-	mkdirSync,
-	openSync,
-	readdirSync,
-	readSync,
-	statSync,
-} from "node:fs";
+import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { CapturedCallCreation, Records } from "../records";
 import { CaptureCallsFold } from "./capture-calls-fold";
@@ -133,11 +126,7 @@ function applyRetention(
 
 /** Applies the retention, then reads the capture folder now and every second until stopped. */
 function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
-	// created by the instance, with the folder's inherited access on Windows and 0700 elsewhere, so the hook only ever writes into it (D34c)
-	mkdirSync(options.folder, {
-		recursive: true,
-		...(process.platform === "win32" ? {} : { mode: 0o700 }),
-	});
+	// the folder is made by what first writes into it: the hook, or the record switch's flag
 	started.set(options.folder, options);
 	applyRetention(records, options);
 	const tick = () => {

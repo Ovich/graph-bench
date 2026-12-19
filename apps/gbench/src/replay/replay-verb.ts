@@ -36,8 +36,11 @@ export async function replayVerb(
 	context: ReplayContext,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
+	let release = () => {};
 	try {
-		return await replayAnswer(context, request);
+		return await replayAnswer(context, request, (held) => {
+			release = held;
+		});
 	} catch (error) {
 		if (error instanceof ReplayFailed)
 			return answerOf(
@@ -53,12 +56,16 @@ export async function replayVerb(
 		if (error instanceof ReplayRefused || error instanceof VersionRefused)
 			return refused(context, "replay", error.message, error.next);
 		throw error;
+	} finally {
+		release();
 	}
 }
 
 async function replayAnswer(
 	context: ReplayContext,
 	request: VerbRequest,
+	/** Told how to let the version go once the replay is done with it. */
+	keep: (release: () => void) => void,
 ): Promise<VerbAnswer> {
 	const [caseName] = request.args;
 	const versionName = request.flags.version;
@@ -88,7 +95,11 @@ async function replayAnswer(
 		);
 	const readyLimitS = Number(request.flags.for);
 	const target = await checkReplay(
-		{ records, folder: context.folder },
+		{
+			records,
+			folder: context.folder,
+			...(context.notes ? { notes: context.notes } : {}),
+		},
 		found,
 		versionName,
 		{
@@ -98,6 +109,7 @@ async function replayAnswer(
 				: {}),
 		},
 	);
+	keep(target.served.release);
 	const estimate = estimateSample(records, found, through);
 	// node-replay#D17: a scratch sample is paid, under the project's cap; a node that called no model is free
 	const unpricedOk = request.flags["unpriced-ok"];

@@ -423,14 +423,25 @@ export const runVerb: VerbHandler = async (context, request) => {
 		label === undefined
 			? undefined
 			: labelRefusal(label, graphIds, runs.namesOf(graphId));
+	const holder = runs.records.runs.get({
+		graphId,
+		name: label ?? "",
+	})?.worktree;
 	if (badLabel)
-		return refused(context, "run", badLabel, [
-			sameRunRelabelled(
-				request,
-				graphId,
-				validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
-			),
-		]);
+		return refused(
+			context,
+			"run",
+			holder && holder !== context.folder
+				? `${badLabel}, by a run from ${holder}`
+				: badLabel,
+			[
+				sameRunRelabelled(
+					request,
+					graphId,
+					validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
+				),
+			],
+		);
 	const named = caseOf(request);
 	if ("refused" in named)
 		return refused(context, "run", named.refused, ["gbench run --help"]);

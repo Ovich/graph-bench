@@ -7,6 +7,9 @@ export const READY_LIMIT_DEFAULT_S = 120;
 export const INSTALL_LIMIT_S = 300;
 /** One `/ok` probe, one connect. */
 export const READY_PROBE_LIMIT_MS = 2_000;
+/** How long a version waits for another checkout's replay on it, before its files are changed: a build replacement's wait. */
+export const BUSY_LIMIT_MS = 45_000;
+export const BUSY_PAUSE_MS = 250;
 /** How long a stopped server's port has to come free. */
 export const PORT_FREE_LIMIT_MS = 10_000;
 /** The lockfiles whose bytes key an install: one install per worktree and lockfile. */

@@ -352,8 +352,11 @@ export function runsResponse(records: Records, url: URL): Response {
 }
 
 /** `GET /api/recordings` (recording#D2): every recording, newest first; read when the selector opens. */
-export function recordingsResponse(records: Records): Response {
-	return Response.json(Recording.summaries(records));
+export function recordingsResponse(
+	records: Records,
+	checkouts?: InstanceContext["checkouts"],
+): Response {
+	return Response.json(Recording.summaries(records, checkouts));
 }
 
 export function runDetailResponse(

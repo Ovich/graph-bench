@@ -39,6 +39,8 @@ import type { ExperimentContext } from "./experiment-verb";
 /** What a round sends through: replay/ in the product, a stand-in in a test. */
 export interface RoundSender {
 	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
+	/** The round is over: the versions it checked may be given other files. */
+	done?(): void;
 	estimate(found: CaseRecord): number;
 	/** The models its recorded calls name with no price (node-replay T14); none when it cannot tell. */
 	unpricedModels?(found: CaseRecord): string[];
@@ -69,14 +71,26 @@ export function replaySender(
 	readyLimitS?: number,
 	againLine?: AgainLine,
 ): RoundSender {
-	const { records, folder } = context;
+	const { records, folder, notes } = context;
+	const held: (() => void)[] = [];
 	return {
-		check: (found, version) =>
-			Replay.check({ records, folder }, found, version, {
-				...(through ? { through } : {}),
-				...(readyLimitS ? { readyLimitS } : {}),
-				...(againLine ? { againLine } : {}),
-			}),
+		check: async (found, version) => {
+			const target = await Replay.check(
+				{ records, folder, ...(notes ? { notes } : {}) },
+				found,
+				version,
+				{
+					...(through ? { through } : {}),
+					...(readyLimitS ? { readyLimitS } : {}),
+					...(againLine ? { againLine } : {}),
+				},
+			);
+			held.push(target.served.release);
+			return target;
+		},
+		done: () => {
+			for (const release of held) release();
+		},
 		estimate: (found) => Replay.estimate(records, found, through).cost,
 		unpricedModels: (found) =>
 			Replay.estimate(records, found, through).unpricedModels,
@@ -142,20 +156,16 @@ export async function roundVerb(
 ): Promise<VerbAnswer> {
 	const through = text(request.flags.through);
 	const readyLimitS = Number(request.flags.for);
-	try {
-		return await roundAnswer(
+	const sending =
+		sender ??
+		replaySender(
 			context,
-			request,
-			sender ??
-				replaySender(
-					context,
-					through,
-					Number.isFinite(readyLimitS) && readyLimitS > 0
-						? readyLimitS
-						: undefined,
-					roundAgainLine(request),
-				),
+			through,
+			Number.isFinite(readyLimitS) && readyLimitS > 0 ? readyLimitS : undefined,
+			roundAgainLine(request),
 		);
+	try {
+		return await roundAnswer(context, request, sending);
 	} catch (error) {
 		if (
 			error instanceof ExperimentRefused ||
@@ -168,6 +178,8 @@ export async function roundVerb(
 				exit: EXIT.refused,
 			});
 		throw error;
+	} finally {
+		sending.done?.();
 	}
 }
 

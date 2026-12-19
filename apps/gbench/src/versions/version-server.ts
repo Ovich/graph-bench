@@ -4,9 +4,9 @@
 // never left serving (GUI-3).
 import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import { isAbsolute, join, posix, relative } from "node:path";
+import { join } from "node:path";
 import type {
 	VersionServing,
 	VersionServingState,
@@ -18,6 +18,8 @@ import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import type { Records, VersionRecord } from "../records";
 import {
+	BUSY_LIMIT_MS,
+	BUSY_PAUSE_MS,
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
 	INSTALLED_FOLDER_OF,
@@ -25,18 +27,20 @@ import {
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
 } from "./consts";
-import {
-	copyPathsOf,
-	type ProjectConfig,
-	serveCommandOf,
-} from "./project-config";
+import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
+import { type ProjectConfig, serveCommandOf } from "./project-config";
 import { unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
 
 export interface ServeSetting {
 	config: ProjectConfig;
-	/** The project's folder in the main checkout, where the copied files come from. */
-	mainFolder: string;
+	/** The checkout folder the copied files come from, and which. */
+	source: CopySource;
+	/** The project's folder in the caller's checkout: who is named while it replays on the version. */
+	folder: string;
+	/** The caller replays on it: its files stay until `release`. */
+	holds: boolean;
+	say(line: string): void;
 	/** That folder relative to the repository's root, with `/`: where in a version's worktree it is installed and served. */
 	inRepo: string;
 	/** Where the install and server logs go. */
@@ -57,6 +61,8 @@ export interface Served {
 	readyMs: number;
 	/** The ready wait it was given: what is left of it after `readyMs` is the graphs' to load (SH-MJ1). */
 	readyLimitMs: number;
+	/** The caller's replay on it ended; nothing to do for a serve that holds nothing. */
+	release(): void;
 }
 
 const urlOf = (port: number) => `http://localhost:${port}`;
@@ -113,13 +119,96 @@ function servingStateOf(
 	return isWorktreeGone(version) ? "missing" : "stopped";
 }
 
+/** The checkouts replaying on each version now, one entry a replay. */
+const replaying = new Map<string, string[]>();
+/** Each version's serve under way: two checkouts never start, or re-copy, the same one at once. */
+const underWay = new Map<string, Promise<unknown>>();
+
+/**
+ * The version up with the caller's files: one that runs with others is given them and started again, never while another
+ * checkout replays on it. Waited for, then refused by that checkout's name.
+ */
 export async function serveVersion(
+	records: Records,
+	{ name }: VersionRecord,
+	setting: ServeSetting,
+): Promise<Served> {
+	const deadline = performance.now() + BUSY_LIMIT_MS;
+	for (;;) {
+		const before = underWay.get(name) ?? Promise.resolve();
+		const serving = before.then(() =>
+			servedUnlessBusy(
+				records,
+				records.versions.get(name) as VersionRecord,
+				setting,
+			),
+		);
+		underWay.set(
+			name,
+			serving.catch(() => undefined),
+		);
+		const served = await serving;
+		if (!Array.isArray(served)) return served;
+		if (performance.now() > deadline)
+			throw new VersionRefused(
+				`${name} runs with other files than this checkout's, and ${served.join(", ")} is replaying on it: not started again, nothing cut`,
+				["gbench version list"],
+			);
+		await Bun.sleep(BUSY_PAUSE_MS);
+	}
+}
+
+/** The checkouts that keep it as it is, or it served. */
+async function servedUnlessBusy(
 	records: Records,
 	version: VersionRecord,
 	setting: ServeSetting,
-): Promise<Served> {
+): Promise<Served | string[]> {
+	const files = copiedFilesOf(version, setting.source, setting.inRepo);
+	const others = [...new Set(replaying.get(version.name))].filter(
+		(folder) => folder !== setting.folder,
+	);
+	const isStale = files.some((each) => each.isOurs && each.state !== "same");
+	if (isStale && others.length) return others;
+	for (const { path, isOurs } of files.filter(
+		(each) => each.state === "different",
+	))
+		setting.say(
+			isOurs
+				? `${version.name}'s ${path} was not this checkout's: replaced`
+				: `${version.name} is served with its own ${path}, not the one other versions are given`,
+		);
+	const served = await serveWithFiles(records, version, setting, isStale);
+	if (!setting.holds) return { ...served, release: () => undefined };
+	replaying.set(version.name, [
+		...(replaying.get(version.name) ?? []),
+		setting.folder,
+	]);
+	return { ...served, release: once(() => released(version.name, setting)) };
+}
+
+const once = (act: () => void) => {
+	let isDone = false;
+	return () => {
+		if (!isDone) act();
+		isDone = true;
+	};
+};
+
+function released(name: string, { folder }: ServeSetting): void {
+	const left = [...(replaying.get(name) ?? [])];
+	left.splice(left.indexOf(folder), 1);
+	replaying.set(name, left);
+}
+
+async function serveWithFiles(
+	records: Records,
+	version: VersionRecord,
+	setting: ServeSetting,
+	isStale: boolean,
+): Promise<Omit<Served, "release">> {
 	const { port, pid } = version;
-	if (port && pid && processIsAlive(pid) && (await answersOk(port)))
+	if (!isStale && port && pid && processIsAlive(pid) && (await answersOk(port)))
 		return {
 			url: urlOf(port),
 			port,
@@ -145,11 +234,16 @@ async function startServed(
 	records: Records,
 	version: VersionRecord,
 	setting: ServeSetting,
-): Promise<Served> {
+): Promise<Omit<Served, "release">> {
 	mkdirSync(setting.logsFolder, { recursive: true });
 	const folder = join(version.worktree, setting.inRepo);
 	const installed = await installOnce(records, version, folder, setting);
-	const copied = copyIn(version, setting);
+	// read again: a stop on the way here took its files
+	const copied = putFiles(
+		version,
+		copiedFilesOf(version, setting.source, setting.inRepo),
+		(put) => records.versions.serving(version.name, { copied: put }),
+	);
 	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
@@ -315,36 +409,6 @@ function lockfileHash(folder: string): string {
 		if (existsSync(path)) hash.update(name).update(readFileSync(path));
 	}
 	return hash.digest("hex").slice(0, 16);
-}
-
-/**
- * The copied paths, from the project's folder in the main checkout into the version's, byte for byte and never read
- * here. A path the worktree holds itself is left alone, and only what was copied is listed (relative to the worktree,
- * as a stop deletes them), so a stop deletes nothing of its own.
- */
-function copyIn(version: VersionRecord, setting: ServeSetting): string[] {
-	const copied: string[] = [];
-	for (const path of copyPathsOf(setting.config, setting.mainFolder)) {
-		const from = join(setting.mainFolder, path);
-		const inWorktree = posix.join(setting.inRepo, path);
-		const to = join(version.worktree, inWorktree);
-		const inside = relative(version.worktree, to);
-		if (inside.startsWith("..") || isAbsolute(inside))
-			throw new VersionRefused(
-				`versions.copy names ${path}, outside the worktree`,
-				["fix gbench.json: copy paths are relative to its folder"],
-			);
-		if (!existsSync(from))
-			throw new VersionRefused(
-				`versions.copy names ${path}, which the main checkout ${setting.mainFolder} does not hold`,
-				[`fix gbench.json, or put ${path} in ${setting.mainFolder}`],
-			);
-		const ours = version.copied.includes(inWorktree);
-		if (existsSync(to) && !ours) continue;
-		cpSync(from, to, { recursive: true, force: true });
-		copied.push(inWorktree);
-	}
-	return copied;
 }
 
 /** A command of the person's config, in the worktree, detached, its output to `log`; its PID. */

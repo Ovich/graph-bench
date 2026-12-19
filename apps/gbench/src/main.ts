@@ -26,6 +26,7 @@ import {
 	UnreadableGivenFile,
 } from "./lib/given-text";
 import { LOGGED_VERB, runLoggedCommand } from "./lib/logged-command";
+import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
 	type ParsedCommand,
@@ -497,6 +498,11 @@ if (typed[0] === SERVE_VERB) {
 	await serveScript(resolve(typed[1] ?? ""));
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
+} else if (tookEnvFile(process.cwd())) {
+	process.stderr.write(
+		`refused: bun read this folder's .env into gbench, and the servers it starts would inherit it; run it as: bun ${NO_ENV_FILE} ${Bun.main} ${typed.join(" ")}\n`,
+	);
+	process.exitCode = EXIT.refused;
 } else {
 	// node-replay T14: the project never depends on which of its folders the command runs in; said when not this one
 	const project = Project.opened(process.cwd(), Instance.wasStartedIn);

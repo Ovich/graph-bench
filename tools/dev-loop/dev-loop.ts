@@ -18,12 +18,13 @@ export const devHome = (home: string) => join(home, ".graph-bench-dev");
 /** The shims' file names and contents: each runs the gbench entry from source with all arguments. */
 export function shims(src: string, build = ""): Record<string, string> {
 	const main = join(src, "apps", "gbench", "src", "main.ts");
+	// --no-env-file: the project's .env is its server's, never gbench's, which starts servers of its own
 	// fix-group-config-show: the build the shim runs, so a CLI never joins an instance started from older source
 	return {
-		"gbench-dev.cmd": `@echo off\r\nset GBENCH_BUILD=${build}\r\nbun "${main}" %*\r\n`,
+		"gbench-dev.cmd": `@echo off\r\nset GBENCH_BUILD=${build}\r\nbun --no-env-file "${main}" %*\r\n`,
 		// .cmd splits an argument at an `&` (cmd.exe parses %*); PowerShell prefers .ps1 and Git Bash the sh shim, so they never reach it
-		"gbench-dev.ps1": `$env:GBENCH_BUILD = "${build}"\r\n& bun "${main}" @($args | ForEach-Object { $_ -replace '"', '\\"' })\r\nexit $LASTEXITCODE\r\n`,
-		"gbench-dev": `#!/bin/sh\nGBENCH_BUILD=${build} exec bun "${main}" "$@"\n`,
+		"gbench-dev.ps1": `$env:GBENCH_BUILD = "${build}"\r\n& bun --no-env-file "${main}" @($args | ForEach-Object { $_ -replace '"', '\\"' })\r\nexit $LASTEXITCODE\r\n`,
+		"gbench-dev": `#!/bin/sh\nGBENCH_BUILD=${build} exec bun --no-env-file "${main}" "$@"\n`,
 	};
 }
 
@@ -81,7 +82,7 @@ export async function restartedOn(
 		if (ping && !ping.build) continue;
 		let back = false;
 		for (let tries = 0; tries < 2 && !back; tries++) {
-			spawnSync("bun", [main, "record"], {
+			spawnSync("bun", ["--no-env-file", main, "record"], {
 				// the checkout it was started from; the project's folder may be in the main checkout only by name
 				cwd: existsSync(record.checkout ?? "")
 					? record.checkout

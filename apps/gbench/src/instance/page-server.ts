@@ -210,7 +210,7 @@ export function servePage(options: PageServerOptions) {
 					return Response.json(drawing);
 				},
 			),
-			"/api/recordings": forPage(() => recordingsResponse(records)),
+			"/api/recordings": forPage(() => recordingsResponse(records, checkouts)),
 			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
 			"/api/record/on": {
 				POST: forPageWrite(() => {

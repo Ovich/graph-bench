@@ -19,6 +19,9 @@ test("shims run the gbench entry with all arguments; state round-trips", () => {
 	expect(s["gbench-dev.ps1"]).toContain("@($args");
 	expect(s["gbench-dev"]).toContain("GBENCH_BUILD=abc123 exec bun");
 	expect(s["gbench-dev"]).toContain('main.ts" "$@"');
+	// the project's .env is its server's, never gbench's
+	for (const text of Object.values(s))
+		expect(text).toMatch(/bun --no-env-file ".*main\.ts"/);
 	const home = mkdtempSync(join(tmpdir(), "dev-loop-"));
 	mkdirSync(devHome(home), { recursive: true });
 	expect(readState(home)).toBeUndefined();

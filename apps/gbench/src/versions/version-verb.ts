@@ -74,6 +74,7 @@ function readyLimitOf(flags: VerbRequest["flags"]): number {
 const versionsAt = (context: VersionContext): VersionsAt => ({
 	records: context.records,
 	folder: context.folder,
+	...(context.notes ? { notes: context.notes } : {}),
 });
 
 async function addAnswer(

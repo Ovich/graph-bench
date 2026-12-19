@@ -159,6 +159,10 @@ export class Checkouts {
 		return this.inUse().length > 1;
 	}
 
+	uses(folder: string): boolean {
+		return this.known.get(folder)?.isInUse ?? false;
+	}
+
 	/** The checkout a server is attached from. */
 	ownerOf(url: string): string | undefined {
 		return this.contexts().find(({ records }) =>

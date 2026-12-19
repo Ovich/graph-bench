@@ -31,12 +31,8 @@ export const RECORDING_FLAG_FILE = "recording";
 
 export const RECORD_ON_LINE = gbenchLine("record", "on");
 
-/** Reused: the bytes of a closed recording never change; an open one's are read again after this long. */
-const OPEN_BYTES_KEPT_MS = 30_000;
-const bytesKept = new WeakMap<
-	Records,
-	Map<number, { bytes: number; at: number; closed: boolean }>
->();
+/** The bytes of a closed recording never change; an open one's are read each time. */
+const bytesKept = new WeakMap<Records, Map<number, number>>();
 
 function switchOf(records: Records): RecordingSwitch {
 	const open = records.recordings.current();
@@ -50,7 +46,11 @@ function syncFlag(records: Records): void {
 	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
 	try {
 		if (records.recordings.current()) {
-			mkdirSync(records.project.captureFolder, { recursive: true });
+			// with its inherited access on Windows and 0700 elsewhere, so the hook only ever writes into it (D34c)
+			mkdirSync(records.project.captureFolder, {
+				recursive: true,
+				...(process.platform === "win32" ? {} : { mode: 0o700 }),
+			});
 			if (!existsSync(flag)) writeFileSync(flag, "on\n");
 		} else rmSync(flag, { force: true });
 	} catch {
@@ -67,27 +67,29 @@ function bytesOf(records: Records, recording: RecordingRecord): number {
 		all = new Map();
 		bytesKept.set(records, all);
 	}
-	const held = all.get(recording.id);
-	const closed = recording.endedAt !== undefined;
-	if (
-		held &&
-		held.closed === closed &&
-		(closed || Date.now() - held.at < OPEN_BYTES_KEPT_MS)
-	)
-		return held.bytes;
-	const bytes = records.recordings.bytesOf(recording.id);
-	all.set(recording.id, { bytes, at: Date.now(), closed });
+	const bytes =
+		all.get(recording.id) ?? records.recordings.bytesOf(recording.id);
+	if (recording.endedAt !== undefined) all.set(recording.id, bytes);
 	return bytes;
 }
 
 /** `GET /api/recordings`: every recording, newest first (recording#D2); read when the selector opens, never on the poll. */
-function summaries(records: Records): RecordingSummary[] {
+function summaries(
+	records: Records,
+	checkouts?: InstanceContext["checkouts"],
+): RecordingSummary[] {
+	const isOnHold = ({ endedAt, before, checkout }: RecordingRecord) =>
+		endedAt === undefined && !before && checkouts?.uses(checkout) === false;
 	return records.recordings.list().map((recording) => ({
 		id: recording.id,
 		name: nameOf(recording),
 		startedAt: recording.startedAt,
 		...(recording.endedAt ? { endedAt: recording.endedAt } : {}),
-		live: recording.endedAt === undefined && !recording.before,
+		live:
+			recording.endedAt === undefined &&
+			!recording.before &&
+			!isOnHold(recording),
+		...(isOnHold(recording) ? { onHold: true as const } : {}),
 		runCount: recording.runCount,
 		graphs: recording.graphs,
 		bytes: bytesOf(records, recording),
@@ -164,7 +166,7 @@ const sizeWords = (bytes: number): string =>
 
 /** One recording's line, as the selector shows it. */
 function recordingLine(recording: RecordingSummary): string {
-	return `${recording.live ? "● " : "  "}${recording.name}  ${localTimeOf(recording.startedAt)}${recording.endedAt ? `-${localTimeOf(recording.endedAt)}` : " (recording)"} · ${recording.runCount} run${recording.runCount === 1 ? "" : "s"} · ${recording.graphs.join(", ") || "no graph yet"} · ${sizeWords(recording.bytes)}${recording.cut ? ` · ${recording.cut} cut by stop` : ""}`;
+	return `${recording.live ? "● " : "  "}${recording.name}  ${localTimeOf(recording.startedAt)}${recording.endedAt ? `-${localTimeOf(recording.endedAt)}` : recording.onHold ? " (on hold: its checkout stopped)" : " (recording)"} · ${recording.runCount} run${recording.runCount === 1 ? "" : "s"} · ${recording.graphs.join(", ") || "no graph yet"} · ${sizeWords(recording.bytes)}${recording.cut ? ` · ${recording.cut} cut by stop` : ""}`;
 }
 
 /** `17:08:12`, local, for a run's line. */
@@ -209,7 +211,9 @@ function recordingRunsAnswer(
 	Calls.captured.readNow(context.records, {
 		folder: context.records.project.captureFolder,
 	});
-	const recording = summaries(context.records).find((each) => each.id === id);
+	const recording = summaries(context.records, context.checkouts).find(
+		(each) => each.id === id,
+	);
 	if (!recording)
 		return refused(context, "record", `no recording ${id}`, [
 			gbenchLine("record"),
@@ -304,7 +308,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 			{ recording: switchOf(context.records) },
 		);
 	}
-	const recordings = summaries(context.records);
+	const recordings = summaries(context.records, context.checkouts);
 	return answerOf(
 		context,
 		"record",

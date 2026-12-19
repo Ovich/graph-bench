@@ -273,6 +273,8 @@ describe("a version's server", () => {
 		const serving = Versions.serve(at, "v2", { readyLimitS: 2 }).catch(
 			() => "refused",
 		);
+		// its turn to serve comes first: another checkout may be serving it
+		await Bun.sleep(200);
 		expect(Versions.startingMark()).toBe(before + 1);
 		const starting = Versions.servings(at.records).find(
 			(each) => each.name === "v2",
