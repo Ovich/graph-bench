@@ -18,7 +18,6 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
 import { Replay } from "../replay";
-import { Versions } from "../versions";
 import { DRAFT_LINE } from "./consts";
 import { ExperimentRefused } from "./experiment-refused";
 import {

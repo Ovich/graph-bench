@@ -5,9 +5,11 @@
 // or a new judge brief, makes every criterion due again.
 
 import {
+	CALIBRATION_PAIRS,
 	CALIBRATION_TRUSTED_FROM,
 	type CriterionAgreement,
 	EXIT,
+	VERIFY_PAIRS,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -149,7 +151,7 @@ function standingAnswer(
 		context,
 		KIND,
 		[
-			`exp:${experiment.n} calibrated by the person: ${untrusted.length ? `${untrusted.length} not trusted (κ under ${CALIBRATION_TRUSTED_FROM})` : "every grader trusted"}`,
+			`exp:${experiment.n} calibrated by the person: ${untrusted.length ? `${untrusted.length} not trusted (κ under ${CALIBRATION_TRUSTED_FROM})` : rows.some(({ trust }) => trust === "too few pairs") ? `too few pairs to trust a grader on, ${VERIFY_PAIRS} at least: calibrate again after the next comparison` : "every grader trusted"}`,
 			...rows.map(agreementLine),
 		].join("\n"),
 		untrusted.length
@@ -253,7 +255,7 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 			return drawnAnswer(
 				context,
 				set,
-				`${set.pairs.length} fresh pairs drawn to verify ${verifying}: none was labelled before; ask the person to label them on the page`,
+				`${set.pairs.length} fresh pairs drawn to verify ${verifying}${fewerWords(set.pairs.length, VERIFY_PAIRS)}: none was labelled before; ask the person to label them on the page`,
 			);
 		}
 		if (open) {
@@ -282,10 +284,16 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 		return drawnAnswer(
 			context,
 			set,
-			`${due ? `calibration due again: ${due}. ` : ""}${set.pairs.length} pairs drawn (${drawnWords(set.pairs.length, split)}), blind and shuffled; ask the person to label them on the page, A / tie / B on ${set.criteria.join(", ")}, one criterion per pass`,
+			`${due ? `calibration due again: ${due}. ` : ""}${set.pairs.length} pairs drawn (${drawnWords(set.pairs.length, split)}${fewerWords(set.pairs.length, CALIBRATION_PAIRS)}), blind and shuffled; ask the person to label them on the page, A / tie / B on ${set.criteria.join(", ")}, one criterion per pass`,
 		);
 	};
 }
+
+/** Fewer than wanted: every distinct pair there is, and what so few can tell. */
+const fewerWords = (pairs: number, wanted: number): string =>
+	pairs >= wanted
+		? ""
+		: `; ${wanted} wanted, these are all the distinct ones${pairs < VERIFY_PAIRS ? `: under ${VERIFY_PAIRS} no grader reads trusted` : ""}`;
 
 /** How the pairs were drawn (NEW-5): a split only where the judges' answers differ, "no split" when none did. */
 export const drawnWords = (pairs: number, split: number): string =>

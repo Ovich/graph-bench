@@ -220,3 +220,34 @@ test("GP1 GUI-16: the head counts labels as the passes do, the review grid walks
 	expect(render(scaled, "pairs")).not.toContain("??");
 	expect(render(scaled, "pairs")).toContain(">scale</span>");
 });
+
+test("a grader agreeing on too few pairs reads so, never trusted", () => {
+	const row = (trust: "trusted" | "too few pairs", n: number) =>
+		renderToStaticMarkup(
+			<Standing
+				view={{
+					experiment: 1,
+					state: "done",
+					criteria: [],
+					agreement: [
+						{
+							criterion: "clear",
+							n,
+							agreement: 1,
+							kappa: 1,
+							kappaCi: [0.85, 1],
+							confusion: {} as never,
+							half: {} as never,
+							trust,
+						},
+					],
+				}}
+				onLeft={() => {}}
+				onDisagreements={() => {}}
+			/>,
+		);
+	const few = row("too few pairs", 12);
+	expect(few.match(/>too few pairs</g)).toHaveLength(2);
+	expect(few).not.toContain(">trusted<");
+	expect(row("trusted", 30).match(/>trusted</g)).toHaveLength(2);
+});

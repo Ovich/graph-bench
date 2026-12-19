@@ -1,5 +1,4 @@
 // A version's life (node-replay#D2): added from a worktree or pinned from a ref, served, stopped.
-import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { VersionDiff, VersionsSetup } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";

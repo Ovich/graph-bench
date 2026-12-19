@@ -185,7 +185,7 @@ export function carriedOf(
 
 /** The LLM-graded criteria a new draw asks: every one when the judge changed since the newest record, else those not carried. */
 export function dueCriteria(
-	records: Pick<Records, "calibrations">,
+	records: Pick<Records, "calibrations" | "comparisons">,
 	experiment: CalibratedExperiment,
 	judgeModel?: string,
 ): string[] {
@@ -195,9 +195,15 @@ export function dueCriteria(
 	const newest = records.calibrations.of(experiment.n).at(-1);
 	const now = basisNow(records, experiment, judgeModel);
 	if (newest && judgeChange(newest.basis, now)) return names;
-	return names.filter(
-		(name) => !carriedOf(records, experiment, name, judgeModel),
-	);
+	const compared = records.comparisons
+		.of(experiment.n)
+		.findLast(({ setup }) => !setup.selfCheck && !setup.set);
+	return names.filter((name) => {
+		const held = carriedOf(records, experiment, name, judgeModel);
+		// too few pairs to trust: asked again once another comparison brings more
+		const isShort = held && held.pairs.length < VERIFY_PAIRS;
+		return !held || (isShort && compared && compared.at > held.at);
+	});
 }
 
 /**
@@ -205,7 +211,7 @@ export function dueCriteria(
  * since its labels (or since the skip); undefined when nothing was labelled nor skipped, or nothing changed.
  */
 export function dueWhy(
-	records: Pick<Records, "calibrations">,
+	records: Pick<Records, "calibrations" | "comparisons">,
 	experiment: CalibratedExperiment,
 	judgeModel?: string,
 ): string | undefined {
@@ -228,9 +234,9 @@ export function dueWhy(
 	const changed = dueCriteria(records, experiment, judgeModel).filter((name) =>
 		labelled.includes(name),
 	);
-	return changed.length
-		? `${changed.join(", ")}: the words changed since the labels`
-		: undefined;
+	if (!changed.length) return undefined;
+	const isShort = changed.every((name) => carriedOf(records, experiment, name));
+	return `${changed.join(", ")}: ${isShort ? `under ${VERIFY_PAIRS} pairs labelled, and more compared since` : "the words changed since the labels"}`;
 }
 
 /** The person's words, kept: the screen shows "not calibrated" until a draw is asked for again. */
@@ -361,7 +367,10 @@ function candidatesOf(
 			set.pairs.map((pair) => `${pair.samples.a}\n${pair.samples.b}`),
 		),
 	);
-	return records.comparisons.of(experiment.n).flatMap((comparison) => {
+	const compared = records.comparisons.of(experiment.n);
+	// a version against itself tells what noise looks like, not the versions: asked only while there is nothing else
+	const versus = compared.filter(({ setup }) => !setup.selfCheck);
+	return (versus.length ? versus : compared).flatMap((comparison) => {
 		const { setup } = comparison;
 		// judged under the same words and brief as now, on every criterion asked
 		const isSameWords =
@@ -403,13 +412,13 @@ function candidatesOf(
 /** Each pair's two outputs on each criterion's nodes, through the comparison's reader; a pair left out on one is dropped. */
 function pairsShown(
 	records: Records,
-	taken: readonly (Candidate & { half: "random" | "split" })[],
+	candidates: readonly Candidate[],
 	criteria: readonly LlmCriterion[],
 ): CalibrationPairRecord[] {
 	const recordsFolder = records.project.recordsFolder;
 	const texts = new Map<string, SampleText>();
 	for (const [reader, held] of Map.groupBy(
-		taken,
+		candidates,
 		(each) => each.comparison.setup.reader ?? "",
 	)) {
 		const samples = [
@@ -423,7 +432,8 @@ function pairsShown(
 			}))
 				texts.set(`${reader}\n${criterion.name}\n${id}`, text);
 	}
-	return taken.flatMap(({ comparison, pair, picks, half }) => {
+	return candidates.flatMap(({ comparison, pair, picks }) => {
+		const isSplit = [...picks.values()].some(({ split }) => split);
 		const first: "a" | "b" = randomInt(2) ? "a" : "b";
 		const reader = comparison.setup.reader ?? "";
 		const outputs: Record<string, [string, string]> = {};
@@ -451,7 +461,7 @@ function pairsShown(
 				case: pair.case,
 				samples: { a: pair.a, b: pair.b },
 				first,
-				half,
+				half: isSplit ? ("split" as const) : ("random" as const),
 				outputs,
 				grader,
 				labels: {},
@@ -460,7 +470,39 @@ function pairsShown(
 	});
 }
 
-/** `count` pairs on `criteria`: half where the judges split, half by lot from the rest, shuffled; fewer when fewer were judged. */
+/** A pair's two texts on every criterion, whichever is shown first: the same question asked twice. */
+const questionOf = (
+	{ outputs }: Pick<CalibrationPairRecord, "outputs">,
+	criteria: readonly LlmCriterion[],
+): string =>
+	JSON.stringify(
+		[0, 1]
+			.map((side) => criteria.map(({ name }) => outputs[name]?.[side]))
+			.map((texts) => JSON.stringify(texts))
+			.sort(),
+	);
+
+/** `count` of them, always from a case asked least so far, by lot among those. */
+function spreadOverCases(
+	from: readonly CalibrationPairRecord[],
+	count: number,
+	asked: Map<string, number>,
+): CalibrationPairRecord[] {
+	const left = shuffled(from);
+	const timesOf = (pair: CalibrationPairRecord) => asked.get(pair.case) ?? 0;
+	return Array.from({ length: Math.min(count, left.length) }, () => {
+		const least = Math.min(...left.map(timesOf));
+		const at = left.findIndex((pair) => timesOf(pair) === least);
+		const [pair] = left.splice(at, 1) as [CalibrationPairRecord];
+		asked.set(pair.case, least + 1);
+		return pair;
+	});
+}
+
+/**
+ * `count` pairs on `criteria`, each question once and never one asked before: half where the judges split, half by lot from
+ * the rest, spread over the cases, shuffled; fewer when there are no more.
+ */
 function drawn(
 	records: Records,
 	experiment: CalibratedExperiment,
@@ -483,25 +525,35 @@ function drawn(
 			refused: `no pair judged on ${criteria.map(({ name }) => name).join(", ")} under the rubric in force is left to label`,
 			next: ["gbench compare original <version>"],
 		};
-	const isSplit = (each: Candidate) =>
-		[...each.picks.values()].some(({ split }) => split);
-	const split = shuffled(open.filter(isSplit)).slice(0, Math.ceil(count / 2));
-	const rest = shuffled(open.filter((each) => !split.includes(each))).slice(
-		0,
-		count - split.length,
+	const asked = new Set(
+		drawsOf(records, experiment.n).flatMap((set) =>
+			set.pairs.map((pair) => questionOf(pair, criteria)),
+		),
 	);
-	const pairs = pairsShown(
-		records,
-		shuffled([
-			...split.map((each) => ({ ...each, half: "split" as const })),
-			...rest.map((each) => ({ ...each, half: "random" as const })),
-		]),
-		criteria,
+	const distinct = pairsShown(records, shuffled(open), criteria).filter(
+		(pair) => {
+			const question = questionOf(pair, criteria);
+			return !asked.has(question) && asked.add(question);
+		},
 	);
-	if (!pairs.length)
+	if (!distinct.length)
 		return {
-			refused: "every pair drawn had an output left out by its reader",
+			refused:
+				"no pair is left to label: each had the same text on both sides, was asked already, or was left out by its reader",
+			next: ["gbench compare original <version>"],
 		};
+	const cases = new Map<string, number>();
+	const split = spreadOverCases(
+		distinct.filter(({ half }) => half === "split"),
+		Math.ceil(count / 2),
+		cases,
+	);
+	const rest = spreadOverCases(
+		distinct.filter((pair) => !split.includes(pair)),
+		count - split.length,
+		cases,
+	).map((pair) => ({ ...pair, half: "random" as const }));
+	const pairs = shuffled([...split, ...rest]);
 	const basis = basisNow(records, experiment, judgeModel);
 	const n = records.calibrations.add(experiment.n, kind, {
 		criteria: criteria.map(({ name }) => name),
@@ -619,7 +671,9 @@ function kappaRangeOf(both: readonly Both[], seed: number): [number, number] {
 		kappas[
 			Math.min(kappas.length - 1, Math.floor(share * kappas.length))
 		] as number;
-	return [at(0.025), at(0.975)];
+	// the range as it would be with one more pair labelled otherwise: labels that all agree still leave room for one
+	const apart: Both = { person: "A", grader: "B", half: "random" };
+	return [Math.min(at(0.025), kappaOf([...both, apart])), at(0.975)];
 }
 
 const halfOf = (both: readonly Both[]): HalfAgreement => ({
@@ -648,8 +702,11 @@ const bothOf = (set: CalibrationSetRecord, criterion: string) =>
 		return person && grader ? [{ person, grader, half: pair.half, pair }] : [];
 	});
 
-const trustOfKappa = (kappa: number): CalibrationTrust =>
-	kappa >= CALIBRATION_TRUSTED_FROM ? "trusted" : "not trusted";
+/** Under so few pairs κ moves by half a point on one label: it trusts nothing, whatever it reads. */
+const trustOf = (kappa: number, pairs: number): CalibrationTrust => {
+	if (kappa < CALIBRATION_TRUSTED_FROM) return "not trusted";
+	return pairs < VERIFY_PAIRS ? "too few pairs" : "trusted";
+};
 
 /** How far one criterion's grader agrees with the person on a draw. */
 export function agreementOn(
@@ -694,7 +751,7 @@ export function agreementOn(
 			random: halfOf(both.filter(({ half }) => half === "random")),
 			split: halfOf(both.filter(({ half }) => half === "split")),
 		},
-		trust: trustOfKappa(kappa),
+		trust: trustOf(kappa, both.length),
 	};
 }
 
@@ -769,7 +826,10 @@ function caseInputOf(
 
 /** `GET /api/experiments/:n/calibration`. While a draw is labelled no figure of the grader is shown. */
 export function calibrationView(
-	records: Pick<Records, "calibrations" | "translations" | "samples">,
+	records: Pick<
+		Records,
+		"calibrations" | "comparisons" | "translations" | "samples"
+	>,
 	experiment: CalibratedExperiment,
 ): CalibrationView {
 	const criteria = (experiment.rubric?.criteria ?? []).filter(isLlmGraded);
@@ -842,7 +902,10 @@ export function calibrationView(
 
 /** `POST /api/experiments/:n/calibration`: one label on the editable draw, or its confirm (only once wholly labelled). */
 export function calibrationActed(
-	records: Pick<Records, "calibrations" | "translations" | "samples">,
+	records: Pick<
+		Records,
+		"calibrations" | "comparisons" | "translations" | "samples"
+	>,
 	experiment: CalibratedExperiment,
 	act: CalibrationAct,
 ): CalibrationView | CalibrationRefused {

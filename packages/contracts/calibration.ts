@@ -14,7 +14,12 @@ export const CALIBRATION_TRUSTED_FROM = 0.6;
 /** The person's label: output A better, a tie, or B better; on one criterion, never overall. */
 export type CalibrationLabel = "A" | "tie" | "B";
 
-export type CalibrationTrust = "trusted" | "not trusted" | "not calibrated";
+/** `too few pairs`: the agreement is there, on under 20 pairs: no grader is trusted on them. */
+export type CalibrationTrust =
+	| "trusted"
+	| "too few pairs"
+	| "not trusted"
+	| "not calibrated";
 
 /** A criterion as the labelling screen asks it. */
 export interface CalibrationCriterion {

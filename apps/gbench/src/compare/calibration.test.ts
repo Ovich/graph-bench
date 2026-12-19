@@ -16,6 +16,7 @@ import { exportVerbOf, notesVerb } from "../experiment";
 import type { VerbContext } from "../lib/verb-handler";
 import {
 	type CalibrationSetRecord,
+	type ComparisonSetup,
 	type JudgeFileRecord,
 	type JudgementRecord,
 	Records,
@@ -34,7 +35,8 @@ import {
 import { compareVerbOf } from "./compare-verb";
 import { labelRowsOf, verdictRowsOf } from "./export-rows";
 
-const clock = () => new Date("2026-12-18T12:00:00Z");
+let later = 0;
+const clock = () => new Date(Date.parse("2026-12-18T12:00:00Z") + later);
 const benches: { home: string; records: Records }[] = [];
 afterEach(() => {
 	for (const { home, records } of benches.splice(0)) {
@@ -300,6 +302,172 @@ test("a pair with the same output on both sides (a settled tie) is never drawn (
 	expect(set.pairs.filter((pair) => identicalCases.has(pair.case))).toEqual([]);
 });
 
+/**
+ * Versions that repeat themselves, graded alone: `cases` cases, per case 4 pairs of the two, of which one has the same text
+ * on both sides and one is another's turned round, and 2 pairs of the original against itself.
+ */
+function repeating(cases: number, isOriginalAlone = false) {
+	const made = bench({ criteria: [clear] });
+	const { records } = made;
+	const texts: Record<string, string> = {
+		"original/1": "plain",
+		"original/2": "plain",
+		"original/3": "curt",
+		"original/4": "warm",
+		"v2/1": "plain",
+		"v2/2": "warm",
+		"v2/3": "warm",
+		"v2/4": "plain",
+	};
+	const id = (of: string, sample: string) =>
+		`exp:1/${of}/${sample.replace("/", "/k")}`;
+	const named = Array.from({ length: cases }, (_, at) => `r${at}`);
+	for (const of of named)
+		for (const [sample, text] of Object.entries(texts))
+			records.samples.add({
+				...sampleOf(0, "original"),
+				id: id(of, sample),
+				caseName: of,
+				nodes: [{ node: "summary", output: `${text} ${of}` }],
+			});
+	records.comparisons.redraw(1, {
+		...(records.comparisons.get(1)?.setup as ComparisonSetup),
+		pairs: [],
+		selfCheck: isOriginalAlone,
+	});
+	const compared = (a: string, b: string, pairsOf: [string, string][]) => {
+		const pairs = named.flatMap((of) =>
+			pairsOf.map(([one, other], at) => ({
+				id: `${of}-${at}`,
+				case: of,
+				a: id(of, `${a}/${one}`),
+				b: id(of, `${b}/${other}`),
+			})),
+		);
+		const items = [...new Set(pairs.flatMap((pair) => [pair.a, pair.b]))].map(
+			(sample) => ({ id: `g-${sample}`, samples: [sample] }),
+		);
+		const { n } = records.comparisons.add(1, () => ({
+			experiment: 1,
+			a,
+			b,
+			selfCheck: a === b,
+			criteria: [clear],
+			folder: "x",
+			pairs,
+			files: [
+				{
+					grader: "single",
+					path: "x/one.txt",
+					answers: "x/one.jsonl",
+					reading: "clear",
+					items,
+				},
+			],
+			leftOut: [],
+			checksFailed: [],
+		}));
+		records.comparisons.judged(
+			n,
+			items.map((item) => ({
+				from: "one.jsonl",
+				item: item.id,
+				reading: "clear",
+				value: item.id.includes("v2") ? 4 : 3,
+			})),
+		);
+	};
+	compared("original", "original", [
+		["1", "3"],
+		["2", "3"],
+	]);
+	if (!isOriginalAlone)
+		compared("original", "v2", [
+			["1", "1"],
+			["2", "2"],
+			["3", "3"],
+			["4", "4"],
+		]);
+	return made;
+}
+
+/** A pair's two texts, whichever came first. */
+const bothTexts = (pair: CalibrationSetRecord["pairs"][number]) =>
+	[...(pair.outputs.clear ?? [])].sort().join(" | ");
+
+test("a draw asks each question once: no pair of the self-check, none of one text, none repeated or turned round, the cases even", () => {
+	const { records, experiment } = repeating(20);
+	const { pairs } = drawnSet(draw(records, experiment));
+	const versus = records.comparisons
+		.of(1)
+		.filter(({ setup }) => !setup.selfCheck);
+	expect(
+		pairs.filter((pair) => !versus.some(({ n }) => n === pair.comparison)),
+	).toEqual([]);
+	expect(
+		pairs.filter(({ outputs }) => outputs.clear?.[0] === outputs.clear?.[1]),
+	).toEqual([]);
+	expect(new Set(pairs.map(bothTexts)).size).toBe(pairs.length);
+	// 2 distinct pairs a case: 30 of the 40 there are, no case twice before each is asked once
+	expect(pairs.length).toBe(30);
+	const perCase = [...Map.groupBy(pairs, (pair) => pair.case).values()].map(
+		(held) => held.length,
+	);
+	expect([perCase.length, Math.min(...perCase), Math.max(...perCase)]).toEqual([
+		20, 1, 2,
+	]);
+});
+
+test("fewer distinct pairs than wanted: as many as there are, said with the number, and no grader trusted on under 20", async () => {
+	const { records, experiment, calibrate } = repeating(6);
+	const drawn = await calibrate();
+	expect(drawn.text).toContain("12 pairs drawn");
+	expect(drawn.text).toContain(
+		"30 wanted, these are all the distinct ones: under 20 no grader reads trusted",
+	);
+	const [set] = records.calibrations.of(1) as CalibrationSetRecord[];
+	labelAll(records, experiment, set as CalibrationSetRecord);
+	const { agreement } = calibrationView(records, experiment);
+	expect(agreement?.[0]).toMatchObject({
+		n: 12,
+		agreement: 1,
+		trust: "too few pairs",
+	});
+	// labels that all agree leave room still: never a range of no width
+	expect(agreement?.[0]?.kappaNa ?? agreement?.[0]?.kappaCi[0]).not.toBe(1);
+	// the same comparison asks nothing again; nothing is drawn twice
+	expect(dueCriteria(records, experiment)).toEqual([]);
+	expect((await calibrate()).text).toContain(
+		"too few pairs to trust a grader on",
+	);
+	expect(verify(records, experiment, "clear")).toHaveProperty("refused");
+});
+
+test("with the original alone its self-check's pairs are asked, each once; compared with a version since, it is due again", () => {
+	const alone = repeating(20, true);
+	const set = drawnSet(draw(alone.records, alone.experiment));
+	expect(set.pairs.length).toBe(20);
+	expect(new Set(set.pairs.map(bothTexts)).size).toBe(20);
+	const short = repeating(6, true);
+	labelAll(
+		short.records,
+		short.experiment,
+		drawnSet(draw(short.records, short.experiment)),
+	);
+	expect(dueCriteria(short.records, short.experiment)).toEqual([]);
+	const { setup } = short.records.comparisons.get(2) ?? {};
+	later = 60_000;
+	short.records.comparisons.add(1, () => ({
+		...(setup as ComparisonSetup),
+		b: "v2",
+		selfCheck: false,
+	}));
+	later = 0;
+	expect(dueWhy(short.records, short.experiment)).toContain(
+		"under 20 pairs labelled",
+	);
+});
+
 test("a split is the judges' answers differing (NEW-5): single grades equal on every pair draw by lot, said as no split", async () => {
 	const { calibrate } = bench({ criteria: [clear], clearGrades: [5, 5] });
 	const answer = await calibrate();
@@ -385,7 +553,7 @@ test("calibrate draws, says how far the person is, then κ with its range per cr
 	const standing = await calibrate();
 	expect(standing.exit).toBe(0);
 	expect(standing.text).toMatch(
-		/^clear {2}κ 1\.00 \(1\.00–1\.00\) · 100 % · 100 % without ties · 30 pairs · trusted$/m,
+		/^clear {2}κ 1\.00 \(0\.9\d–1\.00\) · 100 % · 100 % without ties · 30 pairs · trusted$/m,
 	);
 	expect(standing.text).toMatch(
 		/^tone {2}κ -?\d\.\d\d \(-?\d\.\d\d–-?\d\.\d\d\) · .* · not trusted$/m,

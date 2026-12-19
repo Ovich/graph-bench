@@ -580,6 +580,9 @@ export function Standing(props: {
 	const untrusted = (view.agreement ?? []).filter(
 		({ trust }) => trust === "not trusted",
 	).length;
+	const isShort = view.agreement?.some(
+		({ trust }) => trust === "too few pairs",
+	);
 	const due = view.due && (
 		<Tag kind="wait" title={view.due}>
 			due again
@@ -623,7 +626,9 @@ export function Standing(props: {
 						{untrusted} {untrusted === 1 ? "criterion" : "criteria"} not trusted
 					</Tag>
 				) : (
-					<Tag kind="ok">trusted</Tag>
+					<Tag kind={isShort ? "wait" : "ok"}>
+						{isShort ? "too few pairs" : "trusted"}
+					</Tag>
 				)}
 			</Head>
 			{view.state === "done" ? (
@@ -727,7 +732,12 @@ function AgreementTable(props: {
 								</div>
 							</td>
 							<td>
-								<Tag kind={isBad ? "bad" : "ok"}>{row.trust}</Tag>
+								<Tag
+									kind={isBad ? "bad" : row.trust === "trusted" ? "ok" : "wait"}
+									title={`${row.n} pairs`}
+								>
+									{row.trust}
+								</Tag>
 							</td>
 							<td className="n">
 								{disagreeing.get(row.criterion) ? (
