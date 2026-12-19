@@ -304,7 +304,6 @@ test("a version's server run from this checkout, and any while GBENCH_NO_DISCOVE
 		commit: "c",
 		worktree: main,
 		original: false,
-		madeWorktree: false,
 		changes: [],
 	});
 	records.versions.serving("v2", {

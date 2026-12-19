@@ -12,6 +12,7 @@ import { Compare, judgesOf, pairAnswersOf, shareOf } from "../compare";
 import { spendingOf } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
+import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import { type FiledExperiment, originalIn } from "./experiment-state";
@@ -23,6 +24,7 @@ import {
 } from "./final-step";
 import { isFirstAsked } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
+import { nextVersionOn } from "./work-folder";
 
 export type Standing = "better" | "worse" | "can't tell" | "same";
 
@@ -454,13 +456,15 @@ export function verdictLines(
 	];
 }
 
-/** The line that follows a verdict: the case it loses most on, else the next version, built on it. */
+/** What follows a verdict: the case it loses most on, else the next version, built on it. */
 export function nextOfVerdict(
+	context: VerbContext<Records>,
 	{ version, lost }: VersionVerdict,
-	nextVersion: (from: string) => string,
-): string {
+): { line: string; how?: string } {
 	const [first] = lost;
-	return first ? `gbench show ${version}/${first.case}` : nextVersion(version);
+	return first
+		? { line: `gbench show ${version}/${first.case}` }
+		: nextVersionOn(context, version);
 }
 
 /** `v3 · the day first · better says when · worse kind · can't tell length`. */

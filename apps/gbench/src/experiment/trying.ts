@@ -1,12 +1,12 @@
-// What `try` and `finish` both do to a version: the running experiment as its file says it, the version its worktree or its
-// name stands for, its replays and those of the original, and its judges.
+// What `try` and `finish` both do to a version: the running experiment as its file says it, the version its folder's
+// commit or its name stands for, its replays and those of the original, and its judges.
 import { existsSync, readFileSync } from "node:fs";
 import { EXIT, type ExperimentFile } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records, VersionRecord } from "../records";
-import { Versions, type VersionsAt } from "../versions";
+import { type Committed, Versions, type VersionsAt } from "../versions";
 import { readExperimentFile } from "./experiment-file";
 import {
 	type FiledExperiment,
@@ -22,23 +22,46 @@ import { scored } from "./scored";
 import { parentIn } from "./verdict";
 import { type Ways, withReplays } from "./working";
 
-/** A version as a line names it: what was typed, and the folder that is. */
-export interface VersionTyped {
-	typed: string;
-	worktree: string;
+/** A version as a line names it: by its name, or by what a folder had committed when it was typed. */
+export type VersionAsked = { name: string } | Committed;
+
+/**
+ * The version a line asks for, read when it is typed: what its folder is given since is another one, and `key` tells the
+ * two apart though their lines are the same. A refusal is said by the line's own work, in its turn.
+ */
+export function readNow(
+	records: Records,
+	typed: string,
+	folder: string,
+): { key: string; version: () => VersionAsked } {
+	try {
+		const named = records.versions.get(typed);
+		const version =
+			named && !named.original && !Versions.isCheckout(folder)
+				? { name: named.name }
+				: Versions.committedIn(folder);
+		return {
+			key: "name" in version ? version.name : version.commit,
+			version: () => version,
+		};
+	} catch (refusal) {
+		return {
+			key: "",
+			version: () => {
+				throw refusal;
+			},
+		};
+	}
 }
 
-/** A version there is, by its name, unless a checkout has that name; else the worktree's commit as one. */
-export async function versionAsked(
-	records: Records,
+/** The version asked, made where its commit is none yet. */
+export const versionOf = (
 	at: VersionsAt,
-	{ typed, worktree }: VersionTyped,
-): Promise<VersionRecord> {
-	const named = records.versions.get(typed);
-	return named && !named.original && !Versions.isCheckout(worktree)
-		? named
-		: Versions.ofWorktree(at, worktree);
-}
+	asked: VersionAsked,
+): VersionRecord =>
+	"name" in asked
+		? Versions.named(at, asked.name)
+		: Versions.ofCommit(at, asked);
 
 /** The line that starts an experiment: the last one's file again, or what a file says. */
 const startLineOf = (records: Records): string => {

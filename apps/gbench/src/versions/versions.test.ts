@@ -1,5 +1,6 @@
 // A version's life with a stand-in server (node-replay §3): gbench.json read, the singular key refused, installed once,
-// copies put in then deleted, ready waited on and timed out, stopped with its port free; a version whose worktree is gone.
+// copies put in then deleted, ready waited on and timed out, stopped with its port free; every version replayed from one
+// worktree of the bench's, whatever becomes of the folder and the branch it was committed in.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -77,6 +78,21 @@ function project(name: string, serveMode = "") {
 	return { repo, worktree, at: { records, folder: repo } as VersionsAt };
 }
 
+/** What the folder has committed, as a version. */
+const added = (at: VersionsAt, folder: string) =>
+	Versions.ofCommit(at, Versions.committedIn(folder));
+
+/** The one worktree every version but the original is served from. */
+const replayedIn = ({ records }: VersionsAt) =>
+	join(records.project.recordsFolder, "versions", "replayed");
+
+function commit(folder: string, files: Record<string, string>, why: string) {
+	for (const [path, text] of Object.entries(files))
+		writeFileSync(join(folder, path), text);
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", why);
+}
+
 function portAnswers(port: number): Promise<boolean> {
 	return new Promise((resolve) => {
 		const socket = connect({ port, host: "localhost" });
@@ -112,42 +128,57 @@ describe("gbench.json", () => {
 	});
 });
 
-describe("a worktree as a version", () => {
+describe("a commit as a version", () => {
 	test("numbered by the bench, its words its last commit's; a subfolder names its root; the same commit is the same version", async () => {
 		const { worktree, at } = project("subfolder");
 		mkdirSync(join(worktree, "apps", "graph"), { recursive: true });
-		const v2 = await Versions.ofWorktree(at, join(worktree, "apps", "graph"));
+		const v2 = added(at, join(worktree, "apps", "graph"));
 		expect(v2).toMatchObject({ name: "v2", why: "two", worktree });
 		expect(v2.changes).toEqual([{ path: "graph.ts", added: 2, removed: 1 }]);
 		// node-replay#D18: no original pinned, the checkout's HEAD is
 		expect(at.records.versions.get("original")?.ref).toBe("HEAD");
-		expect((await Versions.ofWorktree(at, worktree)).name).toBe("v2");
+		expect(added(at, worktree).name).toBe("v2");
 	});
 
-	test("files not committed, the very code of another, no checkout: refused, none made", async () => {
+	test("the next commit of the same folder is the next version, the one before it stays itself", () => {
+		const { worktree, at } = project("next");
+		const v2 = added(at, worktree);
+		commit(worktree, { "graph.ts": "export const a = 5;\n" }, "five");
+		expect(added(at, worktree)).toMatchObject({ name: "v3", why: "five" });
+		expect(Versions.named(at, "v2")).toEqual(v2);
+		// named when the line was typed, whatever is committed since
+		const typed = Versions.committedIn(worktree);
+		commit(worktree, { "graph.ts": "export const a = 6;\n" }, "six");
+		expect(Versions.ofCommit(at, typed).name).toBe("v3");
+	});
+
+	test("files not committed, the very code of another or of the original, no checkout, a clone: refused, none made", () => {
 		const { repo, worktree, at } = project("refused");
-		await Versions.ofWorktree(at, worktree);
-		// what its replays are of is its code, whatever is written there since
-		Versions.holdCode(at, "v2");
+		added(at, worktree);
+		const whyOf = (folder: string) => {
+			try {
+				return added(at, folder).name;
+			} catch (error) {
+				return (error as VersionRefused).message;
+			}
+		};
 		writeFileSync(join(worktree, "graph.ts"), "export const a = 9;\n");
 		writeFileSync(join(worktree, "new-node.ts"), "export const n = 1;\n");
-		const whyOf = (folder: string) =>
-			Versions.ofWorktree(at, folder).then(
-				() => "made",
-				(error: VersionRefused) => error.message,
-			);
-		expect(await whyOf(worktree)).toContain("2 files not committed in ");
+		expect(whyOf(worktree)).toContain("2 files not committed in ");
 		const same = join(root, "refused", "same");
 		git(repo, "worktree", "add", "-q", "-b", "same", same, "v2");
-		writeFileSync(join(same, "notes.txt"), "a\n");
-		git(same, "add", ".");
-		git(same, "commit", "-qm", "a file");
+		commit(same, { "notes.txt": "a\n" }, "a file");
 		git(same, "rm", "-q", "notes.txt");
 		git(same, "commit", "-qm", "and back");
-		expect(await whyOf(same)).toContain("holds the very code of v2");
-		expect(await whyOf(join(root, "refused", "nowhere"))).toContain(
+		expect(whyOf(same)).toContain("holds the very code of v2");
+		expect(whyOf(repo)).toContain("holds the original's very code");
+		expect(whyOf(join(root, "refused", "nowhere"))).toContain(
 			"is not a git checkout",
 		);
+		const clone = join(root, "refused", "clone");
+		git(repo, "clone", "-q", repo, clone);
+		commit(clone, { "graph.ts": "export const a = 7;\n" }, "elsewhere");
+		expect(whyOf(clone)).toContain("no commit ");
 		expect(
 			at.records.versions
 				.list()
@@ -162,28 +193,33 @@ describe("a version's server", () => {
 		const { worktree, at } = project("life");
 		const original = await Versions.pinOriginal(at, "main");
 		expect(original.original).toBe(true);
-		await Versions.ofWorktree(at, worktree);
+		added(at, worktree);
 
 		const first = await Versions.serve(at, "v2", { readyLimitS: 30 });
 		expect(first.installed).toBe(true);
 		expect(first.url).toBe(`http://localhost:${first.port}`);
 		expect(first.port).not.toBe(2024);
 		expect((await fetch(`${first.url}/ok`)).ok).toBe(true);
-		expect(readFileSync(join(worktree, ".env"), "utf8")).toBe(
+		const copy = replayedIn(at);
+		expect(readFileSync(join(copy, "graph.ts"), "utf8")).toContain("a = 2");
+		expect(readFileSync(join(copy, ".env"), "utf8")).toBe(
 			"SECRET=never-read\n",
 		);
-		expect(existsSync(join(worktree, "fixtures", "case.json"))).toBe(true);
+		expect(existsSync(join(copy, "fixtures", "case.json"))).toBe(true);
+		// the agent's own folder is given nothing
+		expect(existsSync(join(worktree, ".env"))).toBe(false);
+		expect(existsSync(join(worktree, "installs.txt"))).toBe(false);
 		const again = await Versions.serve(at, "v2");
 		expect(again).toMatchObject({ reused: true, port: first.port });
 
 		await Versions.stop(at, "v2");
 		expect(await portAnswers(first.port)).toBe(false);
-		expect(existsSync(join(worktree, ".env"))).toBe(false);
-		expect(existsSync(join(worktree, "fixtures"))).toBe(false);
+		expect(existsSync(join(copy, ".env"))).toBe(false);
+		expect(existsSync(join(copy, "fixtures"))).toBe(false);
 
 		const second = await Versions.serve(at, "v2", { readyLimitS: 30 });
 		expect(second.installed).toBe(false);
-		expect(readFileSync(join(worktree, "installs.txt"), "utf8")).toBe(
+		expect(readFileSync(join(copy, "installs.txt"), "utf8")).toBe(
 			"installed\n",
 		);
 		await Versions.stop(at, "all");
@@ -199,7 +235,6 @@ describe("a version's server", () => {
 		writeFileSync(join(repo, "graph.ts"), "export const a = 3;\n");
 		git(repo, "commit", "-qam", "two");
 		const repinned = await Versions.pinOriginal(at, "main");
-		expect(repinned.installedLock).toBeUndefined();
 		const served = await Versions.serve(at, "original", { readyLimitS: 30 });
 		expect(served.installed).toBe(true);
 		expect(existsSync(join(repinned.worktree, "installs.txt"))).toBe(true);
@@ -209,10 +244,12 @@ describe("a version's server", () => {
 	test("pinned again, the old worktree is removed without following a junction in it: what it points to is kept", async () => {
 		const { repo, at } = project("junction");
 		const held = await Versions.pinOriginal(at, "main");
+		await Versions.serve(at, "original", { readyLimitS: 30 });
+		await Versions.stop(at, "all");
 		const outside = join(root, "junction", "shared-modules");
 		mkdirSync(outside, { recursive: true });
 		writeFileSync(join(outside, "keep.txt"), "shared\n");
-		symlinkSync(outside, join(held.worktree, "node_modules"), "junction");
+		symlinkSync(outside, join(held.worktree, "shared"), "junction");
 		writeFileSync(join(repo, "graph.ts"), "export const a = 4;\n");
 		git(repo, "commit", "-qam", "two");
 		await Versions.pinOriginal(at, "main");
@@ -231,32 +268,37 @@ describe("a version's server", () => {
 		await Versions.stop(at, "all");
 	}, 60_000);
 
-	test("a worktree re-created at the same path, its lockfile the same, is installed again (FIX2)", async () => {
-		const { worktree, at } = project("recreated");
-		writeFileSync(join(worktree, "yarn.lock"), "# lock\n");
-		git(worktree, "add", ".");
-		git(worktree, "commit", "-qm", "locked");
-		await Versions.pinOriginal(at, "main");
-		await Versions.ofWorktree(at, worktree);
-		expect(
-			(await Versions.serve(at, "v2", { readyLimitS: 30 })).installed,
-		).toBe(true);
-		await Versions.stop(at, "v2");
-		expect(
-			(await Versions.serve(at, "v2", { readyLimitS: 30 })).installed,
-		).toBe(false);
-		await Versions.stop(at, "v2");
-		rmSync(join(worktree, "node_modules"), { recursive: true, force: true });
-		expect(
-			(await Versions.serve(at, "v2", { readyLimitS: 30 })).installed,
-		).toBe(true);
+	test("one worktree for every version: installed again when the lockfile's bytes differ from what is there, or what it installed is gone", async () => {
+		const { worktree, at } = project("locks");
+		const lockedAt = (n: number) => ({ "yarn.lock": `# ${n}\n` });
+		commit(worktree, lockedAt(1), "locked");
+		added(at, worktree);
+		commit(worktree, lockedAt(2), "another library");
+		added(at, worktree);
+		commit(worktree, { "graph.ts": "export const a = 4;\n" }, "four");
+		added(at, worktree);
+		const installed = async (name: string) => {
+			const served = await Versions.serve(at, name, { readyLimitS: 30 });
+			expect(
+				readFileSync(join(replayedIn(at), "yarn.lock"), "utf8").trim(),
+			).toBe(name === "v2" ? "# 1" : "# 2");
+			return served.installed;
+		};
+		expect(await installed("v2")).toBe(true);
+		expect(await installed("v3")).toBe(true);
+		expect(await installed("v4")).toBe(false);
+		expect(await installed("v2")).toBe(true);
+		expect(await installed("v2")).toBe(false);
+		await Versions.stop(at, "all");
+		rmSync(join(replayedIn(at), "node_modules"), { recursive: true });
+		expect(await installed("v2")).toBe(true);
 		await Versions.stop(at, "all");
 	}, 60_000);
 
 	test("not ready in time: refused with its log, its process stopped, its port free", async () => {
 		const { worktree, at } = project("never", "never-ready");
 		await Versions.pinOriginal(at, "main");
-		await Versions.ofWorktree(at, worktree);
+		added(at, worktree);
 		const refusal = await Versions.serve(at, "v2", { readyLimitS: 2 }).catch(
 			(error: VersionRefused) => error,
 		);
@@ -266,18 +308,17 @@ describe("a version's server", () => {
 		);
 		const stopped = Versions.named(at, "v2");
 		expect(stopped.pid).toBeUndefined();
-		expect(existsSync(join(worktree, ".env"))).toBe(false);
+		expect(existsSync(join(replayedIn(at), ".env"))).toBe(false);
 	}, 60_000);
 
 	test("a version starting moves the starting mark when it starts and when it is done, and reads starting meanwhile (GP1 GUI-13)", async () => {
 		const { worktree, at } = project("starting", "never-ready");
 		await Versions.pinOriginal(at, "main");
-		await Versions.ofWorktree(at, worktree);
+		added(at, worktree);
 		const before = Versions.startingMark();
 		const serving = Versions.serve(at, "v2", { readyLimitS: 2 }).catch(
 			() => "refused",
 		);
-		// its turn to serve comes first: another checkout may be serving it
 		await Bun.sleep(200);
 		expect(Versions.startingMark()).toBe(before + 1);
 		const starting = Versions.servings(at.records).find(
@@ -289,27 +330,38 @@ describe("a version's server", () => {
 		expect(Versions.startingMark()).toBe(before + 2);
 	}, 60_000);
 
-	test("its worktree committed to again is the next version: the old server is stopped first, its port free (GUI-3)", async () => {
-		const { worktree, at } = project("repoint-stops");
-		await Versions.pinOriginal(at, "main");
-		await Versions.ofWorktree(at, worktree);
-		const old = await Versions.serve(at, "v2", { readyLimitS: 30 });
+	test("another version takes the worktree over: the one there is stopped first, what its runs left is gone, the folder edited meanwhile changes nothing", async () => {
+		const { worktree, at } = project("turns");
+		added(at, worktree);
+		const codeThere = () =>
+			readFileSync(join(replayedIn(at), "graph.ts"), "utf8");
+		const second = await Versions.serve(at, "v2", { readyLimitS: 30 });
 		writeFileSync(join(worktree, "graph.ts"), "export const a = 5;\n");
+		expect((await Versions.serve(at, "v2")).reused).toBe(true);
+		const left = join(replayedIn(at), ".langgraph_api");
+		mkdirSync(left);
+		writeFileSync(join(left, "store.json"), "{}");
+		// what a dev server adds to a file git holds
+		writeFileSync(join(replayedIn(at), ".gitignore"), ".env\n.langgraph_api\n");
 		git(worktree, "commit", "-qam", "five");
-		const next = await Versions.ofWorktree(at, worktree);
-		expect(next).toMatchObject({ name: "v3", why: "five" });
-		expect(await portAnswers(old.port)).toBe(false);
+		added(at, worktree);
+		const third = await Versions.serve(at, "v3", { readyLimitS: 30 });
+		expect(third.reused).toBe(false);
+		expect(codeThere()).toContain("a = 5");
+		expect(existsSync(left)).toBe(false);
+		expect(await portAnswers(second.port)).toBe(false);
 		expect(Versions.named(at, "v2").pid).toBeUndefined();
-		const fresh = await Versions.serve(at, "v3", { readyLimitS: 30 });
-		expect(fresh.reused).toBe(false);
+		// an earlier one again, its commit is enough
+		await Versions.serve(at, "v2", { readyLimitS: 30 });
+		expect(codeThere()).toContain("a = 2");
+		expect(await portAnswers(third.port)).toBe(false);
 		await Versions.stop(at, "all");
-		expect(await portAnswers(fresh.port)).toBe(false);
 	}, 60_000);
 
 	test("stop --all ends a superseded server no version records any more: no listener left (GUI-3)", async () => {
 		const { worktree, at } = project("superseded");
 		await Versions.pinOriginal(at, "main");
-		await Versions.ofWorktree(at, worktree);
+		added(at, worktree);
 		const old = await Versions.serve(at, "v2", { readyLimitS: 30 });
 		// its record re-pointed while it ran: the version forgets the server, the instance does not
 		at.records.versions.serving("v2", { copied: [] });
@@ -335,10 +387,10 @@ describe("the version a version was built on", () => {
 			writeFileSync(join(folder, "graph.ts"), line);
 			git(folder, "commit", "-qam", name);
 			await Bun.sleep(2);
-			return (await Versions.ofWorktree(at, folder)).name;
+			return added(at, folder).name;
 		};
 		const parentOf = (name: string) => Versions.parentOf(at, name);
-		await Versions.ofWorktree(at, worktree);
+		added(at, worktree);
 		expect(await built("b3", "v2", "export const a = 3;\n")).toBe("v3");
 		// from main though others were made since
 		expect(await built("b4", "main", "export const a = 4;\n")).toBe("v4");
@@ -356,99 +408,40 @@ describe("the version a version was built on", () => {
 	}, 60_000);
 });
 
-describe("the code a version's samples are of", () => {
-	const sampled = (at: VersionsAt, version: string) =>
-		at.records.samples.add({
-			id: `exp:1/c1/${version}/1`,
-			caseName: "c1",
-			version,
-			commit: at.records.versions.get(version)?.commit ?? "",
-			nodes: [],
-			sources: {},
-			calls: [],
-			cost: 0,
-			cache: { read: 0, write: 0 },
-			ms: 1,
-		});
-
-	test("edited before its first sample it is the new code; after it, refused: committed, it is the next version", async () => {
-		const { worktree, at } = project("code");
-		await Versions.ofWorktree(at, worktree);
-		Versions.holdCode(at, "v2");
-		writeFileSync(join(worktree, "graph.ts"), "export const a = 7;\n");
-		Versions.holdCode(at, "v2");
-		sampled(at, "v2");
-		Versions.holdCode(at, "v2");
-		// what serving it writes is no change of its code
-		writeFileSync(
-			join(worktree, ".gitignore"),
-			".env\nfixtures/\ninstalls.txt\n# LangGraph API\n.langgraph_api\n",
-		);
-		mkdirSync(join(worktree, ".langgraph_api"));
-		writeFileSync(join(worktree, ".langgraph_api", "ops.json"), "{}");
-		Versions.holdCode(at, "v2");
-		for (const [file, text] of [
-			["graph.ts", "export const a = 8;\n"],
-			["prompt.md", "Be brief.\n"],
-		] as const) {
-			const path = join(worktree, file);
-			const held = existsSync(path) ? readFileSync(path, "utf8") : undefined;
-			writeFileSync(path, text);
-			expect(() => Versions.holdCode(at, "v2")).toThrow(
-				"holds other code than its replays are of",
-			);
-			if (held === undefined) rmSync(path);
-			else writeFileSync(path, held);
-		}
-		Versions.holdCode(at, "v2");
-		// committed without a new name, it is other code too
-		writeFileSync(join(worktree, "graph.ts"), "export const a = 9;\n");
-		git(worktree, "commit", "-qam", "nine");
-		expect(() => Versions.holdCode(at, "v2")).toThrow(VersionRefused);
-	});
-
-	test("the next version in the same worktree: the one before keeps its samples and is offered and served no more", async () => {
-		const { worktree, at } = project("taken");
-		await Versions.ofWorktree(at, worktree);
-		const { port } = await Versions.serve(at, "v2");
-		Versions.holdCode(at, "v2");
-		sampled(at, "v2");
-		writeFileSync(join(worktree, "graph.ts"), "export const a = 3;\n");
-		git(worktree, "commit", "-qam", "three");
-		await Bun.sleep(5);
-		await Versions.ofWorktree(at, worktree);
-		expect(await portAnswers(port)).toBe(false);
-		expect(Versions.present(at.records).map((each) => each.name)).toEqual([
-			"original",
-			"v3",
-		]);
-		expect(() => Versions.holdCode(at, "v2")).toThrow(VersionRefused);
-		// never served under its old name, a scratch replay included
-		await expect(Versions.serve(at, "v2")).rejects.toThrow(
-			"a later version's code",
-		);
-		expect((await Versions.serve(at, "v3")).installed).toBe(false);
-	}, 60_000);
-});
-
-describe("a version whose worktree is gone (FIX5 NEW-6)", () => {
-	test("said missing, never offered, refused when served", async () => {
-		const { repo, worktree, at } = project("missing");
-		await Versions.pinOriginal(at, "main");
-		await Versions.ofWorktree(at, worktree);
-		const kept = join(root, "missing", "wt-v3");
-		git(repo, "worktree", "add", "-q", "-b", "v3", kept);
-		writeFileSync(join(kept, "graph.ts"), "export const a = 3;\n");
-		git(kept, "commit", "-qam", "three");
-		await Versions.ofWorktree(at, kept);
+describe("a version whose folder and branch are gone", () => {
+	test("its commit is held from git's clean-up: served, its diff read, still what another was built on", async () => {
+		const { repo, worktree, at } = project("gone");
+		const { commit: held } = added(at, worktree);
 		git(repo, "worktree", "remove", "--force", worktree);
-		expect(
-			Versions.servings(at.records).find((each) => each.name === "v2")?.state,
-		).toBe("missing");
-		expect(Versions.present(at.records).map((each) => each.name)).toEqual([
-			"original",
-			"v3",
+		git(repo, "branch", "-D", "v2");
+		git(repo, "reflog", "expire", "--expire=now", "--all");
+		git(repo, "gc", "-q", "--prune=now");
+		await Versions.serve(at, "v2", { readyLimitS: 30 });
+		expect(readFileSync(join(replayedIn(at), "graph.ts"), "utf8")).toContain(
+			"a = 2",
+		);
+		await Versions.stop(at, "all");
+		expect(Versions.diffOf(at.records, "v2")?.files).toMatchObject([
+			{ path: "graph.ts", added: 2, removed: 1 },
 		]);
-		await expect(Versions.serve(at, "v2")).rejects.toThrow("v2 is missing");
+		// another home's bench, with a version of that name: both are held
+		const records = Records.open(repo, {
+			home: join(root, "gone", "other-home"),
+			clock: () => new Date(),
+		});
+		opened.push(records);
+		const other = join(root, "gone", "other");
+		git(repo, "worktree", "add", "-q", "-b", "other", other, held);
+		commit(other, { "graph.ts": "export const a = 8;\n" }, "eight");
+		expect(added({ records, folder: repo }, other).name).toBe("v2");
+		const refs = git(
+			repo,
+			"for-each-ref",
+			"--format=%(objectname)",
+			"refs/gbench",
+		);
+		expect(refs.split("\n")).toEqual(
+			expect.arrayContaining([held, git(other, "rev-parse", "HEAD")]),
+		);
 	}, 60_000);
 });

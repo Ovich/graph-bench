@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS grades (
 CREATE INDEX IF NOT EXISTS grades_run ON grades (graph_id, run_name);
 CREATE TABLE IF NOT EXISTS versions (
 	name TEXT PRIMARY KEY, ref TEXT NOT NULL, commit_sha TEXT NOT NULL, worktree TEXT NOT NULL, why TEXT,
-	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL, installed_lock TEXT,
+	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL,
 	port INTEGER, pid INTEGER, copied TEXT, log TEXT, added TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cases (

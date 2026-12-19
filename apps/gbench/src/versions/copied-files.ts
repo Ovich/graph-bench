@@ -13,7 +13,6 @@ import {
 } from "node:fs";
 import { isAbsolute, join, posix, relative, resolve } from "node:path";
 import { otherCheckoutsOf } from "../lib/repository";
-import type { VersionRecord } from "../records";
 import { copyPathsOf, type ProjectConfig } from "./project-config";
 import { isHeldByGit, unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
@@ -28,9 +27,9 @@ export interface CopySource {
 export interface CopiedFile {
 	path: string;
 	from: string;
-	/** Relative to the version's worktree, with `/`, as its record lists it. */
+	/** Relative to the worktree it goes in, with `/`, as its version's record lists it. */
 	inWorktree: string;
-	/** gbench put it there: recorded, or in a worktree gbench made and not git's; the worktree's own is left alone. */
+	/** Not git's: one the commit holds is left alone. */
 	isOurs: boolean;
 	state: "missing" | "same" | "different";
 }
@@ -41,13 +40,12 @@ const MADE_FOR_VERSION = /[\\/]projects[\\/][0-9a-f]{16}[\\/]versions[\\/]/;
 /**
  * The caller's checkout when it holds every path, else the main one, else another of the repository; never mixed. `say`
  * is told which, when it is not the caller's. The env file `langgraph.json` names is optional; a path gbench.json names
- * is not. What gbench put in a version's worktree is not its checkout's own, the caller's included.
+ * is not.
  */
 export function copySourceOf(
 	config: ProjectConfig,
 	folder: string,
 	repoRoot: string,
-	versions: VersionRecord[],
 	say: (line: string) => void,
 ): CopySource {
 	const named = config.versions.copy;
@@ -58,13 +56,7 @@ export function copySourceOf(
 			.filter((root) => !MADE_FOR_VERSION.test(root))
 			.map((root) => join(root, inRepo)),
 	];
-	const putByGbench = new Set(
-		versions.flatMap(({ worktree, copied }) =>
-			copied.map((path) => join(worktree, path)),
-		),
-	);
-	const holds = (each: string, path: string) =>
-		!putByGbench.has(join(each, path)) && existsSync(join(each, path));
+	const holds = (each: string, path: string) => existsSync(join(each, path));
 	const lackedBy = (each: string) =>
 		(named ?? []).filter((path) => !holds(each, path));
 	for (const from of folders) {
@@ -87,16 +79,16 @@ export function copySourceOf(
 	);
 }
 
-/** Every path of the source as a version's worktree has it now. */
+/** Every path of the source as the worktree a version is served from has it now. */
 export function copiedFilesOf(
-	version: VersionRecord,
+	worktree: string,
 	source: CopySource,
 	inRepo: string,
 ): CopiedFile[] {
 	return source.paths.map((path) => {
 		const inWorktree = posix.join(inRepo, path);
-		const to = join(version.worktree, inWorktree);
-		const inside = relative(version.worktree, to);
+		const to = join(worktree, inWorktree);
+		const inside = relative(worktree, to);
 		if (inside.startsWith("..") || isAbsolute(inside))
 			throw new VersionRefused(
 				`versions.copy names ${path}, outside the worktree`,
@@ -108,10 +100,7 @@ export function copiedFilesOf(
 			path,
 			from,
 			inWorktree,
-			isOurs:
-				!held ||
-				version.copied.includes(inWorktree) ||
-				(version.madeWorktree && !isHeldByGit(version.worktree, inWorktree)),
+			isOurs: !held || !isHeldByGit(worktree, inWorktree),
 			state: !held
 				? "missing"
 				: held === contentOf(from)
@@ -123,7 +112,7 @@ export function copiedFilesOf(
 
 /** Puts each of gbench's files as its source has it, `record` told of each before it is written: a stop removes them all. */
 export function putFiles(
-	version: VersionRecord,
+	worktree: string,
 	files: CopiedFile[],
 	record: (copied: string[]) => void,
 ): string[] {
@@ -132,7 +121,7 @@ export function putFiles(
 		copied.push(file.inWorktree);
 		record(copied);
 		if (file.state === "same") continue;
-		const to = join(version.worktree, file.inWorktree);
+		const to = join(worktree, file.inWorktree);
 		// what another checkout put there goes whole; a link in it is unlinked, never followed
 		unlinkLinksIn(to);
 		rmSync(to, { recursive: true, force: true });

@@ -16,7 +16,6 @@ import type {
 	Records,
 	SampleRecord,
 } from "../records";
-import { Versions } from "../versions";
 import { rubricsOf } from "./rubric-history";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
@@ -120,7 +119,6 @@ export function stateOf(
 		...Cases.countedOf(Cases.inSet(records, set)),
 		needed: leastCasesAt(confidence),
 	});
-	const present = new Set(Versions.present(records).map(({ name }) => name));
 	return {
 		n,
 		address: experimentAddress(n),
@@ -157,7 +155,6 @@ export function stateOf(
 							name,
 							commit: version?.commit ?? "",
 							original: version?.original ?? false,
-							...(present.has(name) ? {} : { missing: true as const }),
 						};
 					}),
 				}

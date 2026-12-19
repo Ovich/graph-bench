@@ -11,13 +11,15 @@ import type { Records } from "../records";
 import { Versions } from "../versions";
 import { replaysText, Stopped } from "./replays";
 import { caseLines } from "./show-case";
-import { crashedText, worktreeOf } from "./start-verb";
+import { crashedText } from "./start-verb";
 import {
 	experimentToTry,
 	headOf,
 	joined,
-	versionAsked,
+	readNow,
+	type VersionAsked,
 	versionJudged,
+	versionOf,
 	versionReplayed,
 } from "./trying";
 import {
@@ -40,9 +42,12 @@ export const tryVerbOf =
 		const typed = request.typed ?? path;
 		const { flags } = request;
 		if (!typed)
-			return refused(context, "try", "try takes a version's worktree", [
-				worktreeOf(context).line,
-			]);
+			return refused(
+				context,
+				"try",
+				"try takes the folder a version is committed in, or a version by its name",
+				["gbench try --help"],
+			);
 		const only = typeof flags.only === "string" ? flags.only : undefined;
 		const replays =
 			flags.replays === undefined ? undefined : Number(flags.replays);
@@ -60,29 +65,40 @@ export const tryVerbOf =
 			return refused(context, "try", "--until takes replays", [
 				gbenchLine("try", typed, "--until", "replays"),
 			]);
-		const line = gbenchLine(
-			"try",
+		const lineOf = (version: string) =>
+			gbenchLine(
+				"try",
+				version,
+				...(only ? ["--only", only] : []),
+				...(flags.until ? ["--until", "replays"] : []),
+				...(replays ? ["--replays", String(replays)] : []),
+			);
+		const line = lineOf(typed);
+		const { key, version } = readNow(
+			context.records,
 			typed,
-			...(only ? ["--only", only] : []),
-			...(flags.until ? ["--until", "replays"] : []),
-			...(replays ? ["--replays", String(replays)] : []),
+			resolve(context.folder, path ?? typed),
 		);
-		return working(context, "try", line, () =>
-			tried(context, ways, {
-				typed,
-				worktree: resolve(context.folder, path ?? typed),
-				line,
-				isReplaysOnly: flags.until !== undefined,
-				...(only ? { only } : {}),
-				...(replays ? { replays } : {}),
-			}),
+		return working(
+			context,
+			"try",
+			line,
+			() =>
+				tried(context, ways, {
+					version,
+					lineOf,
+					isReplaysOnly: flags.until !== undefined,
+					...(only ? { only } : {}),
+					...(replays ? { replays } : {}),
+				}),
+			key,
 		);
 	};
 
 interface TryAsked {
-	typed: string;
-	worktree: string;
-	line: string;
+	version: () => VersionAsked;
+	/** The same line, the version by its name. */
+	lineOf: (version: string) => string;
 	only?: string;
 	isReplaysOnly: boolean;
 	replays?: number;
@@ -96,15 +112,16 @@ async function tried(
 	const { records } = context;
 	const at = Versions.at(context);
 	const running = experimentToTry(records);
-	const { only, line } = asked;
+	const { only } = asked;
 	const { tuning } = running.setup.cases;
+	const version = versionOf(at, asked.version());
+	const { name } = version;
 	if (only && !tuning.includes(only))
 		throw new Stopped(
 			`--only ${only}: no case to work on; they are ${tuning.join(", ")}`,
-			[gbenchLine("try", asked.typed, "--only", tuning[0] ?? "")],
+			[gbenchLine("try", name, "--only", tuning[0] ?? "")],
 		);
-	const version = await versionAsked(records, at, asked);
-	const { name } = version;
+	const line = asked.lineOf(name);
 	const experiment = joined(records, running, name, only, asked.replays);
 	context.say?.(headOf(version));
 	const done = await versionReplayed(context, ways, version, {
@@ -122,7 +139,7 @@ async function tried(
 				spent,
 				...caseLines(records, experiment, name, only),
 			].join("\n"),
-			[gbenchLine("try", asked.typed)],
+			[gbenchLine("try", name)],
 			EXIT.done,
 			{ version: name },
 		);
@@ -135,18 +152,22 @@ async function tried(
 				spent,
 				`  no judge was asked: read them with gbench show ${name}/<case>; the cases: ${tuning.join(", ")}`,
 			].join("\n"),
-			[gbenchLine("try", asked.typed)],
+			[gbenchLine("try", name)],
 			EXIT.done,
 			{ version: name },
 		);
 	if (done.sent) context.say?.(`${spent.trim()}; its judge files are next`);
 	await versionJudged(records, ways, at, experiment, name, line);
 	const verdict = verdictOf(records, at, experiment, name) as VersionVerdict;
+	const next = nextOfVerdict(context, verdict);
 	return answerOf(
 		context,
 		"try",
-		verdictLines(records, verdict).join("\n"),
-		[nextOfVerdict(verdict, (from) => worktreeOf(context, from).line)],
+		[
+			...verdictLines(records, verdict),
+			...(next.how ? [`  ${next.how}`] : []),
+		].join("\n"),
+		[next.line],
 		EXIT.done,
 		{ verdict },
 	);

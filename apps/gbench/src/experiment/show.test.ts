@@ -1,10 +1,13 @@
 // `show`: where an experiment stands, a version's verdict, one case whole, two versions side by side; a version of an earlier
 // experiment too, and experiments from before the file.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
 import type { SampleRecord } from "../records";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { isExperimentAddress, showExperiment } from "./show-verb";
+
+// git runs several times a version
+setDefaultTimeout(20_000);
 
 const show = (shop: Shop, address?: string, flags: VerbRequest["flags"] = {}) =>
 	showExperiment(shop.context, {
@@ -67,7 +70,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	expect(one.text).toContain(
 		"\n  original\n    thank you, it comes Monday (1)\n  v3\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v3 at send\n    it comes (1), the shop\n  call 1 write · claude-haiku-5-5 ",
 	);
-	expect(one.next).toEqual(["gbench show v3"]);
+	expect(one.next).toEqual(["gbench try ../b", "gbench show v3"]);
 	expect(one.data).toHaveProperty("sample.calls");
 	expect(show(shop, `v3/${name}/2`).text).toContain("replay 2 of 3");
 	expect(show(shop, "v3/r99")).toMatchObject({

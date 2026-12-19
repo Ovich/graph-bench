@@ -82,8 +82,6 @@ test("on a stopped version its server is started and waited for, its graphs read
 	const { check, records } = await projectServing("warming", "warming");
 	expect(records.versions.get("original")?.pid).toBeUndefined();
 	const target = await check();
-	// held while it is replayed on: let go, or no other checkout's files could be served
-	target.served.release();
 	expect(target.version.name).toBe("original");
 	expect(target.assistantId).toBeString();
 	expect(records.versions.get("original")?.pid).toBeNumber();

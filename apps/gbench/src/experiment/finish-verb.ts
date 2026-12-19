@@ -32,18 +32,19 @@ import { changedSince } from "./first-asked";
 import { replaysText, Stopped } from "./replays";
 import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, scored } from "./scored";
-import { worktreeOf } from "./start-verb";
 import {
 	experimentToTry,
 	headOf,
 	joined,
 	judgedNow,
-	type VersionTyped,
-	versionAsked,
+	readNow,
+	type VersionAsked,
 	versionJudged,
+	versionOf,
 	versionReplayed,
 } from "./trying";
 import { line as lineOf } from "./verdict";
+import { nextVersionOn } from "./work-folder";
 import { type Ways, working } from "./working";
 
 export const finishVerbOf =
@@ -55,15 +56,19 @@ export const finishVerbOf =
 		const [path] = request.args;
 		const typed = request.typed ?? path;
 		const line = gbenchLine("finish", ...(typed ? [typed] : []));
-		return working(context, "finish", line, async () =>
-			typed
-				? await finished(
-						context,
-						ways,
-						{ typed, worktree: resolve(context.folder, path ?? typed) },
-						line,
-					)
-				: ended(context),
+		if (!typed)
+			return working(context, "finish", line, async () => ended(context));
+		const { key, version } = readNow(
+			context.records,
+			typed,
+			resolve(context.folder, path ?? typed),
+		);
+		return working(
+			context,
+			"finish",
+			line,
+			async () => finished(context, ways, version()),
+			key,
 		);
 	};
 
@@ -96,30 +101,25 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 /** What an experiment that ended on this version came to, while none runs: read again, nothing sent. */
 function finishedBefore(
 	context: VerbContext<Records>,
-	{ typed, worktree }: VersionTyped,
+	asked: VersionAsked,
 ): { experiment: FiledExperiment; finished: Finished } | undefined {
 	const { records } = context;
 	if (runningExperiment(records)) return undefined;
-	const at = Versions.at(context);
-	const name = (
-		Versions.isCheckout(worktree)
-			? Versions.heldIn(at, worktree)
-			: records.versions.get(typed)
-	)?.name;
+	const name =
+		"name" in asked ? asked.name : Versions.heldAs(records, asked.commit)?.name;
 	const experiment = name && experimentOfVersion(records, name);
 	if (!name || !experiment || !isFiled(experiment)) return undefined;
 	const confirming = confirmingOf(records, experiment, name);
 	if (!confirming || Compare.waitingFiles(records, confirming).length)
 		return undefined;
-	const finished = finishedOf(records, at, experiment, name);
+	const finished = finishedOf(records, Versions.at(context), experiment, name);
 	return finished && { experiment, finished };
 }
 
 async function finished(
 	context: VerbContext<Records>,
 	ways: Ways,
-	asked: VersionTyped,
-	line: string,
+	asked: VersionAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
 	const before = finishedBefore(context, asked);
@@ -127,8 +127,9 @@ async function finished(
 		return finishedAnswer(context, before.experiment, before.finished);
 	const at = Versions.at(context);
 	const running = experimentToTry(records);
-	const version = await versionAsked(records, at, asked);
+	const version = versionOf(at, asked);
 	const { name } = version;
+	const line = gbenchLine("finish", name);
 	const experiment = joined(records, running, name);
 	context.say?.(headOf(version));
 	// what `try` does of it first, where it was not done
@@ -225,20 +226,20 @@ function finishedAnswer(
 	const path = writeReport(records, experiment, result);
 	const { version, isConfirmed, held } = result;
 	const [lost] = held?.lost ?? [];
+	const next: { line: string; how?: string } = isConfirmed
+		? { line: `gbench show ${version}` }
+		: lost
+			? { line: `gbench show ${version}/${lost.case}` }
+			: nextVersionOn(context, version);
 	return answerOf(
 		context,
 		"finish",
 		[
 			...finishedLines(records, experiment, result),
 			lineOf("report", path),
+			...(next.how ? [`  ${next.how}`] : []),
 		].join("\n"),
-		[
-			isConfirmed
-				? `gbench show ${version}`
-				: lost
-					? `gbench show ${version}/${lost.case}`
-					: worktreeOf(context, version).line,
-		],
+		[next.line],
 		EXIT.done,
 		{ finished: result, report: path },
 	);

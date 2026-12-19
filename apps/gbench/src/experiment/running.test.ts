@@ -1,12 +1,15 @@
 // An experiment the whole way, on a made-up shop with stand-in judges: started from its file, a version tried, its verdict,
 // what the same line does again, what stops it and what an edit of the file does.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import type { VersionVerdict } from "./verdict";
 import { Work } from "./work";
+
+// git runs several times a version
+setDefaultTimeout(20_000);
 
 const FIRST = "Monday it comes, thank you";
 const saysOf = (answer: { data: unknown }) =>
@@ -22,7 +25,11 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	expect(started.exit).toBe(0);
 	expect(started.text).toContain("exp:1 started: Customers learn when");
 	expect(started.text).toContain("$0.18 for 18 replays");
-	expect(started.next).toEqual(["git worktree add ../shop-v2 -b shop-v2"]);
+	expect(started.next).toEqual([
+		expect.stringMatching(
+			/^git worktree add \.\.\/shop-work -b shop-work [0-9a-f]{7}$/,
+		),
+	]);
 	const answer = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	expect(answer.exit).toBe(0);
 	expect(saysOf(answer)).toEqual({
@@ -35,7 +42,10 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 		"better      says when: 6 of 6 cases up, 0 down",
 	);
 	expect(answer.text).toContain("cost        $0.18 · left $49.64");
-	expect(answer.next).toEqual(["git worktree add ../shop-v3 -b shop-v3 a"]);
+	expect(answer.text).toContain(
+		"the next version: change ../a, commit, then the same line",
+	);
+	expect(answer.next).toEqual(["gbench try ../a"]);
 	expect(shop.sent).toHaveLength(36);
 });
 

@@ -1,8 +1,11 @@
 // A model call asked why: its own request and answer sent back with the question, on the budget, once; what cannot be asked.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import type { SampleRecord } from "../records";
 import { type Shop, shopWith } from "./shop.fixture";
 import { whyVerb } from "./why-verb";
+
+// git runs several times a version
+setDefaultTimeout(20_000);
 
 const QUESTION = "Why not the day first?";
 const asked: { body: Record<string, unknown>; key: string | null }[] = [];

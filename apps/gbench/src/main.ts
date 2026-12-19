@@ -369,7 +369,7 @@ async function instanceAnswer(
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
 		}
-		// a file or a worktree is found where it was typed, not from the project's folder
+		// a file or a folder is found where it was typed, not from the project's folder
 		if (
 			(verb === "start" || verb === "try" || verb === "finish") &&
 			command.args[0]

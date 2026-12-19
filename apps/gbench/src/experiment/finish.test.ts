@@ -1,10 +1,13 @@
 // A version finished with: confirmed on the conversations held back, or on new replays where none was; each look counted; the
 // questions first asked beside those in force; the report, and the same line again.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { setCap } from "../cost/spending-cap";
 import type { Finished } from "./finished";
 import { FILE, shopWith } from "./shop.fixture";
+
+// git runs several times a version
+setDefaultTimeout(20_000);
 
 const FIRST = "Monday it comes, thank you";
 const finishedIn = ({ data }: { data: unknown }) =>

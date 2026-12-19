@@ -14,7 +14,7 @@ import {
 	ReplayTooLong,
 	ReplayUnsafe,
 } from "../replay";
-import { VersionRefused, Versions, type VersionsAt } from "../versions";
+import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 
 /** Samples replayed at once. */
@@ -25,16 +25,12 @@ const FAILURES_MOST = 3;
 /** What replays are sent through: a version's own server, or a stand-in in a test. */
 export interface ReplaySender {
 	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
-	/** Fixes the code a version's samples are of; throws once its worktree holds another. */
-	holdCode(version: string): void;
 	replay(
 		target: ReplayTarget,
 		found: CaseRecord,
 		id: string,
 	): Promise<Omit<SampleRecord, "at">>;
 	estimate(found: CaseRecord): { cost: number; unpricedModels: string[] };
-	/** The versions it checked may be given other files. */
-	done(): void;
 }
 
 /** How far a replay runs: to a later step, past none that is not safe to run for real. */
@@ -48,14 +44,8 @@ export function replaySender(
 	at: VersionsAt,
 	{ through, safe }: ReplayReach,
 ): ReplaySender {
-	const held: (() => void)[] = [];
 	return {
-		check: async (found, version) => {
-			const target = await Replay.check(at, found, version, through);
-			held.push(target.served.release);
-			return target;
-		},
-		holdCode: (version) => Versions.holdCode(at, version),
+		check: (found, version) => Replay.check(at, found, version, through),
 		replay: (target, found, id) =>
 			Replay.replayOnce(target, found, {
 				id,
@@ -65,9 +55,6 @@ export function replaySender(
 				capturedOf: Replay.capturedOf(records),
 			}),
 		estimate: (found) => Replay.estimate(records, found, through),
-		done: () => {
-			for (const release of held.splice(0)) release();
-		},
 	};
 }
 
@@ -226,12 +213,10 @@ export async function replayed(
 	for (const each of toSend)
 		if (!targets.has(keyOf(each)))
 			targets.set(keyOf(each), await sender.check(each.found, each.version));
-	for (const version of names) sender.holdCode(version);
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
 	let failedInARow = 0;
-	const sentIds: string[] = [];
 	const worker = async () => {
 		for (let each = queue.shift(); each && !stopped; each = queue.shift()) {
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
@@ -267,7 +252,6 @@ export async function replayed(
 				sampleId: id,
 			});
 			if (asked.isFresh) keptFresh(records, asked.n, id);
-			sentIds.push(id);
 			done.sent++;
 			done.cost += sample.cost;
 			if (sample.failed) done.crashed.push({ id, why: sample.failed });
@@ -291,7 +275,6 @@ export async function replayed(
 		if (stopped) break;
 		if (round === firsts) asked.onFirstOfEach?.();
 	}
-	refuseEdited(records, names, sender, sentIds);
 	if (stopped) throw stopped;
 	return done;
 }
@@ -425,28 +408,6 @@ function pastCap(
 	return over
 		? new Stopped(`${over.refused} more`, [...over.next, againLine])
 		: undefined;
-}
-
-/** A worktree edited while its version was replayed: those samples are of no one code, and are left out. */
-function refuseEdited(
-	records: Records,
-	versions: readonly string[],
-	sender: ReplaySender,
-	sentIds: readonly string[],
-): void {
-	for (const version of versions)
-		try {
-			sender.holdCode(version);
-		} catch (error) {
-			if (!(error instanceof VersionRefused)) throw error;
-			records.samples.markEdited(
-				sentIds.filter((id) => id.split("/")[2] === version),
-			);
-			throw new Stopped(
-				`${version}'s worktree was edited while it was replayed: those replays are left out; commit, and it is the next version`,
-				[],
-			);
-		}
 }
 
 /** `$0.21 for 27 replays, 4 reused`. */

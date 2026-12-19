@@ -28,13 +28,15 @@ export interface Ways {
 	wait?: JudgesWait;
 }
 
-export async function working(
+/** The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same line. */
+export const working = (
 	context: VerbContext<Records>,
 	kind: string,
 	line: string,
 	work: () => Promise<VerbAnswer>,
-): Promise<VerbAnswer> {
-	return Work.done(context, line, async () => {
+	key = "",
+): Promise<VerbAnswer> =>
+	Work.done(context, `${line} ${key}`, async () => {
 		try {
 			return await work();
 		} catch (error) {
@@ -59,7 +61,6 @@ export async function working(
 			throw error;
 		}
 	});
-}
 
 /** The cases an experiment works on, or those it holds back; or one of them. */
 const casesOf = (
@@ -124,7 +125,6 @@ export async function withReplays(
 			(doing) => Work.says(records, doing),
 		);
 	} finally {
-		sender.done();
 		if (!given) await Versions.stop(at, "all").catch(() => []);
 	}
 }

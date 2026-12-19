@@ -1,5 +1,5 @@
 // A made-up shop for the tests of an experiment: a git repository whose one step writes a reply, its recorded
-// conversations, a sender that "replays" what a worktree's `reply.txt` says, and judges that answer by a fixed rule. No
+// conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
 // server, no model, $0.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -91,6 +91,8 @@ export interface Shop {
 	write: (text: string) => void;
 	/** A worktree whose step answers this; `null`: it throws. Its last commit says what it is. */
 	worktree: (name: string, reply: string | null, from?: string) => string;
+	/** The same in a worktree there is: its next commit. */
+	commit: (worktree: string, reply: string) => void;
 	start: (flags?: Record<string, string | boolean>) => Promise<VerbAnswer>;
 	tryIt: (
 		worktree: string,
@@ -195,6 +197,10 @@ export function shopWith({
 			writeFileSync(join(made, "reply.txt"), reply ?? "");
 			git(made, "commit", "-qam", `it says: ${reply ?? "nothing"}`);
 			return made;
+		},
+		commit: (worktree, reply) => {
+			writeFileSync(join(worktree, "reply.txt"), reply);
+			git(worktree, "commit", "-qam", `it says: ${reply}`);
 		},
 		start: (flags) => startVerbOf(ways)(context, request("start", path, flags)),
 		tryIt: (made, flags) =>
@@ -308,14 +314,18 @@ function senderOf(
 		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
 	},
 ): ReplaySender {
-	const replyOf = (version: string) =>
-		readFileSync(
-			join(records.versions.get(version)?.worktree ?? "", "reply.txt"),
-			"utf8",
-		);
+	// what its commit says, whatever its folder holds since
+	const replies = new Map<string, string>();
+	const replyOf = (version: string) => {
+		const commit = records.versions.get(version)?.commit ?? "";
+		const reply =
+			replies.get(commit) ??
+			git(records.project.folder, "show", `${commit}:reply.txt`);
+		replies.set(commit, reply);
+		return reply;
+	};
 	return {
 		check: async (_, version) => ({ version }) as never,
-		holdCode: () => {},
 		replay: async (_, found: CaseRecord, id) => {
 			onReplay(id);
 			sent.push(id);
@@ -357,6 +367,5 @@ function senderOf(
 			});
 		},
 		estimate: () => ({ cost: PRICE, unpricedModels: [] }),
-		done: () => {},
 	};
 }

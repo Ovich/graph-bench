@@ -1,26 +1,28 @@
-// What a version is in git (node-replay#D2): its repository's root, its commit, its worktree, its files against the original.
+// What a version is in git: its commit, held by a ref of the bench's own, the worktree of the bench it is replayed from, its
+// files against the original's.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-	existsSync,
-	lstatSync,
-	readdirSync,
-	readFileSync,
-	unlinkSync,
-} from "node:fs";
+import { existsSync, lstatSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { VersionFileChange, VersionRecord } from "../records";
+import type { VersionFileChange } from "../records";
 import { VersionRefused } from "./version-refused";
 
 const GIT_LIMIT_MS = 60_000;
 
-function git(folder: string, ...args: string[]): string | undefined {
-	const result = spawnSync("git", ["-C", folder, ...args], {
+function ran(folder: string, ...args: string[]) {
+	const { status, stdout, stderr } = spawnSync("git", ["-C", folder, ...args], {
 		encoding: "utf8",
 		windowsHide: true,
 		timeout: GIT_LIMIT_MS,
 	});
-	return result.status === 0 ? result.stdout.trim() : undefined;
+	return {
+		isDone: status === 0,
+		said: (status === 0 ? stdout : stderr)?.trim(),
+	};
+}
+
+function git(folder: string, ...args: string[]): string | undefined {
+	const { isDone, said } = ran(folder, ...args);
+	return isDone ? said : undefined;
 }
 
 /** The root of the git checkout holding `folder`. */
@@ -85,37 +87,81 @@ export function checkoutOf(worktree: string): { commit: string; ref: string } {
 	return { commit, ref: branch && branch !== "HEAD" ? branch : commit };
 }
 
-/** The first line of a worktree's last commit: what the version changes, in its author's words. */
-export const subjectOf = (worktree: string): string =>
-	git(worktree, "log", "-1", "--format=%s") ?? "";
+/** A commit's first line: what the version changes, in its author's words. */
+export const subjectOf = (repoRoot: string, commit: string): string =>
+	git(repoRoot, "log", "-1", "--format=%s", commit) ?? "";
 
-/** The files of a worktree changed and not committed, those gbench copied in and those a server writes left out. */
-export const uncommittedIn = (
-	worktree: string,
-	copied: readonly string[],
-): string[] =>
+/** The files of a worktree changed and not committed, those a server writes left out. */
+export const uncommittedIn = (worktree: string): string[] =>
 	(git(worktree, "status", "--porcelain") ?? "")
 		.split("\n")
 		.map((line) => line.replace(/^\s*\S+\s+/, "").replace(/^"|"$/g, ""))
-		.filter(
-			(path) =>
-				path &&
-				!WRITTEN_BY_SERVING.test(path) &&
-				!copied.some((each) => path.startsWith(each.replace(/\/$/, ""))),
-		);
+		.filter((path) => path && !WRITTEN_BY_SERVING.test(path));
 
-/** A detached worktree of `commit` at `path` (a pinned original's). */
-export function addDetachedWorktree(
+/** How often a switch is tried: a server just stopped may hold a file a moment longer. */
+const SWITCH_TRIES = 5;
+const SWITCH_PAUSE_MS = 500;
+
+/** The bench's own worktree at `path` holding `commit`, made where it is not there; what was changed in it goes, what was installed stays. */
+export async function placeCommit(
 	repoRoot: string,
 	path: string,
 	commit: string,
+): Promise<void> {
+	let said = "";
+	for (let tries = 0; tries < SWITCH_TRIES; tries++) {
+		if (tries) await Bun.sleep(SWITCH_PAUSE_MS);
+		const done = existsSync(path)
+			? ran(path, "checkout", "--quiet", "--force", "--detach", commit)
+			: ran(repoRoot, "worktree", "add", "--force", "--detach", path, commit);
+		if (done.isDone) return;
+		said = done.said;
+	}
+	throw new VersionRefused(
+		`git could not put ${commit.slice(0, 7)} in ${path}: ${said.split("\n").at(-1)}`,
+		[`git -C ${repoRoot} worktree prune`],
+	);
+}
+
+/** The commit held from git's clean-up under a name of the bench's own, whatever becomes of its branch. */
+export function holdCommit(
+	repoRoot: string,
+	project: string,
+	version: string,
+	commit: string,
 ): void {
-	if (existsSync(path)) return;
-	if (git(repoRoot, "worktree", "add", "--detach", path, commit) === undefined)
-		throw new VersionRefused(
-			`git could not make a worktree of ${commit} at ${path}`,
-			[`git -C ${repoRoot} worktree prune`],
-		);
+	const ref = `refs/gbench/${project}/${version}`;
+	const held = git(repoRoot, "rev-parse", "--verify", "--quiet", ref);
+	if (held === commit) return;
+	// another home's bench may hold its own version of that name
+	git(
+		repoRoot,
+		"update-ref",
+		held ? `${ref}-${commit.slice(0, 7)}` : ref,
+		commit,
+	);
+}
+
+/** Whether what is checked out in a folder is the commit, or was built on it. */
+export const isBuiltOn = (folder: string, commit: string): boolean =>
+	git(folder, "merge-base", "--is-ancestor", commit, "HEAD") !== undefined;
+
+/** A branch name there is none of yet: `name`, else `name-2`, `name-3`. */
+export function freeBranch(repoRoot: string, name: string): string {
+	const held = new Set(
+		(
+			git(
+				repoRoot,
+				"for-each-ref",
+				"--format=%(refname:short)",
+				"refs/heads",
+			) ?? ""
+		).split("\n"),
+	);
+	for (let n = 1; ; n++) {
+		const branch = n > 1 ? `${name}-${n}` : name;
+		if (!held.has(branch)) return branch;
+	}
 }
 
 /** Whether git holds `path`, or a file under it. */
@@ -156,11 +202,13 @@ export function unlinkLinksIn(path: string): void {
 	for (const entry of readdirSync(path)) unlinkLinksIn(join(path, entry));
 }
 
-/** The worktree's files against `commit`, its uncommitted changes included. */
-export const changesAgainst = (
-	worktree: string,
-	commit: string,
-): VersionFileChange[] => changesOf(git(worktree, "diff", "--numstat", commit));
+/** What changed from one commit to another, file by file. */
+export const changesBetween = (
+	repoRoot: string,
+	from: string,
+	to: string,
+): VersionFileChange[] =>
+	changesOf(git(repoRoot, "diff", "--numstat", from, to));
 
 function changesOf(numstat = ""): VersionFileChange[] {
 	return numstat
@@ -181,41 +229,21 @@ function changesOf(numstat = ""): VersionFileChange[] {
 const WRITTEN_BY_SERVING =
 	/(^|\/)(\.gitignore|\.langgraph_api|node_modules|__pycache__|[^/]*\.egg-info)(\/|$)/;
 
-/**
- * A worktree's code in one word, the same for two versions that hold the same: its commit's tree, what is changed over
- * it, and its files git does not know yet, those gbench copied in and those its server writes left out.
- */
-export function codeIdOf(
-	repoRoot: string,
-	{ worktree, commit, copied }: VersionRecord,
-): string {
-	const hash = createHash("sha256");
-	hash.update(git(repoRoot, "rev-parse", `${commit}^{tree}`) ?? commit);
-	if (!existsSync(worktree)) return hash.digest("hex");
-	hash.update(
-		git(worktree, "diff", commit, "--", ":/", ":(exclude,glob)**/.gitignore") ??
-			"",
-	);
-	const unknown = git(worktree, "ls-files", "-o", "--exclude-standard") ?? "";
-	for (const path of unknown.split("\n").filter(Boolean))
-		if (
-			!WRITTEN_BY_SERVING.test(path) &&
-			!copied.some((each) => path.startsWith(each.replace(/\/$/, "")))
-		)
-			hash.update(path).update(readFileSync(join(worktree, path)));
-	return hash.digest("hex");
-}
+/** A commit's code in one word, the same for two commits that hold the same. */
+export const codeOf = (repoRoot: string, commit: string): string =>
+	git(repoRoot, "rev-parse", `${commit}^{tree}`) ?? commit;
 
 /** The longest diff text the page is sent: past it, the files after are named with their counts only. */
 const DIFF_TEXT_MAX = 400_000;
 
-/** The worktree's code against `commit` as `git diff` gives it, file by file, its uncommitted changes included. */
-export function diffAgainst(
-	worktree: string,
-	commit: string,
+/** One commit's code against another's as `git diff` gives it, file by file. */
+export function diffBetween(
+	repoRoot: string,
+	from: string,
+	to: string,
 ): { files: { path: string; hunks: string }[]; cut: boolean } {
 	const text =
-		git(worktree, "diff", "--no-color", "--no-ext-diff", commit) ?? "";
+		git(repoRoot, "diff", "--no-color", "--no-ext-diff", from, to) ?? "";
 	const files: { path: string; hunks: string }[] = [];
 	let size = 0;
 	let cut = false;

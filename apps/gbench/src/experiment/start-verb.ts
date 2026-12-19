@@ -1,7 +1,7 @@
 // `gbench start <file> [--check]`: the file checked, and what it costs said; then the original replayed and its judges
 // tried on it. Again after an edit: the questions changed are asked again of every version, on the replays there are. A
 // change of the cases, the steps or the original's code is another experiment.
-import { basename, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import {
 	EXIT,
 	type ExperimentFile,
@@ -42,6 +42,7 @@ import { rubricsOf } from "./rubric-history";
 import { scored } from "./scored";
 import { splitOf } from "./split";
 import { leftText, parentIn } from "./verdict";
+import { nextVersionOn } from "./work-folder";
 import { type Ways, withReplays, working } from "./working";
 
 /** How many replays a case it asks of a version, unless `try --replays` says more. */
@@ -243,7 +244,7 @@ async function started(
 	const [selfCheck] = await scored(records, judged, asked, again, ways.wait);
 	offerLabels(records, experiment);
 	const next = versions.at(-1);
-	const worktree = worktreeOf(context);
+	const nextVersion = nextVersionOn(context, original);
 	const [askedAgain, dropped] = [false, true].map((isDropped) =>
 		changes
 			.filter(({ what }) => (what === "dropped") === isDropped)
@@ -262,51 +263,18 @@ async function started(
 			`  the original: ${replaysText(done)}${crashedText(done.crashed)}`,
 			...useLines(),
 			...(selfCheck ? judgesLines(records, selfCheck.n) : []),
-			...(next
-				? []
-				: [
-						`  a version is a worktree: make one, change it, commit, then gbench try ${worktree.path}`,
-					]),
+			...(next ? [] : [`  ${nextVersion.how}`]),
 		].join("\n"),
-		[next ? `gbench show ${next}` : worktree.line],
+		[next ? `gbench show ${next}` : nextVersion.line],
 		EXIT.done,
 		{ experiment: experiment.n },
 	);
 }
 
-/** A git line, its words quoted as a shell needs. */
-const gitLine = (...words: string[]) =>
-	gbenchLine(...words).replace(/^gbench/, "git");
-
 export const crashedText = (crashed: readonly { id: string; why: string }[]) =>
 	crashed.length
 		? ` · ${crashed.length} failed, and count: ${[...new Set(crashed.map(({ why }) => why))].slice(0, 2).join("; ")}`
 		: "";
-
-/** The next version's worktree, beside the project, and the line that makes it, on the version built on. */
-export function worktreeOf(
-	{ records, folder }: VerbContext<Records>,
-	from = "",
-) {
-	const numbers = records.versions
-		.list()
-		.map(({ name }) => Number(/^v(\d+)$/.exec(name)?.[1] ?? 1));
-	const name = `v${Math.max(1, ...numbers) + 1}`;
-	const root = basename(folder);
-	const path = join("..", `${root}-${name}`).replaceAll("\\", "/");
-	const ref = records.versions.get(from)?.ref;
-	return {
-		path,
-		line: gitLine(
-			"worktree",
-			"add",
-			path,
-			"-b",
-			`${root}-${name}`,
-			...(ref ? [ref] : []),
-		),
-	};
-}
 
 /** How far the judges agree with themselves on the original: shown the other way round, or asked twice. */
 function judgesLines(records: Records, n: number): string[] {
