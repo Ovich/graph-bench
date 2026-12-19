@@ -79,7 +79,6 @@ export async function replayOnce(
 	if (signal.aborted)
 		throw new ReplayTooLong(
 			`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
-			[`gbench version stop ${target.version.name}`],
 		);
 	// a nested node's subgraph ran on to its end: only the node's own output is kept, every call still is (node-replay#D6)
 	const parentNode = found.parent?.node;
@@ -108,7 +107,7 @@ export async function replayOnce(
 	const { name, text } = fold.error;
 	const failed = `${name ? `${name}: ` : ""}${text}`;
 	const cause = outsideCauseOf(fold.error, captured);
-	const next = [`gbench show case ${found.name}`];
+	const next: string[] = [];
 	if (cause)
 		throw new ReplayFailed(
 			`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}`,

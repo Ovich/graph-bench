@@ -1,0 +1,78 @@
+// What Claude Code must be allowed to do for a run to go on alone: one prompt at night ends it. Read from its settings
+// files, before anything is spent; a run started with prompts off has nothing to ask, which no file says, so what is missing
+// is told and never refused.
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+interface Settings {
+	permissions?: { allow?: unknown; defaultMode?: unknown };
+}
+
+/** The modes that never ask. */
+const ASKS_NOTHING = ["bypassPermissions", "auto"];
+
+function settingsIn(path: string): Settings | undefined {
+	if (!existsSync(path)) return undefined;
+	try {
+		return JSON.parse(readFileSync(path, "utf8")) as Settings;
+	} catch {
+		return undefined;
+	}
+}
+
+/** A folder as a rule names it whole: `//c/…`, `//home/…`. */
+const wholeRuleOf = (folder: string): string =>
+	`/${folder.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)}`;
+
+/** The same, shorter under the home: `~/…`. */
+function ruleOf(folder: string): string {
+	const [rule, home] = [folder, homedir()].map(wholeRuleOf) as [string, string];
+	return rule.startsWith(`${home}/`) ? `~${rule.slice(home.length)}` : rule;
+}
+
+/** The folder a rule opens whole: `Read(~/a/**)` → `//c/Users/…/a`. */
+const folderOpened = (rule: string): string | undefined =>
+	/\((.+)\/\*\*\)$/
+		.exec(rule.replaceAll("\\", "/"))?.[1]
+		?.replace(/^~/, wholeRuleOf(homedir()));
+
+/** The rules missing for `gbench` and the judges' folder, in the words of the settings file; none when nothing would ask. */
+export function permissionsMissing(
+	/** The project's folder, and the agent's own configuration folder. */
+	{ folder, configFolder }: { folder: string; configFolder: string },
+	judgesFolder: string,
+): string[] {
+	const read = [
+		join(configFolder, "settings.json"),
+		join(folder, ".claude", "settings.json"),
+		join(folder, ".claude", "settings.local.json"),
+	].flatMap((path) => settingsIn(path)?.permissions ?? []);
+	if (read.some((each) => ASKS_NOTHING.includes(String(each.defaultMode))))
+		return [];
+	const allowed = read
+		.flatMap((each) => (Array.isArray(each.allow) ? each.allow : []))
+		.map(String);
+	const judges = ruleOf(judgesFolder);
+	const isAllowed = (tool: string, isFor: (rule: string) => boolean) =>
+		allowed.some(
+			(rule) =>
+				rule === tool ||
+				rule === `${tool}(*)` ||
+				(rule.startsWith(`${tool}(`) && isFor(rule)),
+		);
+	const opensJudges = (rule: string) => {
+		const opened = folderOpened(rule);
+		return (
+			opened !== undefined &&
+			`${wholeRuleOf(judgesFolder)}/`.startsWith(`${opened}/`)
+		);
+	};
+	return [
+		...(isAllowed("Bash", (rule) => /^Bash\(gbench\b/.test(rule))
+			? []
+			: ["Bash(gbench:*)"]),
+		...(isAllowed("Read", opensJudges) ? [] : [`Read(${judges}/**)`]),
+		...(isAllowed("Edit", opensJudges) ? [] : [`Edit(${judges}/**)`]),
+	];
+}

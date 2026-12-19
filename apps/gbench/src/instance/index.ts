@@ -16,7 +16,6 @@ import {
 import { Calls } from "../calls";
 import { Cost } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
-import { roundHoldSeconds } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { processIsAlive } from "../lib/process-alive";
@@ -25,10 +24,9 @@ import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
 import { Project } from "../project";
 import { Records, RecordsTooNew, type UpgradeCopy } from "../records";
-import { replayHoldSeconds } from "../replay";
 import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
-import { Versions, versionHoldSeconds } from "../versions";
+import { Versions } from "../versions";
 import {
 	answerOfBusy,
 	endUnansweringInstance,
@@ -50,6 +48,7 @@ import {
 	VERB_BOUND_DEFAULT_S,
 	VERB_BOUND_MAX_S,
 	VERB_HOLD_MARGIN_S,
+	WORK_HOLD_MS,
 } from "./consts";
 import { freePortFrom, hashedPort } from "./folder-port";
 import {
@@ -358,16 +357,9 @@ async function startOrJoin(folder: string): Promise<{
 
 /** How long the CLI holds a verb's request: the verb's bound, plus a margin (see-graph#D11, #D20). */
 function verbHoldMs(request: VerbRequest): number {
-	// a version's install and ready wait are bounded by versions/ itself (node-replay §3)
-	if (request.verb === "version")
-		return (versionHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
-	if (
-		request.verb === "confirm" ||
-		(request.verb === "resend" && request.flags.versions !== undefined)
-	)
-		return (roundHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
-	if (request.verb === "replay")
-		return (replayHoldSeconds(request.flags) + VERB_HOLD_MARGIN_S) * 1000;
+	// its work has limits of its own, and goes on though this line is cut off: the same line joins it again
+	if (request.verb === "start" || request.verb === "try") return WORK_HOLD_MS;
+	if (request.verb === "judge") return 2 * VERB_BOUND_DEFAULT_S * 1000;
 	const asked = Number(request.flags.for);
 	const boundSeconds =
 		Number.isFinite(asked) && asked > 0

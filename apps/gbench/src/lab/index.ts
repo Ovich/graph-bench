@@ -26,7 +26,6 @@ import { labsFromRuns } from "./lab-from-runs";
 import { importedFiles } from "./lab-import";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
-import { taggedRates } from "./lab-rates";
 import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor } from "./lab-show";
@@ -240,7 +239,6 @@ export const Lab = {
 	copy: contextCopyOf,
 	ofCall: labsOfCall,
 	/** `rates --tag` (lab-tags#1256). */
-	rates: taggedRates,
 	showTag: tagShown,
 	/** The lines that wait for what is being sent or queued; none when nothing is. */
 	sendWaitLines,

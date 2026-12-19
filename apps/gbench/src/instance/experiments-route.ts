@@ -1,4 +1,4 @@
-// The page's reads of the experiments overview and the start wizard (node-replay T10): composed here from experiment/,
+// The page's reads of the experiments overview and an experiment's setup (node-replay T10): composed here from experiment/,
 // compare/, cases/, versions/ and replay/'s estimate, on the records as they stand. The overview is worked out once per
 // records change and kept (AGENTS.md rule 0f: a page open never slows a command); no reader, judge or git runs on a read
 // but gbench.json's, the repository root read once.
@@ -8,30 +8,21 @@ import type {
 	OverviewComparison,
 	OverviewExperiment,
 	OverviewNode,
-	SpendEstimate,
-	WizardCase,
-	WizardVersion,
-	WizardView,
+	SetupCase,
+	SetupView,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
-import type { CaseRecord, ComparisonRecord, Records } from "../records";
-import { Replay } from "../replay";
-import { Versions } from "../versions";
-
-/** Samples per case and version a round is priced at before the agent names `--n` (the wizard's `resend … --n 3 --dry`). */
-const ESTIMATE_N = 3;
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 
 const missing = (what: string) => new Response(what, { status: 404 });
 
-function casesOf(records: Records, state: ExperimentState): CaseRecord[] {
-	const { cases } = state;
-	if (!cases) return [];
-	return [
-		...Cases.tagged(records, cases.tuning.tag),
-		...(cases.test ? Cases.tagged(records, cases.test.tag) : []),
-	];
+/** An experiment's cases, those worked on first. */
+function casesOf(records: Records, { setup }: ExperimentRecord) {
+	const side = (set: "tuning" | "test") =>
+		Cases.inSet(records, setup.cases?.[set]).map((found) => ({ found, set }));
+	return [...side("tuning"), ...side("test")];
 }
 
 function overviewComparisonsOf(
@@ -107,20 +98,13 @@ export const newerOfSameKind = (
 
 function overviewOf(records: Records): ExperimentsOverview {
 	const nodes = new Map<string, OverviewNode>();
-	let draft: ExperimentsOverview["draft"];
 	// oldest first, so each graph's nodes keep the order they were first experimented on
 	const experiments = records.experiments
 		.list()
 		.sort((one, other) => one.n - other.n);
 	for (const record of experiments) {
 		const state = Experiment.stateOf(records, record);
-		if (state.phase === "draft" && !record.ended)
-			draft = {
-				n: state.n,
-				question: state.question,
-				...(state.open ? { open: state.open } : {}),
-			};
-		const [first] = casesOf(records, state);
+		const first = casesOf(records, record)[0]?.found;
 		if (!first) continue;
 		const key = `${first.graph}\n${first.node}`;
 		const node = nodes.get(key) ?? {
@@ -134,13 +118,8 @@ function overviewOf(records: Records): ExperimentsOverview {
 			question: state.question,
 			phase: state.phase,
 			opened: state.opened,
-			...(state.mandate ? { budget: state.mandate.budget } : {}),
 			spent: state.spent,
-			...(state.rubrics.length > 1 || state.proposal || state.turnedDown
-				? { rubrics: state.rubrics }
-				: {}),
-			...(state.proposal ? { proposal: state.proposal } : {}),
-			...(state.turnedDown ? { turnedDown: state.turnedDown } : {}),
+			...(state.rubrics.length > 1 ? { rubrics: state.rubrics } : {}),
 			versions: (state.versions ?? []).map(({ name, original }) => ({
 				name,
 				original,
@@ -156,7 +135,7 @@ function overviewOf(records: Records): ExperimentsOverview {
 	const byGraph = [...nodes.values()].sort((one, other) =>
 		one.graph.localeCompare(other.graph),
 	);
-	return { nodes: byGraph, ...(draft ? { draft } : {}) };
+	return { nodes: byGraph };
 }
 
 /** The overview as last worked out, and the records' change mark it was worked out at. */
@@ -170,87 +149,43 @@ export function experimentsOverviewResponse(records: Records): Response {
 	return Response.json(keptOverview.overview);
 }
 
-function estimateOf(
+/** `GET /api/experiments/:n/setup`: `SetupView`, what an experiment is made of. */
+export function setupResponse(
 	records: Records,
-	cases: CaseRecord[],
-	versions: WizardVersion[],
-	state: ExperimentState,
-): SpendEstimate | undefined {
-	const tuning = cases.filter((each) => each.tag === state.cases?.tuning.tag);
-	if (!tuning.length || !versions.length) return undefined;
-	const priced = tuning.map((each) => Replay.estimate(records, each));
-	const perSample =
-		priced.reduce((sum, each) => sum + each.cost, 0) / priced.length;
-	const calls =
-		priced.reduce((sum, each) => sum + each.calls, 0) / priced.length;
-	// the original's samples already held are reused, not sent again; once started nothing waits to be sent
-	const sent = versions.filter(
-		(each) => state.phase === "draft" && !(each.original && each.reused),
-	);
-	const samples = tuning.length * sent.length * ESTIMATE_N;
-	return {
-		perSample,
-		calls,
-		n: ESTIMATE_N,
-		samples,
-		total: perSample * samples,
-		perVersion: perSample * tuning.length * ESTIMATE_N,
-	};
-}
-
-function wizardVersionsOf(
-	records: Records,
-	state: ExperimentState,
-): WizardVersion[] {
-	const names = state.versions?.map((each) => each.name) ?? [];
-	// before the versions step is set, every version there is on disk (the wizard's default; a missing one is never offered)
-	const shown = names.length
-		? names.flatMap((name) => records.versions.get(name) ?? [])
-		: Versions.present(records).sort(
-				(one, other) => Number(other.original) - Number(one.original),
-			);
-	return shown.map((version) => ({
-		name: version.name,
-		ref: version.ref,
-		commit: version.commit,
-		...(version.why ? { why: version.why } : {}),
-		original: version.original,
-		changes: version.changes,
-		...(version.original && state.samples.reused
-			? { reused: state.samples.reused }
-			: {}),
-	}));
-}
-
-/** `GET /api/experiments/:n/wizard`: `WizardView`, an experiment as its start wizard shows it. */
-export function wizardResponse(
-	records: Records,
-	folder: string,
 	n: string | undefined,
 ): Response {
-	const state = Experiment.numbered(records, Number(n));
-	if (!state) return missing(`no experiment ${n}`);
-	const cases = casesOf(records, state);
-	const [first] = cases;
-	const versions = wizardVersionsOf(records, state);
-	const estimate = estimateOf(records, cases, versions, state);
-	const view: WizardView = {
+	const record = records.experiments.get(Number(n));
+	if (!record) return missing(`no experiment ${n}`);
+	const state = Experiment.stateOf(records, record);
+	const cases = casesOf(records, record);
+	const first = cases[0]?.found;
+	const view: SetupView = {
 		experiment: state,
 		...(first ? { node: { name: first.node, graph: first.graph } } : {}),
 		cases: cases.map(
-			(each): WizardCase => ({
-				name: each.name,
-				node: each.node,
-				namespace: each.namespace,
-				sourceRun: each.sourceRun,
-				calls: each.calls,
-				set: each.tag === state.cases?.test?.tag ? "test" : "tuning",
+			({ found, set }): SetupCase => ({
+				name: found.name,
+				node: found.node,
+				namespace: found.namespace,
+				sourceRun: found.sourceRun,
+				calls: found.calls,
+				set,
 			}),
 		),
-		recordings: new Set(cases.map((each) => each.sourceRun)).size,
-		versions,
-		setup: Versions.setupOf(folder),
-		...(estimate ? { estimate } : {}),
+		recordings: new Set(cases.map(({ found }) => found.sourceRun)).size,
+		versions: (state.versions ?? [])
+			.flatMap(({ name }) => records.versions.get(name) ?? [])
+			.map((version) => ({
+				name: version.name,
+				ref: version.ref,
+				commit: version.commit,
+				...(version.why ? { why: version.why } : {}),
+				original: version.original,
+				changes: version.changes,
+				...(version.original && state.samples.reused
+					? { reused: state.samples.reused }
+					: {}),
+			})),
 	};
 	return Response.json(view);
 }

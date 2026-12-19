@@ -11,19 +11,19 @@ import type {
 	WinsTiesLosses,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
-import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { CaseList } from "./case-list";
 import { DiffBlock, DiffSummary } from "./code-diff";
-import { comparisonAddressOf, wizardAddressOf } from "./experiment-places";
+import { comparisonAddressOf, setupAddressOf } from "./experiment-places";
 import { ColumnHeads, marksColumns } from "./experiments-overview";
 import { verdictMarkOf, verdictRangeOf } from "./overview-figures";
 import { usePairSplit } from "./pair-split";
 import { PairView } from "./pair-view";
 import { comparisonDetailsOf, verdictDetailsOf } from "./result-details";
+import { Spent } from "./spent";
 import {
 	figureWords,
 	GraderChip,
@@ -104,7 +104,6 @@ export function ExperimentHeader(props: {
 	onRubric?: (n: number) => void;
 }) {
 	const { experiment, siblings } = props.detail;
-	const budget = experiment.mandate?.budget;
 	const isRunning = experiment.phase === "running";
 	const versions = experiment.versions ?? [];
 	const { rubric: n, rubricNow } = props.detail.comparison;
@@ -151,10 +150,7 @@ export function ExperimentHeader(props: {
 					<b>{props.detail.siblings.length}</b>{" "}
 					{props.detail.siblings.length === 1 ? "comparison" : "comparisons"}
 				</span>
-				<span title="the experiment's spend, of its budget">
-					<b>{dollarsOf(experiment.spent)}</b>
-					{budget !== undefined ? ` of ${budgetOf(budget)}` : ""}
-				</span>
+				<Spent dollars={experiment.spent} />
 			</div>
 			<div className="tabs" role="tablist" aria-label="the experiment">
 				{tabs.map((each) => (
@@ -176,9 +172,7 @@ export function ExperimentHeader(props: {
 						data-testid="rubric-link"
 						onClick={() => props.onRubric?.(n)}
 					>
-						rubric {rubricNow > 1 && n} · {rubric.criteria.length}{" "}
-						{rubric.criteria.length === 1 ? "criterion" : "criteria"}
-						{rubric.judge ? ` · judge ${rubric.judge.name}` : ""}
+						questions {rubricNow > 1 && `${n} `}· {rubric.criteria.length}
 					</button>
 				)}
 			</div>
@@ -517,7 +511,7 @@ function ResultDetails(props: {
 
 /** Each criterion's verdict (prototype `RubricTable`): the second version against the first, with its 95 % interval. */
 function VerdictTable(props: { detail: ComparisonDetail }) {
-	const { comparison, experiment, judges, tallies } = props.detail;
+	const { comparison, judges, tallies } = props.detail;
 	if (!comparison.verdicts.length)
 		return <p className="faint xd-empty-line">No criterion judged.</p>;
 	const byReading = comparison.verdicts.map((each): [string, string[]] => [
@@ -528,19 +522,18 @@ function VerdictTable(props: { detail: ComparisonDetail }) {
 		<>
 			<table className="rtab" data-component="RubricTable">
 				<caption>
-					{experiment.rubric ? "rubric" : ""} · {comparison.b} against{" "}
-					{comparison.a}
+					{comparison.b} against {comparison.a}
 				</caption>
 				<thead>
 					<tr>
-						<th>Criterion</th>
-						<th title="grader: P pairwise, S single, D deterministic" />
+						<th>Question</th>
+						<th title="answered by: P a judge, side by side · S a judge, grade · Y a judge, yes or no · D a check" />
 						<th className="num">W·T·L</th>
 						<th>
 							{comparison.b}{" "}
 							<span
 								className="xd-hint"
-								title="win rate (pairwise) or difference (single, checks), with its interval; the line is even"
+								title="win rate (side by side) or difference (the others), with its interval; the line is even"
 							>
 								?
 							</span>
@@ -805,7 +798,7 @@ export function ComparisonScreen(props: {
 							pair={pair}
 							onComparison={(n) => goTo(n)}
 							onPair={(id) => goTo(comparison, id)}
-							onRubric={(n) => props.onLab(wizardAddressOf(experimentN, n))}
+							onRubric={(n) => props.onLab(setupAddressOf(experimentN, n))}
 						/>
 					</div>
 					{/* biome-ignore lint/a11y/useSemanticElements: a draggable separator, not a rule */}

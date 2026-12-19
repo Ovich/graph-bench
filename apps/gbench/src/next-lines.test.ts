@@ -205,12 +205,12 @@ test("lab and resend from a shell with no key: no line offers the send, the refu
 
 test("the CLI's own refusals: a verb, an option and a flag of another verb typed wrong", () => {
 	for (const typed of [
-		["shwo", "@exp"],
+		["shwo", "v3"],
 		["show", `${GRAPH}/r1`, "--cahce"],
 		["run", GRAPH, "--for", "5"],
 		["--stpo"],
 		["resend", "warm", "--n"],
-		["decide", "v3", "keep", "--budget", "2"],
+		["try", "../v3", "--replay", "2"],
 	]) {
 		const parsed = parseCommand(typed);
 		if (!("refused" in parsed)) throw new Error(`${typed.join(" ")} parsed`);
@@ -223,11 +223,10 @@ test("the CLI's own refusals: a verb, an option and a flag of another verb typed
 		`gbench show ${GRAPH}/r1 --cache`,
 	);
 	// FIX5 NEW-7: another verb's flag on a verb whose target is no address stays on the verb typed
-	const onDecide = parseCommand(["decide", "v3", "keep", "--cases", "t"]);
-	expect("refused" in onDecide && onDecide).toEqual({
-		refused:
-			"unknown option --cases of gbench decide: it is gbench experiment's",
-		instead: "gbench decide --help",
+	const onTry = parseCommand(["try", "../v3", "--against", "v2"]);
+	expect("refused" in onTry && onTry).toEqual({
+		refused: "unknown option --against of gbench try: it is gbench show's",
+		instead: "gbench try --help",
 	});
 	const onRun = parseCommand(["run", GRAPH, "--for", "5"]);
 	expect("instead" in onRun && onRun.instead).toBe(

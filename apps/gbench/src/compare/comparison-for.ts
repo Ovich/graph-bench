@@ -1,0 +1,261 @@
+// The comparison an experiment needs of two versions, on the samples it has now: the one that stands when nothing it rests
+// on changed, drawn again while no judge answered it, else a new one. What judges already answered on the same outputs, by
+// the same question, is kept: a changed question asks judges about itself alone.
+import { createHash } from "node:crypto";
+import { rmSync } from "node:fs";
+import type { RubricCriterion } from "@graph-bench/contracts";
+import { Cases } from "../cases";
+import { selfCommand } from "../lib/self-command";
+import type { VerbContext } from "../lib/verb-handler";
+import type {
+	ComparisonRecord,
+	JudgeFileRecord,
+	Records,
+	SampleRecord,
+} from "../records";
+import { drawComparison } from "./comparison-draw";
+import { judgesRead } from "./comparison-state";
+import {
+	answersIn,
+	holdsAnswers,
+	isByJudge,
+	judgesFolderOf,
+	writeJudgeFile,
+} from "./judge-files";
+import { drawnPairs } from "./readings";
+import { rubricOf, verdictBarOf } from "./verdict-bar";
+import { type OlderCode, samplesAtCurrentCode } from "./version-codes";
+
+/** An experiment as its comparisons are judged: its questions, its versions, its cases by name. */
+export interface JudgedExperiment {
+	n: number;
+	criteria: RubricCriterion[];
+	/** The number of the questions in force: from 1, one more at each change. */
+	rubric: number;
+	versions: { name: string; original?: boolean }[];
+	cases: { tuning: string[]; test?: string[] };
+	reader?: string;
+	references?: Record<string, unknown>;
+	/** How many samples a case it asks of each version. */
+	replays: number;
+	/** The samples it holds of a version. */
+	samplesOf: (version: string) => SampleRecord[];
+}
+
+/** Which of the experiment's cases a comparison reads. */
+export type CaseSet = "tuning" | "test" | "fresh";
+
+/** Two versions on one set of cases, with the samples there are of each. */
+export interface Asked {
+	set: CaseSet;
+	experiment: JudgedExperiment;
+	a: string;
+	b: string;
+	samples: { a: SampleRecord[]; b: SampleRecord[] };
+	/** Samples of an older commit of a version, left out: one comparison, one code a version (FIX8). */
+	olderLeftOut: OlderCode[];
+}
+
+type Context = Pick<VerbContext<Records>, "records">;
+
+const namesOn = ({ cases }: JudgedExperiment, set: CaseSet): string[] =>
+	(set === "test" ? cases.test : cases.tuning) ?? [];
+
+export function askedOf(
+	{ records }: Context,
+	experiment: JudgedExperiment,
+	{ a, b, set = "tuning" }: { a: string; b: string; set?: CaseSet },
+): Asked {
+	const names = new Set(namesOn(experiment, set));
+	const read =
+		set === "fresh" ? records.comparisons.readSamples(experiment.n) : new Set();
+	const on = (version: string) =>
+		samplesAtCurrentCode(
+			records,
+			version,
+			experiment
+				.samplesOf(version)
+				.filter(({ id, caseName }) => names.has(caseName) && !read.has(id)),
+		);
+	const onA = on(a);
+	const onB = a === b ? onA : on(b);
+	return {
+		set,
+		experiment,
+		a,
+		b,
+		samples: { a: onA.current, b: onB.current },
+		olderLeftOut: a === b ? onA.older : [...onA.older, ...onB.older],
+	};
+}
+
+/** What each case the samples are of counts as; a case no longer there counts alone. */
+function threadsOf(records: Records, { a, b }: Asked["samples"]) {
+	const names = [...new Set([...a, ...b].map(({ caseName }) => caseName))];
+	const keys = Cases.threadsOf(
+		names.flatMap((name) => records.cases.get(name) ?? []),
+	);
+	return Object.fromEntries(
+		names.map((name) => [name, keys.get(name) ?? name]),
+	);
+}
+
+/** Each version's cases with no sample on the set, or fewer than the experiment asks: a replay past the time limit, or not sent. */
+function missingOf({
+	experiment,
+	set,
+	a,
+	b,
+	samples,
+}: Asked): NonNullable<ComparisonRecord["setup"]["missing"]> {
+	const names = namesOn(experiment, set);
+	const n = experiment.replays;
+	return (a === b ? (["b"] as const) : (["a", "b"] as const)).flatMap(
+		(side) => {
+			const held = Map.groupBy(samples[side], (each) => each.caseName);
+			const countOf = (name: string) => held.get(name)?.length ?? 0;
+			const cases = names.filter((name) => !countOf(name));
+			const short = names.filter((name) => countOf(name) && countOf(name) < n);
+			return cases.length || short.length
+				? [{ version: side === "a" ? a : b, cases, short, of: names.length, n }]
+				: [];
+		},
+	);
+}
+
+/** The replays of each version that ran past the time limit on this set. */
+function tooLongOf(
+	records: Records,
+	{ experiment, set, a, b }: Asked,
+): NonNullable<ComparisonRecord["setup"]["tooLong"]> {
+	const { tooLong = {} } = records.experiments.get(experiment.n)?.setup ?? {};
+	return [...new Set([a, b])].flatMap((version) => {
+		const replays = tooLong[`${set}/${version}`];
+		return replays ? [{ version, replays }] : [];
+	});
+}
+
+const shaOf = (value: unknown) =>
+	createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
+
+/** The judge files of an earlier comparison that answer this one's questions whole: the same pairs, question and reader. */
+function keptFiles(
+	records: Records,
+	asked: Asked,
+	pairs: ComparisonRecord["setup"]["pairs"],
+): Map<string, JudgeFileRecord[]> {
+	const { experiment, a, b, set } = asked;
+	const before = records.comparisons
+		.of(experiment.n)
+		.findLast(
+			({ setup }) =>
+				setup.a === a &&
+				setup.b === b &&
+				(setup.set ?? "tuning") === set &&
+				setup.reader === experiment.reader &&
+				JSON.stringify(setup.pairs) === JSON.stringify(pairs),
+		);
+	if (!before) return new Map();
+	const isSame = (name: string) =>
+		Bun.deepEquals(
+			before.setup.criteria.find((each) => each.name === name),
+			experiment.criteria.find((each) => each.name === name),
+		);
+	return new Map(
+		[...Map.groupBy(before.setup.files, (each) => each.reading)].filter(
+			([reading, files]) =>
+				isSame(reading) &&
+				files.every((file) => answersIn(file).length >= file.items.length),
+		),
+	);
+}
+
+function drawnFor({ records }: Context, asked: Asked, n: number) {
+	const { experiment } = asked;
+	const threads = threadsOf(records, asked.samples);
+	const drawn = drawComparison({
+		...asked,
+		experiment: experiment.n,
+		criteria: experiment.criteria,
+		...(experiment.reader ? { reader: experiment.reader } : {}),
+		...(experiment.references
+			? {
+					references: {
+						byCase: experiment.references,
+						sha: shaOf(experiment.references),
+					},
+				}
+			: {}),
+		bar: verdictBarOf(records, { ...asked, cases: Object.keys(threads) }, n),
+		threads,
+		missing: missingOf(asked),
+		tooLong: tooLongOf(records, asked),
+		folder: judgesFolderOf(records.project, n),
+		scripts: {
+			recordsFolder: records.project.recordsFolder,
+			self: selfCommand(),
+		},
+	});
+	const kept = keptFiles(records, asked, drawn.setup.pairs);
+	const files = [
+		...drawn.setup.files.filter((file) => !kept.has(file.reading)),
+		...[...kept.values()].flat(),
+	];
+	for (const { path } of files) {
+		const text = drawn.texts.get(path);
+		if (text) writeJudgeFile(path, text);
+	}
+	return { ...drawn, setup: { ...drawn.setup, files } };
+}
+
+/** Whether the comparison was drawn as it would be now: the same pairs, questions, reader and references. */
+function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
+	const { a, b, samples, experiment } = asked;
+	const { references } = experiment;
+	return (
+		rubricOf(setup) === experiment.rubric &&
+		setup.reader === experiment.reader &&
+		setup.references === (references && shaOf(references)) &&
+		Bun.deepEquals(
+			JSON.parse(JSON.stringify(experiment.criteria)),
+			setup.criteria,
+		) &&
+		Bun.deepEquals(drawnPairs(samples.a, samples.b, a === b), setup.pairs)
+	);
+}
+
+/** Its judges answered: a file of its own holds answers, or one was recorded. A comparison so is never drawn again. */
+const isAnswered = (records: Records, { n, setup }: ComparisonRecord) =>
+	setup.files.some((file) => holdsAnswers(file.answers)) ||
+	records.comparisons.judgements(n).some(isByJudge);
+
+export function comparisonFor(
+	context: Context,
+	asked: Asked,
+): ComparisonRecord {
+	const { records } = context;
+	const { experiment, a, b, set } = asked;
+	const open = records.comparisons
+		.of(experiment.n)
+		.findLast(
+			({ setup }) =>
+				setup.a === a && setup.b === b && (setup.set ?? "tuning") === set,
+		);
+	if (open && isAsDrawn(asked, open)) return open;
+	if (open && !isAnswered(records, open)) {
+		for (const file of open.setup.files) rmSync(file.path, { force: true });
+		const { setup, judgements } = drawnFor(context, asked, open.n);
+		records.comparisons.redraw(open.n, setup);
+		records.comparisons.judged(open.n, judgements);
+		return records.comparisons.get(open.n) as ComparisonRecord;
+	}
+	let judgements: ReturnType<typeof drawnFor>["judgements"] = [];
+	const record = records.comparisons.add(experiment.n, (n) => {
+		const drawn = drawnFor(context, asked, n);
+		judgements = drawn.judgements;
+		return drawn.setup;
+	});
+	records.comparisons.judged(record.n, judgements);
+	judgesRead(records, record);
+	return record;
+}

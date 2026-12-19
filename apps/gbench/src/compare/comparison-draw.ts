@@ -37,7 +37,8 @@ export interface DrawAsked {
 	criteria: RubricCriterion[];
 	judge?: { name: string; text: string };
 	reader?: string;
-	isChecksOnly: boolean;
+	/** What a good answer holds, by case, for the checks alone; its fingerprint. */
+	references?: { byCase: Record<string, unknown>; sha: string };
 	/** How sure its verdicts must be. */
 	bar?: ReturnType<typeof verdictBarOf>;
 	/** What each case counts as. */
@@ -336,6 +337,9 @@ function drawSingle(
 					path,
 					answers,
 					reading: reading.key,
+					...(reading.criterion.grader === "yes or no"
+						? { isYesOrNo: true as const }
+						: {}),
 					...(isAgain ? { again: true as const } : {}),
 					items: chunk.map(({ id, samples }) => ({ id, samples })),
 				});
@@ -361,7 +365,7 @@ function drawChecks(
 		}),
 		reading.criterion.check ?? "",
 		reading.nodes,
-		state.asked.scripts,
+		{ ...state.asked.scripts, references: state.asked.references?.byCase },
 	);
 	// a check that breaks on the first version too is a broken check
 	const broke = [...idsOf("a")].flatMap((id) => {
@@ -388,7 +392,7 @@ function drawChecks(
 					from: "checks",
 					item: pair[side],
 					reading: reading.key,
-					value: mark.pass ? 1 : 0,
+					value: mark.value,
 					...(mark.why ? { why: mark.why } : {}),
 				});
 		}
@@ -397,6 +401,7 @@ function drawChecks(
 const DRAW_BY_GRADER = {
 	pairwise: drawPairwise,
 	single: drawSingle,
+	"yes or no": drawSingle,
 	programmatic: drawChecks,
 } as const;
 
@@ -438,7 +443,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			criteria: asked.criteria,
 			...(asked.judge ? { judge: asked.judge } : {}),
 			...(asked.reader ? { reader: asked.reader } : {}),
-			...(asked.isChecksOnly ? { checksOnly: true as const } : {}),
+			...(asked.references ? { references: asked.references.sha } : {}),
 			folder: asked.folder,
 			pairs,
 			files: state.files,

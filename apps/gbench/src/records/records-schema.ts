@@ -121,13 +121,6 @@ CREATE TABLE IF NOT EXISTS experiment_samples (
 	experiment INTEGER NOT NULL, case_name TEXT NOT NULL, version TEXT NOT NULL, k INTEGER NOT NULL,
 	sample_id TEXT NOT NULL, PRIMARY KEY (experiment, case_name, version, k)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS experiment_asks (
-	experiment INTEGER NOT NULL, n INTEGER NOT NULL, question TEXT NOT NULL, asked TEXT NOT NULL, answer TEXT,
-	answered TEXT, PRIMARY KEY (experiment, n)
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS sample_notes (
-	sample_id TEXT NOT NULL, n INTEGER NOT NULL, words TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (sample_id, n)
-) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS comparisons (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, setup TEXT NOT NULL, at TEXT NOT NULL
 );
@@ -138,20 +131,10 @@ CREATE TABLE IF NOT EXISTS judgements (
 CREATE TABLE IF NOT EXISTS calibration_draws (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS sample_translations (
-	sample_id TEXT PRIMARY KEY, text TEXT NOT NULL, at TEXT NOT NULL
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS note_types (
-	experiment INTEGER NOT NULL, name TEXT NOT NULL, notes TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (experiment, name)
-) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS decisions (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, version TEXT NOT NULL, kind TEXT NOT NULL,
 	reason TEXT NOT NULL, comparison INTEGER, at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS golden_samples (
-	id TEXT PRIMARY KEY, sample TEXT NOT NULL, why TEXT NOT NULL, at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS golden_oks (words TEXT NOT NULL, fingerprint TEXT NOT NULL, at TEXT NOT NULL);
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

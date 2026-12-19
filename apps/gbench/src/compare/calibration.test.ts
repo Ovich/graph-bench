@@ -1,19 +1,15 @@
-// Calibration on node samples (node-replay#D14): the draw blind and shuffled, one criterion per pass on its own nodes,
-// labels editable until confirmed, κ with its range, --disagreements, --verify on pairs never labelled; and the export
-// joined by sample id across its five kinds, notes grouped with counts. Judges' answers are recorded directly: $0.
+// The pairs the person may label: offered by themselves once there are enough, blind and shuffled, one question per pass on
+// its own steps, labels editable until confirmed; how far each judge agrees, with its range. Judges' answers are recorded
+// directly: $0.
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
 	CalibrationView,
-	ComparisonState,
 	Rubric,
 	RubricCriterion,
-	VerbAnswer,
 } from "@graph-bench/contracts";
-import { exportVerbOf, notesVerb } from "../experiment";
-import type { VerbContext } from "../lib/verb-handler";
 import {
 	type CalibrationSetRecord,
 	type ComparisonRecord,
@@ -23,21 +19,17 @@ import {
 	Records,
 	type SampleRecord,
 } from "../records";
-import { calibrateVerbOf } from "./calibrate-verb";
 import {
 	type CalibratedExperiment,
 	calibrationActed,
 	calibrationView,
-	draw,
 	dueCriteria,
-	dueWhy,
 	judgesOf,
-	verify,
+	labelledOtherwise,
+	offerPairs,
 } from "./calibration";
-import { compareVerbOf } from "./compare-verb";
-import { labelRowsOf, verdictRowsOf } from "./export-rows";
 
-let later = 0;
+const later = 0;
 const clock = () => new Date(Date.parse("2026-12-18T12:00:00Z") + later);
 const benches: { home: string; records: Records }[] = [];
 afterEach(() => {
@@ -193,10 +185,7 @@ function bench({
 	mkdirSync(folder);
 	const records = Records.open(folder, { home, clock });
 	benches.push({ home, records });
-	const made = records.experiments.add({
-		question: "warmer?",
-		setup: { oks: [] },
-	});
+	const made = records.experiments.add("warmer?", {});
 	for (let at = 0; at < CASES; at++)
 		for (const version of ["original", "v2"]) {
 			records.samples.add(sampleOf(at, version, at < identical));
@@ -221,25 +210,19 @@ function bench({
 				why: "the same output on both sides",
 			})),
 		);
-	const context = {
-		folder,
-		clock,
-		authHeader: undefined,
-		records,
-	} as VerbContext<Records>;
-	const reads = { judged: () => experiment, numbered: () => experiment };
-	const calibrate = (
-		args: string[] = [],
-		flags: Record<string, string | boolean> = {},
-	) =>
-		calibrateVerbOf(reads)(context, { verb: "calibrate", args, flags, folder });
-	return { records, experiment, context, calibrate, folder };
+	return { records, experiment };
 }
 
-const drawnSet = (set: ReturnType<typeof draw>): CalibrationSetRecord => {
-	if ("refused" in set) throw new Error(set.refused);
+/** The pairs on the labelling screen once the bench offered them. */
+function offered(
+	records: Records,
+	experiment: CalibratedExperiment,
+): CalibrationSetRecord {
+	offerPairs(records, experiment);
+	const set = records.calibrations.of(experiment.n).at(-1);
+	if (!set) throw new Error("no pair offered");
 	return set;
-};
+}
 
 /** Every pair labelled as `pick` says, criterion by criterion; the grader's own label by default. */
 function labelAll(
@@ -263,7 +246,7 @@ function labelAll(
 
 test("a draw is blind and shuffled: 30 pairs, half where the judges split, output A by lot, each criterion read on its own nodes", () => {
 	const { records, experiment } = bench();
-	const set = drawnSet(draw(records, experiment));
+	const set = offered(records, experiment);
 	expect(set.pairs.length).toBe(30);
 	expect(set.criteria).toEqual(["tone", "clear"]);
 	expect(set.pairs.filter(({ half }) => half === "split").length).toBe(15);
@@ -296,7 +279,7 @@ test("a draw is blind and shuffled: 30 pairs, half where the judges split, outpu
 
 test("a pair with the same output on both sides (a settled tie) is never drawn (GP1 GUI-16)", () => {
 	const { records, experiment } = bench({ identical: 12 });
-	const set = drawnSet(draw(records, experiment));
+	const set = offered(records, experiment);
 	const identicalCases = new Set(
 		Array.from({ length: 12 }, (_, at) => caseName(at)),
 	);
@@ -399,7 +382,7 @@ const bothTexts = (pair: CalibrationSetRecord["pairs"][number]) =>
 
 test("a draw asks each question once: no pair of the self-check, none of one text, none repeated or turned round, the cases even", () => {
 	const { records, experiment } = repeating(20);
-	const { pairs } = drawnSet(draw(records, experiment));
+	const { pairs } = offered(records, experiment);
 	const versus = records.comparisons
 		.of(1)
 		.filter(({ setup }) => !setup.selfCheck);
@@ -420,64 +403,31 @@ test("a draw asks each question once: no pair of the self-check, none of one tex
 	]);
 });
 
-test("fewer distinct pairs than wanted: as many as there are, said with the number, and no grader trusted on under 20", async () => {
-	const { records, experiment, calibrate } = repeating(6);
-	const drawn = await calibrate();
-	expect(drawn.text).toContain("12 pairs drawn");
-	expect(drawn.text).toContain(
-		"30 wanted, these are all the distinct ones: under 20 no grader reads trusted",
-	);
-	const [set] = records.calibrations.of(1) as CalibrationSetRecord[];
-	labelAll(records, experiment, set as CalibrationSetRecord);
-	const { agreement } = calibrationView(records, experiment);
-	expect(agreement?.[0]).toMatchObject({
-		n: 12,
-		agreement: 1,
-		trust: "too few pairs",
+test("fewer distinct pairs than can tell are not offered: the judge stays unchecked, and nothing waits", () => {
+	const { records, experiment } = repeating(6);
+	offerPairs(records, experiment);
+	expect(records.calibrations.of(experiment.n)).toEqual([]);
+	expect(calibrationView(records, experiment)).toMatchObject({
+		state: "not calibrated",
 	});
-	// labels that all agree leave room still: never a range of no width
-	expect(agreement?.[0]?.kappaNa ?? agreement?.[0]?.kappaCi[0]).not.toBe(1);
-	// the same comparison asks nothing again; nothing is drawn twice
-	expect(dueCriteria(records, experiment)).toEqual([]);
-	expect((await calibrate()).text).toContain(
-		"too few pairs to trust a grader on",
-	);
-	expect(verify(records, experiment, "clear")).toHaveProperty("refused");
+	const compared = records.comparisons.of(1).at(-1) as ComparisonRecord;
+	expect(judgesOf(records, compared).clear).toEqual({ standing: "unchecked" });
 });
 
-test("with the original alone its self-check's pairs are asked, each once; compared with a version since, it is due again", () => {
+test("with the original alone its self-check's pairs are offered, each once", () => {
 	const alone = repeating(20, true);
-	const set = drawnSet(draw(alone.records, alone.experiment));
+	const set = offered(alone.records, alone.experiment);
 	expect(set.pairs.length).toBe(20);
 	expect(new Set(set.pairs.map(bothTexts)).size).toBe(20);
-	const short = repeating(6, true);
-	labelAll(
-		short.records,
-		short.experiment,
-		drawnSet(draw(short.records, short.experiment)),
-	);
-	expect(dueCriteria(short.records, short.experiment)).toEqual([]);
-	const { setup } = short.records.comparisons.get(2) ?? {};
-	later = 60_000;
-	short.records.comparisons.add(1, () => ({
-		...(setup as ComparisonSetup),
-		b: "v2",
-		selfCheck: false,
-	}));
-	later = 0;
-	expect(dueWhy(short.records, short.experiment)).toContain(
-		"under 20 pairs labelled",
-	);
 });
 
-test("a split is the judges' answers differing (NEW-5): single grades equal on every pair draw by lot, said as no split", async () => {
-	const { calibrate } = bench({ criteria: [clear], clearGrades: [5, 5] });
-	const answer = await calibrate();
-	expect(answer.text).toContain("pairs drawn (by lot, no split)");
-	// one grade apart is the judges' answers differing: drawn as split
-	const near = bench({ criteria: [clear], clearGrades: [5, 4] });
-	const set = drawnSet(draw(near.records, near.experiment));
-	expect(set.pairs.some(({ half }) => half === "split")).toBe(true);
+test("a split is the judges' answers differing (NEW-5): single grades equal on every pair are drawn by lot, one apart as split", () => {
+	const halvesOf = (clearGrades: [number, number]) => {
+		const { records, experiment } = bench({ criteria: [clear], clearGrades });
+		return new Set(offered(records, experiment).pairs.map(({ half }) => half));
+	};
+	expect(halvesOf([5, 5])).toEqual(new Set(["random"]));
+	expect(halvesOf([5, 4]).has("split")).toBe(true);
 });
 
 /** A draw as older rules made it: its first `count` pairs with one text on both sides. */
@@ -508,46 +458,38 @@ function asOlderRulesDrew(
 	} as Parameters<typeof records.calibrations.add>[2]);
 }
 
-test("a draw of older rules: with no label drawn again by itself, saying why; with labels only its empty pairs leave, --again filling it up, the labels kept", async () => {
-	const { records, experiment, calibrate } = bench();
-	await calibrate();
-	const newest = () =>
-		records.calibrations.of(1).at(-1) as CalibrationSetRecord;
-	asOlderRulesDrew(records, newest(), 10);
-	const drawn = await calibrate();
-	expect(drawn.text).toStartWith(
-		"the 30 pairs waiting are drawn again: 10 have the same text on both sides, or repeat another. 30 pairs drawn",
-	);
-	expect(records.calibrations.of(1)).toHaveLength(1);
+test("pairs of older rules: with no label drawn anew; with labels only the empty ones leave, the labels kept; a question reworded, drawn anew", () => {
+	const { records, experiment } = bench();
 	const isOneText = ({ outputs }: CalibrationSetRecord["pairs"][number]) =>
 		Object.values(outputs).some(([one, other]) => one === other);
-	expect(newest().pairs.some(isOneText)).toBe(false);
+	asOlderRulesDrew(records, offered(records, experiment), 10);
+	const anew = offered(records, experiment);
+	expect(records.calibrations.of(1)).toHaveLength(1);
+	expect(anew.pairs).toHaveLength(30);
+	expect(anew.pairs.some(isOneText)).toBe(false);
 	// four labelled: only the empty ones nobody labelled leave
-	asOlderRulesDrew(records, newest(), 10, 4);
-	const righted = await calibrate();
-	expect(righted.text).toBe(
-		"pairs no one labelled left the draw: 10 have the same text on both sides, or repeat another; --again draws others for them, the labels kept\n4 of 20 pairs labelled on the Calibration screen: tell them nothing of the judges meanwhile",
+	asOlderRulesDrew(records, anew, 10, 4);
+	const righted = offered(records, experiment);
+	expect(righted.pairs).toHaveLength(20);
+	expect(righted.pairs.some(isOneText)).toBe(false);
+	expect(
+		righted.pairs.filter(({ labels }) => labels.tone === "A"),
+	).toHaveLength(4);
+	// nothing changed: the same pairs wait
+	expect(offered(records, experiment)).toEqual(righted);
+	const reworded = { ...tone, asks: "Kinder?" };
+	if (experiment.rubric) experiment.rubric.criteria = [reworded, clear];
+	judgedComparison(records, [reworded, clear]);
+	const again = offered(records, experiment);
+	expect(again.n).not.toBe(righted.n);
+	expect(calibrationView(records, experiment).set?.criteria[0]?.asks).toBe(
+		"Kinder?",
 	);
-	expect(righted.next.at(-1)).toBe("gbench calibrate --again");
-	expect((await calibrate()).next).toHaveLength(1);
-	const again = await calibrate([], { again: true });
-	expect(again.text).toStartWith("4 kept with their labels. 30 pairs drawn");
-	const { pairs } = newest();
-	expect(pairs).toHaveLength(30);
-	expect(pairs.filter(({ labels }) => labels.tone === "A")).toHaveLength(4);
-	// a row a sample on two criteria: the four labels once, not in both draws
-	expect(labelRowsOf(records, 1)).toHaveLength(16);
-	// its words changed meanwhile: no one can label it, so it is drawn again
-	if (experiment.rubric)
-		experiment.rubric.criteria = [{ ...tone, asks: "Kinder?" }, clear];
-	const reworded = await calibrate();
-	expect(reworded.text).toContain("under the rubric in force");
-	expect(reworded.exit).toBe(2);
 });
 
 test("labels stay editable until confirmed, each change kept; a draw not wholly labelled cannot be confirmed", () => {
 	const { records, experiment } = bench();
-	const set = drawnSet(draw(records, experiment));
+	const set = offered(records, experiment);
 	const [pair] = set.pairs;
 	if (!pair) throw new Error("no pair");
 	expect(
@@ -597,225 +539,70 @@ test("labels stay editable until confirmed, each change kept; a draw not wholly 
 	});
 });
 
-test("calibrate draws, says how far the person is, then κ with its range per criterion; --disagreements lists the pairs labelled otherwise", async () => {
-	const { records, experiment, calibrate } = bench();
-	const drawn = await calibrate();
-	expect(drawn.exit).toBe(7);
-	expect(drawn.text).toContain(
-		"30 pairs drawn (15 by lot, 15 where the judges split)",
-	);
-	const set = records.calibrations.of(experiment.n)[0] as CalibrationSetRecord;
-	expect((await calibrate()).text).toContain("0 of 30 pairs labelled");
-	// the person agrees with the clarity grader everywhere, and on tone says the opposite of every non-tie
+test("how far each judge agrees: κ with its range, beside every verdict it gave; the pairs labelled otherwise with both outputs", () => {
+	const { records, experiment } = bench();
+	const set = offered(records, experiment);
+	// the person agrees with the clarity judge everywhere, and on tone says the opposite of every non-tie
+	const opposite = { A: "B", B: "A", tie: "tie" } as const;
 	labelAll(records, experiment, set, (pair, criterion) => {
-		const grader = pair.grader[criterion]?.label ?? "tie";
-		return criterion === "clear"
-			? grader
-			: grader === "A"
-				? "B"
-				: grader === "B"
-					? "A"
-					: "tie";
+		const said = pair.grader[criterion]?.label ?? "tie";
+		return criterion === "clear" ? said : opposite[said];
 	});
-	const standing = await calibrate();
-	expect(standing.exit).toBe(0);
-	expect(standing.text).toMatch(
-		/^clear {2}κ 1\.00 \(0\.9\d–1\.00\) · 100 % · 100 % without ties · 30 pairs · trusted$/m,
-	);
-	expect(standing.text).toMatch(
-		/^tone {2}κ -?\d\.\d\d \(-?\d\.\d\d–-?\d\.\d\d\) · .* · not trusted$/m,
-	);
-	// beside every verdict those judges gave
-	const [compared] = records.comparisons
-		.of(1)
-		.filter(({ setup }) => !setup.selfCheck);
+	const view = calibrationView(records, experiment);
+	expect(view.state).toBe("done");
+	const on = (name: string) =>
+		view.agreement?.find(({ criterion }) => criterion === name);
+	expect(on("clear")).toMatchObject({
+		kappa: 1,
+		agreement: 1,
+		agreementNoTies: 1,
+		n: 30,
+		trust: "trusted",
+	});
+	// labels that all agree leave room still: never a range of no width
+	expect(on("clear")?.kappaCi[0]).toBeLessThan(1);
+	expect(on("tone")?.trust).toBe("not trusted");
+	const [compared] = records.comparisons.of(1);
 	const judges = judgesOf(records, compared as ComparisonRecord);
 	expect(judges.clear).toEqual({ standing: "agrees", same: 30, of: 30 });
 	expect(judges.tone).toMatchObject({ standing: "disagrees", of: 30 });
-	expect(standing.next).toEqual(["gbench calibrate --disagreements tone"]);
-	const disagreeing = await calibrate([], { disagreements: "tone" });
 	const odd = set.pairs.filter(
 		({ grader }) => grader.tone?.label !== "tie",
 	).length;
-	expect(disagreeing.text).toContain(`${odd} pairs labelled otherwise on tone`);
-	expect(disagreeing.text).toMatch(
-		/person [AB] · grader [AB]\n {2}A: draft of/,
+	const [otherwise] = view.disagreements ?? [];
+	expect(otherwise?.criterion).toBe("tone");
+	expect(otherwise?.pairs).toHaveLength(odd);
+	expect(otherwise?.pairs[0]?.outputs[0]).toContain("draft of");
+	// told to the agent in the versions' names, with the judge's own reason
+	const told = labelledOtherwise(records, compared as ComparisonRecord);
+	expect(Object.keys(told)).toEqual(["tone"]);
+	expect(told.tone).toHaveLength(odd);
+	expect(told.tone?.every(({ person, judge }) => person !== judge)).toBe(true);
+	expect(new Set(told.tone?.map(({ judge }) => judge))).toEqual(
+		new Set(["original"]),
 	);
 });
 
-test("--verify draws on a changed criterion only pairs never labelled before; an unchanged one carries and is not due", async () => {
-	const { records, experiment, calibrate } = bench();
-	const first = drawnSet(draw(records, experiment));
+test("a question reworded is offered again on pairs never labelled; one left alone keeps its labels", () => {
+	const { records, experiment } = bench();
+	// five fewer cases labelled than there are twenty left
+	const first = offered(records, experiment);
 	labelAll(records, experiment, first);
-	expect((await calibrate([], { verify: "tone" })).text).toContain(
-		"tone is calibrated under its words now",
-	);
-	// the person and agent fix tone's words; the judges read the same samples again under them
-	const fixed: RubricCriterion = {
-		...tone,
-		asks: "Which reads warmer to a customer?",
-	};
+	expect(dueCriteria(records, experiment)).toEqual([]);
+	expect(offered(records, experiment).n).toBe(first.n);
+	const fixed = { ...tone, asks: "Which reads warmer to a customer?" };
 	if (experiment.rubric) experiment.rubric.criteria = [fixed, clear];
 	judgedComparison(records, [fixed, clear]);
-	expect(calibrationView(records, experiment).due).toBe(
-		"tone: the words changed since the labels",
-	);
-	const verified = await calibrate([], { verify: "tone" });
-	expect(verified.exit).toBe(7);
-	const again = records.calibrations
-		.of(experiment.n)
-		.at(-1) as CalibrationSetRecord;
-	expect(again.kind).toBe("verify");
-	expect(again.criteria).toEqual(["tone"]);
-	const labelledBefore = new Set(first.pairs.map(({ samples }) => samples.a));
-	expect(again.pairs.length).toBe(CASES - 30);
-	expect(again.pairs.some(({ samples }) => labelledBefore.has(samples.a))).toBe(
-		false,
-	);
-	// clear's labels carry to the rubric that left its words alone
-	expect(
-		calibrationView(records, experiment).set?.criteria.map(({ name }) => name),
-	).toEqual(["tone"]);
-	expect(verify(records, experiment, "clear")).toMatchObject({
-		refused: expect.stringContaining("clear is calibrated"),
-	});
-});
-
-test("export writes five kinds of JSONL joined by sample_id; notes are grouped into failure types with counts", async () => {
-	const { records, experiment, context, folder } = bench();
-	const set = drawnSet(draw(records, experiment));
-	labelAll(records, experiment, set);
-	const [noted] = set.pairs;
-	const sample = noted?.samples.a ?? "";
-	records.notes.add(sample, "too formal");
-	records.notes.add(sample, "repeats the question");
-	records.notes.add(sampleId(1, "v2"), "too formal again");
-	const request = (
-		verb: "export" | "notes",
-		args: string[],
-		flags: Record<string, string | boolean> = {},
-	) => ({ verb, args, flags, folder });
-	const exported = exportVerbOf({ verdictRowsOf, labelRowsOf });
-	const rowsOf = async (kind: string) => {
-		const answer: VerbAnswer = await exported(
-			context,
-			request("export", ["exp:1", kind]),
-		);
-		const { file } = answer.data as { file: string };
-		return readFileSync(file, "utf8")
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line) as Record<string, unknown>);
-	};
-	const kinds = ["samples", "calls", "verdicts", "labels", "notes"];
-	const all = Object.fromEntries(
-		await Promise.all(
-			kinds.map(async (kind) => [kind, await rowsOf(kind)] as const),
-		),
-	);
-	expect(all.samples).toHaveLength(CASES * 2);
-	expect(all.calls).toHaveLength(CASES * 2);
-	expect(all.labels).toHaveLength(30 * 2 * 2);
-	expect(all.notes).toHaveLength(3);
-	for (const kind of kinds)
-		expect(
-			all[kind]?.filter((row) => row.sample_id === sample).length,
-		).toBeGreaterThan(0);
-	const toneOfSample = all.verdicts?.filter(
-		(row) => row.sample_id === sample && row.criterion === "tone",
-	);
-	expect(toneOfSample?.map(({ value }) => value)).toEqual([
-		1,
-		expect.any(Number),
-	]);
-	expect(
-		(await exported(context, request("export", ["exp:1", "nonsense"]))).exit,
-	).toBe(2);
-
-	const ids = [`${sample}#1`, `${sampleId(1, "v2")}#1`];
-	const typed = await notesVerb(
-		context,
-		request("notes", ["exp:1", ...ids], { type: "too formal" }),
-	);
-	expect(typed.text).toContain("too formal: 2 notes of exp:1");
-	const grouped = await notesVerb(
-		context,
-		request("notes", ["exp:1"], { group: true }),
-	);
-	expect(grouped.text).toContain("3 notes on exp:1's samples");
-	expect(grouped.text).toContain("  too formal: 2\n  no type: 1");
-	expect(
-		(await rowsOf("notes")).find((row) => row.note_id === ids[0])?.types,
-	).toEqual(["too formal"]);
-	expect(
-		(
-			await notesVerb(
-				context,
-				request("notes", ["exp:1", "exp:1/zz/v2/1#1"], { type: "x" }),
-			)
-		).exit,
-	).toBe(2);
-});
-
-test("calibrate --skip keeps the person's words, closes the draw being labelled and is never a label; a change asks again", async () => {
-	const { records, experiment, calibrate } = bench();
-	await calibrate();
-	expect((await calibrate([], { skip: true })).exit).toBe(2);
-	const skipped = await calibrate([], {
-		skip: "not today, the outputs are fine",
-	});
-	expect(skipped.text).toBe(
-		"exp:1: not calibrated, skipped in their words: “not today, the outputs are fine”; the draw being labelled (0 of 30) is closed",
-	);
+	expect(dueCriteria(records, experiment)).toEqual(["tone"]);
+	// ten pairs no one labelled: too few to tell, so nothing new is offered, and clear's labels stand
+	expect(offered(records, experiment).n).toBe(first.n);
 	const view = calibrationView(records, experiment);
-	expect(view.state).toBe("skipped");
-	expect(view.skipped?.words).toBe("not today, the outputs are fine");
-	expect(view.set).toBeUndefined();
-	expect(view.agreement).toBeUndefined();
-	expect(labelRowsOf(records, experiment.n)).toEqual([]);
-	expect(
-		"refused" in
-			calibrationActed(records, experiment, {
-				act: "label",
-				id: "x",
-				criterion: "tone",
-				pick: "A",
-			}),
-	).toBe(true);
-	// the rubric's words change: calibration is asked for again
-	if (experiment.rubric)
-		experiment.rubric.criteria = [
-			{ ...tone, asks: "Which reads kinder?" },
-			clear,
-		];
-	expect(calibrationView(records, experiment).due).toBe(
-		"tone: the words changed since the skip",
-	);
+	expect(view.agreement?.map(({ criterion }) => criterion)).toEqual(["clear"]);
 });
 
-test("a new judge model or judge brief makes every criterion due again; unchanged, the labels carry", async () => {
-	const { records, experiment, calibrate } = bench();
-	expect((await calibrate([], { "judge-model": "claude-a" })).exit).toBe(7);
-	const first = records.calibrations.of(
-		experiment.n,
-	)[0] as CalibrationSetRecord;
-	expect(first.basis.judgeModel).toBe("claude-a");
-	expect((await calibrate([], { "judge-model": "claude-b" })).text).toContain(
-		"the judge model claude-b is taken at the next draw",
-	);
-	labelAll(records, experiment, first);
-	expect((await calibrate()).text).toContain("calibrated by the person");
-	expect((await calibrate([], { "judge-model": "claude-a" })).exit).toBe(0);
-	const due = await calibrate([], { "judge-model": "claude-b" });
-	expect(due.text).toContain(
-		"calibration due again: the judge model changed (claude-a → claude-b). 10 pairs drawn",
-	);
-	const again = records.calibrations
-		.of(experiment.n)
-		.at(-1) as CalibrationSetRecord;
-	expect(again.criteria).toEqual(["tone", "clear"]);
-	expect(again.basis.judgeModel).toBe("claude-b");
-	// a judge brief now where there was none: every criterion due, none carries
+test("a brief to the judges changes what they are told: every question is due again", () => {
+	const { records, experiment } = bench();
+	labelAll(records, experiment, offered(records, experiment));
 	const briefed: CalibratedExperiment = {
 		...experiment,
 		rubric: {
@@ -823,73 +610,13 @@ test("a new judge model or judge brief makes every criterion due again; unchange
 			judge: { name: "coach@1", text: "Read as a hiring coach." },
 		},
 	};
-	expect(dueWhy(records, briefed)).toBe("the judge brief changed");
 	expect(dueCriteria(records, briefed)).toEqual(["tone", "clear"]);
 });
 
-test("translations are kept for the person alone: beside both outputs on the labelling screen, never in a judge's file", async () => {
-	const { records, experiment, context, folder } = bench();
-	const sent = (text: string) =>
-		compareVerbOf({
-			judged: () => ({
-				n: experiment.n,
-				rubric: experiment.rubric,
-				versions: [{ name: "original" }, { name: "v2" }],
-			}),
-			samplesOf: (held, n, version) =>
-				held.experiments
-					.held(n)
-					.filter((each) => each.version === version)
-					.flatMap((each) => held.samples.get(each.sampleId) ?? []),
-		})(context, {
-			verb: "compare",
-			args: [],
-			flags: { translations: "-" },
-			folder,
-			inputText: text,
-		});
-	expect((await sent("not json")).exit).toBe(2);
-	expect(
-		(await sent(JSON.stringify({ sample: "exp:1/zz/v2/1", text: "x" }))).exit,
-	).toBe(2);
-	const lines = Array.from({ length: CASES }, (_, at) =>
-		["original", "v2"].map((version) =>
-			JSON.stringify({
-				sample: sampleId(at, version),
-				text: `TRANSLATED ${version} ${caseName(at)}`,
-			}),
-		),
-	).flat();
-	expect((await sent(lines.join("\n"))).text).toContain(
-		`${CASES * 2} translations kept, for the person alone`,
-	);
-	drawnSet(draw(records, experiment));
-	const [pair] = calibrationView(records, experiment).set?.pairs ?? [];
-	const shownA = pair?.outputs.tone?.[0].includes("original")
-		? "original"
-		: "v2";
-	expect(pair?.translations?.[0]).toBe(`TRANSLATED ${shownA} ${pair?.case}`);
-	// the judges read the samples as the reader reads them, never a translation
-	const compared = await compareVerbOf({
-		judged: () => ({
-			n: experiment.n,
-			rubric: experiment.rubric,
-			versions: [{ name: "original" }, { name: "v2" }],
-		}),
-		samplesOf: (held, n, version) =>
-			held.experiments
-				.held(n)
-				.filter((each) => each.version === version)
-				.flatMap((each) => held.samples.get(each.sampleId) ?? []),
-	})(context, {
-		verb: "compare",
-		args: ["original", "v2"],
-		flags: { again: true },
-		folder,
-	});
-	const files = (compared.data as { comparison: ComparisonState }).comparison
-		.files;
-	expect(files.length).toBeGreaterThan(0);
-	for (const file of files)
-		expect(readFileSync(file.path, "utf8")).not.toContain("TRANSLATED");
+test("nobody is asked about a conversation held back", () => {
+	const { records, experiment } = bench();
+	const heldBack = Array.from({ length: 10 }, (_, at) => caseName(at));
+	const set = offered(records, { ...experiment, heldBack });
+	expect(set.pairs.some((pair) => heldBack.includes(pair.case))).toBe(false);
+	expect(set.pairs).toHaveLength(30);
 });

@@ -49,6 +49,12 @@ function withinNormal(x: number): number {
 /** Past this many degrees of freedom the interval stays as wide: a bit wide, never too firm. */
 const FREEDOM_MOST = 30;
 
+/** Student's t at a confidence. */
+export function tAt(freedom: number, confidence: number): number {
+	const within = (x: number) => withinT(x, Math.min(freedom, FREEDOM_MOST));
+	return Number(halfWidthAt(within, confidence, 1e6).toFixed(3));
+}
+
 /**
  * The mean of the cases' values and its t interval at `confidence`, never zero-width (node-replay#D16): the cases' variance is
  * floored at what it would be had one case of n differed by one `unit` (a grade point, a whole pass), unit² / n. A
@@ -75,9 +81,7 @@ export function intervalOf(
 			(wider * unit ** 2) / n,
 		unit ** 2 / n,
 	);
-	const within = (x: number) => withinT(x, Math.min(freedom, FREEDOM_MOST));
-	const t = Number(halfWidthAt(within, confidence, 1e6).toFixed(3));
-	const off = (t * Math.sqrt(variance)) / Math.sqrt(n);
+	const off = (tAt(freedom, confidence) * Math.sqrt(variance)) / Math.sqrt(n);
 	return { value, low: value - off, high: value + off };
 }
 

@@ -1,4 +1,5 @@
-import { basename, resolve } from "node:path";
+import { homedir } from "node:os";
+import { basename, join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
@@ -19,7 +20,7 @@ import {
 } from "./instance";
 import { SCRIPT_VERB, serveScript } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
-import { typedCommandLine } from "./lib/command-lines";
+import { gbenchLine, typedCommandLine } from "./lib/command-lines";
 import {
 	filesNamed,
 	readGivenText,
@@ -29,6 +30,7 @@ import { LOGGED_VERB, runLoggedCommand } from "./lib/logged-command";
 import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
+	goesOn,
 	type ParsedCommand,
 	parseCommand,
 	usageText,
@@ -51,8 +53,6 @@ const STDIN_FLAGS = [
 	"from-request",
 	"patch",
 	"why-file",
-	"rubric",
-	"mandate",
 ];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
@@ -232,11 +232,7 @@ async function doctorAnswer(
 
 function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 	const { entry } = command;
-	const text = !entry.verb
-		? usageText()
-		: entry.sprint !== undefined
-			? `${entry.usage}\nnot yet: sprint ${entry.sprint}`
-			: verbHelpText(entry);
+	const text = !entry.verb ? usageText() : verbHelpText(entry);
 	return {
 		kind: "help",
 		address,
@@ -316,41 +312,15 @@ async function instanceAnswer(
 		// grades#1252: a run's default case is its --input-file's name, kept before givenText reads the file
 		const inputFile =
 			typeof flags["input-file"] === "string" ? flags["input-file"] : undefined;
-		// grades#1252: `gbench grade -` / `'@file'`: the JSON lines read here, the instance handed their text
-		const gradeLines =
-			verb === "grade" &&
-			command.args.length === 1 &&
-			(command.args[0] === "-" || command.args[0]?.startsWith("@"))
-				? await readGivenText(
-						command.args[0] === "-" ? "-" : command.args[0].slice(1),
-					)
-				: undefined;
-		// node-replay §3: `experiment --rubric|--mandate <file|->` read here, the instance handed its text; the flag stays
-		const setupFile =
-			verb === "experiment"
-				? [flags.rubric, flags.mandate].find(
-						(each) => typeof each === "string" && each !== "keep",
-					)
-				: verb === "compare"
-					? [flags.translations, flags.picks].find(
-							(each) => typeof each === "string",
-						)
-					: undefined;
-		const setupText =
-			typeof setupFile === "string"
-				? await readGivenText(setupFile)
-				: undefined;
 		const request: VerbRequest = {
 			verb,
 			args: command.args,
 			flags,
 			folder,
 			inputText:
-				setupText ??
-				gradeLines ??
-				(typeof patch === "string"
+				typeof patch === "string"
 					? await readGivenText(patch)
-					: await givenText(flags, "input", INPUT_ALIASES)),
+					: await givenText(flags, "input", INPUT_ALIASES),
 			valueText: await givenText(flags, "value", []),
 		};
 		if (inputFile) request.inputFile = inputFile;
@@ -359,9 +329,6 @@ async function instanceAnswer(
 		delete flags["state-file"];
 		if (typeof stateFile === "string")
 			request.stateText = await readGivenText(stateFile);
-		// `golden <file|->`: the samples read here, the instance handed their text (a sample id takes --expect instead)
-		if (verb === "golden" && command.args[0] && flags.expect === undefined)
-			request.inputText = await readGivenText(command.args[0]);
 		// run-config#1254: `--config-file <path|->` read here, the instance handed its text
 		const configFile = flags["config-file"];
 		// NEW-20: '@last' is no file: the instance reads the graph's last run's config
@@ -390,9 +357,14 @@ async function instanceAnswer(
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
 		}
-		// a path typed is read where it was typed, not from the project's folder
-		if (typeof flags.worktree === "string")
-			flags.worktree = resolve(flags.worktree);
+		// a file or a worktree is found where it was typed, not from the project's folder
+		if ((verb === "start" || verb === "try") && command.args[0]) {
+			request.args = [resolve(command.args[0])];
+			request.typed = command.args[0];
+		}
+		if (verb === "start" && process.env.CLAUDECODE)
+			request.agentConfig =
+				process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;
@@ -417,13 +389,6 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 	const { entry, flags } = command;
 	if (flags.help) return helpAnswer(command, address);
 	if (flags.version === true) return versionAnswer(address);
-	if (entry.sprint !== undefined)
-		return refusalAnswer(
-			entry.verb,
-			address,
-			`not yet: sprint ${entry.sprint}`,
-			["gbench doctor"],
-		);
 	if (entry.verb === "projects") return projectsAnswer(address);
 	if (entry.verb === "hub") return hubAnswer(address, command.args);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
@@ -443,6 +408,12 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		? stopAnswer(folder, address)
 		: startOrJoinAnswer(folder, address, command.args[0]);
 }
+
+/** The bench went away while it answered, or just before. */
+const isCutOff = (error: unknown): boolean =>
+	["ECONNRESET", "ConnectionClosed", "ConnectionRefused"].includes(
+		String((error as { code?: unknown }).code),
+	);
 
 /** A held verb the instance did not answer within its bound is still running (PD33: 3), never a failure (R12). */
 function failedAnswer(error: unknown): VerbAnswer {
@@ -480,6 +451,16 @@ function failedAnswer(error: unknown): VerbAnswer {
 			data: { stillRunning: true },
 			truncated: false,
 			next: ["gbench show '@interrupted'", "gbench doctor"],
+			exit: EXIT.stillRunning,
+		};
+	if (goesOn(typed[0]) && isCutOff(error))
+		return {
+			kind: "still-running",
+			address,
+			text: "the bench ended in the middle of it; what came in is kept, and the same line goes on",
+			data: { stillRunning: true },
+			truncated: false,
+			next: [gbenchLine(...typed)],
 			exit: EXIT.stillRunning,
 		};
 	return {

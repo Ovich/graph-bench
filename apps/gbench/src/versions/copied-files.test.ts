@@ -72,6 +72,14 @@ function project() {
 	};
 }
 
+/** The worktree as `v2`: other code than the original's, committed. */
+async function asVersion(at: VersionsAt, worktree: string): Promise<void> {
+	writeFileSync(join(worktree, "changed.txt"), "other code\n");
+	git(worktree, "add", "changed.txt");
+	git(worktree, "commit", "-qm", "changed");
+	await Versions.ofWorktree(at, worktree);
+}
+
 const serve = (at: VersionsAt, holds = false) =>
 	Versions.serve(at, "original", { readyLimitS: 30, holds });
 
@@ -182,7 +190,7 @@ test("a caller that is a version's own worktree: what gbench put in it is not it
 	give(two, "two", false);
 	for (const round of [1, 2]) {
 		const ofTwo = at(two);
-		if (round === 1) await Versions.add(ofTwo, "v2", { worktree: two });
+		if (round === 1) await asVersion(ofTwo, two);
 		// a round checks each case on each version, in turn
 		for (const name of ["original", "v2", "original", "v2"])
 			await Versions.serve(ofTwo, name, { readyLimitS: 30 });
@@ -204,7 +212,7 @@ test("a version's worktree keeps its own .env, and it is said when it differs fr
 	const v2 = worktree("v2");
 	writeFileSync(join(v2, ENV), "MARK=v2-own\n");
 	const ofOne = at(one);
-	await Versions.add(ofOne, "v2", { worktree: v2 });
+	await asVersion(ofOne, v2);
 	await Versions.serve(ofOne, "v2", { readyLimitS: 30 });
 	expect(ofOne.notes).toEqual([
 		`v2 is served with its own ${ENV}, not the one other versions are given`,

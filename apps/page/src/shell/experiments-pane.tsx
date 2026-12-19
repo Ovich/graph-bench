@@ -10,18 +10,6 @@ import {
 import { CallLabScreen } from "../lab";
 import { SampleRunScreen } from "../runs";
 
-/** Whether the place is the open draft's start wizard: the rail lights New experiment. A started experiment's setup is
- *  one of the experiments, never a new one (GP1 GUI-14). */
-export function isNewExperimentAddress(
-	address: string | undefined,
-	draft: number | undefined,
-): boolean {
-	if (address === undefined) return false;
-	const place = experimentsPlaceOf(address);
-	if (place.screen !== "wizard") return false;
-	return place.experiment === undefined || place.experiment === draft;
-}
-
 /** Whether the place is the call labs, listed or one: the rail lights its entry. */
 export function isCallLabsAddress(address: string | undefined): boolean {
 	if (address === undefined) return false;

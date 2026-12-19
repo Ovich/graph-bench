@@ -1,48 +1,14 @@
-// An experiment as the page and `show '@exp' --json` read it (node-replay §3 experiment/): the wizard's steps, its
-// cases, versions, rubric and mandate, what it spent, the questions waiting on the person.
+// An experiment as the page and `gbench show --json` read it: what the person wants to see, the step worked on, its cases,
+// versions and questions, what its replays cost. The file it is says the rest.
 import type { Decision, VersionKeep } from "./decision";
+import type { DecidedBy } from "./experiment-file";
 import type { HeldRubric, Rubric } from "./rubric";
 
-/** The wizard's steps, in their fixed order: each set by the agent, closed by the person's ok; the ok on start is the yes. */
-export type WizardStep = "cases" | "versions" | "rubric" | "mandate" | "start";
+/** It runs until it is finished, or another takes its place; nothing in it ever waits for the person. */
+export type ExperimentPhase = "running" | "ended";
 
-export const WIZARD_STEPS: readonly WizardStep[] = [
-	"cases",
-	"versions",
-	"rubric",
-	"mandate",
-	"start",
-];
-
-/** How an experiment stands: a draft until the yes; then running, paused by the person, or ended. */
-export type ExperimentPhase =
-	| "draft"
-	| "running"
-	| "paused"
-	| "waiting for the human"
-	| "budget reached"
-	| "ended";
-
-/** The spend the person agreed to: dollars across the experiment's samples, both sides. */
-export interface ExperimentMandate {
-	budget: number;
-	why?: string;
-	/** When the person changed it while it ran, `why` in their words; none on the one the wizard's step agreed. */
-	changed?: string;
-}
-
-/** A question the agent could not go on without, and the person's answer once given. */
-export interface HumanAsk {
-	n: number;
-	question: string;
-	asked: string;
-	answer?: string;
-	answered?: string;
-}
-
-/** Cases under one tag: how many, from how many threads (one input counts as one too), and how many a verdict needs. */
-export interface TaggedCases {
-	tag: string;
+/** Cases on one side: how many, from how many conversations (one input counts as one too), and how many a result needs. */
+export interface CountedCases {
 	count: number;
 	threads: number;
 	needed: number;
@@ -52,57 +18,36 @@ export interface ExperimentState {
 	n: number;
 	/** `exp:<n>`. */
 	address: string;
+	/** What the person wants to see. */
 	question: string;
 	why?: string;
 	phase: ExperimentPhase;
 	opened: string;
 	ended?: string;
-	/**
-	 * Every step: set or not, and when closed the person's ok (when, and their words) on what it holds now: a rubric or a budget
-	 * changed since has the words it was changed with, and `since` says what joined after them ("3 cases"). `open`: the first
-	 * step without an ok (none once started).
-	 */
-	steps: {
-		step: WizardStep;
-		set: boolean;
-		ok?: string;
-		words?: string;
-		since?: string;
-	}[];
-	open?: WizardStep;
-	/** The cases by tag: the tuning ones, and the test ones kept apart. */
-	cases?: {
-		tuning: TaggedCases;
-		test?: TaggedCases;
-		/** Threads that give cases to both: what was tuned on is no test. */
-		inBoth?: number;
-	};
-	/** Its versions, in the order they joined, the pinned original first; `missing`: the worktree is gone, so no line offers it (NEW-22). */
+	/** `<graph>/<step>`: the step worked on, and the one finally seen; none before the file. */
+	workOn?: string;
+	final?: string;
+	goodEnough?: string;
+	/** Who decided each line of its file; none before the file. */
+	by?: Record<string, DecidedBy>;
+	/** The cases where it is unclear what is right. */
+	disputed?: string[];
+	/** Its cases to work on, and those held back to confirm on. */
+	cases?: { tuning: CountedCases; test?: CountedCases };
+	/** Its versions, in the order they joined, the original first; `missing`: the worktree is gone. */
 	versions?: {
 		name: string;
 		commit: string;
 		original: boolean;
 		missing?: true;
 	}[];
-	/** While a draft: the versions an earlier decision dropped, left out unless named. */
-	droppedVersions?: string[];
-	/** The one in force; every one that held, oldest first; and one proposed, waiting for the person. */
+	/** The questions in force, and every set that held, oldest first. */
 	rubric?: Rubric;
 	rubrics: HeldRubric[];
-	proposal?: HeldRubric;
-	/** Those the person turned down, oldest first: `n` the one that stayed, `words` their no and `at` when. */
-	turnedDown?: HeldRubric[];
-	/** The versions still in play not judged under the rubric in force yet, the original for its self-check. */
-	toJudgeAgain: string[];
-	mandate?: ExperimentMandate;
-	/** While a draft: what one version's round of 3 samples a case may cost, in dollars; each version that joins costs as much. */
-	perVersion?: number;
-	/** Dollars its own samples cost; samples reused from another experiment cost it nothing. */
+	/** Dollars its own replays cost; those reused from another experiment cost it nothing. */
 	spent: number;
-	/** Its samples: replayed under it, and reused (the original's, from an earlier experiment at the same commit). */
 	samples: { own: number; reused: number };
-	asks: HumanAsk[];
-	/** The decisions on its versions, oldest first; and each version's keep as they leave it (it stands once confirmed). */
+	/** Before `finish`: the decisions on its versions, oldest first; and each version's keep as they leave it. */
 	decisions: Decision[];
 	keeps: VersionKeep[];
 }

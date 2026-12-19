@@ -1,5 +1,5 @@
 // The Experiments overview (node-replay T10): no experiment, a draft alone, a running one with its spend against its
-// mandate and the project's cap; comparisons as chips and lines; the time axis drawing close comparisons as one.
+// cost and the project's budget; comparisons as chips and lines; the time axis drawing close comparisons as one.
 import { expect, test } from "bun:test";
 import {
 	checkWordsOf,
@@ -11,10 +11,8 @@ import {
 	type OverviewVerdict,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { experimentsPlaceOf, wizardAddressOf } from "./experiment-places";
 import { OverviewView } from "./experiments-overview";
 import { ExperimentsInstance } from "./instance-context";
-import { mandateLinesOf } from "./mandate-menu";
 import {
 	axisDotsOf,
 	axisSpanOf,
@@ -76,7 +74,6 @@ const running: ExperimentsOverview = {
 					question: "Does the summary read better?",
 					phase: "running",
 					opened: "2026-12-17T09:00:00.000Z",
-					budget: 5,
 					spent: 1.25,
 					versions,
 					comparisons: [
@@ -126,41 +123,7 @@ test("no experiment: the overview says how the agent starts one, no chart", () =
 	expect(html).not.toContain('data-component="MainChart"');
 });
 
-test("a draft alone: a line to its start wizard at its open step, and its node's cell without comparisons", () => {
-	const html = render({
-		draft: { n: 4, question: "Fewer foreign facts?", open: "versions" },
-		nodes: [
-			{
-				node: "review",
-				graph: "application",
-				experiments: [
-					{
-						n: 4,
-						address: "exp:4",
-						question: "Fewer foreign facts?",
-						phase: "draft",
-						opened: "2026-12-18T10:00:00.000Z",
-						spent: 0,
-						versions,
-						comparisons: [],
-					},
-				],
-			},
-		],
-	});
-	expect(html).toContain('data-testid="overview-draft"');
-	expect(html).toContain("at step versions");
-	expect(html).toContain("draft · start wizard");
-	expect(html).not.toContain('data-component="MainChart"');
-	expect(html).toContain('data-testid="node-cell-review"');
-	expect(experimentsPlaceOf(wizardAddressOf(4))).toEqual({
-		screen: "wizard",
-		experiment: 4,
-	});
-	expect(experimentsPlaceOf("wizard:")).toEqual({ screen: "wizard" });
-});
-
-test("running with spend: the cell's mandate menu reads spend of budget and the project's cap; chips per criterion; kept and judging", () => {
+test("running with spend: what the node's experiments cost, the project's budget in its tooltip; chips per criterion; kept and judging", () => {
 	const html = render(running, {
 		spending: {
 			cap: { dollars: 20, ok: "fine, twenty", at: "x", since: "x" },
@@ -176,9 +139,9 @@ test("running with spend: the cell's mandate menu reads spend of budget and the 
 	});
 	expect(html).toContain('data-component="GraphStrip"');
 	expect(html).toContain("writer");
-	expect(html).toContain('data-component="MandateMenu"');
-	expect(html).toContain("$1.25 of $5.00 mandate");
-	expect(html).toContain("$3.50 of $20.00");
+	expect(html).toMatch(
+		/title="the project: \$3\.50 of \$20\.00">\$1\.25 spent</,
+	);
 	expect(html).toContain("3 comparisons");
 	expect(html).toContain("1 kept");
 	expect(html).toContain("running");
@@ -188,11 +151,6 @@ test("running with spend: the cell's mandate menu reads spend of budget and the 
 	expect(html).toContain('class="xo-g ok"');
 	// the guardrail broke on compare:3: its dot is red
 	expect(html).toContain('class="breach');
-	expect(
-		mandateLinesOf({ spent: 0 }, undefined).find(
-			(each) => each.label === "project cap",
-		)?.value,
-	).toBe("none set");
 });
 
 test("figures: marks by standing, a win rate in percent, a difference signed; close comparisons one dot", () => {
@@ -249,7 +207,7 @@ test("a comparison read by older rules has no mark of today", () => {
 	expect(html).not.toContain(">older rules<");
 });
 
-test("each rubric heads the comparisons it judged, with the date it holds from, one proposed apart above them all; no line joins two rubrics' figures", () => {
+test("each rubric heads the comparisons it judged, with the date it holds from; no line joins two rubrics' figures", () => {
 	const rubric = (n: number, more: Partial<HeldRubric> = {}): HeldRubric => ({
 		n,
 		at: "2026-12-18T10:30:00.000Z",
@@ -276,14 +234,12 @@ test("each rubric heads the comparisons it judged, with the date it holds from, 
 						rubrics: [
 							rubric(1),
 							rubric(2, {
-								proposed: "2026-12-18T10:20:00.000Z",
 								changes: [
 									{ name: "tone", what: "reworded", before: "a", now: "b" },
 									{ name: "length", what: "dropped", before: "c" },
 								],
 							}),
 						],
-						proposal: { ...rubric(3), words: undefined },
 						versions,
 						comparisons: [
 							comparison(3, "2026-12-18T11:00:00.000Z", [tone(0.7, "better")], {
@@ -305,18 +261,9 @@ test("each rubric heads the comparisons it judged, with the date it holds from, 
 		order.map(
 			([, what, n]) => `${what === "rubric-line" ? "rubric" : "compare"} ${n}`,
 		),
-	).toEqual([
-		"rubric 3",
-		"rubric 2",
-		"compare 3",
-		"rubric 1",
-		"compare 2",
-		"compare 1",
-	]);
+	).toEqual(["rubric 2", "compare 3", "rubric 1", "compare 2", "compare 1"]);
 	expect(html.match(/>from 18 Dec, \d\d:\d\d</g)).toHaveLength(2);
 	expect(html).toContain("reworded tone, − length");
-	expect(html).toContain("the agent, agreed by the person");
-	expect(html.match(/>proposed</g)).toHaveLength(1);
 	// the criterion keeps its name, its figures start again with the rubric
 	const [node] = overview.nodes;
 	const [line] = node ? criterionLinesOf(node) : [];
@@ -474,57 +421,24 @@ test("GP1 GUI-18: no experiment yet: the next step in words", () => {
 	);
 });
 
-test("a rubric line unfolds: one in force shows itself, one proposed the change against the one in force", () => {
+test("a set of questions is a heading with what changed by name; unfolded, the questions themselves", () => {
 	const held: HeldRubric = {
 		n: 2,
 		at: "2026-12-18T10:30:00.000Z",
-		criteria: [{ name: "tone", asks: "Warm?", grader: "pairwise", nodes: "*" }],
-		words: "yes, warmer",
-		why: "cold replies won",
+		criteria: [
+			{ name: "tone", asks: "Warm?", grader: "pairwise", nodes: "*" },
+			{ name: "true", asks: "Only facts?", grader: "yes or no", nodes: "*" },
+		],
 		changes: [
 			{ name: "tone", what: "reworded", before: "Kind?", now: "Warm?" },
 		],
 	};
-	const open = (rubric: HeldRubric) =>
-		renderToStaticMarkup(<RubricLine rubric={rubric} isOpen />);
-	const inForce = open(held);
-	// one turned down while it held: only here, never a line of its own
-	const no: HeldRubric = {
-		...held,
-		words: "no, keep it",
-		why: "warm ones ran long",
-		criteria: [
-			{ name: "tone", asks: "Short?", grader: "pairwise", nodes: "*" },
-		],
-		changes: [
-			{ name: "tone", what: "reworded", before: "Warm?", now: "Short?" },
-		],
-	};
-	const told = (isOpen: boolean) =>
-		renderToStaticMarkup(
-			<RubricLine rubric={held} turnedDown={[no]} isOpen={isOpen} />,
-		);
-	expect(told(false)).not.toContain("turned down");
-	expect(told(true)).toMatch(
-		/turned down<.*<q>no, keep it<\/q>.*warm ones ran long.*Warm\?.*Short\?/,
-	);
-	expect(inForce).toContain('data-component="RubricTable"');
-	expect(inForce).toContain("yes, warmer");
-	expect(inForce).toContain("the person");
-	expect(inForce).not.toContain("Kind?");
-	const proposed = renderToStaticMarkup(
-		<RubricLine
-			rubric={{ ...held, words: undefined }}
-			before={{
-				...held,
-				criteria: [
-					{ name: "tone", asks: "Kind?", grader: "single", nodes: ["reply"] },
-				],
-			}}
-			isOpen
-		/>,
-	);
-	expect(proposed).toMatch(/LLM · single".*Kind\?.*LLM · pairwise".*Warm\?/);
-	expect(proposed).toContain("Warm?");
-	expect(proposed).not.toContain('data-component="RubricTable"');
+	const folded = renderToStaticMarkup(<RubricLine rubric={held} />);
+	expect(folded).toContain("<b>questions 2</b>");
+	expect(folded).toContain("reworded tone");
+	expect(folded).not.toContain("Warm?");
+	const unfolded = renderToStaticMarkup(<RubricLine rubric={held} isOpen />);
+	expect(unfolded).toContain('data-component="RubricTable"');
+	expect(unfolded).toContain("Warm?");
+	expect(unfolded).toContain('title="LLM · yes or no">Y<');
 });

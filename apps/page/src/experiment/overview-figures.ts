@@ -1,12 +1,14 @@
 // The overview's figures (node-replay T10, the prototype's atlas): a verdict as a mark, a
 // point on its criterion's line and its figure in words; comparisons placed on a time axis, those too close drawn as
 // one with their count. Pure: the overview draws them.
-import type {
-	ExperimentsOverview,
-	OverviewComparison,
-	OverviewNode,
-	OverviewVerdict,
+import {
+	type ExperimentsOverview,
+	type OverviewComparison,
+	type OverviewNode,
+	type OverviewVerdict,
+	valueReachOf,
 } from "@graph-bench/contracts";
+import { digitsOf } from "./answer-words";
 
 export type VerdictTone = "ok" | "err" | "eq";
 
@@ -33,8 +35,7 @@ export function verdictMarkOf(verdict: OverviewVerdict): {
 export function verdictPointOf(verdict: OverviewVerdict): number | undefined {
 	if (verdict.winRate) return verdict.winRate.value;
 	if (!verdict.difference) return undefined;
-	// a grade difference spans −4 to 4, a pass rate's −1 to 1
-	const reach = verdict.grader === "programmatic" ? 1 : 4;
+	const reach = valueReachOf(verdict.grader);
 	return Math.max(0, Math.min(1, 0.5 + verdict.difference.value / (2 * reach)));
 }
 
@@ -43,7 +44,7 @@ export function verdictFigureOf(verdict: OverviewVerdict): string {
 	if (verdict.winRate) return `${Math.round(verdict.winRate.value * 100)} %`;
 	if (!verdict.difference) return "";
 	const { value } = verdict.difference;
-	const digits = verdict.grader === "programmatic" ? 2 : 1;
+	const digits = digitsOf(verdict.grader);
 	return `${value > 0 ? "+" : ""}${value.toFixed(digits).replace(/^-/, "−")}`;
 }
 

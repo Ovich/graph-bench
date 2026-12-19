@@ -35,25 +35,6 @@ export function gbenchLine(...words: string[]): string {
 	return runnableLine(words) ?? notRunnableLine(words[0]);
 }
 
-/** A version's first round in the running experiment, checked and priced: it joins with it. */
-export const roundLineOf = (tag: string | undefined, version: string): string =>
-	gbenchLine(
-		"resend",
-		"--tag",
-		tag ?? "<tag>",
-		"--versions",
-		version,
-		"--n",
-		"3",
-		"--dry",
-	);
-
-/** The next version: made in a worktree of its own, then replayed. */
-export const addVersionLines = (tag: string | undefined): string[] => [
-	"gbench version add v2 --worktree <path> --why '<what it changes>'",
-	roundLineOf(tag, "v2"),
-];
-
 /** The hint in a `next:` line's place when a value cannot be printed to run (fixes#D1, w3-R9). */
 export function notRunnableLine(verb: string | undefined): string {
 	return `gbench ${verb ? `${verb} ` : ""}… (a value no shell quoting carries: not runnable as printed)`;
@@ -93,8 +74,6 @@ const FILE_FLAGS = [
 	"--from-request",
 	"--why-file",
 	"--patch",
-	"--mandate",
-	"--setup",
 ];
 
 /** The command as typed, its file values made absolute, quoted to re-run; undefined when it cannot run as printed. */

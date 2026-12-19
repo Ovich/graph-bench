@@ -1,0 +1,278 @@
+// `gbench show [<version>[/<case>[/<replay>]]] [--against <version>]`: where the running experiment stands; a version's
+// verdict; one case whole. `show exp:<n>` reads any experiment, those from before the file too.
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { Compare, judgesOf, labelledOtherwise } from "../compare";
+import { gbenchLine } from "../lib/command-lines";
+import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type { ExperimentRecord, Records } from "../records";
+import { Versions, type VersionsAt } from "../versions";
+import {
+	experimentOfVersion,
+	type FiledExperiment,
+	runningExperiment,
+	samplesOf,
+	stateOf,
+} from "./experiment-state";
+import { rubricLines } from "./rubric-history";
+import { caseOf, shownLines } from "./show-case";
+import { worktreeOf } from "./start-verb";
+import {
+	comparisonOf,
+	leftText,
+	nextOfVerdict,
+	originalIn,
+	standingOf,
+	verdictLines,
+	verdictOf,
+} from "./verdict";
+import { Work } from "./work";
+
+const EXPERIMENT = /^exp:(\d+)$/;
+const versionIn = (typed: string) => typed.split("/")[0] as string;
+
+/** Whether `show` is asked of an experiment: nothing at all, `exp:<n>`, or a version one was tried with. */
+export function isExperimentAddress(
+	records: Records,
+	typed: string | undefined,
+): boolean {
+	if (!typed || EXPERIMENT.test(typed)) return true;
+	return experimentOfVersion(records, versionIn(typed)) !== undefined;
+}
+
+export function showExperiment(
+	context: VerbContext<Records>,
+	request: VerbRequest,
+): VerbAnswer {
+	const { records } = context;
+	const [typed] = request.args;
+	const n = EXPERIMENT.exec(typed ?? "")?.[1];
+	const experiment = n
+		? records.experiments.get(Number(n))
+		: (runningExperiment(records) ?? records.experiments.list()[0]);
+	if (!experiment)
+		return refused(context, "show", n ? `no exp:${n}` : "no experiment yet", [
+			"gbench start --help",
+		]);
+	if (!typed || n) return standsAnswer(context, experiment);
+	const [version = "", name, replay] = typed.split("/");
+	const tried = experimentOfVersion(records, version) as FiledExperiment;
+	if (name) return caseAnswer(context, tried, version, name, Number(replay));
+	const against = request.flags.against;
+	return typeof against === "string"
+		? againstAnswer(context, tried, version, against)
+		: versionAnswer(context, tried, version);
+}
+
+/** Where it stands: the goal, each version with one word a question, what is under way. */
+function standsAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+): VerbAnswer {
+	const { records } = context;
+	const state = stateOf(records, experiment);
+	const { address, phase, question, workOn, goodEnough, samples, rubric } =
+		state;
+	const versions = (state.versions ?? []).filter((each) => !each.original);
+	const original = (state.versions ?? []).find((each) => each.original)?.name;
+	const doing = Work.doing(records);
+	const newest = versions.at(-1);
+	return answerOf(
+		context,
+		"show",
+		[
+			`${address} ${phase}: ${question}`,
+			...(workOn
+				? [
+						`  works on ${workOn}${state.cases ? `, ${plural(state.cases.tuning.count, "case")}${state.cases.test ? `, ${state.cases.test.count} held back` : ""}` : ""}`,
+					]
+				: []),
+			...(state.rubrics.length > 1
+				? rubricLines(state).map((each) => `  ${each}`)
+				: [
+						`  asks ${(rubric?.criteria ?? []).map(({ name }) => name).join(", ")}`,
+					]),
+			...versions.map(({ name }) =>
+				versionLine(records, experiment.n, original ?? "original", name),
+			),
+			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
+			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
+			...(phase === "running" && doing ? [`  now: ${doing}`] : []),
+		].join("\n"),
+		newest && workOn
+			? [`gbench show ${newest.name}`]
+			: [
+					phase === "running"
+						? worktreeOf(context).line
+						: "gbench start --help",
+				],
+		EXIT.done,
+		{ experiment: state },
+	);
+}
+
+/** `v3 · the day first · better says when · worse kind · can't tell length`. */
+function versionLine(
+	records: Records,
+	n: number,
+	original: string,
+	version: string,
+): string {
+	const what = records.versions.get(version)?.why;
+	const record = records.comparisons
+		.of(n)
+		.findLast(
+			({ setup }) => setup.a === original && setup.b === version && !setup.set,
+		);
+	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
+	const says = [
+		...Map.groupBy(verdicts ?? [], (each) =>
+			each.standing === "not judged yet" ? "to judge" : standingOf(each),
+		),
+	].map(
+		([word, its]) => `${word} ${its.map(({ reading }) => reading).join(", ")}`,
+	);
+	return `  ${[version, what, ...says].filter(Boolean).join(" · ")}`;
+}
+
+function versionAnswer(
+	context: VerbContext<Records>,
+	experiment: FiledExperiment,
+	version: string,
+): VerbAnswer {
+	const { records } = context;
+	const at: VersionsAt = Versions.at(context);
+	const worktree = records.versions.get(version)?.worktree;
+	const tryLine = worktree ? gbenchLine("try", worktree) : "gbench show";
+	if (version === originalIn(records, experiment))
+		return standsAnswer(context, experiment);
+	const verdict = verdictOf(records, at, experiment, version);
+	if (!verdict)
+		return answerOf(
+			context,
+			"show",
+			`${version} · ${plural(samplesOf(records, experiment.n, version).length, "replay")} in, not judged yet`,
+			[tryLine],
+			EXIT.done,
+		);
+	const record = records.comparisons.get(verdict.comparison);
+	const labelled = Object.entries(
+		record ? judgesOf(records, record) : {},
+	).filter(([, { of }]) => of);
+	const differ = record ? labelledOtherwise(records, record) : {};
+	const isWaiting =
+		record !== undefined && Compare.waitingFiles(records, record).length > 0;
+	return answerOf(
+		context,
+		"show",
+		[
+			...verdictLines(records, verdict),
+			...labelled.flatMap(([name, { same, of }]) => [
+				`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
+				...(differ[name] ?? []).map(
+					(each) =>
+						`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: "${each.why}"` : ""}`,
+				),
+			]),
+		].join("\n"),
+		[
+			isWaiting
+				? tryLine
+				: nextOfVerdict(verdict, (from) => worktreeOf(context, from).line),
+		],
+		EXIT.done,
+		{ verdict },
+	);
+}
+
+function caseAnswer(
+	context: VerbContext<Records>,
+	experiment: FiledExperiment,
+	version: string,
+	name: string,
+	replay: number,
+): VerbAnswer {
+	const { records } = context;
+	const shown = caseOf(
+		records,
+		experiment,
+		version,
+		name,
+		Number.isNaN(replay) ? undefined : replay,
+	);
+	if (!shown)
+		return refused(
+			context,
+			"show",
+			`${version} has no replay ${Number.isNaN(replay) ? "" : `${replay} `}of ${name}; its cases: ${experiment.setup.cases.tuning.join(", ")}`,
+			[`gbench show ${version}`],
+		);
+	return answerOf(
+		context,
+		"show",
+		shownLines(
+			records,
+			shown,
+			experiment,
+			originalIn(records, experiment),
+		).join("\n"),
+		[`gbench show ${version}`],
+		EXIT.done,
+		{
+			sample: shown.sample,
+			...(shown.against ? { against: shown.against } : {}),
+			answers: shown.answers,
+		},
+	);
+}
+
+/** Two versions side by side: judged against each other where they were, else each against the original. */
+function againstAnswer(
+	context: VerbContext<Records>,
+	experiment: FiledExperiment,
+	version: string,
+	against: string,
+): VerbAnswer {
+	const { records } = context;
+	const original = originalIn(records, experiment);
+	const between = comparisonOf(records, experiment, against, version);
+	const on = (a: string, b: string) => {
+		const record = comparisonOf(records, experiment, a, b);
+		return new Map(
+			(record ? (Compare.stateOf(records, record.n)?.verdicts ?? []) : []).map(
+				(each) => [each.reading, standingOf(each)],
+			),
+		);
+	};
+	const direct = on(against, version);
+	const [one, other] = [on(original, version), on(original, against)];
+	const names = [...new Set([...one.keys(), ...other.keys()])];
+	if (!names.length && !between)
+		return refused(
+			context,
+			"show",
+			`${version} and ${against} are not both judged`,
+			[`gbench show ${version}`],
+		);
+	return answerOf(
+		context,
+		"show",
+		[
+			`${version} against ${against}${between ? "" : ", each judged against the original alone"}`,
+			...(between ? [...direct.keys()] : names).map((name) =>
+				between
+					? `  ${name}: ${direct.get(name)}`
+					: `  ${name}: ${version} ${one.get(name) ?? "not asked"} · ${against} ${other.get(name) ?? "not asked"}`,
+			),
+		].join("\n"),
+		[`gbench show ${version}`],
+		EXIT.done,
+		{ judged: between !== undefined },
+	);
+}

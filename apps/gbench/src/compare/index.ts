@@ -1,26 +1,30 @@
-// compare (node-replay §3 compare): two versions of an experiment judged blind on the samples its rounds replayed, criterion
-// by criterion, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers,
-// readers and checks, the statistics. Reads the experiment through `ExperimentReads`; experiment/ never imports it.
+// compare (node-replay §3 compare): two versions of an experiment judged blind on the replays it holds, question by
+// question, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers, readers
+// and checks, the statistics. It is handed the experiment; it never imports experiment/.
 import { selfCommand } from "../lib/self-command";
-import type { Records } from "../records";
-import { rubricCheckFault } from "./checks";
+import type { ComparisonRecord, Records, SampleRecord } from "../records";
+import { checkError, rubricCheckFault } from "./checks";
+import { askedOf, comparisonFor } from "./comparison-for";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+import { judgesHomeOf } from "./judge-files";
+import { filesToJudge, handOut, waitingFiles } from "./judging";
+import { readerError, samplesRead } from "./sample-reading";
+import { doubtOf, settlesText } from "./settles";
+import { verdictsOf } from "./verdicts";
 
-export { type CalibrationReads, calibrateVerbOf } from "./calibrate-verb";
 export {
 	type CalibratedExperiment,
 	calibrationActed,
 	calibrationView,
 	judgesOf,
+	labelledOtherwise,
+	offerPairs,
 } from "./calibration";
 export { caseSummariesOf, readingTalliesOf } from "./case-summaries";
-export { compareVerbOf, type ExperimentReads } from "./compare-verb";
+export { shareOf } from "./checks";
+export type { JudgedExperiment } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
-export { confirmVerbOf } from "./confirm-verb";
-export { decideVerbOf, restingComparison } from "./decide-verb";
-export { experimentRatesAnswer } from "./experiment-rates";
-export { labelRowsOf, verdictRowsOf } from "./export-rows";
-export { goldenCheckOf, goldenVerb } from "./golden";
+export type { HandedOut } from "./judging";
 export { pairAnswersOf, pairRowsOf } from "./pair-answers";
 
 /** A sample's texts as the comparison's judges read them, kept at its draw (GUI-2); none for a draw from before. */
@@ -32,16 +36,49 @@ export const readTextsOf = (
 		.filter((each) => each.sample === sample)
 		.map(({ readings, text }) => ({ readings, text }));
 
-/** What the rubric step reads of compare/ (SH-1): a programmatic criterion's check, wrong how, in this project. */
-export const rubricChecks = {
-	faultOf: (recordsFolder: string, check: string): string | undefined =>
-		rubricCheckFault(recordsFolder, check, selfCommand()),
-};
-
 /** How many of the newest comparisons the instance's watch reads. */
 const WATCHED_COMPARISONS = 20;
 
 export const Compare = {
+	/** Two versions compared on the samples there are now: the comparison that stands, or one drawn. */
+	drawn: (
+		context: { records: Records },
+		experiment: Parameters<typeof askedOf>[1],
+		of: Parameters<typeof askedOf>[2],
+	): ComparisonRecord =>
+		comparisonFor(context, askedOf(context, experiment, of)),
+	/** A comparison's answers read on some of its pairs alone. */
+	readOn: (
+		records: Records,
+		{ n, setup }: ComparisonRecord,
+		pairs: ComparisonRecord["setup"]["pairs"],
+	) => verdictsOf({ ...setup, pairs }, records.comparisons.judgements(n)),
+	waitingFiles,
+	filesToJudge,
+	handOut,
+	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
+	judgesFolder: judgesHomeOf,
+	settlesText,
+	doubtOf,
+	/** What is wrong with a check the file names, run on nothing; with a reader. */
+	checkFault: (recordsFolder: string, check: string): string | undefined =>
+		checkError(recordsFolder, check) ??
+		rubricCheckFault(recordsFolder, check, selfCommand()),
+	readerFault: readerError,
+	/** A sample as a judge of these steps reads it, through the project's reader when one is named. */
+	asRead: (
+		{ project }: Records,
+		sample: SampleRecord,
+		steps: string[],
+		reader?: string,
+	): string => {
+		const read = samplesRead([sample], steps, {
+			recordsFolder: project.recordsFolder,
+			self: selfCommand(),
+			...(reader ? { name: reader } : {}),
+		}).get(sample.id);
+		return typeof read === "string" ? read : `(${read?.leftOut})`;
+	},
 	/** A comparison as it stands, its answers as last read in (the watch reads them): no judge file read here. */
 	stateOf: (records: Records, n: number) => {
 		const record = records.comparisons.get(n);

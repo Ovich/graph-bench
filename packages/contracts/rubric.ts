@@ -1,8 +1,19 @@
 // What good means for an experiment's samples (node-replay §3 compare: rubric, anchored 1-5, threshold, guardrails per
-// node): agreed in the wizard's rubric step, graded by compare/. A criterion reads some of a sample's nodes, by name.
+// node): the questions of an experiment's file, answered through compare/. A criterion reads some of a sample's nodes, by name.
 
-/** Who grades a criterion: an LLM reading two samples side by side, an LLM reading each sample alone, or a program. */
-export type CriterionGrader = "pairwise" | "single" | "programmatic";
+/**
+ * Who answers a criterion: an LLM reading two samples side by side, an LLM reading each alone and grading it 1 to 5 or
+ * saying yes or no, or a program.
+ */
+export type CriterionGrader =
+	| "pairwise"
+	| "single"
+	| "yes or no"
+	| "programmatic";
+
+/** How far one sample's value can move: a grade from 1 to 5; a yes, a pass or a share from 0 to 1. */
+export const valueReachOf = (grader: CriterionGrader): number =>
+	grader === "single" ? 4 : 1;
 
 /** Anchors an LLM-graded criterion holds: grade 1 to grade 5, one line each. */
 export const ANCHORED_GRADES = 5;
@@ -11,7 +22,7 @@ export const ANCHORED_GRADES = 5;
 export type NodesNamed = string[] | "*";
 
 /** A bar read beside the verdict, never blocking: meets when `share` of the samples grade `min` or more (a check: pass). */
-export interface CriterionThreshold {
+interface CriterionThreshold {
 	/** A grade 1-5; absent on a programmatic criterion, whose bar is its pass rate. */
 	min?: number;
 	/** 0 to 1. */
@@ -51,10 +62,8 @@ export interface RubricChange {
 /** A rubric an experiment was judged by, or one proposed, numbered from 1. */
 export interface HeldRubric extends Rubric {
 	n: number;
-	/** The person's words; none on a proposal. */
+	/** Before the file: the person's words that agreed it. */
 	words?: string | undefined;
-	/** When the agent proposed it; none when the person asked for it. */
-	proposed?: string;
 	changes: RubricChange[];
 }
 
@@ -63,12 +72,7 @@ const CHANGE_WORDS = { reworded: "reworded ", added: "+ ", dropped: "− " };
 export const changesTextOf = (changes: readonly RubricChange[]): string =>
 	changes.map(({ name, what }) => CHANGE_WORDS[what] + name).join(", ");
 
-/** Who a rubric came from: the person, or the agent with the person's yes. */
-export const rubricAskedBy = ({ proposed, words }: HeldRubric): string =>
-	(words ? "" : "waits for the person, proposed by the agent") ||
-	(proposed ? "the agent, agreed by the person" : "the person");
-
-/** A rubric as agreed: its criteria, the project's own brief to the judge, the person's ok. */
+/** A set of questions; from before the file, with the project's own brief to the judge. */
 export interface Rubric {
 	criteria: RubricCriterion[];
 	/** The project's instructions to the judges, whole, and their name (`coach@3f2a`). */

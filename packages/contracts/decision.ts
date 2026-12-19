@@ -1,10 +1,10 @@
 // A decision on a version of an experiment (node-replay §3 experiment/, decide/keep/confirm): the agent's continue, keep
 // or drop with its reason, and what a confirmation on fresh test samples found of a keep. A keep stands only once confirmed.
 
-export type DecisionKind = "continue" | "keep" | "drop";
+type DecisionKind = "continue" | "keep" | "drop";
 
 /** What a confirmation on the test set found of a keep. */
-export type ConfirmationFound = "confirmed" | "not confirmed";
+type ConfirmationFound = "confirmed" | "not confirmed";
 
 export interface Decision {
 	n: number;

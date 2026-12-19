@@ -47,7 +47,7 @@ export function commitOf(repoRoot: string, ref: string): string {
 	const commit = git(repoRoot, "rev-parse", "--verify", `${ref}^{commit}`);
 	if (!commit)
 		throw new VersionRefused(`no commit ${ref} in ${repoRoot}`, [
-			"gbench version pin HEAD",
+			`git -C ${repoRoot} branch --all`,
 		]);
 	return commit;
 }
@@ -59,11 +59,30 @@ export function checkoutOf(worktree: string): { commit: string; ref: string } {
 		: undefined;
 	if (!commit)
 		throw new VersionRefused(`${worktree} is not a git checkout`, [
-			"git worktree add <path> <branch>",
+			"git worktree list",
 		]);
 	const branch = git(worktree, "rev-parse", "--abbrev-ref", "HEAD");
 	return { commit, ref: branch && branch !== "HEAD" ? branch : commit };
 }
+
+/** The first line of a worktree's last commit: what the version changes, in its author's words. */
+export const subjectOf = (worktree: string): string =>
+	git(worktree, "log", "-1", "--format=%s") ?? "";
+
+/** The files of a worktree changed and not committed, those gbench copied in and those a server writes left out. */
+export const uncommittedIn = (
+	worktree: string,
+	copied: readonly string[],
+): string[] =>
+	(git(worktree, "status", "--porcelain") ?? "")
+		.split("\n")
+		.map((line) => line.replace(/^\s*\S+\s+/, "").replace(/^"|"$/g, ""))
+		.filter(
+			(path) =>
+				path &&
+				!WRITTEN_BY_SERVING.test(path) &&
+				!copied.some((each) => path.startsWith(each.replace(/\/$/, ""))),
+		);
 
 /** A detached worktree of `commit` at `path` (a pinned original's). */
 export function addDetachedWorktree(
@@ -122,14 +141,6 @@ export const changesAgainst = (
 	worktree: string,
 	commit: string,
 ): VersionFileChange[] => changesOf(git(worktree, "diff", "--numstat", commit));
-
-/** The files of one commit against another, for a version whose worktree is gone. */
-export const changesBetween = (
-	repoRoot: string,
-	from: string,
-	to: string,
-): VersionFileChange[] =>
-	changesOf(git(repoRoot, "diff", "--numstat", from, to));
 
 function changesOf(numstat = ""): VersionFileChange[] {
 	return numstat

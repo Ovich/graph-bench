@@ -144,20 +144,11 @@ test("bounded: what is printed is the start of what --out writes, no lab cut, an
 	expect((await bench.show("tag:t", { out: "no/such/all.json" })).exit).toBe(2);
 });
 
-test("--answers --json gives each try's cost; a grader's name may hold spaces", async () => {
+test("--answers --json gives each try's cost", async () => {
 	const bench = await tagged(1);
 	const answers = await bench.show("v:c0x", { answers: true });
 	expect(
 		(answers.data as { sides: { tries: { cost?: number }[] }[] }).sides[0]
 			?.tries[0]?.cost,
 	).toBe(0.0011);
-	const { gradeVerb } = await import("./grade-verb");
-	const graded = await gradeVerb(bench.context as never, {
-		verb: "grade",
-		args: ["v:c0x/t:1", "pass"],
-		flags: { by: "the careful judge", why: "reads well" },
-		folder: ".",
-	});
-	expect(graded.exit).toBe(0);
-	expect(graded.text).toContain("(by the careful judge)");
 });

@@ -67,13 +67,12 @@ const flat = {
 test("a top-level node's case: the state before it, written as the node that wrote it", () => {
 	const { cases, refused } = casesOfRun(flat, {
 		node: "draft",
-		tag: "review",
 		requires: ["configurable.user_id"],
 	});
 	expect(refused).toEqual([]);
 	expect(cases).toEqual([
 		{
-			tag: "review",
+			tag: "app/draft",
 			graph: "app",
 			node: "draft",
 			namespace: "",
@@ -90,22 +89,9 @@ test("a top-level node's case: the state before it, written as the node that wro
 	]);
 });
 
-test("--call keeps only the inputs whose node made a call of that label, a pattern too", () => {
-	const asked = { node: "draft", tag: "review", requires: [] };
-	expect(casesOfRun(flat, { ...asked, call: "*.draft" }).cases).toHaveLength(1);
-	expect(casesOfRun(flat, { ...asked, call: "offer" }).cases).toHaveLength(1);
-	expect(casesOfRun(flat, { ...asked, call: "other" }).cases).toHaveLength(0);
-	// node-replay#D19: rewrite's call carries no label: counted, so the answer can say how to get labels
-	const rewrite = casesOfRun(flat, { ...asked, node: "rewrite", call: "x.y" });
-	expect(rewrite.cases).toHaveLength(0);
-	expect(rewrite.unlabelled).toBe(1);
-	expect(casesOfRun(flat, { ...asked, call: "other" }).unlabelled).toBe(0);
-});
-
 test("the first node's state was written by the graph's entry", () => {
 	const { cases } = casesOfRun(flat, {
 		node: "gather",
-		tag: "g",
 		requires: [],
 	});
 	expect(cases[0]?.asNode).toBe("__start__");
@@ -129,7 +115,6 @@ test("a node one subgraph level down: its subgraph's state, and the parent's bef
 	};
 	const { cases, refused } = casesOfRun(nested, {
 		node: "polish",
-		tag: "n",
 		requires: [],
 	});
 	expect(refused).toEqual([]);
@@ -162,7 +147,6 @@ test("a JS server's subgraph namespace names no task id: the parent's one task o
 	};
 	const { cases } = casesOfRun(nested, {
 		node: "polish",
-		tag: "n",
 		requires: [],
 	});
 	expect(cases[0]?.parent).toEqual({
@@ -175,13 +159,12 @@ test("a JS server's subgraph namespace names no task id: the parent's one task o
 test("refused, one line each: a missing requires key, two levels down, a fan-out, no state", () => {
 	const missing = casesOfRun(
 		{ ...flat, run: { ...run, config: {} } },
-		{ node: "draft", tag: "review", requires: ["configurable.user_id"] },
+		{ node: "draft", requires: ["configurable.user_id"] },
 	).refused;
 	expect(missing).toEqual([
 		{
-			source: "review-r4-s2",
-			why: "recorded run lacks configurable.user_id (replay.app.requires)",
-			next: "record the run again with configurable.user_id in its config: gbench run app --config-file <file>",
+			source: "r4",
+			why: "recorded without configurable.user_id, which app needs",
 		},
 	]);
 	const deep = casesOfRun(
@@ -191,7 +174,7 @@ test("refused, one line each: a missing requires key, two levels down, a fan-out
 			tasks: [task("a:1|b:2", "inner", 1, "t1")],
 			calls: [],
 		},
-		{ node: "inner", tag: "d", requires: [] },
+		{ node: "inner", requires: [] },
 	).refused[0]?.why;
 	expect(deep).toContain("2 subgraph levels down");
 	const fanOut = casesOfRun(
@@ -201,14 +184,12 @@ test("refused, one line each: a missing requires key, two levels down, a fan-out
 			tasks: [task("", "draft", 2, "a"), task("", "draft", 2, "b")],
 			calls: [],
 		},
-		{ node: "draft", tag: "f", requires: [] },
+		{ node: "draft", requires: [] },
 	).refused;
 	expect(fanOut[0]?.why).toContain("Send fan-out");
 	const noState = casesOfRun(
 		{ run, checkpoints: [], tasks: [task("", "draft", 2, "a")], calls: [] },
-		{ node: "draft", tag: "s", requires: [] },
+		{ node: "draft", requires: [] },
 	).refused[0]?.why;
-	expect(noState).toBe(
-		"not replayable: no recorded state before draft (step 1)",
-	);
+	expect(noState).toBe("no recorded state before draft (step 1)");
 });

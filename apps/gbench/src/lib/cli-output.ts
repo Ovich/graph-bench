@@ -32,7 +32,11 @@ export function nextLinesBeyond(
 ): string[] {
 	if (answer.exit === EXIT.done || answer.exit === EXIT.stillRunning)
 		return answer.next;
-	return answer.next.filter((line) => line.trim() !== typedCommand.trim());
+	const beyond = answer.next.filter(
+		(line) => line.trim() !== typedCommand.trim(),
+	);
+	// what is refused is fixed and typed again: that line alone is still the next one
+	return beyond.length ? beyond : answer.next;
 }
 
 /**

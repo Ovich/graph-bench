@@ -19,7 +19,6 @@ import { graphsOnce } from "./graphs-once";
 import {
 	CallLabsIcon,
 	ExperimentsIcon,
-	NewExperimentIcon,
 	ProjectsIcon,
 	TOOL_ICONS,
 } from "./icons";
@@ -62,9 +61,6 @@ export function Rail(props: {
 	/** The Experiments screen is shown. */
 	onLabs: boolean;
 	onExperiments: () => void;
-	/** The open draft's start wizard is shown (node-replay T10); a started experiment's setup is not (GP1 GUI-14). */
-	onWizardShown: boolean;
-	onNewExperiment: () => void;
 	/** The call labs are shown (node-replay T11: the scratch pad, browsable again). */
 	onCallLabsShown: boolean;
 	onCallLabs: () => void;
@@ -134,9 +130,7 @@ export function Rail(props: {
 			<button
 				type="button"
 				className={
-					props.onLabs && !props.onCallLabsShown && !props.onWizardShown
-						? "rail-x on"
-						: "rail-x"
+					props.onLabs && !props.onCallLabsShown ? "rail-x on" : "rail-x"
 				}
 				title="Experiments"
 				data-testid="experiments-entry"
@@ -155,16 +149,6 @@ export function Rail(props: {
 						{props.state.experiments.count}
 					</span>
 				)}
-			</button>
-			<button
-				type="button"
-				className={props.onWizardShown ? "rail-x on" : "rail-x"}
-				title="New experiment: the open draft's start wizard"
-				data-testid="new-experiment-entry"
-				onClick={props.onNewExperiment}
-			>
-				<NewExperimentIcon />
-				<span className="rail-words">New experiment</span>
 			</button>
 			<button
 				type="button"

@@ -75,7 +75,7 @@ export interface MissingCases {
 }
 
 /** `3 of 9 cases missing, 1 short of samples`; `2 of 9 cases missing, neither side usable`. */
-export const missingWords = ({
+const missingWords = ({
 	cases,
 	short,
 	of,

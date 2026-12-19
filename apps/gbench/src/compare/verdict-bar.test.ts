@@ -28,17 +28,25 @@ const looked = (looks: number, experiment = 1, of = "x1") =>
 const askedOf = (
 	set: "tuning" | "test",
 	tried: number,
-	on: { tuning: { tag: string }; test?: { tag: string } },
+	on: { tuning: string[]; test?: string[] },
+	rubric = 1,
 ) => ({
 	set,
-	experiment: { n: 1, versions: versions(tried), cases: on },
+	experiment: {
+		n: 1,
+		criteria: [],
+		rubric,
+		versions: versions(tried),
+		cases: on,
+		replays: 3,
+		samplesOf: () => [],
+	},
 	a: "v0",
 	b: "v1",
-	criteria: [],
 	samples: { a: [], b: [] },
 	cases: ["x1", "x2"],
 });
-const cases = { tuning: { tag: "t" }, test: { tag: "x" } };
+const cases = { tuning: ["t1"], test: ["x1"] };
 
 test("on tuning 95 % with test cases, whatever the versions tried; without them 5 % shared over those tried", () => {
 	const bar = (tried: number, hasTest: boolean) =>
@@ -55,6 +63,15 @@ test("on tuning 95 % with test cases, whatever the versions tried; without them 
 	});
 	expect(bar(1, false).confidence).toBeCloseTo(0.95, 12);
 	expect(bar(5, false).confidence).toBeCloseTo(0.99, 12);
+	// questions changed are as many more tries at reading better by chance
+	const changed = (rubric: number, hasTest: boolean) =>
+		verdictBarOf(
+			looked(0),
+			askedOf("tuning", 1, hasTest ? cases : { tuning: cases.tuning }, rubric),
+			9,
+		).confidence;
+	expect(changed(5, false)).toBeCloseTo(0.99, 12);
+	expect(changed(5, true)).toBeCloseTo(0.95, 12);
 });
 
 test("each look at the test cases is stricter; a comparison drawn again is the same look", () => {

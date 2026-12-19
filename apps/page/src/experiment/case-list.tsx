@@ -3,11 +3,13 @@
 // pair's answers per criterion, narrowed by the filters (`case-filters.ts`); a row opens the pair.
 import {
 	type CaseSummary,
+	type CriterionGrader,
 	casesText,
 	type PairReadingSummary,
 	type PairRow,
 } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
+import { answerWords } from "./answer-words";
 import {
 	type CaseFilter,
 	type CaseOrder,
@@ -29,11 +31,8 @@ function leanOf(reading: PairReadingSummary): "b" | "a" | "t" | "none" {
 	return reading.b > reading.a ? "b" : reading.b < reading.a ? "a" : "t";
 }
 
-const gradeWords = (value: number | undefined, grader: string) => {
-	if (value === undefined) return "–";
-	if (grader === "programmatic") return value >= 1 ? "✓" : "✕";
-	return Number.isInteger(value) ? String(value) : value.toFixed(1);
-};
+const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
+	value === undefined ? "–" : answerWords(value, grader);
 
 /** A pair's answer on one reading in a cell: `3 · 5`, `✓ · ✕`, or the second version's share of the picks. */
 function cellWords(

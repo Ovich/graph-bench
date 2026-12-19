@@ -1,5 +1,5 @@
 // The Calibration screen's address (node-replay#D14): `exp:<n>/calibration`, and one criterion's disagreements at
-// `exp:<n>/calibration/disagreements/<criterion>`, the link `gbench calibrate` prints.
+// `exp:<n>/calibration/disagreements/<criterion>`, the pairs labelled otherwise on one question.
 
 export interface CalibrationPlace {
 	experiment: number;

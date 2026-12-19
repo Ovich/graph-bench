@@ -2,7 +2,7 @@
 export const FORBIDDEN_PORT = 2024;
 export const FREE_PORT_TRIES = 20;
 /** How long a version's server has to answer `/ok` by default: a cold start takes 30 s and more. */
-export const READY_LIMIT_DEFAULT_S = 120;
+export const READY_LIMIT_DEFAULT_S = 300;
 /** How long an install may run (AGENTS rule 5). */
 export const INSTALL_LIMIT_S = 300;
 /** One `/ok` probe, one connect. */

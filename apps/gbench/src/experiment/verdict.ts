@@ -1,0 +1,421 @@
+// What a version's comparisons say, as the agent reads it (the evaluations design): each question under better, worse or
+// can't tell, with what could still hide; how sure that is; the cases to look at; what it cost. No overall winner.
+import {
+	type ComparisonState,
+	type CriterionVerdict,
+	judgeText,
+	missingText,
+	reasonInNames,
+	tooLongText,
+} from "@graph-bench/contracts";
+import { Compare, judgesOf, pairAnswersOf, shareOf } from "../compare";
+import { spendingOf } from "../cost";
+import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
+import type { ComparisonRecord, Records } from "../records";
+import { Versions, type VersionsAt } from "../versions";
+import type { FiledExperiment } from "./experiment-state";
+import { rubricsOf } from "./rubric-history";
+
+export type Standing = "better" | "worse" | "can't tell" | "same";
+
+interface QuestionSays {
+	name: string;
+	says: Standing;
+	/** `9 of 10 cases up, 0 down`. */
+	text: string;
+	/** Against the version it was built on. */
+	againstParent?: Standing;
+	/** Leaving out the disputed cases says otherwise. */
+	withoutDisputed?: Standing;
+}
+
+/** A case the version loses on: on how many of its replays, on which question, in a judge's words. */
+interface CaseLost {
+	case: string;
+	question: string;
+	lost: number;
+	of: number;
+	why?: string;
+}
+
+export interface VersionVerdict {
+	version: string;
+	/** Its last commit's subject. */
+	what?: string;
+	parent?: string;
+	/** Its comparison with the original, and with its parent. */
+	comparison: number;
+	parentComparison?: number;
+	questions: QuestionSays[];
+	lost: CaseLost[];
+	/** When to stop, in the file's words. */
+	goodEnough?: string;
+	/** What its replays cost. */
+	cost: number;
+}
+
+/** The version's newest comparison with another, under the questions in force. */
+export const comparisonOf = (
+	records: Records,
+	{ n, setup }: FiledExperiment,
+	a: string,
+	b: string,
+): ComparisonRecord | undefined =>
+	records.comparisons
+		.of(n)
+		.findLast(
+			(each) =>
+				each.setup.a === a &&
+				each.setup.b === b &&
+				!each.setup.set &&
+				(each.setup.rubric ?? 1) === rubricsOf(setup).length,
+		);
+
+/** The version another was built on, as git shows it, when the experiment holds it. */
+export function parentIn(
+	at: VersionsAt,
+	{ setup }: FiledExperiment,
+	version: string,
+): string | undefined {
+	const parent = Versions.parentOf(at, version);
+	return parent && parent !== version && setup.versions.includes(parent)
+		? parent
+		: undefined;
+}
+
+export const originalIn = (
+	records: Records,
+	{ setup }: FiledExperiment,
+): string =>
+	setup.versions.find((name) => records.versions.get(name)?.original) ??
+	"original";
+
+export function standingOf({
+	standing,
+	guardrail,
+}: Pick<CriterionVerdict, "standing" | "guardrail">): Standing {
+	if (standing === "tied") return "same";
+	if (standing === "worse" || guardrail === "breached") return "worse";
+	return standing === "better" ? "better" : "can't tell";
+}
+
+const unitOf = ({ n, cases }: CriterionVerdict) =>
+	n === cases ? "cases" : "conversations";
+
+function questionText(
+	verdict: CriterionVerdict,
+	{ confidence }: ComparisonState,
+): string {
+	const { moved, n, standing, needed, identical } = verdict;
+	const unit = unitOf(verdict);
+	if (identical !== undefined) return "the same output on every case";
+	if (standing === "too few cases")
+		return `${n} ${unit}, a result needs ${needed}`;
+	if (standing === "not judged yet") return "not judged yet";
+	const down = `${moved.down} of ${n} down`;
+	switch (standingOf(verdict)) {
+		case "better":
+			return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
+		case "worse":
+			return `${moved.down} of ${n} ${unit} down${moved.up ? `, ${moved.up} up` : ""}`;
+		default: {
+			const { couldHide, more } = Compare.doubtOf(verdict, confidence);
+			return [
+				verdict.guardrail
+					? `${down}, up to ${couldHide} could hide`
+					: `${moved.up} of ${n} ${unit} up, ${moved.down} down`,
+				...(more
+					? [
+							`${more} more ${more === 1 ? "conversation" : "conversations"} would settle it`,
+						]
+					: []),
+			].join(" · ");
+		}
+	}
+}
+
+/** The comparison read without some of its cases: what is disputed there decides nothing. */
+function withoutCases(
+	records: Records,
+	comparison: ComparisonRecord,
+	cases: readonly string[],
+): CriterionVerdict[] | undefined {
+	const pairs = comparison.setup.pairs.filter(
+		(pair) => !cases.includes(pair.case),
+	);
+	return pairs.length === comparison.setup.pairs.length
+		? undefined
+		: Compare.readOn(records, comparison, pairs);
+}
+
+/** The cases it loses on, those lost on the most questions first. */
+function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
+	const { a, b, pairs } = comparison.setup;
+	const byCase = Map.groupBy(pairs, (pair) => pair.case);
+	return [...byCase]
+		.flatMap(([of, held]) => {
+			const losses = new Map<string, { lost: number; why?: string }>();
+			for (const pair of held) {
+				const answers = pairAnswersOf(records, comparison, pair.id) ?? [];
+				for (const [reading, its] of Map.groupBy(
+					answers,
+					(each) => each.reading,
+				)) {
+					const sideOf = (side: "a" | "b") =>
+						its.find((each) => each.side === side || each.side === "both")
+							?.value;
+					const picks = its.filter((each) => each.side === "pair");
+					const share = picks.length
+						? picks.reduce((sum, each) => sum + each.value, 0) / picks.length
+						: undefined;
+					const [before, now] = [sideOf("a"), sideOf("b")];
+					const isLost =
+						share === undefined
+							? before !== undefined && now !== undefined && now < before
+							: share > 0.5;
+					if (!isLost) continue;
+					const told = its.findLast(
+						(each) =>
+							each.why &&
+							(each.side === "pair" ? each.value === 1 : each.side !== "a"),
+					);
+					const loss = losses.get(reading) ?? { lost: 0 };
+					const why =
+						loss.why ??
+						(told?.why && reasonInNames(told.why, told.shownFirst, a, b));
+					losses.set(reading, {
+						lost: loss.lost + 1,
+						...(why ? { why } : {}),
+					});
+				}
+			}
+			const [worst] = [...losses].sort(
+				([, one], [, other]) => other.lost - one.lost,
+			);
+			return worst
+				? [
+						{
+							case: of,
+							question: worst[0],
+							...worst[1],
+							of: held.length,
+							questions: losses.size,
+						},
+					]
+				: [];
+		})
+		.sort(
+			(one, other) =>
+				other.questions - one.questions ||
+				other.lost / other.of - one.lost / one.of,
+		)
+		.map(({ questions: _, ...each }) => each);
+}
+
+export function verdictOf(
+	records: Records,
+	at: VersionsAt,
+	experiment: FiledExperiment,
+	version: string,
+): VersionVerdict | undefined {
+	const original = originalIn(records, experiment);
+	const comparison = comparisonOf(records, experiment, original, version);
+	if (!comparison) return undefined;
+	const parent = parentIn(at, experiment, version);
+	const beside = parent
+		? comparisonOf(records, experiment, parent, version)
+		: undefined;
+	const state = Compare.stateOf(records, comparison.n) as ComparisonState;
+	const parentState = beside ? Compare.stateOf(records, beside.n) : undefined;
+	const { disputed, goodEnough } = experiment.setup.file.read;
+	const without = withoutCases(records, comparison, disputed);
+	const cost = records.samples
+		.headsNamed(
+			records.experiments
+				.held(experiment.n)
+				.filter((each) => each.version === version)
+				.map(({ sampleId }) => sampleId),
+		)
+		.reduce((sum, each) => sum + each.cost, 0);
+	const what = records.versions.get(version)?.why;
+	return {
+		version,
+		...(what ? { what } : {}),
+		...(parent ? { parent } : {}),
+		comparison: comparison.n,
+		...(beside ? { parentComparison: beside.n } : {}),
+		questions: state.verdicts.map((verdict) => {
+			const says = standingOf(verdict);
+			const than = parentState?.verdicts.find(
+				(each) => each.reading === verdict.reading,
+			);
+			const other = without?.find((each) => each.reading === verdict.reading);
+			return {
+				name: verdict.reading,
+				says,
+				text: questionText(verdict, state),
+				...(than ? { againstParent: standingOf(than) } : {}),
+				...(other && standingOf(other) !== says
+					? { withoutDisputed: standingOf(other) }
+					: {}),
+			};
+		}),
+		lost: casesLost(records, comparison),
+		...(goodEnough ? { goodEnough } : {}),
+		cost,
+	};
+}
+
+const LABEL_WIDTH = 12;
+const line = (label: string, text: string) =>
+	`  ${label.padEnd(LABEL_WIDTH)}${text}`;
+
+/** `79 of 84 right · v2 75 · original 70`, for each check that answers by how many were right. */
+function rightLines(records: Records, verdict: VersionVerdict): string[] {
+	const rightOn = (n: number, side: "a" | "b") => {
+		const record = records.comparisons.get(n);
+		if (!record) return new Map<string, { right: number; of: number }>();
+		const its = new Set(record.setup.pairs.map((pair) => pair[side]));
+		const sums = new Map<string, { right: number; of: number }>();
+		for (const each of records.comparisons.judgements(n)) {
+			const share =
+				each.from === "checks" && its.has(each.item)
+					? shareOf(each.why)
+					: undefined;
+			if (!share) continue;
+			const sum = sums.get(each.reading) ?? { right: 0, of: 0 };
+			sums.set(each.reading, {
+				right: sum.right + share.right,
+				of: sum.of + share.of,
+			});
+		}
+		return sums;
+	};
+	const { comparison, parentComparison, parent } = verdict;
+	const before = rightOn(comparison, "a");
+	const between = parentComparison ? rightOn(parentComparison, "a") : undefined;
+	return [...rightOn(comparison, "b")].map(([name, { right, of }]) =>
+		line(
+			"right",
+			[
+				`${name}: ${right} of ${of}`,
+				...(between?.get(name)
+					? [`${parent} ${between.get(name)?.right}`]
+					: []),
+				`original ${before.get(name)?.right ?? 0}`,
+			].join(" · "),
+		),
+	);
+}
+
+/** How far it can be trusted: chance, the judges against the person's labels, what is missing. */
+function sureLines(
+	records: Records,
+	comparison: ComparisonRecord,
+	state: ComparisonState,
+): string[] {
+	const judges = Object.entries(judgesOf(records, comparison));
+	const unchecked = judges.flatMap(([name, { standing }]) =>
+		standing === "unchecked" ? [name] : [],
+	);
+	const said = [
+		...(state.byChance
+			? [
+					`${state.byChance.replace(/^(\d+) in (\d+)$/, "$1 version in $2")} that is no better would read like this`,
+				]
+			: []),
+		...(state.judging
+			? [`judged ${state.judging} times on these outputs`]
+			: []),
+		...(unchecked.length
+			? [
+					`judge${unchecked.length === 1 ? "" : "s"} not checked by the person: ${unchecked.join(", ")}`,
+				]
+			: []),
+		...judges.flatMap(([name, judge]) =>
+			judge.standing === "disagrees"
+				? [
+						`"${name}": its judge ${judgeText(judge).replaceAll("you", "the person")}`,
+					]
+				: [],
+		),
+		...(state.missing ?? []).map(missingText),
+		...(state.tooLong ?? []).map(tooLongText),
+		...(state.failures ?? []).map(
+			(each) =>
+				`${each.version} failed on ${each.failed} of ${plural(each.of, "replay")}: ${[...new Set(each.why)].slice(0, 2).join("; ")}`,
+		),
+		...state.checksFailed.map((each) => `check failed: ${each}`),
+	];
+	return said.length ? [line("how sure", said.join(" · "))] : [];
+}
+
+/** The case it loses most on, and one it loses on another question. */
+const toLookAt = (lost: readonly CaseLost[]): CaseLost[] =>
+	[
+		lost[0],
+		lost.find((each) => each.question !== lost[0]?.question) ?? lost[1],
+	].filter((each) => each !== undefined);
+
+const lostText = ({ case: of, question, lost, of: replays, why }: CaseLost) =>
+	`${of} loses ${lost} of ${replays} on ${question}${why ? `: "${why}"` : ""}`;
+
+/** `left $4.40`, of the project's budget. */
+export function leftText(records: Records): string {
+	const spending = spendingOf(records);
+	if (!spending) return "no budget set";
+	return `left ${moneyText(spending.left)}`;
+}
+
+/** The verdict in lines; a state under which nothing stands is left out. */
+export function verdictLines(
+	records: Records,
+	verdict: VersionVerdict,
+): string[] {
+	const { version, what, parent, questions, lost, goodEnough, cost } = verdict;
+	const record = records.comparisons.get(
+		verdict.comparison,
+	) as ComparisonRecord;
+	const state = Compare.stateOf(records, verdict.comparison) as ComparisonState;
+	const under = (says: Standing) =>
+		questions
+			.filter((each) => each.says === says)
+			.map((each, at) =>
+				line(
+					at ? "" : says,
+					[
+						`${each.name}: ${each.text}`,
+						...(each.withoutDisputed
+							? [`without the disputed cases: ${each.withoutDisputed}`]
+							: []),
+						...(each.againstParent
+							? [`against ${parent}: ${each.againstParent}`]
+							: []),
+					].join(" · "),
+				),
+			);
+	return [
+		[version, what, parent && `built on ${parent}`].filter(Boolean).join(" · "),
+		...under("better"),
+		...under("worse"),
+		...under("can't tell"),
+		...under("same"),
+		...rightLines(records, verdict),
+		...sureLines(records, record, state),
+		...(lost.length
+			? [line("look at", toLookAt(lost).map(lostText).join(" · "))]
+			: []),
+		...(goodEnough ? [line("good enough", goodEnough)] : []),
+		line("cost", `${moneyText(cost)} · ${leftText(records)}`),
+	];
+}
+
+/** The line that follows a verdict: the case it loses most on, else the next version, built on it. */
+export function nextOfVerdict(
+	{ version, lost }: VersionVerdict,
+	nextVersion: (from: string) => string,
+): string {
+	const [first] = lost;
+	return first ? `gbench show ${version}/${first.case}` : nextVersion(version);
+}

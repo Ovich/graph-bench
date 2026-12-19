@@ -1,16 +1,18 @@
 // One pair whole (prototype `PairView`, `PairSide`, `ReplayChain`): a node switcher over the nodes the samples ran, both
 // sides' output of that node, each side's grades and checks with the judges' why, the picks on the pair, every call with
 // its model · effort · cost · cache, then each call's context, the first version's request beside the second's.
-import type {
-	PairDetail,
-	PairJudgement,
-	ReadText,
-	SampleCallView,
-	SampleView,
+import {
+	type PairDetail,
+	type PairJudgement,
+	type ReadText,
+	reasonInNames,
+	type SampleCallView,
+	type SampleView,
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { denseDollarsOf } from "../lib/amount-words";
-import { callLabelOf, callNameOf } from "../lib/call-name";
+import { callLabelOf } from "../lib/call-name";
+import { answerWords } from "./answer-words";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { ReadableOutput } from "./readable-output";
 import { Tag } from "./verdict-parts";
@@ -194,16 +196,10 @@ function JudgementLine(props: { judgement: PairJudgement; other?: number }) {
 			: judgement.value > other
 				? "ok"
 				: "err";
-	const value =
-		judgement.grader === "programmatic"
-			? judgement.value >= 1
-				? "✓"
-				: "✕"
-			: String(judgement.value);
 	return (
 		<div className="jw">
 			<Tag tone={tone}>
-				{judgement.reading} {value}
+				{judgement.reading} {answerWords(judgement.value, judgement.grader)}
 			</Tag>
 			{judgement.why && <span>{judgement.why}</span>}
 		</div>
@@ -332,21 +328,6 @@ function PairSide(props: {
 		</article>
 	);
 }
-
-/** A reason written in reply A / reply B terms, in the versions' names for the order it was shown in. */
-export const reasonInNames = (
-	why: string,
-	shownFirst: "a" | "b" | undefined,
-	a: string,
-	b: string,
-): string => {
-	if (!shownFirst) return why;
-	const [first, second] = shownFirst === "a" ? [a, b] : [b, a];
-	return why.replace(
-		/\b(?:[Rr]eply |[Ss]ide |[Oo]utput )?([AB])\b/g,
-		(_, letter) => (letter === "A" ? first : second),
-	);
-};
 
 /** The pairwise judges on top (prototype layout A): one row per criterion in the versions' names, stable when both
  * orders agree, unstable when they split; the reasons folded, each tagged with the version shown first. */

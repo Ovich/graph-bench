@@ -33,20 +33,6 @@ test("--version and -v print gbench's version, in text and --json", () => {
 	}
 });
 
-test("a verb's own --version is the verb's, never the bench's number", () => {
-	const home = mkdtempSync(join(tmpdir(), "gbench-version-"));
-	const said = (...typed: string[]) =>
-		Bun.spawnSync(["bun", `${import.meta.dir}/main.ts`, ...typed], {
-			windowsHide: true,
-			cwd: home,
-			env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
-		}).stdout.toString();
-	const rated = said("rates", "nograph", "--version", "abc1234");
-	said("--stop");
-	expect(rated).not.toContain(`gbench ${rootPackage.version}`);
-	expect(rated).toContain("nograph");
-});
-
 test("run-config#1254: stdin is read once; two - sources in one command are refused, exit 2", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-stdin-"));
 	const run = Bun.spawnSync(

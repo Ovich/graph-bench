@@ -1,5 +1,5 @@
 // Every place of the Experiments screen, read from the address the page carries in its `lab` field (node-replay T11):
-// the overview, the start wizard, a calibration, a comparison and its pair, a sample's run, the call labs and one lab. The only place the
+// the overview, an experiment's setup, a calibration, a comparison and its pair, a sample's run, the call labs and one lab. The only place the
 // page reads or writes these text forms; an address with `:` or `/` is never a lab's name, which has neither.
 import {
 	type CalibrationPlace,
@@ -8,8 +8,8 @@ import {
 
 export type ExperimentsPlace =
 	| { screen: "overview" }
-	/** The start wizard (T10): an experiment's, or the open draft's (`experiment` absent). */
-	| { screen: "wizard"; experiment?: number; rubric?: number }
+	/** What an experiment is made of. */
+	| { screen: "setup"; experiment: number; rubric?: number }
 	| { screen: "calibration"; calibration: CalibrationPlace }
 	| {
 			screen: "comparison";
@@ -27,13 +27,11 @@ export const OVERVIEW_PATH = "/api/experiments";
 /** The call labs, listed (the scratch pad, node-replay#D8). */
 export const LABS_ADDRESS = "labs:";
 
-/** The open draft's start wizard, whichever experiment it is: the rail's New experiment. */
-export const WIZARD_ADDRESS = "wizard:";
-const WIZARD = /^exp:(\d+)\/wizard(?:\/rubric:(\d+))?$/;
+const SETUP = /^exp:(\d+)\/setup(?:\/rubric:(\d+))?$/;
 
-/** `exp:<n>/wizard[/rubric:<k>]`: experiment `n` as its start wizard shows it, at one of its rubrics when named. */
-export const wizardAddressOf = (experiment: number, rubric?: number): string =>
-	`exp:${experiment}/wizard${rubric ? `/rubric:${rubric}` : ""}`;
+/** `exp:<n>/setup[/rubric:<k>]`: what experiment `n` is made of, at one set of its questions when named. */
+export const setupAddressOf = (experiment: number, rubric?: number): string =>
+	`exp:${experiment}/setup${rubric ? `/rubric:${rubric}` : ""}`;
 
 const COMPARISON = /^exp:(\d+)\/compare:(\d+)(?:\/(p\d+))?$/;
 /** A sample's id: `exp:<n>/<case>/<version>/<k>` or `scratch/<case>/<version>/<k>`. */
@@ -49,12 +47,11 @@ export const comparisonAddressOf = (
 export function experimentsPlaceOf(address: string): ExperimentsPlace {
 	if (!address) return { screen: "overview" };
 	if (address === LABS_ADDRESS) return { screen: "labs" };
-	if (address === WIZARD_ADDRESS) return { screen: "wizard" };
-	const [, wizardOf, rubric] = WIZARD.exec(address) ?? [];
-	if (wizardOf)
+	const [, setupOf, rubric] = SETUP.exec(address) ?? [];
+	if (setupOf)
 		return {
-			screen: "wizard",
-			experiment: Number(wizardOf),
+			screen: "setup",
+			experiment: Number(setupOf),
 			...(rubric ? { rubric: Number(rubric) } : {}),
 		};
 	const calibration = calibrationPlaceOf(address);

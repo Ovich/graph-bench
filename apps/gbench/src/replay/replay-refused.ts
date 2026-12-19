@@ -4,7 +4,7 @@ import type { SampleRecord } from "../records";
 export class ReplayRefused extends Error {
 	constructor(
 		why: string,
-		readonly next: string[],
+		readonly next: string[] = [],
 	) {
 		super(why);
 	}

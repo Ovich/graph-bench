@@ -43,7 +43,6 @@ const drawnOf = (a: string, b: string) =>
 		a,
 		b,
 		criteria,
-		isChecksOnly: false,
 		folder: "judge",
 		samples: { a: samplesOf(a), b: samplesOf(b) },
 		scripts: { recordsFolder: "none", self: [] },
@@ -126,7 +125,6 @@ test("a failed sample is the worst there is on every criterion, no judge asked: 
 				check: "words -9",
 			},
 		],
-		isChecksOnly: false,
 		folder: "judge",
 		// the new one fails on two samples, both on a third
 		samples: {
@@ -163,7 +161,6 @@ test("a failed sample is the worst there is on every criterion, no judge asked: 
 		a: "old",
 		b: "new",
 		criteria,
-		isChecksOnly: false,
 		folder: "judge",
 		samples: {
 			a: samplesOf("old"),
@@ -210,7 +207,6 @@ test("a version that gives nothing where the original answered counts as failed,
 			a: "old",
 			b: "new",
 			criteria: [...criteria, shape],
-			isChecksOnly: false,
 			folder: "judge",
 			...(reader ? { reader } : {}),
 			samples: {

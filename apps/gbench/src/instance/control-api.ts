@@ -10,6 +10,7 @@ import {
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
+import { goesOn } from "../lib/verb-table";
 import { isImportedWhy } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -62,7 +63,7 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	];
 	const words = [
 		...(verb === "brief" ? [] : [verb]),
-		...request.args,
+		...(request.typed ? [request.typed] : request.args),
 		...flags,
 		...readValues,
 	];
@@ -140,6 +141,7 @@ function failedAnswer(
 	context: InstanceContext,
 	verb: VerbName,
 	error: unknown,
+	again?: string,
 ): VerbAnswer {
 	const cause = error instanceof Error ? error.message : String(error);
 	logged(context, `${verb} failed`, error);
@@ -147,7 +149,7 @@ function failedAnswer(
 		context,
 		verb,
 		`${verb} failed: ${cause}; the instance's log: ${instanceLogOf(context)}`,
-		[],
+		again && goesOn(verb) ? [again] : [],
 		EXIT.failed,
 		{ failed: cause },
 	);
@@ -158,15 +160,16 @@ export async function answerVerb(
 	verb: VerbName,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
+	const command = request.command ?? commandOf(verb, request);
 	const answer = await verbRoutes[verb](context, request).catch((error) =>
-		failedAnswer(context, verb, error),
+		failedAnswer(context, verb, error, command),
 	);
 	try {
 		context.records.activity.add({
 			kind: "verb",
 			act: isAct(verb, answer),
 			...addressedPlace(answer.address),
-			command: request.command ?? commandOf(verb, request),
+			command,
 			text:
 				sentWordsOf(context, request, answer) ??
 				activitySummaryOf(verb, answer),

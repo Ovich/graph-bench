@@ -17,22 +17,10 @@ export type VerbName =
 	| "resend"
 	| "purge"
 	| "record"
-	| "grade"
-	| "rates"
 	| "find"
-	| "version"
-	| "replay"
-	| "experiment"
-	| "human"
-	| "note"
-	| "compare"
-	| "calibrate"
-	| "export"
-	| "notes"
-	| "decide"
-	| "verdict"
-	| "confirm"
-	| "golden"
+	| "start"
+	| "try"
+	| "judge"
 	| "budget";
 
 export const VERB_NAMES: readonly VerbName[] = [
@@ -47,22 +35,10 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"resend",
 	"purge",
 	"record",
-	"grade",
-	"rates",
 	"find",
-	"version",
-	"replay",
-	"experiment",
-	"human",
-	"note",
-	"compare",
-	"calibrate",
-	"export",
-	"notes",
-	"decide",
-	"verdict",
-	"confirm",
-	"golden",
+	"start",
+	"try",
+	"judge",
 	"budget",
 ];
 
@@ -88,6 +64,10 @@ export interface VerbRequest {
 	files?: { path: string; text: string }[];
 	/** key-per-send#1251: `resend`'s key and base URL from the calling shell, used for that act only. */
 	send?: SendKey;
+	/** `start`'s file or `try`'s worktree as typed: what a `next:` line repeats. */
+	typed?: string;
+	/** The calling agent's own configuration folder, when it is Claude Code: `start` reads there what it may do unasked. */
+	agentConfig?: string;
 	/** The command as the agent typed it, quoted to re-run, a file it named by its absolute path (fixes#D16); absent when it cannot run as printed. */
 	command?: string;
 }
@@ -101,8 +81,6 @@ export const EXIT = {
 	noProgress: 4,
 	serverUnreachable: 5,
 	interrupted: 6,
-	/** Waiting on the human: the mandate not agreed, a stop due, a keep waiting for the yes, paused (experiments#D19). */
-	waitingOnHuman: 7,
 } as const;
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
@@ -243,15 +221,8 @@ export interface InstanceState {
 	spending?: ProjectSpending;
 	/** Each version's server, the pinned original first (node-replay T10); absent while there is no version. */
 	versions?: VersionServing[];
-	/** How many experiments the project holds, and the draft's number while one is a draft: the rail's count (GP1 GUI-14). */
-	experiments?: ExperimentsTally;
-}
-
-/** The rail's count of experiments, and which one New experiment opens (GP1 GUI-14). */
-export interface ExperimentsTally {
-	count: number;
-	/** The draft's number, while an experiment is a draft. */
-	draft?: number;
+	/** How many experiments the project holds: the rail's count. */
+	experiments?: { count: number };
 }
 
 /** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */
@@ -267,7 +238,7 @@ export interface ProjectSpending {
 	spent: {
 		total: number;
 		experiments: number;
-		/** `gbench replay`'s samples, outside an experiment. */
+		/** Replays outside an experiment, which an earlier bench could send. */
 		scratch: number;
 		labs: number;
 		/** Runs `gbench run` started. */
@@ -1725,6 +1696,6 @@ export * from "./comparison";
 export * from "./comparison-detail";
 export * from "./decision";
 export * from "./experiment";
+export * from "./experiment-file";
 export * from "./experiments-overview";
-export * from "./golden";
 export * from "./rubric";

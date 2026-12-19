@@ -1,11 +1,13 @@
 // The small parts a verdict is drawn with (prototype `tag`, `gchip`, `cd`): a state as a pill, a grader as a chip, a
 // figure with its 95 % interval as a bar around its even point. Shared by the comparison detail and the overview.
-import type {
-	CaseInterval,
-	CriterionGrader,
-	CriterionVerdict,
+import {
+	type CaseInterval,
+	type CriterionGrader,
+	type CriterionVerdict,
+	valueReachOf,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
+import { digitsOf } from "./answer-words";
 
 export type TagTone = "ok" | "err" | "wait" | "acc" | "plain";
 
@@ -33,21 +35,30 @@ export const SetTag = (props: { set: "test" | "fresh" | undefined }) =>
 const GRADER_WORDS: Record<CriterionGrader, string> = {
 	pairwise: "LLM · pairwise",
 	single: "LLM · single",
+	"yes or no": "LLM · yes or no",
 	programmatic: "deterministic",
 };
 
 const GRADER_LETTER: Record<CriterionGrader, string> = {
 	pairwise: "P",
 	single: "S",
+	"yes or no": "Y",
 	programmatic: "D",
 };
 
 /** The grader as one letter, as the overview marks it; its full name in the tooltip. */
 export const GraderChip = (props: { grader: CriterionGrader }) => (
 	<span
-		className={`xd-gchip ${props.grader}`}
+		className={`xd-gchip ${props.grader.replaceAll(" ", "-")}`}
 		title={GRADER_WORDS[props.grader]}
 	>
+		{GRADER_LETTER[props.grader]}
+	</span>
+);
+
+/** The same letter, beside a criterion's name in the overview. */
+export const GraderMark = (props: { grader: CriterionGrader }) => (
+	<span className="xo-mk" title={GRADER_WORDS[props.grader]}>
 		{GRADER_LETTER[props.grader]}
 	</span>
 );
@@ -82,7 +93,7 @@ function scaleOf(verdict: CriterionVerdict):
 	if (verdict.winRate)
 		return { interval: verdict.winRate, low: 0, high: 1, even: 0.5 };
 	if (!verdict.difference) return undefined;
-	const reach = verdict.grader === "programmatic" ? 1 : 4;
+	const reach = valueReachOf(verdict.grader);
 	return { interval: verdict.difference, low: -reach, high: reach, even: 0 };
 }
 
@@ -136,7 +147,7 @@ export function figureWords(verdict: CriterionVerdict):
 	}
 	if (!verdict.difference) return undefined;
 	const { value, low, high } = verdict.difference;
-	const digits = verdict.grader === "programmatic" ? 2 : 1;
+	const digits = digitsOf(verdict.grader);
 	return {
 		figure: signed(value, digits),
 		range: `${bound(low, digits)} to ${bound(high, digits)}`,

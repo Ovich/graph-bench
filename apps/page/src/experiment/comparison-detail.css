@@ -551,27 +551,27 @@
 	align-items: center;
 }
 /* what the results rest on, unfolded on demand */
-.xd .xd-more {
+.xd-more {
 	font-size: var(--t2);
 	color: var(--mute);
 }
-.xd .xd-more summary {
+.xd-more summary {
 	width: fit-content;
 	color: var(--faint);
 	font-size: var(--t1);
 	cursor: pointer;
 }
-.xd .xd-more dl,
-.xd .xd-more p {
+.xd-more dl,
+.xd-more p {
 	margin: 6px 0 0;
 }
-.xd .xd-more dl > div {
+.xd-more dl > div {
 	display: grid;
 	grid-template-columns: minmax(90px, 22%) 1fr;
 	gap: 10px;
 	padding: 3px 0;
 }
-.xd .xd-more dd {
+.xd-more dd {
 	margin: 0;
 }
 .xd .facts {

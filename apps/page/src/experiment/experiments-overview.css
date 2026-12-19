@@ -1,5 +1,4 @@
-/* The Experiments overview (node-replay T10), the prototype's atlas at depth 0: its rules, scoped under .xo; the mandate
-   menu (.xo-dd), the marks' grid (.xo-grp) and the dot (.xo-dot) are shared with the comparison detail's header. */
+/* The Experiments overview (node-replay T10), the prototype's atlas at depth 0: its rules, scoped under .xo; the marks' grid (.xo-grp) and the dot (.xo-dot) are shared with the comparison detail's header. */
 .xo {
 	display: grid;
 	gap: 12px;
@@ -22,32 +21,6 @@
 }
 .xo-note {
 	padding: 24px 4px;
-}
-
-/* the open draft, one line above everything */
-.xo-draft {
-	display: flex;
-	gap: 10px;
-	align-items: baseline;
-	width: 100%;
-	padding: 8px 12px;
-	border: 1px solid var(--acc);
-	border-radius: var(--rc);
-	background: var(--sel);
-	color: var(--ink);
-	font: var(--t2) var(--sans);
-	text-align: left;
-	cursor: pointer;
-}
-.xo-draft:hover {
-	background: var(--hov);
-}
-.xo-draft-q {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 /* no experiment yet */
@@ -421,21 +394,9 @@
 .xo-rubric b {
 	color: var(--ink);
 }
-/* waits for the person: apart from every comparison */
-.xo-rubric.xo-proposed {
-	margin-bottom: 6px;
-	padding: 5px 6px;
-	border: 1px dashed var(--line2);
-	border-radius: var(--r);
-}
 .xo-rubric-open {
 	padding: 4px 6px 12px;
 	font-size: var(--t2);
-}
-.xo-no {
-	margin-top: 10px;
-	padding-top: 8px;
-	border-top: 1px solid var(--line);
 }
 .xo-rubric-open :is(p, dl, dd) {
 	margin: 4px 0;
@@ -472,41 +433,6 @@
 	50% {
 		opacity: 0.3;
 	}
-}
-
-/* MandateMenu */
-.xo-dd {
-	position: relative;
-}
-.xo-dd summary {
-	list-style: none;
-	cursor: pointer;
-	text-decoration: underline dotted var(--line2);
-	text-underline-offset: 3px;
-}
-.xo-dd summary::-webkit-details-marker {
-	display: none;
-}
-.xo-dd-b {
-	position: absolute;
-	z-index: 10;
-	top: 22px;
-	left: 0;
-	display: grid;
-	gap: 4px;
-	min-width: 220px;
-	padding: 8px 10px;
-	border: 1px solid var(--line2);
-	border-radius: var(--r);
-	background: var(--card);
-	box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
-	color: var(--ink);
-	font-size: var(--t2);
-}
-.xo-dd-b div {
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {

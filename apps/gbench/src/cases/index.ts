@@ -2,11 +2,10 @@
 // written as, the run's configurable and start. Hides the checkpoints, tasks and calls it is read from.
 // Never imports replay/.
 import { createHash } from "node:crypto";
-import type { CaseRecord, ExperimentRecord, Records } from "../records";
+import type { CaseRecord, Records } from "../records";
 
 export { callsOfTask, casesOfRun, parentTaskOf } from "./case-extraction";
-export { showCaseAnswer } from "./case-show";
-export { casesFromRunsVerb } from "./cases-from-runs";
+export { type RecordedCases, recordedCases } from "./recorded-cases";
 
 const UUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
 /** What the server puts beside a run's own config. */
@@ -54,20 +53,12 @@ export const Cases = {
 		count: cases.length,
 		threads: new Set(threadsOf(cases).values()).size,
 	}),
-	named: (records: Records, name: string): CaseRecord | undefined =>
-		records.cases.get(name),
-	tagged: (records: Records, tag: string): CaseRecord[] =>
-		records.cases.list(tag),
-	/**
-	 * The experiment that holds a tag's cases back as its test cases, ended or not: only `confirm` replays them. The newest
-	 * one that uses the tag says: cases it tunes on are no test cases any more.
-	 */
-	heldBackBy: (records: Records, tag: string): ExperimentRecord | undefined => {
-		const newest = records.experiments
-			.list()
-			.find(({ setup: { cases } }) =>
-				[cases?.tuning, cases?.test].includes(tag),
-			);
-		return newest?.setup.cases?.test === tag ? newest : undefined;
-	},
+	/** A set of an experiment's cases: those named, or, from before its file, those of a tag. */
+	inSet: (
+		records: Records,
+		set: string | readonly string[] | undefined,
+	): CaseRecord[] =>
+		typeof set === "string"
+			? records.cases.list(set)
+			: (set ?? []).flatMap((name) => records.cases.get(name) ?? []),
 };

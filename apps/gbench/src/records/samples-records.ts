@@ -195,13 +195,6 @@ export function sampleReadsOf(database: Database) {
 						"SELECT TOTAL(cost) AS dollars FROM samples WHERE substr(id, 1, length(?1)) = ?1 AND at >= ?2",
 					)
 					.get(prefix, since)?.dollars ?? 0,
-			/** How many samples' ids start with the prefix (`scratch/<case>/<version>/`). */
-			countWithPrefix: (prefix: string): number =>
-				database
-					.query<{ count: number }, [string]>(
-						"SELECT COUNT(*) AS count FROM samples WHERE substr(id, 1, length(?1)) = ?1",
-					)
-					.get(prefix)?.count ?? 0,
 		},
 	};
 }
@@ -217,14 +210,6 @@ export function sampleWritesOf(database: Database, now: () => string) {
 					database.run(
 						"UPDATE samples SET commit_sha = 'edited' WHERE id = ?",
 						[id],
-					);
-			},
-			/** Failures set aside on the person's words. */
-			setAside: (ids: string[], words: string) => {
-				for (const id of ids)
-					database.run(
-						"UPDATE samples SET aside = ? WHERE id = ? AND failed IS NOT NULL",
-						[words, id],
 					);
 			},
 			add: (sample: Omit<SampleRecord, "at">) => {

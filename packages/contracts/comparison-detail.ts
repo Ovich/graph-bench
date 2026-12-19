@@ -182,3 +182,18 @@ export interface VersionDiff {
 	/** The diff was longer than the page is sent. */
 	cut?: true;
 }
+
+/** A reason written in reply A / reply B terms, in the versions' names for the order it was shown in. */
+export const reasonInNames = (
+	why: string,
+	shownFirst: "a" | "b" | undefined,
+	a: string,
+	b: string,
+): string => {
+	if (!shownFirst) return why;
+	const [first, second] = shownFirst === "a" ? [a, b] : [b, a];
+	return why.replace(
+		/\b(?:[Rr]eply |[Ss]ide |[Oo]utput )?([AB])\b/g,
+		(_, letter) => (letter === "A" ? first : second),
+	);
+};

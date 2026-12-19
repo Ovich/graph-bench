@@ -219,7 +219,7 @@ interface Sent {
 
 /** Why a batch stopped before its last lab, and the exit that says it. */
 interface Stop {
-	exit: 1 | 2 | 7;
+	exit: 1 | 2;
 	why: string;
 }
 
@@ -504,18 +504,8 @@ const answersOf = (context: LabContext, lab: LabRecord) =>
 const missingLine = (of: Target, n: number): string =>
 	gbenchLine("resend", ...argsOf(of), "--n", String(n), "--missing");
 
-/** The rates once something was graded, else the answers. */
-const afterLine = (
-	context: LabContext,
-	{ tag }: Target,
-	[lab]: LabRecord[],
-): string => {
-	const variant = lab && heldVariantOf(lab);
-	const isGraded = variant && context.records.grades.list({ variant }).length;
-	return isGraded
-		? gbenchLine("rates", "--tag", tag)
-		: gbenchLine("show", `tag:${tag}`);
-};
+/** The answers, once they are in. */
+const afterLine = ({ tag }: Target): string => gbenchLine("show", `tag:${tag}`);
 
 /** The total that finishes a plain round that was cut, when every lab held as many before; undefined when none does. */
 function finishingTotal({ n, heldBefore = [] }: Batch): number | undefined {
@@ -717,7 +707,7 @@ export async function sentTagged(
 			? [waitLineOf(batch)]
 			: toGo && total
 				? [missingLine(of, total)]
-				: [afterLine(context, of, labs)],
+				: [afterLine(of)],
 		exit: !batch.ended
 			? EXIT.stillRunning
 			: (batch.stopped?.exit ?? (short ? EXIT.failed : EXIT.done)),
@@ -849,7 +839,7 @@ export async function finishedTagged(
 		lines: left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
 			? [NOT_FINISHED_SO]
 			: [],
-		next: [isSending ? missingLine(of, n) : afterLine(context, of, labs)],
+		next: [isSending ? missingLine(of, n) : afterLine(of)],
 		exit: isSending
 			? EXIT.stillRunning
 			: stop && left.some(isLeftOut)

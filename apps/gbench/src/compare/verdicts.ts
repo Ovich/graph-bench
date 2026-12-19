@@ -26,6 +26,7 @@ import {
 	leastCasesAt,
 	type SelfCheckMeasure,
 	type ThresholdStanding,
+	valueReachOf,
 } from "@graph-bench/contracts";
 import type { ComparisonSetup, JudgementRecord } from "../records";
 import {
@@ -53,7 +54,7 @@ const leastOf = ({ least = OLDER_LEAST }: ComparisonSetup) => least;
  * What a comparison of two versions counts at most, when that is too few for any verdict whatever its judges say: its cases
  * and the threads they are from. One drawn under older rules is read as it was.
  */
-export function tooFewOf(
+function tooFewOf(
 	setup: ComparisonSetup,
 ): { cases: number; n: number; needed: number } | undefined {
 	const { pairs, threads, selfCheck } = setup;
@@ -135,7 +136,9 @@ function failsNowOf(
 			);
 			return {
 				share: passes.length ? mean(passes) : undefined,
-				text: `${passes.filter(Boolean).length}/${passes.length}`,
+				text: passes.every((each) => each === 0 || each === 1)
+					? `${passes.filter(Boolean).length}/${passes.length}`
+					: `${Math.round(100 * mean(passes))} %`,
 			};
 		});
 		return before?.share !== undefined &&
@@ -371,8 +374,8 @@ function gradedVerdict(input: ReadingAnswers) {
 		values.get(sample),
 	);
 	const counted = countedOf(input.setup, deltas);
-	// a pass rate moves by 1 at most, a grade by 4
-	const reach = input.reading.criterion.grader === "programmatic" ? 1 : 4;
+	const { grader } = input.reading.criterion;
+	const reach = valueReachOf(grader);
 	const held = (bound: number) =>
 		Number.isFinite(bound) ? Math.max(-reach, Math.min(reach, bound)) : bound;
 	const read = counted.length
@@ -393,12 +396,15 @@ function gradedVerdict(input: ReadingAnswers) {
 		const first = values.get(sample);
 		return first === undefined ? [] : [Math.abs(first - grade)];
 	});
+	const isByJudge = grader !== "programmatic";
 	const agreement = {
-		count: twice.filter((apart) => apart <= 1).length,
+		// two grades a point apart agree; a yes and a no never do
+		count: twice.filter((apart) => apart <= (grader === "single" ? 1 : 0))
+			.length,
 		of: twice.length,
 	};
 	const failsNow =
-		input.reading.criterion.grader === "programmatic" && !input.setup.selfCheck
+		!isByJudge && !input.setup.selfCheck
 			? failsNowOf(input.setup, (sample) => values.get(sample))
 			: [];
 	return {
@@ -412,11 +418,10 @@ function gradedVerdict(input: ReadingAnswers) {
 		}),
 		selfCheck: {
 			measure: "test-retest" as const,
-			...(input.reading.criterion.grader === "single" ? { agreement } : {}),
-			state:
-				input.reading.criterion.grader === "single"
-					? agreementState(agreement, RETEST_WITHIN_ONE_LEAST)
-					: ("unmeasured" as const),
+			...(isByJudge ? { agreement } : {}),
+			state: isByJudge
+				? agreementState(agreement, RETEST_WITHIN_ONE_LEAST)
+				: ("unmeasured" as const),
 		},
 	};
 }
@@ -424,6 +429,7 @@ function gradedVerdict(input: ReadingAnswers) {
 const VERDICT_BY_GRADER = {
 	pairwise: pairwiseVerdict,
 	single: gradedVerdict,
+	"yes or no": gradedVerdict,
 	programmatic: gradedVerdict,
 } as const;
 

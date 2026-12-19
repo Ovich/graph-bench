@@ -14,9 +14,8 @@ import { useRetriedRead } from "../lib/use-read-json";
 import {
 	comparisonAddressOf,
 	OVERVIEW_PATH,
-	wizardAddressOf,
+	setupAddressOf,
 } from "./experiment-places";
-import { MandateMenu } from "./mandate-menu";
 import {
 	axisDotsOf,
 	axisEndsOf,
@@ -33,7 +32,8 @@ import {
 	verdictRangeOf,
 } from "./overview-figures";
 import { RubricLine } from "./rubric-line";
-import { SetTag, Tag } from "./verdict-parts";
+import { Spent } from "./spent";
+import { GraderMark, SetTag, Tag } from "./verdict-parts";
 import "./experiments-overview.css";
 
 /** Comparisons a cell shows of an experiment before "+N earlier": fewer when the node has several experiments. */
@@ -41,7 +41,7 @@ const SHOWN_ONE = 8;
 const SHOWN_SEVERAL = 3;
 
 const isLive = (experiment: OverviewExperiment) =>
-	experiment.phase !== "ended" && experiment.phase !== "draft";
+	experiment.phase === "running";
 
 export function ExperimentsOverviewScreen(props: {
 	liveSeq: number;
@@ -84,30 +84,14 @@ export function OverviewView(props: {
 	onLab: (address: string) => void;
 }) {
 	const { overview } = props;
-	const { draft } = overview;
 	return (
 		<div
 			className="xo"
 			data-component="Overview"
 			data-testid="experiments-screen"
 		>
-			{draft && (
-				<button
-					type="button"
-					className="xo-draft"
-					data-testid="overview-draft"
-					onClick={() => props.onLab(wizardAddressOf(draft.n))}
-				>
-					<Tag tone="acc">draft</Tag>
-					<code>exp:{draft.n}</code>
-					<span className="xo-draft-q">{draft.question}</span>
-					<span className="faint">
-						{draft.open ? `at step ${draft.open}` : "set up"} · start wizard ›
-					</span>
-				</button>
-			)}
 			{overview.nodes.length === 0 ? (
-				<NoExperiment draft={Boolean(draft)} />
+				<NoExperiment />
 			) : (
 				<>
 					<GraphStrip nodes={overview.nodes} />
@@ -127,17 +111,15 @@ export function OverviewView(props: {
 	);
 }
 
-function NoExperiment(props: { draft: boolean }) {
+function NoExperiment() {
 	return (
 		<div className="xo-empty" data-testid="overview-empty">
-			<b title="an experiment replays one node's recorded inputs on two versions of your code, judged blind; your agent sets it up step by step, with your ok on each">
-				{props.draft ? "No cases yet" : "No experiments yet"}
+			<b title="an experiment replays one step's recorded inputs on two versions of your code, judged blind">
+				No experiments yet
 			</b>
 			{/* GP1 GUI-18: the next step in words; how the agent goes about it stays in the tooltip */}
 			<span className="faint" data-testid="overview-next-step">
-				{props.draft
-					? "Open the draft to see the step it waits on."
-					: "Ask your agent to set one up."}
+				Ask your agent to set one up.
 			</span>
 		</div>
 	);
@@ -229,7 +211,7 @@ function NodeCell(props: {
 		.flatMap((each) => each.versions)
 		.filter((each) => each.kept).length;
 	const live = node.experiments.find(isLive);
-	const mandated = live ?? node.experiments.find((each) => each.budget);
+	const spent = node.experiments.reduce((sum, each) => sum + each.spent, 0);
 	const lines = criterionLinesOf(node);
 	const shown = node.experiments.length > 1 ? SHOWN_SEVERAL : SHOWN_ONE;
 	return (
@@ -260,16 +242,7 @@ function NodeCell(props: {
 					{comparisons.length} comparison{comparisons.length === 1 ? "" : "s"}
 				</span>
 				<span>{kept} kept</span>
-				{mandated && (
-					<MandateMenu
-						experiment={{
-							spent: mandated.spent,
-							...(mandated.budget === undefined
-								? {}
-								: { mandate: { budget: mandated.budget } }),
-						}}
-					/>
-				)}
+				<Spent dollars={spent} />
 			</div>
 			{lines.length > 0 && (
 				<div className="xo-spk">
@@ -302,10 +275,7 @@ function TrendRow({ line }: { line: CriterionLine }) {
 	return (
 		<div className="xo-spk-row">
 			<span className="xo-sp-l">
-				{criterion}{" "}
-				<span className="xo-mk" title={GRADER_TITLES[grader]}>
-					{GRADER_MARKS[grader]}
-				</span>
+				{criterion} <GraderMark grader={grader} />
 			</span>
 			<span
 				title={points
@@ -364,13 +334,6 @@ function ComparisonMark(props: { comparison: OverviewComparison }) {
 	return judged ? null : <span className="xo-f-dec run">judging</span>;
 }
 
-const GRADER_MARKS = { single: "S", pairwise: "P", programmatic: "D" } as const;
-const GRADER_TITLES = {
-	single: "LLM · single",
-	pairwise: "LLM · pairwise",
-	programmatic: "deterministic",
-} as const;
-
 function ExperimentRows(props: {
 	experiment: OverviewExperiment;
 	shown: number;
@@ -395,44 +358,22 @@ function ExperimentRows(props: {
 			<div className="xo-xrow" title={experiment.question}>
 				<code>{experiment.address}</code>
 				<span>{experiment.question}</span>
-				{experiment.phase === "draft" && (
-					<button
-						type="button"
-						className="xo-link"
-						onClick={() => props.onLab(wizardAddressOf(experiment.n))}
-					>
-						draft · start wizard ›
-					</button>
-				)}
 				{experiment.phase === "ended" && <Tag>ended</Tag>}
 			</div>
-			{experiment.comparisons.length === 0 && experiment.phase !== "draft" && (
+			{experiment.comparisons.length === 0 && (
 				// GP1 GUI-15: its samples and setup are a click away, before any comparison
 				<button
 					type="button"
 					className="xo-link xo-setup"
 					data-testid={`experiment-setup-${experiment.n}`}
-					onClick={() => props.onLab(wizardAddressOf(experiment.n))}
+					onClick={() => props.onLab(setupAddressOf(experiment.n))}
 				>
 					no comparison yet · its setup ›
 				</button>
 			)}
-			{experiment.proposal && (
-				<RubricLine
-					rubric={experiment.proposal}
-					before={experiment.rubrics?.at(-1)}
-				/>
-			)}
 			{byRubric.map(({ rubric, held }) => (
 				<Fragment key={rubric?.n ?? 0}>
-					{rubric && (
-						<RubricLine
-							rubric={rubric}
-							turnedDown={experiment.turnedDown?.filter(
-								({ n }) => n === rubric.n,
-							)}
-						/>
-					)}
+					{rubric && <RubricLine rubric={rubric} />}
 					<div className="xo-grp" style={marksColumns(chipColumnsOf(held))}>
 						<ColumnHeads columns={chipColumnsOf(held)} after={3} />
 						{held.map((comparison) => (

@@ -12,6 +12,8 @@ export interface ScriptInput {
 	nodes: { node: string; output: unknown }[];
 	sources: unknown;
 	arg: string;
+	/** What a good answer holds on this case, when there are references. */
+	reference?: unknown;
 }
 
 /** What the child is handed: every node of the sample, and those the caller would read without a declaration. */

@@ -49,8 +49,6 @@ const railOf = (servers: AgentServerState[], shownGraph = "agent") =>
 			onFold={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
-			onWizardShown={false}
-			onNewExperiment={() => {}}
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{ agent: "interrupted" }}

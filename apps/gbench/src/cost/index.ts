@@ -16,7 +16,6 @@ import { type CostContext, costLensOf } from "./cost-lens";
 import {
 	type PriceTable,
 	pricedModelOf,
-	priceGiven,
 	priceTableOf,
 	projectPricesStampOf,
 } from "./price-table";
@@ -33,6 +32,7 @@ export type { PriceTable } from "./price-table";
 export {
 	type CapRefusal,
 	capGate,
+	priceItText,
 	runEstimateOf,
 	spendingOf,
 	type UnpricedModels,
@@ -119,16 +119,6 @@ function countOlder(context: CostContext): number[] {
 
 export const Cost = {
 	countOlder,
-	/** The prices this project gave, as they were typed: `claude-x at 3/15`. */
-	given: (context: CostContext): string[] => {
-		const { project, models } = table(context);
-		return project && "models" in project
-			? project.models.map(
-					(model) =>
-						`${model} at ${models[model]?.input}/${models[model]?.output}`,
-				)
-			: [];
-	},
 	ofCall,
 	ofUsage,
 	ofRun,
@@ -136,20 +126,11 @@ export const Cost = {
 	show,
 	pricer,
 	pricesLine,
-	/** A price given for this project (`gbench experiment --price`). */
-	give: priceGiven,
 	modelOf: pricedModelOf,
 	/** A model's price as it is now, for what is sent now: a file that changes or breaks later changes nothing of it. */
 	fixed: (context: CostContext, model: string | null) => {
 		const now = table(context);
 		return (usage: Usage): number | null => usageCostOf(now, model, usage).cost;
-	},
-	/** Why the project's own prices are not read, when they are not. */
-	unread: (context: CostContext): string | undefined => {
-		const { project } = table(context);
-		return project && "ignored" in project
-			? `${PROJECT_PRICES_FILE} cannot be read: ${project.ignored}`
-			: undefined;
 	},
 	/** Changes when the project's price file does, so a kept cost can be told stale. */
 	pricesStamp: projectPricesStampOf,

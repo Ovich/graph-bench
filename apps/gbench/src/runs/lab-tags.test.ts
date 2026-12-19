@@ -1,5 +1,5 @@
 // lab-tags#1256: tags on labs, a request brought into a lab that exists as its next variant, the batch's refusals
-// before any send, and `rates --tag` with a bar. The batch's sends are the lab flow's (tests/lab-flow/us10-lab-tags).
+// before any send. The batch's sends are the lab flow's (tests/lab-flow/us10-lab-tags).
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,8 +7,6 @@ import { join } from "node:path";
 import { labVerb, resendVerb } from "../lab";
 import { readBody, readIndex } from "../lab/lab-folder";
 import { Records } from "../records";
-import { gradeVerb } from "./grade-verb";
-import { ratesVerb } from "./rates-verb";
 
 function bench() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-lab-tags-"));
@@ -166,112 +164,4 @@ test("resend --tag: a failed lab's row says why and the others go; a refused key
 	} finally {
 		api.stop(true);
 	}
-});
-
-test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not graded and not sent, and exits 1", async () => {
-	const context = bench();
-	for (const name of ["a", "b", "c"])
-		await lab(context, name, body(name), "draft");
-	await lab(context, "a", body("a2"));
-	for (const [variant, n] of [
-		["a-2", 1],
-		["a-2", 2],
-		["b", 1],
-	] as const)
-		context.records.tries.add({
-			variant,
-			round: 1,
-			n,
-			kind: "try",
-			status: "answered",
-		});
-	for (const [variant, n, ok] of [
-		["a-2", 1, true],
-		["a-2", 2, false],
-	] as const)
-		context.records.grades.add({
-			target: { kind: "try", variant, n },
-			ok,
-			why: "w",
-			by: "check",
-		});
-	const plain = await ratesVerb(context as never, request({ tag: "draft" }));
-	expect(plain.exit).toBe(0);
-	expect(plain.text).toContain(
-		"a  v:a-2  1 pass / 2 graded / 2 tries (by check)",
-	);
-	expect(plain.text).toContain("c  v:c  not sent");
-	const barred = await ratesVerb(
-		context as never,
-		request({ tag: "draft", bar: "0.8" }),
-	);
-	expect(barred.exit).toBe(1);
-	expect(barred.text).toContain("(by check)  below bar");
-	expect(barred.text).toContain("1 tries  not graded");
-	expect(barred.next).toEqual(["gbench show v:a-2 --answers"]);
-});
-
-test("a failed try: its grade refused, an old grade on it not counted, held apart in rates and against the bar", async () => {
-	const context = bench();
-	await lab(context, "a", body("a"), "draft");
-	for (const [n, status] of [
-		[1, "answered"],
-		[2, "failed"],
-	] as const)
-		context.records.tries.add({
-			variant: "a",
-			round: 1,
-			n,
-			kind: "try",
-			status,
-		});
-	context.records.grades.add({
-		target: { kind: "try", variant: "a", n: 2 },
-		ok: false,
-		why: "graded the error",
-		by: "check",
-	});
-	const graded = await gradeVerb(
-		context as never,
-		request(
-			{},
-			[1, 2]
-				.map((n) =>
-					JSON.stringify({
-						target: `v:a/t:${n}`,
-						grade: "pass",
-						why: "w",
-						by: "check",
-					}),
-				)
-				.join("\n"),
-		),
-	);
-	expect(graded.text).toContain("graded 1: 1 pass");
-	expect(graded.text).toContain("line 2: v:a/t:2 failed");
-	const rates = await ratesVerb(
-		context as never,
-		request({ tag: "draft", bar: "0.8" }),
-	);
-	expect(rates.text).toContain(
-		"a  v:a  1 pass / 1 graded / 2 tries, 1 failed (by check)  below bar",
-	);
-	expect(rates.exit).toBe(1);
-	// sent again and answered: the earlier round's failure is still said, no longer against the bar
-	context.records.tries.add({
-		variant: "a",
-		round: 2,
-		n: 3,
-		kind: "try",
-		status: "answered",
-	});
-	const again = await ratesVerb(
-		context as never,
-		request({ tag: "draft", bar: "0.8" }),
-	);
-	expect(again.text).toContain(
-		"a  v:a  1 pass / 1 graded / 3 tries, 1 failed (by check)",
-	);
-	expect(again.text).not.toContain("below bar");
-	expect(again.exit).toBe(0);
 });

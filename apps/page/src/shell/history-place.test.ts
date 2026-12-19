@@ -39,7 +39,7 @@ test("a key the page never wrote is not a place", () => {
 	expect(historyPlaceOfKey('{"address":{"graphId":"g"}}')).toBeUndefined();
 });
 
-test("the address gbench calibrate prints opens the Calibration screen, and is written back as it was", () => {
+test("a calibration's address opens the Calibration screen, and is written back as it was", () => {
 	const key = "exp:3/calibration/disagreements/no%20BS";
 	const place = historyPlaceOfKey(key);
 	expect(place).toEqual({ address: { lab: key } });

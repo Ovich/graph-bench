@@ -7,7 +7,6 @@ import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
 import { asRecordedCall } from "../records/recorded-fixture";
-import { ratesVerb } from "./rates-verb";
 import { showVerb } from "./run-show";
 
 const EVENTS = (text: string) => [
@@ -92,7 +91,6 @@ export interface TagBench {
 		address: string,
 		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
-	rates: (flags: Record<string, string>) => Promise<VerbAnswer>;
 	/** The same records after the bench stopped and started: its memory gone, what it was sending cut. */
 	restarted: () => void;
 	answeredOf: (variant: string) => number;
@@ -198,7 +196,6 @@ export function tagBench(
 			resendVerb(context, request("resend", args, flags)),
 		show: (address, flags = {}) =>
 			showVerb(context, request("show", [address], flags)),
-		rates: (flags) => ratesVerb(context, request("rates", [], flags)),
 		restarted: () => {
 			context = contextOf();
 			context.records.tries.cutSending();

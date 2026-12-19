@@ -104,7 +104,7 @@ test("a send naming a model with no price is refused, naming it, until the perso
 	expect(models).toEqual(["house-model-7"]);
 	const stopped = capGate(records, 0, "a scratch replay", {
 		models,
-		sendLine: "gbench replay c1 --version v2",
+		sendLine: "gbench run shop --input-file in.json",
 	});
 	expect(stopped?.refused).toBe(
 		"a scratch replay calls house-model-7, with no price: it would pass the cap as $0; nothing sent",
@@ -112,7 +112,7 @@ test("a send naming a model with no price is refused, naming it, until the perso
 	expect(stopped?.next[0]).toContain('add "house-model-7"');
 	expect(stopped?.next[0]).toContain(join(".graph-bench", "prices.json"));
 	expect(stopped?.next[1]).toBe(
-		"gbench replay c1 --version v2 --unpriced-ok '<their words>'",
+		"gbench run shop --input-file in.json --unpriced-ok '<their words>'",
 	);
 	expect(
 		capGate(records, 0, "a scratch replay", { models, ok: "stub, free" }),

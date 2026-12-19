@@ -13,8 +13,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
+import { setCap } from "../cost/spending-cap";
+import { FILE, recordConversations } from "../experiment/shop.fixture";
 import { folderHash } from "../lib/folder-hash";
-import { scratchRepository } from "../lib/git-fixture";
+import { git, scratchRepository } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
 import { Records } from "../records";
 import { serveAgent } from "./fixtures/agent-server";
@@ -464,59 +466,74 @@ test("an earlier project is opened in place and said, its runs read from another
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
 	expect(record(one).pid).not.toBeNull();
 	await gbench(two, "--stop");
-	// its own worktree deleted: the records stay this project's, its version whose worktree is gone is named missing
-	const held = new Database(
-		join(scratch, "bench-home", "projects", folderHash(one), "records.sqlite"),
-	);
-	held.run(
-		"INSERT INTO versions (name, ref, commit_sha, worktree, original, made_worktree, changes, added) VALUES ('v2', 'one', 'c', ?, 0, 0, '[]', '2026')",
-		[one],
-	);
-	held.close();
+	// its own worktree deleted: the records stay this project's
 	rmSync(one, { recursive: true, force: true });
 	expect((await gbench(two)).text).toContain(`records of ${one}:`);
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
-	expect((await gbench(two, "version", "list")).text).toContain("missing");
 	await gbench(two, "--stop");
 }, 60_000);
 
-test("a line on a version's files is out before the command ends; --worktree is read from the shell's folder", async () => {
+test("a line on a version's files is out before the command ends; a worktree is read from the shell's folder", async () => {
 	const { scratch, main, folders } = checkouts("one", "v2");
 	const [one, v2] = folders as [string, string];
 	const fake = join(import.meta.dir, "..", "versions", "fixtures");
-	const serve = `"${process.execPath}" "${join(fake, "fake-agent-server.ts")}" {port}`;
-	for (const folder of [one, v2, main])
+	const serve = `"${process.execPath}" "${join(fake, "fake-agent-server.ts")}" {port} warming`;
+	for (const folder of [one, v2, main]) {
 		writeFileSync(
 			join(folder, "gbench.json"),
 			JSON.stringify({ versions: { serve, copy: ["private.txt"] } }),
 		);
+		writeFileSync(join(folder, ".gitignore"), "private.txt\n");
+		git(folder, "add", ".");
+		git(folder, "commit", "-qm", "served");
+	}
+	writeFileSync(join(v2, "changed.txt"), "other code\n");
+	git(v2, "add", ".");
+	git(v2, "commit", "-qm", "changed");
 	writeFileSync(join(one, "private.txt"), "one");
 	writeFileSync(join(v2, "private.txt"), "v2");
-	const { gbench, start } = bench(scratch);
-	const here = join(one, "packages", "graph");
-	const adding = start(
-		here,
-		"version",
-		"add",
-		"v2",
-		"--worktree",
-		join("..", "..", "..", "v2"),
+	const { gbench, start, record } = bench(scratch);
+	const held = Records.open(main, { home: scratch, clock: () => new Date() });
+	recordConversations(held, 6, { graph: "agent_js" });
+	setCap(held, 5, "go on", new Date().toISOString());
+	held.close();
+	cpSync(
+		join(scratch, ".graph-bench", "projects"),
+		join(scratch, "bench-home", "projects"),
+		{ recursive: true },
 	);
+	const here = join(one, "packages", "graph");
+	writeFileSync(
+		join(here, "experiment.yaml"),
+		FILE.replaceAll("shop/", "agent_js/"),
+	);
+	// its stand-in server runs nothing: the experiment is there, and the version is served beside the original
+	await gbench(here, "start", "experiment.yaml");
+	const trying = start(here, "try", join("..", "..", "..", "v2"));
 	const line =
 		"v2 is served with its own private.txt, not the one other versions are given";
 	let said = "";
 	const decoder = new TextDecoder();
-	for await (const chunk of adding.stderr) {
+	for await (const chunk of trying.stderr) {
 		said += decoder.decode(chunk);
 		if (said.includes(line)) break;
 	}
 	expect(said).toContain(line);
+	expect(said).toContain("v2 · changed");
 	// said while its server was still starting
-	expect(adding.exitCode).toBeNull();
-	const answer = await new Response(adding.stdout).text();
-	expect(await adding.exited).toBe(0);
-	expect(answer).toContain("v2 · ");
+	expect(trying.exitCode).toBeNull();
+	const answer = await new Response(trying.stdout).text();
+	expect(await trying.exited).not.toBe(0);
 	expect(answer).not.toContain(line);
-	await gbench(one, "version", "stop", "--all");
+	expect(answer).toMatch(/next: gbench try '?\.\./);
+	// the bench killed in the middle: not finished, and the same line is the next one
+	const cut = start(here, "try", join("..", "..", "..", "v2"));
+	for await (const chunk of cut.stderr)
+		if (decoder.decode(chunk).includes("v2 · changed")) break;
+	process.kill(record(main).pid);
+	const told = await new Response(cut.stdout).text();
+	expect(await cut.exited).toBe(3);
+	expect(told).toContain("the same line goes on");
+	expect(told).toMatch(/next: gbench try '?\.\./);
 	await gbench(one, "--stop");
-}, 60_000);
+}, 90_000);

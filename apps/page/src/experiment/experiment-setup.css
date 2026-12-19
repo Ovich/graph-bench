@@ -1,0 +1,175 @@
+/* What an experiment is made of: its rules, scoped under .xw. */
+.xw {
+	min-height: 100%;
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.xw code,
+.xw .mono {
+	font: var(--t2) var(--mono);
+}
+.xw .faint {
+	color: var(--faint);
+}
+.xw .soft {
+	color: var(--mute);
+}
+.xw h2 {
+	margin: 0;
+	font: 600 var(--t5) var(--sans);
+	letter-spacing: -0.01em;
+}
+/* the rubrics an experiment held, by number: the one shown in ink */
+.xw-nth {
+	margin-left: 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xw-nth[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+}
+.xw-pg-h {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	padding: 16px 18px 0;
+}
+.xw-pg-h b {
+	font: 600 var(--t4) var(--sans);
+}
+.xw-pg-h .soft {
+	font-size: var(--t2);
+}
+.xw-page {
+	padding: 8px 18px 48px;
+}
+.xw-wrap {
+	display: grid;
+	gap: 32px;
+	max-width: 860px;
+}
+.xw-note {
+	display: grid;
+	gap: 8px;
+	max-width: 70ch;
+	padding: 24px 4px;
+	color: var(--faint);
+}
+.xw-step {
+	display: grid;
+	gap: 14px;
+}
+.xw-figures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 36px;
+}
+.xw-figure {
+	display: grid;
+}
+.xw-figure b {
+	font: 600 28px / 1.1 var(--sans);
+	letter-spacing: -0.02em;
+}
+.xw-figure b.muted {
+	color: var(--mute);
+}
+.xw-figure span {
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.xw-small {
+	font-size: var(--t2);
+}
+/* the tables: cases, rubric */
+.xw-tbl {
+	width: 100%;
+	border: 1px solid var(--line);
+	border-collapse: collapse;
+	border-radius: var(--rc);
+	overflow: hidden;
+}
+.xw-tbl th {
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg);
+	color: var(--faint);
+	font-size: var(--t2);
+	font-weight: 500;
+	text-align: left;
+}
+.xw-tbl td {
+	padding: 7px 12px;
+	border-top: 1px solid var(--line);
+	vertical-align: top;
+}
+.xw-tbl tr.row:hover td {
+	background: var(--hov);
+}
+.xw-tbl .num {
+	text-align: right;
+	white-space: nowrap;
+}
+.xw-rtab td:first-child {
+	display: grid;
+	gap: 2px;
+}
+.xw-asks {
+	font-size: var(--t2);
+}
+
+/* VersionCard */
+.xw-versions {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+	gap: 10px;
+}
+.xw-ver {
+	display: grid;
+	gap: 6px;
+	align-content: start;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	background: var(--card);
+}
+.xw-ver.new {
+	border-color: var(--acc);
+}
+.xw-ver-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: baseline;
+}
+.xw-ver-head b {
+	font: 600 var(--t4) var(--sans);
+}
+.xw-ver-head .st {
+	margin-left: auto;
+	color: var(--faint);
+}
+.xw-ver-head .st.starting {
+	color: var(--wait);
+}
+.xw-ver .why {
+	margin: 0;
+	color: var(--mute);
+	font-style: italic;
+}
+
+@media (max-width: 640px) {
+	.xw-page {
+		padding: 12px;
+	}
+	.xw-figures {
+		gap: 20px;
+	}
+}

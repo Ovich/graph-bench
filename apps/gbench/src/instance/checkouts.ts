@@ -33,7 +33,7 @@ interface KnownCheckout {
 
 /** The records' key of the checkouts in use, so an instance that replaces this one goes on watching for them. */
 const IN_USE_KEY = "checkouts_in_use";
-const WAITING_VERBS: readonly VerbName[] = ["wait", "human"];
+const WAITING_VERBS: readonly VerbName[] = ["wait", "judge"];
 const RUNS_LOOKED_AT = 50;
 
 export class Checkouts {

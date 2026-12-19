@@ -127,7 +127,7 @@ test("a graph's runs list prices a settled run and leaves a running run's price 
 	expect(own).toHaveProperty("readShare");
 });
 
-test("the poll counts the experiments and names the draft for the rail, and says nothing while there is none (GP1 GUI-14)", () => {
+test("the poll counts the experiments for the rail, and says nothing while there is none (GP1 GUI-14)", () => {
 	const { records } = folderWith();
 	const poll = () =>
 		stateOf({
@@ -136,15 +136,8 @@ test("the poll counts the experiments and names the draft for the rail, and says
 			instance: { port: 0, startedAt: "", version: "" },
 		}).experiments;
 	expect(poll()).toBeUndefined();
-	const first = records.experiments.add({
-		question: "one",
-		setup: { oks: [] },
-	});
-	records.experiments.state(first.n, "running");
+	records.experiments.add("one", {});
 	expect(poll()).toEqual({ count: 1 });
-	const second = records.experiments.add({
-		question: "two",
-		setup: { oks: [] },
-	});
-	expect(poll()).toEqual({ count: 2, draft: second.n });
+	records.experiments.add("two", {});
+	expect(poll()).toEqual({ count: 2 });
 });

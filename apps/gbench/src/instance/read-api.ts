@@ -348,12 +348,12 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 	};
 }
 
-/** The rail's count of experiments and the draft's number (GP1 GUI-14); absent while there is none. */
+/** The rail's count of experiments; absent while there is none. */
 function experimentsField(
 	records: Records,
 ): Pick<InstanceState, "experiments"> {
-	const tally = records.experiments.tally();
-	return tally.count ? { experiments: tally } : {};
+	const count = records.experiments.count();
+	return count ? { experiments: { count } } : {};
 }
 
 /** Each version's server (node-replay T10): its row and whether its PID runs; nothing asked of the server. */

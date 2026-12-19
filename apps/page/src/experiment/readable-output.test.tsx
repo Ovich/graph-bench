@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { reasonInNames } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ReadableOutput } from "./readable-output";
 import { GraderChip } from "./verdict-parts";
@@ -63,7 +64,6 @@ test("a grader chip is one letter, its full name in the tooltip", () => {
 });
 
 test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {
-	const { reasonInNames } = require("./pair-view");
 	expect(
 		reasonInNames("A calls the tool; B ignores it", "a", "original", "v2"),
 	).toBe("original calls the tool; v2 ignores it");
@@ -98,16 +98,6 @@ test("a side's calls fold to their path and totals, never a class name", () => {
 	expect(html).toContain("offer.settle");
 	expect(html).not.toContain("CachedChatAnthropic");
 	expect(html).toMatch(/<details[^>]*data-component="CallList"/);
-});
-
-test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {
-	const { reasonInNames } = require("./pair-view");
-	expect(
-		reasonInNames("A calls the tool; B ignores it", "a", "original", "v2"),
-	).toBe("original calls the tool; v2 ignores it");
-	expect(reasonInNames("reply A ignores; B calls", "b", "original", "v2")).toBe(
-		"v2 ignores; original calls",
-	);
 });
 
 test("layout A: judges on top in version names, agree reads stable, a split reads unstable; Prompt changes; ids in the foot", () => {

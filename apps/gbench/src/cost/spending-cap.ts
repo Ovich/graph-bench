@@ -123,6 +123,13 @@ export function unpricedModelsOf(
 	];
 }
 
+/** How a model is given its price. */
+export const priceItText = (
+	{ project }: Pick<Records, "project">,
+	model: string,
+): string =>
+	`price it: add "${model}": { "input": <$ a million tokens>, "output": <$>, "cache_read": <$>, "write_5m": <$>, "write_1h": <$> } under "models" in ${join(project.folder, PROJECT_PRICES_FILE)}`;
+
 /** A send naming a model with no price, refused: it would pass the cap as $0 (node-replay T14, from T13). */
 function unpricedRefusal(
 	records: Pick<Records, "project">,
@@ -135,7 +142,7 @@ function unpricedRefusal(
 	return {
 		refused: `${what} calls ${named}, with no price: it would pass the cap as $0; nothing sent`,
 		next: [
-			`price it: add "${model}": { "input": <$ a million tokens>, "output": <$>, "cache_read": <$>, "write_5m": <$>, "write_1h": <$> } under "models" in ${join(records.project.folder, PROJECT_PRICES_FILE)}`,
+			priceItText(records, model),
 			`${unpriced.sendLine ?? "the same command"} --unpriced-ok '<their words>'`,
 		],
 		exit: EXIT.refused,

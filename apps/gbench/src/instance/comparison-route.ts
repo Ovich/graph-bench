@@ -19,7 +19,6 @@ import {
 	pairRowsOf,
 	readingTalliesOf,
 	readTextsOf,
-	restingComparison,
 } from "../compare";
 import { Experiment } from "../experiment";
 import type { Records, SampleCallRecord, SampleRecord } from "../records";
@@ -141,7 +140,7 @@ const standingsOf = (
 	(experiment.versions ?? []).map(({ name, original }) => {
 		const resting = original
 			? undefined
-			: restingComparison(records, experiment, name);
+			: Experiment.againstOriginal(records, experiment, name);
 		const why = records.versions.get(name)?.why;
 		return {
 			name,
@@ -162,9 +161,8 @@ export function comparisonDetailResponse(
 	const experiment = Experiment.numbered(records, record.setup.experiment);
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
-	const tag = experiment.cases?.tuning.tag;
-	const [firstCase] = tag ? records.cases.list(tag) : [];
 	const [firstPair] = record.setup.pairs;
+	const firstCase = records.cases.get(firstPair?.case ?? "");
 	const firstSamples = firstPair
 		? [firstPair.a, firstPair.b].flatMap((id) => records.samples.get(id) ?? [])
 		: [];

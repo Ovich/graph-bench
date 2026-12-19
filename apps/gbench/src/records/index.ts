@@ -33,18 +33,14 @@ import {
 	makeCheckoutTables,
 } from "./checkout-records";
 import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
+import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import {
 	copyBeforeUpgrade,
 	type UpgradeCopy,
 	upgradeCopiesIn,
 } from "./copy-before-upgrade";
-
-export type { GoldenSampleRecord } from "./golden-records";
-
-import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
-import { goldenReadsOf, goldenWritesOf } from "./golden-records";
 import { gradesOf } from "./grades-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
@@ -64,9 +60,7 @@ import { versionReadsOf, versionWritesOf } from "./versions-records";
 export type {
 	CalibrationBasis,
 	CalibrationPairRecord,
-	CalibrationRecord,
 	CalibrationSetRecord,
-	CalibrationSkipRecord,
 } from "./calibrations-records";
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
 export type {
@@ -93,8 +87,6 @@ export type {
 	ExperimentSetup,
 	ExperimentStored,
 	HeldSample,
-	NoteType,
-	SampleNote,
 } from "./experiments-records";
 export type { GradeRecord, GradeTarget } from "./grades-records";
 export {
@@ -115,7 +107,6 @@ export { latestRunOf } from "./latest-run";
 export {
 	checksFolderOf,
 	readersFolderOf,
-	scriptFolderLines,
 } from "./project-scripts";
 export type {
 	DeletedRecordings,
@@ -248,15 +239,10 @@ const RECORDS_PURGED_TABLES = [
 	"samples",
 	"sample_calls",
 	"experiment_samples",
-	"sample_notes",
 	"comparisons",
 	"judgements",
 	"calibration_draws",
-	"sample_translations",
-	"note_types",
 	"decisions",
-	"golden_samples",
-	"golden_oks",
 ];
 
 /** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
@@ -816,7 +802,6 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		...comparisonReadsOf(database),
 		...calibrationReadsOf(database),
 		...decisionReadsOf(database),
-		...goldenReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1145,7 +1130,6 @@ function open(folder: string, options: RecordsOptions) {
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
 		...decisionWritesOf(database, now),
-		...goldenWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

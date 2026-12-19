@@ -27,7 +27,7 @@ import {
 import { answerVerb } from "./control-api";
 import {
 	experimentsOverviewResponse,
-	wizardResponse,
+	setupResponse,
 } from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
 import {
@@ -258,10 +258,10 @@ export function servePage(options: PageServerOptions) {
 					return Response.json(checkouts.recording());
 				}),
 			},
-			// node-replay T10: the overview and the start wizard; read-only
+			// node-replay T10: the overview and an experiment's setup; read-only
 			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
-			"/api/experiments/:n/wizard": forPage((request: Bun.BunRequest<string>) =>
-				wizardResponse(records, options.verbContext.folder, request.params.n),
+			"/api/experiments/:n/setup": forPage((request: Bun.BunRequest<string>) =>
+				setupResponse(records, request.params.n),
 			),
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {

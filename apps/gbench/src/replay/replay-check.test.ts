@@ -5,10 +5,9 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { VerbContext } from "../lib/verb-handler";
-import { Records } from "../records";
-import { Versions } from "../versions";
-import { replayVerb } from "./replay-verb";
+import { type CaseRecord, Records } from "../records";
+import { Versions, type VersionsAt } from "../versions";
+import { checkReplay } from "./replay-check";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-replay-check-"));
 const fixtures = join(import.meta.dir, "..", "versions", "fixtures").replaceAll(
@@ -73,38 +72,26 @@ async function projectServing(name: string, mode: string) {
 		calls: 1,
 		set: "tuning",
 	});
-	const context = {
-		folder: repo,
-		clock,
-		authHeader: undefined,
-		records,
-	} as VerbContext<Records>;
-	return { records, context, repo };
+	const at = { records, folder: repo } as VersionsAt;
+	const check = () =>
+		checkReplay(at, records.cases.get("c1") as CaseRecord, "original");
+	return { records, check };
 }
 
-const replayDry = (context: VerbContext<Records>) =>
-	replayVerb(context, {
-		verb: "replay",
-		args: ["c1"],
-		flags: { version: "original", dry: true, for: "20" },
-		folder: context.folder,
-	});
-
-test("on a stopped version its server is started and waited for, its graphs read once they load: the replay answers", async () => {
-	const { context, records } = await projectServing("warming", "warming");
+test("on a stopped version its server is started and waited for, its graphs read once they load: the case can be replayed there", async () => {
+	const { check, records } = await projectServing("warming", "warming");
 	expect(records.versions.get("original")?.pid).toBeUndefined();
-	const answer = await replayDry(context);
-	expect(answer.text).toContain("c1 on original");
-	expect(answer.text).toContain("nothing sent");
-	expect(answer.exit).toBe(0);
+	const target = await check();
+	// held while it is replayed on: let go, or no other checkout's files could be served
+	target.served.release();
+	expect(target.version.name).toBe("original");
+	expect(target.assistantId).toBeString();
 	expect(records.versions.get("original")?.pid).toBeNumber();
 }, 60_000);
 
 test("a serve that fails names its cause and its log", async () => {
-	const { context } = await projectServing("crash", "crash");
-	const answer = await replayDry(context);
-	expect(answer.exit).toBe(2);
-	expect(answer.text).toMatch(
+	const { check } = await projectServing("crash", "crash");
+	await expect(check()).rejects.toThrow(
 		/original not ready: its server ended before it answered; its log: .*original\.log/,
 	);
 }, 60_000);

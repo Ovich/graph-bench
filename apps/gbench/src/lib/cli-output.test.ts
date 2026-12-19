@@ -122,18 +122,22 @@ test("piped, the marks stay UTF-8, so the block for the human reaches the chat a
 	expect(piped({ GBENCH_ASCII: "1" })).toContain("delta +0.8   30 W | 8 L");
 });
 
-test("the typed line again is kept while it still runs, dropped once it failed (v3-F9, v2-F15)", () => {
-	const answer = (exit: VerbAnswer["exit"]): VerbAnswer => ({
-		kind: "confirm",
+test("the typed line again is kept while it still runs; once it failed another comes first, and alone it stays the next one", () => {
+	const answer = (exit: VerbAnswer["exit"], ...more: string[]): VerbAnswer => ({
+		kind: "try",
 		address: "a",
 		text: "",
 		data: {},
 		truncated: false,
-		next: ["gbench confirm v7"],
+		next: ["gbench try ../v7", ...more],
 		exit,
 	});
-	expect(
-		nextLinesBeyond(answer(EXIT.stillRunning), "gbench confirm v7"),
-	).toEqual(["gbench confirm v7"]);
-	expect(nextLinesBeyond(answer(EXIT.failed), "gbench confirm v7")).toEqual([]);
+	const next = (...asked: Parameters<typeof answer>) =>
+		nextLinesBeyond(answer(...asked), "gbench try ../v7");
+	expect(next(EXIT.stillRunning, "gbench show")).toEqual([
+		"gbench try ../v7",
+		"gbench show",
+	]);
+	expect(next(EXIT.failed, "gbench show")).toEqual(["gbench show"]);
+	expect(next(EXIT.refused)).toEqual(["gbench try ../v7"]);
 });

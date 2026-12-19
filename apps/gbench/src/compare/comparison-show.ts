@@ -27,7 +27,7 @@ export function showComparisonAnswer(
 	const record = context.records.comparisons.get(Number(n));
 	if (!record)
 		return refused(context, "show", `no comparison ${address}`, [
-			"gbench compare original v2",
+			"gbench show",
 		]);
 	judgesRead(context.records, record);
 	const state = comparisonState(context.records, record);

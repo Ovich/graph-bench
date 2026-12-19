@@ -1,7 +1,6 @@
 // One recorded run's cases of a node (node-replay#D4, #D6): per task of the node, the state values of the checkpoint it
 // ran from, the node that wrote that checkpoint, the run's configurable and start, the calls the node made; a nested
 // node also its parent graph's state before the subgraph. What cannot be replayed is refused, one line each.
-import { callMatches, labelsOfCall } from "../calls";
 import { valueAtPath } from "../lib/value-at-path";
 import type {
 	CallRecord,
@@ -14,11 +13,10 @@ import type {
 
 export type CaseDraft = Omit<CaseRecord, "added" | "name">;
 
+/** An input of the node that cannot be a case: its run, and why. */
 export interface CaseRefusal {
-	/** The case's name it would have had, or the run when it has none. */
 	source: string;
 	why: string;
-	next: string;
 }
 
 export interface RunOfCases {
@@ -30,9 +28,6 @@ export interface RunOfCases {
 
 export interface CasesAsked {
 	node: string;
-	/** Only node inputs whose node made a call of this label (run name, tag, `metadata.label`, or `*` pattern). */
-	call?: string;
-	tag: string;
 	/** `replay.<graph>.requires`: paths the recorded run must hold, `configurable.<key>`. */
 	requires: string[];
 }
@@ -40,39 +35,21 @@ export interface CasesAsked {
 /** The state is written as `__start__` when nothing recorded wrote it: the graph's own entry. */
 const ENTRY = "__start__";
 
-/** A stable name: `<tag>-<run>-s<step>`. */
-export const caseNameOf = (tag: string, run: string, step: number) =>
-	`${tag}-${run}-s${step}`.replace(/[^\w.-]+/g, "-");
-
 export function casesOfRun(
 	recorded: RunOfCases,
 	asked: CasesAsked,
-): { cases: CaseDraft[]; refused: CaseRefusal[]; unlabelled: number } {
+): { cases: CaseDraft[]; refused: CaseRefusal[] } {
 	const cases: CaseDraft[] = [];
 	const refused: CaseRefusal[] = [];
-	// node-replay#D19: inputs `--call` skipped whose calls carry no label at all, only their node
-	let unlabelled = 0;
-	const ofNode = recorded.tasks.filter((task) => task.node === asked.node);
-	for (const task of ofNode) {
-		const source = caseNameOf(asked.tag, recorded.run.name, task.step);
+	for (const task of recorded.tasks) {
+		if (task.node !== asked.node) continue;
 		const calls = callsOfTask(recorded.calls, task);
-		if (asked.call && !calls.some((call) => isCallOf(asked.call, call))) {
-			if (calls.length && calls.every((call) => !hasLabels(call)))
-				unlabelled += 1;
-			continue;
-		}
 		const made = caseOfTask(recorded, asked, task, calls.length);
-		if ("why" in made) refused.push({ source, ...made });
+		if ("why" in made) refused.push({ source: recorded.run.name, ...made });
 		else cases.push(made);
 	}
-	return { cases, refused, unlabelled };
+	return { cases, refused };
 }
-
-const hasLabels = (call: CallRecord) => labelsOfCall(call.params).length > 0;
-
-const isCallOf = (label: string | undefined, call: CallRecord) =>
-	label !== undefined &&
-	callMatches(label, call.node, labelsOfCall(call.params));
 
 /** The model calls the task made: by its task id when the call kept it, else by node and step. */
 export function callsOfTask(
@@ -98,7 +75,6 @@ function caseOfTask(
 	const graph = run.graphId;
 	if (task.namespace.includes("|"))
 		return notReplayable(
-			graph,
 			`${asked.node} runs ${task.namespace.split("|").length} subgraph levels down; one level is replayed`,
 		);
 	const siblings = recorded.tasks.filter(
@@ -109,26 +85,22 @@ function caseOfTask(
 	);
 	if (siblings.length > 1)
 		return notReplayable(
-			graph,
 			`${asked.node} ran ${siblings.length} times in one step (a Send fan-out): not replayed`,
 		);
 	const before = stateBefore(recorded, task.namespace, task.step, task.node);
-	if ("why" in before) return notReplayable(graph, before.why);
+	if ("why" in before) return notReplayable(before.why);
 	const configurable = run.config ?? {};
 	const missing = asked.requires.find(
 		(path) => valueAtPath({ configurable }, path) === undefined,
 	);
 	if (missing)
-		return {
-			why: `recorded run lacks ${missing} (replay.${graph}.requires)`,
-			next: `record the run again with ${missing} in its config: gbench run ${graph} --config-file <file>`,
-		};
+		return { why: `recorded without ${missing}, which ${graph} needs` };
 	const parent = task.namespace
 		? parentOf(recorded, task.namespace)
 		: undefined;
-	if (parent && "why" in parent) return notReplayable(graph, parent.why);
+	if (parent && "why" in parent) return notReplayable(parent.why);
 	return {
-		tag: asked.tag,
+		tag: `${graph}/${task.node}`,
 		graph,
 		node: task.node,
 		namespace: task.namespace,
@@ -146,10 +118,7 @@ function caseOfTask(
 	};
 }
 
-const notReplayable = (graph: string, why: string) => ({
-	why: `not replayable: ${why}`,
-	next: `gbench show ${graph} --checkpoints`,
-});
+const notReplayable = (why: string) => ({ why });
 
 /**
  * The checkpoint a task ran from (its namespace, the step before, `next` holding the node), and the node that wrote it:

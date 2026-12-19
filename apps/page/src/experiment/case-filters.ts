@@ -25,7 +25,8 @@ const isEven = (reading: PairReadingSummary): boolean | undefined => {
 const failsCheck = (row: PairRow) =>
 	row.readings.some(
 		(reading) =>
-			reading.grader === "programmatic" && (reading.a === 0 || reading.b === 0),
+			reading.grader === "programmatic" &&
+			((reading.a ?? 1) < 1 || (reading.b ?? 1) < 1),
 	);
 
 /** Whether the filter keeps this pair; `unstable` names the unstable cases. */

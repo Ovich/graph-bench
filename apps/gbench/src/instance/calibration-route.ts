@@ -5,8 +5,10 @@ import { calibrationActed, calibrationView } from "../compare";
 import { Experiment } from "../experiment";
 import type { Records } from "../records";
 
-const experimentOf = (records: Records, n: string | undefined) =>
-	Experiment.numbered(records, Number(n));
+const experimentOf = (records: Records, n: string | undefined) => {
+	const record = records.experiments.get(Number(n));
+	return record && Experiment.calibrated(record);
+};
 
 export function calibrationResponse(
 	records: Records,

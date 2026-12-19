@@ -12,7 +12,6 @@ import type {
 	VersionServingState,
 } from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
-import { gbenchLine } from "../lib/command-lines";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
@@ -152,7 +151,7 @@ export async function serveVersion(
 		if (performance.now() > deadline)
 			throw new VersionRefused(
 				`${name} runs with other files than this checkout's, and ${served.join(", ")} is replaying on it: not started again, nothing cut`,
-				["gbench version list"],
+				["gbench show"],
 			);
 		await Bun.sleep(BUSY_PAUSE_MS);
 	}
@@ -275,17 +274,7 @@ async function startServed(
 		await stopVersion(records, { ...version, ...serving });
 		throw new VersionRefused(
 			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
-			[
-				gbenchLine(
-					"version",
-					"add",
-					version.name,
-					"--worktree",
-					version.worktree,
-					"--for",
-					String(Math.round((setting.readyLimitMs * 2) / 1000)),
-				),
-			],
+			[],
 		);
 	}
 	return {
@@ -475,9 +464,7 @@ async function freeListenPort(): Promise<number> {
 		});
 		if (port !== FORBIDDEN_PORT && !(await portAnswers(port))) return port;
 	}
-	throw new VersionRefused(`no free port after ${FREE_PORT_TRIES} tries`, [
-		"gbench version stop --all",
-	]);
+	throw new VersionRefused(`no free port after ${FREE_PORT_TRIES} tries`, []);
 }
 
 /** Whether anything accepts a connection on the port, on ::1 or 127.0.0.1. */

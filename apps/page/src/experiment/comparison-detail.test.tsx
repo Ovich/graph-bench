@@ -5,7 +5,6 @@ import type {
 	ComparisonDetail,
 	CriterionVerdict,
 	ExperimentState,
-	JudgeStanding,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -19,7 +18,7 @@ import {
 	experimentsPlaceOf,
 	isExperimentsAddress,
 	LABS_ADDRESS,
-	wizardAddressOf,
+	setupAddressOf,
 } from "./experiment-places";
 import { verdictRangeOf } from "./overview-figures";
 import {
@@ -388,8 +387,8 @@ test("places: a comparison and its pair, a sample's run, the labs; a lab's bare 
 		comparison: 3,
 		pair: "p2",
 	});
-	expect(experimentsPlaceOf(wizardAddressOf(1, 2))).toEqual({
-		screen: "wizard",
+	expect(experimentsPlaceOf(setupAddressOf(1, 2))).toEqual({
+		screen: "setup",
 		experiment: 1,
 		rubric: 2,
 	});
@@ -585,13 +584,10 @@ test("GP1 context: a call named by its label, else its node and number, never a 
 	expect(html).toContain("1 of 4 calls changed");
 });
 
-test("GP1 GUI-5, GUI-7, GUI-12: the head's spend of its budget by the one money rule, one comparison said in the singular; a negative interval with a real minus and a clear range", () => {
-	const detail = detailOf(true, {
-		spent: 0.0032,
-		mandate: { budget: 0.5, why: "a few rounds" },
-	} as Partial<ExperimentState>);
+test("GP1 GUI-5, GUI-7, GUI-12: the head's spend by the one money rule, one comparison said in the singular; a negative interval with a real minus and a clear range", () => {
+	const detail = detailOf(true, { spent: 0.0032 });
 	const html = columnOf(detail);
-	expect(html).toContain("$0.0032</b> of $0.50");
+	expect(html).toContain("$0.0032 spent");
 	expect(html).toMatch(/<b>1<\/b> comparison</);
 	const negative = {
 		...tone(true),

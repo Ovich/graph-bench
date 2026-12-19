@@ -1,16 +1,11 @@
 // What a sample call was sent (node-replay T6): effort read from the captured request (Anthropic, OpenAI shapes), never
-// guessed; joined to the stream's calls by node and order. A nested case keeps its own node's output and says it ran on.
+// guessed; joined to the stream's calls by node and order. A nested case keeps its own node's output.
 import { expect, test } from "bun:test";
 import type { StreamPart } from "@graph-bench/langgraph";
 import { sentOfBody } from "../calls";
-import type {
-	CapturedCallRecord,
-	CaseRecord,
-	SampleCallRecord,
-} from "../records";
+import type { CapturedCallRecord, SampleCallRecord } from "../records";
 import { SampleFold } from "./sample-fold";
 import { withSent } from "./sample-sent";
-import { runOnLines } from "./sample-show";
 
 test("effort from an Anthropic request: output_config.effort and thinking; absent, nothing", () => {
 	expect(
@@ -89,7 +84,7 @@ test("joined by node and order: each call its own request's effort; a call with 
 	]);
 });
 
-test("a nested case keeps its node's output only, and says the subgraph ran on", () => {
+test("a nested case keeps its node's output only", () => {
 	const fold = new SampleFold(() => 0);
 	const parts: StreamPart[] = [
 		{ event: "metadata", namespace: [], data: { run_id: "run-1" } },
@@ -107,19 +102,11 @@ test("a nested case keeps its node's output only, and says the subgraph ran on",
 	];
 	for (const part of parts) fold.part(part);
 	expect(fold.runId).toBe("run-1");
-	const nested = {
-		node: "polish",
-		parent: { node: "refine", values: {}, asNode: "plan" },
-	} as CaseRecord;
 	expect(
 		fold
 			.sample((node) => node === "polish")
 			.nodes.map(({ node, output }) => ({ node, output })),
 	).toEqual([{ node: "polish", output: { text: "p" } }]);
-	expect(runOnLines(nested)).toEqual([
-		"polish is inside refine: the subgraph ran on to its end; only polish's output is kept",
-	]);
-	expect(runOnLines({ node: "write" } as CaseRecord)).toEqual([]);
 });
 
 test("GP1 GUI-9: a call's request is the body as sent, tools and parameters with the messages, when the capture holds it", () => {

@@ -1,7 +1,8 @@
 // A programmatic criterion's check (node-replay §3 compare): a built-in or a file of the project's `checks/` folder, run on
-// each sample; pass or fail with why, or nothing when it has nothing to read (never a pass). A file declares the nodes it
-// reads (`export const nodes = ["n"] | "*"`) and receives `{ nodes, sources, arg }`; a built-in reads the text of the
-// node its `--node` names, else of the criterion's nodes.
+// each sample; pass, fail or a share ("8 of 11 right") with why, or nothing when it has nothing to read (never a pass). A
+// file declares the nodes it reads (`export const nodes = ["n"] | "*"`) and receives `{ nodes, sources, arg, reference }`,
+// the case's reference when the experiment has any; a built-in reads the text of the node its `--node` names, else of the
+// criterion's nodes.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { checkParts, wordRange } from "@graph-bench/contracts";
@@ -15,8 +16,18 @@ import { checksFolderOf, type SampleRecord } from "../records";
 import { isEmptyText, nodeOutputText, outputText } from "./sample-reading";
 
 export interface CheckMark {
-	pass: boolean;
+	/** 1 passed, 0 failed, a share between. */
+	value: number;
 	why?: string;
+}
+
+/** A share as a check's why begins with it: `8 of 11 right`. */
+const shareWords = (right: number, of: number) => `${right} of ${of} right`;
+
+/** How many were right, of how many, where a check gave a share. */
+export function shareOf(why = ""): { right: number; of: number } | undefined {
+	const [, right, of] = /^(\d+) of (\d+) right\b/.exec(why) ?? [];
+	return right && of ? { right: Number(right), of: Number(of) } : undefined;
 }
 
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -66,7 +77,7 @@ const BUILT_IN: Record<
 			const pass =
 				(min === undefined || count >= min) &&
 				(max === undefined || count <= max);
-			return { pass, why: `${count} words, ${arg} asked` };
+			return { value: Number(pass), why: `${count} words, ${arg} asked` };
 		},
 	},
 	"numbers-in-sources": {
@@ -91,8 +102,8 @@ const BUILT_IN: Record<
 				),
 			];
 			return missing.length
-				? { pass: false, why: `not in the sources: ${missing.join(", ")}` }
-				: { pass: true };
+				? { value: 0, why: `not in the sources: ${missing.join(", ")}` }
+				: { value: 1 };
 		},
 	},
 };
@@ -126,7 +137,7 @@ const isNodesDeclared = (nodes: unknown): boolean =>
 		nodes.every((node) => typeof node === "string" && node !== ""));
 
 /**
- * What is wrong with a check, as the rubric step reads it (SH-1): `checkError`'s, then a file's own: it loads, its default
+ * What is wrong with a check, read with the file that names it (SH-1): `checkError`'s, then a file's own: it loads, its default
  * export answers, it declares the nodes it reads (`export const nodes = ["n"] | "*"`).
  */
 export function rubricCheckFault(
@@ -140,21 +151,32 @@ export function rubricCheckFault(
 	const probed = probeScript(checkFileOf(recordsFolder, name), self);
 	if ("failed" in probed) return `check ${name}: ${probed.failed}`;
 	if (!probed.answers)
-		return `check ${name}: its default export is not a function ({ nodes, sources, arg }) => ({ pass, why })`;
+		return `check ${name}: its default export is not a function ({ nodes, sources, arg, reference }) => ({ pass, why }) or ({ right, of, why })`;
 	return isNodesDeclared(probed.nodes)
 		? undefined
 		: `check ${name}: declares no nodes: export const nodes = ["<node>", …] or "*"`;
 }
+
+const isCount = (value: unknown): value is number =>
+	Number.isInteger(value) && (value as number) >= 0;
 
 /** A script's answer as a mark; null for nothing to read, a throw or another shape (said in `failed`). */
 function markOf(answer: unknown): CheckMark | null | string {
 	if (answer === null) return null;
 	if (answer && typeof answer === "object" && "error" in answer)
 		return `throws: ${String((answer as { error: unknown }).error)}`;
-	const { pass, why } = (answer ?? {}) as { pass?: unknown; why?: unknown };
+	const { pass, right, of, why } = (answer ?? {}) as Record<string, unknown>;
+	const said = typeof why === "string" && why ? why : undefined;
+	if (isCount(right) && isCount(of) && right <= of)
+		return of
+			? {
+					value: right / of,
+					why: [shareWords(right, of), said].filter(Boolean).join(": "),
+				}
+			: null;
 	if (typeof pass !== "boolean")
-		return `answered ${JSON.stringify(answer) ?? String(answer)}, expected { pass, why }`;
-	return { pass, ...(typeof why === "string" && why ? { why } : {}) };
+		return `answered ${JSON.stringify(answer) ?? String(answer)}, expected { pass, why } or { right, of, why }`;
+	return { value: Number(pass), ...(said ? { why: said } : {}) };
 }
 
 /** One check on the samples, by sample id: a mark, null with nothing to read, or how it broke on it; `failed`: the script itself. */
@@ -162,7 +184,11 @@ export function marksOf(
 	samples: readonly SampleRecord[],
 	check: string,
 	wanted: NodesWanted,
-	scripts: { recordsFolder: string; self: readonly string[] },
+	scripts: {
+		recordsFolder: string;
+		self: readonly string[];
+		references?: Record<string, unknown>;
+	},
 ): { marks: Map<string, CheckMark | null | string>; failed?: string } {
 	const { name, arg, node } = checkParts(check);
 	const builtIn = BUILT_IN[name];
@@ -185,7 +211,13 @@ export function marksOf(
 	}
 	const ran = runScript(
 		checkFileOf(scripts.recordsFolder, name),
-		samples.map(({ nodes, sources }) => ({ nodes, sources, arg, wanted })),
+		samples.map(({ nodes, sources, caseName }) => ({
+			nodes,
+			sources,
+			arg,
+			wanted,
+			reference: scripts.references?.[caseName],
+		})),
 		scripts.self,
 	);
 	if ("failed" in ran)

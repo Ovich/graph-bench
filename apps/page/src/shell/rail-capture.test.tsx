@@ -33,8 +33,6 @@ const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 			onFold={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
-			onWizardShown={false}
-			onNewExperiment={() => {}}
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
@@ -87,6 +85,5 @@ test("the rail lists each version's server with its port, starting ones pulsing,
 	expect(html).toContain('class="dot starting"');
 	expect(html).toContain('class="dot off"');
 	expect(html).toContain("1 server up");
-	expect(html).toContain('data-testid="new-experiment-entry"');
 	expect(railOf(serverOf("active"))).not.toContain("rail-versions");
 });

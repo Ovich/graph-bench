@@ -1,10 +1,10 @@
-// SH-1: a programmatic criterion's check is checked at the rubric step, not first at compare: a built-in's argument, a
-// file of checks/ there, loading, answering, declaring the nodes it reads.
+// A check is checked with the file that names it, not first on a sample: a built-in's argument, a file of checks/ there,
+// loading, answering, declaring the nodes it reads.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rubricChecks } from ".";
+import { Compare } from ".";
 
 const folder = mkdtempSync(join(tmpdir(), "gbench-rubric-checks-"));
 mkdirSync(join(folder, "checks"));
@@ -18,9 +18,9 @@ file("broken", "export const nodes = [;\n");
 file("undeclared", "export default () => ({ pass: true });");
 file("inert", 'export const nodes = "*";\nexport const other = 1;');
 
-const faultOf = (check: string) => rubricChecks.faultOf(folder, check);
+const faultOf = (check: string) => Compare.checkFault(folder, check);
 
-test("a check's faults at the rubric step: built-in argument, file missing, not loading, not answering, no nodes", () => {
+test("a check's faults before anything is spent: built-in argument, file missing, not loading, not answering, no nodes", () => {
 	expect(faultOf("words 45-65")).toBeUndefined();
 	expect(faultOf("words lots")).toContain("words takes a range");
 	expect(faultOf("short")).toBeUndefined();

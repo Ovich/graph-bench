@@ -65,13 +65,6 @@ export const ExperimentsIcon = () => (
 	</Icon>
 );
 
-/** A new experiment: the flask's plus. */
-export const NewExperimentIcon = () => (
-	<Icon>
-		<path d="M8 3v10M3 8h10" />
-	</Icon>
-);
-
 /** The call labs: a scratch pad, a page with a pencil. */
 export const CallLabsIcon = () => (
 	<Icon>

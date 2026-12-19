@@ -1,7 +1,7 @@
 // The person's calibration of the LLM graders on node samples (node-replay#D14): pairs a comparison judged, drawn blind and
 // shuffled, labelled A / tie / B one criterion per pass on the page's labelling screen; then per criterion how far its
 // grader agrees (Cohen's κ with its 95 % range), trusted from 0.6. The page reads `CalibrationView` and posts
-// `CalibrationAct`; `gbench calibrate --json` answers with the same shapes.
+// `CalibrationAct`.
 import type { CriterionGrader, NodesNamed } from "./rubric";
 
 /** A draw's pairs: half where the judges split, half by lot. */
@@ -37,8 +37,6 @@ export interface CalibrationPairShown {
 	case: string;
 	/** By criterion: [output A, output B], read on that criterion's nodes through the comparison's reader. */
 	outputs: Record<string, [string, string]>;
-	/** The agent's translations of both samples, A first, for the person alone; none unless both are translated. */
-	translations?: [string, string];
 	/** The case's recorded input, for the person alone behind a fold; never shown to a judge (GUI-2, PO). */
 	input?: unknown;
 	labels: Record<string, CalibrationLabel>;
@@ -84,11 +82,7 @@ export interface CalibrationDisagreement {
 /** `GET /api/experiments/:n/calibration`. */
 export interface CalibrationView {
 	experiment: number;
-	state: "labelling" | "done" | "skipped" | "not calibrated";
-	/** The person chose not to calibrate, in their words. */
-	skipped?: { words: string; at: string };
-	/** Why a new draw is due: the judge's model or brief changed, or a criterion's words since its labels or the skip. */
-	due?: string;
+	state: "labelling" | "done" | "not calibrated";
 	criteria: CalibrationCriterion[];
 	/** The draw being labelled, or the newest; its pairs only while its labels may still change. */
 	set?: {

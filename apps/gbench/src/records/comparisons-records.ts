@@ -29,6 +29,8 @@ export type JudgeFileRecord =
 			path: string;
 			answers: string;
 			reading: string;
+			/** Each output is answered yes or no, not graded. */
+			isYesOrNo?: true;
 			/** The second grading of a self-check, by another judge. */
 			again?: true;
 			/** Reply ids, each the same text of one case, read once for every sample that gave it. */
@@ -72,6 +74,8 @@ export interface ComparisonSetup {
 	/** The project's own brief to the judges, as the rubric held it then. */
 	judge?: { name: string; text: string };
 	reader?: string;
+	/** The references its checks read, as a fingerprint: others ask for a new comparison. */
+	references?: string;
 	/** `--checks-only`: only the programmatic criteria, no judge. */
 	checksOnly?: true;
 	folder: string;

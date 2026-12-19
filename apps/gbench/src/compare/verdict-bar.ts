@@ -8,13 +8,10 @@ import {
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type { ComparisonSetup, Records } from "../records";
-import type { Asked, JudgedExperiment } from "./compare-verb";
+import type { Asked } from "./comparison-for";
 import { isByJudge } from "./judge-files";
 
-type BarAsked = Pick<
-	Asked,
-	"experiment" | "set" | "a" | "b" | "criteria" | "samples"
-> & {
+type BarAsked = Pick<Asked, "experiment" | "set" | "a" | "b" | "samples"> & {
 	/** The cases read, by name. */
 	cases: readonly string[];
 };
@@ -26,9 +23,7 @@ type Bar = Pick<
 
 type ReadForBar = Pick<Records, "comparisons" | "cases">;
 
-/** The number of the rubric in force, and of the one that judges a comparison. */
-export const rubricInForce = ({ rubrics }: Pick<JudgedExperiment, "rubrics">) =>
-	rubrics?.length || 1;
+/** The number of the questions a comparison was judged by. */
 export const rubricOf = ({ rubric = 1 }: Pick<ComparisonSetup, "rubric">) =>
 	rubric;
 
@@ -54,11 +49,11 @@ function looksBefore(records: ReadForBar, { cases }: BarAsked) {
  */
 function judgingsBefore(
 	records: ReadForBar,
-	{ experiment, set, a, b, criteria, samples }: BarAsked,
+	{ experiment, set, a, b, samples }: BarAsked,
 ) {
 	if (a === b) return [];
 	const read = new Set(samples.b.map(({ id }) => id));
-	const byJudges = criteria
+	const byJudges = experiment.criteria
 		.filter((each) => each.grader !== "programmatic")
 		.map((each) => each.name);
 	const of = records.comparisons
@@ -68,7 +63,7 @@ function judgingsBefore(
 	return of.filter(
 		({ n, setup }) =>
 			!setup.set &&
-			rubricOf(setup) === rubricInForce(experiment) &&
+			rubricOf(setup) === experiment.rubric &&
 			setup.criteria.some((each) => byJudges.includes(each.name)) &&
 			setup.pairs.some((pair) => read.has(pair.b)) &&
 			records.comparisons.judgements(n).some(isByJudge),
@@ -82,16 +77,18 @@ export function verdictBarOf(
 	n: number,
 ): Bar {
 	const { experiment, set } = asked;
-	const tried = (experiment.versions ?? []).filter(
-		(each) => !each.original,
-	).length;
+	const tried = experiment.versions.filter((each) => !each.original).length;
 	const isTest = set === "test";
 	const earlier = (
 		isTest ? looksBefore(records, asked) : judgingsBefore(records, asked)
 	).filter((each) => each.n !== n);
 	const first = isTest
 		? CONFIDENCE
-		: tuningConfidence(experiment.cases?.test !== undefined, tried);
+		: // questions changed are another try at reading better by chance
+			tuningConfidence(
+				experiment.cases.test !== undefined,
+				tried + experiment.rubric - 1,
+			);
 	const confidence = 1 - (1 - first) / 2 ** earlier.length;
 	const lookedIn = [
 		...new Set(earlier.map(({ setup }) => setup.experiment)),
@@ -100,7 +97,7 @@ export function verdictBarOf(
 		confidence,
 		least: leastCasesAt(confidence),
 		tried,
-		rubric: rubricInForce(experiment),
+		rubric: experiment.rubric,
 		...(isTest ? { look: earlier.length + 1 } : {}),
 		...(isTest && lookedIn.length ? { lookedIn } : {}),
 		...(!isTest && earlier.length ? { judging: earlier.length + 1 } : {}),

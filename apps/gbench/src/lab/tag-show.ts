@@ -62,8 +62,8 @@ export function tagShown(
 	const failed = counted("failed");
 	const head = `tag ${tag}: ${all.length} labs, ${counted("answered")} samples answered${failed ? `, ${failed} failed` : ""}`;
 	const outLine = gbenchLine("show", `tag:${tag}`, "--out", `${tag}.json`);
-	// read whole, what comes next is the tag's rates
-	const after = gbenchLine("rates", "--tag", tag);
+	// read whole, what comes next is another round
+	const after = gbenchLine("resend", "--tag", tag, "--dry");
 	const said = (lines: string[], next: string[], data: object) =>
 		answerOf(context, "show", lines.join("\n"), next, EXIT.done, data);
 	if (options.out) {

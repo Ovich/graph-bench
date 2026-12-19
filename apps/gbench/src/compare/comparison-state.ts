@@ -228,13 +228,13 @@ const intervalText = ({ value, low, high }: CaseInterval, digits = 2) =>
 	`${signed(value, digits)} [${boundText(low, digits)}, ${boundText(high, digits)}]`;
 
 /** `97.5 %`. */
-export const percentText = (share = CONFIDENCE) =>
+const percentText = (share = CONFIDENCE) =>
 	`${Number((100 * share).toFixed(2))} %`;
 
 const DELTAS_SHOWN = 5;
 
 /** `better`, `better by older rules`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
-export const standingText = ({
+const standingText = ({
 	standing,
 	n,
 	cases,
@@ -334,7 +334,7 @@ function verdictLines(
 }
 
 /** `look 3 at the test cases, exp:1 among them`; nothing on tuning cases. */
-export const lookText = ({
+const lookText = ({
 	look,
 	lookedIn = [],
 }: Pick<ComparisonState, "look" | "lookedIn">): string | undefined =>
@@ -380,7 +380,7 @@ function triedLines({
 }
 
 /** `27 pairs · 9 cases from 2 threads`; the pairs alone when every case is a thread of its own. */
-export const pairsText = ({ pairs, cases, threads }: ComparisonState) =>
+const pairsText = ({ pairs, cases, threads }: ComparisonState) =>
 	`${pairs} pairs${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
 
 /** The judge files whose answers are not all in. */
