@@ -13,8 +13,12 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
-import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
-import { LEAST_CASES } from "./intervals";
+import {
+	comparisonState,
+	filesWaiting,
+	judgesRead,
+	standingText,
+} from "./comparison-state";
 import { rubricInForce, rubricOf } from "./verdict-bar";
 
 /** What its comparison holds against a version: the criteria it reads worse on, the guardrails it breaches. */
@@ -103,7 +107,7 @@ function whyNotKept(
 	);
 	if (tooFew.length)
 		return {
-			why: `compare:${comparison.n} reads too few cases on ${tooFew.map((each) => `${each.reading} (${each.n} of ${LEAST_CASES})`).join(", ")}: a keep rests on ${LEAST_CASES} cases or more (node-replay#D16)`,
+			why: `compare:${comparison.n} reads ${tooFew.map((each) => `${each.reading} on ${standingText(each)}`).join(", ")}: no keep rests on so few (node-replay#D16)`,
 			next: [
 				`gbench lab --from-runs <graph_id> --node <node> --tag ${experiment.cases?.tuning?.tag ?? "<tuning tag>"}`,
 				...compareAgain,

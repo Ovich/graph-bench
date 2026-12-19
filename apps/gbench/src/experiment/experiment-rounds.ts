@@ -3,6 +3,7 @@
 // original's samples reused from earlier experiments while its commit is unchanged.
 
 import {
+	casesText,
 	EXIT,
 	type ExperimentState,
 	type VerbAnswer,
@@ -294,6 +295,12 @@ async function roundAnswer(
 			[
 				...joining.map((each) => `${each} joins ${state.address}`),
 				`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(toSend.length ? estimate / toSend.length : 0)}/sample · ${moneyText(state.spent + estimate)} of ${moneyText(state.mandate?.budget ?? 0)} · nothing sent`,
+				// confirm says what a look at the test cases needs
+				...(isConfirm || !state.cases
+					? []
+					: [
+							`a verdict needs cases from ${state.cases.tuning.needed} runs: ${tag} has ${casesText(state.cases.tuning.count, state.cases.tuning.runs)}`,
+						]),
 				...callless.map(noCallsWords),
 			].join("\n"),
 			[roundLine(n)],

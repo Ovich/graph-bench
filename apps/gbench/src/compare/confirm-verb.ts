@@ -5,11 +5,13 @@
 import {
 	type ConfirmationFound,
 	type CriterionVerdict,
+	casesText,
 	EXIT,
 	keepsOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Cases } from "../cases";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -20,10 +22,14 @@ import {
 	type ExperimentReads,
 	type JudgedExperiment,
 } from "./compare-verb";
-import { comparisonLines, comparisonState } from "./comparison-state";
+import {
+	comparisonLines,
+	comparisonState,
+	percentText,
+	standingText,
+} from "./comparison-state";
 import { isJudgedWhole, originalOf } from "./decide-verb";
-import { LEAST_CASES } from "./intervals";
-import { rubricInForce, rubricOf } from "./verdict-bar";
+import { rubricInForce, rubricOf, verdictBarOf } from "./verdict-bar";
 
 /** Samples a case and version are confirmed on, unless `--n` says otherwise. */
 const CONFIRM_SAMPLES = 3;
@@ -70,7 +76,7 @@ export function confirmationOf(
 	if (tooFew.length)
 		return {
 			found: "not confirmed",
-			why: `too few cases on ${on}: ${tooFew.map((each) => `${each.reading} (${each.n} of ${LEAST_CASES})`).join(", ")}`,
+			why: `${on}: ${tooFew.map((each) => `${each.reading} ${standingText(each)}`).join(", ")}`,
 		};
 	return again.length
 		? {
@@ -96,6 +102,23 @@ const WORDS_OF_SET = {
 	test: "the test set",
 	fresh: "fresh samples of the tuning cases",
 } as const;
+
+/** How sure this confirmation must be and how many cases that takes, said before it is sent. */
+function neededText(
+	{ records }: Context,
+	experiment: JudgedExperiment,
+	{ setup }: ComparisonRecord,
+	set: "test" | "fresh",
+	tag: string,
+): string {
+	const { look, confidence, least } = verdictBarOf(
+		records,
+		{ ...setup, experiment, set, samples: { a: [], b: [] } },
+		0,
+	);
+	const { count, runs } = Cases.countedOf(Cases.tagged(records, tag));
+	return `${look ? `look ${look} at the test cases, ` : ""}${percentText(confidence)} intervals: a verdict needs cases from ${least} runs, ${tag} has ${casesText(count, runs)}`;
+}
 
 function keptComparison(
 	context: Context,
@@ -182,7 +205,7 @@ export function confirmVerbOf(
 			return {
 				...round,
 				kind: "confirm",
-				text: `confirm ${version} on ${on} (${tag}), against ${original}:\n${round.text}`,
+				text: `confirm ${version} on ${on} (${tag}), against ${original}:\n${round.text}\n${neededText(context, experiment, kept, set, tag)}`,
 				next:
 					request.flags.dry === true && round.exit === EXIT.done
 						? [gbenchLine("confirm", version)]

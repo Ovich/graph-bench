@@ -1,9 +1,12 @@
 // An experiment as it stands (node-replay §3): the wizard's steps, its parts, what its own samples spent; the page and
 // `show '@exp'` read it, and every gate before a round.
 import {
+	CONFIDENCE,
 	type ExperimentPhase,
 	type ExperimentState,
 	keepsOf,
+	leastCasesAt,
+	tuningConfidence,
 	WIZARD_STEPS,
 	type WizardStep,
 } from "@graph-bench/contracts";
@@ -117,11 +120,15 @@ export function stateOf(
 		...(onFresh.has(each.comparison ?? 0) ? { onTuning: true as const } : {}),
 	}));
 	const open = openStepOf(setup);
-	const tagged = (tag: string) => ({
-		tag,
-		count: Cases.tagged(records, tag).length,
-	});
 	const versions = setup.versions ?? defaultVersionsOf(records);
+	const tried = versions.filter(
+		(name) => !records.versions.get(name)?.original,
+	).length;
+	const tagged = (tag: string, confidence: number) => ({
+		tag,
+		...Cases.countedOf(Cases.tagged(records, tag)),
+		needed: leastCasesAt(confidence),
+	});
 	return {
 		n: experiment.n,
 		address: experimentAddress(experiment.n),
@@ -142,8 +149,13 @@ export function stateOf(
 		...(setup.cases
 			? {
 					cases: {
-						tuning: tagged(setup.cases.tuning),
-						...(setup.cases.test ? { test: tagged(setup.cases.test) } : {}),
+						tuning: tagged(
+							setup.cases.tuning,
+							tuningConfidence(Boolean(setup.cases.test), tried),
+						),
+						...(setup.cases.test
+							? { test: tagged(setup.cases.test, CONFIDENCE) }
+							: {}),
 					},
 				}
 			: {}),

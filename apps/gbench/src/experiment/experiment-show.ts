@@ -1,8 +1,10 @@
 // An experiment in words (node-replay §3): `show '@exp'` and every wizard answer as the agent reads them, `--md` as the
 // person reads them in the chat; and the one `next:` line of where it stands.
 import {
+	casesText,
 	changesTextOf,
 	type ExperimentState,
+	type TaggedCases,
 	WIZARD_STEPS,
 	type WizardStep,
 } from "@graph-bench/contracts";
@@ -88,12 +90,22 @@ function stepLines(state: ExperimentState): string[] {
 	});
 }
 
+const taggedText = ({ tag, count, runs }: TaggedCases) =>
+	`${tag} (${casesText(count, runs)})`;
+
+/** What a verdict needs, said before anything is spent. */
+const neededText = ({
+	tuning,
+	test,
+}: NonNullable<ExperimentState["cases"]>): string =>
+	`a verdict needs cases from ${tuning.needed} runs${test ? `, on the test cases ${test.needed} and one more at each later look` : ""}`;
+
 function partLines(state: ExperimentState, bullet: string): string[] {
 	const { cases, versions, rubric, mandate } = state;
 	return [
 		...(cases
 			? [
-					`${bullet}cases: ${cases.tuning.tag} (${plural(cases.tuning.count, "case")})${cases.test ? ` · test ${cases.test.tag} (${plural(cases.test.count, "case")}), kept apart` : ""}`,
+					`${bullet}cases: ${taggedText(cases.tuning)}${cases.test ? ` · test ${taggedText(cases.test)}, kept apart` : ""} · ${neededText(cases)}`,
 				]
 			: []),
 		...(versions

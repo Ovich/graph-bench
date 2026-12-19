@@ -16,37 +16,48 @@ const looked = (looks: number) =>
 				})),
 		},
 	}) as never;
+const askedOf = (
+	set: "tuning" | "test",
+	tried: number,
+	on: { tuning: { tag: string }; test?: { tag: string } },
+) => ({
+	set,
+	experiment: { n: 1, versions: versions(tried), cases: on },
+	a: "v0",
+	b: "v1",
+	criteria: [],
+	samples: { a: [], b: [] },
+});
 const cases = { tuning: { tag: "t" }, test: { tag: "x" } };
 
 test("on tuning 95 % with test cases, whatever the versions tried; without them 5 % shared over those tried", () => {
 	const bar = (tried: number, hasTest: boolean) =>
 		verdictBarOf(
 			looked(0),
-			{
-				n: 1,
-				versions: versions(tried),
-				cases: hasTest ? cases : { tuning: cases.tuning },
-			},
-			"tuning",
+			askedOf("tuning", tried, hasTest ? cases : { tuning: cases.tuning }),
 			9,
 		);
-	expect(bar(5, true)).toEqual({ confidence: 0.95, tried: 5, rubric: 1 });
+	expect(bar(5, true)).toEqual({
+		confidence: 0.95,
+		least: 6,
+		tried: 5,
+		rubric: 1,
+	});
 	expect(bar(1, false).confidence).toBeCloseTo(0.95, 12);
 	expect(bar(5, false).confidence).toBeCloseTo(0.99, 12);
 });
 
 test("each look at the test cases is stricter; a comparison drawn again is the same look", () => {
 	const bar = (looks: number, n: number) =>
-		verdictBarOf(
-			looked(looks),
-			{ n: 1, versions: versions(2), cases },
-			"test",
-			n,
-		);
+		verdictBarOf(looked(looks), askedOf("test", 2, cases), n);
 	expect([0, 1, 2].map((looks) => bar(looks, 9).confidence)).toEqual([
 		0.95, 0.975, 0.9875,
 	]);
 	expect(bar(2, 2).look).toBe(2);
+	// the fewest cases follow: winning them all by luck stays as rare as promised
+	expect([0, 1, 2, 3].map((looks) => bar(looks, 9).least)).toEqual([
+		6, 7, 8, 9,
+	]);
 });
 
 test("a stricter bar widens the interval by the law's own figures, never past what it holds", () => {

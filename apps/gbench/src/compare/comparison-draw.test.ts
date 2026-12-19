@@ -75,7 +75,13 @@ test("pairwise: at most 10 pairs a file, each pair's side by lot and turned roun
 
 test("single: at most 20 outputs a file, whichever version's first; a self-check's second reading in another order", () => {
 	const files = filesOf(drawnOf("old", "new").setup.files, "single");
-	expect(files.map((file) => file.items.length)).toEqual([20, 20, 20, 12]);
+	expect(files.map((file) => file.items.length)).toEqual([18, 18, 18, 18]);
+	// a case's outputs are one judge's
+	const casesOf = files.map(
+		(file) =>
+			new Set(file.items.map(({ samples }) => samples[0]?.split("/")[1])),
+	);
+	expect(casesOf.reduce((sum, each) => sum + each.size, 0)).toBe(12);
 	// the version read first in its case, over enough draws that chance alone cannot give one of them every time
 	const readFirst = [1, 2, 3, 4].flatMap(() => {
 		const read = filesOf(drawnOf("old", "new").setup.files, "single")

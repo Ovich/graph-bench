@@ -1,12 +1,13 @@
 // What a comparison's answers come to, criterion by criterion (node-replay §3 compare, research rec 1): no overall winner.
 // A human believes these numbers, so every rule is here:
-//  1. a case counts once: the mean of its pairs (or of its samples);
+//  1. a case counts once: the mean of its pairs (or of its samples); cases from one recorded run count as one, their mean;
 //  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share; its win rate over the
 //     cases with the t interval of 3, from how far the cases differ, at 95 % or the stricter bar it was drawn with; better
 //     or worse only when one half lies outside it (drawn before: Wilson's, as it was shown then);
 //  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
 //     whose variance is floored (intervals.ts); better or worse only when nothing lies outside it on the other side of 0;
-//  2–3: under 5 cases a criterion reads "too few cases", its interval still shown (node-replay#D16);
+//  2–3: on fewer than its bar asks (6 at 95 %, contracts' leastCasesAt) a criterion reads "too few cases", its interval
+//     still shown (node-replay#D16); a comparison drawn before keeps 5, each case counted alone;
 //  4. per-case paired deltas, lowest first, say where it went worse;
 //  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); with no case
 //     it is not checked, never held;
@@ -20,11 +21,10 @@ import type {
 	SelfCheckMeasure,
 	ThresholdStanding,
 } from "@graph-bench/contracts";
-import type { ComparisonSetup, DrawnPair, JudgementRecord } from "../records";
+import type { ComparisonSetup, JudgementRecord } from "../records";
 import {
 	intervalOf,
 	isClearlyMore,
-	LEAST_CASES,
 	mean,
 	wilsonOf,
 	winRateOf,
@@ -36,12 +36,28 @@ import { type Reading, readingsOf } from "./readings";
 const POSITION_CONSISTENT_LEAST = 0.7;
 const RETEST_WITHIN_ONE_LEAST = 0.8;
 
+type CaseValue = { case: string; delta: number };
+
+/** The fewest cases a comparison drawn before its bar named them was read on. */
+const OLDER_LEAST = 5;
+const leastOf = ({ least = OLDER_LEAST }: ComparisonSetup) => least;
+
+/** What a verdict counts: a value a recorded run, the mean of its cases'; a case its own where no run was kept. */
+const countedOf = (
+	{ runs }: ComparisonSetup,
+	cases: readonly CaseValue[],
+): number[] =>
+	[...Map.groupBy(cases, (each) => runs?.[each.case] ?? each.case)].map(
+		([, held]) => mean(held.map(({ delta }) => delta)),
+	);
+
 const standingAround = (
 	interval: CaseInterval,
 	even: number,
-	cases: number,
+	setup: ComparisonSetup,
+	counted: readonly number[],
 ): CriterionStanding =>
-	cases < LEAST_CASES
+	counted.length < leastOf(setup)
 		? "too few cases"
 		: interval.low > even
 			? "better"
@@ -49,10 +65,10 @@ const standingAround = (
 				? "worse"
 				: "no clear difference";
 
-const guardrailOf = (deltas: readonly { delta: number }[]): GuardrailState => {
-	if (!deltas.length) return "not checked";
-	const down = deltas.filter(({ delta }) => delta < 0).length;
-	const up = deltas.filter(({ delta }) => delta > 0).length;
+const guardrailOf = (counted: readonly number[]): GuardrailState => {
+	if (!counted.length) return "not checked";
+	const down = counted.filter((delta) => delta < 0).length;
+	const up = counted.filter((delta) => delta > 0).length;
 	return isClearlyMore(down, up) ? "breached" : "held";
 };
 
@@ -104,14 +120,15 @@ const answeredOf = (input: ReadingAnswers) => {
 
 /** Per case, the mean of each side's values over its pairs' samples, and their difference. */
 function sideDeltas(
-	pairs: readonly DrawnPair[],
+	setup: ComparisonSetup,
 	sampleValueOf: (sample: string) => number | undefined,
 ): {
 	deltas: { case: string; delta: number }[];
 	sides?: { a: number; b: number };
 } {
 	const all = { a: [] as number[], b: [] as number[] };
-	const deltas = [...Map.groupBy(pairs, (pair) => pair.case)].flatMap(
+	const byCase = { a: [] as CaseValue[], b: [] as CaseValue[] };
+	const deltas = [...Map.groupBy(setup.pairs, (pair) => pair.case)].flatMap(
 		([of, held]) => {
 			const side = (which: "a" | "b") =>
 				held.flatMap((pair) => {
@@ -122,16 +139,25 @@ function sideDeltas(
 			const b = side("b");
 			all.a.push(...a);
 			all.b.push(...b);
-			return a.length && b.length
-				? [{ case: of, delta: mean(b) - mean(a) }]
-				: [];
+			if (!a.length || !b.length) return [];
+			byCase.a.push({ case: of, delta: mean(a) });
+			byCase.b.push({ case: of, delta: mean(b) });
+			return [{ case: of, delta: mean(b) - mean(a) }];
 		},
 	);
 	return {
 		deltas,
-		...(all.a.length && all.b.length
-			? { sides: { a: mean(all.a), b: mean(all.b) } }
-			: {}),
+		// the two figures their difference is taken of: counted as it is
+		...(setup.runs && deltas.length
+			? {
+					sides: {
+						a: mean(countedOf(setup, byCase.a)),
+						b: mean(countedOf(setup, byCase.b)),
+					},
+				}
+			: all.a.length && all.b.length
+				? { sides: { a: mean(all.a), b: mean(all.b) } }
+				: {}),
 	};
 }
 
@@ -204,14 +230,12 @@ function pairwiseVerdict(input: ReadingAnswers) {
 		delta:
 			2 * (1 - mean(held.map((pair) => mean(byPair.get(pair.id) ?? [])))) - 1,
 	}));
-	const winRate = deltas.length
+	const counted = countedOf(setup, deltas);
+	const winRate = counted.length
 		? setup.winRateBy === "spread"
-			? winRateOf(
-					deltas.map(({ delta }) => delta),
-					setup.confidence,
-				)
+			? winRateOf(counted, setup.confidence)
 			: wilsonOf(
-					deltas.map(({ delta }) => (delta + 1) / 2),
+					counted.map((delta) => (delta + 1) / 2),
 					setup.confidence,
 				)
 		: undefined;
@@ -225,7 +249,7 @@ function pairwiseVerdict(input: ReadingAnswers) {
 		...(winRate
 			? {
 					winRate,
-					standing: standingAround(winRate, 0.5, deltas.length),
+					standing: standingAround(winRate, 0.5, setup, counted),
 				}
 			: {}),
 		selfCheck: {
@@ -268,15 +292,12 @@ export function sampleValues(
 
 function gradedVerdict(input: ReadingAnswers) {
 	const values = sampleValues(input, false);
-	const { deltas, sides } = sideDeltas(input.setup.pairs, (sample) =>
+	const { deltas, sides } = sideDeltas(input.setup, (sample) =>
 		values.get(sample),
 	);
-	const difference = deltas.length
-		? intervalOf(
-				deltas.map(({ delta }) => delta),
-				1,
-				input.setup.confidence,
-			)
+	const counted = countedOf(input.setup, deltas);
+	const difference = counted.length
+		? intervalOf(counted, 1, input.setup.confidence)
 		: undefined;
 	const sideValues = (which: "a" | "b") =>
 		[...new Set(input.setup.pairs.map((pair) => pair[which]))].flatMap(
@@ -300,7 +321,7 @@ function gradedVerdict(input: ReadingAnswers) {
 		...(difference
 			? {
 					difference,
-					standing: standingAround(difference, 0, deltas.length),
+					standing: standingAround(difference, 0, input.setup, counted),
 				}
 			: {}),
 		threshold: thresholdOf(input.reading, {
@@ -349,12 +370,14 @@ export function verdictsOf(
 			grader: reading.criterion.grader,
 			nodes: reading.nodes,
 			answered: answeredOf(input),
-			n: deltas.length,
+			n: countedOf(setup, deltas).length,
+			cases: deltas.length,
+			needed: leastOf(setup),
 			standing: "not judged yet" as CriterionStanding,
 			...rest,
 			...(threshold ? { threshold } : {}),
 			...(reading.isGuardrail && !setup.selfCheck
-				? { guardrail: guardrailOf(deltas) }
+				? { guardrail: guardrailOf(countedOf(setup, deltas)) }
 				: {}),
 			...(setup.selfCheck ? { selfCheck } : {}),
 			deltas: sortedDeltas(deltas),

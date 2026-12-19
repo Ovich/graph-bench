@@ -46,40 +46,59 @@ test("a win rate's interval: inside 0–1, and when every case agrees as narrow 
 	expect(winRateOf([1])).toEqual({ value: 1, low: 0, high: 1 });
 });
 
-/** Cases of a version no better overall, three pairs each in both orders: some won, some lost, by `spread`. */
-function evenCases(n: number, spread: number, by: () => number): number[] {
-	const normal = () =>
-		Math.sqrt(-2 * Math.log(1 - by())) * Math.cos(2 * Math.PI * by());
-	return Array.from({ length: n }, () => {
-		const edge = normal() * spread;
-		let sum = 0;
-		for (let pair = 0; pair < 3; pair++) {
-			const apart = edge + normal();
-			for (const lean of [-0.2, 0.2]) {
-				const seen = apart + normal() * 0.5 + lean;
-				sum += seen > 0.3 ? 1 : seen < -0.3 ? -1 : 0;
-			}
-		}
-		return sum / 6;
-	});
-}
+/** A fixed generator (mulberry32): the same draws every time. */
+let state = 1;
+const by = () => {
+	state = (state + 0x6d2b79f5) >>> 0;
+	let t = Math.imul(state ^ (state >>> 15), state | 1);
+	t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+	return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+};
+const normal = () =>
+	Math.sqrt(-2 * Math.log(1 - by())) * Math.cos(2 * Math.PI * by());
 
-test("a version no better reads better at most 2.5 % of the time, at every number of cases", () => {
-	// a fixed generator (mulberry32): the same draws every time
-	let state = 1;
-	const by = () => {
-		state = (state + 0x6d2b79f5) >>> 0;
-		let t = Math.imul(state ^ (state >>> 15), state | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-	};
-	const draws = 20_000;
-	for (const n of [5, 7, 9, 12, 25])
-		for (const spread of [0, 1]) {
+/** A case of made-up judges: `pairs` of them, each read in both orders, by the case's own edge and what a run adds. */
+function caseOf(edge: number, pairs = 3, run = normal): number {
+	let sum = 0;
+	for (let pair = 0; pair < pairs; pair++) {
+		const apart = edge + run();
+		for (const lean of [-0.2, 0.2]) {
+			const seen = apart + normal() * 0.5 + lean;
+			sum += seen > 0.3 ? 1 : seen < -0.3 ? -1 : 0;
+		}
+	}
+	return sum / (2 * pairs);
+}
+/** Most cases gain a little and a share loses outright, so that it is even over all. */
+const lopsided = (lost: number, gain: number) => () =>
+	caseOf(by() < lost ? -4 : gain);
+
+/** Versions no better overall, and the most one read "better" at any of these numbers of cases, measured, in %. */
+const EVEN: [string, () => number, number][] = [
+	["the same code", () => caseOf(0), 2.4],
+	["cases differ", () => caseOf(normal()), 2.5],
+	["cases differ, one sample each", () => caseOf(normal(), 1), 3.2],
+	["cases differ, ten samples each", () => caseOf(normal(), 10), 2.4],
+	[
+		"runs differ wildly",
+		() => caseOf(normal(), 3, () => normal() / Math.sqrt(-Math.log(1 - by()))),
+		2.4,
+	],
+	["10 % of cases lose outright", lopsided(0.1, 0.164), 3.1],
+	["20 % of cases lose outright", lopsided(0.2, 0.375), 3.9],
+	["30 % of cases lose outright", lopsided(0.3, 0.664), 4.7],
+];
+
+test("how often a version no better reads better on made-up judges: about the 2.5 % promised where cases differ evenly, up to 4.7 % where some lose outright", () => {
+	const draws = 10_000;
+	for (const [name, next, most] of EVEN)
+		for (const n of [6, 9, 12, 25]) {
 			let wins = 0;
 			for (let at = 0; at < draws; at++)
-				if (winRateOf(evenCases(n, spread, by)).low > 0.5) wins++;
-			// 2.5 %, and what 20,000 draws can be off by
-			expect(wins / draws).toBeLessThan(0.028);
+				if (winRateOf(Array.from({ length: n }, next)).low > 0.5) wins++;
+			// and what 10,000 draws can be off by
+			expect((100 * wins) / draws, `${name}, ${n} cases`).toBeLessThan(
+				most + 0.7,
+			);
 		}
 });

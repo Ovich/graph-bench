@@ -288,7 +288,7 @@ test("rounds: exp ids, --dry priced, --missing tops up, the original's samples r
 	await started(made);
 	const dry = await made.round({ n: "2", dry: true });
 	expect(dry.text).toBe(
-		"8 samples · est. $0.010/sample · $0.080 of $5.00 · nothing sent",
+		"8 samples · est. $0.010/sample · $0.080 of $5.00 · nothing sent\na verdict needs cases from 6 runs: qb has 2 cases from 1 run",
 	);
 	expect(made.sent).toEqual([]);
 	const first = await made.round({ n: "2" });

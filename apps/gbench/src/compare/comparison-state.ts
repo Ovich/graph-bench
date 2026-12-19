@@ -1,14 +1,15 @@
 // A comparison as it stands (node-replay §3 compare): its judges' answers read in, its verdicts, the lines that say it.
 // `compare`, `show compare:<n>[/<pair>]` and the instance's judge watcher all read it here.
-import type {
-	CaseInterval,
-	ComparisonState,
-	CriterionVerdict,
-	PairJudgement,
+import {
+	type CaseInterval,
+	CONFIDENCE,
+	type ComparisonState,
+	type CriterionVerdict,
+	casesText,
+	type PairJudgement,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
-import { CONFIDENCE, LEAST_CASES } from "./intervals";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { byChanceOf, rubricOf } from "./verdict-bar";
@@ -60,6 +61,10 @@ function besideOf(
 	);
 }
 
+/** What the rules were when it was drawn, where they were otherwise: it stays as it was shown. */
+const olderRulesOf = ({ winRateBy }: ComparisonRecord["setup"]) =>
+	`${winRateBy ? "" : "win rates with a wider interval, "}a verdict from 5 cases, each counted alone`;
+
 export function comparisonState(
 	records: ReadForState,
 	{ n, setup, at }: ComparisonRecord,
@@ -93,7 +98,8 @@ export function comparisonState(
 		})),
 		verdicts: verdictsOf(setup, judgements),
 		confidence,
-		...(setup.winRateBy ? {} : { isOlderWinRate: true as const }),
+		...(setup.runs ? {} : { olderRules: olderRulesOf(setup) }),
+		...(setup.judging ? { judging: setup.judging } : {}),
 		rubric: rubricOf(setup),
 		rubricNow: rubrics?.length ?? 1,
 		...(tried === undefined || setup.selfCheck
@@ -127,12 +133,21 @@ const boundText = (value: number, digits: number) =>
 const intervalText = ({ value, low, high }: CaseInterval, digits = 2) =>
 	`${signed(value, digits)} [${boundText(low, digits)}, ${boundText(high, digits)}]`;
 
+/** `97.5 %`. */
+export const percentText = (share = CONFIDENCE) =>
+	`${Number((100 * share).toFixed(2))} %`;
+
 const DELTAS_SHOWN = 5;
 
-/** `better`, or `too few cases (3 of 5)`: how many there are, and how many a verdict needs. */
-export const standingText = ({ standing, n }: CriterionVerdict) =>
+/** `better`, or `too few cases (12 cases from 4 runs, 6 needed)`. */
+export const standingText = ({
+	standing,
+	n,
+	cases,
+	needed,
+}: CriterionVerdict) =>
 	standing === "too few cases"
-		? `${standing} (${n} of ${LEAST_CASES})`
+		? `${standing} (${casesText(cases, n)}, ${needed} needed)`
 		: standing;
 
 function verdictLines(
@@ -187,14 +202,16 @@ function triedLines({
 	look,
 	byChance,
 	confidence,
-	isOlderWinRate,
+	judging,
 	isFresh,
 	beside,
 }: ComparisonState): string[] {
 	if (tried === undefined) return [];
 	const chance = look
 		? `look ${look} at the test cases`
-		: `about ${byChance} reads better on a criterion by chance`;
+		: judging
+			? `judging ${judging} of the same samples`
+			: `about ${byChance} reads better on a criterion by chance`;
 	const fresh = isFresh ? " · fresh samples of the tuning cases" : "";
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`
@@ -203,7 +220,7 @@ function triedLines({
 		(each) => `${each.reading} ${standingText(each)}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance} · ${Number((100 * confidence).toFixed(2))} % intervals${isOlderWinRate ? ", win rates by the older, wider rule" : ""}${fresh}${since}`,
+		`  ${plural(tried, "version")} tried · ${chance} · ${percentText(confidence)} intervals${fresh}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,
@@ -230,6 +247,9 @@ export function comparisonLines(state: ComparisonState): string[] {
 		].join(" · "),
 		...state.verdicts.flatMap((verdict) => verdictLines(state, verdict)),
 		...triedLines(state),
+		...(state.olderRules
+			? [`  drawn under older rules: ${state.olderRules}`]
+			: []),
 		...codeLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
 		...(state.leftOut.length

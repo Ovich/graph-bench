@@ -1,15 +1,16 @@
 // A comparison read in detail (prototype `ComparisonDetail`, depth 2 of the atlas): context first (the experiment, the
 // versions, each criterion's verdict with its interval, the decision on the version, the code changed), then the cases
 // and their pairs; the pair beside it, the split between them resizable. Read-only (node-replay#D14); Esc goes back.
-import type {
-	ComparisonDetail,
-	ComparisonState,
-	CriterionVerdict,
-	Decision as DecisionRecord,
-	PairDetail,
-	VersionDiff,
-	VersionKeep,
-	WinsTiesLosses,
+import {
+	type ComparisonDetail,
+	type ComparisonState,
+	type CriterionVerdict,
+	casesText,
+	type Decision as DecisionRecord,
+	type PairDetail,
+	type VersionDiff,
+	type VersionKeep,
+	type WinsTiesLosses,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
@@ -506,7 +507,7 @@ function VerdictRow(props: {
 			<td>
 				<Tag
 					tone={STANDING_TONE[verdict.standing]}
-					title={`${verdict.standing} · ${verdict.n} cases${verdict.standing === "too few cases" ? ", 5 needed for a verdict" : ""}`}
+					title={`${verdict.standing} · ${casesText(verdict.cases, verdict.n)}${verdict.standing === "too few cases" ? `, ${verdict.needed} needed for a verdict` : ""}`}
 				>
 					{verdict.standing}
 				</Tag>
@@ -607,12 +608,16 @@ function Facts(props: { detail: ComparisonDetail }) {
 						`${comparison.tried} ${comparison.tried === 1 ? "version" : "versions"} tried`,
 						comparison.triedSince && `${comparison.triedSince} since`,
 						comparison.look && `look ${comparison.look}`,
+						comparison.judging && `judging ${comparison.judging}`,
 						comparison.isFresh && "fresh tuning samples",
-						`${Number((100 * comparison.confidence).toFixed(2))} % intervals${comparison.isOlderWinRate ? ", older rule" : ""}`,
+						`${Number((100 * comparison.confidence).toFixed(2))} % intervals`,
 					]
 						.filter(Boolean)
 						.join(" · ")}
 				</span>
+			)}
+			{comparison.olderRules && (
+				<span title={comparison.olderRules}>older rules</span>
 			)}
 			{comparison.leftOut.length > 0 && (
 				<span title={comparison.leftOut.map((each) => each.why).join("\n")}>

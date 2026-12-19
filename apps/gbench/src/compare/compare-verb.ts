@@ -10,6 +10,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Cases } from "../cases";
 import { gbenchLine, roundLineOf } from "../lib/command-lines";
 import { checkoutOf } from "../lib/repository";
 import { selfCommand } from "../lib/self-command";
@@ -241,11 +242,21 @@ const isAnswered = (records: Records, open: ComparisonRecord): boolean =>
 		.judgements(open.n)
 		.some((each) => each.from !== "checks" && each.from !== "settled");
 
+/** The recorded run of each case the samples are of; a case no longer there counts alone. */
+const runsOf = (records: Records, { a, b }: Asked["samples"]) =>
+	Object.fromEntries(
+		[...a, ...b].map(({ caseName }) => {
+			const found = records.cases.get(caseName);
+			return [caseName, found ? Cases.runOf(found) : caseName];
+		}),
+	);
+
 function drawnFor(context: Context, asked: Asked, n: number) {
 	const drawn = drawComparison({
 		...asked,
 		experiment: asked.experiment.n,
-		bar: verdictBarOf(context.records, asked.experiment, asked.set, n),
+		bar: verdictBarOf(context.records, asked, n),
+		runs: runsOf(context.records, asked.samples),
 		folder: judgesFolderOf(context.records.project, n),
 		scripts: {
 			recordsFolder: context.records.project.recordsFolder,

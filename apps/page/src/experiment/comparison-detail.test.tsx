@@ -56,6 +56,8 @@ const tone = (judged: boolean): CriterionVerdict => ({
 	nodes: ["write"],
 	answered: { count: judged ? 12 : 0, of: 12 },
 	n: judged ? 6 : 0,
+	cases: judged ? 6 : 0,
+	needed: 6,
 	...(judged ? { winRate: { value: 1, low: 0.54, high: 1 } } : {}),
 	standing: judged ? "better" : "not judged yet",
 	deltas: [],

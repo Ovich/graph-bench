@@ -51,6 +51,12 @@ export interface ComparisonSetup {
 	confidence?: number;
 	/** What a win rate's interval is read from: the cases' real spread; absent: Wilson's, as it was drawn and shown. */
 	winRateBy?: "spread";
+	/** The recorded run each case comes from: cases of one run count as one; absent: each counted alone, 5 enough. */
+	runs?: Record<string, string>;
+	/** The fewest of them a verdict is read on, as the confidence asks. */
+	least?: number;
+	/** Which judging of these samples under this rubric it is, from the second on. */
+	judging?: number;
 	/** The versions tried by then, the original aside. */
 	tried?: number;
 	/** On the test cases: which look at them this was, from 1. */

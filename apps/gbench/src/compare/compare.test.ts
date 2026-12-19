@@ -67,7 +67,7 @@ function benchWith(criteria: RubricCriterion[]) {
 		judged: () => ({
 			n: 1,
 			rubric,
-			versions: [{ name: "original" }, { name: "v2" }],
+			versions: [{ name: "original", original: true }, { name: "v2" }],
 		}),
 		samplesOf: (_, __, version) =>
 			samples.filter((each) => each.version === version),
@@ -366,9 +366,9 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 	expect(tone?.answered).toEqual({ count: 12, of: 12 });
 	expect(tone?.standing).toBe("better");
 	expect(tone?.winRate?.value).toBe(1);
-	// 6 of 6 at 97.5 %: two versions tried, and no test cases to confirm a keep on; t(5) 3.163 over 6, as a rate
-	expect(tone?.winRate?.low).toBeCloseTo(1 - 3.163 / 12, 3);
-	// a comparison drawn before this interval reads as it was shown: Wilson 6 of 6 at 97.5 %
+	// 6 of 6 at 95 %: t(5) 2.571 over 6, as a rate
+	expect(tone?.winRate?.low).toBeCloseTo(1 - 2.571 / 12, 3);
+	// a comparison drawn before this interval reads as it was shown: Wilson 6 of 6 at 95 %
 	const { setup } = bench.context.records.comparisons.get(
 		1,
 	) as ComparisonRecord;
@@ -376,7 +376,7 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 		{ ...setup, winRateBy: undefined },
 		bench.context.records.comparisons.judgements(1),
 	);
-	expect(older?.winRate?.low).toBeCloseTo(0.5443, 3);
+	expect(older?.winRate?.low).toBeCloseTo(0.6097, 3);
 	expect(tone?.guardrail).toBe("held");
 	expect(tone?.deltas).toHaveLength(6);
 	expect(facts?.difference?.value).toBe(2);

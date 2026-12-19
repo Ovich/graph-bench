@@ -7,7 +7,17 @@ export { callsOfTask, casesOfRun, parentTaskOf } from "./case-extraction";
 export { showCaseAnswer } from "./case-show";
 export { casesFromRunsVerb } from "./cases-from-runs";
 
+/** The recorded run a case comes from: cases of one run are not independent, a verdict counts them once. */
+const runOf = ({ graph, sourceRun }: CaseRecord): string =>
+	`${graph}/${sourceRun}`;
+
 export const Cases = {
+	runOf,
+	/** How many cases, and from how many recorded runs. */
+	countedOf: (cases: readonly CaseRecord[]) => ({
+		count: cases.length,
+		runs: new Set(cases.map(runOf)).size,
+	}),
 	named: (records: Records, name: string): CaseRecord | undefined =>
 		records.cases.get(name),
 	tagged: (records: Records, tag: string): CaseRecord[] =>

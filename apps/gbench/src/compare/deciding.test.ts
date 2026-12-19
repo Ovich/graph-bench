@@ -769,20 +769,20 @@ test("the 2-identical-cases trap: too few cases, its intervals not zero-width; d
 	expect(
 		(onFacts?.difference?.high ?? 0) - (onFacts?.difference?.low ?? 0),
 	).toBeGreaterThan(0);
-	expect(read.text).toContain("v2 too few cases (2 of 5)");
+	expect(read.text).toContain("v2 too few cases (2 cases, 6 needed)");
 	const rates = experimentRatesAnswer(
 		bench.context,
 		bench.ask("rates", ["exp:1"]),
 		bench.experiments,
 	);
-	expect(rates.text).toContain("· too few cases (2 of 5) · 2 cases");
+	expect(rates.text).toContain("· too few cases (2 cases, 6 needed) · 2 cases");
 	const kept = await bench.decide(
 		bench.context,
 		bench.ask("decide", ["v2", "keep", "warmer"]),
 	);
 	expect(kept.exit).toBe(2);
 	expect(kept.text).toContain(
-		"reads too few cases on tone (2 of 5), facts (2 of 5)",
+		"reads tone on too few cases (2 cases, 6 needed), facts on too few cases (2 cases, 6 needed)",
 	);
 	expect(kept.next).toEqual([
 		"gbench lab --from-runs <graph_id> --node <node> --tag t",
@@ -808,8 +808,22 @@ test("NEW-19: every pair identical reads tied, no judge, no win rate or interval
 	expect(drawn.text).not.toContain("0/0");
 });
 
-test("5 identical wins read better, the interval sane", async () => {
-	const bench = benchOf([tone, facts], 5);
+test("6 identical wins read better, the interval sane; 5 are too few", async () => {
+	const five = benchOf([tone], 5);
+	const few = await five.compare(
+		five.context,
+		five.ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(few).files);
+	const ofFive = await five.compare(
+		five.context,
+		five.ask("compare", ["original", "v2"]),
+	);
+	expect(stateOf(ofFive).verdicts[0]).toMatchObject({
+		standing: "too few cases",
+		needed: 6,
+	});
+	const bench = benchOf([tone, facts], 6);
 	const drawn = await bench.compare(
 		bench.context,
 		bench.ask("compare", ["original", "v2"]),
@@ -821,12 +835,12 @@ test("5 identical wins read better, the interval sane", async () => {
 	);
 	const [onTone, onFacts] = stateOf(read).verdicts;
 	expect(onTone?.standing).toBe("better");
-	expect(onTone?.winRate?.low).toBeCloseTo(0.7224, 3);
+	expect(onTone?.winRate?.low).toBeCloseTo(1 - 2.571 / 12, 3);
 	expect(onTone?.winRate?.high).toBe(1);
 	expect(onFacts?.standing).toBe("better");
-	// 5 cases each +2 points: the variance floored at 1² / 5, t(4) 2.776 → ±0.555
-	expect(onFacts?.difference?.low).toBeCloseTo(2 - 2.776 / 5, 3);
-	expect(onFacts?.difference?.high).toBeCloseTo(2 + 2.776 / 5, 3);
+	// 6 cases each +2 points: the variance floored at 1² / 6, t(5) 2.571 → ±0.4285
+	expect(onFacts?.difference?.low).toBeCloseTo(2 - 2.571 / 6, 3);
+	expect(onFacts?.difference?.high).toBeCloseTo(2 + 2.571 / 6, 3);
 });
 
 test("confirm cannot confirm on a criterion the test set reads on too few cases", () => {
@@ -835,13 +849,15 @@ test("confirm cannot confirm on a criterion the test set reads on too few cases"
 			reading: "tone",
 			standing,
 			n,
+			cases: n,
+			needed: 6,
 			deltas: [],
 		}) as unknown as CriterionVerdict;
 	expect(
 		confirmationOf([verdict("better", 6)], [verdict("too few cases", 3)]),
 	).toEqual({
 		found: "not confirmed",
-		why: "too few cases on the test set: tone (3 of 5)",
+		why: "the test set: tone too few cases (3 cases, 6 needed)",
 	});
 });
 
@@ -862,4 +878,42 @@ test("SK-3: a criterion asking about the input, with no reader, warns once; a re
 	);
 	expect(inputWithoutReader({ reader: "lines", criteria: [fit] })).toEqual([]);
 	expect(inputWithoutReader({ criteria: [tone] })).toEqual([]);
+});
+
+test("judged again on the same samples each judging is read stricter; another rubric starts its own count", async () => {
+	const bench = benchOf([tone], 8);
+	const again = async (flags = { again: true }) => {
+		const drawn = await bench.compare(
+			bench.context,
+			bench.ask("compare", ["original", "v2"], flags),
+		);
+		judgeAll(stateOf(drawn).files);
+		const read = await bench.compare(
+			bench.context,
+			bench.ask("compare", ["original", "v2"]),
+		);
+		return { state: stateOf(read), text: read.text };
+	};
+	const first = await again();
+	expect(first.state.judging).toBeUndefined();
+	const second = await again();
+	expect(second.state).toMatchObject({ judging: 2, confidence: 0.975 });
+	expect(second.state.verdicts[0]).toMatchObject({ needed: 7, n: 8 });
+	expect(second.text).toContain(
+		"judging 2 of the same samples · 97.5 % intervals",
+	);
+	// drawn and never answered, it was no judging
+	await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"], { again: true }),
+	);
+	expect((await again()).state).toMatchObject({
+		judging: 3,
+		confidence: 0.9875,
+	});
+	const { judged } = bench.experiments;
+	bench.experiments.judged = () => ({ ...judged(), rubrics: [{}, {}] });
+	const anew = await again();
+	expect(anew.state.judging).toBeUndefined();
+	expect(anew.state.confidence).toBe(0.95);
 });

@@ -3,6 +3,7 @@
 // lowest first. `--tag` reads only that tag's cases.
 import {
 	type CriterionVerdict,
+	casesText,
 	EXIT,
 	type VerbAnswer,
 	type VerbRequest,
@@ -28,7 +29,7 @@ function rateLine(b: string, a: string, verdict: CriterionVerdict): string {
 		: difference
 			? `${b} − ${a} ${signed(difference.value)} [${bound(difference.low)}, ${bound(difference.high)}]`
 			: "not judged yet";
-	return `  ${verdict.reading} (${verdict.grader}): ${figure} · ${standingText(verdict)} · ${verdict.n} cases`;
+	return `  ${verdict.reading} (${verdict.grader}): ${figure} · ${standingText(verdict)} · ${casesText(verdict.cases, verdict.n)}`;
 }
 
 /** The comparison read on one tag's cases only. */
@@ -79,7 +80,7 @@ export function experimentRatesAnswer(
 		);
 	});
 	const lines = rated.flatMap((state) => [
-		`${state.address} · ${state.a} vs ${state.b}${tag ? ` · cases tagged ${tag}` : ""} · ${state.pairs} pairs`,
+		`${state.address} · ${state.a} vs ${state.b}${tag ? ` · cases tagged ${tag}` : ""} · ${state.pairs} pairs${state.olderRules ? ` · drawn under older rules: ${state.olderRules}` : ""}`,
 		...state.verdicts.flatMap((verdict) => [
 			rateLine(state.b, state.a, verdict),
 			...(verdict.deltas.length

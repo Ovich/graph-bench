@@ -1,12 +1,9 @@
 // The statistics a comparison's verdicts are read with (node-replay §3 compare): a mean over the cases and its 95 %
-// interval (or a stricter one), a win rate's interval, the fewest cases a verdict is read on, and the sign test a guardrail is held by.
-import type { CaseInterval } from "@graph-bench/contracts";
+// interval (or a stricter one), a win rate's interval, and the sign test a guardrail is held by.
+import { type CaseInterval, CONFIDENCE } from "@graph-bench/contracts";
 
 export const mean = (values: readonly number[]): number =>
 	values.reduce((sum, value) => sum + value, 0) / values.length;
-
-/** The usual confidence of a verdict's interval. */
-export const CONFIDENCE = 0.95;
 
 /** Where `within` (the share of a law between −x and x) reaches `confidence`, below `most`. */
 function halfWidthAt(
@@ -52,9 +49,6 @@ function withinNormal(x: number): number {
 /** Past this many degrees of freedom the interval stays as wide: a bit wide, never too firm. */
 const FREEDOM_MOST = 30;
 
-/** Below this many cases a criterion reads "too few cases", whatever its interval (node-replay#D16). */
-export const LEAST_CASES = 5;
-
 /**
  * The mean of the cases' values and its t interval at `confidence`, never zero-width (node-replay#D16): the cases' variance is
  * floored at what it would be had one case of n differed by one `unit` (a grade point, a whole pass), unit² / n. A
@@ -89,8 +83,9 @@ export function intervalOf(
 
 /**
  * How much of a whole case's change, over n, a win rate's variance is widened by. A case's picks are bounded and few, and
- * the plain t interval then reads "better" by chance up to 2.8 % of the time under 12 cases; with this, at most the 2.5 %
- * promised (measured: intervals.test.ts).
+ * the plain t interval then reads "better" by chance a little too often on few cases. The size is fitted on made-up judges,
+ * no law: about the 2.5 % promised where cases differ evenly, past it, up to 4.7 %, where most cases gain a little and some
+ * lose outright, and 3.2 % on one sample a case (measured from 6 cases up: intervals.test.ts).
  */
 const WIN_RATE_WIDER = 0.2;
 

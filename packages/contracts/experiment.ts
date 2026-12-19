@@ -38,6 +38,14 @@ export interface HumanAsk {
 	answered?: string;
 }
 
+/** Cases under one tag: how many, from how many recorded runs, and from how many a verdict on them needs. */
+export interface TaggedCases {
+	tag: string;
+	count: number;
+	runs: number;
+	needed: number;
+}
+
 export interface ExperimentState {
 	n: number;
 	/** `exp:<n>`. */
@@ -52,8 +60,8 @@ export interface ExperimentState {
 	open?: WizardStep;
 	/** The cases by tag: the tuning ones, and the test ones kept apart. */
 	cases?: {
-		tuning: { tag: string; count: number };
-		test?: { tag: string; count: number };
+		tuning: TaggedCases;
+		test?: TaggedCases;
 	};
 	/** Its versions, in the order they joined, the pinned original first; `missing`: the worktree is gone, so no line offers it (NEW-22). */
 	versions?: {

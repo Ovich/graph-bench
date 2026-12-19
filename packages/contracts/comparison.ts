@@ -9,7 +9,25 @@ export interface CaseInterval {
 	high: number;
 }
 
-/** How the second version stands against the first on one criterion; under 5 cases, "too few cases" (node-replay#D16). */
+/** The usual confidence of a verdict's interval. */
+export const CONFIDENCE = 0.95;
+
+/** The confidence tuning cases are read at: the usual; with no test cases to check a keep, its doubt shared over the versions tried. */
+export const tuningConfidence = (isChecked: boolean, tried: number): number =>
+	isChecked ? CONFIDENCE : 1 - (1 - CONFIDENCE) / Math.max(1, tried);
+
+/**
+ * The fewest cases a verdict is read on at a confidence, those of one recorded run counting as one: so many that winning
+ * them all by luck, 1 in 2^n, is as rare as the interval promises on one side. 6 at 95 %, 7 at 97.5 %, 8 at 98.75 %.
+ */
+export const leastCasesAt = (confidence: number): number =>
+	Math.ceil(Math.log2(2 / (1 - confidence)) - 1e-9);
+
+/** `12 cases`, or `12 cases from 4 runs` when runs hold several: a verdict counts the runs. */
+export const casesText = (cases: number, runs: number): string =>
+	`${cases} ${cases === 1 ? "case" : "cases"}${runs === cases ? "" : ` from ${runs} ${runs === 1 ? "run" : "runs"}`}`;
+
+/** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
 export type CriterionStanding =
 	| "better"
 	| "worse"
@@ -39,8 +57,11 @@ export interface CriterionVerdict {
 	nodes: NodesNamed;
 	/** Judged items answered, of those given. */
 	answered: { count: number; of: number };
-	/** The cases the verdict is read on: those with an answer on both sides. */
+	/** What the verdict counts: the recorded runs its cases come from, of those with an answer on both sides. */
 	n: number;
+	/** Those cases, and how many of what it counts a verdict needs. */
+	cases: number;
+	needed: number;
 	/** NEW-19: every pair's two outputs identical, settled tied without a judge: how many pairs. */
 	identical?: number;
 	/** Pairwise: the second version's win rate over the cases, its interval from how far they differ. */
@@ -84,8 +105,10 @@ export interface ComparisonState {
 	rubricNow: number;
 	/** The confidence its intervals are at: 0.95, or stricter on a later look, or with several versions and no test cases. */
 	confidence: number;
-	/** Drawn when win rates were read by Wilson's wider interval: they stay as shown. */
-	isOlderWinRate?: true;
+	/** Drawn before today's rules, by which it stays as shown: what was otherwise. */
+	olderRules?: string;
+	/** Which judging of the same samples by the same rubric this is, from the second on: each is read stricter. */
+	judging?: number;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
 	tried?: number;
 	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; on the tuning cases only. */

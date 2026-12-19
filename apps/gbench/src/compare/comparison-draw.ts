@@ -23,6 +23,7 @@ import {
 } from "./judge-files";
 import { drawnPairs, type Reading, readingsOf } from "./readings";
 import { type SampleText, samplesRead } from "./sample-reading";
+import type { verdictBarOf } from "./verdict-bar";
 
 /** Pairs a pairwise file holds at most, outputs a single grader's: few, as one judge's leaning is all its answers'. */
 const PAIRS_PER_FILE = 10;
@@ -38,7 +39,9 @@ export interface DrawAsked {
 	reader?: string;
 	isChecksOnly: boolean;
 	/** How sure its verdicts must be. */
-	bar?: Pick<ComparisonSetup, "confidence" | "tried" | "look" | "rubric">;
+	bar?: ReturnType<typeof verdictBarOf>;
+	/** The recorded run each case comes from. */
+	runs?: Record<string, string>;
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out before the draw (FIX8). */
@@ -52,6 +55,17 @@ export interface Drawn {
 	judgements: JudgementRecord[];
 	/** Each judge file's text, by path. */
 	texts: Map<string, string>;
+}
+
+/** Groups kept whole, as many a file as `size` holds; one larger than that has a file of its own. */
+function packed<T>(groups: readonly T[][], size: number): T[][] {
+	const files: T[][] = [];
+	for (const group of groups) {
+		const last = files.at(-1);
+		if (last && last.length + group.length <= size) last.push(...group);
+		else files.push([...group]);
+	}
+	return files;
 }
 
 const chunks = <T>(items: readonly T[], size: number): T[][] =>
@@ -221,13 +235,14 @@ function drawSingle(
 	const rounds = state.asked.a === state.asked.b ? [false, true] : [false];
 	/** The cases in an order by lot, each one's outputs too. */
 	const byLot = (held: readonly Output[]) =>
-		shuffled([...Map.groupBy(held, (each) => each.of.case).values()]).flatMap(
+		shuffled([...Map.groupBy(held, (each) => each.of.case).values()]).map(
 			(each) => shuffled(each),
 		);
-	chunks(byLot([...outputs.values()]), OUTPUTS_PER_FILE).forEach(
+	// a case's outputs with one judge: a harsher one is as harsh on both versions
+	packed(byLot([...outputs.values()]), OUTPUTS_PER_FILE).forEach(
 		(drawn, at) => {
 			for (const isAgain of rounds) {
-				const chunk = isAgain ? byLot(drawn) : drawn;
+				const chunk = isAgain ? byLot(drawn).flat() : drawn;
 				const path = join(
 					state.asked.folder,
 					`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
@@ -319,6 +334,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			...(asked.set === "tuning" ? {} : { set: asked.set }),
 			...asked.bar,
 			winRateBy: "spread",
+			...(asked.runs ? { runs: asked.runs } : {}),
 			criteria: asked.criteria,
 			...(asked.judge ? { judge: asked.judge } : {}),
 			...(asked.reader ? { reader: asked.reader } : {}),
