@@ -4,6 +4,7 @@
 import {
 	type ExperimentState,
 	type ExperimentsOverview,
+	type HeldRubric,
 	type TaggedCases,
 	type VersionServing,
 	type VersionServingState,
@@ -49,7 +50,13 @@ export type StepMark = "done" | "current" | "pending";
 /** Each step's mark: closed with the person's ok, the open one, or not reached; a started experiment has every step done. */
 export function stepMarksOf(
 	experiment: Pick<ExperimentState, "steps" | "open">,
-): { step: WizardStep; mark: StepMark; words?: string; set: boolean }[] {
+): {
+	step: WizardStep;
+	mark: StepMark;
+	words?: string;
+	since?: string;
+	set: boolean;
+}[] {
 	return WIZARD_STEPS.map((step) => {
 		const held = experiment.steps.find((each) => each.step === step);
 		const mark: StepMark = held?.ok
@@ -62,6 +69,7 @@ export function stepMarksOf(
 			mark,
 			set: held?.set ?? false,
 			...(held?.words ? { words: held.words } : {}),
+			...(held?.since ? { since: held.since } : {}),
 		};
 	});
 }
@@ -86,6 +94,8 @@ export function servingWordsOf(
 export function StartWizardScreen(props: {
 	/** The experiment; absent: the open draft's. */
 	experiment?: number;
+	/** Opened on its rubric step, at this one of its rubrics. */
+	rubric?: number;
 	liveSeq: number;
 	onLab: (address: string) => void;
 }) {
@@ -129,7 +139,7 @@ export function StartWizardScreen(props: {
 					: {})}
 			/>
 		);
-	return <StartWizard view={reading.value} />;
+	return <StartWizard view={reading.value} rubric={props.rubric} />;
 }
 
 function WizardNote(props: { testId: string; children: React.ReactNode }) {
@@ -144,14 +154,23 @@ function WizardNote(props: { testId: string; children: React.ReactNode }) {
 	);
 }
 
-export function StartWizard(props: { view: WizardView }) {
+export function StartWizard(props: { view: WizardView; rubric?: number }) {
 	const { view } = props;
 	const { experiment } = view;
-	const [shown, setShown] = useState<WizardStep>(firstShownOf(experiment));
-	// the agent moved on: show the step it is at now
+	const [shown, setShown] = useState<WizardStep>(
+		props.rubric ? "rubric" : firstShownOf(experiment),
+	);
+	const [numbered, setNumbered] = useState(props.rubric);
+	// the agent moved on, or another rubric was asked for: show that step
 	const open = experiment.open;
-	useEffect(() => setShown(open ?? "start"), [open]);
+	useEffect(() => {
+		setShown(props.rubric ? "rubric" : (open ?? "start"));
+		setNumbered(props.rubric);
+	}, [open, props.rubric]);
 	const marks = stepMarksOf(experiment);
+	const { rubrics } = experiment;
+	const rubric = rubrics.find(({ n }) => n === numbered) ?? rubrics.at(-1);
+	const held = marks.find((each) => each.step === shown);
 	const draft = experiment.phase === "draft";
 	return (
 		<section
@@ -204,10 +223,21 @@ export function StartWizard(props: { view: WizardView }) {
 							</li>
 						))}
 					</ol>
-					<StepOk marks={marks} step={shown} />
+					{held && (
+						<StepOk
+							{...held}
+							words={shown === "rubric" && rubric ? rubric.words : held.words}
+						/>
+					)}
 					{shown === "cases" && <CasesStep view={view} />}
 					{shown === "versions" && <VersionsStep view={view} />}
-					{shown === "rubric" && <RubricStep experiment={experiment} />}
+					{shown === "rubric" && (
+						<RubricStep
+							rubrics={rubrics}
+							rubric={rubric}
+							onRubric={setNumbered}
+						/>
+					)}
 					{shown === "mandate" && <MandateStep view={view} />}
 					{shown === "start" && <StartStep view={view} />}
 				</div>
@@ -216,31 +246,32 @@ export function StartWizard(props: { view: WizardView }) {
 	);
 }
 
-/** The person's ok on the step shown, in their words; or what the step waits for. */
-function StepOk(props: {
-	marks: ReturnType<typeof stepMarksOf>;
-	step: WizardStep;
-}) {
-	const held = props.marks.find((each) => each.step === props.step);
-	if (!held) return null;
-	if (held.mark === "done")
+/** The person's ok on what the step shown holds, in their words, and what joined after them; or what the step waits for. */
+function StepOk(held: ReturnType<typeof stepMarksOf>[number]) {
+	const { step, words, since } = held;
+	if (held.mark === "done") {
+		if (!words && step === "versions" && since) return null;
+		const tag = words || step !== "versions" ? "agreed" : "original alone";
 		return (
 			<p className="xw-ok" data-testid="step-ok">
-				{held.words ? (
-					<>
-						<Tag tone="ok">agreed</Tag>
-						<q>{held.words}</q>
-					</>
-				) : (
-					<Tag>original alone</Tag>
+				<Tag tone={words ? "ok" : "plain"}>{tag}</Tag>
+				{words && <q>{words}</q>}
+				{since && (
+					<span
+						className="faint"
+						title="joined after these words, which were not said of them"
+					>
+						· {since} since
+					</span>
 				)}
 			</p>
 		);
+	}
 	return (
 		<p
 			className="xw-ok faint"
 			data-testid="step-waits"
-			title={held.set ? "the agent asks for your ok" : SET_WORDS[props.step]}
+			title={held.set ? "the agent asks for your ok" : SET_WORDS[step]}
 		>
 			{/* GP1 GUI-11: plain words, never `open · set` */}
 			<Tag tone="wait">
@@ -570,11 +601,31 @@ function VersionSetup(props: { setup: WizardView["setup"] }) {
 	);
 }
 
-function RubricStep(props: { experiment: ExperimentState }) {
-	const { rubric } = props.experiment;
+/** One rubric whole, the one in force unless another is asked for: a change leaves the ones before it as they were agreed. */
+function RubricStep(props: {
+	rubrics: HeldRubric[];
+	rubric?: HeldRubric;
+	onRubric: (n: number) => void;
+}) {
+	const { rubric, rubrics } = props;
 	return (
 		<div className="xw-step" data-component="RubricStep">
-			<h2>Rubric</h2>
+			<h2>
+				Rubric
+				{rubrics.length > 1 &&
+					rubrics.map(({ n, at }) => (
+						<button
+							key={n}
+							type="button"
+							className="xw-nth"
+							aria-pressed={n === rubric?.n}
+							title={`${n === rubrics.length ? "in force" : "held"} from ${new Date(at).toLocaleString("sv-SE").slice(0, 16)}`}
+							onClick={() => props.onRubric(n)}
+						>
+							{n}
+						</button>
+					))}
+			</h2>
 			{!rubric ? (
 				<p className="faint" data-testid="no-rubric" title={SET_WORDS.rubric}>
 					No rubric yet
@@ -623,7 +674,7 @@ function MandateStep(props: { view: WizardView }) {
 					muted={!spending}
 				/>
 			</div>
-			{experiment.mandate?.why && (
+			{experiment.mandate?.why && !experiment.mandate.changed && (
 				<p className="soft">{experiment.mandate.why}</p>
 			)}
 			{props.view.estimate && (

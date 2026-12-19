@@ -9,7 +9,7 @@ import {
 export type ExperimentsPlace =
 	| { screen: "overview" }
 	/** The start wizard (T10): an experiment's, or the open draft's (`experiment` absent). */
-	| { screen: "wizard"; experiment?: number }
+	| { screen: "wizard"; experiment?: number; rubric?: number }
 	| { screen: "calibration"; calibration: CalibrationPlace }
 	| {
 			screen: "comparison";
@@ -29,11 +29,11 @@ export const LABS_ADDRESS = "labs:";
 
 /** The open draft's start wizard, whichever experiment it is: the rail's New experiment. */
 export const WIZARD_ADDRESS = "wizard:";
-const WIZARD = /^exp:(\d+)\/wizard$/;
+const WIZARD = /^exp:(\d+)\/wizard(?:\/rubric:(\d+))?$/;
 
-/** `exp:<n>/wizard`: experiment `n` as its start wizard shows it. */
-export const wizardAddressOf = (experiment: number): string =>
-	`exp:${experiment}/wizard`;
+/** `exp:<n>/wizard[/rubric:<k>]`: experiment `n` as its start wizard shows it, at one of its rubrics when named. */
+export const wizardAddressOf = (experiment: number, rubric?: number): string =>
+	`exp:${experiment}/wizard${rubric ? `/rubric:${rubric}` : ""}`;
 
 const COMPARISON = /^exp:(\d+)\/compare:(\d+)(?:\/(p\d+))?$/;
 /** A sample's id: `exp:<n>/<case>/<version>/<k>` or `scratch/<case>/<version>/<k>`. */
@@ -50,8 +50,13 @@ export function experimentsPlaceOf(address: string): ExperimentsPlace {
 	if (!address) return { screen: "overview" };
 	if (address === LABS_ADDRESS) return { screen: "labs" };
 	if (address === WIZARD_ADDRESS) return { screen: "wizard" };
-	const [, wizardOf] = WIZARD.exec(address) ?? [];
-	if (wizardOf) return { screen: "wizard", experiment: Number(wizardOf) };
+	const [, wizardOf, rubric] = WIZARD.exec(address) ?? [];
+	if (wizardOf)
+		return {
+			screen: "wizard",
+			experiment: Number(wizardOf),
+			...(rubric ? { rubric: Number(rubric) } : {}),
+		};
 	const calibration = calibrationPlaceOf(address);
 	if (calibration) return { screen: "calibration", calibration };
 	const [, experiment, comparison, pair] = COMPARISON.exec(address) ?? [];

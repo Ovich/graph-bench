@@ -23,7 +23,7 @@ import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { CaseList } from "./case-list";
 import { DiffBlock, DiffSummary } from "./code-diff";
-import { comparisonAddressOf } from "./experiment-places";
+import { comparisonAddressOf, wizardAddressOf } from "./experiment-places";
 import { ColumnHeads, marksColumns } from "./experiments-overview";
 import { verdictMarkOf, verdictRangeOf } from "./overview-figures";
 import { usePairSplit } from "./pair-split";
@@ -104,6 +104,8 @@ export function ExperimentHeader(props: {
 	detail: ComparisonDetail;
 	tab: HeaderTab;
 	onTab: (tab: HeaderTab) => void;
+	/** Opens the rubric that judged this comparison, in the experiment's setup. */
+	onRubric?: (n: number) => void;
 }) {
 	const { experiment, siblings } = props.detail;
 	const budget = experiment.mandate?.budget;
@@ -172,11 +174,16 @@ export function ExperimentHeader(props: {
 					</button>
 				))}
 				{rubric && (
-					<span className="faint tabs-r">
+					<button
+						type="button"
+						className="linkish tabs-r"
+						data-testid="rubric-link"
+						onClick={() => props.onRubric?.(n)}
+					>
 						rubric {rubricNow > 1 && n} · {rubric.criteria.length}{" "}
 						{rubric.criteria.length === 1 ? "criterion" : "criteria"}
 						{rubric.judge ? ` · judge ${rubric.judge.name}` : ""}
-					</span>
+					</button>
 				)}
 			</div>
 		</div>
@@ -727,13 +734,22 @@ export function ComparisonColumn(props: {
 	pair?: string;
 	onComparison: (n: number) => void;
 	onPair: (pair: string) => void;
+	onRubric?: (n: number) => void;
 }) {
 	const { detail } = props;
 	const [tab, setTab] = useState<HeaderTab>("comparisons");
+	const header = (
+		<ExperimentHeader
+			detail={detail}
+			tab={tab}
+			onTab={setTab}
+			onRubric={props.onRubric}
+		/>
+	);
 	if (tab === "versions")
 		return (
 			<>
-				<ExperimentHeader detail={detail} tab={tab} onTab={setTab} />
+				{header}
 				<VersionsTab
 					detail={detail}
 					onComparison={(n) => {
@@ -745,7 +761,7 @@ export function ComparisonColumn(props: {
 		);
 	return (
 		<>
-			<ExperimentHeader detail={detail} tab={tab} onTab={setTab} />
+			{header}
 			<VersionLine detail={detail} />
 			<ComparisonHead detail={detail} onComparison={props.onComparison} />
 			<Decision detail={detail} />
@@ -898,6 +914,7 @@ export function ComparisonScreen(props: {
 							pair={pair}
 							onComparison={(n) => goTo(n)}
 							onPair={(id) => goTo(comparison, id)}
+							onRubric={(n) => props.onLab(wizardAddressOf(experimentN, n))}
 						/>
 					</div>
 					{/* biome-ignore lint/a11y/useSemanticElements: a draggable separator, not a rule */}

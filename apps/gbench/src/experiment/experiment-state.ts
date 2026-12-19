@@ -11,6 +11,7 @@ import {
 	type WizardStep,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
+import { plural } from "../lib/plural";
 import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
 import { Replay } from "../replay";
 import { Versions } from "../versions";
@@ -66,8 +67,55 @@ export function withOriginalAlone(
 ): ExperimentSetup {
 	const versions = versionsOf(records, setup);
 	return openStepOf(setup) === "versions" && versions.length === 1
-		? { ...setup, versions, oks: [...setup.oks, { step: "versions", at }] }
+		? {
+				...setup,
+				versions,
+				oks: [...setup.oks, { step: "versions", at, versions: 1 }],
+			}
 		: setup;
+}
+
+/** How many cases or versions joined a step after the person's ok on it. */
+function joinedSince(
+	records: Records,
+	{ cases, versions }: ExperimentSetup,
+	ok: ExperimentSetup["oks"][number],
+): string | undefined {
+	const isAfter = ({ added }: { added: string }) => added > ok.at;
+	if (ok.step === "cases" && cases) {
+		const joined = [cases.tuning, ...(cases.test ? [cases.test] : [])]
+			.flatMap((tag) => Cases.tagged(records, tag))
+			.filter(isAfter).length;
+		return joined ? plural(joined, "case") : undefined;
+	}
+	if (ok.step !== "versions" || !versions) return undefined;
+	const joined =
+		ok.versions === undefined
+			? versions
+					.flatMap((name) => records.versions.get(name) ?? [])
+					.filter(isAfter).length
+			: versions.length - ok.versions;
+	return joined > 0 ? plural(joined, "version") : undefined;
+}
+
+/** The person's ok on what a closed step holds now: the rubric's and the budget's change with them, each with its own words. */
+function okOf(records: Records, setup: ExperimentSetup, step: WizardStep) {
+	const ok = setup.oks.find((each) => each.step === step);
+	if (!ok) return {};
+	const { rubrics, mandate } = setup;
+	const changed =
+		step === "rubric"
+			? rubrics?.at(-1)
+			: step === "mandate" && mandate?.changed
+				? { at: mandate.changed, words: mandate.why }
+				: undefined;
+	const { at, words } = changed ?? ok;
+	const since = joinedSince(records, setup, ok);
+	return {
+		ok: at,
+		...(words ? { words } : {}),
+		...(since ? { since } : {}),
+	};
 }
 
 /** The first step without the person's ok; none once the yes is given. */
@@ -149,14 +197,11 @@ export function stateOf(
 		phase: phaseOf(experiment, spend.spent, asks),
 		opened: experiment.opened,
 		...(experiment.ended ? { ended: experiment.ended } : {}),
-		steps: WIZARD_STEPS.map((step) => {
-			const ok = setup.oks.find((each) => each.step === step);
-			return {
-				step,
-				set: isStepSet(records, setup, step),
-				...(ok ? { ok: ok.at, ...(ok.words ? { words: ok.words } : {}) } : {}),
-			};
-		}),
+		steps: WIZARD_STEPS.map((step) => ({
+			step,
+			set: isStepSet(records, setup, step),
+			...okOf(records, setup, step),
+		})),
 		...(open ? { open } : {}),
 		...(setup.cases
 			? {

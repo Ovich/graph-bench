@@ -460,12 +460,20 @@ function stepClosed(
 				: `step ${open} is not set`,
 			open === "start" ? [`gbench show ${address}`] : [setLineOf(open)],
 		);
+	const versions = versionsOf(records, setup);
+	const isVersions = open === "versions";
+	const ok = {
+		step: open,
+		at,
+		words: words.trim(),
+		...(isVersions ? { versions: versions.length } : {}),
+	};
 	return {
 		step: open,
 		setup: {
 			...setup,
-			...(open === "versions" ? { versions: versionsOf(records, setup) } : {}),
-			oks: [...setup.oks, { step: open, at, words: words.trim() }],
+			...(isVersions ? { versions } : {}),
+			oks: [...setup.oks, ok],
 		},
 	};
 }
@@ -561,7 +569,10 @@ function runningChanged(
 				"a budget changed while running is the person's: --why '<their words>'",
 				["gbench experiment --budget <dollars> --why '<their words>'"],
 			);
-		const mandate = mandateGiven(request);
+		const mandate = {
+			...mandateGiven(request),
+			changed: context.clock().toISOString(),
+		};
 		context.records.experiments.setup(experiment.n, {
 			...experiment.setup,
 			mandate,

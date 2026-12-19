@@ -6,7 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
-import { type CaseRecord, Records, type VersionRecord } from "../records";
+import {
+	type CaseRecord,
+	type ExperimentRecord,
+	Records,
+	type VersionRecord,
+} from "../records";
 import {
 	ReplayCrashed,
 	ReplayFailed,
@@ -16,6 +21,7 @@ import {
 import { VersionRefused } from "../versions";
 import { nextAfterPin } from "../versions/version-verb";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
+import { stateOf } from "./experiment-state";
 import { experimentVerbOf, showExperimentAnswer } from "./experiment-verb";
 import { humanVerb } from "./human-verb";
 import { Experiment } from "./index";
@@ -797,6 +803,42 @@ test("the rubric changes while it runs: proposed with why, in force on the perso
 		expect(history).toMatch(line);
 	expect(history).toContain("Does every fact come from the offer?");
 	expect(history).toContain("Any other fact?");
+});
+
+test("each step's ok stands beside what it was said of: a rubric and a budget changed since with their own words, what joined after told apart", async () => {
+	const made = bench();
+	await started(made);
+	const { records } = made;
+	const step = (name: string) =>
+		stateOf(records, records.experiments.get(1) as ExperimentRecord).steps.find(
+			(each) => each.step === name,
+		);
+	expect(step("rubric")?.words).toBe("fine, rubric");
+	expect(step("mandate")?.words).toBe("fine, mandate");
+	expect(step("versions")?.since).toBeUndefined();
+	await made.ask(
+		[],
+		{ rubric: "r.json", why: "w", ok: "yes, clearer" },
+		RUBRIC.replace("from the offer", "from the offer alone"),
+	);
+	await made.ask([], { budget: "9", why: "take more" });
+	expect(step("rubric")?.words).toBe("yes, clearer");
+	expect(step("mandate")?.words).toBe("take more");
+	made.version("v3", false, "3333333");
+	await made.round({ versions: "v3", n: "1" });
+	expect(step("versions")).toMatchObject({
+		words: "fine, versions",
+		since: "1 version",
+	});
+	records.cases.add({
+		...(records.cases.get("c1") as CaseRecord),
+		name: "late",
+		taskId: "t-late",
+	});
+	expect(step("cases")).toMatchObject({
+		words: "fine, cases",
+		since: "1 case",
+	});
 });
 
 test("after a rubric change the versions still in play are to judge again, and the self-check only where a judge's words changed", async () => {

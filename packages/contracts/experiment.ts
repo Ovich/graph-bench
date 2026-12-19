@@ -27,6 +27,8 @@ export type ExperimentPhase =
 export interface ExperimentMandate {
 	budget: number;
 	why?: string;
+	/** When the person changed it while it ran, `why` in their words; none on the one the wizard's step agreed. */
+	changed?: string;
 }
 
 /** A question the agent could not go on without, and the person's answer once given. */
@@ -55,8 +57,18 @@ export interface ExperimentState {
 	phase: ExperimentPhase;
 	opened: string;
 	ended?: string;
-	/** Every step: set or not, and the person's ok when closed (when, and their words); `open` the first without one (none once started). */
-	steps: { step: WizardStep; set: boolean; ok?: string; words?: string }[];
+	/**
+	 * Every step: set or not, and when closed the person's ok (when, and their words) on what it holds now: a rubric or a budget
+	 * changed since has the words it was changed with, and `since` says what joined after them ("3 cases"). `open`: the first
+	 * step without an ok (none once started).
+	 */
+	steps: {
+		step: WizardStep;
+		set: boolean;
+		ok?: string;
+		words?: string;
+		since?: string;
+	}[];
 	open?: WizardStep;
 	/** The cases by tag: the tuning ones, and the test ones kept apart. */
 	cases?: {

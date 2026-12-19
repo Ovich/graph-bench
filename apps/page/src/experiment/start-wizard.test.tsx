@@ -3,7 +3,9 @@
 import { expect, test } from "bun:test";
 import {
 	type ExperimentState,
+	type HeldRubric,
 	type InstanceState,
+	type Rubric,
 	WIZARD_STEPS,
 	type WizardStep,
 	type WizardView,
@@ -21,6 +23,20 @@ import {
 /** A draft whose steps before `open` are closed with the person's words. */
 function draftAt(open: WizardStep): ExperimentState {
 	const at = WIZARD_STEPS.indexOf(open);
+	const rubric: Rubric = {
+		criteria: [
+			{
+				name: "no foreign facts",
+				asks: "Does every fact come from the source?",
+				grader: "single",
+				nodes: ["review"],
+				scale: ["1", "2", "3", "4", "5"],
+				threshold: { min: 4, share: 0.9 },
+				guardrail: ["review"],
+			},
+		],
+		at: "2026-12-18T10:01:00.000Z",
+	};
 	return {
 		n: 3,
 		address: "exp:3",
@@ -35,31 +51,24 @@ function draftAt(open: WizardStep): ExperimentState {
 				: {}),
 		})),
 		open,
-		rubrics: [],
+		rubrics:
+			at >= 2
+				? [
+						{
+							...rubric,
+							n: 1,
+							changes: [],
+							...(at > 2 ? { words: "yes, rubric" } : {}),
+						},
+					]
+				: [],
 		toJudgeAgain: [],
 		cases: { tuning: { tag: "t", count: 2, threads: 2, needed: 6 } },
 		versions: [
 			{ name: "original", commit: "a41c9e2aaaa", original: true },
 			{ name: "v2", commit: "7d02b11bbbb", original: false },
 		],
-		...(at >= 2
-			? {
-					rubric: {
-						criteria: [
-							{
-								name: "no foreign facts",
-								asks: "Does every fact come from the source?",
-								grader: "single",
-								nodes: ["review"],
-								scale: ["1", "2", "3", "4", "5"],
-								threshold: { min: 4, share: 0.9 },
-								guardrail: ["review"],
-							},
-						],
-						at: "x",
-					},
-				}
-			: {}),
+		...(at >= 2 ? { rubric } : {}),
 		...(at >= 3 ? { mandate: { budget: 5, why: "a few rounds" } } : {}),
 		spent: 0,
 		samples: { own: 0, reused: 55 },
@@ -248,6 +257,49 @@ test("the mandate step and the start: spend of budget and the cap; started on th
 	expect(html).toContain('data-testid="started"');
 	expect(html).toContain("go ahead");
 	expect(html).not.toContain('disabled=""');
+});
+
+test("each rubric that held with its own words; a budget changed since with the words that changed it; what joined after an ok said", () => {
+	const draft = draftAt("start");
+	const [first] = draft.rubrics;
+	const second = {
+		...(first as HeldRubric),
+		n: 2,
+		words: "clearer now",
+		criteria: (first as HeldRubric).criteria.map((each) => ({
+			...each,
+			asks: "Only its facts?",
+		})),
+	};
+	const { open: _, ...running } = draft;
+	const experiment: ExperimentState = {
+		...running,
+		phase: "running",
+		rubric: second,
+		rubrics: [first as HeldRubric, second],
+		mandate: { budget: 9, why: "take more", changed: "x" },
+		steps: WIZARD_STEPS.map((step) => ({
+			step,
+			set: true,
+			ok: "x",
+			words: step === "mandate" ? "take more" : `yes, ${step}`,
+			...(step === "versions" ? { since: "2 versions" } : {}),
+		})),
+	};
+	const at = (rubric: number) =>
+		renderToStaticMarkup(
+			<StartWizard view={viewOf(experiment)} rubric={rubric} />,
+		);
+	expect(at(1)).toContain("<q>yes, rubric</q>");
+	expect(at(1)).toContain("Does every fact come from the source?");
+	expect(at(1)).not.toContain("clearer now");
+	expect(at(2)).toContain("<q>clearer now</q>");
+	expect(at(2)).toContain("Only its facts?");
+	expect(at(2)).not.toContain("yes, rubric");
+	const marks = stepMarksOf(experiment);
+	expect(marks.find(({ step }) => step === "versions")?.since).toBe(
+		"2 versions",
+	);
 });
 
 test("GP1 GUI-11: the start's own summary in a line", () => {

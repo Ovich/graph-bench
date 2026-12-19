@@ -41,6 +41,7 @@ export function ExperimentsScreen(props: {
 				{...(place.experiment === undefined
 					? {}
 					: { experiment: place.experiment })}
+				rubric={place.rubric}
 				liveSeq={props.liveSeq}
 				onLab={props.onLab}
 			/>

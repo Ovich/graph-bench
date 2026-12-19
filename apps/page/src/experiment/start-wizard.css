@@ -21,6 +21,20 @@
 	font: 600 var(--t5) var(--sans);
 	letter-spacing: -0.01em;
 }
+/* the rubrics an experiment held, by number: the one shown in ink */
+.xw-nth {
+	margin-left: 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xw-nth[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+}
 .xw-pg-h {
 	display: flex;
 	gap: 10px;
