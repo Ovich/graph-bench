@@ -670,15 +670,6 @@ function StartStep(props: { view: WizardView }) {
 			{started ? (
 				<p className="soft" data-testid="started">
 					Started
-					{experiment.steps.find((each) => each.step === "start")?.words ? (
-						<>
-							{" "}
-							on your yes:{" "}
-							<q>
-								{experiment.steps.find((each) => each.step === "start")?.words}
-							</q>
-						</>
-					) : null}
 				</p>
 			) : missing.length ? (
 				<p className="faint">

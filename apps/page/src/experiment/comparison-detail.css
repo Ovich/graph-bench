@@ -554,7 +554,8 @@
 }
 .xd .wrc {
 	display: grid;
-	grid-template-columns: minmax(30px, 1fr) auto;
+	/* one width for every row's figures, so that the tracks and their even points stand under each other */
+	grid-template-columns: minmax(30px, 1fr) 78px;
 	gap: 8px;
 	align-items: center;
 }

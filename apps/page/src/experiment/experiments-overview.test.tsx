@@ -344,9 +344,9 @@ test("a criterion's trend: each version against the original on the tuning cases
 	]);
 	expect(line?.version).toBe("v3");
 	expect(linePointsOf(line?.points.map((each) => each.verdict) ?? [])).toEqual([
-		"0,10.8",
-		"50,6.4",
-		"100,17.4",
+		"0,11.2",
+		"50,7.6",
+		"100,16.6",
 	]);
 	expect(criterionLinesOf(nodeOf(experiment()))[0]?.version).toBe("v4");
 	const html = render({ nodes: [nodeOf(experiment("v3"))] });

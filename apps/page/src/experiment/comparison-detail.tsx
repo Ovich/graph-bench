@@ -503,13 +503,7 @@ function GuardrailTag(props: { verdict: CriterionVerdict }) {
 	if (!guardrail) return null;
 	return (
 		<Tag
-			tone={
-				guardrail === "breached"
-					? "err"
-					: guardrail === "no drop seen"
-						? "plain"
-						: "wait"
-			}
+			tone={guardrail === "breached" ? "err" : "plain"}
 			title={`${moved.down} of ${n} down${breaksFrom ? `; ${breaksFrom} down would breach it` : ""}`}
 		>
 			{guardrail === "drop not clear"

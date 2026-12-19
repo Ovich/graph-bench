@@ -116,11 +116,11 @@ export function criterionLinesOf(
 	return [];
 }
 
-/** The trend's points in a 100 × 26 box, the first and last at its ends. */
+/** The trend's points in a 100 × 26 box, the first and last at its ends, with room for a dot above and below. */
 export const linePointsOf = (verdicts: OverviewVerdict[]): string[] =>
 	verdicts.map((each, index) => {
 		const x = (index * 100) / (verdicts.length - 1 || 1);
-		return `${x.toFixed(0)},${(24 - (verdictPointOf(each) ?? 0.5) * 22).toFixed(1)}`;
+		return `${x.toFixed(0)},${(22 - (verdictPointOf(each) ?? 0.5) * 18).toFixed(1)}`;
 	});
 
 /** The axis's ends: days, or times of day when it spans one day. */

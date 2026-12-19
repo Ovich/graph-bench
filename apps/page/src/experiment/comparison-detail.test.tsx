@@ -342,7 +342,7 @@ test("a guardrail's cases and a check's new failures stand beside the verdict, t
 	});
 	expect(html).toContain("1 of 6 lost");
 	expect(html).toMatch(
-		/tone-wait" title="3 of 6 down; 6 down would breach it">3 of 6 down</,
+		/tone-plain" title="3 of 6 down; 6 down would breach it">3 of 6 down</,
 	);
 	expect(html).toMatch(/title="r4 3\/3 → 0\/3">1 fail now</);
 });
