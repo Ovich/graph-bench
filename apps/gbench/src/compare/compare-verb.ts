@@ -10,7 +10,8 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, roundLineOf } from "../lib/command-lines";
+import { checkoutOf } from "../lib/repository";
 import { selfCommand } from "../lib/self-command";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -20,6 +21,7 @@ import {
 	type SampleRecord,
 	scriptFolderLines,
 } from "../records";
+import { Versions } from "../versions";
 import { checkError } from "./checks";
 import { drawComparison } from "./comparison-draw";
 import {
@@ -38,6 +40,7 @@ import {
 import { drawnPairs } from "./readings";
 import { readerError } from "./sample-reading";
 import { translationsAnswer } from "./translations";
+import { verdictBarOf } from "./verdict-bar";
 import { type OlderCode, samplesAtCurrentCode } from "./version-codes";
 
 /** The open experiment as compare judges it (experiment/'s `ExperimentState` is one). */
@@ -164,8 +167,8 @@ export function askedOf(
 	if (stranger)
 		return refusedCompare(
 			context,
-			`${stranger} is not a version of exp:${experiment.n}; its versions are ${names.join(", ") || "none"}`,
-			[gbenchLine("compare", ...names.slice(0, 2))],
+			`${stranger} is not a version of exp:${experiment.n}; its versions are ${names.join(", ") || "none"}: one joins with its first round`,
+			[roundLineOf(experiment.cases?.tuning.tag, stranger)],
 		);
 	const criteria = criteriaAsked(rubric, request);
 	if (typeof criteria === "string")
@@ -235,6 +238,7 @@ function drawnFor(context: Context, asked: Asked, n: number) {
 	const drawn = drawComparison({
 		...asked,
 		experiment: asked.experiment.n,
+		bar: verdictBarOf(context.records, asked.experiment, asked.set, n),
 		folder: judgesFolderOf(context.records.project, n),
 		scripts: {
 			recordsFolder: context.records.project.recordsFolder,
@@ -280,6 +284,23 @@ function drawnAgain(
 	};
 }
 
+/** The version `b` was made from, in the experiment and not compared with it yet: its step beside the verdict on it. */
+function parentToCompare(
+	context: Context,
+	{ setup }: ComparisonRecord,
+): string | undefined {
+	const { records } = context;
+	const held = records.experiments.get(setup.experiment)?.setup.versions ?? [];
+	const isVerdict = records.versions.get(setup.a)?.original && !setup.set;
+	if (setup.selfCheck || !isVerdict || !checkoutOf(context.folder))
+		return undefined;
+	const parent = Versions.parentOf(Versions.at(context), setup.b);
+	const isCompared = records.comparisons
+		.of(setup.experiment)
+		.some((each) => each.setup.a === parent && each.setup.b === setup.b);
+	return parent && held.includes(parent) && !isCompared ? parent : undefined;
+}
+
 export function answerFor(
 	context: Context,
 	record: ComparisonRecord,
@@ -289,6 +310,7 @@ export function answerFor(
 	const state = comparisonState(context.records, record);
 	const { a, b } = record.setup;
 	const isWaiting = filesWaiting(state).length > 0;
+	const parent = isWaiting ? undefined : parentToCompare(context, record);
 	return answerOf(
 		context,
 		"compare",
@@ -299,6 +321,7 @@ export function answerFor(
 		].join("\n"),
 		[
 			...(isWaiting ? [gbenchLine("compare", a, b)] : []),
+			...(parent ? [gbenchLine("compare", parent, b)] : []),
 			gbenchLine("show", state.address),
 		],
 		EXIT.done,

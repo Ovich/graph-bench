@@ -5,10 +5,13 @@ import { projectPlaceOf } from "./project-config";
 import { isSameCommit } from "./version-git";
 import {
 	addVersion,
+	holdCode,
+	parentNameOf,
 	pinOriginal,
 	presentVersionsOf,
 	removeVersion,
 	replayRequiresOf,
+	sameCodeAs,
 	serve,
 	stop,
 	versionDiffOf,
@@ -37,6 +40,10 @@ export const Versions = {
 	named: versionNamed,
 	/** Two commits name the same code: one comparison, one code a version (node-replay FIX8). */
 	isSameCommit,
+	/** A version's code fixed by its first sample in an experiment, and refused once its worktree holds another. */
+	holdCode,
+	sameCodeAs,
+	parentOf: parentNameOf,
 	/** The versions whose worktrees are on disk: what is offered by default (node-replay FIX5). */
 	present: presentVersionsOf,
 	/** The version's code against the original, for the page's diff (node-replay T11). */

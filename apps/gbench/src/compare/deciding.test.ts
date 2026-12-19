@@ -360,6 +360,36 @@ test("a keep the test set does not bear out is not confirmed; a drop after it wi
 	]);
 });
 
+test("a second look at the test cases is read stricter, the first one left as it was", async () => {
+	const bench = benchOf([tone]);
+	const drawn = await bench.compare(
+		bench.context,
+		bench.ask("compare", ["original", "v2"]),
+	);
+	expect(drawn.text).toContain(
+		"1 version tried · about 1 in 40 reads better on a criterion by chance · 95 % intervals",
+	);
+	judgeAll(stateOf(drawn).files);
+	const confirm = confirmVerbOf(bench.experiments, bench.roundOf("cold"));
+	const keep = () =>
+		bench.decide(bench.context, bench.ask("decide", ["v2", "keep", "warmer"]));
+	await keep();
+	await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	const first = bench.records.comparisons.of(1).at(-1);
+	expect(first?.setup).toMatchObject({ look: 1, confidence: 0.95 });
+	judgeAll(first?.setup.files ?? []);
+	await confirm(bench.context, bench.ask("confirm", ["v2"]));
+	await keep();
+	const second = await confirm(
+		bench.context,
+		bench.ask("confirm", ["v2"], { again: true }),
+	);
+	expect(second.text).toContain("look 2 at the test cases · 97.5 % intervals");
+	expect(bench.records.comparisons.get(first?.n ?? 0)?.setup).toEqual(
+		first?.setup as never,
+	);
+});
+
 test("a keep waiting for its confirmation refuses a keep of another version", async () => {
 	const bench = benchOf();
 	const drawn = await bench.compare(

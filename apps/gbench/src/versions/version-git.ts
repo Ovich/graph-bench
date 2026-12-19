@@ -146,9 +146,13 @@ function changesOf(numstat = ""): VersionFileChange[] {
 		});
 }
 
+/** What serving a version writes beside its code, the JS CLI's line in `.gitignore` included: no change of its code. */
+const WRITTEN_BY_SERVING =
+	/(^|\/)(\.gitignore|\.langgraph_api|node_modules|__pycache__|[^/]*\.egg-info)(\/|$)/;
+
 /**
  * A worktree's code in one word, the same for two versions that hold the same: its commit's tree, what is changed over
- * it, and its files git does not know yet, those gbench copied in left out.
+ * it, and its files git does not know yet, those gbench copied in and those its server writes left out.
  */
 export function codeIdOf(
 	repoRoot: string,
@@ -157,10 +161,16 @@ export function codeIdOf(
 	const hash = createHash("sha256");
 	hash.update(git(repoRoot, "rev-parse", `${commit}^{tree}`) ?? commit);
 	if (!existsSync(worktree)) return hash.digest("hex");
-	hash.update(git(worktree, "diff", commit) ?? "");
+	hash.update(
+		git(worktree, "diff", commit, "--", ":/", ":(exclude,glob)**/.gitignore") ??
+			"",
+	);
 	const unknown = git(worktree, "ls-files", "-o", "--exclude-standard") ?? "";
 	for (const path of unknown.split("\n").filter(Boolean))
-		if (!copied.some((each) => path.startsWith(each.replace(/\/$/, ""))))
+		if (
+			!WRITTEN_BY_SERVING.test(path) &&
+			!copied.some((each) => path.startsWith(each.replace(/\/$/, "")))
+		)
 			hash.update(path).update(readFileSync(join(worktree, path)));
 	return hash.digest("hex");
 }

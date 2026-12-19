@@ -2,6 +2,7 @@
 // rubric → mandate → start), the mandate's gate before any spend, rounds of samples on versions, the person's answers,
 // notes on samples. compare/ reads it, never writes it; lab/ never imports it (node-replay#D8).
 import type { ExperimentState } from "@graph-bench/contracts";
+import { roundLineOf } from "../lib/command-lines";
 import type { Records, SampleRecord } from "../records";
 import { okLineOf } from "./experiment-show";
 import { experimentAddress, openStepOf, stateOf } from "./experiment-state";
@@ -44,6 +45,13 @@ export const Experiment = {
 	numbered(records: Records, n: number): ExperimentState | undefined {
 		const record = records.experiments.get(n);
 		return record ? stateOf(records, record) : undefined;
+	},
+	/** A version just added: the running experiment's round it joins with, else the draft's line. */
+	versionLineAfter(records: Records, version: string): string | undefined {
+		const open = records.experiments.open();
+		return open && open.state !== "draft"
+			? roundLineOf(open.setup.cases?.tuning, version)
+			: this.draftLineAfter(records, "versions");
 	},
 	/** The open draft's line once its cases or versions are made elsewhere (lab, version), while that step is open. */
 	draftLineAfter(

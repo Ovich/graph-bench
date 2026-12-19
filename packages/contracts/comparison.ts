@@ -79,6 +79,17 @@ export interface ComparisonState {
 	pairs: number;
 	files: JudgeFileState[];
 	verdicts: CriterionVerdict[];
+	/** The confidence its intervals are at: 0.95, or stricter on a later look, or with several versions and no test cases. */
+	confidence: number;
+	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
+	tried?: number;
+	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; on the tuning cases only. */
+	byChance?: string;
+	triedSince?: number;
+	/** On the test cases: which look at them this was. */
+	look?: number;
+	/** Against the original: the same version against the one it was made from, once compared. */
+	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 	/** Per version, its samples of an older commit left out of the draw: one comparison, one code a version (FIX8). */

@@ -168,6 +168,7 @@ function estimateOf(
 		n: ESTIMATE_N,
 		samples,
 		total: perSample * samples,
+		perVersion: perSample * tuning.length * ESTIMATE_N,
 	};
 }
 

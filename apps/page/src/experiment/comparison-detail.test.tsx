@@ -11,6 +11,7 @@ import {
 	ComparisonColumn,
 	ComparisonEmpty,
 	pairAfterKey,
+	VersionsTab,
 } from "./comparison-detail";
 import {
 	comparisonAddressOf,
@@ -82,10 +83,15 @@ const detailOf = (
 			},
 		],
 		verdicts: [tone(judged)],
+		confidence: 0.95,
 		leftOut: [],
 		checksFailed: [],
 	},
 	experiment: { ...experiment, ...changes },
+	standings: [
+		{ name: "original", verdicts: [] },
+		{ name: "v2", why: "warmer words", verdicts: [tone(judged)] },
+	],
 	versions: {
 		a: {
 			name: "original",
@@ -194,6 +200,65 @@ test("the header's tabs: comparisons chosen, versions counted with their commits
 	expect(html).toMatch(
 		/role="tab" aria-selected="false" title="original: a41c9e2 · v2: 7d02b11"[^>]*>Versions <span>2<\/span>/,
 	);
+});
+
+test("the versions in the order they joined, each with its marks against the original and its last decision", () => {
+	const worse = { ...tone(true), standing: "worse" as const };
+	const at = "2026-12-18T11:30:00.000Z";
+	const names = ["original", "v3", "v2"];
+	const html = renderToStaticMarkup(
+		<VersionsTab
+			detail={{
+				...detailOf(true, {
+					versions: names.map((name) => ({
+						name,
+						commit: "7d02b11",
+						original: name === "original",
+					})),
+					decisions: [
+						{ n: 1, version: "v3", kind: "keep", reason: "warmer", at },
+						{ n: 2, version: "v3", kind: "confirmed", reason: "again", at },
+					],
+				}),
+				standings: [
+					{ name: "original", verdicts: [] },
+					{ name: "v3", why: "shorter", verdicts: [tone(true)] },
+					{ name: "v2", why: "warmer", verdicts: [worse, tone(false)] },
+				],
+			}}
+			onComparison={() => {}}
+		/>,
+	);
+	const rows = html.split("<li").slice(1);
+	expect(rows.map((row) => /standing-([\w]+)/.exec(row)?.[1])).toEqual(names);
+	expect(rows[0]).not.toContain("xd-mark ");
+	expect(rows[1]).toMatch(/xd-mark ok"[^>]*>▲/);
+	expect(rows[1]).toMatch(/title="again">confirmed</);
+	expect(rows[2]).toMatch(/xd-mark err"[^>]*>▼.*xd-mark eq"[^>]*>·/);
+	expect(rows[2]).not.toContain("confirmed");
+});
+
+test("how sure a verdict is: the versions tried then and since, its interval, the look; the parent's verdict beside", () => {
+	const detail = detailOf(true);
+	const html = columnOf({
+		...detail,
+		comparison: {
+			...detail.comparison,
+			tried: 3,
+			byChance: "1 in 13",
+			triedSince: 2,
+			beside: { version: "v1", n: 2, verdicts: [tone(true)] },
+		},
+	});
+	expect(html).toContain("3 versions tried · 2 since · 95 % intervals");
+	expect(html).toContain("about 1 in 13 reads better");
+	expect(html).toMatch(/vs v1.*against v1/);
+	const look = columnOf({
+		...detail,
+		comparison: { ...detail.comparison, tried: 1, look: 2, confidence: 0.975 },
+	});
+	expect(look).toContain("1 version tried · look 2 · 97.5 % intervals");
+	expect(columnOf(detail)).not.toContain("tried");
 });
 
 test("a keep confirmed: the decision says it, with the reason and what confirmed it", () => {

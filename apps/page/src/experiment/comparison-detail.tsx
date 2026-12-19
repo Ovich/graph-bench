@@ -5,6 +5,7 @@ import type {
 	ComparisonDetail,
 	ComparisonState,
 	CriterionVerdict,
+	Decision as DecisionRecord,
 	PairDetail,
 	VersionDiff,
 	VersionKeep,
@@ -19,6 +20,7 @@ import { useVersionedRead } from "../lib/versioned-read";
 import { CaseList } from "./case-list";
 import { DiffBlock, DiffSummary } from "./code-diff";
 import { comparisonAddressOf } from "./experiment-places";
+import { verdictMarkOf, verdictRangeOf } from "./overview-figures";
 import { usePairSplit } from "./pair-split";
 import { PairView } from "./pair-view";
 import {
@@ -27,6 +29,7 @@ import {
 	IntervalBar,
 	STANDING_TONE,
 	Tag,
+	type TagTone,
 } from "./verdict-parts";
 import "./comparison-detail.css";
 
@@ -136,7 +139,8 @@ export function ExperimentHeader(props: {
 					<b>{experiment.samples.own + experiment.samples.reused}</b> samples
 				</span>
 				<span>
-					<b>{experiment.versions?.length ?? 0}</b> versions
+					<b>{versions.length}</b>{" "}
+					{versions.length === 1 ? "version" : "versions"}
 				</span>
 				<span>
 					<b>{props.detail.siblings.length}</b>{" "}
@@ -172,29 +176,64 @@ export function ExperimentHeader(props: {
 	);
 }
 
-/** The experiment's versions (the header's Versions tab): each one's commit and the comparisons it is in. */
-function VersionsTab(props: {
+const DECISION_TONE: Record<DecisionRecord["kind"], TagTone> = {
+	keep: "wait",
+	confirmed: "ok",
+	"not confirmed": "err",
+	drop: "plain",
+	continue: "plain",
+};
+
+/** One criterion's verdict as a mark; its figure in the tooltip. */
+function VerdictMark(props: { verdict: CriterionVerdict; than?: string }) {
+	const { verdict, than } = props;
+	const isJudged = verdict.standing !== "not judged yet";
+	const { mark, tone } = verdictMarkOf(verdict);
+	return (
+		<span
+			className={`xd-mark ${isJudged ? tone : "eq"}`}
+			title={`${verdict.reading}${than ? ` against ${than}` : ""} · ${verdictRangeOf(verdict)}`}
+		>
+			{isJudged ? mark : "·"}
+		</span>
+	);
+}
+
+/** The experiment's versions (the header's Versions tab), in the order they joined: each one's verdicts and decision. */
+export function VersionsTab(props: {
 	detail: ComparisonDetail;
 	onComparison: (n: number) => void;
 }) {
-	const { experiment, siblings, comparison, versions } = props.detail;
-	const made = experiment.versions ?? [];
-	if (!made.length)
-		return <p className="faint xd-empty-line">No version made yet.</p>;
+	const { siblings, comparison, standings, experiment } = props.detail;
 	return (
 		<ul className="xd-versions" role="tabpanel" data-component="VersionsTab">
-			{made.map((version) => {
-				const why = [versions.a, versions.b].find(
-					(each) => each?.name === version.name,
-				)?.why;
+			{(experiment.versions ?? []).map((version, at) => {
+				const { why, verdicts = [] } = standings[at] ?? {};
+				const decision = experiment.decisions.findLast(
+					(each) => each.version === version.name,
+				);
 				return (
-					<li key={version.name}>
+					<li key={version.name} data-testid={`standing-${version.name}`}>
 						<b>{version.name}</b>
 						<code className="faint" title={version.commit}>
 							{version.commit.slice(0, 7)}
 						</code>
 						{version.original && <Tag>original</Tag>}
-						{why && <span className="soft">{why}</span>}
+						<span className="xd-marks">
+							{verdicts.map((verdict) => (
+								<VerdictMark key={verdict.reading} verdict={verdict} />
+							))}
+						</span>
+						{decision && (
+							<Tag tone={DECISION_TONE[decision.kind]} title={decision.reason}>
+								{decision.kind}
+							</Tag>
+						)}
+						{why && (
+							<span className="soft xd-versions-why" title={why}>
+								{why}
+							</span>
+						)}
 						<span className="xd-versions-in">
 							{siblings
 								.filter(
@@ -393,9 +432,13 @@ function TallyCell(props: { verdict: CriterionVerdict; wtl?: WinsTiesLosses }) {
 function VerdictRow(props: {
 	verdict: CriterionVerdict;
 	wtl?: WinsTiesLosses;
+	beside?: ComparisonState["beside"];
 }) {
-	const { verdict } = props;
+	const { verdict, beside } = props;
 	const words = figureWords(verdict);
+	const besideVerdict = beside?.verdicts.find(
+		(each) => each.reading === verdict.reading,
+	);
 	return (
 		<tr>
 			<td title={verdict.reading}>{verdict.reading}</td>
@@ -419,6 +462,12 @@ function VerdictRow(props: {
 				>
 					{verdict.standing}
 				</Tag>
+				{beside && besideVerdict && (
+					<span className="faint xd-beside">
+						vs {beside.version}{" "}
+						<VerdictMark verdict={besideVerdict} than={beside.version} />
+					</span>
+				)}
 			</td>
 			<td>
 				{verdict.guardrail && verdict.guardrail !== "not checked" && (
@@ -451,7 +500,7 @@ function VerdictTable(props: { detail: ComparisonDetail }) {
 						{comparison.b}{" "}
 						<span
 							className="xd-hint"
-							title="win rate (pairwise) or difference (single, checks), with its 95 % interval; the line is even"
+							title="win rate (pairwise) or difference (single, checks), with its interval; the line is even"
 						>
 							?
 						</span>
@@ -465,6 +514,7 @@ function VerdictTable(props: { detail: ComparisonDetail }) {
 					<VerdictRow
 						key={verdict.reading}
 						verdict={verdict}
+						beside={comparison.beside}
 						wtl={
 							props.detail.tallies.find(
 								(each) => each.reading === verdict.reading,
@@ -498,6 +548,23 @@ function Facts(props: { detail: ComparisonDetail }) {
 				</span>
 			)}
 			<span>{comparison.pairs} pairs</span>
+			{comparison.tried !== undefined && (
+				<span
+					title={
+						comparison.byChance &&
+						`about ${comparison.byChance} reads better on a criterion by chance`
+					}
+				>
+					{[
+						`${comparison.tried} ${comparison.tried === 1 ? "version" : "versions"} tried`,
+						comparison.triedSince && `${comparison.triedSince} since`,
+						comparison.look && `look ${comparison.look}`,
+						`${Number((100 * comparison.confidence).toFixed(2))} % intervals`,
+					]
+						.filter(Boolean)
+						.join(" · ")}
+				</span>
+			)}
 			{comparison.leftOut.length > 0 && (
 				<span title={comparison.leftOut.map((each) => each.why).join("\n")}>
 					{comparison.leftOut.length} left out

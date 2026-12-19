@@ -12,7 +12,7 @@ import {
 	type WizardStep,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, roundLineOf } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -39,6 +39,7 @@ import {
 	openStepOf,
 	stateOf,
 	versionsOf,
+	withOriginalAlone,
 } from "./experiment-state";
 
 export type ExperimentContext = VerbContext<Records>;
@@ -191,7 +192,11 @@ function wizardAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const { flags } = request;
-	let setup = experiment.setup;
+	const at = context.clock().toISOString();
+	const settled = (of: ExperimentSetup) => withOriginalAlone(records, of, at);
+	// opened again by hand, the step waits to be set
+	let { setup } = experiment;
+	if (!setup.versions) setup = settled(setup);
 	const said: string[] = [];
 	if (flags.ok !== undefined && !text(flags.ok))
 		// NEW-3a: an empty ok closes nothing, said so
@@ -219,20 +224,23 @@ function wizardAnswer(
 		setup = partSet(context, setup, step, request, checks, knownNodes);
 		said.push(`${step} set`);
 	}
+	if (flags.versions !== undefined) setup = settled(setup);
 	const closed = ok
 		? stepClosed(records, experiment, setup, {
 				named: named || undefined,
 				words: ok,
-				at: context.clock().toISOString(),
+				at,
 			})
 		: undefined;
 	if (closed) {
-		setup = closed.setup;
+		setup = settled(closed.setup);
 		said.push(
 			closed.step === "start"
 				? `started: the person's yes, “${ok}”`
 				: `${closed.step} ok: “${ok}”`,
 		);
+		if (setup !== closed.setup)
+			said.push("the original alone: each version joins with its first round");
 	}
 	if (!said.length) return stateAnswer(context, experiment, "nothing changed");
 	records.experiments.setup(experiment.n, setup);
@@ -345,7 +353,7 @@ function withCases(
 	return { ...setup, cases: { tuning, ...(test ? { test } : {}) } };
 }
 
-/** `--versions original,v2`: each a version known, the pinned original among them, two at least. */
+/** `--versions original,v2`: each a version known, the pinned original among them. */
 export function versionsNamed(records: Records, typed: string): string[] {
 	const names = [
 		...new Set(
@@ -367,18 +375,6 @@ export function versionsNamed(records: Records, typed: string): string[] {
 				? [setLineOf("versions")]
 				: ["gbench version pin <ref>"],
 		);
-	if (names.length < 2) {
-		// NEW-3b: the next line from the versions there are, an add only when the original is alone
-		const others = Versions.present(records).filter((each) => !each.original);
-		throw new ExperimentRefused(
-			"two versions at least: the original and one to compare",
-			others.length
-				? [
-						`gbench experiment --versions ${[...names, ...others.map((each) => each.name)].join(",")}`,
-					]
-				: ["gbench version add <name> --worktree <path> --why '<why>'"],
-		);
-	}
 	return names;
 }
 
@@ -503,7 +499,7 @@ function stepOpened(
 	};
 }
 
-/** Running: only the budget changes, with why; its cases, versions and rubric are what was agreed. */
+/** Running: only the budget changes here, with why; its cases and rubric are what was agreed, a version joins with a round. */
 function runningChanged(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -536,8 +532,11 @@ function runningChanged(
 		.filter((flag) => flags[flag] !== undefined);
 	if (parts.length || flags.ok !== undefined || flags.step !== undefined)
 		throw new ExperimentRefused(
-			`${address} started: its cases, versions and rubric are fixed; end it and draft another to change them`,
-			[`gbench experiment ${address} --end`],
+			`${address} started: its cases and rubric are fixed, end it and draft another to change them; a version joins with its first round`,
+			[
+				roundLineOf(experiment.setup.cases?.tuning, "<version>"),
+				`gbench experiment ${address} --end`,
+			],
 		);
 	return stateAnswer(context, experiment, "");
 }

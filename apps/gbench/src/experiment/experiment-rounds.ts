@@ -10,7 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { Cost, capGate } from "../cost";
-import { gbenchLine } from "../lib/command-lines";
+import { addVersionLines, gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
@@ -39,6 +39,10 @@ import type { ExperimentContext } from "./experiment-verb";
 /** What a round sends through: replay/ in the product, a stand-in in a test. */
 export interface RoundSender {
 	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
+	/** Fixes the code a version's samples are of; throws once its worktree holds another. */
+	holdCode?(version: string): void;
+	/** Which of `names` holds the very code of `version`. */
+	sameCodeAs?(version: string, names: readonly string[]): string | undefined;
 	/** The round is over: the versions it checked may be given other files. */
 	done?(): void;
 	estimate(found: CaseRecord): number;
@@ -75,6 +79,8 @@ export function replaySender(
 	const at = Versions.at(context);
 	const held: (() => void)[] = [];
 	return {
+		holdCode: (version) => Versions.holdCode(at, version),
+		sameCodeAs: (version, names) => Versions.sameCodeAs(at, version, names),
 		check: async (found, version) => {
 			const target = await Replay.check(at, found, version, {
 				...(through ? { through } : {}),
@@ -102,21 +108,28 @@ export function replaySender(
 
 /**
  * SK-1: what a complete round offers next: the judges' self-check first (`compare original original`) while the
- * experiment has none, then the comparison of the original and the first other version.
+ * experiment has none, then the original against each version of the round, or how the next version is made.
  */
 export function compareLinesAfterRound(
 	records: Pick<Records, "comparisons">,
-	experiment: number,
+	state: Pick<ExperimentState, "n" | "versions" | "cases">,
 	versions: string[],
 ): string[] {
-	const [original = "original", other] = versions;
-	const compared = other ? [gbenchLine("compare", original, other)] : [];
+	const original =
+		state.versions?.find((each) => each.original)?.name ?? "original";
+	const others = versions.filter((each) => each !== original);
+	const compared = others.length
+		? others.map((each) => gbenchLine("compare", original, each))
+		: addVersionLines(state.cases?.tuning.tag);
 	const selfChecked = records.comparisons
-		.of(experiment)
+		.of(state.n)
 		.some((each) => each.setup.selfCheck);
 	return selfChecked
 		? compared
-		: [gbenchLine("compare", original, original), ...compared];
+		: [
+				gbenchLine("compare", original, original),
+				...(others.length ? compared : []),
+			];
 }
 
 /** How a round's line starts: on the test cases it is `confirm`'s, which names them, the versions and the node itself. */
@@ -211,6 +224,7 @@ async function roundAnswer(
 	const n = flags.n === undefined ? 3 : Number(flags.n);
 	const through = text(flags.through);
 	refuseOutOfExperiment(state, tag, versions, n, isConfirm);
+	const joining = joiningOf(records, state, versions, sender);
 	const plan = planRound(records, state, Cases.tagged(records, tag), versions, {
 		n,
 		missing: flags.missing === true,
@@ -254,6 +268,8 @@ async function roundAnswer(
 	);
 	if (overCap) return gateAnswer(context, overCap);
 	const targets = await checked(sender, toSend);
+	const sentVersions = [...new Set(toSend.map((each) => each.version))];
+	for (const version of sentVersions) sender.holdCode?.(version);
 	const reusedFrom = [
 		...new Set(
 			plan.flatMap((each) => (each.reused ? [each.reused.split("/")[0]] : [])),
@@ -272,6 +288,7 @@ async function roundAnswer(
 			context,
 			"resend",
 			[
+				...joining.map((each) => `${each} joins ${state.address}`),
 				`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(toSend.length ? estimate / toSend.length : 0)}/sample · ${moneyText(state.spent + estimate)} of ${moneyText(state.mandate?.budget ?? 0)} · nothing sent`,
 				...callless.map(noCallsWords),
 			].join("\n"),
@@ -285,6 +302,14 @@ async function roundAnswer(
 				spent: state.spent,
 			},
 		);
+	if (joining.length)
+		records.experiments.setup(experiment.n, {
+			...experiment.setup,
+			versions: [
+				...(state.versions ?? []).map((each) => each.name),
+				...joining,
+			],
+		});
 	for (const each of plan)
 		if (each.reused)
 			records.experiments.hold(experiment.n, {
@@ -301,20 +326,33 @@ async function roundAnswer(
 		toSend,
 		state,
 	);
+	const unsent = toSend.length - sent.samples.length - sent.failed.length;
+	for (const version of sentVersions)
+		try {
+			sender.holdCode?.(version);
+		} catch (error) {
+			if (!(error instanceof VersionRefused)) throw error;
+			const its = sent.samples.filter((each) => each.version === version);
+			records.samples.markEdited(its.map((each) => each.id));
+			sent.failed.push(
+				`${version} was edited while it was replayed: its ${plural(its.length, "sample")} left out`,
+			);
+		}
 	const cost = sent.samples.reduce((sum, each) => sum + each.cost, 0);
 	const calls = sent.samples.reduce((sum, each) => sum + each.calls.length, 0);
-	const unsent = toSend.length - sent.samples.length - sent.failed.length;
 	const complete = !sent.failed.length && !unsent;
+	const now = records.experiments.get(experiment.n) ?? experiment;
 	return answerOf(
 		context,
 		"resend",
 		[
+			...joining.map((each) => `${each} joined ${state.address}`),
 			`${plural(sent.samples.length + reused, "sample")} · ${plural(calls, "call")} · ${moneyText(cost)}${reusedWords}`,
 			...sent.failed.map((each) => `  failed: ${each}`),
 			...(unsent ? [`  ${unsent} not sent: ${sent.stopped}`] : []),
 		].join("\n"),
 		complete
-			? compareLinesAfterRound(records, state.n, versions)
+			? compareLinesAfterRound(records, stateOf(records, now), versions)
 			: [roundLine(n, ...(isConfirm ? [] : ["--missing"]))],
 		complete ? EXIT.done : sent.failed.length ? EXIT.failed : EXIT.stillRunning,
 		{
@@ -348,9 +386,9 @@ function refuseOutOfExperiment(
 			`--tag: ${state.address}'s tuning cases are ${tuning?.tag}`,
 			[line],
 		);
-	if (versions.length < 1 || versions.some((each) => !known.includes(each)))
+	if (versions.length < 1)
 		throw new ExperimentRefused(
-			`--versions: ${state.address} compares ${known.join(", ")}`,
+			`--versions: ${state.address} compares ${known.join(", ")}; one more joins with its first round`,
 			[line],
 		);
 	if (!Number.isInteger(n) || n < 1 || n > ROUND_N_MOST)
@@ -358,6 +396,30 @@ function refuseOutOfExperiment(
 			`--n: 1 to ${ROUND_N_MOST} samples a case and version`,
 			[line],
 		);
+}
+
+/** The versions named that the experiment does not have yet: known to the project, none the code of another in it. */
+function joiningOf(
+	records: Records,
+	state: ExperimentState,
+	versions: string[],
+	sender: RoundSender,
+): string[] {
+	const held = (state.versions ?? []).map((each) => each.name);
+	const joining = versions.filter((each) => !held.includes(each));
+	for (const name of joining) {
+		if (!records.versions.get(name))
+			throw new ExperimentRefused(`no version ${name}`, [
+				`gbench version add ${name} --worktree <path> --why '<what it changes>'`,
+			]);
+		const twin = sender.sameCodeAs?.(name, [...held, ...joining]);
+		if (twin)
+			throw new ExperimentRefused(
+				`${name} is the same code as ${twin}: its samples would measure noise, so it does not join ${state.address}`,
+				["gbench version list"],
+			);
+	}
+	return joining;
 }
 
 /**

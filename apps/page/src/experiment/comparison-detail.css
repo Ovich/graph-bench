@@ -370,6 +370,27 @@
 	border-bottom: 1px solid var(--line);
 	font-size: var(--t2);
 }
+.xd .xd-marks {
+	display: inline-flex;
+	gap: 6px;
+}
+.xd .xd-beside {
+	display: block;
+	font-size: var(--t1);
+}
+.xd .xd-mark.ok {
+	color: var(--ok);
+}
+.xd .xd-mark.err {
+	color: var(--err);
+}
+.xd .xd-versions-why {
+	flex: 1 1 12em;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 .xd .xd-versions-in {
 	display: flex;
 	flex-wrap: wrap;

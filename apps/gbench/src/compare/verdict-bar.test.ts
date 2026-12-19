@@ -1,0 +1,72 @@
+// How sure a verdict must be: 95 % on tuning while test cases will check the keep, stricter over the versions tried without
+// them, and at each later look at the test cases; fixed at the draw, so a version tried since changes no earlier verdict.
+import { expect, test } from "bun:test";
+import { intervalOf, wilsonOf } from "./intervals";
+import { byChanceOf, verdictBarOf } from "./verdict-bar";
+
+const versions = (n: number) =>
+	[...Array(n + 1)].map((_, at) => ({ name: `v${at}`, original: at === 0 }));
+const looked = (looks: number) =>
+	({
+		comparisons: {
+			of: () =>
+				[...Array(looks)].map((_, at) => ({
+					n: at + 1,
+					setup: { set: "test" },
+				})),
+		},
+	}) as never;
+const cases = { tuning: { tag: "t" }, test: { tag: "x" } };
+
+test("on tuning 95 % with test cases, whatever the versions tried; without them 5 % shared over those tried", () => {
+	const bar = (tried: number, hasTest: boolean) =>
+		verdictBarOf(
+			looked(0),
+			{
+				n: 1,
+				versions: versions(tried),
+				cases: hasTest ? cases : { tuning: cases.tuning },
+			},
+			"tuning",
+			9,
+		);
+	expect(bar(5, true)).toEqual({ confidence: 0.95, tried: 5 });
+	expect(bar(1, false).confidence).toBeCloseTo(0.95, 12);
+	expect(bar(5, false).confidence).toBeCloseTo(0.99, 12);
+});
+
+test("each look at the test cases is stricter; a comparison drawn again is the same look", () => {
+	const bar = (looks: number, n: number) =>
+		verdictBarOf(
+			looked(looks),
+			{ n: 1, versions: versions(2), cases },
+			"test",
+			n,
+		);
+	expect([0, 1, 2].map((looks) => bar(looks, 9).confidence)).toEqual([
+		0.95, 0.975, 0.9875,
+	]);
+	expect(bar(2, 2).look).toBe(2);
+});
+
+test("a stricter bar widens the interval by the law's own figures, never past what it holds", () => {
+	const half = (confidence: number) => {
+		const { value, high } = intervalOf([1, 2, 3, 4, 5], 1, confidence);
+		return ((high - value) * Math.sqrt(5)) / Math.sqrt(2.5);
+	};
+	// Student's t, 4 degrees of freedom: 2.776 at 95 %, 3.495 at 97.5 %, 4.604 at 99 %
+	expect(half(0.95)).toBeCloseTo(2.776, 3);
+	expect(half(0.975)).toBeCloseTo(3.495, 3);
+	expect(half(0.99)).toBeCloseTo(4.604, 3);
+	// the normal's: 2.2414 at 97.5 %
+	expect(wilsonOf([1, 1, 1, 1, 1, 1], 0.975).low).toBeCloseTo(
+		6 / (6 + 2.2414 ** 2),
+		4,
+	);
+});
+
+test("by chance: 1 in 40 for one version at 95 %, 1 in 8 over five, 1 in 40 again once the bar is shared", () => {
+	expect(byChanceOf(0.95, 1)).toBe("1 in 40");
+	expect(byChanceOf(0.95, 5)).toBe("1 in 8");
+	expect(byChanceOf(0.99, 5)).toBe("1 in 40");
+});

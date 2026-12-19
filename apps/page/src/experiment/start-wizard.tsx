@@ -35,7 +35,7 @@ const STEP_WORDS: Record<WizardStep, string> = {
 export const SET_WORDS: Record<WizardStep, string> = {
 	cases: "the agent picks the cases: recorded inputs of one node, by tag",
 	versions:
-		"the agent names the versions: the pinned original and one to compare",
+		"the pinned original, and every version there is; more join as they are made",
 	rubric:
 		"the agent writes the rubric: what good means, criterion by criterion",
 	mandate: "the agent asks your budget for the experiment",
@@ -224,8 +224,14 @@ function StepOk(props: {
 	if (held.mark === "done")
 		return (
 			<p className="xw-ok" data-testid="step-ok">
-				<Tag tone="ok">agreed</Tag>
-				{held.words ? <q>{held.words}</q> : "with your ok"}
+				{held.words ? (
+					<>
+						<Tag tone="ok">agreed</Tag>
+						<q>{held.words}</q>
+					</>
+				) : (
+					<Tag>original alone</Tag>
+				)}
 			</p>
 		);
 	return (
@@ -481,9 +487,15 @@ export function SpendEstimateFigures(props: {
 				}
 			/>
 			<Figure
-				value={dollarsOf(estimate.total)}
-				words={`${estimate.samples} samples at n = ${estimate.n}${props.budget === undefined ? "" : ` · budget ${budgetOf(props.budget)}`}`}
+				value={dollarsOf(estimate.perVersion)}
+				words={`a version, at n = ${estimate.n}${props.budget === undefined ? "" : ` · budget ${budgetOf(props.budget)}`}`}
 			/>
+			{estimate.samples > 0 && (
+				<Figure
+					value={dollarsOf(estimate.total)}
+					words={`${estimate.samples} samples to send now`}
+				/>
+			)}
 		</div>
 	);
 }

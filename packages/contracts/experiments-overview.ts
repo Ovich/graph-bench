@@ -112,6 +112,8 @@ export interface SpendEstimate {
 	n: number;
 	samples: number;
 	total: number;
+	/** One version's round: what each that joins adds. */
+	perVersion: number;
 }
 
 /** `GET /api/experiments/:n/wizard`. */

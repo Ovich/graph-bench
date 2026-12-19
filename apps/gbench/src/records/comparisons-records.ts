@@ -42,6 +42,12 @@ export interface ComparisonSetup {
 	selfCheck: boolean;
 	/** The experiment's test cases (a keep confirmed on them); absent: its tuning cases. */
 	set?: "test";
+	/** The confidence its verdicts are read at, fixed at the draw; absent: 95 %. */
+	confidence?: number;
+	/** The versions tried by then, the original aside. */
+	tried?: number;
+	/** On the test cases: which look at them this was, from 1. */
+	look?: number;
 	/** The criteria judged (`--targets`), all of the rubric's by default, as the rubric held them then. */
 	criteria: RubricCriterion[];
 	/** The project's own brief to the judges, as the rubric held it then. */

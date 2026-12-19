@@ -9,6 +9,7 @@ const running = {
 	phase: "running",
 	steps: [],
 	cases: { tuning: { tag: "t" } },
+	samples: { own: 0, reused: 0 },
 	versions: [
 		{ name: "original", commit: "a", original: true },
 		{ name: "v2", commit: "b", original: false, missing: true },
@@ -45,15 +46,27 @@ test("SK-1: a round's next is the judges' self-check first while there is none, 
 		},
 	});
 	expect(
-		compareLinesAfterRound(withComparisons(false) as never, 1, [
+		compareLinesAfterRound(withComparisons(false) as never, running, [
 			"original",
 			"v2",
 		]),
 	).toEqual(["gbench compare original original", "gbench compare original v2"]);
 	expect(
-		compareLinesAfterRound(withComparisons(true) as never, 1, [
+		compareLinesAfterRound(withComparisons(true) as never, running, [
 			"original",
 			"v2",
 		]),
 	).toEqual(["gbench compare original v2"]);
+	// a round of the versions that joined alone is compared with the original still; the original's alone asks for one
+	expect(
+		compareLinesAfterRound(withComparisons(true) as never, running, [
+			"v2",
+			"v3",
+		]),
+	).toEqual(["gbench compare original v2", "gbench compare original v3"]);
+	expect(
+		compareLinesAfterRound(withComparisons(true) as never, running, [
+			"original",
+		])[0],
+	).toStartWith("gbench version add v2 ");
 });

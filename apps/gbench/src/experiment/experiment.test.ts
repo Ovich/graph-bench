@@ -8,6 +8,7 @@ import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
 import { type CaseRecord, Records, type VersionRecord } from "../records";
 import { type ReplayTarget, replayVerb } from "../replay";
+import { VersionRefused } from "../versions";
 import { nextAfterPin } from "../versions/version-verb";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
 import { experimentVerbOf, showExperimentAnswer } from "./experiment-verb";
@@ -85,7 +86,23 @@ function bench(price = 0.01, calls = 1) {
 		records,
 	};
 	const sent: string[] = [];
+	/** The code of each version's worktree, as a test edits it, and that of its samples. */
+	const codes: Record<string, string> = { v4: "of v3", v3: "of v3" };
+	const heldCodes: Record<string, string> = {};
 	const sender: RoundSender = {
+		holdCode: (name) => {
+			const code = codes[name] ?? name;
+			heldCodes[name] ??= code;
+			if (heldCodes[name] !== code)
+				throw new VersionRefused(`${name} holds other code`, [
+					"gbench version add",
+				]);
+		},
+		sameCodeAs: (name, names) =>
+			names.find(
+				(each) =>
+					each !== name && (codes[each] ?? each) === (codes[name] ?? name),
+			),
 		check: async () => ({}) as ReplayTarget,
 		estimate: () => price,
 		replay: async (_target, found, id) => {
@@ -144,7 +161,7 @@ function bench(price = 0.01, calls = 1) {
 			flags: { ok: "a cap for the test" },
 			folder,
 		});
-	return { records, context, folder, sent, ask, round, cap };
+	return { records, context, folder, sent, ask, round, cap, version, codes };
 }
 
 async function started(
@@ -502,14 +519,20 @@ test("NEW-3a · --ok '' is refused in one line with next, the step left open", a
 	expect(shown.text).toContain("1 cases    open, set");
 });
 
-test("NEW-3b · next lines from the versions there are: no add when a version to compare exists", async () => {
+test("NEW-3b · the versions there are by default; the original named alone is taken", async () => {
 	const made = bench();
 	expect(nextAfterPin(made.records)).toEqual(["gbench version list"]);
 	await made.ask(["Fewer foreign facts?"], { cases: "qb", why: "w" });
 	await made.ask([], { ok: "fine" });
+	// the versions there are are included unless others are named; the original alone is enough
+	expect((await made.ask([])).text).toContain("v2 7d02b11");
 	const alone = await made.ask([], { versions: "original" });
-	expect(alone.exit).toBe(EXIT.refused);
-	expect(alone.next).toEqual(["gbench experiment --versions original,v2"]);
+	expect(alone.exit).toBe(EXIT.done);
+	expect(alone.next).toEqual(["gbench experiment --rubric <file|->"]);
+	// opened again, it stays open until it is set
+	await made.ask([], { step: "versions" });
+	const both = await made.ask([], { versions: "original,v2" });
+	expect(both.text).toContain("2 versions open, set");
 });
 
 test("FIX6 S-3: the draft, as shown and at its rubric step, names the readers and checks folders", async () => {
@@ -580,4 +603,93 @@ test("test cases are confirm's alone: a round or a scratch replay on them is ref
 	await made.ask(["On the old ones?"], { cases: "held", why: "used up" });
 	expect((await replay("x1")).text).not.toContain("a test case");
 	expect((await replay("c1")).text).not.toContain("a test case");
+});
+
+test("a version joins the running experiment with its first round: said by --dry, held by the gates, refused as another's twin", async () => {
+	const made = bench();
+	await started(made, 0.2);
+	const held = () => made.records.experiments.get(1)?.setup.versions;
+	expect((await made.round({ n: "1" })).exit).toBe(EXIT.done);
+	made.version("v3", false, "3333333");
+	made.version("v4", false, "4444444");
+	const dry = await made.round({ versions: "v3", n: "2", dry: true });
+	expect(dry.text).toContain("v3 joins exp:1");
+	expect(held()).toEqual(["original", "v2"]);
+	const dear = await made.round({ versions: "v3", n: "20" });
+	expect(dear.text).toContain("over budget");
+	expect(held()).toEqual(["original", "v2"]);
+	const joined = await made.round({ versions: "v3", n: "2" });
+	expect(joined.text).toContain("v3 joined exp:1");
+	expect(held()).toEqual(["original", "v2", "v3"]);
+	expect(joined.next).toEqual([
+		"gbench compare original original",
+		"gbench compare original v3",
+	]);
+	const twin = await made.round({ versions: "original,v4" });
+	expect(twin.exit).toBe(EXIT.refused);
+	expect(twin.text).toContain("v4 is the same code as v3");
+	const unknown = await made.round({ versions: "v9" });
+	expect(unknown.text).toContain("no version v9");
+	expect(held()).toEqual(["original", "v2", "v3"]);
+	const fixed = await made.ask([], { versions: "original,v3" });
+	expect(fixed.text).toContain("a version joins with its first round");
+	await made.ask([], { pause: true });
+	expect((await made.round({ versions: "v3" })).text).toContain("is paused");
+	await made.ask([], { end: true });
+	expect((await made.round({ versions: "v3" })).exit).not.toBe(EXIT.done);
+});
+
+test("samples of two codes are never one version's: edited after them it is refused, edited while replayed they are left out", async () => {
+	const made = bench();
+	await started(made);
+	expect((await made.round({ n: "1" })).exit).toBe(EXIT.done);
+	made.codes.v2 = "edited";
+	const before = made.sent.length;
+	const refused = await made.round({ n: "1" });
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain("v2 holds other code");
+	expect(made.sent.length).toBe(before);
+	made.version("v3", false, "3333333");
+	const { push } = made.sent;
+	made.sent.push = (...ids) => {
+		made.codes.v3 = "edited while replayed";
+		return push.apply(made.sent, ids);
+	};
+	const during = await made.round({ versions: "v3", n: "1" });
+	expect(during.exit).toBe(EXIT.failed);
+	expect(during.text).toContain(
+		"v3 was edited while it was replayed: its 2 samples left out",
+	);
+	expect(
+		made.records.samples.headsOf("c1", "v3").map((each) => each.commit),
+	).toEqual(["edited"]);
+	// still paid for
+	expect(showExperimentAnswer(made.context, "@exp", false).text).toContain(
+		"$0.06",
+	);
+});
+
+test("the original alone starts an experiment, no one asked to choose versions; its next line makes one", async () => {
+	const made = bench();
+	made.records.versions.remove("v2");
+	await made.cap("100");
+	await made.ask(["Fewer?"], { cases: "qb", why: "q1" });
+	const cases = await made.ask([], { ok: "fine, cases" });
+	expect(cases.text).toContain("versions: original a41c9e2 (pinned original)");
+	expect(cases.text).toContain("$0.00 a version, 3 samples a case");
+	expect(cases.next).toEqual(["gbench experiment --rubric <file|->"]);
+	await made.ask([], { rubric: "rubric.json" }, RUBRIC);
+	await made.ask([], { ok: "fine, rubric" });
+	await made.ask([], { budget: "1", why: "a few" });
+	await made.ask([], { ok: "fine, mandate" });
+	const begun = await made.ask([], { ok: "fine, start" });
+	expect(begun.next[0]).toBe(
+		"gbench resend --tag qb --versions original --n 3 --dry",
+	);
+	const round = await made.round({ versions: "original", n: "1" });
+	expect(round.next).toEqual(["gbench compare original original"]);
+	expect((await made.ask([])).next).toEqual([
+		"gbench version add v2 --worktree <path> --why '<what it changes>'",
+		"gbench resend --tag qb --versions v2 --n 3 --dry",
+	]);
 });

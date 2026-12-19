@@ -16,7 +16,7 @@ export { caseSummariesOf, readingTalliesOf } from "./case-summaries";
 export { compareVerbOf, type ExperimentReads } from "./compare-verb";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { confirmVerbOf } from "./confirm-verb";
-export { decideVerbOf } from "./decide-verb";
+export { decideVerbOf, restingComparison } from "./decide-verb";
 export { experimentRatesAnswer } from "./experiment-rates";
 export { labelRowsOf, verdictRowsOf } from "./export-rows";
 export { goldenCheckOf, goldenVerb } from "./golden";

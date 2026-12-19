@@ -11,7 +11,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { gbenchLine } from "../lib/command-lines";
+import { addVersionLines, gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { CalibrationSetRecord, Records } from "../records";
@@ -40,6 +40,10 @@ type Context = VerbContext<Records>;
 
 const KIND = "calibrate";
 const SHOW_LINE = "gbench show '@exp'";
+
+/** Once calibrated or skipped: the next version while the original is alone, else where the experiment stands. */
+const afterLines = ({ versions, cases }: CalibratedExperiment): string[] =>
+	versions?.length === 1 ? addVersionLines(cases?.tuning?.tag) : [SHOW_LINE];
 
 const textFlag = (value: string | boolean | undefined) =>
 	typeof value === "string" && value ? value : undefined;
@@ -152,7 +156,7 @@ function standingAnswer(
 			? untrusted.map(({ criterion }) =>
 					gbenchLine("calibrate", "--disagreements", criterion),
 				)
-			: [SHOW_LINE],
+			: afterLines(experiment),
 		EXIT.done,
 		{ agreement: rows },
 	);
@@ -220,7 +224,7 @@ export function calibrateVerbOf(reads: CalibrationReads): VerbHandler<Records> {
 				context,
 				KIND,
 				`exp:${experiment.n}: not calibrated, skipped in their words: “${skipped.words}”${open ? `; the draw being labelled (${labelledCount(open)} of ${open.pairs.length}) is closed` : ""}`,
-				[SHOW_LINE],
+				afterLines(experiment),
 				EXIT.done,
 				{ skipped: { words: skipped.words, at: skipped.at } },
 			);

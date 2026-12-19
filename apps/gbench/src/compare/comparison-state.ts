@@ -6,10 +6,12 @@ import type {
 	CriterionVerdict,
 	PairJudgement,
 } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
-import { LEAST_CASES } from "./intervals";
+import { CONFIDENCE, LEAST_CASES } from "./intervals";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
+import { byChanceOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
 import { codeLines, mixedCommitsOf } from "./version-codes";
 
@@ -24,11 +26,46 @@ export function judgesRead(
 	);
 }
 
+type ReadForState = Pick<
+	Records,
+	"comparisons" | "samples" | "experiments" | "versions"
+>;
+
+/** The same version against the one it was made from, the newest; only beside the verdict against the original. */
+function besideOf(
+	records: Pick<Records, "comparisons" | "versions">,
+	{ experiment, a, b, set }: ComparisonRecord["setup"],
+): ComparisonState["beside"] {
+	const other =
+		set || a === b || !records.versions.get(a)?.original
+			? undefined
+			: records.comparisons
+					.of(experiment)
+					.findLast(
+						({ setup }) =>
+							setup.b === b && setup.a !== a && setup.a !== b && !setup.set,
+					);
+	return (
+		other && {
+			version: other.setup.a,
+			n: other.n,
+			verdicts: verdictsOf(
+				other.setup,
+				records.comparisons.judgements(other.n),
+			),
+		}
+	);
+}
+
 export function comparisonState(
-	records: Pick<Records, "comparisons" | "samples">,
+	records: ReadForState,
 	{ n, setup, at }: ComparisonRecord,
 ): ComparisonState {
 	const judgements = records.comparisons.judgements(n);
+	const { confidence = CONFIDENCE, tried, look } = setup;
+	const held = records.experiments.get(setup.experiment)?.setup.versions ?? [];
+	const since = held.length - 1 - (tried ?? 0);
+	const beside = besideOf(records, setup);
 	const answered = new Set(
 		judgements.map((each) => `${each.from}\n${each.item}`),
 	);
@@ -51,6 +88,14 @@ export function comparisonState(
 			).length,
 		})),
 		verdicts: verdictsOf(setup, judgements),
+		confidence,
+		...(tried === undefined || setup.selfCheck
+			? {}
+			: { tried, ...(since > 0 ? { triedSince: since } : {}) }),
+		...(look === undefined
+			? { byChance: byChanceOf(confidence, tried) }
+			: { look }),
+		...(beside ? { beside } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
 		...(setup.olderLeftOut?.length ? { olderLeftOut: setup.olderLeftOut } : {}),
@@ -127,6 +172,35 @@ function verdictLines(
 	];
 }
 
+/** How sure it is: the versions tried, what chance alone gives over them, the look at the test cases; the parent beside. */
+function triedLines({
+	tried,
+	triedSince,
+	look,
+	byChance,
+	confidence,
+	beside,
+}: ComparisonState): string[] {
+	if (tried === undefined) return [];
+	const chance = look
+		? `look ${look} at the test cases`
+		: `about ${byChance} reads better on a criterion by chance`;
+	const since = triedSince
+		? ` · ${plural(triedSince, "version")} tried since`
+		: "";
+	const parent = beside?.verdicts.map(
+		(each) => `${each.reading} ${standingText(each)}`,
+	);
+	return [
+		`  ${plural(tried, "version")} tried · ${chance} · ${Number((100 * confidence).toFixed(2))} % intervals${since}`,
+		...(parent
+			? [
+					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,
+				]
+			: []),
+	];
+}
+
 /** The judge files whose answers are not all in. */
 export const filesWaiting = (state: ComparisonState) =>
 	state.files.filter((file) => file.answered < file.items);
@@ -144,6 +218,7 @@ export function comparisonLines(state: ComparisonState): string[] {
 				: "no judge",
 		].join(" · "),
 		...state.verdicts.flatMap((verdict) => verdictLines(state, verdict)),
+		...triedLines(state),
 		...codeLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
 		...(state.leftOut.length

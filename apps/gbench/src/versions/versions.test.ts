@@ -433,6 +433,91 @@ describe("a version against the one it was branched from", () => {
 	}, 60_000);
 });
 
+describe("the code a version's samples are of", () => {
+	const sampled = (at: VersionsAt, version: string) =>
+		at.records.samples.add({
+			id: `exp:1/c1/${version}/1`,
+			caseName: "c1",
+			version,
+			commit: at.records.versions.get(version)?.commit ?? "",
+			nodes: [],
+			sources: {},
+			calls: [],
+			cost: 0,
+			cache: { read: 0, write: 0 },
+			ms: 1,
+		});
+
+	test("edited before its first sample it is the new code; after it, refused with the line that adds a version", async () => {
+		const { worktree, at } = project("code");
+		await Versions.add(at, "v2", { worktree });
+		Versions.holdCode(at, "v2");
+		writeFileSync(join(worktree, "graph.ts"), "export const a = 7;\n");
+		Versions.holdCode(at, "v2");
+		sampled(at, "v2");
+		Versions.holdCode(at, "v2");
+		// what serving it writes is no change of its code
+		writeFileSync(
+			join(worktree, ".gitignore"),
+			".env\nfixtures/\ninstalls.txt\n# LangGraph API\n.langgraph_api\n",
+		);
+		mkdirSync(join(worktree, ".langgraph_api"));
+		writeFileSync(join(worktree, ".langgraph_api", "ops.json"), "{}");
+		Versions.holdCode(at, "v2");
+		for (const [file, text] of [
+			["graph.ts", "export const a = 8;\n"],
+			["prompt.md", "Be brief.\n"],
+		] as const) {
+			const path = join(worktree, file);
+			const held = existsSync(path) ? readFileSync(path, "utf8") : undefined;
+			writeFileSync(path, text);
+			expect(() => Versions.holdCode(at, "v2")).toThrow(
+				"holds other code than its samples",
+			);
+			if (held === undefined) rmSync(path);
+			else writeFileSync(path, held);
+		}
+		Versions.holdCode(at, "v2");
+		// committed without a new name, it is other code too
+		writeFileSync(join(worktree, "graph.ts"), "export const a = 9;\n");
+		git(
+			worktree,
+			"-c",
+			"user.email=t@t",
+			"-c",
+			"user.name=t",
+			"commit",
+			"-qam",
+			"nine",
+		);
+		expect(() => Versions.holdCode(at, "v2")).toThrow(VersionRefused);
+	});
+
+	test("the next version in the same worktree: the one before keeps its samples and is offered and served no more", async () => {
+		const { worktree, at } = project("taken");
+		await Versions.add(at, "v2", { worktree });
+		const { port } = await Versions.serve(at, "v2");
+		Versions.holdCode(at, "v2");
+		sampled(at, "v2");
+		expect(Versions.sameCodeAs(at, "v2", ["original"])).toBeUndefined();
+		writeFileSync(join(worktree, "graph.ts"), "export const a = 3;\n");
+		await Bun.sleep(5);
+		await Versions.add(at, "v3", { worktree });
+		expect(await portAnswers(port)).toBe(false);
+		expect(Versions.present(at.records).map((each) => each.name)).toEqual([
+			"original",
+			"v3",
+		]);
+		expect(Versions.sameCodeAs(at, "v3", ["original", "v2"])).toBeUndefined();
+		expect(() => Versions.holdCode(at, "v2")).toThrow(VersionRefused);
+		// never served under its old name, a scratch replay included
+		await expect(Versions.serve(at, "v2")).rejects.toThrow(
+			"a later version's code",
+		);
+		expect((await Versions.serve(at, "v3")).installed).toBe(false);
+	}, 60_000);
+});
+
 describe("a version whose worktree is gone (FIX5 NEW-6)", () => {
 	test("listed missing, never offered, refused when served with rm as next; rm drops it and never deletes a worktree gbench did not make", async () => {
 		const { repo, worktree, at } = project("missing");

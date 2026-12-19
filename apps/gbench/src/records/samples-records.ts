@@ -145,6 +145,13 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(caseName, version)
 					.map(headOf),
+			/** Whether an experiment holds a sample of the version at that commit. */
+			isReplayed: (version: string, commit: string): boolean =>
+				database
+					.query(
+						"SELECT 1 FROM samples WHERE version = ? AND commit_sha = ? AND id LIKE 'exp:%' LIMIT 1",
+					)
+					.get(version, commit) !== null,
 			/** The samples named, those found. */
 			headsNamed: (ids: string[]): SampleHead[] =>
 				ids.length
@@ -189,6 +196,14 @@ export function sampleWritesOf(database: Database, now: () => string) {
 	return {
 		samples: {
 			...reads.samples,
+			/** Samples taken while the version's code changed under them: of no commit, so never counted as its own. */
+			markEdited: (ids: string[]) => {
+				for (const id of ids)
+					database.run(
+						"UPDATE samples SET commit_sha = 'edited' WHERE id = ?",
+						[id],
+					);
+			},
 			add: (sample: Omit<SampleRecord, "at">) => {
 				database.transaction(() => {
 					database.run(

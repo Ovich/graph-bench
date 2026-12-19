@@ -1,6 +1,6 @@
 // What the page reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): read-only, every
 // figure worked out on the instance from the records, never a reader or a judge run on a page read (AGENTS.md rule 0f).
-import type { ComparisonState } from "./comparison";
+import type { ComparisonState, CriterionVerdict } from "./comparison";
 import type { ExperimentState } from "./experiment";
 import type { CriterionGrader } from "./rubric";
 
@@ -56,6 +56,13 @@ export interface CaseSummary {
 	unstable: boolean;
 }
 
+/** A version of the experiment as it stands: its newest comparison with the original on the tuning cases. */
+export interface VersionStanding {
+	name: string;
+	why?: string;
+	verdicts: CriterionVerdict[];
+}
+
 /** `GET /api/comparisons/:n`: a comparison with what it rests on, its pairs listed. */
 export interface ComparisonDetail {
 	comparison: ComparisonState;
@@ -64,6 +71,8 @@ export interface ComparisonDetail {
 	versions: { a?: ComparedVersion; b?: ComparedVersion };
 	/** The node its cases replay, and its graph; absent when the cases are gone. */
 	node?: { name: string; graph: string };
+	/** The experiment's versions, in the order they joined. */
+	standings: VersionStanding[];
 	/** The experiment's comparisons, newest first: the detail steps through them. */
 	siblings: { n: number; a: string; b: string; at: string }[];
 	/** The model and effort its samples' calls were sent with, the most used; absent when no call says. */

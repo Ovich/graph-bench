@@ -41,7 +41,8 @@ import { pairSharesOf, type ReadingAnswers, sampleValues } from "./verdicts";
 export interface CalibratedExperiment {
 	n: number;
 	rubric?: Rubric;
-	cases?: { test?: { tag: string } };
+	cases?: { tuning?: { tag: string }; test?: { tag: string } };
+	versions?: { name: string }[];
 }
 
 export interface CalibrationRefused {

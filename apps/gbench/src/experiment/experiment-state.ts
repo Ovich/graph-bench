@@ -9,6 +9,7 @@ import {
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
+import { Replay } from "../replay";
 import { Versions } from "../versions";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
@@ -16,7 +17,7 @@ export const experimentAddress = (n: number): string => `exp:${n}`;
 /** The prefix of every sample replayed under the experiment: `exp:<n>/`. */
 export const ownPrefix = (n: number): string => `${experimentAddress(n)}/`;
 
-/** Whether a step's part is there; versions default to every one known, so their step is set once two are. */
+/** Whether a step's part is there; versions default to every one known, the pinned original at least. */
 export function isStepSet(
 	records: Records,
 	setup: ExperimentSetup,
@@ -26,7 +27,7 @@ export function isStepSet(
 		case "cases":
 			return setup.cases !== undefined;
 		case "versions":
-			return (setup.versions ?? defaultVersionsOf(records)).length >= 2;
+			return versionsOf(records, setup).length > 0;
 		case "rubric":
 			return setup.rubric !== undefined;
 		case "mandate":
@@ -52,6 +53,18 @@ export const versionsOf = (
 	setup: ExperimentSetup,
 ): string[] => setup.versions ?? defaultVersionsOf(records);
 
+/** The versions step settled by itself, no one asked, where the original is the only one: the others join with a round. */
+export function withOriginalAlone(
+	records: Records,
+	setup: ExperimentSetup,
+	at: string,
+): ExperimentSetup {
+	const versions = versionsOf(records, setup);
+	return openStepOf(setup) === "versions" && versions.length === 1
+		? { ...setup, versions, oks: [...setup.oks, { step: "versions", at }] }
+		: setup;
+}
+
 /** The first step without the person's ok; none once the yes is given. */
 export const openStepOf = (setup: ExperimentSetup): WizardStep | undefined =>
 	WIZARD_STEPS.find((step) => !setup.oks.some((ok) => ok.step === step));
@@ -73,6 +86,16 @@ export function spendOf(
 		calls: own.reduce((sum, each) => sum + each.calls, 0),
 	};
 }
+
+/** Samples per case and version a round is priced at before it names `--n`. */
+export const ESTIMATE_N = 3;
+
+/** What a round of one version may cost, from its cases' recorded calls. */
+const perVersionOf = (records: Records, tag: string) =>
+	Cases.tagged(records, tag).reduce(
+		(sum, each) => sum + ESTIMATE_N * Replay.estimate(records, each).cost,
+		0,
+	);
 
 export function stateOf(
 	records: Records,
@@ -131,6 +154,9 @@ export function stateOf(
 			: {}),
 		...(setup.rubric ? { rubric: setup.rubric } : {}),
 		...(setup.mandate ? { mandate: setup.mandate } : {}),
+		...(experiment.state === "draft" && setup.cases
+			? { perVersion: perVersionOf(records, setup.cases.tuning) }
+			: {}),
 		spent: spend.spent,
 		samples: { own: spend.own, reused: spend.reused },
 		asks,

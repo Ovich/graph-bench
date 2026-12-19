@@ -112,7 +112,14 @@ const viewOf = (experiment: ExperimentState): WizardView => ({
 		serve: "pnpm exec langgraphjs dev --port {port}",
 		copy: [".env"],
 	},
-	estimate: { perSample: 0.013, calls: 4, n: 3, samples: 6, total: 0.078 },
+	estimate: {
+		perSample: 0.013,
+		calls: 4,
+		n: 3,
+		samples: 6,
+		total: 0.078,
+		perVersion: 0.039,
+	},
 });
 
 const render = (
@@ -188,7 +195,8 @@ test("the versions step: a card per version, a version starting with its seconds
 	expect(html).toContain("packages/prompts/review.md");
 	expect(html).toContain('data-component="SpendEstimate"');
 	expect(html).toContain("$0.013");
-	expect(html).toContain("6 samples at n = 3");
+	expect(html).toContain("a version, at n = 3");
+	expect(html).toContain("6 samples to send now");
 	expect(html).toContain("pnpm install");
 	expect(servingWordsOf(undefined, 0)).toBe("not serving");
 	// FIX5 NEW-6: a version whose worktree is gone says so

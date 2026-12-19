@@ -43,7 +43,9 @@ export const versionOrDraftVerb: VerbHandler = async (context, request) => {
 	return form === "add" || form === "pin"
 		? withDraftLine(
 				answer,
-				Experiment.draftLineAfter(context.records, "versions"),
+				form === "add"
+					? Experiment.versionLineAfter(context.records, request.args[1] ?? "")
+					: Experiment.draftLineAfter(context.records, "versions"),
 			)
 		: answer;
 };

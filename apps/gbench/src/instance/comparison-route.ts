@@ -4,10 +4,12 @@
 import type {
 	ComparedVersion,
 	ComparisonDetail,
+	ExperimentState,
 	PairDetail,
 	SampleCallView,
 	SampleRun,
 	SampleView,
+	VersionStanding,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -16,6 +18,7 @@ import {
 	pairRowsOf,
 	readingTalliesOf,
 	readTextsOf,
+	restingComparison,
 } from "../compare";
 import { Experiment } from "../experiment";
 import type { Records, SampleCallRecord, SampleRecord } from "../records";
@@ -105,6 +108,22 @@ function sentWithOf(
 		: undefined;
 }
 
+const standingsOf = (
+	records: Records,
+	experiment: ExperimentState,
+): VersionStanding[] =>
+	(experiment.versions ?? []).map(({ name, original }) => {
+		const resting = original
+			? undefined
+			: restingComparison(records, experiment, name);
+		const why = records.versions.get(name)?.why;
+		return {
+			name,
+			...(why ? { why } : {}),
+			verdicts: Compare.stateOf(records, resting?.n ?? 0)?.verdicts ?? [],
+		};
+	});
+
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
 export function comparisonDetailResponse(
 	records: Records,
@@ -138,6 +157,7 @@ export function comparisonDetailResponse(
 		...(firstCase
 			? { node: { name: firstCase.node, graph: firstCase.graph } }
 			: {}),
+		standings: standingsOf(records, experiment),
 		siblings: records.comparisons
 			.of(record.setup.experiment)
 			.map((each) => ({

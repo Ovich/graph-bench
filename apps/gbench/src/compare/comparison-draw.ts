@@ -35,6 +35,8 @@ export interface DrawAsked {
 	judge?: { name: string; text: string };
 	reader?: string;
 	isChecksOnly: boolean;
+	/** How sure its verdicts must be. */
+	bar?: Pick<ComparisonSetup, "confidence" | "tried" | "look">;
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out before the draw (FIX8). */
@@ -299,6 +301,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			b: asked.b,
 			selfCheck: isSelfCheck,
 			...(asked.set === "test" ? { set: "test" as const } : {}),
+			...asked.bar,
 			criteria: asked.criteria,
 			...(asked.judge ? { judge: asked.judge } : {}),
 			...(asked.reader ? { reader: asked.reader } : {}),

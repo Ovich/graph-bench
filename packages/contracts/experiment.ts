@@ -55,8 +55,7 @@ export interface ExperimentState {
 		tuning: { tag: string; count: number };
 		test?: { tag: string; count: number };
 	};
-	/** The versions compared, the pinned original first. */
-	/** Its versions; `missing`: the worktree is gone, so no line offers it (NEW-22). */
+	/** Its versions, in the order they joined, the pinned original first; `missing`: the worktree is gone, so no line offers it (NEW-22). */
 	versions?: {
 		name: string;
 		commit: string;
@@ -65,6 +64,8 @@ export interface ExperimentState {
 	}[];
 	rubric?: Rubric;
 	mandate?: ExperimentMandate;
+	/** While a draft: what one version's round of 3 samples a case may cost, in dollars; each version that joins costs as much. */
+	perVersion?: number;
 	/** Dollars its own samples cost; samples reused from another experiment cost it nothing. */
 	spent: number;
 	/** Its samples: replayed under it, and reused (the original's, from an earlier experiment at the same commit). */

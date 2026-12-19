@@ -1,27 +1,71 @@
 // The statistics a comparison's verdicts are read with (node-replay §3 compare): a mean over the cases and its 95 %
-// interval, a share's interval, the fewest cases a verdict is read on, and the sign test a guardrail is held by.
+// interval (or a stricter one), a share's interval, the fewest cases a verdict is read on, and the sign test a guardrail is held by.
 import type { CaseInterval } from "@graph-bench/contracts";
 
 export const mean = (values: readonly number[]): number =>
 	values.reduce((sum, value) => sum + value, 0) / values.length;
 
-/** Student's t, two sides at 95 %, for 1 to 30 degrees of freedom; past the table its last value stays (a bit wide). */
-const T_95 = [
-	12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201,
-	2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074,
-	2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045, 2.042,
-];
+/** The usual confidence of a verdict's interval. */
+export const CONFIDENCE = 0.95;
+
+/** Where `within` (the share of a law between −x and x) reaches `confidence`, below `most`. */
+function halfWidthAt(
+	within: (x: number) => number,
+	confidence: number,
+	most: number,
+): number {
+	let [low, high] = [0, most];
+	for (let step = 0; step < 80; step++) {
+		const middle = (low + high) / 2;
+		if (within(middle) < confidence) low = middle;
+		else high = middle;
+	}
+	return low;
+}
+
+/** Student's t between −x and x, exact for whole degrees of freedom (Abramowitz & Stegun 26.7.3–4). */
+function withinT(x: number, freedom: number): number {
+	const angle = Math.atan(x / Math.sqrt(freedom));
+	const isOdd = freedom % 2 === 1;
+	let term = isOdd ? Math.cos(angle) : 1;
+	let sum = freedom === 1 ? 0 : term;
+	for (let k = isOdd ? 3 : 2; k < freedom; k += 2) {
+		term *= ((k - 1) / k) * Math.cos(angle) ** 2;
+		sum += term;
+	}
+	return isOdd
+		? (2 / Math.PI) * (angle + Math.sin(angle) * sum)
+		: Math.sin(angle) * sum;
+}
+
+/** The normal law between −x and x, by its series. */
+function withinNormal(x: number): number {
+	let term = x;
+	let sum = x;
+	for (let k = 1; k < 150; k++) {
+		term *= -(x ** 2) / (2 * k);
+		sum += term / (2 * k + 1);
+	}
+	return sum * Math.sqrt(2 / Math.PI);
+}
+
+/** Past this many degrees of freedom the interval stays as wide: a bit wide, never too firm. */
+const FREEDOM_MOST = 30;
 
 /** Below this many cases a criterion reads "too few cases", whatever its interval (node-replay#D16). */
 export const LEAST_CASES = 5;
 
 /**
- * The mean of the cases' values and its t interval at 95 %, never zero-width (node-replay#D16): the cases' variance is
+ * The mean of the cases' values and its t interval at `confidence`, never zero-width (node-replay#D16): the cases' variance is
  * floored at what it would be had one case of n differed by one `unit` (a grade point, a whole pass), unit² / n. A
  * t interval over a bootstrap: the same cases give the same bounds every time, and at small n a bootstrap of identical
  * values is zero-width however it is corrected. One case alone says nothing of the others: no bound.
  */
-export function intervalOf(byCase: readonly number[], unit = 1): CaseInterval {
+export function intervalOf(
+	byCase: readonly number[],
+	unit = 1,
+	confidence = CONFIDENCE,
+): CaseInterval {
 	const value = mean(byCase);
 	const n = byCase.length;
 	if (n < 2)
@@ -35,22 +79,24 @@ export function intervalOf(byCase: readonly number[], unit = 1): CaseInterval {
 		byCase.reduce((sum, each) => sum + (each - value) ** 2, 0) / freedom,
 		unit ** 2 / n,
 	);
-	const t = T_95[Math.min(freedom, T_95.length) - 1] as number;
+	const within = (x: number) => withinT(x, Math.min(freedom, FREEDOM_MOST));
+	const t = Number(halfWidthAt(within, confidence, 1e6).toFixed(3));
 	const off = (t * Math.sqrt(variance)) / Math.sqrt(n);
 	return { value, low: value - off, high: value + off };
 }
 
-/** z for two sides at 95 %. */
-const Z_95 = 1.959964;
-
-/** A share over the cases (each case's share 0–1) and its Wilson score interval at 95 %: inside 0–1, never zero-width. */
-export function wilsonOf(byCase: readonly number[]): CaseInterval {
+/** A share over the cases (each case's share 0–1) and its Wilson score interval at `confidence`: inside 0–1, never zero-width. */
+export function wilsonOf(
+	byCase: readonly number[],
+	confidence = CONFIDENCE,
+): CaseInterval {
 	const value = mean(byCase);
 	const n = byCase.length;
-	const zz = Z_95 ** 2;
+	const z = Number(halfWidthAt(withinNormal, confidence, 6).toFixed(6));
+	const zz = z ** 2;
 	const centre = (value + zz / (2 * n)) / (1 + zz / n);
 	const off =
-		(Z_95 / (1 + zz / n)) *
+		(z / (1 + zz / n)) *
 		Math.sqrt((value * (1 - value)) / n + zz / (4 * n ** 2));
 	return {
 		value,

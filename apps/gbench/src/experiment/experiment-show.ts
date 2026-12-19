@@ -5,6 +5,7 @@ import {
 	WIZARD_STEPS,
 	type WizardStep,
 } from "@graph-bench/contracts";
+import { addVersionLines } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { scriptFolderLines } from "../records";
@@ -12,7 +13,7 @@ import { scriptFolderLines } from "../records";
 /** How each step is set, as a `next:` line shows it; the start has nothing to set, only the yes. */
 const SET_LINES: Record<Exclude<WizardStep, "start">, string> = {
 	cases: "gbench experiment --cases <tag> [--test <tag>]",
-	versions: "gbench experiment --versions original,<version>",
+	versions: "gbench version pin <ref>",
 	rubric: "gbench experiment --rubric <file|->",
 	mandate: "gbench experiment --budget <dollars> --why '<why>'",
 };
@@ -40,8 +41,12 @@ export function nextLinesOf(state: ExperimentState): string[] {
 	if (state.phase === "budget reached")
 		return ["gbench experiment --budget <dollars> --why '<their words>'"];
 	const tag = state.cases?.tuning.tag ?? "<tag>";
-	const versions = liveVersionsOf(state).join(",");
-	return [`gbench resend --tag ${tag} --versions ${versions} --n 3 --dry`];
+	const versions = liveVersionsOf(state);
+	const isSampled = state.samples.own + state.samples.reused > 0;
+	if (isSampled && versions.length === 1) return addVersionLines(tag);
+	return [
+		`gbench resend --tag ${tag} --versions ${versions.join(",")} --n 3${isSampled ? " --missing" : ""} --dry`,
+	];
 }
 
 /** NEW-22: the experiment's versions a line may offer: those whose worktree is there. */
@@ -99,6 +104,11 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 					`${bullet}mandate: ${moneyText(mandate.budget)} budget${mandate.why ? `, ${mandate.why}` : ""}`,
 				]
 			: []),
+		...(state.perVersion === undefined
+			? []
+			: [
+					`${bullet}est. ${moneyText(state.perVersion)} a version, 3 samples a case`,
+				]),
 		`${bullet}spent ${moneyText(state.spent)}${mandate ? ` of ${moneyText(mandate.budget)}` : ""} · ${plural(state.samples.own, "sample")} replayed${state.samples.reused ? `, ${state.samples.reused} reused` : ""}`,
 		...state.asks.map(
 			(each) =>
