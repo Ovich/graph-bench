@@ -1,6 +1,6 @@
-// What the comparisons above it were judged on, as a line of the list (the tag's rubric-line): its number, what changed by
-// name and who agreed; unfolded, the rubric itself. One the agent proposes waits for the person, set against the one in
-// force.
+// What the comparisons under it were judged on, as their heading (the tag's rubric-line): its number, since when, what
+// changed by name and who agreed; unfolded, the rubric itself. One the agent proposes stands apart, above them all, set
+// against the one in force.
 import {
 	changesTextOf,
 	type HeldRubric,
@@ -46,14 +46,19 @@ export function RubricLine(props: {
 		<section data-component="RubricLine" data-testid={`rubric-line-${n}`}>
 			<button
 				type="button"
-				className="xo-more xo-rubric"
+				className={`xo-more xo-rubric${words ? "" : " xo-proposed"}`}
 				aria-expanded={isOpen}
-				title={`${dayOf(at)} ${clockOf(at)}`}
 				onClick={() => setOpen(!isOpen)}
 			>
 				<span aria-hidden>{isOpen ? "▾" : "▸"}</span>
 				<b>rubric {n}</b>
-				{!words && <Tag tone="wait">proposed</Tag>}
+				{words ? (
+					<span className="faint">
+						from {dayOf(at)}, {clockOf(at)}
+					</span>
+				) : (
+					<Tag tone="wait">proposed</Tag>
+				)}
 				<span>{changesTextOf(changes) || `${criteria.length} criteria`}</span>
 				<span className="faint">{words && rubricAskedBy(rubric)}</span>
 			</button>

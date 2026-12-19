@@ -222,7 +222,7 @@ test("figures: marks by standing, a win rate in percent, a difference signed; cl
 	expect(dots[1]?.breached).toBe(true);
 });
 
-test("each rubric stands under the comparisons it judged, one proposed above them all; no line joins two rubrics' figures", () => {
+test("each rubric heads the comparisons it judged, with the date it holds from, one proposed apart above them all; no line joins two rubrics' figures", () => {
 	const rubric = (n: number, more: Partial<HeldRubric> = {}): HeldRubric => ({
 		n,
 		at: "2026-12-18T10:30:00.000Z",
@@ -280,12 +280,13 @@ test("each rubric stands under the comparisons it judged, one proposed above the
 		),
 	).toEqual([
 		"rubric 3",
-		"compare 3",
 		"rubric 2",
+		"compare 3",
+		"rubric 1",
 		"compare 2",
 		"compare 1",
-		"rubric 1",
 	]);
+	expect(html.match(/>from 18 Dec, \d\d:\d\d</g)).toHaveLength(2);
 	expect(html).toContain("reworded tone, − length");
 	expect(html).toContain("the agent, agreed by the person");
 	expect(html.match(/>proposed</g)).toHaveLength(1);

@@ -382,7 +382,7 @@ function ExperimentRows(props: {
 	const comparisons = all
 		? experiment.comparisons
 		: experiment.comparisons.slice(0, props.shown);
-	// newest first, each rubric under the comparisons it judged; one older than those shown waits with them
+	// newest first, each rubric the heading of the comparisons it judged; one older than those shown waits with them
 	const byRubric = [...(experiment.rubrics ?? [undefined])]
 		.reverse()
 		.map((rubric) => ({
@@ -425,6 +425,7 @@ function ExperimentRows(props: {
 			)}
 			{byRubric.map(({ rubric, held }) => (
 				<Fragment key={rubric?.n ?? 0}>
+					{rubric && <RubricLine rubric={rubric} />}
 					<div className="xo-grp" style={marksColumns(chipColumnsOf(held))}>
 						<ColumnHeads columns={chipColumnsOf(held)} after={3} />
 						{held.map((comparison) => (
@@ -437,7 +438,6 @@ function ExperimentRows(props: {
 							/>
 						))}
 					</div>
-					{rubric && <RubricLine rubric={rubric} />}
 				</Fragment>
 			))}
 			{earlier > 0 && (
