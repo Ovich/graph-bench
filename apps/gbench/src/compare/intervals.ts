@@ -84,7 +84,7 @@ export function intervalOf(
 /**
  * How much of a whole case's change, over n, a win rate's variance is widened by. A case's picks are bounded and few, and
  * the plain t interval then reads "better" by chance a little too often on few cases. The size is fitted on made-up judges,
- * no law: about the 2.5 % promised where cases differ evenly, past it, up to 4.7 %, where most cases gain a little and some
+ * no law: about the 2.5 % promised where cases differ evenly, past it, about 6 % at worst, where most cases gain a little and some
  * lose outright, 3.5 % where each is won or lost outright, 3.2 % on one sample a case (the audit's settings, from 6 cases up:
  * intervals.test.ts).
  */
