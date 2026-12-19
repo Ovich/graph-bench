@@ -94,16 +94,20 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 }
 
 /** What an experiment that ended on this version came to, while none runs: read again, nothing sent. */
-async function finishedBefore(
+function finishedBefore(
 	context: VerbContext<Records>,
-	asked: VersionTyped,
-): Promise<{ experiment: FiledExperiment; finished: Finished } | undefined> {
+	{ typed, worktree }: VersionTyped,
+): { experiment: FiledExperiment; finished: Finished } | undefined {
 	const { records } = context;
 	if (runningExperiment(records)) return undefined;
 	const at = Versions.at(context);
-	const { name } = await versionAsked(records, at, asked);
-	const experiment = experimentOfVersion(records, name);
-	if (!isFiled(experiment)) return undefined;
+	const name = (
+		Versions.isCheckout(worktree)
+			? Versions.heldIn(at, worktree)
+			: records.versions.get(typed)
+	)?.name;
+	const experiment = name && experimentOfVersion(records, name);
+	if (!name || !experiment || !isFiled(experiment)) return undefined;
 	const confirming = confirmingOf(records, experiment, name);
 	if (!confirming || Compare.waitingFiles(records, confirming).length)
 		return undefined;
@@ -118,7 +122,7 @@ async function finished(
 	line: string,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const before = await finishedBefore(context, asked);
+	const before = finishedBefore(context, asked);
 	if (before)
 		return finishedAnswer(context, before.experiment, before.finished);
 	const at = Versions.at(context);

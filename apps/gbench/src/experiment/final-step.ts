@@ -88,9 +88,9 @@ function isChangedBy(
 	});
 }
 
-/** How far the final step was seen using what the step worked on writes. */
+/** How far what the step worked on writes reaches the final step. */
 export interface FinalUse {
-	/** `9 of 12 cases seen using what write_reply writes`. */
+	/** `9 of 12 cases where what write_reply writes reaches send_reply`. */
 	text: string;
 	/** None is, and no version has changed it: what the agent is asked, or said of it already. */
 	doubt?: string;
@@ -118,8 +118,17 @@ export function finalUseOf(
 					doubt: "record conversations that come to it",
 				}
 			: undefined;
-	const text = `${seen} of ${plural(of, "case")} seen using what ${own} writes`;
-	if (seen) return { text };
+	const text = `${seen} of ${plural(of, "case")} where what ${own} writes reaches ${step}`;
+	// a program is given the whole state: what it makes of it shows in its output alone
+	const isProgram = !original.some(({ calls }) =>
+		calls.some((call) => call.step === step),
+	);
+	if (seen)
+		return {
+			text: isProgram
+				? `${text}, a program: only its output tells what it uses`
+				: text,
+		};
 	const before = Map.groupBy(original, (each) => each.caseName);
 	if (
 		setup.versions.some(

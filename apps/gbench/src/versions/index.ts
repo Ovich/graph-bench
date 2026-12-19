@@ -11,6 +11,7 @@ import {
 	serve,
 	stop,
 	versionDiffOf,
+	versionHeldIn,
 	versionNamed,
 	versionOfWorktree,
 	versionsAt,
@@ -26,6 +27,7 @@ export const Versions = {
 	/** A command's versions: its records, its folder, and where what is said of its files goes. */
 	at: versionsAt,
 	ofWorktree: versionOfWorktree,
+	heldIn: versionHeldIn,
 	isCheckout,
 	refNamed,
 	pinOriginal,

@@ -107,6 +107,20 @@ export async function versionOfWorktree(
 	);
 }
 
+/** The version a worktree's commit is already; none is made. */
+export function versionHeldIn(
+	{ records }: VersionsAt,
+	given: string,
+): VersionRecord | undefined {
+	const worktree = worktreeRootOf(given);
+	const { commit } = checkoutOf(worktree);
+	return records.versions
+		.list()
+		.find(
+			(each) => each.worktree === worktree && isSameCommit(each.commit, commit),
+		);
+}
+
 /** The checkout's HEAD, pinned when no original is (node-replay#D18: a project with no gbench.json and no pin works). */
 const DEFAULT_ORIGINAL_REF = "HEAD";
 

@@ -18,7 +18,7 @@ test("told once each case ran once, before the other replays; its question is th
 	await shop.judged(shop.start());
 	expect(told).toEqual([
 		{
-			line: "  final step  6 of 6 cases seen using what write writes",
+			line: "  final step  6 of 6 cases where what write writes reaches send, a program: only its output tells what it uses",
 			sent: 6,
 		},
 	]);
@@ -29,7 +29,7 @@ test("told once each case ran once, before the other replays; its question is th
 		"  final step  facts: worse · 6 of 6 cases down",
 	);
 	expect(answer.text).toContain("better      says when");
-	expect(answer.text).not.toContain("seen using");
+	expect(answer.text).not.toContain("reaches send");
 });
 
 test("no case using it: asked how it gets there, repeated until the file says so or a version changed it", async () => {
@@ -37,7 +37,7 @@ test("no case using it: asked how it gets there, repeated until the file says so
 	shop.ways.sendOf = unused;
 	const started = await shop.judged(shop.start());
 	expect(started.exit).toBe(0);
-	const asks = "0 of 6 cases seen using what write writes";
+	const asks = "0 of 6 cases where what write writes reaches send";
 	expect(started.text).toContain(asks);
 	expect(started.text).toContain("how it gets there: <one line>");
 	const worktree = shop.worktree("a", FIRST);
@@ -60,7 +60,7 @@ test("no case using it: asked how it gets there, repeated until the file says so
 	const other = await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday, sorry")),
 	);
-	expect(other.text).not.toContain("seen using");
+	expect(other.text).not.toContain("reaches send");
 });
 
 test("with no final step none of this: replays stop at the step worked on", async () => {

@@ -223,7 +223,12 @@ export function reportText(
 		...(first ? [`**${first}.**`, ""] : []),
 		`Worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${pinned?.commit.slice(0, 7) ?? ""}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
-		row("question", "asked", "on the cases worked on", `on ${finished.on}`),
+		row(
+			"question",
+			"asked",
+			"on the cases worked on",
+			finished.provesLess ? "on new replays of them" : `on ${finished.on}`,
+		),
 		row("---", "---", "---", "---"),
 		...questionRows(experiment, finished),
 		"",

@@ -38,6 +38,13 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect((await shop.finish()).text).toBe(answer.text);
 	expect(shop.sent).toHaveLength(before + 48);
 	expect(shop.records.comparisons.of(1)).toHaveLength(3);
+	// ended: a new commit there is refused, and is no version yet
+	const other = shop.worktree("b", "late");
+	expect((await shop.finish(other)).text).toContain("no experiment is running");
+	expect(shop.records.versions.list().map(({ name }) => name)).toEqual([
+		"original",
+		"v2",
+	]);
 });
 
 test("none held back: new replays of the same cases, said to prove less, and kept out of every later verdict", async () => {

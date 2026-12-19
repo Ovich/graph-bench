@@ -139,7 +139,7 @@ async function tried(
 			EXIT.done,
 			{ version: name },
 		);
-	context.say?.(`${spent.trim()}; its judge files are next`);
+	if (done.sent) context.say?.(`${spent.trim()}; its judge files are next`);
 	await versionJudged(records, ways, at, experiment, name, line);
 	const verdict = verdictOf(records, at, experiment, name) as VersionVerdict;
 	return answerOf(

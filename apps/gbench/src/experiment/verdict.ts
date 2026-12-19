@@ -477,13 +477,17 @@ export function versionLine(
 			({ setup }) => setup.a === original && setup.b === version && !setup.set,
 		);
 	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
-	const says = [
-		...Map.groupBy(verdicts ?? [], (each) =>
-			each.standing === "not judged yet" ? "to judge" : standingOf(each),
-		),
-	].map(
-		([word, its]) => `${word} ${its.map(({ reading }) => reading).join(", ")}`,
+	const byWord = Map.groupBy(verdicts ?? [], (each) =>
+		each.standing === "not judged yet" ? "to judge" : standingOf(each),
 	);
+	const says = (
+		["better", "worse", "same", "can't tell", "to judge"] as const
+	).flatMap((word) => {
+		const its = byWord.get(word);
+		return its
+			? [`${word} ${its.map(({ reading }) => reading).join(", ")}`]
+			: [];
+	});
 	const finished = records.decisions
 		.of(n)
 		.findLast(

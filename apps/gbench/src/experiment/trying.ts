@@ -65,11 +65,12 @@ export function experimentToTry(records: Records): FiledExperiment {
 	if (!running)
 		throw new Stopped("no experiment is running", [startLineOf(records)]);
 	const { path, read } = running.setup.file;
-	const now =
-		existsSync(path) && readExperimentFile(readFileSync(path, "utf8"));
+	const now = existsSync(path)
+		? readExperimentFile(readFileSync(path, "utf8"))
+		: undefined;
 	// as the records keep it: plain JSON
 	const given =
-		now && now.file && !now.faults.length
+		now?.file && !now.faults.length
 			? (JSON.parse(JSON.stringify(now.file)) as ExperimentFile)
 			: undefined;
 	if (given && Bun.deepEquals(given, read)) return running;

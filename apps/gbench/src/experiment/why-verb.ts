@@ -133,7 +133,7 @@ async function answered(
 	const before = records.samples
 		.questionsOf(id, at)
 		.find((each) => each.question === question && each.answer);
-	if (before) return told(context, asked, before.answer, []);
+	if (before) return told(context, asked, before.answer);
 	const address = addressOf(shown);
 	const refusedFor = (why: string, next: string[]) =>
 		refused(context, "why", why, next);
@@ -152,7 +152,7 @@ async function answered(
 	const again = gbenchLine("why", `${address}/${at}`, question);
 	const keyMissing = benchKeyMissing(send, "why");
 	if (keyMissing) return refusedFor(`${keyMissing}\n${KEY_HINT}`, [again]);
-	const { body, notes } = bodyOf(call, model, question);
+	const { body } = bodyOf(call, model, question);
 	const most = Cost.mostOfSend(context, model, body);
 	if (most === null)
 		return refusedFor(
@@ -180,7 +180,7 @@ async function answered(
 			cost,
 		});
 	return isWhole
-		? told(context, asked, text, notes, cost)
+		? told(context, asked, text, cost)
 		: answerOf(
 				context,
 				"why",
@@ -194,10 +194,10 @@ function told(
 	context: VerbContext<Records>,
 	{ shown, at, call, question, others }: Asked,
 	answer: string,
-	notes: readonly string[],
 	cost?: number | null,
 ): VerbAnswer {
 	const address = addressOf(shown);
+	const { notes } = bodyOf(call, call.model as string, question);
 	return answerOf(
 		context,
 		"why",
