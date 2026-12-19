@@ -33,6 +33,11 @@ import {
 	makeCheckoutTables,
 } from "./checkout-records";
 import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
+import {
+	copyBeforeUpgrade,
+	type UpgradeCopy,
+	upgradeCopiesIn,
+} from "./copy-before-upgrade";
 
 export type { GoldenSampleRecord } from "./golden-records";
 
@@ -82,6 +87,7 @@ export type {
 	JudgeFileRecord,
 	JudgementRecord,
 } from "./comparisons-records";
+export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export type {
 	ExperimentRecord,
 	ExperimentSetup,
@@ -251,6 +257,19 @@ const RECORDS_PURGED_TABLES = [
 	"golden_samples",
 	"golden_oks",
 ];
+
+/** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
+const lostFrom = (schema: number): readonly string[] => [
+	...(schema < 9 ? OLD_EXPERIMENT_TABLES : []),
+	...(schema < 8 ? RECORDS_PURGED_TABLES : []),
+];
+
+/** The records of the project `folder` names, copied when its upgrade would lose rows; `open` does it itself too. */
+const copyBeforeUpgradeOf = (
+	folder: string,
+	options: { home?: string } = {},
+): UpgradeCopy | undefined =>
+	copyBeforeUpgrade(recordsPath(folder, options.home), lostFrom);
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
 export const CLEARED_BEFORE_BLOCKS =
@@ -785,6 +804,7 @@ function open(folder: string, options: RecordsOptions) {
 	const projectFolder = join(path, "..");
 	mkdirSync(projectFolder, { recursive: true, mode: 0o700 });
 	restrictToOwner(projectFolder, 0o700);
+	copyBeforeUpgrade(path, lostFrom);
 	const database = new Database(path, { create: true, strict: true });
 	restrictToOwner(path, 0o600);
 	let foundVersion: number | undefined;
@@ -797,8 +817,10 @@ function open(folder: string, options: RecordsOptions) {
 	}
 	// node-replay#D11: the old experiments' tables go with their code, their data never migrated
 	if (foundVersion !== undefined && foundVersion < 9)
-		for (const table of OLD_EXPERIMENT_TABLES)
-			database.run(`DROP TABLE IF EXISTS ${table}`);
+		database.transaction(() => {
+			for (const table of OLD_EXPERIMENT_TABLES)
+				database.run(`DROP TABLE IF EXISTS ${table}`);
+		})();
 	database.run(RECORDS_TABLES);
 	// Records written before the activity's mark (same sprint, schema 1): the column added.
 	const activityColumns = database
@@ -1177,6 +1199,8 @@ export const Records = {
 	read,
 	readFor,
 	captureFolder,
+	copyBeforeUpgrade: copyBeforeUpgradeOf,
+	upgradeCopiesIn,
 	summaryAt,
 	placeOf,
 	keepPlace,

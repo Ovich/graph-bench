@@ -34,6 +34,7 @@ import {
 	verbHelpText,
 } from "./lib/verb-table";
 import { Project } from "./project";
+import { RecordsNotCopied } from "./records";
 import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
@@ -113,6 +114,7 @@ async function startOrJoinAnswer(
 	const lines = [
 		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
+		...instance.upgraded,
 		// the human's link: by way of the index it answers when this bench has ended since, and starts it again
 		`page ${hub && "url" in hub ? openUrlOf(hub.url, folder) : instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
@@ -460,6 +462,8 @@ function failedAnswer(error: unknown): VerbAnswer {
 		};
 	if (error instanceof InstanceTooNew)
 		return refusalAnswer("instance", address, error.message, ["gbench --stop"]);
+	if (error instanceof RecordsNotCopied)
+		return refusalAnswer("instance", address, error.message, ["gbench"]);
 	if (error instanceof DOMException && error.name === "TimeoutError")
 		return {
 			kind: "still-running",

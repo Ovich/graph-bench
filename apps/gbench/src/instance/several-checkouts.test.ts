@@ -4,6 +4,7 @@ import { Database } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
 import {
 	cpSync,
+	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
@@ -49,6 +50,7 @@ function bench(home: string, build?: string) {
 	/** The one instance record, or the one of the project `of` names. */
 	const record = (of?: string) => {
 		const folder = join(home, "bench-home", "instances");
+		if (!existsSync(folder)) return { pid: null };
 		const [name] = of
 			? [`${folderHash(of)}.json`]
 			: readdirSync(folder).filter((each) => each.endsWith(".json"));
@@ -248,6 +250,47 @@ test("gbench.json in a branch only is still the repository's project", async () 
 	expect(record().folder).toBe(main);
 	expect(brief.text).not.toContain("earlier");
 	await gbench(one, "--stop");
+}, 60_000);
+
+test("the command that upgrades older records says where they are kept; one that cannot keep them is refused", async () => {
+	const { scratch, main, folders } = checkouts("one");
+	const [one] = folders as [string];
+	const { gbench } = bench(scratch);
+	const graph = join(main, "packages", "graph");
+	const key = folderHash(graph);
+	const held = join(scratch, "bench-home", "projects", key);
+	const records = Records.open(graph, {
+		home: scratch,
+		clock: () => new Date(),
+	});
+	records.close();
+	mkdirSync(join(scratch, "bench-home", "projects"), { recursive: true });
+	cpSync(join(scratch, ".graph-bench", "projects", key), held, {
+		recursive: true,
+	});
+	const raw = new Database(join(held, "records.sqlite"));
+	raw.run("DROP TABLE experiments");
+	raw.run("CREATE TABLE experiments (id INTEGER)");
+	raw.run("INSERT INTO experiments VALUES (1)");
+	raw.run("UPDATE schema_version SET version = 8");
+	raw.close();
+	const copy = join(held, "records-schema8.sqlite");
+	mkdirSync(join(`${copy}.partial`, "in-the-way"), { recursive: true });
+	const here = join(one, "packages", "graph");
+	const refused = await gbench(here);
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("records not opened, nothing changed");
+	rmSync(`${copy}.partial`, { recursive: true });
+	const line = `records upgraded from schema 8; as they were: ${copy}`;
+	// a verb says it as the bare command does, once
+	expect((await gbench(here, "record")).text).toContain(line);
+	expect((await gbench(here)).text).not.toContain("as they were");
+	expect((await gbench(here, "purge")).text).toContain(`not purged: ${copy}`);
+	expect((await gbench(here, "purge", "--all")).text).toContain(
+		`removed ${copy}`,
+	);
+	expect(existsSync(copy)).toBe(false);
+	await gbench(here, "--stop");
 }, 60_000);
 
 test("an earlier project is opened in place and said, its runs read from another checkout; one of an older schema is only named", async () => {

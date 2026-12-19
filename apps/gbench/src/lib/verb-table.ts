@@ -343,7 +343,7 @@ const verbTable: VerbEntry[] = [
 			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
 			"  <graph_id>   only that graph's captured calls",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them",
-			"  --all   every record of this folder (runs, calls, labs, versions, cases, samples, captured calls); the attached servers stay; takes no target",
+			"  --all   every record of this folder (runs, calls, labs, versions, cases, samples, captured calls), the copies an upgrade kept included; the attached servers stay; takes no target",
 			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays; the files go first, best-effort, then the rows; takes no target and no --all",
 		].join("\n"),
 		flags: { all: "switch", "older-than": "text" },

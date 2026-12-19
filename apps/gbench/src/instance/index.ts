@@ -2,8 +2,8 @@
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { parse } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, parse } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
@@ -22,7 +22,7 @@ import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
 import { Project } from "../project";
-import { Records, RecordsTooNew } from "../records";
+import { Records, RecordsTooNew, type UpgradeCopy } from "../records";
 import { replayHoldSeconds } from "../replay";
 import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
@@ -65,7 +65,7 @@ import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { startJudgeWatch } from "./judge-watch";
 import { type InstanceLifetime, Lifetime } from "./lifetime";
 import { type StopAnswer, type StopAsked, servePage } from "./page-server";
-import { removeRecordedFiles } from "./recorded-files";
+import { labsBeforeBlocksOf, moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
 import type { InstanceContext } from "./verb-routes";
 
@@ -157,6 +157,8 @@ interface RunningInstance {
 	takenPort?: number;
 	/** The older version this CLI stopped before starting its own (graph-bench-connect#D9). */
 	replacedVersion?: string;
+	/** Older records this start upgraded, kept as they were. */
+	upgradeCopy?: UpgradeCopy;
 }
 
 /** How often a command looks again while another replaces the instance. */
@@ -270,6 +272,8 @@ async function startHoldingLock(
 	const preferredPort =
 		recorded?.port ?? hashedPort(canonical, benchHomeFolder());
 	const port = freePortFrom(preferredPort);
+	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it
+	const upgradeCopy = Records.copyBeforeUpgrade(canonical);
 	const checkout = canonicalFolder(folder);
 	Records.keepPlace(checkout, benchHomeFolder());
 	const record: InstanceRecord = {
@@ -295,6 +299,7 @@ async function startHoldingLock(
 	return {
 		record,
 		started: true,
+		...(upgradeCopy ? { upgradeCopy } : {}),
 		takenPort: port === preferredPort ? undefined : preferredPort,
 	};
 }
@@ -310,6 +315,16 @@ function startedLine(running: RunningInstance): string {
 	return `bench started on 127.0.0.1:${running.record.port}${moved}; the page: ${pageUrlOf(running.record)}`;
 }
 
+/** The line of an upgrade that dropped rows: where they are, as they were. */
+function upgradeLines({ upgradeCopy }: RunningInstance): string[] {
+	if (!upgradeCopy) return [];
+	const { fromSchema, path } = upgradeCopy;
+	const labs = labsBeforeBlocksOf(dirname(path));
+	return [
+		`records upgraded from schema ${fromSchema}; as they were: ${path}${fromSchema < 8 && existsSync(labs) ? `, their lab folders: ${labs}` : ""}`,
+	];
+}
+
 async function startOrJoin(folder: string): Promise<{
 	port: number;
 	/** The page's plain address (index#1242 A). */
@@ -319,6 +334,8 @@ async function startOrJoin(folder: string): Promise<{
 	restarted?: string;
 	/** Set when the folder's port was taken and the instance moved: the line that says so (v3-F10). */
 	portMoved?: string;
+	/** Says an upgrade that dropped rows, and where they are kept; empty for none. */
+	upgraded: string[];
 }> {
 	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_MS);
 	return {
@@ -333,6 +350,7 @@ async function startOrJoin(folder: string): Promise<{
 			running.takenPort === undefined
 				? undefined
 				: `port ${running.takenPort} was taken by another program: the bench moved to ${running.record.port}`,
+		upgraded: upgradeLines(running),
 	};
 }
 
@@ -408,8 +426,9 @@ async function call(
 	if (!running.started) return answer;
 	return {
 		...answer,
-		text: `${startedLine(running)}
-${answer.text}`,
+		text: [startedLine(running), ...upgradeLines(running), answer.text].join(
+			"\n",
+		),
 	};
 }
 
@@ -571,9 +590,9 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 		records: Records.open(canonical, { clock }),
 		holdFor: (work) => lifetime.holdFor(work),
 	};
-	// the blocks upgrade cleared the rows (recording-storage#1241): their capture files and lab folders go with them
+	// the blocks upgrade cleared the rows (recording-storage#1241), kept in its copy: their lab folders are kept beside it
 	if (verbContext.records.clearedBeforeBlocks)
-		removeRecordedFiles(verbContext.records);
+		moveLabsAside(verbContext.records);
 	let stopping = false;
 	const stopServing = async () => {
 		if (stopping) return;

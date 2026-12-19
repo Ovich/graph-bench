@@ -13,6 +13,7 @@ import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
+import { Records } from "../records";
 import { Runs } from "../runs";
 import { removeRecordedFiles } from "./recorded-files";
 import type { VerbHandler } from "./verb-routes";
@@ -48,6 +49,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		clock: context.clock,
 	});
 	if (all) return purgedEverything(context);
+	sayUpgradeCopies(context);
 	if (graphId !== undefined && isRunOrThreadAddress(graphId))
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
@@ -122,6 +124,7 @@ function purgedOlderThan(
 		folder: records.project.captureFolder,
 		clock: context.clock,
 	});
+	sayUpgradeCopies(context);
 	const home = records.project.recordsFolder;
 	const bytesBefore = folderSize(home);
 	const selected = records.recordingsBefore(
@@ -204,6 +207,14 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	);
 }
 
+/** A purge of some records reaches none of what an upgrade copied: said, so nobody takes it for gone. */
+function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {
+	for (const path of Records.upgradeCopiesIn(records.project.recordsFolder))
+		notes?.push(
+			`not purged: ${path}, the records as an upgrade found them; gbench purge --all removes it`,
+		);
+}
+
 /** What a purge removed, each kind on a line: the rows, the raw capture files, and the files it had to leave (D34d). */
 function purgedLines(rows: string, purge: CapturedPurge): string {
 	const { removed, kept } = purge.files;
@@ -232,6 +243,9 @@ function purgedEverything(context: Parameters<VerbHandler>[0]) {
 		[
 			`purged every record of this folder: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")} and the rest of what the bench kept; the attached servers stay`,
 			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
+			...removal.upgradeCopies.map(
+				(path) => `removed ${path}, kept by an upgrade`,
+			),
 			...purge.files.kept.map((file) => `left ${file.name}: ${file.why}`),
 		].join("\n"),
 		["gbench"],
