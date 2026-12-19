@@ -88,6 +88,8 @@ export interface ComparisonState {
 	triedSince?: number;
 	/** On the test cases: which look at them this was. */
 	look?: number;
+	/** A confirmation on samples of the tuning cases no comparison had read, the experiment having no test cases. */
+	isFresh?: true;
 	/** Against the original: the same version against the one it was made from, once compared. */
 	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
 	leftOut: { sample: string; reading: string; why: string }[];

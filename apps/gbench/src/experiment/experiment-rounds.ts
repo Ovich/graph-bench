@@ -228,6 +228,10 @@ async function roundAnswer(
 	const plan = planRound(records, state, Cases.tagged(records, tag), versions, {
 		n,
 		missing: flags.missing === true,
+		// confirmed on the tuning cases: none but samples no comparison has read
+		...(isConfirm && !state.cases?.test
+			? { read: records.comparisons.readSamples(state.n) }
+			: {}),
 		...(through ? { through } : {}),
 	});
 	const toSend = plan.filter((each) => !each.reused);
@@ -381,7 +385,7 @@ function refuseOutOfExperiment(
 			`${tag}: ${state.address}'s test cases, held back from tuning: only gbench confirm replays them; nothing sent`,
 			[toConfirm ? gbenchLine("confirm", toConfirm.version, "--dry") : line],
 		);
-	if (tag !== (isConfirm ? test : tuning)?.tag)
+	if (tag !== (isConfirm ? (test ?? tuning) : tuning)?.tag)
 		throw new ExperimentRefused(
 			`--tag: ${state.address}'s tuning cases are ${tuning?.tag}`,
 			[line],
@@ -431,7 +435,12 @@ export function planRound(
 	state: ExperimentState,
 	cases: CaseRecord[],
 	versions: string[],
-	{ n, missing, through }: { n: number; missing: boolean; through?: string },
+	{
+		n,
+		missing,
+		through,
+		read,
+	}: { n: number; missing: boolean; through?: string; read?: Set<string> },
 ): Planned[] {
 	const held = records.experiments.held(state.n);
 	const heldIds = new Set(held.map((each) => each.sampleId));
@@ -452,26 +461,28 @@ export function planRound(
 			);
 			const atCurrentCode = have.filter(
 				(each) =>
-					!record ||
-					Versions.isSameCommit(
-						commitOfHeld.get(each.sampleId) ?? "",
-						record.commit,
-					),
+					!read?.has(each.sampleId) &&
+					(!record ||
+						Versions.isSameCommit(
+							commitOfHeld.get(each.sampleId) ?? "",
+							record.commit,
+						)),
 			);
 			const want = missing ? Math.max(0, n - atCurrentCode.length) : n;
-			const reusable = record?.original
-				? records.samples
-						.headsOf(found.name, version)
-						.filter(
-							(each) =>
-								each.id.startsWith("exp:") &&
-								!each.id.startsWith(prefix) &&
-								!heldIds.has(each.id) &&
-								each.commit === record.commit &&
-								each.through === through,
-						)
-						.map((each) => each.id)
-				: [];
+			const reusable =
+				record?.original && !read
+					? records.samples
+							.headsOf(found.name, version)
+							.filter(
+								(each) =>
+									each.id.startsWith("exp:") &&
+									!each.id.startsWith(prefix) &&
+									!heldIds.has(each.id) &&
+									each.commit === record.commit &&
+									each.through === through,
+							)
+							.map((each) => each.id)
+					: [];
 			const lastK = Math.max(0, ...have.map((each) => each.k));
 			for (let at = 0; at < want; at += 1) {
 				const reused = reusable[at];

@@ -104,7 +104,15 @@ export function stateOf(
 	const { setup } = experiment;
 	const spend = spendOf(records, experiment);
 	const asks = records.experiments.asks(experiment.n);
-	const decisions = records.decisions.of(experiment.n);
+	const onFresh = new Set(
+		records.comparisons
+			.of(experiment.n)
+			.flatMap(({ n, setup }) => (setup.set === "fresh" ? [n] : [])),
+	);
+	const decisions = records.decisions.of(experiment.n).map((each) => ({
+		...each,
+		...(onFresh.has(each.comparison ?? 0) ? { onTuning: true as const } : {}),
+	}));
 	const open = openStepOf(setup);
 	const tagged = (tag: string) => ({
 		tag,

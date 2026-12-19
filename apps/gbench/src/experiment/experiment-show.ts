@@ -116,7 +116,7 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 		),
 		...state.keeps.map(
 			(each) =>
-				`${bullet}keep ${each.version}: ${each.state === "confirmed" ? "kept, confirmed on the test set" : each.state}${each.found ? ` (${each.found})` : ""} · ${each.reason}`,
+				`${bullet}keep ${each.version}: ${each.state === "confirmed" ? `kept, confirmed on ${each.onTuning ? "the tuning cases" : "the test set"}` : each.state}${each.found ? ` (${each.found})` : ""} · ${each.reason}${each.words ? ` · kept against its comparison in the person's words: “${each.words}”` : ""}`,
 		),
 	];
 }

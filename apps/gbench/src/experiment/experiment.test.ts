@@ -693,3 +693,39 @@ test("the original alone starts an experiment, no one asked to choose versions; 
 		"gbench resend --tag qb --versions v2 --n 3 --dry",
 	]);
 });
+
+test("confirmed with no test cases: the round sends only what no comparison has read, the original's too, and once", async () => {
+	const made = bench();
+	await started(made);
+	await made.round({ n: "1" });
+	made.records.comparisons.add(1, () => ({
+		experiment: 1,
+		a: "original",
+		b: "v2",
+		selfCheck: false,
+		criteria: [],
+		folder: "x",
+		pairs: ["c1", "c2"].map((of, at) => ({
+			id: `p${at}`,
+			case: of,
+			a: `exp:1/${of}/original/1`,
+			b: `exp:1/${of}/v2/1`,
+		})),
+		files: [],
+		leftOut: [],
+		checksFailed: [],
+	}));
+	const before = made.sent.length;
+	const confirming = () => made.round({ n: "2", missing: true }, true);
+	expect((await confirming()).exit).toBe(EXIT.done);
+	expect(made.sent.slice(before).sort()).toEqual(
+		["c1", "c2"].flatMap((of) =>
+			["original", "v2"].flatMap((version) =>
+				[2, 3].map((k) => `exp:1/${of}/${version}/${k}`),
+			),
+		),
+	);
+	const sent = made.sent.length;
+	await confirming();
+	expect(made.sent.length).toBe(sent);
+});

@@ -896,6 +896,12 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!capturedColumns.some((column) => column.name === "labels_json"))
 		database.run("ALTER TABLE captured_calls ADD COLUMN labels_json TEXT");
+	// The person's words on a keep against its comparison: the column added in place; the old rows none.
+	const decisionColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(decisions)")
+		.all();
+	if (!decisionColumns.some((column) => column.name === "words"))
+		database.run("ALTER TABLE decisions ADD COLUMN words TEXT");
 	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
 	const runColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(runs)")

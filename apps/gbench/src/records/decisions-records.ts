@@ -9,6 +9,7 @@ interface DecisionRow {
 	kind: Decision["kind"];
 	reason: string;
 	comparison: number | null;
+	words?: string | null;
 	at: string;
 }
 
@@ -19,7 +20,7 @@ export function decisionReadsOf(database: Database) {
 			of: (experiment: number): Decision[] =>
 				database
 					.query<DecisionRow, [number]>(
-						"SELECT n, version, kind, reason, comparison, at FROM decisions WHERE experiment = ? ORDER BY n",
+						"SELECT * FROM decisions WHERE experiment = ? ORDER BY n",
 					)
 					.all(experiment)
 					.map((row) => ({
@@ -28,6 +29,7 @@ export function decisionReadsOf(database: Database) {
 						kind: row.kind,
 						reason: row.reason,
 						...(row.comparison === null ? {} : { comparison: row.comparison }),
+						...(row.words ? { words: row.words } : {}),
 						at: row.at,
 					})),
 		},
@@ -42,13 +44,14 @@ export function decisionWritesOf(database: Database, now: () => string) {
 			add: (experiment: number, decision: Omit<Decision, "n" | "at">): number =>
 				Number(
 					database.run(
-						"INSERT INTO decisions (experiment, version, kind, reason, comparison, at) VALUES (?, ?, ?, ?, ?, ?)",
+						"INSERT INTO decisions (experiment, version, kind, reason, comparison, words, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 						[
 							experiment,
 							decision.version,
 							decision.kind,
 							decision.reason,
 							decision.comparison ?? null,
+							decision.words ?? null,
 							now(),
 						],
 					).lastInsertRowid,

@@ -95,6 +95,7 @@ export function comparisonState(
 		...(look === undefined
 			? { byChance: byChanceOf(confidence, tried) }
 			: { look }),
+		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
@@ -179,12 +180,14 @@ function triedLines({
 	look,
 	byChance,
 	confidence,
+	isFresh,
 	beside,
 }: ComparisonState): string[] {
 	if (tried === undefined) return [];
 	const chance = look
 		? `look ${look} at the test cases`
 		: `about ${byChance} reads better on a criterion by chance`;
+	const fresh = isFresh ? " · fresh samples of the tuning cases" : "";
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`
 		: "";
@@ -192,7 +195,7 @@ function triedLines({
 		(each) => `${each.reading} ${standingText(each)}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance} · ${Number((100 * confidence).toFixed(2))} % intervals${since}`,
+		`  ${plural(tried, "version")} tried · ${chance} · ${Number((100 * confidence).toFixed(2))} % intervals${fresh}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,

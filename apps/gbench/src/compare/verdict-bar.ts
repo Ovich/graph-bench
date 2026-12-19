@@ -11,7 +11,7 @@ type Bar = Pick<ComparisonSetup, "confidence" | "tried" | "look">;
 export function verdictBarOf(
 	records: Pick<Records, "comparisons">,
 	experiment: Pick<JudgedExperiment, "n" | "versions" | "cases">,
-	set: "tuning" | "test",
+	set: "tuning" | "test" | "fresh",
 	n: number,
 ): Bar {
 	const doubt = 1 - CONFIDENCE;

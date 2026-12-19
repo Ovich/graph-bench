@@ -210,7 +210,7 @@ test("the CLI's own refusals: a verb, an option and a flag of another verb typed
 		["run", GRAPH, "--for", "5"],
 		["--stpo"],
 		["resend", "warm", "--n"],
-		["decide", "v3", "keep", "--ok", "their words"],
+		["decide", "v3", "keep", "--budget", "2"],
 	]) {
 		const parsed = parseCommand(typed);
 		if (!("refused" in parsed)) throw new Error(`${typed.join(" ")} parsed`);
@@ -223,9 +223,10 @@ test("the CLI's own refusals: a verb, an option and a flag of another verb typed
 		`gbench show ${GRAPH}/r1 --cache`,
 	);
 	// FIX5 NEW-7: another verb's flag on a verb whose target is no address stays on the verb typed
-	const onDecide = parseCommand(["decide", "v3", "keep", "--ok", "x"]);
+	const onDecide = parseCommand(["decide", "v3", "keep", "--cases", "t"]);
 	expect("refused" in onDecide && onDecide).toEqual({
-		refused: "unknown option --ok of gbench decide: it is gbench experiment's",
+		refused:
+			"unknown option --cases of gbench decide: it is gbench experiment's",
 		instead: "gbench decide --help",
 	});
 	const onRun = parseCommand(["run", GRAPH, "--for", "5"]);

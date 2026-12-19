@@ -40,8 +40,11 @@ export interface ComparisonSetup {
 	a: string;
 	b: string;
 	selfCheck: boolean;
-	/** The experiment's test cases (a keep confirmed on them); absent: its tuning cases. */
-	set?: "test";
+	/**
+	 * What a keep is confirmed on: the test cases, or, the experiment having none, samples of the tuning cases no
+	 * comparison had read; absent: its tuning cases as they are.
+	 */
+	set?: "test" | "fresh";
 	/** The confidence its verdicts are read at, fixed at the draw; absent: 95 %. */
 	confidence?: number;
 	/** The versions tried by then, the original aside. */
@@ -123,6 +126,13 @@ export function comparisonReadsOf(database: Database) {
 					)
 					.all(most)
 					.map(comparisonOf),
+			/** The samples an experiment's comparisons have read. */
+			readSamples: (experiment: number): Set<string> =>
+				new Set(
+					comparisonReadsOf(database)
+						.comparisons.of(experiment)
+						.flatMap(({ setup }) => setup.pairs.flatMap(({ a, b }) => [a, b])),
+				),
 			/** An experiment's comparisons, oldest first. */
 			of: (experiment: number): ComparisonRecord[] =>
 				database

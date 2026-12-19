@@ -9,6 +9,7 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	EXIT,
+	keepsOf,
 	type Rubric,
 	type RubricCriterion,
 	type VerbAnswer,
@@ -21,7 +22,7 @@ import { Records, type SampleRecord } from "../records";
 import { findVerb } from "../runs/find-verb";
 import { compareVerbOf, inputWithoutReader } from "./compare-verb";
 import { confirmationOf, confirmVerbOf } from "./confirm-verb";
-import { decideVerbOf } from "./decide-verb";
+import { decideVerbOf, restingComparison } from "./decide-verb";
 import { experimentRatesAnswer } from "./experiment-rates";
 import { goldenCheckOf, goldenVerb } from "./golden";
 import { rubricChecks } from "./index";
@@ -147,6 +148,7 @@ function benchOf(
 		home,
 		records,
 		context,
+		add,
 		experiments,
 		ask,
 		compare: compareVerbOf(experiments),
@@ -347,7 +349,7 @@ test("a keep the test set does not bear out is not confirmed; a drop after it wi
 	judgeAll(bench.records.comparisons.of(1).at(-1)?.setup.files ?? []);
 	const found = await confirm(bench.context, bench.ask("confirm", ["v2"]));
 	expect(found.text).toContain("v2's keep not confirmed");
-	expect(found.text).toContain("worse on the test set: tone");
+	expect(found.text).toContain("worse on the test cases: tone");
 	const drop = await bench.decide(
 		bench.context,
 		bench.ask("decide", ["v2", "drop", "cold on the test set"]),
@@ -388,6 +390,89 @@ test("a second look at the test cases is read stricter, the first one left as it
 	expect(bench.records.comparisons.get(first?.n ?? 0)?.setup).toEqual(
 		first?.setup as never,
 	);
+});
+
+test("with no test cases a keep is confirmed on fresh samples of the tuning ones, none a comparison read, and says so", async () => {
+	const bench = benchOf([tone]);
+	const judged = () => {
+		const { cases, ...experiment } = bench.experiments.judged();
+		return { ...experiment, cases: { tuning: cases.tuning } };
+	};
+	const reads = { ...bench.experiments, judged };
+	const { records, context, ask } = bench;
+	const compared = await compareVerbOf(reads)(
+		context,
+		ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(compared).files);
+	await decideVerbOf(reads)(context, ask("decide", ["v2", "keep", "warmer"]));
+	const asked: VerbRequest["flags"][] = [];
+	let k = 1;
+	const confirm = confirmVerbOf(reads, async (_, request) => {
+		asked.push(request.flags);
+		k++;
+		for (const of of ["c1", "c2", "c3", "c4", "c5", "c6"]) {
+			bench.add(`exp:1/${of}/original/${k}`, `plain ${of} again`);
+			bench.add(`exp:1/${of}/v2/${k}`, `warm ${of} again`);
+		}
+		return answerOf(context, "resend", "12 samples · $0", [], EXIT.done);
+	});
+	const waiting = await confirm(context, ask("confirm", ["v2"]));
+	expect(asked).toMatchObject([{ tag: "t", missing: true }]);
+	expect(waiting.text).toContain(
+		"on fresh samples of the tuning cases waits for its judges",
+	);
+	const fresh = records.comparisons.of(1).at(-1);
+	expect(fresh?.setup.set).toBe("fresh");
+	expect(
+		fresh?.setup.pairs
+			.flatMap(({ a, b }) => [a, b])
+			.every((id) => id.endsWith("/2")),
+	).toBe(true);
+	judgeAll(fresh?.setup.files ?? []);
+	const done = await confirm(context, ask("confirm", ["v2"]));
+	expect(done.text).toContain("v2's keep confirmed");
+	expect(done.text).toContain(
+		"better again on fresh samples of the tuning cases: tone",
+	);
+	// asked again it sends nothing more, and a decision still rests on the first comparison
+	expect(asked).toHaveLength(1);
+	expect(records.comparisons.of(1)).toHaveLength(2);
+	expect(restingComparison(records, judged() as never, "v2")?.n).toBe(1);
+});
+
+test("a version that reads worse or breaches a guardrail is kept on the person's own words alone, which stay with the keep", async () => {
+	const bench = benchOf([{ ...tone, guardrail: ["write"] }], 6, "cold");
+	const { records, context, ask } = bench;
+	const compared = await bench.compare(
+		context,
+		ask("compare", ["original", "v2"]),
+	);
+	judgeAll(stateOf(compared).files);
+	const keep = (flags = {}) =>
+		bench.decide(context, ask("decide", ["v2", "keep", "shorter"], flags));
+	for (const flags of [{}, { ok: " " }]) {
+		const refused = await keep(flags);
+		expect(refused.exit).toBe(EXIT.refused);
+		expect(refused.text).toContain(
+			"worse on tone, guardrail breached on tone: only the person keeps it",
+		);
+		expect(refused.next).toEqual([
+			"gbench decide v2 keep shorter --ok '<their words>'",
+		]);
+	}
+	expect(records.decisions.of(1)).toEqual([]);
+	expect((await keep({ ok: "I prefer it cold" })).exit).toBe(EXIT.done);
+	expect(records.decisions.of(1)).toMatchObject([
+		{ kind: "keep", words: "I prefer it cold" },
+	]);
+	expect(keepsOf(records.decisions.of(1))).toMatchObject([
+		{ words: "I prefer it cold" },
+	]);
+	// another kind of decision needs none
+	expect(
+		(await bench.decide(context, ask("decide", ["v2", "drop", "colder"]))).exit,
+	).toBe(EXIT.done);
 });
 
 test("a keep waiting for its confirmation refuses a keep of another version", async () => {

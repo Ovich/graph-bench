@@ -16,6 +16,15 @@ import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { LEAST_CASES } from "./intervals";
 
+/** What its comparison holds against a version: the criteria it reads worse on, the guardrails it breaches. */
+const againstOf = (records: Records, comparison: ComparisonRecord): string[] =>
+	comparisonState(records, comparison).verdicts.flatMap((each) => [
+		...(each.standing === "worse" ? [`worse on ${each.reading}`] : []),
+		...(each.guardrail === "breached"
+			? [`guardrail breached on ${each.reading}`]
+			: []),
+	]);
+
 const KINDS: readonly DecisionKind[] = ["continue", "keep", "drop"];
 
 type Context = VerbContext<Records>;
@@ -37,9 +46,7 @@ export const restingComparison = (
 		.of(experiment.n)
 		.findLast(
 			({ setup }) =>
-				setup.a === originalOf(experiment) &&
-				setup.b === version &&
-				setup.set !== "test",
+				setup.a === originalOf(experiment) && setup.b === version && !setup.set,
 		);
 
 /** Whether every judge of the comparison answered whole. */
@@ -156,16 +163,35 @@ export function decideVerbOf(
 		const notKept =
 			isKeep && whyNotKept(context, experiment, version, comparison);
 		if (notKept) return refusedDecide(context, notKept.why, notKept.next);
+		const against = isKeep ? againstOf(context.records, comparison) : [];
+		const words =
+			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
+		if (against.length && !words)
+			return refusedDecide(
+				context,
+				`compare:${comparison.n} reads ${version} ${against.join(", ")}: only the person keeps it, in their own words`,
+				[
+					gbenchLine(
+						"decide",
+						version,
+						"keep",
+						reason.trim(),
+						"--ok",
+						"<their words>",
+					),
+				],
+			);
 		context.records.decisions.add(experiment.n, {
 			version,
 			kind: kind as DecisionKind,
 			reason: reason.trim(),
+			...(isKeep && words ? { words } : {}),
 			comparison: comparison.n,
 		});
 		return answerOf(
 			context,
 			"decide",
-			`${version}: ${kind} on compare:${comparison.n} · ${reason.trim()}${isKeep ? "\n  kept once confirmed: fresh samples on the test set, compared blind" : ""}`,
+			`${version}: ${kind} on compare:${comparison.n} · ${reason.trim()}${isKeep ? `\n  kept once confirmed: fresh samples on the ${experiment.cases?.test ? "test" : "tuning"} cases, compared blind` : ""}`,
 			isKeep
 				? [gbenchLine("confirm", version, "--dry")]
 				: [gbenchLine("show", `exp:${experiment.n}`)],

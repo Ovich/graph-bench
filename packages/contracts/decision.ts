@@ -13,6 +13,10 @@ export interface Decision {
 	reason: string;
 	/** The comparison it rests on (`compare:<n>`), or that confirmed it. */
 	comparison?: number;
+	/** The person's own words, on a keep of a version that read worse somewhere. */
+	words?: string;
+	/** A confirmation on fresh samples of the tuning cases, the experiment having no test cases: it proves less. */
+	onTuning?: true;
 	at: string;
 }
 
@@ -24,8 +28,10 @@ export interface VersionKeep {
 	state: KeepState;
 	/** The keep's reason. */
 	reason: string;
+	words?: string;
 	/** Why it was not confirmed, or what confirmed it. */
 	found?: string;
+	onTuning?: true;
 }
 
 /** Each version's keep as its decisions leave it, oldest first: a later continue or drop on it withdraws it. */
@@ -38,6 +44,7 @@ export function keepsOf(decisions: readonly Decision[]): VersionKeep[] {
 				version: each.version,
 				state: "to confirm",
 				reason: each.reason,
+				...(each.words ? { words: each.words } : {}),
 			});
 		else if (each.kind === "continue" || each.kind === "drop")
 			keeps.delete(each.version);
@@ -46,6 +53,7 @@ export function keepsOf(decisions: readonly Decision[]): VersionKeep[] {
 				...held,
 				state: each.kind,
 				found: each.reason,
+				...(each.onTuning ? { onTuning: true as const } : {}),
 			});
 	}
 	return [...keeps.values()];

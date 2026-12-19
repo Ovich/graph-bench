@@ -45,6 +45,7 @@ const refusedConfirm = (context: Context, why: string, next: string[]) =>
 export function confirmationOf(
 	kept: readonly CriterionVerdict[],
 	fresh: readonly CriterionVerdict[],
+	on = "the test set",
 ): { found: ConfirmationFound; why: string } {
 	const better = kept.filter((each) => each.standing === "better");
 	const restedOn = (better.length ? better : kept).map((each) => each.reading);
@@ -63,21 +64,21 @@ export function confirmationOf(
 	if (worse.length)
 		return {
 			found: "not confirmed",
-			why: `worse on the test set: ${named(worse)}`,
+			why: `worse on ${on}: ${named(worse)}`,
 		};
 	if (tooFew.length)
 		return {
 			found: "not confirmed",
-			why: `too few cases on the test set: ${tooFew.map((each) => `${each.reading} (${each.n} of ${LEAST_CASES})`).join(", ")}`,
+			why: `too few cases on ${on}: ${tooFew.map((each) => `${each.reading} (${each.n} of ${LEAST_CASES})`).join(", ")}`,
 		};
 	return again.length
 		? {
 				found: "confirmed",
-				why: `better again on the test set: ${named(again)}`,
+				why: `better again on ${on}: ${named(again)}`,
 			}
 		: {
 				found: "not confirmed",
-				why: `no clear difference on the test set on ${restedOn.join(", ")}`,
+				why: `no clear difference on ${on} on ${restedOn.join(", ")}`,
 			};
 }
 
@@ -89,6 +90,11 @@ const throughOf = (records: Records, comparison: ComparisonRecord) => {
 	const [pair] = comparison.setup.pairs;
 	return pair ? records.samples.get(pair.a)?.through : undefined;
 };
+
+const WORDS_OF_SET = {
+	test: "the test cases",
+	fresh: "fresh samples of the tuning cases",
+} as const;
 
 function keptComparison(
 	context: Context,
@@ -131,20 +137,23 @@ export function confirmVerbOf(
 					: `${version} is not kept: confirm bears out a keep`,
 				["gbench decide --help"],
 			);
-		const test = experiment.cases?.test?.tag;
-		if (!test)
-			return refusedConfirm(
-				context,
-				`exp:${experiment.n} has no test cases: a keep is confirmed on cases it was not chosen on`,
-				["gbench experiment --help"],
-			);
+		// with no test cases, samples of the tuning ones that no comparison has read: they bear out less
+		const set = experiment.cases?.test ? "test" : "fresh";
+		const tag = (experiment.cases?.test ?? experiment.cases?.tuning)?.tag ?? "";
+		const on = WORDS_OF_SET[set];
+		// asked again it reads the one drawn, as on test cases; another is --again
+		const drawn = context.records.comparisons
+			.of(experiment.n)
+			.findLast(({ setup }) => setup.set === "fresh" && setup.b === version);
+		if (set === "fresh" && drawn && !request.flags.again)
+			return confirmationAnswer(context, experiment, version, kept, drawn, []);
 		const through = throughOf(context.records, kept);
 		const round = await sendRound(context, {
 			...request,
 			verb: "resend",
 			args: [],
 			flags: {
-				tag: test,
+				tag,
 				versions: `${original},${version}`,
 				n: String(request.flags.n ?? CONFIRM_SAMPLES),
 				missing: true,
@@ -160,7 +169,7 @@ export function confirmVerbOf(
 			return {
 				...round,
 				kind: "confirm",
-				text: `confirm ${version} on the test cases (${test}), against ${original}:\n${round.text}`,
+				text: `confirm ${version} on ${on} (${tag}), against ${original}:\n${round.text}`,
 				next:
 					request.flags.dry === true && round.exit === EXIT.done
 						? [gbenchLine("confirm", version)]
@@ -177,10 +186,14 @@ export function confirmVerbOf(
 				},
 			},
 			experiments,
-			"test",
+			set,
 		);
 		if ("exit" in asked) return asked;
-		const found = comparisonFor(context, asked, request.flags.again === true);
+		const found = comparisonFor(
+			context,
+			asked,
+			set === "fresh" || request.flags.again === true,
+		);
 		if ("exit" in found) return found;
 		return confirmationAnswer(
 			context,
@@ -188,7 +201,7 @@ export function confirmVerbOf(
 			version,
 			kept,
 			found.record,
-			[`round on ${test}: ${round.text.split("\n")[0]}`, ...found.said],
+			[`round on ${tag}: ${round.text.split("\n")[0]}`, ...found.said],
 		);
 	};
 }
@@ -203,6 +216,7 @@ function confirmationAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const isWhole = isJudgedWhole(records, fresh);
+	const on = WORDS_OF_SET[fresh.setup.set ?? "test"];
 	const lines = comparisonLines(comparisonState(records, fresh));
 	if (!isWhole)
 		return answerOf(
@@ -210,7 +224,7 @@ function confirmationAnswer(
 			"confirm",
 			[
 				...said,
-				`confirm ${version}: compare:${fresh.n} on the test cases waits for its judges`,
+				`confirm ${version}: compare:${fresh.n} on ${on} waits for its judges`,
 				...lines,
 			].join("\n"),
 			[gbenchLine("confirm", version)],
@@ -220,6 +234,7 @@ function confirmationAnswer(
 	const { found, why } = confirmationOf(
 		verdictsOf(records, kept),
 		verdictsOf(records, fresh),
+		on,
 	);
 	const recorded = records.decisions
 		.of(experiment.n)

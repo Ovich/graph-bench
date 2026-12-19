@@ -53,7 +53,7 @@ export interface JudgedExperiment {
 }
 
 /** Which of the experiment's cases a comparison reads. */
-export type CaseSet = "tuning" | "test";
+export type CaseSet = "tuning" | "test" | "fresh";
 
 /** What compare reads of experiment/ (node-replay T4/T5 seam): the open experiment and its samples on a version. */
 export interface ExperimentReads {
@@ -129,8 +129,13 @@ function samplesOn(
 	version: string,
 	set: CaseSet,
 ): { current: SampleRecord[]; older: OlderCode[] } {
-	const samples = experiments.samplesOf(context.records, experiment.n, version);
-	const tag = experiment.cases?.[set]?.tag;
+	const { records } = context;
+	const read =
+		set === "fresh" ? records.comparisons.readSamples(experiment.n) : new Set();
+	const samples = experiments
+		.samplesOf(records, experiment.n, version)
+		.filter(({ id }) => !read.has(id));
+	const tag = experiment.cases?.[set === "fresh" ? "tuning" : set]?.tag;
 	const onSet = experiment.cases
 		? samples.filter(
 				(sample) =>

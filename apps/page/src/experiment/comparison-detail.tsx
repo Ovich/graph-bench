@@ -225,8 +225,12 @@ export function VersionsTab(props: {
 							))}
 						</span>
 						{decision && (
-							<Tag tone={DECISION_TONE[decision.kind]} title={decision.reason}>
+							<Tag
+								tone={DECISION_TONE[decision.kind]}
+								title={decision.words ?? decision.reason}
+							>
 								{decision.kind}
+								{decision.onTuning ? " on tuning" : ""}
 							</Tag>
 						)}
 						{why && (
@@ -367,11 +371,10 @@ export function CodeNotes(props: { comparison: ComparisonState }) {
 	);
 }
 
-const KEEP_WORDS: Record<VersionKeep["state"], string> = {
-	"to confirm": "unconfirmed: the test set confirms it",
-	confirmed: "confirmed on the test set",
-	"not confirmed": "not confirmed on the test set",
-};
+const keepWordsOf = ({ state, onTuning }: VersionKeep): string =>
+	state === "to confirm"
+		? "unconfirmed"
+		: `${state} on the ${onTuning ? "tuning cases" : "test set"}`;
 
 /** The decision on the second version (prototype `Decision`): its keep and where its confirmation stands. */
 function Decision(props: { detail: ComparisonDetail }) {
@@ -399,10 +402,15 @@ function Decision(props: { detail: ComparisonDetail }) {
 				{keep ? `kept · ${keep.state}` : (decided?.kind ?? "")}
 			</Tag>
 			<span className="faint">
-				{keep ? KEEP_WORDS[keep.state] : ""}
+				{keep ? keepWordsOf(keep) : ""}
 				{decided ? ` · ${day(decided.at)} ${time(decided.at)}` : ""}
 			</span>
 			<q>{keep?.reason ?? decided?.reason}</q>
+			{keep?.words && (
+				<span className="faint found">
+					the person: <q>{keep.words}</q>
+				</span>
+			)}
 			{keep?.found && <span className="faint found">{keep.found}</span>}
 		</div>
 	);
@@ -559,6 +567,7 @@ function Facts(props: { detail: ComparisonDetail }) {
 						`${comparison.tried} ${comparison.tried === 1 ? "version" : "versions"} tried`,
 						comparison.triedSince && `${comparison.triedSince} since`,
 						comparison.look && `look ${comparison.look}`,
+						comparison.isFresh && "fresh tuning samples",
 						`${Number((100 * comparison.confidence).toFixed(2))} % intervals`,
 					]
 						.filter(Boolean)
