@@ -82,7 +82,10 @@ export async function restartedOn(
 		let back = false;
 		for (let tries = 0; tries < 2 && !back; tries++) {
 			spawnSync("bun", [main, "record"], {
-				cwd: record.folder,
+				// the checkout it was started from; the project's folder may be in the main checkout only by name
+				cwd: existsSync(record.checkout ?? "")
+					? record.checkout
+					: record.folder,
 				env: { ...process.env, GBENCH_BUILD: build },
 				windowsHide: true,
 			});

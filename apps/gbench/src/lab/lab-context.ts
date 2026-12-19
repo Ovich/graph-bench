@@ -8,4 +8,4 @@ export type LabContext = VerbContext<Records> & {
 };
 
 /** What a read of the labs needs: the records alone (the read API's routes). */
-export type LabReadContext = Pick<LabContext, "records">;
+export type LabReadContext = Pick<LabContext, "records" | "notes">;

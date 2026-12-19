@@ -13,12 +13,13 @@ import {
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
-import { AUTH_ENV } from "../discovery";
+import { AUTH_ENV, Discovery } from "../discovery";
 import { roundHoldSeconds } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
+import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
 import { Project } from "../project";
 import { Records, RecordsTooNew } from "../records";
@@ -30,11 +31,13 @@ import {
 	answerOfBusy,
 	endUnansweringInstance,
 	InstanceBusy,
+	InstanceSending,
 	liveInstancePid,
 	notEndedWords,
 	type UnansweringStop,
 } from "./busy-instance";
 import { writeCaptureHookFiles } from "./capture-hook-files";
+import { Checkouts, type CheckoutUse } from "./checkouts";
 import {
 	INSTANCE_BUSY_WAIT_MS,
 	INSTANCE_BUSY_WAIT_VERB_MS,
@@ -51,6 +54,8 @@ import {
 	benchHomeFolder,
 	canonicalFolder,
 	type InstanceRecord,
+	lastCheckoutOf,
+	projectFolderOf,
 	readInstanceRecord,
 	releaseStartLock,
 	takeStartLock,
@@ -58,8 +63,8 @@ import {
 } from "./instance-record";
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { startJudgeWatch } from "./judge-watch";
-import { Lifetime } from "./lifetime";
-import { servePage } from "./page-server";
+import { type InstanceLifetime, Lifetime } from "./lifetime";
+import { type StopAnswer, type StopAsked, servePage } from "./page-server";
 import { removeRecordedFiles } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
 import type { InstanceContext } from "./verb-routes";
@@ -96,8 +101,8 @@ export function pageUrlOf(record: Pick<InstanceRecord, "port">): string {
 	return `http://localhost:${record.port}/`;
 }
 
-function spawnDetached(canonical: string): number {
-	return spawnSelf([SERVE_VERB, canonical]);
+function spawnDetached(canonical: string, checkout: string): number {
+	return spawnSelf([SERVE_VERB, canonical, checkout]);
 }
 
 /** The hidden verb of the step between a command and what it starts: it prints the pid and ends. */
@@ -170,7 +175,7 @@ async function runningInstance(
 	busyWaitMs: number,
 	giveUpAt = performance.now() + busyWaitMs + INSTANCE_STOP_LIMIT_MS,
 ): Promise<RunningInstance> {
-	const canonical = canonicalFolder(folder);
+	const canonical = projectFolderOf(folder);
 	const record = readInstanceRecord(canonical);
 	if (record === null || record.pid === null) return runningOrStarted(folder);
 	let ping = await pingOf(record);
@@ -196,10 +201,11 @@ async function runningInstance(
 	}
 	try {
 		if (readInstanceRecord(canonical)?.pid === record.pid) {
-			const stopped = await stop(folder, { waitsForBusy: true });
+			const stopped = await stop(folder, { isReplacing: true });
+			if (stopped.kind === "sending") throw new InstanceSending(stopped.for);
 			if (stopped.kind === "not-ended") throw new Error(notEndedWords(stopped));
 			return {
-				...(await startHoldingLock(canonical)),
+				...(await startHoldingLock(canonical, folder)),
 				replacedVersion:
 					order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion,
 			};
@@ -220,7 +226,7 @@ async function recordedRunning(
 
 /** The folder's instance, started when none answers (grounding#D26). */
 async function runningOrStarted(folder: string): Promise<RunningInstance> {
-	const canonical = canonicalFolder(folder);
+	const canonical = projectFolderOf(folder);
 	const running = await recordedRunning(readInstanceRecord(canonical));
 	if (running) return { record: running, started: false };
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
@@ -239,13 +245,17 @@ async function runningOrStarted(folder: string): Promise<RunningInstance> {
 		};
 	}
 	try {
-		return await startHoldingLock(canonical);
+		return await startHoldingLock(canonical, folder);
 	} finally {
 		releaseStartLock(canonical);
 	}
 }
 
-async function startHoldingLock(canonical: string): Promise<RunningInstance> {
+/** `folder` is the checkout's the command runs in, the first the instance serves. */
+async function startHoldingLock(
+	canonical: string,
+	folder: string,
+): Promise<RunningInstance> {
 	const recorded = readInstanceRecord(canonical);
 	const running = await recordedRunning(recorded);
 	if (running) return { record: running, started: false };
@@ -257,10 +267,15 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 	)
 		return { record: recorded, started: false };
 	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
-	const preferredPort = recorded?.port ?? hashedPort(canonical);
+	const preferredPort =
+		recorded?.port ?? hashedPort(canonical, benchHomeFolder());
 	const port = freePortFrom(preferredPort);
+	const checkout = canonicalFolder(folder);
+	Records.keepPlace(checkout, benchHomeFolder());
 	const record: InstanceRecord = {
 		folder: canonical,
+		repository: checkoutOf(checkout)?.main,
+		checkout,
 		port,
 		secret: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString(
 			"base64url",
@@ -269,7 +284,7 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 		startedAt: null,
 	};
 	writeInstanceRecord(record);
-	record.pid = spawnDetached(canonical);
+	record.pid = spawnDetached(canonical, checkout);
 	record.startedAt = new Date().toISOString();
 	writeInstanceRecord(record);
 	await waitUntil(
@@ -347,7 +362,7 @@ function recordsRefusal(
 	verb: VerbName | "instance" = "instance",
 ): VerbAnswer | null {
 	try {
-		Records.read(canonicalFolder(folder))?.close();
+		Records.readFor(canonicalFolder(folder))?.close();
 		return null;
 	} catch (error) {
 		if (!(error instanceof RecordsTooNew)) throw error;
@@ -402,43 +417,64 @@ ${answer.text}`,
 export type StopOutcome =
 	| { kind: "none" }
 	| { kind: "stopped" }
+	/** This checkout's use ended; the bench stays up for the others. */
+	| { kind: "in-use"; by: CheckoutUse[] }
+	/** A replacement only: the work a stop would cut, and the checkouts it is for. */
+	| { kind: "sending"; for: string[] }
 	| UnansweringStop;
 
 /**
  * Asks the instance to stop until its process has ended: silence is not an end, a busy one is silent too and still
- * writes. False when it still runs at the limit.
+ * writes. Not ended when it says why it stays, or still runs at the limit.
  */
-async function endedWhenAsked(record: InstanceRecord): Promise<boolean> {
+async function endedWhenAsked(
+	record: InstanceRecord,
+	asked: StopAsked,
+): Promise<{ ended: boolean; answer?: StopAnswer }> {
 	const { pid } = record;
 	const deadline = performance.now() + INSTANCE_STOP_LIMIT_MS;
+	let answer: StopAnswer | undefined;
 	do {
-		await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
+		answer = await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${record.secret}` },
+			body: JSON.stringify(asked),
 			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
-		}).catch(() => undefined);
+		})
+			.then((response) => response.json() as Promise<StopAnswer>)
+			.catch(() => undefined);
+		if (answer?.usedBy?.length) return { ended: false, answer };
 		await Bun.sleep(STOP_RETRY_MS);
 		// a record with no pid: its silence is all there is to go by
 		if (pid === null ? !(await instanceAnswers(record)) : !processIsAlive(pid))
-			return true;
+			return { ended: true };
 	} while (performance.now() < deadline);
-	return false;
+	return { ended: false, ...(answer ? { answer } : {}) };
 }
 const STOP_RETRY_MS = 100;
 
-/** `waitsForBusy`: a silent one that lives is asked and waited for, never ended by force, its sends being in flight. */
+/** `isReplacing`: a silent one that lives is asked and waited for, never ended by force, its sends being in flight. */
 async function stop(
 	folder: string,
-	options: { waitsForBusy?: boolean } = {},
+	options: { isReplacing?: boolean } = {},
 ): Promise<StopOutcome> {
-	const canonical = canonicalFolder(folder);
+	const canonical = projectFolderOf(folder);
 	const record = readInstanceRecord(canonical);
 	if (!record) return { kind: "none" };
 	if (
-		(options.waitsForBusy && liveInstancePid(record) !== null) ||
-		(await instanceAnswers(record))
+		(options.isReplacing && liveInstancePid(record) !== null) ||
+		(await instanceAnswers(record)) ||
+		(await answersOnceFree(record))
 	) {
-		const ended = await endedWhenAsked(record);
+		const { ended, answer } = await endedWhenAsked(
+			record,
+			options.isReplacing
+				? { isReplacing: true }
+				: { checkout: canonicalFolder(folder) },
+		);
+		if (answer?.usedBy?.length) return { kind: "in-use", by: answer.usedBy };
+		if (!ended && answer?.sending?.length)
+			return { kind: "sending", for: answer.sending };
 		if (!ended && record.pid === null)
 			throw new Error("gave up waiting for the instance to stop");
 		if (!ended && record.pid !== null)
@@ -465,13 +501,23 @@ async function stop(
 	return outcome;
 }
 
+/** A busy one may be sending for another checkout: waited for before it is ended by force. */
+async function answersOnceFree(record: InstanceRecord): Promise<boolean> {
+	const livePid = liveInstancePid(record);
+	if (livePid === null) return false;
+	return answerOfBusy(record, livePid, pingOf, INSTANCE_BUSY_WAIT_MS).then(
+		(ping) => ping !== null,
+		() => false,
+	);
+}
+
 /** Never starts one: what doctor reports. */
 async function read(folder: string): Promise<{
 	port: number;
 	running: boolean;
 	authHeader?: boolean;
 } | null> {
-	const record = readInstanceRecord(canonicalFolder(folder));
+	const record = readInstanceRecord(projectFolderOf(folder));
 	if (!record) return null;
 	const ping = await pingOf(record);
 	return ping
@@ -491,21 +537,28 @@ export const Instance = {
 	recordsRefusal,
 	/** The folder that holds the bench's `projects/`, its instance records and its notes (`~/.graph-bench`). */
 	home: benchHomeFolder,
-	/** Whether a bench was ever started for this folder: its instance record is kept. */
+	/** Which records a folder opens, and the earlier ones of its repository left as they are. */
+	placeOf: (folder: string) =>
+		Records.placeOf(canonicalFolder(folder), benchHomeFolder()),
+	lastCheckoutOf,
+	/** Whether a bench was ever started for this folder, in this checkout or another: its instance record is kept. */
 	wasStartedIn: (folder: string): boolean => {
 		try {
-			return readInstanceRecord(canonicalFolder(folder)) !== null;
+			const here = canonicalFolder(folder);
+			return [here, mainFolderOf(here)].some(
+				(each) => readInstanceRecord(each) !== null,
+			);
 		} catch {
 			return false;
 		}
 	},
 };
-export { InstanceBusy, notEndedWords } from "./busy-instance";
+export { InstanceBusy, InstanceSending, notEndedWords } from "./busy-instance";
 export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
 
-/** The detached child's body: serve the folder's page on its recorded port until stopped. */
-export function serveInstance(canonical: string): void {
+/** The detached child's body: serve the project's page on its recorded port until stopped, for the checkout that starts it first. */
+export function serveInstance(canonical: string, startedFrom: string): void {
 	const record = readInstanceRecord(canonical);
 	if (!record) throw new Error(`no instance record for ${canonical}`);
 	writeCaptureHookFiles();
@@ -518,31 +571,14 @@ export function serveInstance(canonical: string): void {
 		records: Records.open(canonical, { clock }),
 		holdFor: (work) => lifetime.holdFor(work),
 	};
-	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
-	repairUnreadableFolder(verbContext.records.project.captureFolder);
 	// the blocks upgrade cleared the rows (recording-storage#1241): their capture files and lab folders go with them
 	if (verbContext.records.clearedBeforeBlocks)
 		removeRecordedFiles(verbContext.records);
-	// a model priced since: what its answers cost is in no spend yet
-	Cost.countOlder(verbContext);
-	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
-	const app = Project.find(canonical) === null;
-	const captureIntake = Calls.captured.startIntake(verbContext.records, {
-		folder: verbContext.records.project.captureFolder,
-		clock,
-		...(app && {
-			app: {
-				kept: (call) => Runs.keepAppRun(verbContext.records, canonical, call),
-			},
-		}),
-	});
 	let stopping = false;
 	const stopServing = async () => {
 		if (stopping) return;
 		stopping = true;
-		captureIntake.stop();
 		lifetime.stop();
-		watch.stop();
 		judges.stop();
 		// GUI-3: the version servers it started end with it, never left serving
 		await Versions.stop(
@@ -554,14 +590,21 @@ export function serveInstance(canonical: string): void {
 	};
 	// graph-bench-connect#D3: unused, the instance stops itself, its pid cleared as `gbench --stop` does (§5)
 	const lifetime = Lifetime.start(verbContext, {
+		serversAttached: () =>
+			checkouts
+				.contexts()
+				.some((each) => !Discovery.open(each.records, each).isEmpty()),
 		onIdle: () => {
+			checkouts.leaveAll();
 			const current = readInstanceRecord(canonical);
 			if (current?.secret === record.secret)
 				writeInstanceRecord({ ...current, pid: null, startedAt: null });
 			void stopServing();
 		},
 	});
-	const watch = startServerWatch(verbContext, lifetime, { attach: !app });
+	const checkouts = new Checkouts(verbContext, (context, isFirst) =>
+		startCheckoutWatch(context, isFirst, lifetime),
+	);
 	const judges = startJudgeWatch(verbContext);
 	const server = servePage({
 		lifetime,
@@ -569,9 +612,44 @@ export function serveInstance(canonical: string): void {
 		port: record.port,
 		secret: record.secret,
 		verbContext,
-		startAttached: watch.startAttached,
+		checkouts,
 		onStopAsked: stopServing,
 	});
 	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
 	verbContext.records.tries.cutSending();
+	checkouts.resume(startedFrom);
+}
+
+/** What runs for one checkout while it uses the bench: its capture files read in, its attached servers watched. */
+function startCheckoutWatch(
+	context: InstanceContext,
+	isFirst: boolean,
+	lifetime: InstanceLifetime,
+) {
+	const { records, folder, clock } = context;
+	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
+	repairUnreadableFolder(records.project.captureFolder);
+	// a model priced since: what its answers cost is in no spend yet
+	Cost.countOlder(context);
+	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
+	const app = Project.find(folder) === null;
+	const intake = Calls.captured.startIntake(records, {
+		folder: records.project.captureFolder,
+		clock,
+		...(app && {
+			app: { kept: (call) => Runs.keepAppRun(records, folder, call) },
+		}),
+	});
+	const watch = startServerWatch(context, lifetime, {
+		// whose server answers at a default address is not known once several checkouts use the bench
+		attach: () => !app && !context.checkouts?.several(),
+		isFirst,
+	});
+	return {
+		startAttached: watch.startAttached,
+		stop: () => {
+			intake.stop();
+			watch.stop();
+		},
+	};
 }

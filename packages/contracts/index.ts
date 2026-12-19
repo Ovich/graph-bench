@@ -235,7 +235,7 @@ export interface InstanceState {
 	runs: RunListing[];
 	/** The newest Activity rows, oldest first. */
 	activity: ActivityRow[];
-	/** The project's recording switch (recording#D1): on with the recording open, or off. */
+	/** The recording switch of the checkouts in use (recording#D1): on with the recording open, off, or partly on. */
 	recording: RecordingSwitch;
 	/** The project's spending cap and its spend (node-replay#D17); absent while none is set. */
 	spending?: ProjectSpending;
@@ -275,12 +275,14 @@ export interface ProjectSpending {
 	left: number;
 }
 
-/** Whether the bench records (recording#D1): one project-wide switch, off by default; also what the capture hook keeps. */
+/** Whether a checkout records (recording#D1): its own switch, off by default; also what its capture hook keeps. */
 export interface RecordingSwitch {
 	on: boolean;
 	/** The open recording's id and start; absent when off. */
 	id?: number;
 	since?: string;
+	/** On the page, when the checkouts in use differ: how many record, of how many; `on` is then false. */
+	partly?: { on: number; of: number };
 }
 
 /** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */

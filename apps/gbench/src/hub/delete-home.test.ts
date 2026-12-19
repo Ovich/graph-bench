@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deleteHome } from "./hub-actions";
-import { forgetSizes } from "./projects";
+import { forgetSizes, projectEntry, projectKeys } from "./projects";
 import { testHome } from "./test-homes";
 
 test("deletes a gone home, its record and its lock", async () => {
@@ -67,4 +67,24 @@ test("a held home is an error row, nothing removed", async () => {
 	});
 	expect(outcome).toMatchObject({ error: expect.stringContaining("held") });
 	expect(existsSync(join(home.benchHome, "projects", gone.key))).toBe(true);
+});
+
+test("a project whose folder only a removed worktree had is not gone while its repository is there", async () => {
+	forgetSizes();
+	const home = testHome();
+	const { key, record } = home.project("delta", { gone: true });
+	const path = join(home.benchHome, "instances", `${key}.json`);
+	writeFileSync(path, JSON.stringify({ ...record, repository: home.userHome }));
+	const answers = { answers: async () => false };
+	expect((await projectEntry(home.benchHome, key, answers)).folderGone).toBe(
+		false,
+	);
+	expect(await deleteHome(home.benchHome, key, answers)).toHaveProperty(
+		"error",
+	);
+	// a checkout's capture folder alone is no project of the index
+	mkdirSync(join(home.benchHome, "projects", "2222222222222222", "capture"), {
+		recursive: true,
+	});
+	expect(projectKeys(home.benchHome)).toEqual([key]);
 });

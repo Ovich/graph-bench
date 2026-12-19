@@ -43,7 +43,7 @@ const exitWords = (codes: ExitCode[]): string =>
 /** The address forms every verb reads (D14, call-labs#D15), in `gbench --help` (fixes#D6). */
 const ADDRESS_FORMS = [
 	"addresses:",
-	"  <graph_id>   a graph            <graph_id>/<run>   a run: r<n>, its label, or @last",
+	"  <graph_id>   a graph            <graph_id>/<run>   a run: r<n>, its label, or @last (this checkout's newest)",
 	"  <graph_id>/thread:<id>   a thread            <graph_id>/<run>/<call>[:<block>]   a model call (0001…), one block",
 	"  '@interrupted'   threads waiting on a resume",
 	"  lab:<name>   a lab            v:<variant>[/t:<n>[/ask:<k>]]   a variant, a try, an ask",
@@ -62,7 +62,7 @@ const verbTable: VerbEntry[] = [
 		verb: "",
 		exits: [EXIT.done, EXIT.failed, EXIT.serverUnreachable],
 		usage:
-			"gbench [<url>] [--stop] [--version|-v]    start or join this folder's instance; print the page's address (http://localhost:<port>/); attach <url>, brief; --version prints gbench's version",
+			"gbench [<url>] [--stop] [--version|-v]    start or join this project's instance, one for every checkout of its repository; print the page's address (http://localhost:<port>/); attach <url>, brief; --stop ends this checkout's use, and the instance once no other checkout uses it; --version prints gbench's version",
 		flags: { stop: "switch", version: "switch" },
 	},
 	{
@@ -353,7 +353,7 @@ const verbTable: VerbEntry[] = [
 		verb: "record",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench record [on|off|<n>]   the project's recording switch, the page's Record button: on keeps every run started from now, off keeps nothing new",
+			"gbench record [on|off|<n>]   this checkout's recording switch (the page's Record button: every checkout's in use): on keeps every run started from now, off keeps nothing new",
 			"  on    opens a recording: the runs of every graph of this project, their calls, states and exact calls (with the capture hook) are kept",
 			"  off   closes it; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
 			"  <n>   one recording's runs, one per line, by graph then thread (`gbench record 3`)",

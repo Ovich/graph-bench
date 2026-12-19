@@ -36,13 +36,15 @@ const benchHome = () => Instance.home();
 function realDeps(): ActionDeps {
 	return {
 		answers: async (record) => (await pingOf(record)) !== null,
-		start: async (folder) => (await Instance.startOrJoin(folder)).url,
+		start: async (folder) =>
+			(await Instance.startOrJoin(Instance.lastCheckoutOf(folder))).url,
 		purge: (folder, olderThan) =>
-			Instance.call(folder, "purge", {
+			Instance.call(Instance.lastCheckoutOf(folder), "purge", {
 				verb: "purge",
 				args: [],
 				flags: { "older-than": olderThan },
-				folder,
+				// from no checkout: the index uses none
+				folder: "",
 			}),
 	};
 }

@@ -1,4 +1,4 @@
-// Recording (recording#D1-D7): one project-wide switch, off by default. While it is on, the bench keeps the runs started
+// Recording (recording#D1-D7): each checkout's own switch, off by default. While it is on, the bench keeps the runs started
 // in the open recording, their calls, states and the capture hook's exact calls; while off, nothing new is kept. The page's
 // Record button and `gbench record on|off` drive it. The capture hook reads the switch per call from a flag file in its
 // capture folder (recording#D5), so turning it on or off needs no server restart.
@@ -105,7 +105,7 @@ function start(context: InstanceContext): RecordingRecord {
 		records.activity.add({
 			kind: "event",
 			act: true,
-			text: `recording ${nameOf(opened)} started: runs of this project are kept`,
+			text: `recording ${nameOf(opened)} started: runs of this checkout are kept`,
 		});
 	return opened;
 }
@@ -285,7 +285,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 		return answerOf(
 			context,
 			"record",
-			`recording: on (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run of this project is kept until: gbench record off`,
+			`recording: on (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run of this checkout is kept until: gbench record off`,
 			[gbenchLine("record", "off")],
 			EXIT.done,
 			{ recording: switchOf(context.records) },

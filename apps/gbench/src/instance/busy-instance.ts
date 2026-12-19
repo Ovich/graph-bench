@@ -14,6 +14,15 @@ export class InstanceBusy extends Error {
 	}
 }
 
+/** The instance of another build is sending: it was not replaced, so nothing in flight is cut. */
+export class InstanceSending extends Error {
+	constructor(checkouts: readonly string[]) {
+		super(
+			`the bench of another build is still sending for ${checkouts.join(", ")}: not replaced, nothing cut; run this again once it is done`,
+		);
+	}
+}
+
 /** The recorded pid when its process lives and the recorded port is bound: the instance, answering or not. */
 export function liveInstancePid(record: InstanceRecord | null): number | null {
 	return record?.pid != null &&

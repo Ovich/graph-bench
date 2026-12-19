@@ -8,6 +8,7 @@ import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
 	InstanceBusy,
+	InstanceSending,
 	InstanceTooNew,
 	LAUNCH_VERB,
 	launchSelf,
@@ -99,6 +100,7 @@ async function startOrJoinAnswer(
 	// Records from a newer gbench are refused before an instance starts on them (D10, R3).
 	const refusal = Instance.recordsRefusal(folder);
 	if (refusal) return refusal;
+	const place = Instance.placeOf(folder);
 	const instance = await Instance.startOrJoin(folder);
 	const hub = await hubOnce;
 	const labSends = labSendsOf(process.env);
@@ -114,6 +116,16 @@ async function startOrJoinAnswer(
 		// the human's link: by way of the index it answers when this bench has ended since, and starts it again
 		`page ${hub && "url" in hub ? openUrlOf(hub.url, folder) : instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
+		...(place.isEarlier
+			? [
+					`records of ${place.folder}: this repository's earlier project, opened in place`,
+				]
+			: []),
+		...(place.notOpened.length
+			? [
+					`earlier records of this repository, not opened: ${place.notOpened.map((each) => `${each.folder} (${each.runs} runs, schema ${each.schema})`).join(", ")}`,
+				]
+			: []),
 		...(hub ? [hubLine(hub)] : []),
 		brief.text,
 		// key-per-send#1251: last, from this shell's own environment
@@ -127,6 +139,7 @@ async function startOrJoinAnswer(
 			port: instance.port,
 			url: instance.url,
 			started: instance.started,
+			records: place,
 			index: hub && "url" in hub ? hub.url : null,
 			brief: { ...(brief.data as object), labSends },
 		},
@@ -150,6 +163,7 @@ async function stopAnswer(
 		data: {
 			stopped: outcome.kind === "stopped" || outcome.kind === "ended",
 			...(outcome.kind === "ended" || notEnded ? { pid: outcome.pid } : {}),
+			...(outcome.kind === "in-use" ? { inUseBy: outcome.by } : {}),
 		},
 		truncated: false,
 		next: notEnded ? [] : ["gbench"],
@@ -163,6 +177,10 @@ function stopText(outcome: StopOutcome): string {
 			return "no instance running";
 		case "stopped":
 			return "stopped";
+		case "in-use":
+			return `ended here; the bench stays up for ${outcome.by.map(({ folder, why }) => `${folder} (${why})`).join(", ")}`;
+		case "sending":
+			return `still sending for ${outcome.for.join(", ")}`;
 		case "ended":
 			return `stopped pid ${outcome.pid} (not answering)`;
 		case "not-ended":
@@ -430,6 +448,16 @@ function failedAnswer(error: unknown): VerbAnswer {
 			next: ["gbench --stop"],
 			exit: EXIT.failed,
 		};
+	if (error instanceof InstanceSending)
+		return {
+			kind: "failed",
+			address,
+			text: error.message,
+			data: { failed: error.message },
+			truncated: false,
+			next: ["gbench"],
+			exit: EXIT.failed,
+		};
 	if (error instanceof InstanceTooNew)
 		return refusalAnswer("instance", address, error.message, ["gbench --stop"]);
 	if (error instanceof DOMException && error.name === "TimeoutError")
@@ -455,7 +483,8 @@ function failedAnswer(error: unknown): VerbAnswer {
 
 const typed = process.argv.slice(2);
 if (typed[0] === SERVE_VERB) {
-	serveInstance(resolve(typed[1] ?? process.cwd()));
+	const project = resolve(typed[1] ?? process.cwd());
+	serveInstance(project, typed[2] ?? project);
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
 } else if (typed[0] === LOGGED_VERB) {

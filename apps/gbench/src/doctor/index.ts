@@ -259,7 +259,9 @@ export async function doctor(
 		? { authorization }
 		: {};
 	const records =
-		opts.url === undefined ? Records.read(folder, { home: opts.home }) : null;
+		opts.url === undefined
+			? Records.readFor(folder, { home: opts.home })
+			: null;
 	const recordedServers = records?.servers.list() ?? [];
 	const recordedGraphs = records?.graphs.list() ?? [];
 	const asked =
@@ -332,7 +334,7 @@ export async function doctor(
 	const anyServerDown = judged ? servers.some(down) : servers.every(down);
 	const project = projectOf(folder);
 	const recordedNeeding = (
-		Records.read(folder, { home: opts.home })?.servers.list() ?? []
+		Records.readFor(folder, { home: opts.home })?.servers.list() ?? []
 	)
 		.filter((server) => server.state === "needs-credentials")
 		.map((server) => server.url);
@@ -344,7 +346,7 @@ export async function doctor(
 	);
 	// D24 (v1-F8): a server `--url` checked that answers and is not attached yet: attach it
 	const attachedUrls = new Set(
-		(Records.read(folder, { home: opts.home })?.graphs.list() ?? []).map(
+		(Records.readFor(folder, { home: opts.home })?.graphs.list() ?? []).map(
 			(graph) => graph.url,
 		),
 	);
@@ -386,7 +388,7 @@ export async function doctor(
 			[
 				...new Set([
 					...(
-						Records.read(folder, { home: opts.home })?.servers.list() ?? []
+						Records.readFor(folder, { home: opts.home })?.servers.list() ?? []
 					).map((server) => server.url),
 					...servers.map((server) => server.finding.asked),
 				]),

@@ -1,6 +1,7 @@
 // The instance's record, `~/.graph-bench/instances/<hash(realpath)>.json`, readable by the user alone (grounding §5, #D19).
 import {
 	closeSync,
+	existsSync,
 	mkdirSync,
 	openSync,
 	readFileSync,
@@ -13,9 +14,15 @@ import { join } from "node:path";
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
+import { Records } from "../records";
 
 export interface InstanceRecord {
+	/** The project's folder, its name in the main checkout; it may not be there when only a branch has it. */
 	folder: string;
+	/** The repository's main checkout; absent outside git. */
+	repository?: string;
+	/** The checkout's folder the instance was started from. */
+	checkout?: string;
 	port: number;
 	/** The secret the CLI shows its instance to post a verb or stop it (functional, not a page's guard: rule 0d). */
 	secret: string;
@@ -26,6 +33,21 @@ export interface InstanceRecord {
 
 export function canonicalFolder(folder: string): string {
 	return realpathSync.native(folder);
+}
+
+/** The folder naming the project `folder` belongs to: one for every checkout of a repository. */
+export const projectFolderOf = (folder: string): string =>
+	Records.placeOf(presentFolder(folder), benchHomeFolder()).folder;
+
+/** Its real path; a project's folder that is in no checkout on disk is named as recorded. */
+function presentFolder(folder: string): string {
+	return existsSync(folder) ? canonicalFolder(folder) : folder;
+}
+
+/** Where a project is started again from, with no command's folder to say it: the checkout it was last started from. */
+export function lastCheckoutOf(projectFolder: string): string {
+	const checkout = readInstanceRecord(projectFolder)?.checkout;
+	return checkout && existsSync(checkout) ? checkout : projectFolder;
 }
 
 /** `~/.graph-bench` (or `GBENCH_HOME`): the bench's own folder, never a project's. */

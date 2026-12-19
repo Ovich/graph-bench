@@ -137,7 +137,7 @@ function portHoldersOf(
 	probe: ProcessProbe = systemProbe,
 ): PortHolder[] {
 	const urls =
-		Records.read(folder, { home })
+		Records.readFor(folder, { home })
 			?.servers.list()
 			.map((server) => server.url) ?? [];
 	const held = urls.flatMap((url) => {

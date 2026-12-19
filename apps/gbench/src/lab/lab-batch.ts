@@ -6,7 +6,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { refused } from "../lib/verb-answers";
-import type { LabRecord, Records } from "../records";
+import { type LabRecord, type Records, Records as RecordsOf } from "../records";
 import { benchKeyMissing } from "./anthropic-endpoint";
 import {
 	IN_FLIGHT_LOOK_MS,
@@ -239,8 +239,9 @@ interface Batch {
 /** In memory: the batches that run, and those that ended until an answer has said each variant's row. */
 const memory = new WeakMap<Records, Set<Batch>>();
 function batchesOf(records: Records): Set<Batch> {
-	const held = memory.get(records) ?? new Set();
-	memory.set(records, held);
+	const project = RecordsOf.ofProject(records);
+	const held = memory.get(project) ?? new Set();
+	memory.set(project, held);
 	return held;
 }
 const isFor = ({ labs }: Batch, variants: ReadonlySet<string>): boolean =>

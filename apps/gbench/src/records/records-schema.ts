@@ -12,11 +12,11 @@ CREATE TABLE IF NOT EXISTS runs (
 	started_by TEXT NOT NULL, by_bench INTEGER NOT NULL, label TEXT, input TEXT,
 	worktree TEXT NOT NULL, commit_sha TEXT NOT NULL, status TEXT NOT NULL, thread_status TEXT,
 	started_at TEXT NOT NULL, ended_at TEXT, interrupt TEXT, error TEXT, run_values TEXT, last_event_id TEXT,
-	recording INTEGER, experiment INTEGER, started_at_node TEXT, case_name TEXT, config TEXT,
+	recording INTEGER, experiment INTEGER, started_at_node TEXT, case_name TEXT, config TEXT, branch TEXT,
 	PRIMARY KEY (graph_id, name)
 );
 CREATE TABLE IF NOT EXISTS recordings (
-	id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, ended_at TEXT, before INTEGER NOT NULL DEFAULT 0
+	id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, ended_at TEXT, before INTEGER NOT NULL DEFAULT 0, checkout TEXT
 );
 CREATE TABLE IF NOT EXISTS tasks (
 	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, node TEXT NOT NULL,

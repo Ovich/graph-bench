@@ -19,20 +19,24 @@ interface ServerWatch {
 }
 
 /**
- * Starts the watch; every tick while nothing is attached, tries `127.0.0.1:2024` and `[::1]:2024`, each attached when it answers
+ * Starts one checkout's watch; every tick while nothing is attached, tries `127.0.0.1:2024` and `[::1]:2024`, each attached when it answers
  * (graph-bench-connect#D2); each up check is told to `on.serverAnswered` (the instance's lifetime, #D20).
  */
 export function startServerWatch(
 	context: InstanceContext,
 	on: { serverAnswered(): void } = { serverAnswered: () => undefined },
-	options: { attach: boolean } = { attach: true },
+	options: {
+		/** Whether a default server may be attached by itself, asked each time. */
+		attach(): boolean;
+		/** The checkout's first watch in this instance: its runs left running are joined again. */
+		isFirst: boolean;
+	} = { attach: () => true, isFirst: true },
 ): ServerWatch {
 	const discovery = Discovery.open(context.records, context);
 	const checking = new Set<string>();
 	let defaultAttach: Promise<void> | undefined;
 	const attachDefaultWhenNothingAttached = () => {
-		// app-project#1261: an app project attaches nothing by itself, so a server's runs never mix with the app's
-		if (!options.attach || defaultAttach || !discovery.isEmpty())
+		if (defaultAttach || !discovery.isEmpty() || !options.attach())
 			return defaultAttach;
 		defaultAttach = discovery
 			.attachDefaultServers()
@@ -50,7 +54,7 @@ export function startServerWatch(
 		attaching,
 		new Promise<void>((done) => setTimeout(done, START_ATTACH_BOUND_MS)),
 	]);
-	Runs.rejoinRunning(context);
+	if (options.isFirst) Runs.rejoinRunning(context);
 	// recording#D5: the capture hook's flag follows the records' switch from the instance's start
 	Recording.syncFlag(context.records);
 	const tick = () => {

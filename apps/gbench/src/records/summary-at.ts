@@ -4,6 +4,7 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type RunStatus, shownStatusOf } from "@graph-bench/contracts";
+import { hasCheckoutTables } from "./checkout-records";
 import { RECORDS_SCHEMA_VERSION } from "./consts";
 
 export type HomeSummary =
@@ -22,6 +23,45 @@ export type HomeSummary =
 			served?: boolean;
 	  }
 	| { newer: true };
+
+/** What a person would lose with a home; a server attached or a version pinned is made again. */
+const HELD_TABLES = ["runs", "labs", "cases", "samples", "experiments"];
+
+/** A home's records when it holds any: their runs and schema; read-only, nothing upgraded. */
+export function heldAt(
+	homeDir: string,
+): { runs: number; schema: number } | undefined {
+	const path = join(homeDir, "records.sqlite");
+	if (!existsSync(path)) return undefined;
+	let database: Database | undefined;
+	try {
+		database = new Database(path, { readonly: true, strict: true });
+		const rowsOf = (table: string): number => {
+			try {
+				return (
+					database
+						?.query<{ count: number }, []>(
+							`SELECT COUNT(*) AS count FROM ${table}`,
+						)
+						.get()?.count ?? 0
+				);
+			} catch {
+				// a schema without this table
+				return 0;
+			}
+		};
+		const schema = database
+			.query<{ version: number }, []>("SELECT version FROM schema_version")
+			.get()?.version;
+		return schema !== undefined && HELD_TABLES.some((table) => rowsOf(table))
+			? { runs: rowsOf("runs"), schema }
+			: undefined;
+	} catch {
+		return undefined;
+	} finally {
+		database?.close();
+	}
+}
 
 const EMPTY: HomeSummary = { runs: 0, graphRunning: false };
 
@@ -68,7 +108,7 @@ export function summaryAt(homeDir: string): HomeSummary {
 		const served =
 			database
 				.query<{ served: number }, []>(
-					"SELECT EXISTS (SELECT 1 FROM graphs WHERE url <> 'app:') AS served",
+					`SELECT EXISTS (SELECT 1 FROM ${hasCheckoutTables(database) ? "checkout_graphs" : "graphs"} WHERE url <> 'app:') AS served`,
 				)
 				.get()?.served === 1;
 		return {

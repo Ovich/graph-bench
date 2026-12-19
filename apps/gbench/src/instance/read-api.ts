@@ -34,7 +34,14 @@ import type { InstanceContext } from "./verb-routes";
 interface ReadApiOptions {
 	records: Records;
 	/** The instance's attached servers: the assistants each graph is served by. */
-	discovery: Pick<AttachedGraphs, "assistantOf">;
+	discovery?: Pick<AttachedGraphs, "assistantOf">;
+	/** The same per checkout in use, where several are served. */
+	attached?: {
+		records: Records;
+		discovery: Pick<AttachedGraphs, "assistantOf">;
+	}[];
+	/** The switch over the checkouts in use; these records' own when not given. */
+	recording?: InstanceState["recording"];
 	instance: InstanceState["instance"];
 }
 
@@ -238,6 +245,16 @@ function serversOf(
 	}));
 }
 
+/** Every checkout's servers, one attached from two checkouts shown once. */
+function serversOfAll(options: ReadApiOptions): AgentServerState[] {
+	const { records, discovery, attached } = options;
+	const of = attached ?? (discovery ? [{ records, discovery }] : []);
+	const servers = of.flatMap((each) => serversOf(each.records, each.discovery));
+	return [
+		...new Map(servers.reverse().map((each) => [each.url, each])).values(),
+	].sort((one, other) => (one.url < other.url ? -1 : 1));
+}
+
 /** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */
 function langgraphConfigOf(folder: string): LanggraphConfigState | null {
 	const config = Project.find(folder);
@@ -274,13 +291,13 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
 		langgraphConfig: langgraphConfigOf(records.project.folder),
-		servers: serversOf(records, options.discovery),
+		servers: serversOfAll(options),
 		instance: options.instance,
 		runs: records.runs.listings({ limit: NEWEST_RUNS_SIZE }).map(listingOf),
 		activity: records.activity
 			.tail(ACTIVITY_TAIL_SIZE)
 			.map((row) => placedRow({ records }, row)),
-		recording: Recording.switchOf(records),
+		recording: options.recording ?? Recording.switchOf(records),
 		...spendingField(records),
 		...versionsField(records),
 		...experimentsField(records),

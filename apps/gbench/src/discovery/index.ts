@@ -45,6 +45,7 @@ export type AttachedGraphs = Pick<
 	AttachedServers,
 	| "attach"
 	| "attachDefaultServers"
+	| "answeringDefaults"
 	| "detach"
 	| "check"
 	| "isEmpty"

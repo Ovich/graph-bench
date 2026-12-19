@@ -3,7 +3,7 @@
 import type { SendKey, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 
 export interface VerbContext<R> {
-	/** The folder the instance serves (its real path). */
+	/** The project's folder in the checkout the command runs in (its real path). */
 	folder: string;
 	/** The instance's time, injected so a test can pin it. */
 	clock: () => Date;
@@ -18,6 +18,16 @@ export interface VerbContext<R> {
 	command?: string;
 	/** How long a `resend` holds its answer, in a test; its own bound otherwise. */
 	boundMs?: number;
+	/** Lines an answer ends with, said by what it read on the way (`@last` of another checkout). */
+	notes?: string[];
+	/** The addresses tried while nothing is attached, in a test; the Agent Server's own otherwise. */
+	defaultServers?: readonly string[];
+	/** The checkouts using the bench, when an instance serves them. */
+	checkouts?: {
+		several(): boolean;
+		/** The checkout a server is attached from. */
+		ownerOf(url: string): string | undefined;
+	};
 	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. */
 	holdFor?: (work: Promise<unknown>) => void;
 }

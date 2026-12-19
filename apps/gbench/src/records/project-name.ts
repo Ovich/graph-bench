@@ -1,22 +1,12 @@
-// The project's display name (see-graph#D10): the git common dir's parent folder, `@<worktree folder>` in a linked worktree, else the folder's name.
-import { basename, dirname, resolve } from "node:path";
+// The project's display name (see-graph#D10): its repository's, one project for all its checkouts; `<repository>@<worktree>`
+// for a bare repository's worktree, a project of its own; else the folder's name.
+import { basename, dirname } from "node:path";
+import { checkoutOf } from "../lib/repository";
 
 export function projectDisplayName(folder: string): string {
-	const asked = Bun.spawnSync(
-		[
-			"git",
-			"rev-parse",
-			"--path-format=absolute",
-			"--git-common-dir",
-			"--show-toplevel",
-		],
-		{ cwd: folder, stdout: "pipe", stderr: "ignore", windowsHide: true },
-	);
-	const [commonDir, topLevel] = asked.stdout.toString().trim().split(/\r?\n/);
-	if (asked.exitCode !== 0 || !commonDir || !topLevel) return basename(folder);
-	const repositoryFolder = dirname(resolve(commonDir));
-	const repositoryName = basename(repositoryFolder);
-	return resolve(topLevel) === repositoryFolder
-		? repositoryName
-		: `${repositoryName}@${basename(topLevel)}`;
+	const checkout = checkoutOf(folder);
+	if (!checkout) return basename(folder);
+	return checkout.main
+		? basename(checkout.main)
+		: `${basename(dirname(checkout.common))}@${basename(checkout.root)}`;
 }

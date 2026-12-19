@@ -15,8 +15,9 @@ import {
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { type AttachedGraphs, Discovery } from "../discovery";
+import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import { type Records, Records as RecordsOf } from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
 import { commitOf, labelsOfThread } from "./run-labels";
 import { RunStartFailed } from "./run-start-failed";
@@ -82,15 +83,13 @@ export class FolderRuns {
 		return state === "cant-reach" || state === "gone";
 	}
 
-	/** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */
-	private readonly givenNames = new Map<string, Set<string>>();
-
-	/** The graph's next `r<n>`, given once: a bench run and an observed one never share it. */
+	/** The graph's next `r<n>`, given once in the project: two checkouts' runs, or a bench run and an observed one, never share it. */
 	newRunName(graphId: string): string {
-		const given = this.givenNames.get(graphId) ?? new Set<string>();
+		const givenNames = givenNamesOf(this.records);
+		const given = givenNames.get(graphId) ?? new Set<string>();
 		const name = nextRunName([...this.namesOf(graphId), ...given]);
 		given.add(name);
-		this.givenNames.set(graphId, given);
+		givenNames.set(graphId, given);
 		return name;
 	}
 
@@ -154,6 +153,7 @@ export class FolderRuns {
 				: {}),
 			worktree: this.context.folder,
 			commit: commitOf(this.context.folder),
+			branch: branchOf(this.context.folder),
 			status: "running",
 			...(recorded.caseName ? { caseName: recorded.caseName } : {}),
 			...(recorded.config ? { config: recorded.config } : {}),
@@ -335,9 +335,12 @@ export class FolderRuns {
 		);
 	}
 
-	/** At the instance's start: every run recorded running is joined again by its last event id (D17). */
+	/** At the instance's start: every run this checkout left running is joined again by its last event id (D17). */
 	rejoinRunning(): void {
-		for (const run of this.records.runs.list({ limit: RUNS_SCAN_MAX })) {
+		for (const run of this.records.runs.list({
+			checkout: this.context.folder,
+			limit: RUNS_SCAN_MAX,
+		})) {
 			if (terminal.includes(run.status)) continue;
 			void this.settleLeftRunning({ ...run, byBench: run.byBench });
 		}
@@ -440,6 +443,8 @@ export class FolderRuns {
 		since: string,
 	) {
 		if (this.knownRunIds.has(run.run_id)) return;
+		// a server attached from two checkouts: the other one's watch kept it
+		if (this.records.runs.ofRunId(run.run_id)) return;
 		if (Date.parse(run.created_at) < Date.parse(since)) return;
 		// recording#D3: while the bench does not record, an outside run is not kept either
 		if (this.records.recordings.current() === undefined) return;
@@ -463,8 +468,10 @@ export class FolderRuns {
 			startedBy,
 			byBench: false,
 			input: (run.kwargs as { input?: unknown } | undefined)?.input,
-			worktree: "",
+			// the checkout its server is attached from; which commit that server runs is not known
+			worktree: this.context.folder,
 			commit: "",
+			branch: branchOf(this.context.folder),
 			status: ended ? (run.status as RunStatus) : "running",
 		});
 		this.records.activity.add({
@@ -524,6 +531,16 @@ export class FolderRuns {
 				startedAt: next.createdAt ?? this.context.clock().toISOString(),
 			});
 	}
+}
+
+/** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */
+const givenNamesByProject = new WeakMap<Records, Map<string, Set<string>>>();
+
+function givenNamesOf(records: Records): Map<string, Set<string>> {
+	const project = RecordsOf.ofProject(records);
+	const held = givenNamesByProject.get(project) ?? new Map();
+	givenNamesByProject.set(project, held);
+	return held;
 }
 
 const folderRunsByRecords = new WeakMap<Records, FolderRuns>();

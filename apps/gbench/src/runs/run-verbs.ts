@@ -15,7 +15,7 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
-import type { Records } from "../records";
+import { latestRunOf, type Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
@@ -109,6 +109,7 @@ function unreachableAnswer(
  */
 async function inputOf(
 	runs: FolderRuns,
+	context: InstanceContext,
 	graphId: string,
 	request: VerbRequest,
 ): Promise<
@@ -124,9 +125,11 @@ async function inputOf(
 		};
 	if (typed === "@last") {
 		// the newest run that took a graph input; a resume's Command is none (R13)
-		const last = runs.records.runs
-			.list({ graphId, limit: RUNS_SCAN_MAX })
-			.find((run) => run.input !== undefined && run.input !== null);
+		const last = latestRunOf(
+			context,
+			graphId,
+			(run) => run.input !== undefined && run.input !== null,
+		);
 		// run-config#1254: with that run's config, if it had one
 		return last
 			? {
@@ -444,12 +447,12 @@ export const runVerb: VerbHandler = async (context, request) => {
 	if (overCap) return refused(context, "run", overCap.refused, overCap.next);
 	if (typeof request.flags.node === "string")
 		return nodeRun(runs, context, graphId, request.flags.node, label, request);
-	const input = await inputOf(runs, graphId, request);
+	const input = await inputOf(runs, context, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
 	// run-config#1254: --config-file, else @last's config; --thread copies none
 	const lastConfig =
 		request.flags["config-file"] === "@last"
-			? lastConfigOf(runs, graphId)
+			? lastConfigOf(context, graphId)
 			: undefined;
 	if (request.flags["config-file"] === "@last" && !lastConfig)
 		return refused(
@@ -729,12 +732,11 @@ export function caseOf(
 
 /** NEW-20: `--config-file '@last'`: the configurable of the graph's newest recorded run that had one. */
 export function lastConfigOf(
-	runs: { records: Records },
+	context: { records: Records; notes?: string[] },
 	graphId: string,
 ): Record<string, unknown> | undefined {
-	return runs.records.runs
-		.list({ graphId, limit: RUNS_SCAN_MAX })
-		.find((run) => run.config !== undefined)?.config;
+	return latestRunOf(context, graphId, (run) => run.config !== undefined)
+		?.config;
 }
 
 /** run-config#1254: `--config-file`'s JSON object, the run's `configurable`; none without the flag. */
@@ -783,8 +785,14 @@ export function runOfAddress(
 	const address = runAddressOf(typed);
 	const graphIds = runs.records.graphs.list().map((graph) => graph.graphId);
 	if (address.kind === "last") {
+		// nothing attached from this checkout: the project's newest run says which graph
 		const graphId =
-			address.graphId ?? (graphIds.length === 1 ? graphIds[0] : undefined);
+			address.graphId ??
+			(graphIds.length === 0
+				? runs.records.runs.list({ limit: 1 })[0]?.graphId
+				: graphIds.length === 1
+					? graphIds[0]
+					: undefined);
 		if (!graphId)
 			return refused(
 				context,
@@ -792,7 +800,7 @@ export function runOfAddress(
 				"@last names one graph's newest run: which graph?",
 				graphIds.map((each) => gbenchLine(kind, `${each}/@last`)),
 			);
-		const last = runs.records.runs.list({ graphId, limit: 1 })[0];
+		const last = latestRunOf(context, graphId);
 		if (last) return { graphId, name: last.name };
 		const known = knownGraph(runs, context, kind, graphId);
 		if ("exit" in known) return known;

@@ -10,6 +10,7 @@ import { Records } from "../records";
 /** What a listing needs of an instance record. */
 export interface ListedRecord {
 	folder: string;
+	repository?: string;
 	port: number;
 	secret: string;
 	pid: number | null;
@@ -67,13 +68,26 @@ export function readListedRecord(
 	}
 }
 
+/** No bench can run for it: its folder is gone, and the repository whose checkouts share it. */
+export const isGone = (record: ListedRecord | null): boolean =>
+	record === null ||
+	!(
+		existsSync(record.folder) ||
+		(record.repository !== undefined && existsSync(record.repository))
+	);
+
 /** Every key the machine knows: an instance record's file name or a home dir's name. */
 export function projectKeys(benchHome: string): string[] {
 	const fromRecords = names(instancesFolder(benchHome))
 		.filter((name) => name.endsWith(".json"))
 		.map((name) => name.slice(0, -".json".length));
+	// a checkout's capture folder alone is its project's, not a project
 	const fromHomes = names(projectsFolder(benchHome)).filter(
-		(name) => !name.endsWith(".deleting"),
+		(name) =>
+			!name.endsWith(".deleting") &&
+			names(join(projectsFolder(benchHome), name)).some(
+				(held) => held !== "capture",
+			),
 	);
 	return [...new Set([...fromRecords, ...fromHomes])].sort();
 }
@@ -97,7 +111,7 @@ export async function projectEntry(
 	const home = join(projectsFolder(benchHome), key);
 	const hasHome = existsSync(home);
 	const folder = record?.folder ?? null;
-	const folderGone = folder === null || !existsSync(folder);
+	const folderGone = isGone(record);
 	const summary = hasHome
 		? Records.summaryAt(home)
 		: { runs: 0, graphRunning: false };
@@ -123,7 +137,7 @@ export async function projectEntry(
 		// a server is attached by langgraph.json or by URL; app only when neither (the verify's m6)
 		kind: folderGone
 			? null
-			: Project.find(folder) || (!newer && summary.served)
+			: (folder && Project.find(folder)) || (!newer && summary.served)
 				? "server"
 				: "app",
 	};

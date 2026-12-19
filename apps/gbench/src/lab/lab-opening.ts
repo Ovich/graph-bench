@@ -19,7 +19,7 @@ import { Capture } from "../capture";
 import { Cost, callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
-import type { CallRecord, RunRow } from "../records";
+import { type CallRecord, latestRunOf, type RunRow } from "../records";
 import {
 	CAPTURE_FOR_EXACT_LAB,
 	DECODED_LOSSES,
@@ -74,7 +74,7 @@ export function foundCall(
 ): FoundCall | string {
 	const run =
 		address.run === "@last"
-			? context.records.runs.list({ graphId: address.graphId, limit: 1 })[0]
+			? latestRunOf(context, address.graphId)
 			: context.records.runs.get({
 					graphId: address.graphId,
 					name: address.run,
@@ -87,7 +87,7 @@ export function foundCall(
 	const callText = `${address.graphId}/${run.name}/${callNumber(address.n)}`;
 	if (!call) return `no model call ${callText}`;
 	const language =
-		context.records.graphs.get(address.graphId)?.language === "js"
+		context.records.graphs.languageOf(address.graphId) === "js"
 			? "js"
 			: "python";
 	return {

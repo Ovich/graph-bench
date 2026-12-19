@@ -165,5 +165,8 @@ export async function answerVerb(
 		text:
 			sentWordsOf(context, request, answer) ?? activitySummaryOf(verb, answer),
 	});
-	return answer;
+	const notes = context.notes ?? [];
+	return notes.length
+		? { ...answer, text: [answer.text, ...notes].join("\n") }
+		: answer;
 }

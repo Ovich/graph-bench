@@ -375,6 +375,11 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		);
 		if (attached.exit !== 0) return attached;
 		attachedText = attached.text;
+	} else if (discovery.isEmpty() && context.checkouts?.several()) {
+		return notAttachedByItselfAnswer(
+			context,
+			await discovery.answeringDefaults(),
+		);
 	} else if (discovery.isEmpty()) {
 		if (!(await discovery.attachDefaultServers()))
 			return notServedAnswer(context);
@@ -439,6 +444,41 @@ function clearedOnceLine(records: InstanceContext["records"]): string[] {
 /** graph-bench-connect#D19: where the README says how to connect a project. */
 const CONNECT_GUIDE_URL =
 	"https://github.com/Ovich/graph-bench#connect-your-project";
+
+/**
+ * Several checkouts use the bench: a server that answers could be another one's, so it is named, never attached by
+ * itself. Attached once by name, it stays this checkout's.
+ */
+function notAttachedByItselfAnswer(
+	context: InstanceContext,
+	answering: string[],
+): VerbAnswer {
+	const owned = answering.map((url) => ({
+		url,
+		owner: context.checkouts?.ownerOf(url),
+	}));
+	const free = owned.filter((each) => !each.owner);
+	return answerOf(
+		context,
+		"brief",
+		[
+			"nothing attached from this checkout; several checkouts use this project, so each attaches its own server by name, once",
+			...owned.map(
+				({ url, owner }) =>
+					`${url} answers${owner ? `, attached from ${owner}` : ""}`,
+			),
+		].join("\n"),
+		free.length
+			? free.map(({ url }) => gbenchLine("attach", url))
+			: ["gbench attach <url>"],
+		EXIT.done,
+		{
+			servers: [],
+			answering: owned,
+			langgraphConfig: Project.find(context.folder),
+		},
+	);
+}
 
 /** graph-bench-connect §4: nothing attached and nothing at the default servers: the project found, and how to serve it. */
 function notServedAnswer(context: InstanceContext): VerbAnswer {
@@ -543,7 +583,11 @@ function noticesSinceLastBrief(context: InstanceContext): {
 	waiting: WaitingThread | undefined;
 } {
 	const { records } = context;
-	const lastSeq = Number(records.meta.get(LAST_BRIEF_SEQ) ?? 0);
+	// each checkout's session reads its own briefs
+	const lastSeqKey = `${LAST_BRIEF_SEQ}:${context.folder}`;
+	const lastSeq = Number(
+		records.meta.get(lastSeqKey) ?? records.meta.get(LAST_BRIEF_SEQ) ?? 0,
+	);
 	const notices: string[] = [];
 	const listedThreads = new Set<string>();
 	let waiting: WaitingThread | undefined;
@@ -571,6 +615,6 @@ function noticesSinceLastBrief(context: InstanceContext): {
 		);
 		waiting ??= thread;
 	}
-	records.meta.set(LAST_BRIEF_SEQ, String(records.seq()));
+	records.meta.set(lastSeqKey, String(records.seq()));
 	return { notices, waiting };
 }

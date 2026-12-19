@@ -14,6 +14,7 @@ import { parseOlderThan } from "../lib/older-than";
 import {
 	forgetSizes,
 	instancesFolder,
+	isGone,
 	type ListedRecord,
 	type ListingDeps,
 	listProjects,
@@ -109,7 +110,7 @@ export async function deleteHome(
 	if (!projectKeys(benchHome).includes(key))
 		return { error: `no project ${key}` };
 	const record: ListedRecord | null = readListedRecord(benchHome, key);
-	if (record !== null && existsSync(record.folder))
+	if (!isGone(record))
 		return {
 			error:
 				"its folder exists: purge it instead; only a home whose folder is gone is deleted",

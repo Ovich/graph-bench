@@ -5,10 +5,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
-	AgentServerState,
 	GraphMark,
-	GraphServingState,
-	ReachabilityState,
 	RunCheckpoint,
 	RunInterrupt,
 	RunStatus,
@@ -29,6 +26,12 @@ import {
 } from "./captured-calls-records";
 import { caseReadsOf, caseWritesOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
+import {
+	attachedReadsOf,
+	attachedWritesOf,
+	type CheckoutOf,
+	makeCheckoutTables,
+} from "./checkout-records";
 import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
 
 export type { GoldenSampleRecord } from "./golden-records";
@@ -40,6 +43,7 @@ import { goldenReadsOf, goldenWritesOf } from "./golden-records";
 import { gradesOf } from "./grades-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
+import { keepPlace, placeOf } from "./project-place";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
 	currentRecordingId,
@@ -69,6 +73,7 @@ export type {
 	CaseRecord,
 	CaseSet,
 } from "./cases-records";
+export type { AttachSource } from "./checkout-records";
 export type {
 	ComparisonRecord,
 	ComparisonSetup,
@@ -85,7 +90,6 @@ export type {
 	NoteType,
 	SampleNote,
 } from "./experiments-records";
-
 export type { GradeRecord, GradeTarget } from "./grades-records";
 export {
 	gradeCountLines,
@@ -100,6 +104,7 @@ export type {
 	VariantRecord,
 } from "./labs-records";
 export { importedWhy, isImportedWhy } from "./labs-records";
+export { latestRunOf } from "./latest-run";
 export {
 	checksFolderOf,
 	readersFolderOf,
@@ -139,48 +144,6 @@ export class RecordsTooNew extends Error {
 	}
 }
 
-type ServerLanguage = "js" | "python";
-
-/** How a server was first attached (field-019#D7): the URL given to gbench, the start probe, or `gbench attach`. */
-export type AttachSource = NonNullable<AgentServerState["attachedBy"]>;
-
-interface ServerRow {
-	url: string;
-	language: ServerLanguage;
-	state: ReachabilityState;
-	since: string;
-	/** When it was first attached; absent for a row from before 0.1.9. */
-	attachedAt?: string;
-	attachedBy?: AttachSource;
-}
-
-/** The `servers` table's row as SQLite returns it. */
-interface StoredServerRow {
-	url: string;
-	language: ServerLanguage;
-	state: ReachabilityState;
-	since: string;
-	attached_at: string | null;
-	attached_by: AttachSource | null;
-}
-
-const serverRow = (row: StoredServerRow): ServerRow => ({
-	url: row.url,
-	language: row.language,
-	state: row.state,
-	since: row.since,
-	...(row.attached_at ? { attachedAt: row.attached_at } : {}),
-	...(row.attached_by ? { attachedBy: row.attached_by } : {}),
-});
-
-interface GraphRow {
-	graphId: string;
-	url: string;
-	language: ServerLanguage;
-	state: GraphServingState;
-	since: string;
-}
-
 interface RunRef {
 	graphId: string;
 	name: string;
@@ -196,8 +159,11 @@ export interface RunRow extends RunRef {
 	byBench: boolean;
 	label?: string;
 	input?: unknown;
+	/** The project's folder in the checkout it ran from; empty for an outside run from before checkouts. */
 	worktree: string;
 	commit: string;
+	/** The branch checked out there then; absent when detached, and for a run from before it was kept. */
+	branch?: string;
 	status: RunStatus;
 	threadStatus?: string;
 	startedAt: string;
@@ -382,6 +348,7 @@ interface RunRecord {
 	started_at_node: string | null;
 	case_name?: string | null;
 	config?: string | null;
+	branch?: string | null;
 }
 
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
@@ -398,6 +365,7 @@ const runOf =
 		input: blocks.load(row.input),
 		worktree: row.worktree,
 		commit: row.commit_sha,
+		...(row.branch ? { branch: row.branch } : {}),
 		status: row.status,
 		threadStatus: orUndefined(row.thread_status),
 		startedAt: row.started_at,
@@ -507,21 +475,9 @@ const runChangeColumns: Record<keyof RunChange, string> = {
 };
 const jsonChanges = new Set<keyof RunChange>(["interrupt", "values"]);
 
-function readsOf(database: Database, folder: string, path: string) {
+function readsOf(database: Database, at: CheckoutOf, path: string) {
+	const folder = at.project;
 	const blocks = blocksOf(database);
-	const graphRow = (row: {
-		graph_id: string;
-		url: string;
-		language: ServerLanguage;
-		state: GraphServingState;
-		since: string;
-	}): GraphRow => ({
-		graphId: row.graph_id,
-		url: row.url,
-		language: row.language,
-		state: row.state,
-		since: row.since,
-	});
 	/** Rows after `seq`, oldest first, at most `limit`. */
 	const activitySince = (seq: number, limit: number): ActivityRow[] =>
 		database
@@ -569,36 +525,18 @@ function readsOf(database: Database, folder: string, path: string) {
 		project: {
 			id: folderHash(folder),
 			name: projectDisplayName(folder),
-			folder,
+			/** The project's folder in the checkout these records are read for. */
+			folder: at.checkout,
 			/** The project's own folder under `~/.graph-bench/projects/`, where its labs live (call-labs#D12). */
 			recordsFolder: dirname(path),
-			/** Where the capture hook writes this folder's records (capture-hook#D5). */
-			captureFolder: captureFolderOf(path),
+			/** Where the capture hook of this checkout writes (capture-hook#D5): its own folder's, as its env file names it. */
+			captureFolder: join(
+				dirname(dirname(path)),
+				folderHash(at.checkout),
+				"capture",
+			),
 		},
-		servers: {
-			list: (): ServerRow[] =>
-				database
-					.query<StoredServerRow, []>("SELECT * FROM servers ORDER BY url")
-					.all()
-					.map(serverRow),
-		},
-		graphs: {
-			list: (): GraphRow[] =>
-				database
-					.query<Parameters<typeof graphRow>[0], []>(
-						"SELECT * FROM graphs ORDER BY graph_id",
-					)
-					.all()
-					.map(graphRow),
-			get: (graphId: string): GraphRow | undefined => {
-				const row = database
-					.query<Parameters<typeof graphRow>[0], [string]>(
-						"SELECT * FROM graphs WHERE graph_id = ?",
-					)
-					.get(graphId);
-				return row ? graphRow(row) : undefined;
-			},
-		},
+		...attachedReadsOf(database, at),
 		runs: {
 			get: (run: RunRef): RunRow | undefined => {
 				const row = database
@@ -647,24 +585,38 @@ function readsOf(database: Database, folder: string, path: string) {
 						"SELECT COUNT(*) AS count FROM runs WHERE graph_id = ?",
 					)
 					.get(graphId)?.count ?? 0,
-			/** Newest first; one graph's, one recording's, when given. */
+			/** Newest first; one graph's, one recording's, one checkout's, when given. */
 			list: (options: {
 				graphId?: string;
 				recording?: number;
+				checkout?: string;
 				limit: number;
 			}): RunRow[] =>
 				database
 					.query<
 						RunRecord,
-						[string | null, string | null, number | null, number | null, number]
+						[
+							string | null,
+							string | null,
+							number | null,
+							number | null,
+							string | null,
+							string,
+							string | null,
+							number,
+						]
 					>(
-						"SELECT * FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?",
+						`SELECT * FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?)
+							AND (? IS NULL OR COALESCE(NULLIF(worktree, ''), ?) = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
 						options.graphId ?? null,
 						options.graphId ?? null,
 						options.recording ?? null,
 						options.recording ?? null,
+						options.checkout ?? null,
+						folder,
+						options.checkout ?? null,
 						options.limit,
 					)
 					.map(runOf(blocks)),
@@ -804,7 +756,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
-		...recordingReadsOf(database),
+		...recordingReadsOf(database, at),
 		...labReadsOf(database),
 		...versionReadsOf(database),
 		...caseReadsOf(database),
@@ -907,6 +859,17 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
 	if (!runColumns.some((column) => column.name === "config"))
 		database.run("ALTER TABLE runs ADD COLUMN config TEXT");
+	// A run's branch and a recording's checkout, in place too: schema 9 holds both, with them or without.
+	if (!runColumns.some((column) => column.name === "branch"))
+		database.run("ALTER TABLE runs ADD COLUMN branch TEXT");
+	const recordingColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(recordings)")
+		.all();
+	if (!recordingColumns.some((column) => column.name === "checkout")) {
+		database.run("ALTER TABLE recordings ADD COLUMN checkout TEXT");
+		database.run("UPDATE recordings SET checkout = ?", [folder]);
+	}
+	makeCheckoutTables(database, folder);
 	// A variant's sent request, kept as a frame over blocks (recording-storage#1241): the column added in place.
 	const variantColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(variants)")
@@ -948,127 +911,85 @@ function open(folder: string, options: RecordsOptions) {
 		})();
 	if (clearedBeforeBlocks) reclaimSpace(database);
 	const blocks = blocksOf(database);
-	const reads = readsOf(database, folder, path);
-	const upsertState = (
-		table: "servers" | "graphs",
-		key: string,
-		row: {
-			url: string;
-			language: ServerLanguage;
-			state: GraphServingState;
-			attachedBy?: AttachSource;
-		},
-	) => {
-		const keyColumn = table === "servers" ? "url" : "graph_id";
-		const current = database
-			.query<{ state: string; since: string }, [string]>(
-				`SELECT state, since FROM ${table} WHERE ${keyColumn} = ?`,
-			)
-			.get(key);
-		const since =
-			current && current.state === row.state ? current.since : now();
-		if (table === "servers") {
-			// the first attach's source and time are kept by every later write of the row
-			const first = database
-				.query<Pick<StoredServerRow, "attached_at" | "attached_by">, [string]>(
-					"SELECT attached_at, attached_by FROM servers WHERE url = ?",
-				)
-				.get(key);
-			const attachedBy = first?.attached_by ?? row.attachedBy ?? null;
-			const attachedAt =
-				first?.attached_at ?? (attachedBy === null ? null : now());
-			database.run(
-				"INSERT OR REPLACE INTO servers (url, language, state, since, attached_at, attached_by) VALUES (?, ?, ?, ?, ?, ?)",
-				[row.url, row.language, row.state, since, attachedAt, attachedBy],
-			);
-		} else
-			database.run(
-				"INSERT OR REPLACE INTO graphs (graph_id, url, language, state, since) VALUES (?, ?, ?, ?, ?)",
-				[key, row.url, row.language, row.state, since],
-			);
+	const reads = readsOf(database, { checkout: folder, project: folder }, path);
+	const capturedWrites = capturedCallWritesOf(database);
+	/** What each checkout writes as its own; every other write is the project's. */
+	const writesAt = (checkout: string) => {
+		const at = { checkout, project: folder };
+		// two checkouts' capture folders may each hold a file of one pid
+		const fileOf = (name: string) =>
+			checkout === folder ? name : `${folderHash(checkout)}/${name}`;
+		return {
+			...attachedWritesOf(database, at, now),
+			...recordingWritesOf(database, now, at),
+			captured: {
+				...capturedWrites,
+				fileOffset: (name: string) => capturedWrites.fileOffset(fileOf(name)),
+				setFileOffset: (name: string, offset: number) =>
+					capturedWrites.setFileOffset(fileOf(name), offset),
+				forgetFile: (name: string) => capturedWrites.forgetFile(fileOf(name)),
+			},
+			runs: {
+				...reads.runs,
+				/** The run belongs to its checkout's open recording (recording#D2). */
+				create: (run: RunCreation) => {
+					database.run(
+						`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
+							worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, started_at_node, case_name, config, branch)
+						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						[
+							run.graphId,
+							run.name,
+							run.threadId,
+							run.runId,
+							run.startedBy,
+							run.byBench ? 1 : 0,
+							run.label ?? null,
+							blocks.store(run.input),
+							run.worktree,
+							run.commit,
+							run.status ?? "pending",
+							run.threadStatus ?? null,
+							run.startedAt ?? now(),
+							run.endedAt ?? null,
+							asJson(run.interrupt),
+							run.error ?? null,
+							blocks.store(run.values),
+							run.lastEventId ?? null,
+							currentRecordingId(database, at) ?? null,
+							run.startedAtNode ?? null,
+							run.caseName ?? null,
+							asJson(run.config),
+							run.branch ?? null,
+						],
+					);
+				},
+				update: (run: RunRef, change: RunChange) => {
+					const keys = (Object.keys(change) as (keyof RunChange)[]).filter(
+						(key) => key in runChangeColumns,
+					);
+					if (keys.length === 0) return;
+					database.run(
+						`UPDATE runs SET ${keys.map((key) => `${runChangeColumns[key]} = ?`).join(", ")} WHERE graph_id = ? AND name = ?`,
+						[
+							...keys.map((key) =>
+								key === "values"
+									? blocks.store(change[key])
+									: jsonChanges.has(key)
+										? asJson(change[key])
+										: ((change[key] as string | undefined) ?? null),
+							),
+							run.graphId,
+							run.name,
+						],
+					);
+				},
+			},
+		};
 	};
-	return {
+	const project = {
 		...reads,
-		servers: {
-			...reads.servers,
-			upsert: (server: Omit<ServerRow, "since" | "attachedAt">) =>
-				upsertState("servers", server.url, server),
-			/** A server no graph is attached from any more is not kept (see-graph#D1, v4-F2). */
-			remove: (url: string) => {
-				database.run("DELETE FROM servers WHERE url = ?", [url]);
-			},
-			/** A server that answers at another URL (field-019#D17): its row and its graphs' rows re-pointed together, its attach source kept. */
-			moveTo: (from: string, to: string) =>
-				database.transaction(() => {
-					database.run("UPDATE servers SET url = ? WHERE url = ?", [to, from]);
-					database.run("UPDATE graphs SET url = ? WHERE url = ?", [to, from]);
-				})(),
-		},
-		graphs: {
-			...reads.graphs,
-			/** `since` moves only when the state changes. */
-			upsert: (graph: Omit<GraphRow, "since">) =>
-				upsertState("graphs", graph.graphId, graph),
-			/** `gbench detach` (field-019#D16): the attachment only; the graph's runs, calls, labs and captures stay. */
-			remove: (graphId: string) => {
-				database.run("DELETE FROM graphs WHERE graph_id = ?", [graphId]);
-			},
-		},
-		runs: {
-			...reads.runs,
-			/** The run belongs to the recording open now (recording#D2). */
-			create: (run: RunCreation) => {
-				database.run(
-					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
-						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, started_at_node, case_name, config)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					[
-						run.graphId,
-						run.name,
-						run.threadId,
-						run.runId,
-						run.startedBy,
-						run.byBench ? 1 : 0,
-						run.label ?? null,
-						blocks.store(run.input),
-						run.worktree,
-						run.commit,
-						run.status ?? "pending",
-						run.threadStatus ?? null,
-						run.startedAt ?? now(),
-						run.endedAt ?? null,
-						asJson(run.interrupt),
-						run.error ?? null,
-						blocks.store(run.values),
-						run.lastEventId ?? null,
-						currentRecordingId(database) ?? null,
-						run.startedAtNode ?? null,
-						run.caseName ?? null,
-						asJson(run.config),
-					],
-				);
-			},
-			update: (run: RunRef, change: RunChange) => {
-				const keys = (Object.keys(change) as (keyof RunChange)[]).filter(
-					(key) => key in runChangeColumns,
-				);
-				if (keys.length === 0) return;
-				database.run(
-					`UPDATE runs SET ${keys.map((key) => `${runChangeColumns[key]} = ?`).join(", ")} WHERE graph_id = ? AND name = ?`,
-					[
-						...keys.map((key) =>
-							key === "values"
-								? blocks.store(change[key])
-								: jsonChanges.has(key)
-									? asJson(change[key])
-									: ((change[key] as string | undefined) ?? null),
-						),
-						run.graphId,
-						run.name,
-					],
-				);
-			},
-		},
+		...writesAt(folder),
 		tasks: {
 			...reads.tasks,
 			add: (run: RunRef, task: Omit<RunTask, "endedAt" | "error">) => {
@@ -1136,9 +1057,7 @@ function open(folder: string, options: RecordsOptions) {
 				),
 		},
 		calls: callWritesOf(database),
-		captured: capturedCallWritesOf(database),
 		state: stateWritesOf(database, now),
-		...recordingWritesOf(database, now),
 		...labWritesOf(database, now),
 		...versionWritesOf(database, now),
 		...caseWritesOf(database, now),
@@ -1185,14 +1104,36 @@ function open(folder: string, options: RecordsOptions) {
 			},
 		},
 	};
+	viewMakers.set(project, (checkout) => ({
+		...project,
+		project: readsOf(database, { checkout, project: folder }, path).project,
+		...writesAt(checkout),
+	}));
+	return project;
 }
 
 export type Records = ReturnType<typeof open>;
 
+/** How a project's records make the view of one checkout, and each view's project. */
+const viewMakers = new WeakMap<object, (checkout: string) => unknown>();
+const projectOfView = new WeakMap<object, Records>();
+
+/** The project's records themselves: what its checkouts share in memory (names given, sends in flight) is kept by them. */
+const ofProject = (records: Records): Records =>
+	projectOfView.get(records) ?? records;
+
+/** The same records as one checkout sees them: its own servers, record switch and capture folder, its runs its own. */
+function at(records: Records, checkout: string): Records {
+	const project = ofProject(records);
+	const view = viewMakers.get(project)?.(checkout) as Records;
+	projectOfView.set(view, project);
+	return view;
+}
+
 /** Read-only (doctor, with no instance running); null when the folder has no records yet. */
 function read(
 	folder: string,
-	options: { home?: string } = {},
+	options: { home?: string; checkout?: string } = {},
 ): RecordsReader | null {
 	const path = recordsPath(folder, options.home);
 	let database: Database;
@@ -1208,11 +1149,17 @@ function read(
 		database.close();
 		throw error;
 	}
-	return readsOf(database, folder, path);
+	const checkout = options.checkout ?? folder;
+	return readsOf(database, { checkout, project: folder }, path);
 }
 
-function captureFolderOf(recordsPath: string): string {
-	return join(dirname(recordsPath), "capture");
+/** The records of the project `folder` belongs to, as its checkout sees them; null when it has none yet. */
+function readFor(
+	folder: string,
+	options: { home?: string } = {},
+): RecordsReader | null {
+	const place = placeOf(folder, benchHomeOf(options.home));
+	return read(place.folder, { ...options, checkout: folder });
 }
 
 /** The folder the hook is told as `GBENCH_CAPTURE_DIR`, for a caller with no records open (capture-hook#D5). */
@@ -1220,7 +1167,17 @@ function captureFolder(
 	folder: string,
 	options: { home?: string } = {},
 ): string {
-	return captureFolderOf(recordsPath(folder, options.home));
+	return join(dirname(recordsPath(folder, options.home)), "capture");
 }
 
-export const Records = { open, read, captureFolder, summaryAt };
+export const Records = {
+	open,
+	at,
+	ofProject,
+	read,
+	readFor,
+	captureFolder,
+	summaryAt,
+	placeOf,
+	keepPlace,
+};

@@ -1,7 +1,7 @@
 // What is being sent now, in memory, one per instance: every round's tries from the moment it starts (their numbers and
 // their estimate, those not sent yet included), and the room the batches' labs enter, closed while the API asks to wait.
 // If the instance ends it is gone, and nothing is to clean: what was never sent is on no record.
-import type { Records } from "../records";
+import { type Records, Records as RecordsOf } from "../records";
 
 /** Sends in flight for all the batches together: six labs of three tries, what the field sent with no 429. */
 const ROOM = 18;
@@ -101,7 +101,8 @@ function roomMade() {
 const rooms = new WeakMap<Records, ReturnType<typeof roomMade>>();
 
 export function roomOf(records: Records) {
-	const held = rooms.get(records) ?? roomMade();
-	rooms.set(records, held);
+	const project = RecordsOf.ofProject(records);
+	const held = rooms.get(project) ?? roomMade();
+	rooms.set(project, held);
 	return held;
 }

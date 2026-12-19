@@ -209,6 +209,7 @@ export class AttachedServers {
 		private readonly records: DiscoveryRecords,
 		private readonly headers: Record<string, string>,
 		private readonly now: () => number,
+		private readonly defaultServers: readonly string[] = DEFAULT_SERVERS,
 	) {}
 
 	/** The watch's state of a server; at the instance's start, the one the records kept (R1). */
@@ -736,11 +737,26 @@ export class AttachedServers {
 	async attachDefaultServers(): Promise<boolean> {
 		if (discoveryOff()) return false;
 		const outcomes = await Promise.all(
-			DEFAULT_SERVERS.map((address) =>
+			this.defaultServers.map((address) =>
 				this.attach(address, "probe").catch(() => undefined),
 			),
 		);
 		return outcomes.some((outcome) => outcome?.kind === "attached");
+	}
+
+	/** The default servers that answer, attached or not: named when whose they are is not known. */
+	async answeringDefaults(): Promise<string[]> {
+		if (discoveryOff()) return [];
+		const found = await Promise.all(
+			this.defaultServers.map((address) =>
+				AgentServer.connect(address, { headers: this.headers }).catch(
+					() => undefined,
+				),
+			),
+		);
+		return [
+			...new Set(found.flatMap((each) => (each?.ok ? [each.info.url] : []))),
+		];
 	}
 
 	/** At the instance's start, and by every bare `gbench` while nothing is attached: the default servers (D40 (4)). */
@@ -789,15 +805,22 @@ const discoveryByRecords = new WeakMap<DiscoveryRecords, AttachedServers>();
 /** The one discovery of an instance's records; the auth header (D13) is sent as `Authorization` on every call. */
 export function openDiscovery(
 	records: DiscoveryRecords,
-	opts: { authHeader: string | undefined; clock: () => Date },
+	opts: {
+		authHeader: string | undefined;
+		clock: () => Date;
+		defaultServers?: readonly string[];
+	},
 ): AttachedServers {
 	const known = discoveryByRecords.get(records);
 	if (known) return known;
 	const headers: Record<string, string> = opts.authHeader
 		? { authorization: opts.authHeader }
 		: {};
-	const opened = new AttachedServers(records, headers, () =>
-		opts.clock().getTime(),
+	const opened = new AttachedServers(
+		records,
+		headers,
+		() => opts.clock().getTime(),
+		opts.defaultServers,
 	);
 	discoveryByRecords.set(records, opened);
 	return opened;
