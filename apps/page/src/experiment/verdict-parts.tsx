@@ -3,7 +3,6 @@
 import type {
 	CaseInterval,
 	CriterionGrader,
-	CriterionStanding,
 	CriterionVerdict,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
@@ -53,21 +52,23 @@ export const GraderChip = (props: { grader: CriterionGrader }) => (
 	</span>
 );
 
-const STANDING_TONE: Record<CriterionStanding, TagTone> = {
-	better: "ok",
-	worse: "err",
-	"no clear difference": "plain",
-	"too few cases": "wait",
-	"not judged yet": "wait",
-	tied: "plain",
-};
-
-/** A verdict's colour; none on one older rules read: it does not stand today. */
-export const standingToneOf = ({
+/** A result in one word and its colour: grey while it isn't settled, or was settled by older rules alone. */
+export function resultOf({
 	standing,
+	guardrail,
 	olderRules,
-}: Pick<CriterionVerdict, "standing" | "olderRules">): TagTone =>
-	olderRules ? "plain" : STANDING_TONE[standing];
+}: Pick<CriterionVerdict, "standing" | "guardrail" | "olderRules">): {
+	word: string;
+	tone: TagTone;
+} {
+	if (standing === "not judged yet") return { word: "judging", tone: "plain" };
+	if (standing === "tied") return { word: "same", tone: "plain" };
+	const isWorse = standing === "worse" || guardrail === "breached";
+	if (!isWorse && standing !== "better")
+		return { word: "can't tell", tone: "plain" };
+	const word = isWorse ? "worse" : "better";
+	return { word, tone: olderRules ? "plain" : isWorse ? "err" : "ok" };
+}
 
 /** The scale a verdict's figure is drawn on: a win rate 0 to 1 even at ½; a difference around 0. */
 function scaleOf(verdict: CriterionVerdict):
@@ -99,7 +100,7 @@ export function IntervalBar(props: { verdict: CriterionVerdict }) {
 	return (
 		<span
 			// `tone-`: a bare `wait` is the graph tool's, boxed and padded
-			className={`xd-cd tone-${standingToneOf(props.verdict)}`}
+			className={`xd-cd tone-${resultOf(props.verdict).tone}`}
 			aria-hidden="true"
 		>
 			<span className="z" style={{ left: `${shareOn(even, low, high)}%` }} />

@@ -201,7 +201,7 @@ test("figures: marks by standing, a win rate in percent, a difference signed; cl
 		tone: "ok",
 	});
 	expect(verdictMarkOf(clear(-1.5)).tone).toBe("err");
-	// never one mark for "cannot tell" and for "the same"
+	// what isn't settled has one mark, whatever keeps it so; the same on every pair another
 	expect(
 		(
 			[
@@ -211,7 +211,7 @@ test("figures: marks by standing, a win rate in percent, a difference signed; cl
 				"not judged yet",
 			] as const
 		).map((standing) => verdictMarkOf(tone(0.5, standing)).mark),
-	).toEqual(["~", "?", "=", "·"]);
+	).toEqual(["~", "~", "=", "·"]);
 	expect(verdictFigureOf(tone(0.72, "better"))).toBe("72 %");
 	expect(verdictFigureOf(clear(0.4))).toBe("+0.4");
 	const [node] = running.nodes;
@@ -222,7 +222,7 @@ test("figures: marks by standing, a win rate in percent, a difference signed; cl
 	expect(dots[1]?.breached).toBe(true);
 });
 
-test("a comparison read by older rules has no mark of today, and says so on its line", () => {
+test("a comparison read by older rules has no mark of today", () => {
 	const older = { ...tone(0.9, "better"), olderRules: true as const };
 	const html = render({
 		nodes: [
@@ -245,8 +245,8 @@ test("a comparison read by older rules has no mark of today, and says so on its 
 		],
 	});
 	expect(html).not.toContain("▲");
-	expect(html).toContain("◦");
-	expect(html).toContain(">older rules<");
+	expect(html).toContain("~");
+	expect(html).not.toContain(">older rules<");
 });
 
 test("each rubric heads the comparisons it judged, with the date it holds from, one proposed apart above them all; no line joins two rubrics' figures", () => {

@@ -253,31 +253,6 @@ test("the versions in the order they joined, each with its marks against the ori
 	expect(rows[2]).not.toContain("confirmed");
 });
 
-test("how sure a verdict is: the versions tried then and since, its interval, the look; the parent's verdict beside", () => {
-	const detail = detailOf(true);
-	const html = columnOf({
-		...detail,
-		comparison: {
-			...detail.comparison,
-			tried: 3,
-			byChance: "1 in 13",
-			triedSince: 2,
-			beside: { version: "v1", n: 2, verdicts: [tone(true)] },
-		},
-	});
-	expect(html).toContain("3 versions tried · 2 since · 95 % intervals");
-	expect(html).toContain("about 1 in 13 reads better");
-	expect(html).toMatch(/vs v1.*against v1/);
-	const look = columnOf({
-		...detail,
-		comparison: { ...detail.comparison, tried: 1, look: 2, confidence: 0.975 },
-	});
-	expect(look).toContain("1 version tried · look 2 · 97.5 % intervals");
-	expect(look).toContain(">test set<");
-	expect(html).not.toContain(">test set<");
-	expect(columnOf(detail)).not.toContain("tried");
-});
-
 test("a keep confirmed: the decision says it, with the reason and what confirmed it", () => {
 	const detail = detailOf(true, {
 		decisions: [
@@ -323,71 +298,85 @@ test("a keep confirmed: the decision says it, with the reason and what confirmed
 	expect(mixed).toContain('class="decision mixed"');
 });
 
-test("a guardrail's cases and a check's new failures stand beside the verdict, the cases lost under a better one", () => {
+/** The page's own text: what is folded and the tooltips left out. */
+const shownIn = (html: string) =>
+	html.replace(/<details[\s\S]*?<\/details>/g, "").replace(/<[^>]*>/g, " ");
+
+test("the page shows results: one word each, grey while unsettled; what they rest on in the tooltip and once unfolded", () => {
 	const detail = detailOf(true);
+	const [better] = detail.comparison.verdicts as [CriterionVerdict];
 	const html = columnOf({
 		...detail,
+		judges: { tone: { standing: "disagrees", same: 14, of: 30 } },
+		sentWith: { model: "claude-x", effort: "low" },
 		comparison: {
 			...detail.comparison,
-			verdicts: [
-				tone(true),
-				{
-					...tone(true),
-					reading: "length",
-					standing: "no clear difference",
-					guardrail: "drop not clear",
-					moved: { up: 0, down: 3 },
-					breaksFrom: 6,
-					failsNow: [{ case: "r4", before: "3/3", now: "0/3" }],
-				},
-			],
-		},
-	});
-	expect(html).toContain("1 of 6 lost");
-	expect(html).toMatch(
-		/tone-plain" title="3 of 6 down; 6 down would breach it">3 of 6 down</,
-	);
-	expect(html).toMatch(/title="r4 3\/3 → 0\/3">1 fail now</);
-});
-
-test("a judge the person's labels do not back is named under its criterion, one they back is not", () => {
-	const of = (judge: JudgeStanding) =>
-		columnOf({ ...detailOf(true), judges: { tone: judge } });
-	expect(of({ standing: "agrees", same: 26, of: 30 })).not.toContain(
-		"xd-judge",
-	);
-	expect(of({ standing: "disagrees", same: 14, of: 30 })).toMatch(
-		/title="its judge does not agree with you on 14 of 30 pairs">judge unreliable</,
-	);
-	expect(of({ standing: "unchecked" })).toMatch(
-		/title="its judge is not checked against you yet">judge not checked</,
-	);
-});
-
-test("a version's failed samples stand with the figures, their errors in the tooltip", () => {
-	const detail = detailOf(true);
-	const html = columnOf({
-		...detail,
-		comparison: {
-			...detail.comparison,
-			failures: [
-				{ version: "v2", failed: 2, of: 30, why: ["TypeError", "TypeError"] },
-			],
-		},
-	});
-	expect(html).toMatch(/class="err-t" title="TypeError">v2 failed 2 of 30</);
-	const short = columnOf({
-		...detail,
-		comparison: {
-			...detail.comparison,
+			tried: 3,
+			triedSince: 2,
+			byChance: "1 in 13",
+			olderRules: "a verdict from 5 cases, each counted alone",
+			beside: { version: "v1", n: 2, verdicts: [better] },
 			missing: [{ who: "v2", cases: ["c1", "c2"], short: ["c3"], of: 9 }],
 			tooLong: [{ version: "v2", replays: 24 }],
+			failures: [{ version: "v2", failed: 2, of: 30, why: ["TypeError"] }],
+			verdicts: [
+				better,
+				{ ...better, reading: "kind", standing: "too few cases", n: 2 },
+				{
+					...better,
+					reading: "length",
+					standing: "no clear difference",
+					guardrail: "breached",
+					moved: { up: 0, down: 6 },
+					failsNow: [{ case: "r4", before: "3/3", now: "0/3" }],
+				},
+				{ ...better, reading: "was", olderRules: true },
+			],
 		},
 	});
-	expect(short).toContain(">v2: 24 replays ran too long<");
-	expect(short).toMatch(
-		/class="wait-t" title="c1\nc2\nc3">v2: 2 of 9 cases missing, 1 short of samples</,
+	const words = [...html.matchAll(/xd-tag (tone-\w+)" title="[^"]*">([^<]*)</g)]
+		.map(([, tone, word]) => `${word} ${tone}`)
+		.filter((each) => !each.startsWith("running"));
+	expect(words).toEqual(
+		[
+			"better tone-ok",
+			"can't tell tone-plain",
+			"worse tone-err",
+			"better tone-plain",
+		].map((each) => each.replace("'", "&#x27;")),
 	);
+	const shown = shownIn(html);
+	for (const caveat of [
+		"judge unreliable",
+		"your",
+		"older rules",
+		"tried",
+		"since",
+		"intervals",
+		"sent with",
+		"lost",
+		"v1",
+		"missing",
+		"too long",
+	])
+		expect(shown).not.toContain(caveat);
+	expect(shown).toContain("1 fail now");
+	expect(shown).toContain("v2 failed 2 of 30");
+	const details = /<details[^>]*result-details[\s\S]*?<\/details>/.exec(
+		html,
+	)?.[0];
+	for (const each of [
+		"its judge does not agree with you on 14 of 30 pairs",
+		"against v1: better",
+		"sent with claude-x · low",
+		"v2: 2 of 9 cases missing, 1 short of samples: c1, c2, c3",
+		"v2: 24 replays ran too long",
+		"3 versions tried · 2 since · 1 in 13 by chance · 95 % intervals",
+		"read by older rules, as it was shown then: a verdict from 5 cases",
+		"must not worsen",
+	])
+		expect(details).toContain(each);
+	expect(html).toContain("its judge does not agree with you");
 });
 
 test("places: a comparison and its pair, a sample's run, the labs; a lab's bare name stays a lab", () => {
@@ -433,60 +422,6 @@ test("the split: ← widens the pair, → narrows it, within 30–65 %; a drag s
 	expect(keptPairWidth({ getItem: (key) => kept.get(key) ?? null })).toBe(44);
 	expect(keptPairWidth({ getItem: () => null })).toBe(PAIR_WIDTH_BEGIN);
 	expect(keptPairWidth({ getItem: () => "99" })).toBe(65);
-});
-
-test("a comparison no judge was asked for says too few cases, with no tally and the threads it has", () => {
-	const detail = detailOf(false);
-	const html = columnOf({
-		...detail,
-		comparison: {
-			...detail.comparison,
-			files: [],
-			verdicts: [
-				{
-					...tone(false),
-					answered: { count: 0, of: 0 },
-					standing: "too few cases",
-					n: 2,
-					cases: 9,
-				},
-			],
-		},
-		tallies: [{ reading: "tone", wtl: { wins: 0, ties: 0, losses: 0 } }],
-	});
-	expect(html).toContain(
-		'title="no judge was asked: 9 cases from 2 threads: a verdict needs 6, record 4 more threads">too few cases<',
-	);
-	expect(html).not.toContain(">judged<");
-	expect(html).toContain('judged items answered">–<');
-});
-
-test("what older rules read is no verdict of today: no green, no ▲, said in words on the head and its version", () => {
-	const detail = detailOf(true);
-	const [first] = detail.comparison.verdicts;
-	const older = { ...(first as CriterionVerdict), olderRules: true as const };
-	const html = columnOf({
-		...detail,
-		comparison: {
-			...detail.comparison,
-			olderRules: "a verdict from 5 cases, each counted alone",
-			verdicts: [older],
-		},
-	});
-	expect(html).toMatch(/>older rules<\/span>/);
-	expect(html).toMatch(/tone-plain"[^>]*>was better</);
-	expect(html).not.toContain("tone-ok");
-	expect(html).not.toContain("xd-cd tone-ok");
-	const standings = detail.standings.map((each) => ({
-		...each,
-		verdicts: each.verdicts.map(() => older),
-	}));
-	const versions = renderToStaticMarkup(
-		<VersionsTab detail={{ ...detail, standings }} onComparison={() => {}} />,
-	);
-	expect(versions).not.toContain("▲");
-	expect(versions).toContain("◦");
-	expect(versions).toContain(">older rules<");
 });
 
 test("FIX8: one code a version: the older samples left out and a mixed draw said on the head; each side's commit in the pair view", () => {

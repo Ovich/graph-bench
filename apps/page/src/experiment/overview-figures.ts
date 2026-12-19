@@ -11,25 +11,22 @@ import type {
 export type VerdictTone = "ok" | "err" | "eq";
 
 /**
- * ▲ better, ▼ worse, ~ no clear difference, ? too few cases, = every pair identical; · before it is judged; ◦ whatever older
- * rules read, as it does not stand today.
+ * ▲ better, ▼ worse or its guardrail breached; grey otherwise: ~ what isn't settled, older rules' too, = every pair
+ * identical, · before it is judged.
  */
 export function verdictMarkOf(verdict: OverviewVerdict): {
 	mark: string;
 	tone: VerdictTone;
 } {
-	if (verdict.olderRules) return { mark: "◦", tone: "eq" };
-	if (verdict.standing === "better") return { mark: "▲", tone: "ok" };
-	if (verdict.standing === "worse") return { mark: "▼", tone: "err" };
-	const mark =
-		verdict.standing === "tied"
-			? "="
-			: verdict.standing === "no clear difference"
-				? "~"
-				: verdict.standing === "too few cases"
-					? "?"
-					: "·";
-	return { mark, tone: "eq" };
+	const { standing, guardrail, olderRules } = verdict;
+	if (standing === "tied" || standing === "not judged yet")
+		return { mark: standing === "tied" ? "=" : "·", tone: "eq" };
+	if (olderRules) return { mark: "~", tone: "eq" };
+	if (standing === "worse" || guardrail === "breached")
+		return { mark: "▼", tone: "err" };
+	return standing === "better"
+		? { mark: "▲", tone: "ok" }
+		: { mark: "~", tone: "eq" };
 }
 
 /** Where a verdict sits on its line, 0 (worst) to 1 (best), ½ even; undefined before it is judged. */

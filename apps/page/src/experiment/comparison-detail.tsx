@@ -1,21 +1,14 @@
 // A comparison read in detail (prototype `ComparisonDetail`, depth 2 of the atlas): context first (the experiment, the
 // versions, each criterion's verdict with its interval, the decision on the version, the code changed), then the cases
 // and their pairs; the pair beside it, the split between them resizable. Read-only (node-replay#D14); Esc goes back.
-import {
-	type ComparisonDetail,
-	type ComparisonState,
-	type CriterionVerdict,
-	casesText,
-	type Decision as DecisionRecord,
-	type JudgeStanding,
-	judgeText,
-	missingText,
-	type PairDetail,
-	tooFewText,
-	tooLongText,
-	type VersionDiff,
-	type VersionKeep,
-	type WinsTiesLosses,
+import type {
+	ComparisonDetail,
+	CriterionVerdict,
+	Decision as DecisionRecord,
+	PairDetail,
+	VersionDiff,
+	VersionKeep,
+	WinsTiesLosses,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
@@ -30,12 +23,13 @@ import { ColumnHeads, marksColumns } from "./experiments-overview";
 import { verdictMarkOf, verdictRangeOf } from "./overview-figures";
 import { usePairSplit } from "./pair-split";
 import { PairView } from "./pair-view";
+import { comparisonDetailsOf, verdictDetailsOf } from "./result-details";
 import {
 	figureWords,
 	GraderChip,
 	IntervalBar,
+	resultOf,
 	SetTag,
-	standingToneOf,
 	Tag,
 	type TagTone,
 } from "./verdict-parts";
@@ -201,13 +195,12 @@ const DECISION_TONE: Record<DecisionRecord["kind"], TagTone> = {
 };
 
 /** One criterion's verdict as a mark; its figure in the tooltip. */
-function VerdictMark(props: { verdict: CriterionVerdict; than?: string }) {
-	const { verdict, than } = props;
+function VerdictMark({ verdict }: { verdict: CriterionVerdict }) {
 	const { mark, tone } = verdictMarkOf(verdict);
 	return (
 		<span
 			className={`xd-mark ${tone}`}
-			title={`${verdict.reading}${than ? ` against ${than}` : ""} · ${verdictRangeOf(verdict)}`}
+			title={`${verdict.reading} · ${verdictRangeOf(verdict)}`}
 		>
 			{mark}
 		</span>
@@ -258,9 +251,6 @@ export function VersionsTab(props: {
 						})}
 						<span>
 							{version.original && <Tag>original</Tag>}
-							{verdicts.some((each) => each.olderRules) && (
-								<Tag>older rules</Tag>
-							)}
 							{decision && (
 								<Tag
 									tone={DECISION_TONE[decision.kind]}
@@ -324,10 +314,6 @@ function ComparisonHead(props: {
 	const at = siblings.findIndex((each) => each.n === comparison.n);
 	const answers = answersOf(props.detail);
 	const isJudging = answers.in < answers.of;
-	const tooFew = comparison.verdicts.find(
-		(each) =>
-			each.grader !== "programmatic" && each.standing === "too few cases",
-	);
 	const step = (by: number) => siblings[at + by]?.n;
 	return (
 		<div className="dh" data-component="ComparisonHead">
@@ -337,26 +323,11 @@ function ComparisonHead(props: {
 					: `Comparison between ${comparison.a} and ${comparison.b}`}
 			</b>
 			<SetTag set={comparison.look ? "test" : comparison.isFresh && "fresh"} />
-			{isJudging ? (
+			{isJudging && (
 				<Tag tone="wait" title={`${answers.in} of ${answers.of} answers in`}>
 					judging
 				</Tag>
-			) : !answers.of && tooFew ? (
-				<Tag
-					tone="wait"
-					title={`no judge was asked: ${tooFewText(tooFew.cases, tooFew.n, tooFew.needed)}`}
-				>
-					too few cases
-				</Tag>
-			) : (
-				<Tag>judged</Tag>
 			)}
-			{comparison.olderRules && (
-				<Tag title={`it stays as it was shown: ${comparison.olderRules}`}>
-					older rules
-				</Tag>
-			)}
-			<CodeNotes comparison={comparison} />
 			<span className="nav3">
 				<button
 					type="button"
@@ -385,42 +356,6 @@ function ComparisonHead(props: {
 				</button>
 			</span>
 		</div>
-	);
-}
-
-/**
- * One comparison, one code a version (FIX8): the samples of an older commit it left out, and a comparison drawn before
- * that rule over two commits of one version, said as a warning.
- */
-export function CodeNotes(props: { comparison: ComparisonState }) {
-	const { olderLeftOut = [], mixedCommits = [] } = props.comparison;
-	if (olderLeftOut.length === 0 && mixedCommits.length === 0) return null;
-	return (
-		<span className="code-notes">
-			{olderLeftOut.map((each) => (
-				<span
-					className="faint"
-					data-testid="older-code-left-out"
-					key={`${each.version}-${each.commit}`}
-					title="a version is compared at its current commit only; its older samples stay in the records"
-				>
-					{each.version}: {each.samples}{" "}
-					{each.samples === 1 ? "sample" : "samples"} of an older commit (
-					{each.commit}) left out
-				</span>
-			))}
-			{mixedCommits.map((each) => (
-				<span
-					className="err-t"
-					data-testid="mixed-commits"
-					key={each.version}
-					title="drawn before one comparison held one code a version: the agent compares again"
-				>
-					{each.version} mixes commits {each.commits.join(", ")}: two codes
-					under one name
-				</span>
-			))}
-		</span>
 	);
 }
 
@@ -513,54 +448,18 @@ function TallyCell(props: { verdict: CriterionVerdict; wtl?: WinsTiesLosses }) {
 	);
 }
 
-/** A judge to read with care, against the person's own labels: in words, as a mark would read as the criterion's own. */
-const JUDGE_DOUBT = {
-	disagrees: "judge unreliable",
-	unchecked: "judge not checked",
-} as const;
-
-const JudgeDoubt = ({ judge }: { judge: JudgeStanding }) =>
-	judge.standing === "agrees" ? null : (
-		<span className="xd-judge faint" title={`its judge ${judgeText(judge)}`}>
-			{JUDGE_DOUBT[judge.standing]}
-		</span>
-	);
-
-/** A guardrail as its cases say it; what would breach it in the tooltip. */
-function GuardrailTag(props: { verdict: CriterionVerdict }) {
-	const { guardrail, moved, breaksFrom, n, olderRules } = props.verdict;
-	if (!guardrail) return null;
-	return (
-		<Tag
-			tone={guardrail === "breached" && !olderRules ? "err" : "plain"}
-			title={`${moved.down} of ${n} down${breaksFrom ? `; ${breaksFrom} down would breach it` : ""}`}
-		>
-			{guardrail === "drop not clear"
-				? `${moved.down} of ${n} down`
-				: guardrail}
-		</Tag>
-	);
-}
-
+/** One result: its word in its colour, what it rests on in the tooltip. */
 function VerdictRow(props: {
 	verdict: CriterionVerdict;
 	wtl?: WinsTiesLosses;
-	beside?: ComparisonState["beside"];
-	judge?: JudgeStanding;
+	details: string[];
 }) {
-	const { verdict, beside } = props;
+	const { verdict } = props;
 	const words = figureWords(verdict);
-	const besideVerdict = beside?.verdicts.find(
-		(each) => each.reading === verdict.reading,
-	);
+	const { word, tone } = resultOf(verdict);
 	return (
 		<tr>
-			<td title={verdict.reading}>
-				{verdict.reading}
-				{props.judge && verdict.answered.of > 0 && (
-					<JudgeDoubt judge={props.judge} />
-				)}
-			</td>
+			<td title={verdict.reading}>{verdict.reading}</td>
 			<td>
 				<GraderChip grader={verdict.grader} />
 			</td>
@@ -575,29 +474,9 @@ function VerdictRow(props: {
 				</div>
 			</td>
 			<td>
-				<Tag
-					tone={standingToneOf(verdict)}
-					title={`${verdict.standing} · ${casesText(verdict.cases, verdict.n, verdict.countedBy)}${verdict.standing === "too few cases" ? `, ${verdict.needed} needed for a verdict` : ""}`}
-				>
-					{verdict.olderRules &&
-						["better", "worse"].includes(verdict.standing) &&
-						"was "}
-					{verdict.standing}
+				<Tag tone={tone} title={props.details.join("\n")}>
+					{word}
 				</Tag>
-				{verdict.standing === "better" && (
-					<span className="faint xd-beside">
-						{verdict.moved.down} of {verdict.n} lost
-					</span>
-				)}
-				{beside && besideVerdict && (
-					<span className="faint xd-beside">
-						vs {beside.version}{" "}
-						<VerdictMark verdict={besideVerdict} than={beside.version} />
-					</span>
-				)}
-			</td>
-			<td>
-				<GuardrailTag verdict={verdict} />
 				{verdict.failsNow && (
 					<span
 						className="err-t xd-beside"
@@ -613,56 +492,86 @@ function VerdictRow(props: {
 	);
 }
 
-/** Each criterion's verdict (prototype `RubricTable`): the second version against the first, with its 95 % interval. */
-function VerdictTable(props: { detail: ComparisonDetail }) {
-	const { comparison, experiment } = props.detail;
-	if (!comparison.verdicts.length)
-		return <p className="faint xd-empty-line">No criterion judged.</p>;
+/** What the results rest on, all of it, once unfolded. */
+function ResultDetails(props: {
+	byReading: [string, string[]][];
+	lines: string[];
+}) {
 	return (
-		<table className="rtab" data-component="RubricTable">
-			<caption>
-				{experiment.rubric ? "rubric" : ""} · {comparison.b} against{" "}
-				{comparison.a}
-			</caption>
-			<thead>
-				<tr>
-					<th>Criterion</th>
-					<th title="grader: P pairwise, S single, D deterministic" />
-					<th className="num">W·T·L</th>
-					<th>
-						{comparison.b}{" "}
-						<span
-							className="xd-hint"
-							title="win rate (pairwise) or difference (single, checks), with its interval; the line is even"
-						>
-							?
-						</span>
-					</th>
-					<th>Verdict</th>
-					<th>Guardrail</th>
-				</tr>
-			</thead>
-			<tbody>
-				{comparison.verdicts.map((verdict) => (
-					<VerdictRow
-						key={verdict.reading}
-						verdict={verdict}
-						beside={comparison.beside}
-						judge={props.detail.judges?.[verdict.criterion]}
-						wtl={
-							props.detail.tallies.find(
-								(each) => each.reading === verdict.reading,
-							)?.wtl
-						}
-					/>
+		<details className="xd-more" data-testid="result-details">
+			<summary>details</summary>
+			<dl>
+				{props.byReading.map(([reading, lines]) => (
+					<div key={reading}>
+						<dt>{reading}</dt>
+						<dd>{lines.join(" · ")}</dd>
+					</div>
 				))}
-			</tbody>
-		</table>
+			</dl>
+			{props.lines.map((line) => (
+				<p key={line}>{line}</p>
+			))}
+		</details>
 	);
 }
 
+/** Each criterion's verdict (prototype `RubricTable`): the second version against the first, with its 95 % interval. */
+function VerdictTable(props: { detail: ComparisonDetail }) {
+	const { comparison, experiment, judges, tallies } = props.detail;
+	if (!comparison.verdicts.length)
+		return <p className="faint xd-empty-line">No criterion judged.</p>;
+	const byReading = comparison.verdicts.map((each): [string, string[]] => [
+		each.reading,
+		verdictDetailsOf(each, judges?.[each.criterion], comparison.beside),
+	]);
+	return (
+		<>
+			<table className="rtab" data-component="RubricTable">
+				<caption>
+					{experiment.rubric ? "rubric" : ""} · {comparison.b} against{" "}
+					{comparison.a}
+				</caption>
+				<thead>
+					<tr>
+						<th>Criterion</th>
+						<th title="grader: P pairwise, S single, D deterministic" />
+						<th className="num">W·T·L</th>
+						<th>
+							{comparison.b}{" "}
+							<span
+								className="xd-hint"
+								title="win rate (pairwise) or difference (single, checks), with its interval; the line is even"
+							>
+								?
+							</span>
+						</th>
+						<th>Result</th>
+					</tr>
+				</thead>
+				<tbody>
+					{comparison.verdicts.map((verdict, at) => (
+						<VerdictRow
+							key={verdict.reading}
+							verdict={verdict}
+							details={byReading[at]?.[1] ?? []}
+							wtl={
+								tallies.find((each) => each.reading === verdict.reading)?.wtl
+							}
+						/>
+					))}
+				</tbody>
+			</table>
+			<ResultDetails
+				byReading={byReading}
+				lines={comparisonDetailsOf(props.detail)}
+			/>
+		</>
+	);
+}
+
+/** What is still to come, and what broke: nothing of how sure a result is. */
 function Facts(props: { detail: ComparisonDetail }) {
-	const { comparison, sentWith } = props.detail;
+	const { comparison } = props.detail;
 	const answers = answersOf(props.detail);
 	const waiting = comparison.files.filter(
 		(file) => file.answered < file.items,
@@ -675,32 +584,6 @@ function Facts(props: { detail: ComparisonDetail }) {
 					{answers.in}/{answers.of} answers in
 				</span>
 			)}
-			{sentWith && (
-				<span title="model · effort, from the samples' recorded requests">
-					sent with {sentWith.model}
-					{sentWith.effort ? ` · ${sentWith.effort}` : ""}
-				</span>
-			)}
-			{comparison.missing?.map((each) => (
-				<span
-					key={each.who}
-					className="wait-t"
-					title={[each.why, ...each.cases, ...each.short]
-						.filter(Boolean)
-						.join("\n")}
-				>
-					{missingText(each)}
-				</span>
-			))}
-			{comparison.tooLong?.map((each) => (
-				<span
-					key={each.version}
-					className="wait-t"
-					title="past the replay's time limit: not counted, though later ones took their place"
-				>
-					{tooLongText(each)}
-				</span>
-			))}
 			{comparison.failures?.map((each) => (
 				<span
 					key={each.version}
@@ -710,30 +593,6 @@ function Facts(props: { detail: ComparisonDetail }) {
 					{each.version} failed {each.failed} of {each.of}
 				</span>
 			))}
-			{comparison.tried !== undefined && (
-				<span
-					title={
-						comparison.byChance &&
-						`about ${comparison.byChance} reads better on a criterion by chance`
-					}
-				>
-					{[
-						`${comparison.tried} ${comparison.tried === 1 ? "version" : "versions"} tried`,
-						comparison.triedSince && `${comparison.triedSince} since`,
-						comparison.look && `look ${comparison.look}`,
-						comparison.judging && `judging ${comparison.judging}`,
-						comparison.isFresh && "fresh tuning samples",
-						`${Number((100 * comparison.confidence).toFixed(2))} % intervals`,
-					]
-						.filter(Boolean)
-						.join(" · ")}
-				</span>
-			)}
-			{comparison.leftOut.length > 0 && (
-				<span title={comparison.leftOut.map((each) => each.why).join("\n")}>
-					{comparison.leftOut.length} left out
-				</span>
-			)}
 			{comparison.checksFailed.length > 0 && (
 				<span className="err-t">{comparison.checksFailed.join("; ")}</span>
 			)}

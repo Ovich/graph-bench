@@ -228,13 +228,6 @@
 	background: var(--sel);
 	color: var(--acc);
 }
-.xd-judge {
-	display: block;
-	overflow: hidden;
-	font-size: var(--t1);
-	text-overflow: ellipsis;
-	cursor: help;
-}
 .xd-hint {
 	display: inline-grid;
 	place-items: center;
@@ -503,7 +496,7 @@
 	font-size: var(--t2);
 }
 .xd .rtab th:nth-child(1) {
-	width: 22%;
+	width: 30%;
 }
 .xd .rtab th:nth-child(2) {
 	width: 5%;
@@ -512,14 +505,10 @@
 	width: 10%;
 }
 .xd .rtab th:nth-child(4) {
-	width: 26%;
+	width: 34%;
 }
-/* the verdict's words whole at 1440 ("no clear difference"), cut with an ellipsis in a narrower split (GP1 pass) */
 .xd .rtab th:nth-child(5) {
 	width: 21%;
-}
-.xd .rtab th:nth-child(6) {
-	width: 16%;
 }
 .xd .rtab caption {
 	caption-side: top;
@@ -560,6 +549,30 @@
 	grid-template-columns: minmax(30px, 1fr) 78px;
 	gap: 8px;
 	align-items: center;
+}
+/* what the results rest on, unfolded on demand */
+.xd .xd-more {
+	font-size: var(--t2);
+	color: var(--mute);
+}
+.xd .xd-more summary {
+	width: fit-content;
+	color: var(--faint);
+	font-size: var(--t1);
+	cursor: pointer;
+}
+.xd .xd-more dl,
+.xd .xd-more p {
+	margin: 6px 0 0;
+}
+.xd .xd-more dl > div {
+	display: grid;
+	grid-template-columns: minmax(90px, 22%) 1fr;
+	gap: 10px;
+	padding: 3px 0;
+}
+.xd .xd-more dd {
+	margin: 0;
 }
 .xd .facts {
 	display: flex;
@@ -1066,13 +1079,6 @@
 }
 .xd .dh b {
 	white-space: nowrap;
-}
-.xd .dh .code-notes {
-	display: flex;
-	flex-direction: column;
-	flex-basis: 100%;
-	order: 3;
-	font-size: var(--t1);
 }
 .xd .nav3 {
 	flex: none;

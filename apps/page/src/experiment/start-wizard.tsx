@@ -255,14 +255,8 @@ function StepOk(held: ReturnType<typeof stepMarksOf>[number]) {
 		return (
 			<p className="xw-ok" data-testid="step-ok">
 				<Tag tone={words ? "ok" : "plain"}>{tag}</Tag>
-				{words && <q>{words}</q>}
-				{since && (
-					<span
-						className="faint"
-						title="joined after these words, which were not said of them"
-					>
-						· {since} since
-					</span>
+				{words && (
+					<q title={since && `${since} joined after these words`}>{words}</q>
 				)}
 			</p>
 		);
