@@ -42,8 +42,8 @@ test("the goal, each version with one word a question, what was sent and what is
 		"exp:1 running: Customers learn when their order arrives",
 		"  works on shop/write, 6 cases, 6 held back",
 		"  asks says when, kind, length",
-		"  v2 · it says: Monday it comes, thank you · better says when · can't tell kind, length",
-		"  v3 · it says: it comes · worse says when, kind · can't tell length",
+		"  v2 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
+		"  v3 · it says: it comes · worse says when, kind · no loss seen length",
 		"  54 replays · $0.54 · left $49.46",
 	]);
 	expect(answer.next).toEqual(["gbench show v3"]);
@@ -58,7 +58,7 @@ test("the goal, each version with one word a question, what was sent and what is
 test("a version's verdict again, and one case: both outputs, what each judge chose and why, the model's raw answer", async () => {
 	const shop = await shopWithTwo();
 	const verdict = show(shop, "v3");
-	expect(verdict.text).toContain("worse       says when: 6 of 6 cases down");
+	expect(verdict.text).toContain("worse         says when: 6 of 6 cases down");
 	expect(verdict.next[0]).toMatch(/^gbench show v3\/r\d+$/);
 	const [name = ""] = shop.cases();
 	const one = show(shop, `v3/${name}`);
@@ -85,8 +85,8 @@ test("two versions side by side: judged against each other where one was built o
 	expect(apart.text.split("\n")).toEqual([
 		"v3 against v2, each judged against the original alone",
 		"  says when: v3 worse · v2 better",
-		"  kind: v3 worse · v2 can't tell",
-		"  length: v3 can't tell · v2 can't tell",
+		"  kind: v3 worse · v2 no loss seen",
+		"  length: v3 no loss seen · v2 no loss seen",
 	]);
 	await shop.judged(shop.tryIt(shop.worktree("c", "Monday", "a")));
 	expect(show(shop, "v4", { against: "v2" }).text).toContain(
@@ -106,7 +106,7 @@ test("a version of an experiment that ended is still shown, by its own questions
 	await shop.judged(shop.start());
 	expect(isExperimentAddress(shop.records, "v3")).toBe(true);
 	expect(isExperimentAddress(shop.records, "shop/r1")).toBe(false);
-	expect(show(shop, "v3").text).toContain("worse       says when");
+	expect(show(shop, "v3").text).toContain("worse         says when");
 	expect(show(shop, "exp:1").text).toStartWith("exp:1 ended: ");
 	shop.records.experiments.add("Warmer?", {
 		cases: { tuning: "t" },

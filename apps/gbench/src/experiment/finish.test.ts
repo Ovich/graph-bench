@@ -24,7 +24,9 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(answer.text).toStartWith(
 		`v2 · it says: ${FIRST} · confirmed on the 8 conversations held back · better again: says when`,
 	);
-	expect(answer.text).toContain("held back   says when: better · 8 of 8 cases");
+	expect(answer.text).toContain(
+		"held back     says when: better · 8 of 8 cases",
+	);
 	expect(answer.text).toContain("the first look at these conversations");
 	// 8 cases, 3 replays, both sides; none of them worked on
 	const held = new Set(shop.sent.slice(before).map((id) => id.split("/")[1]));
@@ -103,10 +105,10 @@ test("questions changed on the way: the result under the first ones is told wher
 		"not confirmed on the 8 conversations held back · worse: facts",
 	);
 	expect(answer.text).toContain(
-		"but         confirmed under the questions first asked · better again: says when",
+		"but           confirmed under the questions first asked · better again: says when",
 	);
 	expect(answer.text).toContain(
-		"reads worse v2 against original on the cases worked on: facts (compare:",
+		"reads worse   v2 against original on the cases worked on: facts (compare:",
 	);
 	// both were asked in one look
 	const looks = shop.records.comparisons
@@ -124,7 +126,7 @@ test("no version: it ends with what was learnt, each version's result, what none
 	expect(answer.text).toContain("exp:1 ended: Customers learn when");
 	expect(answer.text).toContain("no version was confirmed");
 	expect(answer.text).toContain("v2 · it says: late · worse");
-	expect(answer.text).toContain("never won   says when");
+	expect(answer.text).toContain("never won     says when");
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	expect(readFileSync(finishedIn(answer).report, "utf8")).toContain(
 		"no version was confirmed",

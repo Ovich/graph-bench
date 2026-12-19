@@ -2,6 +2,7 @@
 // verdict; one case whole. `show exp:<n>` reads any experiment, those from before the file too.
 import {
 	EXIT,
+	standingWordOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -29,7 +30,6 @@ import {
 	comparisonOf,
 	leftText,
 	nextOfVerdict,
-	standingOf,
 	verdictLines,
 	verdictOf,
 	versionLine,
@@ -273,7 +273,7 @@ function againstAnswer(
 		const record = comparisonOf(records, experiment, a, b);
 		return new Map(
 			(record ? (Compare.stateOf(records, record.n)?.verdicts ?? []) : []).map(
-				(each) => [each.reading, standingOf(each)],
+				(each) => [each.reading, standingWordOf(each)],
 			),
 		);
 	};

@@ -124,7 +124,7 @@ const verbTable: VerbEntry[] = [
 		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.serverUnreachable],
 		usage: [
 			"gbench show   the experiment: where it stands, each version with a word a question",
-			"  <version>   its verdict: each question better, worse or can't tell, what could still hide, how sure it is, the cases to look at",
+			"  <version>   its verdict: each question better, worse, can't tell or no loss seen (one that must not worsen, no case down), what could still hide, how sure it is, the cases to look at",
 			"  <version>/<case>[/<replay>]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
 			"  exp:<n> | compare:<n>[/p<k>]   an earlier experiment, one of its comparisons",

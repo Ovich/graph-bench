@@ -41,7 +41,7 @@ import { replaysMissing, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
 import { scored } from "./scored";
 import { splitOf } from "./split";
-import { leftText, parentIn } from "./verdict";
+import { leftText, line, parentIn } from "./verdict";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, withReplays, working } from "./working";
 
@@ -213,7 +213,7 @@ async function started(
 	// the first run of each case on to the final step, before any other: what is improved may never be seen there
 	const useLines = () => {
 		const use = finalUseOf(records, experiment);
-		return use ? [`  final step  ${finalUseLine(use)}`] : [];
+		return use ? [line("final step", finalUseLine(use))] : [];
 	};
 	const done = await withReplays(context, ways, {
 		experiment,
