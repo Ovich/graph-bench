@@ -6,6 +6,7 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesText,
+	type JudgeStanding,
 	missingText,
 	type PairJudgement,
 } from "@graph-bench/contracts";
@@ -263,6 +264,7 @@ function guardrailText(verdict: CriterionVerdict): string {
 function verdictLines(
 	state: ComparisonState,
 	verdict: CriterionVerdict,
+	judge: JudgeStanding | undefined,
 ): string[] {
 	const { a, b } = state;
 	const nodes = verdict.nodes === "*" ? "every node" : verdict.nodes.join(", ");
@@ -291,6 +293,7 @@ function verdictLines(
 		verdict.guardrail && guardrailText(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
+		judge && `judge ${judge.standing}`,
 	].filter(Boolean);
 	const deltas = verdict.deltas
 		.slice(0, DELTAS_SHOWN)
@@ -360,7 +363,11 @@ function triedLines({
 export const filesWaiting = (state: ComparisonState) =>
 	state.files.filter((file) => file.answered < file.items);
 
-export function comparisonLines(state: ComparisonState): string[] {
+/** `judges`: how each criterion's judge stands against the person's labels. */
+export function comparisonLines(
+	state: ComparisonState,
+	judges: Record<string, JudgeStanding> = {},
+): string[] {
 	const waiting = filesWaiting(state);
 	return [
 		[
@@ -372,7 +379,9 @@ export function comparisonLines(state: ComparisonState): string[] {
 				? `judges: ${state.files.length - waiting.length} of ${state.files.length} files in`
 				: "no judge",
 		].join(" · "),
-		...state.verdicts.flatMap((verdict) => verdictLines(state, verdict)),
+		...state.verdicts.flatMap((verdict) =>
+			verdictLines(state, verdict, judges[verdict.criterion]),
+		),
 		...(state.missing ?? []).map(
 			(each) => `  ${missingText(each)}${each.why ? ` (${each.why})` : ""}`,
 		),

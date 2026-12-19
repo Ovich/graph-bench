@@ -17,6 +17,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
+import { judgesOf } from "./calibration";
 import {
 	askedOf,
 	comparisonFor,
@@ -347,7 +348,10 @@ function confirmationAnswer(
 	const { records } = context;
 	const isWhole = isJudgedWhole(records, fresh);
 	const on = WORDS_OF_SET[fresh.setup.set ?? "test"];
-	const lines = comparisonLines(comparisonState(records, fresh));
+	const lines = comparisonLines(
+		comparisonState(records, fresh),
+		judgesOf(records, fresh),
+	);
 	if (!isWhole)
 		return answerOf(
 			context,

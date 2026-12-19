@@ -116,3 +116,20 @@ export type CalibrationAct =
 			was?: CalibrationLabel;
 	  }
 	| { act: "confirm"; n: number };
+
+/** How a criterion's judge stands against the person's own labels: a fact beside its verdicts, blocking nothing. */
+export interface JudgeStanding {
+	standing: "agrees" | "disagrees" | "unchecked";
+	/** The pairs labelled, and those both labelled alike. */
+	same?: number;
+	of?: number;
+}
+
+const JUDGE_WORDS = {
+	agrees: "agrees with you",
+	disagrees: "does not agree with you",
+	unchecked: "is not checked against you yet",
+};
+/** `agrees with you on 26 of 30 pairs`; `not checked against you yet`. */
+export const judgeText = ({ standing, same, of }: JudgeStanding): string =>
+	`${JUDGE_WORDS[standing]}${of ? ` on ${same} of ${of} pairs` : ""}`;

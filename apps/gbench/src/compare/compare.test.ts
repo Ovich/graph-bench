@@ -379,7 +379,9 @@ test("pairwise both ways round, its win rate's interval and per-case deltas; sin
 	expect(older?.winRate?.low).toBeCloseTo(0.6097, 3);
 	expect(tone?.guardrail).toBe("no drop seen");
 	expect(read.text).toContain("v2 better, 0 of 6 cases lost");
-	expect(read.text).toContain("guardrail: no drop seen in 6 cases\n");
+	expect(read.text).toContain(
+		"guardrail: no drop seen in 6 cases · judge unchecked\n",
+	);
 	expect(read.text).toContain(
 		"v2 no clear difference: -0.43 to +0.43 would look the same",
 	);

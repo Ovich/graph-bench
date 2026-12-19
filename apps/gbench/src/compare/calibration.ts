@@ -16,6 +16,7 @@ import {
 	type CalibrationView,
 	type CriterionAgreement,
 	type HalfAgreement,
+	type JudgeStanding,
 	type Rubric,
 	type RubricCriterion,
 	VERIFY_PAIRS,
@@ -762,6 +763,36 @@ export function agreementsOf(
 			const set = carriedOf(records, experiment, name);
 			return set ? [agreementOn(set, name)] : [];
 		});
+}
+
+/** Each LLM judge of a comparison against the person's labels, by criterion, as it was worded there. */
+export function judgesOf(
+	records: Pick<Records, "calibrations">,
+	{ setup }: Pick<ComparisonRecord, "setup">,
+): Record<string, JudgeStanding> {
+	if (setup.selfCheck) return {};
+	const { criteria, judge } = setup;
+	const agreed = new Map(
+		agreementsOf(records, {
+			n: setup.experiment,
+			rubric: { criteria, at: "", ...(judge ? { judge } : {}) },
+		}).map((each) => [each.criterion, each]),
+	);
+	return Object.fromEntries(
+		criteria.filter(isLlmGraded).map(({ name }): [string, JudgeStanding] => {
+			const { trust, n: of = 0, agreement = 0 } = agreed.get(name) ?? {};
+			return trust === "trusted" || trust === "not trusted"
+				? [
+						name,
+						{
+							standing: trust === "trusted" ? "agrees" : "disagrees",
+							same: Math.round(agreement * of),
+							of,
+						},
+					]
+				: [name, { standing: "unchecked" }];
+		}),
+	);
 }
 
 /** The pairs the person and the grader labelled otherwise on one criterion, as the person reads them. */

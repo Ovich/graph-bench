@@ -23,6 +23,7 @@ import {
 	scriptFolderLines,
 } from "../records";
 import { Versions } from "../versions";
+import { judgesOf } from "./calibration";
 import { checkError } from "./checks";
 import { drawComparison } from "./comparison-draw";
 import {
@@ -389,7 +390,7 @@ export function answerFor(
 		"compare",
 		[
 			...said,
-			...comparisonLines(state),
+			...comparisonLines(state, judgesOf(context.records, record)),
 			...scriptFolderLines(context.records.project.recordsFolder),
 		].join("\n"),
 		[

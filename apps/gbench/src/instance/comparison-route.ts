@@ -14,6 +14,7 @@ import type {
 import {
 	Compare,
 	caseSummariesOf,
+	judgesOf,
 	pairAnswersOf,
 	pairRowsOf,
 	readingTalliesOf,
@@ -184,6 +185,7 @@ export function comparisonDetailResponse(
 			? { node: { name: firstCase.node, graph: firstCase.graph } }
 			: {}),
 		standings: standingsOf(records, experiment),
+		judges: judgesOf(records, record),
 		siblings: records.comparisons
 			.of(record.setup.experiment)
 			.map((each) => ({

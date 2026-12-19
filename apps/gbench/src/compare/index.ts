@@ -11,6 +11,7 @@ export {
 	type CalibratedExperiment,
 	calibrationActed,
 	calibrationView,
+	judgesOf,
 } from "./calibration";
 export { caseSummariesOf, readingTalliesOf } from "./case-summaries";
 export { compareVerbOf, type ExperimentReads } from "./compare-verb";

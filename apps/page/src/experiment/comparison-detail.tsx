@@ -7,6 +7,8 @@ import {
 	type CriterionVerdict,
 	casesText,
 	type Decision as DecisionRecord,
+	type JudgeStanding,
+	judgeText,
 	missingText,
 	type PairDetail,
 	type VersionDiff,
@@ -483,6 +485,18 @@ function TallyCell(props: { verdict: CriterionVerdict; wtl?: WinsTiesLosses }) {
 	);
 }
 
+const JUDGE_MARK = { agrees: "✓", disagrees: "✗", unchecked: "?" } as const;
+
+/** How the criterion's judge stands against the person's own labels. */
+const JudgeMark = ({ judge }: { judge: JudgeStanding }) => (
+	<span
+		className={`xd-judge ${judge.standing === "disagrees" ? "err-t" : "faint"}`}
+		title={`its judge ${judgeText(judge)}`}
+	>
+		{JUDGE_MARK[judge.standing]}
+	</span>
+);
+
 /** A guardrail as its cases say it; what would breach it in the tooltip. */
 function GuardrailTag(props: { verdict: CriterionVerdict }) {
 	const { guardrail, moved, breaksFrom, n } = props.verdict;
@@ -509,6 +523,7 @@ function VerdictRow(props: {
 	verdict: CriterionVerdict;
 	wtl?: WinsTiesLosses;
 	beside?: ComparisonState["beside"];
+	judge?: JudgeStanding;
 }) {
 	const { verdict, beside } = props;
 	const words = figureWords(verdict);
@@ -520,6 +535,7 @@ function VerdictRow(props: {
 			<td title={verdict.reading}>{verdict.reading}</td>
 			<td>
 				<GraderChip grader={verdict.grader} />
+				{props.judge && <JudgeMark judge={props.judge} />}
 			</td>
 			<TallyCell verdict={verdict} wtl={props.wtl} />
 			<td>
@@ -602,6 +618,7 @@ function VerdictTable(props: { detail: ComparisonDetail }) {
 						key={verdict.reading}
 						verdict={verdict}
 						beside={comparison.beside}
+						judge={props.detail.judges?.[verdict.criterion]}
 						wtl={
 							props.detail.tallies.find(
 								(each) => each.reading === verdict.reading,

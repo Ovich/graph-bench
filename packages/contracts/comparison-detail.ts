@@ -1,5 +1,6 @@
 // What the page reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): read-only, every
 // figure worked out on the instance from the records, never a reader or a judge run on a page read (AGENTS.md rule 0f).
+import type { JudgeStanding } from "./calibration";
 import type { ComparisonState, CriterionVerdict } from "./comparison";
 import type { ExperimentState } from "./experiment";
 import type { CriterionGrader } from "./rubric";
@@ -82,6 +83,8 @@ export interface ComparisonDetail {
 	pairs: PairRow[];
 	/** Each case of the pairs, in the draw's order. */
 	cases: CaseSummary[];
+	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */
+	judges?: Record<string, JudgeStanding>;
 	/** Per reading, over every pair: the verdict table's W·T·L. */
 	tallies: { reading: string; wtl: WinsTiesLosses }[];
 }

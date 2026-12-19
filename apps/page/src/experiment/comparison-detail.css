@@ -228,6 +228,11 @@
 	background: var(--sel);
 	color: var(--acc);
 }
+.xd-judge {
+	margin-left: 4px;
+	font-size: var(--t1);
+	cursor: help;
+}
 .xd-hint {
 	display: inline-grid;
 	place-items: center;

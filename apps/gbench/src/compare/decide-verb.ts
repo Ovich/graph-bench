@@ -15,6 +15,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
+import { judgesOf } from "./calibration";
 import {
 	type ExperimentReads,
 	type JudgedExperiment,
@@ -200,6 +201,26 @@ function whyNotKept(
 		: undefined;
 }
 
+/** The judges a keep rests on that the person's labels do not bear out, or never read: a fact, refusing nothing. */
+function judgeLine(records: Records, comparison: ComparisonRecord): string {
+	const { verdicts } = comparisonState(records, comparison);
+	const better = verdicts.filter((each) => each.standing === "better");
+	const restsOn = new Set(
+		(better.length ? better : verdicts).map((each) => each.criterion),
+	);
+	const doubted = Object.entries(judgesOf(records, comparison)).filter(
+		([name, judge]) => restsOn.has(name) && judge.standing !== "agrees",
+	);
+	return doubted.length
+		? `\n  it rests on a judge the person's labels do not bear out: ${doubted
+				.map(
+					([name, { standing, same, of }]) =>
+						`${name} ${standing === "unchecked" ? "not checked yet" : `agreed on ${same} of ${of} pairs`}`,
+				)
+				.join(", ")} (gbench calibrate)`
+		: "";
+}
+
 export function decideVerbOf(
 	experiments: ExperimentReads,
 ): VerbHandler<Records> {
@@ -299,7 +320,7 @@ export function decideVerbOf(
 		return answerOf(
 			context,
 			"decide",
-			`${version}: ${kind} on compare:${comparison.n} · ${reason.trim()}${isKeep ? `\n  kept once confirmed: fresh samples on the ${experiment.cases?.test ? "test" : "tuning"} cases, compared blind` : ""}`,
+			`${version}: ${kind} on compare:${comparison.n} · ${reason.trim()}${isKeep ? `\n  kept once confirmed: fresh samples on the ${experiment.cases?.test ? "test" : "tuning"} cases, compared blind${judgeLine(context.records, comparison)}` : ""}`,
 			isKeep
 				? [gbenchLine("confirm", version, "--dry")]
 				: [gbenchLine("show", `exp:${experiment.n}`)],

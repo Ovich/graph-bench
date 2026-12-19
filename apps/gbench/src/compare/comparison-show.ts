@@ -5,6 +5,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { judgesOf } from "./calibration";
 import {
 	comparisonLines,
 	comparisonState,
@@ -34,7 +35,7 @@ export function showComparisonAnswer(
 		return answerOf(
 			context,
 			"show",
-			comparisonLines(state).join("\n"),
+			comparisonLines(state, judgesOf(context.records, record)).join("\n"),
 			state.pairs ? [gbenchLine("show", `${state.address}/p1`)] : [],
 			EXIT.done,
 			{ comparison: state },

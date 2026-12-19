@@ -16,6 +16,7 @@ import { exportVerbOf, notesVerb } from "../experiment";
 import type { VerbContext } from "../lib/verb-handler";
 import {
 	type CalibrationSetRecord,
+	type ComparisonRecord,
 	type ComparisonSetup,
 	type JudgeFileRecord,
 	type JudgementRecord,
@@ -30,6 +31,7 @@ import {
 	draw,
 	dueCriteria,
 	dueWhy,
+	judgesOf,
 	verify,
 } from "./calibration";
 import { compareVerbOf } from "./compare-verb";
@@ -558,6 +560,13 @@ test("calibrate draws, says how far the person is, then κ with its range per cr
 	expect(standing.text).toMatch(
 		/^tone {2}κ -?\d\.\d\d \(-?\d\.\d\d–-?\d\.\d\d\) · .* · not trusted$/m,
 	);
+	// beside every verdict those judges gave
+	const [compared] = records.comparisons
+		.of(1)
+		.filter(({ setup }) => !setup.selfCheck);
+	const judges = judgesOf(records, compared as ComparisonRecord);
+	expect(judges.clear).toEqual({ standing: "agrees", same: 30, of: 30 });
+	expect(judges.tone).toMatchObject({ standing: "disagrees", of: 30 });
 	expect(standing.next).toEqual(["gbench calibrate --disagreements tone"]);
 	const disagreeing = await calibrate([], { disagreements: "tone" });
 	const odd = set.pairs.filter(

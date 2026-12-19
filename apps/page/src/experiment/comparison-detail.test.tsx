@@ -5,6 +5,7 @@ import type {
 	ComparisonDetail,
 	CriterionVerdict,
 	ExperimentState,
+	JudgeStanding,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -344,6 +345,20 @@ test("a guardrail's cases and a check's new failures stand beside the verdict, t
 		/tone-wait" title="3 of 6 down; 6 down would breach it">3 of 6 down</,
 	);
 	expect(html).toMatch(/title="r4 3\/3 → 0\/3">1 fail now</);
+});
+
+test("each judge's standing against the person's labels, a mark beside its criterion, the words in the tooltip", () => {
+	const of = (judge: JudgeStanding) =>
+		columnOf({ ...detailOf(true), judges: { tone: judge } });
+	expect(of({ standing: "agrees", same: 26, of: 30 })).toMatch(
+		/title="its judge agrees with you on 26 of 30 pairs">✓</,
+	);
+	expect(of({ standing: "disagrees", same: 14, of: 30 })).toMatch(
+		/err-t" title="its judge does not agree with you on 14 of 30 pairs">✗</,
+	);
+	expect(of({ standing: "unchecked" })).toMatch(
+		/title="its judge is not checked against you yet">\?</,
+	);
 });
 
 test("a version's failed samples stand with the figures, their errors in the tooltip", () => {

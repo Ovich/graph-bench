@@ -1033,7 +1033,11 @@ test("a worse stands: judged again until it is gone, or read in a partial compar
 	expect(washed.text).toContain(
 		"v2: worse on tone (compare:1), worse on facts (compare:1), guardrail breached on facts (compare:1): only the person keeps it",
 	);
-	expect((await keep({ ok: "I read them myself" })).exit).toBe(EXIT.done);
+	const kept = await keep({ ok: "I read them myself" });
+	expect(kept.exit).toBe(EXIT.done);
+	expect(kept.text).toContain(
+		"it rests on a judge the person's labels do not bear out: tone not checked yet, facts not checked yet",
+	);
 	// read since it was kept, on facts alone: the words did not cover it
 	const confirm = confirmVerbOf(bench.experiments, bench.roundOf("warm"));
 	await judged({ again: true, targets: "facts" }, (shown) =>
