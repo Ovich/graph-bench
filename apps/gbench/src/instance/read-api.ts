@@ -19,6 +19,7 @@ import { Cost, spendingOf } from "../cost";
 import type { AttachedGraphs } from "../discovery";
 import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
+import { checkoutNameOf } from "../lib/repository";
 import { Project } from "../project";
 import { Recording } from "../recording";
 import type { Records, RunListingRow, RunRow } from "../records";
@@ -258,14 +259,19 @@ function serversOf(
 	}));
 }
 
-/** Every checkout's servers, one attached from two checkouts shown once. */
+/** Every checkout's servers, each said whose it is when there are several. */
 function serversOfAll(options: ReadApiOptions): AgentServerState[] {
 	const { records, discovery, attached } = options;
 	const of = attached ?? (discovery ? [{ records, discovery }] : []);
-	const servers = of.flatMap((each) => serversOf(each.records, each.discovery));
-	return [
-		...new Map(servers.reverse().map((each) => [each.url, each])).values(),
-	].sort((one, other) => (one.url < other.url ? -1 : 1));
+	return of
+		.flatMap((each) => {
+			const { folder } = each.records.project;
+			const servers = serversOf(each.records, each.discovery);
+			if (of.length === 1) return servers;
+			const checkout = { name: checkoutNameOf(folder), folder };
+			return servers.map((server) => ({ ...server, checkout }));
+		})
+		.sort((one, other) => (one.url < other.url ? -1 : 1));
 }
 
 /** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */

@@ -11,15 +11,13 @@ import { useEffect, useRef } from "react";
 import type { GraphPlace } from "../attention";
 import { useRunCalls } from "../calls";
 import { useGraphView } from "../graph";
+import { serverOfGraph } from "./graphs-once";
 import type { PageTool } from "./page-tools";
 
 export const serverOf = (
 	state: InstanceState | null,
 	graphId: string,
-): AgentServerState | undefined =>
-	state?.servers.find((server) =>
-		server.graphs.some((graph) => graph.graph_id === graphId),
-	);
+): AgentServerState | undefined => serverOfGraph(state?.servers ?? [], graphId);
 
 export function useShownGraph(options: {
 	place: GraphPlace | undefined;

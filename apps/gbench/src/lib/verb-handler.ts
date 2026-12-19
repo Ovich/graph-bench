@@ -29,6 +29,8 @@ export interface VerbContext<R> {
 		several(): boolean;
 		/** Whether the checkout uses the bench now: after its `--stop`, nothing of it is recorded until it does again. */
 		uses(folder: string): boolean;
+		/** Whether another checkout in use than `folder` has the graph up: it is the project's, so it is served still. */
+		isUpElsewhere(folder: string, graphId: string): boolean;
 		/** The checkout a server is attached from. */
 		ownerOf(url: string): string | undefined;
 	};

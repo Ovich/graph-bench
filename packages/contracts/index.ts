@@ -378,6 +378,8 @@ export interface AgentServerState {
 	attachedAt?: string;
 	/** How it was attached: the URL given to gbench, the start probe, or `gbench attach` (field-019#D7). */
 	attachedBy?: "argument" | "probe" | "attach";
+	/** Whose it is, while several checkouts use the bench: the branch, or the short commit when detached. */
+	checkout?: { name: string; folder: string };
 	graphs: GraphState[];
 }
 

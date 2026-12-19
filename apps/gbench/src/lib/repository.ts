@@ -87,7 +87,16 @@ export function otherCheckoutsOf(folder: string): string[] {
 
 /** The branch checked out in `folder`; undefined when detached or outside git. */
 export function branchOf(folder: string): string | undefined {
-	const checkout = checkoutOf(folder);
-	const head = checkout && textOf(join(checkout.gitDir, "HEAD"));
-	return /^ref: refs\/heads\/(.+)$/.exec(head ?? "")?.[1];
+	return /^ref: refs\/heads\/(.+)$/.exec(headTextOf(folder))?.[1];
 }
+
+function headTextOf(folder: string): string {
+	const checkout = checkoutOf(folder);
+	return (checkout && textOf(join(checkout.gitDir, "HEAD"))) ?? "";
+}
+
+/** A checkout in a word: its branch, its short commit when detached, its folder's name outside git. */
+export const checkoutNameOf = (folder: string): string =>
+	branchOf(folder) ||
+	/^[0-9a-f]{7}/.exec(headTextOf(folder))?.[0] ||
+	basename(folder);

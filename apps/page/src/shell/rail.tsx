@@ -15,6 +15,7 @@ import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { RecordBar } from "../recording";
+import { graphsOnce } from "./graphs-once";
 import {
 	CallLabsIcon,
 	ExperimentsIcon,
@@ -81,12 +82,12 @@ export function Rail(props: {
 	const onExperiments = props.agentAt && isLabPlace(props.agentAt);
 	const servers = props.state?.servers ?? [];
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
-	const graphMarks = servers.flatMap((server) =>
-		server.graphs.flatMap((graph) => {
-			const mark = props.marks[graph.graph_id];
-			return mark && mark !== "new" ? [{ name: graph.name, mark }] : [];
-		}),
-	);
+	const graphMarks = graphsOnce(servers).flatMap((graph) => {
+		const mark = props.marks[graph.graph_id];
+		return mark && mark !== "new" ? [{ name: graph.name, mark }] : [];
+	});
+	// several checkouts: the graphs are the project's, listed once, and each server is a checkout's
+	const isShared = servers.some((server) => server.checkout);
 	const strongest = (["down", "interrupted", "running"] as const).find((mark) =>
 		graphMarks.some((each) => each.mark === mark),
 	);
@@ -204,11 +205,20 @@ export function Rail(props: {
 							no graph attached yet
 						</div>
 					)}
-					{servers.map((server) => (
-						<Server key={server.url} server={server} rail={props} />
-					))}
+					{isShared ? (
+						<Graphs
+							graphs={graphsOnce(servers)}
+							rail={props}
+							titleOf={(graphId) => servedByWords(servers, graphId)}
+						/>
+					) : (
+						servers.map((server) => (
+							<Server key={server.url} server={server} rail={props} />
+						))
+					)}
 				</div>
 			</section>
+			{isShared && <CheckoutServers servers={servers} />}
 			<VersionServers versions={props.state?.versions} />
 			<div
 				className="rail-foot"
@@ -248,24 +258,12 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 	const capture = isAppServer(server)
 		? undefined
 		: captureStatusWordsOf(server);
-	const ranOrShown = (graph: GraphState) =>
-		server.graphs.length <= GRAPHS_WHOLE_MAX ||
-		graph.runCount !== 0 ||
-		graph.graph_id === rail.shownGraph;
-	const never = server.graphs.filter((graph) => !ranOrShown(graph));
 	return (
 		<section data-testid="sidebar-server">
 			<div
 				className="srv"
 				data-component="server-row"
-				title={[
-					isAppServer(server) ? "the app" : server.url,
-					server.language,
-					capture,
-					isAppServer(server) ? "" : attachSourceWordsOf(server),
-				]
-					.filter(Boolean)
-					.join(" · ")}
+				title={serverFacts(server).join(" · ")}
 			>
 				<span className={server.up ? "dot" : "dot off"} />
 				<span className="srv-url">
@@ -289,22 +287,116 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 					{stateWords(server.state, server.url)}
 				</div>
 			)}
-			{server.graphs.filter(ranOrShown).map((graph) => (
-				<GraphRow key={graph.graph_id} graph={graph} rail={rail} />
-			))}
-			{never.length > 0 && (
-				<details className="never">
-					<summary>{countOf(never.length, "graph")} with no run</summary>
-					{never.map((graph) => (
-						<GraphRow key={graph.graph_id} graph={graph} rail={rail} />
-					))}
-				</details>
-			)}
+			<Graphs graphs={server.graphs} rail={rail} />
 		</section>
 	);
 }
 
-function GraphRow(props: { graph: GraphState; rail: RailProps }) {
+/** A server in full, as its tooltip says it. */
+const serverFacts = (server: AgentServerState): string[] =>
+	[
+		isAppServer(server) ? "the app" : server.url,
+		server.language,
+		isAppServer(server) ? "" : (captureStatusWordsOf(server) ?? ""),
+		isAppServer(server) ? "" : attachSourceWordsOf(server),
+	].filter(Boolean);
+
+/** Whose servers give a graph, when not all of them do. */
+function servedByWords(
+	servers: AgentServerState[],
+	graphId: string,
+): string | undefined {
+	const giving = servers.filter(({ graphs }) =>
+		graphs.some((each) => each.graph_id === graphId && each.state !== "gone"),
+	);
+	return giving.length === servers.length
+		? undefined
+		: `served by ${giving.map(({ checkout }) => checkout?.name).join(", ") || "no server now"}`;
+}
+
+/** Each checkout's server, as a version's: its branch, its port, its state when it is not up. */
+function CheckoutServers(props: { servers: AgentServerState[] }) {
+	return (
+		<section
+			className="rail-versions rail-checkouts"
+			data-testid="rail-checkouts"
+		>
+			<h2 className="rail-head">Servers</h2>
+			{props.servers.map((server) => (
+				<div
+					className="rail-v"
+					key={`${server.checkout?.folder} ${server.url}`}
+					data-testid="checkout-server"
+					title={[
+						server.checkout?.folder,
+						...serverFacts(server),
+						server.graphs
+							.filter((graph) => graph.state !== "gone")
+							.map((graph) => graph.name)
+							.join(", "),
+					]
+						.filter(Boolean)
+						.join("\n")}
+				>
+					<i className={server.up ? "dot" : "dot off"} />
+					<span className="rail-v-name">{server.checkout?.name}</span>
+					{server.state && server.state !== "up" && (
+						<span className="rail-v-state">
+							{graphStateShort[server.state]}
+						</span>
+					)}
+					<code>
+						{isAppServer(server)
+							? "app"
+							: server.url.replace(
+									/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])?/,
+									"",
+								)}
+					</code>
+				</div>
+			))}
+		</section>
+	);
+}
+
+/** Graphs as rows; past a few, those that never ran are folded. */
+function Graphs(props: {
+	graphs: GraphState[];
+	rail: RailProps;
+	titleOf?: (graphId: string) => string | undefined;
+}) {
+	const { graphs, rail, titleOf } = props;
+	const ranOrShown = (graph: GraphState) =>
+		graphs.length <= GRAPHS_WHOLE_MAX ||
+		graph.runCount !== 0 ||
+		graph.graph_id === rail.shownGraph;
+	const never = graphs.filter((graph) => !ranOrShown(graph));
+	const row = (graph: GraphState) => (
+		<GraphRow
+			key={graph.graph_id}
+			graph={graph}
+			rail={rail}
+			title={titleOf?.(graph.graph_id)}
+		/>
+	);
+	return (
+		<>
+			{graphs.filter(ranOrShown).map(row)}
+			{never.length > 0 && (
+				<details className="never">
+					<summary>{countOf(never.length, "graph")} with no run</summary>
+					{never.map(row)}
+				</details>
+			)}
+		</>
+	);
+}
+
+function GraphRow(props: {
+	graph: GraphState;
+	rail: RailProps;
+	title?: string;
+}) {
 	const { graph, rail } = props;
 	// a graph that never ran is in no need of a mark
 	const held = rail.marks[graph.graph_id];
@@ -319,6 +411,7 @@ function GraphRow(props: { graph: GraphState; rail: RailProps }) {
 			className={`g${graph.graph_id === rail.shownGraph ? " on" : ""}${graph.state && graph.state !== "up" ? " dim" : ""}`}
 			data-testid={`sidebar-graph-${graph.graph_id}`}
 			data-component="graph-row"
+			title={props.title}
 			onClick={() => rail.onShow(graph.graph_id)}
 		>
 			{/* the mark left of the name; an empty slot keeps the names in line */}

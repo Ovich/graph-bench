@@ -131,13 +131,20 @@ test("a purge covers every checkout's capture files, each read first; one that n
 			`${JSON.stringify({ t: 1, pid, type: "status", phase: "load" })}\n`,
 		);
 	}
+	// and one a live process still writes, in the checkout the purge is not run from: this test's own
+	const live = `${process.pid}.jsonl`;
+	writeFileSync(join(b.project.captureFolder, live), "{}\n");
 	const purge = Calls.captured.purgeAll(a);
 	expect(purge.files.removed.toSorted()).toEqual([
 		"999999991.jsonl",
 		"999999992.jsonl",
 	]);
-	for (const { project: each } of [a, b])
-		expect(readdirSync(each.captureFolder)).toEqual([]);
+	expect(purge.checkouts).toBe(2);
+	expect(purge.files.kept).toEqual([
+		{ name: live, why: `process ${process.pid} still writes it` },
+	]);
+	expect(readdirSync(a.project.captureFolder)).toEqual([]);
+	expect(readdirSync(b.project.captureFolder)).toEqual([live]);
 });
 
 test("a schema 9 database from before: its attachments and recordings are the project folder's, filled once", () => {

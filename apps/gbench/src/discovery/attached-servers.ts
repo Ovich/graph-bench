@@ -210,6 +210,7 @@ export class AttachedServers {
 		private readonly headers: Record<string, string>,
 		private readonly now: () => number,
 		private readonly defaultServers: readonly string[] = DEFAULT_SERVERS,
+		private readonly isUpElsewhere: (graphId: string) => boolean = () => false,
 	) {}
 
 	/** The watch's state of a server; at the instance's start, the one the records kept (R1). */
@@ -672,7 +673,11 @@ export class AttachedServers {
 				act: false,
 				graphId: graph.graphId,
 				text,
-				...(mark === undefined ? {} : { mark }),
+				// the mark is the project's graph's: not down while another checkout's server has it up
+				...(mark === undefined ||
+				(mark === "down" && this.isUpElsewhere(graph.graphId))
+					? {}
+					: { mark }),
 			});
 	}
 
@@ -809,6 +814,8 @@ export function openDiscovery(
 		authHeader: string | undefined;
 		clock: () => Date;
 		defaultServers?: readonly string[];
+		folder?: string;
+		checkouts?: { isUpElsewhere(folder: string, graphId: string): boolean };
 	},
 ): AttachedServers {
 	const known = discoveryByRecords.get(records);
@@ -821,6 +828,8 @@ export function openDiscovery(
 		headers,
 		() => opts.clock().getTime(),
 		opts.defaultServers,
+		(graphId) =>
+			opts.checkouts?.isUpElsewhere(opts.folder ?? "", graphId) ?? false,
 	);
 	discoveryByRecords.set(records, opened);
 	return opened;

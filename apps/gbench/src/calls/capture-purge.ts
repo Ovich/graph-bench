@@ -15,6 +15,8 @@ export interface CapturedPurge {
 	calls: number;
 	/** The capture files deleted, and those left with why. */
 	files: CaptureFilesRemoval;
+	/** How many checkouts' capture folders they were deleted from. */
+	checkouts: number;
 }
 
 function purged(
@@ -25,14 +27,16 @@ function purged(
 ): CapturedPurge {
 	const calls = rows();
 	const files: CaptureFilesRemoval = { removed: [], kept: [] };
+	let checkouts = 0;
 	// the rows are the project's, the files they came from each checkout's
 	for (const { project, captured } of RecordsOf.everyCheckout(records)) {
 		const of = removeCaptureFiles(project.captureFolder, scope, isGone);
 		for (const name of of.removed) captured.forgetFile(name);
 		files.removed.push(...of.removed);
 		files.kept.push(...of.kept);
+		if (of.removed.length) checkouts++;
 	}
-	return { calls, files };
+	return { calls, files, checkouts };
 }
 
 /** The graph's captured calls: those of its assistants, and those of every run the bench holds for it. */
@@ -58,6 +62,8 @@ export interface CapturedRunsPurge {
 	calls: number;
 	/** The capture files rewritten without those calls' lines. */
 	rewritten: string[];
+	/** How many checkouts' capture folders they are in. */
+	checkouts: number;
 }
 
 /**
@@ -80,6 +86,7 @@ export function purgeCapturedOfRuns(
 		lineIdsByFile.set(file, lineIds);
 	}
 	const rewritten: string[] = [];
+	const folders = new Set<string>();
 	for (const { project, captured } of RecordsOf.everyCheckout(records))
 		for (const [file, lineIds] of lineIdsByFile) {
 			const path = join(project.captureFolder, file);
@@ -91,8 +98,9 @@ export function purgeCapturedOfRuns(
 			);
 			captured.setFileOffset(file, settled);
 			rewritten.push(file);
+			folders.add(project.captureFolder);
 		}
-	return { calls, rewritten };
+	return { calls, rewritten, checkouts: folders.size };
 }
 
 /** Every captured call of the folder. */

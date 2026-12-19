@@ -128,7 +128,7 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 			home?: string;
 			runs: { name: string; code?: { at: string; checkout: string } }[];
 			recording: unknown;
-			servers: { url: string }[];
+			servers: { url: string; checkout?: unknown }[];
 		};
 	expect((await state()).recording).toMatchObject({ on: true });
 	const graphRuns = (await (
@@ -140,6 +140,15 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 		at: expect.stringMatching(/^two@[0-9a-f]{7}$/),
 		checkout: two,
 	});
+	// each server said whose it is
+	expect(
+		(await state()).servers.map(({ url, checkout }) => [url, checkout]),
+	).toEqual(
+		[
+			[ofOne.url, { name: "one", folder: one }],
+			[ofTwo.url, { name: "two", folder: two }],
+		].sort(([a], [b]) => ((a as string) < (b as string) ? -1 : 1)),
+	);
 	await gbench(one, "record", "off");
 	// neither on nor off on the page: one of the two records
 	expect((await state()).recording).toEqual({
@@ -231,6 +240,13 @@ test("three checkouts: --stop names who still uses the bench, and the last one e
 	// its server gone, the third only ran commands: that is no use
 	servers[2]?.stop();
 	await Bun.sleep(9_000);
+	// the project's graph is served still, by the second one: said down by the third's server alone, never marked so
+	const rows = (await (
+		await fetch(`http://127.0.0.1:${record().port}/api/activity?since=0`)
+	).json()) as { text: string; mark?: string | null }[];
+	const down = rows.filter((row) => row.text.startsWith("can't reach"));
+	expect(down).toHaveLength(1);
+	expect(down[0]?.mark).toBeUndefined();
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");
 	expect(processIsAlive(pid)).toBe(false);
 }, 90_000);
@@ -238,8 +254,15 @@ test("three checkouts: --stop names who still uses the bench, and the last one e
 test("a removed worktree uses nothing, and its runs stay", async () => {
 	const { scratch, folders, servers } = checkouts("one", "two");
 	const [one, two] = folders as [string, string];
-	const { gbench } = bench(scratch);
+	const { gbench, record } = bench(scratch);
 	await gbench(one, "attach", (servers[0] as { url: string }).url);
+	// alone, its server is said as ever
+	const alone = await (
+		await fetch(`http://127.0.0.1:${record().port}/api/state`)
+	).json();
+	expect((alone as { servers: object[] }).servers[0]).not.toHaveProperty(
+		"checkout",
+	);
 	await gbench(one, "record", "on");
 	await runGraph(gbench, one);
 	rmSync(one, { recursive: true, force: true });

@@ -224,7 +224,8 @@ export function servePage(options: PageServerOptions) {
 						.contexts()
 						.map((each) => Discovery.open(each.records, each));
 					const drawing = await Discovery.structure(
-						served.find((each) => each.graphRow(graphId)) ??
+						served.find((each) => each.graphRow(graphId)?.state === "up") ??
+							served.find((each) => each.graphRow(graphId)) ??
 							(served[0] as (typeof served)[number]),
 						graphId,
 						{ xray },
