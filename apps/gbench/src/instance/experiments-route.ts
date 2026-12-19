@@ -183,8 +183,10 @@ function estimateOf(
 		priced.reduce((sum, each) => sum + each.cost, 0) / priced.length;
 	const calls =
 		priced.reduce((sum, each) => sum + each.calls, 0) / priced.length;
-	// the original's samples already held are reused, not sent again
-	const sent = versions.filter((each) => !(each.original && each.reused));
+	// the original's samples already held are reused, not sent again; once started nothing waits to be sent
+	const sent = versions.filter(
+		(each) => state.phase === "draft" && !(each.original && each.reused),
+	);
 	const samples = tuning.length * sent.length * ESTIMATE_N;
 	return {
 		perSample,

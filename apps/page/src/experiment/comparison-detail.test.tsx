@@ -435,6 +435,32 @@ test("the split: ← widens the pair, → narrows it, within 30–65 %; a drag s
 	expect(keptPairWidth({ getItem: () => "99" })).toBe(65);
 });
 
+test("a comparison no judge was asked for says too few cases, with no tally and the threads it has", () => {
+	const detail = detailOf(false);
+	const html = columnOf({
+		...detail,
+		comparison: {
+			...detail.comparison,
+			files: [],
+			verdicts: [
+				{
+					...tone(false),
+					answered: { count: 0, of: 0 },
+					standing: "too few cases",
+					n: 2,
+					cases: 9,
+				},
+			],
+		},
+		tallies: [{ reading: "tone", wtl: { wins: 0, ties: 0, losses: 0 } }],
+	});
+	expect(html).toContain(
+		'title="no judge was asked: 9 cases from 2 threads: a verdict needs 6, record 4 more threads">too few cases<',
+	);
+	expect(html).not.toContain(">judged<");
+	expect(html).toContain('judged items answered">–<');
+});
+
 test("what older rules read is no verdict of today: no green, no ▲, said in words on the head and its version", () => {
 	const detail = detailOf(true);
 	const [first] = detail.comparison.verdicts;
@@ -450,7 +476,7 @@ test("what older rules read is no verdict of today: no green, no ▲, said in wo
 	expect(html).toMatch(/>older rules<\/span>/);
 	expect(html).toMatch(/tone-plain"[^>]*>was better</);
 	expect(html).not.toContain("tone-ok");
-	expect(html).not.toContain("xd-cd ok");
+	expect(html).not.toContain("xd-cd tone-ok");
 	const standings = detail.standings.map((each) => ({
 		...each,
 		verdicts: each.verdicts.map(() => older),

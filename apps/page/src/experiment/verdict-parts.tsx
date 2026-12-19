@@ -98,7 +98,8 @@ export function IntervalBar(props: { verdict: CriterionVerdict }) {
 	const to = shareOn(interval.high, low, high);
 	return (
 		<span
-			className={`xd-cd ${standingToneOf(props.verdict)}`}
+			// `tone-`: a bare `wait` is the graph tool's, boxed and padded
+			className={`xd-cd tone-${standingToneOf(props.verdict)}`}
 			aria-hidden="true"
 		>
 			<span className="z" style={{ left: `${shareOn(even, low, high)}%` }} />

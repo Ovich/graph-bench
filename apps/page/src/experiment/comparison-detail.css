@@ -287,16 +287,16 @@
 	margin-left: -1px;
 	background: var(--faint);
 }
-.xd-cd.ok i,
-.xd-cd.ok b {
+.xd-cd.tone-ok i,
+.xd-cd.tone-ok b {
 	background: var(--ok);
 }
-.xd-cd.err i,
-.xd-cd.err b {
+.xd-cd.tone-err i,
+.xd-cd.tone-err b {
 	background: var(--err);
 }
-.xd-cd.wait i,
-.xd-cd.wait b {
+.xd-cd.tone-wait i,
+.xd-cd.tone-wait b {
 	background: var(--wait);
 }
 
@@ -1034,6 +1034,9 @@
 	font: inherit;
 	cursor: pointer;
 	text-align: left;
+}
+.xd button.linkish.tabs-r {
+	font-size: var(--t1);
 }
 .xd button.linkish:hover {
 	text-decoration: underline;

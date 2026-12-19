@@ -11,6 +11,7 @@ import {
 	judgeText,
 	missingText,
 	type PairDetail,
+	tooFewText,
 	tooLongText,
 	type VersionDiff,
 	type VersionKeep,
@@ -323,6 +324,10 @@ function ComparisonHead(props: {
 	const at = siblings.findIndex((each) => each.n === comparison.n);
 	const answers = answersOf(props.detail);
 	const isJudging = answers.in < answers.of;
+	const tooFew = comparison.verdicts.find(
+		(each) =>
+			each.grader !== "programmatic" && each.standing === "too few cases",
+	);
 	const step = (by: number) => siblings[at + by]?.n;
 	return (
 		<div className="dh" data-component="ComparisonHead">
@@ -335,6 +340,13 @@ function ComparisonHead(props: {
 			{isJudging ? (
 				<Tag tone="wait" title={`${answers.in} of ${answers.of} answers in`}>
 					judging
+				</Tag>
+			) : !answers.of && tooFew ? (
+				<Tag
+					tone="wait"
+					title={`no judge was asked: ${tooFewText(tooFew.cases, tooFew.n, tooFew.needed)}`}
+				>
+					too few cases
 				</Tag>
 			) : (
 				<Tag>judged</Tag>
@@ -483,15 +495,15 @@ function Decision(props: { detail: ComparisonDetail }) {
 /** W·T·L over the pairs; while answers are still out, the answers in as well (what "Answered" said). */
 function TallyCell(props: { verdict: CriterionVerdict; wtl?: WinsTiesLosses }) {
 	const { answered } = props.verdict;
+	const wtl = props.wtl;
+	const isRead = wtl && wtl.wins + wtl.ties + wtl.losses > 0;
 	const isWaiting = answered.count < answered.of;
 	return (
 		<td
 			className="num"
 			title={`wins · ties · losses of the second version over the pairs; ${answered.count} of ${answered.of} judged items answered`}
 		>
-			{props.wtl
-				? `${props.wtl.wins}·${props.wtl.ties}·${props.wtl.losses}`
-				: "–"}
+			{isRead ? `${wtl.wins}·${wtl.ties}·${wtl.losses}` : "–"}
 			{isWaiting && (
 				<span className="faint range">
 					{answered.count}/{answered.of} in
@@ -567,7 +579,9 @@ function VerdictRow(props: {
 					tone={standingToneOf(verdict)}
 					title={`${verdict.standing} · ${casesText(verdict.cases, verdict.n, verdict.countedBy)}${verdict.standing === "too few cases" ? `, ${verdict.needed} needed for a verdict` : ""}`}
 				>
-					{verdict.olderRules && "was "}
+					{verdict.olderRules &&
+						["better", "worse"].includes(verdict.standing) &&
+						"was "}
 					{verdict.standing}
 				</Tag>
 				{verdict.standing === "better" && (
@@ -667,7 +681,6 @@ function Facts(props: { detail: ComparisonDetail }) {
 					{sentWith.effort ? ` · ${sentWith.effort}` : ""}
 				</span>
 			)}
-			<span>{comparison.pairs} pairs</span>
 			{comparison.missing?.map((each) => (
 				<span
 					key={each.who}
