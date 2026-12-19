@@ -567,7 +567,7 @@ export function PairView(props: {
 				</p>
 			)}
 			{steps.length > 1 && (
-				<div className="xp-seg steps" data-component="ReplayChain">
+				<div className="xp-seg xp-step" data-component="ReplayChain">
 					{steps.map((each) => (
 						<button
 							type="button"

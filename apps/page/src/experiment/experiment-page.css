@@ -509,10 +509,10 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 4;
 }
-.xp .steps {
+.xp-step {
 	margin-bottom: 12px;
 }
-.xp .steps button {
+.xp .xp-step button {
 	font: var(--t2) var(--mono);
 }
 .xp .both {
