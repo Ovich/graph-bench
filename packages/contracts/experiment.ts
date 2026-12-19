@@ -84,6 +84,8 @@ export interface ExperimentState {
 		original: boolean;
 		missing?: true;
 	}[];
+	/** While a draft: the versions an earlier decision dropped, left out unless named. */
+	droppedVersions?: string[];
 	/** The one in force; every one that held, oldest first; and one proposed, waiting for the person. */
 	rubric?: Rubric;
 	rubrics: HeldRubric[];

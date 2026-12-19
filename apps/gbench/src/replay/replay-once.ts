@@ -18,7 +18,12 @@ import type {
 import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
 import { outsideCauseOf } from "./failure-cause";
 import type { ReplayTarget } from "./replay-check";
-import { ReplayCrashed, ReplayFailed, ReplayRefused } from "./replay-refused";
+import {
+	ReplayCrashed,
+	ReplayFailed,
+	ReplayRefused,
+	ReplayTooLong,
+} from "./replay-refused";
 import { type ReplayStart, replayStartOf } from "./replay-start";
 import { type PriceOfCall, SampleFold } from "./sample-fold";
 import { withSent } from "./sample-sent";
@@ -72,7 +77,7 @@ export async function replayOnce(
 	);
 	for await (const part of parts) fold.part(part);
 	if (signal.aborted)
-		throw new ReplayFailed(
+		throw new ReplayTooLong(
 			`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
 			[`gbench version stop ${target.version.name}`],
 		);

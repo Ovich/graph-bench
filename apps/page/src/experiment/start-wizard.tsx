@@ -451,6 +451,11 @@ function VersionsStep(props: { view: WizardView }) {
 					))}
 				</div>
 			)}
+			{view.experiment.droppedVersions && (
+				<p className="faint" data-testid="dropped-versions">
+					left out, dropped before: {view.experiment.droppedVersions.join(", ")}
+				</p>
+			)}
 			{view.estimate && (
 				<SpendEstimateFigures
 					estimate={view.estimate}

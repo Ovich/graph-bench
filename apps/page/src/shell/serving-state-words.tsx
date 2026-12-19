@@ -8,9 +8,9 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 		case "up":
 			return "up";
 		case "reloading":
-			return "reloading";
+			return "no answer now: reloading, or stopped";
 		case "cant-reach":
-			return `can't reach ${url}: stopped, moved, or a graph failed to import`;
+			return `stopped: nothing answers at ${url} (or it moved, or a graph failed to import)`;
 		case "unhealthy":
 			// As the CLI says it (v2-F8).
 			return "unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)";

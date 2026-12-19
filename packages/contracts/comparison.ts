@@ -158,6 +158,13 @@ export interface JudgeFileState {
 	answered: number;
 }
 
+/** `v2: 24 replays ran too long`. */
+export const tooLongText = (each: {
+	version: string;
+	replays: number;
+}): string =>
+	`${each.version}: ${each.replays} ${each.replays === 1 ? "replay" : "replays"} ran too long`;
+
 export interface ComparisonState {
 	n: number;
 	/** `compare:<n>`. */
@@ -197,6 +204,8 @@ export interface ComparisonState {
 	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
 	/** Cases the verdicts lack: by version, not replayed whole; by criterion, neither side usable, `why`. */
 	missing?: MissingCases[];
+	/** Replays of a version that ran past the time limit until then: not counted, though later ones took their place. */
+	tooLong?: { version: string; replays: number }[];
 	/** A version's samples that failed, of those compared, and each reason: they count as the worst there is. */
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	leftOut: { sample: string; reading: string; why: string }[];

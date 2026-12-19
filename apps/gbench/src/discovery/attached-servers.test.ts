@@ -119,6 +119,17 @@ test("a server recorded down that answers after the instance restarts reads up, 
 	expect(marks).toContainEqual({ graphId: "late_js", mark: "new" });
 });
 
+test("a server the last bench left as reloading, stopped since, is recorded stopped at the first check", async () => {
+	const server = scratchAgentServer(0, ["only_js"]);
+	const url = `http://127.0.0.1:${server.port}`;
+	await server.stop(true);
+	const records = recordsInMemory();
+	records.servers.upsert({ url, language: "js", state: "reloading" });
+	const restarted = new AttachedServers(records, {}, () => Date.now());
+	expect((await restarted.check(url)).kind).toBe("cant-reach");
+	expect(records.servers.list()).toMatchObject([{ state: "cant-reach" }]);
+});
+
 test("an attach whose every graph is refused records no server (v2-F3)", async () => {
 	const server4195 = scratchAgentServer(0, ["only_js"]);
 	const p4195 = server4195.port;

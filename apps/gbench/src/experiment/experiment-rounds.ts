@@ -25,6 +25,7 @@ import {
 	ReplayCrashed,
 	ReplayRefused,
 	type ReplayTarget,
+	ReplayTooLong,
 	replayHoldSeconds,
 } from "../replay";
 import { VersionRefused, Versions } from "../versions";
@@ -294,13 +295,14 @@ async function roundAnswer(
 			toSend.flatMap((each) => (each.found.calls ? [] : [each.found.node])),
 		),
 	];
+	const budget = state.mandate?.budget ?? 0;
 	if (flags.dry === true)
 		return answerOf(
 			context,
 			"resend",
 			[
 				...joining.map((each) => `${each} joins ${state.address}`),
-				`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(toSend.length ? estimate / toSend.length : 0)}/sample · ${moneyText(state.spent + estimate)} of ${moneyText(state.mandate?.budget ?? 0)} · nothing sent`,
+				`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(estimate)}, ${moneyText(toSend.length ? estimate / toSend.length : 0)} a sample · leaves ${moneyText(budget - state.spent - estimate)} of ${moneyText(budget)} · nothing sent`,
 				// confirm says what a look at the test cases needs
 				...(isConfirm || !state.cases ? [] : [neededLine(state.cases.tuning)]),
 				...callless.map(noCallsWords),
@@ -361,6 +363,13 @@ async function roundAnswer(
 		toSend,
 		state,
 	);
+	if (sent.tooLong.length) {
+		const held = records.experiments.get(experiment.n)?.setup;
+		const tooLong = { ...held?.tooLong };
+		for (const version of sent.tooLong)
+			tooLong[`${on}/${version}`] = (tooLong[`${on}/${version}`] ?? 0) + 1;
+		if (held) records.experiments.setup(experiment.n, { ...held, tooLong });
+	}
 	const unsent = toSend.length - sent.samples.length - sent.failed.length;
 	for (const version of sentVersions)
 		try {
@@ -597,6 +606,8 @@ async function sendRound(
 ): Promise<{
 	samples: Omit<SampleRecord, "at">[];
 	failed: string[];
+	/** The version of each replay that ran past the time limit. */
+	tooLong: string[];
 	stopped: string;
 }> {
 	const { records } = context;
@@ -605,6 +616,7 @@ async function sendRound(
 	let spent = state.spent;
 	const samples: Omit<SampleRecord, "at">[] = [];
 	const failed: string[] = [];
+	const tooLong: string[] = [];
 	let stopped = "";
 	const queue = [...toSend];
 	const worker = async () => {
@@ -643,6 +655,7 @@ async function sendRound(
 				samples.push(sample);
 			} catch (error) {
 				if (!(error instanceof ReplayRefused)) throw error;
+				if (error instanceof ReplayTooLong) tooLong.push(each.version);
 				failed.push(
 					error.message.startsWith(id)
 						? error.message
@@ -652,7 +665,7 @@ async function sendRound(
 		}
 	};
 	await Promise.all(Array.from({ length: SAMPLES_AT_ONCE }, worker));
-	return { samples, failed, stopped };
+	return { samples, failed, tooLong, stopped };
 }
 
 function gateAnswer(context: ExperimentContext, gate: GateRefusal): VerbAnswer {

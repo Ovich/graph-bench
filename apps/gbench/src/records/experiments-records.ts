@@ -27,6 +27,8 @@ export interface ExperimentSetup {
 	oks: { step: WizardStep; at: string; words?: string; versions?: number }[];
 	/** How many samples a case its rounds asked for, by `<tag>/<version>` (`fresh/<version>`: on fresh tuning samples). */
 	asked?: Record<string, number>;
+	/** How many of its replays ran past the time limit, by the same key. */
+	tooLong?: Record<string, number>;
 }
 
 export interface ExperimentRecord {
@@ -215,6 +217,10 @@ export function experimentWritesOf(database: Database, now: () => string) {
 					JSON.stringify(setup),
 					n,
 				]);
+			},
+			/** Why it is run, said again. */
+			why: (n: number, words: string) => {
+				database.run("UPDATE experiments SET why = ? WHERE n = ?", [words, n]);
 			},
 			state: (n: number, state: ExperimentStored) => {
 				database.run(

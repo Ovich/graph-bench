@@ -89,7 +89,7 @@ test("several checkouts: each graph once, with one count, one highlight and one 
 		);
 	// the one that does not answer: today's mark, its state in a word
 	expect(html).toContain(
-		'<i class="dot off"></i><span class="rail-v-name">1a2b3c4</span><span class="rail-v-state">down</span>',
+		'<i class="dot off"></i><span class="rail-v-name">1a2b3c4</span><span class="rail-v-state">stopped</span>',
 	);
 	// the folder is in the tooltip alone
 	expect(html.replace(/title="[^"]*"/g, "")).not.toContain("C:\\wt");

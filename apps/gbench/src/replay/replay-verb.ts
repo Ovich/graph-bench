@@ -103,7 +103,7 @@ async function replayAnswer(
 	const dry = request.flags.dry === true;
 	const prefix = `scratch/${found.name}/${versionName}/`;
 	const k = records.samples.countWithPrefix(prefix) + 1;
-	if (!dry && k > SCRATCH_SAMPLES_MOST)
+	if (k > SCRATCH_SAMPLES_MOST)
 		return refused(
 			context,
 			"replay",

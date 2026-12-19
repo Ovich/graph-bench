@@ -44,6 +44,8 @@ export interface DrawAsked {
 	threads?: Record<string, string>;
 	/** Each version's cases with no sample, or fewer than asked for. */
 	missing?: ComparisonSetup["missing"];
+	/** Each version's replays that ran past the time limit. */
+	tooLong?: ComparisonSetup["tooLong"];
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out before the draw (FIX8). */
@@ -442,6 +444,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			files: state.files,
 			...(state.failed.length ? { failed: state.failed } : {}),
 			...(asked.missing?.length ? { missing: asked.missing } : {}),
+			...(asked.tooLong?.length ? { tooLong: asked.tooLong } : {}),
 			leftOut: state.leftOut,
 			checksFailed: state.checksFailed,
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>

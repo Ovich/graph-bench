@@ -69,8 +69,10 @@ export function reachabilityFromRecord(
 ): Reachability {
 	switch (state) {
 		case "cant-reach":
-		case "reloading":
 			return { kind: "cant-reach", lastAnswerAt: 0 };
+		// its first check without an answer is a change, or the record would say reloading for good
+		case "reloading":
+			return { kind: "reloading", lastAnswerAt: 0 };
 		case "unhealthy":
 			return { kind: "unhealthy" };
 		case "needs-credentials":

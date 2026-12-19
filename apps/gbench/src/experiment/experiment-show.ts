@@ -140,7 +140,7 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 			: []),
 		...(versions
 			? [
-					`${bullet}versions: ${versions.map((each) => `${each.name} ${each.commit.slice(0, 7)}${each.original ? " (pinned original)" : ""}`).join(", ")}`,
+					`${bullet}versions: ${versions.map((each) => `${each.name} ${each.commit.slice(0, 7)}${each.original ? " (pinned original)" : ""}`).join(", ")}${state.droppedVersions ? ` · left out, dropped before: ${state.droppedVersions.join(", ")}` : ""}`,
 				]
 			: []),
 		...(rubric

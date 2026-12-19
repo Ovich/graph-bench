@@ -9,6 +9,7 @@ import {
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
+	tooLongText,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { plural } from "../lib/plural";
@@ -201,6 +202,7 @@ export function comparisonState(
 		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
 		...(missing.length ? { missing } : {}),
+		...(setup.tooLong ? { tooLong: setup.tooLong } : {}),
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
@@ -406,6 +408,10 @@ export function comparisonLines(
 		),
 		...(state.missing ?? []).map(
 			(each) => `  ${missingText(each)}${each.why ? ` (${each.why})` : ""}`,
+		),
+		...(state.tooLong ?? []).map(
+			(each) =>
+				`  ${tooLongText(each)}: not counted, though later ones took their place`,
 		),
 		...(state.failures ?? []).map(
 			(each) =>

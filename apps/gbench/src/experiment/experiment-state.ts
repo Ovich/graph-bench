@@ -50,9 +50,26 @@ export function isStepSet(
 	}
 }
 
-/** The versions a draft compares unless named: the pinned original first, then every other version still on disk. */
+/** The versions whose last decision, in any experiment, dropped them. */
+function droppedVersions(records: Records): Set<string> {
+	const last = new Map(
+		records.experiments
+			.list()
+			.flatMap(({ n }) => records.decisions.of(n))
+			.sort((one, other) => one.at.localeCompare(other.at))
+			.map((each) => [each.version, each.kind]),
+	);
+	return new Set(
+		[...last].flatMap(([version, kind]) => (kind === "drop" ? [version] : [])),
+	);
+}
+
+/** The versions a draft compares unless named: the pinned original first, then every other on disk that was not dropped. */
 export function defaultVersionsOf(records: Records): string[] {
-	const known = Versions.present(records);
+	const dropped = droppedVersions(records);
+	const known = Versions.present(records).filter(
+		(each) => each.original || !dropped.has(each.name),
+	);
 	return known.some((each) => each.original)
 		? known.map((each) => each.name)
 		: [];
@@ -186,6 +203,14 @@ export function stateOf(
 	}));
 	const open = openStepOf(setup);
 	const versions = setup.versions ?? defaultVersionsOf(records);
+	const dropped =
+		experiment.state === "draft"
+			? [...droppedVersions(records)].filter(
+					(name) =>
+						!versions.includes(name) &&
+						Versions.present(records).some((each) => each.name === name),
+				)
+			: [];
 	const tried = versions.filter(
 		(name) => !records.versions.get(name)?.original,
 	).length;
@@ -240,6 +265,7 @@ export function stateOf(
 					}),
 				}
 			: {}),
+		...(dropped.length ? { droppedVersions: dropped } : {}),
 		...(setup.rubric ? { rubric: setup.rubric } : {}),
 		rubrics: rubricsOf(setup),
 		...(proposal ? { proposal } : {}),

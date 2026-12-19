@@ -19,6 +19,7 @@ import {
 	experimentsPlaceOf,
 	isExperimentsAddress,
 	LABS_ADDRESS,
+	wizardAddressOf,
 } from "./experiment-places";
 import { verdictRangeOf } from "./overview-figures";
 import {
@@ -380,8 +381,10 @@ test("a version's failed samples stand with the figures, their errors in the too
 		comparison: {
 			...detail.comparison,
 			missing: [{ who: "v2", cases: ["c1", "c2"], short: ["c3"], of: 9 }],
+			tooLong: [{ version: "v2", replays: 24 }],
 		},
 	});
+	expect(short).toContain(">v2: 24 replays ran too long<");
 	expect(short).toMatch(
 		/class="wait-t" title="c1\nc2\nc3">v2: 2 of 9 cases missing, 1 short of samples</,
 	);
@@ -395,6 +398,11 @@ test("places: a comparison and its pair, a sample's run, the labs; a lab's bare 
 		experiment: 1,
 		comparison: 3,
 		pair: "p2",
+	});
+	expect(experimentsPlaceOf(wizardAddressOf(1, 2))).toEqual({
+		screen: "wizard",
+		experiment: 1,
+		rubric: 2,
 	});
 	expect(experimentsPlaceOf("exp:1/c1/v2/3")).toEqual({
 		screen: "sample",

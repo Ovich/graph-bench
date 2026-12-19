@@ -86,6 +86,11 @@ test("12 cases from 4 threads are 4: too few; from 6 they are read, each thread 
 	expect(lopsided?.deltas).toHaveLength(12);
 });
 
+test("a pass rate's interval never leaves −1 to 1, whatever so few cases allow", () => {
+	const { low, high } = readOf(2, { least: 6 })?.difference ?? {};
+	expect([low, high]).toEqual([-1, 1]);
+});
+
 test("a guardrail counts threads too: one thread's cases going down are one case down", () => {
 	const down = [0, 1, 2, 3, 4, 5];
 	const one = Object.fromEntries(

@@ -371,10 +371,15 @@ function gradedVerdict(input: ReadingAnswers) {
 		values.get(sample),
 	);
 	const counted = countedOf(input.setup, deltas);
+	// a pass rate moves by 1 at most, a grade by 4
+	const reach = input.reading.criterion.grader === "programmatic" ? 1 : 4;
+	const held = (bound: number) =>
+		Number.isFinite(bound) ? Math.max(-reach, Math.min(reach, bound)) : bound;
 	const read = counted.length
-		? readAt(input.setup, counted, 0, (confidence) =>
-				intervalOf(counted, 1, confidence),
-			)
+		? readAt(input.setup, counted, 0, (confidence) => {
+				const { value, low, high } = intervalOf(counted, 1, confidence);
+				return { value, low: held(low), high: held(high) };
+			})
 		: undefined;
 	const sideValues = (which: "a" | "b") =>
 		[...new Set(input.setup.pairs.map((pair) => pair[which]))].flatMap(

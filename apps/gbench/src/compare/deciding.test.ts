@@ -1142,6 +1142,7 @@ test("a version's cases that were not replayed are said beside the verdicts, and
 			versions: ["original", "v2"],
 			cases: { tuning: "t", test: "x" },
 			asked: { "t/original": 2, "t/v2": 2 },
+			tooLong: { "t/v2": 24, "x/v2": 3 },
 		},
 	});
 	// cases the original answered, v2 not yet: two with no sample, one short of its second
@@ -1172,6 +1173,8 @@ test("a version's cases that were not replayed are said beside the verdicts, and
 	const line = ask("compare", ["original", "v2"]);
 	const drawn = await bench.compare(context, line);
 	expect(drawn.text).toContain("v2: 2 of 10 cases missing, 1 short of samples");
+	// sent again or not, the replays that hung are said
+	expect(drawn.text).toContain("\n  v2: 24 replays ran too long:");
 	// to send before a judge is asked
 	expect(drawn.next[0]).toBe(
 		"gbench resend --tag t --versions v2 --n 2 --missing",

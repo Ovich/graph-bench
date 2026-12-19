@@ -11,6 +11,7 @@ import {
 	judgeText,
 	missingText,
 	type PairDetail,
+	tooLongText,
 	type VersionDiff,
 	type VersionKeep,
 	type WinsTiesLosses,
@@ -676,6 +677,15 @@ function Facts(props: { detail: ComparisonDetail }) {
 						.join("\n")}
 				>
 					{missingText(each)}
+				</span>
+			))}
+			{comparison.tooLong?.map((each) => (
+				<span
+					key={each.version}
+					className="wait-t"
+					title="past the replay's time limit: not counted, though later ones took their place"
+				>
+					{tooLongText(each)}
 				</span>
 			))}
 			{comparison.failures?.map((each) => (

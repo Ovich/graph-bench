@@ -90,6 +90,8 @@ export interface ComparisonSetup {
 		of: number;
 		n: number;
 	}[];
+	/** How many replays of a version ran past the time limit until then: not counted, whether sent again or not. */
+	tooLong?: { version: string; replays: number }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */

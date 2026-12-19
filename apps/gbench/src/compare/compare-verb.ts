@@ -286,6 +286,19 @@ function missingOf(
 	);
 }
 
+/** The replays of each version that ran past the time limit in the rounds on this set. */
+function tooLongOf(
+	records: Records,
+	{ experiment, set, a, b }: Asked,
+): NonNullable<ComparisonRecord["setup"]["tooLong"]> {
+	const on = set === "fresh" ? set : experiment.cases?.[set]?.tag;
+	const { tooLong = {} } = records.experiments.get(experiment.n)?.setup ?? {};
+	return [...new Set([a, b])].flatMap((version) => {
+		const replays = tooLong[`${on}/${version}`];
+		return replays ? [{ version, replays }] : [];
+	});
+}
+
 function drawnFor(context: Context, asked: Asked, n: number) {
 	const threads = threadsOf(context.records, asked.samples);
 	const drawn = drawComparison({
@@ -298,6 +311,7 @@ function drawnFor(context: Context, asked: Asked, n: number) {
 		),
 		threads,
 		missing: missingOf(context.records, asked),
+		tooLong: tooLongOf(context.records, asked),
 		folder: judgesFolderOf(context.records.project, n),
 		scripts: {
 			recordsFolder: context.records.project.recordsFolder,

@@ -16,6 +16,7 @@ import {
 	ReplayCrashed,
 	ReplayFailed,
 	type ReplayTarget,
+	ReplayTooLong,
 	replayVerb,
 } from "../replay";
 import { VersionRefused } from "../versions";
@@ -254,6 +255,11 @@ test("the wizard: one step at a time, each closed by the person's ok in their wo
 	expect(made.records.experiments.get(1)?.setup.oks).toMatchObject([
 		{ step: "cases", words: "fine, cases" },
 	]);
+	// the cases set again with another why: the draft's own from then on
+	await made.ask([], { step: "cases" });
+	await made.ask([], { cases: "qb", why: "the fuller batch" });
+	expect(made.records.experiments.get(1)?.why).toBe("the fuller batch");
+	await made.ask([], { ok: "fine, cases" });
 	expect((await made.ask([], { ok: "go", step: "start" })).exit).toBe(
 		EXIT.refused,
 	);
@@ -311,7 +317,7 @@ test("rounds: exp ids, --dry priced, --missing tops up, the original's samples r
 	await started(made);
 	const dry = await made.round({ n: "2", dry: true });
 	expect(dry.text).toBe(
-		"8 samples · est. $0.010/sample · $0.080 of $5.00 · nothing sent\nqb has 2 cases from 1 thread: a verdict needs 6, record 5 more threads",
+		"8 samples · est. $0.080, $0.010 a sample · leaves $4.92 of $5.00 · nothing sent\nqb has 2 cases from 1 thread: a verdict needs 6, record 5 more threads",
 	);
 	expect(made.sent).toEqual([]);
 	const first = await made.round({ n: "2" });
@@ -628,6 +634,45 @@ test("test cases are confirm's alone: a round or a scratch replay on them is ref
 	expect((await replay("c1")).text).not.toContain("a test case");
 });
 
+test("three scratch samples of a case and version are the most: --dry refuses the fourth as the replay itself does", async () => {
+	const made = bench();
+	const { records, sender } = made;
+	const found = records.cases.get("c1") as CaseRecord;
+	for (const k of [1, 2, 3])
+		records.samples.add(
+			await sender.replay({} as ReplayTarget, found, `scratch/c1/v2/${k}`),
+		);
+	const asked = (flags: VerbRequest["flags"]) =>
+		replayVerb(made.context, {
+			verb: "replay",
+			args: ["c1"],
+			flags: { version: "v2", ...flags },
+			folder: made.folder,
+		});
+	const dry = await asked({ dry: true });
+	expect(dry.exit).toBe(EXIT.refused);
+	expect(dry).toEqual(await asked({}));
+});
+
+test("a draft leaves out the versions dropped before, and says so; one named is taken", async () => {
+	const made = bench();
+	await started(made);
+	const { records } = made;
+	made.version("v3", false, "3333333");
+	records.decisions.add(1, { version: "v2", kind: "keep", reason: "r" });
+	records.decisions.add(1, { version: "v2", kind: "drop", reason: "cold" });
+	await made.ask(["exp:1"], { end: true });
+	const draft = await made.ask(["And now?"], { cases: "qb", why: "w" });
+	expect(draft.text).toContain(
+		"versions: original a41c9e2 (pinned original), v3 3333333 · left out, dropped before: v2",
+	);
+	await made.ask([], { ok: "fine, cases" });
+	const named = await made.ask([], { versions: "original,v2" });
+	expect(named.text).toContain(
+		"versions: original a41c9e2 (pinned original), v2 7d02b11\n",
+	);
+});
+
 test("a version joins the running experiment with its first round: said by --dry, held by the gates, refused as another's twin", async () => {
 	const made = bench();
 	await started(made, 0.2);
@@ -920,6 +965,17 @@ test("a replay the version's own run fails is a sample, kept with its error and 
 		"TypeError: no draft",
 	);
 	expect(made.records.samples.get("exp:1/c2/v2/1")).toBeUndefined();
+	// one past the time limit is counted by its version, for the comparison to say
+	made.sender.replay = async (target, found, id) => {
+		if (id.endsWith("/c2/v2/1"))
+			throw new ReplayTooLong(`${id} ran past 300 s on v2`, []);
+		return replay(target, found, id);
+	};
+	await made.round({ versions: "v2", n: "1", missing: true });
+	expect(made.records.experiments.get(1)?.setup.tooLong).toEqual({
+		"qb/v2": 1,
+	});
+	made.sender.replay = replay;
 	broken = false;
 	const before = made.sent.length;
 	const again = await made.round({ versions: "v2", n: "1", missing: true });

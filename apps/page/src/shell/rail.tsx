@@ -38,8 +38,8 @@ const AGENT_HERE = "your agent's newest act was here";
 /** A graph's state in a word, beside its name. */
 const graphStateShort: Record<GraphServingState, string> = {
 	up: "up",
-	reloading: "reloading",
-	"cant-reach": "down",
+	reloading: "no answer",
+	"cant-reach": "stopped",
 	unhealthy: "unhealthy",
 	"needs-credentials": "credentials",
 	gone: "gone",

@@ -244,6 +244,10 @@ function wizardAnswer(
 	}
 	if (!said.length) return stateAnswer(context, experiment, "nothing changed");
 	records.experiments.setup(experiment.n, setup);
+	// cases changed with why: the draft's own, said again
+	const why = text(flags.why);
+	if (flags.cases !== undefined && why)
+		records.experiments.why(experiment.n, why);
 	if (closed?.step === "start")
 		records.experiments.state(experiment.n, "running");
 	const now = records.experiments.get(experiment.n) as ExperimentRecord;
