@@ -1,5 +1,5 @@
-// `gbench lab --from-runs <graph_id>[/recording:<n>] --node <node> [--call <label>] --tag <t>` (node-replay §3 cases): one
-// case per recorded input of the node in the graph's recorded runs, or one recording's. A re-run keeps the cases it made
+// `gbench lab --from-runs <graph_id>[/recording:<n>] --node <node> [--call <label>] [--thread <id>,..] --tag <t>` (node-replay
+// §3 cases): one case per recorded input of the node in the graph's recorded runs, or one recording's, or some threads'. A re-run keeps the cases it made
 // already.
 import {
 	EXIT,
@@ -35,11 +35,29 @@ export async function casesFromRunsVerb(
 		);
 	const { graph, recording } = from;
 	const { records } = context;
-	const runs = records.runs.list({
+	const recorded = records.runs.list({
 		graphId: graph,
 		...(recording === undefined ? {} : { recording }),
 		limit: RUNS_READ,
 	});
+	const threads =
+		typeof request.flags.thread === "string"
+			? request.flags.thread.split(",").map((each) => each.trim())
+			: undefined;
+	const strangers = threads?.filter(
+		(each) => !recorded.some((run) => run.threadId === each),
+	);
+	if (recorded.length && strangers?.length)
+		return refused(
+			context,
+			"lab",
+			`no recorded run of ${typed} in thread ${strangers.join(", ")}; its threads: ${[...Map.groupBy(recorded, (run) => run.threadId)].map(([id, held]) => `${id} (${plural(held.length, "run")})`).join(", ")}`,
+			[gbenchLine("show", graph)],
+		);
+	// a conversation's turns go together: to the tuning cases or to the test ones
+	const runs = recorded.filter(
+		(run) => !threads || threads.includes(run.threadId),
+	);
 	if (!runs.length)
 		return refused(
 			context,
