@@ -17,7 +17,7 @@ import { Calls } from "../calls";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
-import { type Records, Records as RecordsOf } from "../records";
+import { graphMarkNow, type Records, Records as RecordsOf } from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
 import { commitOf, labelsOfThread } from "./run-labels";
 import { RunStartFailed } from "./run-start-failed";
@@ -38,7 +38,6 @@ import {
 import {
 	type FollowedRun,
 	FollowedRuns,
-	graphMarkNow,
 	graphMarkWithRunning,
 } from "./followed-runs";
 import { nextRunName } from "./run-names";

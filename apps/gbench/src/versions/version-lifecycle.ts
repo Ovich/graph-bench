@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import type { VersionDiff, VersionsSetup } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records, VersionRecord } from "../records";
+import type { Records, VersionFileChange, VersionRecord } from "../records";
 import {
 	INSTALL_LIMIT_S,
 	ORIGINAL_NAME,
@@ -15,7 +15,9 @@ import { copyPathsOf, projectPlaceOf, serveCommandOf } from "./project-config";
 import {
 	addDetachedWorktree,
 	changesAgainst,
+	changesBetween,
 	checkoutOf,
+	codeIdOf,
 	commitOf,
 	diffAgainst,
 	removeWorktree,
@@ -253,6 +255,41 @@ export async function removeVersion(
 		removeWorktree(repoRootOf(at.folder), version.worktree);
 	at.records.versions.remove(name);
 	return version;
+}
+
+/** What a version changes against the one added just before it, or the version whose very code it has. */
+export type VersionStep =
+	| { sameCodeAs: string }
+	| { since: string; changes: VersionFileChange[] };
+
+/** Each added version's step, by name: against the original alone, versions of one size look the same. */
+export function versionStepsOf(at: VersionsAt): Map<string, VersionStep> {
+	const repoRoot = repoRootOf(at.folder);
+	const versions = at.records.versions
+		.list()
+		.sort((one, other) =>
+			one.original !== other.original
+				? Number(other.original) - Number(one.original)
+				: one.added.localeCompare(other.added),
+		);
+	const ids = versions.map((each) => codeIdOf(repoRoot, each));
+	return new Map(
+		versions.slice(1).map((version, index) => {
+			const twin = ids.indexOf(ids[index + 1] as string);
+			const previous = versions[index] as VersionRecord;
+			return [
+				version.name,
+				twin <= index
+					? { sameCodeAs: (versions[twin] as VersionRecord).name }
+					: {
+							since: previous.name,
+							changes: isWorktreeGone(version)
+								? changesBetween(repoRoot, previous.commit, version.commit)
+								: changesAgainst(version.worktree, previous.commit),
+						},
+			];
+		}),
+	);
 }
 
 /** The versions that can be served: their worktrees on disk (node-replay FIX5). */

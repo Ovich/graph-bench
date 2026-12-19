@@ -196,10 +196,12 @@ async function doctorAnswer(
 	address: string,
 	url: string | undefined,
 ): Promise<VerbAnswer> {
-	const report = await doctor(folder, { url }).catch((error: unknown) => {
-		if (error instanceof MalformedServerAddress) return error;
-		throw error;
-	});
+	const report = await doctor(folder, { url, from: process.cwd() }).catch(
+		(error: unknown) => {
+			if (error instanceof MalformedServerAddress) return error;
+			throw error;
+		},
+	);
 	if (report instanceof MalformedServerAddress)
 		return refusalAnswer("doctor", address, report.message, [
 			"gbench doctor --url http://localhost:2024",
@@ -426,7 +428,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "capture")
 		return Capture.answer(
-			{ folder, address, args: command.args, flags },
+			{ folder, from: process.cwd(), address, args: command.args, flags },
 			realCaptureServices(),
 		);
 	if (entry.verb === "doctor")

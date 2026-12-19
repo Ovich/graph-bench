@@ -10,7 +10,7 @@ import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records, VersionRecord } from "../records";
+import type { Records, VersionFileChange, VersionRecord } from "../records";
 import {
 	INSTALL_LIMIT_S,
 	ORIGINAL_NAME,
@@ -22,6 +22,8 @@ import {
 	removeVersion,
 	serve,
 	stop,
+	type VersionStep,
+	versionStepsOf,
 	versionsAt,
 } from "./version-lifecycle";
 import { VersionRefused } from "./version-refused";
@@ -96,12 +98,14 @@ async function addAnswer(
 		readyLimitS: readyLimitOf(request.flags),
 	});
 	const original = context.records.versions.get(ORIGINAL_NAME);
+	const steps = versionStepsOf(at);
 	const isRepointed = before !== undefined && before.commit !== version.commit;
 	return answerOf(
 		context,
 		"version",
 		[
 			`${versionHead(version)} · ${servedWords(served)}`,
+			...stepLine(steps.get(name)),
 			...(original ? [originalLine(original)] : []),
 			...(isRepointed ? [repointedLine(version, before.commit)] : []),
 		].join("\n"),
@@ -109,7 +113,7 @@ async function addAnswer(
 			? [freshRoundLine(context.records, name), "gbench version list"]
 			: [gbenchLine("version", "stop", name), "gbench version list"],
 		EXIT.done,
-		{ version, served },
+		{ version, served, step: steps.get(name) },
 	);
 }
 
@@ -151,10 +155,13 @@ function listAnswer(context: VersionContext): VerbAnswer {
 			EXIT.done,
 			{ versions },
 		);
+	const steps = versionStepsOf(versionsAt(context));
 	return answerOf(
 		context,
 		"version",
-		versions.flatMap(listedLines).join("\n"),
+		versions
+			.flatMap((each) => listedLines(each, steps.get(each.name)))
+			.join("\n"),
 		[
 			...versions
 				.filter(isWorktreeGone)
@@ -165,9 +172,11 @@ function listAnswer(context: VersionContext): VerbAnswer {
 		],
 		EXIT.done,
 		{
-			versions: versions.map((each) =>
-				isWorktreeGone(each) ? { ...each, missing: true } : each,
-			),
+			versions: versions.map((each) => ({
+				...each,
+				...(isWorktreeGone(each) ? { missing: true } : {}),
+				...(steps.has(each.name) ? { step: steps.get(each.name) } : {}),
+			})),
 		},
 	);
 }
@@ -253,11 +262,26 @@ export function nextAfterPin(records: Records): string[] {
 const shortCommit = (version: VersionRecord) => version.commit.slice(0, 7);
 
 /** `v2 · 7d02b11 · 3 files +38 −13` */
-function versionHead(version: VersionRecord): string {
-	const added = version.changes.reduce((sum, each) => sum + each.added, 0);
-	const removed = version.changes.reduce((sum, each) => sum + each.removed, 0);
-	return `${version.name} · ${shortCommit(version)} · ${plural(version.changes.length, "file")} +${added} −${removed}`;
+const versionHead = (version: VersionRecord): string =>
+	`${version.name} · ${shortCommit(version)} · ${sizeWords(version.changes)}`;
+
+function sizeWords(changes: VersionFileChange[]): string {
+	const added = changes.reduce((sum, each) => sum + each.added, 0);
+	const removed = changes.reduce((sum, each) => sum + each.removed, 0);
+	return `${plural(changes.length, "file")} +${added} −${removed}`;
 }
+
+/** `vs v2: 1 file +3 −1 (src/graph.ts)`, or that it is the same code. */
+function stepLine(step: VersionStep | undefined): string[] {
+	if (!step) return [];
+	if ("sameCodeAs" in step) return [`  the same code as ${step.sameCodeAs}`];
+	const paths = step.changes.map((each) => each.path);
+	const named = paths.slice(0, STEP_PATHS_MOST).join(", ");
+	return [
+		`  vs ${step.since}: ${sizeWords(step.changes)}${named && ` (${named}${paths.length > STEP_PATHS_MOST ? ", …" : ""})`}`,
+	];
+}
+const STEP_PATHS_MOST = 3;
 
 /** `original · main a41c9e2 pinned` */
 function originalHead(original: VersionRecord): string {
@@ -281,10 +305,11 @@ function originalLine(original: VersionRecord): string {
 	return `${originalHead(original)} · ${stateWords(original)}`;
 }
 
-function listedLines(version: VersionRecord): string[] {
+function listedLines(version: VersionRecord, step?: VersionStep): string[] {
 	if (version.original) return [originalLine(version)];
 	return [
 		`${versionHead(version)} · ${stateWords(version)}`,
+		...stepLine(step),
 		...(version.why ? [`  why: ${version.why}`] : []),
 		`  worktree: ${version.worktree}`,
 		...version.changes.map(

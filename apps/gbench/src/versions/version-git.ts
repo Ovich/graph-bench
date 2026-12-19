@@ -1,8 +1,15 @@
 // What a version is in git (node-replay#D2): its repository's root, its commit, its worktree, its files against the original.
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, unlinkSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+	existsSync,
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	unlinkSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
-import type { VersionFileChange } from "../records";
+import type { VersionFileChange, VersionRecord } from "../records";
 import { VersionRefused } from "./version-refused";
 
 const GIT_LIMIT_MS = 60_000;
@@ -101,11 +108,20 @@ export function unlinkLinksIn(path: string): void {
 }
 
 /** The worktree's files against `commit`, its uncommitted changes included. */
-export function changesAgainst(
+export const changesAgainst = (
 	worktree: string,
 	commit: string,
-): VersionFileChange[] {
-	const numstat = git(worktree, "diff", "--numstat", commit) ?? "";
+): VersionFileChange[] => changesOf(git(worktree, "diff", "--numstat", commit));
+
+/** The files of one commit against another, for a version whose worktree is gone. */
+export const changesBetween = (
+	repoRoot: string,
+	from: string,
+	to: string,
+): VersionFileChange[] =>
+	changesOf(git(repoRoot, "diff", "--numstat", from, to));
+
+function changesOf(numstat = ""): VersionFileChange[] {
 	return numstat
 		.split("\n")
 		.filter(Boolean)
@@ -118,6 +134,25 @@ export function changesAgainst(
 				removed: Number(removed) || 0,
 			};
 		});
+}
+
+/**
+ * A worktree's code in one word, the same for two versions that hold the same: its commit's tree, what is changed over
+ * it, and its files git does not know yet, those gbench copied in left out.
+ */
+export function codeIdOf(
+	repoRoot: string,
+	{ worktree, commit, copied }: VersionRecord,
+): string {
+	const hash = createHash("sha256");
+	hash.update(git(repoRoot, "rev-parse", `${commit}^{tree}`) ?? commit);
+	if (!existsSync(worktree)) return hash.digest("hex");
+	hash.update(git(worktree, "diff", commit) ?? "");
+	const unknown = git(worktree, "ls-files", "-o", "--exclude-standard") ?? "";
+	for (const path of unknown.split("\n").filter(Boolean))
+		if (!copied.some((each) => path.startsWith(each.replace(/\/$/, ""))))
+			hash.update(path).update(readFileSync(join(worktree, path)));
+	return hash.digest("hex");
 }
 
 /** The longest diff text the page is sent: past it, the files after are named with their counts only. */

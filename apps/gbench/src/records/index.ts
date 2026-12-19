@@ -102,6 +102,7 @@ export {
 	gradeLine,
 	gradesOfTarget,
 } from "./grades-records";
+export { graphMarkNow } from "./graph-mark";
 export type {
 	LabRecord,
 	ReadRecord,

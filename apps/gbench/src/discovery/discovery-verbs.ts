@@ -483,6 +483,16 @@ function notAttachedByItselfAnswer(
 /** graph-bench-connect §4: nothing attached and nothing at the default servers: the project found, and how to serve it. */
 function notServedAnswer(context: InstanceContext): VerbAnswer {
 	const config = Project.find(context.folder);
+	const several = config ? [] : Project.several(context.folder);
+	if (several.length)
+		return answerOf(
+			context,
+			"brief",
+			`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}\nseveral servers here: ${several.join(", ")}; serve one, then attach it`,
+			["gbench attach <url>"],
+			EXIT.done,
+			{ servers: [], langgraphConfig: null, several },
+		);
 	if (!config) {
 		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
 		const latest = context.records.runs.list({ limit: 1 })[0];

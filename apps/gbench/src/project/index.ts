@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
+import { langGraphConfigsBelow } from "../lib/langgraph-configs";
 import {
 	graphFileOf,
 	langGraphDevCommand,
@@ -89,17 +90,46 @@ function read(configFile: string): ProjectConfig {
 	};
 }
 
-/** `langgraph.json` in `from`, then each parent up to the git root, else the drive root. */
-function find(from: string): ProjectConfig | null {
-	let folder = resolve(from);
-	for (;;) {
-		const candidate = join(folder, CONFIG_FILE);
-		if (existsSync(candidate)) return read(candidate);
-		const parent = dirname(folder);
-		if (existsSync(join(folder, ".git")) || parent === folder) return null;
-		folder = parent;
-	}
+interface FindHints {
+	/** The folder the command runs in: the server it is in, or above it, comes first. */
+	from?: string;
+	/** The graphs of the checkout's attached server: which of several it is. */
+	served?: readonly string[];
 }
+
+/**
+ * The project's server: `langgraph.json` where the command runs or above it up to the git root, then the project's
+ * folder's, else the one below it that declares what is served, else the only one below it.
+ */
+function find(
+	folder: string,
+	{ from = folder, served = [] }: FindHints = {},
+): ProjectConfig | null {
+	const above = nearestAbove(from) ?? nearestAbove(folder);
+	if (above) return read(above);
+	const below = langGraphConfigsBelow(resolve(folder)).map(read);
+	if (below.length === 1) return below[0] as ProjectConfig;
+	const serving = below.filter((config) =>
+		config.graphs.some((graph) => served.includes(graph.id)),
+	);
+	return serving.length === 1 ? (serving[0] as ProjectConfig) : null;
+}
+
+function nearestAbove(from: string): string | undefined {
+	return foldersUp(from)
+		.map((folder) => join(folder, CONFIG_FILE))
+		.find((candidate) => existsSync(candidate));
+}
+
+/** The servers' folders below the project's, when none is its own and several could be meant. */
+const several = (folder: string): string[] => {
+	const below = find(folder) ? [] : langGraphConfigsBelow(resolve(folder));
+	return below.map((file) => relative(resolve(folder), dirname(file)));
+};
+
+/** app-project#1261: no `langgraph.json` at all, an application that runs its graphs in its own process. */
+const isApp = (folder: string): boolean =>
+	!find(folder) && several(folder).length === 0;
 
 /** The project a folder opens (node-replay T14): why it was chosen, for the one line said when it is not the folder. */
 export interface OpenedProject {
@@ -199,4 +229,12 @@ function problems(config: ProjectConfig): string[] {
 	return found;
 }
 
-export const Project = { find, startCommand, installLine, problems, opened };
+export const Project = {
+	find,
+	several,
+	isApp,
+	startCommand,
+	installLine,
+	problems,
+	opened,
+};

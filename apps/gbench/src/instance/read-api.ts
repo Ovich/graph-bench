@@ -1,4 +1,5 @@
 // The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
+import { join } from "node:path";
 import type {
 	ActivityRow,
 	AgentServerState,
@@ -274,9 +275,17 @@ function serversOfAll(options: ReadApiOptions): AgentServerState[] {
 		.sort((one, other) => (one.url < other.url ? -1 : 1));
 }
 
+const graphIdsOf = (records: Records): string[] =>
+	records.graphs.list().map((graph) => graph.graphId);
+
 /** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */
-function langgraphConfigOf(folder: string): LanggraphConfigState | null {
-	const config = Project.find(folder);
+function langgraphConfigOf(records: Records): LanggraphConfigState | null {
+	const { folder } = records.project;
+	const [first] = Project.several(folder);
+	const config =
+		Project.find(folder, { served: graphIdsOf(records) }) ??
+		// several and none attached: the first says how one is served, never that this is an app
+		(first === undefined ? null : Project.find(join(folder, first)));
 	return config
 		? {
 				configFile: config.configFile,
@@ -318,7 +327,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
 		...homeField(),
-		langgraphConfig: langgraphConfigOf(records.project.folder),
+		langgraphConfig: langgraphConfigOf(records),
 		servers: serversOfAll(options),
 		instance: options.instance,
 		runs: records.runs

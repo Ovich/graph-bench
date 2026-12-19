@@ -1,0 +1,44 @@
+// Every `langgraph.json` below a folder: in a monorepo the bench is run at the root and the graphs are served from a
+// package. Only inside a git checkout, and only so far: a home folder is never searched.
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { checkoutOf } from "./repository";
+
+const CONFIG_FILE = "langgraph.json";
+const SKIPPED = /^(\..*|node_modules|venv|__pycache__|dist|build)$/;
+const FOLDERS_MOST = 5_000;
+/** The page's state asks every second: a search is kept this long. */
+const KEPT_MS = 15_000;
+const kept = new Map<string, { found: string[]; at: number }>();
+
+export function langGraphConfigsBelow(root: string): string[] {
+	const held = kept.get(root);
+	if (held && performance.now() - held.at < KEPT_MS) return held.found;
+	const found = checkoutOf(root) ? searched(root) : [];
+	kept.set(root, { found, at: performance.now() });
+	return found;
+}
+
+/** Nearest folders first; a nested checkout (a worktree kept inside the repository) is another's. */
+function searched(root: string): string[] {
+	const found: string[] = [];
+	const folders = [root];
+	for (let at = 0; at < folders.length && at < FOLDERS_MOST; at++) {
+		const folder = folders[at] as string;
+		if (at > 0 && existsSync(join(folder, ".git"))) continue;
+		let entries: ReturnType<typeof entriesOf>;
+		try {
+			entries = entriesOf(folder);
+		} catch {
+			continue;
+		}
+		for (const entry of entries)
+			if (entry.name === CONFIG_FILE) found.push(join(folder, entry.name));
+			else if (entry.isDirectory() && !SKIPPED.test(entry.name))
+				folders.push(join(folder, entry.name));
+	}
+	return found;
+}
+
+const entriesOf = (folder: string) =>
+	readdirSync(folder, { withFileTypes: true });

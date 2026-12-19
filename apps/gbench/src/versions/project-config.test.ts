@@ -101,3 +101,31 @@ test("the project's place: the nearest gbench.json up from a subfolder, else lan
 	mkdirSync(inside, { recursive: true });
 	expect(projectPlaceOf(inside).folder).toBe(join(bare, "apps", "graph"));
 });
+
+test("gbench.json at the root, langgraph.json in the only package that has one: served there, its env file copied; two are refused", () => {
+	const files = {
+		"gbench.json": "{}",
+		"packages/graph/langgraph.json": JSON.stringify({
+			...JSON.parse(jsGraph),
+			env: ".env",
+		}),
+		"packages/graph/.env": "KEY=never-read",
+	};
+	const repo = repoWith("package", files);
+	const place = projectPlaceOf(repo);
+	expect(place.folder).toBe(repo);
+	expect(serveCommandOf(place.config, place.folder)).toMatch(
+		/^cd "packages[\\/]graph" && npx @langchain\/langgraph-cli dev .*\{port\}$/,
+	);
+	expect(copyPathsOf(place.config, place.folder)).toEqual([
+		"packages/graph/.env",
+	]);
+	const two = repoWith("packages", {
+		...files,
+		"packages/other/langgraph.json": jsGraph,
+	});
+	expect(() => serveCommandOf({ versions: {} }, two)).toThrow(
+		"nor only one below it",
+	);
+	expect(copyPathsOf({ versions: {} }, two)).toEqual([]);
+});

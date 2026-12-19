@@ -137,7 +137,7 @@ export async function projectEntry(
 		// a server is attached by langgraph.json or by URL; app only when neither (the verify's m6)
 		kind: folderGone
 			? null
-			: (folder && Project.find(folder)) || (!newer && summary.served)
+			: (folder && !Project.isApp(folder)) || (!newer && summary.served)
 				? "server"
 				: "app",
 	};

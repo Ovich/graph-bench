@@ -409,7 +409,7 @@ const verbTable: VerbEntry[] = [
 		verb: "version",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench version [list]   the versions: the pinned original, then each added, its commit, its files against the original, served, stopped, or missing (its worktree gone: never offered by default, refused in a round)",
+			"gbench version [list]   the versions: the pinned original, then each added, its commit, its files against the original, what it changes against the one added before it or whose very code it has, served, stopped, or missing (its worktree gone: never offered by default, refused in a round)",
 			"gbench version pin <ref>   the original: any git ref or commit, in a detached worktree gbench makes; served (node-replay#D2); none pinned, the checkout's HEAD is when first needed",
 			"gbench version add <name> --worktree <path> [--why '<what it changes>']   a version from a worktree; installed once per lockfile, the copy files put in, served on a free port",
 			"  --for <s>   how long its server has to answer /ok (default 120)",

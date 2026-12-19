@@ -45,6 +45,8 @@ export type { RedactionResult } from "./redaction-self-test";
 
 interface CaptureRequest {
 	folder: string;
+	/** The folder the command was typed in, the project's when not given. */
+	from?: string;
 	address: string;
 	/** `on`, `off`, or nothing for the status. */
 	args: string[];
@@ -317,6 +319,11 @@ function serverCaptureState(
 		: state;
 }
 
+const servedGraphIds = (folder: string, home?: string): string[] =>
+	Records.readFor(folder, { home })
+		?.graphs.list()
+		.map((graph) => graph.graphId) ?? [];
+
 export const Capture = {
 	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */
 	async answer(
@@ -340,7 +347,17 @@ export const Capture = {
 				"--retention takes a whole number of days, 1 or more",
 				["gbench capture --retention 7"],
 			);
-		const config = Project.find(request.folder);
+		const config = Project.find(request.folder, {
+			from: request.from ?? request.folder,
+			served: servedGraphIds(request.folder, services.home),
+		});
+		const several = config ? [] : Project.several(request.folder);
+		if (several.length)
+			return refusal(
+				request,
+				`several servers here, none attached: ${several.join(", ")}; run it in one's folder, or attach it first`,
+				["gbench attach <url>"],
+			);
 		// app-project#1261: no langgraph.json, the app's own process is captured
 		if (!config) return appCaptureAnswer({ ...request, mode }, services);
 		const dryRun = request.flags["dry-run"] === true;
@@ -429,7 +446,7 @@ export const Capture = {
 		assistantOf: (graphId: string) => string | undefined,
 		graphIds: string[],
 	): CaptureState {
-		const config = Project.find(records.project.folder);
+		const config = Project.find(records.project.folder, { served: graphIds });
 		if (!config) return { kind: "off" };
 		const served = graphIds.flatMap((graphId) => {
 			const assistantId = assistantOf(graphId);

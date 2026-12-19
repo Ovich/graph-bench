@@ -2,6 +2,7 @@
 // folder's capture folder from where it stopped, keeps each complete call, drops what is older than the retention.
 import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { APP_RUNS_URL } from "@graph-bench/contracts";
 import {
 	type CapturedCallCreation,
 	type Records,
@@ -149,11 +150,13 @@ export const CaptureIntake = {
 	start: startCaptureIntake,
 	/** One read of every checkout's: before a purge, so nothing just written comes back, and after a replay, whose server may hold another one's env file. */
 	readEvery: (records: Records, clock?: () => Date) => {
-		for (const each of RecordsOf.everyCheckout(records))
-			readCaptureFiles(each, {
-				folder: each.project.captureFolder,
-				...(clock ? { clock } : {}),
-			});
+		for (const each of RecordsOf.everyCheckout(records)) {
+			const { captureFolder: folder } = each.project;
+			// an app's calls make its runs, which only its own intake does: left for it, their place in the file kept
+			const isApp = each.graphs.list().some(({ url }) => url === APP_RUNS_URL);
+			if (isApp && !started.has(folder)) continue;
+			readCaptureFiles(each, { folder, ...(clock ? { clock } : {}) });
+		}
 	},
 	/** One read, for the verbs that must see what the hook just wrote. */
 	readNow: (records: Records, options: CaptureIntakeOptions) =>

@@ -1,5 +1,6 @@
 // A version's life with a stand-in server (node-replay §3): gbench.json read, the singular key refused, installed once,
 // copies put in then deleted, ready waited on and timed out, stopped with its port free; a version whose worktree is gone.
+import { Database } from "bun:sqlite";
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -326,6 +327,81 @@ describe("a version's server", () => {
 		});
 		expect(await portAnswers(old.port)).toBe(false);
 		expect(await portAnswers(current.port)).toBe(false);
+	}, 60_000);
+});
+
+describe("a version against the one added before it", () => {
+	const commit = (folder: string, message: string) =>
+		git(
+			folder,
+			"-c",
+			"user.email=t@t",
+			"-c",
+			"user.name=t",
+			"commit",
+			"-qam",
+			message,
+		);
+
+	test("versions of one size against the original say what each changes; the same code is said plainly", async () => {
+		const { repo, worktree, at } = project("steps");
+		let added = 0;
+		const context = {
+			records: at.records,
+			folder: repo,
+			clock: () => new Date(),
+			authHeader: undefined,
+		} as VerbContext<Records>;
+		const add = async (name: string, folder: string) => {
+			await Versions.add(at, name, { worktree: folder });
+			// added a second apart, as a person does
+			const raw = new Database(
+				join(at.records.project.recordsFolder, "records.sqlite"),
+			);
+			raw.run("UPDATE versions SET added = ? WHERE name = ?", [
+				`2026-12-19T10:00:0${added++}Z`,
+				name,
+			]);
+			raw.close();
+		};
+		const other = (name: string, line: string | undefined) => {
+			const folder = join(root, "steps", name);
+			git(repo, "worktree", "add", "-q", "-b", name, folder, "v2");
+			if (line) {
+				writeFileSync(join(folder, "graph.ts"), line);
+				commit(folder, name);
+			}
+			return folder;
+		};
+		await Versions.pinOriginal(at, "main");
+		commit(worktree, "two");
+		await add("v2", worktree);
+		await add("v3", other("v3", "export const a = 2;\nexport const b = 4;\n"));
+		await add("v4", other("v4", undefined));
+		const same = join(root, "steps", "v5");
+		git(repo, "worktree", "add", "-q", "--detach", same, "main");
+		await add("v5", same);
+		const listed = async () =>
+			(
+				await versionVerb(context, {
+					verb: "version",
+					args: ["list"],
+					flags: {},
+					folder: repo,
+				})
+			).text;
+		const text = await listed();
+		expect(text.match(/ 1 file \+2 −1 ·/g)).toHaveLength(3);
+		expect(text).toContain("  vs original: 1 file +2 −1 (graph.ts)");
+		expect(text).toContain("  vs v2: 1 file +1 −1 (graph.ts)");
+		expect(text).toMatch(/v4 · .*\n {2}the same code as v2/);
+		expect(text).toMatch(/v5 · .*\n {2}the same code as original/);
+		// a change not committed, or in a file git does not know, is code too
+		writeFileSync(join(same, "new-node.ts"), "export const n = 1;\n");
+		expect(await listed()).not.toContain("the same code as original");
+		// a worktree that is gone is compared by its commit
+		git(repo, "worktree", "remove", "--force", join(root, "steps", "v3"));
+		expect(await listed()).toContain("  vs v2: 1 file +1 −1 (graph.ts)");
 	}, 60_000);
 });
 

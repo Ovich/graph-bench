@@ -21,8 +21,9 @@ test("no NODE_OPTIONS yet: the line is added and off removes it", () => {
 	expect(withoutNodeImport(on)).toBe(original);
 });
 
-test("an empty or missing file gets the line alone", () => {
+test("an empty or missing file gets the line alone, told apart by its newline", () => {
 	expect(withNodeImport("", HOOK_URL)).toBe(`${OUR_LINE}\n`);
+	expect(withNodeImport(undefined, HOOK_URL)).toBe(OUR_LINE);
 	expect(withoutNodeImport(`${OUR_LINE}\n`)).toBe("\n".slice(1));
 });
 

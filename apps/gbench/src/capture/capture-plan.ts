@@ -120,7 +120,7 @@ export function planOn(
 						: [`${CAPTURE_DIR_KEY}: ${sources.captureFolder}`],
 			},
 		};
-	const current = textOf(target.file);
+	const current = existsSync(target.file) ? textOf(target.file) : undefined;
 	if (config.language === "js") {
 		const next = withVariable(
 			withNodeImport(current, fileUrlOf(sources.hook.nodeFile)),
@@ -187,9 +187,9 @@ export function planOff(
 			lines: linesSetting(current, [NODE_OPTIONS_KEY, CAPTURE_DIR_KEY]).filter(
 				(line) => line.includes(CAPTURE_DIR_KEY) || hasNodeImport(line),
 			),
-			// an env file the switch-on made and `off` has emptied goes with it
+			// an env file the switch-on made, which ends with our line, goes with it; an empty one that was there stays
 			apply: () =>
-				after.trim() === ""
+				after === "" && !current.endsWith("\n")
 					? unlinkSync(target.file)
 					: writeFileSync(target.file, after),
 		});

@@ -657,6 +657,8 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
 	verbContext.records.tries.cutSending();
 	checkouts.resume(startedFrom);
+	// what a server wrote while no bench ran is the project's, whichever checkout starts this one
+	Calls.captured.readEvery(verbContext.records, clock);
 }
 
 /** What runs for one checkout while it uses the bench: its capture files read in, its attached servers watched. */
@@ -671,7 +673,7 @@ function startCheckoutWatch(
 	// a model priced since: what its answers cost is in no spend yet
 	Cost.countOlder(context);
 	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
-	const app = Project.find(folder) === null;
+	const app = Project.isApp(folder);
 	const intake = Calls.captured.startIntake(records, {
 		folder: records.project.captureFolder,
 		clock,

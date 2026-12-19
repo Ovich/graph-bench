@@ -10,7 +10,7 @@ import {
 	type Unreachable,
 } from "@graph-bench/langgraph";
 import { COMMAND_SAFE_GRAPH_ID } from "../lib/command-lines";
-import type { AttachSource } from "../records";
+import { type AttachSource, graphMarkNow, type Records } from "../records";
 import { DEFAULT_SERVERS, discoveryOff } from "./consts";
 import {
 	nextReachability,
@@ -211,6 +211,9 @@ export class AttachedServers {
 		private readonly now: () => number,
 		private readonly defaultServers: readonly string[] = DEFAULT_SERVERS,
 		private readonly isUpElsewhere: (graphId: string) => boolean = () => false,
+		/** The mark its recorded runs give a graph: waiting, running, or none. */
+		private readonly runsMarkOf: (graphId: string) => GraphMark | null = () =>
+			null,
 	) {}
 
 	/** The watch's state of a server; at the instance's start, the one the records kept (R1). */
@@ -412,7 +415,7 @@ export class AttachedServers {
 				act: each.graphId === firstGraphId,
 				graphId: each.graphId,
 				text: `attached ${each.graphId} from ${server.url}${attachedBy === "probe" ? " (found by the start probe)" : ""}`,
-				...(isNew ? { mark: "new" as const } : {}),
+				...(isNew ? { mark: this.runsMarkOf(each.graphId) ?? "new" } : {}),
 				...SAID_BY_VERB,
 			});
 		}
@@ -640,7 +643,7 @@ export class AttachedServers {
 					act: false,
 					graphId,
 					text: `${graphId}: moved to ${sibling}`,
-					mark: null,
+					mark: this.runsMarkOf(graphId),
 				});
 			return sibling;
 		}
@@ -660,14 +663,16 @@ export class AttachedServers {
 			"js";
 		this.records.servers.upsert({ url, language, state: next.kind });
 		const text = changeText(url, previous, next);
-		const mark = markOf(next);
 		const graphs = this.graphRows().filter(
 			(graph) => graph.url === url && graph.state !== "gone",
 		);
 		// one row per graph, so each is marked (R2); a server with no graph (needs credentials) gets one row
 		if (graphs.length === 0)
 			this.records.activity.add({ kind: "event", act: false, text });
-		for (const graph of graphs)
+		for (const graph of graphs) {
+			// answering again clears what the server's silence marked, never a thread that waits or a run under way
+			const mark =
+				next.kind === "up" ? this.runsMarkOf(graph.graphId) : markOf(next);
 			this.records.activity.add({
 				kind: "event",
 				act: false,
@@ -679,6 +684,7 @@ export class AttachedServers {
 					? {}
 					: { mark }),
 			});
+		}
 	}
 
 	/** A server's graphs re-read: a new one attached, a missing one kept as gone, one attached elsewhere named (D1, D12). */
@@ -714,7 +720,7 @@ export class AttachedServers {
 					text: known
 						? `${graph.graph_id} served again by ${url}`
 						: `attached ${graph.graph_id} from ${url} (new)`,
-					...(known ? {} : { mark: "new" as const }),
+					...(known ? {} : { mark: this.runsMarkOf(graph.graph_id) ?? "new" }),
 				});
 		}
 		const servedIds = new Set(served.map((graph) => graph.graph_id));
@@ -770,11 +776,10 @@ export class AttachedServers {
 	}
 }
 
-/** The mark a reachability change sets on its graphs (D12, D28): down, cleared when it answers, none while reloading. */
-function markOf(next: Reachability): GraphMark | null | undefined {
+/** The mark a server that stops answering sets on its graphs (D12, D28): down, none while reloading. */
+function markOf(next: Reachability): GraphMark | undefined {
 	switch (next.kind) {
 		case "up":
-			return null;
 		case "reloading":
 			return undefined;
 		case "cant-reach":
@@ -809,7 +814,7 @@ const discoveryByRecords = new WeakMap<DiscoveryRecords, AttachedServers>();
 
 /** The one discovery of an instance's records; the auth header (D13) is sent as `Authorization` on every call. */
 export function openDiscovery(
-	records: DiscoveryRecords,
+	records: Records,
 	opts: {
 		authHeader: string | undefined;
 		clock: () => Date;
@@ -830,6 +835,7 @@ export function openDiscovery(
 		opts.defaultServers,
 		(graphId) =>
 			opts.checkouts?.isUpElsewhere(opts.folder ?? "", graphId) ?? false,
+		(graphId) => graphMarkNow(records, { graphId, name: "" }),
 	);
 	discoveryByRecords.set(records, opened);
 	return opened;

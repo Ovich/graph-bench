@@ -20,7 +20,7 @@ import { AUTH_ENV, DEFAULT_SERVERS, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
-import { Project } from "../project";
+import { Project, type ProjectConfig } from "../project";
 import { Records } from "../records";
 import { GBENCH_VERSION } from "../version";
 import {
@@ -80,6 +80,8 @@ export interface DoctorReport {
 	newerVersion?: string;
 	/** graph-bench-connect#D5, #D22, V1-3: the project's `langgraph.json`, its checks and command; they never change the exit. */
 	langgraphConfig: DoctorProject | null;
+	/** The servers' folders below the project's when none is known to be its; empty otherwise. */
+	severalServers?: string[];
 	/** capture-hook#D12: the hook's own redaction run on a fake key; undefined without a project to run it in. */
 	keyRedacted?: RedactionResult;
 	/** Each live process writing a capture file, and the attached server it belongs to (null: another program, named by its command). */
@@ -252,7 +254,7 @@ const credentialsFix = [
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
 	folder: string,
-	opts: { url?: string; home?: string },
+	opts: { url?: string; home?: string; from?: string },
 ): Promise<DoctorReport> {
 	const authorization = process.env[AUTH_ENV];
 	const headers: Record<string, string> = authorization
@@ -289,7 +291,10 @@ export async function doctor(
 	);
 	// The instance's states read after doctor's own checks, so both speak of the same moment.
 	const instanceStates = records?.servers.list() ?? [];
-	const projectConfig = Project.find(folder);
+	const projectConfig = Project.find(folder, {
+		...(opts.from ? { from: opts.from } : {}),
+		served: recordedGraphs.map((graph) => graph.graphId),
+	});
 	const servers = findings.map((finding, index): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
@@ -332,7 +337,7 @@ export async function doctor(
 		server.moved !== undefined ||
 		server.goneOnly === true;
 	const anyServerDown = judged ? servers.some(down) : servers.every(down);
-	const project = projectOf(folder);
+	const project = projectOf(projectConfig, folder);
 	const recordedNeeding = (
 		Records.readFor(folder, { home: opts.home })?.servers.list() ?? []
 	)
@@ -380,6 +385,7 @@ export async function doctor(
 		labSends: labSendsOf(process.env),
 		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
+		severalServers: project ? [] : Project.several(folder),
 		keyRedacted: projectConfig
 			? await Capture.redactionOf(projectConfig)
 			: undefined,
@@ -409,8 +415,10 @@ interface DoctorProject {
 	problems: string[];
 }
 
-function projectOf(folder: string): DoctorProject | null {
-	const config = Project.find(folder);
+function projectOf(
+	config: ProjectConfig | null,
+	folder: string,
+): DoctorProject | null {
 	if (!config) return null;
 	return {
 		configFile: config.configFile,
@@ -423,10 +431,15 @@ function projectOf(folder: string): DoctorProject | null {
 	};
 }
 
-function projectLines(project: DoctorProject | null): string[] {
+function projectLines(
+	project: DoctorProject | null,
+	several: string[],
+): string[] {
 	if (!project)
 		return [
-			"project: app (no langgraph.json): its own process's graph calls are captured, see gbench capture",
+			several.length
+				? `project: several servers below, none attached: ${several.join(", ")}`
+				: "project: app (no langgraph.json): its own process's graph calls are captured, see gbench capture",
 		];
 	return [
 		`project: ${project.configFile} (${project.language}), graphs ${project.graphs.join(", ") || "none"}`,
@@ -559,7 +572,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.newerVersion
 			? [newerVersionLine(report.newerVersion, GBENCH_VERSION)]
 			: []),
-		...projectLines(report.langgraphConfig),
+		...projectLines(report.langgraphConfig, report.severalServers ?? []),
 		// key-per-send#1251: last, from this shell's own environment (doctor runs in the CLI)
 		sendsLineOf(report.labSends ?? "not set"),
 	].join("\n");

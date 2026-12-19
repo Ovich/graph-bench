@@ -3,7 +3,8 @@
 // repository's root; none at all is the simple case: no install, the dev command for the project's language, the env
 // file `langgraph.json` names copied when the main checkout holds it, nothing required.
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, relative, resolve } from "node:path";
+import { langGraphConfigsBelow } from "../lib/langgraph-configs";
 import {
 	langGraphDevCommand,
 	languageOfLangGraphJson,
@@ -86,13 +87,29 @@ function langGraphFieldsOf(
 /** The command that serves a version's folder: gbench.json's, else the dev command its `langgraph.json` calls for. */
 export function serveCommandOf(config: ProjectConfig, folder: string): string {
 	if (config.versions.serve) return config.versions.serve;
-	const fields = langGraphFieldsOf(folder);
+	const served = servedFolderOf(folder);
+	const fields = langGraphFieldsOf(join(folder, served));
 	if (!fields)
 		throw new VersionRefused(
-			`no ${LANGGRAPH_FILE} in ${folder} and no versions.serve: nothing says how its graphs are served`,
+			`no ${LANGGRAPH_FILE} in ${folder}, nor only one below it, and no versions.serve: nothing says how its graphs are served`,
 			[`write ${join(folder, PROJECT_CONFIG_FILE)}: ${EXAMPLE_LINE}`],
 		);
-	return langGraphDevCommand(languageOfLangGraphJson(fields), folder, "{port}");
+	const command = langGraphDevCommand(
+		languageOfLangGraphJson(fields),
+		join(folder, served),
+		"{port}",
+	);
+	return served ? `cd "${served}" && ${command}` : command;
+}
+
+/** Where `langgraph.json` is, relative to the config's folder: there, or in the only folder below that holds one. */
+function servedFolderOf(folder: string): string {
+	const below = existsSync(join(folder, LANGGRAPH_FILE))
+		? []
+		: langGraphConfigsBelow(folder);
+	return below.length === 1
+		? relative(folder, dirname(below[0] as string))
+		: "";
 }
 
 /** What is copied in: gbench.json's list, else the env file `langgraph.json` names when the main checkout holds it. */
@@ -101,10 +118,11 @@ export function copyPathsOf(
 	mainFolder: string,
 ): string[] {
 	if (config.versions.copy) return config.versions.copy;
-	const env = langGraphFieldsOf(mainFolder)?.env;
-	return typeof env === "string" && existsSync(join(mainFolder, env))
-		? [env]
-		: [];
+	const served = servedFolderOf(mainFolder);
+	const env = langGraphFieldsOf(join(mainFolder, served))?.env;
+	if (typeof env !== "string") return [];
+	const path = posix.join(served.replaceAll("\\", "/"), env);
+	return existsSync(join(mainFolder, path)) ? [path] : [];
 }
 
 function configOf(parsed: unknown, path: string): ProjectConfig {

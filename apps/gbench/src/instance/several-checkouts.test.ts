@@ -12,6 +12,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { folderHash } from "../lib/folder-hash";
 import { scratchRepository } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
@@ -269,6 +270,47 @@ test("a removed worktree uses nothing, and its runs stay", async () => {
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
+	await gbench(two, "--stop");
+}, 60_000);
+
+test("calls a second checkout's server captured while no bench ran reach the project's records, whichever checkout starts the next one", async () => {
+	const { scratch, folders, servers } = checkouts("one", "two");
+	const [one, two] = folders as [string, string];
+	const { gbench, record } = bench(scratch);
+	for (const [index, folder] of folders.entries())
+		await gbench(folder, "attach", (servers[index] as { url: string }).url);
+	await gbench(two, "record", "on");
+	await runGraph(gbench, two);
+	await gbench(one, "--stop");
+	await gbench(two, "--stop");
+	const projects = join(scratch, "bench-home", "projects");
+	const held = join(projects, folderHash(record().folder), "records.sqlite");
+	const asked = <T>(sql: string) => {
+		const database = new Database(held, { readonly: true });
+		const rows = database.query(sql).all() as T[];
+		database.close();
+		return rows;
+	};
+	const [run] = asked<{ run_id: string }>("SELECT run_id FROM runs");
+	// as the hook of the second checkout's server writes, in that checkout's own folder
+	const file = join(projects, folderHash(two), "capture", "999999993.jsonl");
+	mkdirSync(join(file, ".."), { recursive: true });
+	const lines = callLines(
+		999_999_993,
+		1,
+		Date.now(),
+		tagsOf("think", { run_id: (run as { run_id: string }).run_id }),
+	);
+	writeFileSync(file, `${lines.join("\n")}\n`);
+	const count = () =>
+		asked<{ n: number }>("SELECT COUNT(*) AS n FROM captured_calls")[0]?.n;
+	expect(count()).toBe(0);
+	await gbench(one);
+	expect(count()).toBe(1);
+	// read once: the second checkout's own start finds nothing new
+	await gbench(two);
+	expect(count()).toBe(1);
+	await gbench(one, "--stop");
 	await gbench(two, "--stop");
 }, 60_000);
 
