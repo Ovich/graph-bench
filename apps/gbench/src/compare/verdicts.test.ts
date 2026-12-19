@@ -1,5 +1,5 @@
-// Cases from one recorded run count as one in a verdict and for the fewest it needs; a comparison drawn before keeps each
-// case counted alone, five enough.
+// Cases of one thread count as one in a verdict and for the fewest it needs; a comparison drawn before keeps its rule: those
+// of one run, or each case counted alone, five enough.
 import { expect, test } from "bun:test";
 import type { ComparisonSetup } from "../records";
 import { verdictsOf } from "./verdicts";
@@ -56,26 +56,26 @@ const readOf = (
 	);
 	return verdict;
 };
-const runsOf = (cases: number, runs: number) =>
+const threadsOf = (cases: number, threads: number) =>
 	Object.fromEntries(
-		Array.from({ length: cases }, (_, at) => [`c${at}`, `r${at % runs}`]),
+		Array.from({ length: cases }, (_, at) => [`c${at}`, `r${at % threads}`]),
 	);
 
-test("12 cases from 4 runs are 4: too few; from 6 they are read, each run once", () => {
-	expect(readOf(12, { least: 6, runs: runsOf(12, 4) })).toMatchObject({
+test("12 cases from 4 threads are 4: too few; from 6 they are read, each thread once", () => {
+	expect(readOf(12, { least: 6, threads: threadsOf(12, 4) })).toMatchObject({
 		standing: "too few cases",
 		n: 4,
 		cases: 12,
 		needed: 6,
 	});
-	// run 0 holds 7 of the 12 cases and loses them all, the other 5 runs win theirs
-	const runs = Object.fromEntries(
+	// thread 0 holds 7 of the 12 cases and loses them all, the other 5 win theirs
+	const threads = Object.fromEntries(
 		Array.from({ length: 12 }, (_, at) => [
 			`c${at}`,
 			`r${Math.max(0, at - 6)}`,
 		]),
 	);
-	const lopsided = readOf(12, { least: 6, runs }, [0, 1, 2, 3, 4, 5, 6]);
+	const lopsided = readOf(12, { least: 6, threads }, [0, 1, 2, 3, 4, 5, 6]);
 	expect(lopsided).toMatchObject({ n: 6, cases: 12 });
 	expect(lopsided?.difference?.value).toBeCloseTo((5 - 1) / 6, 9);
 	// what its two sides say is what their difference is taken of
@@ -86,7 +86,7 @@ test("12 cases from 4 runs are 4: too few; from 6 they are read, each run once",
 	expect(lopsided?.deltas).toHaveLength(12);
 });
 
-test("a guardrail counts runs too: one run's cases going down are one case down", () => {
+test("a guardrail counts threads too: one thread's cases going down are one case down", () => {
 	const down = [0, 1, 2, 3, 4, 5];
 	const one = Object.fromEntries(
 		Array.from({ length: 12 }, (_, at) => [
@@ -95,7 +95,7 @@ test("a guardrail counts runs too: one run's cases going down are one case down"
 		]),
 	);
 	expect(readOf(6, { least: 6 }, down)?.guardrail).toBe("breached");
-	expect(readOf(12, { least: 6, runs: one }, down)?.guardrail).toBe(
+	expect(readOf(12, { least: 6, threads: one }, down)?.guardrail).toBe(
 		"drop not clear",
 	);
 });
@@ -123,4 +123,8 @@ test("a guardrail says what was seen, never that nothing changed: no drop, so ma
 test("a comparison drawn before counts each case alone and reads five", () => {
 	expect(readOf(5, {})).toMatchObject({ standing: "better", n: 5, needed: 5 });
 	expect(readOf(5, { least: 6 })?.standing).toBe("too few cases");
+	expect(readOf(12, { least: 6, runs: threadsOf(12, 6) })).toMatchObject({
+		n: 6,
+		countedBy: "run",
+	});
 });

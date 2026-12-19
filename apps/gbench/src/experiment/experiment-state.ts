@@ -92,13 +92,14 @@ export function spendOf(
 	};
 }
 
-/** The recorded runs that give cases to both tags, when there are any. */
+/** The threads that give cases to both tags, when there are any: one input asked in both counts too. */
 function inBothOf(records: Records, tuning: string, test: string) {
-	const runs = new Set(Cases.tagged(records, tuning).map(Cases.runOf));
+	const tuned = Cases.tagged(records, tuning);
+	const held = Cases.tagged(records, test);
+	const keys = Cases.threadsOf([...tuned, ...held]);
+	const of = new Set(tuned.map(({ name }) => keys.get(name)));
 	const inBoth = new Set(
-		Cases.tagged(records, test)
-			.map(Cases.runOf)
-			.filter((run) => runs.has(run)),
+		held.map(({ name }) => keys.get(name)).filter((key) => of.has(key)),
 	).size;
 	return inBoth ? { inBoth } : {};
 }

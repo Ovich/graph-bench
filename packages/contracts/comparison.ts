@@ -17,15 +17,32 @@ export const tuningConfidence = (isChecked: boolean, tried: number): number =>
 	isChecked ? CONFIDENCE : 1 - (1 - CONFIDENCE) / Math.max(1, tried);
 
 /**
- * The fewest cases a verdict is read on at a confidence, those of one recorded run counting as one: so many that winning
+ * The fewest cases a verdict is read on at a confidence, those of one thread or one input counting as one: so many that winning
  * them all by luck, 1 in 2^n, is as rare as the interval promises on one side. 6 at 95 %, 7 at 97.5 %, 8 at 98.75 %.
  */
 export const leastCasesAt = (confidence: number): number =>
 	Math.ceil(Math.log2(2 / (1 - confidence)) - 1e-9);
 
-/** `12 cases`, or `12 cases from 4 runs` when runs hold several: a verdict counts the runs. */
-export const casesText = (cases: number, runs: number): string =>
-	`${cases} ${cases === 1 ? "case" : "cases"}${runs === cases ? "" : ` from ${runs} ${runs === 1 ? "run" : "runs"}`}`;
+/** `12 cases`, or `9 cases from 2 threads` when a thread, or one input, gives several: a verdict counts the threads. */
+export const casesText = (
+	cases: number,
+	counted: number,
+	unit: "thread" | "run" = "thread",
+): string =>
+	`${cases} ${cases === 1 ? "case" : "cases"}${counted === cases ? "" : ` from ${counted} ${unit}${counted === 1 ? "" : "s"}`}`;
+
+/** `9 cases from 2 threads: a verdict needs 6, record 4 more threads`; nothing when there are enough. */
+export function tooFewText(
+	cases: number,
+	counted: number,
+	needed: number,
+	unit?: "run",
+): string | undefined {
+	const more = needed - counted;
+	return more > 0
+		? `${casesText(cases, counted, unit)}: a verdict needs ${needed}, record ${more} more ${unit ?? "thread"}${more === 1 ? "" : "s"}`
+		: undefined;
+}
 
 /** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
 export type CriterionStanding =
@@ -72,8 +89,10 @@ export interface CriterionVerdict {
 	nodes: NodesNamed;
 	/** Judged items answered, of those given. */
 	answered: { count: number; of: number };
-	/** What the verdict counts: the recorded runs its cases come from, of those with an answer on both sides. */
+	/** What the verdict counts: the threads its cases come from, of those with an answer on both sides. */
 	n: number;
+	/** One drawn when cases were counted by their run. */
+	countedBy?: "run";
 	/** Those cases, and how many of what it counts a verdict needs. */
 	cases: number;
 	needed: number;

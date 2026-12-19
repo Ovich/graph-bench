@@ -86,8 +86,10 @@ function failuresOf(
 }
 
 /** What the rules were when it was drawn, where they were otherwise: it stays as it was shown. */
-const olderRulesOf = ({ winRateBy }: ComparisonRecord["setup"]) =>
-	`${winRateBy ? "" : "win rates with a wider interval, "}a verdict from 5 cases, each counted alone`;
+const olderRulesOf = ({ winRateBy, runs }: ComparisonRecord["setup"]) =>
+	runs
+		? "cases of one run counted as one, those of one thread or input did not"
+		: `${winRateBy ? "" : "win rates with a wider interval, "}a verdict from 5 cases, each counted alone`;
 
 export function comparisonState(
 	records: ReadForState,
@@ -122,7 +124,7 @@ export function comparisonState(
 		})),
 		verdicts: verdictsOf(setup, judgements),
 		confidence,
-		...(setup.runs ? {} : { olderRules: olderRulesOf(setup) }),
+		...(setup.threads ? {} : { olderRules: olderRulesOf(setup) }),
 		...(setup.judging ? { judging: setup.judging } : {}),
 		rubric: rubricOf(setup),
 		rubricNow: rubrics?.length ?? 1,
@@ -164,15 +166,16 @@ export const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
-/** `better`, or `too few cases (12 cases from 4 runs, 6 needed)`. */
+/** `better`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
 export const standingText = ({
 	standing,
 	n,
 	cases,
 	needed,
+	countedBy,
 }: CriterionVerdict) =>
 	standing === "too few cases"
-		? `${standing} (${casesText(cases, n)}, ${needed} needed)`
+		? `${standing} (${casesText(cases, n, countedBy)}, ${needed} needed)`
 		: standing;
 
 /** `3 of 10 cases`. */

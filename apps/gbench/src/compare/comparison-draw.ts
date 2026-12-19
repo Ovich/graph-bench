@@ -40,8 +40,8 @@ export interface DrawAsked {
 	isChecksOnly: boolean;
 	/** How sure its verdicts must be. */
 	bar?: ReturnType<typeof verdictBarOf>;
-	/** The recorded run each case comes from. */
-	runs?: Record<string, string>;
+	/** What each case counts as. */
+	threads?: Record<string, string>;
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out before the draw (FIX8). */
@@ -389,7 +389,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			...(asked.set === "tuning" ? {} : { set: asked.set }),
 			...asked.bar,
 			winRateBy: "spread",
-			...(asked.runs ? { runs: asked.runs } : {}),
+			...(asked.threads ? { threads: asked.threads } : {}),
 			criteria: asked.criteria,
 			...(asked.judge ? { judge: asked.judge } : {}),
 			...(asked.reader ? { reader: asked.reader } : {}),

@@ -20,6 +20,8 @@ export interface CaseRecord {
 	/** `""` at the top level, `<parent>:<task id>` one subgraph level down. */
 	namespace: string;
 	sourceRun: string;
+	/** The conversation the run was a turn of; none when it had none. */
+	thread?: string;
 	taskId: string;
 	step: number;
 	/** The state values of the recorded checkpoint whose `next` holds the node. */
@@ -43,6 +45,7 @@ interface Row {
 	node: string;
 	namespace: string;
 	source_run: string;
+	thread_id: string | null;
 	task_id: string;
 	step: number;
 	input: string;
@@ -62,6 +65,7 @@ const caseOf = (row: Row): CaseRecord => ({
 	node: row.node,
 	namespace: row.namespace,
 	sourceRun: row.source_run,
+	...(row.thread_id ? { thread: row.thread_id } : {}),
 	taskId: row.task_id,
 	step: row.step,
 	input: JSON.parse(row.input),
@@ -118,7 +122,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 			add: (made: Omit<CaseRecord, "added">) => {
 				database.run(
 					`INSERT INTO cases (name, tag, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
-					 configurable, started_at, calls, set_name, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					 configurable, started_at, calls, set_name, added, thread_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						made.name,
 						made.tag,
@@ -136,6 +140,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 						made.calls,
 						made.set,
 						now(),
+						made.thread ?? null,
 					],
 				);
 			},

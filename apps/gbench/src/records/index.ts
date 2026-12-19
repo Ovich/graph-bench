@@ -908,6 +908,16 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!sampleColumns.some((column) => column.name === "failed"))
 		database.run("ALTER TABLE samples ADD COLUMN failed TEXT");
+	// A case's thread: the column added in place; a case made without it has that of the run it was recorded in.
+	const caseColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(cases)")
+		.all();
+	if (!caseColumns.some((column) => column.name === "thread_id"))
+		database.run("ALTER TABLE cases ADD COLUMN thread_id TEXT");
+	database.run(
+		`UPDATE cases SET thread_id = (SELECT NULLIF(thread_id, '') FROM runs WHERE graph_id = cases.graph_id AND name = cases.source_run)
+		 WHERE thread_id IS NULL`,
+	);
 	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
 	const runColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(runs)")

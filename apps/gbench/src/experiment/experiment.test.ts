@@ -304,7 +304,7 @@ test("rounds: exp ids, --dry priced, --missing tops up, the original's samples r
 	await started(made);
 	const dry = await made.round({ n: "2", dry: true });
 	expect(dry.text).toBe(
-		"8 samples · est. $0.010/sample · $0.080 of $5.00 · nothing sent\na verdict needs cases from 6 runs: qb has 2 cases from 1 run, too few for any",
+		"8 samples · est. $0.010/sample · $0.080 of $5.00 · nothing sent\nqb has 2 cases from 1 thread: a verdict needs 6, record 5 more threads",
 	);
 	expect(made.sent).toEqual([]);
 	const first = await made.round({ n: "2" });
@@ -879,7 +879,7 @@ test("a replay the version's own run fails is a sample, kept with its error and 
 	expect(made.sent.slice(before)).toEqual(["exp:1/c2/v2/1"]);
 });
 
-test("the cases step says what its cases cannot do: too few runs, several cases of one, a run in both tags; a round too small says so before it is sent", async () => {
+test("the cases step says what its cases cannot do: too few threads, several cases of one, one in both tags; a round too small says so before it is sent", async () => {
 	const made = bench();
 	const { records } = made;
 	const add = (tag: string, name: string, sourceRun: string) =>
@@ -889,6 +889,7 @@ test("the cases step says what its cases cannot do: too few runs, several cases 
 			tag,
 			sourceRun,
 			taskId: `t-${name}`,
+			input: { msg: name },
 		});
 	for (const at of [2, 3, 4, 5, 6, 7]) add("qb", `q${at}`, `r${at}`);
 	for (const at of [7, 8, 9, 10]) add("held", `h${at}`, `r${at}`);
@@ -898,20 +899,20 @@ test("the cases step says what its cases cannot do: too few runs, several cases 
 		why: "w",
 	});
 	expect(draft.text).toContain(
-		"cases: qb (8 cases from 7 runs) · test held (4 cases), kept apart · a verdict needs cases from 6 runs, on the test cases 6 and one more at each later look",
+		"cases: qb (8 cases from 7 threads) · test held (4 cases), kept apart · a verdict needs cases from 6 threads, on the test cases 6 and one more at each later look",
 	);
 	expect(draft.text).toContain(
-		"⚠ qb (8 cases from 7 runs): cases of one run count as one",
+		"⚠ qb: 8 cases from 7 threads: cases of one thread, or of one input, count as one",
 	);
 	expect(draft.text).toContain(
-		"⚠ held (4 cases): 6 runs needed, so no keep could be confirmed; record more runs first",
+		"⚠ held: 4 cases: a verdict needs 6, record 2 more threads; until then no keep can be confirmed",
 	);
 	expect(draft.text).toContain(
-		"⚠ 1 run gives cases to both tags: what is tuned on is no test",
+		"⚠ 1 thread gives cases to both tags: what is tuned on is no test",
 	);
 	const few = bench();
 	expect((await started(few)).text).not.toContain("⚠");
 	expect((await few.round({ n: "1", dry: true })).text).toContain(
-		"a verdict needs cases from 6 runs: qb has 2 cases from 1 run, too few for any",
+		"qb has 2 cases from 1 thread: a verdict needs 6, record 5 more threads",
 	);
 });

@@ -241,26 +241,28 @@ const isAnswered = (records: Records, open: ComparisonRecord): boolean =>
 	open.setup.files.some((file) => holdsAnswers(file.answers)) ||
 	records.comparisons.judgements(open.n).some(isByJudge);
 
-/** The recorded run of each case the samples are of; a case no longer there counts alone. */
-const runsOf = (records: Records, { a, b }: Asked["samples"]) =>
-	Object.fromEntries(
-		[...a, ...b].map(({ caseName }) => {
-			const found = records.cases.get(caseName);
-			return [caseName, found ? Cases.runOf(found) : caseName];
-		}),
+/** What each case the samples are of counts as; a case no longer there counts alone. */
+function threadsOf(records: Records, { a, b }: Asked["samples"]) {
+	const names = [...new Set([...a, ...b].map(({ caseName }) => caseName))];
+	const keys = Cases.threadsOf(
+		names.flatMap((name) => records.cases.get(name) ?? []),
 	);
+	return Object.fromEntries(
+		names.map((name) => [name, keys.get(name) ?? name]),
+	);
+}
 
 function drawnFor(context: Context, asked: Asked, n: number) {
-	const runs = runsOf(context.records, asked.samples);
+	const threads = threadsOf(context.records, asked.samples);
 	const drawn = drawComparison({
 		...asked,
 		experiment: asked.experiment.n,
 		bar: verdictBarOf(
 			context.records,
-			{ ...asked, cases: Object.keys(runs) },
+			{ ...asked, cases: Object.keys(threads) },
 			n,
 		),
-		runs,
+		threads,
 		folder: judgesFolderOf(context.records.project, n),
 		scripts: {
 			recordsFolder: context.records.project.recordsFolder,

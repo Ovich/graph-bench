@@ -6,6 +6,7 @@ import {
 	type DecisionKind,
 	EXIT,
 	keepsOf,
+	tooFewText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
@@ -13,12 +14,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
-import {
-	comparisonState,
-	filesWaiting,
-	judgesRead,
-	standingText,
-} from "./comparison-state";
+import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { rubricInForce, rubricOf } from "./verdict-bar";
 
 /** What its comparison holds against a version: the criteria it reads worse on, the guardrails it breaches. */
@@ -123,7 +119,7 @@ function whyNotKept(
 	const tooFew = verdicts.filter((each) => each.standing === "too few cases");
 	if (tooFew.length)
 		return {
-			why: `compare:${comparison.n} reads ${tooFew.map((each) => `${each.reading} on ${standingText(each)}`).join(", ")}: no keep rests on so few (node-replay#D16)`,
+			why: `compare:${comparison.n} has too few cases on ${tooFew.map((each) => `${each.reading}, ${tooFewText(each.cases, each.n, each.needed, each.countedBy)}`).join("; ")}`,
 			next: [
 				`gbench lab --from-runs <graph_id> --node <node> --tag ${experiment.cases?.tuning?.tag ?? "<tuning tag>"}`,
 				...compareAgain,

@@ -275,14 +275,14 @@ function Figure(props: {
 	);
 }
 
-/** One set's cases; the recorded runs they come from when fewer, and how many a verdict needs when there are not enough. */
+/** One set's cases; the threads they come from when fewer, and how many a verdict needs when there are not enough. */
 function SetFigure(props: {
 	count: number;
 	words: string;
 	cases: TaggedCases | undefined;
 }) {
 	const { count, words, cases } = props;
-	const isShort = cases !== undefined && cases.runs < cases.needed;
+	const isShort = cases !== undefined && cases.threads < cases.needed;
 	return (
 		<Figure
 			value={count}
@@ -290,11 +290,13 @@ function SetFigure(props: {
 			words={
 				<>
 					{words}
-					{cases && cases.runs < count && ` · ${cases.runs} runs`}
+					{cases &&
+						cases.threads < count &&
+						` · ${cases.threads} ${cases.threads === 1 ? "thread" : "threads"}`}
 					{isShort && (
 						<span
 							className="xw-short"
-							title="a verdict counts the recorded runs its cases come from"
+							title="a verdict counts the threads its cases come from: the turns of one conversation, or cases of one input, count as one"
 						>
 							{" "}
 							· {cases.needed} needed

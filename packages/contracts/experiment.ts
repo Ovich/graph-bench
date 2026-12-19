@@ -38,11 +38,11 @@ export interface HumanAsk {
 	answered?: string;
 }
 
-/** Cases under one tag: how many, from how many recorded runs, and from how many a verdict on them needs. */
+/** Cases under one tag: how many, from how many threads (one input counts as one too), and how many a verdict needs. */
 export interface TaggedCases {
 	tag: string;
 	count: number;
-	runs: number;
+	threads: number;
 	needed: number;
 }
 
@@ -62,7 +62,7 @@ export interface ExperimentState {
 	cases?: {
 		tuning: TaggedCases;
 		test?: TaggedCases;
-		/** Recorded runs that give cases to both: what was tuned on is no test. */
+		/** Threads that give cases to both: what was tuned on is no test. */
 		inBoth?: number;
 	};
 	/** Its versions, in the order they joined, the pinned original first; `missing`: the worktree is gone, so no line offers it (NEW-22). */

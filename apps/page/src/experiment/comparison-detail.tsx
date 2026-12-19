@@ -533,7 +533,7 @@ function VerdictRow(props: {
 			<td>
 				<Tag
 					tone={STANDING_TONE[verdict.standing]}
-					title={`${verdict.standing} · ${casesText(verdict.cases, verdict.n)}${verdict.standing === "too few cases" ? `, ${verdict.needed} needed for a verdict` : ""}`}
+					title={`${verdict.standing} · ${casesText(verdict.cases, verdict.n, verdict.countedBy)}${verdict.standing === "too few cases" ? `, ${verdict.needed} needed for a verdict` : ""}`}
 				>
 					{verdict.standing}
 				</Tag>

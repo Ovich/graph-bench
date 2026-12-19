@@ -29,7 +29,7 @@ function rateLine(b: string, a: string, verdict: CriterionVerdict): string {
 		: difference
 			? `${b} − ${a} ${signed(difference.value)} [${bound(difference.low)}, ${bound(difference.high)}]`
 			: "not judged yet";
-	return `  ${verdict.reading} (${verdict.grader}): ${figure} · ${standingText(verdict)} · ${casesText(verdict.cases, verdict.n)}`;
+	return `  ${verdict.reading} (${verdict.grader}): ${figure} · ${standingText(verdict)} · ${casesText(verdict.cases, verdict.n, verdict.countedBy)}`;
 }
 
 /** The comparison read on one tag's cases only. */

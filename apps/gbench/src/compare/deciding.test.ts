@@ -794,7 +794,7 @@ test("the 2-identical-cases trap: too few cases, its intervals not zero-width; d
 	);
 	expect(kept.exit).toBe(2);
 	expect(kept.text).toContain(
-		"reads tone on too few cases (2 cases, 6 needed), facts on too few cases (2 cases, 6 needed)",
+		"has too few cases on tone, 2 cases: a verdict needs 6, record 4 more threads; facts, 2 cases: a verdict needs 6, record 4 more threads",
 	);
 	expect(kept.next).toEqual([
 		"gbench lab --from-runs <graph_id> --node <node> --tag t",

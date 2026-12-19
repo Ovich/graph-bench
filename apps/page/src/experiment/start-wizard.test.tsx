@@ -37,7 +37,7 @@ function draftAt(open: WizardStep): ExperimentState {
 		open,
 		rubrics: [],
 		toJudgeAgain: [],
-		cases: { tuning: { tag: "t", count: 2, runs: 2, needed: 6 } },
+		cases: { tuning: { tag: "t", count: 2, threads: 2, needed: 6 } },
 		versions: [
 			{ name: "original", commit: "a41c9e2aaaa", original: true },
 			{ name: "v2", commit: "7d02b11bbbb", original: false },

@@ -5,6 +5,7 @@ import {
 	changesTextOf,
 	type ExperimentState,
 	type TaggedCases,
+	tooFewText,
 	WIZARD_STEPS,
 	type WizardStep,
 } from "@graph-bench/contracts";
@@ -90,15 +91,15 @@ function stepLines(state: ExperimentState): string[] {
 	});
 }
 
-const taggedText = ({ tag, count, runs }: TaggedCases) =>
-	`${tag} (${casesText(count, runs)})`;
+const taggedText = ({ tag, count, threads }: TaggedCases) =>
+	`${tag} (${casesText(count, threads)})`;
 
 /** What a verdict needs, said before anything is spent. */
 const neededText = ({
 	tuning,
 	test,
 }: NonNullable<ExperimentState["cases"]>): string =>
-	`a verdict needs cases from ${tuning.needed} runs${test ? `, on the test cases ${test.needed} and one more at each later look` : ""}`;
+	`a verdict needs cases from ${tuning.needed} threads${test ? `, on the test cases ${test.needed} and one more at each later look` : ""}`;
 
 /** What these cases cannot do, said while they can still be changed: after the start they are fixed. */
 function caseWarnings({
@@ -106,20 +107,21 @@ function caseWarnings({
 	test,
 	inBoth,
 }: NonNullable<ExperimentState["cases"]>): string[] {
-	const of = (cases: TaggedCases, lost: string) =>
-		cases.runs < cases.needed
+	const of = ({ tag, count, threads, needed }: TaggedCases, lost: string) => {
+		const few = tooFewText(count, threads, needed);
+		if (few) return [`⚠ ${tag}: ${few}; until then ${lost}`];
+		return threads < count
 			? [
-					`⚠ ${taggedText(cases)}: ${cases.needed} runs needed, so ${lost}; record more runs first`,
+					`⚠ ${tag}: ${casesText(count, threads)}: cases of one thread, or of one input, count as one`,
 				]
-			: cases.runs < cases.count
-				? [`⚠ ${taggedText(cases)}: cases of one run count as one`]
-				: [];
+			: [];
+	};
 	return [
-		...of(tuning, "every criterion would read too few cases"),
-		...(test ? of(test, "no keep could be confirmed") : []),
+		...of(tuning, "every criterion reads too few cases"),
+		...(test ? of(test, "no keep can be confirmed") : []),
 		...(inBoth
 			? [
-					`⚠ ${plural(inBoth, "run")} ${inBoth === 1 ? "gives" : "give"} cases to both tags: what is tuned on is no test`,
+					`⚠ ${plural(inBoth, "thread")} ${inBoth === 1 ? "gives" : "give"} cases to both tags: what is tuned on is no test`,
 				]
 			: []),
 	];

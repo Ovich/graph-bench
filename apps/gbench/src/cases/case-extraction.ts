@@ -133,6 +133,7 @@ function caseOfTask(
 		node: task.node,
 		namespace: task.namespace,
 		sourceRun: run.name,
+		...(run.threadId ? { thread: run.threadId } : {}),
 		taskId: task.taskId,
 		step: task.step,
 		input: before.values,

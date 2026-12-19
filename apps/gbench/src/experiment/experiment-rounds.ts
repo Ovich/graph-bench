@@ -6,6 +6,8 @@ import {
 	casesText,
 	EXIT,
 	type ExperimentState,
+	type TaggedCases,
+	tooFewText,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -297,11 +299,7 @@ async function roundAnswer(
 				...joining.map((each) => `${each} joins ${state.address}`),
 				`${plural(plan.length, "sample")}${reusedWords} · est. ${moneyText(toSend.length ? estimate / toSend.length : 0)}/sample · ${moneyText(state.spent + estimate)} of ${moneyText(state.mandate?.budget ?? 0)} · nothing sent`,
 				// confirm says what a look at the test cases needs
-				...(isConfirm || !state.cases
-					? []
-					: [
-							`a verdict needs cases from ${state.cases.tuning.needed} runs: ${tag} has ${casesText(state.cases.tuning.count, state.cases.tuning.runs)}${state.cases.tuning.runs < state.cases.tuning.needed ? ", too few for any" : ""}`,
-						]),
+				...(isConfirm || !state.cases ? [] : [neededLine(state.cases.tuning)]),
 				...callless.map(noCallsWords),
 			].join("\n"),
 			[roundLine(n)],
@@ -383,6 +381,10 @@ async function roundAnswer(
 		},
 	);
 }
+
+/** How many a verdict needs of the cases the round is of. */
+const neededLine = ({ tag, count, threads, needed }: TaggedCases) =>
+	`${tag} has ${tooFewText(count, threads, needed) ?? `${casesText(count, threads)}, a verdict needs ${needed}`}`;
 
 function refuseOutOfExperiment(
 	state: ExperimentState,

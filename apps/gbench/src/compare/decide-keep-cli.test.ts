@@ -157,7 +157,7 @@ test("decide keep on a comparison of 2 cases is refused, exit 2, with what to ru
 	const kept = gbench("decide", "v2", "keep", "dummy reason");
 	expect(kept.exit, kept.said).toBe(2);
 	expect(kept.out).toContain(
-		"reads tone on too few cases (2 cases from 1 run, 6 needed)",
+		"has too few cases on tone, 2 cases from 1 thread: a verdict needs 6, record 5 more threads",
 	);
 	expect(kept.out).toContain("next: gbench compare original v2");
 }, 120_000);

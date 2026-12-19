@@ -1,6 +1,7 @@
 // What a comparison's answers come to, criterion by criterion (node-replay §3 compare, research rec 1): no overall winner.
 // A human believes these numbers, so every rule is here:
-//  1. a case counts once: the mean of its pairs (or of its samples); cases from one recorded run count as one, their mean;
+//  1. a case counts once: the mean of its pairs (or of its samples); cases of one thread, or of one recorded input,
+//     count as one, their mean (drawn before: those of one run);
 //  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share; its win rate over the
 //     cases with the t interval of 3, from how far the cases differ, at 95 % or the stricter bar it was drawn with; better
 //     or worse only when one half lies outside it (drawn before: Wilson's, as it was shown then);
@@ -46,14 +47,17 @@ type CaseValue = { case: string; delta: number };
 const OLDER_LEAST = 5;
 const leastOf = ({ least = OLDER_LEAST }: ComparisonSetup) => least;
 
-/** What a verdict counts: a value a recorded run, the mean of its cases'; a case its own where no run was kept. */
+/** What a verdict counts: a value a thread, the mean of its cases'; a case its own where none was kept. */
 const countedOf = (
-	{ runs }: ComparisonSetup,
+	{ threads, runs }: ComparisonSetup,
 	cases: readonly CaseValue[],
 ): number[] =>
-	[...Map.groupBy(cases, (each) => runs?.[each.case] ?? each.case)].map(
-		([, held]) => mean(held.map(({ delta }) => delta)),
-	);
+	[
+		...Map.groupBy(
+			cases,
+			(each) => (threads ?? runs)?.[each.case] ?? each.case,
+		),
+	].map(([, held]) => mean(held.map(({ delta }) => delta)));
 
 const standingAround = (
 	interval: CaseInterval,
@@ -186,7 +190,7 @@ function sideDeltas(
 	return {
 		deltas,
 		// the two figures their difference is taken of: counted as it is
-		...(setup.runs && deltas.length
+		...((setup.threads ?? setup.runs) && deltas.length
 			? {
 					sides: {
 						a: mean(countedOf(setup, byCase.a)),
@@ -423,6 +427,7 @@ export function verdictsOf(
 			nodes: reading.nodes,
 			answered: answeredOf(input),
 			n: counted.length,
+			...(setup.runs ? { countedBy: "run" as const } : {}),
 			cases: deltas.length,
 			needed: leastOf(setup),
 			moved,
