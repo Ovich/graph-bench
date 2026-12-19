@@ -43,6 +43,7 @@ export function verdictRowsOf(records: Records, n: number): ExportRow[] {
 			const reading = readings.get(each.reading);
 			const common = {
 				comparison: comparison.n,
+				rubric: setup.rubric ?? 1,
 				criterion: reading?.criterion.name ?? each.reading,
 				reading: each.reading,
 				grader: reading?.criterion.grader,

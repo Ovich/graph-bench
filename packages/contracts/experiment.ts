@@ -1,7 +1,7 @@
 // An experiment as the page and `show '@exp' --json` read it (node-replay §3 experiment/): the wizard's steps, its
 // cases, versions, rubric and mandate, what it spent, the questions waiting on the person.
 import type { Decision, VersionKeep } from "./decision";
-import type { Rubric } from "./rubric";
+import type { HeldRubric, Rubric } from "./rubric";
 
 /** The wizard's steps, in their fixed order: each set by the agent, closed by the person's ok; the ok on start is the yes. */
 export type WizardStep = "cases" | "versions" | "rubric" | "mandate" | "start";
@@ -62,7 +62,12 @@ export interface ExperimentState {
 		original: boolean;
 		missing?: true;
 	}[];
+	/** The one in force; every one that held, oldest first; and one proposed, waiting for the person. */
 	rubric?: Rubric;
+	rubrics: HeldRubric[];
+	proposal?: HeldRubric;
+	/** The versions still in play not judged under the rubric in force yet, the original for its self-check. */
+	toJudgeAgain: string[];
 	mandate?: ExperimentMandate;
 	/** While a draft: what one version's round of 3 samples a case may cost, in dollars; each version that joins costs as much. */
 	perVersion?: number;

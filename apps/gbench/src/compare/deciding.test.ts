@@ -349,7 +349,7 @@ test("a keep the test set does not bear out is not confirmed; a drop after it wi
 	judgeAll(bench.records.comparisons.of(1).at(-1)?.setup.files ?? []);
 	const found = await confirm(bench.context, bench.ask("confirm", ["v2"]));
 	expect(found.text).toContain("v2's keep not confirmed");
-	expect(found.text).toContain("worse on the test cases: tone");
+	expect(found.text).toContain("worse on the test set: tone");
 	const drop = await bench.decide(
 		bench.context,
 		bench.ask("decide", ["v2", "drop", "cold on the test set"]),
@@ -473,6 +473,54 @@ test("a version that reads worse or breaches a guardrail is kept on the person's
 	expect(
 		(await bench.decide(context, ask("decide", ["v2", "drop", "colder"]))).exit,
 	).toBe(EXIT.done);
+});
+
+test("a comparison stays with the rubric that judged it; a keep and its confirmation rest on the one in force", async () => {
+	const bench = benchOf([tone]);
+	const { records, context, ask } = bench;
+	let rubrics = 1;
+	let criteria = [tone];
+	const reads = {
+		...bench.experiments,
+		judged: () => ({
+			...bench.experiments.judged(),
+			rubric: { criteria, at: "" },
+			rubrics: Array(rubrics).fill({}),
+		}),
+	};
+	const compare = (flags = {}) =>
+		compareVerbOf(reads)(context, ask("compare", ["original", "v2"], flags));
+	const decide = () =>
+		decideVerbOf(reads)(context, ask("decide", ["v2", "keep", "warmer"]));
+	const first = stateOf(await compare());
+	rubrics = 2;
+	criteria = [{ ...tone, asks: "Which would you send?" }];
+	// with its judges still, it ends under the rubric it began with
+	expect((await compare()).text).toContain(
+		"was drawn under rubric 1 and ends under it",
+	);
+	judgeAll(first.files);
+	const refused = await compare();
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain(
+		"rubric 2 is in force: judge the same samples under it, nothing is sent",
+	);
+	expect(refused.next).toEqual(["gbench compare original v2 --again"]);
+	expect((await decide()).next).toEqual(["gbench compare original v2 --again"]);
+	const second = stateOf(await compare({ again: true }));
+	expect([first.rubric, second.rubric]).toEqual([1, 2]);
+	expect(second.tried).toBe(first.tried as number);
+	expect(readFileSync(second.files[0]?.path ?? "", "utf8")).toContain(
+		"Which would you send?",
+	);
+	judgeAll(second.files);
+	expect((await decide()).exit).toBe(EXIT.done);
+	rubrics = 3;
+	const confirm = confirmVerbOf(reads, bench.roundOf("warm"));
+	const late = await confirm(context, ask("confirm", ["v2"]));
+	expect(late.text).toContain("under rubric 2: judge it under rubric 3");
+	expect(bench.rounds()).toBe(0);
+	expect(records.comparisons.get(first.n)?.setup.criteria).toEqual([tone]);
 });
 
 test("a keep waiting for its confirmation refuses a keep of another version", async () => {

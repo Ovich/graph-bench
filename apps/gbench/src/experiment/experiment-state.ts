@@ -12,6 +12,8 @@ import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
 import { Replay } from "../replay";
 import { Versions } from "../versions";
 
+import { proposalOf, rubricsOf, toJudgeAgainOf } from "./rubric-history";
+
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
 /** The prefix of every sample replayed under the experiment: `exp:<n>/`. */
@@ -104,6 +106,7 @@ export function stateOf(
 	const { setup } = experiment;
 	const spend = spendOf(records, experiment);
 	const asks = records.experiments.asks(experiment.n);
+	const proposal = experiment.state !== "ended" && proposalOf(setup);
 	const onFresh = new Set(
 		records.comparisons
 			.of(experiment.n)
@@ -161,6 +164,9 @@ export function stateOf(
 				}
 			: {}),
 		...(setup.rubric ? { rubric: setup.rubric } : {}),
+		rubrics: rubricsOf(setup),
+		...(proposal ? { proposal } : {}),
+		toJudgeAgain: toJudgeAgainOf(records, experiment),
 		...(setup.mandate ? { mandate: setup.mandate } : {}),
 		...(experiment.state === "draft" && setup.cases
 			? { perVersion: perVersionOf(records, setup.cases.tuning) }

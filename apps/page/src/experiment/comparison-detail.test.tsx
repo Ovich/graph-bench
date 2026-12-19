@@ -46,6 +46,7 @@ const experiment = {
 	asks: [],
 	decisions: [],
 	keeps: [],
+	rubrics: [],
 } as unknown as ExperimentState;
 
 const tone = (judged: boolean): CriterionVerdict => ({
@@ -84,6 +85,8 @@ const detailOf = (
 		],
 		verdicts: [tone(judged)],
 		confidence: 0.95,
+		rubric: 1,
+		rubricNow: 1,
 		leftOut: [],
 		checksFailed: [],
 	},

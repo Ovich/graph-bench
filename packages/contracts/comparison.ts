@@ -79,6 +79,9 @@ export interface ComparisonState {
 	pairs: number;
 	files: JudgeFileState[];
 	verdicts: CriterionVerdict[];
+	/** The number of the rubric that judged it, and of the one in force: never read again under another. */
+	rubric: number;
+	rubricNow: number;
 	/** The confidence its intervals are at: 0.95, or stricter on a later look, or with several versions and no test cases. */
 	confidence: number;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */

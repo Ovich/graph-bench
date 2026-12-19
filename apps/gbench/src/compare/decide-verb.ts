@@ -15,6 +15,7 @@ import type { ComparisonRecord, Records } from "../records";
 import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { LEAST_CASES } from "./intervals";
+import { rubricInForce, rubricOf } from "./verdict-bar";
 
 /** What its comparison holds against a version: the criteria it reads worse on, the guardrails it breaches. */
 const againstOf = (records: Records, comparison: ComparisonRecord): string[] =>
@@ -46,7 +47,10 @@ export const restingComparison = (
 		.of(experiment.n)
 		.findLast(
 			({ setup }) =>
-				setup.a === originalOf(experiment) && setup.b === version && !setup.set,
+				setup.a === originalOf(experiment) &&
+				setup.b === version &&
+				!setup.set &&
+				rubricOf(setup) === rubricInForce(experiment),
 		);
 
 /** Whether every judge of the comparison answered whole. */
@@ -148,8 +152,8 @@ export function decideVerbOf(
 		if (!comparison || !original)
 			return refusedDecide(
 				context,
-				`no comparison of ${original ?? "the original"} and ${version} to rest on: a decision rests on the judges, never on its author alone`,
-				[gbenchLine("compare", original ?? "original", version)],
+				`no comparison of ${original ?? "the original"} and ${version} under the rubric in force to rest on: a decision rests on the judges, never on its author alone`,
+				[gbenchLine("compare", original ?? "original", version, "--again")],
 			);
 		const notDecided = whyNotDecided(
 			context.records,

@@ -13,7 +13,7 @@ import type {
 	ExperimentState,
 	WizardStep,
 } from "./experiment";
-import type { CriterionGrader } from "./rubric";
+import type { CriterionGrader, HeldRubric } from "./rubric";
 
 /** A version's server: up and answering, being installed or started (since when), not serving, or its worktree gone (FIX5). */
 export type VersionServingState = "ready" | "starting" | "stopped" | "missing";
@@ -44,6 +44,8 @@ export interface OverviewComparison {
 	a: string;
 	b: string;
 	selfCheck: boolean;
+	/** The number of the rubric that judged it. */
+	rubric: number;
 	/** Every judge's answers are in. */
 	judged: boolean;
 	/** A keep decided on it, with its reason. */
@@ -62,6 +64,9 @@ export interface OverviewExperiment {
 	opened: string;
 	budget?: number;
 	spent: number;
+	/** Its rubrics, oldest first, and one proposed; none while it has the one it started with. */
+	rubrics?: HeldRubric[];
+	proposal?: HeldRubric;
 	/** Newest first. */
 	comparisons: OverviewComparison[];
 }

@@ -36,7 +36,7 @@ export interface DrawAsked {
 	reader?: string;
 	isChecksOnly: boolean;
 	/** How sure its verdicts must be. */
-	bar?: Pick<ComparisonSetup, "confidence" | "tried" | "look">;
+	bar?: Pick<ComparisonSetup, "confidence" | "tried" | "look" | "rubric">;
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out before the draw (FIX8). */

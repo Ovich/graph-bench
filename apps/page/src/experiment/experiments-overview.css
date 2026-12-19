@@ -382,6 +382,20 @@
 	margin-left: auto;
 	white-space: nowrap;
 }
+.xo-rubric {
+	display: flex;
+	gap: 8px;
+	width: 100%;
+	border-top: 1px dashed var(--line2);
+	color: var(--mute);
+}
+.xo-rubric-open {
+	padding: 4px 6px 12px;
+	font-size: var(--t2);
+}
+.xo-rubric-open :is(p, dl, dd) {
+	margin: 4px 0;
+}
 /* an experiment with no comparison yet: its setup, a click away (GP1 GUI-15) */
 .xo-link.xo-setup {
 	justify-self: start;

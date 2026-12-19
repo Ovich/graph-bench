@@ -7,7 +7,7 @@ import type {
 	OverviewExperiment,
 	OverviewNode,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import { comparisonAddressOf, wizardAddressOf } from "./experiment-places";
@@ -28,6 +28,7 @@ import {
 	verdictMarkOf,
 	verdictRangeOf,
 } from "./overview-figures";
+import { RubricLine } from "./rubric-line";
 import { Tag } from "./verdict-parts";
 import "./experiments-overview.css";
 
@@ -224,7 +225,6 @@ function NodeCell(props: {
 	const live = node.experiments.find(isLive);
 	const mandated = live ?? node.experiments.find((each) => each.budget);
 	const lines = criterionLinesOf(node);
-	const columns = chipColumnsOf(node);
 	const shown = node.experiments.length > 1 ? SHOWN_SEVERAL : SHOWN_ONE;
 	return (
 		<section
@@ -307,26 +307,10 @@ function NodeCell(props: {
 				</div>
 			)}
 			<div className="xo-cmps">
-				{columns.length > 0 && (
-					<div className="xo-mxh" aria-hidden>
-						<span />
-						<span />
-						<span />
-						<span className="xo-mx">
-							{columns.map((column) => (
-								<span key={column} title={column}>
-									{column.length > 12 ? `${column.slice(0, 11)}…` : column}
-								</span>
-							))}
-						</span>
-						<span />
-					</div>
-				)}
 				{node.experiments.map((experiment) => (
 					<ExperimentRows
 						key={experiment.n}
 						experiment={experiment}
-						columns={columns}
 						shown={shown}
 						onLab={props.onLab}
 					/>
@@ -367,7 +351,6 @@ const GRADER_TITLES = {
 
 function ExperimentRows(props: {
 	experiment: OverviewExperiment;
-	columns: string[];
 	shown: number;
 	onLab: (address: string) => void;
 }) {
@@ -377,6 +360,14 @@ function ExperimentRows(props: {
 	const comparisons = all
 		? experiment.comparisons
 		: experiment.comparisons.slice(0, props.shown);
+	// newest first, each rubric under the comparisons it judged; one older than those shown waits with them
+	const byRubric = [...(experiment.rubrics ?? [undefined])]
+		.reverse()
+		.map((rubric) => ({
+			rubric,
+			held: comparisons.filter((each) => !rubric || each.rubric === rubric.n),
+		}))
+		.filter(({ held }, at) => held.length > 0 || at === 0);
 	return (
 		<>
 			<div className="xo-xrow" title={experiment.question}>
@@ -404,14 +395,21 @@ function ExperimentRows(props: {
 					no comparison yet · its setup ›
 				</button>
 			)}
-			{comparisons.map((comparison) => (
-				<ComparisonRow
-					key={comparison.n}
-					experiment={experiment.n}
-					comparison={comparison}
-					columns={props.columns}
-					onLab={props.onLab}
-				/>
+			{experiment.proposal && <RubricLine rubric={experiment.proposal} />}
+			{byRubric.map(({ rubric, held }) => (
+				<Fragment key={rubric?.n ?? 0}>
+					<ColumnHeads columns={chipColumnsOf(held)} />
+					{held.map((comparison) => (
+						<ComparisonRow
+							key={comparison.n}
+							experiment={experiment.n}
+							comparison={comparison}
+							columns={chipColumnsOf(held)}
+							onLab={props.onLab}
+						/>
+					))}
+					{rubric && <RubricLine rubric={rubric} />}
+				</Fragment>
 			))}
 			{earlier > 0 && (
 				<button
@@ -424,6 +422,25 @@ function ExperimentRows(props: {
 				</button>
 			)}
 		</>
+	);
+}
+
+function ColumnHeads({ columns }: { columns: string[] }) {
+	if (!columns.length) return null;
+	return (
+		<div className="xo-mxh" aria-hidden>
+			<span />
+			<span />
+			<span />
+			<span className="xo-mx">
+				{columns.map((column) => (
+					<span key={column} title={column}>
+						{column.length > 12 ? `${column.slice(0, 11)}…` : column}
+					</span>
+				))}
+			</span>
+			<span />
+		</div>
 	);
 }
 

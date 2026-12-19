@@ -40,6 +40,7 @@ import {
 	versionsOf,
 	withOriginalAlone,
 } from "./experiment-state";
+import { rubricChangesOf, rubricLines, rubricsOf } from "./rubric-history";
 
 export type ExperimentContext = VerbContext<Records>;
 
@@ -149,7 +150,7 @@ function experimentAnswer(
 		return moved(context, experiment, "running");
 	}
 	if (experiment.state !== "draft")
-		return runningChanged(context, experiment, request);
+		return runningChanged(context, experiment, request, checks, knownNodes);
 	return wizardAnswer(context, experiment, request, checks, knownNodes);
 }
 
@@ -498,11 +499,59 @@ function stepOpened(
 	};
 }
 
-/** Running: only the budget changes here, with why; its cases and rubric are what was agreed, a version joins with a round. */
+/**
+ * Running: `--rubric <file> --why` proposes a rubric, the person's `--ok` puts it in force, `--rubric keep --ok` is their no;
+ * with both in one line they asked for it themselves. A comparison stays with the rubric that judged it.
+ */
+function rubricChanged(
+	context: ExperimentContext,
+	{ n, setup }: ExperimentRecord,
+	request: VerbRequest,
+	checks: RubricChecks,
+	knownNodes: KnownNodes,
+): VerbAnswer {
+	const { rubric: typed, ok } = request.flags;
+	const words = text(ok);
+	const held = rubricsOf(setup);
+	const changed = (next: Partial<ExperimentSetup>, said: string) => {
+		const { experiments } = context.records;
+		experiments.setup(n, { ...setup, proposal: undefined, ...next });
+		return stateAnswer(context, experiments.get(n) as ExperimentRecord, said);
+	};
+	if (typed === "keep" && setup.proposal && words)
+		return changed({}, `the rubric stays as it is: “${words}”`);
+	const given =
+		typed === undefined || typed === "keep"
+			? setup.proposal
+			: rubricGiven(context, request, checks, knownNodes);
+	const wrong =
+		typed === "keep" || !given
+			? "--rubric keep --ok '<their words>' is the person's no to a proposed rubric"
+			: !rubricChangesOf(setup.rubric, given).length
+				? "nothing changes: the rubric given is the one in force"
+				: !given.why && "a rubric changes with why: --why '<why>'";
+	if (wrong || !given)
+		throw new ExperimentRefused(wrong || "", ["gbench show '@exp' --rubrics"]);
+	if (!words)
+		return changed(
+			{ proposal: given },
+			"a change of the rubric proposed: nothing changes before the person's yes; show them both (gbench show '@exp' --rubrics)",
+		);
+	const at = context.clock().toISOString();
+	const proposed = typed === undefined ? { proposed: given.at } : {};
+	return changed(
+		{ rubric: given, rubrics: [...held, { ...given, at, words, ...proposed }] },
+		`rubric ${held.length + 1} in force from the next comparison on: “${words}”`,
+	);
+}
+
+/** Running: the budget changes with why, the rubric with the person's yes; its cases stay, a version joins with a round. */
 function runningChanged(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	request: VerbRequest,
+	checks: RubricChecks,
+	knownNodes: KnownNodes,
 ): VerbAnswer {
 	const address = experimentAddress(experiment.n);
 	const { flags } = request;
@@ -526,12 +575,14 @@ function runningChanged(
 			`${address}: budget now ${moneyText(mandate.budget)}`,
 		);
 	}
+	if (flags.rubric !== undefined || (flags.ok && experiment.setup.proposal))
+		return rubricChanged(context, experiment, request, checks, knownNodes);
 	const parts = Object.values(PART_FLAGS)
 		.flat()
 		.filter((flag) => flags[flag] !== undefined);
 	if (parts.length || flags.ok !== undefined || flags.step !== undefined)
 		throw new ExperimentRefused(
-			`${address} started: its cases and rubric are fixed, end it and draft another to change them; a version joins with its first round`,
+			`${address} started: its cases are fixed, end it and draft another to change them; the rubric changes with --rubric <file> --why '<why>', a version joins with its first round`,
 			[
 				roundLineOf(experiment.setup.cases?.tuning, "<version>"),
 				`gbench experiment ${address} --end`,
@@ -628,7 +679,8 @@ function stateAnswer(
 export function showExperimentAnswer(
 	context: ExperimentContext,
 	typed: string,
-	asMarkdown: boolean,
+	/** As markdown or not, or its rubrics alone. */
+	as: boolean | "rubrics",
 ): VerbAnswer {
 	try {
 		const experiment = addressedExperiment(
@@ -644,9 +696,17 @@ export function showExperimentAnswer(
 		return answerOf(
 			context,
 			"show",
-			asMarkdown
-				? stateMarkdown(state)
-				: stateText(state, context.records.project.recordsFolder),
+			as === "rubrics"
+				? rubricLines(state, (n) =>
+						context.records.comparisons
+							.of(experiment.n)
+							.filter((each) => (each.setup.rubric ?? 1) === n)
+							.map((each) => `compare:${each.n}`)
+							.join(", "),
+					).join("\n")
+				: as === true
+					? stateMarkdown(state)
+					: stateText(state, context.records.project.recordsFolder),
 			nextLinesOf(state),
 			EXIT.done,
 			{ experiment: state },

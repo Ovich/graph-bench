@@ -59,14 +59,25 @@ export interface CriterionLine {
 	verdicts: OverviewVerdict[];
 }
 
-/** A node's criteria, in the order its newest comparison names them, each with its verdicts oldest first; at most `most`. */
+/**
+ * A node's criteria, in the order its newest comparison names them, each with its verdicts oldest first; at most `most`.
+ * Only those of that comparison's experiment and rubric: figures of two rubrics are no one series.
+ */
 export function criterionLinesOf(
 	node: OverviewNode,
 	most = 4,
 ): CriterionLine[] {
+	const newest = node.experiments
+		.flatMap((each) => each.comparisons.filter((one) => !one.selfCheck))
+		.reduce<OverviewComparison | undefined>(
+			(last, each) => (last && last.at > each.at ? last : each),
+			undefined,
+		);
 	const comparisons = node.experiments
-		.flatMap((each) => each.comparisons)
-		.filter((each) => !each.selfCheck)
+		.flatMap((each) =>
+			each.comparisons.some(({ n }) => n === newest?.n) ? each.comparisons : [],
+		)
+		.filter((each) => !each.selfCheck && each.rubric === newest?.rubric)
 		.sort((one, other) => one.at.localeCompare(other.at));
 	const lines = new Map<string, CriterionLine>();
 	for (const comparison of [...comparisons].reverse())
@@ -170,10 +181,9 @@ export function axisDotsOf(
 	return dots;
 }
 
-/** The names a node's chip columns head, from its newest judged comparison's LLM-graded criteria. */
-export function chipColumnsOf(node: OverviewNode): string[] {
-	const newest = node.experiments
-		.flatMap((each) => each.comparisons)
+/** The names the chip columns head over the comparisons of one rubric, from the newest one's LLM-graded criteria. */
+export function chipColumnsOf(comparisons: OverviewComparison[]): string[] {
+	const newest = [...comparisons]
 		.sort((one, other) => other.at.localeCompare(one.at))
 		.find((each) => each.verdicts.length);
 	return (newest?.verdicts ?? [])

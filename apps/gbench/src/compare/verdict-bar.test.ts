@@ -30,7 +30,7 @@ test("on tuning 95 % with test cases, whatever the versions tried; without them 
 			"tuning",
 			9,
 		);
-	expect(bar(5, true)).toEqual({ confidence: 0.95, tried: 5 });
+	expect(bar(5, true)).toEqual({ confidence: 0.95, tried: 5, rubric: 1 });
 	expect(bar(1, false).confidence).toBeCloseTo(0.95, 12);
 	expect(bar(5, false).confidence).toBeCloseTo(0.99, 12);
 });

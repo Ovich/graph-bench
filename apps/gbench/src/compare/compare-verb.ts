@@ -40,13 +40,15 @@ import {
 import { drawnPairs } from "./readings";
 import { readerError } from "./sample-reading";
 import { translationsAnswer } from "./translations";
-import { verdictBarOf } from "./verdict-bar";
+import { rubricInForce, rubricOf, verdictBarOf } from "./verdict-bar";
 import { type OlderCode, samplesAtCurrentCode } from "./version-codes";
 
 /** The open experiment as compare judges it (experiment/'s `ExperimentState` is one). */
 export interface JudgedExperiment {
 	n: number;
 	rubric?: Rubric;
+	/** Every rubric that held, the one in force last. */
+	rubrics?: readonly unknown[];
 	versions?: { name: string; original?: boolean }[];
 	/** Its cases by tag: compare reads the tuning ones, confirm the test ones. */
 	cases?: { tuning: { tag: string }; test?: { tag: string } };
@@ -336,15 +338,15 @@ export function answerFor(
 
 /** The newest comparison of the same versions, cases and kind as the line asks. */
 const openComparisonOf = (records: Records, asked: Asked) =>
-	records.comparisons
-		.of(asked.experiment.n)
-		.findLast(
-			({ setup }) =>
-				setup.a === asked.a &&
-				setup.b === asked.b &&
-				(setup.set ?? "tuning") === asked.set &&
-				Boolean(setup.checksOnly) === asked.isChecksOnly,
-		);
+	records.comparisons.of(asked.experiment.n).findLast(
+		({ setup }) =>
+			setup.a === asked.a &&
+			setup.b === asked.b &&
+			(setup.set ?? "tuning") === asked.set &&
+			// a keep is confirmed anew under the rubric in force
+			(!setup.set || rubricOf(setup) === rubricInForce(asked.experiment)) &&
+			Boolean(setup.checksOnly) === asked.isChecksOnly,
+	);
 
 /**
  * The comparison the line asks for: the open one of the same versions, cases and kind as it stands, drawn again while no
@@ -370,6 +372,18 @@ export function comparisonFor(
 				...inputWithoutReader(asked),
 			],
 		};
+	}
+	const now = rubricInForce(asked.experiment);
+	if (rubricOf(open.setup) !== now) {
+		const was = `compare:${open.n} was drawn under rubric ${rubricOf(open.setup)}`;
+		judgesRead(context.records, open);
+		if (filesWaiting(comparisonState(context.records, open)).length)
+			return { record: open, said: [`${was} and ends under it`] };
+		return refusedCompare(
+			context,
+			`${was}, rubric ${now} is in force: judge the same samples under it, nothing is sent`,
+			[gbenchLine("compare", asked.a, asked.b, "--again")],
+		);
 	}
 	if (isAsDrawn(asked, open)) return { record: open, said: [] };
 	if (isAnswered(context.records, open))

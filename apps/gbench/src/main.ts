@@ -328,7 +328,9 @@ async function instanceAnswer(
 		// node-replay §3: `experiment --rubric|--mandate <file|->` read here, the instance handed its text; the flag stays
 		const setupFile =
 			verb === "experiment"
-				? [flags.rubric, flags.mandate].find((each) => typeof each === "string")
+				? [flags.rubric, flags.mandate].find(
+						(each) => typeof each === "string" && each !== "keep",
+					)
 				: verb === "compare"
 					? [flags.translations, flags.picks].find(
 							(each) => typeof each === "string",

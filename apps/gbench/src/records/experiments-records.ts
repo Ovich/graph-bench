@@ -16,7 +16,10 @@ export interface ExperimentSetup {
 	cases?: { tuning: string; test?: string };
 	/** Version names, the original first. */
 	versions?: string[];
+	/** The rubric in force; from its first change on, every one that held, it last; and one the agent proposes. */
 	rubric?: Rubric;
+	rubrics?: (Rubric & { words?: string | undefined; proposed?: string })[];
+	proposal?: Rubric | undefined;
 	mandate?: ExperimentMandate;
 	/** The person's ok on each closed step, in their words (SH-3; none on an ok recorded before). */
 	oks: { step: WizardStep; at: string; words?: string }[];

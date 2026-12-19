@@ -55,6 +55,7 @@ function overviewComparisonsOf(
 					a: comparison.a,
 					b: comparison.b,
 					selfCheck: comparison.selfCheck,
+					rubric: comparison.rubric,
 					judged: comparison.files.every((file) => file.answered >= file.items),
 					...(keep ? { kept: { reason: keep.reason, at: keep.at } } : {}),
 					...(newer ? { supersededBy: newer.n } : {}),
@@ -86,6 +87,7 @@ export const newerOfSameKind = (
 				setup.a === record.setup.a &&
 				setup.b === record.setup.b &&
 				(setup.set ?? "tuning") === (record.setup.set ?? "tuning") &&
+				(setup.rubric ?? 1) === (record.setup.rubric ?? 1) &&
 				Boolean(setup.checksOnly) === Boolean(record.setup.checksOnly),
 		)
 		.reduce<ComparisonRecord | undefined>(
@@ -124,6 +126,10 @@ function overviewOf(records: Records): ExperimentsOverview {
 			opened: state.opened,
 			...(state.mandate ? { budget: state.mandate.budget } : {}),
 			spent: state.spent,
+			...(state.rubrics.length > 1 || state.proposal
+				? { rubrics: state.rubrics }
+				: {}),
+			...(state.proposal ? { proposal: state.proposal } : {}),
 			comparisons: overviewComparisonsOf(records, state),
 		};
 		node.experiments.unshift(shown);

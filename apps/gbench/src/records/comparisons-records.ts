@@ -45,6 +45,8 @@ export interface ComparisonSetup {
 	 * comparison had read; absent: its tuning cases as they are.
 	 */
 	set?: "test" | "fresh";
+	/** The number of the rubric that judges it, the one in force at its draw; absent: the first. */
+	rubric?: number;
 	/** The confidence its verdicts are read at, fixed at the draw; absent: 95 %. */
 	confidence?: number;
 	/** The versions tried by then, the original aside. */

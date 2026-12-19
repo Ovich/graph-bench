@@ -23,6 +23,7 @@ import {
 import { comparisonLines, comparisonState } from "./comparison-state";
 import { isJudgedWhole, originalOf } from "./decide-verb";
 import { LEAST_CASES } from "./intervals";
+import { rubricInForce, rubricOf } from "./verdict-bar";
 
 /** Samples a case and version are confirmed on, unless `--n` says otherwise. */
 const CONFIRM_SAMPLES = 3;
@@ -92,7 +93,7 @@ const throughOf = (records: Records, comparison: ComparisonRecord) => {
 };
 
 const WORDS_OF_SET = {
-	test: "the test cases",
+	test: "the test set",
 	fresh: "fresh samples of the tuning cases",
 } as const;
 
@@ -137,6 +138,13 @@ export function confirmVerbOf(
 					: `${version} is not kept: confirm bears out a keep`,
 				["gbench decide --help"],
 			);
+		const now = rubricInForce(experiment);
+		if (rubricOf(kept.setup) !== now)
+			return refusedConfirm(
+				context,
+				`${version}'s keep rests on compare:${kept.n}, under rubric ${rubricOf(kept.setup)}: judge it under rubric ${now}, then keep it again`,
+				[gbenchLine("compare", original, version, "--again")],
+			);
 		// with no test cases, samples of the tuning ones that no comparison has read: they bear out less
 		const set = experiment.cases?.test ? "test" : "fresh";
 		const tag = (experiment.cases?.test ?? experiment.cases?.tuning)?.tag ?? "";
@@ -144,7 +152,12 @@ export function confirmVerbOf(
 		// asked again it reads the one drawn, as on test cases; another is --again
 		const drawn = context.records.comparisons
 			.of(experiment.n)
-			.findLast(({ setup }) => setup.set === "fresh" && setup.b === version);
+			.findLast(
+				({ setup }) =>
+					setup.set === "fresh" &&
+					setup.b === version &&
+					rubricOf(setup) === now,
+			);
 		if (set === "fresh" && drawn && !request.flags.again)
 			return confirmationAnswer(context, experiment, version, kept, drawn, []);
 		const through = throughOf(context.records, kept);

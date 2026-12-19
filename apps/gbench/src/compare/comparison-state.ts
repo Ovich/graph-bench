@@ -11,7 +11,7 @@ import type { ComparisonRecord, Records } from "../records";
 import { CONFIDENCE, LEAST_CASES } from "./intervals";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
-import { byChanceOf } from "./verdict-bar";
+import { byChanceOf, rubricOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
 import { codeLines, mixedCommitsOf } from "./version-codes";
 
@@ -34,17 +34,20 @@ type ReadForState = Pick<
 /** The same version against the one it was made from, the newest; only beside the verdict against the original. */
 function besideOf(
 	records: Pick<Records, "comparisons" | "versions">,
-	{ experiment, a, b, set }: ComparisonRecord["setup"],
+	{ experiment, a, b, set, rubric }: ComparisonRecord["setup"],
 ): ComparisonState["beside"] {
 	const other =
 		set || a === b || !records.versions.get(a)?.original
 			? undefined
-			: records.comparisons
-					.of(experiment)
-					.findLast(
-						({ setup }) =>
-							setup.b === b && setup.a !== a && setup.a !== b && !setup.set,
-					);
+			: records.comparisons.of(experiment).findLast(
+					({ setup }) =>
+						setup.b === b &&
+						setup.a !== a &&
+						setup.a !== b &&
+						!setup.set &&
+						// figures of two rubrics are never side by side
+						rubricOf(setup) === rubricOf({ rubric }),
+				);
 	return (
 		other && {
 			version: other.setup.a,
@@ -63,7 +66,8 @@ export function comparisonState(
 ): ComparisonState {
 	const judgements = records.comparisons.judgements(n);
 	const { confidence = CONFIDENCE, tried, look } = setup;
-	const held = records.experiments.get(setup.experiment)?.setup.versions ?? [];
+	const { versions: held = [], rubrics } =
+		records.experiments.get(setup.experiment)?.setup ?? {};
 	const since = held.length - 1 - (tried ?? 0);
 	const beside = besideOf(records, setup);
 	const answered = new Set(
@@ -89,6 +93,8 @@ export function comparisonState(
 		})),
 		verdicts: verdictsOf(setup, judgements),
 		confidence,
+		rubric: rubricOf(setup),
+		rubricNow: rubrics?.length ?? 1,
 		...(tried === undefined || setup.selfCheck
 			? {}
 			: { tried, ...(since > 0 ? { triedSince: since } : {}) }),
@@ -215,7 +221,7 @@ export function comparisonLines(state: ComparisonState): string[] {
 			state.address,
 			`exp:${state.experiment}`,
 			state.selfCheck ? `self-check of ${state.a}` : `${state.a} vs ${state.b}`,
-			`${state.pairs} pairs`,
+			`${state.rubricNow > 1 ? `rubric ${state.rubric} of ${state.rubricNow} · ` : ""}${state.pairs} pairs`,
 			state.files.length
 				? `judges: ${state.files.length - waiting.length} of ${state.files.length} files in`
 				: "no judge",

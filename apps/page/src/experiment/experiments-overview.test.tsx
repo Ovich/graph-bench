@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import type {
 	ExperimentsOverview,
+	HeldRubric,
 	InstanceState,
 	OverviewComparison,
 	OverviewVerdict,
@@ -20,6 +21,7 @@ import {
 	verdictFigureOf,
 	verdictMarkOf,
 } from "./overview-figures";
+import { RubricLine } from "./rubric-line";
 
 const tone = (value: number, standing: OverviewVerdict["standing"]) =>
 	({
@@ -48,6 +50,7 @@ const comparison = (
 	a: "original",
 	b: "v2",
 	selfCheck: false,
+	rubric: 1,
 	judged: true,
 	verdicts,
 	...more,
@@ -205,6 +208,78 @@ test("figures: marks by standing, a win rate in percent, a difference signed; li
 	expect(dots[1]?.breached).toBe(true);
 });
 
+test("each rubric stands under the comparisons it judged, one proposed above them all; no line joins two rubrics' figures", () => {
+	const rubric = (n: number, more: Partial<HeldRubric> = {}): HeldRubric => ({
+		n,
+		at: "2026-12-18T10:30:00.000Z",
+		criteria: [
+			{ name: "tone", asks: `tone ${n}?`, grader: "pairwise", nodes: "*" },
+		],
+		words: `yes ${n}`,
+		changes: [],
+		...more,
+	});
+	const overview: ExperimentsOverview = {
+		nodes: [
+			{
+				node: "summarize",
+				graph: "writer",
+				experiments: [
+					{
+						n: 1,
+						address: "exp:1",
+						question: "Warmer?",
+						phase: "running",
+						opened: "2026-12-18T10:00:00.000Z",
+						spent: 0,
+						rubrics: [
+							rubric(1),
+							rubric(2, {
+								proposed: "2026-12-18T10:20:00.000Z",
+								changes: [
+									{ name: "tone", what: "reworded", before: "a", now: "b" },
+									{ name: "length", what: "dropped", before: "c" },
+								],
+							}),
+						],
+						proposal: { ...rubric(3), words: undefined },
+						comparisons: [
+							comparison(3, "2026-12-18T11:00:00.000Z", [tone(0.7, "better")], {
+								rubric: 2,
+							}),
+							comparison(2, "2026-12-18T10:10:00.000Z", [tone(0.2, "worse")]),
+							comparison(1, "2026-12-18T10:05:00.000Z", [tone(0.4, "worse")]),
+						],
+					},
+				],
+			},
+		],
+	};
+	const html = render(overview);
+	const order = [
+		...html.matchAll(/data-testid="(rubric-line|comparison-row)-(\d)"/g),
+	];
+	expect(
+		order.map(
+			([, what, n]) => `${what === "rubric-line" ? "rubric" : "compare"} ${n}`,
+		),
+	).toEqual([
+		"rubric 3",
+		"compare 3",
+		"rubric 2",
+		"compare 2",
+		"compare 1",
+		"rubric 1",
+	]);
+	expect(html).toContain("reworded tone, − length");
+	expect(html).toContain("the agent, agreed by the person");
+	expect(html.match(/>proposed</g)).toHaveLength(1);
+	// the criterion keeps its name, its figures start again with the rubric
+	const [node] = overview.nodes;
+	const [line] = node ? criterionLinesOf(node) : [];
+	expect(line?.verdicts.map((each) => each.winRate?.value)).toEqual([0.7]);
+});
+
 test("an experiment with no comparison yet is a way into its setup; a replaced comparison reads superseded, never judging (GP1 GUI-15)", () => {
 	const html = render({
 		nodes: [
@@ -255,4 +330,28 @@ test("GP1 GUI-18: no experiment yet: the next step in words", () => {
 	expect(html).toMatch(
 		/data-testid="overview-next-step"[^>]*>Ask your agent to set one up\.</,
 	);
+});
+
+test("a rubric line unfolds: one in force shows itself, one proposed the change against the one in force", () => {
+	const held: HeldRubric = {
+		n: 2,
+		at: "2026-12-18T10:30:00.000Z",
+		criteria: [{ name: "tone", asks: "Warm?", grader: "pairwise", nodes: "*" }],
+		words: "yes, warmer",
+		why: "cold replies won",
+		changes: [
+			{ name: "tone", what: "reworded", before: "Kind?", now: "Warm?" },
+		],
+	};
+	const open = (rubric: HeldRubric) =>
+		renderToStaticMarkup(<RubricLine rubric={rubric} isOpen />);
+	const inForce = open(held);
+	expect(inForce).toContain('data-component="RubricTable"');
+	expect(inForce).toContain("yes, warmer");
+	expect(inForce).toContain("the person");
+	expect(inForce).not.toContain("Kind?");
+	const proposed = open({ ...held, words: undefined });
+	expect(proposed).toContain("Kind?");
+	expect(proposed).toContain("Warm?");
+	expect(proposed).not.toContain('data-component="RubricTable"');
 });

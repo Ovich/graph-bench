@@ -40,6 +40,34 @@ export interface RubricCriterion {
 	guardrail?: NodesNamed;
 }
 
+/** What a rubric changes on one criterion (or `judge brief`) against the rubric before it, each side in one line. */
+export interface RubricChange {
+	name: string;
+	what: "reworded" | "added" | "dropped";
+	before?: string | undefined;
+	now?: string | undefined;
+}
+
+/** A rubric an experiment was judged by, or one proposed, numbered from 1. */
+export interface HeldRubric extends Rubric {
+	n: number;
+	/** The person's words; none on a proposal. */
+	words?: string | undefined;
+	/** When the agent proposed it; none when the person asked for it. */
+	proposed?: string;
+	changes: RubricChange[];
+}
+
+const CHANGE_WORDS = { reworded: "reworded ", added: "+ ", dropped: "− " };
+/** `reworded kind, + next step, − length`. */
+export const changesTextOf = (changes: readonly RubricChange[]): string =>
+	changes.map(({ name, what }) => CHANGE_WORDS[what] + name).join(", ");
+
+/** Who a rubric came from: the person, or the agent with the person's yes. */
+export const rubricAskedBy = ({ proposed, words }: HeldRubric): string =>
+	(words ? "" : "waits for the person, proposed by the agent") ||
+	(proposed ? "the agent, agreed by the person" : "the person");
+
 /** A rubric as agreed: its criteria, the project's own brief to the judge, the person's ok. */
 export interface Rubric {
 	criteria: RubricCriterion[];

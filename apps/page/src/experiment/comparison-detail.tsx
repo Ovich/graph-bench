@@ -103,7 +103,8 @@ export function ExperimentHeader(props: {
 	const budget = experiment.mandate?.budget;
 	const isRunning = experiment.phase === "running";
 	const versions = experiment.versions ?? [];
-	const rubric = experiment.rubric;
+	const { rubric: n, rubricNow } = props.detail.comparison;
+	const rubric = experiment.rubrics.at(n - 1);
 	const tabs: {
 		tab: HeaderTab;
 		words: string;
@@ -166,7 +167,7 @@ export function ExperimentHeader(props: {
 				))}
 				{rubric && (
 					<span className="faint tabs-r">
-						rubric · {rubric.criteria.length}{" "}
+						rubric {rubricNow > 1 && n} · {rubric.criteria.length}{" "}
 						{rubric.criteria.length === 1 ? "criterion" : "criteria"}
 						{rubric.judge ? ` · judge ${rubric.judge.name}` : ""}
 					</span>
@@ -594,7 +595,7 @@ function CodeChange(props: { detail: ComparisonDetail }) {
 	);
 	const original = [versions.a, versions.b].find((each) => each?.original);
 	const reading = useVersionedRead<VersionDiff>(
-		diffPathOf(changed?.name ?? ""),
+		changed ? diffPathOf(changed.name) : "",
 		changed?.commit ?? "",
 	);
 	if (!changed) return null;

@@ -5,16 +5,23 @@ import type { ComparisonSetup, Records } from "../records";
 import type { JudgedExperiment } from "./compare-verb";
 import { CONFIDENCE } from "./intervals";
 
-type Bar = Pick<ComparisonSetup, "confidence" | "tried" | "look">;
+type Bar = Pick<ComparisonSetup, "confidence" | "tried" | "look" | "rubric">;
+
+/** The number of the rubric in force, and of the one that judges a comparison. */
+export const rubricInForce = ({ rubrics }: Pick<JudgedExperiment, "rubrics">) =>
+	rubrics?.length || 1;
+export const rubricOf = ({ rubric = 1 }: Pick<ComparisonSetup, "rubric">) =>
+	rubric;
 
 /** `n`: the comparison drawn, its own number never an earlier look of itself. */
 export function verdictBarOf(
 	records: Pick<Records, "comparisons">,
-	experiment: Pick<JudgedExperiment, "n" | "versions" | "cases">,
+	experiment: JudgedExperiment,
 	set: "tuning" | "test" | "fresh",
 	n: number,
 ): Bar {
 	const doubt = 1 - CONFIDENCE;
+	const rubric = rubricInForce(experiment);
 	const tried = (experiment.versions ?? []).filter(
 		(each) => !each.original,
 	).length;
@@ -24,12 +31,13 @@ export function verdictBarOf(
 			records.comparisons
 				.of(experiment.n)
 				.filter((each) => each.setup.set === "test" && each.n !== n).length;
-		return { confidence: 1 - doubt / 2 ** (look - 1), tried, look };
+		return { confidence: 1 - doubt / 2 ** (look - 1), tried, look, rubric };
 	}
 	const isChecked = experiment.cases?.test !== undefined;
 	return {
 		confidence: isChecked ? CONFIDENCE : 1 - doubt / Math.max(1, tried),
 		tried,
+		rubric,
 	};
 }
 

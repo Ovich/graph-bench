@@ -1,6 +1,7 @@
 // An experiment in words (node-replay §3): `show '@exp'` and every wizard answer as the agent reads them, `--md` as the
 // person reads them in the chat; and the one `next:` line of where it stands.
 import {
+	changesTextOf,
 	type ExperimentState,
 	WIZARD_STEPS,
 	type WizardStep,
@@ -9,6 +10,7 @@ import { addVersionLines } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { scriptFolderLines } from "../records";
+import { criterionText } from "./rubric-history";
 
 /** How each step is set, as a `next:` line shows it; the start has nothing to set, only the yes. */
 const SET_LINES: Record<Exclude<WizardStep, "start">, string> = {
@@ -38,6 +40,15 @@ export function nextLinesOf(state: ExperimentState): string[] {
 			? [okLineOf(state.address)]
 			: [SET_LINES[state.open as Exclude<WizardStep, "start">]];
 	}
+	if (state.proposal)
+		return [
+			okLineOf(state.address),
+			"gbench experiment --rubric keep --ok '<their words>'",
+		];
+	if (state.toJudgeAgain.length)
+		return state.toJudgeAgain.map(
+			(each) => `gbench compare original ${each} --again`,
+		);
 	if (state.phase === "budget reached")
 		return ["gbench experiment --budget <dollars> --why '<their words>'"];
 	const tag = state.cases?.tuning.tag ?? "<tag>";
@@ -92,11 +103,15 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 			: []),
 		...(rubric
 			? [
-					`${bullet}rubric: ${rubric.criteria.length} ${rubric.criteria.length === 1 ? "criterion" : "criteria"}${rubric.judge ? ` · judge brief ${rubric.judge.name}` : ""}`,
+					`${bullet}rubric${state.rubrics.length > 1 ? ` ${state.rubrics.length}` : ""}: ${rubric.criteria.length} ${rubric.criteria.length === 1 ? "criterion" : "criteria"}${rubric.judge ? ` · judge brief ${rubric.judge.name}` : ""}`,
 					...rubric.criteria.map(
-						(each) =>
-							`${bullet}  ${each.name}: ${each.asks} (${each.grader}${each.check ? ` ${each.check}` : ""}, nodes ${nodesText(each.nodes)}${each.scale ? ", 1-5 anchored" : ""}${each.threshold ? `, bar ${each.threshold.min ? `${each.threshold.min}+ on ` : ""}${Math.round(each.threshold.share * 100)}%` : ""}${each.guardrail ? `, guardrail on ${nodesText(each.guardrail)}` : ""})`,
+						(each) => `${bullet}  ${each.name}: ${criterionText(each)}`,
 					),
+				]
+			: []),
+		...(state.proposal
+			? [
+					`${bullet}rubric ${state.proposal.n} proposed, waits for the person: ${changesTextOf(state.proposal.changes)}${state.proposal.why ? `, ${state.proposal.why}` : ""}`,
 				]
 			: []),
 		...(mandate
@@ -120,9 +135,6 @@ function partLines(state: ExperimentState, bullet: string): string[] {
 		),
 	];
 }
-
-const nodesText = (nodes: string[] | "*"): string =>
-	nodes === "*" ? "all" : nodes.join(", ");
 
 /** As the agent reads it: the head, its parts, the steps while a draft; a draft names where its readers and checks go. */
 export function stateText(

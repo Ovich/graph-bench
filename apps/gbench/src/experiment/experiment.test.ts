@@ -729,3 +729,100 @@ test("confirmed with no test cases: the round sends only what no comparison has 
 	await confirming();
 	expect(made.sent.length).toBe(sent);
 });
+
+test("the rubric changes while it runs: proposed with why, in force on the person's words, refused in theirs, none overwritten", async () => {
+	const made = bench();
+	await started(made);
+	const setup = () => made.records.experiments.get(1)?.setup;
+	const first = setup()?.rubric;
+	const worded = (asks: string) =>
+		JSON.stringify({
+			criteria: JSON.parse(RUBRIC).criteria.map((each: { name: string }) =>
+				each.name === "no foreign facts" ? { ...each, asks } : each,
+			),
+		});
+	const given = (asks: string, flags: VerbRequest["flags"]) =>
+		made.ask([], { rubric: "r.json", ...flags }, worded(asks));
+	expect((await given("Any other fact?", {})).text).toContain("--why '<why>'");
+	const proposed = await given("Any other fact?", { why: "the judges split" });
+	expect(proposed.text).toContain(
+		"rubric 2 proposed, waits for the person: reworded no foreign facts",
+	);
+	expect(proposed.next).toEqual([
+		"gbench experiment exp:1 --ok '<their words>'",
+		"gbench experiment --rubric keep --ok '<their words>'",
+	]);
+	expect(setup()?.rubric).toEqual(first as never);
+	// a proposal stops nothing
+	expect((await made.round({ n: "1" })).exit).toBe(EXIT.done);
+	const kept = await made.ask([], { rubric: "keep", ok: "no, it is fine" });
+	expect(kept.text).toContain("“no, it is fine”");
+	expect(setup()).toMatchObject({ rubric: first });
+	expect(setup()?.proposal).toBeUndefined();
+	expect((await made.ask([], { ok: "yes" })).exit).toBe(EXIT.refused);
+	await given("Any other fact?", { why: "the judges split" });
+	const agreed = await made.ask([], { ok: "yes, clearer" });
+	expect(agreed.text).toContain(
+		"rubric 2 in force from the next comparison on: “yes, clearer”",
+	);
+	await given("No fact but the offer's?", {
+		why: "they asked",
+		ok: "say offer",
+	});
+	const same = await given("No fact but the offer's?", { why: "again" });
+	expect(same.text).toContain("nothing changes");
+	const history = showExperimentAnswer(made.context, "@exp", "rubrics").text;
+	for (const line of [
+		/^rubric 1 · .* · the person\n {2}“fine, rubric”$/m,
+		/^rubric 2 · .* · the agent, agreed by the person\n {2}“yes, clearer”\n {2}why: the judges split\n {2}changes: reworded no foreign facts$/m,
+		/^rubric 3 · .* · the person\n {2}“say offer”$/m,
+	])
+		expect(history).toMatch(line);
+	expect(history).toContain("Does every fact come from the offer?");
+	expect(history).toContain("Any other fact?");
+});
+
+test("after a rubric change the versions still in play are to judge again, and the self-check only where a judge's words changed", async () => {
+	const made = bench();
+	await started(made);
+	const { records } = made;
+	const compared = (b: string, rubric: number) =>
+		records.comparisons.add(1, () => ({
+			experiment: 1,
+			a: "original",
+			b,
+			selfCheck: b === "original",
+			criteria: records.experiments.get(1)?.setup.rubric?.criteria ?? [],
+			folder: "x",
+			pairs: [],
+			files: [],
+			leftOut: [],
+			checksFailed: [],
+			rubric,
+		}));
+	const changed = (
+		change: (criteria: { name: string; asks?: string }[]) => object[],
+	) =>
+		made.ask(
+			[],
+			{ rubric: "r.json", why: "w", ok: "yes" },
+			JSON.stringify({ criteria: change(JSON.parse(RUBRIC).criteria) }),
+		);
+	await made.round({ n: "1" });
+	made.version("v3", false, "3333333");
+	await made.round({ versions: "v3", n: "1" });
+	for (const name of ["original", "v2", "v3"]) compared(name, 1);
+	records.decisions.add(1, { version: "v3", kind: "drop", reason: "r" });
+	const dropped = await changed(([facts]) => [facts as object]);
+	expect(dropped.next).toEqual(["gbench compare original v2 --again"]);
+	const reworded = await changed(([facts]) => [
+		{ ...facts, asks: "Only facts?" },
+	]);
+	expect(reworded.next).toEqual([
+		"gbench compare original original --again",
+		"gbench compare original v2 --again",
+	]);
+	compared("original", 3);
+	compared("v2", 3);
+	expect((await made.ask([])).next[0]).toContain("gbench resend");
+});

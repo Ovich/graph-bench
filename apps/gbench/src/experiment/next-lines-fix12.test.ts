@@ -10,6 +10,7 @@ const running = {
 	steps: [],
 	cases: { tuning: { tag: "t" } },
 	samples: { own: 0, reused: 0 },
+	toJudgeAgain: [],
 	versions: [
 		{ name: "original", commit: "a", original: true },
 		{ name: "v2", commit: "b", original: false, missing: true },

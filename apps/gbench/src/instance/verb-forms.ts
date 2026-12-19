@@ -65,7 +65,11 @@ export const showOrSampleVerb: VerbHandler = async (context, request) => {
 	if (form && isComparisonAddress(form))
 		return showComparisonAnswer(context, form);
 	if (form && (form === "@exp" || form === "@draft" || /^exp:\d+$/.test(form)))
-		return showExperimentAnswer(context, form, request.flags.md === true);
+		return showExperimentAnswer(
+			context,
+			form,
+			request.flags.rubrics ? "rubrics" : request.flags.md === true,
+		);
 	if (form === "sample")
 		return showSampleAnswer(
 			context,
