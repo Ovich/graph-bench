@@ -66,6 +66,8 @@ export function Explained(props: {
 	says: ReactNode;
 	children: ReactNode;
 	className?: string;
+	/** What it is, for who does not see it: a drawing has no words. */
+	label?: string;
 	onPress?: () => void;
 }) {
 	const id = useId();
@@ -89,6 +91,7 @@ export function Explained(props: {
 				type="button"
 				ref={word}
 				className={`term ${props.className ?? ""}`}
+				aria-label={props.label}
 				aria-describedby={at && id}
 				onMouseEnter={open}
 				onMouseLeave={hide}

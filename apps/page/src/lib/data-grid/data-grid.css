@@ -1,0 +1,96 @@
+/* The one grid: rows on the same tracks, told apart by space; bands for its head and its groups; no line anywhere. */
+.dg {
+	display: grid;
+	grid-template-columns: var(--dg-tracks);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.dg-row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: center;
+	width: 100%;
+	min-height: 36px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	text-decoration: none;
+}
+.dg-row > * {
+	min-width: 0;
+	padding: 0 10px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dg-row code {
+	font: var(--t2) var(--mono);
+}
+.dg-num {
+	text-align: right;
+}
+/* a mark is narrow: its head has the room */
+.dg-row > .dg-mark {
+	padding: 0 5px;
+	text-align: center;
+}
+.dg-key {
+	font-weight: 500;
+}
+.dg-row:hover {
+	background: var(--hov);
+}
+button.dg-row,
+a.dg-row {
+	cursor: pointer;
+}
+.dg-row.on {
+	background: var(--sel);
+	box-shadow: inset 2px 0 0 var(--acc);
+}
+.dg-row:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
+}
+.dg-head,
+.dg-group,
+.dg-head:hover,
+.dg-group:hover {
+	background: var(--bg);
+	color: var(--faint);
+	font-size: var(--t2);
+}
+.dg-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	min-height: 30px;
+	font-weight: 500;
+}
+/* a group's band straight under the head: one band is enough */
+.dg-head:has(+ .dg-group) {
+	background: var(--bg2);
+}
+.dg-group {
+	min-height: 28px;
+	margin-top: 6px;
+}
+.dg-group > * {
+	grid-column: 1 / -1;
+}
+.dg-more {
+	grid-column: 1 / -1;
+	padding: 2px 10px 10px;
+	color: var(--mute);
+}
+/* a grid wider than its panel is scrolled sideways, its numbers never squeezed */
+@media (max-width: 640px) {
+	.dg {
+		overflow-x: auto;
+	}
+}
