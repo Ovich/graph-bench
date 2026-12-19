@@ -4,9 +4,9 @@
 //     count as one, their mean (drawn before: those of one run);
 //  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share; its win rate over the
 //     cases with the t interval of 3, from how far the cases differ, at 95 % or the stricter bar it was drawn with; better
-//     or worse only when one half lies outside it (drawn before: Wilson's, as it was shown then);
+//     only when one half lies outside it, worse already when it does at 95 % (drawn before: Wilson's, as it was shown then);
 //  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
-//     whose variance is floored (intervals.ts); better or worse only when nothing lies outside it on the other side of 0;
+//     whose variance is floored (intervals.ts); better only when nothing lies outside it on the other side of 0, worse already when it does not at 95 %;
 //  2–3: on fewer than its bar asks (6 at 95 %, contracts' leastCasesAt) a criterion reads "too few cases", its interval
 //     still shown (node-replay#D16); a comparison drawn before keeps 5, each case counted alone;
 //  4. per-case paired deltas, lowest first, say where it went worse;
@@ -16,14 +16,16 @@
 //     check failed;
 //  7. self-check: pairwise by position consistency (the same pick both ways round), single by test-retest (graded within
 //     one point twice); an unmeasured criterion is never failed.
-import type {
-	CaseInterval,
-	CriterionStanding,
-	CriterionVerdict,
-	FailsNow,
-	GuardrailState,
-	SelfCheckMeasure,
-	ThresholdStanding,
+import {
+	type CaseInterval,
+	CONFIDENCE,
+	type CriterionStanding,
+	type CriterionVerdict,
+	type FailsNow,
+	type GuardrailState,
+	leastCasesAt,
+	type SelfCheckMeasure,
+	type ThresholdStanding,
 } from "@graph-bench/contracts";
 import type { ComparisonSetup, JudgementRecord } from "../records";
 import {
@@ -59,19 +61,33 @@ const countedOf = (
 		),
 	].map(([, held]) => mean(held.map(({ delta }) => delta)));
 
-const standingAround = (
-	interval: CaseInterval,
-	even: number,
+/**
+ * The counted cases' interval and what it says. "Better" must pass the comparison's own bar, stricter at each repeat or
+ * look; "worse" stands at the usual 95 % whatever the bar, so judging again never washes it away: the interval shown is
+ * the one that says so.
+ */
+function readAt(
 	setup: ComparisonSetup,
 	counted: readonly number[],
-): CriterionStanding =>
-	counted.length < leastOf(setup)
-		? "too few cases"
-		: interval.low > even
-			? "better"
-			: interval.high < even
-				? "worse"
-				: "no clear difference";
+	even: number,
+	intervalAt: (confidence: number) => CaseInterval,
+): { interval: CaseInterval; standing: CriterionStanding } {
+	const strict = intervalAt(setup.confidence ?? CONFIDENCE);
+	// one drawn before this rule stays as it was read
+	const usual = setup.threads ? intervalAt(CONFIDENCE) : strict;
+	const least = leastOf(setup);
+	if (
+		usual.high < even &&
+		counted.length >= Math.min(least, leastCasesAt(CONFIDENCE))
+	)
+		return { interval: usual, standing: "worse" };
+	if (counted.length < least)
+		return { interval: strict, standing: "too few cases" };
+	return {
+		interval: strict,
+		standing: strict.low > even ? "better" : "no clear difference",
+	};
+}
 
 /** A guardrail by its counted cases, with how many down would breach it. */
 function guardrailOf(
@@ -273,13 +289,15 @@ function pairwiseVerdict(input: ReadingAnswers) {
 			2 * (1 - mean(held.map((pair) => mean(byPair.get(pair.id) ?? [])))) - 1,
 	}));
 	const counted = countedOf(setup, deltas);
-	const winRate = counted.length
-		? setup.winRateBy === "spread"
-			? winRateOf(counted, setup.confidence)
-			: wilsonOf(
-					counted.map((delta) => (delta + 1) / 2),
-					setup.confidence,
-				)
+	const read = counted.length
+		? readAt(setup, counted, 0.5, (confidence) =>
+				setup.winRateBy === "spread"
+					? winRateOf(counted, confidence)
+					: wilsonOf(
+							counted.map((delta) => (delta + 1) / 2),
+							confidence,
+						),
+			)
 		: undefined;
 	const twice = [...byPair.values()].filter((values) => values.length === 2);
 	const agreement = {
@@ -288,12 +306,7 @@ function pairwiseVerdict(input: ReadingAnswers) {
 	};
 	return {
 		deltas,
-		...(winRate
-			? {
-					winRate,
-					standing: standingAround(winRate, 0.5, setup, counted),
-				}
-			: {}),
+		...(read ? { winRate: read.interval, standing: read.standing } : {}),
 		selfCheck: {
 			measure: "position consistency" as const,
 			agreement,
@@ -342,8 +355,10 @@ function gradedVerdict(input: ReadingAnswers) {
 		values.get(sample),
 	);
 	const counted = countedOf(input.setup, deltas);
-	const difference = counted.length
-		? intervalOf(counted, 1, input.setup.confidence)
+	const read = counted.length
+		? readAt(input.setup, counted, 0, (confidence) =>
+				intervalOf(counted, 1, confidence),
+			)
 		: undefined;
 	const sideValues = (which: "a" | "b") =>
 		[...new Set(input.setup.pairs.map((pair) => pair[which]))].flatMap(
@@ -369,12 +384,7 @@ function gradedVerdict(input: ReadingAnswers) {
 		deltas,
 		...(failsNow.length ? { failsNow } : {}),
 		...(sides ? { sides } : {}),
-		...(difference
-			? {
-					difference,
-					standing: standingAround(difference, 0, input.setup, counted),
-				}
-			: {}),
+		...(read ? { difference: read.interval, standing: read.standing } : {}),
 		threshold: thresholdOf(input.reading, {
 			a: sideValues("a"),
 			b: sideValues("b"),

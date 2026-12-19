@@ -3,6 +3,7 @@
 // one its judges answered whole, stands only once `confirm` bears it out on the test set, and while it waits no other
 // version is kept.
 import {
+	type CriterionVerdict,
 	type DecisionKind,
 	EXIT,
 	keepsOf,
@@ -15,16 +16,59 @@ import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import type { ExperimentReads, JudgedExperiment } from "./compare-verb";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+import { isByJudge } from "./judge-files";
 import { rubricInForce, rubricOf } from "./verdict-bar";
 
-/** What its comparison holds against a version: the criteria it reads worse on, the guardrails it breaches. */
-const againstOf = (records: Records, comparison: ComparisonRecord): string[] =>
-	comparisonState(records, comparison).verdicts.flatMap((each) => [
-		...(each.standing === "worse" ? [`worse on ${each.reading}`] : []),
-		...(each.guardrail === "breached"
-			? [`guardrail breached on ${each.reading}`]
-			: []),
-	]);
+export const isAgainst = (each: CriterionVerdict) =>
+	each.standing === "worse" || each.guardrail === "breached";
+
+/**
+ * The comparisons that read the same samples of the version as `of`, by the same rubric, whole or in part: a bad reading
+ * stands, judged again or not. One no judge has answered is none yet.
+ */
+export function sameSamples(
+	records: Records,
+	{ setup }: ComparisonRecord,
+): ComparisonRecord[] {
+	const read = new Set(setup.pairs.map((pair) => pair.b));
+	return records.comparisons.of(setup.experiment).filter((each) => {
+		const other = each.setup;
+		if (
+			other.a !== setup.a ||
+			other.b !== setup.b ||
+			other.set !== setup.set ||
+			rubricOf(other) !== rubricOf(setup) ||
+			!other.pairs.some((pair) => read.has(pair.b))
+		)
+			return false;
+		judgesRead(records, each);
+		return (
+			!other.files.length ||
+			records.comparisons.judgements(each.n).some(isByJudge)
+		);
+	});
+}
+
+/** What they hold against it: `worse on tone (compare:1)`, `guardrail breached on facts (compare:2)`. */
+export function againstOf(
+	records: Records,
+	comparisons: readonly ComparisonRecord[],
+): string[] {
+	const held = comparisons.flatMap((comparison) =>
+		comparisonState(records, comparison)
+			.verdicts.filter(isAgainst)
+			.flatMap((each) => [
+				...(each.standing === "worse" ? [`worse on ${each.reading}`] : []),
+				...(each.guardrail === "breached"
+					? [`guardrail breached on ${each.reading}`]
+					: []),
+			])
+			.map((what) => ({ what, in: `compare:${comparison.n}` })),
+	);
+	return [...Map.groupBy(held, (each) => each.what)].map(
+		([what, all]) => `${what} (${all.map((each) => each.in).join(", ")})`,
+	);
+}
 
 const KINDS: readonly DecisionKind[] = ["continue", "keep", "drop"];
 
@@ -109,6 +153,14 @@ function whyNotKept(
 ): { why: string; next: string[] } | undefined {
 	const { a: original } = comparison.setup;
 	const compareAgain = [gbenchLine("compare", original, version)];
+	const half = sameSamples(context.records, comparison).find(
+		(each) => !isJudgedWhole(context.records, each),
+	);
+	if (half)
+		return {
+			why: `compare:${half.n}, on the same samples, has answers of some judges only: finish it first`,
+			next: compareAgain,
+		};
 	const { verdicts } = comparisonState(context.records, comparison);
 	const unchecked = verdicts.filter((each) => each.guardrail === "not checked");
 	if (unchecked.length)
@@ -195,13 +247,15 @@ export function decideVerbOf(
 		const notKept =
 			isKeep && whyNotKept(context, experiment, version, comparison);
 		if (notKept) return refusedDecide(context, notKept.why, notKept.next);
-		const against = isKeep ? againstOf(context.records, comparison) : [];
+		const against = isKeep
+			? againstOf(context.records, sameSamples(context.records, comparison))
+			: [];
 		const words =
 			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
 		if (against.length && !words)
 			return refusedDecide(
 				context,
-				`compare:${comparison.n} reads ${version} ${against.join(", ")}: only the person keeps it, in their own words`,
+				`${version} reads ${against.join(", ")}: only the person keeps it, in their own words`,
 				[
 					gbenchLine(
 						"decide",

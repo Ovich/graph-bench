@@ -30,7 +30,14 @@ import {
 	percentText,
 	standingText,
 } from "./comparison-state";
-import { isJudgedWhole, notJudged, originalOf } from "./decide-verb";
+import {
+	againstOf,
+	isAgainst,
+	isJudgedWhole,
+	notJudged,
+	originalOf,
+	sameSamples,
+} from "./decide-verb";
 import { rubricInForce, rubricOf, verdictBarOf } from "./verdict-bar";
 
 /** Samples a case and version are confirmed on, unless `--n` says otherwise. */
@@ -69,7 +76,7 @@ export function confirmationOf(
 		(each) => each.standing === "worse" && !onFresh.includes(each),
 	);
 	const named = (verdicts: readonly CriterionVerdict[]) =>
-		verdicts.map((each) => each.reading).join(", ");
+		[...new Set(verdicts.map((each) => each.reading))].join(", ");
 	if (breached.length)
 		return {
 			found: "not confirmed",
@@ -140,14 +147,21 @@ function neededText(
 	return `${lookText(bar) ?? "fresh samples of the tuning cases"}, ${percentText(confidence)} intervals: ${tag} has ${tooFewText(count, threads, least ?? 0) ?? `${casesText(count, threads)}, a verdict needs ${least}`}`;
 }
 
+const keptDecision = (
+	{ records }: Context,
+	{ n }: JudgedExperiment,
+	version: string,
+) =>
+	records.decisions
+		.of(n)
+		.findLast((each) => each.version === version && each.kind === "keep");
+
 function keptComparison(
 	context: Context,
 	experiment: JudgedExperiment,
 	version: string,
 ): ComparisonRecord | undefined {
-	const keep = context.records.decisions
-		.of(experiment.n)
-		.findLast((each) => each.version === version && each.kind === "keep");
+	const keep = keptDecision(context, experiment, version);
 	return keep?.comparison === undefined
 		? undefined
 		: context.records.comparisons.get(keep.comparison);
@@ -194,6 +208,26 @@ export function confirmVerbOf(
 				context,
 				`${version}'s keep rests on compare:${kept.n}, under rubric ${rubricOf(kept.setup)}: judge it under rubric ${now}, then keep it again`,
 				[gbenchLine("compare", original, version, "--again")],
+			);
+		const keptAt = keptDecision(context, experiment, version);
+		const since = sameSamples(context.records, kept).filter(
+			(each) => !keptAt?.words || each.at > keptAt.at,
+		);
+		const against = againstOf(context.records, since);
+		if (against.length)
+			return refusedConfirm(
+				context,
+				`${version} reads ${against.join(", ")}: the keep needs the person's own words first`,
+				[
+					gbenchLine(
+						"decide",
+						version,
+						"keep",
+						keptAt?.reason ?? "",
+						"--ok",
+						"<their words>",
+					),
+				],
 			);
 		// with no test cases, samples of the tuning ones that no comparison has read: they bear out less
 		const set = experiment.cases?.test ? "test" : "fresh";
@@ -292,9 +326,13 @@ function confirmationAnswer(
 			EXIT.done,
 			{ comparison: fresh.n },
 		);
+	// a bad reading of the same samples stands, whatever a later judging says
+	const earlier = sameSamples(records, fresh)
+		.filter((each) => each.n !== fresh.n)
+		.flatMap((each) => verdictsOf(records, each).filter(isAgainst));
 	const { found, why } = confirmationOf(
 		verdictsOf(records, kept),
-		verdictsOf(records, fresh),
+		[...verdictsOf(records, fresh), ...earlier],
 		on,
 	);
 	const recorded = records.decisions

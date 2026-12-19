@@ -128,3 +128,68 @@ test("a comparison drawn before counts each case alone and reads five", () => {
 		countedBy: "run",
 	});
 });
+
+test("worse is read at 95 % whatever the bar, better at the bar: judging again washes neither way", () => {
+	// 8 cases, 4 of them down (or up), 4 even: past 95 %, not past 98.75 %
+	const read = (down: boolean, confidence: number, threads?: object) => {
+		const names = Array.from({ length: 8 }, (_, at) => `c${at}`);
+		const [verdict] = verdictsOf(
+			{
+				experiment: 1,
+				a: "original",
+				b: "v2",
+				selfCheck: false,
+				winRateBy: "spread",
+				confidence,
+				least: 8,
+				criteria: [{ name: "kind", asks: "?", grader: "single", nodes: "*" }],
+				folder: "",
+				pairs: names.map((of) => ({
+					id: of,
+					case: of,
+					a: `a-${of}`,
+					b: `b-${of}`,
+				})),
+				files: [
+					{
+						grader: "single",
+						path: "f.txt",
+						answers: "f.jsonl",
+						reading: "kind",
+						items: names.flatMap((of) => [
+							{ id: `a-${of}`, samples: [`a-${of}`] },
+							{ id: `b-${of}`, samples: [`b-${of}`] },
+						]),
+					},
+				],
+				leftOut: [],
+				checksFailed: [],
+				...threads,
+			} as unknown as ComparisonSetup,
+			names.flatMap((of, at) => [
+				{ from: "f.jsonl", item: `a-${of}`, reading: "kind", value: 3 },
+				{
+					from: "f.jsonl",
+					item: `b-${of}`,
+					reading: "kind",
+					value: 3 + (at < 4 ? (down ? -1 : 1) : 0),
+				},
+			]),
+		);
+		return verdict;
+	};
+	const threads = {
+		threads: Object.fromEntries(
+			[...Array(8)].map((_, at) => [`c${at}`, `t${at}`]),
+		),
+	};
+	expect(read(false, 0.95, threads)?.standing).toBe("better");
+	expect(read(false, 0.9875, threads)?.standing).toBe("no clear difference");
+	expect(read(true, 0.95, threads)?.standing).toBe("worse");
+	const strict = read(true, 0.9875, threads);
+	expect(strict?.standing).toBe("worse");
+	// the interval shown is the one that says so
+	expect(strict?.difference?.high).toBeLessThan(0);
+	// one drawn before stays as it was read
+	expect(read(true, 0.9875)?.standing).toBe("no clear difference");
+});

@@ -33,7 +33,11 @@ import { rubricChecks } from "./index";
 
 const experimentVerb = experimentVerbOf(rubricChecks);
 
-const clock = () => new Date("2026-12-18T12:00:00Z");
+let now = Date.parse("2026-12-18T12:00:00Z");
+const clock = () => {
+	now += 1000;
+	return new Date(now);
+};
 
 const tone: RubricCriterion = {
 	name: "tone",
@@ -498,7 +502,7 @@ test("a version that reads worse or breaches a guardrail is kept on the person's
 		const refused = await keep(flags);
 		expect(refused.exit).toBe(EXIT.refused);
 		expect(refused.text).toContain(
-			"worse on tone, guardrail breached on tone: only the person keeps it",
+			"v2 reads worse on tone (compare:1), guardrail breached on tone (compare:1): only the person keeps it",
 		);
 		expect(refused.next).toEqual([
 			"gbench decide v2 keep shorter --ok '<their words>'",
@@ -984,4 +988,60 @@ test("a confirmation reads the whole rubric, and says what got worse beside what
 		found: "not confirmed",
 		why: "guardrail not checked on the test set: facts",
 	});
+});
+
+test("a worse stands: judged again until it is gone, or read in a partial comparison, it is named and needs the person's words", async () => {
+	const bench = benchOf([tone, { ...facts, guardrail: ["write"] }], 8);
+	const { context, ask, records } = bench;
+	/** Every judge answers `pick` and `grade` whatever it reads. */
+	const judged = async (
+		flags: VerbRequest["flags"],
+		rank: (shown: string) => number,
+	) => {
+		const { files } = stateOf(
+			await bench.compare(context, ask("compare", ["original", "v2"], flags)),
+		);
+		for (const { path, answers } of files) {
+			const text = readFileSync(path, "utf8");
+			writeFileSync(
+				answers,
+				[
+					...[
+						...text.matchAll(
+							/^(p-\w+)\n {2}output A:\n {4}(.*)\n {2}output B:\n {4}(.*)$/gm,
+						),
+					].map(([, pair, a = "", b = ""]) => ({
+						pair,
+						pick: rank(a) > rank(b) ? "A" : rank(a) < rank(b) ? "B" : "tie",
+					})),
+					...[...text.matchAll(/^(r-\w+)\n {2}output:\n {4}(.*)$/gm)].map(
+						([, reply, shown = ""]) => ({ reply, grade: 3 + rank(shown) }),
+					),
+				]
+					.map((each) => JSON.stringify(each))
+					.join("\n"),
+			);
+		}
+	};
+	const isV2 = (shown: string) => shown.startsWith("warm");
+	const keep = (flags = {}) =>
+		bench.decide(context, ask("decide", ["v2", "keep", "its figures"], flags));
+	await judged({}, (shown) => (isV2(shown) ? -1 : 0));
+	await judged({ again: true }, (shown) => (isV2(shown) ? 1 : 0));
+	const washed = await keep();
+	expect(washed.exit).toBe(EXIT.refused);
+	expect(washed.text).toContain(
+		"v2 reads worse on tone (compare:1), worse on facts (compare:1), guardrail breached on facts (compare:1): only the person keeps it",
+	);
+	expect((await keep({ ok: "I read them myself" })).exit).toBe(EXIT.done);
+	// read since it was kept, on facts alone: the words did not cover it
+	const confirm = confirmVerbOf(bench.experiments, bench.roundOf("warm"));
+	await judged({ again: true, targets: "facts" }, (shown) =>
+		isV2(shown) ? -1 : 0,
+	);
+	const refused = await confirm(context, ask("confirm", ["v2"]));
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain("worse on facts (compare:3)");
+	expect(refused.text).not.toContain("compare:1");
+	expect(records.decisions.of(1)).toHaveLength(1);
 });
