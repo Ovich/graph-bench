@@ -50,6 +50,8 @@ function landingsOf(comparison: ComparisonRecord) {
 	return (each: JudgementRecord): Landing[] => {
 		if (each.from === "settled") return [{ pair: each.item, side: "pair" }];
 		if (each.from === "checks") return bySample.get(each.item) ?? [];
+		if (each.from === "failed")
+			return bySample.get(each.item) ?? [{ pair: each.item, side: "pair" }];
 		return byItem.get(`${each.from}\n${each.item}`) ?? [];
 	};
 }
@@ -91,6 +93,7 @@ function answersByPair(
 					...(each.why ? { why: each.why } : {}),
 					...(landing.shownFirst ? { shownFirst: landing.shownFirst } : {}),
 					...(each.from === "settled" ? { settled: true as const } : {}),
+					...(each.from === "failed" ? { failed: true as const } : {}),
 				},
 			]);
 	}

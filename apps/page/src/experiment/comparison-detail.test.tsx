@@ -346,6 +346,20 @@ test("a guardrail's cases and a check's new failures stand beside the verdict, t
 	expect(html).toMatch(/title="r4 3\/3 → 0\/3">1 fail now</);
 });
 
+test("a version's failed samples stand with the figures, their errors in the tooltip", () => {
+	const detail = detailOf(true);
+	const html = columnOf({
+		...detail,
+		comparison: {
+			...detail.comparison,
+			failures: [
+				{ version: "v2", failed: 2, of: 30, why: ["TypeError", "TypeError"] },
+			],
+		},
+	});
+	expect(html).toMatch(/class="err-t" title="TypeError">v2 failed 2 of 30</);
+});
+
 test("places: a comparison and its pair, a sample's run, the labs; a lab's bare name stays a lab", () => {
 	const address = comparisonAddressOf(1, 3, "p2");
 	expect(address).toBe("exp:1/compare:3/p2");

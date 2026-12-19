@@ -64,6 +64,7 @@ export const sampleViewOf = (sample: SampleRecord): SampleView => ({
 	cost: sample.cost,
 	cache: sample.cache,
 	ms: sample.ms,
+	...(sample.failed ? { failed: sample.failed } : {}),
 	at: sample.at,
 });
 

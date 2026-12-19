@@ -11,7 +11,9 @@
 //  4. per-case paired deltas, lowest first, say where it went worse;
 //  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); else it says
 //     what was seen, never "held": no drop, or so many down, and how many would breach it; with no case it is not checked;
-//  6. self-check: pairwise by position consistency (the same pick both ways round), single by test-retest (graded within
+//  6. a sample whose replay failed on the version itself counts as the worst there is: its pair lost, the lowest grade, a
+//     check failed;
+//  7. self-check: pairwise by position consistency (the same pick both ways round), single by test-retest (graded within
 //     one point twice); an unmeasured criterion is never failed.
 import type {
 	CaseInterval,
@@ -229,7 +231,7 @@ export function pairSharesOf(input: ReadingAnswers): Map<string, number[]> {
 	const byPair = new Map<string, number[]>();
 	for (const each of input.judgements) {
 		const pair =
-			each.from === "settled"
+			each.from === "settled" || each.from === "failed"
 				? each.item
 				: itemPair.get(`${each.from}\n${each.item}`);
 		if (pair) byPair.set(pair, [...(byPair.get(pair) ?? []), each.value]);
@@ -308,7 +310,11 @@ export function sampleValues(
 				.filter((each) => each.from === "checks")
 				.map((each) => [each.item, each.value]),
 		);
-	const values = new Map<string, number>();
+	const values = new Map<string, number>(
+		judgements
+			.filter((each) => each.from === "failed" && !isAgain)
+			.map((each) => [each.item, each.value]),
+	);
 	for (const file of filesOf(input)) {
 		if (file.grader !== "single" || Boolean(file.again) !== isAgain) continue;
 		const from = answersNameOf(file);

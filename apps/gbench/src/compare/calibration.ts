@@ -378,12 +378,16 @@ function candidatesOf(
 			});
 		if (setup.checksOnly || !isSameWords) return [];
 		const judgements = records.comparisons.judgements(comparison.n);
-		// GP1 GUI-16: the same output on both sides (a settled tie) tells nothing of the grader: never drawn
-		const settled = new Set(
-			judgements
+		// GP1 GUI-16: the same output on both sides (a settled tie) or a failed sample tells nothing of the grader: never drawn
+		const failed = new Set(setup.failed?.map((each) => each.sample));
+		const settled = new Set([
+			...judgements
 				.filter((each) => each.from === "settled")
 				.map((each) => each.item),
-		);
+			...setup.pairs
+				.filter(({ a, b }) => failed.has(a) || failed.has(b))
+				.map(({ id }) => id),
+		]);
 		return setup.pairs.flatMap((pair) => {
 			// never asked before: the same two samples in any comparison
 			const key = `${pair.a}\n${pair.b}`;

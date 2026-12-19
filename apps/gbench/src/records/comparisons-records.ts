@@ -75,6 +75,8 @@ export interface ComparisonSetup {
 	folder: string;
 	pairs: DrawnPair[];
 	files: JudgeFileRecord[];
+	/** The samples whose replay failed on the version itself: each counts as the worst there is on every criterion. */
+	failed?: { sample: string; why: string }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
@@ -91,7 +93,8 @@ export interface ComparisonRecord {
 
 /**
  * One answer: a pairwise pick as the first version's share (1, ½ on a tie, 0), a single grade, a check's pass (1) or
- * fail (0). `from` is the answers file it came from, `checks` or `settled` (two equal replies, a tie).
+ * fail (0). `from` is the answers file it came from, `checks`, `settled` (two equal replies, a tie) or `failed` (a failed
+ * sample: its pair, or itself where graded alone).
  */
 export interface JudgementRecord {
 	from: string;

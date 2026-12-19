@@ -634,6 +634,15 @@ function Facts(props: { detail: ComparisonDetail }) {
 				</span>
 			)}
 			<span>{comparison.pairs} pairs</span>
+			{comparison.failures?.map((each) => (
+				<span
+					key={each.version}
+					className="err-t"
+					title={[...new Set(each.why)].join("\n")}
+				>
+					{each.version} failed {each.failed} of {each.of}
+				</span>
+			))}
 			{comparison.tried !== undefined && (
 				<span
 					title={

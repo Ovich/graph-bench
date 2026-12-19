@@ -174,7 +174,7 @@ export function oversizedJudgeFileLines(
 
 /** An answer a judge wrote, never one a check, or the draw itself, gave. */
 export const isByJudge = ({ from }: Pick<JudgementRecord, "from">): boolean =>
-	from !== "checks" && from !== "settled";
+	!["checks", "settled", "failed"].includes(from);
 
 /** Whether a judge wrote anything to this answers file: such a file is never removed or drawn again. */
 export const holdsAnswers = (answers: string): boolean =>

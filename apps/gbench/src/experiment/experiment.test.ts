@@ -7,7 +7,12 @@ import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
 import { type CaseRecord, Records, type VersionRecord } from "../records";
-import { type ReplayTarget, replayVerb } from "../replay";
+import {
+	ReplayCrashed,
+	ReplayFailed,
+	type ReplayTarget,
+	replayVerb,
+} from "../replay";
 import { VersionRefused } from "../versions";
 import { nextAfterPin } from "../versions/version-verb";
 import { type RoundSender, roundVerb } from "./experiment-rounds";
@@ -161,7 +166,18 @@ function bench(price = 0.01, calls = 1) {
 			flags: { ok: "a cap for the test" },
 			folder,
 		});
-	return { records, context, folder, sent, ask, round, cap, version, codes };
+	return {
+		records,
+		context,
+		folder,
+		sent,
+		sender,
+		ask,
+		round,
+		cap,
+		version,
+		codes,
+	};
 }
 
 async function started(
@@ -825,4 +841,40 @@ test("after a rubric change the versions still in play are to judge again, and t
 	compared("original", 3);
 	compared("v2", 3);
 	expect((await made.ask([])).next[0]).toContain("gbench resend");
+});
+
+test("a replay the version's own run fails is a sample, kept with its error and not asked again; another failure is neither", async () => {
+	const made = bench();
+	await started(made);
+	const { replay } = made.sender;
+	let broken = true;
+	made.sender.replay = async (target, found, id) => {
+		const sample = await replay(target, found, id);
+		if (id.endsWith("/c1/v2/1"))
+			throw new ReplayCrashed(`${id} failed on v2: TypeError: no draft`, [], {
+				...sample,
+				nodes: [],
+				failed: "TypeError: no draft",
+			});
+		if (id.endsWith("/c2/v2/1") && broken)
+			throw new ReplayFailed(`${id} failed: the API answered 529`, []);
+		return sample;
+	};
+	const round = await made.round({ versions: "v2", n: "1" });
+	expect(round.exit).toBe(EXIT.failed);
+	expect(round.text).toContain(
+		"failed on v2, and counts: exp:1/c1/v2/1: TypeError: no draft",
+	);
+	expect(round.text).toContain(
+		"failed, not counted: exp:1/c2/v2/1 failed: the API answered 529",
+	);
+	expect(made.records.samples.get("exp:1/c1/v2/1")?.failed).toBe(
+		"TypeError: no draft",
+	);
+	expect(made.records.samples.get("exp:1/c2/v2/1")).toBeUndefined();
+	broken = false;
+	const before = made.sent.length;
+	const again = await made.round({ versions: "v2", n: "1", missing: true });
+	expect(again.exit).toBe(EXIT.done);
+	expect(made.sent.slice(before)).toEqual(["exp:1/c2/v2/1"]);
 });

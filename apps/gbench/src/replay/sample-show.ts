@@ -49,6 +49,7 @@ export function showSampleAnswer(
 		"show",
 		[
 			sampleHead(sample, found?.node ?? sample.caseName),
+			...(sample.failed ? [`  failed: ${sample.failed}`] : []),
 			...calls.map(callLine),
 			...nodes.map(
 				(each) =>

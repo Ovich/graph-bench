@@ -20,6 +20,7 @@ import {
 	type AgainLine,
 	noCallsWords,
 	Replay,
+	ReplayCrashed,
 	ReplayRefused,
 	type ReplayTarget,
 	replayHoldSeconds,
@@ -359,7 +360,14 @@ async function roundAnswer(
 		[
 			...joining.map((each) => `${each} joined ${state.address}`),
 			`${plural(sent.samples.length + reused, "sample")} · ${plural(calls, "call")} · ${moneyText(cost)}${reusedWords}`,
-			...sent.failed.map((each) => `  failed: ${each}`),
+			...sent.samples.flatMap((each) =>
+				each.failed
+					? [
+							`  failed on ${each.version}, and counts: ${each.id}: ${each.failed}`,
+						]
+					: [],
+			),
+			...sent.failed.map((each) => `  failed, not counted: ${each}`),
 			...(unsent ? [`  ${unsent} not sent: ${sent.stopped}`] : []),
 		].join("\n"),
 		complete
@@ -557,7 +565,13 @@ async function sendRound(
 				const target = targets.get(
 					`${each.found.name}\u0000${each.version}`,
 				) as ReplayTarget;
-				const sample = await sender.replay(target, each.found, id);
+				const sample = await sender
+					.replay(target, each.found, id)
+					// failed on the version itself: a sample all the same, its error kept
+					.catch((error) => {
+						if (error instanceof ReplayCrashed) return error.sample;
+						throw error;
+					});
 				records.samples.add(sample);
 				records.experiments.hold(experimentN, {
 					caseName: each.found.name,
@@ -569,7 +583,11 @@ async function sendRound(
 				samples.push(sample);
 			} catch (error) {
 				if (!(error instanceof ReplayRefused)) throw error;
-				failed.push(`${id}: ${error.message}`);
+				failed.push(
+					error.message.startsWith(id)
+						? error.message
+						: `${id}: ${error.message}`,
+				);
 			}
 		}
 	};

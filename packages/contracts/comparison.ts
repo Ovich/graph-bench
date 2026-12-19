@@ -142,6 +142,8 @@ export interface ComparisonState {
 	isFresh?: true;
 	/** Against the original: the same version against the one it was made from, once compared. */
 	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
+	/** A version's samples that failed on it, of those compared, and each error: they count as the worst there is. */
+	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 	/** Per version, its samples of an older commit left out of the draw: one comparison, one code a version (FIX8). */

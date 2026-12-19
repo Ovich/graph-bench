@@ -281,9 +281,14 @@ function PairSide(props: {
 					</button>
 				)}
 			</div>
+			{sample.failed && (
+				<p className="err-t xd-empty-line" data-testid="sample-failed">
+					failed · {sample.failed}
+				</p>
+			)}
 			{output ? (
 				<OutputOf output={output.output} />
-			) : (
+			) : sample.failed ? null : (
 				<p className="faint xd-empty-line">{node} did not run on this side.</p>
 			)}
 			{props.read?.length ? (
@@ -340,6 +345,7 @@ function Picks(props: { picks: PairJudgement[]; a: string; b: string }) {
 				const mine = props.picks.filter((each) => each.reading === reading);
 				const values = [...new Set(mine.map((each) => each.value))];
 				const isSettled = mine.every((each) => each.settled);
+				const isFailed = mine.some((each) => each.failed);
 				const isSplit = values.length > 1;
 				const value = values[0] ?? 0.5;
 				const reasons = mine.filter((each) => each.why);
@@ -354,6 +360,12 @@ function Picks(props: { picks: PairJudgement[]; a: string; b: string }) {
 							</span>
 							{isSettled ? (
 								<span>identical · tie</span>
+							) : isFailed ? (
+								<span>
+									<b>{named(value)}</b> ·{" "}
+									{value === 0.5 ? "both" : value === 1 ? props.b : props.a}{" "}
+									failed
+								</span>
 							) : isSplit ? (
 								<span>split · {values.map(named).join(" / ")}</span>
 							) : (

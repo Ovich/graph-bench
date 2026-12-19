@@ -61,6 +61,30 @@ function besideOf(
 	);
 }
 
+/** The failed samples by version, of those compared. */
+function failuresOf(
+	{ a, b, pairs }: ComparisonRecord["setup"],
+	failed: { sample: string; why: string }[],
+): ComparisonState["failures"] {
+	const whyOf = new Map(failed.map((each) => [each.sample, each.why]));
+	const sides =
+		a === b
+			? ([[a, ["a", "b"]]] as const)
+			: ([
+					[a, ["a"]],
+					[b, ["b"]],
+				] as const);
+	return sides.flatMap(([version, its]) => {
+		const samples = [
+			...new Set(pairs.flatMap((pair) => its.map((side) => pair[side]))),
+		];
+		const why = samples.flatMap((id) => whyOf.get(id) ?? []);
+		return why.length
+			? [{ version, failed: why.length, of: samples.length, why }]
+			: [];
+	});
+}
+
 /** What the rules were when it was drawn, where they were otherwise: it stays as it was shown. */
 const olderRulesOf = ({ winRateBy }: ComparisonRecord["setup"]) =>
 	`${winRateBy ? "" : "win rates with a wider interval, "}a verdict from 5 cases, each counted alone`;
@@ -110,6 +134,7 @@ export function comparisonState(
 			: { look, ...(setup.lookedIn ? { lookedIn: setup.lookedIn } : {}) }),
 		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
+		...(setup.failed ? { failures: failuresOf(setup, setup.failed) } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
 		...(setup.olderLeftOut?.length ? { olderLeftOut: setup.olderLeftOut } : {}),
@@ -298,6 +323,10 @@ export function comparisonLines(state: ComparisonState): string[] {
 				: "no judge",
 		].join(" · "),
 		...state.verdicts.flatMap((verdict) => verdictLines(state, verdict)),
+		...(state.failures ?? []).map(
+			(each) =>
+				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "sample")}, each the worst there is on every criterion: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
+		),
 		...triedLines(state),
 		...(state.olderRules
 			? [`  drawn under older rules: ${state.olderRules}`]
@@ -323,6 +352,7 @@ export function comparisonLines(state: ComparisonState): string[] {
 
 const sideWords = (each: PairJudgement): string => {
 	if (each.settled) return "settled";
+	if (each.failed && each.side === "pair") return "a failed sample";
 	if (each.shownFirst) return `${each.shownFirst} shown first`;
 	return each.side === "both" ? "a, b" : each.side;
 };

@@ -1,3 +1,5 @@
+import type { SampleRecord } from "../records";
+
 /** What a replay cannot do before any spend, and the line to try instead: answered as a refusal, exit 2. */
 export class ReplayRefused extends Error {
 	constructor(
@@ -10,3 +12,14 @@ export class ReplayRefused extends Error {
 
 /** A replay that was sent and failed: its spend is real, its answer exit 1. */
 export class ReplayFailed extends ReplayRefused {}
+
+/** A replay the version's own run failed: the sample is kept, with its error, and counts. */
+export class ReplayCrashed extends ReplayFailed {
+	constructor(
+		why: string,
+		next: string[],
+		readonly sample: Omit<SampleRecord, "at"> & { failed: string },
+	) {
+		super(why, next);
+	}
+}

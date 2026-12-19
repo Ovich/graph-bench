@@ -97,7 +97,13 @@ test("calls priced and summed per sample; nodes' outputs kept, each with its sta
 test("a run's error is kept for the caller to refuse the sample", () => {
 	const fold = new SampleFold(() => 0);
 	fold.part({ event: "error", namespace: [], data: { message: "boom" } });
-	expect(fold.error).toBe("boom");
+	expect(fold.error).toEqual({ text: "boom" });
+	fold.part({
+		event: "error",
+		namespace: [],
+		data: { error: "TypeError", message: "no draft" },
+	});
+	expect(fold.error).toEqual({ name: "TypeError", text: "no draft" });
 });
 
 test("node shapes (node-replay#D18): a node with no call, one calling a tool, two providers' models in one sample, an unpriced one counted at no cost", () => {

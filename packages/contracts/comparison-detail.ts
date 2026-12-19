@@ -117,6 +117,8 @@ export interface SampleView {
 	cost: number;
 	cache: { read: number; write: number };
 	ms: number;
+	/** The error its replay ended on. */
+	failed?: string;
 	at: string;
 }
 
@@ -134,6 +136,8 @@ export interface PairJudgement {
 	shownFirst?: "a" | "b";
 	/** Two equal outputs: a tie no judge was asked. */
 	settled?: true;
+	/** Given by a failed sample, no judge asked. */
+	failed?: true;
 }
 
 /** A sample's text as its judges read it on some readings (GUI-2): the reader's, else the default reader's. */

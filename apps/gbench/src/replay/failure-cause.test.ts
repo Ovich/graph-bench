@@ -1,0 +1,50 @@
+// A failed replay counts against a version only when its own run raised the error: what the model's API refused, a broken
+// connection and a cancelled run do not.
+import { expect, test } from "bun:test";
+import type { CapturedCallRecord } from "../records";
+import { outsideCauseOf, type RunError } from "./failure-cause";
+
+const answered = (...statuses: (number | undefined)[]) =>
+	statuses.map((status) => ({ status }) as CapturedCallRecord);
+const of = (error: RunError, ...statuses: (number | undefined)[]) =>
+	outsideCauseOf(error, answered(...statuses));
+
+test("what the version's own code raised, or a request the API found wrong, is its doing", () => {
+	for (const error of [
+		{ name: "TypeError", text: "Cannot read properties of undefined" },
+		{ name: "GraphRecursionError", text: "Recursion limit of 25 reached" },
+		{ name: "ValidationError", text: "draft: field required" },
+		{ name: "BadRequestError", text: "400 prompt is too long" },
+		{ name: "NotFoundError", text: "404 model: claude-nope" },
+		{ text: "boom" },
+	])
+		expect(of(error, 200), error.text).toBeUndefined();
+	// the API's 400 is about what was sent
+	expect(of({ name: "Error", text: "bad" }, 200, 400)).toBeUndefined();
+	// a refusal it recovered from is no cause
+	expect(of({ name: "TypeError", text: "x" }, 529, 200)).toBeUndefined();
+});
+
+test("the API's refusals, a broken connection and a cancelled run are not", () => {
+	for (const status of [401, 403, 408, 429, 500, 529])
+		expect(of({ name: "Error", text: "x" }, 200, status)).toBe(
+			`the model's API answered ${status}`,
+		);
+	for (const name of [
+		"RateLimitError",
+		"OverloadedError",
+		"InternalServerError",
+		"AuthenticationError",
+	])
+		expect(of({ name, text: "x" })).toContain(name);
+	for (const error of [
+		{ name: "APIConnectionError", text: "Connection error." },
+		{ name: "APITimeoutError", text: "Request timed out." },
+		{ name: "TypeError", text: "fetch failed" },
+		{ name: "Error", text: "connect ECONNREFUSED 127.0.0.1:9" },
+	])
+		expect(of(error), error.text).toBe("a connection failed");
+	expect(of({ name: "CancelledError", text: "" })).toBe(
+		"the run was cancelled",
+	);
+});

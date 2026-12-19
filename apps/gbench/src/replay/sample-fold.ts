@@ -7,6 +7,7 @@ import {
 	type Usage,
 } from "@graph-bench/langgraph";
 import type { SampleCallRecord, SampleRecord } from "../records";
+import type { RunError } from "./failure-cause";
 
 /** A model call's dollars, null when its model has no price. */
 export type PriceOfCall = (model: string | null, usage: Usage) => number | null;
@@ -32,7 +33,7 @@ export class SampleFold {
 	/** When the last node ended: the next one ran from there. */
 	private lastEndMs: number;
 	/** The run's error, when its stream said one. */
-	error: string | undefined;
+	error: RunError | undefined;
 	/** The Agent Server's run id, from the stream's metadata: the capture hook tags the run's calls with it. */
 	runId: string | undefined;
 
@@ -46,7 +47,7 @@ export class SampleFold {
 
 	part(part: StreamPart): void {
 		if (part.event === "error") {
-			this.error = errorTextOf(part.data);
+			this.error = errorOf(part.data);
 			return;
 		}
 		if (part.event === "metadata") {
@@ -120,7 +121,13 @@ export class SampleFold {
 	}
 }
 
-function errorTextOf(data: unknown): string {
-	const message = (data as { message?: unknown } | null)?.message;
-	return typeof message === "string" ? message : JSON.stringify(data);
+function errorOf(data: unknown): RunError {
+	const { error, message } = (data ?? {}) as {
+		error?: unknown;
+		message?: unknown;
+	};
+	return {
+		...(typeof error === "string" ? { name: error } : {}),
+		text: typeof message === "string" ? message : JSON.stringify(data),
+	};
 }

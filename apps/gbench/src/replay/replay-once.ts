@@ -16,8 +16,9 @@ import type {
 	SampleRecord,
 } from "../records";
 import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
+import { outsideCauseOf } from "./failure-cause";
 import type { ReplayTarget } from "./replay-check";
-import { ReplayFailed, ReplayRefused } from "./replay-refused";
+import { ReplayCrashed, ReplayFailed, ReplayRefused } from "./replay-refused";
 import { type ReplayStart, replayStartOf } from "./replay-start";
 import { type PriceOfCall, SampleFold } from "./sample-fold";
 import { withSent } from "./sample-sent";
@@ -75,11 +76,6 @@ export async function replayOnce(
 			`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
 			[`gbench version stop ${target.version.name}`],
 		);
-	if (fold.error)
-		throw new ReplayFailed(
-			`${id} failed on ${target.version.name}: ${fold.error}`,
-			[`gbench show case ${found.name}`],
-		);
 	// a nested node's subgraph ran on to its end: only the node's own output is kept, every call still is (node-replay#D6)
 	const parentNode = found.parent?.node;
 	const folded = fold.sample((node, namespace) =>
@@ -88,14 +84,11 @@ export async function replayOnce(
 				(through !== undefined && !namespace.length && node !== parentNode)
 			: true,
 	);
-	const calls =
+	const captured =
 		capturedOf && fold.runId
-			? withSent(
-					folded.calls,
-					await settledCaptures(capturedOf, fold.runId, folded.calls.length),
-				)
-			: folded.calls;
-	return {
+			? await settledCaptures(capturedOf, fold.runId, folded.calls.length)
+			: [];
+	const sample = {
 		id,
 		caseName: found.name,
 		version: target.version.name,
@@ -103,9 +96,24 @@ export async function replayOnce(
 		...(through ? { through } : {}),
 		sources: found.input,
 		...folded,
-		calls,
+		calls: captured.length ? withSent(folded.calls, captured) : folded.calls,
 		ms: Math.round(performance.now() - startedMs),
 	};
+	if (!fold.error) return sample;
+	const { name, text } = fold.error;
+	const failed = `${name ? `${name}: ` : ""}${text}`;
+	const cause = outsideCauseOf(fold.error, captured);
+	const next = [`gbench show case ${found.name}`];
+	if (cause)
+		throw new ReplayFailed(
+			`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}`,
+			next,
+		);
+	throw new ReplayCrashed(
+		`${id} failed on ${target.version.name}: ${failed}`,
+		next,
+		{ ...sample, failed },
+	);
 }
 
 /**

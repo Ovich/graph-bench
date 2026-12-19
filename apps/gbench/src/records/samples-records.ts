@@ -30,6 +30,8 @@ export interface SampleRecord {
 	cost: number;
 	cache: { read: number; write: number };
 	ms: number;
+	/** The error the version's own run ended on: a failed sample, its outputs those before it. */
+	failed?: string;
 	at: string;
 }
 
@@ -45,6 +47,7 @@ interface SampleRow {
 	cache_read: number;
 	cache_write: number;
 	ms: number;
+	failed: string | null;
 	at: string;
 }
 
@@ -127,6 +130,7 @@ export function sampleReadsOf(database: Database) {
 		cost: row.cost,
 		cache: { read: row.cache_read, write: row.cache_write },
 		ms: row.ms,
+		...(row.failed === null ? {} : { failed: row.failed }),
 		at: row.at,
 	});
 	return {
@@ -207,8 +211,8 @@ export function sampleWritesOf(database: Database, now: () => string) {
 			add: (sample: Omit<SampleRecord, "at">) => {
 				database.transaction(() => {
 					database.run(
-						`INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, at)
-						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, failed, at)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							sample.id,
 							sample.caseName,
@@ -221,6 +225,7 @@ export function sampleWritesOf(database: Database, now: () => string) {
 							sample.cache.read,
 							sample.cache.write,
 							sample.ms,
+							sample.failed ?? null,
 							now(),
 						],
 					);

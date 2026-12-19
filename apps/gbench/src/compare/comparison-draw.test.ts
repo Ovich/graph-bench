@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import type { JudgeFileRecord, SampleRecord } from "../records";
 import { drawComparison } from "./comparison-draw";
+import { verdictsOf } from "./verdicts";
 
 /** 12 cases, 3 samples each. */
 const samplesOf = (version: string): SampleRecord[] =>
@@ -97,4 +98,74 @@ test("single: at most 20 outputs a file, whichever version's first; a self-check
 	expect(again?.again).toBe(true);
 	expect(idsOf(again)).not.toEqual(idsOf(once));
 	expect(idsOf(again).sort()).toEqual(idsOf(once).sort());
+});
+
+test("a failed sample is the worst there is on every criterion, no judge asked: its pair lost, the lowest grade, the check failed", () => {
+	const crashed = (samples: SampleRecord[], ...at: number[]) =>
+		samples.map((sample, index) =>
+			at.includes(index)
+				? { ...sample, nodes: [], failed: "TypeError: no draft" }
+				: sample,
+		);
+	const { setup, judgements, texts } = drawComparison({
+		experiment: 1,
+		set: "tuning",
+		a: "old",
+		b: "new",
+		criteria: [
+			...criteria,
+			{
+				name: "short",
+				asks: "Short?",
+				grader: "programmatic",
+				nodes: "*",
+				check: "words -9",
+			},
+		],
+		isChecksOnly: false,
+		folder: "judge",
+		// the new one fails on two samples, both on a third
+		samples: {
+			a: crashed(samplesOf("old"), 5),
+			b: crashed(samplesOf("new"), 0, 4, 5),
+		},
+		scripts: { recordsFolder: "none", self: [] },
+	});
+	expect(setup.failed).toHaveLength(4);
+	const given = (reading: string) =>
+		judgements
+			.filter(
+				(each) => each.reading === reading && each.why?.includes("no draft"),
+			)
+			.map((each) => [each.item, each.value]);
+	expect(given("tone")).toEqual([
+		["p1", 1],
+		["p5", 1],
+		["p6", 0.5],
+	]);
+	expect(given("facts").map(([, value]) => value)).toEqual([1, 1, 1, 1]);
+	expect(given("short").map(([, value]) => value)).toEqual([0, 0, 0, 0]);
+	// the judges never see them; the other side of a failed pair is still graded
+	expect([...texts.values()].join()).not.toContain("no draft");
+	const graded = filesOf(setup.files, "single").flatMap((file) => file.items);
+	expect(graded).toHaveLength(68);
+	// every pair failed: lost, never "identical"
+	const all = drawComparison({
+		experiment: 1,
+		set: "tuning",
+		a: "old",
+		b: "new",
+		criteria,
+		isChecksOnly: false,
+		folder: "judge",
+		samples: {
+			a: samplesOf("old"),
+			b: samplesOf("new").map((each) => ({ ...each, failed: "boom" })),
+		},
+		scripts: { recordsFolder: "none", self: [] },
+	});
+	expect(verdictsOf(all.setup, all.judgements)[0]).toMatchObject({
+		standing: "worse",
+		winRate: { value: 0 },
+	});
 });

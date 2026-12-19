@@ -53,9 +53,11 @@ export function verdictRowsOf(records: Records, n: number): ExportRow[] {
 			const about =
 				each.from === "settled"
 					? pairs.get(each.item)
-					: each.from === "checks"
-						? [each.item]
-						: items.get(`${each.from}\n${each.item}`);
+					: each.from === "failed"
+						? (pairs.get(each.item) ?? [each.item])
+						: each.from === "checks"
+							? [each.item]
+							: items.get(`${each.from}\n${each.item}`);
 			if (!about) return [];
 			if (Array.isArray(about))
 				return about.map((sample) => ({
