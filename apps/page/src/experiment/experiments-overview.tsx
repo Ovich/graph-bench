@@ -425,7 +425,14 @@ function ExperimentRows(props: {
 			)}
 			{byRubric.map(({ rubric, held }) => (
 				<Fragment key={rubric?.n ?? 0}>
-					{rubric && <RubricLine rubric={rubric} />}
+					{rubric && (
+						<RubricLine
+							rubric={rubric}
+							turnedDown={experiment.turnedDown?.filter(
+								({ n }) => n === rubric.n,
+							)}
+						/>
+					)}
 					<div className="xo-grp" style={marksColumns(chipColumnsOf(held))}>
 						<ColumnHeads columns={chipColumnsOf(held)} after={3} />
 						{held.map((comparison) => (

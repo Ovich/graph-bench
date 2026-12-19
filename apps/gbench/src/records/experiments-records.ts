@@ -20,6 +20,8 @@ export interface ExperimentSetup {
 	rubric?: Rubric;
 	rubrics?: (Rubric & { words?: string | undefined; proposed?: string })[];
 	proposal?: Rubric | undefined;
+	/** Those the person turned down: as proposed, their no, when, and how many rubrics held by then. */
+	turnedDown?: { rubric: Rubric; words: string; at: string; held: number }[];
 	mandate?: ExperimentMandate;
 	/** The person's ok on each closed step, in their words (SH-3; none on an ok recorded before); the versions' with how many. */
 	oks: { step: WizardStep; at: string; words?: string; versions?: number }[];

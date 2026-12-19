@@ -135,10 +135,11 @@ function overviewOf(records: Records): ExperimentsOverview {
 			opened: state.opened,
 			...(state.mandate ? { budget: state.mandate.budget } : {}),
 			spent: state.spent,
-			...(state.rubrics.length > 1 || state.proposal
+			...(state.rubrics.length > 1 || state.proposal || state.turnedDown
 				? { rubrics: state.rubrics }
 				: {}),
 			...(state.proposal ? { proposal: state.proposal } : {}),
+			...(state.turnedDown ? { turnedDown: state.turnedDown } : {}),
 			versions: (state.versions ?? []).map(({ name, original }) => ({
 				name,
 				original,

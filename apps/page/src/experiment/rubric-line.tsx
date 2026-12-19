@@ -33,10 +33,33 @@ function wordsOf(
 	);
 }
 
+/** What a rubric not in force would change, criterion by criterion: as the one before says it, then as it does. */
+const ChangeList = (props: { rubric: HeldRubric; before?: HeldRubric }) => (
+	<dl>
+		{props.rubric.changes.map((change) => (
+			<div key={change.name}>
+				<dt>
+					{change.name} <span className="faint">{change.what}</span>
+				</dt>
+				{change.before && (
+					<dd className="faint">
+						{wordsOf(change, change.before, props.before, props.rubric)}
+					</dd>
+				)}
+				{change.now && (
+					<dd>{wordsOf(change, change.now, props.rubric, props.before)}</dd>
+				)}
+			</div>
+		))}
+	</dl>
+);
+
 export function RubricLine(props: {
 	rubric: HeldRubric;
 	/** The one in force, beside one proposed. */
 	before?: HeldRubric;
+	/** Those the person turned down while it held: told only once unfolded. */
+	turnedDown?: HeldRubric[];
 	isOpen?: boolean;
 }) {
 	const { rubric, before } = props;
@@ -69,24 +92,19 @@ export function RubricLine(props: {
 					{words ? (
 						<RubricTable criteria={criteria} />
 					) : (
-						<dl>
-							{changes.map((change) => (
-								<div key={change.name}>
-									<dt>
-										{change.name} <span className="faint">{change.what}</span>
-									</dt>
-									{change.before && (
-										<dd className="faint">
-											{wordsOf(change, change.before, before, rubric)}
-										</dd>
-									)}
-									{change.now && (
-										<dd>{wordsOf(change, change.now, rubric, before)}</dd>
-									)}
-								</div>
-							))}
-						</dl>
+						<ChangeList rubric={rubric} before={before} />
 					)}
+					{props.turnedDown?.map((each) => (
+						<div key={each.at} className="xo-no" data-testid="turned-down">
+							<Tag>turned down</Tag>{" "}
+							<span className="faint">
+								{dayOf(each.at)}, {clockOf(each.at)}
+							</span>{" "}
+							<q>{each.words}</q>
+							{each.why && <p className="soft">{each.why}</p>}
+							<ChangeList rubric={each} before={rubric} />
+						</div>
+					))}
 				</div>
 			)}
 		</section>

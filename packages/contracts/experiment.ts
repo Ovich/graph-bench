@@ -88,6 +88,8 @@ export interface ExperimentState {
 	rubric?: Rubric;
 	rubrics: HeldRubric[];
 	proposal?: HeldRubric;
+	/** Those the person turned down, oldest first: `n` the one that stayed, `words` their no and `at` when. */
+	turnedDown?: HeldRubric[];
 	/** The versions still in play not judged under the rubric in force yet, the original for its self-check. */
 	toJudgeAgain: string[];
 	mandate?: ExperimentMandate;

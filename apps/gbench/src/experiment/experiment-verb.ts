@@ -526,8 +526,14 @@ function rubricChanged(
 		experiments.setup(n, { ...setup, proposal: undefined, ...next });
 		return stateAnswer(context, experiments.get(n) as ExperimentRecord, said);
 	};
-	if (typed === "keep" && setup.proposal && words)
-		return changed({}, `the rubric stays as it is: “${words}”`);
+	const at = context.clock().toISOString();
+	if (typed === "keep" && setup.proposal && words) {
+		const no = { rubric: setup.proposal, words, at, held: held.length };
+		return changed(
+			{ turnedDown: [...(setup.turnedDown ?? []), no] },
+			`the rubric stays as it is: “${words}”`,
+		);
+	}
 	const given =
 		typed === undefined || typed === "keep"
 			? setup.proposal
@@ -545,7 +551,6 @@ function rubricChanged(
 			{ proposal: given },
 			"a change of the rubric proposed: nothing changes before the person's yes; show them both (gbench show '@exp' --rubrics)",
 		);
-	const at = context.clock().toISOString();
 	const proposed = typed === undefined ? { proposed: given.at } : {};
 	return changed(
 		{ rubric: given, rubrics: [...held, { ...given, at, words, ...proposed }] },

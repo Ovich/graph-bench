@@ -432,6 +432,11 @@
 	padding: 4px 6px 12px;
 	font-size: var(--t2);
 }
+.xo-no {
+	margin-top: 10px;
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+}
 .xo-rubric-open :is(p, dl, dd) {
 	margin: 4px 0;
 }

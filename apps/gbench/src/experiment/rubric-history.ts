@@ -60,6 +60,17 @@ export function rubricsOf({
 	);
 }
 
+/** Those the person turned down, each against the one that stayed. */
+export const turnedDownOf = (setup: ExperimentSetup): HeldRubric[] =>
+	(setup.turnedDown ?? []).map(({ rubric, words, at, held }) => ({
+		...rubric,
+		n: held,
+		at,
+		words,
+		proposed: rubric.at,
+		changes: rubricChangesOf(rubricsOf(setup)[held - 1], rubric),
+	}));
+
 /** The rubric proposed, as it would be numbered; nothing changes before the person's yes. */
 export const proposalOf = (setup: ExperimentSetup): HeldRubric | undefined =>
 	setup.proposal && {
@@ -100,13 +111,30 @@ export function toJudgeAgainOf(
 	});
 }
 
-/** `show exp:<n> --rubrics`: each rubric whole, whose, why, what it changed and what it judged; one proposed last. */
+const minuteOf = (at: string) =>
+	new Date(at).toLocaleString("sv-SE").slice(0, 16);
+
+/** What a rubric turned down would have changed, the person's no and why it was proposed. */
+const turnedDownLines = (each: HeldRubric): string[] => [
+	`turned down · ${minuteOf(each.at)} · proposed by the agent ${minuteOf(each.proposed ?? each.at)}`,
+	`  “${each.words}”`,
+	...(each.why ? [`  why: ${each.why}`] : []),
+	...each.changes.map(
+		({ name, what, before, now }) =>
+			`  ${what} ${name}: ${[before, now].filter(Boolean).join(" → ")}`,
+	),
+];
+
+/**
+ * `show exp:<n> --rubrics`: each rubric whole, whose, why, what it changed and what it judged, then those turned down while
+ * it held; one proposed last.
+ */
 export const rubricLines = (
-	{ rubrics, proposal }: ExperimentState,
+	{ rubrics, proposal, turnedDown = [] }: ExperimentState,
 	judgedBy: (n: number) => string,
 ): string[] =>
 	[...rubrics, ...(proposal ? [proposal] : [])].flatMap((each) => [
-		`rubric ${each.n} · ${new Date(each.at).toLocaleString("sv-SE").slice(0, 16)} · ${rubricAskedBy(each)}`,
+		`rubric ${each.n} · ${minuteOf(each.at)} · ${rubricAskedBy(each)}`,
 		...[
 			each.words && `“${each.words}”`,
 			each.why && `why: ${each.why}`,
@@ -116,4 +144,7 @@ export const rubricLines = (
 		]
 			.filter(Boolean)
 			.map((line) => `  ${line}`),
+		...turnedDown
+			.filter(({ n }) => n === each.n && each !== proposal)
+			.flatMap(turnedDownLines),
 	]);

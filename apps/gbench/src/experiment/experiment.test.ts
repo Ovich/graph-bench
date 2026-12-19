@@ -803,6 +803,11 @@ test("the rubric changes while it runs: proposed with why, in force on the perso
 		expect(history).toMatch(line);
 	expect(history).toContain("Does every fact come from the offer?");
 	expect(history).toContain("Any other fact?");
+	// the one turned down, under the rubric that stayed: what it proposed, why, their no and when
+	expect(history).toMatch(
+		/\nturned down · \S+ \S+ · proposed by the agent \S+ \S+\n {2}“no, it is fine”\n {2}why: the judges split\n {2}reworded no foreign facts: .*Does every fact come from the offer\?.* → .*Any other fact\?.*\nrubric 2 /,
+	);
+	expect(history.match(/turned down/g)).toHaveLength(1);
 });
 
 test("each step's ok stands beside what it was said of: a rubric and a budget changed since with their own words, what joined after told apart", async () => {

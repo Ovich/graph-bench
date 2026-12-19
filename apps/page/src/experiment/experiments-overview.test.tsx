@@ -461,6 +461,26 @@ test("a rubric line unfolds: one in force shows itself, one proposed the change 
 	const open = (rubric: HeldRubric) =>
 		renderToStaticMarkup(<RubricLine rubric={rubric} isOpen />);
 	const inForce = open(held);
+	// one turned down while it held: only here, never a line of its own
+	const no: HeldRubric = {
+		...held,
+		words: "no, keep it",
+		why: "warm ones ran long",
+		criteria: [
+			{ name: "tone", asks: "Short?", grader: "pairwise", nodes: "*" },
+		],
+		changes: [
+			{ name: "tone", what: "reworded", before: "Warm?", now: "Short?" },
+		],
+	};
+	const told = (isOpen: boolean) =>
+		renderToStaticMarkup(
+			<RubricLine rubric={held} turnedDown={[no]} isOpen={isOpen} />,
+		);
+	expect(told(false)).not.toContain("turned down");
+	expect(told(true)).toMatch(
+		/turned down<.*<q>no, keep it<\/q>.*warm ones ran long.*Warm\?.*Short\?/,
+	);
 	expect(inForce).toContain('data-component="RubricTable"');
 	expect(inForce).toContain("yes, warmer");
 	expect(inForce).toContain("the person");

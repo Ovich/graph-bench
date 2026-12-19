@@ -16,7 +16,12 @@ import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
 import { Replay } from "../replay";
 import { Versions } from "../versions";
 
-import { proposalOf, rubricsOf, toJudgeAgainOf } from "./rubric-history";
+import {
+	proposalOf,
+	rubricsOf,
+	toJudgeAgainOf,
+	turnedDownOf,
+} from "./rubric-history";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -238,6 +243,7 @@ export function stateOf(
 		...(setup.rubric ? { rubric: setup.rubric } : {}),
 		rubrics: rubricsOf(setup),
 		...(proposal ? { proposal } : {}),
+		...(setup.turnedDown ? { turnedDown: turnedDownOf(setup) } : {}),
 		toJudgeAgain: toJudgeAgainOf(records, experiment),
 		...(setup.mandate ? { mandate: setup.mandate } : {}),
 		...(experiment.state === "draft" && setup.cases

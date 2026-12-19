@@ -69,9 +69,10 @@ export interface OverviewExperiment {
 	opened: string;
 	budget?: number;
 	spent: number;
-	/** Its rubrics, oldest first, and one proposed; none while it has the one it started with. */
+	/** Its rubrics, oldest first, one proposed, and those turned down; none while it has the one it started with. */
 	rubrics?: HeldRubric[];
 	proposal?: HeldRubric;
+	turnedDown?: HeldRubric[];
 	/** In the order they joined; `kept`: a keep that stands. */
 	versions: { name: string; original: boolean; kept?: true }[];
 	/** Newest first. */
