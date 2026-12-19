@@ -43,7 +43,11 @@ export function isExperimentAddress(
 	typed: string | undefined,
 ): boolean {
 	if (!typed || EXPERIMENT.test(typed)) return true;
-	return experimentOfVersion(records, versionIn(typed)) !== undefined;
+	const version = versionIn(typed);
+	return (
+		experimentOfVersion(records, version) !== undefined ||
+		records.versions.get(version) !== undefined
+	);
 }
 
 export function showExperiment(
@@ -62,12 +66,37 @@ export function showExperiment(
 		]);
 	if (!typed || n) return standsAnswer(context, experiment);
 	const [version = "", name, replay] = typed.split("/");
-	const tried = experimentOfVersion(records, version) as FiledExperiment;
+	const tried = experimentOfVersion(records, version);
+	if (!tried) return beforeTheFile(context, version);
 	if (name) return caseAnswer(context, tried, version, name, Number(replay));
 	const against = request.flags.against;
 	return typeof against === "string"
 		? againstAnswer(context, tried, version, against)
 		: versionAnswer(context, tried, version);
+}
+
+/** A version no experiment started from a file holds: its newest comparison has what was said of it. */
+function beforeTheFile(
+	context: VerbContext<Records>,
+	version: string,
+): VerbAnswer {
+	const { records } = context;
+	const [judged] = records.experiments
+		.list()
+		.flatMap(({ n }) =>
+			records.comparisons
+				.of(n)
+				.filter(({ setup }) => setup.b === version && !setup.set),
+		)
+		.sort((one, other) => other.n - one.n);
+	return refused(
+		context,
+		"show",
+		judged
+			? `${version} is of exp:${judged.setup.experiment}, from before an experiment was a file: its comparisons are read by number`
+			: `${version} was tried in no experiment`,
+		[judged ? `gbench show compare:${judged.n}` : "gbench show"],
+	);
 }
 
 /** Where it stands: the goal, each version with one word a question, what is under way. */

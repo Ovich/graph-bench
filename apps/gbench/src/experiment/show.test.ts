@@ -108,6 +108,15 @@ test("a version of an experiment that ended is still shown, by its own questions
 		cases: { tuning: "t" },
 		versions: ["original", "v2"],
 	} as never);
+	shop.records.versions.put({
+		...(shop.records.versions.get("v2") as never as object),
+		name: "older",
+	} as never);
+	expect(show(shop, "older")).toMatchObject({
+		exit: 2,
+		text: "older was tried in no experiment",
+		next: ["gbench show"],
+	});
 	const older = show(shop, "exp:3");
 	expect(older.text).toStartWith("exp:3 ended: Warmer?");
 	expect(older.next).toHaveLength(1);
