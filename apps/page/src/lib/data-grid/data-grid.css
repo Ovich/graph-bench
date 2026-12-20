@@ -44,9 +44,10 @@
 .dg-key {
 	font-weight: 500;
 }
-.dg.tight .dg-row > .dg-spare {
-	padding: 0;
-	visibility: hidden;
+.dg-row > .dg-read {
+	padding-block: 7px;
+	overflow: visible;
+	white-space: normal;
 }
 .dg-row:hover {
 	background: var(--hov);
@@ -77,6 +78,11 @@ a.dg-row {
 	z-index: 1;
 	min-height: 30px;
 	font-weight: 500;
+}
+.dg-head > * {
+	padding-block: 4px;
+	line-height: 1.25;
+	white-space: normal;
 }
 /* a group's band straight under the head: one band is enough */
 .dg-head:has(+ .dg-group) {

@@ -60,17 +60,19 @@ const listOf = (held: OverviewExperiment, shown?: string) =>
 test("the versions newest first, a mark a question against the original, what became of each, how many comparisons it is in", () => {
 	const html = listOf(experiment, "v2");
 	const [head, v3, v2, original] = rowsOf(html);
-	expect(textOf(head ?? "")).toBe(
-		"Version What changed tone length Comparisons",
-	);
-	expect(textOf(v3 ?? "")).toBe("v3 warmer, and shorter ▲ ▼ confirmed 3");
+	expect(textOf(head ?? "")).toBe("Version What changed tone length");
+	expect(textOf(v3 ?? "")).toBe("v3 warmer, and shorter ▲ ▼ confirmed");
 	expect(v3).toContain('title="held on the rest"');
 	expect(v3).toContain("tone · 83 %, interval 54 to 100 % · better");
-	expect(textOf(v2 ?? "")).toBe("v2 warmer words ▲ ▼ 3");
+	expect(textOf(v2 ?? "")).toBe("v2 warmer words ▲ ▼");
 	expect(v2).toContain('aria-current="true"');
 	// the original is what the others are read against: nothing of its own to open
 	expect(textOf(original ?? "")).toBe("original");
 	expect(html.match(/<button/g)).toHaveLength(2);
+	// alone, how many comparisons each is in; beside an open one its panel says it
+	const alone = rowsOf(listOf(experiment));
+	expect(textOf(alone[0] ?? "")).toEndWith("length Comparisons");
+	expect(textOf(alone[1] ?? "")).toEndWith("confirmed 3");
 });
 
 test("a version under way says how far it is in place of its marks; one never compared opens nothing", () => {

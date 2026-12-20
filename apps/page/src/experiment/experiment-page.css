@@ -329,6 +329,15 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+/* where the line is short, what is shown of the cases says how many: their whole count can wait */
+.xp [data-component="NodeCases"] {
+	container: cases / inline-size;
+}
+@container cases (max-width: 680px) {
+	.xp .cases-h:has(select.on) > .xp-faint {
+		display: none;
+	}
+}
 .xp .picks {
 	display: flex;
 	flex: 0 1 auto;
@@ -354,7 +363,7 @@
 }
 .xp .picks select {
 	min-width: 48px;
-	max-width: 190px;
+	max-width: 250px;
 	padding: 0 4px 0 8px;
 	text-overflow: ellipsis;
 	field-sizing: content;
@@ -405,16 +414,16 @@
 }
 .xp .phead > div {
 	min-height: 28px;
+	padding-block: 4px;
+	line-height: 1.25;
 	color: var(--faint);
 	font-size: var(--t2);
 	font-weight: 500;
 }
 /* a head over the middle of its cells, as what they hold stands */
 .xp .phead span {
-	overflow: hidden;
+	overflow-wrap: anywhere;
 	text-align: center;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .xp .pid {
 	position: sticky;

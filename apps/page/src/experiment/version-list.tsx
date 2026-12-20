@@ -62,6 +62,7 @@ export function placeOf(
 
 function columnsOf(
 	experiment: OverviewExperiment,
+	isAlone: boolean,
 ): GridColumn<OverviewVersion>[] {
 	const resultOn = ({ result }: OverviewVersion, question: string) =>
 		experiment.comparisons
@@ -79,9 +80,8 @@ function columnsOf(
 		{
 			key: "what",
 			head: "What changed",
-			givesWay: 1,
+			givesWay: 2,
 			least: 100,
-			reads: 180,
 			cell: ({ why }) => why,
 		},
 		...experiment.questions.map(
@@ -90,7 +90,6 @@ function columnsOf(
 				head: name,
 				title: asks,
 				holds: "mark",
-				// with what changed, a name too: neither is cut to its least while the other is whole
 				givesWay: 1,
 				least: 40,
 				cell: (version) => <ResultMark verdict={resultOn(version, name)} />,
@@ -100,15 +99,18 @@ function columnsOf(
 			key: "state",
 			cell: ({ decided }) => <DecidedTag decided={decided} />,
 		},
-		{
-			key: "comparisons",
-			head: "Comparisons",
-			holds: "num",
-			// the panel beside the list says it too
-			isSpare: true,
-			cell: ({ name, original }) =>
-				!original && (comparisonsWith(experiment, name).length || ""),
-		},
+		// the panel beside the list says it of the one open
+		...(isAlone
+			? [
+					{
+						key: "comparisons",
+						head: "Comparisons",
+						holds: "num" as const,
+						cell: ({ name, original }: OverviewVersion) =>
+							!original && (comparisonsWith(experiment, name).length || ""),
+					},
+				]
+			: []),
 	];
 }
 
@@ -176,7 +178,7 @@ export function VersionList(props: {
 			<DataGrid
 				component="VersionList"
 				label="versions"
-				columns={columnsOf(experiment)}
+				columns={columnsOf(experiment, props.shown === undefined)}
 				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {

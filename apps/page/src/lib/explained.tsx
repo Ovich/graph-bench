@@ -12,6 +12,8 @@ import { createPortal } from "react-dom";
 import "./explained.css";
 
 const WIDE = 300;
+/** As long as one line may get. */
+const LINE = 480;
 let putAway: (() => void) | undefined;
 
 /** Where a tip stands: under what it explains, or over it near the window's foot. */
@@ -47,7 +49,7 @@ export function useTip<At>() {
 export const Tip = (props: {
 	id?: string;
 	at: TipPlace;
-	/** None: as wide as what it says, up to the width of a sentence. */
+	/** None: as wide as what it says. */
 	width?: number;
 	children: ReactNode;
 }) =>
@@ -58,7 +60,7 @@ export const Tip = (props: {
 			className="tip"
 			style={{
 				...props.at,
-				...(props.width ? { width: props.width } : { maxWidth: WIDE }),
+				...(props.width ? { width: props.width } : { maxWidth: LINE }),
 			}}
 		>
 			{props.children}

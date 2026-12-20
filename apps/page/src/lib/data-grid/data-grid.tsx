@@ -1,7 +1,7 @@
 // The one grid every list is drawn with, so a list is read the same way wherever it stands. Its columns are as wide as
 // what they hold and the room left over comes after the last one, never between two; where there is too little they give
-// way in an order, names last; a head stands as its cells do; a row is one line, what is cut read by pointing at it, what
-// is longer under it once pressed; a band is where the grid starts and where a group does, and nothing is drawn between
+// way in an order, names last, and a head goes over two lines, never cut; a head stands as its cells do; a row is one line,
+// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; a band is where the grid starts and where a group does, and nothing is drawn between
 // rows. Callers say the columns, the rows and which column gives way first; no width, no line.
 import {
 	type CSSProperties,
@@ -12,7 +12,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { type ColumnFit, fitted } from "./fitted";
+import { type ColumnFit, fitted, headLeast } from "./fitted";
 import "./data-grid.css";
 
 /** Text stands left, numbers right, marks in the middle. */
@@ -28,6 +28,8 @@ export interface GridColumn<Row> extends ColumnFit {
 	holds?: Holds;
 	/** What the row is known by: in the stronger weight. */
 	isKey?: boolean;
+	/** There to be read: it takes the lines it needs, never cut. */
+	isRead?: boolean;
 	cell: (row: Row) => ReactNode;
 }
 
@@ -62,6 +64,27 @@ export const tracksOf = (columns: readonly ColumnFit[]): string =>
 		REST,
 	].join(" ");
 
+const pen = () => document.createElement("canvas").getContext("2d");
+
+/** The least each head takes, its cell's room around it with it. */
+function headsIn(box: HTMLElement): number[] {
+	const cells = box.querySelectorAll<HTMLElement>(":scope > .dg-head > span");
+	const drawn = pen();
+	return [...cells].map((cell) => {
+		const style = getComputedStyle(cell);
+		if (!drawn || !cell.textContent) return 0;
+		// its parts: with tabular figures the whole `font` reads empty
+		drawn.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+		const words = headLeast(cell.textContent, (each) =>
+			Math.ceil(drawn.measureText(each).width),
+		);
+		const around = [style.paddingLeft, style.paddingRight]
+			.map(Number.parseFloat)
+			.reduce((sum, each) => sum + each, 0);
+		return words + around + 1;
+	});
+}
+
 /** Gives each column its width in the room there is: at each drawing, and as the room changes. */
 function useFitted(columns: readonly ColumnFit[]) {
 	const grid = useRef<HTMLElement>(null);
@@ -71,7 +94,6 @@ function useFitted(columns: readonly ColumnFit[]) {
 		if (!box) return;
 		const draw = (tracks: string) =>
 			box.style.setProperty("--dg-fitted", tracks);
-		box.classList.remove("tight");
 		draw([...columns.map(() => "max-content"), REST].join(" "));
 		const natural = getComputedStyle(box)
 			.gridTemplateColumns.split(" ")
@@ -79,11 +101,7 @@ function useFitted(columns: readonly ColumnFit[]) {
 			.map(Number.parseFloat);
 		// not drawn yet: there is nothing to measure
 		if (natural.some(Number.isNaN)) return;
-		const widths = fitted(columns, natural, box.clientWidth);
-		box.classList.toggle(
-			"tight",
-			columns.some(({ isSpare }, at) => isSpare && widths[at] === 0),
-		);
+		const widths = fitted(columns, natural, headsIn(box), box.clientWidth);
 		draw([...widths.map((width) => `${width}px`), REST].join(" "));
 	};
 	useLayoutEffect(() => fit.current());
@@ -97,8 +115,8 @@ function useFitted(columns: readonly ColumnFit[]) {
 	return grid;
 }
 
-const cellClass = <Row,>({ holds = "text", isKey, isSpare }: GridColumn<Row>) =>
-	`dg-${holds}${isKey ? " dg-key" : ""}${isSpare ? " dg-spare" : ""}`;
+const cellClass = <Row,>({ holds = "text", isKey, isRead }: GridColumn<Row>) =>
+	`dg-${holds}${isKey ? " dg-key" : ""}${isRead ? " dg-read" : ""}`;
 
 export function DataGrid<Row>(props: {
 	/** Its name on the page, and for a reader who does not see it. */

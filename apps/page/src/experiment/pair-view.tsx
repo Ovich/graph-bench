@@ -340,6 +340,7 @@ const answerColumns: GridColumn<Answer>[] = [
 		head: "Why",
 		givesWay: 1,
 		least: 60,
+		isRead: true,
 		cell: ({ reasons }) => (
 			<span className="xp-mute">
 				{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
