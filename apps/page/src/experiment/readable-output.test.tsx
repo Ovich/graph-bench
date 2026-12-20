@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { reasonInNames } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Answer } from "./calibration-screen";
 import { askedIn, ReadableOutput } from "./readable-output";
 
 test("a messages state reads as a transcript: roles, text, tool calls as chips, never the stored JSON", () => {
@@ -87,4 +88,15 @@ test("a pairwise reason in A/B terms reads in the versions' names for its order"
 	expect(reasonInNames("reply A ignores; B calls", "b", "original", "v2")).toBe(
 		"v2 ignores; original calls",
 	);
+});
+
+test("the labels page reads an output as the case panel does: a step's fields as what they hold, a text as it is", () => {
+	const html = (text: string) => renderToStaticMarkup(<Answer text={text} />);
+	const sent = html(JSON.stringify({ sent: "It comes Monday.\n\nThe shop" }));
+	expect(sent).toContain("<span>sent</span>");
+	expect(sent).toContain("It comes Monday.\n\nThe shop</div>");
+	expect(sent).not.toContain("{");
+	expect(sent).toContain('data-testid="raw-output-toggle"');
+	for (const text of ["It comes Monday.", "{ not json", "12"])
+		expect(html(text)).toBe(`<div class="cal-text">${text}</div>`);
 });

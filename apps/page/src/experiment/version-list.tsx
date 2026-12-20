@@ -73,6 +73,7 @@ function columnsOf(
 			key: "version",
 			head: "Version",
 			isKey: true,
+			stays: true,
 			cell: ({ name, commit }) => (
 				<code title={commit.slice(0, 7)}>{name}</code>
 			),
@@ -80,6 +81,7 @@ function columnsOf(
 		{
 			key: "what",
 			head: "What changed",
+			stays: true,
 			givesWay: 2,
 			least: 100,
 			cell: ({ why }) => why,

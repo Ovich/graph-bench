@@ -100,6 +100,25 @@ a.dg-row {
 	padding: 2px 10px 10px;
 	color: var(--mute);
 }
+/* more columns than fit: the grid goes sideways within itself under those that say what a row is */
+.dg.wide {
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.dg.wide .dg-stay {
+	position: sticky;
+	z-index: 1;
+	/* as tall as its row: nothing shows over or under it */
+	align-self: stretch;
+	align-content: center;
+	background: inherit;
+}
+.dg.wide .dg-row:not(.dg-head, .dg-group, .on, :hover) {
+	background: var(--bg2);
+}
+.dg.wide .dg-row.on > .dg-stay:first-child {
+	box-shadow: inset 2px 0 0 var(--acc);
+}
 /* a grid wider than its panel is scrolled sideways, its numbers never squeezed */
 @media (max-width: 640px) {
 	.dg {

@@ -110,3 +110,14 @@ test("what is said over several columns stands where their cells would, the othe
 	expect(html).not.toContain("under ten words");
 	expect(html).toContain("the day first");
 });
+
+test("the columns that stay are marked in the head and in every row, each where the ones before it end", () => {
+	const [first, ...others] = columns;
+	const html = gridOf({
+		columns: first ? [{ ...first, stays: true }, ...others] : [],
+	});
+	expect(html.match(/dg-stay" style="left:var\(--dg-left-0\)"/g)).toHaveLength(
+		3,
+	);
+	expect(gridOf()).not.toContain("dg-stay");
+});

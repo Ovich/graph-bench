@@ -487,9 +487,9 @@ export function Labelling(props: {
 			</div>
 			<div className="cal-answers">
 				{outputs.map((text, side) => (
-					<div className="cal-ans" key={side === 0 ? "A" : "B"}>
+					<div className="cal-ans" key={`${pair.id} ${side === 0 ? "A" : "B"}`}>
 						<h4>{side === 0 ? "A" : "B"}</h4>
-						<div className="cal-text">{text}</div>
+						<Answer text={text} />
 					</div>
 				))}
 			</div>
@@ -784,6 +784,26 @@ const Detail = ({ row }: { row: CriterionAgreement }) => (
 	</div>
 );
 
+/** One of the two outputs, as it is read beside a case: a step's fields each as what it holds, words as they are. */
+export function Answer({ text }: { text: string }) {
+	const held = fieldsIn(text);
+	return held === undefined ? (
+		<div className="cal-text">{text}</div>
+	) : (
+		<ReadableOutput output={held} />
+	);
+}
+
+/** What an output's text holds when it is a step's output written whole; nothing for a text. */
+function fieldsIn(text: string): object | undefined {
+	if (!/^\s*[[{]/.test(text)) return undefined;
+	try {
+		return JSON.parse(text) as object;
+	} catch {
+		return undefined;
+	}
+}
+
 /** One criterion's disagreements: each pair's two outputs, both labels, the grader's reason. */
 function DisagreementsView(props: {
 	view: CalibrationView;
@@ -830,7 +850,7 @@ function DisagreementsView(props: {
 							{pair.outputs.map((text, side) => (
 								<div className="cal-ans" key={side === 0 ? "A" : "B"}>
 									<h4>{side === 0 ? "A" : "B"}</h4>
-									<div className="cal-text">{text}</div>
+									<Answer text={text} />
 								</div>
 							))}
 						</div>

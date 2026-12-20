@@ -28,6 +28,8 @@ export interface GridColumn<Row> extends ColumnFit {
 	holds?: Holds;
 	/** What the row is known by: in the stronger weight. */
 	isKey?: boolean;
+	/** With too little room for them all it stays in place while the others go sideways: the first ones of a grid. */
+	stays?: boolean;
 	/** There to be read: it takes the lines it needs, never cut. */
 	isRead?: boolean;
 	cell: (row: Row) => ReactNode;
@@ -86,7 +88,9 @@ function headsIn(box: HTMLElement): number[] {
 }
 
 /** Gives each column its width in the room there is: at each drawing, and as the room changes. */
-function useFitted(columns: readonly ColumnFit[]) {
+function useFitted(
+	columns: readonly Pick<GridColumn<never>, "stays" | keyof ColumnFit>[],
+) {
 	const grid = useRef<HTMLElement>(null);
 	const fit = useRef(() => {});
 	fit.current = () => {
@@ -103,6 +107,16 @@ function useFitted(columns: readonly ColumnFit[]) {
 		if (natural.some(Number.isNaN)) return;
 		const widths = fitted(columns, natural, headsIn(box), box.clientWidth);
 		draw([...widths.map((width) => `${width}px`), REST].join(" "));
+		// still too many: the grid goes sideways within itself, those that stay each after the one before
+		const isWide =
+			columns.some(({ stays }) => stays) &&
+			widths.reduce((sum, width) => sum + width, 0) > box.clientWidth + 1;
+		box.classList.toggle("wide", isWide);
+		widths.reduce((left, width, at) => {
+			if (columns[at]?.stays)
+				box.style.setProperty(`--dg-left-${at}`, `${left}px`);
+			return left + width;
+		}, 0);
 	};
 	useLayoutEffect(() => fit.current());
 	useEffect(() => {
@@ -115,8 +129,16 @@ function useFitted(columns: readonly ColumnFit[]) {
 	return grid;
 }
 
-const cellClass = <Row,>({ holds = "text", isKey, isRead }: GridColumn<Row>) =>
-	`dg-${holds}${isKey ? " dg-key" : ""}${isRead ? " dg-read" : ""}`;
+const cellClass = <Row,>({
+	holds = "text",
+	isKey,
+	isRead,
+	stays,
+}: GridColumn<Row>) =>
+	`dg-${holds}${isKey ? " dg-key" : ""}${isRead ? " dg-read" : ""}${stays ? " dg-stay" : ""}`;
+
+const stayOf = <Row,>({ stays }: GridColumn<Row>, at: number) =>
+	stays ? { style: { left: `var(--dg-left-${at})` } } : {};
 
 export function DataGrid<Row>(props: {
 	/** Its name on the page, and for a reader who does not see it. */
@@ -139,8 +161,13 @@ export function DataGrid<Row>(props: {
 		>
 			{columns.some((each) => each.head) && (
 				<div className="dg-row dg-head">
-					{columns.map((each) => (
-						<span key={each.key} className={cellClass(each)} title={each.title}>
+					{columns.map((each, at) => (
+						<span
+							key={each.key}
+							className={cellClass(each)}
+							title={each.title}
+							{...stayOf(each, at)}
+						>
 							{each.head}
 						</span>
 					))}
@@ -191,7 +218,7 @@ function Line<Row>(props: {
 				{across.says}
 			</span>
 		) : across && at > from && at <= to ? null : (
-			<span key={each.key} className={cellClass(each)}>
+			<span key={each.key} className={cellClass(each)} {...stayOf(each, at)}>
 				{each.cell(props.row)}
 			</span>
 		),
