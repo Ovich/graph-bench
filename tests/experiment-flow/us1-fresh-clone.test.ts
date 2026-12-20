@@ -10,7 +10,7 @@ import { Records } from "../../apps/gbench/src/records";
 import { Versions } from "../../apps/gbench/src/versions";
 import { servedExamples, skipReasonOf } from "../calls-flow/gbench-session";
 
-const examples = resolve(import.meta.dir, "../../examples");
+const repository = resolve(import.meta.dir, "../..");
 const INSTALLED = { js: "node_modules", py: ".venv" };
 
 for (const example of servedExamples) {
@@ -25,7 +25,7 @@ for (const example of servedExamples) {
 			const folder = join(scratch, "app");
 			mkdirSync(folder);
 			git(
-				examples,
+				repository,
 				"archive",
 				"-o",
 				join(scratch, "app.tar"),
@@ -40,10 +40,10 @@ for (const example of servedExamples) {
 			git(folder, "add", ".");
 			git(folder, "commit", "-qm", "the example");
 			expect(existsSync(join(folder, INSTALLED[lang]))).toBe(false);
-			const records = Records.open(folder, {
-				home: join(scratch, "home"),
-				clock: () => new Date(),
-			});
+			const home = process.env.GBENCH_HOME;
+			// short: a Python package's files pass Windows' 260 characters under a longer one
+			process.env.GBENCH_HOME = join(scratch, "h");
+			const records = Records.open(folder, { clock: () => new Date() });
 			const at = { records, folder };
 			try {
 				const { commit, worktree } = await Versions.pinOriginal(at, "HEAD");
@@ -56,6 +56,8 @@ for (const example of servedExamples) {
 			} finally {
 				await Versions.stop(at, "all");
 				records.close();
+				if (home === undefined) delete process.env.GBENCH_HOME;
+				else process.env.GBENCH_HOME = home;
 			}
 		},
 		600_000,
