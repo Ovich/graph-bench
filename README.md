@@ -1,8 +1,8 @@
 # graph-bench
 
-A local bench for eval-driven development of LangGraph apps: trace every graph run down to each model call, its cost and cache, and measure every prompt change in experiments judged under a rubric you approve. Driven by a CLI for coding agents, watched on a read-only page. Simple to run, on any project with LangGraph in it, with no coupling to the project.
+A local bench for LangGraph apps: read every graph run down to each model call, its cost and cache, and know whether a change made it better. Driven by a CLI for coding agents, watched on a read-only page. Simple to run, on any project with LangGraph in it, with no coupling to the project.
 
-The idea: no prompt change is kept on impression. A change is kept only when an experiment on the application's own recorded cases shows it is better. A coding agent runs the loop; the person approves the rubric and every keep. Everything stays on your machine except the model calls you agree to. See [VISION.md](VISION.md).
+The idea: no change is kept on impression. You give a coding agent a goal and a budget; it works on its own until it has an answer, replaying your application's recorded conversations on each version of the code and having them judged blind beside the original. It never waits for you, and what goes into your code stays yours. Everything stays on your machine except the model calls you agree to. See [VISION.md](VISION.md).
 
 It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. The page shows the same work the agent does: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
 
@@ -187,34 +187,20 @@ What an agent works with, in the words the CLI and the page use:
 
 The loop an agent runs: **run → show → start → try → show → finish**. Run the graph, read its calls, write the experiment's file, then change the code in a folder of its own, commit, try it and read what it wins and loses; finish with the one that holds. Every answer ends with a `next:` line, the command that comes next, runnable as printed.
 
-`gbench resend` sends from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that runs the send and carried with it (the bench itself holds no key); the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
+`gbench resend` and `gbench why` send from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that runs the send and carried with it (the bench itself holds no key); the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
 
 Exit codes, the same for every verb:
 
-| code | meaning               |
-| ---- | --------------------- |
-| 0    | done                  |
-| 1    | failed                |
-| 2    | refused               |
-| 3    | still running         |
-| 4    | no progress           |
-| 5    | unreachable           |
-| 6    | interrupted           |
-| 7    | waiting for the human |
+| code | meaning                           |
+| ---- | --------------------------------- |
+| 0    | done                              |
+| 1    | failed                            |
+| 2    | refused                           |
+| 3    | not finished, the same line again |
+| 4    | no progress                       |
+| 5    | unreachable                       |
+| 6    | interrupted                       |
 
-`gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives:
-
-| verb                 | exit codes      |
-| -------------------- | --------------- |
-| bare `gbench`        | 0 1 5           |
-| attach, doctor, show | 0 2 5           |
-| run, resume          | 0 1 2 3 5 6     |
-| wait                 | 0 1 2 3 4 5 6 7 |
-| capture, purge, lab  | 0 2             |
-| resend               | 0 1 2 3 7       |
-| experiment, decide   | 0 2 7           |
-| calibrate            | 0 2 7           |
-| compare              | 0 2 3           |
-| confirm              | 0 2             |
+`gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives.
 
 Every verb takes `--json` (compact unless `--pretty` or a terminal) and `--help`.
