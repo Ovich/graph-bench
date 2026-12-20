@@ -22,7 +22,7 @@ const spending = (spent: number, dollars = 5): ProjectSpending => ({
 
 test("no cap: said so; a cap: spent of it, its bar, the split and the person's words on hover; none left: full", () => {
 	expect(renderToStaticMarkup(<SpendingCapLine />)).toContain(
-		"no spending cap",
+		"No budget",
 	);
 	const html = renderToStaticMarkup(
 		<SpendingCapLine spending={spending(1.25)} />,

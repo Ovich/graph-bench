@@ -128,6 +128,8 @@ export function Rail(props: {
 					<ProjectsIcon />
 				</a>
 			</div>
+			{/* the project's own, so under its name: never beside one screen's entry */}
+			<SpendingCapLine spending={props.state?.spending} />
 			<button
 				type="button"
 				className={
@@ -161,7 +163,6 @@ export function Rail(props: {
 				<CallLabsIcon />
 				<span className="rail-words">Call labs</span>
 			</button>
-			<SpendingCapLine spending={props.state?.spending} />
 			{/* the switch records the graphs' runs only: it stands with them, under their heading */}
 			<section className="rail-group" data-component="graphs-group">
 				<h2 className="rail-head">Graphs</h2>
