@@ -156,7 +156,8 @@ async function tried(
 			EXIT.done,
 			{ version: name },
 		);
-	if (done.sent) context.say?.(`${spent.trim()}; its judge files are next`);
+	if (done.sent)
+		context.say?.(`${spent.trim()}; its outputs wait for the judging agent`);
 	await versionJudged(records, ways, at, experiment, name, line);
 	const verdict = verdictOf(records, at, experiment, name) as VersionVerdict;
 	const next = nextOfVerdict(context, verdict);

@@ -175,7 +175,7 @@ async function confirmed(
 		{ experiment, againLine: line, set },
 	);
 	context.say?.(
-		`to confirm it: ${replaysText(done)}; its judge files are next`,
+		`to confirm it: ${replaysText(done)}; its outputs wait for the judging agent`,
 	);
 	await scored(
 		records,
