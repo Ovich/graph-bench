@@ -65,7 +65,7 @@ function progressOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
-	judgedIn: readonly ComparisonRecord[],
+	its: readonly ComparisonRecord[],
 ): VersionProgress | undefined {
 	const { cases, replays } = experiment.setup;
 	const [named = ""] = Work.doing(records).split(": ");
@@ -91,9 +91,19 @@ function progressOf(
 	const isLeft = ({ done, of }: VersionProgress) => done < of;
 	const worked = replaysIn(cases.tuning);
 	// all in, they stand until its judges are asked
-	if (isNamed && (isLeft(worked) || !judgedIn.length)) return worked;
-	const judging = judgedIn.map(judgesIn).find(isLeft);
-	if (judging || !isNamed) return judging;
+	if (isNamed && (isLeft(worked) || !its.length)) return worked;
+	// those it is judged in are drawn together, against the original and the version it was made from: one count
+	const before = Work.before(records);
+	const all = its
+		.map((each) => ({ ...judgesIn(each), isNew: each.n > before }))
+		.filter((each) => each.isNew || isLeft(each));
+	const judging: VersionProgress = {
+		doing: "judging",
+		done: all.reduce((sum, { done }) => sum + done, 0),
+		of: all.reduce((sum, { of }) => sum + of, 0),
+	};
+	if (isLeft(judging)) return judging;
+	if (!isNamed) return undefined;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
 	const confirming = cases.test
 		? replaysIn(cases.test)
@@ -103,22 +113,49 @@ function progressOf(
 
 /** What `finish` last found of a version. */
 function decidedOn(
-	{ decisions }: ExperimentState,
+	{ decisions }: Pick<ExperimentState, "decisions">,
 	version: string,
 ): OverviewVersion["decided"] {
 	const last = decisions.findLast((each) => each.version === version);
 	return last && { kind: last.kind, reason: last.reason };
 }
 
-/** The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike. */
+/** An ended experiment ended by a version it confirmed, or without one. */
+const endedAs = ({
+	phase,
+	decisions,
+}: ExperimentState): ExperimentLine["ended"] =>
+	phase !== "ended"
+		? undefined
+		: decisions.some(
+					({ version }) =>
+						decidedOn({ decisions }, version)?.kind === "confirmed",
+				)
+			? "finished"
+			: "stopped";
+
+/**
+ * The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike.
+ * Each by its last comparison judged whole, up to that one: half a version's answers make none the best.
+ */
 function bestOf(
 	versions: readonly OverviewVersion[],
 	comparisons: readonly OverviewComparison[],
 	questions: ExperimentState["rubric"]["criteria"],
+	upTo: number,
 ): ExperimentLine["best"] {
+	const original = versions.find((each) => each.original)?.name;
 	const read = versions.flatMap(({ name, result, decided }) => {
-		const verdicts =
-			comparisons.find((each) => each.n === result)?.verdicts ?? [];
+		const whole = comparisons.filter(
+			({ n, a, b, set, verdicts }) =>
+				n <= upTo &&
+				a === original &&
+				b === name &&
+				!set &&
+				verdicts.every(({ standing }) => standing !== "not judged yet"),
+		);
+		const { verdicts = [] } =
+			whole.find(({ n }) => n === result) ?? whole[0] ?? {};
 		const results = verdicts.flatMap((each) => {
 			const standing = standingWordOf(each);
 			const asked = questions.find(({ name }) => name === each.reading);
@@ -186,16 +223,13 @@ function experimentShown(
 				);
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
-			const confirming = drawn.findLast(
-				({ setup }) => setup.b === name && setup.set,
-			);
 			const progress =
 				isUnderway &&
 				progressOf(
 					records,
 					record,
 					name,
-					[result, confirming].filter((each) => each !== undefined),
+					drawn.filter(({ setup }) => setup.b === name),
 				);
 			return {
 				name,
@@ -211,8 +245,15 @@ function experimentShown(
 			};
 		},
 	);
-	const best = bestOf(versions, comparisons, state.rubric.criteria);
 	const atWork = versions.findLast((each) => each.progress);
+	// what is under way changes the best once it is done, never on the way
+	const best = bestOf(
+		versions,
+		comparisons,
+		state.rubric.criteria,
+		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
+	);
+	const ended = endedAs(state);
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
 		draw?.criteria.some((each) => pair.labels[each] === undefined),
@@ -224,6 +265,7 @@ function experimentShown(
 		at: [state.opened, state.ended ?? "", ...drawn.map(({ at }) => at)].reduce(
 			(last, at) => (at > last ? at : last),
 		),
+		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
 		...(atWork?.progress
 			? { doing: { ...atWork.progress, on: atWork.why ?? atWork.name } }
@@ -231,6 +273,7 @@ function experimentShown(
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
 		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
+		heldBack: state.cases.test?.count ?? 0,
 		spent: state.spent,
 		questions: state.rubric.criteria,
 		versions,
@@ -255,6 +298,7 @@ export const Overview = {
 		question,
 		phase,
 		at,
+		ended,
 		best,
 		doing,
 	}: OverviewExperiment): ExperimentLine => ({
@@ -262,6 +306,7 @@ export const Overview = {
 		question,
 		phase,
 		at,
+		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
 		...(doing ? { doing } : {}),
 	}),

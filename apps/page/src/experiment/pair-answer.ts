@@ -34,13 +34,7 @@ export function pairAnswerOf(
 			words: { b, a, t: "tie" }[lean],
 			lean,
 			isSplit,
-			title: [
-				identifierOf(reading),
-				`${b} picked in ${Math.round(bShare * 100)} % of the judgings`,
-				...(isSplit
-					? ["the judges picked differently one way round and the other"]
-					: []),
-			].join(" · "),
+			title: `${identifierOf(reading)}: judges picked ${b} ${Math.round(bShare * 100)} % of the time${isSplit ? ", and changed their pick with the order the two were shown in" : ""}`,
 		};
 	}
 	const [before, now] = [gradeWords(on.a, grader), gradeWords(on.b, grader)];
@@ -49,6 +43,6 @@ export function pairAnswerOf(
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,
-		title: `${identifierOf(reading)} · ${a} ${before} · ${b} ${now}`,
+		title: `${identifierOf(reading)}: ${a} ${before}, ${b} ${now}`,
 	};
 }

@@ -15,6 +15,8 @@ interface Underway {
 	doing: string;
 	/** The refusal the last line ended with, and when, until another starts. */
 	refusal?: { why: string; at: number };
+	/** The newest comparison there was when what is under way began: a later one is its own. */
+	before: number;
 	/** When each judge file was handed out: another lead is not given it meanwhile. */
 	handed: HandedOut;
 }
@@ -29,6 +31,7 @@ function underwayIn({ project }: Records): Underway {
 		lines: new Map(),
 		last: Promise.resolve(),
 		doing: "",
+		before: 0,
 		handed: new Map(),
 	};
 	projects.set(project.recordsFolder, made);
@@ -47,6 +50,7 @@ export const Work = {
 		if (same) return same;
 		const answer = now.last.then(() => {
 			now.refusal = undefined;
+			now.before = records.comparisons.newest(1)[0]?.n ?? 0;
 			return work();
 		});
 		now.lines.set(line, answer);
@@ -72,6 +76,7 @@ export const Work = {
 	says: (records: Records, doing: string) => {
 		underwayIn(records).doing = doing;
 	},
+	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
 	refusal: (records: Records): Underway["refusal"] =>
 		underwayIn(records).refusal,

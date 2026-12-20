@@ -90,6 +90,17 @@ export function wordRange(
 /** The bench's own checks; any other is a file of the project. */
 const OWN_CHECKS = ["words", "numbers-in-sources"];
 
+/** The project's file that answers a criterion, by its name, and what it is given: `row-length.mjs`, `30`. */
+export function programOf({
+	check,
+}: CriterionAsked): { file: string; limits: string } | undefined {
+	if (check === undefined) return undefined;
+	const { name, arg } = checkParts(check);
+	return OWN_CHECKS.includes(name)
+		? undefined
+		: { file: name.split(/[\\/]/).at(-1) ?? name, limits: arg };
+}
+
 /** The question a criterion asks, in words; none where a file of the project answers it: its path asks nothing. */
 export const questionWordsOf = ({
 	asks,

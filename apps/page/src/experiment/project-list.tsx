@@ -7,7 +7,6 @@ import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { CriterionName } from "./criterion-name";
 import { Progress } from "./progress";
 import { lastWordsOf } from "./verdict-figures";
-import { LiveDot } from "./verdict-parts";
 import "./project-list.css";
 
 export interface ListedProject {
@@ -24,7 +23,7 @@ export interface ListedProject {
 function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
 	const share = dollars > 0 ? Math.min(1, spent / dollars) : 1;
 	return (
-		<span className="pl-budget" title="spent of the project's budget">
+		<span className="pl-budget" title="Spent, of the project's budget">
 			<span className="pl-bar">
 				<i style={{ width: `${share * 100}%` }} />
 			</span>
@@ -33,8 +32,15 @@ function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
 	);
 }
 
+/** How far what is under way is, alone; at rest, what its best version is better and worse on. */
 function Results({ best, doing, phase }: ExperimentLine) {
-	if (!best && !doing)
+	if (doing)
+		return (
+			<span title={doing.on}>
+				<Progress {...doing} />
+			</span>
+		);
+	if (!best)
 		return (
 			<span className="pl-none">
 				{phase === "ended" ? "nothing better" : "nothing better yet"}
@@ -42,12 +48,7 @@ function Results({ best, doing, phase }: ExperimentLine) {
 		);
 	return (
 		<>
-			{doing && (
-				<span className="pl-result" title={doing.on}>
-					<Progress {...doing} />
-				</span>
-			)}
-			{best?.results.map(({ criterion, standing, asked }) => (
+			{best.results.map(({ criterion, standing, asked }) => (
 				<span key={criterion} className="pl-result">
 					<span className={standing}>{standing === "better" ? "▲" : "▼"}</span>{" "}
 					<CriterionName name={criterion} asked={asked} isInRow />
@@ -60,10 +61,6 @@ function Results({ best, doing, phase }: ExperimentLine) {
 type Line = ExperimentLine & { project: string };
 
 const columns = (now: number): GridColumn<Line>[] => [
-	{
-		key: "live",
-		cell: ({ phase }) => phase === "running" && <LiveDot title="running" />,
-	},
 	{
 		key: "question",
 		head: "Experiment",
@@ -78,21 +75,28 @@ const columns = (now: number): GridColumn<Line>[] => [
 	{
 		key: "best",
 		head: "Best",
-		title: "its best version so far",
+		title: "Best version so far",
+		width: 64,
 		cell: ({ best }) => best && <code>{best.version}</code>,
 	},
 	{
 		key: "results",
 		head: "Results",
-		givesWay: 1,
-		least: 40,
+		fills: true,
+		least: 230,
 		cell: Results,
 	},
 	{
 		key: "at",
 		head: "Last",
 		holds: "num",
+		width: 84,
 		cell: ({ at }) => <span className="pl-ended">{lastWordsOf(at, now)}</span>,
+	},
+	{
+		key: "ended",
+		width: 80,
+		cell: ({ ended }) => <span className="pl-ended">{ended}</span>,
 	},
 ];
 

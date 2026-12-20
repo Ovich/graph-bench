@@ -151,12 +151,12 @@ const orderIn = (html: string) =>
 
 test("each case is a grid: its name, the criteria's, its paired difference in the band, its pairs under it; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
-	expect(html).toContain("4 pairs · 4 cases from 1 thread");
+	expect(html).toContain("4 pairs · 4 cases from 1 conversation");
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");
 	expect(
-		html.match(/aria-label="unstable" title="unstable: its/g),
+		html.match(/aria-label="unstable" title="Unstable: its/g),
 	).toHaveLength(1);
 	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
 	expect(html).toContain("ab t xp-split");
@@ -178,11 +178,11 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 	});
 	const html = renderToStaticMarkup(<Listed of={under} />);
 	expect(orderIn(html)).toEqual(["c1", "c2", "c3", "c4"]);
-	expect(html.match(/class="ab out" title="not replayed yet"/g)).toHaveLength(
+	expect(html.match(/class="ab out" title="Not replayed yet"/g)).toHaveLength(
 		3,
 	);
-	expect(html.match(/class="ab" title="with the judges"/g)).toHaveLength(6);
-	expect(html).toContain('title="tone · original 3 · v2 3"');
+	expect(html.match(/class="ab" title="With the judges"/g)).toHaveLength(6);
+	expect(html).toContain('title="tone: original 3, v2 3"');
 	// only what no answer moves can be chosen to order them by
 	expect(html).toContain(">recorded</option>");
 	expect(html).not.toContain(">spread</option>");

@@ -8,6 +8,7 @@ import {
 	type ComparisonState,
 	type ExperimentState,
 	type PairDetail,
+	type RubricCriterion,
 	type SampleCallView,
 	type SampleRun,
 	type SampleView,
@@ -228,6 +229,26 @@ const pairResponse = (
 	return Response.json(detail);
 };
 
+/** The project's readers the judges read a pair through, at the case's own step and at the one its replays ran on to. */
+function readersOf(
+	records: Records,
+	criteria: readonly RubricCriterion[],
+	pair: { case: string; a?: string; b?: string },
+): Pick<PairDetail, "reader" | "finalReader"> {
+	const readerAt = (step: string | undefined) =>
+		criteria.find(
+			(each) => each.reader && step !== undefined && each.nodes.includes(step),
+		)?.reader;
+	const reader = readerAt(records.cases.get(pair.case)?.node);
+	const finalReader = readerAt(
+		records.samples.get(pair.b ?? pair.a ?? "")?.through,
+	);
+	return {
+		...(reader ? { reader } : {}),
+		...(finalReader ? { finalReader } : {}),
+	};
+}
+
 /** `GET /api/comparisons/:n/pairs/:pair`: `PairDetail`. */
 export function pairDetailResponse(
 	records: Records,
@@ -240,21 +261,13 @@ export function pairDetailResponse(
 		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
 	if (!record || !pair || !judgements)
 		return missing(`no pair ${pairId} in compare:${n}`);
-	const { criteria } = record.setup;
-	const readerAt = (step: string | undefined) =>
-		criteria.find(
-			(each) => each.reader && step !== undefined && each.nodes.includes(step),
-		)?.reader;
-	const reader = readerAt(records.cases.get(pair.case)?.node);
-	const finalReader = readerAt(records.samples.get(pair.b)?.through);
 	return pairResponse(records, pair, {
 		judgements,
 		read: {
 			a: readTextsOf(record.setup, pair.a),
 			b: readTextsOf(record.setup, pair.b),
 		},
-		...(reader ? { reader } : {}),
-		...(finalReader ? { finalReader } : {}),
+		...readersOf(records, record.setup.criteria, pair),
 	});
 }
 
@@ -304,13 +317,17 @@ export function replayPairResponse(
 	version: string | undefined,
 	pairId: string | undefined,
 ): Response {
+	const experiment = Experiment.numbered(records, Number(n));
 	const pair = Experiment.replaysOf(
 		records,
 		Number(n),
 		version ?? "",
 	)?.pairs.find((each) => each.id === pairId);
-	return pair
-		? pairResponse(records, pair, { judgements: [] })
+	return pair && experiment
+		? pairResponse(records, pair, {
+				judgements: [],
+				...readersOf(records, experiment.rubric.criteria, pair),
+			})
 		: missing(`no replay ${pairId} of ${version} in exp:${n}`);
 }
 

@@ -31,7 +31,7 @@
 	color: var(--err);
 }
 .xp-zero {
-	color: var(--plain-edge);
+	color: var(--faint);
 }
 .xp button {
 	border: 0;
@@ -194,17 +194,41 @@
 	font-size: var(--t2);
 	white-space: nowrap;
 }
-/* as wide whatever it says, so that what stands before it never breaks anew */
+/* what it is read against, and how far it is: as wide whatever it says, so that what stands before it never breaks anew */
+.xp-sides {
+	flex-wrap: nowrap;
+}
+.xp-sides > div {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	align-items: center;
+	min-width: 0;
+}
+.xp-to-come {
+	visibility: hidden;
+}
 .xp-standing {
 	flex: none;
-	min-width: 220px;
-	margin-left: auto;
-	font-size: var(--t2);
+	min-width: 190px;
 	text-align: right;
 	white-space: nowrap;
 }
-.xp-standing + .xp-steps {
-	margin-left: 0;
+.xp-standing .progress {
+	grid-template-columns: 56px auto;
+}
+/* what a version changed, and what became of it at the end of the same line */
+.xp-what {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.xp-what > :first-child {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .xp .xp-steps button {
 	width: 26px;
@@ -373,12 +397,12 @@
 	color: var(--ink);
 	font: var(--t2) var(--sans);
 }
+/* as wide whatever is chosen */
 .xp .picks select {
+	width: 150px;
 	min-width: 48px;
-	max-width: 250px;
 	padding: 0 4px 0 8px;
 	text-overflow: ellipsis;
-	field-sizing: content;
 }
 .xp .picks select.on {
 	background: var(--sel);
@@ -483,7 +507,6 @@
 }
 .xp .xp-case-head .delta {
 	padding-right: 10px;
-	font-family: var(--mono);
 	text-align: right;
 	white-space: nowrap;
 }
@@ -602,7 +625,7 @@
 	gap: 2px;
 	margin-top: 20px;
 }
-.xp-fold > summary {
+.xp-fold > :is(summary, .xp-fold-name) {
 	display: flex;
 	gap: 10px;
 	align-items: center;
@@ -615,13 +638,17 @@
 .xp-fold > summary::-webkit-details-marker {
 	display: none;
 }
-.xp-fold > summary::before {
+.xp-fold > :is(summary, .xp-fold-name)::before {
 	content: "›";
 	color: var(--faint);
 	transition: transform 0.12s;
 }
 .xp-fold[open] > summary::before {
 	transform: rotate(90deg);
+}
+.xp-fold > .xp-fold-name {
+	color: var(--faint);
+	cursor: default;
 }
 .xp-fold > summary:hover,
 .xp-fold[open] > summary {
@@ -630,7 +657,7 @@
 .xp-fold > summary span {
 	font-size: var(--t2);
 }
-.xp .xp-fold > :not(summary) {
+.xp .xp-fold > :not(summary, .xp-fold-name) {
 	padding: 10px 10px 16px;
 }
 .xp .calls-path,
@@ -704,7 +731,7 @@
 	.xp .ab {
 		transition: none;
 	}
-	.xp-fold > summary::before {
+	.xp-fold > :is(summary, .xp-fold-name)::before {
 		transition: none;
 	}
 }

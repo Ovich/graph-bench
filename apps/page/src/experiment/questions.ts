@@ -1,9 +1,13 @@
-// The questions behind a version's panel: what each name stands for, and how its answers stand, none yet included.
+// The questions behind a version's panel: what each name stands for, the groups they stand in wherever they are listed, and
+// how each one's answers stand, none yet included.
 import type {
 	ComparisonDetail,
 	CriterionVerdict,
+	ExperimentState,
 	RubricCriterion,
 } from "@graph-bench/contracts";
+import type { GridGroup } from "../lib/data-grid";
+import { finalStepOf, isAskedAt } from "./steps";
 
 /** The questions a comparison asked, by name; those first asked under the name they are read by beside the ones in force. */
 export function questionsOf({
@@ -42,3 +46,41 @@ export const verdictsOf = ({
 /** Every answer on it is in: before that it has no result, no score and no interval. */
 export const isWhole = ({ answered, standing }: CriterionVerdict): boolean =>
 	standing !== "not judged yet" && answered.count >= answered.of;
+
+/**
+ * Questions in their groups: what must not get worse apart, always; the others by step where they are asked at two, what one
+ * finally sees first; those first asked last. A lone group that is none of these needs no name.
+ */
+export function groupsOf<
+	Row extends { nodes: string[]; guardrail?: string | boolean | undefined },
+>(
+	questions: readonly Row[],
+	steps: Pick<ExperimentState, "workOn" | "final">,
+	isFirst: (each: Row) => boolean = () => false,
+): GridGroup<Row>[] {
+	const final = finalStepOf(steps);
+	const inForce = questions.filter((each) => !isFirst(each));
+	const seen = inForce.filter((each) => isAskedAt(final, each));
+	const isAtTwo = seen.length > 0 && seen.length < inForce.length;
+	const toWin = inForce.filter(({ guardrail }) => !guardrail);
+	const groups: GridGroup<Row>[] = [
+		...(isAtTwo
+			? [
+					{
+						name: "What you see",
+						rows: toWin.filter((each) => seen.includes(each)),
+					},
+					{
+						name: "To improve",
+						rows: toWin.filter((each) => !seen.includes(each)),
+					},
+				]
+			: [{ rows: toWin }]),
+		{
+			name: "Must not get worse",
+			rows: inForce.filter(({ guardrail }) => guardrail),
+		},
+		{ name: "As first asked", rows: questions.filter(isFirst) },
+	];
+	return groups.filter(({ rows }) => rows.length);
+}

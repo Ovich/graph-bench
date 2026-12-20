@@ -117,8 +117,6 @@ function Panel(props: {
 	isShown: boolean;
 	/** Changes with what is shown: it is then read from its top. */
 	of: string;
-	/** Told once it is moved from its top. */
-	onMoved?: () => void;
 	children: ReactNode;
 }) {
 	const { isShown } = props;
@@ -138,9 +136,7 @@ function Panel(props: {
 			ref={panel}
 			hidden={!isShown}
 			onScroll={(event) => {
-				if (!isShown) return;
-				scrolled.current = event.currentTarget.scrollTop;
-				if (scrolled.current > 0) props.onMoved?.();
+				if (isShown) scrolled.current = event.currentTarget.scrollTop;
 			}}
 			data-pane={props.pane}
 			data-component="Panel"
@@ -194,13 +190,10 @@ export function ExperimentPage(props: {
 	);
 	const problem = reading && "problem" in reading ? reading.problem : undefined;
 	const detail = problem ? undefined : lastRead;
-	const moved = useRef<string>(undefined);
-	if (opened === undefined) moved.current = undefined;
 	const choice = useCaseChoice(
 		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
-		pair !== undefined || moved.current === of,
 	);
 	const listed = choice.byCase.flatMap(([, rows]) => rows);
 	const answered = detail?.comparison?.files.reduce(
@@ -433,22 +426,11 @@ export function ExperimentPage(props: {
 									aria-valuemin={0}
 									aria-valuemax={100}
 									aria-valuenow={Math.round((shares[at - 1] ?? 0) * 100)}
-									title="drag, or ← →; twice for the widths it began with"
+									title="Drag, or press ← →, to resize; double-click to reset"
 									{...lineAfter(at - 1)}
 								/>
 							)}
-							<Panel
-								pane={pane}
-								isShown={at >= 0}
-								of={drawn[pane].of}
-								{...(pane === "version"
-									? {
-											onMoved: () => {
-												moved.current = of;
-											},
-										}
-									: {})}
-							>
+							<Panel pane={pane} isShown={at >= 0} of={drawn[pane].of}>
 								{drawn[pane].draw()}
 							</Panel>
 						</Fragment>

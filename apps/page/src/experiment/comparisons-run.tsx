@@ -9,9 +9,9 @@ import { createPortal } from "react-dom";
 import { countOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { useDismiss } from "../lib/dismiss";
-import { CriterionName } from "./criterion-name";
+import { criterionColumnsOf } from "./criterion-column";
 import { dayTimeOf } from "./verdict-figures";
-import { ResultMark, Tag } from "./verdict-parts";
+import { Tag } from "./verdict-parts";
 import { comparisonsWith } from "./version-list";
 
 /** What a comparison was drawn on, when it was to confirm. */
@@ -33,19 +33,9 @@ const columnsOf = (
 				</>
 			),
 	},
-	...questions.map(
-		(question): GridColumn<OverviewComparison> => ({
-			key: `on ${question.name}`,
-			head: <CriterionName name={question.name} asked={question} />,
-			holds: "mark",
-			givesWay: 1,
-			least: 40,
-			cell: ({ verdicts }) => (
-				<ResultMark
-					verdict={verdicts.find((each) => each.reading === question.name)}
-				/>
-			),
-		}),
+	...criterionColumnsOf<OverviewComparison>(
+		questions,
+		({ verdicts }) => verdicts,
 	),
 	{
 		key: "set",

@@ -92,7 +92,11 @@ export function ExperimentSetup(props: {
 			<div className="xw-page">
 				<div className="xw-wrap">
 					<SetupCases view={view} />
-					<SetupQuestions rubrics={experiment.rubrics} rubric={props.rubric} />
+					<SetupQuestions
+						rubrics={experiment.rubrics}
+						rubric={props.rubric}
+						steps={experiment}
+					/>
 				</div>
 			</div>
 		</section>
@@ -161,7 +165,10 @@ function SetupCases({ view }: { view: SetupView }) {
 							key: "disputed",
 							cell: ({ name }: SetupCase) =>
 								disputed.includes(name) && (
-									<Tag tone="wait" title="it is unclear what is right here">
+									<Tag
+										tone="wait"
+										title="It is unclear what the right answer is here"
+									>
 										disputed
 									</Tag>
 								),
@@ -182,6 +189,7 @@ function SetupCases({ view }: { view: SetupView }) {
 function SetupQuestions(props: {
 	rubrics: ExperimentState["rubrics"];
 	rubric?: number;
+	steps: Pick<ExperimentState, "workOn" | "final">;
 }) {
 	const { rubrics } = props;
 	const [numbered, setNumbered] = useState(props.rubric);
@@ -212,7 +220,7 @@ function SetupQuestions(props: {
 						</button>
 					))}
 			</h2>
-			<QuestionGrid questions={shown.criteria} />
+			<QuestionGrid questions={shown.criteria} steps={props.steps} />
 		</div>
 	);
 }

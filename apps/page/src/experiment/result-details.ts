@@ -4,14 +4,18 @@ import {
 	type ComparisonDetail,
 	type ComparisonState,
 	type CriterionVerdict,
-	casesText,
 	type JudgeStanding,
 	judgeText,
 	missingText,
-	tooFewText,
 	tooLongText,
 } from "@graph-bench/contracts";
-import { intervalWordsOf, resultOf, standingTold } from "./verdict-figures";
+import { countOf } from "../lib/amount-words";
+import {
+	casesWordsOf,
+	intervalWordsOf,
+	resultOf,
+	standingTold,
+} from "./verdict-figures";
 
 /** What one result rests on: its cases, its interval, what could still hide, its judge, the version it was built on. */
 export function resultDetailsOf(
@@ -24,7 +28,8 @@ export function resultDetailsOf(
 	const { down } = verdict.moved;
 	const few =
 		verdict.standing === "too few cases" &&
-		tooFewText(cases, n, verdict.needed);
+		n < verdict.needed &&
+		`${casesWordsOf(cases, n)}; a result needs ${verdict.needed}`;
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
 	);
@@ -33,12 +38,12 @@ export function resultDetailsOf(
 	return [
 		couldHide === undefined
 			? standingTold(verdict)
-			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} down, up to ${couldHide} could hide`,
-		few || casesText(cases, n),
+			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} got worse; on balance the real loss could reach ${couldHide} of ${n}`,
+		few || casesWordsOf(cases, n),
 		count < of && `${count} of ${of} answers in`,
 		interval && `confidence interval ${interval}`,
 		guardrail &&
-			`must not get worse${breaksFrom ? `, ${breaksFrom} worse would say it did` : ""}`,
+			`must not get worse${breaksFrom ? `: ${breaksFrom} worse ${breaksFrom === 1 ? "case" : "cases"} would show that it did` : ""}`,
 		judge && of > 0 && `its judge ${judgeText(judge)}`,
 		than && `against ${beside?.version}: ${resultOf(than).word}`,
 	].filter((line): line is string => Boolean(line));
@@ -51,7 +56,7 @@ export function comparisonDetailsOf({
 }: ComparisonDetail): string[] {
 	const sent =
 		sentWith &&
-		`sent with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`;
+		`replayed with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`;
 	if (!comparison) return sent ? [sent] : [];
 	const { tried } = comparison;
 	return [
@@ -66,13 +71,17 @@ export function comparisonDetailsOf({
 		!comparison.selfCheck &&
 			[
 				`${tried} ${tried === 1 ? "version" : "versions"} tried`,
-				comparison.triedSince && `${comparison.triedSince} since`,
-				comparison.look && `look ${comparison.look} at the cases held back`,
-				comparison.judging && `judging ${comparison.judging}`,
-				comparison.byChance && `${comparison.byChance} by chance`,
-				`${Number((100 * comparison.confidence).toFixed(2))} % ranges`,
+				comparison.triedSince && `${comparison.triedSince} more since`,
 			]
 				.filter(Boolean)
-				.join(" · "),
+				.join(", "),
+		comparison.look &&
+			`the cases held back were looked at ${countOf(comparison.look, "time")}`,
+		comparison.judging && `judged ${countOf(comparison.judging, "time")}`,
+		!comparison.selfCheck &&
+			comparison.byChance &&
+			`about ${comparison.byChance} would read better by chance alone`,
+		!comparison.selfCheck &&
+			`confidence intervals at ${Number((100 * comparison.confidence).toFixed(2))} %`,
 	].filter((line): line is string => Boolean(line));
 }

@@ -28,6 +28,11 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* a word with a tooltip has the ring of the keyboard whole around it */
+.dg-row > :has(.term) {
+	overflow: clip;
+	overflow-clip-margin: 4px;
+}
 .dg-row code {
 	font: var(--t2) var(--mono);
 }

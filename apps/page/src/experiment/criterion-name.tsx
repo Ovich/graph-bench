@@ -4,6 +4,7 @@
 import {
 	type CriterionAsked,
 	type CriterionGrader,
+	programOf,
 	questionWordsOf,
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
@@ -24,6 +25,16 @@ const ANSWERED: Record<CriterionGrader, string> = {
 	single: "Judges grade 1 to 5",
 	programmatic: "Checked by a program",
 };
+
+/** `Checked by row-length.mjs · 30`: a project's own program by its file, with the limits it is given. */
+export function answeredWordsOf(asked: CriterionAsked): string {
+	const program = programOf(asked);
+	return program
+		? ["Checked by", program.file, program.limits && `· ${program.limits}`]
+				.filter(Boolean)
+				.join(" ")
+		: ANSWERED[asked.grader];
+}
 
 export function CriterionName(props: {
 	name: string;
@@ -50,7 +61,7 @@ export function CriterionName(props: {
 						<span className="criterion-told">
 							<code>{identifierOf(name)}</code>
 							{asks && <span>{asks}</span>}
-							<small>{ANSWERED[asked.grader]}</small>
+							<small>{answeredWordsOf(asked)}</small>
 						</span>
 					}
 				>

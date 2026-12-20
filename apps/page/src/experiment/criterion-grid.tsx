@@ -6,45 +6,17 @@ import {
 	type ComparisonDetail,
 	type CriterionVerdict,
 	casesByWay,
-	type ExperimentState,
 	type Way,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { DataGrid, type GridColumn, type GridGroup } from "../lib/data-grid";
+import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf } from "./criterion-name";
 import { IntervalGraph, IntervalTip } from "./interval-graph";
-import { isWhole, questionsOf, verdictsOf } from "./questions";
+import { groupsOf, isWhole, questionsOf, verdictsOf } from "./questions";
 import { resultDetailsOf } from "./result-details";
-import { finalStepOf, isAskedAt } from "./steps";
 import { figureOf, resultOf } from "./verdict-figures";
-
-/** The questions in their groups; a lone group of those improved needs no name. */
-export function groupsOf(
-	verdicts: readonly CriterionVerdict[],
-	experiment: Pick<ExperimentState, "workOn" | "final">,
-	firstAsked: readonly string[] = [],
-): GridGroup<CriterionVerdict>[] {
-	const final = finalStepOf(experiment);
-	const isFinal = (each: CriterionVerdict) => isAskedAt(final, each);
-	const isFirst = ({ reading }: CriterionVerdict) =>
-		firstAsked.includes(reading);
-	const part = (holds: (each: CriterionVerdict) => boolean) =>
-		verdicts.filter((each) => !isFirst(each) && holds(each));
-	const first = verdicts.filter(isFirst);
-	const seen = part(isFinal);
-	const improved = part((each) => !isFinal(each) && !each.guardrail);
-	const guarded = part((each) => !isFinal(each) && Boolean(each.guardrail));
-	return [
-		...(seen.length ? [{ name: "What you see", rows: seen }] : []),
-		...(improved.length
-			? [{ ...(seen.length ? { name: "To improve" } : {}), rows: improved }]
-			: []),
-		...(guarded.length ? [{ name: "Must not get worse", rows: guarded }] : []),
-		...(first.length ? [{ name: "As first asked", rows: first }] : []),
-	];
-}
 
 /** A number of a question's result, which opens the cases behind it; pressed again, every case. */
 function Count(props: {
@@ -142,7 +114,7 @@ function columnsOf({
 		{
 			key: "worse",
 			head: "Worse",
-			title: "cases that got worse",
+			title: "Cases that got worse",
 			holds: "num",
 			cell: countOf("worse"),
 		},
@@ -155,14 +127,14 @@ function columnsOf({
 		{
 			key: "better",
 			head: "Better",
-			title: "cases that got better",
+			title: "Cases that got better",
 			holds: "num",
 			cell: countOf("better"),
 		},
 		{
 			key: "score",
 			head: "Score",
-			title: "how often it is preferred, or the difference in grade",
+			title: "How often judges prefer it, or its difference in grade",
 			holds: "num",
 			room: 58,
 			cell: whole(figureOf),
@@ -204,7 +176,7 @@ export const CriterionGrid = (props: GridProps) => (
 		groups={groupsOf(
 			verdictsOf(props.detail),
 			props.detail.experiment,
-			props.detail.firstAsked,
+			({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
 		)}
 		keyOf={({ reading }) => reading}
 	/>

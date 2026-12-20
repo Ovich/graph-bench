@@ -1,5 +1,6 @@
 .progress {
 	display: inline-grid;
+	max-width: 100%;
 	grid-template-columns: minmax(24px, 88px) auto;
 	gap: 9px;
 	align-items: center;

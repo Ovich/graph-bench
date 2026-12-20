@@ -66,6 +66,8 @@ export interface ExperimentLine {
 	phase: ExperimentPhase;
 	/** When something last came in. */
 	at: string;
+	/** Once ended: by a version it confirmed, or without one. */
+	ended?: "finished" | "stopped";
 	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
 	best?: {
 		version: string;
@@ -85,7 +87,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;
+	/** Those worked on and those held back, and how many of them are held back. */
 	cases: number;
+	heldBack: number;
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];

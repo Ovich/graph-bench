@@ -92,7 +92,7 @@ test("the questions: those in force, or as an earlier set had them when it is as
 	expect(now).toContain("Only its facts?");
 	expect(now).not.toContain("Does every fact come from the source?");
 	expect(now).toContain("Must not get worse");
-	expect(now).toContain("a judge, 1 to 5");
+	expect(now).toContain("judges, 1 to 5");
 	expect(render(view, 1)).toContain("Does every fact come from the source?");
 });
 

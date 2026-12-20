@@ -7,12 +7,12 @@ import type {
 import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
-import { CriterionName } from "./criterion-name";
+import { criterionColumnsOf } from "./criterion-column";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { Progress } from "./progress";
 import { QuestionGrid } from "./question-grid";
 import { stepOf } from "./steps";
-import { LiveDot, ResultMark, Tag } from "./verdict-parts";
+import { Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
 
@@ -52,10 +52,6 @@ function columnsOf(
 	experiment: OverviewExperiment,
 	isAlone: boolean,
 ): GridColumn<OverviewVersion>[] {
-	const resultOn = ({ result }: OverviewVersion, question: string) =>
-		experiment.comparisons
-			.find(({ n }) => n === result)
-			?.verdicts.find(({ reading }) => reading === question);
 	return [
 		{
 			key: "version",
@@ -63,33 +59,27 @@ function columnsOf(
 			isKey: true,
 			stays: true,
 			cell: ({ name, commit }) => (
-				<code title={commit.slice(0, 7)}>{name}</code>
+				<code title={`Commit ${commit.slice(0, 7)}`}>{name}</code>
 			),
 		},
 		{
 			key: "what",
 			head: "What changed",
 			stays: true,
-			givesWay: 2,
-			least: 100,
-			cell: ({ why }) => why,
+			fills: true,
+			least: 140,
+			cell: ({ why, decided }) => (
+				<span className="xp-what">
+					<span>{why}</span>
+					<DecidedTag decided={decided} />
+				</span>
+			),
 		},
-		...experiment.questions.map(
-			(question): GridColumn<OverviewVersion> => ({
-				key: `on ${question.name}`,
-				head: <CriterionName name={question.name} asked={question} />,
-				holds: "mark",
-				givesWay: 1,
-				least: 40,
-				cell: (version) => (
-					<ResultMark verdict={resultOn(version, question.name)} />
-				),
-			}),
+		...criterionColumnsOf<OverviewVersion>(
+			experiment.questions,
+			({ result }) =>
+				experiment.comparisons.find(({ n }) => n === result)?.verdicts ?? [],
 		),
-		{
-			key: "state",
-			cell: ({ decided }) => <DecidedTag decided={decided} />,
-		},
 		// the panel beside the list says it of the one open
 		...(isAlone
 			? [
@@ -222,9 +212,9 @@ export function VersionsPanel(props: {
 				<h1>{experiment.question}</h1>
 			</header>
 			<div className="xp-sub">
-				<span>
-					{experiment.phase === "running" && <LiveDot />} {experiment.phase}
-				</span>
+				{experiment.ended && (
+					<span className="xp-faint">{experiment.ended}</span>
+				)}
 				{step && (
 					<code title={step}>
 						{[stepOf(step), final !== step && stepOf(final)]
@@ -236,11 +226,16 @@ export function VersionsPanel(props: {
 				<button
 					type="button"
 					className="xp-link"
+					title={
+						experiment.heldBack
+							? `${experiment.cases - experiment.heldBack} to work on, ${experiment.heldBack} held back for the finish`
+							: undefined
+					}
 					onClick={() => onAddress(setupAddressOf(experiment.n))}
 				>
 					{countOf(experiment.cases, "case")}
 				</button>
-				<span title="what its replays cost">{dollarsOf(experiment.spent)}</span>
+				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 && (
 					<button
 						type="button"
@@ -254,7 +249,13 @@ export function VersionsPanel(props: {
 			</div>
 			{isAsking && (
 				<div className="xp-block">
-					<QuestionGrid questions={experiment.questions} />
+					<QuestionGrid
+						questions={experiment.questions}
+						steps={{
+							workOn: step,
+							...(final ? { final } : {}),
+						}}
+					/>
 				</div>
 			)}
 			<VersionList

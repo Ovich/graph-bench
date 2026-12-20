@@ -29,6 +29,7 @@ test("each project named over its experiments with its budget; each experiment i
 							n: 0,
 							question: "Shorter refunds?",
 							phase: "ended",
+							ended: "stopped",
 							at: experiment.at,
 						},
 					],
@@ -39,11 +40,12 @@ test("each project named over its experiments with its budget; each experiment i
 		/>,
 	);
 	expect(textOf(html)).toBe(
-		"Experiment Best Results Last support-desk $1.84 of $5.00 Is the reply warmer? v3 ▲ tone ▼ length 12 min Shorter refunds? nothing better 12 min docs-search",
+		"Experiment Best Results Last support-desk $1.84 of $5.00 Is the reply warmer? v3 ▲ tone ▼ length 12 min Shorter refunds? nothing better 12 min stopped docs-search",
 	);
 	expect(html).toContain('style="width:36.8%"');
 	expect(html).toContain('href="/open/shop#exp:1"');
-	expect(html.match(/title="running"/g)).toHaveLength(1);
+	// nothing says of one at rest that it runs; one that ended says how
+	expect(html).not.toContain("running");
 });
 
 test("one under way says what it does while nothing is better yet, and on what by pointing at it", () => {
@@ -60,9 +62,9 @@ test("one under way says what it does while nothing is better yet, and on what b
 	expect(shown({ doing })).toContain('title="the day first"');
 	expect(textOf(shown({ doing }))).toContain("24 of 36");
 	expect(shown({ doing })).toContain('data-component="Progress"');
-	// and beside the best so far
-	expect(textOf(shown({ doing, best: experiment.best }))).toContain(
-		"replaying 24 of 36 ▲ tone ▼ length",
+	// alone, whatever the best is so far: the result takes its place at the end
+	expect(textOf(shown({ doing, best: experiment.best }))).toEndWith(
+		"Is the reply warmer? v3 replaying 24 of 36 18 Dec",
 	);
 });
 

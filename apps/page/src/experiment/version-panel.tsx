@@ -117,13 +117,14 @@ function Standing(props: {
 		comparison?.files.reduce((sum, file) => sum + file.items, 0) ?? 0,
 	];
 	const progress =
-		done < of ? { doing: "judging" as const, done, of } : version?.progress;
+		version?.progress ??
+		(done < of ? { doing: "judging" as const, done, of } : undefined);
 	return (
 		<span className="xp-standing xp-faint">
 			{progress ? (
 				<Progress {...progress} />
 			) : comparison ? (
-				<span title={`its judges were asked ${dayTimeOf(comparison.at)}`}>
+				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
 					judged {sinceOf(comparison.at, Date.now())}
 				</span>
 			) : (
@@ -194,11 +195,12 @@ export function VersionPanel(props: {
 	return (
 		<>
 			<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
-				<code title={version?.commit.slice(0, 7)}>{name}</code>
+				<code title={version && `Commit ${version.commit.slice(0, 7)}`}>
+					{name}
+				</code>
 				{version?.why && <h2>{version.why}</h2>}
 				<DecidedTag decided={readable[at]?.decided} />
 				<StateTags {...detail} />
-				<Standing comparison={comparison} version={readable[at]} />
 				<Steps
 					at={at}
 					of={readable.length}
@@ -210,61 +212,68 @@ export function VersionPanel(props: {
 					onClose={props.onClose}
 				/>
 			</header>
-			<div className="xp-sub">
-				<span className="xp-against">
-					against
-					<span className="xp-seg">
-						{sides.length ? (
-							sides.map((each) => (
-								<button
-									type="button"
-									key={each.n}
-									aria-pressed={each.n === comparison?.n}
-									title={each.n === comparison?.n ? restsOn : undefined}
-									onClick={() => openComparison(each.n)}
-								>
-									{sideWordsOf(sides, each)}
+			<div className="xp-sub xp-sides">
+				<div>
+					<span className="xp-against">
+						against
+						<span className="xp-seg">
+							{sides.length ? (
+								sides.map((each) => (
+									<button
+										type="button"
+										key={each.n}
+										aria-pressed={each.n === comparison?.n}
+										title={each.n === comparison?.n ? restsOn : undefined}
+										onClick={() => openComparison(each.n)}
+									>
+										{sideWordsOf(sides, each)}
+									</button>
+								))
+							) : (
+								// against itself, or read before any judge: there is no other side to choose
+								<button type="button" aria-pressed="true" title={restsOn}>
+									{a}
 								</button>
-							))
-						) : (
-							// against itself, or read before any judge: there is no other side to choose
-							<button type="button" aria-pressed="true" title={restsOn}>
-								{a}
-							</button>
-						)}
+							)}
+						</span>
 					</span>
-				</span>
-				{version && version.changes.length > 0 && (
-					<button
-						type="button"
-						className="xp-link"
-						aria-expanded={isCodeOpen}
-						title="what it changed against the original"
-						onClick={() => setOpenCode(isCodeOpen ? undefined : name)}
-					>
-						Code · {countOf(version.changes.length, "file")}
-					</button>
-				)}
-				{experiment.toLabel && (
-					<button
-						type="button"
-						className="xp-link"
-						onClick={() =>
-							onAddress(calibrationAddressOf({ experiment: experiment.n }))
-						}
-					>
-						{countOf(experiment.toLabel, "pair")} to label
-					</button>
-				)}
-				{/* last: it comes with the first comparison, and moves nothing */}
-				{comparison && (
-					<ComparisonsRun
-						experiment={experiment}
-						version={name}
-						shown={comparison.n}
-						onComparison={openComparison}
-					/>
-				)}
+					{version && version.changes.length > 0 && (
+						<button
+							type="button"
+							className="xp-link"
+							aria-expanded={isCodeOpen}
+							title="What this version changed in the code"
+							onClick={() => setOpenCode(isCodeOpen ? undefined : name)}
+						>
+							Code · {countOf(version.changes.length, "file")}
+						</button>
+					)}
+					{comparison ? (
+						<ComparisonsRun
+							experiment={experiment}
+							version={name}
+							shown={comparison.n}
+							onComparison={openComparison}
+						/>
+					) : (
+						// the place it will have
+						<span className="xp-to-come" aria-hidden="true">
+							1 comparison ▾
+						</span>
+					)}
+					{experiment.toLabel && (
+						<button
+							type="button"
+							className="xp-link"
+							onClick={() =>
+								onAddress(calibrationAddressOf({ experiment: experiment.n }))
+							}
+						>
+							{countOf(experiment.toLabel, "pair")} to label
+						</button>
+					)}
+				</div>
+				<Standing comparison={comparison} version={readable[at]} />
 			</div>
 			{isCodeOpen && version && (
 				<VersionCode

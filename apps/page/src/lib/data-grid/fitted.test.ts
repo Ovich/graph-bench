@@ -30,6 +30,19 @@ test("then each gives way in its turn, those of one turn alike, none under its l
 	expect(at(100)).toEqual([60, 100, 40, 45]);
 });
 
+test("a column told its width has it whatever it holds, and one that fills has the room left, at its least without any", () => {
+	const told: ColumnFit[] = [
+		{},
+		{ fills: true, least: 100 },
+		{ width: 76, givesWay: 1, least: 40 },
+	];
+	const of = (held: number[], room: number) =>
+		fitted(told, held, [[20, 60, 50]], room);
+	expect(of([60, 300, 10], 400)).toEqual([60, 264, 76]);
+	expect(of([60, 20, 500], 400)).toEqual([60, 264, 76]);
+	expect(of([60, 20, 500], 220)).toEqual([60, 100, 60]);
+});
+
 test("a head is read whole in so many lines at most, broken where it is narrowest", () => {
 	const letters = (words: string) => words.length;
 	expect(headLeast("keeps to the facts", letters, 2)).toBe(9);

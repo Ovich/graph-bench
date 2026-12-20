@@ -1,5 +1,6 @@
 // The one grid every list is drawn with, so a list is read the same way wherever it stands. Its columns are as wide as
-// what they hold and the room left over comes after the last one, never between two; where there is too little they give
+// what they hold, or as they are told where that changes while it is read, and the room left over comes after the last one,
+// or to the one that fills; where there is too little they give
 // way in an order, names last, and a head goes over two lines, three at the last, never cut; a head stands as its cells do; a row is one line,
 // but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; the one band is its columns' names, a group's name a plain heading, and nothing is
 // drawn between rows. Callers say the columns, the rows and which column gives way first; no width, no line.

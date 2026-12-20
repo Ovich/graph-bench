@@ -122,6 +122,35 @@ test("half a question's answers are no result: no mark, no best, until they are 
 	expect(seen(shop).best?.version).toBe("v2");
 });
 
+test("judged against the original and the version it was made from, one count to its end; the best changes with that end alone", async () => {
+	const shop = await shopStarted();
+	await shop.judged(shop.tryIt(shop.worktree("a", COLDER)));
+	const before = seen(shop).best?.version;
+	const told = new Set<string>();
+	const counts: number[] = [];
+	const watching = setInterval(() => {
+		const { progress } = versionIn(shop, "v3") ?? {};
+		if (!progress) return;
+		told.add(`${seen(shop).best?.version}`);
+		if (progress.doing === "judging") {
+			told.add(`of ${progress.of}`);
+			counts.push(progress.done);
+		}
+	}, 1);
+	await shop.judged(shop.tryIt(shop.worktree("b", SOONER, "a")));
+	clearInterval(watching);
+	const drawn = seen(shop).comparisons.filter(({ b }) => b === "v3");
+	expect(drawn).toHaveLength(2);
+	// two comparisons, and one whole from the start to the end
+	expect([...told].filter((each) => each.startsWith("of "))).toHaveLength(1);
+	expect([...told]).toContain(`${before}`);
+	expect([...told].filter((each) => !each.startsWith("of "))).toHaveLength(1);
+	expect(counts).toEqual(counts.toSorted((one, other) => one - other));
+	expect(seen(shop).ended).toBeUndefined();
+	await shop.finish();
+	expect(seen(shop)).toMatchObject({ phase: "ended", ended: "stopped" });
+});
+
 test("a version can be read from before its first replay is in, as replays until a judge has answered", async () => {
 	const shop = await shopStarted();
 	const told = new Set<string>();
@@ -172,6 +201,7 @@ test("a version being finished: how far its replays held back are, then their ju
 		["original", "worked on"],
 	]);
 	expect([best?.version, phase]).toEqual(["v2", "ended"]);
+	expect(seen(shop)).toMatchObject({ ended: "finished", heldBack: 8 });
 }, 20_000);
 
 test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {

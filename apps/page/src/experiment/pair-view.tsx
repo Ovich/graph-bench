@@ -142,7 +142,7 @@ function CallPath(props: {
 												type="button"
 												className="xp-link"
 												data-testid="call-run-link"
-												title="this call in the replay's run"
+												title="Open this call in its run"
 												onClick={props.onRun}
 											>
 												in the run
@@ -206,15 +206,13 @@ function PairSide(props: {
 	return (
 		<article className="side" data-component="PairSide">
 			<header>
-				<b title={sample && `its code at ${sample.commit.slice(0, 7)}`}>
-					{label}
-				</b>
+				<b title={sample && `Commit ${sample.commit.slice(0, 7)}`}>{label}</b>
 				{sample && props.onSample && (
 					<button
 						type="button"
 						className="xp-link"
 						data-testid="sample-run-link"
-						title="the replay's run, every node and call"
+						title="Open this replay's run"
 						onClick={() => props.onSample?.(sample.id)}
 					>
 						run
@@ -349,6 +347,7 @@ const answerColumns: GridColumn<Answer>[] = [
 	{
 		key: "picked",
 		head: "Picked",
+		room: 110,
 		cell: ({ words, lean, isSplit, title }) => (
 			<code
 				className={`${TONE_OF[lean]}${isSplit ? " xp-split" : ""}`}
@@ -361,7 +360,7 @@ const answerColumns: GridColumn<Answer>[] = [
 	{
 		key: "why",
 		head: "Why",
-		givesWay: 1,
+		fills: true,
 		least: 60,
 		isRead: true,
 		cell: ({ reasons }) => (
@@ -401,20 +400,27 @@ const Fold = (props: {
 	fact?: string;
 	component?: string;
 	testId?: string;
-	children: React.ReactNode;
-}) => (
-	<details
-		className="xp-fold"
-		data-component={props.component}
-		data-testid={props.testId}
-	>
-		<summary>
-			{props.name}
-			{props.fact && <span className="xp-faint">{props.fact}</span>}
-		</summary>
-		{props.children}
-	</details>
-);
+	/** There is nothing in it yet: its place is kept. */
+	isEmpty?: boolean;
+	children?: React.ReactNode;
+}) =>
+	props.isEmpty ? (
+		<div className="xp-fold" data-testid={props.testId} aria-disabled="true">
+			<div className="xp-fold-name">{props.name}</div>
+		</div>
+	) : (
+		<details
+			className="xp-fold"
+			data-component={props.component}
+			data-testid={props.testId}
+		>
+			<summary>
+				{props.name}
+				{props.fact && <span className="xp-faint">{props.fact}</span>}
+			</summary>
+			{props.children}
+		</details>
+	);
 
 const Both = (props: { children: (at: 0 | 1) => React.ReactNode }) => (
 	<div className="both">
@@ -631,8 +637,12 @@ export function PairView(props: {
 						<Both>{(at) => <ReadableOutput output={outputOn(at)} />}</Both>
 					</Fold>
 				) : (
-					sides.some(({ read }) => read.length) && (
-						<Fold name="As the judges read it" testId="judges-read">
+					(!pair.read || sides.some(({ read }) => read.length)) && (
+						<Fold
+							name="As the judges read it"
+							testId="judges-read"
+							isEmpty={!pair.read}
+						>
 							<Both>{(at) => <ReadLines read={sides[at].read} />}</Both>
 						</Fold>
 					)

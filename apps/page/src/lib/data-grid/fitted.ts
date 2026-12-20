@@ -7,6 +7,10 @@ export interface ColumnFit {
 	least?: number;
 	/** Which gives way first: 1, then 2; those of one number together. One without is never cut. */
 	givesWay?: number;
+	/** As wide whatever it holds, or as its head needs in two lines: nothing that comes in moves it. */
+	width?: number;
+	/** It takes the room the others leave, at its least where they leave none. One of a grid at most. */
+	fills?: boolean;
 	/** Kept for what is still to come, in pixels: it never widens once there. */
 	room?: number;
 }
@@ -58,7 +62,11 @@ export function fitted(
 	heads: readonly (readonly number[])[],
 	room: number,
 ): number[] {
-	const widths = [...natural];
+	const widths = columns.map(({ width, fills, least = 0 }, at) =>
+		width !== undefined || fills
+			? Math.max(width ?? least, heads[0]?.[at] ?? 0)
+			: (natural[at] ?? 0),
+	);
 	const turns = [
 		...new Set(columns.flatMap(({ givesWay }) => givesWay ?? [])),
 	].sort((one, other) => one - other);
@@ -74,5 +82,7 @@ export function fitted(
 				),
 				over,
 			);
+	const filling = columns.findIndex(({ fills }) => fills);
+	if (filling >= 0 && over < 0) widths[filling] = (widths[filling] ?? 0) - over;
 	return widths;
 }

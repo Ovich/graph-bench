@@ -18,19 +18,27 @@ const Unstable = ({ spread }: Pick<CaseSummary, "spread">) => (
 		className="xp-unstable"
 		role="img"
 		aria-label="unstable"
-		title={`unstable: its own samples spread ${Math.round(spread.value * 100)} % of the scale${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}, one sample of it is not to be trusted`}
+		title={`Unstable: its replays were judged very differently${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}.`}
 	>
 		±
 	</span>
 );
 
-function Delta({ summary, on }: { summary?: CaseSummary; on?: string }) {
+function Delta({
+	summary,
+	on,
+	b,
+}: {
+	summary?: CaseSummary;
+	on?: string;
+	b: string;
+}) {
 	const delta = on === undefined ? undefined : deltaOf(summary, on);
 	if (on === undefined || delta === undefined) return null;
 	return (
 		<span
 			className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : undefined}
-			title={`paired difference on ${identifierOf(on)}, second version minus first, on this case`}
+			title={`Difference on ${identifierOf(on)} for this case; above 0, ${b} did better.`}
 		>
 			Δ {deltaWords(delta)}
 		</span>
@@ -46,12 +54,12 @@ function Cell(props: {
 	isAsked: boolean;
 }) {
 	const { row, reading, a, b } = props;
-	if (row.toReplay) return <span className="ab out" title="not replayed yet" />;
+	if (row.toReplay) return <span className="ab out" title="Not replayed yet" />;
 	if (reading.pending)
 		return (
 			<span
 				className="ab"
-				title={props.isAsked ? "with the judges" : "not judged yet"}
+				title={props.isAsked ? "With the judges" : "Not judged yet"}
 			/>
 		);
 	const { words, lean, isSplit, title } = pairAnswerOf(reading, a, b);
@@ -98,7 +106,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					</span>
 				))}
 				<span className="delta">
-					<Delta summary={summary} on={props.deltaOn} />
+					<Delta summary={summary} on={props.deltaOn} b={b} />
 				</span>
 			</div>
 			{rows.map((row) => (

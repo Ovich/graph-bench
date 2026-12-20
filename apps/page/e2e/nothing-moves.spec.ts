@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
-// A version tried under the eyes of who has its panel open: from its first replay to its last answer no case, pair or
-// criterion shifts by a pixel, nor any of their columns; the pair open, the filter and the scroll stay. Positions are read
-// at every frame, not at a few moments chosen.
+// A version tried under the eyes of who has its panel, its list or the project's experiments open: from before its first
+// replay to its result no case, pair, criterion or column shifts by a pixel; the pair open, the order and the scroll stay.
+// Positions are read at every frame, not at a few moments chosen.
 const fixture = resolve(
 	import.meta.dirname,
 	"../../gbench/src/instance/slow-try.fixture.ts",
@@ -25,69 +25,107 @@ const freePort = () =>
 interface Watched {
 	/** Every place each thing stood at, by what it is. */
 	places: Record<string, string[]>;
+	/** Cells that stood under no column's name. */
+	strays: string[];
 	/** What was said of how far it is, in turn. */
 	said: string[];
 	/** Every state a cell was in, in turn. */
 	cell: string[];
 	/** A result shown while its answers were not all in. */
 	halves: string[];
+	/** On the experiments' list: the best version, then the bar or the result, in turn. */
+	line: string[];
 	frames: number;
 }
 
-/** In the page: where everything stands, at every frame. */
-function watch() {
+/** In the page: where everything stands in that panel or list, at every frame. */
+function watch(selector: string) {
 	const watched: Watched = {
 		places: {},
+		strays: [],
 		said: [],
 		cell: [],
 		halves: [],
+		line: [],
 		frames: 0,
 	};
-	const panel = document.querySelector<HTMLElement>('[data-pane="version"]');
 	const add = (list: string[], each: string) => {
 		if (list.at(-1) !== each) list.push(each);
 	};
+	const root = document.querySelector<HTMLElement>(selector);
 	const see = () => {
-		if (!panel) return;
+		if (!root) return;
 		watched.frames++;
-		const frame = panel.getBoundingClientRect();
+		const frame = root.getBoundingClientRect();
 		const put = (key: string, element: Element, isColumn = false) => {
 			const { left, top, width, height } = element.getBoundingClientRect();
 			const places = watched.places[key] ?? [];
 			watched.places[key] = places;
-			// a criterion's cell is as tall as what it holds: its row says where it stands, the cell its column
-			const down = isColumn ? [] : [top + panel.scrollTop - frame.top, height];
+			// a cell is as tall as what it holds: its row says where it stands, the cell its column
+			const down = isColumn ? [] : [top + root.scrollTop - frame.top, height];
 			const at = [left, width, ...down]
 				.map((each) => each.toFixed(1))
 				.join(" ");
 			if (!places.includes(at)) places.push(at);
 		};
-		for (const each of panel.querySelectorAll<HTMLElement>(
-			"[data-case], [data-pair], [data-line]",
+		for (const each of root.querySelectorAll<HTMLElement>(
+			"[data-case], [data-pair]",
 		)) {
-			const { case: of, pair, line } = each.dataset;
-			const key = of ? `case ${of}` : pair ? `pair ${pair}` : `row ${line}`;
+			const { case: of, pair } = each.dataset;
+			const key = of ? `case ${of}` : `pair ${pair}`;
 			put(key, each);
-			// its cells, so its columns
-			const cells = pair ? each.children : line ? each.children : [];
-			[...cells].forEach((cell, at) => {
-				put(`${key}, cell ${at}`, cell, line !== undefined);
+			if (pair)
+				[...each.children].forEach((cell, at) => {
+					put(`${key}, cell ${at}`, cell);
+				});
+		}
+		root.querySelectorAll(".dg").forEach((grid, nth) => {
+			const heads = [...grid.querySelectorAll(".dg-head > span")];
+			heads.forEach((head, at) => {
+				put(`grid ${nth}, column ${at}`, head, true);
+				for (const name of head.querySelectorAll(".criterion"))
+					put(`grid ${nth}, name ${at}`, name);
 			});
-			if (!line) continue;
-			const [, result, worse, same, better] = [...each.children].map(
+			const lefts = heads.map((each) => each.getBoundingClientRect().left);
+			for (const row of grid.querySelectorAll<HTMLElement>("[data-line]")) {
+				const { line } = row.dataset;
+				put(`grid ${nth}, row ${line}`, row);
+				for (const cell of row.children) {
+					const { left } = cell.getBoundingClientRect();
+					if (!lefts.some((each) => Math.abs(each - left) < 0.6))
+						watched.strays.push(`${line}: ${cell.textContent}`);
+				}
+			}
+		});
+		root.querySelectorAll(".xp-fold").forEach((fold, at) => {
+			put(`fold ${at}`, fold);
+		});
+		for (const row of root.querySelectorAll(
+			'[data-component="CriterionGrid"] [data-line]',
+		)) {
+			const [name, result, ...counts] = [...row.children].map(
 				(cell) => cell.textContent ?? "",
 			);
-			const counted = [worse, same, better].map(Number);
+			const counted = counts.slice(0, 3).map(Number);
 			if (result && counted.reduce((sum, n) => sum + n, 0) < 6)
-				watched.halves.push(`${line}: ${result}`);
+				watched.halves.push(`${name}: ${result}`);
 		}
-		put("scroll", panel.firstElementChild as Element);
-		add(
-			watched.said,
-			panel.querySelector(".xp-standing")?.textContent ?? "nothing",
+		const standing = root.querySelector(".xp-standing");
+		if (standing) add(watched.said, standing.textContent ?? "");
+		const cell = root.querySelector('[data-pair="p1"] .ab');
+		if (cell) add(watched.cell, cell.textContent ? "answer" : cell.className);
+		const line = root.querySelector(
+			'[data-component="ProjectList"] [data-line]',
 		);
-		const cell = panel.querySelector('[data-pair="p1"] .ab');
-		add(watched.cell, cell?.textContent ? "answer" : (cell?.className ?? "-"));
+		if (line) {
+			const [, best, results] = line.children;
+			const bar = results?.querySelector('[data-component="Progress"]');
+			const isAlone = bar && bar.textContent === results?.textContent;
+			add(
+				watched.line,
+				`${best?.textContent}|${isAlone ? "bar" : results?.textContent}`,
+			);
+		}
 		if (!document.body.dataset.stop) requestAnimationFrame(see);
 	};
 	(window as unknown as { watched: Watched }).watched = watched;
@@ -100,12 +138,20 @@ const watchedIn = (page: Page) =>
 		return (window as unknown as { watched: Watched }).watched;
 	});
 
+/** Nothing of it has moved, and it was looked at. */
+function expectStill({ places, strays, frames }: Watched) {
+	expect(frames).toBeGreaterThan(60);
+	expect(Object.keys(places).length).toBeGreaterThan(5);
+	expect(Object.entries(places).filter(([, at]) => at.length > 1)).toEqual([]);
+	expect(strays).toEqual([]);
+}
+
 /** The slow shop on its page; `go`: its version is tried, and, told again, its replays come in. */
-async function shopServed() {
+async function shopServed(isMixed: boolean) {
 	const port = await freePort();
 	const server: ChildProcess = spawn(
 		"bun",
-		[fixture, String(port), String(PACE_MS)],
+		[fixture, String(port), String(PACE_MS), ...(isMixed ? ["mixed"] : [])],
 		{
 			windowsHide: true,
 			stdio: ["pipe", "pipe", "inherit"],
@@ -138,72 +184,158 @@ async function shopServed() {
 	};
 }
 
-for (const [width, height] of [
-	[1920, 950],
-	[1536, 730],
-	[820, 730],
-] as const)
-	test(`nothing moves from the first replay to the last answer, at ${width} wide`, async ({
+const SIZES = [
+	{ width: 1920, height: 950 },
+	{ width: 1536, height: 730 },
+	{ width: 820, height: 730 },
+];
+
+for (const viewport of SIZES) {
+	const { width } = viewport;
+	test(`nothing moves in a version's panel from the first replay to the result, at ${width} wide`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
-		await page.setViewportSize({ width, height });
-		const shop = await shopServed();
+		await page.setViewportSize(viewport);
+		// some cases won, some lost: the order of the results is another than the recorded one
+		const shop = await shopServed(width === 1536);
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			await expect(page.getByTestId("version-original")).toBeVisible();
 			shop.go();
 			await page.getByTestId("version-v2").click({ timeout: 20_000 });
 			const panel = page.getByTestId("panel-version");
-			await expect(panel.locator("[data-case]").first()).toBeVisible();
 			// before any replay is in, every case and every pair is there
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			await page.waitForTimeout(400);
-			// how far it is, beside its name and in its row of the list, where that is in sight
+			// how far it is, under the version's name and in its row of the list, where that is in sight
 			await expect(
 				page.locator('[data-component="Progress"]:visible'),
 			).toHaveText(Array(width > 900 ? 2 : 1).fill("replaying 0 of 18"));
-			// a pair opened while it is replayed, and the cases moved to
-			if (width > 900) await panel.locator('[data-pair="p2"]').click();
-			await page.waitForTimeout(400);
-			await panel.evaluate((each) => {
-				each.scrollTop = 60;
-			});
+			const order = panel.getByLabel("order the cases by");
+			if (width === 1920) {
+				// a pair opened while it is replayed, and the cases moved to
+				await panel.locator('[data-pair="p2"]').click();
+				await page.waitForTimeout(400);
+				await panel.evaluate((each) => {
+					each.scrollTop = 60;
+				});
+			}
+			if (width === 820) await order.selectOption({ label: "name" });
 			const scrolled = await panel.evaluate((each) => each.scrollTop);
-			if (width === 1536)
-				await panel
-					.getByLabel("order the cases by")
-					.selectOption({ label: "name" });
-			await page.evaluate(watch);
+			await page.evaluate(watch, '[data-pane="version"]');
+			// the list beside it, or the case: on a page of its own, so that each is looked at whole
+			const beside = await page.context().newPage();
+			await beside.setViewportSize(viewport);
+			await beside.goto(
+				`${shop.address}#exp:1/v2${width === 1920 ? "/p2" : ""}`,
+			);
+			const pane = width === 1920 ? "case" : "versions";
+			const isBeside = width > 900;
+			if (isBeside) {
+				await expect(beside.getByTestId(`panel-${pane}`)).toContainText(
+					"says-when",
+				);
+				await beside.waitForTimeout(600);
+				await beside.evaluate(watch, `[data-pane="${pane}"]`);
+			}
 			shop.go();
 			await shop.isDone();
 			await expect(panel.locator(".xp-standing")).toContainText("judged");
-			await page.waitForTimeout(500);
-			const { places, said, cell, halves, frames } = await watchedIn(page);
-			expect(frames).toBeGreaterThan(60);
-			const moved = Object.entries(places).filter(([, at]) => at.length > 1);
-			expect(moved).toEqual([]);
-			expect(Object.keys(places).length).toBeGreaterThan(18 * 4);
-			expect(halves).toEqual([]);
+			await page.waitForTimeout(700);
+			const watched = await watchedIn(page);
+			expectStill(watched);
+			if (isBeside) expectStill(await watchedIn(beside));
+			expect(watched.halves).toEqual([]);
 			// each state in its turn, never one twice
-			const states = said.map((each) => each.split(" ")[0]);
+			const states = watched.said.map((each) => each.split(" ")[0]);
 			expect(states.filter((each, at) => each !== states[at - 1])).toEqual([
 				"replaying",
 				"judging",
 				"judged",
 			]);
-			expect(cell).toEqual(["ab out", "ab", "answer"]);
+			expect(watched.cell).toEqual(["ab out", "ab", "answer"]);
 			expect(await panel.evaluate((each) => each.scrollTop)).toBe(scrolled);
-			const order = panel.getByLabel("order the cases by");
 			await expect(order.locator("option:checked")).toHaveText(
-				width === 1536 ? "name" : "recorded",
+				width === 820 ? "name" : "recorded",
 			);
-			if (width > 900) {
+			if (width === 1920)
 				await expect(
 					panel.locator('[data-pair="p2"][aria-pressed="true"]'),
 				).toBeVisible();
-				await expect(page.getByTestId("panel-case")).toContainText("says-when");
+			if (width === 1536) {
+				// opened again, it goes by its results
+				const names = () =>
+					panel
+						.locator("[data-case]")
+						.evaluateAll((all) =>
+							all.map((each) => (each as HTMLElement).dataset.case),
+						);
+				const recorded = await names();
+				await page.getByRole("button", { name: "close the version" }).click();
+				await page.getByTestId("version-v2").click();
+				await expect(order.locator("option:checked")).toHaveText("says-when");
+				expect(await names()).not.toEqual(recorded);
+				expect((await names()).toSorted()).toEqual(recorded.toSorted());
 			}
+		} finally {
+			shop.stop();
+		}
+	});
+}
+
+for (const viewport of SIZES.slice(0, 2))
+	test(`nothing moves in the list of versions nor of experiments, from at rest to the result, at ${viewport.width} wide`, async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize(viewport);
+		const shop = await shopServed(false);
+		try {
+			await page.goto(`${shop.address}#experiments`);
+			await expect(page.getByTestId("experiment-line-1")).toBeVisible();
+			const versions = await page.context().newPage();
+			await versions.setViewportSize(viewport);
+			await versions.goto(`${shop.address}#exp:1`);
+			await expect(versions.getByTestId("version-original")).toBeVisible();
+			await page.waitForTimeout(600);
+			// at rest neither says that it runs
+			for (const each of [page, versions])
+				await expect(each.locator(".xp")).not.toContainText("running");
+			await page.evaluate(watch, ".xp-list");
+			await versions.evaluate(watch, '[data-pane="versions"]');
+			shop.go();
+			await expect(versions.getByTestId("version-v2")).toBeVisible({
+				timeout: 20_000,
+			});
+			// its row has joined: from here on every row stays too
+			await versions.evaluate(() => {
+				document.body.dataset.stop = "1";
+			});
+			const joined = await watchedIn(versions);
+			const columnsIn = ({ places }: Watched) =>
+				Object.entries(places).filter(([key]) => key.includes("column"));
+			await versions.waitForTimeout(200);
+			await versions.evaluate(() => {
+				delete document.body.dataset.stop;
+			});
+			await versions.evaluate(watch, '[data-pane="versions"]');
+			shop.go();
+			await shop.isDone();
+			await expect(versions.getByTestId("version-v2")).toContainText("▲");
+			await page.waitForTimeout(700);
+			const [list, rows] = [await watchedIn(page), await watchedIn(versions)];
+			expectStill(list);
+			expectStill(rows);
+			// the columns stood there before it joined, each in one place
+			for (const [key, at] of columnsIn(joined))
+				expect([key, at]).toEqual([key, rows.places[key]]);
+			// the bar alone while it is under way; the best and its result together, at the end
+			expect(list.line).toEqual([
+				"|nothing better yet",
+				"|bar",
+				"v2|▲ says-when",
+			]);
 		} finally {
 			shop.stop();
 		}

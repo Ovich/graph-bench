@@ -6,6 +6,7 @@ import {
 	standingWordOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
+import { countOf } from "../lib/amount-words";
 import { identifierOf } from "./criterion-name";
 
 /** Decimals a difference is written with: less would read as none. */
@@ -42,6 +43,10 @@ export function resultOf(
 		? TOO_FEW
 		: RESULTS[word];
 }
+
+/** `12 cases`, `9 cases from 2 conversations` where some share one. */
+export const casesWordsOf = (cases: number, conversations: number): string =>
+	`${countOf(cases, "case")}${conversations === cases ? "" : ` from ${countOf(conversations, "conversation")}`}`;
 
 /** A real minus sign, never a hyphen (GP1 GUI-7). */
 const withMinus = (text: string) => text.replace(/^-/, "−");

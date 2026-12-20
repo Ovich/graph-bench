@@ -1,10 +1,9 @@
 // A version's cases and their pairs (prototype `CaseFilters`, `NodeCases`): every one of them from the first replay on, each
 // case a grid of its own; which are shown and in what order, on one line. While replays and answers come in nothing moves.
-import {
-	type CaseSummary,
-	casesText,
-	type PairRow,
-	type RubricCriterion,
+import type {
+	CaseSummary,
+	PairRow,
+	RubricCriterion,
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
@@ -28,6 +27,7 @@ import {
 } from "./case-filters";
 import { CaseGrid } from "./case-grid";
 import { identifierOf, partsOf } from "./criterion-name";
+import { casesWordsOf } from "./verdict-figures";
 
 /** One of several, each in its words. */
 function Pick<Choice>(props: {
@@ -140,8 +140,8 @@ function OrderPick({
 				aria-label={order.lowestFirst ? "lowest first" : "highest first"}
 				title={
 					order.lowestFirst
-						? "lowest first; press for the highest"
-						: "highest first; press for the lowest"
+						? "Lowest first; press for highest first"
+						: "Highest first; press for lowest first"
 				}
 				onClick={() => onOrder({ ...order, lowestFirst: !order.lowestFirst })}
 			>
@@ -163,49 +163,53 @@ export interface CaseChoice {
 	onOrder: (order: CaseOrder) => void;
 }
 
-/** The choice for one version's pairs; another begins with its own. */
+/** The choice for one version's pairs, each time it is opened anew. */
 export function useCaseChoice(
-	/** What the pairs are of: another begins with its own choice. */
+	/** What the pairs are of: another, or the same opened again, begins with its own choice. */
 	of: string,
 	pairs: readonly PairRow[],
 	cases: CaseSummary[],
-	/** The person has moved or opened something of it. */
-	isTouched = false,
 ): CaseChoice {
+	/** What it was opened with: its first order, and the places that order gave each case; no answer that comes in moves one. */
+	const opened = useRef<{
+		of: string;
+		nth: number;
+		first?: CaseOrder;
+		ranks?: { of: string; at: Map<string, number> };
+	}>({ of, nth: 0 });
+	if (opened.current.of !== of)
+		opened.current = { of, nth: opened.current.nth + 1 };
+	const { nth } = opened.current;
 	const [chosen, setChosen] = useState<{
-		of?: string;
+		nth: number;
 		filter?: CaseFilter;
 		order?: CaseOrder;
-	}>({});
-	const held = chosen.of === of ? chosen : {};
+	}>({ nth });
+	const held = chosen.nth === nth ? chosen : { nth };
 	const { filter = EVERY_PAIR } = held;
 	const underWay = isUnderWay(pairs);
-	// the cases stay where they are while answers come in, and after, under the hand of who touched them, until opened again
-	const still = useRef({ of, isStill: false, isTouched: false });
-	if (still.current.of !== of)
-		still.current = { of, isStill: false, isTouched: false };
-	still.current.isTouched ||= isTouched || chosen.of === of;
-	still.current.isStill =
-		underWay || (still.current.isStill && still.current.isTouched);
-	const { isStill } = still.current;
-	const first = useMemo(
-		() => (isStill ? AS_RECORDED : firstOrderOf(cases)),
-		[cases, isStill],
-	);
-	const order = held.order ?? first;
+	if (cases.length)
+		opened.current.first ??= underWay ? AS_RECORDED : firstOrderOf(cases);
+	const order = held.order ?? opened.current.first ?? AS_RECORDED;
+	const byOrder = JSON.stringify(order);
+	if (cases.length && opened.current.ranks?.of !== byOrder)
+		opened.current.ranks = {
+			of: byOrder,
+			at: new Map(
+				casesInOrder(cases, order).map((each, at) => [each.case, at]),
+			),
+		};
+	const ranks = opened.current.ranks?.at;
 	const byCase = useMemo(() => {
 		const kept = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
-		const rank = new Map(
-			casesInOrder(cases, order).map((each, at) => [each.case, at]),
-		);
-		const rankOf = (name: string) => rank.get(name) ?? rank.size;
+		const rankOf = (name: string) => ranks?.get(name) ?? ranks?.size ?? 0;
 		return [...kept].sort(([one], [other]) => rankOf(one) - rankOf(other));
-	}, [pairs, filter, cases, order]);
+	}, [pairs, filter, cases, ranks]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
-		setChosen({ ...held, ...more, of });
+		setChosen({ ...held, ...more });
 	return {
 		filter,
 		order,
@@ -217,6 +221,9 @@ export function useCaseChoice(
 	};
 }
 
+/** Kept free between the panel's edge and what is brought to it. */
+const ROOM = 12;
+
 /** A row brought into what its panel shows, with its case's band where both fit; the panel moved up or down alone. */
 function inSight(row: HTMLElement | null | undefined) {
 	const panel = row?.closest("[data-pane]");
@@ -224,10 +231,11 @@ function inSight(row: HTMLElement | null | undefined) {
 	if (!row || !panel || !frame) return;
 	const at = row.getBoundingClientRect();
 	const band = row.closest(".xp-case")?.getBoundingClientRect() ?? at;
-	const top = at.bottom - band.top <= frame.height ? band.top : at.top;
+	const isBoth = at.bottom - band.top <= frame.height - 2 * ROOM;
+	const top = (isBoth ? band.top : at.top) - ROOM;
+	const bottom = at.bottom + ROOM;
 	if (top < frame.top) panel.scrollTop -= frame.top - top;
-	else if (at.bottom > frame.bottom)
-		panel.scrollTop += at.bottom - frame.bottom;
+	else if (bottom > frame.bottom) panel.scrollTop += bottom - frame.bottom;
 }
 
 /** A character of the names' type, in pixels. */
@@ -304,10 +312,10 @@ export function CaseList(props: {
 				<h3>Cases</h3>
 				<span
 					className="xp-faint"
-					title="a result counts the threads: cases of one conversation, or of one input, count as one"
+					title="Each conversation counts once in a result, however many cases and pairs it has."
 				>
 					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
-					{casesText(caseCount, props.threads)}
+					{casesWordsOf(caseCount, props.threads)}
 				</span>
 				<span className="picks">
 					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
