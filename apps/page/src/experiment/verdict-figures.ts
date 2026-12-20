@@ -77,6 +77,17 @@ export function standingTold(
 	return word === "no loss seen" || word === "worse" ? word : verdict.standing;
 }
 
+/** A question read otherwise against the version it was built on: `Against v3, the version it was built on: worse.`; none
+ * when both read alike. */
+export const besideWordsOf = (
+	here: string,
+	there: string,
+	parent: string,
+): string | undefined =>
+	here === there || here === "judging" || there === "judging"
+		? undefined
+		: `Against ${parent}, the version it was built on: ${there}.`;
+
 /** A mark's tooltip: `kind: inconclusive. Score 47 %, confidence interval 34 to 60 %.` */
 export const toldOf = (verdict: OverviewVerdict): string =>
 	`${identifierOf(verdict.reading)}: ${resultOf(verdict).word}.${

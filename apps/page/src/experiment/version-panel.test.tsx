@@ -353,6 +353,41 @@ test("the results: one word a question in colour once settled, its score, its in
 	]);
 });
 
+test("a question read otherwise against the version it was built on has a mark that goes there; none where both agree", () => {
+	const worse: CriterionVerdict = { ...tone, standing: "worse" };
+	const html = renderToStaticMarkup(
+		<CriterionGrid
+			detail={{
+				...detail,
+				comparison: {
+					...detail.comparison,
+					verdicts: [tone, length],
+					beside: { version: "v2", n: 4, verdicts: [worse, length] },
+				},
+			}}
+			choice={choiceOf()}
+			onShow={() => {}}
+			onBeside={() => {}}
+		/>,
+	);
+	expect(
+		html.match(/class="xp-beside" title="([^"]*)"/g)?.map((each) => each),
+	).toEqual([
+		'class="xp-beside" title="Against v2, the version it was built on: worse."',
+	]);
+	// the same in the list's tooltip, where its mark is
+	const list = listOf({
+		...experiment,
+		comparisons: experiment.comparisons.map((each) =>
+			each.a === "v2" ? { ...each, verdicts: [worse, length] } : each,
+		),
+	});
+	expect(list).toContain(
+		"tone: better. Score 83 %, confidence interval 54 to 100 %.\nAgainst v2, the version it was built on: worse.",
+	);
+	expect(listOf(experiment)).not.toContain("the version it was built on");
+});
+
 test("half its answers are no result: the numbers count up in grey, its result, score and interval wait", () => {
 	const html = gridOf([{ ...tone, answered: { count: 3, of: 12 } }]);
 	expect(textOf(html)).toEndWith("Confidence interval tone 1 1 0");

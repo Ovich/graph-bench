@@ -81,6 +81,14 @@ function columnsOf(
 			experiment.questions,
 			({ result }) =>
 				experiment.comparisons.find(({ n }) => n === result)?.verdicts ?? [],
+			({ name, original }) => {
+				if (original) return undefined;
+				const first = experiment.versions.find((each) => each.original)?.name;
+				const parent = experiment.comparisons.find(
+					({ a, b, set }) => b === name && a !== first && !set,
+				);
+				return parent && { version: parent.a, verdicts: parent.verdicts };
+			},
 		),
 		// the panel beside the list says it of the one open
 		...(isAlone

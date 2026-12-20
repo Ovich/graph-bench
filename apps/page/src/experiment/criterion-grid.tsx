@@ -4,6 +4,7 @@
 // is being improved, then what must not get worse.
 import {
 	type ComparisonDetail,
+	type ComparisonState,
 	type CriterionVerdict,
 	casesByWay,
 	type Way,
@@ -16,7 +17,7 @@ import { CriterionName, identifierOf } from "./criterion-name";
 import { IntervalGraph, IntervalTip } from "./interval-graph";
 import { groupsOf, isWhole, questionsOf, verdictsOf } from "./questions";
 import { resultDetailsOf } from "./result-details";
-import { figureOf, resultOf } from "./verdict-figures";
+import { besideWordsOf, figureOf, resultOf } from "./verdict-figures";
 
 /** `3/3` as people read it: `3 of 3 replays`. */
 const ofWords = (told: string) =>
@@ -70,10 +71,27 @@ const worstFirst = (reading: string): CaseOrder => ({
 	lowestFirst: true,
 });
 
+/** What a question reads against the version it was built on, where that is another word than against the original. */
+export function besideOf(
+	verdict: CriterionVerdict,
+	beside: ComparisonState["beside"],
+): string | undefined {
+	const than = beside?.verdicts.find(
+		({ reading }) => reading === verdict.reading,
+	);
+	if (!beside || !than || !isWhole(verdict) || !isWhole(than)) return undefined;
+	return besideWordsOf(
+		resultOf(verdict).word,
+		resultOf(than).word,
+		beside.version,
+	);
+}
+
 function columnsOf({
 	detail,
 	choice,
 	onShow,
+	onBeside,
 }: GridProps): GridColumn<CriterionVerdict>[] {
 	const { judges, cases, comparison, a, b } = detail;
 	const questions = questionsOf(detail);
@@ -166,6 +184,26 @@ function columnsOf({
 				/>
 			)),
 		},
+		{
+			key: "beside",
+			width: 28,
+			cell: (verdict) => {
+				const told = besideOf(verdict, comparison?.beside);
+				return (
+					told && (
+						<button
+							type="button"
+							className="xp-beside"
+							title={told}
+							aria-label={told}
+							onClick={onBeside}
+						>
+							≠
+						</button>
+					)
+				);
+			},
+		},
 	];
 }
 
@@ -175,6 +213,8 @@ interface GridProps {
 	choice: CaseChoice;
 	/** The cases were chosen from here: they are brought into view. */
 	onShow: () => void;
+	/** The same version read against the one it was built on. */
+	onBeside?: () => void;
 }
 
 export const CriterionGrid = (props: GridProps) => (

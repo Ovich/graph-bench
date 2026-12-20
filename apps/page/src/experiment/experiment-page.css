@@ -258,19 +258,41 @@
 	align-items: center;
 	min-width: 0;
 }
+/* one of several to choose: a control in a frame, the one chosen filled */
 .xp-seg {
 	display: inline-flex;
 	flex-wrap: wrap;
+	gap: 2px;
+	padding: 2px;
+	border: 1px solid var(--line2);
 	border-radius: var(--r);
 	background: var(--bg);
 }
 .xp .xp-seg button {
-	min-height: 26px;
+	min-height: 24px;
 	padding: 0 10px;
 	border-radius: var(--r);
-	color: inherit;
+	color: var(--mute);
+}
+.xp .xp-seg button:hover:not([aria-pressed="true"]) {
+	background: var(--hov);
+	color: var(--ink);
 }
 .xp .xp-seg button[aria-pressed="true"] {
+	background: var(--card);
+	box-shadow: 0 0 0 1px var(--acc);
+	color: var(--acc);
+	cursor: default;
+}
+/* a question that reads otherwise against the version it was built on */
+.xp button.xp-beside {
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border-radius: var(--r);
+	color: var(--faint);
+}
+.xp button.xp-beside:hover {
 	background: var(--sel);
 	color: var(--acc);
 }
