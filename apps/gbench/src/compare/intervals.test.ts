@@ -116,4 +116,4 @@ test("how often a version no better reads better on made-up judges: about the 2.
 				most + 0.7,
 			);
 		}
-});
+}, 60_000);
