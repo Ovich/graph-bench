@@ -153,55 +153,6 @@
 	display: block;
 	height: 18px;
 }
-/* the list of versions: a panel, and while a case is open a strip of its names, the same list at the width it has whole, so
-   that a name stands at one height folded or open; open, it lies over the page */
-.xp-panels {
-	--xp-strip: 100px;
-	--xp-whole: min(930px, 80vw);
-}
-.xp-side {
-	position: relative;
-	min-width: 0;
-}
-.xp-side > .xp-panel {
-	position: absolute;
-	inset: 0 auto 0 0;
-	width: 100%;
-	box-sizing: border-box;
-}
-.xp-side.folded {
-	z-index: 4;
-}
-.xp-side.folded > .xp-panel {
-	width: var(--xp-strip);
-	border-right: 1px solid var(--line);
-	overflow: hidden;
-	transition:
-		width 160ms ease-out,
-		box-shadow 160ms;
-}
-.xp-side.folded .xp-in {
-	width: calc(var(--xp-whole) - 41px);
-}
-.xp-side.folded :is(.xp-top, .xp-sub, .dg-head > *) {
-	opacity: 0;
-	transition: opacity 120ms;
-}
-.xp-side.open > .xp-panel {
-	width: var(--xp-whole);
-	box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
-	overflow: auto;
-}
-.xp-side.open :is(.xp-top, .xp-sub, .dg-head > *) {
-	opacity: 1;
-}
-/* over the strip's head, where nothing is written while it is folded */
-.xp button.xp-unfold {
-	position: absolute;
-	inset: 0 0 auto;
-	height: 110px;
-	padding: 0;
-}
 .xp-grip {
 	display: grid;
 	place-items: center;
@@ -774,9 +725,7 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.xp-fold > summary::before,
-	.xp-side.folded > .xp-panel,
-	.xp-side.folded :is(.xp-top, .xp-sub, .dg-head > *) {
+	.xp-fold > summary::before {
 		transition: none;
 	}
 }

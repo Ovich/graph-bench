@@ -82,7 +82,7 @@ test("the address of a version's replays is its comparison's once its judges are
 	expect(placeRead(experiment, none)).toEqual(none);
 });
 
-test("as deep as the address says: the versions, one beside them, then its case beside it, the versions folded", () => {
+test("as deep as the address says: the versions, one beside them, then its case beside it, the versions out of sight", () => {
 	expect([2560, 900, 899].map(roomIn)).toEqual([2, 2, 1]);
 	const places = [
 		{ experiment: 1 },
@@ -99,7 +99,7 @@ test("as deep as the address says: the versions, one beside them, then its case 
 		["version"],
 		["case"],
 	]);
-	// what is folded away is still open: it comes back as it was
+	// what is out of sight is still open: it comes back as it was
 	expect(places.map((place) => panesOpen(place).length)).toEqual([1, 2, 3]);
 });
 

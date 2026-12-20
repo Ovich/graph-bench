@@ -24,6 +24,7 @@ import {
 import { IntervalTip, readingOf } from "./interval-graph";
 import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
 import { VersionList, VersionsPanel, versionsListed } from "./version-list";
+import { VersionMenu } from "./version-menu";
 import { sidesOf, VersionPanel } from "./version-panel";
 
 const choiceOf = (filter: CaseFilter = { all: true }): CaseChoice => ({
@@ -162,6 +163,39 @@ test("a long run: the newest ten, any kept and the one open wherever they stand,
 	const html = listOf({ ...experiment, versions }, "v9");
 	expect(html).toMatch(/aria-expanded="false"[^>]*>\+18 earlier</);
 	expect(listOf(experiment)).not.toContain("earlier");
+});
+
+const menuOf = (held: OverviewExperiment, shown?: string) =>
+	renderToStaticMarkup(
+		<VersionMenu
+			experiment={held}
+			shown={shown}
+			onPlace={() => {}}
+			onList={() => {}}
+		/>,
+	);
+
+test("beside a case the same versions as a menu: names newest first, the open one marked, a dot on the one kept; not the original, nor one with nothing to open", () => {
+	const held = {
+		...withReplays,
+		versions: [...withReplays.versions, versionNamed("v5")],
+	};
+	const html = menuOf(held, "v2");
+	expect(
+		[...html.matchAll(/data-testid="menu-(\w+)"/g)].map(([, name]) => name),
+	).toEqual(["v4", "v3", "v2"]);
+	expect(html).toMatch(/aria-current="true" data-testid="menu-v2"/);
+	expect(html).toMatch(/class="kept"[^>]*data-testid="menu-v3"/);
+	expect(html.match(/class="kept"/g)).toHaveLength(1);
+	expect(html).toContain('aria-label="open the list of versions"');
+	// as many as the list shows, the rest a press away in it
+	expect(html).not.toContain(">…<");
+	const many = Array.from({ length: 30 }, (_, at) =>
+		versionNamed(`v${at + 2}`, { unjudged: true }),
+	);
+	const long = menuOf({ ...held, versions: many }, "v31");
+	expect(long.match(/data-testid="menu-/g)).toHaveLength(10);
+	expect(long).toMatch(/aria-label="20 more versions, in the list"[^>]*>…</);
 });
 
 test("the panel over them: what it asks, its key figures, its cases and questions a press away", () => {

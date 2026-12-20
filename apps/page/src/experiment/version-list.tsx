@@ -112,6 +112,14 @@ function columnsOf(
 	];
 }
 
+/** A version's state in tags, beside its name: what became of it, how far it is, that no judge was asked. */
+export const VersionTags = ({ version }: { version: OverviewVersion }) => (
+	<>
+		<DecidedTag decided={version.decided} />
+		{beforeMarks(version)}
+	</>
+);
+
 /** What stands where a version's marks would, until its judges have said something. */
 const beforeMarks = ({ progress, unjudged }: OverviewVersion) =>
 	progress ? (

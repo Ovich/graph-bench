@@ -47,7 +47,8 @@ export function useTip<At>() {
 export const Tip = (props: {
 	id?: string;
 	at: TipPlace;
-	width: number;
+	/** None: as wide as what it says, up to the width of a sentence. */
+	width?: number;
 	children: ReactNode;
 }) =>
 	createPortal(
@@ -55,7 +56,10 @@ export const Tip = (props: {
 			role="tooltip"
 			id={props.id}
 			className="tip"
-			style={{ ...props.at, width: props.width }}
+			style={{
+				...props.at,
+				...(props.width ? { width: props.width } : { maxWidth: WIDE }),
+			}}
 		>
 			{props.children}
 		</div>,

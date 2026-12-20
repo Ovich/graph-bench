@@ -38,8 +38,8 @@ import {
 } from "./panes";
 import { finalStepOf, isAskedAt } from "./steps";
 import { placeOf, VersionsPanel } from "./version-list";
+import { VersionMenu } from "./version-menu";
 import { CloseButton, Steps, VersionPanel } from "./version-panel";
-import { VersionsFold } from "./versions-fold";
 import "./experiment-page.css";
 
 /** The place to read: a version once its judges are asked is its comparison, the same pair of it open. */
@@ -141,7 +141,7 @@ function Panel(props: {
 			data-component="Panel"
 			data-testid={`panel-${props.pane}`}
 		>
-			<div className="xp-in">{props.children}</div>
+			{props.children}
 		</section>
 	);
 }
@@ -194,14 +194,19 @@ export function ExperimentPage(props: {
 
 	const open = panesOpen(place);
 	const panes = panesAt(place, room);
-	const isFolded = open.length === 3 && room > 1;
+	// beside a case, the versions are a menu of their names
+	const hasMenu = open.length === 3 && room > 1;
 	const { shares, lineAfter } = usePanelShares(panes.length);
 	const lookFirst = usePanelTurn(frame, open.length, {
 		...(name === undefined ? {} : { versions: name }),
 		...(pair === undefined ? {} : { version: pair }),
 	});
-	const goTo = (next: ExperimentPlace, opening?: OpenRows) => {
-		lookFirst(opening);
+	const goTo = (
+		next: ExperimentPlace,
+		opening?: OpenRows,
+		backTo?: keyof OpenRows,
+	) => {
+		lookFirst(opening, backTo);
 		onAddress(experimentAddressOf(next));
 	};
 	const latest = useRef("");
@@ -375,23 +380,22 @@ export function ExperimentPage(props: {
 				ref={frame}
 				style={
 					{
-						"--xp-tracks": `${isFolded ? "var(--xp-strip) " : ""}${shares
+						"--xp-tracks": `${hasMenu ? "72px " : ""}${shares
 							.map((share) => `minmax(0, ${share}fr)`)
 							.join(" 9px ")}`,
 					} as CSSProperties
 				}
 			>
+				{hasMenu && (
+					<VersionMenu
+						experiment={experiment}
+						shown={name}
+						onPlace={openVersion}
+						onList={() => goTo(version, {}, "versions")}
+					/>
+				)}
 				{open.map((pane) => {
 					const at = panes.indexOf(pane);
-					const panel = (
-						<Panel
-							pane={pane}
-							isShown={at >= 0 || (pane === "versions" && isFolded)}
-							of={drawn[pane].of}
-						>
-							{drawn[pane].draw()}
-						</Panel>
-					);
 					return (
 						<Fragment key={pane}>
 							{at > 0 && (
@@ -409,13 +413,9 @@ export function ExperimentPage(props: {
 									{...lineAfter(at - 1)}
 								/>
 							)}
-							{pane === "versions" ? (
-								<VersionsFold isFolded={isFolded} isShown={at >= 0 || isFolded}>
-									{panel}
-								</VersionsFold>
-							) : (
-								panel
-							)}
+							<Panel pane={pane} isShown={at >= 0} of={drawn[pane].of}>
+								{drawn[pane].draw()}
+							</Panel>
 						</Fragment>
 					);
 				})}

@@ -1,0 +1,62 @@
+/* The versions beside an open case: a menu on the ground of the one at the left, as wide as a name. */
+.version-menu {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	box-sizing: border-box;
+	padding: 18px 8px;
+	border-right: 1px solid var(--line);
+	background: var(--bg);
+	overflow: auto;
+	scrollbar-width: none;
+}
+.xp .version-menu button {
+	position: relative;
+	flex: none;
+	height: 32px;
+	padding: 0;
+	border-radius: var(--r);
+	color: var(--mute);
+	font: var(--t2) / 32px var(--mono);
+	text-align: center;
+}
+.xp .version-menu button:not([aria-current]):hover {
+	background: color-mix(in srgb, var(--ink) 6%, transparent);
+	color: var(--ink);
+}
+.xp .version-menu button[aria-current] {
+	background: var(--sel);
+	color: var(--acc);
+	font-weight: 600;
+}
+.xp .version-menu .to-list {
+	margin-bottom: 10px;
+	color: var(--faint);
+}
+.version-menu svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+	margin: auto;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.version-menu .kept::after {
+	content: "";
+	position: absolute;
+	top: 13px;
+	right: 7px;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+.version-told {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	align-items: center;
+}

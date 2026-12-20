@@ -114,7 +114,7 @@ const PLACES = {
 		"Panel",
 		"ExperimentHead",
 		"VersionList",
-		"VersionsFold",
+		"VersionMenu",
 		"VersionHead",
 		"ComparisonsRun",
 		"CriterionGrid",
