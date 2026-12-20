@@ -24,7 +24,7 @@ import { filesToJudge, handOut, waitingFiles } from "./judging";
 import { givesOn } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { CONVERSATIONS_SPLIT, doubtOf, fewText, settlesText } from "./settles";
-import { verdictBarOf } from "./verdict-bar";
+import { looksBefore, verdictBarOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
 
 export {
@@ -99,6 +99,9 @@ export const Compare = {
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
 	settlesText,
+	/** How many looks were taken at these cases held back, by any experiment. */
+	looksTaken: (records: Records, cases: readonly string[]): number =>
+		looksBefore(records, { cases }).length,
 	fewText,
 	conversationsSplit: CONVERSATIONS_SPLIT,
 	doubtOf,

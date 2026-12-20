@@ -46,6 +46,10 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(shop.sent).toHaveLength(before + 48);
 	expect(shop.records.comparisons.of(1)).toHaveLength(3);
 	// ended: a new commit there is refused, and is no version yet
+	// the looks taken are counted wherever those conversations are held back again
+	expect((await shop.start({ check: true })).text).toContain(
+		"8 held back: 3 confirmations, 1 taken: 2 left",
+	);
 	const other = shop.worktree("b", "late");
 	expect((await shop.finish(other)).text).toContain("no experiment is running");
 	expect(shop.records.versions.list().map(({ name }) => name)).toEqual([

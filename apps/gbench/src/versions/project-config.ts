@@ -1,6 +1,6 @@
 // `gbench.json` (node-replay#D1, #D18): how a version is installed, served and given the files git does not hold, and
 // what a graph's replay requires; every key optional. The nearest one walking up from the project's folder to the
-// repository's root; none at all is the simple case: no install, the dev command for the project's language, the env
+// repository's root; none at all is the simple case: its lockfile's install, the dev command for its language, the env
 // file `langgraph.json` names copied when the main checkout holds it, nothing required.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
@@ -8,12 +8,13 @@ import { langGraphConfigsBelow } from "../lib/langgraph-configs";
 import {
 	langGraphDevCommand,
 	languageOfLangGraphJson,
+	type ProjectLanguage,
 } from "../lib/langgraph-dev-command";
 import { VersionRefused } from "./version-refused";
 
 export interface ProjectConfig {
 	versions: {
-		/** Run once per lockfile in a version's folder; none: nothing installed. */
+		/** Run each time another commit is put in the bench's copy; none: what its lockfile says (`packages.ts`). */
 		install?: string;
 		/** Holds `{port}`; none: the dev command for the project's language. */
 		serve?: string;
@@ -87,7 +88,7 @@ function langGraphFieldsOf(
 /** The command that serves a version's folder: gbench.json's, else the dev command its `langgraph.json` calls for. */
 export function serveCommandOf(config: ProjectConfig, folder: string): string {
 	if (config.versions.serve) return config.versions.serve;
-	const served = servedFolderOf(folder);
+	const served = servedFolderOf(folder).path;
 	const fields = langGraphFieldsOf(join(folder, served));
 	if (!fields)
 		throw new VersionRefused(
@@ -102,14 +103,23 @@ export function serveCommandOf(config: ProjectConfig, folder: string): string {
 	return served ? `cd "${served}" && ${command}` : command;
 }
 
-/** Where `langgraph.json` is, relative to the config's folder: there, or in the only folder below that holds one. */
-function servedFolderOf(folder: string): string {
+/**
+ * Where `langgraph.json` is, relative to the config's folder, with `/`: there, or in the only folder below that holds
+ * one; and its graphs' language, none where no file says it.
+ */
+export function servedFolderOf(folder: string): {
+	path: string;
+	language: ProjectLanguage | undefined;
+} {
 	const below = existsSync(join(folder, LANGGRAPH_FILE))
 		? []
 		: langGraphConfigsBelow(folder);
-	return below.length === 1
-		? relative(folder, dirname(below[0] as string))
-		: "";
+	const path =
+		below.length === 1
+			? relative(folder, dirname(below[0] as string)).replaceAll("\\", "/")
+			: "";
+	const fields = langGraphFieldsOf(join(folder, path));
+	return { path, language: fields && languageOfLangGraphJson(fields) };
 }
 
 /** What is copied in: gbench.json's list, else the env file `langgraph.json` names when the main checkout holds it. */
@@ -118,10 +128,10 @@ export function copyPathsOf(
 	mainFolder: string,
 ): string[] {
 	if (config.versions.copy) return config.versions.copy;
-	const served = servedFolderOf(mainFolder);
+	const served = servedFolderOf(mainFolder).path;
 	const env = langGraphFieldsOf(join(mainFolder, served))?.env;
 	if (typeof env !== "string") return [];
-	const path = posix.join(served.replaceAll("\\", "/"), env);
+	const path = posix.join(served, env);
 	return existsSync(join(mainFolder, path)) ? [path] : [];
 }
 

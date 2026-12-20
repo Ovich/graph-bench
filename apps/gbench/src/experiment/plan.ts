@@ -19,7 +19,7 @@ import type {
 	TaskIoRecord,
 } from "../records";
 import { Replay } from "../replay";
-import { Versions } from "../versions";
+import { VersionRefused, Versions } from "../versions";
 import { type FileFault, readExperimentFile } from "./experiment-file";
 import { stepText } from "./experiment-state";
 import type { FileLines } from "./file-lines";
@@ -40,6 +40,8 @@ export interface Plan {
 	split: Split;
 	/** What a good answer holds, by case. */
 	references?: Record<string, unknown>;
+	/** The looks taken already at the conversations held back. */
+	looksTaken: number;
 	/** What would keep a question from any result, each in a line: the agent's to weigh. */
 	facts: string[];
 	/** What its versions are measured from, what the references do not do, and where a question gives nothing, each in a line. */
@@ -94,6 +96,11 @@ export function planOf(
 		{ broken, places, ...(references ? { references } : {}) },
 	);
 	const original = originalLine(found, read, records, folder, held?.original);
+	const packages = packagesLines(
+		found,
+		folder,
+		held?.original ?? read.original ?? "HEAD",
+	);
 	if (!runs.length && found.faults.length === 1) {
 		const { refused } = faulty(path, found.faults);
 		const isTrying =
@@ -123,10 +130,12 @@ export function planOf(
 			read,
 			recorded,
 			split,
+			looksTaken: Compare.looksTaken(records, split.test ?? []),
 			...(references ? { references } : {}),
 			facts: found.facts,
 			told: [
 				original,
+				...packages,
 				...referenceLines(read, recorded, references, places),
 				...tried,
 			],
@@ -179,6 +188,21 @@ function originalLine(
 		? `pinned when it started${original ? `, from ${original}` : ""}`
 		: (original ?? `this checkout's HEAD${branch ? `, branch ${branch}` : ""}`);
 	return `the original: ${name} · ${shortCommit(commit)} "${subject}"${twin ? ` · this is ${twin.name}'s own commit: versions would be measured against ${twin.name}; name another with original: <branch or commit>` : ""}`;
+}
+
+/** What the bench's copy of a commit installs; packages nothing says how to install are a fault: no server would start. */
+function packagesLines(found: Faults, folder: string, ref: string): string[] {
+	const commit = Versions.refNamed(folder, ref)?.commit;
+	if (!commit) return [];
+	try {
+		const { installs, lacking } = Versions.packagesOf(folder, commit);
+		if (lacking) found.at("work_on", lacking);
+		return installs ? [`its packages, in the bench's copy: ${installs}`] : [];
+	} catch (error) {
+		if (!(error instanceof VersionRefused)) throw error;
+		found.at("work_on", error.message);
+		return [];
+	}
 }
 
 /** What the references leave out, told and never refused: the cases they do not cover, and that no check reads them. */
@@ -639,7 +663,7 @@ export function planLines(
 		`${stepText(read.workOn)} · ${plural(count, "case")}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refused.length} cannot be replayed (${refused[0]?.source}: ${refused[0]?.why})` : ""}`,
 		`  ${shortList(cases.map(({ name }) => name))}`,
 		...told.map((each) => `  ${each}`),
-		`  ${Compare.settlesText(split.workedOn, split.heldBack, canWin)}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
+		`  ${Compare.settlesText({ ...split, looksTaken: plan.looksTaken, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		`  ${[
 			...finalAsked(read),
 			...(read.better.length

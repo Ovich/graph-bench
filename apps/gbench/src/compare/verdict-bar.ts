@@ -24,7 +24,10 @@ type Bar = Pick<
 type ReadForBar = Pick<Records, "comparisons" | "cases">;
 
 /** The looks any experiment took at one of these recorded inputs held back as test cases. */
-function looksBefore(records: ReadForBar, { cases }: BarAsked) {
+export function looksBefore(
+	records: ReadForBar,
+	{ cases }: Pick<BarAsked, "cases">,
+) {
 	const inputOf = (name: string) => {
 		const found = records.cases.get(name);
 		return found ? Cases.inputOf(found) : name;

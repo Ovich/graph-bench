@@ -361,6 +361,26 @@ describe("a version's server", () => {
 		expect(existsSync(join(replayedIn(at), ".env"))).toBe(false);
 	}, 60_000);
 
+	test("a server that says a module is missing is not waited for: refused with that line; one that only notes it is", async () => {
+		const { worktree, at } = project("module", "module-missing");
+		added(at, worktree);
+		const startedMs = performance.now();
+		const refusal = await Versions.serve(at, "v2", { readyLimitS: 120 }).catch(
+			(error: VersionRefused) => error as VersionRefused,
+		);
+		expect(performance.now() - startedMs).toBeLessThan(40_000);
+		const { message, next } = refusal as VersionRefused;
+		expect(message).toContain(
+			"v2 not ready: Error: Cannot find package 'zod' imported from graph.ts; its log: ",
+		);
+		expect(next[0]).toContain("gbench.json");
+		const noting = project("noted", "module-noted");
+		added(noting.at, noting.worktree);
+		const served = await Versions.serve(noting.at, "v2", { readyLimitS: 60 });
+		expect(served.reused).toBe(false);
+		await Versions.stop(noting.at, "all");
+	}, 120_000);
+
 	test("another version takes the worktree over: the one there is stopped first, what its runs left is gone, the folder edited meanwhile changes nothing", async () => {
 		const { worktree, at } = project("turns");
 		added(at, worktree);

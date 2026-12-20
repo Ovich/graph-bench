@@ -11,6 +11,7 @@ import {
 	READY_LIMIT_DEFAULT_S,
 } from "./consts";
 import { type CopySource, copySourceOf } from "./copied-files";
+import { installText, packagesInCommit } from "./packages";
 import { projectPlaceOf } from "./project-config";
 import {
 	checkoutOf,
@@ -216,6 +217,21 @@ export async function serve(
 		installLimitMs: INSTALL_LIMIT_S * 1000,
 		readyLimitMs: readyLimitS * 1000,
 	});
+}
+
+/** What puts a commit's packages in the bench's copy, as a line says it; or why nothing can. */
+export function packagesOf(
+	folder: string,
+	commit: string,
+): { installs?: string; lacking?: string } {
+	const place = projectPlaceOf(folder);
+	const repoRoot = repoRootOf(folder);
+	const { install, ...needed } = packagesInCommit(place.config, {
+		repoRoot,
+		commit,
+		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
+	});
+	return install ? { installs: installText(install) } : needed;
 }
 
 /** A server `stop` ended: a version's current one, or one superseded that no version records any more (GUI-3). */

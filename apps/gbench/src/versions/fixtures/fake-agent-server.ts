@@ -8,6 +8,20 @@ if (mode === "crash") {
 	console.error("fake server: cannot load graph agent_js");
 	process.exit(1);
 }
+// one whose graph lacks a package says so and goes on running, never answering; one that only notes it goes on starting
+if (mode === "module-missing") {
+	console.error(
+		"Error: Cannot find package 'zod' imported from graph.ts\n  code: 'ERR_MODULE_NOT_FOUND'",
+	);
+	await Bun.sleep(600_000);
+}
+if (mode === "module-noted") {
+	console.error("tracing is off: No module named 'ddtrace'");
+	for (let second = 0; second < 6; second++) {
+		await Bun.sleep(1_000);
+		console.error("fake server: starting");
+	}
+}
 const startedAt = performance.now();
 const WARMING_MS = 3_000;
 

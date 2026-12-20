@@ -11,27 +11,6 @@ export const READY_PROBE_LIMIT_MS = 2_000;
 export const PORT_FREE_LIMIT_MS = 10_000;
 /** A switch to another commit that takes longer, its install included, is told. */
 export const SWITCH_SAID_S = 20;
-/** The lockfiles that say what an install leaves. */
-export const LOCKFILE_NAMES = [
-	"pnpm-lock.yaml",
-	"bun.lock",
-	"bun.lockb",
-	"package-lock.json",
-	"yarn.lock",
-	"uv.lock",
-	"poetry.lock",
-	"requirements.txt",
-];
-/** What an install leaves in the worktree, by lockfile: without it the worktree is installed again, whatever its key. */
-export const INSTALLED_FOLDER_OF: Record<string, string> = {
-	"pnpm-lock.yaml": "node_modules",
-	"bun.lock": "node_modules",
-	"bun.lockb": "node_modules",
-	"package-lock.json": "node_modules",
-	"yarn.lock": "node_modules",
-	"uv.lock": ".venv",
-	"poetry.lock": ".venv",
-};
 /** What a LangGraph dev server keeps beside the code: the threads and the store of the runs before. */
 export const SERVER_STATE_FOLDER = ".langgraph_api";
 /** The name the pinned original takes (node-replay#D2). */

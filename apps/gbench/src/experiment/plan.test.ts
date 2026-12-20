@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { git } from "../lib/git-fixture";
 import { Versions } from "../versions";
 import { permissionsMissing } from "./permissions";
 import { planOf } from "./plan";
@@ -74,6 +75,37 @@ test("under 6 conversations it runs all the same: what they can't settle, what t
 	});
 	expect(answer.text).toStartWith("4 conversations to work on: ");
 	expect(answer.text).toContain("shop/write · 8 cases from 4 conversations");
+});
+
+test("what installs its packages in the bench's copy is said; packages nothing says how to install are a fault before anything is paid", async () => {
+	const shop = shopWith();
+	const files = {
+		"langgraph.json":
+			'{ "node_version": "20", "graphs": { "shop": "./g.ts:g" } }',
+		"package.json": '{ "dependencies": { "zod": "4" } }',
+	};
+	const committed = (more: Record<string, string>) => {
+		for (const [name, text] of Object.entries(more))
+			writeFileSync(join(shop.folder, name), text);
+		git(shop.folder, "add", ...Object.keys(more));
+		git(shop.folder, "commit", "-qm", "more");
+	};
+	committed(files);
+	const lacking = await shop.start({ check: true });
+	expect(lacking.exit).toBe(2);
+	expect(lacking.text).toContain(
+		"line 4: work_on: the bench serves each version from a copy of its commit, where package.json's packages are to be installed, and the commit holds no lockfile",
+	);
+	expect((await shop.start()).exit).toBe(2);
+	// there, and not committed: the copy would not have it
+	writeFileSync(join(shop.folder, "package-lock.json"), "{}");
+	expect((await shop.start({ check: true })).exit).toBe(2);
+	committed({ "package-lock.json": "{}" });
+	const right = await shop.start({ check: true });
+	expect(right.exit).toBe(0);
+	expect(right.text).toContain(
+		"\n  its packages, in the bench's copy: npm ci (package-lock.json)\n",
+	);
 });
 
 test("what it still costs, once started: nothing for an original replayed on to the final step", async () => {

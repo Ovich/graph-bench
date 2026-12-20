@@ -246,6 +246,31 @@ export const changesBetween = (
 const WRITTEN_BY_SERVING =
 	/(^|\/)(\.gitignore|\.langgraph_api|node_modules|__pycache__|[^/]*\.egg-info)(\/|$)/;
 
+/** The names a commit holds in one of its folders (`""` its root); none where it has no such folder. */
+export const filesInCommit = (
+	repoRoot: string,
+	commit: string,
+	folder: string,
+): string[] =>
+	(
+		git(
+			repoRoot,
+			"ls-tree",
+			"--full-tree",
+			"--name-only",
+			folder ? `${commit}:${folder}` : commit,
+		) ?? ""
+	)
+		.split("\n")
+		.filter(Boolean);
+
+/** A file's text as a commit holds it. */
+export const textInCommit = (
+	repoRoot: string,
+	commit: string,
+	path: string,
+): string | undefined => git(repoRoot, "show", `${commit}:${path}`);
+
 /** A commit's code in one word, the same for two commits that hold the same. */
 export const codeOf = (repoRoot: string, commit: string): string =>
 	git(repoRoot, "rev-parse", `${commit}^{tree}`) ?? commit;

@@ -1,15 +1,16 @@
 // A version's Agent Server (node-replay#D3, #D7): the original's in a worktree of its own, any other's in the one worktree
 // the bench switches to its commit first. A switch gives what a new folder would: nothing of the commit before is left, its
-// packages neither, as one may have built itself from the code there, and the project's install runs again. Then given the
+// packages neither, as one may have built itself from the code there, and its install runs again. Then given the
 // copied files, started detached on a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree
 // with the port confirmed free.
 // Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
 // never left serving (GUI-3).
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { waitUntil } from "../lib/bounded-wait";
+import { oneLine } from "../lib/command-lines";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
@@ -17,14 +18,13 @@ import type { Records, VersionRecord } from "../records";
 import {
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
-	INSTALLED_FOLDER_OF,
-	LOCKFILE_NAMES,
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
 	SERVER_STATE_FOLDER,
 	SWITCH_SAID_S,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
+import { installText, packagesOnDisk } from "./packages";
 import { type ProjectConfig, serveCommandOf } from "./project-config";
 import { placeCommit, removeUntracked, unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
@@ -132,13 +132,14 @@ async function placed(
 	records: Records,
 	{ commit }: VersionRecord,
 	root: string,
-	{ repoRoot, inRepo }: ServeSetting,
+	{ repoRoot, inRepo, config }: ServeSetting,
 ): Promise<boolean> {
 	const key = readyKey(root);
+	const leaves = packagesOnDisk(config, root, inRepo).install?.leaves ?? [];
 	const isReady =
 		records.meta.get(key) === commit &&
 		existsSync(root) &&
-		hasInstalledFolders(levelsOf(root, inRepo));
+		leaves.every((each) => existsSync(join(root, each)));
 	if (!isReady) records.meta.set(key, "");
 	await placeCommit(repoRoot, root, commit);
 	if (!isReady) removeUntracked(root);
@@ -185,11 +186,15 @@ async function startServed(
 	});
 	records.versions.serving(version.name, serving);
 	try {
+		const missing = missingModuleIn(log);
 		await waitUntil(
 			async () => {
-				if (!processIsAlive(started.pid))
-					throw new Error(`its server ended before it answered`);
-				return answersOk(freePort);
+				if (await answersOk(freePort)) return true;
+				const isOver = !processIsAlive(started.pid);
+				const module = missing(isOver);
+				if (module) throw new ModuleMissing(module);
+				if (isOver) throw new Error(`its server ended before it answered`);
+				return false;
 			},
 			setting.readyLimitMs,
 			`${version.name}'s server on ${urlOf(freePort)}/ok`,
@@ -199,7 +204,7 @@ async function startServed(
 		await stopVersion(records, { ...version, ...serving });
 		throw new VersionRefused(
 			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
-			[],
+			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
 		);
 	}
 	return {
@@ -209,6 +214,26 @@ async function startServed(
 		reused: false,
 		readyMs: Math.round(performance.now() - startedMs),
 		readyLimitMs: setting.readyLimitMs,
+	};
+}
+
+class ModuleMissing extends Error {}
+
+const MODULE_MISSING =
+	/^.*(?:ModuleNotFoundError: |Cannot find (?:module|package) ['"]|No module named ['"]).*$/m;
+/** A server that says so and nothing more for so long is not coming: one that only notes it goes on starting. */
+const SILENT_AFTER_MS = 3_000;
+
+/** The line in which a starting server says a module is missing, once it is over or has said nothing since for a while. */
+function missingModuleIn(log: string): (isOver: boolean) => string | undefined {
+	let read = { size: 0, at: performance.now() };
+	return (isOver) => {
+		const { size } = statSync(log);
+		if (size !== read.size) read = { size, at: performance.now() };
+		if (!isOver && performance.now() - read.at < SILENT_AFTER_MS)
+			return undefined;
+		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
+		return line && oneLine(line).trim().slice(0, 300);
 	};
 }
 
@@ -268,54 +293,33 @@ function isServerOf(pid: number, port: number): boolean {
 	return line?.includes(String(port)) ?? false;
 }
 
-/** The project's install run; false where it names none. */
+/** The version's packages installed; false where it needs none. */
 async function install(
 	name: string,
 	root: string,
 	{ config, inRepo, logsFolder, installLimitMs }: ServeSetting,
 ): Promise<boolean> {
-	const command = config.versions.install;
-	if (!command) return false;
-	const folder = join(root, inRepo);
-	const log = join(logsFolder, `${name}.install.log`);
-	const started = spawnServed(command, folder, log);
-	const exitCode = await exitOf(started.child, installLimitMs);
-	if (exitCode === undefined) {
-		await endProcessTree(started.pid);
-		throw new VersionRefused(
-			`${name}'s install (${command}) ran past ${installLimitMs / 1000} s; its log: ${log}`,
-			[`run ${command} in ${folder}, then the same command again`],
-		);
+	const needed = packagesOnDisk(config, root, inRepo);
+	if (!needed.install) {
+		if (needed.lacking)
+			throw new VersionRefused(`${name} not ready: ${needed.lacking}`, []);
+		return false;
 	}
-	if (exitCode !== 0)
-		throw new VersionRefused(
-			`${name}'s install (${command}) exited ${exitCode}; its log: ${log}`,
-			[`run ${command} in ${folder}, then the same command again`],
-		);
-	return true;
-}
-
-/** The project's folder, then each one above it to the worktree's root: a workspace's lockfile is there. */
-const levelsOf = (root: string, inRepo: string): string[] => {
-	const parts = inRepo.split("/").filter(Boolean);
-	return [...parts, ""].map((_, up) =>
-		join(root, ...parts.slice(0, parts.length - up)),
-	);
-};
-
-/** Whether what the nearest lockfile installs is there: a worktree made again at the same path has none (FIX2). */
-function hasInstalledFolders(levels: readonly string[]): boolean {
-	const locksIn = (folder: string) =>
-		LOCKFILE_NAMES.filter((name) => existsSync(join(folder, name)));
-	const nearest = levels.find((folder) => locksIn(folder).length);
-	return (
-		!nearest ||
-		locksIn(nearest).every((name) => {
-			const installed = INSTALLED_FOLDER_OF[name];
-			return !installed || existsSync(join(nearest, installed));
-		})
+	const { command, folder } = needed.install;
+	const log = join(logsFolder, `${name}.install.log`);
+	const started = spawnServed(command, join(root, folder), log);
+	const exitCode = await exitOf(started.child, installLimitMs);
+	if (exitCode === 0) return true;
+	if (exitCode === undefined) await endProcessTree(started.pid);
+	throw new VersionRefused(
+		`${name}'s install, ${installText(needed.install)}, ${exitCode === undefined ? `ran past ${installLimitMs / 1000} s` : `exited ${exitCode}`}; its log: ${log}`,
+		[INSTALL_HINT],
 	);
 }
+
+/** Where another install than the lockfile's is said. */
+const INSTALL_HINT =
+	'another install is named in gbench.json: { "versions": { "install": "<command>" } }';
 
 /** A command of the person's config, in the worktree, detached, its output to `log`; its PID. */
 function spawnServed(command: string, cwd: string, log: string) {

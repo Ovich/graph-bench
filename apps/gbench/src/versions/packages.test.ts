@@ -1,0 +1,153 @@
+// What puts a version's packages in the bench's copy: its lockfile's own tool, in the lockfile's folder; gbench.json's
+// install before it; read the same from a commit as from its files. No package is installed here.
+import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { git } from "../lib/git-fixture";
+import { packagesInCommit, packagesOnDisk } from "./packages";
+import { projectPlaceOf } from "./project-config";
+
+const root = mkdtempSync(join(tmpdir(), "gbench-packages-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const JS = JSON.stringify({ node_version: "20", graphs: { desk: "./g.ts:g" } });
+const PY = JSON.stringify({ graphs: { desk: "./g.py:g" } });
+const PACKAGES = JSON.stringify({ dependencies: { zod: "4" } });
+
+let made = 0;
+/** What a repository of these files needs, its project at `inRepo`: from its commit, and the same from its files. */
+function needed(files: Record<string, string>, inRepo = "") {
+	const repoRoot = join(root, `repo-${++made}`);
+	for (const [path, text] of Object.entries(files)) {
+		mkdirSync(dirname(join(repoRoot, path)), { recursive: true });
+		writeFileSync(join(repoRoot, path), text);
+	}
+	git(repoRoot, "init", "-q");
+	git(repoRoot, "add", ".");
+	git(repoRoot, "commit", "-qm", "one");
+	const { config } = projectPlaceOf(join(repoRoot, inRepo));
+	const commit = git(repoRoot, "rev-parse", "HEAD");
+	const inCommit = packagesInCommit(config, { repoRoot, commit, inRepo });
+	expect(packagesOnDisk(config, repoRoot, inRepo)).toEqual(inCommit);
+	return inCommit;
+}
+
+test("each lockfile by its own tool", () => {
+	const commandOf = (lockfile: string, text = "", graphs = JS) =>
+		needed({
+			"langgraph.json": graphs,
+			"package.json": PACKAGES,
+			[lockfile]: text,
+		}).install;
+	expect(commandOf("package-lock.json", "{}")).toEqual({
+		command: "npm ci",
+		folder: "",
+		from: "package-lock.json",
+		leaves: ["node_modules"],
+	});
+	expect(commandOf("pnpm-lock.yaml")?.command).toBe(
+		"pnpm install --frozen-lockfile",
+	);
+	expect(commandOf("bun.lock")?.command).toBe("bun install --frozen-lockfile");
+	expect(commandOf("yarn.lock", "# yarn lockfile v1\n")?.command).toBe(
+		"yarn install --frozen-lockfile",
+	);
+	expect(commandOf("yarn.lock", "__metadata:\n  version: 8\n")?.command).toBe(
+		"yarn install --immutable",
+	);
+	expect(commandOf("uv.lock", "", PY)).toMatchObject({
+		command: "uv sync --frozen",
+		leaves: [".venv"],
+	});
+	expect(commandOf("poetry.lock", "", PY)?.command).toEndWith(
+		"&& poetry install",
+	);
+	expect(commandOf("requirements.txt", "zod\n", PY)?.command).toContain(
+		"pip install -r requirements.txt",
+	);
+});
+
+test("the nearest lockfile up to the repository's root, of the graphs' own language, by the tool package.json names", () => {
+	const desk = "apps/desk";
+	expect(
+		needed(
+			{
+				"package-lock.json": "{}",
+				[`${desk}/langgraph.json`]: JS,
+				[`${desk}/package.json`]: PACKAGES,
+			},
+			desk,
+		).install,
+	).toMatchObject({
+		command: "npm ci",
+		folder: "",
+		leaves: ["node_modules"],
+	});
+	expect(
+		needed(
+			{
+				"package-lock.json": "{}",
+				[`${desk}/langgraph.json`]: PY,
+				[`${desk}/uv.lock`]: "",
+			},
+			desk,
+		).install,
+	).toMatchObject({ folder: desk, leaves: [`${desk}/.venv`] });
+	// gbench.json at the root, the graphs served from a folder below it
+	expect(
+		needed({
+			"gbench.json": "{}",
+			[`${desk}/langgraph.json`]: JS,
+			[`${desk}/package.json`]: PACKAGES,
+			[`${desk}/yarn.lock`]: "",
+		}).install,
+	).toMatchObject({ folder: desk });
+	expect(
+		needed({
+			"langgraph.json": JS,
+			"package.json": JSON.stringify({ packageManager: "yarn@1.22.22" }),
+			"package-lock.json": "{}",
+			"yarn.lock": "",
+		}).install?.command,
+	).toStartWith("yarn install");
+});
+
+test("gbench.json's install before any lockfile; nothing installed where its copied files bring the packages", () => {
+	const files = {
+		"langgraph.json": JS,
+		"package.json": PACKAGES,
+		"package-lock.json": "{}",
+	};
+	const withVersions = (versions: object) =>
+		needed({ ...files, "gbench.json": JSON.stringify({ versions }) });
+	expect(withVersions({ install: "make install" }).install).toEqual({
+		command: "make install",
+		folder: "",
+		from: "gbench.json",
+		leaves: ["node_modules"],
+	});
+	expect(withVersions({ copy: [".env", "node_modules"] })).toEqual({});
+	expect(withVersions({ copy: [".env"] }).install?.command).toBe("npm ci");
+});
+
+test("packages and no lockfile: said, with what to write; none needed, or a Python project uv resolves: nothing", () => {
+	expect(needed({ "langgraph.json": JS, "package.json": PACKAGES })).toEqual({
+		lacking: expect.stringContaining(
+			'say how in gbench.json at the project\'s root: { "versions": { "install": "npm install" } }',
+		),
+	});
+	expect(
+		needed({ "langgraph.json": JS, "package.json": '{ "type": "module" }' }),
+	).toEqual({});
+	expect(needed({ "langgraph.json": PY, "pyproject.toml": "" })).toEqual({});
+	expect(
+		needed({
+			"langgraph.json": JS,
+			"package.json": PACKAGES,
+			"gbench.json": JSON.stringify({
+				versions: { serve: "make serve PORT={port}" },
+			}),
+		}),
+	).toEqual({});
+});

@@ -25,22 +25,36 @@ function looksIn(heldBack: number): number {
 	return looks;
 }
 
+/** What the looks at those held back leave: `one confirmation`, `3 confirmations, 1 taken: 2 left`. */
+function looksText(heldBack: number, taken: number): string {
+	const looks = looksIn(heldBack);
+	const all = looks === 1 ? "one confirmation" : `${looks} confirmations`;
+	if (!taken) return all;
+	const left = Math.max(0, looks - taken);
+	return `${all}, ${looks === 1 ? "taken" : `${Math.min(looks, taken)} taken`}: ${left || "none"} left`;
+}
+
 /** `12 to work on: only a version that wins on 10 of them can read better · 6 held back: one confirmation`. */
-export function settlesText(
-	workedOn: number,
-	heldBack: number,
-	canWin = true,
-): string {
+export function settlesText({
+	workedOn,
+	heldBack,
+	looksTaken,
+	canWin,
+}: {
+	workedOn: number;
+	heldBack: number;
+	/** The looks any experiment took already at those held back. */
+	looksTaken: number;
+	/** Whether a question is asked that a version can win. */
+	canWin: boolean;
+}): string {
 	const wins = canWin
 		? fewestWins(workedOn, tuningConfidence(heldBack > 0, 1))
 		: undefined;
-	const looks = looksIn(heldBack);
 	return [
 		`${workedOn} to work on${wins ? `: only a version that wins on ${wins === workedOn ? `all ${wins}` : `${wins} of them`} can read better` : ""}`,
 		...(heldBack
-			? [
-					`${heldBack} held back: ${looks === 1 ? "one confirmation" : `${looks} confirmations`}`,
-				]
+			? [`${heldBack} held back: ${looksText(heldBack, looksTaken)}`]
 			: []),
 	].join(" · ");
 }

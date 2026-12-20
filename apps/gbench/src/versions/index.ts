@@ -12,6 +12,7 @@ import {
 } from "./version-git";
 import {
 	committedIn,
+	packagesOf,
 	parentNameOf,
 	pinOriginal,
 	replayRequiresOf,
@@ -46,6 +47,8 @@ export const Versions = {
 	isBuiltOn,
 	freeBranch,
 	refNamed,
+	/** What its packages are installed with in the bench's copy, or why they cannot be. */
+	packagesOf,
 	pinOriginal,
 	serve,
 	stop,
