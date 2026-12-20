@@ -11,6 +11,7 @@ import {
 	type SampleRun,
 	type SampleView,
 	standingWordOf,
+	type VersionDiff,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -68,21 +69,33 @@ export const sampleViewOf = (sample: SampleRecord): SampleView => ({
 	at: sample.at,
 });
 
+/** The commit a version of the experiment is, and the original's it is measured from, whatever is pinned since. */
+const commitsOf = ({ versions }: ExperimentState, name: string) => ({
+	commit: versions.find((each) => each.name === name)?.commit,
+	original: versions.find((each) => each.original)?.commit,
+});
+
 function versionOf(
 	records: Records,
-	{ versions }: ExperimentState,
+	experiment: ExperimentState,
 	name: string,
 ): ComparedVersion | undefined {
 	const version = records.versions.get(name);
-	const its = versions.find((each) => each.name === name);
+	const { commit = version?.commit ?? "", original } = commitsOf(
+		experiment,
+		name,
+	);
 	return version
 		? {
 				name: version.name,
 				ref: version.ref,
-				commit: its?.commit ?? version.commit,
+				commit,
 				...(version.why ? { why: version.why } : {}),
 				original: version.original,
-				changes: version.changes,
+				changes:
+					version.original || !original
+						? []
+						: Versions.changesBetween(records.project.folder, original, commit),
 			}
 		: undefined;
 }
@@ -293,11 +306,21 @@ export function sampleRunResponse(records: Records, url: URL): Response {
 	return Response.json(run);
 }
 
-/** `GET /api/versions/:name/diff`: `VersionDiff`, `git diff` against the original's commit. */
+/** `GET /api/experiments/:n/versions/:version/diff`: `VersionDiff`, its code against the experiment's own original. */
 export function versionDiffResponse(
 	records: Records,
-	name: string | undefined,
+	n: string | undefined,
+	version: string | undefined,
 ): Response {
-	const diff = Versions.diffOf(records, name ?? "");
-	return diff ? Response.json(diff) : missing(`no version ${name}`);
+	const experiment = Experiment.numbered(records, Number(n));
+	const { commit, original } = experiment
+		? commitsOf(experiment, version ?? "")
+		: {};
+	if (!commit || !original) return missing(`no version ${version} in exp:${n}`);
+	const diff: VersionDiff = Versions.diffBetween(
+		records.project.folder,
+		original,
+		commit,
+	);
+	return Response.json(diff);
 }

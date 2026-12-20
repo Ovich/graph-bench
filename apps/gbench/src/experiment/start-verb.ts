@@ -198,9 +198,10 @@ async function started(
 		`the original's ${plural(plan.split.tuning.length * replays, "replay")}`,
 	);
 	if (over) return refused(context, "start", over.refused, over.next);
-	// said at once, before anything is paid for
+	// said at once, before anything is paid for; from here on each conversation has its side
+	const taken = { ...plan, split: { ...plan.split, free: 0 } };
 	const said = [
-		...planLines(plan, triedIn(held)),
+		...planLines(taken, triedIn(held)),
 		costLine(records, plan, replays, held),
 		...permissionLines(context, request),
 	];

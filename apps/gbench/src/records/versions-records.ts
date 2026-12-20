@@ -2,13 +2,6 @@
 // What a version does is `versions/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 
-/** One file a version changes against the original, as `git diff --numstat` counts it. */
-export interface VersionFileChange {
-	path: string;
-	added: number;
-	removed: number;
-}
-
 export interface VersionRecord {
 	name: string;
 	/** The ref it was named by (a branch, a tag, a commit), or its commit when detached. */
@@ -19,8 +12,6 @@ export interface VersionRecord {
 	why?: string;
 	/** The pinned original (node-replay#D2): one per project. */
 	original: boolean;
-	/** Its files against the original's commit; empty for the original. */
-	changes: VersionFileChange[];
 	/** While its server is up. */
 	port?: number;
 	pid?: number;
@@ -38,7 +29,6 @@ interface Row {
 	worktree: string;
 	why: string | null;
 	original: number;
-	changes: string;
 	port: number | null;
 	pid: number | null;
 	copied: string | null;
@@ -53,7 +43,6 @@ const versionOf = (row: Row): VersionRecord => ({
 	worktree: row.worktree,
 	...(row.why === null ? {} : { why: row.why }),
 	original: row.original === 1,
-	changes: JSON.parse(row.changes) as VersionFileChange[],
 	...(row.port === null ? {} : { port: row.port }),
 	...(row.pid === null ? {} : { pid: row.pid }),
 	copied: row.copied === null ? [] : (JSON.parse(row.copied) as string[]),
@@ -104,11 +93,10 @@ export function versionWritesOf(database: Database, now: () => string) {
 			/** Adds it, or replaces the one of that name, its server's state kept. */
 			put: (version: VersionAdding) => {
 				database.run(
-					`INSERT INTO versions (name, ref, commit_sha, worktree, why, original, changes, added)
-					 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+					`INSERT INTO versions (name, ref, commit_sha, worktree, why, original, added)
+					 VALUES (?, ?, ?, ?, ?, ?, ?)
 					 ON CONFLICT (name) DO UPDATE SET ref = excluded.ref, commit_sha = excluded.commit_sha,
-					 worktree = excluded.worktree, why = excluded.why, original = excluded.original,
-					 changes = excluded.changes`,
+					 worktree = excluded.worktree, why = excluded.why, original = excluded.original`,
 					[
 						version.name,
 						version.ref,
@@ -116,7 +104,6 @@ export function versionWritesOf(database: Database, now: () => string) {
 						version.worktree,
 						version.why ?? null,
 						version.original ? 1 : 0,
-						JSON.stringify(version.changes),
 						now(),
 					],
 				);

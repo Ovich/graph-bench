@@ -126,7 +126,6 @@ export type {
 export type { HomeSummary } from "./summary-at";
 export type {
 	VersionAdding,
-	VersionFileChange,
 	VersionRecord,
 	VersionServing,
 } from "./versions-records";

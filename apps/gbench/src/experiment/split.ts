@@ -18,8 +18,9 @@ export interface Split {
 	heldBack: number;
 	/** Held back by an earlier experiment, too few now to confirm on: left out. */
 	leftOut: number;
-	/** Every conversation there is, those an earlier experiment holds back, and which did. */
+	/** Every conversation there is, those on no side before this one, those an earlier experiment holds back, and which did. */
 	conversations: number;
+	free: number;
 	heldBefore: number;
 	heldBy: number[];
 }
@@ -81,6 +82,7 @@ export function splitOf(records: Records, cases: readonly CaseRecord[]): Split {
 		heldBack: canConfirm ? test.size : 0,
 		leftOut: canConfirm ? 0 : test.size,
 		conversations: conversations.size,
+		free: free.length,
 		heldBefore: before.length,
 		heldBy: [
 			...new Set(before.flatMap((key) => sideOf.get(key)?.by ?? [])),

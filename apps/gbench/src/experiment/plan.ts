@@ -594,16 +594,19 @@ const finalAsked = ({ atFinal }: ExperimentFile): string[] => {
 	return names.length ? [`at the final step: ${names.join(", ")}`] : [];
 };
 
-/** Few conversations: what they can settle, and how many more it takes; none with enough. */
+/**
+ * Few conversations: what they can settle, and how many new ones it takes for a third to be held back, those on no side
+ * yet drawn with them; none with enough.
+ */
 function fewLines({ split }: Plan, tried: number): string[] {
-	const { test, workedOn, conversations, leftOut } = split;
+	const { test, workedOn, conversations, heldBefore, free } = split;
 	if (test)
 		return workedOn < CONVERSATIONS_LEAST
 			? [Compare.fewText({ conversations: workedOn, tried })]
 			: [];
 	const more = Math.max(
 		Compare.conversationsSplit - conversations,
-		CONVERSATIONS_LEAST - leftOut,
+		CONVERSATIONS_LEAST - heldBefore - free,
 	);
 	return [Compare.fewText({ conversations: workedOn, more, tried })];
 }

@@ -2,6 +2,8 @@
 // Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
 import {
+	changesBetween,
+	diffBetween,
 	freeBranch,
 	isBuiltOn,
 	isCheckout,
@@ -16,7 +18,6 @@ import {
 	serve,
 	stop,
 	uncommittedText,
-	versionDiffOf,
 	versionFoldersOf,
 	versionHeldAs,
 	versionLogsOf,
@@ -55,7 +56,8 @@ export const Versions = {
 	/** The worktrees versions ran in, those there are. */
 	foldersOf: versionFoldersOf,
 	logsOf: versionLogsOf,
-	/** The version's code against the original, for the page's diff (node-replay T11). */
-	diffOf: versionDiffOf,
+	/** One commit's code against another's: the files with their counts, or their lines too. */
+	changesBetween,
+	diffBetween,
 	replayRequires: replayRequiresOf,
 };

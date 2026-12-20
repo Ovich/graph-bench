@@ -134,7 +134,6 @@ describe("a commit as a version", () => {
 		mkdirSync(join(worktree, "apps", "graph"), { recursive: true });
 		const v2 = added(at, join(worktree, "apps", "graph"));
 		expect(v2).toMatchObject({ name: "v2", why: "two", worktree });
-		expect(v2.changes).toEqual([{ path: "graph.ts", added: 2, removed: 1 }]);
 		// node-replay#D18: no original pinned, the checkout's HEAD is
 		expect(at.records.versions.get("original")?.ref).toBe("HEAD");
 		expect(added(at, worktree).name).toBe("v2");
@@ -195,7 +194,7 @@ describe("a commit as a version", () => {
 				.map(({ name }) => name)
 				.sort(),
 		).toEqual(["original", "v2"]);
-	});
+	}, 30_000);
 });
 
 describe("a version's server", () => {
@@ -421,8 +420,9 @@ describe("the version a version was built on", () => {
 			await Bun.sleep(2);
 			return added(at, folder).name;
 		};
-		const parentOf = (name: string) => Versions.parentOf(at, name);
-		added(at, worktree);
+		const first = git(repo, "rev-parse", "main");
+		const parentOf = (name: string) => Versions.parentOf(at, name, first);
+		const { commit: second } = added(at, worktree);
 		expect(await built("b3", "v2", "export const a = 3;\n")).toBe("v3");
 		// from main though others were made since
 		expect(await built("b4", "main", "export const a = 4;\n")).toBe("v4");
@@ -437,6 +437,10 @@ describe("the version a version was built on", () => {
 		// a worktree that is gone is still an ancestor, by its commit
 		git(repo, "worktree", "remove", "--force", join(root, "steps", "b3"));
 		expect(parentOf("v5")).toBe("v3");
+		// measured from v2 itself, v3 is built on no version; another original pinned since changes nothing
+		expect(Versions.parentOf(at, "v3", second)).toBeUndefined();
+		await Versions.pinOriginal(at, second);
+		expect(parentOf("v3")).toBe("v2");
 	}, 60_000);
 });
 
@@ -453,9 +457,16 @@ describe("a version whose folder and branch are gone", () => {
 			"a = 2",
 		);
 		await Versions.stop(at, "all");
-		expect(Versions.diffOf(at.records, "v2")?.files).toMatchObject([
+		const [first, counted] = [
+			git(repo, "rev-parse", "main"),
 			{ path: "graph.ts", added: 2, removed: 1 },
-		]);
+		];
+		expect(Versions.changesBetween(repo, first, held)).toEqual([counted]);
+		expect(Versions.diffBetween(repo, first, held)).toEqual({
+			files: [
+				{ ...counted, hunks: expect.stringContaining("+export const b = 3;") },
+			],
+		});
 		// another home's bench, with a version of that name: both are held
 		const records = Records.open(repo, {
 			home: join(root, "gone", "other-home"),

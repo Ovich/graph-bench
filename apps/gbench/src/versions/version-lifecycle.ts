@@ -2,7 +2,6 @@
 // there since changes nothing: the bench replays the commit from a worktree of its own.
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import type { VersionDiff } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records, VersionRecord } from "../records";
@@ -14,12 +13,10 @@ import {
 import { type CopySource, copySourceOf } from "./copied-files";
 import { projectPlaceOf } from "./project-config";
 import {
-	changesBetween,
 	checkoutOf,
 	codeOf,
 	commitOf,
 	commitsOver,
-	diffBetween,
 	holdCommit,
 	isCheckout,
 	isSameCommit,
@@ -102,7 +99,8 @@ export function versionOfCommit(
 	const { records } = at;
 	const held = versionHeldAs(records, commit);
 	if (held) return held;
-	const original = originalOf(at);
+	// the first one made pins the original too
+	originalOf(at);
 	const repoRoot = repoRootOf(at.folder);
 	// a clone's commit is no commit of this repository
 	commitOf(repoRoot, commit);
@@ -137,7 +135,6 @@ export function versionOfCommit(
 		worktree: folder,
 		why: subjectOf(repoRoot, commit),
 		original: false,
-		changes: changesBetween(repoRoot, original.commit, commit),
 	});
 	holdCommit(repoRoot, projectIdOf(records), name, commit);
 	return versionNamed(at, name);
@@ -190,14 +187,7 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 		commit,
 		worktree,
 		original: true,
-		changes: [],
 	});
-	for (const version of at.records.versions.list())
-		if (!version.original)
-			at.records.versions.put({
-				...version,
-				changes: changesBetween(repoRoot, commit, version.commit),
-			});
 	return at.records.versions.get(ORIGINAL_NAME) as VersionRecord;
 }
 
@@ -268,11 +258,12 @@ function parentOf(
 	repoRoot: string,
 	version: VersionRecord,
 	byAdded: VersionRecord[],
+	original: string,
 ): VersionRecord | undefined {
-	const [original, ...added] = byAdded as [VersionRecord, ...VersionRecord[]];
+	const added = byAdded.filter((each) => !each.original);
 	// two at one commit: the one added later was branched from the other
 	const before = added.slice(0, added.indexOf(version));
-	return commitsOver(repoRoot, version.commit, original.commit).flatMap(
+	return commitsOver(repoRoot, version.commit, original).flatMap(
 		(commit, depth) =>
 			(depth ? added : before).filter((each) =>
 				isSameCommit(each.commit, commit),
@@ -280,8 +271,12 @@ function parentOf(
 	)[0];
 }
 
-/** The version a version was made from, as git shows it, the original aside. */
-export function parentNameOf(at: VersionsAt, name: string): string | undefined {
+/** The version a version was made from, as git shows it, over the original it is measured from. */
+export function parentNameOf(
+	at: VersionsAt,
+	name: string,
+	original: string,
+): string | undefined {
 	const versions = at.records.versions
 		.list()
 		.sort((one, other) =>
@@ -291,7 +286,7 @@ export function parentNameOf(at: VersionsAt, name: string): string | undefined {
 		);
 	const version = versions.find((each) => each.name === name);
 	return version && !version.original
-		? parentOf(repoRootOf(at.folder), version, versions)?.name
+		? parentOf(repoRootOf(at.folder), version, versions, original)?.name
 		: undefined;
 }
 
@@ -316,35 +311,6 @@ export function versionNamed(at: VersionsAt, name: string): VersionRecord {
 	const version = at.records.versions.get(name);
 	if (!version) throw new VersionRefused(`no version ${name}`, ["gbench show"]);
 	return version;
-}
-
-/** A version's code against the original's, file by file with its counts; the original against itself has none. */
-export function versionDiffOf(
-	records: Pick<Records, "versions" | "project">,
-	name: string,
-): VersionDiff | undefined {
-	const version = records.versions.get(name);
-	const original = records.versions.list().find((each) => each.original);
-	if (!version || !original) return undefined;
-	if (version.original)
-		return { version: name, against: original.name, files: [] };
-	const { files, cut } = diffBetween(
-		records.project.folder,
-		original.commit,
-		version.commit,
-	);
-	const counts = new Map(version.changes.map((each) => [each.path, each]));
-	return {
-		version: name,
-		against: original.name,
-		files: files.map(({ path, hunks }) => ({
-			path,
-			added: counts.get(path)?.added ?? 0,
-			removed: counts.get(path)?.removed ?? 0,
-			hunks,
-		})),
-		...(cut ? { cut: true as const } : {}),
-	};
 }
 
 /** The keys a graph's replay requires of a recorded run (`replay.<graph>.requires`, `configurable.<key>`); none without gbench.json. */

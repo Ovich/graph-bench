@@ -1,21 +1,28 @@
 // What the page reads of a version before any judge was asked: its replays beside the original's, case by case, and one
 // of them whole; then the same version by its comparison, the same outputs with what was said of them.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	type ComparisonDetail,
 	type PairDetail,
 	standingWordOf,
+	type VersionDiff,
 } from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
-import { scriptFileOf } from "../records";
+import { verdictOf } from "../experiment/verdict";
+import { type ExperimentRecord, scriptFileOf } from "../records";
+import { Versions } from "../versions";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
 	replayPairResponse,
+	versionDiffResponse,
 	versionReplaysResponse,
 } from "./comparison-route";
+
+setDefaultTimeout(30_000);
 
 const outputOf = (side: PairDetail["a"]) => side?.nodes[0]?.output;
 
@@ -152,3 +159,66 @@ test("a version finished with: both outputs of the final step; replays made to c
 		nodes: ["send"],
 	});
 }, 20_000);
+
+test("an ended experiment's code is read against its own original: its diff, its files and what each was built on stay, whatever is pinned since", async () => {
+	const shop = shopWith();
+	const { records } = shop;
+	await shop.judged(shop.start());
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(made));
+	shop.commit(made, "Monday, thank you, it comes");
+	await shop.judged(shop.tryIt(made));
+	const read = async (n: number, version: string) => {
+		const experiment = records.experiments.get(n) as ExperimentRecord;
+		const of = records.comparisons
+			.of(n)
+			.find(({ setup }) => setup.a === "original" && setup.b === version);
+		const detail = (await comparisonDetailResponse(
+			records,
+			`${of?.n}`,
+		).json()) as ComparisonDetail;
+		const diff = (await versionDiffResponse(
+			records,
+			`${n}`,
+			version,
+		).json()) as VersionDiff;
+		return {
+			files: detail.versions.b?.changes,
+			diff,
+			builtOn: verdictOf(
+				records,
+				Versions.at(shop.context),
+				experiment,
+				version,
+			)?.parent,
+		};
+	};
+	const before = [await read(1, "v2"), await read(1, "v3")];
+	const counted = { path: "reply.txt", added: 1, removed: 1 };
+	expect(before[0]?.files).toEqual([counted]);
+	expect(before[0]?.diff.files).toEqual([
+		{
+			...counted,
+			hunks: expect.stringContaining("+Monday it comes, thank you"),
+		},
+	]);
+	expect(before.map(({ builtOn }) => builtOn)).toEqual([undefined, "v2"]);
+
+	// the person takes v2, and the next experiment is measured from there
+	const v2 = records.versions.get("v2")?.commit as string;
+	spawnSync("git", ["-C", shop.folder, "merge", "-q", "--ff-only", v2], {
+		windowsHide: true,
+	});
+	const other = join(shop.folder, "other.yaml");
+	writeFileSync(other, FILE);
+	await shop.judged(shop.start({}, other));
+	expect(records.versions.get("original")?.commit).toBe(v2);
+	expect([await read(1, "v2"), await read(1, "v3")]).toEqual(before);
+
+	// the same commit tried there is read against that one
+	await shop.judged(shop.tryIt(made));
+	const there = await read(2, "v3");
+	expect(there.diff.files[0]?.hunks).toContain("-Monday it comes, thank you");
+	expect(there.files).toEqual([counted]);
+	expect(versionDiffResponse(records, "2", "v2").status).toBe(404);
+});

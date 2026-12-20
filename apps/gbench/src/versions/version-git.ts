@@ -9,7 +9,7 @@ import {
 	unlinkSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import type { VersionFileChange } from "../records";
+import type { VersionDiff } from "@graph-bench/contracts";
 import { VersionRefused } from "./version-refused";
 
 const GIT_LIMIT_MS = 60_000;
@@ -220,16 +220,16 @@ export function unlinkLinksIn(path: string): void {
 	for (const entry of readdirSync(path)) unlinkLinksIn(join(path, entry));
 }
 
+/** One file changed from a commit to another, as `git diff --numstat` counts it. */
+type FileChange = Omit<VersionDiff["files"][number], "hunks">;
+
 /** What changed from one commit to another, file by file. */
 export const changesBetween = (
-	repoRoot: string,
+	folder: string,
 	from: string,
 	to: string,
-): VersionFileChange[] =>
-	changesOf(git(repoRoot, "diff", "--numstat", from, to));
-
-function changesOf(numstat = ""): VersionFileChange[] {
-	return numstat
+): FileChange[] =>
+	(git(folder, "diff", "--numstat", from, to) ?? "")
 		.split("\n")
 		.filter(Boolean)
 		.map((line) => {
@@ -241,7 +241,6 @@ function changesOf(numstat = ""): VersionFileChange[] {
 				removed: Number(removed) || 0,
 			};
 		});
-}
 
 /** What serving a version writes beside its code, the JS CLI's line in `.gitignore` included: no change of its code. */
 const WRITTEN_BY_SERVING =
@@ -254,15 +253,18 @@ export const codeOf = (repoRoot: string, commit: string): string =>
 /** The longest diff text the page is sent: past it, the files after are named with their counts only. */
 const DIFF_TEXT_MAX = 400_000;
 
-/** One commit's code against another's as `git diff` gives it, file by file. */
+/** One commit's code against another's as `git diff` gives it, file by file with its counts. */
 export function diffBetween(
-	repoRoot: string,
+	folder: string,
 	from: string,
 	to: string,
-): { files: { path: string; hunks: string }[]; cut: boolean } {
+): Pick<VersionDiff, "files" | "cut"> {
 	const text =
-		git(repoRoot, "diff", "--no-color", "--no-ext-diff", from, to) ?? "";
-	const files: { path: string; hunks: string }[] = [];
+		git(folder, "diff", "--no-color", "--no-ext-diff", from, to) ?? "";
+	const counts = new Map(
+		changesBetween(folder, from, to).map((each) => [each.path, each]),
+	);
+	const files: VersionDiff["files"] = [];
 	let size = 0;
 	let cut = false;
 	for (const part of text.split(/^(?=diff --git )/m).filter(Boolean)) {
@@ -270,8 +272,9 @@ export function diffBetween(
 		const at = part.search(/^@@/m);
 		const hunks = at < 0 ? "" : part.slice(at);
 		cut ||= size + hunks.length > DIFF_TEXT_MAX;
-		files.push({ path, hunks: cut ? "" : hunks });
+		const { added = 0, removed = 0 } = counts.get(path) ?? {};
+		files.push({ path, added, removed, hunks: cut ? "" : hunks });
 		size += hunks.length;
 	}
-	return { files, cut };
+	return { files, ...(cut ? { cut } : {}) };
 }

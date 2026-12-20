@@ -110,6 +110,7 @@ const PLACES = {
 		"VersionMenu",
 		"VersionHead",
 		"ComparisonsRun",
+		"CodeDiff",
 		"CriterionGrid",
 		"IntervalTip",
 		"NodeCases",
@@ -219,19 +220,29 @@ const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/experimen
 const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels`)});
 const { Compare } = await import(${JSON.stringify(compareEntry)});
 const { readFileSync, writeFileSync } = await import("node:fs");
+const { spawnSync } = await import("node:child_process");
+const git = (...words) => spawnSync("git", ["-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words], { encoding: "utf8", windowsHide: true }).stdout.trim();
+const committed = (said) => {
+	writeFileSync("prompt.txt", said + "\\n");
+	git("add", "prompt.txt");
+	git("commit", "-qm", said);
+	return git("rev-parse", "HEAD");
+};
+git("init", "-q");
+const [before, after] = ["count them one by one", "say the number"].map(committed);
 const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
 for (const [k, name] of cases.entries())
 	records.cases.add({ name, graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1 });
-records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", worktree: process.cwd(), original: true, changes: [] });
-records.versions.put({ name: "v2", ref: "shorter", commit: "7d02b11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", worktree: process.cwd(), why: "a shorter answer", original: false, changes: [{ path: "src/agent/graph.ts", added: 1, removed: 1 }] });
+records.versions.put({ name: "original", ref: "HEAD", commit: before, worktree: process.cwd(), original: true });
+records.versions.put({ name: "v2", ref: "shorter", commit: after, worktree: process.cwd(), why: "a shorter answer", original: false });
 const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: true }];
 const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { recordings: [1] }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
-records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], original: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", rubric: { criteria: asked, at } });
+records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], original: before, rubric: { criteria: asked, at } });
 for (const name of cases)
 	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]])
 		for (const k of [1, 2, 3, 4]) {
 			const id = "exp:1/" + name + "/" + version + "/" + k;
-			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? "7d02b11" : "a41c9e2", nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", step: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
+			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? after : before, nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", step: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
 			records.experiments.hold(1, { caseName: name, version, k, sampleId: id });
 		}
 const experiment = records.experiments.get(1);
@@ -491,7 +502,14 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("version-v2").click();
 	await expect(page.getByTestId("panel-version")).toContainText("clear");
 	await expect(page.getByTestId("panel-case")).toHaveCount(0);
+	// its code, against the original of its experiment
+	await page.getByRole("button", { name: "Code · 1 file" }).click();
+	await expect(page.locator('[data-component="CodeDiff"]')).toContainText(
+		"-count them one by one",
+	);
 	await seen(page, "experiments");
+	await page.getByRole("button", { name: "Code · 1 file" }).click();
+	await expect(page.locator('[data-component="CodeDiff"]')).toHaveCount(0);
 	// its comparisons on demand; Escape closes the list and leaves the experiment
 	await page.getByTestId("comparisons-run").click();
 	await expect(page.getByTestId("comparison-1")).toBeVisible();

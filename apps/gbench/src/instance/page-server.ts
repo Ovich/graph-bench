@@ -278,6 +278,10 @@ export function servePage(options: PageServerOptions) {
 				({ params }: Bun.BunRequest<string>) =>
 					replayPairResponse(records, params.n, params.version, params.pair),
 			),
+			"/api/experiments/:n/versions/:version/diff": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					versionDiffResponse(records, params.n, params.version),
+			),
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {
 				GET: forPage((request: Bun.BunRequest<string>) =>
@@ -287,7 +291,7 @@ export function servePage(options: PageServerOptions) {
 					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
-			// node-replay T11: the comparison detail, its pairs, a sample's run, a version's code; read-only
+			// node-replay T11: the comparison detail, its pairs, a sample's run; read-only
 			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
 				comparisonDetailResponse(records, request.params.n),
 			),
@@ -297,9 +301,6 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/samples": forPage((request) =>
 				sampleRunResponse(records, new URL(request.url)),
-			),
-			"/api/versions/:name/diff": forPage((request: Bun.BunRequest<string>) =>
-				versionDiffResponse(records, request.params.name),
 			),
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),

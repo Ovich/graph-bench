@@ -91,7 +91,7 @@ export function parentIn(
 	{ setup }: ExperimentRecord,
 	version: string,
 ): string | undefined {
-	const parent = Versions.parentOf(at, version);
+	const parent = Versions.parentOf(at, version, setup.original);
 	return parent && parent !== version && setup.versions.includes(parent)
 		? parent
 		: undefined;

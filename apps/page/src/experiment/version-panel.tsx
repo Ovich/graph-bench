@@ -86,9 +86,13 @@ export const CloseButton = (props: { what: string; onClose: () => void }) => (
 );
 
 /** The version's code against the original, read once asked for. */
-function VersionCode(props: { version: string; commit: string }) {
+function VersionCode(props: {
+	experiment: number;
+	version: string;
+	commit: string;
+}) {
 	const reading = useVersionedRead<VersionDiff>(
-		`/api/versions/${encodeURIComponent(props.version)}/diff`,
+		`/api/experiments/${props.experiment}/versions/${encodeURIComponent(props.version)}/diff`,
 		props.commit,
 	);
 	if (!reading) return null;
@@ -237,7 +241,11 @@ export function VersionPanel(props: {
 				)}
 			</div>
 			{isCodeOpen && version && (
-				<VersionCode version={name} commit={version.commit} />
+				<VersionCode
+					experiment={experiment.n}
+					version={name}
+					commit={version.commit}
+				/>
 			)}
 			{comparison && (
 				<div className="xp-block">

@@ -5,7 +5,7 @@ import type { ComparisonState } from "./comparison";
 import type { ExperimentState } from "./experiment";
 import type { CriterionGrader } from "./rubric";
 
-/** A version as the detail names it: its code at a commit, and its files against the original. */
+/** A version as the detail names it: its code at a commit, and its files against the experiment's original. */
 export interface ComparedVersion {
 	name: string;
 	ref: string;
@@ -198,10 +198,8 @@ export interface SampleRun {
 	sourceRun: string;
 }
 
-/** `GET /api/versions/:name/diff`: the version's code against the original, as `git diff` gives it, capped. */
+/** `GET /api/experiments/:n/versions/:version/diff`: its code against the experiment's original, as `git diff` gives it, capped. */
 export interface VersionDiff {
-	version: string;
-	against: string;
 	files: { path: string; added: number; removed: number; hunks: string }[];
 	/** The diff was longer than the page is sent. */
 	cut?: true;

@@ -76,6 +76,70 @@ test("under 6 conversations it runs all the same: what they can't settle, what t
 	expect(answer.text).toContain("shop/write · 8 cases from 4 conversations");
 });
 
+test("how many more to record is true by the split itself: with so many new ones a third is held back, with one fewer none", async () => {
+	type Shop = ReturnType<typeof shopWith>;
+	const checked = async (shop: Shop, cases: string) => {
+		shop.write(FILE.replace("{ recording: 1 }", cases));
+		const { text } = await shop.start({ check: true });
+		const [, more] = text.match(/record (\d+) more first/) ?? [];
+		const [, held] = text.match(/(\d+) held back: /) ?? [];
+		return { more: more && Number(more), held: held && Number(held) };
+	};
+	const added = async (
+		shop: Shop,
+		more: number,
+		casesNow: () => string,
+	): Promise<void> => {
+		expect(await checked(shop, casesNow())).toEqual({ more, held: undefined });
+		if (more > 1) shop.record(more - 1);
+		expect(await checked(shop, casesNow())).toEqual({
+			more: 1,
+			held: undefined,
+		});
+		shop.record(1);
+		expect(await checked(shop, casesNow())).toEqual({
+			more: undefined,
+			held: 6,
+		});
+	};
+	const recordingsOf = (shop: Shop) => () =>
+		`{ recording: [${shop.records.recordings.list().map((_, at) => at + 1)}] }`;
+
+	const free = shopWith({ conversations: 9 });
+	await added(free, 3, recordingsOf(free));
+
+	// started on them, all nine are worked on: said so from its first line on
+	const worked = shopWith({ conversations: 9 });
+	const said: string[] = [];
+	worked.context.say = (line) => said.push(line);
+	await worked.judged(worked.start());
+	expect(said[0]).toEndWith("record 6 more first");
+	await added(worked, 6, recordingsOf(worked));
+
+	// nine worked on, two on no side yet
+	const mixed = shopWith({ conversations: 9 });
+	await mixed.judged(mixed.start());
+	mixed.record(2);
+	await added(mixed, 4, recordingsOf(mixed));
+
+	// six worked on, three of those an earlier experiment holds back
+	const held = shopWith({ conversations: 12 });
+	await held.judged(held.start());
+	const { tuning = [], test: kept = [] } =
+		held.records.experiments.get(1)?.setup.cases ?? {};
+	const threads = [...tuning, ...kept.slice(0, 3)].map(
+		(name) => `thread-${name.slice(1)}`,
+	);
+	await added(held, 3, () => {
+		const there = held.records.runs.list({ limit: 1_000 }).length;
+		const since = Array.from(
+			{ length: there - 12 },
+			(_, at) => `thread-${at + 13}`,
+		);
+		return `{ threads: [${[...threads, ...since].join(", ")}] }`;
+	});
+});
+
 test("every fault against what was recorded, at once and at its line", async () => {
 	const { answer } = await check(
 		undefined,
