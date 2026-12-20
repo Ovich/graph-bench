@@ -6,7 +6,7 @@ It records what your graphs do, down to each model call, with its cost and its p
 
 You rarely run it yourself. A coding agent does, with the `gbench` command: you give it a goal and a budget, it works on its own and tells you what it found. You look at a page on your machine when you want to.
 
-Everything stays on your machine, except the model calls you agree to. Source, issues and the full README: <https://github.com/Ovich/graph-bench>.
+Everything stays on your machine, except the model calls you agree to and what your coding agent and its judges read. Source, issues and the full README: <https://github.com/Ovich/graph-bench>.
 
 ## Install
 
@@ -87,7 +87,7 @@ By default the bench records nothing of your model calls: it reads what the Agen
 - **Retention**: 7 days by default (`gbench capture --retention <days>`); older calls, and capture files wholly older, are deleted when the bench's instance starts.
 - **It never leaves this machine**: the hook makes no network call and sends no telemetry; the bench's instance listens on `127.0.0.1` only.
 - **Development servers only**: the hook does nothing when `CI` is set, and `gbench capture on` refuses then. Never turn it on for a deployed server.
-- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls and the raw capture files of servers that have ended, `gbench purge <graph_id>` one graph's (a file that also holds other graphs' calls, or one a running server still writes, is left and named), `gbench purge --all` every record of the folder, its lab folders and what the judges read and wrote. Each says what it removed.
+- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls and the raw capture files of servers that have ended, `gbench purge <graph_id>` one graph's (a file that also holds other graphs' calls, or one a running server still writes, is left and named), `gbench purge --all --ok '<your words>'` every record of the project, its lab folders and what the judges read and wrote. Each says what it removed.
 
 `gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, `capture active`, `capture on · no graph call yet`, `capture bypass: <reason>` or `capture off`, and `key redacted: yes` from the same self-test.
 
@@ -98,7 +98,7 @@ What the bench can read and what could go wrong, plainly.
 - **The bench is a program you run as yourself.** `gbench` and its instance run with your user's permissions: a compromised build could read any file your user can. That is why the install is pinned, the binaries are checksummed and published with provenance, and the capture hook is readable before you install. The binary does not read a `.env` or `bunfig.toml` from your project, and its instance runs in `~/.graph-bench`, not in your project.
 - **Your API key.** The bench uses a model key only for `gbench resend` and `gbench why`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that runs the send, carried with that send only; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
 - **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (it is two short files), keep it to development, and turn it off with `gbench capture off`.
-- **Captured prompts enter an agent's context.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
+- **What an agent or a judge reads leaves with it.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. The same goes for an experiment's judges: each reads outputs of your graph, recorded or replayed, and what your reader adds to them. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
 - **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.
 - **The page and the instance.** They listen on `127.0.0.1` only; the page is a plain `http://localhost:<port>/`, with no token or session (a local tool); see [SECURITY.md](SECURITY.md) for the known limits and how to report a vulnerability privately.
 
