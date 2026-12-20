@@ -2,16 +2,19 @@
 // what each grade means.
 import {
 	type CriterionGrader,
-	checkWordsOf,
+	type ExperimentState,
+	questionWordsOf,
 	type RubricCriterion,
 } from "@graph-bench/contracts";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
+import { answeredWordsOf, CriterionName } from "./criterion-name";
+import { groupsOf } from "./questions";
 
 const ANSWERED_BY: Record<CriterionGrader, string> = {
-	pairwise: "a judge, side by side",
-	single: "a judge, 1 to 5",
-	"yes or no": "a judge, yes or no",
-	programmatic: "a check",
+	pairwise: "judges, side by side",
+	single: "judges, 1 to 5",
+	"yes or no": "judges, yes or no",
+	programmatic: "a program",
 };
 
 const columns: GridColumn<RubricCriterion>[] = [
@@ -21,7 +24,13 @@ const columns: GridColumn<RubricCriterion>[] = [
 		isKey: true,
 		givesWay: 3,
 		least: 80,
-		cell: ({ name }) => name,
+		cell: (question) => (
+			<CriterionName
+				name={question.name}
+				asked={question}
+				isInRow={question.scale !== undefined}
+			/>
+		),
 	},
 	{
 		key: "asks",
@@ -29,7 +38,7 @@ const columns: GridColumn<RubricCriterion>[] = [
 		givesWay: 1,
 		least: 80,
 		isRead: true,
-		cell: ({ asks, check }) => (check ? checkWordsOf(check) : asks),
+		cell: (question) => questionWordsOf(question) ?? answeredWordsOf(question),
 	},
 	{
 		key: "by",
@@ -42,22 +51,18 @@ const columns: GridColumn<RubricCriterion>[] = [
 	},
 ];
 
-export function QuestionGrid(props: { questions: readonly RubricCriterion[] }) {
-	const guarded = props.questions.filter((each) => each.guardrail);
-	const toWin = props.questions.filter((each) => !each.guardrail);
+export function QuestionGrid(props: {
+	questions: readonly RubricCriterion[];
+	steps: Pick<ExperimentState, "workOn" | "final">;
+}) {
 	return (
 		<DataGrid
 			component="QuestionGrid"
 			label="questions"
 			columns={columns}
-			groups={[
-				...(toWin.length ? [{ rows: toWin }] : []),
-				...(guarded.length
-					? [{ name: "Must not get worse", rows: guarded }]
-					: []),
-			]}
+			groups={groupsOf(props.questions, props.steps)}
 			keyOf={({ name }) => name}
-			rowOf={({ scale, asks, check }) =>
+			rowOf={({ scale }) =>
 				scale
 					? {
 							more: (
@@ -68,7 +73,7 @@ export function QuestionGrid(props: { questions: readonly RubricCriterion[] }) {
 								</ol>
 							),
 						}
-					: { title: check ? undefined : asks }
+					: {}
 			}
 		/>
 	);

@@ -28,6 +28,7 @@ import {
 } from "./calibration-place";
 import { calibrationPathOf, sendCalibrationAct } from "./calibration-reads";
 import "./calibration-screen.css";
+import { CriterionName, identifierOf } from "./criterion-name";
 import { ReadableOutput } from "./readable-output";
 
 const LABELS: readonly CalibrationLabel[] = ["A", "tie", "B"];
@@ -148,9 +149,11 @@ const Tag = (props: {
 
 const nodesOf = (criterion: CalibrationCriterion) => criterion.nodes.join(", ");
 
-const CriterionName = (props: { criterion: CalibrationCriterion }) => (
+const NameCell = (props: { criterion: CalibrationCriterion }) => (
 	<>
-		<b title={props.criterion.asks}>{props.criterion.name}</b>
+		<b>
+			<CriterionName name={props.criterion.name} asked={props.criterion} />
+		</b>
 		{props.criterion.guardrail && (
 			<>
 				{" "}
@@ -350,7 +353,7 @@ export function Labelling(props: {
 					}
 					onClick={() => setPlace(openPass(shape, at))}
 				>
-					{name}{" "}
+					{identifierOf(name)}{" "}
 					<span className="cal-faint">
 						{pairs.filter((each) => each.labels[name]).length}/{pairs.length}
 					</span>
@@ -475,8 +478,8 @@ export function Labelling(props: {
 					<CaseName pair={pair} pairs={pairs} />
 				</span>
 				<span className="cal-faint">
-					{criterion.name} · {nodesOf(criterion)} · {place.step + 1} of{" "}
-					{pairs.length}
+					{identifierOf(criterion.name)} · {nodesOf(criterion)} ·{" "}
+					{place.step + 1} of {pairs.length}
 				</span>
 				{problem && (
 					<span className="cal-problem" role="status">
@@ -662,9 +665,9 @@ function AgreementTable(props: {
 						>
 							<td>
 								{criterion ? (
-									<CriterionName criterion={criterion} />
+									<NameCell criterion={criterion} />
 								) : (
-									<b>{row.criterion}</b>
+									<b>{identifierOf(row.criterion)}</b>
 								)}
 							</td>
 							<td>{criterion && <Tag>LLM grader · {criterion.grader}</Tag>}</td>
@@ -828,7 +831,8 @@ function DisagreementsView(props: {
 							aria-current={criterion === props.criterion ? "true" : undefined}
 							onClick={() => props.onCriterion(criterion)}
 						>
-							{criterion} <span className="cal-faint">{pairs.length}</span>
+							{identifierOf(criterion)}{" "}
+							<span className="cal-faint">{pairs.length}</span>
 						</button>
 					))}
 				</nav>

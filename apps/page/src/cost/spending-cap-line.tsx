@@ -8,7 +8,7 @@ import "./spending-cap-line.css";
 export function spendingTitleOf(spending: ProjectSpending): string {
 	const { spent, cap } = spending;
 	return [
-		`spent ${dollarsOf(spent.total)} of the project's ${budgetOf(cap.dollars)} cap · ${dollarsOf(spending.left)} left`,
+		`spent ${dollarsOf(spent.total)} of the project's ${budgetOf(cap.dollars)} budget · ${dollarsOf(spending.left)} left`,
 		`experiments ${dollarsOf(spent.experiments)} · labs ${dollarsOf(spent.labs)} · recordings ${dollarsOf(spent.recordings)}`,
 		`set in the person's words: "${cap.ok}"`,
 	].join("\n");
@@ -21,9 +21,9 @@ export function SpendingCapLine(props: { spending?: ProjectSpending }) {
 			<div
 				className="rail-cap none"
 				data-component="SpendingCap"
-				title="nothing paid is sent until the person sets a cap: gbench budget"
+				title="nothing paid is sent until you give this project a budget"
 			>
-				no spending cap
+				No budget
 			</div>
 		);
 	const share =
@@ -37,7 +37,7 @@ export function SpendingCapLine(props: { spending?: ProjectSpending }) {
 			title={spendingTitleOf(spending)}
 		>
 			<span className="rail-cap-words">
-				{dollarsOf(spending.spent.total)}{" "}
+				Budget {dollarsOf(spending.spent.total)}{" "}
 				<span className="faint">of {budgetOf(spending.cap.dollars)}</span>
 			</span>
 			<span className="rail-cap-bar">

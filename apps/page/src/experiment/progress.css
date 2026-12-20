@@ -1,0 +1,24 @@
+.progress {
+	display: inline-grid;
+	max-width: 100%;
+	grid-template-columns: minmax(24px, 88px) auto;
+	gap: 9px;
+	align-items: center;
+	vertical-align: middle;
+	color: var(--wait);
+	font-size: var(--t2);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.progress i {
+	height: 4px;
+	border-radius: 2px;
+	background: linear-gradient(var(--wait), var(--wait)) no-repeat var(--line2);
+	background-size: var(--share) 100%;
+	transition: background-size 0.25s;
+}
+@media (prefers-reduced-motion: reduce) {
+	.progress i {
+		transition: none;
+	}
+}

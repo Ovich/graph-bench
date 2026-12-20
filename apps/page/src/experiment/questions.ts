@@ -1,0 +1,86 @@
+// The questions behind a version's panel: what each name stands for, the groups they stand in wherever they are listed, and
+// how each one's answers stand, none yet included.
+import type {
+	ComparisonDetail,
+	CriterionVerdict,
+	ExperimentState,
+	RubricCriterion,
+} from "@graph-bench/contracts";
+import type { GridGroup } from "../lib/data-grid";
+import { finalStepOf, isAskedAt } from "./steps";
+
+/** The questions a comparison asked, by name; those first asked under the name they are read by beside the ones in force. */
+export function questionsOf({
+	experiment: { rubric, rubrics },
+	comparison,
+}: ComparisonDetail): Map<string, RubricCriterion> {
+	const asked = rubrics.find(({ n }) => n === comparison?.rubric) ?? rubric;
+	return new Map([
+		...(rubrics[0]?.criteria ?? []).map(
+			(each) => [`${each.name} (first)`, each] as const,
+		),
+		...asked.criteria.map((each) => [each.name, each] as const),
+	]);
+}
+
+/** Every question with what its judges said, or will: none was asked of a version only replayed. */
+export const verdictsOf = ({
+	comparison,
+	experiment,
+}: ComparisonDetail): CriterionVerdict[] =>
+	comparison?.verdicts ??
+	experiment.rubric.criteria.map(({ name, grader, nodes, guardrail }) => ({
+		reading: name,
+		grader,
+		nodes,
+		answered: { count: 0, of: 0 },
+		n: 0,
+		cases: 0,
+		needed: 0,
+		moved: { up: 0, down: 0 },
+		standing: "not judged yet",
+		...(guardrail ? { guardrail: "not checked" } : {}),
+		deltas: [],
+	}));
+
+/** Every answer on it is in: before that it has no result, no score and no interval. */
+export const isWhole = ({ answered, standing }: CriterionVerdict): boolean =>
+	standing !== "not judged yet" && answered.count >= answered.of;
+
+/**
+ * Questions in their groups: what must not get worse apart, always; the others by step where they are asked at two, what one
+ * finally sees first; those first asked last. A lone group that is none of these needs no name.
+ */
+export function groupsOf<
+	Row extends { nodes: string[]; guardrail?: string | boolean | undefined },
+>(
+	questions: readonly Row[],
+	steps: Pick<ExperimentState, "workOn" | "final">,
+	isFirst: (each: Row) => boolean = () => false,
+): GridGroup<Row>[] {
+	const final = finalStepOf(steps);
+	const inForce = questions.filter((each) => !isFirst(each));
+	const seen = inForce.filter((each) => isAskedAt(final, each));
+	const isAtTwo = seen.length > 0 && seen.length < inForce.length;
+	const toWin = inForce.filter(({ guardrail }) => !guardrail);
+	const groups: GridGroup<Row>[] = [
+		...(isAtTwo
+			? [
+					{
+						name: "What you see",
+						rows: toWin.filter((each) => seen.includes(each)),
+					},
+					{
+						name: "To improve",
+						rows: toWin.filter((each) => !seen.includes(each)),
+					},
+				]
+			: [{ rows: toWin }]),
+		{
+			name: "Must not get worse",
+			rows: inForce.filter(({ guardrail }) => guardrail),
+		},
+		{ name: "As first asked", rows: questions.filter(isFirst) },
+	];
+	return groups.filter(({ rows }) => rows.length);
+}

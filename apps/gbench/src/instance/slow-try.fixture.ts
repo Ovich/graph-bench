@@ -1,0 +1,95 @@
+// The made-up shop's experiment served on its page, its next version tried as slowly as a real one: a replay, then an
+// answer, every so many milliseconds. `bun slow-try.fixture.ts <port> <ms> [mixed]` says `ready` once the original is judged, tries
+// the version when told a line, lets its replays in from the next line on, and says `done`; `mixed`: some cases are won, some lost, some even. For the page's own specs, which watch what moves.
+import { readFileSync, writeFileSync } from "node:fs";
+import { judgeVerbOf } from "../experiment/judge-verb";
+import { answerJudgeFile, FILE, shopWith } from "../experiment/shop.fixture";
+import { servePage } from "./page-server";
+
+const [port, pace] = process.argv.slice(2, 4).map(Number) as [number, number];
+const isMixed = process.argv[4] === "mixed";
+const shop = shopWith({ conversations: 12 });
+shop.write(FILE);
+await shop.judged(shop.start());
+
+const { sender } = shop.ways;
+const held = Promise.withResolvers<void>();
+shop.ways.sender = (...asked) => {
+	const at = (sender as NonNullable<typeof sender>)(...asked);
+	return {
+		...at,
+		replay: async (...replay) => {
+			await held.promise;
+			// sent several at once, they come in one by one
+			await Bun.sleep(pace * (2 + Math.random() * 4));
+			return at.replay(...replay);
+		},
+	};
+};
+
+/** What the judges pick by a case's place in its file, whichever way round it is shown: the new version, the original, neither. */
+function answerMixed(file: string) {
+	const text = readFileSync(file, "utf8");
+	const isSecond = text.includes("criterion: kind");
+	const lines = text
+		.split(/^## case /m)
+		.slice(1)
+		.flatMap((shown, at) => {
+			const turn = (at + Number(isSecond)) % 3;
+			return [...shown.matchAll(/^(p-\w{8})\n {2}output A:\n {4}(.*)$/gm)].map(
+				([, pair, first = ""]) => {
+					const isNewFirst = first.includes("Monday it comes");
+					const pick =
+						turn === 2 ? "tie" : isNewFirst === (turn === 0) ? "A" : "B";
+					return JSON.stringify({ pair, why: "by its case", pick });
+				},
+			);
+		});
+	writeFileSync(file.replace(/\.txt$/, ".jsonl"), lines.join("\n"));
+}
+
+/** Every file's answers at once, a line at a time in turn, as judges that work side by side write them. */
+async function answerSlowly(files: readonly string[]) {
+	const written = files.map((file) => {
+		(isMixed ? answerMixed : answerJudgeFile)(file);
+		const answers = file.replace(/\.txt$/, ".jsonl");
+		const lines = readFileSync(answers, "utf8").split("\n");
+		writeFileSync(answers, "");
+		return { answers, lines };
+	});
+	const most = Math.max(...written.map(({ lines }) => lines.length));
+	for (let at = 1; at <= most; at++)
+		for (const { answers, lines } of written) {
+			if (at > lines.length) continue;
+			writeFileSync(answers, lines.slice(0, at).join("\n"));
+			await Bun.sleep(pace);
+		}
+}
+
+async function judging() {
+	const judge = judgeVerbOf({ answerMs: 5_000, startMs: 1_000 });
+	for (;;) {
+		const { data, exit } = await judge(shop.context);
+		const { files } = (data ?? {}) as { files?: string[] };
+		if (files) await answerSlowly(files);
+		else if (exit === 0) return;
+	}
+}
+
+servePage({
+	folder: shop.folder,
+	port,
+	secret: "none",
+	verbContext: shop.context,
+	onStopAsked: () => process.exit(0),
+});
+console.log("ready");
+
+const told = console[Symbol.asyncIterator]();
+await told.next();
+const line = shop.tryIt(shop.worktree("sooner", "Monday it comes, thank you"));
+const both = Promise.all([line, judging()]);
+await told.next();
+held.resolve();
+await both;
+console.log("done");

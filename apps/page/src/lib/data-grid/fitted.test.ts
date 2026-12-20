@@ -10,7 +10,10 @@ const columns: ColumnFit[] = [
 	{ givesWay: 2, least: 40 },
 ];
 const natural = [60, 400, 70, 110];
-const heads = [50, 80, 30, 60];
+const heads = [
+	[50, 80, 30, 60],
+	[50, 80, 30, 45],
+];
 const at = (room: number) => fitted(columns, natural, heads, room);
 
 test("everything whole while there is room", () => {
@@ -24,12 +27,35 @@ test("then each gives way in its turn, those of one turn alike, none under its l
 	expect(at(310)).toEqual([60, 100, 55, 95]);
 	expect(at(265)).toEqual([60, 100, 40, 65]);
 	// no room at all: the least, scrolled
-	expect(at(100)).toEqual([60, 100, 40, 60]);
+	expect(at(100)).toEqual([60, 100, 40, 45]);
 });
 
-test("a head is read whole in two lines at most, broken where it is narrowest", () => {
+test("a column told its width has it whatever it holds, and one that fills has the room left, at its least without any", () => {
+	const told: ColumnFit[] = [
+		{},
+		{ fills: true, least: 100 },
+		{ width: 76, givesWay: 1, least: 40 },
+	];
+	const of = (held: number[], room: number) =>
+		fitted(told, held, [[20, 60, 50]], room);
+	expect(of([60, 300, 10], 400)).toEqual([60, 264, 76]);
+	expect(of([60, 20, 500], 400)).toEqual([60, 264, 76]);
+	expect(of([60, 20, 500], 220)).toEqual([60, 100, 60]);
+	// no wider than it is read in: the rest stays empty after the last one
+	const capped = told.map((each) =>
+		each.fills ? { ...each, most: 200 } : each,
+	);
+	expect(fitted(capped, [60, 20, 10], [[20, 60, 50]], 900)).toEqual([
+		60, 200, 76,
+	]);
+	expect(fitted([{ most: 300 }], [700], [[20]], 900)).toEqual([300]);
+});
+
+test("a head is read whole in so many lines at most, broken where it is narrowest", () => {
 	const letters = (words: string) => words.length;
-	expect(headLeast("keeps to the facts", letters)).toBe(9);
-	expect(headLeast("answers the question", letters)).toBe(11);
-	expect(headLeast("length", letters)).toBe(6);
+	expect(headLeast("keeps to the facts", letters, 2)).toBe(9);
+	expect(headLeast("keeps to the facts", letters, 3)).toBe(6);
+	expect(headLeast("length", letters, 2)).toBe(6);
+	expect(headLeast("keeps-to-the-facts", letters, 2)).toBe(9);
+	expect(headLeast("under-30", letters, 2)).toBe(6);
 });

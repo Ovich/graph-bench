@@ -82,12 +82,17 @@ export const experiment: OverviewExperiment = {
 	best: {
 		version: "v3",
 		results: [
-			{ criterion: "tone", standing: "better" },
+			{
+				criterion: "tone",
+				standing: "better",
+				asked: { asks: "Which reads warmer?", grader: "pairwise" },
+			},
 			{ criterion: "length", standing: "worse" },
 		],
 	},
 	step: "agent/write",
 	cases: 6,
+	heldBack: 0,
 	spent: 0.42,
 	questions,
 	versions: [
@@ -117,7 +122,6 @@ export const cases: ComparisonDetail["cases"] = [
 	case: name,
 	conversation,
 	pairs: 1,
-	wtl: { wins: 1, ties: 2, losses: 3 },
 	deltas: [{ reading: "tone", delta }],
 	spread: { value: 0 },
 	unstable: false,
@@ -190,16 +194,22 @@ export const detail = {
 	cases,
 } satisfies ComparisonDetail;
 
-/** `v4` replayed on two of the cases, before any judge was asked: the second case's replay of the original still to come. */
+const withNobody = questions.map(({ name, grader }) => ({
+	reading: name,
+	grader,
+	pending: true as const,
+}));
+
+/** `v4` before any judge was asked: every case and pair is there, the last one's replay still to come. */
 export const replayed: ComparisonDetail = {
 	a: "original",
 	b: "v4",
 	experiment: detail.experiment,
 	versions: {},
 	pairs: [
-		{ id: "p1", case: "c1", readings: [] },
-		{ id: "p2", case: "c1", readings: [] },
-		{ id: "p3", case: "c2", readings: [] },
+		{ id: "p1", case: "c1", readings: withNobody },
+		{ id: "p2", case: "c1", readings: withNobody },
+		{ id: "p3", case: "c2", toReplay: true, readings: withNobody },
 	],
 	cases: cases.slice(0, 2).map((each) => ({ ...each, deltas: [] })),
 	conversations: 1,

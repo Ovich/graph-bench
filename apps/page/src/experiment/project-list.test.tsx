@@ -1,11 +1,9 @@
-// Projects with their experiments: a band each with its budget, a line an experiment with its best version and what got
+// Projects with their experiments: a heading each with its budget, a line an experiment with its best version and what got
 // better or worse on it; when something last came in.
 import { expect, test } from "bun:test";
-import type { InstanceState } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment } from "./experiment.fixture";
 import { Experiments } from "./experiments-screen";
-import { ExperimentsInstance } from "./instance-context";
 import { ProjectList } from "./project-list";
 import { lastWordsOf } from "./verdict-figures";
 
@@ -16,7 +14,7 @@ const textOf = (html: string) =>
 		.trim();
 const NOW = Date.parse(experiment.at) + 12 * 60_000;
 
-test("each project in a band with its budget; each experiment its best version, what got better and what worse, when", () => {
+test("each project named over its experiments with its budget; each experiment its best version, what got better and what worse, when", () => {
 	const html = renderToStaticMarkup(
 		<ProjectList
 			now={NOW}
@@ -31,6 +29,7 @@ test("each project in a band with its budget; each experiment its best version, 
 							n: 0,
 							question: "Shorter refunds?",
 							phase: "ended",
+							ended: "stopped",
 							at: experiment.at,
 						},
 					],
@@ -41,42 +40,43 @@ test("each project in a band with its budget; each experiment its best version, 
 		/>,
 	);
 	expect(textOf(html)).toBe(
-		"Experiment Best Results Last support-desk $1.84 of $5.00 Is the reply warmer? v3 ▲ tone ▼ length 12 min Shorter refunds? nothing better 12 min docs-search",
+		"Experiment Best Results Last support-desk $1.84 of $5.00 Is the reply warmer? v3 ▲ tone ▼ length 12 min Shorter refunds? nothing better 12 min stopped docs-search",
 	);
 	expect(html).toContain('style="width:36.8%"');
 	expect(html).toContain('href="/open/shop#exp:1"');
-	expect(html.match(/title="running"/g)).toHaveLength(1);
+	// nothing says of one at rest that it runs; one that ended says how
+	expect(html).not.toContain("running");
 });
 
-test("one under way with nothing better yet says nothing of it", () => {
+test("one under way says what it does while nothing is better yet, and on what by pointing at it", () => {
 	const { best: _, ...underway } = experiment;
-	expect(
+	const shown = (more: object) =>
 		renderToStaticMarkup(
 			<ProjectList
-				projects={[{ key: "", name: "shop", experiments: [underway] }]}
+				projects={[{ key: "", experiments: [{ ...underway, ...more }] }]}
 				rowOf={() => ({})}
 			/>,
-		),
-	).not.toContain("nothing better");
+		);
+	expect(shown({})).toContain("nothing better yet");
+	const doing = { doing: "replaying", done: 24, of: 36, on: "the day first" };
+	expect(shown({ doing })).toContain('title="the day first"');
+	expect(textOf(shown({ doing }))).toContain("24 of 36");
+	expect(shown({ doing })).toContain('data-component="Progress"');
+	// alone, whatever the best is so far: the result takes its place at the end
+	expect(textOf(shown({ doing, best: experiment.best }))).toEndWith(
+		"Is the reply warmer? v3 replaying 24 of 36 18 Dec",
+	);
 });
 
-test("a project's own page: its experiments alone, under its name and its budget; with none, what to do next", () => {
+test("a project's own page: its experiments alone, its name and its budget left to the menu; with none, what to do next", () => {
 	const shown = (experiments: (typeof experiment)[]) =>
 		renderToStaticMarkup(
-			<ExperimentsInstance.Provider
-				value={
-					{
-						project: { name: "support-desk" },
-						spending: { spent: { total: 1.84 }, cap: { dollars: 5 } },
-					} as InstanceState
-				}
-			>
-				<Experiments overview={{ experiments }} onLab={() => {}} />
-			</ExperimentsInstance.Provider>,
+			<Experiments overview={{ experiments }} onLab={() => {}} />,
 		);
-	expect(textOf(shown([experiment]))).toContain(
-		"support-desk $1.84 of $5.00 Is the reply warmer?",
+	expect(textOf(shown([experiment]))).toStartWith(
+		"Experiment Best Results Last Is the reply warmer?",
 	);
+	expect(shown([experiment])).not.toContain("dg-group");
 	expect(textOf(shown([]))).toBe(
 		"No experiments yet Tell your agent what you want to see get better.",
 	);

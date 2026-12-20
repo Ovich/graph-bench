@@ -1,8 +1,8 @@
-/* SpendingCap: the project's cap in the rail (node-replay#D17), under the Call labs entry. */
+/* SpendingCap: the project's cap in the rail (node-replay#D17), under the project's name. */
 .rail-cap {
 	display: grid;
 	gap: 3px;
-	padding: 2px 10px 6px 34px;
+	padding: 0 10px 10px;
 	color: var(--mute);
 	font: var(--t1) / 15px var(--sans);
 }

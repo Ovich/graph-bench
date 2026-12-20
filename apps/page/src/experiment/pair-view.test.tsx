@@ -61,6 +61,7 @@ const viewOf = (
 			b="v4"
 			node="write"
 			readings={readings}
+			isAsked={readings !== undefined}
 			onSample={() => {}}
 			{...more}
 		/>,
@@ -112,8 +113,8 @@ test("what was asked and both outputs, each with its run and its commit; no id, 
 	expect(shown).toContain("Where is my order?");
 	expect(shown).toContain("original said");
 	expect(shown).toContain("v4 said");
-	expect(html).toContain('title="its code at a41c9e2"');
-	expect(html).toContain('title="its code at 6f20621"');
+	expect(html).toContain('title="Commit a41c9e2"');
+	expect(html).toContain('title="Commit 6f20621"');
 	expect(html.match(/data-testid="sample-run-link"/g)).toHaveLength(2);
 	for (const gone of ["exp:1/c1", "2 orders", "stable", "pair p1"])
 		expect(html).not.toContain(gone);
@@ -154,7 +155,7 @@ test("a question's answers in one line, as the cases list has them: who was pick
 		{ of: "original first", why: "the day comes sooner in v4" },
 	]);
 	expect(answers[2]?.title).toBe(
-		"kind · v4 picked in 25 % of the judgings · the judges picked differently one way round and the other",
+		"kind: judges picked v4 25 % of the time, and changed their pick with the order the two were shown in",
 	);
 	const html = viewOf(
 		pairOf({

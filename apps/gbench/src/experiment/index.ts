@@ -6,7 +6,7 @@ import type { Records } from "../records";
 import { experimentOfVersion, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
-import { replaysOf } from "./replay-pairs";
+import { casesAsRecorded, replaysOf } from "./replay-pairs";
 
 export { finishVerbOf } from "./finish-verb";
 export { judgeVerbOf } from "./judge-verb";
@@ -24,8 +24,12 @@ export const Experiment = {
 	isFirstAsked,
 	/** The experiment a version is read in: the running one, else the newest that holds it. */
 	ofVersion: experimentOfVersion,
-	/** A version's replays beside the original's, case by case, before any judge. */
+	/** A version's replays beside the original's, case by case, those to come too, before any judge. */
 	replaysOf,
+	casesAsRecorded: (records: Records, n: number): string[] => {
+		const record = records.experiments.get(n);
+		return record ? casesAsRecorded(record) : [];
+	},
 	/** Experiment `n` as it stands, ended too; undefined when there is none. */
 	numbered(records: Records, n: number): ExperimentState | undefined {
 		const record = records.experiments.get(n);

@@ -1,5 +1,5 @@
-// The cases list (node-replay T13): cases ordered by their paired difference, lowest first, and turned; every case open
-// under the one band, its worse · same · better and its unstable flag; what can be shown of them, each with its count.
+// The cases list (node-replay T13): cases ordered by their paired difference, lowest first, and turned, as recorded while
+// answers come in; each a grid of its own, its unstable mark; what can be shown of them, each with its count.
 import { expect, test } from "bun:test";
 import type { CaseSummary, PairRow } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -19,7 +19,6 @@ const summary = (
 ): CaseSummary => ({
 	case: name,
 	pairs: 1,
-	wtl: { wins: 1, ties: 2, losses: 3 },
 	deltas: delta === undefined ? [] : [{ reading: "tone", delta }],
 	spread: { value: spread, reading: "tone" },
 	unstable: spread >= 0.5,
@@ -128,37 +127,63 @@ test("what can be shown, each with how many there are: what has none is not offe
 	expect(words({ went: "worse", on: "tone" })[1]).toBe("tone worse · 1 case");
 });
 
-function Listed() {
+const NO_QUESTIONS = new Map();
+
+function Listed({ of = pairs }: { of?: PairRow[] }) {
 	return (
 		<CaseList
-			pairs={pairs}
+			pairs={of}
 			cases={cases}
 			threads={1}
 			a="original"
 			b="v2"
-			choice={useCaseChoice("compare:1", pairs, cases)}
+			isAsked
+			questions={NO_QUESTIONS}
+			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
 			onPair={() => {}}
 		/>
 	);
 }
 
-test("each case's line: worse · same · better, its paired difference, unstable flagged; the cases in order", () => {
+const orderIn = (html: string) =>
+	[...html.matchAll(/data-case="(c\d)"/g)].map(([, name]) => name);
+
+test("each case is a grid: its name, the criteria's, its paired difference in the band, its pairs under it; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
-	expect(html).toContain("4 pairs · 4 cases from 1 thread");
-	expect(html).toContain(">3·2·1<");
+	expect(html).toContain("4 pairs · 4 cases from 1 conversation");
+	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");
-	expect(html).toMatch(/>unstable</);
-	expect(html.match(/>unstable</g)).toHaveLength(1);
-	const order = [...html.matchAll(/<code>(c\d)<\/code>/g)].map(
-		([, name]) => name,
-	);
-	expect(order).toEqual(["c2", "c4", "c1", "c3"]);
+	expect(
+		html.match(/aria-label="unstable" title="Unstable: its/g),
+	).toHaveLength(1);
+	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
 	expect(html).toContain("ab t xp-split");
 	expect(html).toContain('data-component="CaseOrder"');
-	// every case open, the questions named once over them all
-	expect(html.match(/<details[^>]* open=""/g)).toHaveLength(4);
-	expect(html.match(/<span title="tone">tone<\/span>/g)).toHaveLength(1);
+	// the questions named over every case
+	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(12);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p1"/);
+});
+
+test("while replays and answers come in the cases stay as recorded; a cell is an outline, then plain, then its answer", () => {
+	const under = pairs.map((each): PairRow => {
+		const readings = each.readings.map((reading) => ({
+			...reading,
+			...(each.id === "p1" ? {} : { pending: true as const }),
+		}));
+		return each.id === "p4"
+			? { ...each, toReplay: true, readings }
+			: { ...each, readings };
+	});
+	const html = renderToStaticMarkup(<Listed of={under} />);
+	expect(orderIn(html)).toEqual(["c1", "c2", "c3", "c4"]);
+	expect(html.match(/class="ab out" title="Not replayed yet"/g)).toHaveLength(
+		3,
+	);
+	expect(html.match(/class="ab" title="With the judges"/g)).toHaveLength(6);
+	expect(html).toContain('title="tone: original 3, v2 3"');
+	// only what no answer moves can be chosen to order them by
+	expect(html).toContain(">recorded</option>");
+	expect(html).not.toContain(">spread</option>");
 });

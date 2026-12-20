@@ -38,6 +38,9 @@ export interface RubricCriterion {
 	guardrail?: true;
 }
 
+/** What a criterion's name stands for. */
+export type CriterionAsked = Pick<RubricCriterion, "asks" | "grader" | "check">;
+
 /** What a set of questions changes on one of them against the set before it, each side in one line. */
 export interface RubricChange {
 	name: string;
@@ -83,6 +86,31 @@ export function wordRange(
 		...(range[2] ? { max: Number(range[2]) } : {}),
 	};
 }
+
+/** The bench's own checks; any other is a file of the project. */
+const OWN_CHECKS = ["words", "numbers-in-sources"];
+
+/** The project's file that answers a criterion, by its name, and what it is given: `row-length.mjs`, `30`. */
+export function programOf({
+	check,
+}: CriterionAsked): { file: string; limits: string } | undefined {
+	if (check === undefined) return undefined;
+	const { name, arg } = checkParts(check);
+	return OWN_CHECKS.includes(name)
+		? undefined
+		: { file: name.split(/[\\/]/).at(-1) ?? name, limits: arg };
+}
+
+/** The question a criterion asks, in words; none where a file of the project answers it: its path asks nothing. */
+export const questionWordsOf = ({
+	asks,
+	check,
+}: CriterionAsked): string | undefined =>
+	check === undefined
+		? asks
+		: OWN_CHECKS.includes(checkParts(check).name)
+			? checkWordsOf(check)
+			: undefined;
 
 /** A check in words: `at most 40 words`, `10 to 45 words`; another by its name and argument. */
 export function checkWordsOf(check: string): string {

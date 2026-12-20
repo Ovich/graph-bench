@@ -29,14 +29,19 @@ function comparisonShown(
 		a: setup.a,
 		b: setup.b,
 		...(setup.set ? { set: setup.set } : {}),
-		verdicts: verdicts.map((each) => ({
-			reading: each.reading,
-			grader: each.grader,
-			standing: each.standing,
-			...(each.winRate ? { winRate: each.winRate } : {}),
-			...(each.difference ? { difference: each.difference } : {}),
-			...(each.guardrail ? { guardrail: each.guardrail } : {}),
-		})),
+		verdicts: verdicts.map(({ reading, grader, answered, ...each }) =>
+			// half its answers are no result
+			answered.count < answered.of
+				? { reading, grader, standing: "not judged yet" }
+				: {
+						reading,
+						grader,
+						standing: each.standing,
+						...(each.winRate ? { winRate: each.winRate } : {}),
+						...(each.difference ? { difference: each.difference } : {}),
+						...(each.guardrail ? { guardrail: each.guardrail } : {}),
+					},
+		),
 	};
 }
 
@@ -60,7 +65,7 @@ function progressOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
-	judgedIn: readonly ComparisonRecord[],
+	its: readonly ComparisonRecord[],
 ): VersionProgress | undefined {
 	const { cases, replays } = experiment.setup;
 	const [named = ""] = Work.doing(records).split(": ");
@@ -85,9 +90,20 @@ function progressOf(
 	};
 	const isLeft = ({ done, of }: VersionProgress) => done < of;
 	const worked = replaysIn(cases.tuning);
-	if (isNamed && isLeft(worked)) return worked;
-	const judging = judgedIn.map(judgesIn).find(isLeft);
-	if (judging || !isNamed) return judging;
+	// all in, they stand until its judges are asked
+	if (isNamed && (isLeft(worked) || !its.length)) return worked;
+	// those it is judged in are drawn together, against the original and the version it was made from: one count
+	const before = Work.before(records);
+	const all = its
+		.map((each) => ({ ...judgesIn(each), isNew: each.n > before }))
+		.filter((each) => each.isNew || isLeft(each));
+	const judging: VersionProgress = {
+		doing: "judging",
+		done: all.reduce((sum, { done }) => sum + done, 0),
+		of: all.reduce((sum, { of }) => sum + of, 0),
+	};
+	if (isLeft(judging)) return judging;
+	if (!isNamed) return undefined;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
 	const confirming = cases.test
 		? replaysIn(cases.test)
@@ -104,18 +120,64 @@ function decidedOn(
 	return last && { kind: last.kind, reason: last.reason };
 }
 
-/** The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike. */
+/**
+ * What ended it: `finish`, or `start` with another experiment. The line that did answered right after; before it has, an
+ * experiment opened since says it was `start`.
+ */
+function endedAs(
+	records: Records,
+	{ n, ended }: ExperimentState,
+): ExperimentLine["ended"] {
+	if (!ended) return undefined;
+	const by =
+		records.activity.firstVerbSince(ended, ["start", "finish"]) ??
+		(records.experiments.list().some((each) => each.n > n)
+			? "start"
+			: "finish");
+	return by === "finish" ? "finished" : "stopped";
+}
+
+/**
+ * The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike.
+ * Each by its last comparison judged whole, up to that one: half a version's answers make none the best.
+ */
 function bestOf(
 	versions: readonly OverviewVersion[],
 	comparisons: readonly OverviewComparison[],
+	questions: ExperimentState["rubric"]["criteria"],
+	upTo: number,
 ): ExperimentLine["best"] {
+	const original = versions.find((each) => each.original)?.name;
 	const read = versions.flatMap(({ name, result, decided }) => {
-		const verdicts =
-			comparisons.find((each) => each.n === result)?.verdicts ?? [];
+		const whole = comparisons.filter(
+			({ n, a, b, set, verdicts }) =>
+				n <= upTo &&
+				a === original &&
+				b === name &&
+				!set &&
+				verdicts.every(({ standing }) => standing !== "not judged yet"),
+		);
+		const { verdicts = [] } =
+			whole.find(({ n }) => n === result) ?? whole[0] ?? {};
 		const results = verdicts.flatMap((each) => {
 			const standing = standingWordOf(each);
+			const asked = questions.find(({ name }) => name === each.reading);
 			return standing === "better" || standing === "worse"
-				? [{ criterion: each.reading, standing }]
+				? [
+						{
+							criterion: each.reading,
+							standing,
+							...(asked
+								? {
+										asked: {
+											asks: asked.asks,
+											grader: asked.grader,
+											...(asked.check ? { check: asked.check } : {}),
+										},
+									}
+								: {}),
+						},
+					]
 				: [];
 		});
 		const better = results.filter((each) => each.standing === "better").length;
@@ -164,16 +226,13 @@ function experimentShown(
 				);
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
-			const confirming = drawn.findLast(
-				({ setup }) => setup.b === name && setup.set,
-			);
 			const progress =
 				isUnderway &&
 				progressOf(
 					records,
 					record,
 					name,
-					[result, confirming].filter((each) => each !== undefined),
+					drawn.filter(({ setup }) => setup.b === name),
 				);
 			return {
 				name,
@@ -181,7 +240,7 @@ function experimentShown(
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
-				...(isUnjudged && !original && replayed.has(name)
+				...(isUnjudged && !original && (replayed.has(name) || progress)
 					? { unjudged: true as const }
 					: {}),
 				...(decided ? { decided } : {}),
@@ -189,7 +248,15 @@ function experimentShown(
 			};
 		},
 	);
-	const best = bestOf(versions, comparisons);
+	const atWork = versions.findLast((each) => each.progress);
+	// what is under way changes the best once it is done, never on the way
+	const best = bestOf(
+		versions,
+		comparisons,
+		state.rubric.criteria,
+		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
+	);
+	const ended = endedAs(records, state);
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
 		draw?.criteria.some((each) => pair.labels[each] === undefined),
@@ -201,10 +268,15 @@ function experimentShown(
 		at: [state.opened, state.ended ?? "", ...drawn.map(({ at }) => at)].reduce(
 			(last, at) => (at > last ? at : last),
 		),
+		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
+		...(atWork?.progress
+			? { doing: { ...atWork.progress, on: atWork.why ?? atWork.name } }
+			: {}),
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
 		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
+		heldBack: state.cases.test?.count ?? 0,
 		spent: state.spent,
 		questions: state.rubric.criteria,
 		versions,
@@ -220,21 +292,25 @@ export const Overview = {
 			.map((each) => experimentShown(records, each))
 			.sort((one, other) => other.n - one.n),
 	}),
-	/** Changes when what it says may have: the records, or a line that started or ended. */
+	/** Changes when what it says may have: the records, or what a line is doing. */
 	markOf: (records: Records): string =>
-		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)}`,
+		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}`,
 	/** An experiment in its line alone. */
 	lineOf: ({
 		n,
 		question,
 		phase,
 		at,
+		ended,
 		best,
+		doing,
 	}: OverviewExperiment): ExperimentLine => ({
 		n,
 		question,
 		phase,
 		at,
+		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
+		...(doing ? { doing } : {}),
 	}),
 };

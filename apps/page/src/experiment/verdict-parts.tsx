@@ -16,11 +16,6 @@ export const Tag = (props: {
 	</span>
 );
 
-/** Something under way. */
-export const LiveDot = (props: { title?: string }) => (
-	<span className="xp-dot" title={props.title} />
-);
-
 /** A question's result as its mark alone, what it says in the tooltip; nothing where the question was not asked. */
 export function ResultMark(props: { verdict?: OverviewVerdict }) {
 	if (!props.verdict) return null;

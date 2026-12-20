@@ -24,6 +24,12 @@ function binaryPath() {
 	try {
 		return require.resolve(`${target.pkg}/bin/${target.bin}`);
 	} catch {
+		// npx keeps what it installed: a copy made before npm showed this machine's package is missing it for good
+		const npxCopy = /^.*[\\/]_npx[\\/][^\\/]+/.exec(__dirname)?.[0];
+		if (npxCopy)
+			fail(
+				`graph-bench: ${target.pkg} is missing from npx's copy. Delete the folder ${npxCopy}, then the same line again.`,
+			);
 		fail(
 			`graph-bench: ${target.pkg} is not installed (npm skipped optional dependencies?). Reinstall without --no-optional / --omit=optional.`,
 		);

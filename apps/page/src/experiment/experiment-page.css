@@ -31,7 +31,7 @@
 	color: var(--err);
 }
 .xp-zero {
-	color: var(--plain-edge);
+	color: var(--faint);
 }
 .xp button {
 	border: 0;
@@ -193,6 +193,42 @@
 	color: var(--mute);
 	font-size: var(--t2);
 	white-space: nowrap;
+}
+/* what it is read against, and how far it is: as wide whatever it says, so that what stands before it never breaks anew */
+.xp-sides {
+	flex-wrap: nowrap;
+}
+.xp-sides > div {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	align-items: center;
+	min-width: 0;
+}
+.xp-to-come {
+	visibility: hidden;
+}
+.xp-standing {
+	flex: none;
+	min-width: 204px;
+	text-align: right;
+	white-space: nowrap;
+}
+.xp-standing .progress {
+	display: grid;
+	grid-template-columns: 56px auto;
+	justify-content: start;
+}
+/* what a version changed, and what became of it at the end of the same line */
+.xp-what {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.xp-what > :first-child {
+	flex: 1;
+	min-width: 0;
 }
 .xp .xp-steps button {
 	width: 26px;
@@ -361,12 +397,12 @@
 	color: var(--ink);
 	font: var(--t2) var(--sans);
 }
+/* as wide whatever is chosen */
 .xp .picks select {
+	width: 150px;
 	min-width: 48px;
-	max-width: 250px;
 	padding: 0 4px 0 8px;
 	text-overflow: ellipsis;
-	field-sizing: content;
 }
 .xp .picks select.on {
 	background: var(--sel);
@@ -383,113 +419,96 @@
 	background: var(--hov);
 	color: var(--ink);
 }
-/* the band and the rows are one table in two parts, so that the band can stick to the panel's top: with more questions than
-   fit, both go sideways together, a pair's name staying */
-.xp .phead {
-	position: sticky;
-	top: 0;
-	z-index: 2;
-	margin-bottom: 4px;
-	border-radius: var(--r);
-	background: var(--bg);
-	overflow-x: auto;
-	overflow-y: hidden;
-	scrollbar-width: thin;
-}
+/* a case is a grid of its own and all are on the same tracks: they line up down the page, and go sideways together where
+   there are more questions than fit, a case's name and its pairs' staying */
 .xp .plist {
 	container-type: inline-size;
 	overflow-x: auto;
 	overflow-y: hidden;
-	scrollbar-width: none;
+	scrollbar-width: thin;
 }
-.xp :is(.phead > div, .prow) {
+/* a case out of sight is not drawn; it takes the room it will */
+.xp-case {
+	--delta: 64px;
 	display: grid;
-	grid-template-columns: 40px repeat(var(--of), minmax(72px, 1fr));
-	gap: 6px;
+	grid-template-columns:
+		var(--first) repeat(var(--of), minmax(var(--least), 1fr))
+		var(--delta);
+	gap: 4px 6px;
+	min-width: calc(
+		var(--first) +
+		var(--of) *
+		(var(--least) + 6px) +
+		var(--delta) +
+		6px
+	);
+	content-visibility: auto;
+	contain-intrinsic-height: auto calc(var(--band, 30px) + var(--rows) * 28px);
+}
+/* always drawn: the others' room is measured from it */
+.xp-case:first-child {
+	content-visibility: visible;
+}
+.xp-case + .xp-case {
+	margin-top: 14px;
+}
+.xp :is(.xp-case-head, .prow) {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
 	align-items: center;
-	width: 100%;
-	min-width: calc(46px + var(--of) * 78px);
-	padding: 0 6px 0 0;
-	box-sizing: border-box;
-}
-.xp .phead > div {
-	min-height: 28px;
-	padding-block: 4px;
-	line-height: 1.25;
-	color: var(--faint);
+	padding: 0;
+	border-radius: var(--r);
 	font-size: var(--t2);
-	font-weight: 500;
 }
-/* a head over the middle of its cells, as what they hold stands */
-.xp .phead span {
-	overflow-wrap: anywhere;
+.xp-case-head {
+	min-height: 30px;
+	background: var(--bg);
+	color: var(--faint);
+	font-weight: 500;
+	line-height: 1.25;
+}
+/* a name over the middle of its cells, as what they hold stands */
+.xp-case-head > span {
+	padding-block: 5px;
 	text-align: center;
+}
+.xp-case-head .criterion,
+.xp-case-head .criterion > .term {
+	font-weight: 500;
+	line-height: 1.25;
 }
 .xp .pid {
 	position: sticky;
 	left: 0;
 	z-index: 1;
+	display: flex;
+	align-items: center;
 	align-self: stretch;
-	padding-left: 6px;
+	padding-left: 10px;
 	background: inherit;
 	color: var(--faint);
-	line-height: 24px;
+	text-align: left;
 }
-.xp .phead .pid {
-	background: var(--bg);
-}
-/* a case out of sight is not drawn; it takes the room it will */
-.xp .pcase {
-	min-width: calc(46px + var(--of) * 78px);
-	content-visibility: auto;
-	contain-intrinsic-size: auto 32px;
-}
-.xp .pcase[open] {
-	padding-bottom: 10px;
-	contain-intrinsic-height: auto calc(42px + var(--rows) * 24px);
-}
-.xp .pcase > summary {
-	position: sticky;
-	left: 0;
-	display: flex;
-	gap: 10px;
-	align-items: center;
-	width: 100cqw;
-	min-height: 32px;
-	padding: 0 6px;
-	box-sizing: border-box;
+/* room for its mark, whether it has one or not: a name never breaks anew */
+.xp .xp-case-head .pid {
+	padding-right: 18px;
 	border-radius: var(--r);
-	font-size: var(--t2);
-	list-style: none;
-	cursor: pointer;
+	color: var(--ink);
 }
-.xp .pcase > summary::-webkit-details-marker {
-	display: none;
+.xp .pid code {
+	overflow-wrap: anywhere;
 }
-.xp .pcase > summary:hover {
-	background: var(--hov);
+.xp-unstable {
+	position: absolute;
+	right: 4px;
+	color: var(--wait);
+	cursor: help;
 }
-.xp .pcase > summary > * {
-	white-space: nowrap;
-}
-.xp .pcase > summary code {
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.xp .pcase :is(.wtl, .delta) {
-	min-width: 56px;
-	color: var(--mute);
-	font: var(--t2) var(--mono);
+.xp .xp-case-head .delta {
+	padding-right: 10px;
 	text-align: right;
-}
-.xp .pcase .wtl {
-	margin-left: auto;
-}
-.xp .pcase .delta.xp-ok {
-	color: var(--ok);
-}
-.xp .pcase .delta.xp-err {
-	color: var(--err);
+	white-space: nowrap;
 }
 .xp .prow {
 	min-height: 24px;
@@ -525,6 +544,12 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	transition: background 0.3s;
+}
+/* still to be replayed */
+.xp .ab.out {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--line2);
 }
 .xp .ab.b {
 	background: var(--ok-bg);
@@ -543,37 +568,6 @@
 .xp code.xp-split {
 	padding: 1px 5px;
 	margin-left: -5px;
-}
-/* a case no judge was asked about: its replays, to open */
-.xp .unjudged {
-	display: grid;
-	grid-template-columns: max-content minmax(0, 1fr);
-	gap: 0 14px;
-	padding: 0 6px;
-	font-size: var(--t2);
-}
-.xp .unjudged > div {
-	display: grid;
-	grid-column: 1 / -1;
-	grid-template-columns: subgrid;
-	align-items: center;
-	min-height: 32px;
-}
-.xp .unjudged span {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-}
-.xp .unjudged button {
-	min-width: 42px;
-	padding: 3px 8px;
-	border-radius: var(--r);
-	background: var(--bg);
-	color: var(--mute);
-}
-.xp .unjudged button:is(:hover, [aria-pressed="true"]) {
-	background: var(--sel);
-	color: var(--acc);
 }
 
 /* the case panel */
@@ -631,7 +625,7 @@
 	gap: 2px;
 	margin-top: 20px;
 }
-.xp-fold > summary {
+.xp-fold > :is(summary, .xp-fold-name) {
 	display: flex;
 	gap: 10px;
 	align-items: center;
@@ -644,13 +638,17 @@
 .xp-fold > summary::-webkit-details-marker {
 	display: none;
 }
-.xp-fold > summary::before {
+.xp-fold > :is(summary, .xp-fold-name)::before {
 	content: "›";
 	color: var(--faint);
 	transition: transform 0.12s;
 }
 .xp-fold[open] > summary::before {
 	transform: rotate(90deg);
+}
+.xp-fold > .xp-fold-name {
+	color: var(--faint);
+	cursor: default;
 }
 .xp-fold > summary:hover,
 .xp-fold[open] > summary {
@@ -659,7 +657,7 @@
 .xp-fold > summary span {
 	font-size: var(--t2);
 }
-.xp .xp-fold > :not(summary) {
+.xp .xp-fold > :not(summary, .xp-fold-name) {
 	padding: 10px 10px 16px;
 }
 .xp .calls-path,
@@ -728,13 +726,12 @@
 		flex: 1 0 100%;
 		justify-content: flex-start;
 	}
-	.xp .pcase > summary {
-		flex-wrap: wrap;
-		padding-block: 6px;
-	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.xp-fold > summary::before {
+	.xp .ab {
+		transition: none;
+	}
+	.xp-fold > :is(summary, .xp-fold-name)::before {
 		transition: none;
 	}
 }

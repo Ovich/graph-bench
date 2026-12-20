@@ -5,6 +5,7 @@ import {
 	type PairJudgement,
 	type PairReadingSummary,
 	type ReadText,
+	type RubricCriterion,
 	reasonInNames,
 	type SampleCallView,
 	type SampleView,
@@ -13,6 +14,7 @@ import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
+import { CriterionName } from "./criterion-name";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
 import { askedIn, ReadableOutput } from "./readable-output";
 
@@ -140,7 +142,7 @@ function CallPath(props: {
 												type="button"
 												className="xp-link"
 												data-testid="call-run-link"
-												title="this call in the replay's run"
+												title="Open this call in its run"
 												onClick={props.onRun}
 											>
 												in the run
@@ -204,15 +206,13 @@ function PairSide(props: {
 	return (
 		<article className="side" data-component="PairSide">
 			<header>
-				<b title={sample && `its code at ${sample.commit.slice(0, 7)}`}>
-					{label}
-				</b>
+				<b title={sample && `Commit ${sample.commit.slice(0, 7)}`}>{label}</b>
 				{sample && props.onSample && (
 					<button
 						type="button"
 						className="xp-link"
 						data-testid="sample-run-link"
-						title="the replay's run, every node and call"
+						title="Open this replay's run"
 						onClick={() => props.onSample?.(sample.id)}
 					>
 						run
@@ -249,6 +249,7 @@ function PairSide(props: {
 
 interface Answer extends PairAnswer {
 	reading: string;
+	asked?: RubricCriterion | undefined;
 	/** Each reason, whose it is said before it. */
 	reasons: { of?: string; why: string }[];
 }
@@ -289,12 +290,27 @@ export function answersOf(
 	judgements: readonly PairJudgement[],
 	a: string,
 	b: string,
+	questions?: ReadonlyMap<string, RubricCriterion>,
 ): Answer[] {
 	return readings.map((each) => {
+		const { reading } = each;
+		const asked = questions?.get(reading);
+		// half its answers say nothing yet
+		if (each.pending)
+			return {
+				reading,
+				asked,
+				words: "",
+				lean: "none",
+				isSplit: false,
+				title: "",
+				reasons: [],
+			};
 		const held = judgements.filter(({ reading }) => reading === each.reading);
 		const answer = pairAnswerOf(each, a, b);
 		return {
-			reading: each.reading,
+			reading,
+			asked,
 			...answer,
 			title: unaskedOf(held, a, b) ?? answer.title,
 			reasons: held.flatMap((judgement) => {
@@ -320,11 +336,18 @@ const answerColumns: GridColumn<Answer>[] = [
 		isKey: true,
 		givesWay: 2,
 		least: 80,
-		cell: ({ reading }) => reading,
+		cell: ({ reading, asked, reasons }) => (
+			<CriterionName
+				name={reading}
+				asked={asked}
+				isInRow={reasons.length > 0}
+			/>
+		),
 	},
 	{
 		key: "picked",
 		head: "Picked",
+		room: 110,
 		cell: ({ words, lean, isSplit, title }) => (
 			<code
 				className={`${TONE_OF[lean]}${isSplit ? " xp-split" : ""}`}
@@ -337,7 +360,7 @@ const answerColumns: GridColumn<Answer>[] = [
 	{
 		key: "why",
 		head: "Why",
-		givesWay: 1,
+		fills: true,
 		least: 60,
 		isRead: true,
 		cell: ({ reasons }) => (
@@ -377,20 +400,27 @@ const Fold = (props: {
 	fact?: string;
 	component?: string;
 	testId?: string;
-	children: React.ReactNode;
-}) => (
-	<details
-		className="xp-fold"
-		data-component={props.component}
-		data-testid={props.testId}
-	>
-		<summary>
-			{props.name}
-			{props.fact && <span className="xp-faint">{props.fact}</span>}
-		</summary>
-		{props.children}
-	</details>
-);
+	/** There is nothing in it yet: its place is kept. */
+	isEmpty?: boolean;
+	children?: React.ReactNode;
+}) =>
+	props.isEmpty ? (
+		<div className="xp-fold" data-testid={props.testId} aria-disabled="true">
+			<div className="xp-fold-name">{props.name}</div>
+		</div>
+	) : (
+		<details
+			className="xp-fold"
+			data-component={props.component}
+			data-testid={props.testId}
+		>
+			<summary>
+				{props.name}
+				{props.fact && <span className="xp-faint">{props.fact}</span>}
+			</summary>
+			{props.children}
+		</details>
+	);
 
 const Both = (props: { children: (at: 0 | 1) => React.ReactNode }) => (
 	<div className="both">
@@ -523,6 +553,9 @@ export function PairView(props: {
 	onSample?: (id: string) => void;
 	/** What the cases list says of it, question by question; none before a judge was asked. */
 	readings?: readonly PairReadingSummary[];
+	/** Its judges were asked: both sides were there. */
+	isAsked?: boolean;
+	questions?: ReadonlyMap<string, RubricCriterion>;
 }) {
 	const { pair, a, b, onSample, final, readings = [] } = props;
 	const ran = nodesOf(pair);
@@ -588,13 +621,15 @@ export function PairView(props: {
 						side={isReadFirst ? readHere(sides[at]) : sides[at]}
 						node={node}
 						isReadFirst={isReadFirst}
-						isJudged={readings.length > 0}
+						isJudged={props.isAsked ?? false}
 						{...(onSample ? { onSample } : {})}
 					/>
 				))}
 			</div>
 			{readings.length > 0 && (
-				<JudgesWords answers={answersOf(readings, pair.judgements, a, b)} />
+				<JudgesWords
+					answers={answersOf(readings, pair.judgements, a, b, props.questions)}
+				/>
 			)}
 			<div className="xp-folds">
 				{isReadFirst ? (
@@ -602,8 +637,12 @@ export function PairView(props: {
 						<Both>{(at) => <ReadableOutput output={outputOn(at)} />}</Both>
 					</Fold>
 				) : (
-					sides.some(({ read }) => read.length) && (
-						<Fold name="As the judges read it" testId="judges-read">
+					(!pair.read || sides.some(({ read }) => read.length)) && (
+						<Fold
+							name="As the judges read it"
+							testId="judges-read"
+							isEmpty={!pair.read}
+						>
 							<Both>{(at) => <ReadLines read={sides[at].read} />}</Both>
 						</Fold>
 					)

@@ -9,7 +9,11 @@ import type {
 } from "./comparison";
 import type { Decision } from "./decision";
 import type { ExperimentPhase, ExperimentState } from "./experiment";
-import type { CriterionGrader, RubricCriterion } from "./rubric";
+import type {
+	CriterionAsked,
+	CriterionGrader,
+	RubricCriterion,
+} from "./rubric";
 
 /** One question's result as a mark is drawn from it. */
 export interface OverviewVerdict {
@@ -48,7 +52,7 @@ export interface OverviewVersion {
 	why?: string;
 	/** The comparison its result is read from: with the original, on the cases worked on. */
 	result?: number;
-	/** It has replays and nothing a judge said of them yet: they can be read. */
+	/** It is being replayed, or was, and no judge said anything of it yet: its cases can be read. */
 	unjudged?: true;
 	/** What `finish` last found of it. */
 	decided?: Pick<Decision, "kind" | "reason">;
@@ -62,11 +66,20 @@ export interface ExperimentLine {
 	phase: ExperimentPhase;
 	/** When something last came in. */
 	at: string;
+	/** Once ended: by `finish`, or by another experiment that took its place. */
+	ended?: "finished" | "stopped";
 	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
 	best?: {
 		version: string;
-		results: { criterion: string; standing: "better" | "worse" }[];
+		results: {
+			criterion: string;
+			standing: "better" | "worse";
+			/** What it asks; absent once it is asked no more. */
+			asked?: CriterionAsked;
+		}[];
 	};
+	/** What is under way on it now, and on which version, in the version's own words. */
+	doing?: VersionProgress & { on: string };
 }
 
 /** An experiment with its versions and comparisons, every result on it. */
@@ -74,7 +87,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;
+	/** Those worked on and those held back, and how many of them are held back. */
 	cases: number;
+	heldBack: number;
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];

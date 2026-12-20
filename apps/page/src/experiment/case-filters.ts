@@ -8,6 +8,7 @@ import {
 	type PairRow,
 	type Way,
 } from "@graph-bench/contracts";
+import { identifierOf } from "./criterion-name";
 
 /** What a filter keeps: every pair; those behind a number of a question's result; those where a reading differs, where a
  * check fails, the judges disagree across orders, or the case is unstable. */
@@ -91,7 +92,7 @@ export function choicesOf(
 	const offered: { filter: CaseFilter; words: string }[] = [
 		...(pairs[0]?.readings ?? []).map(({ reading }) => ({
 			filter: { differs: reading },
-			words: `${reading} differs`,
+			words: `${identifierOf(reading)} differs`,
 		})),
 		{ filter: { checkFails: true }, words: "a check fails" },
 		{ filter: { ordersDisagree: true }, words: "judges disagree" },
@@ -104,7 +105,7 @@ export function choicesOf(
 			? [
 					{
 						filter: shown,
-						words: `${shown.on} ${shown.went} · ${wentWords(shown, cases)}`,
+						words: `${identifierOf(shown.on)} ${shown.went} · ${wentWords(shown, cases)}`,
 					},
 				]
 			: []),
@@ -117,11 +118,28 @@ export function choicesOf(
 	];
 }
 
-/** How the cases go: by one reading's paired difference, by spread, or by name; `lowestFirst` turns it. */
+/** How the cases go: as recorded, by one reading's paired difference, by spread, or by name; `lowestFirst` turns it. */
 export interface CaseOrder {
-	by: { delta: string } | { spread: true } | { name: true };
+	by:
+		| { recorded: true }
+		| { delta: string }
+		| { spread: true }
+		| { name: true };
 	lowestFirst: boolean;
 }
+
+/** The order that no answer changes: the one they have while their replays and answers come in. */
+export const AS_RECORDED: CaseOrder = {
+	by: { recorded: true },
+	lowestFirst: true,
+};
+
+/** Replays or answers are still to come. */
+export const isUnderWay = (pairs: readonly PairRow[]): boolean =>
+	pairs.some(
+		({ toReplay, readings }) =>
+			toReplay || readings.some(({ pending }) => pending),
+	);
 
 /** Lowest paired difference first on the first reading `rates` gives one for (research rec 1). */
 export function firstOrderOf(cases: CaseSummary[]): CaseOrder {
@@ -142,6 +160,7 @@ export function casesInOrder(
 ): CaseSummary[] {
 	const { by } = order;
 	const turn = order.lowestFirst ? 1 : -1;
+	if ("recorded" in by) return order.lowestFirst ? cases : cases.toReversed();
 	const keyOf = (summary: CaseSummary): number | string | undefined => {
 		if ("delta" in by) return deltaOf(summary, by.delta);
 		if ("spread" in by) return summary.spread.value;

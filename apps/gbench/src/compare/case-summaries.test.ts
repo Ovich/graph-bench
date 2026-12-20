@@ -1,5 +1,4 @@
-// A case over its pairs (node-replay T13): wins, ties and losses over pairs and readings, the paired differences from
-// the verdicts, the spread of its own samples and the unstable flag.
+// A case over its pairs (node-replay T13): the paired differences from the verdicts, the spread of its own samples and the unstable flag.
 import { expect, test } from "bun:test";
 import {
 	type CriterionVerdict,
@@ -32,7 +31,7 @@ const verdict = {
 	],
 } as CriterionVerdict;
 
-test("a case counts wins, ties and losses over its pairs and readings, and takes its delta from the verdict", () => {
+test("a case counts its pairs and takes its delta from the verdict, once every pair has its answer", () => {
 	const [one, two] = caseSummariesOf(
 		[
 			row("p1", "c1", { a: 4, b: 2 }, 0.5),
@@ -44,15 +43,30 @@ test("a case counts wins, ties and losses over its pairs and readings, and takes
 	expect(one).toMatchObject({
 		case: "c1",
 		pairs: 2,
-		wtl: { wins: 2, ties: 1, losses: 1 },
 		deltas: [{ reading: "tone", delta: -1.5 }],
 	});
 	expect(two).toMatchObject({
 		case: "c2",
 		pairs: 1,
-		wtl: { wins: 0, ties: 2, losses: 0 },
 		unstable: false,
 	});
+	// one of its pairs still with the judges: no difference yet, though the verdict has one of the others
+	const half = row("p2", "c1", { a: 3, b: 4 }, 1);
+	const [waiting] = caseSummariesOf(
+		[
+			row("p1", "c1", { a: 4, b: 2 }, 0.5),
+			{
+				...half,
+				readings: half.readings.map(({ reading, grader }) => ({
+					reading,
+					grader,
+					pending: true as const,
+				})),
+			},
+		],
+		[verdict],
+	);
+	expect(waiting?.deltas).toEqual([]);
 });
 
 test("a case whose own samples spread two grade points or more, or whose picks go both ways, is unstable", () => {

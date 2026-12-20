@@ -2,6 +2,7 @@
 // time; Escape puts it away and leaves open what it stands in.
 import {
 	type ReactNode,
+	type RefObject,
 	useCallback,
 	useEffect,
 	useId,
@@ -75,9 +76,12 @@ export function Explained(props: {
 	/** What it is, for who does not see it: a drawing has no words. */
 	label?: string;
 	onPress?: () => void;
+	/** In a control that does something else: no button of its own, told with that one's focus when it is the one word there. */
+	isInControl?: boolean | undefined;
 }) {
+	const { isInControl } = props;
 	const id = useId();
-	const word = useRef<HTMLButtonElement>(null);
+	const word = useRef<HTMLElement>(null);
 	const { at, show, hide } = useTip<TipPlace>();
 	const open = () => {
 		const box = word.current?.getBoundingClientRect();
@@ -91,26 +95,50 @@ export function Explained(props: {
 				: { left, bottom: window.innerHeight - box.top + 6 },
 		);
 	};
+	const opens = useRef(open);
+	opens.current = open;
+	useEffect(() => {
+		const control = isInControl && word.current?.closest("button, a");
+		if (!control || control.querySelectorAll(".term").length > 1) return;
+		const onFocus = () => {
+			if (control.matches(":focus-visible")) opens.current();
+		};
+		control.addEventListener("focus", onFocus);
+		control.addEventListener("blur", hide);
+		return () => {
+			control.removeEventListener("focus", onFocus);
+			control.removeEventListener("blur", hide);
+		};
+	}, [isInControl, hide]);
+	const own = {
+		className: `term ${props.className ?? ""}`,
+		"aria-label": props.label,
+		"aria-describedby": at && id,
+		onMouseEnter: open,
+		onMouseLeave: hide,
+	};
 	return (
 		<>
-			<button
-				type="button"
-				ref={word}
-				className={`term ${props.className ?? ""}`}
-				aria-label={props.label}
-				aria-describedby={at && id}
-				onMouseEnter={open}
-				onMouseLeave={hide}
-				onFocus={open}
-				onBlur={hide}
-				onClick={() => {
-					// what the press opens has the next Escape
-					if (props.onPress) hide();
-					props.onPress?.();
-				}}
-			>
-				{props.children}
-			</button>
+			{isInControl ? (
+				<span {...own} ref={word}>
+					{props.children}
+				</span>
+			) : (
+				<button
+					{...own}
+					type="button"
+					ref={word as RefObject<HTMLButtonElement>}
+					onFocus={open}
+					onBlur={hide}
+					onClick={() => {
+						// what the press opens has the next Escape
+						if (props.onPress) hide();
+						props.onPress?.();
+					}}
+				>
+					{props.children}
+				</button>
+			)}
 			{at && (
 				<Tip id={id} at={at} width={WIDE}>
 					{props.says}

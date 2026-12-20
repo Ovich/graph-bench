@@ -1,0 +1,29 @@
+.criterion,
+.criterion > .term {
+	font: inherit;
+	font-family: var(--mono);
+	font-size: var(--t2);
+	overflow-wrap: anywhere;
+}
+/* in every cell of every grid: told by the pointer, not by a line under it */
+.criterion > .term {
+	display: inline;
+	text-align: inherit;
+	text-decoration: none;
+}
+.criterion > .term:is(:hover, :focus-visible) {
+	color: var(--acc);
+}
+.criterion-told {
+	display: grid;
+	gap: 5px;
+}
+.criterion-told code {
+	color: var(--faint);
+	font: var(--t2) var(--mono);
+	overflow-wrap: anywhere;
+}
+.criterion-told small {
+	color: var(--faint);
+	font-size: var(--t2);
+}

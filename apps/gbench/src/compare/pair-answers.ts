@@ -21,7 +21,7 @@ interface Landing {
 	shownFirst?: JudgedSide;
 }
 
-/** Each answer's key (`<from>\n<item>`) to the pairs it lands on. */
+/** Where each answer of the comparison lands, and the pairs every judge's item is on, by its key (`<from>\n<item>`). */
 function landingsOf(comparison: ComparisonRecord) {
 	const { pairs, files } = comparison.setup;
 	const bySample = new Map<string, Landing[]>();
@@ -46,13 +46,14 @@ function landingsOf(comparison: ComparisonRecord) {
 					sidesOfSamples(item.samples.flatMap((s) => bySample.get(s) ?? [])),
 				);
 		}
-	return (each: JudgementRecord): Landing[] => {
+	const of = (each: JudgementRecord): Landing[] => {
 		if (each.from === "settled") return [{ pair: each.item, side: "pair" }];
 		if (each.from === "checks") return bySample.get(each.item) ?? [];
 		if (each.from === "failed")
 			return bySample.get(each.item) ?? [{ pair: each.item, side: "pair" }];
 		return byItem.get(`${each.from}\n${each.item}`) ?? [];
 	};
+	return { of, byItem };
 }
 
 /** One reply read for several samples: on a pair where both its samples gave it, it is on both sides. */
@@ -77,7 +78,7 @@ function answersByPair(
 	for (const each of records.comparisons.judgements(comparison.n)) {
 		const grader = graderOf.get(each.reading);
 		if (!grader) continue;
-		for (const landing of landings(each))
+		for (const landing of landings.of(each))
 			byPair.set(landing.pair, [
 				...(byPair.get(landing.pair) ?? []),
 				{
@@ -147,6 +148,29 @@ function ordersDisagree(picks: PairJudgement[]): boolean {
 	return aFirst !== undefined && bFirst !== undefined && aFirst !== bFirst;
 }
 
+/** The questions still with the judges, by pair: `<pair>\n<reading>`. */
+function pendingIn(
+	records: Pick<Records, "comparisons">,
+	comparison: ComparisonRecord,
+): Set<string> {
+	const keyOf = (each: { from: string; item: string }) =>
+		`${each.from}\n${each.item}`;
+	const answered = new Set(
+		records.comparisons.judgements(comparison.n).map(keyOf),
+	);
+	const { byItem } = landingsOf(comparison);
+	return new Set(
+		comparison.setup.files.flatMap((file) =>
+			file.items
+				.map(({ id }) => keyOf({ from: answersNameOf(file), item: id }))
+				.filter((key) => !answered.has(key))
+				.flatMap((key) =>
+					(byItem.get(key) ?? []).map(({ pair }) => `${pair}\n${file.reading}`),
+				),
+		),
+	);
+}
+
 /** Every pair of the comparison with its answers summed per reading, in the draw's order. */
 export function pairRowsOf(
 	records: Pick<Records, "comparisons">,
@@ -154,15 +178,17 @@ export function pairRowsOf(
 ): PairRow[] {
 	const { criteria } = comparison.setup;
 	const byPair = answersByPair(records, comparison);
+	const pending = pendingIn(records, comparison);
 	return comparison.setup.pairs.map((pair) => {
 		const answers = byPair.get(pair.id) ?? [];
 		return {
 			id: pair.id,
 			case: pair.case,
-			readings: criteria.map(({ name, grader }) => ({
-				...summaryOf(name, answers),
-				grader,
-			})),
+			readings: criteria.map(({ name, grader }) =>
+				pending.has(`${pair.id}\n${name}`)
+					? { reading: name, grader, pending: true as const }
+					: { ...summaryOf(name, answers), grader },
+			),
 		};
 	});
 }

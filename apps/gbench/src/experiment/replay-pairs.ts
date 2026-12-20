@@ -1,17 +1,25 @@
-// A version's replays beside the original's, case by case, as they come in: what `try --until replays` leaves to read
+// A version's replays beside the original's, case by case: every pair a comparison of the two will have, those still to be
+// replayed too, so that nothing moves from the first replay to the last answer. What `try --until replays` leaves to read
 // together before any judge does.
 import { Cases } from "../cases";
-import type { Records } from "../records";
+import type { ExperimentRecord, Records } from "../records";
 import { originalIn } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 
 interface ReplayPair {
-	/** Its own from the first replay on, and the one a comparison of them all gives it. */
+	/** The one a comparison of them all gives it. */
 	id: string;
 	case: string;
-	a: string;
-	b: string;
+	/** Each side's replay; none, it is still to come. */
+	a?: string;
+	b?: string;
 }
+
+/** An experiment's cases, worked on and then held back, in the order they were recorded. */
+export const casesAsRecorded = ({ setup }: ExperimentRecord): string[] => [
+	...setup.cases.tuning,
+	...(setup.cases.test ?? []),
+];
 
 export function replaysOf(
 	records: Records,
@@ -22,29 +30,49 @@ export function replaysOf(
 	| undefined {
 	const experiment = records.experiments.get(n);
 	if (!experiment) return undefined;
-	const original = originalIn(records, experiment);
+	const { setup } = experiment;
 	const held = heldReplays(records, experiment);
-	// the order a comparison has its cases in
-	const cases = Cases.named(records, experiment.setup.cases.tuning).sort(
-		(one, other) => one.name.localeCompare(other.name),
-	);
-	const most = Math.max(experiment.setup.replays, ...held.map(({ k }) => k));
+	const original = originalIn(records, experiment);
+	if (
+		version === original ||
+		(!setup.versions.includes(version) &&
+			!held.some((each) => each.version === version))
+	)
+		return undefined;
 	const on = (name: string, side: string) =>
-		held.filter((each) => each.caseName === name && each.version === side);
-	const pairs = cases.flatMap(({ name }, at) => {
-		const before = on(name, original);
-		return on(name, version).map(({ k, sampleId }) => ({
-			id: `p${at * most + k}`,
-			case: name,
-			a: before.find((each) => each.k === k)?.sampleId ?? "",
-			b: sampleId,
-		}));
-	});
-	const shown = new Set(pairs.map((each) => each.case));
-	return {
-		original,
-		pairs,
-		conversations: Cases.countedOf(cases.filter(({ name }) => shown.has(name)))
-			.threads,
-	};
+		held
+			.filter((each) => each.caseName === name && each.version === side)
+			.sort((one, other) => one.k - other.k);
+	// the order a comparison has its cases in, and its pairs: the first replay of the one beside the first of the other
+	const cases = Cases.named(records, setup.cases.tuning).sort((one, other) =>
+		one.name.localeCompare(other.name),
+	);
+	const pairs = cases
+		.flatMap(({ name }) => {
+			const sides = [on(name, original), on(name, version)] as const;
+			const most = Math.max(
+				setup.replays,
+				Math.min(sides[0].length, sides[1].length),
+			);
+			const [a, b] = sides.map((its) => (at: number) => {
+				// sent several at once: until all are in, each stands at its own number
+				const found =
+					its.length < most ? its.find(({ k }) => k === at + 1) : its[at];
+				return found?.sampleId;
+			});
+			return Array.from({ length: most }, (_, at) => ({
+				case: name,
+				a: a?.(at),
+				b: b?.(at),
+			}));
+		})
+		.map(
+			(each, at): ReplayPair => ({
+				id: `p${at + 1}`,
+				case: each.case,
+				...(each.a ? { a: each.a } : {}),
+				...(each.b ? { b: each.b } : {}),
+			}),
+		);
+	return { original, pairs, conversations: Cases.countedOf(cases).threads };
 }

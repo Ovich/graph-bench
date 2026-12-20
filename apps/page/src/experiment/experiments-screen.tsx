@@ -13,7 +13,6 @@ import {
 	experimentsPlaceOf,
 } from "./experiment-places";
 import { ExperimentSetupScreen } from "./experiment-setup";
-import { useExperimentsInstance } from "./instance-context";
 import { ProjectList } from "./project-list";
 import "./experiment-page.css";
 
@@ -106,8 +105,6 @@ export function Experiments(props: {
 	onLab: (address: string) => void;
 }) {
 	const { experiments } = props.overview;
-	const instance = useExperimentsInstance();
-	const spending = instance?.spending;
 	if (!experiments.length)
 		return (
 			<div className="xp xp-empty" data-testid="overview-empty">
@@ -120,21 +117,7 @@ export function Experiments(props: {
 	return (
 		<div className="xp xp-list" data-testid="experiments-screen">
 			<ProjectList
-				projects={[
-					{
-						key: "",
-						name: instance?.project.name ?? "",
-						...(spending
-							? {
-									budget: {
-										spent: spending.spent.total,
-										dollars: spending.cap.dollars,
-									},
-								}
-							: {}),
-						experiments,
-					},
-				]}
+				projects={[{ key: "", experiments }]}
 				rowOf={(_, experiment) => ({
 					onOpen: () => props.onLab(experimentAddressOf({ experiment })),
 				})}

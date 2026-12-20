@@ -1,3 +1,8 @@
+/* each project with its own, apart from the one before */
+[data-component="ProjectList"] .dg-group {
+	min-height: 44px;
+	padding-top: 12px;
+}
 .pl-project {
 	display: flex;
 	gap: 14px;

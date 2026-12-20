@@ -19,30 +19,12 @@
 	background: var(--wait-bg);
 	color: var(--wait);
 }
-.xp-dot {
-	display: inline-block;
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--wait);
-	animation: xp-pulse 1.6s infinite;
-}
-@keyframes xp-pulse {
-	50% {
-		opacity: 0.3;
-	}
-}
 .xp-result.plain {
-	color: var(--plain-edge);
+	color: var(--faint);
 }
 .xp-result.ok {
 	color: var(--ok);
 }
 .xp-result.err {
 	color: var(--err);
-}
-@media (prefers-reduced-motion: reduce) {
-	.xp-dot {
-		animation: none;
-	}
 }
