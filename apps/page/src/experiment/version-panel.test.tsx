@@ -342,7 +342,7 @@ test("the results: one word a question in colour once settled, its score, its in
 			return `${word} ${inColour}`;
 		}),
 	).toEqual([
-		"not clear plain",
+		"inconclusive plain",
 		"too few plain",
 		"judging plain",
 		"same plain",
@@ -406,10 +406,10 @@ test("a question that must not worsen and lost nothing reads no loss, in grey, w
 		/>,
 	);
 	expect(html).toMatch(
-		/class="xp-faint" title="0 of 12 cases got worse; on balance the real loss could reach 3[^"]*">no loss</,
+		/class="xp-faint" title="0 of 12 cases got worse; on balance the real loss could reach 3[^"]*">= no loss</,
 	);
 	expect(html).toMatch(
-		/class="xp-faint" title="2 of 12 cases got worse; on balance the real loss could reach 5[^"]*">not clear</,
+		/class="xp-faint" title="2 of 12 cases got worse; on balance the real loss could reach 5[^"]*">~ inconclusive</,
 	);
 	expect(readingOf(kept)).toMatchObject({
 		said: "None of the 12 cases went down",
@@ -506,7 +506,7 @@ test("the interval is read as the record says, never from the bar alone", () => 
 	const touching = { value: 0.5, low: 0.3, high: 0.7 };
 	expect(told({})).toBe("The bar is clear of the middle: better");
 	expect(told({ winRate: touching, standing: "no clear difference" })).toBe(
-		"The bar touches the middle: not clear",
+		"The bar touches the middle: inconclusive",
 	);
 	expect(
 		told({

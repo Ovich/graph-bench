@@ -105,7 +105,7 @@ function columnsOf({
 							detail.couldHide?.[verdict.reading],
 						).join("\n")}
 					>
-						{tone === "plain" ? word : `${mark} ${word}`}
+						{verdict.standing === "not judged yet" ? word : `${mark} ${word}`}
 					</span>
 				);
 			}),

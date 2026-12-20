@@ -25,7 +25,7 @@ const RESULTS: Record<StandingWord, Result> = {
 	worse: { word: "worse", mark: "▼", tone: "err" },
 	same: { word: "same", mark: "=", tone: "plain" },
 	"no loss seen": { word: "no loss", mark: "=", tone: "plain" },
-	"can't tell": { word: "not clear", mark: "~", tone: "plain" },
+	"can't tell": { word: "inconclusive", mark: "~", tone: "plain" },
 };
 
 /** Read on too few conversations for any result. */
