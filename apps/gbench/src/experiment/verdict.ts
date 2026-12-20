@@ -97,8 +97,10 @@ export function parentIn(
 		: undefined;
 }
 
-const unitOf = ({ n, cases }: CriterionVerdict) =>
-	n === cases ? "cases" : "conversations";
+const unitOf = ({ n, cases }: CriterionVerdict) => {
+	const unit = n === cases ? "case" : "conversation";
+	return n === 1 ? unit : `${unit}s`;
+};
 
 function questionText(
 	verdict: CriterionVerdict,
@@ -108,7 +110,7 @@ function questionText(
 	const unit = unitOf(verdict);
 	if (identical !== undefined) return "the same output on every case";
 	if (standing === "too few cases")
-		return `${n} ${unit}, a result needs ${needed}`;
+		return `${verdict.winRate || verdict.difference ? `${moved.up} of ${n} ${unit} up, ${moved.down} down` : `${n} ${unit}`}; a result needs ${needed}`;
 	if (standing === "not judged yet") return "not judged yet";
 	const down = `${moved.down} of ${n} down`;
 	switch (standingWordOf(verdict)) {

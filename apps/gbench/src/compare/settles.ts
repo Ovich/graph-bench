@@ -30,7 +30,7 @@ export function settlesText(workedOn: number, heldBack: number): string {
 	const wins = fewestWins(workedOn, tuningConfidence(heldBack > 0, 1));
 	const looks = looksIn(heldBack);
 	return [
-		`${workedOn} to work on: only a version that wins on ${wins === workedOn ? `all ${wins}` : `${wins} of them`} can read better`,
+		`${workedOn} to work on${wins ? `: only a version that wins on ${wins === workedOn ? `all ${wins}` : `${wins} of them`} can read better` : ""}`,
 		...(heldBack
 			? [
 					`${heldBack} held back: ${looks === 1 ? "one confirmation" : `${looks} confirmations`}`,
@@ -50,20 +50,35 @@ function versionsIn(conversations: number): number {
 	return versions;
 }
 
-/** What too few conversations allow, and what to do; `more`: how many it takes for a third to be held back. */
-export function fewText(
-	conversations: number,
-	more: number,
-	tried: number,
-): string {
+interface FewAsked {
+	/** The conversations worked on. */
+	conversations: number;
+	/** How many more it takes for a third to be held back; none when some are. */
+	more?: number;
+	tried: number;
+}
+
+/** What few conversations allow, and what to do. */
+export function fewText({ conversations, more, tried }: FewAsked): string {
+	const there = `${conversations} ${conversations === 1 ? "conversation" : "conversations"}`;
+	const split = more
+		? `From ${CONVERSATIONS_SPLIT}, a third is held back, and you can try as many versions as you like: record ${more} more first`
+		: undefined;
+	const least = leastCasesAt(CONFIDENCE);
+	if (conversations < least)
+		return [
+			`${there} to work on: on so few no version can read better, nor worse. Good for reading outputs side by side, and for what a check passes or fails`,
+			`${least - conversations} more can settle ${more ? "one version" : "a version"}`,
+			...(split ? [split] : []),
+		].join(". ");
 	const versions = versionsIn(conversations);
 	const can = `they can settle ${versions === 1 ? "one version" : `${versions} versions`}`;
 	const next = versions === 1 ? "a second" : "one more";
-	return `${conversations} conversations, none held back: ${
+	return `${there}, none held back: ${
 		tried
 			? `${can}, and ${tried} ${tried === 1 ? "was" : "were"} tried`
 			: `${can}, ${next} takes ${conversations + 1}, and confirming on the same ones proves less`
-	}. From ${CONVERSATIONS_SPLIT}, a third is held back, and you can try as many versions as you like: record ${more} more first`;
+	}. ${split}`;
 }
 
 /** Past so many times the conversations there are, more of the same would not settle it soon. */

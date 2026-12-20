@@ -14,6 +14,7 @@ import { Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
 import { replaysText, Stopped } from "./replays";
 import { caseLines } from "./show-case";
+import { CONVERSATIONS_LEAST } from "./split";
 import { crashedText } from "./start-verb";
 import {
 	experimentToTry,
@@ -100,7 +101,7 @@ export const tryVerbOf =
 		);
 	};
 
-/** Said before anything is paid for, never refused: these conversations can read no better any more, only a worse. */
+/** Said before anything is paid for, never refused: these conversations can read no better, or not any more. */
 function tellTooFew(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
@@ -112,10 +113,13 @@ function tellTooFew(
 		judgedNow(records, experiment),
 		{ a: originalIn(records, experiment), b: name },
 	);
-	if (conversations < least)
-		context.say?.(
-			`  ${plural(conversations, "conversation")} can't read it as better any more: after ${triedText(experiment)} that takes ${least}. A worse can still be told`,
-		);
+	if (conversations >= least) return;
+	const there = `  ${plural(conversations, "conversation")} can't read it as better`;
+	context.say?.(
+		conversations < CONVERSATIONS_LEAST
+			? `${there}, nor as worse: that takes ${CONVERSATIONS_LEAST}. Its outputs, and what its checks pass, can still be read`
+			: `${there} any more: after ${triedText(experiment)} that takes ${least}. A worse can still be told`,
+	);
 }
 
 interface TryAsked {

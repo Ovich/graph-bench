@@ -43,7 +43,7 @@ export function confirmationOf(
 	return again.length
 		? {
 				isConfirmed: true,
-				why: `better again: ${namesOf(again)}${elsewhere.length ? `; worse: ${namesOf(elsewhere)}` : ""}`,
+				why: `better${better.length ? " again" : ""}: ${namesOf(again)}${elsewhere.length ? `; worse: ${namesOf(elsewhere)}` : ""}`,
 			}
 		: {
 				isConfirmed: false,

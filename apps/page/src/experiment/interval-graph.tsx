@@ -46,7 +46,7 @@ export function readingOf(verdict: CriterionVerdict): {
 	const unit = n === cases ? "cases" : "conversations";
 	const said =
 		standing === "too few cases" && tone === "plain"
-			? `${n} ${unit}, a result needs ${needed}`
+			? `${n} ${n === 1 ? unit.slice(0, -1) : unit}, a result needs ${needed}`
 			: word === "worse" && isTouching
 				? `${moved.down} ${unit} went down and ${moved.up} up, too many to be chance`
 				: word === "no loss"

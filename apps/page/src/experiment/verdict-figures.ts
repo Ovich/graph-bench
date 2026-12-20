@@ -26,13 +26,21 @@ const RESULTS: Record<StandingWord, Result> = {
 	"can't tell": { word: "not clear", mark: "~", tone: "plain" },
 };
 
-/** A result in one word and a mark, in colour once it is settled; a question not judged yet says so. */
-export const resultOf = (
+/** Read on too few conversations for any result. */
+const TOO_FEW: Result = { word: "too few", mark: "~", tone: "plain" };
+
+/** A result in one word and a mark, in colour once it is settled; one not judged yet, or on too few, says so. */
+export function resultOf(
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
-): Result =>
-	verdict.standing === "not judged yet"
-		? { word: "judging", mark: "·", tone: "plain" }
-		: RESULTS[standingWordOf(verdict)];
+): Result {
+	const { standing } = verdict;
+	if (standing === "not judged yet")
+		return { word: "judging", mark: "·", tone: "plain" };
+	const word = standingWordOf(verdict);
+	return standing === "too few cases" && word === "can't tell"
+		? TOO_FEW
+		: RESULTS[word];
+}
 
 /** A real minus sign, never a hyphen (GP1 GUI-7). */
 const withMinus = (text: string) => text.replace(/^-/, "−");

@@ -5,7 +5,6 @@ import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
 import { Stopped } from "./replays";
-import { CONVERSATIONS_LEAST } from "./split";
 import { Work } from "./work";
 
 export interface JudgesWait {
@@ -39,7 +38,6 @@ export async function scored(
 	const drawn = asked.map((each) => {
 		const record = Compare.drawn({ records }, experiment, each);
 		refuseUnreadable(record);
-		refuseTooFew(record);
 		return record;
 	});
 	return await judged(records, drawn, againLine, wait);
@@ -88,18 +86,6 @@ function refuseUnreadable({ setup }: ComparisonRecord): void {
 	if (!pairs.length || lost.length * 2 < pairs.length) return;
 	throw new Stopped(
 		`${lost.length} of ${pairs.length} pairs of ${setup.a} and ${setup.b} give a judge nothing to read: ${[...new Set(leftOut.map((each) => each.why))].slice(0, 2).join("; ")}`,
-		[],
-		EXIT.failed,
-	);
-}
-
-/** Too few conversations were left on both sides for any result: failed, missing or with nothing to read. */
-function refuseTooFew({ setup }: ComparisonRecord): void {
-	const { pairs, threads, selfCheck } = setup;
-	const left = new Set(pairs.map((pair) => threads[pair.case]));
-	if (selfCheck || left.size >= CONVERSATIONS_LEAST) return;
-	throw new Stopped(
-		`${plural(left.size, "conversation")} left to compare on, a result needs ${CONVERSATIONS_LEAST}`,
 		[],
 		EXIT.failed,
 	);

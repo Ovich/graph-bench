@@ -26,6 +26,7 @@ import { changedSince } from "./first-asked";
 import { replaysText, Stopped } from "./replays";
 import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, scored } from "./scored";
+import { CONVERSATIONS_LEAST } from "./split";
 import {
 	experimentToTry,
 	headOf,
@@ -202,11 +203,17 @@ function unsettledOf(
 	const isLookedAt = records.comparisons
 		.of(experiment.n)
 		.some(({ setup: { set } }) => set === confirmingSet(experiment));
+	const why = setup.cases.test
+		? "held back can't settle it at another look"
+		: conversations < CONVERSATIONS_LEAST
+			? "can't settle it"
+			: `can't settle it ${isLookedAt ? "at another look" : `after ${triedText(experiment)}`}`;
+	const more = CONVERSATIONS_LEAST - conversations;
 	return {
-		why: `${plural(conversations, "conversation")}${setup.cases.test ? " held back" : ""} can't settle it ${setup.cases.test || isLookedAt ? "at another look" : `after ${triedText(experiment)}`}, it takes ${least}; nothing was sent`,
+		why: `${plural(conversations, "conversation")} ${why}, it takes ${least}; nothing was sent`,
 		toSettle: setup.cases.test
 			? "record new conversations, each look at the same ones asks for more"
-			: `record more conversations: from ${Compare.conversationsSplit}, a third is held back to confirm on`,
+			: `record ${more > 0 ? `${more} more to settle one version` : "more conversations"}${more > 0 ? "; " : ": "}from ${Compare.conversationsSplit}, a third is held back to confirm on`,
 	};
 }
 

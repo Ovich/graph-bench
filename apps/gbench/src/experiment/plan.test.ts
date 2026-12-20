@@ -40,7 +40,7 @@ test("--check: the cases, the split, what they can settle and what it costs; not
 	expect(shop.records.cases.list()).toEqual([]);
 });
 
-test("the split counts conversations, not turns: a third held back and at least six; from 6 to 11 none, under 6 refused with how many to record", async () => {
+test("the split counts conversations, not turns: a third held back and at least six; from 6 to 11 none", async () => {
 	const split = async (conversations: number, turns = 1) => {
 		const { answer } = await check({
 			conversations: conversations * turns,
@@ -56,12 +56,24 @@ test("the split counts conversations, not turns: a third held back and at least 
 	expect(await split(12)).toEqual([0, "6", "6"]);
 	expect(await split(11)).toEqual([0, "11", undefined]);
 	expect(await split(12, 2)).toEqual([0, "6", "6"]);
-	const few = await check({ conversations: 8, threadOf: (n) => `t${n % 4}` });
-	expect(few.answer.exit).toBe(2);
-	expect(few.answer.text).toContain(
-		"8 cases from 4 conversations. No result can be read on fewer than 6: record at least 2 more",
-	);
-	expect(few.answer.next[0]).toBe("gbench record on");
+});
+
+test("under 6 conversations it runs all the same: what they can't settle, what they are good for and how many more it takes are said first", async () => {
+	const first = async (conversations: number) => {
+		const { answer } = await check({ conversations });
+		expect(answer.exit).toBe(0);
+		return answer.text.split("\n")[0];
+	};
+	const few = (there: string, more: number) =>
+		`${there} to work on: on so few no version can read better, nor worse. Good for reading outputs side by side, and for what a check passes or fails. ${more} more can settle one version. From 12, a third is held back, and you can try as many versions as you like: record ${more + 6} more first`;
+	expect(await first(1)).toBe(few("1 conversation", 5));
+	expect(await first(5)).toBe(few("5 conversations", 1));
+	const { answer } = await check({
+		conversations: 8,
+		threadOf: (n) => `t${n % 4}`,
+	});
+	expect(answer.text).toStartWith("4 conversations to work on: ");
+	expect(answer.text).toContain("shop/write · 8 cases from 4 conversations");
 });
 
 test("every fault against what was recorded, at once and at its line", async () => {
@@ -126,12 +138,15 @@ test("conversations an earlier experiment holds back never change side: told by 
 	const none = await shop.start({ check: true });
 	expect(none.exit).toBe(2);
 	expect(none.text).toBe(
-		"8 cases from 8 conversations, all held back by exp:1: none left to work on. No result can be read on fewer than 6: record at least 6 new ones",
+		"8 cases from 8 conversations, all held back by exp:1: none left to work on. Record new ones: 6 can settle a version",
 	);
 	shop.write(threads([...(heldBack as string[]), ...shop.cases().slice(0, 2)]));
-	expect((await shop.start({ check: true })).text).toBe(
-		"10 cases from 10 conversations, 8 held back by exp:1: 2 left to work on. No result can be read on fewer than 6: record at least 4 new ones",
+	const two = await shop.start({ check: true });
+	expect(two.exit).toBe(0);
+	expect(two.text).toStartWith(
+		"2 conversations to work on: on so few no version can read better, nor worse. Good for reading outputs side by side, and for what a check passes or fails. 4 more can settle a version\n",
 	);
+	expect(two.text).toContain("2 to work on · 8 held back: 3 confirmations");
 	// six new ones, beside the recording those came from
 	shop.record(6);
 	shop.write(FILE.replace("recording: 1", "recording: [1, 2]"));

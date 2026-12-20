@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setCap } from "../cost/spending-cap";
 import type { Finished } from "./finished";
+import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
 
 // git runs several times a version
@@ -126,6 +127,57 @@ test("few conversations, none held back: said first, told before a version is ju
 	expect(shop.sent).toHaveLength(sent);
 	const page = readFileSync(join(shop.folder, "experiment.report.md"), "utf8");
 	expect(page).toContain(`: ${why}.**`);
+});
+
+test("1, 2 or 5 conversations: replayed, judged and read, never a result, and finish confirms nothing", async () => {
+	for (const conversations of [1, 2, 5]) {
+		const shop = shopWith({ conversations });
+		const said: string[] = [];
+		shop.context.say = (line) => said.push(line);
+		expect((await shop.judged(shop.start())).exit).toBe(0);
+		const worktree = shop.worktree("a", FIRST);
+		const tried = await shop.judged(shop.tryIt(worktree));
+		expect(tried.exit).toBe(0);
+		const there = `${conversations} conversation${conversations === 1 ? "" : "s"}`;
+		expect(said.join("\n")).toContain(
+			`${there} can't read it as better, nor as worse: that takes 6`,
+		);
+		// won on every one of them, and still no result
+		expect(tried.text).toContain(
+			`can't tell    says when: ${conversations} of ${conversations} case${conversations === 1 ? "" : "s"} up, 0 down; a result needs 6`,
+		);
+		const sent = shop.sent.length;
+		const finished = await shop.finish(worktree);
+		expect(finished.exit).toBe(0);
+		expect(finished.text.split("\n")[0]).toEndWith(
+			`· not confirmed: ${there} can't settle it, it takes 6; nothing was sent`,
+		);
+		expect(finishedIn(finished).finished.isConfirmed).toBe(false);
+		expect(shop.sent).toHaveLength(sent);
+		expect(shop.records.experiments.get(1)?.state).toBe("running");
+		const [shown] = Overview.of(shop.records).experiments;
+		expect(shown?.best).toBeUndefined();
+		expect(shown?.versions.at(-1)?.decided?.kind).toBe("not confirmed");
+	}
+});
+
+test("too few worked on, enough held back: a version is confirmed on those alone, and never called better again", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const { tuning = [], test: heldBack = [] } =
+		shop.records.experiments.get(1)?.setup.cases ?? {};
+	const threads = [...heldBack, ...tuning.slice(0, 2)].map((name) =>
+		name.replace("r", "thread-"),
+	);
+	shop.write(
+		FILE.replace("{ recording: 1 }", `{ threads: [${threads.join(", ")}] }`),
+	);
+	const worktree = shop.worktree("a", FIRST);
+	expect((await shop.judged(shop.start())).exit).toBe(0);
+	const answer = await shop.judged(shop.finish(worktree));
+	expect(answer.text.split("\n")[0]).toEndWith(
+		"· confirmed on the 8 conversations held back · better: says when",
+	);
 });
 
 test("questions changed on the way: the result under the first ones is told where it is another; what reads worse is named", async () => {

@@ -27,7 +27,7 @@ export const leastCasesAt = (confidence: number): number =>
 export const casesText = (cases: number, counted: number): string =>
 	`${cases} ${cases === 1 ? "case" : "cases"}${counted === cases ? "" : ` from ${counted} thread${counted === 1 ? "" : "s"}`}`;
 
-/** `9 cases from 2 threads: a verdict needs 6, record 4 more threads`; nothing when there are enough. */
+/** `9 cases from 2 threads: a result needs 6, record 4 more conversations`; nothing when there are enough. */
 export function tooFewText(
 	cases: number,
 	counted: number,
@@ -35,7 +35,7 @@ export function tooFewText(
 ): string | undefined {
 	const more = needed - counted;
 	return more > 0
-		? `${casesText(cases, counted)}: a verdict needs ${needed}, record ${more} more thread${more === 1 ? "" : "s"}`
+		? `${casesText(cases, counted)}: a result needs ${needed}, record ${more} more conversation${more === 1 ? "" : "s"}`
 		: undefined;
 }
 

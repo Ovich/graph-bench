@@ -104,9 +104,9 @@ export function planOf(
 	}
 	if (found.faults.length) return faulty(path, found.faults);
 	const split = splitOf(records, recorded.cases);
-	if (split.workedOn < CONVERSATIONS_LEAST)
+	if (!split.workedOn)
 		return {
-			refused: tooFewText(recorded.cases.length, split),
+			refused: noneLeftText(recorded.cases.length, split),
 			next: ["gbench record on"],
 		};
 	const worked = new Set(split.tuning);
@@ -133,21 +133,9 @@ export function planOf(
 	};
 }
 
-/** Too few conversations to work on, and where the others went. */
-function tooFewText(
-	cases: number,
-	{ conversations, workedOn, heldBefore, heldBy }: Split,
-): string {
-	const there = `${plural(cases, "case")} from ${plural(conversations, "conversation")}`;
-	const by = heldBy.map((n) => `exp:${n}`).join(", ");
-	const held = !heldBefore
-		? ""
-		: heldBefore === conversations
-			? `, all held back by ${by}: none left to work on`
-			: `, ${heldBefore} held back by ${by}: ${workedOn} left to work on`;
-	const more = CONVERSATIONS_LEAST - workedOn;
-	return `${there}${held}. No result can be read on fewer than ${CONVERSATIONS_LEAST}: record at least ${more} ${heldBefore ? "new ones" : "more"}`;
-}
+/** No conversation to work on, and where they went. */
+const noneLeftText = (cases: number, { conversations, heldBy }: Split) =>
+	`${plural(cases, "case")} from ${plural(conversations, "conversation")}, all held back by ${heldBy.map((n) => `exp:${n}`).join(", ")}: none left to work on. Record new ones: ${CONVERSATIONS_LEAST} can settle a version`;
 
 const shortCommit = (commit: string) => commit.slice(0, 7);
 
@@ -603,14 +591,18 @@ const finalAsked = ({ atFinal }: ExperimentFile): string[] => {
 	return names.length ? [`at the final step: ${names.join(", ")}`] : [];
 };
 
-/** Too few conversations to hold some back: what they can settle, and how many more it takes; none with enough. */
+/** Few conversations: what they can settle, and how many more it takes; none with enough. */
 function fewLines({ split }: Plan, tried: number): string[] {
 	const { test, workedOn, conversations, leftOut } = split;
+	if (test)
+		return workedOn < CONVERSATIONS_LEAST
+			? [Compare.fewText({ conversations: workedOn, tried })]
+			: [];
 	const more = Math.max(
 		Compare.conversationsSplit - conversations,
 		CONVERSATIONS_LEAST - leftOut,
 	);
-	return test ? [] : [Compare.fewText(workedOn, more, tried)];
+	return [Compare.fewText({ conversations: workedOn, more, tried })];
 }
 
 /** What the conversations can settle, where they are few; what was recorded and left out, and what it is measured from. */
