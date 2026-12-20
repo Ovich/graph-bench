@@ -12,7 +12,12 @@ import {
 	scriptMarkOf,
 } from "../records";
 import { checkFileOf, readsReferences, rubricCheckFault } from "./checks";
-import { askedOf, comparisonFor, scriptsOf } from "./comparison-for";
+import {
+	askedOf,
+	comparisonFor,
+	scriptsOf,
+	standingOf,
+} from "./comparison-for";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, waitingFiles } from "./judging";
@@ -58,7 +63,14 @@ export const Compare = {
 		of: Parameters<typeof askedOf>[2],
 	): ComparisonRecord =>
 		comparisonFor(context, askedOf(context, experiment, of)),
-	/** How sure a comparison on these cases would have to be now, and how many conversations there are for it. */
+	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
+	standing: (
+		context: { records: Records },
+		experiment: Parameters<typeof askedOf>[1],
+		of: Parameters<typeof askedOf>[2],
+	): ComparisonRecord | undefined =>
+		standingOf(context, askedOf(context, experiment, of)),
+	/** The bar a comparison drawn now on these cases would have, and how many conversations there are for it. */
 	evidenceFor: (
 		{ records }: { records: Records },
 		experiment: Parameters<typeof askedOf>[1],
@@ -67,13 +79,13 @@ export const Compare = {
 		const names =
 			(of.set === "test" ? experiment.cases.test : experiment.cases.tuning) ??
 			[];
-		const { confidence, least } = verdictBarOf(
+		const bar = verdictBarOf(
 			records,
 			{ ...askedOf({ records }, experiment, of), cases: names },
 			0,
 		);
 		const { threads } = Cases.countedOf(Cases.named(records, names));
-		return { confidence, least, conversations: threads };
+		return { ...bar, conversations: threads };
 	},
 	/** A comparison's answers read on some of its pairs alone. */
 	readOn: (

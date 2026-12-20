@@ -173,9 +173,9 @@ async function confirmed(
 	const set = confirmingSet(experiment);
 	const asked = judgedNow(records, experiment);
 	const of = { a: originalIn(records, experiment), b: name, set };
-	const { least, conversations } = Compare.evidenceFor({ records }, asked, of);
-	if (conversations < least)
-		return unsettledOf(records, experiment, conversations, least);
+	const bar = Compare.evidenceFor({ records }, asked, of);
+	if (bar.conversations < bar.least)
+		return unsettledOf(records, experiment, bar);
 	const done = await versionReplayed(
 		context,
 		ways,
@@ -202,10 +202,10 @@ async function confirmed(
 function unsettledOf(
 	records: Records,
 	experiment: ExperimentRecord,
-	conversations: number,
-	least: number,
+	bar: ReturnType<typeof Compare.evidenceFor>,
 ): Unsettled {
 	const { setup } = experiment;
+	const { conversations, least } = bar;
 	const isLookedAt = records.comparisons
 		.of(experiment.n)
 		.some(({ setup: { set } }) => set === confirmingSet(experiment));
@@ -213,7 +213,7 @@ function unsettledOf(
 		? "held back can't settle it at another look"
 		: conversations < CONVERSATIONS_LEAST
 			? "can't settle it"
-			: `can't settle it ${isLookedAt ? "at another look" : `after ${triedText(experiment)}`}`;
+			: `can't settle it ${isLookedAt ? "at another look" : `after ${triedText(bar)}`}`;
 	const more = CONVERSATIONS_LEAST - conversations;
 	return {
 		why: `${plural(conversations, "conversation")} ${why}, it takes ${least}; nothing was sent`,

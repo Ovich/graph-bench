@@ -21,6 +21,7 @@ import {
 	type ReplaysDone,
 	replayed,
 	replaySender,
+	replaysMissing,
 	Stopped,
 } from "./replays";
 import type { JudgesWait } from "./scored";
@@ -77,6 +78,23 @@ const casesOf = (
 		records,
 		(set === "test" ? setup.cases.test : setup.cases.tuning) ?? [],
 	).filter(({ name }) => !only || name === only);
+
+/** How many replays these versions lack of those asked, on the cases worked on. */
+export const lackingOf = (
+	records: Records,
+	experiment: ExperimentRecord,
+	versions: readonly string[],
+	replays: number,
+): number => {
+	const through = finalStepOf(experiment.setup.file.read);
+	return replaysMissing(records, {
+		n: experiment.n,
+		cases: casesOf(records, experiment, "tuning"),
+		versions,
+		replays,
+		...(through ? { through } : {}),
+	}).length;
+};
 
 /** The experiment's replays on these versions, what is missing sent; their servers stopped after. */
 export async function withReplays(

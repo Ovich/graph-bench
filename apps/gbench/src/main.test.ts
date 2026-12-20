@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 // RELEASING.md: a release bumps only the root package.json's version
 import rootPackage from "../../../package.json" with { type: "json" };
+import { scratchRepository } from "./lib/git-fixture";
 
 function gbench(...typed: string[]) {
 	return Bun.spawnSync(["bun", `${import.meta.dir}/main.ts`, ...typed], {
@@ -77,4 +78,17 @@ test("from-request#1255: --from-request - counts as a stdin reader", () => {
 	expect(run.stdout.toString()).toContain(
 		"stdin (-) can be read once; given to --from-request",
 	);
+});
+
+test("an answer of the command's own names the project as its page does: by its repository, from a worktree too", () => {
+	const { main, worktree } = scratchRepository();
+	const draft = worktree("draft-fixtures");
+	for (const folder of [main, draft]) {
+		const run = Bun.spawnSync(
+			["bun", `${import.meta.dir}/main.ts`, "no-such-verb", "--json"],
+			{ cwd: folder, windowsHide: true },
+		);
+		expect(run.exitCode).toBe(2);
+		expect(JSON.parse(run.stdout.toString()).address).toBe("gbench://app");
+	}
 });

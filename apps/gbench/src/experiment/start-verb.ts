@@ -40,13 +40,13 @@ import {
 import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
 import { type Plan, planLines, planOf } from "./plan";
-import { REPLAYS, replaysMissing, replaysText } from "./replays";
+import { REPLAYS, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
 import { splitOf } from "./split";
 import { leftText, line, parentIn } from "./verdict";
 import { nextVersionOn } from "./work-folder";
-import { type Ways, withReplays, working } from "./working";
+import { lackingOf, type Ways, withReplays, working } from "./working";
 
 export const startVerbOf =
 	(ways: Ways = {}) =>
@@ -98,22 +98,13 @@ function plannedOf({ records, folder }: VerbContext<Records>, path: string) {
 /** What the original's replays cost, what each version does, and what is left. */
 function costLine(
 	records: Records,
-	{ replayCost, recorded, split }: Plan,
+	{ replayCost }: Plan,
 	replays: number,
 	held: ExperimentRecord | undefined,
 ): string {
-	const cases = recorded.cases.filter(({ name }) =>
-		split.tuning.includes(name),
-	);
 	const missing = held
-		? replaysMissing(records, {
-				n: held.n,
-				cases,
-				versions: [originalIn(records, held)],
-				replays,
-				mayPayFor: [],
-				againLine: "",
-			}).length / Math.max(1, cases.length)
+		? lackingOf(records, held, [originalIn(records, held)], replays) /
+			held.setup.cases.tuning.length
 		: replays;
 	return `  costs about ${moneyText(replayCost * missing)} for the original, then ${moneyText(replayCost * replays)} a version; never more than the budget: ${leftText(records)}`;
 }

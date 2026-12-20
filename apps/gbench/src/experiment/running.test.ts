@@ -3,7 +3,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ExperimentRecord } from "../records";
+import type { VerbAnswer } from "@graph-bench/contracts";
+import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { stateOf } from "./experiment-state";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -227,6 +228,75 @@ test("another commit of a version's very code is refused, and the line that adds
 	expect(shop.sent.length - sent).toBe(6 * 2 * 18);
 	expect((await shop.tryIt("v2", { replays: "0" })).exit).toBe(2);
 });
+
+test("too few to read better is said only where judges are asked, at the very bar the verdict then has", async () => {
+	for (const { conversations, two, again, both } of [
+		// a third held back: the versions tried ask for no more, the same outputs judged again do
+		{
+			conversations: 12,
+			two: undefined,
+			again: "judged 2 times on these outputs, that takes 7",
+			both: "judged 2 times on these outputs, that takes 7",
+		},
+		{
+			conversations: 6,
+			two: "after 2 versions that takes 7",
+			again: "after 2 versions, judged 2 times on these outputs, that takes 8",
+			both: "after 2 versions, judged 2 times on these outputs, that takes 8",
+		},
+	]) {
+		const shop = shopWith({ conversations });
+		const heard: string[] = [];
+		shop.context.say = (line) => heard.push(line);
+		await shop.judged(shop.start());
+		/** What is said before the verdict, held against the verdict's own bar. */
+		const said = async (line: Promise<VerbAnswer>) => {
+			heard.length = 0;
+			const { text } = await shop.judged(line);
+			const few = heard.find((each) => each.includes("can't read it"));
+			const { setup } = shop.records.comparisons
+				.of(1)
+				.findLast(
+					({ setup }) => text.startsWith(setup.b) && setup.a === "original",
+				) as ComparisonRecord;
+			if (few) {
+				expect(few).toContain(` that takes ${setup.least}. `);
+				expect(text).not.toContain("  better  ");
+				expect(text).toContain(`a result needs ${setup.least}`);
+				const tried = few.match(/after (\d+) version/)?.[1];
+				if (tried) expect(Number(tried)).toBe(setup.tried);
+				const times = few.match(/judged (\d+) times/)?.[1];
+				expect(times && Number(times)).toBe(setup.judging);
+				if (times) expect(text).toContain(`judged ${times} times on these`);
+			}
+			return few?.match(/any more: (.*)\. A worse/)?.[1];
+		};
+		expect(await said(shop.tryIt(shop.worktree("a", FIRST)))).toBeUndefined();
+		// the verdict stands, however many are tried since
+		expect(await said(shop.tryIt("v2"))).toBeUndefined();
+		const other = shop.worktree("b", "it comes late, no reason");
+		expect(await said(shop.tryIt(other))).toBe(two);
+		const stands = await shop.tryIt("v2");
+		expect(saysOf(stands)["says when"]).toBe("better");
+		expect(await said(shop.tryIt("v2"))).toBeUndefined();
+		// more replays: judged anew, so said; once, then that verdict stands too
+		expect(await said(shop.tryIt("v2", { replays: "6" }))).toBe(again);
+		expect(await said(shop.tryIt("v2"))).toBeUndefined();
+		// as many are asked of every version from then on
+		expect(await said(shop.tryIt("v3"))).toBe(both);
+		// its judges never came: the same line says it again, at the bar it was drawn with
+		heard.length = 0;
+		const cut = shop.tryIt("v2", { replays: "7" });
+		expect((await cut).exit).toBe(3);
+		const [first] = heard.filter((each) => each.includes("can't read it"));
+		heard.length = 0;
+		await shop.judged(shop.tryIt("v2"));
+		expect(first).toBeDefined();
+		expect(heard.filter((each) => each.includes("can't read it"))).toEqual([
+			first as string,
+		]);
+	}
+}, 90_000);
 
 test("half the pairs or more give a question nothing to read: told by question, the others judged", async () => {
 	const shop = shopWith();

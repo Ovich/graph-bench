@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
@@ -37,7 +37,7 @@ import {
 	verbHelpText,
 } from "./lib/verb-table";
 import { Project } from "./project";
-import { RecordsNotCopied } from "./records";
+import { Records, RecordsNotCopied } from "./records";
 import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
@@ -386,8 +386,11 @@ async function instanceAnswer(
 	}
 }
 
+/** The project a command is run for, by the name its page says. */
+const addressOf = (folder: string) => `gbench://${Records.displayName(folder)}`;
+
 async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
-	const address = `gbench://${basename(folder)}`;
+	const address = addressOf(folder);
 	const command = parseCommand(typed);
 	if ("refused" in command)
 		return refusalAnswer("refused", address, command.refused, [
@@ -450,8 +453,8 @@ const isCutOff = (error: unknown): boolean =>
 	);
 
 /** A held verb the instance did not answer within its bound is still running (PD33: 3), never a failure (R12). */
-function failedAnswer(error: unknown): VerbAnswer {
-	const address = `gbench://${basename(process.cwd())}`;
+function failedAnswer(error: unknown, folder: string): VerbAnswer {
+	const address = addressOf(folder);
 	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version
 	if (error instanceof InstanceBusy)
 		return {
@@ -530,7 +533,9 @@ if (typed[0] === SERVE_VERB) {
 	const project = Project.opened(process.cwd(), Instance.wasStartedIn);
 	if (project.folder !== resolve(process.cwd()))
 		process.stderr.write(`project ${project.folder} (${project.why})\n`);
-	const answer = await answerOf(typed, project.folder).catch(failedAnswer);
+	const answer = await answerOf(typed, project.folder).catch((error) =>
+		failedAnswer(error, project.folder),
+	);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
 	const hub = await hubOnce.catch(() => null);
 	printAnswer(withPage(answer, hub, project.folder), typed);

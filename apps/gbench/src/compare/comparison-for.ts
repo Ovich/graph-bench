@@ -224,19 +224,32 @@ const isAnswered = (records: Records, { n, setup }: ComparisonRecord) =>
 	setup.files.some((file) => holdsAnswers(file.answers)) ||
 	records.comparisons.judgements(n).some(isByJudge);
 
-export function comparisonFor(
-	context: Context,
-	asked: Asked,
-): ComparisonRecord {
-	const { records } = context;
-	const { experiment, a, b, set } = asked;
-	const open = records.comparisons
+const newestOf = (records: Records, { experiment, a, b, set }: Asked) =>
+	records.comparisons
 		.of(experiment.n)
 		.findLast(
 			({ setup }) =>
 				setup.a === a && setup.b === b && (setup.set ?? "tuning") === set,
 		);
-	if (open && isAsDrawn(asked, open)) return open;
+
+/** The comparison of the two that stands: drawn as it would be now, its bar fixed then. */
+export function standingOf(
+	{ records }: Context,
+	asked: Asked,
+): ComparisonRecord | undefined {
+	const newest = newestOf(records, asked);
+	return newest && isAsDrawn(asked, newest) ? newest : undefined;
+}
+
+export function comparisonFor(
+	context: Context,
+	asked: Asked,
+): ComparisonRecord {
+	const { records } = context;
+	const { experiment } = asked;
+	const standing = standingOf(context, asked);
+	if (standing) return standing;
+	const open = newestOf(records, asked);
 	if (open && !isAnswered(records, open)) {
 		for (const file of open.setup.files) rmSync(file.path, { force: true });
 		const { setup, judgements } = drawnFor(context, asked, open.n);

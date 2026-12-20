@@ -76,6 +76,15 @@ test("under 6 conversations it runs all the same: what they can't settle, what t
 	expect(answer.text).toContain("shop/write · 8 cases from 4 conversations");
 });
 
+test("what it still costs, once started: nothing for an original replayed on to the final step", async () => {
+	const { shop } = await check({});
+	const costs = async () =>
+		(await shop.start({ check: true })).text.match(/costs about \S+/)?.[0];
+	expect(await costs()).toBe("costs about $0.018");
+	await shop.judged(shop.start());
+	expect(await costs()).toBe("costs about $0.00");
+});
+
 test("how many more to record is true by the split itself: with so many new ones a third is held back, with one fewer none", async () => {
 	type Shop = ReturnType<typeof shopWith>;
 	const checked = async (shop: Shop, cases: string) => {

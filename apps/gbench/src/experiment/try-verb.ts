@@ -41,7 +41,7 @@ import {
 	verdictLines,
 	verdictOf,
 } from "./verdict";
-import { type Ways, working } from "./working";
+import { lackingOf, type Ways, working } from "./working";
 
 export const tryVerbOf =
 	(ways: Ways = {}) =>
@@ -103,24 +103,35 @@ export const tryVerbOf =
 		);
 	};
 
-/** Said before anything is paid for, never refused: these conversations can read no better, or not any more. */
+/**
+ * Said before anything is paid for, never refused: these conversations can read no better, or not any more. Only where
+ * judges are asked: a verdict given stands, at the bar it was read at.
+ */
 function tellTooFew(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	name: string,
+	replays: number,
 ): void {
 	const { records } = context;
-	const { least, conversations } = Compare.evidenceFor(
-		{ records },
-		judgedNow(records, experiment),
-		{ a: originalIn(records, experiment), b: name },
-	);
-	if (conversations >= least) return;
+	const of = { a: originalIn(records, experiment), b: name };
+	const asked = judgedNow(records, experiment);
+	const { conversations, ...now } = Compare.evidenceFor({ records }, asked, of);
+	const standing = lackingOf(records, experiment, [of.a, name], replays)
+		? undefined
+		: Compare.standing({ records }, asked, of);
+	if (standing && !Compare.waitingFiles(records, standing).length) return;
+	const bar = standing?.setup ?? now;
+	if (conversations >= bar.least) return;
 	const there = `  ${plural(conversations, "conversation")} can't read it as better`;
+	const why = [
+		...(experiment.setup.cases.test ? [] : [`after ${triedText(bar)}`]),
+		...(bar.judging ? [`judged ${bar.judging} times on these outputs`] : []),
+	].join(", ");
 	context.say?.(
 		conversations < CONVERSATIONS_LEAST
 			? `${there}, nor as worse: that takes ${CONVERSATIONS_LEAST}. Its outputs, and what its checks pass, can still be read`
-			: `${there} any more: after ${triedText(experiment)} that takes ${least}. A worse can still be told`,
+			: `${there} any more: ${why}${bar.judging ? "," : ""} that takes ${bar.least}. A worse can still be told`,
 	);
 }
 
@@ -161,7 +172,8 @@ async function tried(
 	const experiment = joined(records, running, name, only);
 	const beside = besideIt(version, typed);
 	for (const each of [...beside, headOf(version)]) context.say?.(each);
-	if (!only) tellTooFew(context, experiment, name);
+	const replays = Math.max(asked.replays ?? 0, running.setup.replays);
+	if (!only) tellTooFew(context, experiment, name, replays);
 	return withBeside(
 		beside,
 		await measured(context, ways, asked, version, experiment),

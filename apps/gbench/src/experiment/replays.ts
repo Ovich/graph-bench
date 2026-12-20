@@ -99,7 +99,14 @@ interface ReplaysAsked {
 /** What is missing of the replays asked; a version's are first taken from other experiments, its code the same. */
 export function replaysMissing(
 	records: Records,
-	{ n, cases, versions, replays, through, isFresh = false }: ReplaysAsked,
+	{
+		n,
+		cases,
+		versions,
+		replays,
+		through,
+		isFresh = false,
+	}: Omit<ReplaysAsked, "mayPayFor" | "againLine">,
 ): ToReplay[] {
 	const held = records.experiments.held(n);
 	const fresh = new Set(records.experiments.get(n)?.setup.fresh);

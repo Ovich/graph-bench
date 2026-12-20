@@ -9,7 +9,12 @@ import {
 import { Cases } from "../cases";
 import type { JudgedExperiment } from "../compare";
 import { plural } from "../lib/plural";
-import type { ExperimentRecord, Records, SampleRecord } from "../records";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	Records,
+	SampleRecord,
+} from "../records";
 import { rubricsOf } from "./rubric-history";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
@@ -25,11 +30,14 @@ export const originalIn = (
 	setup.versions.find((name) => records.versions.get(name)?.original) ??
 	"original";
 
-/** The chances a version had to read better by luck: `2 versions and 1 change of the questions`. */
-export function triedText({ setup }: ExperimentRecord): string {
-	const changes = rubricsOf(setup).length - 1;
+/** The chances a version had to read better by luck, as its bar counts them: `2 versions and 1 change of the questions`. */
+export function triedText({
+	tried,
+	rubric,
+}: Pick<ComparisonRecord["setup"], "tried" | "rubric">): string {
+	const changes = rubric - 1;
 	return [
-		plural(setup.versions.length - 1, "version"),
+		plural(tried, "version"),
 		...(changes ? [`${plural(changes, "change")} of the questions`] : []),
 	].join(" and ");
 }
