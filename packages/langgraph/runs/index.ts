@@ -87,8 +87,9 @@ export type StreamMode =
 	| "custom";
 
 /**
- * A run's start: its input, or a `Command`: a resume (`input: null` resumes a static interrupt, #1128), or a `goto` that
- * sends one node its input (run-node#1247), as `Send(node, input)`.
+ * A run's start: its input, or a `Command`: a resume (`input: null` resumes a static interrupt, #1128), a `goto` that
+ * sends one node its input (run-node#1247), as `Send(node, input)`, or a `goto` that runs one node on the thread's state
+ * as it stands, as `Command(goto=node)`.
  */
 export type RunStart = {
 	assistantId: string;
@@ -105,7 +106,10 @@ export type RunStart = {
 } & (
 	| { input: unknown }
 	| {
-			command: { resume: unknown } | { goto: { node: string; input: unknown } };
+			command:
+				| { resume: unknown }
+				| { goto: { node: string; input: unknown } }
+				| { goto: string };
 	  }
 );
 
@@ -198,15 +202,24 @@ async function history(
 	})) as ThreadState[];
 }
 
-/** `POST /threads/{id}/state`: writes `values` as if the node `asNode` had just run (run-node#1247). */
+/**
+ * `POST /threads/{id}/state`: writes `values` as if the node `asNode` had just run (run-node#1247); with `checkpointNs`
+ * (`<node>:<task id>`), into that subgraph's state, the parent's pending task of that id.
+ */
 async function writeState(
 	server: ServerConnection,
 	threadId: string,
-	written: { values: unknown; asNode: string },
+	written: { values: unknown; asNode: string; checkpointNs?: string },
 ): Promise<void> {
 	await requestJson(server, `${threadPath(threadId)}/state`, {
 		method: "POST",
-		body: { values: written.values, as_node: written.asNode },
+		body: {
+			values: written.values,
+			as_node: written.asNode,
+			...(written.checkpointNs
+				? { checkpoint: { checkpoint_ns: written.checkpointNs } }
+				: {}),
+		},
 	});
 }
 

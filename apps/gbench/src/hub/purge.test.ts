@@ -12,7 +12,6 @@ const done = (olderThan: string): VerbAnswer => {
 		recordings: 2,
 		runs: 5,
 		labs: 0,
-		experiments: 0,
 		bytesBefore: 1000,
 		bytesAfter: 400,
 		notRemoved: [],

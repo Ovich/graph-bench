@@ -82,7 +82,11 @@ export function restartLines(
 	context: RestartContext = {},
 ): string[] {
 	const variables = variablesOf(config, sources, context.nodeOptionsNow);
-	const server = Project.startCommand(config, config.folder);
+	const server = Project.startCommand(
+		config,
+		config.folder,
+		context.holders?.[0]?.port,
+	);
 	const powershell = variables
 		.map(([key, value]) => `$env:${key}=${powershellQuoted(value)}; `)
 		.join("");

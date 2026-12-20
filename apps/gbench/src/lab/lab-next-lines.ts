@@ -1,5 +1,5 @@
 // The lab family's `next:` lines (fixes#D8, D10): a resend is offered only when the verb's own checks and the
-// experiment's gate (its read-only twin) would let it go; otherwise the line that lifts what stops it.
+// free-send policy (node-replay#D8) would let it go; otherwise the line that lifts what stops it.
 import { gbenchLine } from "../lib/command-lines";
 import type { LabContext } from "./lab-context";
 import { sendCheckOf } from "./lab-sending";

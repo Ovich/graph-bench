@@ -51,13 +51,19 @@ export interface InstanceLifetime {
 
 function start(
 	context: InstanceContext,
-	on: { onIdle(): void },
+	on: {
+		onIdle(): void;
+		/** Whether any checkout has a server attached; the context's own when not given. */
+		serversAttached?(): boolean;
+	},
 	durations: IdleDurations = {
 		serversSilentMs: IDLE_AFTER_SERVERS_SILENT_MS,
 		nothingAttachedMs: IDLE_AFTER_NOTHING_ATTACHED_MS,
 	},
 ): InstanceLifetime {
-	const discovery = Discovery.open(context.records, context);
+	const serversAttached =
+		on.serversAttached ??
+		(() => !Discovery.open(context.records, context).isEmpty());
 	const now = () => context.clock().getTime();
 	const use: InstanceUse = {
 		openPages: 0,
@@ -70,7 +76,7 @@ function start(
 		use.lastUseMs = now();
 	};
 	const check = () => {
-		use.serversAttached = !discovery.isEmpty();
+		use.serversAttached = serversAttached();
 		// D20: a server attached but never answering counts from its attach
 		if (use.serversAttached && use.lastServerAnswerMs === undefined)
 			use.lastServerAnswerMs = now();

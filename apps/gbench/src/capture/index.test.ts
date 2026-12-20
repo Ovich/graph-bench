@@ -246,6 +246,43 @@ test("no langgraph.json: an app folder gets the hook's start line, any other fol
 	expect((await ask(["maybe"])).exit).toBe(EXIT.refused);
 });
 
+test("a Python app: what is written in its environment is shown and asked for first; off says what it removed, or that there was nothing", async () => {
+	project = mkdtempSync(join(tmpdir(), "gbench capture app "));
+	writeFileSync(join(project, "pyproject.toml"), "");
+	const sitePackages = join(project, ".venv", "site-packages");
+	mkdirSync(sitePackages, { recursive: true });
+	const pth = join(sitePackages, "graph_bench_capture.pth");
+	const asked: string[] = [];
+	const services = (isAgreed: boolean) =>
+		servicesWith({
+			environmentOf: () => ({ sitePackages }) as PythonEnvironment,
+			saysYes: async (question) => {
+				asked.push(question);
+				return isAgreed;
+			},
+		});
+	const refused = await ask(["on"], {}, services(false));
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain("what capture does:");
+	expect(refused.text).toContain(`writes ${pth}:`);
+	expect(refused.text).toContain("nothing written: no yes");
+	expect(asked).toEqual(["write this file?"]);
+	expect(existsSync(pth)).toBe(false);
+	const dry = await ask(["on"], { "dry-run": true }, services(true));
+	expect(dry.text).toContain("dry run, nothing written");
+	expect(existsSync(pth)).toBe(false);
+	expect((await ask(["off"], {}, services(true))).text).toContain(
+		"nothing was written for Python here",
+	);
+	const on = await ask(["on"], { yes: true }, services(false));
+	expect(on.text).toContain(`python: wrote ${pth}`);
+	expect(readFileSync(pth, "utf8")).toContain("import graph_bench_capture");
+	expect((await ask(["off"], {}, services(true))).text).toContain(
+		`removed ${pth}`,
+	);
+	expect(existsSync(pth)).toBe(false);
+});
+
 test("on makes the capture folder itself, and off removes an env file on left empty but keeps one that held other lines", async () => {
 	makeProject("js");
 	const on = await ask(["on"], { yes: true });

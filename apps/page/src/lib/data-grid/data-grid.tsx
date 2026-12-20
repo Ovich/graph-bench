@@ -1,0 +1,264 @@
+// The one grid every list is drawn with, so a list is read the same way wherever it stands. Its columns are as wide as
+// what they hold and the room left over comes after the last one, never between two; where there is too little they give
+// way in an order, names last, and a head goes over two lines, never cut; a head stands as its cells do; a row is one line,
+// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; a band is where the grid starts and where a group does, and nothing is drawn between
+// rows. Callers say the columns, the rows and which column gives way first; no width, no line.
+import {
+	type CSSProperties,
+	Fragment,
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { type ColumnFit, fitted, headLeast } from "./fitted";
+import "./data-grid.css";
+
+/** Text stands left, numbers right, marks in the middle. */
+type Holds = "text" | "num" | "mark";
+
+export interface GridColumn<Row> extends ColumnFit {
+	key: string;
+	/** Every column that holds something has one; only tags or a live dot go without. */
+	head?: ReactNode;
+	/** What the head means, on its tooltip. */
+	title?: string;
+	/** Text unless said. */
+	holds?: Holds;
+	/** What the row is known by: in the stronger weight. */
+	isKey?: boolean;
+	/** With too little room for them all it stays in place while the others go sideways: the first ones of a grid. */
+	stays?: boolean;
+	/** There to be read: it takes the lines it needs, never cut. */
+	isRead?: boolean;
+	cell: (row: Row) => ReactNode;
+}
+
+export interface GridGroup<Row> {
+	/** Its name, in a band; none, its rows follow the head. */
+	name?: ReactNode;
+	rows: readonly Row[];
+}
+
+/** What a row does and how it stands. */
+export interface GridRow {
+	isShown?: boolean;
+	onOpen?: () => void;
+	href?: string;
+	/** Read under the row once it is pressed; a row with it opens nothing else. */
+	more?: ReactNode;
+	testId?: string;
+	title?: string;
+	/** Said over several columns, from one to another by their keys, where their cells would be. */
+	across?: { from: string; to: string; says: ReactNode };
+}
+
+/** After the last column, the room left over. */
+const REST = "minmax(0, 1fr)";
+
+/** The tracks as they are asked: whole, or cut to their least by one that cannot measure. */
+export const tracksOf = (columns: readonly ColumnFit[]): string =>
+	[
+		...columns.map(({ least }) =>
+			least === undefined ? "max-content" : `minmax(${least}px, max-content)`,
+		),
+		REST,
+	].join(" ");
+
+const pen = () => document.createElement("canvas").getContext("2d");
+
+/** The least each head takes, its cell's room around it with it. */
+function headsIn(box: HTMLElement): number[] {
+	const cells = box.querySelectorAll<HTMLElement>(":scope > .dg-head > span");
+	const drawn = pen();
+	return [...cells].map((cell) => {
+		const style = getComputedStyle(cell);
+		if (!drawn || !cell.textContent) return 0;
+		// its parts: with tabular figures the whole `font` reads empty
+		drawn.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+		const words = headLeast(cell.textContent, (each) =>
+			Math.ceil(drawn.measureText(each).width),
+		);
+		const around = [style.paddingLeft, style.paddingRight]
+			.map(Number.parseFloat)
+			.reduce((sum, each) => sum + each, 0);
+		return words + around + 1;
+	});
+}
+
+/** Gives each column its width in the room there is: at each drawing, and as the room changes. */
+function useFitted(
+	columns: readonly Pick<GridColumn<never>, "stays" | keyof ColumnFit>[],
+) {
+	const grid = useRef<HTMLElement>(null);
+	const fit = useRef(() => {});
+	fit.current = () => {
+		const box = grid.current;
+		if (!box) return;
+		const draw = (tracks: string) =>
+			box.style.setProperty("--dg-fitted", tracks);
+		draw([...columns.map(() => "max-content"), REST].join(" "));
+		const natural = getComputedStyle(box)
+			.gridTemplateColumns.split(" ")
+			.slice(0, columns.length)
+			.map(Number.parseFloat);
+		// not drawn yet: there is nothing to measure
+		if (natural.some(Number.isNaN)) return;
+		const widths = fitted(columns, natural, headsIn(box), box.clientWidth);
+		draw([...widths.map((width) => `${width}px`), REST].join(" "));
+		// still too many: the grid goes sideways within itself, those that stay each after the one before
+		const isWide =
+			columns.some(({ stays }) => stays) &&
+			widths.reduce((sum, width) => sum + width, 0) > box.clientWidth + 1;
+		box.classList.toggle("wide", isWide);
+		widths.reduce((left, width, at) => {
+			if (columns[at]?.stays)
+				box.style.setProperty(`--dg-left-${at}`, `${left}px`);
+			return left + width;
+		}, 0);
+	};
+	useLayoutEffect(() => fit.current());
+	useEffect(() => {
+		const watch = new ResizeObserver(() => fit.current());
+		if (grid.current) watch.observe(grid.current);
+		// the widths are the words': measured again once their own font is there
+		void document.fonts.ready.then(() => fit.current());
+		return () => watch.disconnect();
+	}, []);
+	return grid;
+}
+
+const cellClass = <Row,>({
+	holds = "text",
+	isKey,
+	isRead,
+	stays,
+}: GridColumn<Row>) =>
+	`dg-${holds}${isKey ? " dg-key" : ""}${isRead ? " dg-read" : ""}${stays ? " dg-stay" : ""}`;
+
+const stayOf = <Row,>({ stays }: GridColumn<Row>, at: number) =>
+	stays ? { style: { left: `var(--dg-left-${at})` } } : {};
+
+export function DataGrid<Row>(props: {
+	/** Its name on the page, and for a reader who does not see it. */
+	component: string;
+	label: string;
+	columns: readonly GridColumn<Row>[];
+	groups: readonly GridGroup<Row>[];
+	keyOf: (row: Row) => string;
+	rowOf?: (row: Row) => GridRow;
+}) {
+	const { columns, groups, keyOf } = props;
+	const grid = useFitted(columns);
+	return (
+		<section
+			ref={grid}
+			className="dg"
+			aria-label={props.label}
+			data-component={props.component}
+			style={{ "--dg-tracks": tracksOf(columns) } as CSSProperties}
+		>
+			{columns.some((each) => each.head) && (
+				<div className="dg-row dg-head">
+					{columns.map((each, at) => (
+						<span
+							key={each.key}
+							className={cellClass(each)}
+							title={each.title}
+							{...stayOf(each, at)}
+						>
+							{each.head}
+						</span>
+					))}
+				</div>
+			)}
+			{groups.map(({ name, rows }, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a grid's groups keep their order
+				<Fragment key={at}>
+					{name !== undefined && (
+						<div className="dg-row dg-group">
+							<span>{name}</span>
+						</div>
+					)}
+					{rows.map((row) => (
+						<Line
+							key={keyOf(row)}
+							name={keyOf(row)}
+							row={row}
+							columns={columns}
+						>
+							{props.rowOf?.(row) ?? {}}
+						</Line>
+					))}
+				</Fragment>
+			))}
+		</section>
+	);
+}
+
+function Line<Row>(props: {
+	name: string;
+	row: Row;
+	columns: readonly GridColumn<Row>[];
+	children: GridRow;
+}) {
+	const { isShown, onOpen, href, more, testId, title, across } = props.children;
+	const [isOpen, setOpen] = useState(false);
+	const placeOf = (key?: string) =>
+		props.columns.findIndex((each) => each.key === key);
+	const [from, to] = [placeOf(across?.from), placeOf(across?.to)];
+	const cells = props.columns.map((each, at) =>
+		across && at === from ? (
+			<span
+				key={each.key}
+				className="dg-across"
+				style={{ gridColumn: `span ${to - from + 1}` }}
+			>
+				{across.says}
+			</span>
+		) : across && at > from && at <= to ? null : (
+			<span key={each.key} className={cellClass(each)} {...stayOf(each, at)}>
+				{each.cell(props.row)}
+			</span>
+		),
+	);
+	const own = {
+		className: `dg-row${isShown ? " on" : ""}`,
+		"data-line": props.name,
+		"data-testid": testId,
+		title,
+	};
+	if (href)
+		return (
+			<a {...own} href={href}>
+				{cells}
+			</a>
+		);
+	if (more !== undefined)
+		return (
+			<>
+				<button
+					{...own}
+					type="button"
+					aria-expanded={isOpen}
+					onClick={() => setOpen(!isOpen)}
+				>
+					{cells}
+				</button>
+				{isOpen && <div className="dg-more">{more}</div>}
+			</>
+		);
+	if (onOpen)
+		return (
+			<button
+				{...own}
+				type="button"
+				aria-current={isShown ? "true" : undefined}
+				onClick={onOpen}
+			>
+				{cells}
+			</button>
+		);
+	return <div {...own}>{cells}</div>;
+}

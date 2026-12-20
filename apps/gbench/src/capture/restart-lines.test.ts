@@ -49,7 +49,9 @@ describe("capture on: the restart, one line per shell", () => {
 		).join("\n");
 		expect(lines).not.toContain("NODE_OPTIONS");
 		expect(lines).toContain("GBENCH_CAPTURE_DIR");
-		expect(lines).toContain("langgraph dev --no-browser --port 2024");
+		expect(lines).toContain(
+			"langgraph dev --no-browser --host 127.0.0.1 --port 2024",
+		);
 	});
 
 	test("NODE_OPTIONS keeps the project's own flags, from its env file and from the shell, in every shell's line", () => {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { AgentServerState } from "@graph-bench/contracts";
+import type { AgentServerState, InstanceState } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Rail } from "./rail";
 
@@ -15,14 +15,16 @@ const serverOf = (
 	graphs: [],
 });
 
-const railOf = (server: AgentServerState) =>
+const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 	renderToStaticMarkup(
 		<Rail
 			state={
 				{
 					servers: [server],
+					notAttached: [],
 					instance: {},
 					project: { folder: "demo" },
+					...more,
 				} as never
 			}
 			disconnected={false}
@@ -30,10 +32,10 @@ const railOf = (server: AgentServerState) =>
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
-			experimentCount={0}
 			onLabs={false}
-			labsMarked={false}
 			onExperiments={() => {}}
+			onCallLabsShown={false}
+			onCallLabs={() => {}}
 			marks={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}

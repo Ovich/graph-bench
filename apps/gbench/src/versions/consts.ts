@@ -1,0 +1,17 @@
+/** The person's own LangGraph dev server's port: never a version's (node-replay#D3). */
+export const FORBIDDEN_PORT = 2024;
+export const FREE_PORT_TRIES = 20;
+/** How long a version's server has to answer `/ok` by default: a cold start takes 30 s and more. */
+export const READY_LIMIT_DEFAULT_S = 300;
+/** How long an install may run (AGENTS rule 5). */
+export const INSTALL_LIMIT_S = 300;
+/** One `/ok` probe, one connect. */
+export const READY_PROBE_LIMIT_MS = 2_000;
+/** How long a stopped server's port has to come free. */
+export const PORT_FREE_LIMIT_MS = 10_000;
+/** A switch to another commit that takes longer, its install included, is told. */
+export const SWITCH_SAID_S = 20;
+/** What a LangGraph dev server keeps beside the code: the threads and the store of the runs before. */
+export const SERVER_STATE_FOLDER = ".langgraph_api";
+/** The name the pinned original takes (node-replay#D2). */
+export const ORIGINAL_NAME = "original";

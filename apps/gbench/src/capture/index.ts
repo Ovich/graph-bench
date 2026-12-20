@@ -16,7 +16,7 @@ import {
 } from "./capture-plan";
 import { readRetentionDays, writeRetentionDays } from "./capture-retention";
 import { type CaptureState, captureStateOf } from "./capture-state";
-import { planLines, whatCaptureDoes } from "./capture-text";
+import { NOTHING_WRITTEN, planLines, whatCaptureDoes } from "./capture-text";
 import {
 	type CaptureWriter,
 	livePidsIn,
@@ -45,6 +45,8 @@ export type { RedactionResult } from "./redaction-self-test";
 
 interface CaptureRequest {
 	folder: string;
+	/** The folder the command was typed in, the project's when not given. */
+	from?: string;
 	address: string;
 	/** `on`, `off`, or nothing for the status. */
 	args: string[];
@@ -137,9 +139,9 @@ function portHoldersOf(
 	probe: ProcessProbe = systemProbe,
 ): PortHolder[] {
 	const urls =
-		Records.read(folder, { home })
-			?.servers.list()
-			.map((server) => server.url) ?? [];
+		Records.readFor(folder, { home }, ({ servers }) =>
+			servers.list().map((server) => server.url),
+		) ?? [];
 	const held = urls.flatMap((url) => {
 		const parsed = new URL(url);
 		if (!LOOPBACK_HOSTS.has(parsed.hostname)) return [];
@@ -237,15 +239,9 @@ async function onAnswer(
 		request.flags.yes === true ||
 		(await services.saysYes(`write these ${plan.changes.length} file(s)?`));
 	if (!said)
-		return refusal(
-			request,
-			[
-				...told,
-				"",
-				"nothing written: no yes. say yes on a terminal, or pass --yes once the human has agreed",
-			].join("\n"),
-			["gbench capture on --dry-run"],
-		);
+		return refusal(request, [...told, "", NOTHING_WRITTEN].join("\n"), [
+			"gbench capture on --dry-run",
+		]);
 	services.installHook();
 	// the bench makes the folder, with the user's inherited ACL, never the hook with a mode (D34c)
 	mkdirSync(sources.captureFolder, { recursive: true });
@@ -317,6 +313,11 @@ function serverCaptureState(
 		: state;
 }
 
+const servedGraphIds = (folder: string, home?: string): string[] =>
+	Records.readFor(folder, { home }, ({ graphs }) =>
+		graphs.list().map((graph) => graph.graphId),
+	) ?? [];
+
 export const Capture = {
 	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */
 	async answer(
@@ -340,9 +341,19 @@ export const Capture = {
 				"--retention takes a whole number of days, 1 or more",
 				["gbench capture --retention 7"],
 			);
-		const config = Project.find(request.folder);
+		const config = Project.find(request.folder, {
+			from: request.from ?? request.folder,
+			served: servedGraphIds(request.folder, services.home),
+		});
+		const several = config ? [] : Project.several(request.folder);
+		if (several.length)
+			return refusal(
+				request,
+				`several servers here, none attached: ${several.join(", ")}; run it in one's folder, or attach it first`,
+				["gbench attach <url>"],
+			);
 		// app-project#1261: no langgraph.json, the app's own process is captured
-		if (!config) return appCaptureAnswer({ ...request, mode }, services);
+		if (!config) return await appCaptureAnswer({ ...request, mode }, services);
 		const dryRun = request.flags["dry-run"] === true;
 		const sources = sourcesFor(request.folder, services);
 		const retention = retentionLines(sources.captureFolder, days, dryRun);
@@ -429,7 +440,7 @@ export const Capture = {
 		assistantOf: (graphId: string) => string | undefined,
 		graphIds: string[],
 	): CaptureState {
-		const config = Project.find(records.project.folder);
+		const config = Project.find(records.project.folder, { served: graphIds });
 		if (!config) return { kind: "off" };
 		const served = graphIds.flatMap((graphId) => {
 			const assistantId = assistantOf(graphId);

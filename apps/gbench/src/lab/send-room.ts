@@ -1,7 +1,7 @@
 // What is being sent now, in memory, one per instance: every round's tries from the moment it starts (their numbers and
 // their estimate, those not sent yet included), and the room the batches' labs enter, closed while the API asks to wait.
 // If the instance ends it is gone, and nothing is to clean: what was never sent is on no record.
-import type { Records } from "../records";
+import { type Records, Records as RecordsOf } from "../records";
 
 /** Sends in flight for all the batches together: six labs of three tries, what the field sent with no 429. */
 const ROOM = 18;
@@ -16,7 +16,6 @@ interface Round {
 	open: number;
 	/** One send's estimate, in dollars; null with no price. */
 	each: number | null;
-	experiment?: number;
 	inRoom: boolean;
 }
 
@@ -26,8 +25,6 @@ function roomMade() {
 	/** Places given to a lab that has not started its round yet. */
 	let given = 0;
 	let closedUntil = 0;
-	/** What tries cost that no record took, by experiment: until the bench ends, when their rows are failed at their estimate. */
-	const lost = new Map<number, number>();
 	const used = () =>
 		[...rounds].reduce(
 			(sum, each) => sum + (each.inRoom ? each.open : 0),
@@ -98,32 +95,14 @@ function roomMade() {
 			),
 		/** The variants with tries in flight; undefined for an ask's. */
 		variants: () => [...new Set([...rounds].map((each) => each.variant))],
-		/** A try's cost that could not be recorded: counted here. */
-		unrecorded: (experiment: number | undefined, dollars: number) => {
-			if (experiment !== undefined)
-				lost.set(experiment, (lost.get(experiment) ?? 0) + dollars);
-		},
-		/** What the sends in flight under some experiments may cost, and what could not be recorded. */
-		dollars: (isOne: (experiment: number) => boolean): number =>
-			[...lost].reduce((sum, [id, cost]) => sum + (isOne(id) ? cost : 0), 0) +
-			openOf(
-				(each) => each.experiment !== undefined && isOne(each.experiment),
-			).reduce((sum, each) => sum + each.open * (each.each ?? 0), 0),
 	};
 }
 
 const rooms = new WeakMap<Records, ReturnType<typeof roomMade>>();
 
-/** What is in flight on the open experiment's question, under any experiment on it, as its spend is summed. */
-export function dollarsInFlight(records: Records): number {
-	const questionOf = (id: number) =>
-		records.experiments.get(id)?.question.trim();
-	const asked = records.experiments.current()?.question.trim();
-	return roomOf(records).dollars((id) => questionOf(id) === asked);
-}
-
 export function roomOf(records: Records) {
-	const held = rooms.get(records) ?? roomMade();
-	rooms.set(records, held);
+	const project = RecordsOf.ofProject(records);
+	const held = rooms.get(project) ?? roomMade();
+	rooms.set(project, held);
 	return held;
 }

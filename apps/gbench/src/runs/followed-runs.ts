@@ -12,14 +12,8 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
-import type { Records } from "../records";
-import {
-	ACTIVITY_LOOKBACK,
-	REJOIN_PAUSE_MS,
-	REJOINS_MOST,
-	REPLAY_GAP_MS,
-	RUNS_SCAN_MAX,
-} from "./consts";
+import { graphMarkNow, type Records } from "../records";
+import { REJOIN_PAUSE_MS, REJOINS_MOST, REPLAY_GAP_MS } from "./consts";
 import { interruptWords, THREAD_GONE_WORDS } from "./run-words";
 import {
 	captureThreadHistory,
@@ -435,40 +429,6 @@ export class FollowedRuns {
 }
 
 /**
- * The graph's strongest mark once a run left it (R22, D4, D28): its server down, another thread interrupted,
- * another run running, else cleared.
- */
-export function graphMarkNow(
-	records: Records,
-	leaving: { graphId: string; name: string; threadId?: string },
-): GraphMark | null {
-	const state = records.graphs.get(leaving.graphId)?.state;
-	if (
-		state === "cant-reach" ||
-		state === "unhealthy" ||
-		state === "needs-credentials"
-	)
-		return "down";
-	const others = records.runs
-		.list({ graphId: leaving.graphId, limit: RUNS_SCAN_MAX })
-		.filter((run) => run.name !== leaving.name)
-		// A run on the same thread is this one's past: a resume ends that thread's interrupt (v4-F14).
-		.filter(
-			(run) =>
-				leaving.threadId === undefined || run.threadId !== leaving.threadId,
-		);
-	if (others.some((run) => run.threadStatus === "interrupted"))
-		return "interrupted";
-	if (
-		others.some((run) => run.status === "running" || run.status === "pending")
-	)
-		return "running";
-	// D4, D28 (v4-F4): the attach's `new` comes back once a stronger mark ends; the page clears it when the graph is shown
-	if (wasMarkedNew(records, leaving.graphId)) return "new";
-	return null;
-}
-
-/**
  * The graph's mark as a run of it starts (v4-F14): a row's mark is the graph's whole mark, which the page shows as it
  * comes, so a start keeps a stronger mark another thread holds (down, interrupted) and is `running` otherwise.
  */
@@ -478,13 +438,6 @@ export function graphMarkWithRunning(
 ): GraphMark {
 	const now = graphMarkNow(records, starting);
 	return now === "down" || now === "interrupted" ? now : "running";
-}
-
-/** Whether an attach row marked the graph `new` (whether the human opened it since is the page's to say). */
-function wasMarkedNew(records: Records, graphId: string): boolean {
-	return records.activity
-		.tail(ACTIVITY_LOOKBACK)
-		.some((row) => row.graphId === graphId && row.mark === "new");
 }
 
 /** The server's own run duration, `created_at` → `updated_at`, never negative; undefined when it gives either not. */

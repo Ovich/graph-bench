@@ -43,7 +43,7 @@ test.skipIf(skipped !== undefined)(
 			"no GBENCH_ANTHROPIC_API_KEY in this shell (the one running gbench resend)",
 		);
 		expect(keyless.out).toContain(
-			"hint: set GBENCH_ANTHROPIC_API_KEY in this shell, then run the same command",
+			"hint: the person sets GBENCH_ANTHROPIC_API_KEY in their shell",
 		);
 
 		const sent = await session.gbench("resend", name, "--n", "1");

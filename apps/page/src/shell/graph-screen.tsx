@@ -119,7 +119,9 @@ export function GraphScreen(props: {
 								}}
 								liveSeq={liveSeq}
 								served={view.served}
-								structureProblem={view.structureProblem}
+								{...(props.shown.notDrawn
+									? { notDrawn: props.shown.notDrawn }
+									: {})}
 								run={shownRun}
 								resumedFrom={view.resumedFrom}
 								xray={view.xray}
@@ -192,6 +194,7 @@ function bannerNameOf(state: GraphServingState): string | undefined {
 			return "server-down-banner";
 		case "up":
 		case "reloading":
+		case "not-attached":
 			return undefined;
 	}
 }

@@ -1,15 +1,15 @@
 // US3 (call-labs#D29): an agent call's lab sent without its tools differs; filled with the tools the stand-in
-// captured from the call (D28), the fill, sent under an agreed experiment (experiments#D12), is checked again and
+// captured from the call (D28), the fill, sent within the project's cap (node-replay#D8, #D17), is checked again and
 // matches; Copy ↑ and --find from the CLI.
 import { afterAll, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+	capSet,
 	capturedToolsOf,
 	FLOW_TEST_LIMIT_MS,
 	labFolderOf,
 	labSession,
-	openAgreedExperiment,
 	runAddressOf,
 	servedExamples,
 	skipReasonOf,
@@ -55,11 +55,7 @@ for (const example of servedExamples) {
 			);
 
 			writeFileSync(join(folder, "tools.json"), JSON.stringify(tools));
-			await openAgreedExperiment(
-				session,
-				`Do the captured tools make the ${example.lang} call match?`,
-				{ budget: 0.05, involve: "at-end" },
-			);
+			await capSet(session, 0.05);
 			const filled = await session.gbench("resend", name);
 			expect(filled.code).toBe(0);
 			expect(filled.out).toContain(`v:${name}-2`);
@@ -83,7 +79,6 @@ for (const example of servedExamples) {
 			);
 			expect(found.code).toBe(0);
 			expect(found.out).toContain('--patch: [{"at":"messages[0].content[0]"');
-			expect((await session.gbench("experiment", "--end")).code).toBe(0);
 		},
 		FLOW_TEST_LIMIT_MS,
 	);

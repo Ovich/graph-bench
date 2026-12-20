@@ -4,11 +4,9 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
-import { compareVerb } from "../compare";
-import { decideVerb, experimentVerb, humanVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
-import { ratesVerb } from "./rates-verb";
+import { asRecordedCall } from "../records/recorded-fixture";
 import { showVerb } from "./run-show";
 
 const EVENTS = (text: string) => [
@@ -81,6 +79,8 @@ export interface TagBench {
 		tag?: string,
 		text?: string,
 		system?: string,
+		/** False: kept as the imported request it is, not standing in for a recorded call. */
+		recorded?: boolean,
 	) => Promise<VerbAnswer>;
 	labOn: (variant: string, name: string) => Promise<VerbAnswer>;
 	resend: (
@@ -90,27 +90,6 @@ export interface TagBench {
 	show: (
 		address: string,
 		flags?: Record<string, string | boolean>,
-	) => Promise<VerbAnswer>;
-	rates: (flags: Record<string, string>) => Promise<VerbAnswer>;
-	experiment: (
-		budget: number,
-		involve?: string,
-		good?: unknown,
-		more?: Record<string, unknown>,
-	) => Promise<VerbAnswer>;
-	compare: (
-		args: string[],
-		flags?: Record<string, string | boolean>,
-		inputText?: string,
-	) => Promise<VerbAnswer>;
-	human: (args: string[], answer?: string) => Promise<VerbAnswer>;
-	decide: (
-		args: string[],
-		flags?: Record<string, string | boolean>,
-	) => Promise<VerbAnswer>;
-	experimentVerb: (
-		flags: Record<string, string | boolean>,
-		inputText?: string,
 	) => Promise<VerbAnswer>;
 	/** The same records after the bench stopped and started: its memory gone, what it was sending cut. */
 	restarted: () => void;
@@ -133,6 +112,7 @@ export function tagBench(
 		return answered();
 	};
 	const server = Bun.serve({
+		hostname: "127.0.0.1",
 		port: 0,
 		idleTimeout: 60,
 		fetch: async (request) => {
@@ -192,8 +172,8 @@ export function tagBench(
 		reply: (next) => {
 			reply = next;
 		},
-		lab: (name, tag = "t", text = "", system) =>
-			labVerb(
+		lab: async (name, tag = "t", text = "", system, recorded = true) => {
+			const answer = await labVerb(
 				context,
 				request(
 					"lab",
@@ -206,51 +186,16 @@ export function tagBench(
 						messages: [{ role: "user", content: `${name} ${text}` }],
 					}),
 				),
-			),
+			);
+			if (recorded && answer.exit === 0) asRecordedCall(home, folder, name);
+			return answer;
+		},
 		labOn: (variant, name) =>
 			labVerb(context, request("lab", [variant], { as: name })),
 		resend: (flags, args = []) =>
 			resendVerb(context, request("resend", args, flags)),
 		show: (address, flags = {}) =>
 			showVerb(context, request("show", [address], flags)),
-		rates: (flags) => ratesVerb(context, request("rates", [], flags)),
-		compare: (args, flags = {}, inputText) =>
-			compareVerb(context, request("compare", args, flags, inputText)),
-		human: (args, answer) =>
-			humanVerb(context, request("human", args, answer ? { answer } : {})),
-		decide: (args, flags = {}) =>
-			decideVerb(context, request("decide", args, flags)),
-		experiment: (budget, involve = "at-end", good = "holds", more = {}) => {
-			// the cases are named by a lab recorded first: one of its own, outside what the tests send
-			if (!context.records.labs.get("w")) {
-				mkdirSync(join(folder, "w"), { recursive: true });
-				context.records.labs.create({
-					name: "w",
-					source: { from: "new" },
-					folder: join(folder, "w"),
-				});
-			}
-			return experimentVerb(
-				context,
-				request(
-					"experiment",
-					["does it hold?"],
-					{ agreed: "go" },
-					JSON.stringify({
-						good,
-						read: ["response.text"],
-						cases: "w",
-						self_check: false,
-						budget,
-						involve,
-						peers: [],
-						...more,
-					}),
-				),
-			);
-		},
-		experimentVerb: (flags, inputText) =>
-			experimentVerb(context, request("experiment", [], flags, inputText)),
 		restarted: () => {
 			context = contextOf();
 			context.records.tries.cutSending();

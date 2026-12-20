@@ -19,15 +19,12 @@ interface EnvLine {
 	quote: '"' | "'" | "";
 	/** The value without the quotes that wrapped it. */
 	value: string;
+	/** The spaces after it, a CRLF's `\r` included. */
+	tail: string;
 }
 
-function eolOf(text: string): string {
-	return text.includes("\r\n") ? "\r\n" : "\n";
-}
-
-function linesOf(text: string): string[] {
-	return text === "" ? [] : text.split(/\r?\n/);
-}
+/** Each line as it is, a `\r` left on it: joined again, what no key changed is the same bytes. */
+const linesOf = (text: string): string[] => text.split("\n");
 
 function envLineAt(
 	raw: string,
@@ -38,7 +35,8 @@ function envLineAt(
 		new RegExp(String.raw`^(\s*(?:export\s+)?)${key}(\s*=\s*)(.*)$`, "s"),
 	);
 	if (!found) return undefined;
-	const rest = (found[3] ?? "").trimEnd();
+	const all = found[3] ?? "";
+	const rest = all.trimEnd();
 	const first = rest[0];
 	const wrapped =
 		(first === '"' || first === "'") &&
@@ -50,6 +48,7 @@ function envLineAt(
 		equals: found[2] ?? "=",
 		quote: wrapped ? (first as '"' | "'") : "",
 		value: wrapped ? rest.slice(1, -1) : rest,
+		tail: all.slice(rest.length),
 	};
 }
 
@@ -62,33 +61,50 @@ function lastLineOf(lines: string[], key: string): EnvLine | undefined {
 }
 
 const rendered = (line: EnvLine, key: string, value: string): string =>
-	`${line.lead}${key}${line.equals}${line.quote}${value}${line.quote}`;
+	`${line.lead}${key}${line.equals}${line.quote}${value}${line.quote}${line.tail}`;
 
-/** The text with a final newline, so an appended line starts on its own. */
-function endingInNewline(lines: string[]): string[] {
-	return lines.at(-1) === "" ? lines : [...lines, ""];
-}
-
-/** Sets `key` to `value`, replacing the line that sets it or adding one at the end. */
-export function withVariable(text: string, key: string, value: string): string {
-	const eol = eolOf(text);
+/**
+ * Sets `key` to `value`, replacing the line that sets it or adding one at the end; a text with no final newline gets
+ * none, so taking the line out leaves it as it was. `undefined` is no file yet.
+ */
+export function withVariable(
+	text: string | undefined,
+	key: string,
+	value: string,
+): string {
+	if (text === undefined) return `${key}=${value}`;
 	const lines = linesOf(text);
 	const existing = lastLineOf(lines, key);
 	if (existing) {
 		lines[existing.index] = rendered(existing, key, value);
-		return lines.join(eol);
+		return lines.join("\n");
 	}
-	return [...endingInNewline(lines).slice(0, -1), `${key}=${value}`, ""].join(
-		eol,
-	);
+	const isCrlf = text.includes("\r\n");
+	if (lines.at(-1) === "")
+		lines.splice(-1, 0, `${key}=${value}${isCrlf ? "\r" : ""}`);
+	else {
+		if (isCrlf) lines.push(`${lines.pop()}\r`);
+		lines.push(`${key}=${value}`);
+	}
+	return lines.join("\n");
 }
 
 /** The text without any line that sets `key`. */
 export function withoutVariable(text: string, key: string): string {
-	const eol = eolOf(text);
-	return linesOf(text)
-		.filter((raw) => !envLineAt(raw, 0, key))
-		.join(eol);
+	return withoutLines(linesOf(text), (raw) => !!envLineAt(raw, 0, key));
+}
+
+/** The lines `gone` names taken out; the last one's newline is the line's before it, taken with it. */
+function withoutLines(
+	lines: string[],
+	gone: (raw: string, index: number) => boolean,
+): string {
+	const isLastGone = gone(lines.at(-1) ?? "", lines.length - 1);
+	const kept = lines.filter((raw, index) => !gone(raw, index));
+	const last = kept.at(-1);
+	if (isLastGone && last !== undefined)
+		kept[kept.length - 1] = last.replace(/\r$/, "");
+	return kept.join("\n");
 }
 
 export function variableValue(text: string, key: string): string | undefined {
@@ -96,8 +112,11 @@ export function variableValue(text: string, key: string): string | undefined {
 }
 
 /** What the file holds of `NODE_OPTIONS` once our flag is in: the whole line, as it will be written. */
-export function withNodeImport(text: string, hookFileUrl: string): string {
-	const lines = linesOf(text);
+export function withNodeImport(
+	text: string | undefined,
+	hookFileUrl: string,
+): string {
+	const lines = linesOf(text ?? "");
 	const existing = lastLineOf(lines, NODE_OPTIONS_KEY);
 	if (!existing) {
 		return withVariable(text, NODE_OPTIONS_KEY, importFlagFor(hookFileUrl));
@@ -107,12 +126,17 @@ export function withNodeImport(text: string, hookFileUrl: string): string {
 		existing.quote === '"'
 			? `--import ${hookFileUrl.replaceAll(" ", "%20")}`
 			: importFlagFor(hookFileUrl);
+	// an empty value keeps a space before ours: what says the line was there, once ours is out again
+	const line =
+		existing.value === ""
+			? { ...existing, equals: `${existing.equals} ` }
+			: existing;
 	lines[existing.index] = rendered(
-		existing,
+		line,
 		NODE_OPTIONS_KEY,
 		withOurFlag(existing.value, flag),
 	);
-	return lines.join(eolOf(text));
+	return lines.join("\n");
 }
 
 /** The text with our flag out of `NODE_OPTIONS`, the line gone when nothing else was in it. */
@@ -121,9 +145,16 @@ export function withoutNodeImport(text: string): string {
 	const existing = lastLineOf(lines, NODE_OPTIONS_KEY);
 	if (!existing || !hasOurFlag(existing.value)) return text;
 	const rest = withoutOurFlag(existing.value);
-	if (rest.trim() === "") lines.splice(existing.index, 1);
-	else lines[existing.index] = rendered(existing, NODE_OPTIONS_KEY, rest);
-	return lines.join(eolOf(text));
+	if (rest.trim() === "" && !existing.equals.endsWith(" "))
+		return withoutLines(lines, (_, index) => index === existing.index);
+	lines[existing.index] = rendered(
+		rest.trim() === ""
+			? { ...existing, equals: existing.equals.slice(0, -1) }
+			: existing,
+		NODE_OPTIONS_KEY,
+		rest,
+	);
+	return lines.join("\n");
 }
 
 /** Whether `NODE_OPTIONS` in the file carries our flag. */

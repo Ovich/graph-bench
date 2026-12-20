@@ -32,6 +32,8 @@ export function RecordBar(props: {
 	// Pressed: the switch the page asked for, until the poll says the bench has it.
 	const [asked, setAsked] = useState<boolean>();
 	const on = props.recording?.on ?? false;
+	// the checkouts in use differ: neither on nor off, a press records in all of them
+	const partly = props.recording?.partly;
 	useEffect(() => {
 		if (asked === on) setAsked(undefined);
 	}, [asked, on]);
@@ -48,25 +50,40 @@ export function RecordBar(props: {
 		<div className="recbar" data-testid="record-bar">
 			<button
 				type="button"
-				className={on ? "rectog on" : "rectog"}
+				className={on || partly ? "rectog on" : "rectog"}
 				data-component="record-toggle"
 				data-testid="record-toggle"
 				role="switch"
 				aria-checked={on}
-				aria-label="recording"
+				aria-label={
+					partly
+						? `recording in ${partly.on} of ${partly.of} checkouts`
+						: "recording"
+				}
 				title={
-					on ? "recording: press to stop" : "not recording: press to start"
+					on
+						? "recording runs of these graphs: press to stop"
+						: partly
+							? `${partly.on} of ${partly.of} checkouts record: press to record all`
+							: "record runs of these graphs"
 				}
 				disabled={props.disconnected || asked !== undefined}
 				onClick={press}
 			>
-				<span className={on ? "recsw on" : "recsw"} />
+				<span className={on || partly ? "recsw on" : "recsw"} />
 				<span className="rect" data-testid="recording-state">
 					{on ? (
 						<>
 							recording{" "}
 							<span className="f">
 								{sinceWords(props.recording?.since, now)}
+							</span>
+						</>
+					) : partly ? (
+						<>
+							recording{" "}
+							<span className="f">
+								{partly.on} of {partly.of}
 							</span>
 						</>
 					) : (

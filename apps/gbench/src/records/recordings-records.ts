@@ -1,9 +1,12 @@
-// The recordings (recording#D2, #D6): one start-to-stop session of the project at a time, each run naming the one it
+// The recordings (recording#D2, #D6): one start-to-stop session of a checkout at a time, each run naming the one it
 // started in. What was kept before recordings existed is one closed recording, `before recordings`.
 import type { Database } from "bun:sqlite";
+import type { CheckoutOf } from "./checkout-records";
 
 export interface RecordingRecord {
 	id: number;
+	/** The checkout it records. */
+	checkout: string;
 	startedAt: string;
 	endedAt?: string;
 	/** The recording made by the upgrade for the runs kept before recordings existed. */
@@ -16,6 +19,7 @@ export interface RecordingRecord {
 
 interface StoredRecording {
 	id: number;
+	checkout: string | null;
 	started_at: string;
 	ended_at: string | null;
 	before: number;
@@ -24,8 +28,12 @@ interface StoredRecording {
 	cut: number;
 }
 
-const recordingOf = (row: StoredRecording): RecordingRecord => ({
+const recordingOf = (
+	row: StoredRecording,
+	{ project }: CheckoutOf,
+): RecordingRecord => ({
 	id: row.id,
+	checkout: row.checkout ?? project,
 	startedAt: row.started_at,
 	...(row.ended_at ? { endedAt: row.ended_at } : {}),
 	before: row.before === 1,
@@ -34,34 +42,46 @@ const recordingOf = (row: StoredRecording): RecordingRecord => ({
 	cut: row.cut,
 });
 
-const SELECT_RECORDINGS = `SELECT r.id, r.started_at, r.ended_at, r.before,
+const SELECT_RECORDINGS = `SELECT r.id, r.checkout, r.started_at, r.ended_at, r.before,
 	(SELECT COUNT(*) FROM runs WHERE recording = r.id) AS run_count,
 	(SELECT GROUP_CONCAT(DISTINCT graph_id) FROM runs WHERE recording = r.id) AS graphs,
 	(SELECT COUNT(*) FROM runs WHERE recording = r.id AND status = 'cut') AS cut
 	FROM recordings r`;
 
-/** The open recording's id, the one runs created now belong to; undefined when the bench does not record. */
-export function currentRecordingId(database: Database): number | undefined {
+/** The checkout's open recording, the one its runs created now belong to; undefined when it does not record. */
+export function currentRecordingId(
+	database: Database,
+	{ checkout, project }: CheckoutOf,
+): number | undefined {
 	return (
 		database
-			.query<{ id: number }, []>(
-				"SELECT id FROM recordings WHERE ended_at IS NULL AND before = 0 ORDER BY id DESC LIMIT 1",
+			.query<{ id: number }, [string, string]>(
+				"SELECT id FROM recordings WHERE ended_at IS NULL AND before = 0 AND COALESCE(checkout, ?) = ? ORDER BY id DESC LIMIT 1",
 			)
-			.get()?.id ?? undefined
+			.get(project, checkout)?.id ?? undefined
 	);
 }
 
-export function recordingReadsOf(database: Database) {
+/** Every checkout's open recording. */
+export const openRecordingIds = (database: Database): number[] =>
+	database
+		.query<{ id: number }, []>(
+			"SELECT MAX(id) AS id FROM recordings WHERE ended_at IS NULL AND before = 0 GROUP BY checkout",
+		)
+		.all()
+		.map((row) => row.id);
+
+export function recordingReadsOf(database: Database, at: CheckoutOf) {
 	const get = (id: number): RecordingRecord | undefined => {
 		const row = database
 			.query<StoredRecording, [number]>(`${SELECT_RECORDINGS} WHERE r.id = ?`)
 			.get(id);
-		return row ? recordingOf(row) : undefined;
+		return row ? recordingOf(row, at) : undefined;
 	};
 	return {
 		recordings: {
 			current: (): RecordingRecord | undefined => {
-				const id = currentRecordingId(database);
+				const id = currentRecordingId(database, at);
 				return id === undefined ? undefined : get(id);
 			},
 			get,
@@ -70,7 +90,7 @@ export function recordingReadsOf(database: Database) {
 				database
 					.query<StoredRecording, []>(`${SELECT_RECORDINGS} ORDER BY r.id DESC`)
 					.all()
-					.map(recordingOf),
+					.map((row) => recordingOf(row, at)),
 			/** The bytes its runs keep (calls, run state, node I/O, checkpoints, captures), approximate: shared state blobs are not counted. */
 			bytesOf: (id: number): number =>
 				database
@@ -95,26 +115,31 @@ export function recordingReadsOf(database: Database) {
 	};
 }
 
-export function recordingWritesOf(database: Database, now: () => string) {
-	const reads = recordingReadsOf(database);
+export function recordingWritesOf(
+	database: Database,
+	now: () => string,
+	at: CheckoutOf,
+) {
+	const reads = recordingReadsOf(database, at);
 	return {
 		recordings: {
 			...reads.recordings,
 			/** Opens a recording; the open one when one is. */
 			start: (): RecordingRecord => {
-				const open = currentRecordingId(database);
+				const open = currentRecordingId(database, at);
 				if (open !== undefined)
 					return reads.recordings.get(open) as RecordingRecord;
 				const id = Number(
-					database.run("INSERT INTO recordings (started_at) VALUES (?)", [
-						now(),
-					]).lastInsertRowid,
+					database.run(
+						"INSERT INTO recordings (started_at, checkout) VALUES (?, ?)",
+						[now(), at.checkout],
+					).lastInsertRowid,
 				);
 				return reads.recordings.get(id) as RecordingRecord;
 			},
 			/** Closes the open recording; undefined when none was open. */
 			stop: (): RecordingRecord | undefined => {
-				const open = currentRecordingId(database);
+				const open = currentRecordingId(database, at);
 				if (open === undefined) return undefined;
 				database.run("UPDATE recordings SET ended_at = ? WHERE id = ?", [
 					now(),

@@ -13,7 +13,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { Records } from "../records";
-import { removeRecordedFiles } from "./recorded-files";
+import {
+	labsBeforeBlocksOf,
+	moveLabsAside,
+	removeRecordedFiles,
+} from "./recorded-files";
 
 function freshProject() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-reclaim-"));
@@ -49,7 +53,7 @@ function oldStore(path: string) {
 	v7.close();
 }
 
-test("the blocks upgrade's clear gives the freed space back and its files go at the instance's start", () => {
+test("the blocks upgrade's clear gives the freed space back, its rows copied and its files kept until purge --all", () => {
 	const { open, path } = freshProject();
 	const first = open();
 	const labs = join(first.project.recordsFolder, "labs", "old-lab");
@@ -65,12 +69,18 @@ test("the blocks upgrade's clear gives the freed space back and its files go at 
 
 	const upgraded = open();
 	expect(upgraded.clearedBeforeBlocks).toBe(true);
-	removeRecordedFiles(upgraded);
+	moveLabsAside(upgraded);
 	expect(fileSize(path)).toBeLessThan(before / 4);
 	expect(existsSync(labs)).toBe(false);
-	expect(
-		existsSync(join(upgraded.project.captureFolder, "999999999.jsonl")),
-	).toBe(false);
+	const { recordsFolder, captureFolder } = upgraded.project;
+	const aside = labsBeforeBlocksOf(recordsFolder);
+	expect(existsSync(join(aside, "old-lab", "system.txt"))).toBe(true);
+	expect(existsSync(join(captureFolder, "999999999.jsonl"))).toBe(true);
+	const copy = join(recordsFolder, "records-schema7.sqlite");
+	expect(fileSize(copy)).toBeGreaterThan(4_000_000);
+	expect(removeRecordedFiles(upgraded).upgradeCopies).toEqual([copy, aside]);
+	for (const gone of [copy, aside, join(captureFolder, "999999999.jsonl")])
+		expect(existsSync(gone)).toBe(false);
 	upgraded.close();
 
 	const again = open();

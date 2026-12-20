@@ -1,10 +1,12 @@
 # graph-bench
 
-A local development bench for LangGraph projects: simple to run, on any project with LangGraph in it, with no coupling to the project.
+A local bench for LangGraph apps: read every graph run down to each model call, its cost and cache, and know whether a change made it better. Driven by a CLI for coding agents, watched on a read-only page. Simple to run, on any project with LangGraph in it, with no coupling to the project.
 
-It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a human watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
+The idea: no change is kept on impression. You give a coding agent a goal and a budget; it works on its own until it has an answer, replaying your application's recorded conversations on each version of the code and having them judged blind beside the original. It never waits for you, and what goes into your code stays yours. Everything stays on your machine, except the model calls you agree to and what your coding agent and its judges read. See [VISION.md](VISION.md).
 
-It sees what passes through the Agent Server: a run your application starts in its own process (calling the compiled graph directly, not through the server's API) never reaches the bench. To watch your app's runs, start them through the server.
+It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. The page shows the same work the agent does: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
+
+An app that runs its graphs in its own process, with no Agent Server, is read too, from its captured model calls: see _No `langgraph.json`_ in [Connect your project](#connect-your-project).
 
 License: MIT. Maintained by [Ovich](https://github.com/Ovich/graph-bench). See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability; [RELEASING.md](RELEASING.md) says how a version is published to npm.
 
@@ -15,8 +17,8 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
 
 ```sh
-npx -y graph-bench@0.1.12 --version
-npm install --global graph-bench@0.1.12   # then: gbench
+npx -y graph-bench@0.2.0 --version
+npm install --global graph-bench@0.2.0   # then: gbench
 ```
 
 npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
@@ -48,30 +50,30 @@ By default the bench records nothing of your model calls: it reads what the Agen
 - **Retention**: 7 days by default (`gbench capture --retention <days>`); older calls, and capture files wholly older, are deleted when the bench's instance starts.
 - **It never leaves this machine**: the hook makes no network call and sends no telemetry; the bench's instance listens on `127.0.0.1` only.
 - **Development servers only**: the hook does nothing when `CI` is set, and `gbench capture on` refuses then. Never turn it on for a deployed server.
-- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls and the raw capture files of servers that have ended, `gbench purge <graph_id>` one graph's, `gbench purge <graph_id>/<run>` one run's and `gbench purge <graph_id>/thread:<id>` every run of a thread's (a file that also holds other graphs' calls, or one a running server still writes, is left and named), `gbench purge --all` every record of the folder and its lab folders (it takes no target). A run's or thread's purge rewrites the capture files without those calls, never deleting one. Each says what it removed.
+- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls and the raw capture files of servers that have ended, `gbench purge <graph_id>` one graph's, `gbench purge <graph_id>/<run>` one run's and `gbench purge <graph_id>/thread:<id>` every run of a thread's (a file that also holds other graphs' calls, or one a running server still writes, is left and named), `gbench purge --all --ok '<your words>'` every record of the project, its lab folders, what the judges read and wrote and the copies an upgrade kept; the worktrees the versions ran in are left and named (it takes no target). An upgrade that drops older records first copies them beside the new ones, as `records-schema<n>.sqlite`, and the command says where; the other purges leave that copy and say so. A run's or thread's purge rewrites the capture files without those calls, never deleting one. Each says what it removed.
 
-`gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, whether capture is `active`, `loaded, no model call yet`, `bypass: <reason>` or `off`, and `key redacted: yes` from the same self-test.
+`gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, `capture active`, `capture on · no graph call yet`, `capture bypass: <reason>` or `capture off`, and `key redacted: yes` from the same self-test.
 
 ## Threat model
 
 What the bench can read and what could go wrong, plainly.
 
 - **The bench is a program you run as yourself.** `gbench` and its instance run with your user's permissions: a compromised build could read any file your user can. That is why the install is pinned, the binaries are checksummed and published with provenance, and the capture hook is readable before you install. The binary does not read a `.env` or `bunfig.toml` from your project, and its instance runs in `~/.graph-bench`, not in your project.
-- **Your API key.** The bench uses a model key only for `gbench resend`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that runs the send, carried with that send only; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
+- **Your API key.** The bench uses a model key only for `gbench resend` and `gbench why`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that runs the send, carried with that send only; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
 - **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (it is two short files), keep it to development, and turn it off with `gbench capture off`.
-- **Captured prompts enter an agent's context.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
+- **What an agent or a judge reads leaves with it.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. The same goes for an experiment's judges: each reads outputs of your graph, recorded or replayed, and what your reader adds to them. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
 - **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.
 - **The page and the instance.** They listen on `127.0.0.1` only; the page is a plain `http://localhost:<port>/`, with no token or session (a local tool); see [SECURITY.md](SECURITY.md) for the known limits and how to report a vulnerability privately.
 
 ## Requirements
 
-Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv` for a Python one; Bun ≥ 1.2 and git to build gbench from source. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the human's subscription); neither for `bun test` or CI.
+Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv` for a Python one; Bun ≥ 1.2 and git to build gbench from source. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the shell that runs `gbench resend` or `gbench why`, and only for them; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the human's subscription); neither for `bun test` or CI.
 
 ## Connect your project
 
-Run `gbench` from your LangGraph project's folder. It finds your `langgraph.json` (in that folder, then its parents up to the git root) and attaches to the Agent Server at `localhost:2024` by itself, the moment it answers. gbench never starts your server and writes nothing into your project.
+Run `gbench` from your LangGraph project's folder. It finds your `langgraph.json` (in that folder, then its parents up to the git root) and attaches by itself to the Agent Server you run from this checkout, on any port, the moment it answers; without one, to a server at `localhost:2024`. gbench never starts your server and writes nothing into your project.
 
-**A server is already running** on `localhost:2024`: `gbench` attaches and lists its graphs. A server elsewhere: `gbench attach <graph_id> <url>`.
+**A server is already running**: `gbench` attaches and lists its graphs. It reads the machine's process list, so a server another checkout runs is never attached, and of several servers from one checkout none is: they are named. A Python server on Windows does not tell its folder unless started with `--config <full path>`; on another port than 2024 it is named only. Any other server: `gbench attach <url>`.
 
 **A `langgraph.json` is there, nothing served**: `gbench` prints the project, its graphs and language, and `next:` the command that serves it. Run it in its own terminal; the bench attaches by itself as soon as it answers, no `attach` to type. `gbench doctor` lists what is wrong in the config, each problem with what to change.
 
@@ -85,7 +87,7 @@ When the `langgraph.json` lives in a parent folder, the command starts with `cd 
 
 A `langgraph dev` server is a process tree (a file watcher and the server): stop the whole tree, not one PID, and know that a server under a file watcher may restart on its own state writes (`.langgraph_api/`); the page then reads _reloading_ for those seconds and settles by itself.
 
-**No `langgraph.json`**: the folder is an app project, an app that invokes its graphs in its own Node or Python process. `gbench capture on`, in the app's folder, prints how to start the app with the hook loaded (Node) or writes the `.pth` into its virtual environment (Python); then `gbench record on`, and each invoke appears as a run. Pass `{ metadata: { graph_id: "<name>" } }` when you invoke a graph to name it; unnamed runs show under `app`. Bun processes are not supported yet.
+**No `langgraph.json`**: the folder is an app project, an app that invokes its graphs in its own Node or Python process. `gbench capture on`, in the app's folder, prints how to start the app with the hook loaded (Node) or, once you say yes, writes the `.pth` into its virtual environment (Python); then `gbench record on`, and each invoke appears as a run. Pass `{ metadata: { graph_id: "<name>" } }` when you invoke a graph to name it; unnamed runs show under `app`. Bun processes are not supported yet.
 
 To serve the graphs with an Agent Server instead, add a `langgraph.json` beside the module that exports your compiled graph, then serve it as above.
 
@@ -146,14 +148,14 @@ npx gbench --version
 
 `bun run prove:npm` installs them into a scratch folder and runs `gbench` there, as the release workflow does on each OS.
 
-Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints the page's plain address, `http://localhost:<port>/`, the same on every start; `gbench doctor --url http://localhost:2024` checks your Agent Server (and, per server, capture); `gbench --stop` stops the instance. Every project on the machine is listed at one bookmarkable index, `http://localhost:4174` (`GBENCH_PORT` moves it), with the app data's path and size and a "purge older than" for each project; any verb starts it, `gbench hub stop` stops it, `gbench projects` prints the same list. `GBENCH_HOME` moves the bench's own folder (default `~/.graph-bench`) and `GBENCH_NO_HUB=1` starts no index: our own tests and checks use `GBENCH_HOME=~/.graph-bench-test`.
+Run it from your LangGraph project's folder: `gbench` starts (or joins) that project's instance and prints the page's plain address, `http://localhost:<port>/`, the same on every start; `gbench doctor --url http://localhost:2024` checks your Agent Server (and, per server, capture), and once a day asks npm whether a newer version is out (`GBENCH_NO_UPDATE_CHECK=1` turns that off); `gbench --stop` stops the instance. Every checkout of a git repository, its worktrees included, is one project: the records are shared, while the attached server, the recording switch, `@last` and `--stop` are each checkout's own. Every project on the machine is listed at one bookmarkable index, `http://localhost:4174` (`GBENCH_PORT` moves it), with the app data's path and size and a "purge older than" for each project; any verb starts it, `gbench hub stop` stops it, `gbench projects` prints the same list. `GBENCH_HOME` moves the bench's own folder (default `~/.graph-bench`; another home has its own page addresses) and `GBENCH_NO_HUB=1` starts no index: our own tests and checks use `GBENCH_HOME=~/.graph-bench-test`.
 
 ## Dev loop
 
 For contributors. From the repo root, one command, one fixed URL: `http://127.0.0.1:2190/`. It is bound to 127.0.0.1 only, like every bench page. It opens the URL in your browser on first start; `--no-open` skips that.
 
 ```sh
-bun run dev:field                        # a read-only viewer of one records folder (default: JOBAPP's instance home)
+bun run dev:field                        # a read-only viewer of one records folder (default: the field project's instance home)
 bun run dev:field --records <folder>     # another folder; or {"records": "<folder>"} in .dev-field.json at the repo root (gitignored)
 bun run dev:field --examples             # a read-write dev instance over the example Agent Server and the Anthropic stand-in
 bun run dev:field feed [agent|thread|steps|state|client|fail|nested|wide|lab|experiment|down|notserved|all]   # scripted runs; the page fills on demand
@@ -162,7 +164,7 @@ bun run dev:field feed [agent|thread|steps|state|client|fail|nested|wide|lab|exp
 - **Hot reload**: a change under `apps/page/src` shows in the browser within seconds, with no build. A change under `apps/gbench/src` restarts the dev instance, and the URL keeps working.
 - **The viewer** (the default) follows the records live: new runs, calls, captures and custom events appear within about 2 s. It reads a snapshot, never the folder itself: every 1.5 s, if the source changed, it takes a consistent copy of `records.sqlite` with SQLite's online snapshot (`VACUUM INTO`) through a connection opened read-only, into a scratch folder under `.dev-field/`, and the page reads the copy. If a read-only open is not possible (the `-wal` or `-shm` is absent, or SQLite refuses), it copies `records.sqlite` and `-wal` instead, retrying when a size changes mid-copy. It opens only the folder you gave it, and never writes there: no checkpoint, vacuum, migration, temp file. (A WAL reader marks itself in the existing `-shm` index, which SQLite does for every reader; no data changes.) It never attaches to, probes or sends to an Agent Server (port 2024 included): the viewer has no run, resend, attach or verb at all, and the page shows a `dev viewer · read-only · <folder>` bar. `tools/dev-field/source.test.ts` proves the source's bytes are unchanged and that the source is opened in one place, read-only.
 - **Why it is not in the release**: it lives in `tools/dev-field/`, which no build, package or import of `apps/gbench` reaches (`release/npm/not-shipped.test.ts` asserts it, and that `examples/` is not packed). The release binary has no viewer mode, flag or environment variable that could switch one on.
-- **`--examples`** starts, as children of the command: the stand-in (2194), the Python example server (2193; it needs `uv sync` in `examples/py-graph`), a normal instance from source in a home of its own under `.dev-field/` (2192), and the page (2190). It turns exact capture on for the example project (its `.venv` and `.env`; `capture off` runs again at Ctrl+C), so calls are `exact`. The model key is a placeholder given only to those children. The five dummy workflows in `examples/py-graph/src/dev/` (in-memory checkpoints, inputs from their `fixtures/`) are what `feed` runs: `agent` (a tool loop, two tools, a cached system block), `thread` (a chat over 3 turns, messages plus a counter), `steps` (plan, a fan-out of three, a review subgraph, write; `fail` makes it fail), `state` (keyed objects, a long text, an object whose keys change, a scalar, an internal channel), `client` (custom events, a change with and one without a state write, and an interrupt then a resume), and `wide` (27 nodes, so the drawing overflows). `feed experiment` runs an experiment (lab, mandate, round, verdict) by the CLI; `feed notserved` re-points a graph to a server that does not list it. `examples/COVERAGE.md` maps each screen and verb to the scenario that shows it.
+- **`--examples`** starts, as children of the command: the stand-in (2194), the Python example server (2193; it needs `uv sync` in `examples/py-graph`), a normal instance from source in a home of its own under `.dev-field/` (2192), and the page (2190). It turns exact capture on for the example project (its `.venv` and `.env`; `capture off` runs again at Ctrl+C), so calls are `exact`. The model key is a placeholder given only to those children. The five dummy workflows in `examples/py-graph/src/dev/` (in-memory checkpoints, inputs from their `fixtures/`) are what `feed` runs: `agent` (a tool loop, two tools, a cached system block), `thread` (a chat over 3 turns, messages plus a counter), `steps` (plan, a fan-out of three, a review subgraph, write; `fail` makes it fail), `state` (keyed objects, a long text, an object whose keys change, a scalar, an internal channel), `client` (custom events, a change with and one without a state write, and an interrupt then a resume), and `wide` (27 nodes, so the drawing overflows). `feed experiment` runs an experiment (lab, mandate, round, decision) by the CLI; `feed notserved` re-points a graph to a server that does not list it. `examples/COVERAGE.md` maps each screen and verb to the scenario that shows it.
 - **Stop**: Ctrl+C. It stops what it started, each by its PID and process tree, and nothing else.
 
 ## Working with gbench
@@ -172,42 +174,33 @@ What an agent works with, in the words the CLI and the page use:
 - **run**: one execution of a graph on the Agent Server, addressed `<graph_id>/<run>`: `r<n>`, its label, or `@last` (`research_py/r2`).
 - **call**: one model call inside a run, addressed `<graph_id>/<run>/<call>[:<block>]` (`research_py/r4/0004`); `gbench show <call>` prints its request as one context, block by block, and its answer.
 - **state**: what a run's checkpoints hold, read with `gbench show`: `<graph_id>/<run> --state [--all]` lists the channels the run changed, ranked (`--all` lists every channel); `<graph_id>/<run> --changed <path>` lists every step that changed a path, its writer and the change; `<graph_id>/thread:<id> --channel <c>` lists every write of one channel over a thread's runs, each once.
-- **lab**: a call taken out to experiment on, its request as plain files in a folder of its own (`gbench lab <call> --as <name>`), addressed `lab:<name>`. A request your app sent outside the graph server can be imported as an exact lab: `gbench lab --from-request <request.json> --as <name>` (a Messages request body; its `stream` is set by the bench, headers are not carried). A set of cases is kept as tagged labs: each run, your code rebuilds each request and imports it again (`--from-request <file> --as <case> --tag cv`; into a lab that exists it is the next variant), then `gbench resend --tag cv --n 5` sends them all as one priced batch, your grader writes `gbench grade -`, and `gbench rates --tag cv --bar 0.8` counts per lab (exit 1 when a row is under the bar).
+- **lab**: a call taken out to experiment on, its request as plain files in a folder of its own (`gbench lab <call> --as <name>`), addressed `lab:<name>`. A request your app sent outside the graph server can be imported as an exact lab: `gbench lab --from-request <request.json> --as <name>` (a Messages request body; its `stream` is set by the bench, headers are not carried). A set of cases is kept as tagged labs: each run, your code rebuilds each request and imports it again (`--from-request <file> --as <case> --tag draft`; into a lab that exists it is the next variant), then `gbench resend --tag draft --n 5` sends them all as one priced batch, and `gbench show tag:draft --out draft.json` gives your own grader every answer.
 - **variant**: the lab's files as edited, sent with `gbench resend <lab>`, addressed `v:<variant>` (`v:warm-2`), a try `v:<variant>/t:<n>`, an ask `v:<variant>/t:<n>/ask:<k>`.
 - **round**: one send of a variant, its tries, its answers and its cost, read under its variant.
-- **experiment**: a question asked over one or more labs, its rounds counted against a budget, ended with a verdict (`gbench experiment "<question>" --mandate <file>`), addressed `'@exp'` (the open one) or `exp:<n>`. Quote what starts with `@` (`'@exp'`, `'@example'`): PowerShell reads a bare `@` as a splat.
+- **experiment**: one file says what it is: what the person wants to see, the step to improve, the recorded conversations to work on, the questions a version must win and must not lose (`gbench start --help` shows it whole). `gbench start <file>` checks it, replays the original and tries its judges; the same line again goes on, whatever interrupted it. Quote what starts with `@` (`'@last'`, `'@example'`): PowerShell reads a bare `@` as a splat.
+- **version**: a commit. `gbench try <folder>` takes the folder's last one as the next version (`v2`, `v3`, named by its subject), replays it on every case, has it judged and says its verdict; change, commit and the same line make the next one. The bench replays from a worktree of its own, its packages installed from the project's lockfile (another install is named in `gbench.json`, `versions.install`), so one folder is enough and may be edited meanwhile, and a version can be replayed again after its branch is gone. `gbench show <version>` says the verdict again, `gbench show <version>/<case>` shows one case whole, `gbench why <version>/<case> '<question>'` asks the model call behind it. `gbench finish <version>` confirms it on the conversations held back from the start and writes the report.
 - **capture**: the opt-in that records every model call exactly as sent and received (`gbench capture on`, see [What capture records](#what-capture-records)); every call carries `capture: exact|stream|state` (in `show` and `--json`): `exact` when the hook captured it, `from stream` when only the stream's view of it exists, `from state` for an outside run read from its state, and a lab from a call that is not `exact` says which parts of its request are unknown. `gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>] [--all]` deletes what it recorded (`--all` takes no target).
-- **mandate**: what the human agreed the experiment may do and spend; nothing is sent before the human has agreed it.
-- **the human's words**: what the human said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
-- **Pause**: the human's stop, pressed on the page; while paused, no round is sent until they press Continue.
+- **verdict**: each question on its own, never one overall winner: better, worse, can't tell, or no loss seen for one that must not worsen, with what could still hide and how many more conversations would settle it; the same against the version it was built on; how sure that is; the cases to look at.
+- **judge**: a fresh one per file, blind to which side is new. A judging agent runs `gbench judge` beside `start`, `try` and `finish`: it is handed each file once, and ends when nothing is left.
+- **calibration**: once there are enough pairs, the page offers them to the person to label, blind; `gbench show <version>` then says how far each judge agrees with them. Nothing waits for it.
+- **budget**: the project's, set once in the person's words (`gbench budget <dollars> --ok '<their words>'`); it is checked before every paid send, and what is left pays for any experiment.
 
-The loop an agent runs: **run → show → lab → resend → experiment → verdict**. Run the graph, read its calls, take the call in question to a lab, edit and resend it, ask the question under an agreed experiment, and close it with a verdict. Every answer ends with a `next:` line, the command that comes next, runnable as printed.
+The loop an agent runs: **run → show → start → try → show → finish**. Run the graph, read its calls, write the experiment's file, then change the code in a folder of its own, commit, try it and read what it wins and loses; finish with the one that holds. Nearly every answer ends with a `next:` line, the command that comes next, runnable as printed; a `hint:` line says what to do where no one command does it.
 
-`gbench resend` sends from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that runs the send and carried with it (the bench itself holds no key); the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
+`gbench resend` and `gbench why` send from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that runs the send and carried with it (the bench itself holds no key); the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
 
 Exit codes, the same for every verb:
 
-| code | meaning               |
-| ---- | --------------------- |
-| 0    | done                  |
-| 1    | failed                |
-| 2    | refused               |
-| 3    | still running         |
-| 4    | no progress           |
-| 5    | unreachable           |
-| 6    | interrupted           |
-| 7    | waiting for the human |
+| code | meaning                                                           |
+| ---- | ----------------------------------------------------------------- |
+| 0    | done                                                              |
+| 1    | failed                                                            |
+| 2    | refused                                                           |
+| 3    | not finished: the same line again; for a run, `gbench wait <run>` |
+| 4    | no progress                                                       |
+| 5    | unreachable                                                       |
+| 6    | interrupted                                                       |
 
-`gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives:
-
-| verb                 | exit codes      |
-| -------------------- | --------------- |
-| bare `gbench`        | 0 1 5           |
-| attach, doctor, show | 0 2 5           |
-| run, resume          | 0 1 2 3 5 6     |
-| wait                 | 0 1 2 3 4 5 6 7 |
-| capture, purge, lab  | 0 2             |
-| resend               | 0 1 2 3 7       |
-| experiment, verdict  | 0 2 7           |
+`gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives.
 
 Every verb takes `--json` (compact unless `--pretty` or a terminal) and `--help`.

@@ -1,0 +1,196 @@
+// The files a version is served with, over several checkouts: one checkout's whole, the shared original given the
+// caller's by content; the folder a version was committed in given nothing.
+import { afterAll, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { git, scratchRepository } from "../lib/git-fixture";
+import { Records } from "../records";
+import { type VersionRefused, Versions, type VersionsAt } from ".";
+
+const fixtures = join(import.meta.dir, "fixtures").replaceAll("\\", "/");
+const bun = process.execPath.replaceAll("\\", "/");
+const stops: (() => Promise<unknown>)[] = [];
+afterAll(async () => {
+	for (const stop of stops) await stop();
+}, 60_000);
+
+const CASES = "packages/graph/cases/";
+const ENV = "packages/graph/.env";
+
+/** gbench.json at the root, the graph's files in a subfolder; `one` and `two` each with their own .env and cases. */
+function project() {
+	const { scratch, main, worktree } = scratchRepository();
+	writeFileSync(
+		join(main, "gbench.json"),
+		JSON.stringify({
+			versions: {
+				serve: `"${bun}" "${fixtures}/fake-agent-server.ts" {port}`,
+				copy: [ENV, CASES],
+			},
+		}),
+	);
+	writeFileSync(join(main, ".gitignore"), ".env\ncases/\n");
+	git(main, "add", ".");
+	git(main, "commit", "-qm", "config");
+	const records = Records.open(main, {
+		home: join(scratch, "home"),
+		clock: () => new Date(),
+	});
+	const give = (folder: string, mark: string, cases = true) => {
+		writeFileSync(join(folder, ENV), `MARK=${mark}\n`);
+		if (!cases) return;
+		mkdirSync(join(folder, CASES), { recursive: true });
+		writeFileSync(join(folder, CASES, `${mark}.json`), "{}");
+	};
+	const [one, two] = [worktree("one"), worktree("two")];
+	const at = (folder: string): VersionsAt & { notes: string[] } => ({
+		records: Records.at(records, folder),
+		folder,
+		notes: [],
+	});
+	stops.push(async () => {
+		await Versions.stop({ records, folder: main }, "all");
+		records.close();
+	});
+	const original = () => Versions.named(at(one), "original");
+	return {
+		main,
+		one,
+		two,
+		worktree,
+		records,
+		give,
+		at,
+		original,
+		envOf: () => readFileSync(join(original().worktree, ENV), "utf8").trim(),
+		replayedIn: join(records.project.recordsFolder, "versions", "replayed"),
+	};
+}
+
+/** The worktree as `v2`: other code than the original's, committed. */
+function asVersion(at: VersionsAt, worktree: string): void {
+	writeFileSync(join(worktree, "changed.txt"), "other code\n");
+	git(worktree, "add", "changed.txt");
+	git(worktree, "commit", "-qm", "changed");
+	Versions.ofCommit(at, Versions.committedIn(worktree));
+}
+
+const serve = (at: VersionsAt) =>
+	Versions.serve(at, "original", { readyLimitS: 30 });
+
+test("a checkout that lacks a file leaves nothing of its own behind: every path from one that holds them all, which is named", async () => {
+	const { one, two, give, at, envOf } = project();
+	give(one, "one");
+	give(two, "two", false);
+	const ofTwo = at(two);
+	await serve(ofTwo);
+	expect(envOf()).toBe("MARK=one");
+	expect(ofTwo.notes).toEqual([
+		`files copied from ${one}: this checkout lacks ${CASES}`,
+	]);
+}, 60_000);
+
+test("the main checkout comes before another one; none that holds them all is refused, nothing copied, each named with what it lacks", async () => {
+	const { main, one, two, give, at, original, envOf } = project();
+	give(two, "two", false);
+	const refused = (await serve(at(two)).catch(
+		(error: VersionRefused) => error,
+	)) as VersionRefused;
+	expect(refused.message).toContain("no checkout holds every path it names");
+	expect(refused.message).toContain(
+		`this one lacks ${CASES}, ${main} lacks ${ENV}, ${CASES}, and 1 more looked in`,
+	);
+	expect(refused.message).not.toContain(one);
+	expect(existsSync(join(original().worktree, ENV))).toBe(false);
+	give(one, "one");
+	give(main, "main");
+	await serve(at(two));
+	expect(envOf()).toBe("MARK=main");
+}, 60_000);
+
+test("a .env left unrecorded in the bench's worktree is replaced, and gone at the stop", async () => {
+	const { one, two, give, at, original, envOf } = project();
+	give(one, "one");
+	give(two, "two");
+	const ofOne = at(one);
+	await serve(ofOne);
+	await Versions.stop(ofOne, "original");
+	writeFileSync(join(original().worktree, ENV), "MARK=two\n");
+	await serve(ofOne);
+	expect(envOf()).toBe("MARK=one");
+	expect(original().copied).toEqual([ENV, CASES]);
+	await Versions.stop(ofOne, "original");
+	expect(existsSync(join(original().worktree, ENV))).toBe(false);
+}, 60_000);
+
+test("the shared original follows the caller's files, a whole folder at a time, its server started again; the same files reuse it", async () => {
+	const { one, two, give, at, original, envOf } = project();
+	give(one, "one");
+	give(two, "two");
+	const first = await serve(at(one));
+	expect((await serve(at(one))).reused).toBe(true);
+	const second = await serve(at(two));
+	expect(second.reused).toBe(false);
+	expect(second.pid).not.toBe(first.pid);
+	expect(envOf()).toBe("MARK=two");
+	const cases = join(original().worktree, CASES);
+	expect(existsSync(join(cases, "two.json"))).toBe(true);
+	expect(existsSync(join(cases, "one.json"))).toBe(false);
+}, 60_000);
+
+test("a version is given the caller's files too, never its own folder's, and that folder nothing", async () => {
+	const { one, two, give, at, envOf, replayedIn } = project();
+	give(one, "one");
+	give(two, "two", false);
+	asVersion(at(one), two);
+	const ofOne = at(one);
+	// each case is checked on each version, in turn
+	for (const name of ["original", "v2", "original", "v2"])
+		await Versions.serve(ofOne, name, { readyLimitS: 30 });
+	expect(envOf()).toBe("MARK=one");
+	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=one\n");
+	expect(existsSync(join(replayedIn, CASES, "one.json"))).toBe(true);
+	expect(ofOne.notes).toEqual([]);
+	expect(readFileSync(join(two, ENV), "utf8")).toBe("MARK=two\n");
+	expect(existsSync(join(two, CASES))).toBe(false);
+	await Versions.stop(ofOne, "all");
+	expect(existsSync(join(replayedIn, ENV))).toBe(false);
+}, 60_000);
+
+test("a file the version's commit holds is left as committed, and it is said when it differs from the caller's", async () => {
+	const { one, worktree, give, at, replayedIn } = project();
+	give(one, "one");
+	const v2 = worktree("v2");
+	writeFileSync(join(v2, ENV), "MARK=v2-own\n");
+	git(v2, "add", "--force", ENV);
+	const ofOne = at(one);
+	asVersion(ofOne, v2);
+	await Versions.serve(ofOne, "v2", { readyLimitS: 30 });
+	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=v2-own\n");
+	expect(ofOne.notes).toEqual([
+		`v2 is served with the ${ENV} its commit holds, not this checkout's`,
+	]);
+	await Versions.stop(ofOne, "v2");
+	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=v2-own\n");
+}, 60_000);
+
+test("git-ignored files are cleared at each switch to another commit, and the caller's put back each time", async () => {
+	const { one, worktree, give, at, replayedIn } = project();
+	give(one, "one");
+	const work = worktree("work");
+	const ofOne = at(one);
+	asVersion(ofOne, work);
+	writeFileSync(join(work, "changed.txt"), "other code again\n");
+	git(work, "commit", "-qam", "again");
+	Versions.ofCommit(ofOne, Versions.committedIn(work));
+	for (const name of ["v2", "v3", "v2"]) {
+		await Versions.serve(ofOne, name, { readyLimitS: 30 });
+		expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=one\n");
+		expect(existsSync(join(replayedIn, CASES, "one.json"))).toBe(true);
+		// left there by a run, ignored as they are
+		writeFileSync(join(replayedIn, CASES, "left.json"), "{}");
+	}
+	await Versions.serve(ofOne, "v3", { readyLimitS: 30 });
+	expect(existsSync(join(replayedIn, CASES, "left.json"))).toBe(false);
+	await Versions.stop(ofOne, "all");
+}, 60_000);

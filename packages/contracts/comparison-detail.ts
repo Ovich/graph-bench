@@ -1,0 +1,221 @@
+// What the page reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): read-only, every
+// figure worked out on the instance from the records, never a reader or a judge run on a page read (AGENTS.md rule 0f).
+import type { JudgeStanding } from "./calibration";
+import type { ComparisonState } from "./comparison";
+import type { ExperimentState } from "./experiment";
+import type { CriterionGrader } from "./rubric";
+
+/** A version as the detail names it: its code at a commit, and its files against the experiment's original. */
+export interface ComparedVersion {
+	name: string;
+	ref: string;
+	commit: string;
+	why?: string;
+	original: boolean;
+	changes: { path: string; added: number; removed: number }[];
+}
+
+/** One pair's answers on one reading, summed over its judges: what the cases list shows per criterion. */
+export interface PairReadingSummary {
+	reading: string;
+	grader: CriterionGrader;
+	/** Single: each side's mean grade; programmatic: each side's pass (1) or fail (0). */
+	a?: number;
+	b?: number;
+	/** Pairwise: the second version's share of the picks, 0 to 1 (½ a tie). */
+	bShare?: number;
+	/** Pairwise: the judges picked differently with the replies shown one way round and the other. */
+	ordersDisagree?: true;
+}
+
+export interface PairRow {
+	/** `p1`, the address part `compare:<n>/<pair>`. */
+	id: string;
+	case: string;
+	readings: PairReadingSummary[];
+}
+
+/** The second version better (win), even (tie) or worse (loss), counted over pairs' answers. */
+export interface WinsTiesLosses {
+	wins: number;
+	ties: number;
+	losses: number;
+}
+
+/** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
+export interface CaseSummary {
+	case: string;
+	/** What a result counts it with: its thread or its recorded input, which other cases may share. */
+	conversation?: string;
+	pairs: number;
+	/** Over every pair and reading: the second version better (win), even (tie) or worse (loss). */
+	wtl: WinsTiesLosses;
+	/** Per reading, the paired difference on this case, second minus first, as `rates` gives it. */
+	deltas: { reading: string; delta: number }[];
+	/** How far the case's own samples spread, 0 (all alike) to 1 (one end of the scale to the other), with the reading. */
+	spread: { value: number; reading?: string };
+	/** The spread reaches ½ (two grade points, a check passing and failing, picks one way and the other): too unsteady to trust one sample. */
+	unstable: boolean;
+}
+
+/** Which way a conversation went on a question. */
+export type Way = "better" | "same" | "worse";
+
+/**
+ * The cases behind each number of a question's result: what a verdict counts is the conversation, by the mean of its cases,
+ * so the cases of one go together. A case with no answer on both sides is in none.
+ */
+export function casesByWay(
+	cases: readonly Pick<CaseSummary, "case" | "conversation" | "deltas">[],
+	reading: string,
+): Record<Way, string[][]> {
+	const went: Record<Way, string[][]> = { better: [], same: [], worse: [] };
+	const read = cases.flatMap(({ case: name, conversation = name, deltas }) => {
+		const found = deltas.find((each) => each.reading === reading);
+		return found ? [{ name, conversation, delta: found.delta }] : [];
+	});
+	for (const held of Map.groupBy(read, (each) => each.conversation).values()) {
+		const mean = held.reduce((sum, each) => sum + each.delta, 0) / held.length;
+		went[mean > 0 ? "better" : mean < 0 ? "worse" : "same"].push(
+			held.map((each) => each.name),
+		);
+	}
+	return went;
+}
+
+/**
+ * One version beside another, every case both were run on: `GET /api/comparisons/:n`, or, before any judge was asked,
+ * `GET /api/experiments/:n/versions/:version`, the version beside the original as their replays come in.
+ */
+export interface ComparisonDetail {
+	a: string;
+	b: string;
+	/** What the judges were asked and said; absent while the version is replayed and not judged. */
+	comparison?: ComparisonState;
+	experiment: ExperimentState;
+	/** The two versions; absent when one is gone from the records. */
+	versions: { a?: ComparedVersion; b?: ComparedVersion };
+	/** The node its cases replay, and its graph; absent when the cases are gone. */
+	node?: { name: string; graph: string };
+	/** The model and effort its samples' calls were sent with, the most used; absent when no call says. */
+	sentWith?: { model: string; effort?: string };
+	pairs: PairRow[];
+	/** Each case of the pairs, in the draw's order. */
+	cases: CaseSummary[];
+	/** The conversations those cases come from: what a result counts. */
+	conversations: number;
+	/** For each question that must not worsen and reads neither better nor worse: how many of those counted could be down. */
+	couldHide?: Record<string, number>;
+	/** Those of its questions asked as they were at the start, beside those in force: what confirms a version reads both. */
+	firstAsked?: string[];
+	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */
+	judges?: Record<string, JudgeStanding>;
+}
+
+/** One model call of a sample, as the pair view and the run screen show it. */
+export interface SampleCallView {
+	node: string;
+	label?: string;
+	model?: string;
+	/** From the captured request (node-replay#D15); absent when the request says none. */
+	effort?: string;
+	/** Dollars; null when the model has no price. */
+	cost: number | null;
+	cache: { read: number; write: number };
+	input?: number;
+	output?: number;
+	/** The request as sent, for the per-call context diff. */
+	request?: unknown;
+}
+
+/** A sample whole: a case replayed on a version, its nodes' outputs and every call. */
+export interface SampleView {
+	/** `exp:<n>/<case>/<version>/<k>`. */
+	id: string;
+	case: string;
+	version: string;
+	commit: string;
+	/** `--through` a later node. */
+	through?: string;
+	/** Each node's output, with its start and time from the run's start when recorded. */
+	nodes: { node: string; output: unknown; at?: number; ms?: number }[];
+	calls: SampleCallView[];
+	cost: number;
+	cache: { read: number; write: number };
+	ms: number;
+	/** The error its replay ended on. */
+	failed?: string;
+	at: string;
+}
+
+/** One answer on a pair: a pick, a grade, a check's pass, or a settled tie. */
+export interface PairJudgement {
+	reading: string;
+	grader: CriterionGrader;
+	/** The side it is on; `both` for one output both versions gave; `pair` for a pick. */
+	side: "a" | "b" | "both" | "pair";
+	/** A pick: the first version's share (1, ½, 0); a grade: 1 to 5; a check: 1 pass, 0 fail. */
+	value: number;
+	why?: string;
+	/** A pick: the side shown to the judge as reply A. */
+	shownFirst?: "a" | "b";
+	/** Two equal outputs: a tie no judge was asked. */
+	settled?: true;
+	/** Given by a failed sample, no judge asked. */
+	failed?: true;
+}
+
+/** A sample's text as its judges read it on some readings (GUI-2): the reader's, else the default reader's. */
+export interface ReadText {
+	readings: string[];
+	text: string;
+}
+
+/** One pair whole, both samples and every answer on it: `/pairs/:pair` under either of the two above. */
+export interface PairDetail {
+	id: string;
+	case: string;
+	/** The case's recorded input. */
+	sources: unknown;
+	a?: SampleView;
+	b?: SampleView;
+	/** Each side's text as the judges read it, kept at the draw; absent before any judge was asked. */
+	read?: { a: ReadText[]; b: ReadText[] };
+	/** The project's reader that made the text of the case's own step; none: it is the step's output as it is. */
+	reader?: string;
+	/** The one that made the text of the later step the replays ran on to. */
+	finalReader?: string;
+	judgements: PairJudgement[];
+}
+
+/** `GET /api/samples?id=<sample id>`: the run screen's sample and the case it replays. */
+export interface SampleRun {
+	sample: SampleView;
+	/** The case's node: the one marked in the timeline. */
+	node: string;
+	graph: string;
+	/** The recorded run the case was taken from. */
+	sourceRun: string;
+}
+
+/** `GET /api/experiments/:n/versions/:version/diff`: its code against the experiment's original, as `git diff` gives it, capped. */
+export interface VersionDiff {
+	files: { path: string; added: number; removed: number; hunks: string }[];
+	/** The diff was longer than the page is sent. */
+	cut?: true;
+}
+
+/** A reason written in reply A / reply B terms, in the versions' names for the order it was shown in. */
+export const reasonInNames = (
+	why: string,
+	shownFirst: "a" | "b" | undefined,
+	a: string,
+	b: string,
+): string => {
+	if (!shownFirst) return why;
+	const [first, second] = shownFirst === "a" ? [a, b] : [b, a];
+	return why.replace(
+		/\b(?:[Rr]eply |[Ss]ide |[Oo]utput )?([AB])\b/g,
+		(_, letter) => (letter === "A" ? first : second),
+	);
+};

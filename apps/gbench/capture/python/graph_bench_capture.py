@@ -15,6 +15,7 @@ capture (capture-hook#D33, D34a).
 
 import atexit
 import base64
+import contextvars
 import importlib.abc
 import importlib.util
 import json
@@ -144,6 +145,71 @@ def _root_run_id(configurable):
         return _invoke_ids.setdefault(id(marker), str(uuid.uuid4()))
 
 
+# The same rule as callLabelsOf in packages/langgraph/chat-events: LangChain's own names and tags left out; a run named
+# by its model's class (ChatAnthropic, CachedChatAnthropic) carries no label (FIX10 NEW-13).
+_DEFAULT_NAME = re.compile(
+    r"^(?=[A-Z])[A-Za-z0-9]*(Chat|Runnable|Fake|Anthropic|OpenAI|Ollama|Bedrock|Gemini|VertexAI|Mistral|Groq|Cohere)[A-Za-z0-9]*$"
+)
+_INTERNAL_TAG = re.compile(r"^(seq:|langsmith:|graph:step:|langgraph:|__)")
+
+
+def _call_labels(config):
+    """A model call's labels, in order: its run name (a class's name left out), its metadata's label, its tags."""
+    labels = []
+    name = config.get("run_name")
+    if isinstance(name, str) and name.strip() and not _DEFAULT_NAME.search(name.strip()):
+        labels.append(name.strip())
+    label = (config.get("metadata") or {}).get("label")
+    if isinstance(label, str) and label.strip():
+        labels.append(label.strip())
+    for tag in config.get("tags") or []:
+        if isinstance(tag, str) and tag.strip() and not _INTERNAL_TAG.search(tag):
+            labels.append(tag.strip())
+    seen = []
+    for label in labels:
+        if label not in seen:
+            seen.append(label)
+    return seen[:8] or None
+
+
+# The chat model's own start (FIX10 NEW-13): its tags and metadata (set at construction, bind_tools, with_structured_output)
+# reach only LangChain's callbacks, never the node's config; a configure hook adds a handler that keeps them for the
+# HTTP call that follows in the same context.
+_model_start_labels = contextvars.ContextVar("graph_bench_model_start_labels", default=None)
+_model_start_hook = {"installed": False}
+
+
+def _install_model_start_hook():
+    """Register the handler with langchain_core's configure hooks, once, when langchain_core is there."""
+    if _model_start_hook["installed"] or "langchain_core.tracers.context" not in sys.modules:
+        return
+    _model_start_hook["installed"] = True
+    try:
+        from langchain_core.callbacks.base import BaseCallbackHandler
+        from langchain_core.tracers.context import register_configure_hook
+
+        class ModelStartLabels(BaseCallbackHandler):
+            run_inline = True
+
+            def on_chat_model_start(self, serialized, messages, *, run_id, tags=None, metadata=None, **kwargs):
+                _model_start_labels.set(_call_labels({"run_name": kwargs.get("name"), "tags": tags, "metadata": metadata}))
+
+        handler = contextvars.ContextVar("graph_bench_model_start_handler", default=ModelStartLabels())
+        register_configure_hook(handler, True)
+    except Exception as error:
+        _write_status("hook_error", error=repr(error))
+
+
+def _labels_of(config):
+    """The call's labels: its chat model's start first, then its node's config, each once."""
+    labels = (_model_start_labels.get() or []) + (_call_labels(config) or [])
+    seen = []
+    for label in labels:
+        if label not in seen:
+            seen.append(label)
+    return seen[:8] or None
+
+
 def _langgraph_tags():
     """The running node's RunnableConfig, read only when LangGraph is already loaded in this process."""
     if "langgraph.config" not in sys.modules:
@@ -163,6 +229,7 @@ def _langgraph_tags():
             "step": metadata.get("langgraph_step"),
             "root_run_id": _root_run_id(configurable),
             "graph_id": metadata.get("graph_id"),
+            "labels": _labels_of(config),
         }
     except Exception:
         return {}
@@ -326,10 +393,11 @@ def _patch_transports(httpx):
     httpx.AsyncHTTPTransport.handle_async_request = handle_async_request
 
 
-def _patch_when_imported(library_name):
+def _patch_when_imported(library_name, patch=None):
     """Patch the library right after its first import, or now when it is already imported."""
+    patch = patch or _patch_transports
     if library_name in sys.modules:
-        _patch_transports(sys.modules[library_name])
+        patch(sys.modules[library_name])
         return
 
     class PatchAfterImport(importlib.abc.MetaPathFinder):
@@ -345,7 +413,7 @@ def _patch_when_imported(library_name):
             def exec_then_patch(module):
                 real_exec(module)
                 try:
-                    _patch_transports(module)
+                    patch(module)
                 except Exception as error:
                     _write_status("hook_error", error=repr(error))
 
@@ -375,6 +443,7 @@ def _audit(event, args):
 def _install():
     for library_name in HTTP_LIBRARIES:
         _patch_when_imported(library_name)
+    _patch_when_imported("langchain_core.tracers.context", lambda _module: _install_model_start_hook())
     sys.addaudithook(_audit)
     _capture_is_on()  # the variable already set at load (a shell's export): the capture starts now, `load` line included
 

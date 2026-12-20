@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
+import { branchOf } from "../lib/repository";
 import {
 	APP_STARTED_BY,
 	type CapturedCallCreation,
@@ -57,6 +58,7 @@ export function keepAppRun(
 		byBench: false,
 		worktree: folder,
 		commit: commitOf(folder),
+		branch: branchOf(folder),
 		status: "success",
 		startedAt: call.startedAt,
 		endedAt: ended,

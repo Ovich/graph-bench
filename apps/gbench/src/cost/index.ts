@@ -16,11 +16,11 @@ import { type CostContext, costLensOf } from "./cost-lens";
 import {
 	type PriceTable,
 	pricedModelOf,
-	priceGiven,
 	priceTableOf,
 	projectPricesStampOf,
 } from "./price-table";
 
+export { budgetVerb } from "./budget-verb";
 export { usageOfCall } from "./call-pricing";
 export {
 	type CostContext,
@@ -29,6 +29,20 @@ export {
 	dollarsByKindText,
 } from "./cost-lens";
 export type { PriceTable } from "./price-table";
+export {
+	type CapRefusal,
+	capGate,
+	capOf,
+	countPurged,
+	countUnkept,
+	countUnkeptRun,
+	priceItText,
+	runEstimateOf,
+	spendingOf,
+	type UnpricedModels,
+	unpricedModelsOf,
+} from "./spending-cap";
+export { streamDollars } from "./stream-dollars";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */
 function table(context: {
@@ -108,39 +122,42 @@ function countOlder(context: CostContext): number[] {
 	});
 }
 
+/** What one send of a body may cost, leaning high: its bytes / 4 in, its max_tokens out (default 4096); null with no price. */
+function mostOfSend(
+	context: CostContext,
+	model: string | null,
+	body: string,
+): number | null {
+	const input = Math.ceil(Buffer.byteLength(body) / 4);
+	const maxTokens = (JSON.parse(body) as { max_tokens?: unknown }).max_tokens;
+	return ofUsage(context, model, {
+		input,
+		plain: input,
+		read: 0,
+		written: 0,
+		output: typeof maxTokens === "number" ? maxTokens : 4096,
+		split: "not reported",
+		inferenceGeo: null,
+		reported: "whole",
+		outputFrom: "usage",
+	}).cost;
+}
+
 export const Cost = {
 	countOlder,
-	/** The prices this project gave, as they were typed: `claude-x at 3/15`. */
-	given: (context: CostContext): string[] => {
-		const { project, models } = table(context);
-		return project && "models" in project
-			? project.models.map(
-					(model) =>
-						`${model} at ${models[model]?.input}/${models[model]?.output}`,
-				)
-			: [];
-	},
 	ofCall,
 	ofUsage,
+	mostOfSend,
 	ofRun,
 	table,
 	show,
 	pricer,
 	pricesLine,
-	/** A price given for this project (`gbench experiment --price`). */
-	give: priceGiven,
 	modelOf: pricedModelOf,
 	/** A model's price as it is now, for what is sent now: a file that changes or breaks later changes nothing of it. */
 	fixed: (context: CostContext, model: string | null) => {
 		const now = table(context);
 		return (usage: Usage): number | null => usageCostOf(now, model, usage).cost;
-	},
-	/** Why the project's own prices are not read, when they are not. */
-	unread: (context: CostContext): string | undefined => {
-		const { project } = table(context);
-		return project && "ignored" in project
-			? `${PROJECT_PRICES_FILE} cannot be read: ${project.ignored}`
-			: undefined;
 	},
 	/** Changes when the project's price file does, so a kept cost can be told stale. */
 	pricesStamp: projectPricesStampOf,

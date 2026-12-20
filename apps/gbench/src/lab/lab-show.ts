@@ -11,12 +11,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
-import {
-	gradeCountLines,
-	type LabRecord,
-	type TryRecord,
-	type VariantRecord,
-} from "../records";
+import type { LabRecord, TryRecord, VariantRecord } from "../records";
 import { NEW_LAB_NO_FREE_TRIES } from "./consts";
 import { unifiedDiff } from "./file-diff";
 import {
@@ -290,25 +285,6 @@ function tryShown(
 	);
 }
 
-/** Two stored requests file by file, the first as before; undefined where one cannot be read. A lab's own first is its recorded body. */
-export function requestDiffLines(
-	context: Pick<LabContext, "records">,
-	before: string,
-	after: string,
-): string[] | undefined {
-	const bodyOf = (name: string) => {
-		const variant = context.records.variants.get(name);
-		const folder = variant && context.records.labs.get(variant.lab)?.folder;
-		if (!variant || !folder) return undefined;
-		return (
-			readBody(folder, name) ??
-			(name === variant.lab ? readBody(folder, null) : undefined)
-		);
-	};
-	const [old, now] = [bodyOf(before), bodyOf(after)];
-	return old && now ? diffLinesOf(old.files, now.files) : undefined;
-}
-
 /** `--diff`: a variant against its parent, or a lab's folder against the variant it started from. */
 /** Each changed file's line and its unified diff. */
 function diffLinesOf(
@@ -471,7 +447,7 @@ function answersShown(
 			);
 		}
 	}
-	// fix-brief-counts: a try is cut only under an explicit --max; graders read it whole
+	// fix-brief-counts: a try is cut only under an explicit --max
 	const maxChars =
 		options.maxTokens === undefined
 			? Number.POSITIVE_INFINITY
@@ -499,11 +475,6 @@ function answersShown(
 		sides.map((side) => `v:${side.variant} ${variationOf(side)}`).join(" · "),
 		// fix-group-config-show: with --group the grouped block stands in for the identical groups' departs lines
 		...(group ? [] : sides.flatMap(groupLines)),
-		...sides.flatMap((side) =>
-			gradeCountLines(
-				context.records.grades.list({ variant: side.variant }),
-			).map((line) => `  v:${side.variant} ${line}`),
-		),
 	];
 	// exp-reading-2#1250: asks under their try; copied spans once per identical group, on its first try
 	const notesOf = (side: (typeof sides)[number], n: number) => {
@@ -624,20 +595,4 @@ export function labShownFor(
 		return readShown(context, variant, options);
 	if (options.diff) return variantDiff(context, variant);
 	return variantShown(context, variant);
-}
-
-/** A variant's change against its parent as diff lines, cut to `most` (fixes#D9: the peer's brief shows its hunk). */
-export function variantDiffLines(
-	context: LabContext,
-	name: string,
-	most: number,
-): string[] {
-	const variant = context.records.variants.get(name);
-	if (!variant) return [];
-	const { before, after } = variantFilesOf(context, variant);
-	const lines = diffLinesOf(before, after);
-	const left = lines.length - most;
-	return left > 0
-		? [...lines.slice(0, most), `… ${left} more line${left === 1 ? "" : "s"}`]
-		: lines;
 }

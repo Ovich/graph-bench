@@ -4,7 +4,6 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Experiment } from "../experiment";
 import { Records } from "../records";
 import { labShownFor } from "./lab-show";
 
@@ -60,12 +59,6 @@ test("show v:X/t:n prints the try's asks", () => {
 		"t:13 asked why: the cause",
 	);
 	expect(labShownFor(context, "v:w/t:2", {}).text).not.toContain("asked why");
-});
-
-test("--brief keeps an asked try in its cut", () => {
-	const context = labWithAsk(15, 13);
-	const brief = Experiment.brief(context, "v:w", undefined, []);
-	expect(brief.text).toContain("v:w/t:13 asked why: the cause");
 });
 
 // exp-reading-3#1253: show v:X/t:n's next follows the newest ask; untouched try still suggests --ask

@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
+import { budgetVerb } from "../cost";
 import { folderHash } from "../lib/folder-hash";
 import { Records } from "../records";
 import { FolderRuns } from "./folder-runs";
@@ -57,16 +58,16 @@ const server = Bun.serve({
 });
 afterAll(() => server.stop(true));
 
-function attached() {
+function attached(at = clock) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-run-config-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
-	const records = Records.open(folder, { home, clock });
+	const records = Records.open(folder, { home, clock: at });
 	records.recordings.start();
 	const url = `http://127.0.0.1:${port}`;
 	records.servers.upsert({ url, language: "js", state: "up" });
 	records.graphs.upsert({ graphId: "g", url, language: "js", state: "up" });
-	const context = { folder, clock, authHeader: undefined, records };
+	const context = { folder, clock: at, authHeader: undefined, records };
 	return {
 		home,
 		folder,
@@ -194,6 +195,50 @@ test("a config that is not a JSON object is refused, exit 2", async () => {
 	);
 	expect(answer.exit).toBe(EXIT.refused);
 	expect(answer.text).toContain("--config-file must hold a JSON object");
+});
+
+test("a run given by --input-file counts on the cap as any other, and the next one is held to it", async () => {
+	const priced = async (cap?: string) => {
+		const { context, records } = attached(() => new Date());
+		const budget = (args: string[] = [], ok?: string) =>
+			budgetVerb(context, {
+				verb: "budget",
+				args,
+				flags: ok ? { ok } : {},
+				folder: "",
+			});
+		const run = () =>
+			runVerb(
+				context,
+				request({ inputText: '{"q":1}', inputFile: "in/arrival.json" }),
+			);
+		if (cap) await budget([cap], "so much");
+		// none of its graph priced yet: it goes
+		expect((await run()).exit).toBe(EXIT.stillRunning);
+		const [first] = records.runs.list({ limit: 1 });
+		expect(first?.caseName).toBe("arrival");
+		records.calls.add({ graphId: "g", name: first?.name ?? "" }, {
+			kind: "model",
+			n: 1,
+			node: "write",
+			path: ["write"],
+			step: 1,
+			model: "claude-haiku-5-5",
+			usage: { input_tokens: 1_000_000, output_tokens: 0, total_tokens: 0 },
+			context: [],
+			state: "ended",
+			source: "live",
+		} as never);
+		return { told: (await budget()).text, next: await run() };
+	};
+	const none = await priced();
+	expect(none.next.exit).toBe(EXIT.refused);
+	expect(none.next.text).toContain("no spending cap set: a run of g");
+	const over = await priced("0.75");
+	expect(over.told).toContain("recordings $0.50");
+	expect(over.next.exit).toBe(EXIT.refused);
+	expect(over.next.text).toContain("over the project's cap: a run of g");
+	expect((await priced("5")).next.exit).toBe(EXIT.stillRunning);
 });
 
 test("the same run again names --config-file <path>", () => {

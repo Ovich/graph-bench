@@ -1,0 +1,326 @@
+// The page's reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): the records as they
+// stand, composed here from compare/, experiment/ and versions/; no judge file, reader or check is run on a page read
+// (AGENTS.md rule 0f), the instance's watch reads the judges' answers in.
+import {
+	type ComparedVersion,
+	type ComparisonDetail,
+	type ComparisonState,
+	type ExperimentState,
+	type PairDetail,
+	type SampleCallView,
+	type SampleRun,
+	type SampleView,
+	standingWordOf,
+	type VersionDiff,
+} from "@graph-bench/contracts";
+import {
+	Compare,
+	caseSummariesOf,
+	judgesOf,
+	pairAnswersOf,
+	pairRowsOf,
+	readTextsOf,
+} from "../compare";
+import { Experiment } from "../experiment";
+import type { Records, SampleCallRecord, SampleRecord } from "../records";
+import { Versions } from "../versions";
+
+const missing = (what: string) => new Response(what, { status: 404 });
+
+const numberOf = (text: unknown): number | undefined => {
+	const value = typeof text === "number" ? text : undefined;
+	return value !== undefined && Number.isFinite(value) ? value : undefined;
+};
+
+/** The input and output tokens a call's usage says, whichever form it was kept in. */
+function tokensOf(usage: unknown): { input?: number; output?: number } {
+	const said = (usage ?? {}) as Record<string, unknown>;
+	const input = numberOf(said.input) ?? numberOf(said.input_tokens);
+	const output = numberOf(said.output) ?? numberOf(said.output_tokens);
+	return {
+		...(input === undefined ? {} : { input }),
+		...(output === undefined ? {} : { output }),
+	};
+}
+
+const callViewOf = (call: SampleCallRecord): SampleCallView => ({
+	node: call.node,
+	...(call.label ? { label: call.label } : {}),
+	...(call.model ? { model: call.model } : {}),
+	...(call.effort ? { effort: call.effort } : {}),
+	cost: call.cost,
+	cache: call.cache,
+	...tokensOf(call.usage),
+	...(call.request === undefined ? {} : { request: call.request }),
+});
+
+export const sampleViewOf = (sample: SampleRecord): SampleView => ({
+	id: sample.id,
+	case: sample.caseName,
+	version: sample.version,
+	commit: sample.commit,
+	...(sample.through ? { through: sample.through } : {}),
+	nodes: sample.nodes,
+	calls: sample.calls.map(callViewOf),
+	cost: sample.cost,
+	cache: sample.cache,
+	ms: sample.ms,
+	...(sample.failed ? { failed: sample.failed } : {}),
+	at: sample.at,
+});
+
+/** The commit a version of the experiment is, and the original's it is measured from, whatever is pinned since. */
+const commitsOf = ({ versions }: ExperimentState, name: string) => ({
+	commit: versions.find((each) => each.name === name)?.commit,
+	original: versions.find((each) => each.original)?.commit,
+});
+
+function versionOf(
+	records: Records,
+	experiment: ExperimentState,
+	name: string,
+): ComparedVersion | undefined {
+	const version = records.versions.get(name);
+	const { commit = version?.commit ?? "", original } = commitsOf(
+		experiment,
+		name,
+	);
+	return version
+		? {
+				name: version.name,
+				ref: version.ref,
+				commit,
+				...(version.why ? { why: version.why } : {}),
+				original: version.original,
+				changes:
+					version.original || !original
+						? []
+						: Versions.changesBetween(records.project.folder, original, commit),
+			}
+		: undefined;
+}
+
+/** The model and effort most of these calls were sent with. */
+function sentWithOf(
+	calls: readonly SampleCallRecord[],
+): ComparisonDetail["sentWith"] {
+	const counts = new Map<
+		string,
+		{ model: string; effort?: string; n: number }
+	>();
+	for (const call of calls) {
+		if (!call.model) continue;
+		const key = `${call.model}\n${call.effort ?? ""}`;
+		const held = counts.get(key) ?? {
+			model: call.model,
+			...(call.effort ? { effort: call.effort } : {}),
+			n: 0,
+		};
+		counts.set(key, { ...held, n: held.n + 1 });
+	}
+	const [most] = [...counts.values()].sort((one, other) => other.n - one.n);
+	return most
+		? { model: most.model, ...(most.effort ? { effort: most.effort } : {}) }
+		: undefined;
+}
+
+/** What the two sides are, whatever was judged of them: their code, the step, what their calls were sent with. */
+function sidesOf(
+	records: Records,
+	experiment: ExperimentState,
+	of: { a: string; b: string },
+	first?: { case: string; a: string; b: string },
+) {
+	const [a, b] = [of.a, of.b].map((name) =>
+		versionOf(records, experiment, name),
+	);
+	const found = records.cases.get(first?.case ?? "");
+	const sentWith = sentWithOf(
+		(first ? [first.a, first.b] : []).flatMap(
+			(id) => records.samples.get(id)?.calls ?? [],
+		),
+	);
+	return {
+		a: of.a,
+		b: of.b,
+		experiment,
+		versions: { ...(a ? { a } : {}), ...(b ? { b } : {}) },
+		...(found ? { node: { name: found.node, graph: found.graph } } : {}),
+		...(sentWith ? { sentWith } : {}),
+	} satisfies Partial<ComparisonDetail>;
+}
+
+/** What could still hide under a question that must not worsen, where its cases settled nothing. */
+const couldHideIn = ({
+	verdicts,
+	confidence,
+}: ComparisonState): Record<string, number> =>
+	Object.fromEntries(
+		verdicts
+			.filter(
+				(verdict) =>
+					verdict.guardrail &&
+					verdict.standing === "no clear difference" &&
+					standingWordOf(verdict) !== "worse",
+			)
+			.map((verdict) => [
+				verdict.reading,
+				Compare.doubtOf(verdict, confidence).couldHide,
+			]),
+	);
+
+/** `GET /api/comparisons/:n`: `ComparisonDetail`. */
+export function comparisonDetailResponse(
+	records: Records,
+	n: string | undefined,
+): Response {
+	const record = records.comparisons.get(Number(n));
+	const comparison = Compare.stateOf(records, Number(n));
+	if (!record || !comparison) return missing(`no comparison ${n}`);
+	const experiment = Experiment.numbered(records, record.setup.experiment);
+	if (!experiment)
+		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
+	const pairs = pairRowsOf(records, record);
+	const firstAsked = comparison.verdicts
+		.map(({ reading }) => reading)
+		.filter(Experiment.isFirstAsked);
+	const detail: ComparisonDetail = {
+		...sidesOf(records, experiment, record.setup, record.setup.pairs[0]),
+		comparison,
+		judges: judgesOf(records, record),
+		pairs,
+		cases: caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
+		conversations: comparison.threads,
+		couldHide: couldHideIn(comparison),
+		...(firstAsked.length ? { firstAsked } : {}),
+	};
+	return Response.json(detail);
+}
+
+const pairResponse = (
+	records: Records,
+	pair: { id: string; case: string; a: string; b: string },
+	judged: Pick<PairDetail, "judgements" | "read" | "reader" | "finalReader">,
+): Response => {
+	const [a, b] = [records.samples.get(pair.a), records.samples.get(pair.b)];
+	const detail: PairDetail = {
+		id: pair.id,
+		case: pair.case,
+		sources: (a ?? b)?.sources ?? null,
+		...(a ? { a: sampleViewOf(a) } : {}),
+		...(b ? { b: sampleViewOf(b) } : {}),
+		...judged,
+	};
+	return Response.json(detail);
+};
+
+/** `GET /api/comparisons/:n/pairs/:pair`: `PairDetail`. */
+export function pairDetailResponse(
+	records: Records,
+	n: string | undefined,
+	pairId: string | undefined,
+): Response {
+	const record = records.comparisons.get(Number(n));
+	const pair = record?.setup.pairs.find((each) => each.id === pairId);
+	const judgements =
+		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
+	if (!record || !pair || !judgements)
+		return missing(`no pair ${pairId} in compare:${n}`);
+	const { criteria } = record.setup;
+	const readerAt = (step: string | undefined) =>
+		criteria.find(
+			(each) => each.reader && step !== undefined && each.nodes.includes(step),
+		)?.reader;
+	const reader = readerAt(records.cases.get(pair.case)?.node);
+	const finalReader = readerAt(records.samples.get(pair.b)?.through);
+	return pairResponse(records, pair, {
+		judgements,
+		read: {
+			a: readTextsOf(record.setup, pair.a),
+			b: readTextsOf(record.setup, pair.b),
+		},
+		...(reader ? { reader } : {}),
+		...(finalReader ? { finalReader } : {}),
+	});
+}
+
+/** `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside the original's, nothing judged. */
+export function versionReplaysResponse(
+	records: Records,
+	n: string | undefined,
+	version: string | undefined,
+): Response {
+	const experiment = Experiment.numbered(records, Number(n));
+	const replays = Experiment.replaysOf(records, Number(n), version ?? "");
+	if (!experiment || !replays?.pairs.length)
+		return missing(`no replay of ${version} in exp:${n}`);
+	const { original, pairs, conversations } = replays;
+	const rows = pairs.map((each) => ({
+		id: each.id,
+		case: each.case,
+		readings: [],
+	}));
+	const detail: ComparisonDetail = {
+		...sidesOf(
+			records,
+			experiment,
+			{ a: original, b: version ?? "" },
+			pairs[0],
+		),
+		pairs: rows,
+		cases: caseSummariesOf(rows, []),
+		conversations,
+	};
+	return Response.json(detail);
+}
+
+/** `GET /api/experiments/:n/versions/:version/pairs/:pair`: `PairDetail`, two outputs no judge has read. */
+export function replayPairResponse(
+	records: Records,
+	n: string | undefined,
+	version: string | undefined,
+	pairId: string | undefined,
+): Response {
+	const pair = Experiment.replaysOf(
+		records,
+		Number(n),
+		version ?? "",
+	)?.pairs.find((each) => each.id === pairId);
+	return pair
+		? pairResponse(records, pair, { judgements: [] })
+		: missing(`no replay ${pairId} of ${version} in exp:${n}`);
+}
+
+/** `GET /api/samples?id=<sample id>`: `SampleRun`. */
+export function sampleRunResponse(records: Records, url: URL): Response {
+	const id = url.searchParams.get("id") ?? "";
+	const sample = records.samples.get(id);
+	if (!sample) return missing(`no sample ${id}`);
+	const found = records.cases.get(sample.caseName);
+	const run: SampleRun = {
+		sample: sampleViewOf(sample),
+		node: found?.node ?? sample.nodes[0]?.node ?? "",
+		graph: found?.graph ?? "",
+		sourceRun: found?.sourceRun ?? "",
+	};
+	return Response.json(run);
+}
+
+/** `GET /api/experiments/:n/versions/:version/diff`: `VersionDiff`, its code against the experiment's own original. */
+export function versionDiffResponse(
+	records: Records,
+	n: string | undefined,
+	version: string | undefined,
+): Response {
+	const experiment = Experiment.numbered(records, Number(n));
+	const { commit, original } = experiment
+		? commitsOf(experiment, version ?? "")
+		: {};
+	if (!commit || !original) return missing(`no version ${version} in exp:${n}`);
+	const diff: VersionDiff = Versions.diffBetween(
+		records.project.folder,
+		original,
+		commit,
+	);
+	return Response.json(diff);
+}

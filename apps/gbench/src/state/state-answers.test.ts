@@ -347,7 +347,7 @@ describe("the thread view lists every run (T8: V1-2)", () => {
 	});
 });
 
-describe("a channel's log counts real writes only (field-017#D14: JOBAPP's repeated conversation)", () => {
+describe("a channel's log counts real writes only (field-017#D14: the field project's repeated conversation)", () => {
 	const at = (
 		namespace: string,
 		step: number,
@@ -416,7 +416,7 @@ describe("a channel's log counts real writes only (field-017#D14: JOBAPP's repea
 	});
 });
 
-describe("a subgraph's hand-back is counted once, at its origin (field-017#D15: JOBAPP's thread of 25 writes)", () => {
+describe("a subgraph's hand-back is counted once, at its origin (field-017#D15: the field project's thread of 25 writes)", () => {
 	const at = (
 		namespace: string,
 		step: number,
@@ -490,7 +490,7 @@ describe("a subgraph's hand-back is counted once, at its origin (field-017#D15: 
 	});
 });
 
-describe("JOBAPP's real thread: every write once, in step order (field-017#D15, T7)", () => {
+describe("the field project's real thread: every write once, in step order (field-017#D15, T7)", () => {
 	const checkpoint = (
 		id: string,
 		namespace: string,

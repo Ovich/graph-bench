@@ -1,0 +1,422 @@
+// A made-up shop for the tests of an experiment: a git repository whose one step writes a reply, its recorded
+// conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
+// server, no model, $0.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { VerbAnswer } from "@graph-bench/contracts";
+import { setCap } from "../cost/spending-cap";
+import type { VerbContext } from "../lib/verb-handler";
+import { type CaseRecord, Records, type SampleRecord } from "../records";
+import { ReplayCrashed } from "../replay/replay-refused";
+import { finishVerbOf } from "./finish-verb";
+import { judgeVerbOf } from "./judge-verb";
+import type { ReplaySender } from "./replays";
+import { startVerbOf } from "./start-verb";
+import { tryVerbOf } from "./try-verb";
+import type { Ways } from "./working";
+
+export const MODEL = "claude-haiku-5-5";
+/** What every conversation ran with, and cannot be replayed without. */
+export const CONFIG = { shop: "The shop" };
+export const FILE = `person:
+  see: Customers learn when their order arrives
+  final: shop/send
+  work_on: shop/write
+agent:
+  cases: { recording: 1 }
+  better:
+    says when: Which reply tells the customer sooner when the order arrives?
+  must not worsen:
+    kind: Which reply would you rather receive?
+    length: { check: words 2-12 }
+  may pay for: [${MODEL}]
+  safe to replay: [write, send]
+`;
+
+const git = (folder: string, ...words: string[]) => {
+	const ran = spawnSync(
+		"git",
+		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...words],
+		{ encoding: "utf8", windowsHide: true },
+	);
+	if (ran.status !== 0) throw new Error(ran.stderr);
+	return ran.stdout.trim();
+};
+
+/** What each question's stand-in judge likes, by the text alone: the same output is judged the same wherever it is. */
+const LIKES: Record<string, (text: string) => number> = {
+	"says when": (text) =>
+		text.includes("Monday") ? -text.indexOf("Monday") : -99,
+	kind: (text) => (text.match(/thank|sorry/gi) ?? []).length,
+	facts: (text) => Number(!text.includes("10 %")),
+};
+
+export function answerJudgeFile(path: string): void {
+	const text = readFileSync(path, "utf8");
+	const likes =
+		LIKES[/^criterion: ([^:(]+?)(?: \(first\))?:/m.exec(text)?.[1] ?? ""];
+	if (!likes) throw new Error(`no stand-in judge for ${path}`);
+	const pairs = [
+		...text.matchAll(
+			/^(p-[0-9a-f]{8})\n {2}output A:\n {4}(.*)\n {2}output B:\n {4}(.*)$/gm,
+		),
+	].map(([, pair, a = "", b = ""]) => {
+		const apart = likes(a) - likes(b);
+		return {
+			pair,
+			why: "by rule",
+			pick: apart ? (apart > 0 ? "A" : "B") : "tie",
+		};
+	});
+	const replies = [
+		...text.matchAll(/^(r-[0-9a-f]{8})\n {2}output:\n {4}(.*)$/gm),
+	].map(([, reply, shown = ""]) => ({
+		reply,
+		why: "by rule",
+		answer: likes(shown) ? "yes" : "no",
+		grade: likes(shown) ? 5 : 2,
+	}));
+	writeFileSync(
+		path.replace(/\.txt$/, ".jsonl"),
+		[...pairs, ...replies].map((each) => JSON.stringify(each)).join("\n"),
+	);
+}
+
+export interface Shop {
+	folder: string;
+	records: Records;
+	context: VerbContext<Records>;
+	/** The records closed, their file changed, and opened again. */
+	reopened: (change: (file: string) => void) => void;
+	/** The experiment's file, and the same written anew. */
+	path: string;
+	write: (text: string) => void;
+	/** A worktree whose step answers this; `null`: it throws. Its last commit says what it is. */
+	worktree: (name: string, reply: string | null, from?: string) => string;
+	/** The same in a checkout there is, the shop's own too: its next commit. */
+	commit: (worktree: string, reply: string) => void;
+	/** `file`: another than the experiment's own. */
+	start: (
+		flags?: Record<string, string | boolean>,
+		file?: string,
+	) => Promise<VerbAnswer>;
+	tryIt: (
+		worktree: string,
+		flags?: Record<string, string | boolean>,
+	) => Promise<VerbAnswer>;
+	/** With no worktree: the experiment ends with what was learnt. */
+	finish: (worktree?: string) => Promise<VerbAnswer>;
+	/** A judging agent until nothing is left: the files it was given. */
+	judging: () => Promise<string[]>;
+	/** Both at once, as an agent sends them. */
+	judged: (line: Promise<VerbAnswer>) => Promise<VerbAnswer>;
+	/** More conversations, in a recording of their own. */
+	record: (count: number, threadOf?: (n: number) => string) => void;
+	/** The cases worked on, by name. */
+	cases: () => string[];
+	/** The ids replayed so far, in order. */
+	sent: string[];
+	ways: Ways & {
+		onReplay?: (id: string) => void;
+		/** What the last step makes of a reply, and whether it was seen using its words; as it sends it, unless told. */
+		sendOf?: (reply: string) => { output: unknown; isUsing: boolean };
+	};
+}
+
+export interface ShopMade {
+	conversations?: number;
+	dollars?: number;
+	/** The runs where the step called no model. */
+	silent?: readonly number[];
+	threadOf?: (n: number) => string;
+}
+
+const PRICE = 0.01;
+
+export function shopWith({
+	conversations = 12,
+	dollars = 50,
+	silent = [],
+	threadOf = (n) => `thread-${n}`,
+}: ShopMade = {}): Shop {
+	const root = mkdtempSync(join(tmpdir(), "gbench-shop-"));
+	const folder = join(root, "shop");
+	mkdirSync(folder);
+	writeFileSync(join(folder, "reply.txt"), "thank you, it comes Monday");
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ replay: { shop: { requires: ["configurable.shop"] } } }),
+	);
+	git(folder, "init", "-q", "-b", "main");
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "the shop");
+	let second = 0;
+	const clock = () =>
+		new Date(Date.parse("2026-12-19T10:00:00Z") + second++ * 1000);
+	let records = Records.open(folder, { home: root, clock });
+	recordConversations(records, conversations, { silent, threadOf });
+	if (dollars) setCap(records, dollars, "go on", clock().toISOString());
+	const path = join(folder, "experiment.yaml");
+	const write = (text: string) => writeFileSync(path, text);
+	write(FILE);
+	const context: VerbContext<Records> = {
+		folder,
+		clock,
+		authHeader: undefined,
+		records,
+	};
+	const sent: string[] = [];
+	const ways: Shop["ways"] = {
+		wait: { pollMs: 5, takenMs: 4_000, answerMs: 4_000 },
+	};
+	ways.sender = (_, { through }) =>
+		senderOf(records, sent, {
+			...(through ? { through } : {}),
+			onReplay: (id) => ways.onReplay?.(id),
+			sendOf: (reply) =>
+				ways.sendOf?.(reply) ?? { output: `${reply}, the shop`, isUsing: true },
+		});
+	const request = (
+		verb: "start" | "try" | "finish",
+		typed?: string,
+		flags = {},
+	) => ({
+		verb,
+		args: typed ? [resolve(folder, typed)] : [],
+		...(typed ? { typed } : {}),
+		flags,
+		folder,
+	});
+	const judging = async () => {
+		const given: string[] = [];
+		const judge = judgeVerbOf({ answerMs: 2_000, startMs: 150 });
+		for (;;) {
+			const answer = await judge(context);
+			const { files } = (answer.data ?? {}) as { files?: string[] };
+			for (const file of files ?? []) {
+				given.push(file);
+				answerJudgeFile(file);
+			}
+			if (!files && answer.exit === 0) return given;
+		}
+	};
+	return {
+		folder,
+		get records() {
+			return records;
+		},
+		context,
+		reopened: (change) => {
+			const { recordsFolder } = records.project;
+			records.close();
+			change(join(recordsFolder, "records.sqlite"));
+			records = Records.open(folder, { home: root, clock });
+			context.records = records;
+		},
+		path,
+		write,
+		worktree: (name, reply, from = "main") => {
+			const made = join(root, name);
+			git(folder, "worktree", "add", "-q", "-b", name, made, from);
+			writeFileSync(join(made, "reply.txt"), reply ?? "");
+			git(made, "commit", "-qam", `it says: ${reply ?? "nothing"}`);
+			return made;
+		},
+		commit: (worktree, reply) => {
+			writeFileSync(join(worktree, "reply.txt"), reply);
+			git(worktree, "commit", "-qam", `it says: ${reply}`);
+		},
+		start: (flags, file = path) =>
+			startVerbOf(ways)(context, request("start", file, flags)),
+		tryIt: (made, flags) =>
+			tryVerbOf(ways)(context, request("try", made, flags)),
+		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),
+		judging,
+		record: (count, threadOf) => {
+			records.recordings.stop();
+			const first = records.runs.list({ limit: 1_000 }).length;
+			recordConversations(records, count, {
+				first,
+				...(threadOf ? { threadOf } : {}),
+			});
+		},
+		cases: () => {
+			const { tuning } = records.experiments.list()[0]?.setup.cases ?? {};
+			return tuning ?? [];
+		},
+		judged: async (line) => (await Promise.all([line, judging()]))[0],
+		sent,
+		ways,
+	};
+}
+
+/** What each step wrote, as recorded. */
+const RESULTS: Record<string, unknown> = {
+	plan: { topic: "when it comes" },
+	write: { reply: "thank you for writing, it comes Monday" },
+	send: { sent: "thank you for writing, it comes Monday. The shop" },
+};
+
+/** So many conversations of one recorded run each: `plan`, then `write`, which calls the model, then `send`. */
+export function recordConversations(
+	records: Records,
+	count: number,
+	{
+		graph = "shop",
+		silent = [],
+		threadOf = (n: number) => `thread-${n}`,
+		first = 0,
+		config = CONFIG,
+	}: Pick<ShopMade, "silent" | "threadOf"> & {
+		graph?: string;
+		/** What they ran with; null: nothing. */
+		config?: Record<string, unknown> | null;
+		/** How many runs there are before. */
+		first?: number;
+	} = {},
+): void {
+	records.recordings.start();
+	for (let n = first + 1; n <= first + count; n++)
+		recordRun(records, { graphId: graph, name: `r${n}` }, threadOf(n), {
+			isCalling: !silent.includes(n),
+			config,
+		});
+}
+
+function recordRun(
+	records: Records,
+	run: { graphId: string; name: string },
+	threadId: string,
+	{
+		isCalling,
+		config,
+	}: { isCalling: boolean; config: Record<string, unknown> | null },
+): void {
+	records.runs.create({
+		...run,
+		runId: `run-${run.name}`,
+		threadId,
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		...(config ? { config } : {}),
+	});
+	records.runs.update(run, { status: "success" } as never);
+	const asked = { topic: `question of ${run.name}` };
+	const states = [{}, asked, { ...asked, reply: "x" }];
+	["plan", "write", "send"].forEach((node, step) => {
+		records.state.addCheckpoint(run, {
+			namespace: "",
+			checkpointId: `c${step}`,
+			step,
+			next: [node],
+			values: states[step],
+			createdAt: "2026-12-19T10:00:00Z",
+		});
+		records.state.addTaskInput(run, {
+			taskId: `${run.name}-${node}`,
+			namespace: "",
+			node,
+			step: step + 1,
+			input: states[step],
+		});
+		records.state.setTaskResult(run, {
+			taskId: `${run.name}-${node}`,
+			namespace: "",
+			node,
+			step: step + 1,
+			result: RESULTS[node],
+		});
+	});
+	if (isCalling)
+		records.calls.add(run, {
+			kind: "model",
+			n: 1,
+			node: "write",
+			path: ["write"],
+			step: 2,
+			model: MODEL,
+			usage: { input_tokens: 1000, output_tokens: 1800, total_tokens: 2800 },
+			context: [],
+			state: "ended",
+			source: "live",
+		} as never);
+}
+
+/** The worktree's own words as the step's output; an empty `reply.txt` throws, as code that fails does. */
+function senderOf(
+	records: Records,
+	sent: string[],
+	{
+		through,
+		onReplay,
+		sendOf,
+	}: {
+		through?: string;
+		onReplay: (id: string) => void;
+		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
+	},
+): ReplaySender {
+	// what its commit says, whatever its folder holds since
+	const replies = new Map<string, string>();
+	const replyOf = (version: string) => {
+		const commit = records.versions.get(version)?.commit ?? "";
+		const reply =
+			replies.get(commit) ??
+			git(records.project.folder, "show", `${commit}:reply.txt`);
+		replies.set(commit, reply);
+		return reply;
+	};
+	return {
+		check: async (_, version) => ({ version }) as never,
+		replay: async (_, found: CaseRecord, id) => {
+			onReplay(id);
+			sent.push(id);
+			if (!Bun.deepEquals(found.configurable, CONFIG))
+				throw new Error(
+					`${id} is replayed without the config it was recorded with`,
+				);
+			const version = id.split("/")[2] as string;
+			const [said = "", model = MODEL] = replyOf(version).split(" by ");
+			// no two replays are the same, as a model's are not
+			const reply = said && `${said} (${id.split("/")[3]})`;
+			const sample: Omit<SampleRecord, "at"> = {
+				id,
+				caseName: found.name,
+				version,
+				commit: records.versions.get(version)?.commit ?? "",
+				...(through ? { through } : {}),
+				nodes: reply
+					? [
+							{ node: "write", output: reply },
+							...(through ? [{ node: through, ...sendOf(reply) }] : []),
+						]
+					: [],
+				sources: found.input,
+				calls: [
+					{
+						node: "write",
+						step: "write",
+						model,
+						usage: {},
+						cost: model.endsWith("-next") ? null : PRICE,
+						cache: { read: 0, write: 0 },
+						response: { content: reply },
+					},
+				],
+				cost: PRICE,
+				cache: { read: 0, write: 0 },
+				ms: 1,
+			};
+			if (reply) return sample;
+			throw new ReplayCrashed("it failed", [], {
+				...sample,
+				failed: "Error: no reply.txt",
+			});
+		},
+		estimate: () => ({ cost: PRICE, unpricedModels: [] }),
+	};
+}

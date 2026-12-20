@@ -1,0 +1,82 @@
+// `gbench judge`: what the judging agent runs, again and again: it waits for judge files, hands each out once, and ends by
+// itself when nothing is left to judge, or when the line it was started for was refused.
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Compare } from "../compare";
+import { plural } from "../lib/plural";
+import { answerOf } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type { Records } from "../records";
+import { givenUpText } from "./scored";
+import { Work } from "./work";
+
+const JUDGE_LINE = "gbench judge";
+const POLL_MS = 500;
+
+interface JudgeWaits {
+	/** How long one answer is waited for: the judging agent asks again. */
+	answerMs: number;
+	/** How long nothing may be under way before it ends: the line it was started beside may still be on its way. */
+	startMs: number;
+}
+
+export const judgeVerbOf =
+	(waits: JudgeWaits = { answerMs: 90_000, startMs: 15_000 }) =>
+	async (context: VerbContext<Records>): Promise<VerbAnswer> => {
+		const { records } = context;
+		const said = (text: string, next: string[], exit: VerbAnswer["exit"]) =>
+			answerOf(context, "judge", text, next, exit);
+		const began = performance.now();
+		let idleSince = began;
+		for (;;) {
+			const running = records.experiments.running();
+			const waiting = running ? Compare.filesToJudge(records, running.n) : [];
+			const handed = Work.handed(records);
+			const files = Compare.handOut(waiting, handed, Date.now());
+			const given = waiting.filter((path) =>
+				Compare.isGivenUp(path, handed, Date.now()),
+			);
+			if (files.length)
+				return answerOf(
+					context,
+					"judge",
+					[
+						`${plural(files.length, "file")} to judge, each by a fresh judge, all at once. Tell each only: Read <file>, whole, and do exactly what it says.`,
+						...files.map((file) => `  ${file}`),
+						"one that answers with its lines could not write them: save them beside its file, .jsonl for .txt",
+						"when they are back, the next line",
+					].join("\n"),
+					[JUDGE_LINE],
+					EXIT.done,
+					{ files },
+				);
+			const now = performance.now();
+			if (Work.isUnderway(records) || waiting.length > given.length)
+				idleSince = now;
+			else {
+				const refusal = Work.refusal(records);
+				// one refused before it began may be an earlier line's: the line it was started beside gets its time
+				if (
+					(refusal && refusal.at >= began) ||
+					now - idleSince >= waits.startMs
+				)
+					return given.length
+						? said(givenUpText(given), ["gbench show"], EXIT.failed)
+						: said(
+								refusal
+									? `nothing to judge: the line was refused: ${refusal.why}`
+									: "nothing left to judge",
+								["gbench show"],
+								EXIT.done,
+							);
+			}
+			if (now - began >= waits.answerMs)
+				return said(
+					waiting.length
+						? `${plural(waiting.length, "file")} still with the judges`
+						: `nothing to judge yet: ${Work.doing(records) || "a line is under way"}`,
+					[JUDGE_LINE],
+					EXIT.stillRunning,
+				);
+			await Bun.sleep(Math.min(POLL_MS, waits.answerMs));
+		}
+	};

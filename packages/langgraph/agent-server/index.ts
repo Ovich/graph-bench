@@ -428,6 +428,18 @@ async function schemas(
 	)) as GraphSchemas;
 }
 
+/** `/assistants/{id}/subgraphs/{namespace}`: a subgraph's schemas, by its namespace (`refine`). */
+async function subgraphSchemas(
+	connection: ServerConnection,
+	assistantId: string,
+	namespace: string,
+): Promise<Record<string, GraphSchemas>> {
+	return (await readJson(
+		connection,
+		`/assistants/${encodeURIComponent(assistantId)}/subgraphs/${encodeURIComponent(namespace)}`,
+	)) as Record<string, GraphSchemas>;
+}
+
 /**
  * The other loopback hosts on a literal `127.0.0.1` or `[::1]` URL's port (field-019#D17): where a server that moved
  * between them would answer. `localhost` resolves to either, so it has none; a host that is not loopback has none.
@@ -451,5 +463,6 @@ export const AgentServer = {
 	graphs,
 	graph,
 	schemas,
+	subgraphSchemas,
 	loopbackSiblings,
 };

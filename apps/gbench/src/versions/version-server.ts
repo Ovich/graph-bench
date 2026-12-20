@@ -1,0 +1,406 @@
+// A version's Agent Server (node-replay#D3, #D7): the original's in a worktree of its own, any other's in the one worktree
+// the bench switches to its commit first. A switch gives what a new folder would: nothing of the commit before is left, its
+// packages neither, as one may have built itself from the code there, and its install runs again. Then given the
+// copied files, started detached on a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree
+// with the port confirmed free.
+// Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
+// never left serving (GUI-3).
+import type { ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { connect, createServer } from "node:net";
+import { join } from "node:path";
+import { waitUntil } from "../lib/bounded-wait";
+import { oneLine } from "../lib/command-lines";
+import { spawnLogged } from "../lib/logged-command";
+import { processIsAlive } from "../lib/process-alive";
+import { commandLineOf, endProcessTree } from "../lib/process-tree";
+import type { Records, VersionRecord } from "../records";
+import {
+	FORBIDDEN_PORT,
+	FREE_PORT_TRIES,
+	PORT_FREE_LIMIT_MS,
+	READY_PROBE_LIMIT_MS,
+	SERVER_STATE_FOLDER,
+	SWITCH_SAID_S,
+} from "./consts";
+import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
+import { installText, packagesOnDisk } from "./packages";
+import { type ProjectConfig, serveCommandOf } from "./project-config";
+import { placeCommit, removeUntracked, unlinkLinksIn } from "./version-git";
+import { VersionRefused } from "./version-refused";
+
+export interface ServeSetting {
+	config: ProjectConfig;
+	/** The checkout folder the copied files come from, and which. */
+	source: CopySource;
+	repoRoot: string;
+	say(line: string): void;
+	/** The project's folder relative to the repository's root, with `/`: where in a worktree it is installed and served. */
+	inRepo: string;
+	/** Where the install and server logs go. */
+	logsFolder: string;
+	installLimitMs: number;
+	readyLimitMs: number;
+}
+
+export interface Served {
+	url: string;
+	port: number;
+	pid: number;
+	/** It was installed now (not already, at this lockfile). */
+	installed: boolean;
+	/** Its server was up already, and is reused. */
+	reused: boolean;
+	/** From the start to its first `/ok`; 0 when reused. */
+	readyMs: number;
+	/** The ready wait it was given: what is left of it after `readyMs` is the graphs' to load (SH-MJ1). */
+	readyLimitMs: number;
+}
+
+const urlOf = (port: number) => `http://localhost:${port}`;
+
+/** A server this instance started: its version's name and port, until it is stopped. */
+export interface StartedServer {
+	name: string;
+	pid: number;
+	port: number;
+}
+
+/** Every server this instance started and has not stopped, by PID: the current ones and any superseded (GUI-3). */
+const startedHere = new Map<number, StartedServer>();
+
+/** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
+const runFolderOf = (
+	{ project }: Pick<Records, "project">,
+	{ original, worktree }: Pick<VersionRecord, "original" | "worktree">,
+): string =>
+	original ? worktree : join(project.recordsFolder, "versions", "replayed");
+
+/** The version up with the caller's files: reused while it runs with them, else what runs in its worktree is stopped first. */
+export async function serveVersion(
+	records: Records,
+	version: VersionRecord,
+	setting: ServeSetting,
+): Promise<Served> {
+	const { port, pid } = version;
+	const root = runFolderOf(records, version);
+	const isAsGiven = () =>
+		copiedFilesOf(root, setting.source, setting.inRepo).every(
+			(each) => !each.isOurs || each.state === "same",
+		);
+	if (
+		port &&
+		pid &&
+		processIsAlive(pid) &&
+		(await answersOk(port)) &&
+		isAsGiven()
+	)
+		return {
+			url: urlOf(port),
+			port,
+			pid,
+			installed: false,
+			reused: true,
+			readyMs: 0,
+			readyLimitMs: setting.readyLimitMs,
+		};
+	mkdirSync(setting.logsFolder, { recursive: true });
+	for (const each of records.versions.list())
+		if (
+			runFolderOf(records, each) === root &&
+			(each.pid !== undefined || each.copied.length)
+		)
+			await stopVersion(records, each);
+	const switchedMs = performance.now();
+	const isReady = await placed(records, version, root, setting);
+	const installed = !isReady && (await install(version.name, root, setting));
+	records.meta.set(readyKey(root), version.commit);
+	const tookS = Math.round((performance.now() - switchedMs) / 1000);
+	if (tookS > SWITCH_SAID_S)
+		setting.say(`${version.name}: its code and its install took ${tookS} s`);
+	return {
+		...(await startServed(records, version, root, setting)),
+		installed,
+	};
+}
+
+/** The commit a worktree was last made ready for, its install done, kept by the worktree's path. */
+const readyKey = (root: string) => `ready:${root}`;
+
+/** The version's commit in the worktree; whether it was ready there before. One cut off in the middle is made anew. */
+async function placed(
+	records: Records,
+	{ commit }: VersionRecord,
+	root: string,
+	{ repoRoot, inRepo, config }: ServeSetting,
+): Promise<boolean> {
+	const key = readyKey(root);
+	const leaves = packagesOnDisk(config, root, inRepo).install?.leaves ?? [];
+	const isReady =
+		records.meta.get(key) === commit &&
+		existsSync(root) &&
+		leaves.every((each) => existsSync(join(root, each)));
+	if (!isReady) records.meta.set(key, "");
+	await placeCommit(repoRoot, root, commit);
+	if (!isReady) removeUntracked(root);
+	return isReady;
+}
+
+async function startServed(
+	records: Records,
+	version: VersionRecord,
+	root: string,
+	setting: ServeSetting,
+): Promise<Omit<Served, "installed">> {
+	const folder = join(root, setting.inRepo);
+	// no version starts on the threads and the store another one's runs left
+	rmSync(join(folder, SERVER_STATE_FOLDER), {
+		recursive: true,
+		force: true,
+		maxRetries: 10,
+	});
+	const files = copiedFilesOf(root, setting.source, setting.inRepo);
+	for (const { path } of files.filter(
+		({ isOurs, state }) => !isOurs && state === "different",
+	))
+		setting.say(
+			`${version.name} is served with the ${path} its commit holds, not this checkout's`,
+		);
+	const copied = putFiles(root, files, (put) =>
+		records.versions.serving(version.name, { copied: put }),
+	);
+	const serveCommand = serveCommandOf(setting.config, folder);
+	const startedMs = performance.now();
+	const freePort = await freeListenPort();
+	const log = join(setting.logsFolder, `${version.name}.log`);
+	const started = spawnServed(
+		serveCommand.replaceAll("{port}", String(freePort)),
+		folder,
+		log,
+	);
+	const serving = { port: freePort, pid: started.pid, copied, log };
+	startedHere.set(started.pid, {
+		name: version.name,
+		pid: started.pid,
+		port: freePort,
+	});
+	records.versions.serving(version.name, serving);
+	try {
+		const missing = missingModuleIn(log);
+		await waitUntil(
+			async () => {
+				if (await answersOk(freePort)) return true;
+				const isOver = !processIsAlive(started.pid);
+				const module = missing(isOver);
+				if (module) throw new ModuleMissing(module);
+				if (isOver) throw new Error(`its server ended before it answered`);
+				return false;
+			},
+			setting.readyLimitMs,
+			`${version.name}'s server on ${urlOf(freePort)}/ok`,
+			250,
+		);
+	} catch (error) {
+		await stopVersion(records, { ...version, ...serving });
+		throw new VersionRefused(
+			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
+			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
+		);
+	}
+	return {
+		url: urlOf(freePort),
+		port: freePort,
+		pid: started.pid,
+		reused: false,
+		readyMs: Math.round(performance.now() - startedMs),
+		readyLimitMs: setting.readyLimitMs,
+	};
+}
+
+class ModuleMissing extends Error {}
+
+const MODULE_MISSING =
+	/^.*(?:ModuleNotFoundError: |Cannot find (?:module|package) ['"]|No module named ['"]).*$/m;
+/** A server that says so and nothing more for so long is not coming: one that only notes it goes on starting. */
+const SILENT_AFTER_MS = 3_000;
+
+/** The line in which a starting server says a module is missing, once it is over or has said nothing since for a while. */
+function missingModuleIn(log: string): (isOver: boolean) => string | undefined {
+	let read = { size: 0, at: performance.now() };
+	return (isOver) => {
+		const { size } = statSync(log);
+		if (size !== read.size) read = { size, at: performance.now() };
+		if (!isOver && performance.now() - read.at < SILENT_AFTER_MS)
+			return undefined;
+		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
+		return line && oneLine(line).trim().slice(0, 300);
+	};
+}
+
+/** Its server ended by its PID tree, only when that PID still runs its command; the port confirmed free; the copies deleted. */
+export async function stopVersion(
+	records: Records,
+	version: VersionRecord,
+): Promise<void> {
+	const { pid, port } = version;
+	if (pid && port) await endServer({ name: version.name, pid, port });
+	else if (port) await waitPortFree(port, version.name);
+	const root = runFolderOf(records, version);
+	for (const path of version.copied) {
+		// a copy holding a link is unlinked first: never followed
+		unlinkLinksIn(join(root, path));
+		rmSync(join(root, path), { recursive: true, force: true });
+	}
+	records.versions.serving(version.name, { copied: [] });
+}
+
+/**
+ * The servers this instance started that no version records any more (GUI-3: a version re-pointed or restarted while its
+ * old server ran), each ended by its PID tree, its port confirmed free.
+ */
+export async function stopSuperseded(
+	records: Pick<Records, "versions">,
+): Promise<StartedServer[]> {
+	const current = new Set(
+		records.versions.list().flatMap((each) => (each.pid ? [each.pid] : [])),
+	);
+	const superseded = [...startedHere.values()].filter(
+		(each) => !current.has(each.pid),
+	);
+	for (const server of superseded) await endServer(server);
+	return superseded;
+}
+
+/** The server ended by its PID tree, only while that PID still runs the command started on its port; the port then free. */
+async function endServer(server: StartedServer): Promise<void> {
+	const { pid, port } = server;
+	// AGENTS rule 6: a recorded PID ended only while it still runs the command started on that port
+	if (processIsAlive(pid) && isServerOf(pid, port)) await endProcessTree(pid);
+	startedHere.delete(pid);
+	await waitPortFree(port, server.name);
+}
+
+function waitPortFree(port: number, name: string): Promise<void> {
+	return waitUntil(
+		async () => !(await portAnswers(port)),
+		PORT_FREE_LIMIT_MS,
+		`port ${port} to be free after ${name} stopped`,
+	);
+}
+
+function isServerOf(pid: number, port: number): boolean {
+	const line = commandLineOf(pid);
+	return line?.includes(String(port)) ?? false;
+}
+
+/** The version's packages installed; false where it needs none. */
+async function install(
+	name: string,
+	root: string,
+	{ config, inRepo, logsFolder, installLimitMs }: ServeSetting,
+): Promise<boolean> {
+	const needed = packagesOnDisk(config, root, inRepo);
+	if (!needed.install) {
+		if (needed.lacking)
+			throw new VersionRefused(`${name} not ready: ${needed.lacking}`, []);
+		return false;
+	}
+	const { command, folder } = needed.install;
+	const log = join(logsFolder, `${name}.install.log`);
+	const started = spawnServed(command, join(root, folder), log);
+	const exitCode = await exitOf(started.child, installLimitMs);
+	if (exitCode === 0) return true;
+	if (exitCode === undefined) await endProcessTree(started.pid);
+	throw new VersionRefused(
+		`${name}'s install, ${installText(needed.install)}, ${exitCode === undefined ? `ran past ${installLimitMs / 1000} s` : `exited ${exitCode}`}; its log: ${log}`,
+		[INSTALL_HINT],
+	);
+}
+
+/** Where another install than the lockfile's is said. */
+const INSTALL_HINT =
+	'another install is named in gbench.json: { "versions": { "install": "<command>" } }';
+
+/** A command of the person's config, in the worktree, detached, its output to `log`; its PID. */
+function spawnServed(command: string, cwd: string, log: string) {
+	try {
+		return spawnLogged(command, cwd, log, serverEnvironment());
+	} catch (error) {
+		throw new VersionRefused((error as Error).message, []);
+	}
+}
+
+/** The instance's environment less the bench's own key (AGENTS rule 7): the version's server reads its own `.env`. */
+function serverEnvironment(): NodeJS.ProcessEnv {
+	return Object.fromEntries(
+		Object.entries(process.env).filter(
+			([name]) => !name.startsWith("GBENCH_ANTHROPIC_"),
+		),
+	);
+}
+
+/** Its exit code, or undefined past `limitMs`. */
+function exitOf(
+	child: ChildProcess,
+	limitMs: number,
+): Promise<number | undefined> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => resolve(undefined), limitMs);
+		child.once("exit", (code) => {
+			clearTimeout(timer);
+			resolve(code ?? 1);
+		});
+		child.once("error", () => {
+			clearTimeout(timer);
+			resolve(1);
+		});
+	});
+}
+
+async function answersOk(port: number): Promise<boolean> {
+	try {
+		const response = await fetch(`${urlOf(port)}/ok`, {
+			signal: AbortSignal.timeout(READY_PROBE_LIMIT_MS),
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * A port a version's server takes at localhost (node-replay#D3: they listen on ::1), probed on loopback only, never every
+ * interface (FIX11: a probe on all of them makes Windows ask for public access); never 2024.
+ */
+async function freeListenPort(): Promise<number> {
+	for (let tries = 0; tries < FREE_PORT_TRIES; tries++) {
+		const port = await new Promise<number>((resolve, reject) => {
+			const server = createServer();
+			server.once("error", reject);
+			server.listen({ port: 0, host: "::1" }, () => {
+				const address = server.address();
+				const taken = typeof address === "object" && address ? address.port : 0;
+				server.close(() => resolve(taken));
+			});
+		});
+		if (port !== FORBIDDEN_PORT && !(await portAnswers(port))) return port;
+	}
+	throw new VersionRefused(`no free port after ${FREE_PORT_TRIES} tries`, []);
+}
+
+/** Whether anything accepts a connection on the port, on ::1 or 127.0.0.1. */
+async function portAnswers(port: number): Promise<boolean> {
+	const accepts = (host: string) =>
+		new Promise<boolean>((resolve) => {
+			const socket = connect({ port, host });
+			const done = (answered: boolean) => {
+				socket.destroy();
+				resolve(answered);
+			};
+			socket.setTimeout(READY_PROBE_LIMIT_MS, () => done(false));
+			socket.once("connect", () => done(true));
+			socket.once("error", () => done(false));
+		});
+	const [six, four] = await Promise.all([accepts("::1"), accepts("127.0.0.1")]);
+	return six || four;
+}

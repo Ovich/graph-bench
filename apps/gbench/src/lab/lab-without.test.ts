@@ -52,7 +52,7 @@ test("--without drops a block's bytes only; a string or emptied system drops the
 test("--without drops a whole turn: by its address, or when its last block goes; a tool turn is refused", () => {
 	const body = written({
 		model: "m",
-		messages: [user("ROLE"), user("OFFER"), user("CV")],
+		messages: [user("ROLE"), user("OFFER"), user("DRAFT")],
 	});
 	const roles = (changes: ReturnType<typeof dropsOf>) => {
 		if (typeof changes === "string") throw new Error(changes);
@@ -63,11 +63,11 @@ test("--without drops a whole turn: by its address, or when its last block goes;
 	};
 	expect(roles(dropsOf(body, body.files, ["messages[1]"]))).toEqual([
 		"ROLE",
-		"CV",
+		"DRAFT",
 	]);
 	expect(roles(dropsOf(body, body.files, ["messages[0].content[0]"]))).toEqual([
 		"OFFER",
-		"CV",
+		"DRAFT",
 	]);
 	const tool = written({
 		model: "m",

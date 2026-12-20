@@ -25,6 +25,7 @@ function slowApi(afterMs: number) {
 		{ type: "message_stop" },
 	];
 	const server = Bun.serve({
+		hostname: "127.0.0.1",
 		port: 0,
 		fetch: async () => {
 			asked++;

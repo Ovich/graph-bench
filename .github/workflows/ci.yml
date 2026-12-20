@@ -107,9 +107,9 @@ jobs:
       - name: the binary loads nothing from the project's folder (tests/compiled-binary)
         timeout-minutes: 4
         run: |
-          GBENCH_BIN="./${{ matrix.bin }}" bun test tests/compiled-binary 2>&1 | tee binary-test.out
+          GBENCH_BIN="./${{ matrix.bin }}" bun test tests/compiled-binary apps/gbench/src/instance/env-file-isolation.test.ts 2>&1 | tee binary-test.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
-          grep -qE '^ *1 pass' binary-test.out || { echo "::error::the compiled-binary test did not run"; exit 1; }
+          grep -qE '^ *4 pass' binary-test.out || { echo "::error::the compiled-binary tests did not all run"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gbench-${{ runner.os }}

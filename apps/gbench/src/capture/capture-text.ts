@@ -22,6 +22,10 @@ export function whatCaptureDoes(
 	];
 }
 
+/** Why nothing was written, where nobody said yes. */
+export const NOTHING_WRITTEN =
+	"nothing written: no yes. say yes on a terminal, or pass --yes once the human has agreed";
+
 /** The files a plan writes or changes, each with the lines in it. */
 export function planLines(
 	plan: CapturePlan,

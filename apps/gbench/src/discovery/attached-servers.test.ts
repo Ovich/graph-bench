@@ -12,6 +12,7 @@ function scratchAgentServer(
 	graphIds: string[],
 	hostname = "127.0.0.1",
 ) {
+	// loopback-guard: `hostname` is 127.0.0.1 or ::1, as each caller gives it
 	const server = Bun.serve({
 		hostname,
 		port,
@@ -116,6 +117,17 @@ test("a server recorded down that answers after the instance restarts reads up, 
 	]);
 	expect(marks).toContainEqual({ graphId: "review_js", mark: null });
 	expect(marks).toContainEqual({ graphId: "late_js", mark: "new" });
+});
+
+test("a server the last bench left as reloading, stopped since, is recorded stopped at the first check", async () => {
+	const server = scratchAgentServer(0, ["only_js"]);
+	const url = `http://127.0.0.1:${server.port}`;
+	await server.stop(true);
+	const records = recordsInMemory();
+	records.servers.upsert({ url, language: "js", state: "reloading" });
+	const restarted = new AttachedServers(records, {}, () => Date.now());
+	expect((await restarted.check(url)).kind).toBe("cant-reach");
+	expect(records.servers.list()).toMatchObject([{ state: "cant-reach" }]);
 });
 
 test("an attach whose every graph is refused records no server (v2-F3)", async () => {
@@ -336,4 +348,22 @@ test("detach <url> takes the server and every graph row, gone ones too; detach <
 	expect(discovery.detach("one_js")).toMatchObject({ kind: "detached" });
 	expect(records.graphs.list()).toEqual([]);
 	expect(records.servers.list()).toEqual([]);
+});
+
+test("GBENCH_NO_DISCOVER: no server is looked for", async () => {
+	const before = process.env.GBENCH_NO_DISCOVER;
+	process.env.GBENCH_NO_DISCOVER = "1";
+	try {
+		const discovery = new AttachedServers(recordsInMemory(), {}, () => 0);
+		const tried: string[] = [];
+		discovery.attach = (async (address: string) => {
+			tried.push(address);
+			return undefined;
+		}) as unknown as typeof discovery.attach;
+		expect(await discovery.attachFound(true)).toEqual({ own: [], unknown: [] });
+		expect(tried).toEqual([]);
+	} finally {
+		if (before === undefined) delete process.env.GBENCH_NO_DISCOVER;
+		else process.env.GBENCH_NO_DISCOVER = before;
+	}
 });

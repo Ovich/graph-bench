@@ -1,0 +1,128 @@
+// A result in words and figures: its one word, its mark, its figure, its interval; and the days and times beside them.
+import {
+	type CriterionVerdict,
+	type OverviewVerdict,
+	type StandingWord,
+	standingWordOf,
+	valueReachOf,
+} from "@graph-bench/contracts";
+
+/** Decimals a difference is written with: less would read as none. */
+const DIGITS = 2;
+
+export type ResultTone = "ok" | "err" | "plain";
+
+interface Result {
+	word: string;
+	mark: string;
+	tone: ResultTone;
+}
+
+const RESULTS: Record<StandingWord, Result> = {
+	better: { word: "better", mark: "▲", tone: "ok" },
+	worse: { word: "worse", mark: "▼", tone: "err" },
+	same: { word: "same", mark: "=", tone: "plain" },
+	"no loss seen": { word: "no loss", mark: "=", tone: "plain" },
+	"can't tell": { word: "not clear", mark: "~", tone: "plain" },
+};
+
+/** Read on too few conversations for any result. */
+const TOO_FEW: Result = { word: "too few", mark: "~", tone: "plain" };
+
+/** A result in one word and a mark, in colour once it is settled; one not judged yet, or on too few, says so. */
+export function resultOf(
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+): Result {
+	const { standing } = verdict;
+	if (standing === "not judged yet")
+		return { word: "judging", mark: "·", tone: "plain" };
+	const word = standingWordOf(verdict);
+	return standing === "too few cases" && word === "can't tell"
+		? TOO_FEW
+		: RESULTS[word];
+}
+
+/** A real minus sign, never a hyphen (GP1 GUI-7). */
+const withMinus = (text: string) => text.replace(/^-/, "−");
+
+/** `57 %` for a win rate, `+0.25` for a difference in grade or pass rate; "" before it is judged. */
+export function figureOf(verdict: OverviewVerdict): string {
+	if (verdict.winRate) return `${Math.round(verdict.winRate.value * 100)} %`;
+	if (!verdict.difference) return "";
+	const { value } = verdict.difference;
+	return `${value > 0 ? "+" : ""}${withMinus(value.toFixed(DIGITS))}`;
+}
+
+/** `89 to 100 %`, `−0.65 to 0.05`; "" before it is judged. */
+export function intervalWordsOf(verdict: OverviewVerdict): string {
+	const interval = verdict.winRate ?? verdict.difference;
+	if (!interval) return "";
+	const [scale, digits] = verdict.winRate ? [100, 0] : [1, DIGITS];
+	const bound = (value: number) =>
+		Number.isFinite(value) ? withMinus((value * scale).toFixed(digits)) : "?";
+	return `${bound(interval.low)} to ${bound(interval.high)}${verdict.winRate ? " %" : ""}`;
+}
+
+/** The standing as it is told in words. */
+export function standingTold(
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+): string {
+	const word = standingWordOf(verdict);
+	return word === "no loss seen" || word === "worse" ? word : verdict.standing;
+}
+
+/** A mark's tooltip: `kind · 47 %, interval 34 to 60 % · no clear difference`. */
+export const toldOf = (verdict: OverviewVerdict): string =>
+	[
+		verdict.reading,
+		figureOf(verdict) &&
+			`${figureOf(verdict)}, interval ${intervalWordsOf(verdict)}`,
+		standingTold(verdict),
+	]
+		.filter(Boolean)
+		.join(" · ");
+
+type Scaled = Pick<CriterionVerdict, "winRate" | "difference" | "grader">;
+
+const within = (share: number) => Math.max(0, Math.min(100, share * 100));
+
+/** Where a case's difference stands on the question's scale, 0 to 100, none of it at 50. */
+export const placeOn = ({ winRate, grader }: Scaled, delta: number): number =>
+	within((delta / (winRate ? 1 : valueReachOf(grader)) + 1) / 2);
+
+/** Where the score and its interval stand on that scale; none before it is judged. */
+export function placesOf(
+	verdict: Scaled,
+): { value: number; low: number; high: number } | undefined {
+	const { winRate, difference } = verdict;
+	const interval = winRate ?? difference;
+	if (!interval) return undefined;
+	const place = (value: number) =>
+		winRate ? within(value) : placeOn(verdict, value);
+	return {
+		value: place(interval.value),
+		low: place(interval.low),
+		high: place(interval.high),
+	};
+}
+
+/** `17 Dec`. */
+const dayOf = (at: string): string =>
+	new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** `19 Dec, 20:18`. */
+export const dayTimeOf = (at: string): string =>
+	`${dayOf(at)}, ${new Date(at).toLocaleTimeString("en-GB", {
+		hour: "2-digit",
+		minute: "2-digit",
+	})}`;
+
+/** `now`, `12 min`, `3 h`, `yesterday`, then the day. */
+export function lastWordsOf(at: string, now: number): string {
+	const minutes = Math.max(0, Math.floor((now - Date.parse(at)) / 60_000));
+	if (minutes < 1) return "now";
+	if (minutes < 60) return `${minutes} min`;
+	if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
+	if (minutes < 48 * 60) return "yesterday";
+	return dayOf(at);
+}

@@ -1,10 +1,9 @@
 // Purge older than (index slice #1242 §5): the recordings ended before a cutoff, and every row of their runs, deleted
-// table by table (§5.3); the labs made from those runs' calls, and the labs built on their variants, with every
-// experiment that used them, whole (§5.4). Records knows nothing of `Calls` or files: the purge verb selects here, removes
+// table by table (§5.3); the labs made from those runs' calls, and the labs built on their variants (§5.4). Records knows nothing of `Calls` or files: the purge verb selects here, removes
 // the captured calls and lab folders, then deletes here (§5.2).
 import type { Database } from "bun:sqlite";
 import type { Blocks } from "./blocks";
-import { currentRecordingId } from "./recordings-records";
+import { openRecordingIds } from "./recordings-records";
 
 /** A run the purge removes: its records key and the server's run id, the key `Calls.captured.purgeOfRuns` takes. */
 export interface RunKey {
@@ -23,7 +22,6 @@ export interface DeletedRecordings {
 	recordings: number;
 	runs: number;
 	labs: number;
-	experiments: number;
 }
 
 interface StoredRecordingTime {
@@ -39,7 +37,7 @@ interface StoredRecordingTime {
  * their last run's start, or their own start with no runs; the open recording never.
  */
 function recordingIdsBefore(database: Database, cutoff: Date): number[] {
-	const open = currentRecordingId(database);
+	const open = openRecordingIds(database);
 	const limit = cutoff.toISOString();
 	return database
 		.query<StoredRecordingTime, []>(
@@ -48,7 +46,7 @@ function recordingIdsBefore(database: Database, cutoff: Date): number[] {
 			FROM recordings r ORDER BY r.id`,
 		)
 		.all()
-		.filter((row) => row.id !== open)
+		.filter((row) => !open.includes(row.id))
 		.filter((row) => {
 			const at =
 				row.ended_at !== null && row.before === 0
@@ -188,16 +186,12 @@ export function deleteRecordings(
 			"CREATE TEMP TABLE IF NOT EXISTS purge_variants (name TEXT PRIMARY KEY)",
 		);
 		database.run(
-			"CREATE TEMP TABLE IF NOT EXISTS purge_experiments (id INTEGER PRIMARY KEY)",
-		);
-		database.run(
 			"CREATE TEMP TABLE IF NOT EXISTS purge_recordings (id INTEGER PRIMARY KEY)",
 		);
 		for (const table of [
 			"purge_runs",
 			"purge_labs",
 			"purge_variants",
-			"purge_experiments",
 			"purge_recordings",
 		])
 			database.run(`DELETE FROM temp.${table}`);
@@ -216,29 +210,10 @@ export function deleteRecordings(
 		database.run(
 			"INSERT OR IGNORE INTO temp.purge_variants (name) SELECT name FROM variants WHERE lab IN (SELECT name FROM temp.purge_labs)",
 		);
-		// an experiment that used a purged variant goes whole: its events, verdicts and every try (§5.4)
-		database.run(
-			`INSERT OR IGNORE INTO temp.purge_experiments (id)
-				SELECT experiment FROM tries WHERE experiment IS NOT NULL AND variant IN (SELECT name FROM temp.purge_variants)
-				UNION SELECT experiment FROM verdicts WHERE variant IN (SELECT name FROM temp.purge_variants)`,
-		);
-		const experiments = database
-			.query<{ count: number }, []>(
-				"SELECT COUNT(*) AS count FROM temp.purge_experiments",
-			)
-			.get()?.count;
 		for (const table of RUN_TABLES)
 			database.run(
 				`DELETE FROM ${table} WHERE (graph_id, run_name) IN (SELECT graph_id, name FROM temp.purge_runs)`,
 			);
-		// grades#1252: a purged run's and its calls' grades; a deleted try's, captured before the tries go
-		database.run(
-			"DELETE FROM grades WHERE kind != 'try' AND (graph_id, run_name) IN (SELECT graph_id, name FROM temp.purge_runs)",
-		);
-		database.run(
-			`DELETE FROM grades WHERE kind = 'try' AND (variant, n) IN (SELECT variant, n FROM tries WHERE kind = 'try'
-				AND (variant IN (SELECT name FROM temp.purge_variants) OR experiment IN (SELECT id FROM temp.purge_experiments)))`,
-		);
 		const runsDeleted = database.run(
 			"DELETE FROM runs WHERE (graph_id, name) IN (SELECT graph_id, name FROM temp.purge_runs)",
 		).changes;
@@ -246,29 +221,10 @@ export function deleteRecordings(
 			"DELETE FROM recordings WHERE id IN (SELECT id FROM temp.purge_recordings)",
 		).changes;
 		database.run(
-			`DELETE FROM tries WHERE variant IN (SELECT name FROM temp.purge_variants)
-				OR experiment IN (SELECT id FROM temp.purge_experiments)`,
+			"DELETE FROM tries WHERE variant IN (SELECT name FROM temp.purge_variants)",
 		);
 		database.run(
 			"DELETE FROM reads WHERE variant IN (SELECT name FROM temp.purge_variants)",
-		);
-		database.run(
-			`DELETE FROM verdicts WHERE variant IN (SELECT name FROM temp.purge_variants)
-				OR experiment IN (SELECT id FROM temp.purge_experiments)`,
-		);
-		database.run(
-			"DELETE FROM experiment_events WHERE experiment IN (SELECT id FROM temp.purge_experiments)",
-		);
-		database.run(
-			`DELETE FROM comparison_pairs WHERE comparison IN (SELECT id FROM comparisons
-				WHERE experiment IN (SELECT id FROM temp.purge_experiments))`,
-		);
-		for (const table of ["comparisons", "experiment_versions"])
-			database.run(
-				`DELETE FROM ${table} WHERE experiment IN (SELECT id FROM temp.purge_experiments)`,
-			);
-		database.run(
-			"DELETE FROM experiments WHERE id IN (SELECT id FROM temp.purge_experiments)",
 		);
 		database.run(
 			"DELETE FROM variants WHERE name IN (SELECT name FROM temp.purge_variants)",
@@ -283,7 +239,6 @@ export function deleteRecordings(
 			recordings: recordingsDeleted,
 			runs: runsDeleted,
 			labs: labsDeleted,
-			experiments: experiments ?? 0,
 		};
 	};
 	return database.inTransaction

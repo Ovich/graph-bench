@@ -1,6 +1,6 @@
 """A model-call client for the Python hook's tests: python python_client.py <url> <mode> <count>
 
-mode: sequential | parallel | tagged | urllib | dir-removed | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
+mode: sequential | parallel | tagged | labelled (a langchain_anthropic model, its label in its own tags and metadata) | urllib | dir-removed | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
 run's context, as a graph's node does (langgraph.config answers its config); no-graph calls outside any. Prints one JSON
 line: the response bytes' lengths, or the failing call.
 """
@@ -77,6 +77,21 @@ if mode == "invokes":
         for node in ("a", "b"):
             config = {"configurable": {"__pregel_runtime": runtime}, "metadata": {"langgraph_node": node, "graph_id": graph_id}}
             received += sequential_calls()
+elif mode == "labelled":
+    # FIX10 NEW-13: the model's own tags and metadata reach only LangChain's callbacks; its run is named by its class
+    from langchain_anthropic import ChatAnthropic
+
+    model = ChatAnthropic(
+        model="claude-haiku-5-5",
+        max_tokens=64,
+        anthropic_api_url=base_url,
+        api_key=FAKE_KEY,
+        tags=["seq:step:1", "offer.settle"],
+        metadata={"label": "offer.settle"},
+        streaming=False,
+    )
+    model.invoke("call 0")
+    received = [b""]
 elif mode == "parallel":
     received = asyncio.run(parallel_calls())
 elif mode == "urllib":

@@ -16,12 +16,18 @@ import {
 	type RedactionResult,
 } from "../capture";
 import { Cost } from "../cost";
-import { AUTH_ENV, DEFAULT_SERVERS, unreachableWords } from "../discovery";
+import {
+	AUTH_ENV,
+	DEFAULT_SERVERS,
+	discoveryOff,
+	startPort,
+	unreachableWords,
+} from "../discovery";
 import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
-import { Project } from "../project";
-import { Records } from "../records";
+import { Project, type ProjectConfig } from "../project";
+import { type GraphRow, Records, type ServerRow } from "../records";
 import { GBENCH_VERSION } from "../version";
 import {
 	CALLS_CAPTURED_LINE,
@@ -80,6 +86,8 @@ export interface DoctorReport {
 	newerVersion?: string;
 	/** graph-bench-connect#D5, #D22, V1-3: the project's `langgraph.json`, its checks and command; they never change the exit. */
 	langgraphConfig: DoctorProject | null;
+	/** The servers' folders below the project's when none is known to be its; empty otherwise. */
+	severalServers?: string[];
 	/** capture-hook#D12: the hook's own redaction run on a fake key; undefined without a project to run it in. */
 	keyRedacted?: RedactionResult;
 	/** Each live process writing a capture file, and the attached server it belongs to (null: another program, named by its command). */
@@ -140,6 +148,10 @@ async function findingFor(
 		}
 	}
 }
+
+/** The address a finding speaks of, whole: what was asked may be a bare port. */
+const addressOf = (finding: ServerFinding): string =>
+	"info" in finding ? finding.info.url : (finding.tried[0] ?? finding.asked);
 
 /** doctor's own word for a finding, in the records' vocabulary, to compare with the instance's. */
 function stateOf(finding: ServerFinding): string {
@@ -249,25 +261,42 @@ const credentialsFix = [
 	"gbench",
 ];
 
+const nothingKnown: {
+	servers: ServerRow[];
+	graphs: GraphRow[];
+	elsewhere: string[];
+} = { servers: [], graphs: [], elsewhere: [] };
+
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
 	folder: string,
-	opts: { url?: string; home?: string },
+	opts: { url?: string; home?: string; from?: string },
 ): Promise<DoctorReport> {
 	const authorization = process.env[AUTH_ENV];
 	const headers: Record<string, string> = authorization
 		? { authorization }
 		: {};
-	const records =
-		opts.url === undefined ? Records.read(folder, { home: opts.home }) : null;
-	const recordedServers = records?.servers.list() ?? [];
-	const recordedGraphs = records?.graphs.list() ?? [];
+	const known = () =>
+		Records.readFor(folder, { home: opts.home }, (records) => ({
+			servers: records.servers.list(),
+			graphs: records.graphs.list(),
+			elsewhere: records.servers.elsewhere(),
+		})) ?? nothingKnown;
+	const {
+		servers: recordedServers,
+		graphs: recordedGraphs,
+		elsewhere,
+	} = opts.url === undefined ? known() : nothingKnown;
+	// an app runs its graphs itself: no server is missing
+	const isLookedFor = !discoveryOff() && !Project.isApp(folder);
 	const asked =
 		opts.url !== undefined
 			? [opts.url]
 			: recordedServers.length > 0
 				? recordedServers.map((server) => server.url)
-				: [...DEFAULT_SERVERS];
+				: isLookedFor
+					? [...DEFAULT_SERVERS]
+					: [];
 	const [findings, instance, newerVersion] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
@@ -286,8 +315,12 @@ export async function doctor(
 		),
 	);
 	// The instance's states read after doctor's own checks, so both speak of the same moment.
-	const instanceStates = records?.servers.list() ?? [];
-	const projectConfig = Project.find(folder);
+	const now = known();
+	const instanceStates = opts.url === undefined ? now.servers : [];
+	const projectConfig = Project.find(folder, {
+		...(opts.from ? { from: opts.from } : {}),
+		served: recordedGraphs.map((graph) => graph.graphId),
+	});
 	const servers = findings.map((finding, index): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
@@ -329,11 +362,18 @@ export async function doctor(
 		server.finding.kind !== "up" ||
 		server.moved !== undefined ||
 		server.goneOnly === true;
-	const anyServerDown = judged ? servers.some(down) : servers.every(down);
-	const project = projectOf(folder);
-	const recordedNeeding = (
-		Records.read(folder, { home: opts.home })?.servers.list() ?? []
-	)
+	const anyServerDown = judged
+		? servers.some(down)
+		: servers.length > 0 && servers.every(down);
+	const project = projectOf(
+		projectConfig,
+		folder,
+		await startPort({
+			list: () => recordedServers,
+			elsewhere: () => elsewhere,
+		}),
+	);
+	const recordedNeeding = now.servers
 		.filter((server) => server.state === "needs-credentials")
 		.map((server) => server.url);
 	const auth = authLine(
@@ -343,11 +383,7 @@ export async function doctor(
 		recordedNeeding,
 	);
 	// D24 (v1-F8): a server `--url` checked that answers and is not attached yet: attach it
-	const attachedUrls = new Set(
-		(Records.read(folder, { home: opts.home })?.graphs.list() ?? []).map(
-			(graph) => graph.url,
-		),
-	);
+	const attachedUrls = new Set(now.graphs.map((graph) => graph.url));
 	const toAttach = servers.find(
 		(server) =>
 			opts.url !== undefined &&
@@ -378,6 +414,7 @@ export async function doctor(
 		labSends: labSendsOf(process.env),
 		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
+		severalServers: project ? [] : Project.several(folder),
 		keyRedacted: projectConfig
 			? await Capture.redactionOf(projectConfig)
 			: undefined,
@@ -385,10 +422,8 @@ export async function doctor(
 			folder,
 			[
 				...new Set([
-					...(
-						Records.read(folder, { home: opts.home })?.servers.list() ?? []
-					).map((server) => server.url),
-					...servers.map((server) => server.finding.asked),
+					...now.servers.map((server) => server.url),
+					...servers.map((server) => addressOf(server.finding)),
 				]),
 			],
 			opts.home,
@@ -407,8 +442,11 @@ interface DoctorProject {
 	problems: string[];
 }
 
-function projectOf(folder: string): DoctorProject | null {
-	const config = Project.find(folder);
+function projectOf(
+	config: ProjectConfig | null,
+	folder: string,
+	port: number,
+): DoctorProject | null {
 	if (!config) return null;
 	return {
 		configFile: config.configFile,
@@ -416,15 +454,20 @@ function projectOf(folder: string): DoctorProject | null {
 		graphs: config.graphs.map((graph) => graph.id),
 		...(config.unreadable
 			? {}
-			: { startCommand: Project.startCommand(config, folder) }),
+			: { startCommand: Project.startCommand(config, folder, port) }),
 		problems: Project.problems(config),
 	};
 }
 
-function projectLines(project: DoctorProject | null): string[] {
+function projectLines(
+	project: DoctorProject | null,
+	several: string[],
+): string[] {
 	if (!project)
 		return [
-			"project: app (no langgraph.json): its own process's graph calls are captured, see gbench capture",
+			several.length
+				? `project: several servers below, none attached: ${several.join(", ")}`
+				: "project: app (no langgraph.json): its own process's graph calls are captured, see gbench capture",
 		];
 	return [
 		`project: ${project.configFile} (${project.language}), graphs ${project.graphs.join(", ") || "none"}`,
@@ -546,7 +589,9 @@ export function doctorText(report: DoctorReport): string {
 		: "instance  none for this folder yet";
 	return [
 		...report.servers.map(serverLines),
-		...callsLineOf(report.servers),
+		...(report.servers.length
+			? callsLineOf(report.servers)
+			: ["no server attached, and none looked for"]),
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,
 		),
@@ -557,7 +602,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.newerVersion
 			? [newerVersionLine(report.newerVersion, GBENCH_VERSION)]
 			: []),
-		...projectLines(report.langgraphConfig),
+		...projectLines(report.langgraphConfig, report.severalServers ?? []),
 		// key-per-send#1251: last, from this shell's own environment (doctor runs in the CLI)
 		sendsLineOf(report.labSends ?? "not set"),
 	].join("\n");

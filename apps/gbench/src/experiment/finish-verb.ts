@@ -1,0 +1,283 @@
+// `gbench finish [<version>]`: the version confirmed on the conversations held back from the start, and at the final step, and
+// the report written; a confirmed one ends the experiment. With no version the experiment ends with what was learnt. The same
+// line again goes on, and once it is done says the same.
+import { resolve } from "node:path";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { Compare } from "../compare";
+import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
+import { answerOf } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { Versions } from "../versions";
+import { experimentOfVersion, originalIn, triedText } from "./experiment-state";
+import {
+	confirmingOf,
+	confirmingSet,
+	type Finished,
+	finishedOf,
+	type Unsettled,
+} from "./finished";
+import { changedSince } from "./first-asked";
+import { replaysText, Stopped } from "./replays";
+import { finishedLines, learntLines, writeReport } from "./report";
+import { judged, scored } from "./scored";
+import { CONVERSATIONS_LEAST } from "./split";
+import {
+	besideIt,
+	experimentToTry,
+	headOf,
+	joined,
+	judgedNow,
+	readNow,
+	type VersionAsked,
+	versionJudged,
+	versionOf,
+	versionReplayed,
+	withBeside,
+} from "./trying";
+import { line as lineOf, pageOf } from "./verdict";
+import { nextVersionOn } from "./work-folder";
+import { type Ways, working } from "./working";
+
+export const finishVerbOf =
+	(ways: Ways = {}) =>
+	async (
+		context: VerbContext<Records>,
+		request: VerbRequest,
+	): Promise<VerbAnswer> => {
+		const [path] = request.args;
+		const typed = request.typed ?? path;
+		const line = gbenchLine("finish", ...(typed ? [typed] : []));
+		if (!typed)
+			return working(context, "finish", line, async () => ended(context));
+		const { key, version } = readNow(
+			context.records,
+			typed,
+			resolve(context.folder, path ?? typed),
+		);
+		return working(
+			context,
+			"finish",
+			line,
+			async () => finished(context, ways, version()),
+			key,
+		);
+	};
+
+/** It ends with no version confirmed by this line: what each one showed. */
+function ended(context: VerbContext<Records>): VerbAnswer {
+	const { records } = context;
+	const [newest] = records.experiments.list();
+	if (!newest)
+		throw new Stopped("no experiment to finish", ["gbench start --help"]);
+	if (newest.state !== "ended") records.experiments.state(newest.n, "ended");
+	const experiment = records.experiments.get(newest.n) as ExperimentRecord;
+	// what was found of it last
+	const confirmed = records.decisions
+		.of(experiment.n)
+		.findLast(
+			({ version, kind }, _, all) =>
+				kind === "confirmed" &&
+				all.findLast((each) => each.version === version)?.kind === kind,
+		);
+	const result =
+		confirmed &&
+		finishedOf(records, Versions.at(context), experiment, confirmed.version);
+	if (result) return finishedAnswer(context, experiment, result);
+	const path = writeReport(records, experiment, undefined);
+	return answerOf(
+		context,
+		"finish",
+		[...learntLines(records, experiment), lineOf("report", path)].join("\n"),
+		["gbench show"],
+		EXIT.done,
+		{ report: path },
+	);
+}
+
+/** What an experiment that ended on this version came to, while none runs: read again, nothing sent. */
+function finishedBefore(
+	context: VerbContext<Records>,
+	asked: VersionAsked,
+): { experiment: ExperimentRecord; finished: Finished } | undefined {
+	const { records } = context;
+	if (records.experiments.running()) return undefined;
+	const name =
+		"name" in asked ? asked.name : Versions.heldAs(records, asked.commit)?.name;
+	const experiment = name && experimentOfVersion(records, name);
+	if (!name || !experiment) return undefined;
+	const confirming = confirmingOf(records, experiment, name);
+	if (!confirming || Compare.waitingFiles(records, confirming).length)
+		return undefined;
+	const finished = finishedOf(records, Versions.at(context), experiment, name);
+	return finished && { experiment, finished };
+}
+
+async function finished(
+	context: VerbContext<Records>,
+	ways: Ways,
+	asked: VersionAsked,
+): Promise<VerbAnswer> {
+	const { records } = context;
+	const before = finishedBefore(context, asked);
+	const at = Versions.at(context);
+	if (before)
+		return withBeside(
+			besideIt(Versions.named(at, before.finished.version), asked),
+			finishedAnswer(context, before.experiment, before.finished),
+		);
+	const running = experimentToTry(records);
+	const version = versionOf(context, asked, (twin) =>
+		gbenchLine("finish", twin),
+	);
+	const { name } = version;
+	const line = gbenchLine("finish", name);
+	const experiment = joined(records, running, name);
+	const beside = besideIt(version, asked);
+	for (const each of [...beside, headOf(version)]) context.say?.(each);
+	// what `try` does of it first, where it was not done
+	const replays = { experiment, againLine: line };
+	await versionReplayed(context, ways, version, replays);
+	await versionJudged(context, ways, at, experiment, name, line);
+	const unsettled = await confirmed(context, ways, experiment, name, line);
+	const result = finishedOf(
+		records,
+		at,
+		experiment,
+		name,
+		unsettled,
+	) as Finished;
+	decided(records, experiment, result);
+	if (result.isConfirmed) records.experiments.state(experiment.n, "ended");
+	return withBeside(beside, finishedAnswer(context, experiment, result));
+}
+
+/** The version and the original replayed on what confirms it, and judged there; or why that could tell nothing, unsent. */
+async function confirmed(
+	context: VerbContext<Records>,
+	ways: Ways,
+	experiment: ExperimentRecord,
+	name: string,
+	line: string,
+): Promise<Unsettled | undefined> {
+	const { records } = context;
+	const drawn = confirmingOf(records, experiment, name);
+	if (drawn) {
+		// asked again, it is the same look
+		await judged(records, [drawn], line, ways.wait);
+		return undefined;
+	}
+	const set = confirmingSet(experiment);
+	const asked = judgedNow(records, experiment);
+	const of = { a: originalIn(records, experiment), b: name, set };
+	const bar = Compare.evidenceFor({ records }, asked, of);
+	if (bar.conversations < bar.least)
+		return unsettledOf(records, experiment, bar);
+	const done = await versionReplayed(
+		context,
+		ways,
+		Versions.named(Versions.at(context), name),
+		{ experiment, againLine: line, set },
+	);
+	context.say?.(
+		`to confirm it: ${replaysText(done)}; its outputs wait for the judging agent`,
+	);
+	await scored(
+		context,
+		{
+			...asked,
+			criteria: [...asked.criteria, ...changedSince(experiment.setup)],
+		},
+		[of],
+		line,
+		ways.wait,
+	);
+	return undefined;
+}
+
+/** Too few conversations for the evidence asked by now: each look at them, and with none held back each version, asks for more. */
+function unsettledOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	bar: ReturnType<typeof Compare.evidenceFor>,
+): Unsettled {
+	const { setup } = experiment;
+	const { conversations, least } = bar;
+	const isLookedAt = records.comparisons
+		.of(experiment.n)
+		.some(({ setup: { set } }) => set === confirmingSet(experiment));
+	const why = setup.cases.test
+		? "held back can't settle it at another look"
+		: conversations < CONVERSATIONS_LEAST
+			? "can't settle it"
+			: `can't settle it ${isLookedAt ? "at another look" : `after ${triedText(bar)}`}`;
+	const more = CONVERSATIONS_LEAST - conversations;
+	return {
+		why: `${plural(conversations, "conversation")} ${why}, it takes ${least}; nothing was sent`,
+		toSettle: setup.cases.test
+			? "record new conversations, each look at the same ones asks for more"
+			: `record ${more > 0 ? `${more} more to settle one version` : "more conversations"}${more > 0 ? "; " : ": "}from ${Compare.conversationsSplit}, a third is held back to confirm on`,
+	};
+}
+
+/** What came of it, once a look. */
+function decided(
+	records: Records,
+	{ n }: ExperimentRecord,
+	{ version, isConfirmed, why, held }: Finished,
+): void {
+	const kind = isConfirmed ? "confirmed" : "not confirmed";
+	const comparison = held ? { comparison: held.comparison } : {};
+	const isToldAlready = records.decisions
+		.of(n)
+		.some(
+			(each) =>
+				each.version === version &&
+				each.kind === kind &&
+				each.reason === why &&
+				each.comparison === held?.comparison,
+		);
+	if (isToldAlready) return;
+	records.decisions.add(n, { version, kind, reason: why, ...comparison });
+}
+
+function finishedAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	result: Finished,
+): VerbAnswer {
+	const { records } = context;
+	const path = writeReport(records, experiment, result);
+	const { version, isConfirmed, held, workedOn } = result;
+	const judgedOn = records.comparisons.get(
+		(held ?? workedOn).comparison,
+	) as ComparisonRecord;
+	const [lost] = held?.lost ?? [];
+	// one held back is never opened: it may confirm another version yet
+	const isHeldBack = experiment.setup.cases.test !== undefined;
+	const next: { line: string; how?: string } = isConfirmed
+		? { line: `gbench show ${version}` }
+		: lost && !isHeldBack
+			? { line: `gbench show ${version}/${lost.case}` }
+			: nextVersionOn(context, version);
+	return {
+		...answerOf(
+			context,
+			"finish",
+			[
+				...finishedLines(records, experiment, result),
+				lineOf("report", path),
+				...(next.how ? [`  ${next.how}`] : []),
+			].join("\n"),
+			[next.line],
+			EXIT.done,
+			{ finished: result, report: path },
+		),
+		...pageOf(context, judgedOn),
+	};
+}

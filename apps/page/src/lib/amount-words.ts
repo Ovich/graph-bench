@@ -10,6 +10,12 @@ export function dollarsOf(dollars: number | null | undefined): string {
 	return dollarsText(dollars);
 }
 
+/** A budget or a cap, always two decimals (`$0.50`, `$0.05`, `$20.00`): a limit the person set, never a spend (GP1, GUI-12). */
+export function budgetOf(dollars: number | null | undefined): string {
+	if (dollars === null || dollars === undefined) return MISSING;
+	return `$${dollars.toFixed(2)}`;
+}
+
 /** Tokens with thousands separators. */
 export function tokensOf(tokens: number | null | undefined): string {
 	if (tokens === null || tokens === undefined) return MISSING;

@@ -1,14 +1,16 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
 import {
 	EXIT,
-	type ExperimentAct,
 	type VerbAnswer,
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Experiment } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
+import { answerOf } from "../lib/verb-answers";
+import { goesOn } from "../lib/verb-table";
 import { isImportedWhy } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -49,8 +51,7 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	const readValues = [
 		...(request.inputText !== undefined &&
 		request.flags.input === undefined &&
-		verb !== "resend" &&
-		verb !== "experiment"
+		verb !== "resend"
 			? ["--input-file", "<file>"]
 			: []),
 		...(request.valueText !== undefined && request.flags.value === undefined
@@ -59,13 +60,10 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 		...(request.inputText !== undefined && verb === "resend"
 			? ["--patch", "<file>"]
 			: []),
-		...(request.inputText !== undefined && verb === "experiment"
-			? ["--setup", "<file>"]
-			: []),
 	];
 	const words = [
 		...(verb === "brief" ? [] : [verb]),
-		...request.args,
+		...(request.typed ? [request.typed] : request.args),
 		...flags,
 		...readValues,
 	];
@@ -73,33 +71,6 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	return (
 		runnableLine(words) ?? notRunnableLine(verb === "brief" ? undefined : verb)
 	);
-}
-
-/** The experiment act a verb's answer is, if any (experiments#D21): its Activity row names the open experiment. */
-function experimentActOf(
-	context: InstanceContext,
-	verb: VerbName,
-	answer: VerbAnswer,
-): ExperimentAct | undefined {
-	const id = Experiment.openId(context);
-	const act: ExperimentAct["act"] | undefined =
-		verb === "experiment" && answer.acted
-			? "experiment"
-			: (verb === "verdict" || verb === "decide" || verb === "compare") &&
-					answer.acted
-				? "verdict"
-				: verb === "resend" && answer.exit === EXIT.waitingOnHuman
-					? "stop"
-					: verb === "resend" && answer.acted
-						? "round"
-						: undefined;
-	if (!act) return undefined;
-	// an act that ended the experiment names the one it ended
-	// the experiment the answer is about (a draft beside the running one), else the open one
-	const named = /\/(exp:\d+)$/.exec(answer.address)?.[1] ?? id;
-	return named
-		? { id: named, act, needsHuman: Experiment.needsHuman(context) }
-		: undefined;
 }
 
 /** A line that says nothing alone: one word, a JSON start, a usage or address line. */
@@ -129,8 +100,8 @@ function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 	// v2-F1: the row carries its own time, the page shows it in the human's zone; no clock inside the text
 	return (
 		summary
-			// a markdown title (`show '@draft' --md`): plain, its experiment already named by the row
-			.replace(/^#+\s*(exp:\d+,\s*)?/, "")
+			// a markdown title: plain
+			.replace(/^#+\s*/, "")
 			.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
 			.replace(/\s+\d\d:\d\d:\d\d\b/g, "")
 	);
@@ -150,21 +121,65 @@ function sentWordsOf(
 	return `“${variant.why}”: ${tries} ${tries === 1 ? "sample" : "samples"} on ${of}`;
 }
 
+/** The instance's own log, beside its records: what a verb could not do, with its stack (SH-MJ1). */
+export const instanceLogOf = ({ records }: InstanceContext) =>
+	join(records.project.recordsFolder, "instance.log");
+
+function logged(context: InstanceContext, what: string, error: unknown): void {
+	const cause = error instanceof Error ? (error.stack ?? error.message) : error;
+	appendFileSync(
+		instanceLogOf(context),
+		`${context.clock().toISOString()} ${what}: ${cause}\n`,
+	);
+}
+
+/**
+ * A verb that threw what it does not answer: its cause in the answer and in the instance log, exit 1, never a bare 500
+ * the CLI can only call refused (SH-MJ1).
+ */
+function failedAnswer(
+	context: InstanceContext,
+	verb: VerbName,
+	error: unknown,
+	again?: string,
+): VerbAnswer {
+	const cause = error instanceof Error ? error.message : String(error);
+	logged(context, `${verb} failed`, error);
+	return answerOf(
+		context,
+		verb,
+		`${verb} failed: ${cause}; the instance's log: ${instanceLogOf(context)}`,
+		again && goesOn(verb) ? [again] : [],
+		EXIT.failed,
+		{ failed: cause },
+	);
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
-	const answer = await verbRoutes[verb](context, request);
-	const experiment = experimentActOf(context, verb, answer);
-	context.records.activity.add({
-		kind: "verb",
-		act: isAct(verb, answer),
-		...addressedPlace(answer.address),
-		command: request.command ?? commandOf(verb, request),
-		text:
-			sentWordsOf(context, request, answer) ?? activitySummaryOf(verb, answer),
-		...(experiment ? { experiment } : {}),
-	});
-	return answer;
+	const command = request.command ?? commandOf(verb, request);
+	const answer = await verbRoutes[verb](context, request).catch((error) =>
+		failedAnswer(context, verb, error, command),
+	);
+	try {
+		context.records.activity.add({
+			kind: "verb",
+			act: isAct(verb, answer),
+			...addressedPlace(answer.address),
+			command,
+			text:
+				sentWordsOf(context, request, answer) ??
+				activitySummaryOf(verb, answer),
+		});
+	} catch (error) {
+		// the answer is worth more than its line in the activity
+		logged(context, `${verb} not noted in the activity`, error);
+	}
+	const notes = context.notes ?? [];
+	return notes.length
+		? { ...answer, text: [answer.text, ...notes].join("\n") }
+		: answer;
 }

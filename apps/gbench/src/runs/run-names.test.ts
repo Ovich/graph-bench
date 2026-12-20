@@ -108,10 +108,10 @@ test("@last of a graph with no run leads to the graphs that have some; of an unk
 	const clock = () => new Date("2026-12-14T10:00:00Z");
 	const records = Records.open(folder, { home, clock });
 	const url = "http://127.0.0.1:9";
-	for (const graphId of ["application", "cv-editor", "intake"])
+	for (const graphId of ["application", "editor", "intake"])
 		records.graphs.upsert({ graphId, url, language: "js", state: "up" });
 	records.runs.create({
-		graphId: "cv-editor",
+		graphId: "editor",
 		name: "r1",
 		threadId: "t",
 		runId: "run-1",
@@ -123,11 +123,11 @@ test("@last of a graph with no run leads to the graphs that have some; of an unk
 	const context = { folder, clock, authHeader: undefined, records };
 	const last = (typed: string) =>
 		runOfAddress(folderRunsOf(context), context, "show", typed);
-	expect(last("cv-editor/@last")).toEqual({ graphId: "cv-editor", name: "r1" });
+	expect(last("editor/@last")).toEqual({ graphId: "editor", name: "r1" });
 	expect(last("application/@last")).toMatchObject({
 		exit: 2,
 		text: "application has no run yet",
-		next: ["gbench show application", "gbench show 'cv-editor/@last'"],
+		next: ["gbench show application", "gbench show 'editor/@last'"],
 	});
 	expect(last("aplication/@last")).toMatchObject({
 		exit: 2,

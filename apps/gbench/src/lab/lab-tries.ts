@@ -22,8 +22,6 @@ interface RoundRequest {
 	question?: string;
 	/** An ask's tried try: its `n` (call-labs#D21). */
 	askedN?: number;
-	/** The open experiment it is a round of, `n` of `exp:<n>` (experiments#D12). */
-	experiment?: number;
 	/** A batch's: it takes its place in the room. */
 	inRoom?: boolean;
 }
@@ -42,27 +40,6 @@ export interface RoundOutcome {
 	tries: TryOutcome[];
 	/** Try 1 failed: the rest were not sent (D35 (4)). */
 	stoppedAfterFirst: boolean;
-}
-
-/** What one send of a body may cost, leaning high: its bytes / 4 in, its max_tokens out (default 4096); null with no price. */
-export function estimateOf(
-	context: LabContext,
-	model: string | null,
-	body: string,
-): number | null {
-	const input = Math.ceil(Buffer.byteLength(body) / 4);
-	const maxTokens = (JSON.parse(body) as { max_tokens?: unknown }).max_tokens;
-	return Cost.ofUsage(context, model, {
-		input,
-		plain: input,
-		read: 0,
-		written: 0,
-		output: typeof maxTokens === "number" ? maxTokens : 4096,
-		split: "not reported",
-		inferenceGeo: null,
-		reported: "whole",
-		outputFrom: "usage",
-	}).cost;
 }
 
 /** A refusal in HTTP, or no connection at all, was never billed; any other failure probably was. */
@@ -117,12 +94,7 @@ function recorded(
 		// a nearly full disk takes a try's row and refuses its answer: the answer is lost, what it cost is not
 		const message = `${answered ? "answered" : "failed"}, not stored: ${refused instanceof Error ? refused.message : String(refused)}`;
 		told = { ...answer, error: { type: "not_stored", message } };
-		try {
-			tries.update(ref, { ...ended, status: "failed", error: message });
-		} catch (error) {
-			roomOf(context.records).unrecorded(request.experiment, cost ?? 0);
-			throw error;
-		}
+		tries.update(ref, { ...ended, status: "failed", error: message });
 	}
 	if (cost !== null) {
 		const lab = context.records.labs.get(request.lab);
@@ -159,9 +131,6 @@ async function started(
 		status: "sending",
 		bodyHash: hashOf(request.body),
 		...(estimate === null ? {} : { cost: estimate, estimated: true }),
-		...(request.experiment === undefined
-			? {}
-			: { experiment: request.experiment }),
 	});
 	return AnthropicClient.send(request.body, {
 		...benchAnthropicEndpoint(context.send),
@@ -209,7 +178,7 @@ function launchedRound(
 ): { round: number; done: Promise<RoundOutcome> } {
 	const { tries } = context.records;
 	const round = tries.lastRoundOf(request.variant) + 1;
-	const estimate = estimateOf(context, request.model, request.body);
+	const estimate = Cost.mostOfSend(context, request.model, request.body);
 	const costOf = Cost.fixed(context, request.model);
 	const isAsk = request.kind === "ask";
 	// every try of the round counts as in flight from here, those that leave after try 1's first content too; a try's
@@ -219,9 +188,6 @@ function launchedRound(
 			...(isAsk ? {} : { variant: request.variant }),
 			tries: isAsk ? 1 : request.n,
 			each: estimate,
-			...(request.experiment === undefined
-				? {}
-				: { experiment: request.experiment }),
 			inRoom: request.inRoom === true,
 		},
 		tries.lastTryNumberOf(request.variant),

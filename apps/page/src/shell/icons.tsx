@@ -65,6 +65,14 @@ export const ExperimentsIcon = () => (
 	</Icon>
 );
 
+/** The call labs: a scratch pad, a page with a pencil. */
+export const CallLabsIcon = () => (
+	<Icon>
+		<path d="M9.5 2.5h-6v11h9V8" />
+		<path d="m8 9.5 5.25-5.25a1.06 1.06 0 0 0-1.5-1.5L6.5 8 6 10Z" />
+	</Icon>
+);
+
 export const ProjectsIcon = () => (
 	<Icon>
 		<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />

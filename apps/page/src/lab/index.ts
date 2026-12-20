@@ -1,5 +1,6 @@
+export { CallLabScreen } from "./call-lab";
 export {
-	comparisonOfTyped,
+	EXPERIMENTS_ADDRESS,
 	labOfTyped,
 	labScreenAddressOf,
 } from "./lab-address";
@@ -15,4 +16,3 @@ export {
 	replyPartsOf,
 	replyWordsOf,
 } from "./reply-reading";
-export { useVersionedRead, useVersionedReads } from "./versioned-read";

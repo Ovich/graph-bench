@@ -9,6 +9,15 @@ const isFields = (value: unknown): value is Fields =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf = (value: unknown): string | undefined =>
 	typeof value === "string" ? value : undefined;
+/** A start line's labels, kept as strings. */
+const labelsOf = (value: unknown): { labels?: string[] } => {
+	const labels = Array.isArray(value)
+		? value.filter(
+				(each): each is string => typeof each === "string" && each.length > 0,
+			)
+		: [];
+	return labels.length ? { labels } : {};
+};
 const numberOf = (value: unknown): number | undefined =>
 	typeof value === "number" && Number.isFinite(value) ? value : undefined;
 const headersOf = (value: unknown): Record<string, string> =>
@@ -87,6 +96,7 @@ function callOf(
 		retry: numberOf(start.retry) ?? 0,
 		error: done.error,
 		pid: numberOf(start.pid) ?? 0,
+		...labelsOf(start.labels),
 	};
 }
 

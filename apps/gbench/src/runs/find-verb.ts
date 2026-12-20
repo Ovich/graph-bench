@@ -1,10 +1,11 @@
-// `gbench find "<text>"` (trace#1264): the calls whose answer holds a sentence, else whose request does.
+// `gbench find "<text>" [--node <n>]` (trace#1264, node-replay#D10): the calls whose answer holds a sentence, else whose
+// request does; then the replayed samples whose node, by name or output, holds it. `--node` keeps that node's only.
 import { type Block, EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import type { Records, RunRow } from "../records";
+import type { Records, RunFacts } from "../records";
 import { folderRunsOf } from "./folder-runs";
 import { runOfAddress } from "./run-verbs";
 
@@ -30,14 +31,53 @@ function excerptOf(text: string, at: number, length: number): string {
 	return `${from > 0 ? "…" : ""}${text.slice(from, to)}${to < text.length ? "…" : ""}`;
 }
 
-function hitsOf(
-	runs: RunRow[],
+/** A sample's node whose name or output holds the text. */
+interface NodeHit {
+	sample: string;
+	node: string;
+	excerpt: string;
+}
+
+const SAMPLES_SEARCHED = 200;
+
+function nodeHitsOf(
 	context: VerbContext<Records>,
 	wanted: string,
+	node: string | undefined,
+): NodeHit[] {
+	return context.records.samples
+		.holding(wanted, SAMPLES_SEARCHED)
+		.flatMap((sample) =>
+			sample.nodes.flatMap((each) => {
+				if (node && each.node !== node) return [];
+				const text = flat(
+					typeof each.output === "string"
+						? each.output
+						: JSON.stringify(each.output),
+				);
+				const at = text.toLowerCase().indexOf(wanted);
+				if (at < 0 && !each.node.toLowerCase().includes(wanted)) return [];
+				return [
+					{
+						sample: sample.id,
+						node: each.node,
+						excerpt: at < 0 ? "(its name)" : excerptOf(text, at, wanted.length),
+					},
+				];
+			}),
+		);
+}
+
+function hitsOf(
+	runs: RunFacts[],
+	context: VerbContext<Records>,
+	wanted: string,
+	node: string | undefined,
 ): FindHit[] {
 	const hits: FindHit[] = [];
 	for (const run of runs)
 		for (const { detail, request } of Calls.details(context, run)) {
+			if (node && detail.row.node !== node) continue;
 			const where = (blocks: readonly Block[], kind: FindHit["where"]) => {
 				for (const block of [...blocks].reverse()) {
 					const text = flat(block.text);
@@ -75,7 +115,7 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 	});
 	const scope =
 		typeof request.flags.in === "string" ? request.flags.in : undefined;
-	let runs: RunRow[];
+	let runs: RunFacts[];
 	let scopeName: string;
 	let searched: { recording: number } | { run: string };
 	let recordingNumber: number | undefined;
@@ -97,25 +137,27 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 						...context.records.recordings.list().map((each) => each.id),
 					)
 				: Number(scope);
-		if (!Number.isInteger(recording) || recording <= 0)
+		// no recording yet: no call to search, the replayed samples still are
+		if (scope !== undefined && (!Number.isInteger(recording) || recording <= 0))
 			return refused(
 				context,
 				"find",
-				scope === undefined
-					? "no recording yet"
-					: `--in takes a recording number or <graph_id>/<run>, not ${scope}`,
+				`--in takes a recording number or <graph_id>/<run>, not ${scope}`,
 				[gbenchLine("record")],
 			);
 		runs = context.records.runs
-			.listWithoutValues({ recording, limit: RUNS_SEARCHED })
+			.heads({ recording, limit: RUNS_SEARCHED })
 			.reverse();
-		scopeName = `rec ${recording}`;
+		scopeName = recording ? `rec ${recording}` : "no recording";
 		searched = { recording };
 		recordingNumber = recording;
 		limited = runs.length === RUNS_SEARCHED;
 	}
 	const wanted = flat(typed).toLowerCase();
-	const hits = hitsOf(runs, context, wanted);
+	const node =
+		typeof request.flags.node === "string" ? request.flags.node : undefined;
+	const hits = hitsOf(runs, context, wanted, node);
+	const nodeHits = nodeHitsOf(context, wanted, node);
 	const where = hits[0]?.where ?? null;
 	const lines = hits.length
 		? [
@@ -131,6 +173,16 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 					: []),
 			]
 		: [`no call in ${scopeName} holds "${typed}"`];
+	if (nodeHits.length)
+		lines.push(
+			`${nodeHits.length} sample node${nodeHits.length === 1 ? "" : "s"} hold${nodeHits.length === 1 ? "s" : ""} "${typed}"`,
+			...nodeHits
+				.slice(0, HITS_SHOWN)
+				.map((hit) => `  ${hit.sample}  ${hit.node}  ${hit.excerpt}`),
+			...(nodeHits.length > HITS_SHOWN
+				? [`  … and ${nodeHits.length - HITS_SHOWN} more`]
+				: []),
+		);
 	if (limited)
 		lines.push(
 			`only the latest ${RUNS_SEARCHED} runs of ${scopeName} were searched`,
@@ -156,6 +208,6 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 					),
 				],
 		EXIT.done,
-		{ text: typed, scope: searched, where, hits },
+		{ text: typed, scope: searched, where, hits, nodes: nodeHits },
 	);
 };

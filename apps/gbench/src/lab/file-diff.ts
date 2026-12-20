@@ -49,12 +49,20 @@ export function unifiedDiff(
 	before: string,
 	after: string,
 ): string[] {
-	const lines = diffLines(before.split("\n"), after.split("\n"));
+	// lines match whatever their endings: a `\r` alone does not make a line changed, and is said once
+	const lines = diffLines(before.split(/\r?\n/), after.split(/\r?\n/));
 	const changed = lines.flatMap((line, index) =>
 		line.mark === " " ? [] : [index],
 	);
 	if (changed.length === 0) return [];
-	const out = [`--- a/${file}`, `+++ b/${file}`];
+	const endings = (text: string) => (text.includes("\r\n") ? "CRLF" : "LF");
+	const out = [
+		`--- a/${file}`,
+		`+++ b/${file}`,
+		...(endings(before) === endings(after)
+			? []
+			: [`line endings: ${endings(before)} → ${endings(after)}`]),
+	];
 	let at = 0;
 	while (at < changed.length) {
 		const start = Math.max(0, (changed[at] ?? 0) - CONTEXT_LINES);

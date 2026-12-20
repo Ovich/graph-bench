@@ -8,9 +8,9 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 		case "up":
 			return "up";
 		case "reloading":
-			return "reloading";
+			return "no answer now: reloading, or stopped";
 		case "cant-reach":
-			return `can't reach ${url}: stopped, moved, or a graph failed to import`;
+			return `stopped: nothing answers at ${url} (or it moved, or a graph failed to import)`;
 		case "unhealthy":
 			// As the CLI says it (v2-F8).
 			return "unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)";
@@ -25,6 +25,8 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 			);
 		case "gone":
 			return `not served by ${url} any more`;
+		case "not-attached":
+			return "not attached";
 	}
 }
 
@@ -55,6 +57,16 @@ export function graphBannerOf(graph: {
 					<>
 						<b>{graph.graphId}</b> is no longer served at its URL · its history
 						is kept · your agent's doctor check says what the server serves now
+					</>
+				),
+			};
+		case "not-attached":
+			return {
+				isError: false,
+				words: (
+					<>
+						<b>{graph.graphId}</b> is not attached now · what you see is the
+						history the bench stored
 					</>
 				),
 			};

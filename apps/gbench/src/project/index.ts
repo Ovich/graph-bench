@@ -4,8 +4,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
-
-type ProjectLanguage = "js" | "python";
+import { langGraphConfigsBelow } from "../lib/langgraph-configs";
+import {
+	graphFileOf,
+	langGraphDevCommand,
+	languageOfGraphFile,
+	languageOfLangGraphJson,
+	needsLangGraphCli,
+	type ProjectLanguage,
+} from "../lib/langgraph-dev-command";
 
 interface ProjectGraph {
 	id: string;
@@ -28,45 +35,19 @@ export interface ProjectConfig {
 }
 
 const CONFIG_FILE = "langgraph.json";
-const LANGUAGE_OF_EXTENSION: Record<string, ProjectLanguage> = {
-	ts: "js",
-	mts: "js",
-	js: "js",
-	mjs: "js",
-	cjs: "js",
-	py: "python",
-};
+/** The bench's own config, `versions/`'s to read (node-replay#D1): here only where it is. */
+const PROJECT_CONFIG_FILE = "gbench.json";
 
-/** graph-bench-connect#D4, #D23: one command per toolchain, never a branch across callers. */
-const SERVE_FLAGS = "dev --no-browser --port 2024";
-const START_COMMANDS = {
-	js: `npx @langchain/langgraph-cli ${SERVE_FLAGS}`,
-	uv: `uv run --with "langgraph-cli[inmem]" langgraph ${SERVE_FLAGS}`,
-	pip: `langgraph ${SERVE_FLAGS}`,
-} as const;
+/** graph-bench-connect#D4: the person's own dev server's port. */
+export const START_PORT = 2024;
 const PIP_INSTALL_LINE = `pip install "langgraph-cli[inmem]"`;
-
-function toolchainOf(config: ProjectConfig): keyof typeof START_COMMANDS {
-	if (config.language === "js") return "js";
-	const uvProject = ["uv.lock", "pyproject.toml"].some((file) =>
-		existsSync(join(config.folder, file)),
-	);
-	return uvProject ? "uv" : "pip";
-}
 
 /** `"./src/graph.py:graph"` → its file and export; the language from the extension. */
 function graphOf(id: string, spec: unknown): ProjectGraph | undefined {
 	if (typeof spec !== "string") return undefined;
-	const colon = spec.lastIndexOf(":");
-	const file = colon > 1 ? spec.slice(0, colon) : spec;
-	const exportName = colon > 1 ? spec.slice(colon + 1) : "";
-	const extension = file.split(".").pop() ?? "";
-	return {
-		id,
-		file,
-		exportName,
-		language: LANGUAGE_OF_EXTENSION[extension] ?? "python",
-	};
+	const file = graphFileOf(spec);
+	const exportName = file === spec ? "" : spec.slice(file.length + 1);
+	return { id, file, exportName, language: languageOfGraphFile(file) };
 }
 
 function read(configFile: string): ProjectConfig {
@@ -98,10 +79,7 @@ function read(configFile: string): ProjectConfig {
 		return graph ? [graph] : [];
 	});
 	// node_version, or else the first graph's file, says the language (§3)
-	const language: ProjectLanguage =
-		fields.node_version !== undefined
-			? "js"
-			: (graphs[0]?.language ?? "python");
+	const language = languageOfLangGraphJson(fields);
 	return {
 		configFile,
 		folder,
@@ -112,21 +90,91 @@ function read(configFile: string): ProjectConfig {
 	};
 }
 
-/** `langgraph.json` in `from`, then each parent up to the git root, else the drive root. */
-function find(from: string): ProjectConfig | null {
-	let folder = resolve(from);
-	for (;;) {
-		const candidate = join(folder, CONFIG_FILE);
-		if (existsSync(candidate)) return read(candidate);
+interface FindHints {
+	/** The folder the command runs in: the server it is in, or above it, comes first. */
+	from?: string;
+	/** The graphs of the checkout's attached server: which of several it is. */
+	served?: readonly string[];
+}
+
+/**
+ * The project's server: `langgraph.json` where the command runs or above it up to the git root, then the project's
+ * folder's, else the one below it that declares what is served, else the only one below it.
+ */
+function find(
+	folder: string,
+	{ from = folder, served = [] }: FindHints = {},
+): ProjectConfig | null {
+	const above = nearestAbove(from) ?? nearestAbove(folder);
+	if (above) return read(above);
+	const below = langGraphConfigsBelow(resolve(folder)).map(read);
+	if (below.length === 1) return below[0] as ProjectConfig;
+	const serving = below.filter((config) =>
+		config.graphs.some((graph) => served.includes(graph.id)),
+	);
+	return serving.length === 1 ? (serving[0] as ProjectConfig) : null;
+}
+
+function nearestAbove(from: string): string | undefined {
+	return foldersUp(from)
+		.map((folder) => join(folder, CONFIG_FILE))
+		.find((candidate) => existsSync(candidate));
+}
+
+/** The servers' folders below the project's, when none is its own and several could be meant. */
+const several = (folder: string): string[] => {
+	const below = find(folder) ? [] : langGraphConfigsBelow(resolve(folder));
+	return below.map((file) => relative(resolve(folder), dirname(file)));
+};
+
+/** app-project#1261: no `langgraph.json` at all, an application that runs its graphs in its own process. */
+const isApp = (folder: string): boolean =>
+	!find(folder) && several(folder).length === 0;
+
+/** The project a folder opens (node-replay T14): why it was chosen, for the one line said when it is not the folder. */
+export interface OpenedProject {
+	folder: string;
+	/** Why: `nearest gbench.json`, `a bench started there`, or `this folder`. */
+	why: string;
+}
+
+/** The folders from `from` up to its git root (or the drive's root), nearest first. */
+function foldersUp(from: string): string[] {
+	const found: string[] = [];
+	for (let folder = resolve(from); ; ) {
+		found.push(folder);
 		const parent = dirname(folder);
-		if (existsSync(join(folder, ".git")) || parent === folder) return null;
+		if (existsSync(join(folder, ".git")) || parent === folder) return found;
 		folder = parent;
 	}
 }
 
+/**
+ * The project the working folder opens, never depending on which of its folders the command runs in: the nearest
+ * `gbench.json` up to the git root, else the nearest folder a bench was started in (its attached server's project),
+ * else the folder itself.
+ */
+function opened(
+	from: string,
+	wasStartedIn: (folder: string) => boolean,
+): OpenedProject {
+	const up = foldersUp(from);
+	const configured = up.find((folder) =>
+		existsSync(join(folder, PROJECT_CONFIG_FILE)),
+	);
+	if (configured) return { folder: configured, why: "nearest gbench.json" };
+	const started = up.find(wasStartedIn);
+	if (started) return { folder: started, why: "a bench started there" };
+	return { folder: resolve(from), why: "this folder" };
+}
+
 /** graph-bench-connect#D4: runnable from `from`; `cd '<folder>'; ` first when the config lives elsewhere. */
-function startCommand(config: ProjectConfig, from: string): string {
-	const command = START_COMMANDS[toolchainOf(config)];
+function startCommand(
+	config: ProjectConfig,
+	from: string,
+	port = START_PORT,
+): string {
+	const command = langGraphDevCommand(config.language, config.folder, port);
 	const away = relative(resolve(from), config.folder) !== "";
 	const cd = away
 		? `cd ${quotedWord(config.folder) ?? `'${config.folder}'`}; `
@@ -136,7 +184,9 @@ function startCommand(config: ProjectConfig, from: string): string {
 
 /** The line before the command, when the toolchain needs installing first (§4: Python without uv). */
 function installLine(config: ProjectConfig): string | undefined {
-	return toolchainOf(config) === "pip" ? PIP_INSTALL_LINE : undefined;
+	return needsLangGraphCli(config.language, config.folder)
+		? PIP_INSTALL_LINE
+		: undefined;
 }
 
 /** graph-bench-connect#D5: each problem and what to change. */
@@ -179,4 +229,12 @@ function problems(config: ProjectConfig): string[] {
 	return found;
 }
 
-export const Project = { find, startCommand, installLine, problems };
+export const Project = {
+	find,
+	several,
+	isApp,
+	startCommand,
+	installLine,
+	problems,
+	opened,
+};

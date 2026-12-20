@@ -24,8 +24,6 @@ export const IN_FLIGHT_LOOK_MS = 50;
 export const RESEND_BOUND_MS = 90_000;
 /** `anthropic-version` per the call's language (call-labs#D10, #1124). */
 export const ANTHROPIC_VERSION_OF = { python: "2023-06-01", js: "2026-10-21" };
-/** What an ask's placeholder `tool_result` says (call-labs#D21). */
-export const ASKED_INSTEAD = "not run: asked instead";
 /** A body key the API requires: a part still missing there refuses the send (call-labs#D18). */
 export const REQUIRED_KEYS = ["model", "max_tokens"];
 /** A lab written new without a call: the price table's newest Haiku and its answer's bound (call-labs#D24, D37). */
@@ -56,16 +54,11 @@ export const FIRST_LINE_CHARS = 100;
 /** What the lab says of a call rebuilt from its decoded messages (call-labs#D34). */
 export const DECODED_LOSSES =
 	"rebuilt from the decoded messages: string forms, thinking signatures, is_error and caller not kept; run the graph again for an exact lab";
-/** What a resend refused for a missing key says to do (key-per-send#1251): the key comes from the shell that sends. */
-export const KEY_HINT =
-	"hint: set GBENCH_ANTHROPIC_API_KEY in this shell, then run the same command";
 /** What a lab written new says of its budget: its empty baseline is never sent, so it has no free samples (D19, D38). */
 export const NEW_LAB_NO_FREE_TRIES =
 	"needed: a lab written new has no original context, no free samples";
 /** The records folder's copies, where a capped `--up-to` points `--out` (fixes#D9, PD85). */
 export const COPIES_DIR = "copies";
-/** The diff lines a variant's brief shows inline (fixes#D9). */
-export const BRIEF_DIFF_LINES = 12;
 
 /** A version's words, as long as a list shows them whole. */
 export const WHY_MOST = 60;

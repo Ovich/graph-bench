@@ -12,18 +12,21 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { processIsAlive } from "../../apps/gbench/src/lib/process-alive";
+import { commandLineOf } from "../../apps/gbench/src/lib/process-tree";
 
 export const devHome = (home: string) => join(home, ".graph-bench-dev");
 
 /** The shims' file names and contents: each runs the gbench entry from source with all arguments. */
 export function shims(src: string, build = ""): Record<string, string> {
 	const main = join(src, "apps", "gbench", "src", "main.ts");
+	// --no-env-file: the project's .env is its server's, never gbench's, which starts servers of its own
 	// fix-group-config-show: the build the shim runs, so a CLI never joins an instance started from older source
 	return {
-		"gbench-dev.cmd": `@echo off\r\nset GBENCH_BUILD=${build}\r\nbun "${main}" %*\r\n`,
+		"gbench-dev.cmd": `@echo off\r\nset GBENCH_BUILD=${build}\r\nbun --no-env-file "${main}" %*\r\n`,
 		// .cmd splits an argument at an `&` (cmd.exe parses %*); PowerShell prefers .ps1 and Git Bash the sh shim, so they never reach it
-		"gbench-dev.ps1": `$env:GBENCH_BUILD = "${build}"\r\n& bun "${main}" @($args | ForEach-Object { $_ -replace '"', '\\"' })\r\nexit $LASTEXITCODE\r\n`,
-		"gbench-dev": `#!/bin/sh\nGBENCH_BUILD=${build} exec bun "${main}" "$@"\n`,
+		"gbench-dev.ps1": `$env:GBENCH_BUILD = "${build}"\r\n& bun --no-env-file "${main}" @($args | ForEach-Object { $_ -replace '"', '\\"' })\r\nexit $LASTEXITCODE\r\n`,
+		"gbench-dev": `#!/bin/sh\nGBENCH_BUILD=${build} exec bun --no-env-file "${main}" "$@"\n`,
 	};
 }
 
@@ -58,39 +61,91 @@ function run(cmd: string[], cwd: string): string {
 }
 
 /**
- * Each instance of the bench home that runs a dev build other than `build`, started again on it: the dev CLI, run once in
- * its folder with a verb that only reads, replaces it on the same port where that is free. One that was not running, or
- * runs a release, is left as it is. Returns the folders.
+ * Each instance of the bench home that was left running and does not run `build`, started again on it: the dev CLI, run
+ * once in its folder with a verb that only reads, replaces it on the same port where that is free. A slow one (busy
+ * sending) or one whose process died with the old source under it (its page is bundled from that source) is started
+ * again too; one stopped on purpose (no pid), or that runs a release, is left. Each is checked to answer on `build`
+ * after, tried twice. Returns the folders started again, and those that did not come back.
  */
 export async function restartedOn(
 	benchHome: string,
 	main: string,
 	build: string,
+	running = liveInstances(benchHome),
+	waitMs = 15_000,
 ): Promise<string[]> {
-	const folder = join(benchHome, "instances");
-	const records = existsSync(folder)
-		? readdirSync(folder).filter((name) => name.endsWith(".json"))
-		: [];
 	const restarted: string[] = [];
-	for (const name of records) {
-		const record = JSON.parse(readFileSync(join(folder, name), "utf8"));
+	for (const path of running) {
+		const record = JSON.parse(readFileSync(path, "utf8"));
 		if (!record.pid) continue;
-		const ping = await fetch(`http://127.0.0.1:${record.port}/_instance/ping`, {
-			headers: { authorization: `Bearer ${record.secret}` },
-			signal: AbortSignal.timeout(2_000),
-		})
-			.then((answer) => (answer.ok ? answer.json() : undefined))
-			.catch(() => undefined);
-		if (!ping?.build || ping.build === build) continue;
-		spawnSync("bun", [main, "experiment", "--list"], {
-			cwd: record.folder,
-			env: { ...process.env, GBENCH_BUILD: build },
-			windowsHide: true,
-		});
-		restarted.push(record.folder);
+		const ping = await instancePing(record, 10_000);
+		if (ping?.build === build) continue;
+		// a release has no build: never ours to replace
+		if (ping && !ping.build) continue;
+		let back = false;
+		for (let tries = 0; tries < 2 && !back; tries++) {
+			spawnSync("bun", ["--no-env-file", main, "record"], {
+				// the checkout it was started from; the project's folder may be in the main checkout only by name
+				cwd: existsSync(record.checkout ?? "")
+					? record.checkout
+					: record.folder,
+				env: { ...process.env, GBENCH_BUILD: build },
+				windowsHide: true,
+			});
+			back = await answersOn(path, build, waitMs);
+		}
+		restarted.push(
+			back ? record.folder : `${record.folder} (did not come back)`,
+		);
 	}
 	if (await hubReplaced(benchHome, main, build)) restarted.push("the index");
 	return restarted;
+}
+
+/**
+ * The records of the instances whose process lives now: read before the source changes, so one that dies with the old
+ * source under it is still started again. One whose process had ended before (a stop, a restart of the machine) is left.
+ */
+export function liveInstances(benchHome: string): string[] {
+	const folder = join(benchHome, "instances");
+	if (!existsSync(folder)) return [];
+	return readdirSync(folder)
+		.filter((name) => name.endsWith(".json"))
+		.map((name) => join(folder, name))
+		.filter((path) => {
+			const { pid, folder } = JSON.parse(readFileSync(path, "utf8"));
+			// the system gives an ended bench's pid to another program: its command line says whether it is still this one
+			const runs = pid && processIsAlive(pid) ? commandLineOf(pid) : null;
+			return Boolean(
+				runs?.includes("__serve-instance") && runs.includes(folder),
+			);
+		});
+}
+
+type InstancePing = { build?: string };
+async function instancePing(
+	record: { port: number; secret: string },
+	timeoutMs: number,
+): Promise<InstancePing | undefined> {
+	return fetch(`http://127.0.0.1:${record.port}/_instance/ping`, {
+		headers: { authorization: `Bearer ${record.secret}` },
+		signal: AbortSignal.timeout(timeoutMs),
+	})
+		.then((answer) => (answer.ok ? answer.json() : undefined))
+		.catch(() => undefined);
+}
+
+/** The instance its record names now answers on `build`, read afresh each time (the start rewrites the record). */
+async function answersOn(path: string, build: string, waitMs: number) {
+	for (const until = performance.now() + waitMs; performance.now() < until; ) {
+		const record = existsSync(path)
+			? JSON.parse(readFileSync(path, "utf8"))
+			: undefined;
+		if (record?.pid && (await instancePing(record, 2_000))?.build === build)
+			return true;
+		await Bun.sleep(250);
+	}
+	return false;
 }
 
 /**
@@ -135,6 +190,9 @@ async function loop(
 	const ref = refArg ?? readState(home)?.ref ?? "origin/main";
 	mkdirSync(bin, { recursive: true });
 	run(["git", "fetch", "origin"], repo);
+	const benchHome = process.env.GBENCH_HOME || join(home, ".graph-bench");
+	// before the source changes under them
+	const running = liveInstances(benchHome);
 	let install = false;
 	if (existsSync(join(src, ".git"))) {
 		const old = run(["git", "rev-parse", "HEAD"], src);
@@ -159,8 +217,12 @@ async function loop(
 	);
 	console.log(`${sha.slice(0, 7)} ${subject}  (${ref})`);
 	const main = join(src, "apps", "gbench", "src", "main.ts");
-	const benchHome = process.env.GBENCH_HOME || join(home, ".graph-bench");
-	for (const folder of await restartedOn(benchHome, main, sha.slice(0, 12)))
+	for (const folder of await restartedOn(
+		benchHome,
+		main,
+		sha.slice(0, 12),
+		running,
+	))
 		console.log(`started again on ${sha.slice(0, 7)}: ${folder}`);
 	console.log(shim);
 	console.log(

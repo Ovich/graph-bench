@@ -1,0 +1,66 @@
+// versions (node-replay §3): a version is code at a commit, served by an Agent Server from a worktree of the bench's own.
+// Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
+// Imports only lib/, records/ and packages/*.
+import {
+	changesBetween,
+	diffBetween,
+	freeBranch,
+	isBuiltOn,
+	isCheckout,
+	isSameCommit,
+	refNamed,
+} from "./version-git";
+import {
+	committedIn,
+	packagesOf,
+	parentNameOf,
+	pinOriginal,
+	replayRequiresOf,
+	serve,
+	stop,
+	uncommittedText,
+	versionFoldersOf,
+	versionHeldAs,
+	versionLogsOf,
+	versionNamed,
+	versionOfCommit,
+	versionsAt,
+} from "./version-lifecycle";
+
+export type { ProjectConfig } from "./project-config";
+export type {
+	Committed,
+	StoppedServer,
+	VersionsAt,
+} from "./version-lifecycle";
+export { VersionRefused } from "./version-refused";
+export type { Served } from "./version-server";
+
+export const Versions = {
+	/** A command's versions: its records, its folder, and where what is said of its files goes. */
+	at: versionsAt,
+	committedIn,
+	uncommittedText,
+	ofCommit: versionOfCommit,
+	heldAs: versionHeldAs,
+	isCheckout,
+	isBuiltOn,
+	freeBranch,
+	refNamed,
+	/** What its packages are installed with in the bench's copy, or why they cannot be. */
+	packagesOf,
+	pinOriginal,
+	serve,
+	stop,
+	named: versionNamed,
+	/** Two commits name the same code: equal, or one a short form of the other. */
+	isSameCommit,
+	parentOf: parentNameOf,
+	/** The worktrees versions ran in, those there are. */
+	foldersOf: versionFoldersOf,
+	logsOf: versionLogsOf,
+	/** One commit's code against another's: the files with their counts, or their lines too. */
+	changesBetween,
+	diffBetween,
+	replayRequires: replayRequiresOf,
+};

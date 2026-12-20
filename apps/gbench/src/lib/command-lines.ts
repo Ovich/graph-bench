@@ -47,6 +47,16 @@ export function runnableLine(words: string[]): string | undefined {
 	return ["gbench", ...quoted].join(" ");
 }
 
+/** What a `next:` line may begin with: the bench, and what a person's project is served, kept or installed with. */
+const PROGRAMS =
+	/^(gbench|git|npx|npm|pnpm|yarn|bun|uv|poetry|langgraph|cd|\.venv\S*)(\s|$)/;
+/** A word still to be filled in (`<dollars>`, `'<their words>'`), or one no quoting carries. */
+const TO_FILL = /(^|[\s/:])['"]?<[^<>\n]+>['"]?(?=[\s/:\]]|$)|(^|\s)…(\s|$)/;
+
+/** Whether a line runs as printed: a program, with nothing left to fill in. Any other is told as a `hint:`. */
+export const runsAsPrinted = (line: string): boolean =>
+	PROGRAMS.test(line) && !TO_FILL.test(line);
+
 /** A value that holds JSON: given from a file, never printed inline (G2-D15). */
 const holdsJson = (value: string): boolean => /[{["]/.test(value);
 
@@ -74,8 +84,6 @@ const FILE_FLAGS = [
 	"--from-request",
 	"--why-file",
 	"--patch",
-	"--mandate",
-	"--setup",
 ];
 
 /** The command as typed, its file values made absolute, quoted to re-run; undefined when it cannot run as printed. */

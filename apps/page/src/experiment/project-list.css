@@ -1,0 +1,51 @@
+.pl-project {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+}
+.pl-project b {
+	color: var(--ink);
+	font: 600 var(--t3) var(--sans);
+}
+.pl-budget {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	color: var(--mute);
+}
+.pl-bar {
+	width: 72px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--line2);
+	overflow: hidden;
+}
+.pl-bar i {
+	display: block;
+	height: 100%;
+	background: var(--mute);
+}
+.pl-aside {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	margin-left: auto;
+}
+.pl-ended,
+.pl-none {
+	color: var(--faint);
+}
+.pl-result + .pl-result {
+	margin-left: 12px;
+}
+.pl-result .better {
+	color: var(--ok);
+}
+.pl-result .worse {
+	color: var(--err);
+}
+@media (max-width: 640px) {
+	.pl-aside > :not(button) {
+		display: none;
+	}
+}

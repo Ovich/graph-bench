@@ -1,15 +1,22 @@
-// gbench's entry (grounding §3, see-graph#D39): reads a verb by its row and hands it to the instance, or answers it here.
-import { basename, resolve } from "node:path";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
-import { MANDATE_EXAMPLE } from "./experiment";
-import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
-import { openUrlOf } from "./hub/hub-record";
+import {
+	HUB_SERVE_VERB,
+	Hub,
+	type HubState,
+	hubSkipped,
+	serveHub,
+	startsHub,
+} from "./hub";
+import { openUrlOf, placeUrlOf } from "./hub/hub-record";
 import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
 	InstanceBusy,
+	InstanceSending,
 	InstanceTooNew,
 	LAUNCH_VERB,
 	launchSelf,
@@ -18,20 +25,26 @@ import {
 	type StopOutcome,
 	serveInstance,
 } from "./instance";
+import { SCRIPT_VERB, serveScript } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
-import { typedCommandLine } from "./lib/command-lines";
+import { gbenchLine, typedCommandLine } from "./lib/command-lines";
 import {
 	filesNamed,
 	readGivenText,
 	UnreadableGivenFile,
 } from "./lib/given-text";
+import { LOGGED_VERB, runLoggedCommand } from "./lib/logged-command";
+import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
+	goesOn,
 	type ParsedCommand,
 	parseCommand,
 	usageText,
 	verbHelpText,
 } from "./lib/verb-table";
+import { Project } from "./project";
+import { Records, RecordsNotCopied } from "./records";
 import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
@@ -46,13 +59,7 @@ const STDIN_FLAGS = [
 	"config-file",
 	"from-request",
 	"patch",
-	"mandate",
-	"setup",
-	"rubric",
 	"why-file",
-	"picks",
-	"replies",
-	"translations",
 ];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
@@ -102,6 +109,7 @@ async function startOrJoinAnswer(
 	// Records from a newer gbench are refused before an instance starts on them (D10, R3).
 	const refusal = Instance.recordsRefusal(folder);
 	if (refusal) return refusal;
+	const place = Instance.placeOf(folder);
 	const instance = await Instance.startOrJoin(folder);
 	const hub = await hubOnce;
 	const labSends = labSendsOf(process.env);
@@ -114,9 +122,20 @@ async function startOrJoinAnswer(
 	const lines = [
 		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
+		...instance.upgraded,
 		// the human's link: by way of the index it answers when this bench has ended since, and starts it again
 		`page ${hub && "url" in hub ? openUrlOf(hub.url, folder) : instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
+		...(place.isEarlier
+			? [
+					`records of ${place.folder}: this repository's earlier project, opened in place`,
+				]
+			: []),
+		...(place.notOpened.length
+			? [
+					`earlier records of this repository, not opened: ${place.notOpened.map((each) => `${each.folder} (${each.runs} runs, schema ${each.schema})`).join(", ")}`,
+				]
+			: []),
 		...(hub ? [hubLine(hub)] : []),
 		brief.text,
 		// key-per-send#1251: last, from this shell's own environment
@@ -130,6 +149,7 @@ async function startOrJoinAnswer(
 			port: instance.port,
 			url: instance.url,
 			started: instance.started,
+			records: place,
 			index: hub && "url" in hub ? hub.url : null,
 			brief: { ...(brief.data as object), labSends },
 		},
@@ -153,6 +173,7 @@ async function stopAnswer(
 		data: {
 			stopped: outcome.kind === "stopped" || outcome.kind === "ended",
 			...(outcome.kind === "ended" || notEnded ? { pid: outcome.pid } : {}),
+			...(outcome.kind === "in-use" ? { inUseBy: outcome.by } : {}),
 		},
 		truncated: false,
 		next: notEnded ? [] : ["gbench"],
@@ -166,6 +187,10 @@ function stopText(outcome: StopOutcome): string {
 			return "no instance running";
 		case "stopped":
 			return "stopped";
+		case "in-use":
+			return `ended here; the bench stays up for ${outcome.by.map(({ folder, why }) => `${folder} (${why})`).join(", ")}`;
+		case "sending":
+			return `still sending for ${outcome.for.join(", ")}`;
 		case "ended":
 			return `stopped pid ${outcome.pid} (not answering)`;
 		case "not-ended":
@@ -173,28 +198,31 @@ function stopText(outcome: StopOutcome): string {
 	}
 }
 
+const hubWords = (hub: HubState): string =>
+	hub.running
+		? `index ${hub.url} (running, ${hub.version})`
+		: `index ${hub.url}: not running${hub.heldBy === null ? "; any verb starts it" : ` (port held by pid ${hub.heldBy})`}`;
+
 async function doctorAnswer(
 	folder: string,
 	address: string,
 	url: string | undefined,
 ): Promise<VerbAnswer> {
-	const report = await doctor(folder, { url }).catch((error: unknown) => {
-		if (error instanceof MalformedServerAddress) return error;
-		throw error;
-	});
+	const report = await doctor(folder, { url, from: process.cwd() }).catch(
+		(error: unknown) => {
+			if (error instanceof MalformedServerAddress) return error;
+			throw error;
+		},
+	);
 	if (report instanceof MalformedServerAddress)
 		return refusalAnswer("doctor", address, report.message, [
 			"gbench doctor --url http://localhost:2024",
 		]);
-	const hub = await Hub.state();
+	const hub = hubSkipped() ? null : await Hub.state();
 	return {
 		kind: "doctor",
 		address,
-		text: `${doctorText(report)}\n${
-			hub.running
-				? `index ${hub.url} (running, ${hub.version})`
-				: `index ${hub.url}: not running${hub.heldBy === null ? "; any verb starts it" : ` (port held by pid ${hub.heldBy})`}`
-		}`,
+		text: `${doctorText(report)}\n${hub ? hubWords(hub) : "index: off here (GBENCH_NO_HUB or CI)"}`,
 		data: {
 			hub,
 			servers: report.servers,
@@ -212,13 +240,7 @@ async function doctorAnswer(
 
 function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 	const { entry } = command;
-	const text = !entry.verb
-		? usageText()
-		: entry.sprint !== undefined
-			? `${entry.usage}\nnot yet: sprint ${entry.sprint}`
-			: entry.verb === "experiment"
-				? `${verbHelpText(entry)}\n${MANDATE_EXAMPLE}`
-				: verbHelpText(entry);
+	const text = entry.verb ? verbHelpText(entry) : usageText();
 	return {
 		kind: "help",
 		address,
@@ -279,25 +301,13 @@ async function instanceAnswer(
 	delete flags.json;
 	delete flags.pretty;
 	try {
-		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--setup` (experiments#D10)
-		const patch =
-			flags.patch ??
-			flags.setup ??
-			flags.mandate ??
-			// `--rubric keep` names no file
-			(flags.rubric === "keep" ? undefined : flags.rubric);
+		// call-labs#D20: `--patch <file|->` read here, the instance handed its text
+		const { patch } = flags;
 		delete flags.patch;
-		// the file read here; the flag stays, a switch, so the instance knows a setup came
-		if (flags.setup !== undefined || flags.mandate !== undefined)
-			flags.setup = true;
-		delete flags.mandate;
-		// `--why-file <file|->`: a long reason read here, out of the shell's quoting; a verdict's is its '<what holds>'
+		// `--why-file <file|->`: a long reason read here, out of the shell's quoting
 		const whyFile = flags["why-file"];
 		delete flags["why-file"];
-		const why =
-			typeof whyFile === "string" ? await readGivenText(whyFile) : undefined;
-		const isDecision = verb === "verdict" || verb === "decide";
-		if (why !== undefined && !isDecision) flags.why = why;
+		if (typeof whyFile === "string") flags.why = await readGivenText(whyFile);
 		// run-config#1254: stdin can be read once; two `-` sources in one command are refused
 		const stdinFlags = STDIN_FLAGS.filter((name) => flags[name] === "-");
 		if (stdinFlags.length + (command.args[0] === "-" ? 1 : 0) > 1)
@@ -310,28 +320,15 @@ async function instanceAnswer(
 		// grades#1252: a run's default case is its --input-file's name, kept before givenText reads the file
 		const inputFile =
 			typeof flags["input-file"] === "string" ? flags["input-file"] : undefined;
-		// grades#1252: `gbench grade -` / `'@file'`: the JSON lines read here, the instance handed their text
-		const gradeLines =
-			verb === "grade" &&
-			command.args.length === 1 &&
-			(command.args[0] === "-" || command.args[0]?.startsWith("@"))
-				? await readGivenText(
-						command.args[0] === "-" ? "-" : command.args[0].slice(1),
-					)
-				: undefined;
 		const request: VerbRequest = {
 			verb,
-			args:
-				why !== undefined && isDecision
-					? [...command.args.slice(0, 2), why]
-					: command.args,
+			args: command.args,
 			flags,
 			folder,
 			inputText:
-				gradeLines ??
-				(typeof patch === "string"
+				typeof patch === "string"
 					? await readGivenText(patch)
-					: await givenText(flags, "input", INPUT_ALIASES)),
+					: await givenText(flags, "input", INPUT_ALIASES),
 			valueText: await givenText(flags, "value", []),
 		};
 		if (inputFile) request.inputFile = inputFile;
@@ -342,8 +339,9 @@ async function instanceAnswer(
 			request.stateText = await readGivenText(stateFile);
 		// run-config#1254: `--config-file <path|->` read here, the instance handed its text
 		const configFile = flags["config-file"];
-		delete flags["config-file"];
-		if (typeof configFile === "string")
+		// NEW-20: '@last' is no file: the instance reads the graph's last run's config
+		if (configFile !== "@last") delete flags["config-file"];
+		if (typeof configFile === "string" && configFile !== "@last")
 			request.configText = await readGivenText(configFile);
 		// from-request#1255: `lab --from-request <path|->` read here, the instance handed its text; the flag stays
 		const fromRequest = flags["from-request"];
@@ -355,10 +353,7 @@ async function instanceAnswer(
 				: filesNamed([fromRequest, ...command.args]));
 		if (
 			several &&
-			(several[0] !== fromRequest ||
-				several.length > 1 ||
-				flags.why ||
-				flags.from)
+			(several[0] !== fromRequest || several.length > 1 || flags.why)
 		)
 			request.files = await Promise.all(
 				several.map(async (path) => ({
@@ -370,20 +365,26 @@ async function instanceAnswer(
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
 		}
-		// the compare spec: the judges' lines or the replies read here, the flag stays; a folder by its real path
-		if (verb === "compare") {
-			const given =
-				flags.picks ?? flags.replies ?? flags.translations ?? flags.import;
-			if (typeof given === "string")
-				request.inputText = await readGivenText(given);
-			for (const name of ["out", "sources"])
-				if (typeof flags[name] === "string") flags[name] = resolve(flags[name]);
+		// a file or a folder is found where it was typed, not from the project's folder
+		if (
+			(verb === "start" || verb === "try" || verb === "finish") &&
+			command.args[0]
+		) {
+			request.args = [resolve(command.args[0])];
+			request.typed = command.args[0];
+		}
+		if (verb === "start" && process.env.CLAUDECODE) {
+			request.agentConfig =
+				process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+			if (process.env.npm_command === "exec")
+				request.agentCommand = `npx -y graph-bench@${GBENCH_VERSION}`;
 		}
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;
 		// key-per-send#1251: a send carries this shell's key, for that act only
-		if (verb === "resend") request.send = sendKeyOf(process.env);
+		if (verb === "resend" || verb === "why")
+			request.send = sendKeyOf(process.env);
 		return await Instance.call(folder, verb, request);
 	} catch (error) {
 		if (!(error instanceof UnreadableGivenFile)) throw error;
@@ -393,8 +394,11 @@ async function instanceAnswer(
 	}
 }
 
+/** The project a command is run for, by the name its page says. */
+const addressOf = (folder: string) => `gbench://${Records.displayName(folder)}`;
+
 async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
-	const address = `gbench://${basename(folder)}`;
+	const address = addressOf(folder);
 	const command = parseCommand(typed);
 	if ("refused" in command)
 		return refusalAnswer("refused", address, command.refused, [
@@ -403,20 +407,13 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 	const { entry, flags } = command;
 	if (flags.help) return helpAnswer(command, address);
 	if (flags.version === true) return versionAnswer(address);
-	if (entry.sprint !== undefined)
-		return refusalAnswer(
-			entry.verb,
-			address,
-			`not yet: sprint ${entry.sprint}`,
-			["gbench doctor"],
-		);
 	if (entry.verb === "projects") return projectsAnswer(address);
 	if (entry.verb === "hub") return hubAnswer(address, command.args);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "capture")
 		return Capture.answer(
-			{ folder, address, args: command.args, flags },
+			{ folder, from: process.cwd(), address, args: command.args, flags },
 			realCaptureServices(),
 		);
 	if (entry.verb === "doctor")
@@ -430,9 +427,42 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		: startOrJoinAnswer(folder, address, command.args[0]);
 }
 
+/**
+ * An answer's place on the page, by way of the index: it opens when the bench has ended since, and starts it. The bench's
+ * own address where no index of this home runs. A browser keeps what stands after the `#` when it is sent on.
+ */
+function withPage(
+	answer: VerbAnswer,
+	hub: HubOutcome,
+	folder: string,
+): VerbAnswer {
+	const { page } = answer;
+	if (!page) return answer;
+	const address =
+		hub && "url" in hub
+			? placeUrlOf(
+					hub.url,
+					folder,
+					Instance.home(),
+					page.slice(page.indexOf("#") + 1),
+				)
+			: page;
+	return {
+		...answer,
+		page: address,
+		text: `${answer.text}\n  ${"page".padEnd(14)}${address}`,
+	};
+}
+
+/** The bench went away while it answered, or just before. */
+const isCutOff = (error: unknown): boolean =>
+	["ECONNRESET", "ConnectionClosed", "ConnectionRefused"].includes(
+		String((error as { code?: unknown }).code),
+	);
+
 /** A held verb the instance did not answer within its bound is still running (PD33: 3), never a failure (R12). */
-function failedAnswer(error: unknown): VerbAnswer {
-	const address = `gbench://${basename(process.cwd())}`;
+function failedAnswer(error: unknown, folder: string): VerbAnswer {
+	const address = addressOf(folder);
 	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version
 	if (error instanceof InstanceBusy)
 		return {
@@ -444,8 +474,20 @@ function failedAnswer(error: unknown): VerbAnswer {
 			next: ["gbench --stop"],
 			exit: EXIT.failed,
 		};
+	if (error instanceof InstanceSending)
+		return {
+			kind: "failed",
+			address,
+			text: error.message,
+			data: { failed: error.message },
+			truncated: false,
+			next: ["gbench"],
+			exit: EXIT.failed,
+		};
 	if (error instanceof InstanceTooNew)
 		return refusalAnswer("instance", address, error.message, ["gbench --stop"]);
+	if (error instanceof RecordsNotCopied)
+		return refusalAnswer("instance", address, error.message, ["gbench"]);
 	if (error instanceof DOMException && error.name === "TimeoutError")
 		return {
 			kind: "still-running",
@@ -454,6 +496,16 @@ function failedAnswer(error: unknown): VerbAnswer {
 			data: { stillRunning: true },
 			truncated: false,
 			next: ["gbench show '@interrupted'", "gbench doctor"],
+			exit: EXIT.stillRunning,
+		};
+	if (goesOn(typed[0]) && isCutOff(error))
+		return {
+			kind: "still-running",
+			address,
+			text: "the bench ended in the middle of it; what came in is kept, and the same line goes on",
+			data: { stillRunning: true },
+			truncated: false,
+			next: [gbenchLine(...typed)],
 			exit: EXIT.stillRunning,
 		};
 	return {
@@ -469,14 +521,30 @@ function failedAnswer(error: unknown): VerbAnswer {
 
 const typed = process.argv.slice(2);
 if (typed[0] === SERVE_VERB) {
-	serveInstance(resolve(typed[1] ?? process.cwd()));
+	const project = resolve(typed[1] ?? process.cwd());
+	serveInstance(project, typed[2] ?? project);
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
+} else if (typed[0] === LOGGED_VERB) {
+	runLoggedCommand(typed[1] ?? "", typed[2] ?? "");
+} else if (typed[0] === SCRIPT_VERB) {
+	await serveScript(resolve(typed[1] ?? ""));
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
+} else if (tookEnvFile(process.cwd())) {
+	process.stderr.write(
+		`refused: bun read this folder's .env into gbench, and the servers it starts would inherit it; run it as: bun ${NO_ENV_FILE} ${Bun.main} ${typed.join(" ")}\n`,
+	);
+	process.exitCode = EXIT.refused;
 } else {
-	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
+	// node-replay T14: the project never depends on which of its folders the command runs in; said when not this one
+	const project = Project.opened(process.cwd(), Instance.wasStartedIn);
+	if (project.folder !== resolve(process.cwd()))
+		process.stderr.write(`project ${project.folder} (${project.why})\n`);
+	const answer = await answerOf(typed, project.folder).catch((error) =>
+		failedAnswer(error, project.folder),
+	);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
-	await hubOnce.catch(() => null);
-	printAnswer(answer, typed);
+	const hub = await hubOnce.catch(() => null);
+	printAnswer(withPage(answer, hub, project.folder), typed);
 }

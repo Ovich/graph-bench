@@ -1,14 +1,16 @@
-// The hub's server (index slice #1242 §6): the index page and its four routes, the ping and the stop. It lists, starts and
+// The hub's server (index slice #1242 §6): the index page and its routes, the ping and the stop. It lists, starts and
 // relays; it never forwards a page, holds a key, writes a project's records or watches a server (§10).
 import type { HubPing } from "@graph-bench/contracts";
 import indexHtml from "@graph-bench/page/src/hub/index.html";
 import { GBENCH_VERSION } from "../version";
+import { projectsExperiments } from "./experiments";
 import {
 	type ActionDeps,
 	deleteHome,
 	openProject,
 	purgeOlder,
 } from "./hub-actions";
+import { homeMarkOf } from "./hub-record";
 import { listProjects } from "./projects";
 
 interface HubServerOptions {
@@ -42,7 +44,14 @@ export function serveHubPage(options: HubServerOptions) {
 			"/": indexHtml,
 			"/api/projects": async () =>
 				Response.json(await listProjects(benchHome, deps)),
+			"/api/experiments": () => Response.json(projectsExperiments(benchHome)),
 			"/open/:key": async (request: Bun.BunRequest<string>) => {
+				const home = new URL(request.url).searchParams.get("home");
+				if (home && home !== homeMarkOf(benchHome))
+					return text(
+						`this link is of another home of the bench than ${benchHome}, whose index this is: run gbench in its project to open it`,
+						404,
+					);
 				const outcome = await openProject(
 					benchHome,
 					request.params.key ?? "",

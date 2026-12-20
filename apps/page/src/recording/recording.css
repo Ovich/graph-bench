@@ -141,6 +141,28 @@
 	padding: 5px 8px;
 	font: var(--t3) var(--sans);
 }
+/* Runs of several checkouts: the branch and commit each ran. */
+.recruns.here.withcode .rrr {
+	grid-template-columns: 12px minmax(44px, 0.5fr) 62px minmax(130px, 1.8fr) 48px 38px 66px 70px minmax(
+			0,
+			0.9fr
+		) 74px;
+}
+.rrcode {
+	display: flex;
+	min-width: 0;
+	color: var(--mute);
+}
+.rrcode span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.recruns.here.withcode .rrhead span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .recruns.here .rrr b {
 	overflow: hidden;
 	text-overflow: ellipsis;

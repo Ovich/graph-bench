@@ -1,0 +1,125 @@
+// A version scored: the comparisons its verdict rests on drawn, then their judges waited for. It ends without them when
+// nobody takes the files, or no answer comes any more; the same line goes on from there.
+import { EXIT } from "@graph-bench/contracts";
+import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
+import { plural } from "../lib/plural";
+import type { VerbContext } from "../lib/verb-handler";
+import type { ComparisonRecord, Records } from "../records";
+import { Stopped } from "./replays";
+import { Work } from "./work";
+
+export interface JudgesWait {
+	pollMs: number;
+	/** Nobody took a file for so long: no judging agent is there. */
+	takenMs: number;
+	/** No answer came for so long. */
+	answerMs: number;
+}
+
+const JUDGES_WAIT: JudgesWait = {
+	pollMs: 1_000,
+	takenMs: 5 * 60_000,
+	answerMs: 25 * 60_000,
+};
+
+export interface Compared {
+	a: string;
+	b: string;
+	set?: CaseSet;
+}
+
+/** The comparisons asked, drawn as the samples are now and judged whole. */
+export async function scored(
+	{ records, say }: Pick<VerbContext<Records>, "records" | "say">,
+	experiment: JudgedExperiment,
+	asked: readonly Compared[],
+	againLine: string,
+	wait?: JudgesWait,
+): Promise<ComparisonRecord[]> {
+	const drawn = asked.map((each) =>
+		Compare.drawn({ records }, experiment, each),
+	);
+	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
+	return await judged(records, drawn, againLine, wait);
+}
+
+/** Comparisons drawn already, once their judges were all heard. */
+export async function judged(
+	records: Records,
+	drawn: ComparisonRecord[],
+	againLine: string,
+	wait: JudgesWait = JUDGES_WAIT,
+): Promise<ComparisonRecord[]> {
+	const name = drawn.at(-1)?.setup.b;
+	const handed = Work.handed(records);
+	// given up in an earlier line that said so: this one asks anew
+	for (const [path, { isSaid }] of handed) if (isSaid) handed.delete(path);
+	let left = Number.POSITIVE_INFINITY;
+	let movedAt = performance.now();
+	for (;;) {
+		const files = drawn.flatMap((record) =>
+			Compare.waitingFiles(records, record),
+		);
+		if (!files.length) return drawn;
+		const given = files.filter(({ path }) =>
+			Compare.isGivenUp(path, handed, Date.now()),
+		);
+		if (given.length === files.length) {
+			for (const { path } of given)
+				handed.set(path, {
+					...(handed.get(path) ?? { at: 0, times: 0 }),
+					isSaid: true,
+				});
+			throw new Stopped(
+				`${givenUpText(given.map(({ path }) => path))}. The other answers are kept; ${againLine} hands them to three more`,
+				["gbench show"],
+				EXIT.failed,
+			);
+		}
+		const answersLeft = files.reduce((sum, each) => sum + each.left, 0);
+		if (answersLeft < left) {
+			left = answersLeft;
+			movedAt = performance.now();
+		}
+		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
+		const isTaken = files.some(({ path }) => handed.has(path));
+		const quiet = performance.now() - movedAt;
+		if (quiet > (isTaken ? wait.answerMs : wait.takenMs))
+			throw new Stopped(
+				isTaken
+					? `${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes; start the judging agent again, and the same line`
+					: `${plural(files.length, "file")} to judge and nobody took them in ${Math.round(wait.takenMs / 60_000)} minutes: start the judging agent (gbench judge) beside the same line`,
+				[againLine],
+				EXIT.stillRunning,
+			);
+		await Bun.sleep(wait.pollMs);
+	}
+}
+
+/** The judge files nobody answered, by name. */
+export const givenUpText = (paths: readonly string[]): string =>
+	`${plural(paths.length, "judge file")} given up, each handed to three judges with no answer that can be read: ${paths.join(", ")}`;
+
+/** `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs give nothing. */
+export function unreadTexts({ setup }: ComparisonRecord): string[] {
+	const { a, b, pairs, leftOut } = setup;
+	const said = [...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
+		([question, held]) => {
+			const out = new Set(held.map((each) => each.sample));
+			const lost = pairs.filter((pair) => out.has(pair.a) || out.has(pair.b));
+			const why = [...new Set(held.map((each) => each.why))].slice(0, 2);
+			return lost.length * 2 >= pairs.length
+				? [
+						{
+							question,
+							text: `nothing to read on ${lost.length} of ${pairs.length} pairs of ${a} and ${b}, left out: ${why.join("; ")}`,
+						},
+					]
+				: [];
+		},
+	);
+	return [...Map.groupBy(said, ({ text }) => text)].map(
+		([text, held]) =>
+			`${held.map(({ question }) => question).join(", ")}: ${text}`,
+	);
+}

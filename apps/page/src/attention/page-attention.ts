@@ -1,12 +1,7 @@
-// What one Activity row does to the page, pure: it marks a graph or the Experiments entry. It never changes the place
+// What one Activity row does to the page, pure: it marks a graph. It never changes the place
 // shown (the human, 2026-12-14): a page opened with no place lands once, where the agent last worked; after that only
 // the human moves it.
-import type {
-	ActivityRow,
-	ExperimentAct,
-	GraphMark,
-	LabRound,
-} from "@graph-bench/contracts";
+import type { ActivityRow, GraphMark } from "@graph-bench/contracts";
 
 /** Where the page is: a graph's place, or the Experiments screen's (call-labs#D26). */
 export type PageAddress = GraphPlace | LabPlace;
@@ -28,36 +23,10 @@ export interface FromClient {
 	row: number;
 }
 
-/** The Experiments screen: a lab, `""` with none picked, or an experiment, `exp:<n>` (experiments#D24), and the round the human opened (v2-F11). */
+/** The Experiments screen (node-replay#D8: empty while experiments are rebuilt); `lab`, the lab an address named, `""` none. */
 export interface LabPlace {
 	lab: string;
-	experiment?: string;
-	/** The picker opened on it, when it was pressed: several wait for the human. */
-	choose?: number;
-	/** `try`: one of its replies, by its number. */
-	round?: LabRoundRef & {
-		try?: number;
-		/** Opened as a case in its version's panel. */
-		case?: true;
-	};
-	/** A comparison, and the pair of it that is read, or a human judging it; with no experiment named, the comparison says whose it is. */
-	comparison?: {
-		n: number;
-		pair?: number;
-		calibrating?: true;
-		/** A reply, `v:<variant>/t:<n>`: the pair that read it is opened first. */
-		reads?: string;
-	};
 }
-
-/** One round of a lab: its variant and the round's number in it. */
-type LabRoundRef = Pick<LabRound, "variant" | "round">;
-
-/** The Experiments screen at an experiment. */
-const experimentPlaceOf = (id: string): LabPlace => ({
-	lab: "",
-	experiment: id,
-});
 
 export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
@@ -69,42 +38,19 @@ export interface PageState {
 	lastSeq?: number;
 	/** The graphs whose `new` mark the human has seen: a later `new` for them is no mark (D40 (6), v4-F4). */
 	newSeen: Record<string, true>;
-	/** The experiments with the human (a stop due, waiting, budget reached): each marks the Experiments entry, shown or not, until a later row of it lifts it (experiments#D21). */
-	experimentsNeedingHuman?: Record<string, true>;
 }
 
-/** Whether the sidebar's Experiments entry is marked: an experiment with the human (experiments#D21). */
-export const isExperimentsMarked = (page: PageState): boolean =>
-	Object.keys(page.experimentsNeedingHuman ?? {}).length > 0;
-
-/** The experiments with the human after one row of an experiment says whether it is. */
-function needingHumanAfter(
-	page: PageState,
-	change: ExperimentAct,
-): Record<string, true> {
-	const { [change.id]: _lifted, ...others } =
-		page.experimentsNeedingHuman ?? {};
-	return change.needsHuman ? { ...others, [change.id]: true } : others;
-}
-
-/** The place a row names: its experiment, the open one for a lab made for it, its lab, or its graph and run. */
+/** The place a row names: its lab, or its graph and run. */
 export function placeOf(row: ActivityRow): PageAddress | undefined {
-	const experiment = row.experiment?.id ?? row.openExperiment;
-	if (experiment !== undefined) return experimentPlaceOf(experiment);
 	if (row.lab !== undefined) return { lab: row.lab };
 	return row.graphId === undefined
 		? undefined
 		: { graphId: row.graphId, run: row.run };
 }
 
-/** A row's marks on the page: its graph's, or an experiment with the human (experiments#D21). */
+/** A row's marks on the page: its graph's. */
 function marked(page: PageState, row: ActivityRow): PageState {
 	const read = { ...page, lastSeq: row.seq };
-	if (row.experiment !== undefined)
-		return {
-			...read,
-			experimentsNeedingHuman: needingHumanAfter(page, row.experiment),
-		};
 	if (row.graphId === undefined || row.mark === undefined) return read;
 	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
 	const { [row.graphId]: _was, ...marks } = page.marks;

@@ -5,11 +5,11 @@ import { useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
-import { type DiffLine, lineDiffOf } from "../lib/line-diff";
+import { type DiffLine, lineDiffOf, lineEndingsOf } from "../lib/line-diff";
 import { jsonInText } from "../lib/read-json";
 import { TextChange } from "../lib/text-change";
 import "./lab-context.css";
-import { useVersionedRead } from "./versioned-read";
+import { useVersionedRead } from "../lib/versioned-read";
 
 /** The read API's path of a variant's context. */
 export const contextPathOf = (lab: string, variant: string): string =>
@@ -71,6 +71,13 @@ function partOf(address: string): string {
 	return part === "messages" ? `message ${Number(n) + 1}` : (part ?? address);
 }
 
+/** Where a changed block stands, as the diff's path label: `message 2 · user`, `system`, `tools.json` (GP1 GUI-17). */
+export function whereOf(block: ContextBlock): string {
+	if (block.file) return block.file;
+	const part = partOf(block.address);
+	return part.startsWith("message") ? `${part} · ${block.role}` : part;
+}
+
 /** `system · 6 lines changed`, `tools.json filled`, or the change's kind when it is neither. */
 function changeWordsOf(block: ContextBlock): string {
 	if (block.change === "fill") return `${block.address} filled`;
@@ -81,7 +88,9 @@ function changeWordsOf(block: ContextBlock): string {
 		diff.filter((line) => line.sign === "+").length,
 		diff.filter((line) => line.sign === "-").length,
 	);
-	return `${partOf(block.address)} · ${countOf(lines, "line")} changed`;
+	const endings = lineEndingsOf(block.parentText, block.text);
+	const words = lines > 0 ? `${countOf(lines, "line")} changed` : "";
+	return `${partOf(block.address)} · ${[words, endings].filter(Boolean).join(", ")}`;
 }
 
 /** Longer ones are counted. */
@@ -89,10 +98,13 @@ const SHORT_LINE = 90;
 
 /** The changed lines themselves when they are one or two short ones, else where and how much; what it is, when nothing changed. */
 /** `brief`: only a short change said on the line; a long one is left to the card (a comparison's diff). */
-function ChangeSummary({
+export function ChangeSummary({
 	context,
 	brief,
-}: { context: LabContext; brief?: boolean }) {
+}: {
+	context: LabContext;
+	brief?: boolean;
+}) {
 	const changed = context.blocks.filter((block) => block.change);
 	const parameters = (context.parameterChanges ?? []).map((each) =>
 		[
@@ -112,9 +124,16 @@ function ChangeSummary({
 		lines.length > 0 &&
 		lines.length + parameters.length <= 2 &&
 		lines.every((line) => line.text.trim().length <= SHORT_LINE);
+	// the diff says where it stands: its path label first (GP1 GUI-17)
+	const where = [...new Set(changed.map(whereOf))].join(", ");
 	if (isShort)
 		return (
 			<>
+				{where && (
+					<span className="ctx-where" data-testid="context-change-where">
+						{where}
+					</span>
+				)}
 				{lines.map((line) => (
 					<code
 						key={`${line.sign}${line.text}`}
@@ -126,7 +145,12 @@ function ChangeSummary({
 				{parameters.join(", ")}
 			</>
 		);
-	if (brief) return null;
+	if (brief)
+		return where ? (
+			<span className="ctx-where" data-testid="context-change-where">
+				{where}
+			</span>
+		) : null;
 	return (
 		[...changed.map(changeWordsOf), ...parameters].join(", ") ||
 		(context.parent
@@ -475,8 +499,15 @@ export function TextDiff(props: { block: ContextBlock; whole?: boolean }) {
 			? text.split("\n").map((text): DiffLine => ({ sign: "+", text }))
 			: lineDiffOf(parentText, text);
 	const shown = changedLinesOf(props.whole ? lines : hunksOf(lines));
+	const endings =
+		change === "fill" ? undefined : lineEndingsOf(parentText, text);
 	return (
 		<pre className="tdiff" data-testid="block-diff">
+			{endings && (
+				<span className="fold" data-testid="line-endings">
+					{`  ${endings}\n`}
+				</span>
+			)}
 			{shown.map((line, index) =>
 				"folded" in line ? (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines are its order; equal lines repeat.

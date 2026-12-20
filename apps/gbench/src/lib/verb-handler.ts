@@ -3,12 +3,14 @@
 import type { SendKey, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 
 export interface VerbContext<R> {
-	/** The folder the instance serves (its real path). */
+	/** The project's folder in the checkout the command runs in (its real path). */
 	folder: string;
 	/** The instance's time, injected so a test can pin it. */
 	clock: () => Date;
 	/** `GBENCH_ATTACH_AUTHORIZATION` as the instance read it at its start (see-graph#D13); never stored or printed. */
 	authHeader: string | undefined;
+	/** The page's address, `http://localhost:<port>/`; absent outside an instance. */
+	pageUrl?: string;
 	/** The folder's records; the instance is their only writer (see-graph#D10). */
 	records: R;
 	/** key-per-send#1251: a `resend`'s key from the calling shell and its command as typed, for that act only; never stored. */
@@ -16,6 +18,24 @@ export interface VerbContext<R> {
 	command?: string;
 	/** How long a `resend` holds its answer, in a test; its own bound otherwise. */
 	boundMs?: number;
+	/** Lines an answer ends with, said by what it read on the way (`@last` of another checkout). */
+	notes?: string[];
+	/** A line its caller shows at once, before the answer; absent where the caller waits for the answer alone. */
+	say?: (line: string) => void;
+	/** The addresses tried while nothing is attached, in a test; the Agent Server's own otherwise. */
+	defaultServers?: readonly string[];
+	/** The dev servers running on the machine, in a test; the process list's own otherwise. */
+	runningServers?: () => Promise<{ urls: string[]; folder?: string }[]>;
+	/** The checkouts using the bench, when an instance serves them. */
+	checkouts?: {
+		several(): boolean;
+		/** Whether the checkout uses the bench now: after its `--stop`, nothing of it is recorded until it does again. */
+		uses(folder: string): boolean;
+		/** Whether another checkout in use than `folder` has the graph up: it is the project's, so it is served still. */
+		isUpElsewhere(folder: string, graphId: string): boolean;
+		/** The checkout a server is attached from. */
+		ownerOf(url: string): string | undefined;
+	};
 	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. */
 	holdFor?: (work: Promise<unknown>) => void;
 }

@@ -1,0 +1,75 @@
+// The step finally seen: whether it uses what is improved is told after one replay a case, its questions come first, and the
+// doubt stays until a version has changed it.
+import { expect, test } from "bun:test";
+import { FILE, shopWith } from "./shop.fixture";
+
+const FIRST = "Monday it comes, thank you";
+const AT_FINAL = `${FILE}  at the final step: { better: { facts: Which promises only what the shop can keep? } }\n`;
+const unused = () => ({ output: "Your order: see the site", isUsing: false });
+
+test("told once each case ran once, before the other replays; its question is the verdict's first", async () => {
+	const shop = shopWith();
+	shop.write(AT_FINAL);
+	const told: { line: string; sent: number }[] = [];
+	shop.context.say = (line) => {
+		if (line.startsWith("  final step"))
+			told.push({ line, sent: shop.sent.length });
+	};
+	await shop.judged(shop.start());
+	expect(told).toEqual([
+		{
+			line: "  final step    6 of 6 cases where what write writes reaches send, a program: only its output tells what it uses",
+			sent: 6,
+		},
+	]);
+	const answer = await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday, 10 % off, thank you")),
+	);
+	expect(answer.text.split("\n")[1]).toBe(
+		"  final step    facts: worse · 6 of 6 cases down",
+	);
+	expect(answer.text).toContain("better        says when");
+	expect(answer.text).not.toContain("reaches send");
+});
+
+test("no case using it: asked how it gets there, repeated until the file says so or a version changed it", async () => {
+	const shop = shopWith();
+	shop.ways.sendOf = unused;
+	const started = await shop.judged(shop.start());
+	expect(started.exit).toBe(0);
+	const asks = "0 of 6 cases where what write writes reaches send";
+	expect(started.text).toContain(asks);
+	expect(started.text).toContain("how it gets there: <one line>");
+	const worktree = shop.worktree("a", FIRST);
+	expect((await shop.judged(shop.tryIt(worktree))).text).toContain(
+		"how it gets there: <one line>",
+	);
+	// the line asks nothing of any version: taken as it is, nothing sent or judged again
+	shop.write(`${FILE}  how it gets there: it picks the template\n`);
+	const sent = shop.sent.length;
+	const again = await shop.tryIt(worktree);
+	expect(again.exit).toBe(0);
+	expect(again.text).toContain(
+		`${asks}, and no version has changed send yet: the file says: it picks the template`,
+	);
+	expect(shop.sent).toHaveLength(sent);
+	shop.ways.sendOf = (reply) => ({
+		...unused(),
+		output: reply.startsWith("Monday, sorry") ? "the other template" : "it",
+	});
+	const other = await shop.judged(
+		shop.tryIt(shop.worktree("b", "Monday, sorry")),
+	);
+	expect(other.text).not.toContain("reaches send");
+});
+
+test("with no final step none of this: replays stop at the step worked on", async () => {
+	const shop = shopWith();
+	shop.write(FILE.replace("  final: shop/send\n", ""));
+	const started = await shop.judged(shop.start());
+	expect(started.text).not.toContain("final step");
+	const { through, nodes } =
+		shop.records.samples.get(shop.sent[0] as string) ?? {};
+	expect(through).toBeUndefined();
+	expect(nodes?.map(({ node }) => node)).toEqual(["write"]);
+});

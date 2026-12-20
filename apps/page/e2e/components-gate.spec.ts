@@ -1,11 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -17,6 +11,8 @@ import { expect, type Page, test } from "@playwright/test";
 const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
 const recordsEntry = join(root, "apps/gbench/src/records");
+const experimentEntry = join(root, "apps/gbench/src/experiment");
+const compareEntry = join(root, "apps/gbench/src/compare");
 const examples = join(root, "examples");
 const STUB_PORT = Number(process.env.GB_E2E_STUB_PORT ?? 2175);
 const JS_PORT = Number(process.env.GB_E2E_JS_PORT ?? 2176);
@@ -33,6 +29,7 @@ const PLACES = {
 		"all-projects-link",
 		"record-toggle",
 		"experiments-nav",
+		"SpendingCap",
 		"server-row",
 		"capture-status",
 		"graph-row",
@@ -105,20 +102,34 @@ const PLACES = {
 		"call-cache",
 	],
 	experiments: [
-		"experiment-head",
-		"experiment-picker",
-		"experiment-state",
-		"experiment-mandate",
-		"experiment-rubric",
-		"pause-toggle",
-		"experiments-bar",
-		"experiments-facts",
-		"experiment-comparison-row",
-		"experiment-version-row",
-		"experiment-idea",
-		"experiment-baseline",
-		"experiment-call",
-		"lab-round-context",
+		"ProjectList",
+		"Crumbs",
+		"Panel",
+		"ExperimentHead",
+		"VersionList",
+		"VersionMenu",
+		"VersionHead",
+		"ComparisonsRun",
+		"CodeDiff",
+		"CriterionGrid",
+		"IntervalTip",
+		"NodeCases",
+		"CaseOrder",
+		"CaseFilters",
+		"CasePick",
+		"CaseHead",
+		"AtlasPair",
+		"PairSide",
+		"JudgesWords",
+		"CallList",
+		"ContextDiff",
+		"ExperimentSetup",
+		"SetupCases",
+		"SetupCaseGrid",
+		"SetupQuestions",
+		"QuestionGrid",
+		"CalibrationScreen",
+		"CalibrationLabel",
 	],
 	noGraph: ["no-graph-yet", "start-command"],
 	emptyState: ["empty-state"],
@@ -175,7 +186,7 @@ function seedRecords(scratch: string) {
 		[
 			"-e",
 			`const { Records } = await import(${JSON.stringify(recordsEntry)});
-const records = Records.open(process.cwd(), { home: ${JSON.stringify(scratch)}, clock: () => new Date() });
+const records = Records.open(process.cwd(), { ${process.env.GBENCH_HOME ? "" : `home: ${JSON.stringify(scratch)}, `}clock: () => new Date() });
 records.servers.upsert({ url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
 records.graphs.upsert({ graphId: ${JSON.stringify(FIXTURE_GRAPH)}, url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
 const graph = ${JSON.stringify(FIXTURE_GRAPH)};
@@ -190,12 +201,59 @@ records.state.setTaskResult(linked, { taskId: "task-1", namespace: "", node: "wr
 records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c0", step: 0, source: "input", next: ["writer"], values: {}, createdAt: "2026-12-06T12:00:00Z" });
 records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c1", parentId: "c0", step: 1, source: "loop", next: [], values: { report: "done" }, createdAt: "2026-12-06T12:00:01Z" });
 records.runs.create({ ...base, name: "waiting", threadId: "t-waiting", runId: "lg-waiting", status: "running", threadStatus: "interrupted", interrupt: { kind: "dynamic", node: "approve", payload: "Publish this draft?" } });
+${seededExperiment}
 records.close();`,
 		],
 		{ cwd: scratch, encoding: "utf8", timeout: 30_000, windowsHide: true },
 	);
 	expect(seeded.status, seeded.stderr).toBe(0);
 }
+
+/**
+ * Experiment 1 as its file, its replays and its judges would leave it: six cases of agent_js's callModel from the recorded
+ * run \`ok\`, the original and v2 four times a case, a comparison whose judges answer from files written here (the two
+ * orders split on the first pairs), a decision, and the pairs offered to label. No version server is started: the screens
+ * read the records alone.
+ */
+const seededExperiment = `const at = new Date().toISOString();
+const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/experiment-state`)});
+const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels`)});
+const { Compare } = await import(${JSON.stringify(compareEntry)});
+const { readFileSync, writeFileSync } = await import("node:fs");
+const { spawnSync } = await import("node:child_process");
+const git = (...words) => spawnSync("git", ["-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words], { encoding: "utf8", windowsHide: true }).stdout.trim();
+const committed = (said) => {
+	writeFileSync("prompt.txt", said + "\\n");
+	git("add", "prompt.txt");
+	git("commit", "-qm", said);
+	return git("rev-parse", "HEAD");
+};
+git("init", "-q");
+const [before, after] = ["count them one by one", "say the number"].map(committed);
+const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
+for (const [k, name] of cases.entries())
+	records.cases.add({ name, graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1 });
+records.versions.put({ name: "original", ref: "HEAD", commit: before, worktree: process.cwd(), original: true });
+records.versions.put({ name: "v2", ref: "shorter", commit: after, worktree: process.cwd(), why: "a shorter answer", original: false });
+const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: true }];
+const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { recordings: [1] }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
+records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], original: before, rubric: { criteria: asked, at } });
+for (const name of cases)
+	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]])
+		for (const k of [1, 2, 3, 4]) {
+			const id = "exp:1/" + name + "/" + version + "/" + k;
+			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? after : before, nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", step: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
+			records.experiments.hold(1, { caseName: name, version, k, sampleId: id });
+		}
+const experiment = records.experiments.get(1);
+const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "v2" });
+for (const { path, answers } of drawn.setup.files) {
+	const pairs = [...new Set(readFileSync(path, "utf8").match(/\\bp-[0-9a-f]{8}\\b/g))];
+	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
+}
+Compare.readJudgesNow(records);
+records.decisions.add(1, { version: "v2", kind: "not confirmed", reason: "plainer on most cases, judged once", comparison: drawn.n });
+offerLabels(records, experiment);`;
 
 test.describe.configure({ mode: "serial" });
 
@@ -233,14 +291,6 @@ async function seen(page: Page, place: Place) {
 }
 const namesOf = async (page: Page) => new Set(await namesOn(page));
 
-/** The pane beside the list shows a row: it is opened already, or the first row of `rows` opens it. */
-async function openedPane(page: Page, rows: string) {
-	await page.waitForTimeout(500);
-	if (!(await page.getByTestId("inspector").isVisible()))
-		await page.locator(rows).first().click();
-	await expect(page.getByTestId("inspector")).toBeVisible();
-}
-
 /** Opens an address with the address bar's field (a tool with a filter takes `/` for itself), until the address bar says it (the page may still be reading when the key is pressed). */
 async function goTo(page: Page, address: string) {
 	await expect(async () => {
@@ -253,6 +303,15 @@ async function goTo(page: Page, address: string) {
 			timeout: 2_000,
 		});
 	}).toPass({ timeout: 30_000 });
+}
+
+/** Shows a graph from its rail row; a row folded under "<n> graphs with no run" (a server with many graphs) is unfolded first. */
+async function showGraph(page: Page, graphId: string) {
+	const row = page.getByTestId(`sidebar-graph-${graphId}`);
+	const folded = page.locator("details.never:not([open])", { has: row });
+	if (await folded.count()) await folded.locator("> summary").click();
+	await row.scrollIntoViewIfNeeded();
+	await row.click();
 }
 
 test.beforeAll(async () => {
@@ -307,6 +366,8 @@ test.beforeAll(async () => {
 	expect(attached.exit, attached.said).toBe(0);
 	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
 	expect(gbench("record", "on").exit).toBe(0);
+	// node-replay#D17: a run priced as its graph's last one needs the project's cap; the stand-in's calls cost nothing real
+	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.
 	for (const [graph, ...args] of [
 		[
@@ -343,66 +404,6 @@ test.beforeAll(async () => {
 		0,
 	);
 	expect(gbench("resend", "cold", "--n", "1").exit).toBe(0);
-	// An experiment on research's write call, two versions, a peer and a decision (experiments US4, US5); a comparison with its
-	// pairs is comparisons.spec.ts's.
-	expect(gbench("lab", "research_js/research/0004", "--as", "warm").exit).toBe(
-		0,
-	);
-	const mandate = join(scratch, "mandate.json");
-	writeFileSync(
-		mandate,
-		JSON.stringify({
-			good: [
-				{ name: "facts", passes_when: "every fact kept" },
-				{ name: "length", passes_when: "under 80 words", by: "script" },
-			],
-			read: ["response.content[0].text"],
-			budget: 0.05,
-			baseline: "w",
-			cases: 1,
-			self_check: false,
-			involve: "on [keep]",
-			peers: [{ name: "editor", looks_for: "a terse editor" }],
-		}),
-	);
-	const step = (...args: string[]) => {
-		const ran = gbench(...args);
-		expect(ran.exit, ran.said).toBe(0);
-	};
-	step(
-		"experiment",
-		"Can write give a shorter report that keeps every fact?",
-		"--mandate",
-		mandate,
-		"--agreed",
-		"yes, go",
-	);
-	step("resend", "warm", "--n", "1");
-	step(
-		"resend",
-		"warm",
-		"--set",
-		"params.json:max_tokens=123",
-		"--why",
-		"a shorter report",
-		"--n",
-		"1",
-	);
-	step("resend", "v:warm-2/t:1", "--ask", "why so short?");
-	step(
-		"grade",
-		"v:warm-2/t:1",
-		"pass",
-		"--check",
-		"length",
-		"--why",
-		"62 words",
-		"--by",
-		"words",
-	);
-	step("human", "--answer", "look at the long reports");
-	step("decide", "v1", "drop", "drops the date", "--by", "editor");
-	step("decide", "v1", "go-on", "shorter, one date lost", "--on", "peer");
 });
 
 test.afterAll(() => {
@@ -416,7 +417,7 @@ test("the shell and the tools carry every named component", async ({
 	test.setTimeout(240_000);
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await page.goto(linkOf());
-	await page.getByTestId("sidebar-graph-agent_js").click();
+	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	// the run header's figures open the run's details
 	await page.getByTestId("run-details-button").click();
@@ -480,53 +481,84 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("run-details-button").click();
 	await expect(page.locator('[data-component="interrupt-pill"]')).toBeVisible();
 	await seen(page, "interrupted");
-	await page.getByTestId("sidebar-graph-nested_js").click();
+	await showGraph(page, "nested_js");
 	await expect(page.getByTestId("address-bar")).toContainText("nested_js");
 	await page.getByTestId("tool-tab-state").click();
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
-	// the seeded experiment has decisions and no comparison: one being judged stands in for a row to open
-	await page.route(/\/api\/experiments\/[^/]+\/comparisons$/, async (route) => {
-		const held = await (await route.fetch()).json();
-		const version = held.versions.find(
-			(each: { key: string }) => each.key !== "original",
-		);
-		if (held.comparisons.length === 0 && version)
-			held.comparisons.push({
-				n: 1,
-				at: version.at,
-				a: version.key,
-				b: "original",
-				kind: "full",
-				rubric: 1,
-				judges: { count: 0, of: 3 },
-				failed: { a: 0, b: 0 },
-				casesShared: version.cases,
-				messagesLeftOut: 0,
-			});
-		await route.fulfill({ json: held });
-	});
-	await page.getByTestId("experiments-entry").click();
-	await expect(page.getByTestId("baseline")).toBeVisible();
+	// The Experiments screens on experiment 1: the list, the experiment in its panels down to a pair, what it is made of,
+	// the pairs to label.
+	await goTo(page, "experiments");
+	await expect(page.locator('[data-component="ProjectList"]')).toBeVisible();
 	await seen(page, "experiments");
-	await openedPane(page, '[data-testid="comparison-row"]');
-	// what was changed is read once the pane is open
+	await page.getByTestId("experiment-line-1").click();
+	// the versions alone; a click opens one, the same click closes it
+	await expect(page.getByTestId("version-v2")).toBeVisible();
+	await expect(page.getByTestId("panel-version")).toHaveCount(0);
+	await page.getByTestId("version-v2").click();
+	await expect(page.getByTestId("panel-version")).toContainText("clear");
+	await page.getByTestId("version-v2").click();
+	await expect(page.getByTestId("panel-version")).toHaveCount(0);
+	await page.getByTestId("version-v2").click();
+	await expect(page.getByTestId("panel-version")).toContainText("clear");
+	await expect(page.getByTestId("panel-case")).toHaveCount(0);
+	// its code, against the original of its experiment
+	await page.getByRole("button", { name: "Code · 1 file" }).click();
+	await expect(page.locator('[data-component="CodeDiff"]')).toContainText(
+		"-count them one by one",
+	);
+	await seen(page, "experiments");
+	await page.getByRole("button", { name: "Code · 1 file" }).click();
+	await expect(page.locator('[data-component="CodeDiff"]')).toHaveCount(0);
+	// its comparisons on demand; Escape closes the list and leaves the experiment
+	await page.getByTestId("comparisons-run").click();
+	await expect(page.getByTestId("comparison-1")).toBeVisible();
+	await seen(page, "experiments");
+	await page.keyboard.press("Escape");
+	await expect(page.getByTestId("comparison-1")).toBeHidden();
+	// a number opens the cases behind it, and lets go of them
+	const number = page
+		.getByRole("button", { name: /^clear: \d+ (better|same|worse)$/ })
+		.first();
+	// the six cases seeded share one input: the number counts them as one conversation, and says both
+	await expect(number).toHaveText("1");
+	await number.click();
+	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
+		"title",
+		/1 conversation, 6 cases$/,
+	);
+	await expect(page.locator(".pcase")).toHaveCount(6);
+	await number.click();
+	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
+		"title",
+		/^all · /,
+	);
+	await page.locator(".interval-graph").first().hover();
+	await expect(page.locator('[data-component="IntervalTip"]')).toBeVisible();
+	await seen(page, "experiments");
+	await goTo(page, "exp:1/compare:1/p1");
+	await expect(page.getByTestId("panel-case")).toContainText("p1");
+	await page.waitForTimeout(800);
+	await seen(page, "experiments");
+	// j steps to the next pair, Back to the one before, Escape out of the case
+	await page.locator("body").press("j");
+	await expect(page.getByTestId("address-bar")).not.toContainText("/p1");
+	// the step is an entry of the browser's a moment after it is shown: Back before that would leave the pair's place
+	await expect(page).not.toHaveURL(/p1$/);
+	await page.goBack();
+	await expect(page.getByTestId("address-bar")).toContainText("/p1");
+	await page.keyboard.press("Escape");
+	await expect(page.getByTestId("panel-case")).toBeHidden();
+	await expect(page.getByTestId("address-bar")).toContainText("compare:1");
+	await goTo(page, "exp:1/setup");
+	// the setup reads its experiment first ("Reading exp:1…")
+	await expect(page.getByTestId("experiment-setup")).toBeVisible();
+	await page.waitForTimeout(800);
+	await seen(page, "experiments");
+	await goTo(page, "exp:1/calibration");
 	await expect(
-		page.locator('[data-component="lab-round-context"]').first(),
+		page.locator('[data-component="CalibrationScreen"]'),
 	).toBeVisible();
-	await seen(page, "experiments");
-	// the baseline opened from its card
-	await page.getByTestId("baseline").locator(".cp-v").click();
-	await expect(
-		page.locator('[data-component="experiment-baseline"]'),
-	).toBeVisible();
-	await seen(page, "experiments");
-	// A lab outside any experiment: its versions and the same pane.
-	await page.getByTestId("experiment-picker").click();
-	await page.getByRole("button", { name: "cold", exact: true }).click();
-	await expect(page.getByTestId("lab-head")).toBeVisible();
-	await seen(page, "experiments");
-	await openedPane(page, '[data-testid="version-row"]');
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 });
@@ -538,7 +570,7 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
 	// with an experiment, and no run, the page would open on that
 	await page.route("**/api/experiments", (route) =>
-		route.fulfill({ json: { experiments: [], labsOutside: [] } }),
+		route.fulfill({ json: { experiments: [] } }),
 	);
 	await page.route("**/api/state", async (route) => {
 		const real = await (await route.fetch()).json();
@@ -563,7 +595,7 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 
 test("a server that stops is said by its banner", async ({ page }) => {
 	await page.goto(linkOf());
-	await page.getByTestId("sidebar-graph-agent_js").click();
+	await showGraph(page, "agent_js");
 	stopStarted();
 	await expect(
 		page.locator('[data-component="server-down-banner"]'),

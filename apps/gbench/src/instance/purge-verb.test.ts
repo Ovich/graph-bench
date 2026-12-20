@@ -14,7 +14,9 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "../calls/capture-fixture-files";
+import { Compare } from "../compare";
 import { Lab } from "../lab";
+import { Records } from "../records";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has (a low one such as 21 is a kernel thread on Linux, so its file is "still written"). */
@@ -80,7 +82,37 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	mkdirSync(join(Lab.folderOf(records.project.recordsFolder), "a-lab"), {
 		recursive: true,
 	});
-	const all = await purgeVerb(context, purgeRequest([], { all: true }));
+	const judges = Compare.judgesFolder(records.project);
+	mkdirSync(join(judges, "compare-1"), { recursive: true });
+	writeFileSync(join(judges, "compare-1", "single-kind-1.txt"), "an output");
+	// a version's: a worktree of the person's repository, and the bench's own logs beside it
+	const versions = join(records.project.recordsFolder, "versions");
+	mkdirSync(join(versions, "logs"), { recursive: true });
+	mkdirSync(join(versions, "replayed"));
+	writeFileSync(join(versions, "replayed", ".git"), "gitdir: elsewhere");
+	const unasked = await purgeVerb(context, purgeRequest([], { all: true }));
+	expect(unasked.exit).toBe(EXIT.refused);
+	expect(unasked.text).toStartWith(
+		"purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
+	);
+	expect(unasked.next).toEqual(["gbench purge --all --ok '<their words>'"]);
+	expect(records.runs.countOf("agent")).toBe(1);
+	const all = await purgeVerb(
+		context,
+		purgeRequest([], { all: true, ok: "delete it all" }),
+	);
+	expect(all.text).toContain(
+		`removed ${judges}, what the judges read and wrote`,
+	);
+	expect(existsSync(judges)).toBe(false);
+	const left = join(versions, "replayed");
+	expect(all.text).toContain(
+		`left ${left}, a worktree of your repository: git worktree remove --force ${left}`,
+	);
+	const logs = join(versions, "logs");
+	expect(all.text).toContain(`removed ${logs}, the versions' logs`);
+	expect(existsSync(logs)).toBe(false);
+	expect(existsSync(left)).toBe(true);
 	expect(all.text).toContain("1 run, 1 captured call");
 	expect(all.text).toContain("1 capture file and 1 lab folder");
 	expect(existsSync(Lab.folderOf(records.project.recordsFolder))).toBe(false);
@@ -88,6 +120,34 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(records.runs.countOf("agent")).toBe(0);
 	expect(records.captured.count()).toBe(0);
 	expect(records.graphs.get("agent")).toBeDefined();
+});
+
+test("purge says how many checkouts' files it removed, when they are several's", async () => {
+	const { records, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	const other = Records.at(records, `${folder}-other`);
+	const fill = () => {
+		writeFileSync(file(DEAD_PID), "{}\n");
+		other.recordings.start();
+		mkdirSync(other.project.captureFolder, { recursive: true });
+		writeFileSync(
+			join(other.project.captureFolder, `${DEAD_PID}.jsonl`),
+			"{}\n",
+		);
+	};
+	fill();
+	expect((await purgeVerb(context, purgeRequest([]))).text).toContain(
+		"removed 2 capture files from the capture folders of 2 checkouts",
+	);
+	fill();
+	expect(
+		(
+			await purgeVerb(
+				context,
+				purgeRequest([], { all: true, ok: "delete it all" }),
+			)
+		).text,
+	).toContain("removed 2 capture files of 2 checkouts and 0 lab folders");
 });
 
 test("purge leaves a capture file a running process still writes, and says so", async () => {
@@ -250,13 +310,12 @@ test("purge --older-than 1d: the files first (captured calls, lab folders), then
 		recordings: 1,
 		runs: 1,
 		labs: 1,
-		experiments: 0,
 		notRemoved: [],
 	});
 	const data = purged.data as { bytesBefore: number; bytesAfter: number };
 	expect(data.bytesBefore).toBeGreaterThan(0);
 	expect(purged.text).toContain(
-		"removed 1 recording (1 run, 1 lab, 0 experiments) older than 1d",
+		"removed 1 recording (1 run, 1 lab) older than 1d",
 	);
 	expect(purged.text).toContain(
 		"the files go first, best-effort, then the rows",

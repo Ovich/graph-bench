@@ -1,5 +1,5 @@
 // A model-call client for the Node hook's tests: node --import capture.mjs node-client.mjs <url> <mode> <count>
-// mode: sequential | parallel | tagged | node-http | dir-removed | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
+// mode: sequential | parallel | tagged | labelled (a class-named run, its label in metadata and tags) | node-http | dir-removed | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
 // run's context, as a graph's node does; no-graph calls outside any. Prints one JSON line: the response bytes' lengths, or the failing call.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
@@ -58,6 +58,13 @@ const config = {
 	},
 };
 
+// FIX10 NEW-13: a call named by its model's class, its label in its metadata and tags only
+if (mode === "labelled") {
+	config.runName = "CachedChatAnthropic";
+	config.tags = ["seq:step:1", "offer.settle"];
+	config.metadata.label = "offer.settle";
+}
+
 /** Runs `work` the way a graph's node does: inside its run's config (no-graph: outside any). */
 const inGraph = (work) =>
 	mode === "no-graph"
@@ -90,7 +97,8 @@ else
 					Array.from({ length: count }, (_, n) => guarded(n)),
 				)),
 			);
-		else if (mode === "tagged") received.push(await guarded(0));
+		else if (mode === "tagged" || mode === "labelled")
+			received.push(await guarded(0));
 		else if (mode === "node-http") {
 			await new Promise((done) => {
 				const url = new URL(`${baseUrl}/v1/messages`);

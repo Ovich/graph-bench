@@ -1,0 +1,397 @@
+// The file an experiment is (the evaluations design): what the person decides and what the agent does, one line each. Read
+// whole, every fault at once, each naming its line. A line may stand under `person` or `agent`, and where it stands says
+// who decided it. The budget is the project's (`gbench budget`), never a line here.
+import {
+	ANCHORED_GRADES,
+	type DecidedBy,
+	type ExperimentFile,
+	type RubricCriterion,
+	type StepName,
+} from "@graph-bench/contracts";
+import { brokenLineOf, type FileLines, linesOf } from "./file-lines";
+
+export interface FileFault {
+	line: number;
+	why: string;
+}
+
+/** What the file holds and where, with every fault in it; no file when too little of it can be read. */
+interface FileRead {
+	file?: ExperimentFile;
+	lines: FileLines;
+	faults: FileFault[];
+}
+
+type Given = Record<string, unknown>;
+
+/** Every line the file may hold. */
+const LINES = [
+	"see",
+	"final",
+	"work_on",
+	"cases",
+	"original",
+	"at the final step",
+	"how it gets there",
+	"better",
+	"must not worsen",
+	"read",
+	"references",
+	"good enough",
+	"may pay for",
+	"safe to replay",
+	"disputed",
+] as const;
+type Line = (typeof LINES)[number];
+
+/** Those both may add to, each question its own. */
+const SHARED: readonly Line[] = [
+	"at the final step",
+	"better",
+	"must not worsen",
+];
+const QUESTION_FORM =
+	"a question in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }";
+/** What a comma or a colon does to a question written bare. */
+const QUOTE_IT = "a question that holds a comma or a colon goes in quotes";
+const NAME = /^[\p{L}\p{N}-]+( [\p{L}\p{N}-]+)*$/u;
+
+const isMap = (value: unknown): value is Given =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value: unknown): value is string =>
+	typeof value === "string" && value.trim() !== "";
+
+export function readExperimentFile(text: string): FileRead {
+	const lines = linesOf(text);
+	let given: unknown;
+	try {
+		given = Bun.YAML.parse(text);
+	} catch (error) {
+		const why = String((error as Error).message).replace(
+			/^YAML Parse error: /,
+			"",
+		);
+		return {
+			lines,
+			faults: [
+				{ line: brokenLineOf(text), why: `not YAML: ${why}; ${QUOTE_IT}` },
+			],
+		};
+	}
+	const reader = new FileReader(lines);
+	const file = reader.read(given);
+	return { ...(file ? { file } : {}), lines, faults: reader.faults };
+}
+
+/** What may stand under `at the final step`. */
+const FINAL_FORM = "better, must not worsen and read";
+
+/** Questions read through a reader: a check is a program, and reads the step's output itself. */
+const readThrough = (
+	reader: string | undefined,
+	questions: readonly RubricCriterion[],
+): RubricCriterion[] =>
+	questions.map((each) =>
+		reader && each.grader !== "programmatic" ? { ...each, reader } : each,
+	);
+
+const guarded = (each: RubricCriterion): RubricCriterion => ({
+	...each,
+	guardrail: true,
+});
+
+/** Reads one file, gathering what is wrong as it goes. */
+class FileReader {
+	readonly faults: FileFault[] = [];
+
+	constructor(private readonly lines: FileLines) {
+		for (const { keys, line } of lines.twice)
+			this.faults.push({ line, why: `${keys.join(" › ")}: given twice` });
+	}
+
+	/** A fault at a key, said by its path. */
+	private fault(keys: readonly string[], why: string): undefined {
+		this.faults.push({
+			line: this.lines.of(keys),
+			why: `${keys.slice(1).join(" › ") || keys[0]}: ${why}`,
+		});
+	}
+
+	read(given: unknown): ExperimentFile | undefined {
+		if (!isMap(given)) {
+			this.faults.push({ line: 1, why: "two parts: person: and agent:" });
+			return undefined;
+		}
+		const held = new Map<Line, { by: DecidedBy; value: unknown }[]>();
+		for (const [section, lines] of Object.entries(given)) {
+			if (section !== "person" && section !== "agent") {
+				this.fault([section], "only person: and agent: stand at the margin");
+				continue;
+			}
+			if (!isMap(lines)) {
+				this.fault([section], "holds lines, each a name and what it says");
+				continue;
+			}
+			for (const [line, value] of Object.entries(lines)) {
+				if (!LINES.includes(line as Line)) {
+					this.fault(
+						[section, line],
+						line === "budget"
+							? "the project's, not a line here: gbench budget"
+							: `no such line; ${LINES.join(", ")}`,
+					);
+					continue;
+				}
+				const before = held.get(line as Line) ?? [];
+				if (before.length && !SHARED.includes(line as Line))
+					this.fault([section, line], "given under person and agent");
+				held.set(line as Line, [...before, { by: section, value }]);
+			}
+		}
+		return this.fileOf(held);
+	}
+
+	private fileOf(
+		held: ReadonlyMap<Line, { by: DecidedBy; value: unknown }[]>,
+	): ExperimentFile | undefined {
+		const by: Record<string, DecidedBy> = {};
+		/** One line read as `form` says; a fault when it is not so, or missing and needed. */
+		const one = <T>(
+			line: Line,
+			form: string,
+			read: (value: unknown) => T | undefined,
+			needed = false,
+		): T | undefined => {
+			const [found] = held.get(line) ?? [];
+			if (!found) {
+				if (needed) this.fault(["person", line], `missing: ${form}`);
+				return undefined;
+			}
+			by[line] = found.by;
+			return read(found.value) ?? this.fault([found.by, line], form);
+		};
+		const text = (value: unknown) => (isText(value) ? value.trim() : undefined);
+		const texts = (value: unknown) =>
+			Array.isArray(value) && value.every((each) => isText(String(each)))
+				? value.map((each) => String(each).trim())
+				: undefined;
+		const see = one("see", "what the person wants to see", text, true);
+		const workOn = one(
+			"work_on",
+			"the step to improve, <graph>/<step>",
+			stepOf,
+			true,
+		);
+		const final = one("final", "the step finally seen, <graph>/<step>", stepOf);
+		const cases = one(
+			"cases",
+			"{ recording: 3 }, { recording: [3, 4] } or { threads: [<id>, …] }",
+			casesOf,
+			true,
+		);
+		const questions = (path: readonly string[], map: unknown) =>
+			this.questionsOf(path, map, workOn?.step ?? "*", by);
+		const faultsBefore = this.faults.length;
+		const better = (held.get("better") ?? []).flatMap(({ by: who, value }) =>
+			questions([who, "better"], value),
+		);
+		const mustNotWorsen = (held.get("must not worsen") ?? []).flatMap(
+			({ by: who, value }) => questions([who, "must not worsen"], value),
+		);
+		const atFinal = this.atFinalStep(held, final?.step, by);
+		const isAsked = [
+			better,
+			mustNotWorsen,
+			atFinal?.better ?? [],
+			atFinal?.mustNotWorsen ?? [],
+		].some((each) => each.length);
+		if (!isAsked && this.faults.length === faultsBefore)
+			this.fault(
+				["agent", "better"],
+				"missing: at least one question, here or under must not worsen",
+			);
+		this.eachNameOnce(better, mustNotWorsen, atFinal, by);
+		const read = one("read", "the name of a reader", text);
+		const optional = {
+			read,
+			readAtFinal: atFinal?.read,
+			references: one("references", "a file of references, by case", text),
+			goodEnough: one("good enough", "when to stop, in words", text),
+			original: one("original", "the branch or commit measured from", text),
+			howItGetsThere: one(
+				"how it gets there",
+				"how a change of the step reaches the final one, in words",
+				text,
+			),
+		};
+		const mayPayFor = one("may pay for", "[<model>, …]", texts) ?? [];
+		const safeToReplay = one("safe to replay", "[<step>, …]", texts) ?? [];
+		const disputed = one("disputed", "[<case>, …]", texts) ?? [];
+		if (!see || !workOn || !cases) return undefined;
+		return {
+			see,
+			workOn,
+			...(final ? { final } : {}),
+			cases,
+			better: readThrough(read, better),
+			mustNotWorsen: readThrough(read, mustNotWorsen).map(guarded),
+			...(atFinal
+				? {
+						atFinal: {
+							better: readThrough(atFinal.read, atFinal.better),
+							mustNotWorsen: readThrough(
+								atFinal.read,
+								atFinal.mustNotWorsen,
+							).map(guarded),
+						},
+					}
+				: {}),
+			...Object.fromEntries(
+				Object.entries(optional).filter(([, value]) => value !== undefined),
+			),
+			mayPayFor,
+			safeToReplay,
+			disputed,
+			by,
+		};
+	}
+
+	/** A verdict names a question by its name alone: no two share one, at the final step either. */
+	private eachNameOnce(
+		better: readonly RubricCriterion[],
+		mustNotWorsen: readonly RubricCriterion[],
+		atFinal: ExperimentFile["atFinal"],
+		by: Readonly<Record<string, DecidedBy>>,
+	): void {
+		const named = new Set(better.map(({ name }) => name));
+		for (const [path, questions] of [
+			[["must not worsen"], mustNotWorsen],
+			[["at the final step", "better"], atFinal?.better ?? []],
+			[["at the final step", "must not worsen"], atFinal?.mustNotWorsen ?? []],
+		] as const)
+			for (const { name } of questions)
+				if (named.has(name))
+					this.fault(
+						[by[name] ?? "agent", ...path, name],
+						"another question has this name",
+					);
+				else named.add(name);
+	}
+
+	/** What stands under `at the final step`: its questions, and the reader its judges read it through. */
+	private atFinalStep(
+		held: ReadonlyMap<Line, { by: DecidedBy; value: unknown }[]>,
+		step: string | undefined,
+		by: Record<string, DecidedBy>,
+	): (NonNullable<ExperimentFile["atFinal"]> & { read?: string }) | undefined {
+		const given = held.get("at the final step");
+		if (!given) return undefined;
+		const found: NonNullable<ReturnType<FileReader["atFinalStep"]>> = {
+			better: [],
+			mustNotWorsen: [],
+		};
+		for (const { by: who, value } of given) {
+			const path = [who, "at the final step"];
+			if (!step) this.fault(path, "needs final: <graph>/<step>");
+			if (!isMap(value)) {
+				this.fault(path, `${FINAL_FORM}, as at the step itself`);
+				continue;
+			}
+			for (const [kind, held] of Object.entries(value)) {
+				const questions = () =>
+					this.questionsOf([...path, kind], held, step ?? "*", by);
+				if (kind === "better") found.better.push(...questions());
+				else if (kind === "must not worsen")
+					found.mustNotWorsen.push(...questions());
+				else if (kind !== "read") this.fault([...path, kind], FINAL_FORM);
+				else if (isText(held)) found.read = held.trim();
+				else this.fault([...path, kind], "the name of a reader");
+			}
+		}
+		return found;
+	}
+
+	/** The questions under `better` or `must not worsen`, each with who asked it. */
+	private questionsOf(
+		path: readonly string[],
+		map: unknown,
+		step: string,
+		by: Record<string, DecidedBy>,
+	): RubricCriterion[] {
+		if (!isMap(map)) {
+			this.fault(path, `questions, each a name and ${QUESTION_FORM}`);
+			return [];
+		}
+		return Object.entries(map).flatMap(([name, value]) => {
+			const keys = [...path, name];
+			by[name] = path[0] as DecidedBy;
+			if (!NAME.test(name)) {
+				this.fault(keys, "a name of words, digits or -");
+				return [];
+			}
+			const asked = this.questionOf(keys, value);
+			return asked ? [{ name, nodes: [step], ...asked }] : [];
+		});
+	}
+
+	private questionOf(
+		keys: readonly string[],
+		value: unknown,
+	): Pick<RubricCriterion, "asks" | "grader" | "scale" | "check"> | undefined {
+		if (isText(value)) return { asks: value.trim(), grader: "pairwise" };
+		if (!isMap(value)) return this.fault(keys, QUESTION_FORM);
+		const kinds = ["yes or no", "grade", "check"].filter(
+			(kind) => kind in value,
+		);
+		const [kind = ""] = kinds;
+		const asks = value[kind];
+		const grades = Object.keys(value).filter((key) => key !== kind);
+		// `{ yes or no: answered, or left open? }`: the comma ended the question, and its rest is a key of nothing
+		if (kinds.length === 1 && grades.some((key) => value[key] === null))
+			return this.fault(
+				keys,
+				"put the question in quotes: a comma ends it otherwise",
+			);
+		if (kinds.length !== 1 || !isText(asks))
+			return this.fault(keys, QUESTION_FORM);
+		if (kind !== "grade")
+			return grades.length
+				? this.fault(keys, `${kind} takes nothing beside it`)
+				: kind === "check"
+					? { asks: asks.trim(), grader: "programmatic", check: asks.trim() }
+					: { asks: asks.trim(), grader: "yes or no" };
+		const scale = Array.from(
+			{ length: ANCHORED_GRADES },
+			(_, at) => value[String(at + 1)],
+		);
+		if (!scale.every(isText) || grades.length !== ANCHORED_GRADES)
+			return this.fault(
+				keys,
+				`grade says what each of 1 to ${ANCHORED_GRADES} means`,
+			);
+		return {
+			asks: asks.trim(),
+			grader: "single",
+			scale: scale.map((each) => each.trim()),
+		};
+	}
+}
+
+function stepOf(value: unknown): StepName | undefined {
+	const [, graph, step] =
+		/^([^/\s]+)\/([^/\s]+)$/.exec(String(value ?? "").trim()) ?? [];
+	return graph && step ? { graph, step } : undefined;
+}
+
+function casesOf(value: unknown): ExperimentFile["cases"] | undefined {
+	if (!isMap(value) || Object.keys(value).length !== 1) return undefined;
+	const { recording, threads } = value;
+	const recordings = [recording].flat();
+	if (recording !== undefined)
+		return recordings.length && recordings.every(Number.isInteger)
+			? { recordings: [...new Set(recordings as number[])] }
+			: undefined;
+	return Array.isArray(threads) && threads.length
+		? { threads: [...new Set(threads.map(String))] }
+		: undefined;
+}

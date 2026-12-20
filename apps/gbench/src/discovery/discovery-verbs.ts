@@ -1,6 +1,6 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
 	EXIT,
 	resumeLineOf,
@@ -8,7 +8,6 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Capture, captureStateText } from "../capture";
-import { Experiment } from "../experiment";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
@@ -27,6 +26,8 @@ import {
 	type AttachedServers,
 	type AttachOutcome,
 	type AttachRefusal,
+	FOUND_HERE,
+	type FoundServers,
 	openDiscovery,
 	type ServerView,
 } from "./attached-servers";
@@ -40,10 +41,11 @@ import {
 import {
 	AUTH_ENV,
 	BRIEF_NOTICES_MAX,
-	DEFAULT_SERVERS_WORDS,
+	BRIEF_ROWS_MOST,
 	LAST_BRIEF_SEQ,
 } from "./consts";
 import { firstRunLine } from "./graph-input";
+import { startPort } from "./running-servers";
 import { unreachableWords } from "./unreachable-words";
 
 /** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
@@ -68,9 +70,6 @@ const UNSAFE_GRAPH_WORDS =
 	"not attached, its graph_id holds a character a command line can't carry";
 const UNSAFE_GRAPH_HINT =
 	"hint: name the graph in its langgraph.json with letters, digits, _ . - only, then attach again";
-
-/** What a brief with the human waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
-const EXPERIMENT_SHOW_LINE = "gbench show '@exp'";
 
 /** The first graph's first run (fixes#D7): `--input '@example'` only when buildable. */
 async function firstRunLineOf(
@@ -288,7 +287,7 @@ function stateWords(server: ServerView): string {
 		case "up":
 			return "up";
 		case "reloading":
-			return "reloading";
+			return "does not answer now: reloading, or stopped";
 		case "cant-reach":
 			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console`;
 		case "unhealthy":
@@ -363,7 +362,7 @@ function captureWordsOf(context: InstanceContext, server: ServerView): string {
 	);
 }
 
-/** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `127.0.0.1:2024` and `[::1]:2024` while none; then brief. */
+/** The bare `gbench [<url>]` (D23): attach the URL if given, else, while none is, the server found for this checkout; then brief. */
 export const briefVerb: VerbHandler = async (context, request) => {
 	const discovery = discoveryOf(context);
 	const url = request.args[0];
@@ -380,11 +379,11 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		if (attached.exit !== 0) return attached;
 		attachedText = attached.text;
 	} else if (discovery.isEmpty()) {
-		if (!(await discovery.attachDefaultServers()))
-			return notServedAnswer(context);
+		const found = await discovery.attachFound(!context.checkouts?.several());
+		if (discovery.isEmpty()) return notAttachedAnswer(context, found);
 	}
-	// the states are the watch's own (R4): the brief checks nothing itself
-	const servers = discovery.view();
+	// asked now: the watch's states are up to its grace old, and an instance just started has only the last one's
+	const servers = await discovery.viewNow();
 	// field-fixes#D1: every `next:` names a served graph; a down server's fix leads only while nothing is served
 	const servedIds = servedGraphIds(servers);
 	const firstGraph = servedIds[0];
@@ -399,52 +398,36 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		waitingNow && servedIds.includes(waitingNow.graphId)
 			? waitingNow
 			: undefined;
-	// fixes#D9 (v1-X8): an experiment waiting for the human ranks first, before a server's fix
-	const dueStop = Experiment.needsHuman(context)
-		? [EXPERIMENT_SHOW_LINE]
-		: undefined;
 	// recording#D1: while the bench does not record, turning it on comes first after the human's own waits
 	const recordFirst = context.records.recordings.current()
 		? []
 		: [RECORD_ON_LINE];
-	const next = dueStop
-		? dueStop
-		: fixes
-			? fixes
-			: stillWaiting
-				? [
-						resumeLineOf(
-							`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
-							stillWaiting,
-						),
-					]
-				: firstGraph
-					? [await firstRunLine(discovery, context.records, firstGraph)]
-					: [];
-	// experiments#D34: the open experiment's line
-	const experimentLine = Experiment.briefLine(context);
+	const next = fixes
+		? fixes
+		: stillWaiting
+			? [
+					resumeLineOf(
+						`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
+						stillWaiting,
+					),
+				]
+			: firstGraph
+				? [await firstRunLine(discovery, context.records, firstGraph)]
+				: [];
 	const text = [
 		...(attachedText ? [attachedText] : []),
 		briefText(servers, (server) => captureWordsOf(context, server)),
 		Recording.briefLine(context.records),
 		...clearedOnceLine(context.records),
-		...(experimentLine ? [experimentLine] : []),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
 			: ["nothing new since the last brief"]),
 	].join("\n");
-	return answerOf(
-		context,
-		"brief",
-		text,
-		dueStop ? next : [...recordFirst, ...next],
-		0,
-		{
-			servers: withServedFlags(servers),
-			notices,
-			recording: Recording.switchOf(context.records),
-		},
-	);
+	return answerOf(context, "brief", text, [...recordFirst, ...next], 0, {
+		servers: withServedFlags(servers),
+		notices,
+		recording: Recording.switchOf(context.records),
+	});
 };
 
 /** The blocks upgrade's clear (recording-storage#1241), said by the first brief after it and never again. */
@@ -460,9 +443,68 @@ function clearedOnceLine(records: InstanceContext["records"]): string[] {
 const CONNECT_GUIDE_URL =
 	"https://github.com/Ovich/graph-bench#connect-your-project";
 
-/** graph-bench-connect §4: nothing attached and nothing at the default servers: the project found, and how to serve it. */
-function notServedAnswer(context: InstanceContext): VerbAnswer {
+/** Nothing attached by itself: this checkout's servers when it runs several, and any that could be its own, by name. */
+async function notAttachedAnswer(
+	context: InstanceContext,
+	{ own, unknown }: FoundServers,
+): Promise<VerbAnswer> {
+	const attach = ({ urls }: FoundServers["own"][number]) =>
+		gbenchLine("attach", urls[0] ?? "");
+	if (own.length)
+		return answerOf(
+			context,
+			"brief",
+			[
+				own.length > 1
+					? "nothing attached; several servers run from this checkout, so one is attached by name, once"
+					: "nothing attached; this checkout's server does not answer yet, and is attached once it does",
+				...own.map(
+					({ urls, folder = "" }) =>
+						`${urls[0]}  ${relative(context.folder, folder) || "."}`,
+				),
+			].join("\n"),
+			own.length > 1 ? own.map(attach) : ["gbench"],
+			EXIT.done,
+			{ servers: [], running: own },
+		);
+	const answer = notServedAnswer(
+		context,
+		await startPort(context.records.servers),
+	);
+	const ownerOf = ({ urls }: FoundServers["own"][number]) =>
+		urls.map((url) => context.checkouts?.ownerOf(url)).find(Boolean);
+	return {
+		...answer,
+		text: [
+			answer.text,
+			...unknown.map((server) => {
+				const owner = ownerOf(server);
+				return `${server.urls[0]} runs too, ${owner ? `attached from ${owner}` : "its folder not known: attach it only if it is this checkout's"}`;
+			}),
+		].join("\n"),
+		next: [
+			...answer.next,
+			...unknown.filter((server) => !ownerOf(server)).map(attach),
+		],
+	};
+}
+
+const NOTHING_FOUND =
+	"nothing attached; no Agent Server found for this checkout";
+
+/** graph-bench-connect §4: nothing attached and nothing found: the project found, and how to serve it. */
+function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	const config = Project.find(context.folder);
+	const several = config ? [] : Project.several(context.folder);
+	if (several.length)
+		return answerOf(
+			context,
+			"brief",
+			`${NOTHING_FOUND}\nseveral servers here: ${several.join(", ")}; serve one, then attach it`,
+			["gbench attach <url>"],
+			EXIT.done,
+			{ servers: [], langgraphConfig: null, several },
+		);
 	if (!config) {
 		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
 		const latest = context.records.runs.list({ limit: 1 })[0];
@@ -473,8 +515,6 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 				!/^(\.|node_modules$)/.test(each.name) &&
 				filesNamed([join(context.folder, each.name)])?.length,
 		)?.name;
-		// the open experiment and what waits for the human, as in every brief
-		const experimentLine = Experiment.briefLine(context);
 		return answerOf(
 			context,
 			"brief",
@@ -482,7 +522,6 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 				latest
 					? `app project: latest run ${latest.graphId}/${latest.name}`
 					: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
-				...(experimentLine ? [experimentLine] : []),
 			].join("\n"),
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
@@ -509,7 +548,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 		return answerOf(
 			context,
 			"brief",
-			`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}\n${config.configFile} ${config.unreadable}`,
+			`${NOTHING_FOUND}\n${config.configFile} ${config.unreadable}`,
 			["gbench doctor"],
 			EXIT.done,
 			{ servers: [], langgraphConfig: config },
@@ -517,7 +556,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 	const install = Project.installLine(config);
 	const problems = Project.problems(config);
 	const lines = [
-		`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}`,
+		NOTHING_FOUND,
 		`project: ${config.configFile} (${config.language})`,
 		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: start it in its own terminal; the bench attaches by itself`,
 		...(install ? [`first, once: ${install}`] : []),
@@ -527,7 +566,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 		"brief",
 		lines.join("\n"),
 		[
-			Project.startCommand(config, context.folder),
+			Project.startCommand(config, context.folder, port),
 			...(problems.length > 0 ? ["gbench doctor"] : []),
 		],
 		EXIT.done,
@@ -566,11 +605,22 @@ function noticesSinceLastBrief(context: InstanceContext): {
 	waiting: WaitingThread | undefined;
 } {
 	const { records } = context;
-	const lastSeq = Number(records.meta.get(LAST_BRIEF_SEQ) ?? 0);
+	// each checkout's session reads its own briefs
+	const lastSeqKey = `${LAST_BRIEF_SEQ}:${context.folder}`;
+	const lastSeq = Number(
+		records.meta.get(lastSeqKey) ?? records.meta.get(LAST_BRIEF_SEQ) ?? 0,
+	);
 	const notices: string[] = [];
 	const listedThreads = new Set<string>();
 	let waiting: WaitingThread | undefined;
-	for (const row of records.activity.since(lastSeq, BRIEF_NOTICES_MAX)) {
+	const foundHere = records.servers
+		.list()
+		.map(({ url }) => ` from ${url}${FOUND_HERE}`);
+	// the newest rows: an attach of a moment ago is never behind a busy day's
+	const from = Math.max(lastSeq, records.seq() - BRIEF_ROWS_MOST);
+	for (const row of records.activity.since(from, BRIEF_ROWS_MOST)) {
+		if (row.act && foundHere.some((end) => row.text.endsWith(end)))
+			notices.push(row.text);
 		if (
 			row.kind !== "event" ||
 			row.graphId === undefined ||
@@ -594,6 +644,6 @@ function noticesSinceLastBrief(context: InstanceContext): {
 		);
 		waiting ??= thread;
 	}
-	records.meta.set(LAST_BRIEF_SEQ, String(records.seq()));
-	return { notices, waiting };
+	records.meta.set(lastSeqKey, String(records.seq()));
+	return { notices: notices.slice(-BRIEF_NOTICES_MAX), waiting };
 }

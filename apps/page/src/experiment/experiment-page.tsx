@@ -1,0 +1,445 @@
+// An experiment in panels: its versions, the version chosen, the case chosen. The address says which are open; the window
+// says how many stand side by side. Read-only (node-replay#D14).
+import type {
+	ComparisonDetail,
+	OverviewExperiment,
+	PairDetail,
+} from "@graph-bench/contracts";
+import {
+	type CSSProperties,
+	Fragment,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { readJson } from "../lib/read-json";
+import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { isTextField } from "../lib/text-field";
+import { useRetriedRead } from "../lib/use-read-json";
+import { useVersionedRead } from "../lib/versioned-read";
+import { useCaseChoice } from "./case-list";
+import {
+	type ExperimentPlace,
+	experimentAddressOf,
+	openedIn,
+} from "./experiment-places";
+import { PairView } from "./pair-view";
+import { type OpenRows, usePanelTurn } from "./panel-turn";
+import {
+	type Pane,
+	panesAt,
+	panesOpen,
+	placeAbove,
+	usePanelShares,
+	useRoom,
+} from "./panes";
+import { finalStepOf, isAskedAt } from "./steps";
+import { placeOf, VersionsPanel } from "./version-list";
+import { VersionMenu } from "./version-menu";
+import { CloseButton, Steps, VersionPanel } from "./version-panel";
+import "./experiment-page.css";
+
+/** The place to read: a version once its judges are asked is its comparison, the same pair of it open. */
+export function placeRead(
+	experiment: OverviewExperiment,
+	place: ExperimentPlace,
+): ExperimentPlace {
+	const version = experiment.versions.find(
+		({ name }) => name === place.version,
+	);
+	const { pair } = place;
+	return {
+		...((version && placeOf(experiment, version)) ?? place),
+		...(pair ? { pair } : {}),
+	};
+}
+
+/** Where the version open is read from: its comparison, or its replays alone. */
+const pathOf = ({
+	experiment,
+	comparison,
+	version,
+}: ExperimentPlace): string =>
+	comparison === undefined
+		? `/api/experiments/${experiment}/versions/${encodeURIComponent(version ?? "")}`
+		: `/api/comparisons/${comparison}`;
+
+/** The keys that step through the pairs: ↓ or j the next, ↑ or k the one before (GP1 GUI-10). */
+const STEP_OF_KEY: Record<string, 1 | -1> = {
+	ArrowDown: 1,
+	j: 1,
+	ArrowUp: -1,
+	k: -1,
+};
+
+/** The pair one step on, as the cases are listed; none past either end. */
+export const pairAfter = (
+	pairs: readonly { id: string }[],
+	current: string | undefined,
+	by: 1 | -1,
+): string | undefined =>
+	pairs[pairs.findIndex((each) => each.id === current) + by]?.id;
+
+/** Where this is, each step of it a way back. */
+export function Crumbs(props: {
+	steps: { name: ReactNode; onGo?: () => void }[];
+}) {
+	return (
+		<nav
+			className="xp-crumbs"
+			aria-label="where this is"
+			data-component="Crumbs"
+		>
+			{props.steps.map(({ name, onGo }, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a place's steps keep their order
+				<Fragment key={at}>
+					{at > 0 && <span aria-hidden="true">›</span>}
+					{onGo ? (
+						<button type="button" onClick={onGo}>
+							{name}
+						</button>
+					) : (
+						<span>{name}</span>
+					)}
+				</Fragment>
+			))}
+		</nav>
+	);
+}
+
+function Panel(props: {
+	pane: Pane;
+	/** It is kept as it stands while another takes its room. */
+	isShown: boolean;
+	/** Changes with what is shown: it is then read from its top. */
+	of: string;
+	children: ReactNode;
+}) {
+	const { isShown } = props;
+	const panel = useRef<HTMLElement>(null);
+	const scrolled = useRef(0);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another thing shown starts at its top.
+	useLayoutEffect(() => {
+		scrolled.current = 0;
+		panel.current?.scrollTo({ top: 0 });
+	}, [props.of]);
+	useLayoutEffect(() => {
+		if (isShown) panel.current?.scrollTo({ top: scrolled.current });
+	}, [isShown]);
+	return (
+		<section
+			className="xp-panel"
+			ref={panel}
+			hidden={!isShown}
+			onScroll={(event) => {
+				if (isShown) scrolled.current = event.currentTarget.scrollTop;
+			}}
+			data-pane={props.pane}
+			data-component="Panel"
+			data-testid={`panel-${props.pane}`}
+		>
+			{props.children}
+		</section>
+	);
+}
+
+const Note = (props: { children: ReactNode }) => (
+	<p className="xp-faint">{props.children}</p>
+);
+
+export function ExperimentPage(props: {
+	experiment: OverviewExperiment;
+	place: ExperimentPlace;
+	liveSeq: number;
+	onAddress: (address: string) => void;
+}) {
+	const { experiment, onAddress } = props;
+	const room = useRoom();
+	const frame = useRef<HTMLDivElement>(null);
+	const [chosenStep, setChosenStep] = useState<string>();
+	const place = placeRead(experiment, props.place);
+	const { pair, ...version } = place;
+	const opened = openedIn(version);
+	const path = opened === undefined ? undefined : pathOf(version);
+	const { reading, retry } = useRetriedRead<ComparisonDetail>(
+		path,
+		props.liveSeq,
+	);
+	/** What was read of a version before it was turned to: its panel is never blank on the way. */
+	const ahead = useRef<{ path: string; detail: ComparisonDetail }>(undefined);
+	const detail =
+		reading && "value" in reading
+			? reading.value
+			: !reading && path !== undefined && ahead.current?.path === path
+				? ahead.current.detail
+				: undefined;
+	const choice = useCaseChoice(
+		`${opened}`,
+		detail?.pairs ?? NO_PAIRS,
+		detail?.cases ?? NO_CASES,
+	);
+	const listed = choice.byCase.flatMap(([, rows]) => rows);
+	const answered = detail?.comparison?.files.reduce(
+		(sum, file) => sum + file.answered,
+		0,
+	);
+	const pairReading = useVersionedRead<PairDetail>(
+		detail && pair ? `${path}/pairs/${encodeURIComponent(pair)}` : "",
+		`${answered}`,
+	);
+	const name = nameIn(experiment, version) ?? detail?.b;
+
+	const open = panesOpen(place);
+	const panes = panesAt(place, room);
+	// beside a case, the versions are a menu of their names
+	const hasMenu = open.length === 3 && room > 1;
+	const { shares, lineAfter } = usePanelShares(panes.length);
+	const lookFirst = usePanelTurn(frame, open.length, {
+		...(name === undefined ? {} : { versions: name }),
+		...(pair === undefined ? {} : { version: pair }),
+	});
+	const goTo = (
+		next: ExperimentPlace,
+		opening?: OpenRows,
+		backTo?: keyof OpenRows,
+	) => {
+		lookFirst(opening, backTo);
+		onAddress(experimentAddressOf(next));
+	};
+	const latest = useRef("");
+	latest.current = experimentAddressOf(place);
+	/** Another version, or this one against another: read before it is shown. A case open is closed, as it was this one's. */
+	const turnTo = async (next: ExperimentPlace) => {
+		const from = latest.current;
+		const to = pathOf(next);
+		const read = await readJson<ComparisonDetail>(to);
+		// gone elsewhere meanwhile
+		if (latest.current !== from) return;
+		if ("value" in read) ahead.current = { path: to, detail: read.value };
+		openVersion(next);
+	};
+	const openVersion = (next: ExperimentPlace) => {
+		const opening = nameIn(experiment, next);
+		goTo(next, opening === undefined ? {} : { versions: opening });
+	};
+	const closeDeepest = () => {
+		const above = placeAbove(place);
+		return above ? goTo(above) : onAddress("");
+	};
+	const stepPair = (by: 1 | -1) => {
+		const next = pairAfter(listed, pair, by);
+		if (next) goTo({ ...version, pair: next });
+		return next !== undefined;
+	};
+	const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
+	onKey.current = (event) => {
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey) return;
+		if (isTextField(event.target)) return;
+		if (event.key === "Escape") return closeDeepest();
+		const by = STEP_OF_KEY[event.key];
+		if (by && pair && stepPair(by)) event.preventDefault();
+	};
+	useEffect(() => {
+		const listen = (event: KeyboardEvent) => onKey.current(event);
+		addEventListener("keydown", listen);
+		return () => removeEventListener("keydown", listen);
+	}, []);
+	const pairPressed = useRef<(id: string) => void>(() => {});
+	pairPressed.current = (id) =>
+		id === pair
+			? goTo(version)
+			: goTo({ ...version, pair: id }, { version: id });
+	const onPair = useCallback((id: string) => pairPressed.current(id), []);
+
+	const problem = reading && "problem" in reading ? reading.problem : undefined;
+	const versionPanel = () =>
+		detail ? (
+			<VersionPanel
+				experiment={experiment}
+				detail={detail}
+				choice={choice}
+				pair={pair}
+				onTurn={turnTo}
+				onPair={onPair}
+				onClose={() => goTo({ experiment: experiment.n })}
+				onAddress={onAddress}
+			/>
+		) : problem ? (
+			<>
+				<header className="xp-top" tabIndex={-1}>
+					<code>{name ?? opened}</code>
+					<span className="xp-steps">
+						<CloseButton
+							what="version"
+							onClose={() => goTo({ experiment: experiment.n })}
+						/>
+					</span>
+				</header>
+				{isNotThere(problem) ? (
+					<Note>
+						{version.version
+							? `No replay of ${version.version}.`
+							: `No comparison ${version.comparison}.`}
+					</Note>
+				) : (
+					<ReadProblem
+						testId="comparison-problem"
+						what={`${opened}`}
+						problem={problem}
+						onRetry={retry}
+					/>
+				)}
+			</>
+		) : (
+			<Note>Reading…</Note>
+		);
+	const row = detail?.pairs.find((each) => each.id === pair);
+	const read =
+		pairReading && "value" in pairReading ? pairReading.value : undefined;
+	const casePanel = () => (
+		<>
+			{detail && (
+				<header className="xp-top" data-component="CaseHead" tabIndex={-1}>
+					{row && <code>{row.case}</code>}
+					<span className="xp-faint">{pair}</span>
+					<Steps
+						at={listed.findIndex((each) => each.id === pair)}
+						of={listed.length}
+						what="pair"
+						closes="case"
+						onStep={stepPair}
+						onClose={() => goTo(version)}
+					/>
+				</header>
+			)}
+			{detail && read ? (
+				<PairView
+					key={pair}
+					pair={read}
+					a={detail.a}
+					b={detail.b}
+					node={detail.node?.name}
+					final={finalOf(detail)}
+					step={chosenStep}
+					onStep={setChosenStep}
+					onSample={onAddress}
+					readings={row?.readings}
+				/>
+			) : (
+				<Note>
+					{pairReading && "problem" in pairReading
+						? pairReading.problem
+						: "Reading…"}
+				</Note>
+			)}
+		</>
+	);
+	const drawn: Record<Pane, { of: string; draw: () => ReactNode }> = {
+		versions: {
+			of: `${experiment.n}`,
+			draw: () => (
+				<VersionsPanel
+					experiment={experiment}
+					shown={open.length > 1 ? name : undefined}
+					onPlace={openVersion}
+					onShown={closeDeepest}
+					onAddress={onAddress}
+				/>
+			),
+		},
+		version: { of: `${detail?.b}`, draw: versionPanel },
+		case: { of: `${opened}/${pair}`, draw: casePanel },
+	};
+	return (
+		<div className="xp" data-testid="experiment-page">
+			<Crumbs
+				steps={[
+					{ name: "Experiments", onGo: () => onAddress("") },
+					{
+						name: experiment.question,
+						...(open.length > 1
+							? { onGo: () => goTo({ experiment: experiment.n }) }
+							: {}),
+					},
+					...(open.length > 1
+						? [
+								{
+									name: name ?? opened,
+									...(pair ? { onGo: () => goTo(version) } : {}),
+								},
+							]
+						: []),
+					...(pair ? [{ name: row ? `${row.case} ${pair}` : pair }] : []),
+				]}
+			/>
+			<div
+				className="xp-panels"
+				ref={frame}
+				style={
+					{
+						"--xp-tracks": `${hasMenu ? "72px " : ""}${shares
+							.map((share) => `minmax(0, ${share}fr)`)
+							.join(" 9px ")}`,
+					} as CSSProperties
+				}
+			>
+				{hasMenu && (
+					<VersionMenu
+						experiment={experiment}
+						shown={name}
+						onPlace={openVersion}
+						onList={() => goTo(version, {}, "versions")}
+					/>
+				)}
+				{open.map((pane) => {
+					const at = panes.indexOf(pane);
+					return (
+						<Fragment key={pane}>
+							{at > 0 && (
+								// biome-ignore lint/a11y/useSemanticElements: a line the person moves, which no element is.
+								<div
+									className="xp-grip"
+									role="separator"
+									tabIndex={0}
+									aria-orientation="vertical"
+									aria-label={`width of the panel of ${panes[at - 1]}`}
+									aria-valuemin={0}
+									aria-valuemax={100}
+									aria-valuenow={Math.round((shares[at - 1] ?? 0) * 100)}
+									title="drag, or ← →; twice for the widths it began with"
+									{...lineAfter(at - 1)}
+								/>
+							)}
+							<Panel pane={pane} isShown={at >= 0} of={drawn[pane].of}>
+								{drawn[pane].draw()}
+							</Panel>
+						</Fragment>
+					);
+				})}
+			</div>
+		</div>
+	);
+}
+
+/** The version a place is of. */
+const nameIn = (
+	{ comparisons }: OverviewExperiment,
+	{ version, comparison }: ExperimentPlace,
+): string | undefined =>
+	version ?? comparisons.find(({ n }) => n === comparison)?.b;
+
+/** The step finally seen and what is asked there, when it is another than the one improved. */
+function finalOf({ experiment, comparison }: ComparisonDetail) {
+	const step = finalStepOf(experiment);
+	if (!step) return undefined;
+	const readings = (comparison?.verdicts ?? [])
+		.filter((each) => isAskedAt(step, each))
+		.map(({ reading }) => reading);
+	return { step, readings };
+}
+
+const NO_PAIRS: ComparisonDetail["pairs"] = [];
+const NO_CASES: ComparisonDetail["cases"] = [];

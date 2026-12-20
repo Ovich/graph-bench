@@ -8,15 +8,14 @@ import {
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
-import { Cost, costText } from "../cost";
+import { Cost, capGate, costText, runEstimateOf } from "../cost";
 import { Discovery, type InputExample, placeholderPathOf } from "../discovery";
-import { Experiment } from "../experiment";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
-import type { Records } from "../records";
+import { latestRunOf, type Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
@@ -49,7 +48,10 @@ import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords, nodesText } from "./run-words";
 
-/** A graph_id the records know, or the one "no graph … attached" refusal with did-you-mean (PD42, v3-F2). */
+/** The newest runs a bare name is looked for in. */
+const RUNS_NAMED_FROM = 1_000;
+
+/** A graph_id the records know, or the one "no graph … attached" refusal with did-you-mean (PD42, v3-F2); a run's name alone, its whole address. */
 export function knownGraph(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -58,6 +60,15 @@ export function knownGraph(
 ) {
 	const known = runs.records.graphs.list().map((graph) => graph.graphId);
 	if (graphId && known.includes(graphId)) return { graphId };
+	const run = graphId
+		? runs.records.runs
+				.heads({ limit: RUNS_NAMED_FROM })
+				.find(({ name }) => name === graphId)
+		: undefined;
+	if (run)
+		return refused(context, kind, `${run.name} is a run of ${run.graphId}`, [
+			gbenchLine("show", `${run.graphId}/${run.name}`),
+		]);
 	const guess = graphId ? closestName(graphId, known) : undefined;
 	return refused(
 		context,
@@ -110,6 +121,7 @@ function unreachableAnswer(
  */
 async function inputOf(
 	runs: FolderRuns,
+	context: InstanceContext,
 	graphId: string,
 	request: VerbRequest,
 ): Promise<
@@ -125,9 +137,11 @@ async function inputOf(
 		};
 	if (typed === "@last") {
 		// the newest run that took a graph input; a resume's Command is none (R13)
-		const last = runs.records.runs
-			.list({ graphId, limit: RUNS_SCAN_MAX })
-			.find((run) => run.input !== undefined && run.input !== null);
+		const last = latestRunOf(
+			context,
+			graphId,
+			(run) => run.input !== undefined && run.input !== null,
+		);
 		// run-config#1254: with that run's config, if it had one
 		return last
 			? {
@@ -380,6 +394,27 @@ export function sameRunRelabelled(
 }
 
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
+/** node-replay#D17: a run gbench starts is paid as its graph's last one was; none priced yet, it goes. */
+function runCapRefusal(
+	records: Records,
+	graphId: string,
+	unpricedOk: string | undefined,
+) {
+	const estimate = runEstimateOf(records, graphId);
+	if (estimate.dollars <= 0 && !estimate.unpricedModels.length)
+		return undefined;
+	return capGate(
+		records,
+		estimate.dollars,
+		`a run of ${graphId} (priced as its last run gbench started, ${estimate.from})`,
+		{
+			models: estimate.unpricedModels,
+			sendLine: `gbench run ${graphId} <the same input>`,
+			...(unpricedOk ? { ok: unpricedOk } : {}),
+		},
+	);
+}
+
 export const runVerb: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
 	const graph = knownGraph(runs, context, "run", request.args[0]);
@@ -400,26 +435,58 @@ export const runVerb: VerbHandler = async (context, request) => {
 		label === undefined
 			? undefined
 			: labelRefusal(label, graphIds, runs.namesOf(graphId));
+	const holder = runs.records.runs.get({
+		graphId,
+		name: label ?? "",
+	})?.worktree;
 	if (badLabel)
-		return refused(context, "run", badLabel, [
-			sameRunRelabelled(
-				request,
-				graphId,
-				validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
-			),
-		]);
+		return refused(
+			context,
+			"run",
+			holder && holder !== context.folder
+				? `${badLabel}, by a run from ${holder}`
+				: badLabel,
+			[
+				sameRunRelabelled(
+					request,
+					graphId,
+					validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
+				),
+			],
+		);
 	const named = caseOf(request);
 	if ("refused" in named)
 		return refused(context, "run", named.refused, ["gbench run --help"]);
 	const configured = configOf(request);
 	if ("refused" in configured)
 		return refused(context, "run", configured.refused, ["gbench run --help"]);
+	const overCap = runCapRefusal(
+		context.records,
+		graphId,
+		typeof request.flags["unpriced-ok"] === "string"
+			? request.flags["unpriced-ok"]
+			: undefined,
+	);
+	if (overCap) return refused(context, "run", overCap.refused, overCap.next);
 	if (typeof request.flags.node === "string")
 		return nodeRun(runs, context, graphId, request.flags.node, label, request);
-	const input = await inputOf(runs, graphId, request);
+	const input = await inputOf(runs, context, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
 	// run-config#1254: --config-file, else @last's config; --thread copies none
-	const config = configured.config ?? input.config;
+	const lastConfig =
+		request.flags["config-file"] === "@last"
+			? lastConfigOf(context, graphId)
+			: undefined;
+	if (request.flags["config-file"] === "@last" && !lastConfig)
+		return refused(
+			context,
+			"run",
+			`--config-file '@last': no recorded run of ${graphId} had a config`,
+			[
+				`give it as a file: gbench run ${graphId} --config-file <file> --input-file <file>`,
+			],
+		);
+	const config = lastConfig ?? configured.config ?? input.config;
 	const thread = await threadToContinue(runs, context, graphId, request);
 	if (typeof thread !== "string" && thread !== undefined) return thread;
 	const interruptBefore = listOf(request.flags["interrupt-before"]);
@@ -430,7 +497,6 @@ export const runVerb: VerbHandler = async (context, request) => {
 			...(interruptBefore ? { interruptBefore } : {}),
 			...(interruptAfter ? { interruptAfter } : {}),
 			...(thread ? { threadId: thread } : {}),
-			...(request.flags["no-exp"] ? { noExp: true } : {}),
 			...named,
 			...(config ? { config } : {}),
 		}),
@@ -648,21 +714,14 @@ async function startAnswered(
 				error.exit,
 			);
 		if (!(error instanceof ServerRefused)) throw error;
-		const exit =
-			error.status === 0
-				? EXIT.serverUnreachable
-				: error.status < 500
-					? EXIT.refused
-					: EXIT.failed;
+		if (error.status === 0)
+			return unreachableAnswer(folderRunsOf(context), context, kind, graphId);
+		const exit = error.status < 500 ? EXIT.refused : EXIT.failed;
 		return answerOf(
 			context,
 			kind,
 			`${graphId}: the server refused the run (${error.message})`,
-			[
-				exit === 5
-					? "gbench doctor"
-					: gbenchLine("show", graphId, "--input-example"),
-			],
+			[gbenchLine("show", graphId, "--input-example")],
 			exit,
 		);
 	}
@@ -685,6 +744,15 @@ export function caseOf(
 	const base = request.inputFile.split(/[\\/]/).pop() ?? "";
 	const name = base.includes(".") ? base.slice(0, base.lastIndexOf(".")) : base;
 	return CASE_NAME.test(name) ? { caseName: name } : {};
+}
+
+/** NEW-20: `--config-file '@last'`: the configurable of the graph's newest recorded run that had one. */
+export function lastConfigOf(
+	context: { records: Records; notes?: string[] },
+	graphId: string,
+): Record<string, unknown> | undefined {
+	return latestRunOf(context, graphId, (run) => run.config !== undefined)
+		?.config;
 }
 
 /** run-config#1254: `--config-file`'s JSON object, the run's `configurable`; none without the flag. */
@@ -733,8 +801,14 @@ export function runOfAddress(
 	const address = runAddressOf(typed);
 	const graphIds = runs.records.graphs.list().map((graph) => graph.graphId);
 	if (address.kind === "last") {
+		// nothing attached from this checkout: the project's newest run says which graph
 		const graphId =
-			address.graphId ?? (graphIds.length === 1 ? graphIds[0] : undefined);
+			address.graphId ??
+			(graphIds.length === 0
+				? runs.records.runs.list({ limit: 1 })[0]?.graphId
+				: graphIds.length === 1
+					? graphIds[0]
+					: undefined);
 		if (!graphId)
 			return refused(
 				context,
@@ -742,7 +816,7 @@ export function runOfAddress(
 				"@last names one graph's newest run: which graph?",
 				graphIds.map((each) => gbenchLine(kind, `${each}/@last`)),
 			);
-		const last = runs.records.runs.list({ graphId, limit: 1 })[0];
+		const last = latestRunOf(context, graphId);
 		if (last) return { graphId, name: last.name };
 		const known = knownGraph(runs, context, kind, graphId);
 		if ("exit" in known) return known;
@@ -779,9 +853,6 @@ export function runOfAddress(
 
 /** `gbench wait <run> [--for s]` (D20, D40 (7)). */
 export const waitVerb: VerbHandler = async (context, request) => {
-	// experiments#D17: `wait '@exp'` waits for the human
-	if (request.args[0] === "@exp")
-		return Experiment.wait(context, request.flags.for);
 	const runs = folderRunsOf(context);
 	const run = runOfAddress(runs, context, "wait", request.args[0]);
 	if ("exit" in run) return run;
@@ -894,7 +965,6 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		]);
 	const started = await startAnswered(context, "resume", thread.graphId, () =>
 		runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
-			...(request.flags["no-exp"] ? { noExp: true } : {}),
 			...configured,
 		}),
 	);

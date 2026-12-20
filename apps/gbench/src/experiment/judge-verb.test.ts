@@ -1,0 +1,80 @@
+// The judging agent's side: it is given each file once, ends by itself when nothing is left, and is told when the line it was
+// started beside was refused; an earlier line's refusal does not send it home.
+import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { judgeVerbOf } from "./judge-verb";
+import { answerJudgeFile, shopWith } from "./shop.fixture";
+
+afterEach(() => {
+	setSystemTime();
+});
+
+test("waits for files, is given each once, and ends when nothing is left", async () => {
+	const shop = shopWith();
+	shop.ways.wait = { pollMs: 5, takenMs: 4_000, answerMs: 600 };
+	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
+	const line = shop.start();
+	const given = await judge(shop.context);
+	expect(given.exit).toBe(0);
+	expect(given.text).toContain("each by a fresh judge");
+	expect(given.next).toEqual(["gbench judge"]);
+	const { files } = given.data as { files: string[] };
+	// those are out: another judging agent is given none of them
+	const other = await judgeVerbOf({ answerMs: 50, startMs: 100 })(shop.context);
+	expect(other.exit).toBe(3);
+	expect(other.text).toContain("still with the judges");
+	expect(files.length).toBeGreaterThan(0);
+	// nobody answers them: the line ends, saying so, and can be typed again
+	const ended = await line;
+	expect(ended.exit).toBe(3);
+	expect(ended.text).toContain("taken and not answered");
+	for (const file of files) answerJudgeFile(file);
+	expect((await shop.judged(shop.start())).exit).toBe(0);
+});
+
+test("with nothing under way it ends; a refusal before it came is an earlier line's, one since is its own", async () => {
+	const shop = shopWith();
+	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 400 });
+	const idle = await judge(shop.context);
+	expect(idle).toMatchObject({ exit: 0, text: "nothing left to judge" });
+	expect((await shop.tryIt("nowhere")).exit).toBe(2);
+	// the line it was started beside comes a moment later: it is still there for it
+	shop.ways.wait = { pollMs: 5, takenMs: 400, answerMs: 400 };
+	const beside = judge(shop.context);
+	await Bun.sleep(150);
+	const line = shop.start();
+	expect((await beside).data).toHaveProperty("files");
+	await line;
+	const refused = shopWith();
+	const waiting = judge(refused.context);
+	await Bun.sleep(50);
+	await refused.tryIt("nowhere");
+	const began = performance.now();
+	expect((await waiting).text).toBe(
+		"nothing to judge: the line was refused: no experiment is running",
+	);
+	expect(performance.now() - began).toBeLessThan(600);
+});
+
+test("files no judge answers are handed out three times, ten minutes apart, then given up by name: the line ends, exit 1, and so does the judging agent", async () => {
+	const shop = shopWith();
+	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
+	const line = shop.start();
+	let files: string[] = [];
+	for (let times = 1; times <= 3; times++) {
+		({ files } = (await judge(shop.context)).data as { files: string[] });
+		expect(files.length).toBeGreaterThan(0);
+		setSystemTime(new Date(Date.now() + 11 * 60_000));
+	}
+	const ended = await line;
+	expect(ended.exit).toBe(1);
+	expect(ended.text).toStartWith(
+		`${files.length} judge files given up, each handed to three judges with no answer that can be read: ${files.join(", ")}. The other answers are kept; gbench start `,
+	);
+	expect(ended.text).toEndWith(" hands them to three more");
+	expect(ended.next).toEqual(["gbench show"]);
+	// nothing is handed out behind it
+	const after = await judge(shop.context);
+	expect(after).toMatchObject({ exit: 1, next: ["gbench show"] });
+	expect(after.text).toContain(files[0] as string);
+	expect((await shop.judged(shop.start())).exit).toBe(0);
+});

@@ -16,13 +16,16 @@ export type {
 	ServerView,
 } from "./attached-servers";
 export {
+	ATTACH_EVERY_TICKS,
 	AUTH_ENV,
 	DEFAULT_SERVERS,
+	discoveryOff,
 	SERVER_WATCH_EVERY_MS,
 } from "./consts";
 
 export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
+export { startPort } from "./running-servers";
 export { unreachableWords } from "./unreachable-words";
 
 /** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
@@ -44,12 +47,13 @@ async function structure(
 export type AttachedGraphs = Pick<
 	AttachedServers,
 	| "attach"
-	| "attachDefaultServers"
+	| "attachFound"
 	| "detach"
 	| "check"
 	| "isEmpty"
 	| "serverUrls"
 	| "view"
+	| "viewNow"
 	| "graphRow"
 	| "reachabilityOf"
 	| "connectionOf"

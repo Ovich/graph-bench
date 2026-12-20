@@ -1,0 +1,295 @@
+// One sample (node-replay#D5, #D6): a thread on the version's server, the case's state written as the node before it (a
+// nested case: the parent's first, then the subgraph's under its pending task), run with no input up to the node, or a
+// node routed by `Command` reached by a goto (NEW-12, replay-start.ts), or `--through` a later one, with the recorded
+// configurable and `gbench: {replay, at}`.
+import {
+	RunStream,
+	ServerRefused,
+	type StreamPart,
+	Threads,
+} from "@graph-bench/langgraph";
+import { Calls } from "../calls";
+import type {
+	CapturedCallRecord,
+	CaseRecord,
+	Records,
+	SampleRecord,
+} from "../records";
+import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
+import { outsideCauseOf } from "./failure-cause";
+import type { ReplayTarget } from "./replay-check";
+import {
+	ReplayCrashed,
+	ReplayFailed,
+	ReplayRefused,
+	ReplayTooLong,
+	ReplayUnsafe,
+} from "./replay-refused";
+import { type ReplayStart, replayStartOf } from "./replay-start";
+import { type PriceOfCall, SampleFold } from "./sample-fold";
+import { withSent } from "./sample-sent";
+import { isUsed } from "./words-used";
+
+/** The capture hook's calls of one Agent Server run, read now; none when the version's server captures nothing. */
+export type CapturedOfRun = (runId: string) => CapturedCallRecord[];
+
+/** The graph's own entry: writing `{}` as it first leaves nothing of START to run (run-node#1247's double seed). */
+const ENTRY = "__start__";
+
+export async function replayOnce(
+	target: ReplayTarget,
+	found: CaseRecord,
+	{
+		id,
+		through,
+		safe = [],
+		priceOf,
+		capturedOf,
+	}: {
+		id: string;
+		/** The later step it runs on to, stopping before any step not under `safe`. */
+		through?: string;
+		safe?: readonly string[];
+		priceOf: PriceOfCall;
+		capturedOf?: CapturedOfRun;
+	},
+): Promise<Omit<SampleRecord, "at">> {
+	const { connection, assistantId } = target;
+	const own = (found.parent ?? found).node;
+	const unsafe = through
+		? target.steps.filter((step) => step !== own && !safe.includes(step))
+		: [];
+	const { threadId, start } = await threadAtNode(target, found);
+	const fold = new SampleFold(priceOf);
+	const startedMs = performance.now();
+	const signal = AbortSignal.timeout(REPLAY_RUN_LIMIT_S * 1000);
+	const parts: AsyncIterable<StreamPart> = RunStream.start(
+		connection,
+		threadId,
+		{
+			assistantId,
+			...start,
+			streamMode: ["events", "updates"],
+			streamSubgraphs: true,
+			streamResumable: false,
+			metadata: { gbench_replay: id },
+			// a nested node: its subgraph runs on to its end, the parent stops after it (node-replay#D6)
+			interruptAfter: [through ?? own],
+			...(unsafe.length ? { interruptBefore: unsafe } : {}),
+			config: {
+				configurable: {
+					...found.configurable,
+					gbench: { replay: true, at: found.startedAt },
+				},
+			},
+			signal,
+		},
+	);
+	/** A replay that leaves no sample, with what its calls cost all the same. */
+	const paid = <E extends ReplayRefused>(error: E, reason?: string): E => {
+		error.spent = fold.sample().cost;
+		error.reason = reason;
+		return error;
+	};
+	try {
+		for await (const part of parts) fold.part(part);
+	} catch (error) {
+		const broke = "its server's stream broke";
+		if (!signal.aborted)
+			throw paid(
+				new ReplayFailed(`${id}: ${broke}: ${(error as Error).message}`),
+				broke,
+			);
+	}
+	if (signal.aborted)
+		throw paid(
+			new ReplayTooLong(
+				`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
+			),
+		);
+	// a nested node's subgraph ran on to its end: only the node's own output is kept, every call still is (node-replay#D6)
+	const parentNode = found.parent?.node;
+	const folded = fold.sample((node, namespace) =>
+		parentNode
+			? node === found.node ||
+				(through !== undefined && !namespace.length && node !== parentNode)
+			: true,
+	);
+	if (through && !fold.error && !folded.nodes.some(isAt(through))) {
+		const { next } = await Threads.state(connection, threadId);
+		const stop = next.find((step) => unsafe.includes(step));
+		if (stop)
+			throw paid(
+				new ReplayUnsafe(
+					`${target.version.name} comes to ${stop} on ${found.name} before ${through}, and it is not under "safe to replay": list it once it writes and sends nothing for real`,
+				),
+			);
+	}
+	const captured =
+		capturedOf && fold.runId
+			? await settledCaptures(capturedOf, fold.runId, folded.calls.length)
+			: [];
+	const calls = captured.length
+		? withSent(folded.calls, captured)
+		: folded.calls;
+	const sample = {
+		id,
+		caseName: found.name,
+		version: target.version.name,
+		commit: target.version.commit,
+		...(through ? { through } : {}),
+		sources: found.input,
+		...folded,
+		...(through
+			? {
+					nodes: await withUse(
+						{ nodes: folded.nodes, calls },
+						found,
+						through,
+						() => stateBefore(target, threadId, through),
+					),
+				}
+			: {}),
+		calls,
+		ms: Math.round(performance.now() - startedMs),
+	};
+	if (!fold.error) return sample;
+	const { name, text } = fold.error;
+	const failed = `${name ? `${name}: ` : ""}${text}`;
+	const cause = outsideCauseOf(fold.error, captured);
+	const next: string[] = [];
+	if (cause)
+		throw paid(
+			new ReplayFailed(
+				`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}`,
+				next,
+			),
+			cause,
+		);
+	throw new ReplayCrashed(
+		`${id} failed on ${target.version.name}: ${failed}`,
+		next,
+		{ ...sample, failed },
+	);
+}
+
+const isAt =
+	(step: string) =>
+	({ node }: { node: string }) =>
+		node === step;
+
+/**
+ * The sample's outputs, the later step's saying whether it was given words the case's node wrote: in its model calls, or,
+ * where it makes none, in the state it ran on. A state that cannot be read says nothing.
+ */
+async function withUse(
+	{ nodes, calls }: Pick<SampleRecord, "nodes" | "calls">,
+	found: CaseRecord,
+	through: string,
+	stateGiven: () => Promise<unknown>,
+): Promise<SampleRecord["nodes"]> {
+	if (!nodes.some(isAt(through))) return nodes;
+	const asked = calls.filter(({ step }) => step === through);
+	const read = asked.length
+		? asked.map(({ request }) => request)
+		: await stateGiven().catch(() => undefined);
+	if (read === undefined) return nodes;
+	const isUsing = isUsed({
+		wrote: nodes.filter(isAt(found.node)).map(({ output }) => output),
+		given: [found.input, found.parent?.values],
+		read,
+	});
+	return nodes.map((each) =>
+		each.node === through ? { ...each, isUsing } : each,
+	);
+}
+
+/** States read back from the end of a replay to the one before its last step. */
+const STATES_BACK = 10;
+
+/** The thread's values as the step was about to run. */
+async function stateBefore(
+	{ connection }: ReplayTarget,
+	threadId: string,
+	step: string,
+): Promise<unknown> {
+	const states = await Threads.history(connection, threadId, {
+		limit: STATES_BACK,
+	});
+	return states.find(({ next }) => next.includes(step))?.values;
+}
+
+/**
+ * A new thread holding the case's state, written as the node before it (a nested case: the parent's, then the subgraph's
+ * under its pending task), and how the run starts there. Nothing is sent to a model yet: a write the server refuses is a
+ * refusal (exit 2), never a failed sample.
+ */
+async function threadAtNode(
+	target: ReplayTarget,
+	found: CaseRecord,
+): Promise<{ threadId: string; start: ReplayStart }> {
+	const { connection } = target;
+	const top = found.parent ?? found;
+	const topValues = found.parent ? found.parent.values : found.input;
+	try {
+		const { thread_id: threadId } = await Threads.create(connection, {
+			graph_id: found.graph,
+		});
+		if (top.asNode !== ENTRY)
+			await Threads.writeState(connection, threadId, {
+				values: {},
+				asNode: ENTRY,
+			});
+		await Threads.writeState(connection, threadId, {
+			values: topValues,
+			asNode: top.asNode,
+		});
+		const state = await Threads.state(connection, threadId);
+		const start = replayStartOf(found, state.next, target.version.name);
+		if (found.parent) {
+			const pending = state.tasks.find((task) => task.name === top.node);
+			await Threads.writeState(connection, threadId, {
+				values: found.input,
+				asNode: found.asNode,
+				checkpointNs: `${top.node}:${pending?.id}`,
+			});
+		}
+		return { threadId, start };
+	} catch (error) {
+		if (!(error instanceof ServerRefused)) throw error;
+		throw new ReplayRefused(
+			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
+		);
+	}
+}
+
+/** The run's captured calls once as many as the stream's are read, or none was captured, or the bound passed. */
+async function settledCaptures(
+	capturedOf: CapturedOfRun,
+	runId: string,
+	streamed: number,
+): Promise<CapturedCallRecord[]> {
+	const deadline = Date.now() + CAPTURE_SETTLE_MS;
+	let captured = capturedOf(runId);
+	while (
+		captured.length &&
+		captured.length < streamed &&
+		Date.now() < deadline
+	) {
+		await new Promise((done) => setTimeout(done, 200));
+		captured = capturedOf(runId);
+	}
+	return captured;
+}
+
+/** The records' captured calls of a run, the capture folder read first: what the version's server just sent. */
+export function capturedOfRecords(records: Records): CapturedOfRun {
+	return (runId) => {
+		try {
+			Calls.captured.readEvery(records);
+		} catch {
+			// a file the hook is writing, read half: what is stored so far is read
+		}
+		return records.captured.ofRun(runId);
+	};
+}

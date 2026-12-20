@@ -105,13 +105,30 @@ export function gbenchSession(send: Record<string, string> = {}) {
 	};
 }
 
+/**
+ * Sets the project's spending cap in the person's words, so a paid send goes: a graph's run once one of it was priced, a
+ * lab's changed send.
+ */
+export async function capSet(
+	session: Pick<ReturnType<typeof gbenchSession>, "gbench">,
+	dollars: number,
+): Promise<void> {
+	const set = await session.gbench(
+		"budget",
+		String(dollars),
+		"--ok",
+		`yes, up to $${dollars} on the stand-in`,
+	);
+	if (set.code !== 0) throw new Error(`cap not set: ${set.out}`);
+}
+
 /** The run's address from a run's first line, `agent_js/r1  success`. */
 export const runAddressOf = (out: string): string | undefined =>
 	out.match(/^(\w+\/[\w-]+)\s{2}/m)?.[1];
 
-/** The calls part of `show <run>`: each row's number (`0001`) or `-` for a tool or a custom row (piped output uses ASCII marks, PR #48), and its line. */
+/** The calls part of `show <run>`: each row's number (`0001`) or `—` for a tool, and its line. */
 export const callRowsOf = (out: string) =>
-	[...out.matchAll(/^ {2}(\d{4}|-)\s+(.*)$/gm)].map(([, number, line]) => ({
+	[...out.matchAll(/^ {2}(\d{4}|—)\s+(.*)$/gm)].map(([, number, line]) => ({
 		number,
 		line: line ?? "",
 	}));

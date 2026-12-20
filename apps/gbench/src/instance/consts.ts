@@ -27,3 +27,5 @@ export const ACTIVITY_TAIL_SIZE = 50;
 export const ACTIVITY_PAGE_MAX = 500;
 /** How often the live feed checks the records for a change (see-graph#D25). */
 export const LIVE_CHECK_INTERVAL_MS = 250;
+/** A `start` or a `try` is held as long as a night: its own limits end it long before. */
+export const WORK_HOLD_MS = 12 * 60 * 60_000;

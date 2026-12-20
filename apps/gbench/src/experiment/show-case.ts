@@ -1,0 +1,310 @@
+// One case of a version, whole: both outputs as the judges read them, what they chose and why, and each model call's raw
+// answer. Where no replay is named it is the one that lost on the most questions.
+import { type PairJudgement, reasonInNames } from "@graph-bench/contracts";
+import { Compare, pairAnswersOf, readTextsOf } from "../compare";
+import { moneyText } from "../lib/money-text";
+import type {
+	ComparisonRecord,
+	DrawnPair,
+	ExperimentRecord,
+	Records,
+	SampleCallRecord,
+	SampleRecord,
+} from "../records";
+import { originalIn, samplesOf } from "./experiment-state";
+import { finalStepOf } from "./final-step";
+import { comparisonOf } from "./verdict";
+
+/** An output or an answer printed up to here; `--json` has it whole. */
+const SHOWN_MOST = 4_000;
+
+const block = (text: string): string[] => {
+	const shown =
+		text.length > SHOWN_MOST
+			? `${text.slice(0, SHOWN_MOST)}\n… ${text.length - SHOWN_MOST} characters more (--json)`
+			: text;
+	return shown.split("\n").map((line) => `    ${line}`);
+};
+
+const asText = (value: unknown): string =>
+	typeof value === "string" ? value : JSON.stringify(value, null, 2);
+
+/** On how many questions the second version lost this pair. */
+function lossesOf(answers: readonly PairJudgement[]): number {
+	let lost = 0;
+	for (const its of Map.groupBy(answers, (each) => each.reading).values()) {
+		const picks = its.filter((each) => each.side === "pair");
+		const mean =
+			picks.reduce((sum, each) => sum + each.value, 0) / (picks.length || 1);
+		const [a, b] = (["a", "b"] as const).map(
+			(side) => its.find((each) => each.side === side)?.value,
+		);
+		if (picks.length ? mean > 0.5 : a !== undefined && b !== undefined && b < a)
+			lost++;
+	}
+	return lost;
+}
+
+export interface CaseShown {
+	version: string;
+	case: string;
+	/** Which replay, of how many. */
+	replay: number;
+	of: number;
+	sample: SampleRecord;
+	against?: SampleRecord;
+	answers: PairJudgement[];
+	comparison?: ComparisonRecord;
+	pair?: DrawnPair;
+}
+
+export function caseOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	name: string,
+	replay?: number,
+): CaseShown | undefined {
+	const on = (of: string) =>
+		samplesOf(records, experiment.n, of)
+			.filter((each) => each.caseName === name)
+			.sort((one, other) => numberOf(one) - numberOf(other));
+	const samples = on(version);
+	if (!samples.length) return undefined;
+	const original = originalIn(records, experiment);
+	const comparison =
+		version === original
+			? undefined
+			: holding(records, experiment, original, version, name);
+	const pairs = (comparison?.setup.pairs ?? [])
+		.filter((pair) => pair.case === name)
+		.map((pair) => ({
+			pair,
+			answers:
+				(comparison && pairAnswersOf(records, comparison, pair.id)) ?? [],
+		}));
+	const worst = [...pairs].sort(
+		(one, other) => lossesOf(other.answers) - lossesOf(one.answers),
+	)[0];
+	const index = replay
+		? replay - 1
+		: Math.max(
+				0,
+				samples.findIndex(({ id }) => id === worst?.pair.b),
+			);
+	const sample = samples[index];
+	if (!sample) return undefined;
+	const found = pairs.find(({ pair }) => pair.b === sample.id);
+	const against = found
+		? records.samples.get(found.pair.a)
+		: version === original
+			? undefined
+			: on(original)[0];
+	return {
+		version,
+		case: name,
+		replay: index + 1,
+		of: samples.length,
+		sample,
+		...(against ? { against } : {}),
+		answers: found?.answers ?? [],
+		...(comparison ? { comparison } : {}),
+		...(found ? { pair: found.pair } : {}),
+	};
+}
+
+/** The version's comparison with the original that holds the case: on those worked on, else what confirmed it. */
+function holding(
+	records: Records,
+	experiment: ExperimentRecord,
+	original: string,
+	version: string,
+	name: string,
+): ComparisonRecord | undefined {
+	const holds = ({ setup }: ComparisonRecord) =>
+		setup.pairs.some((pair) => pair.case === name);
+	const workedOn = comparisonOf(records, experiment, original, version);
+	return workedOn && !holds(workedOn)
+		? (records.comparisons
+				.of(experiment.n)
+				.findLast(
+					(each) =>
+						each.setup.a === original &&
+						each.setup.b === version &&
+						holds(each),
+				) ?? workedOn)
+		: workedOn;
+}
+
+const numberOf = ({ id }: SampleRecord) => Number(id.split("/").at(-1)) || 0;
+
+/** What a judge read of a sample, else the step's own output. */
+function readOf(
+	records: Records,
+	{ comparison }: CaseShown,
+	sample: SampleRecord,
+	{ n, setup }: ExperimentRecord,
+): string {
+	if (sample.failed) return `failed: ${sample.failed}`;
+	const read = comparison && readTextsOf(comparison.setup, sample.id);
+	if (read?.length)
+		return read
+			.map(({ readings, text }) =>
+				read.length > 1 ? `(${readings.join(", ")})\n${text}` : text,
+			)
+			.join("\n");
+	const { workOn, read: reader } = setup.file.read;
+	return Compare.asRead(
+		records,
+		sample,
+		[workOn.step],
+		reader ? { experiment: n, reader } : undefined,
+	);
+}
+
+/** Each question's answer on this pair, in the versions' names, each with the reason given for it. */
+function answerLines({ answers, version }: CaseShown, original: string) {
+	const whyOf = (its: readonly PairJudgement[]) =>
+		[
+			...new Set(
+				its.flatMap(({ why, shownFirst }) =>
+					why ? [reasonInNames(why, shownFirst, original, version)] : [],
+				),
+			),
+		].join(" · ");
+	return [...Map.groupBy(answers, (each) => each.reading)].map(
+		([reading, its]) => {
+			const picks = its.filter((each) => each.side === "pair");
+			if (picks.length) {
+				const chosen = picks.map(({ value }) =>
+					value === 1 ? original : value === 0 ? version : "neither",
+				);
+				const why = whyOf(picks);
+				return `  ${reading}: ${[...new Set(chosen)].join(", then ")}${why ? ` · ${why}` : ""}`;
+			}
+			const sides = (["a", "b"] as const).map((side) => {
+				const own = its.filter(
+					(each) => each.side === side || each.side === "both",
+				);
+				const why = whyOf(own);
+				return `${side === "a" ? original : version} ${answerWords(own[0], own[0]?.value)}${why ? ` (${why})` : ""}`;
+			});
+			return `  ${reading}: ${sides.join(" · ")}`;
+		},
+	);
+}
+
+function answerWords(of: PairJudgement | undefined, value?: number): string {
+	if (value === undefined) return "not answered";
+	if (of?.grader === "single") return String(value);
+	const [yes, no] =
+		of?.grader === "yes or no" ? ["yes", "no"] : ["passes", "fails"];
+	if (value === 1) return yes ?? "";
+	return value === 0 ? (no ?? "") : `${Math.round(100 * value)} % right`;
+}
+
+/** A call's raw answer: its texts as they are, anything else it holds as JSON. */
+function rawAnswer(response: unknown): string {
+	const { parts, content } = (response ?? {}) as {
+		parts?: unknown;
+		content?: unknown;
+	};
+	const held = parts ?? content ?? response;
+	return (Array.isArray(held) ? held : [held])
+		.map((part) =>
+			part?.type === "text" ? String(part.text) : asText(part ?? ""),
+		)
+		.join("\n");
+}
+
+function callLines(call: SampleCallRecord, at: number): string[] {
+	const usage = call.usage as { input?: number; output?: number } | null;
+	const response = call.response as
+		| { stopReason?: unknown; stop_reason?: unknown }
+		| undefined;
+	const stopped = response?.stopReason ?? response?.stop_reason;
+	return [
+		`  call ${at + 1} ${call.label ?? call.node} · ${call.model ?? "model unknown"}${call.effort ? ` · effort ${call.effort}` : ""} · in ${usage?.input ?? "?"} out ${usage?.output ?? "?"} · ${call.cost === null ? "no price" : moneyText(call.cost)}${stopped ? ` · stopped: ${String(stopped)}` : ""}`,
+		...(response
+			? block(rawAnswer(response))
+			: ["    its raw answer was not recorded"]),
+	];
+}
+
+/** What a call was sent, message by message; a captured one's whole request. */
+const sentText = (request: unknown): string =>
+	Array.isArray(request)
+		? request
+				.map((each) => `${each?.role ?? "message"}: ${rawAnswer(each)}`)
+				.join("\n")
+		: asText(request);
+
+/** One model call behind an output, alone: what it was sent, what it answered. */
+export function callShownLines(
+	{ version, sample, replay, case: name }: CaseShown,
+	at: number,
+): string[] | undefined {
+	const call = sample.calls[at - 1];
+	if (!call) return undefined;
+	const [head = "", ...answered] = callLines(call, at - 1);
+	return [
+		`${version}/${name}/${replay}`,
+		head,
+		"  sent",
+		...(call.request
+			? block(sentText(call.request))
+			: ["    its request was not recorded"]),
+		"  answered",
+		...answered,
+	];
+}
+
+export function shownLines(
+	records: Records,
+	shown: CaseShown,
+	experiment: ExperimentRecord,
+	original: string,
+): string[] {
+	const { sample, against, version, replay, of } = shown;
+	const read = (of: SampleRecord) =>
+		block(readOf(records, shown, of, experiment));
+	return [
+		`${version}/${shown.case} · replay ${replay} of ${of}`,
+		...answerLines(shown, original),
+		...(against ? [`  ${original}`, ...read(against)] : []),
+		`  ${version}`,
+		...read(sample),
+		...finalLines(shown, experiment, original),
+		...sample.calls.flatMap(callLines),
+	];
+}
+
+/** What each side came to at the final step, where the replays run on to one. */
+function finalLines(
+	{ sample, against, version }: CaseShown,
+	{ setup }: ExperimentRecord,
+	original: string,
+): string[] {
+	const finalStep = setup.file && finalStepOf(setup.file.read);
+	if (!finalStep) return [];
+	const sideOf = (name: string, of: SampleRecord | undefined) => {
+		const found = of?.nodes.find(({ node }) => node === finalStep);
+		return found
+			? [`  ${name} at ${finalStep}`, ...block(asText(found.output))]
+			: [];
+	};
+	return [...sideOf(original, against), ...sideOf(version, sample)];
+}
+
+/** One case of a version in lines; nothing when it has no replay of it. */
+export function caseLines(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	name: string,
+): string[] {
+	const shown = caseOf(records, experiment, version, name);
+	return shown
+		? shownLines(records, shown, experiment, originalIn(records, experiment))
+		: [];
+}

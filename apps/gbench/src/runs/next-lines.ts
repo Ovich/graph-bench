@@ -94,9 +94,9 @@ export function noLongerServedOf(
 	url: string,
 ): { why: string; next: string[] } {
 	return {
-		why: `${url} answers but no longer serves ${graphId}`,
+		why: `${url} answers but no longer serves ${graphId}; gbench doctor lists what it serves`,
 		next: [
-			`${gbenchLine("doctor", "--url", url)}  (lists what it serves)`,
+			gbenchLine("doctor", "--url", url),
 			`if another server serves it: gbench attach ${graphId} <url>`,
 		],
 	};

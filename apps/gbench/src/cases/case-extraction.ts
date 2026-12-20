@@ -1,0 +1,179 @@
+// One recorded run's cases of a node (node-replay#D4, #D6): per task of the node, the state values of the checkpoint it
+// ran from, the node that wrote that checkpoint, the run's configurable and start, the calls the node made; a nested
+// node also its parent graph's state before the subgraph. What cannot be replayed is refused, one line each.
+import { valueAtPath } from "../lib/value-at-path";
+import type {
+	CallRecord,
+	CaseParent,
+	CaseRecord,
+	CheckpointStateRecord,
+	RunRow,
+	TaskIoRecord,
+} from "../records";
+
+export type CaseDraft = Omit<CaseRecord, "added" | "name">;
+
+/** An input of the node that cannot be a case: its run, and why. */
+export interface CaseRefusal {
+	source: string;
+	why: string;
+}
+
+export interface RunOfCases {
+	run: RunRow;
+	checkpoints: CheckpointStateRecord[];
+	tasks: TaskIoRecord[];
+	calls: CallRecord[];
+}
+
+export interface CasesAsked {
+	node: string;
+	/** `replay.<graph>.requires`: paths the recorded run must hold, `configurable.<key>`. */
+	requires: string[];
+}
+
+/** The state is written as `__start__` when nothing recorded wrote it: the graph's own entry. */
+const ENTRY = "__start__";
+
+export function casesOfRun(
+	recorded: RunOfCases,
+	asked: CasesAsked,
+): { cases: CaseDraft[]; refused: CaseRefusal[] } {
+	const cases: CaseDraft[] = [];
+	const refused: CaseRefusal[] = [];
+	for (const task of recorded.tasks) {
+		if (task.node !== asked.node) continue;
+		const calls = callsOfTask(recorded.calls, task);
+		const made = caseOfTask(recorded, asked, task, calls.length);
+		if ("why" in made) refused.push({ source: recorded.run.name, ...made });
+		else cases.push(made);
+	}
+	return { cases, refused };
+}
+
+/** The model calls the task made: by its task id when the call kept it, else by node and step. */
+export function callsOfTask(
+	calls: CallRecord[],
+	task: Pick<TaskIoRecord, "node" | "taskId" | "step">,
+): CallRecord[] {
+	return calls.filter((call) => {
+		if (call.kind !== "model" || call.node !== task.node) return false;
+		const taskId = (call.params as { taskId?: unknown } | undefined)?.taskId;
+		return typeof taskId === "string"
+			? taskId === task.taskId
+			: call.step === task.step;
+	});
+}
+
+function caseOfTask(
+	recorded: RunOfCases,
+	asked: CasesAsked,
+	task: TaskIoRecord,
+	calls: number,
+): CaseDraft | Omit<CaseRefusal, "source"> {
+	const { run } = recorded;
+	const graph = run.graphId;
+	if (task.namespace.includes("|"))
+		return notReplayable(
+			`${asked.node} runs ${task.namespace.split("|").length} subgraph levels down; one level is replayed`,
+		);
+	const siblings = recorded.tasks.filter(
+		(other) =>
+			other.node === task.node &&
+			other.namespace === task.namespace &&
+			other.step === task.step,
+	);
+	if (siblings.length > 1)
+		return notReplayable(
+			`${asked.node} ran ${siblings.length} times in one step (a Send fan-out): not replayed`,
+		);
+	const before = stateBefore(recorded, task.namespace, task.step, task.node);
+	if ("why" in before) return notReplayable(before.why);
+	const configurable = run.config ?? {};
+	const missing = asked.requires.find(
+		(path) => valueAtPath({ configurable }, path) === undefined,
+	);
+	if (missing)
+		return { why: `recorded without ${missing}, which ${graph} needs` };
+	const parent = task.namespace
+		? parentOf(recorded, task.namespace)
+		: undefined;
+	if (parent && "why" in parent) return notReplayable(parent.why);
+	return {
+		graph,
+		node: task.node,
+		namespace: task.namespace,
+		sourceRun: run.name,
+		...(run.threadId ? { thread: run.threadId } : {}),
+		taskId: task.taskId,
+		step: task.step,
+		input: before.values,
+		asNode: before.asNode,
+		...(parent ? { parent } : {}),
+		configurable,
+		startedAt: run.startedAt,
+		calls,
+	};
+}
+
+const notReplayable = (why: string) => ({ why });
+
+/**
+ * The checkpoint a task ran from (its namespace, the step before, `next` holding the node), and the node that wrote it:
+ * a task of that step, else the graph's entry when it is the namespace's first checkpoint.
+ */
+function stateBefore(
+	recorded: RunOfCases,
+	namespace: string,
+	step: number,
+	node: string,
+): { values: unknown; asNode: string } | { why: string } {
+	const checkpoint = recorded.checkpoints.find(
+		(each) =>
+			each.namespace === namespace &&
+			each.step === step - 1 &&
+			each.next.includes(node),
+	);
+	if (!checkpoint || checkpoint.values === undefined)
+		return { why: `no recorded state before ${node} (step ${step - 1})` };
+	const writer = recorded.tasks.find(
+		(each) => each.namespace === namespace && each.step === checkpoint.step,
+	);
+	if (writer) return { values: checkpoint.values, asNode: writer.node };
+	if (checkpoint.step === 0)
+		return { values: checkpoint.values, asNode: ENTRY };
+	return { why: `no recorded task wrote the state before ${node}` };
+}
+
+/**
+ * The parent's task a subgraph namespace ran in: `refine:<task id>` by its id; `refine` alone (the JS server names no id)
+ * the parent's one task of that node.
+ */
+export function parentTaskOf(
+	tasks: TaskIoRecord[],
+	namespace: string,
+): TaskIoRecord | undefined {
+	const [node, taskId] = namespace.split(":");
+	const ofNode = tasks.filter(
+		(each) =>
+			each.namespace === "" &&
+			(taskId ? each.taskId === taskId : each.node === node),
+	);
+	return ofNode.length === 1 ? ofNode[0] : undefined;
+}
+
+/** A subgraph's namespace: the parent's state before its task, so the subgraph's task is pending again. */
+function parentOf(
+	recorded: RunOfCases,
+	namespace: string,
+): CaseParent | { why: string } {
+	const node = namespace.split(":")[0] ?? namespace;
+	const task = parentTaskOf(recorded.tasks, namespace);
+	if (!task)
+		return {
+			why: `no one recorded task of the subgraph ${node} in the parent graph`,
+		};
+	const before = stateBefore(recorded, "", task.step, node);
+	if ("why" in before) return before;
+	return { node, ...before };
+}

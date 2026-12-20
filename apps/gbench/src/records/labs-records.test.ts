@@ -44,10 +44,4 @@ test("a variant's children come newest lab first, and every name held is taken",
 	expect(plan("SELECT * FROM variants WHERE lab = 'a'")).toContain(
 		"variants_by_lab",
 	);
-	expect(plan("SELECT * FROM tries WHERE experiment = 1")).toContain(
-		"tries_by_experiment",
-	);
-	expect(plan("SELECT * FROM grades WHERE variant = 'a'")).toContain(
-		"grades_by_variant",
-	);
 });

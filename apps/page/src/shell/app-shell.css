@@ -1,5 +1,10 @@
 /* The frame: a rail, one header line, the tool, the foot. The frame is quiet (no fill of its own but the rail's, hairlines
    only); the sheet in the middle holds the data. */
+/* the frame stays put: only its panes scroll, never the document under it (v1-F11) */
+html:has(.app),
+body:has(.app) {
+	overflow: hidden;
+}
 .app {
 	display: grid;
 	grid-template-columns: 208px minmax(0, 1fr);
@@ -35,6 +40,37 @@
 }
 .dot.down {
 	background: var(--err);
+}
+/* the checkouts' servers, under the graphs */
+.rail-checkouts {
+	flex: none;
+	max-height: 30%;
+	padding: 10px 0 6px;
+	border-top: 1px solid var(--line);
+	overflow: auto;
+}
+.rail-v {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	padding: 3px 10px 3px 9px;
+	color: var(--mute);
+	font: var(--t2) var(--mono);
+}
+.rail-v-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.rail-v code {
+	color: var(--faint);
+	font: var(--t1) var(--mono);
+}
+.rail-v-state {
+	color: var(--wait);
+	font: var(--t1) var(--sans);
 }
 .app button:focus-visible,
 .app a:focus-visible,
@@ -74,6 +110,14 @@
 	font: 600 var(--t3) var(--sans);
 	color: var(--ink);
 }
+/* The bench's home, only when it is not the person's own. */
+.rail-home {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font: 400 var(--t1) var(--sans);
+	color: var(--faint);
+}
 .rail-icon {
 	display: inline-flex;
 	align-items: center;
@@ -94,7 +138,6 @@
 }
 .rail .recbar {
 	padding: 0;
-	margin-bottom: 8px;
 }
 .rail .rectog {
 	width: 100%;
@@ -197,6 +240,24 @@ span.rail-flag.waiting {
 }
 .rail-graphs {
 	display: none;
+}
+/* the graphs' own group: its heading, the switch that records their runs, the servers and their graphs */
+.rail-group {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	margin-top: 14px;
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+}
+.rail-head {
+	margin: 0 0 4px;
+	padding: 0 8px;
+	font: 600 var(--t1) var(--sans);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--faint);
 }
 .rail-servers {
 	flex: 1;
@@ -795,10 +856,12 @@ button.cl:hover {
 	}
 	.rail-project b,
 	.rail-project .dot,
+	.rail-head,
 	.rail-words,
 	.rail .c,
 	.rail .rect,
 	.rail-servers,
+	.rail-checkouts,
 	.srvsum > span {
 		display: none;
 	}

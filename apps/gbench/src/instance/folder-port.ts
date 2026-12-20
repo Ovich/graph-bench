@@ -1,12 +1,21 @@
 // The folder's port (grounding#D19): stable across restarts; the next free one when something else holds it.
-
+import { homedir } from "node:os";
+import { resolve } from "node:path";
+import { isOwnHome } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { INSTANCE_PORT_COUNT, INSTANCE_PORT_FIRST } from "./consts";
 
-export function hashedPort(canonical: string): number {
+/** In a home other than `~/.graph-bench` the home counts too: one address never opens two homes' pages in turn. */
+export function hashedPort(
+	canonical: string,
+	benchHome: string,
+	userHome = homedir(),
+): number {
+	const named = isOwnHome(benchHome, userHome)
+		? canonical
+		: `${resolve(benchHome)}\n${canonical}`;
 	const offset =
-		Number.parseInt(folderHash(canonical).slice(0, 8), 16) %
-		INSTANCE_PORT_COUNT;
+		Number.parseInt(folderHash(named).slice(0, 8), 16) % INSTANCE_PORT_COUNT;
 	return INSTANCE_PORT_FIRST + offset;
 }
 

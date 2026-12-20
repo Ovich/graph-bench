@@ -39,6 +39,7 @@ import { type RunStats, runStatsOf } from "./run-stats";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";
+export { callMatches, LABELS_HINT, labelsOfCall } from "./call-labels";
 export { countsLine, type RunCallsPart } from "./call-show";
 export type { CallFacts, RequestMarker, RunFacts } from "./call-views";
 
@@ -123,6 +124,12 @@ function show(
 export type { CapturedPurge, CapturedRunsPurge } from "./capture-purge";
 export type { CapturedCall, JoinedCall } from "./captured-join";
 export type { ReadCall } from "./read-calls";
+export {
+	type RequestSent,
+	sentBodyOfCaptured,
+	sentOfBody,
+	sentOfCaptured,
+} from "./request-effort";
 
 export const Calls = {
 	/** The model calls the capture hook saw (capture-hook#D6, #D8, #D14); the readers of P2 use `of` and `replyOf`. */
@@ -131,6 +138,7 @@ export const Calls = {
 		startIntake: CaptureIntake.start,
 		/** One read of the capture files now. */
 		readNow: CaptureIntake.readNow,
+		readEvery: CaptureIntake.readEvery,
 		/** A run's model calls: the stream's each with its captured call, then the captured calls no stream call matches (`seen by the hook only`). */
 		of: joinedCallsOf,
 		/** A captured call's response as the message it carries. */

@@ -1,11 +1,13 @@
 // The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
+import { join } from "node:path";
 import type {
 	ActivityRow,
 	AgentServerState,
-	CalibrationAct,
+	GraphState,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
+	RunCode,
 	RunDetail,
 	RunListing,
 	RunSummary,
@@ -15,14 +17,16 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
 import { Client } from "../client";
-import { Compare } from "../compare";
-import { Cost } from "../cost";
+import { Cost, spendingOf } from "../cost";
 import type { AttachedGraphs } from "../discovery";
-import { Experiment, type ExperimentContext } from "../experiment";
+import { Overview } from "../experiment";
 import { Lab } from "../lab";
+import { benchHomeOf, isOwnHome } from "../lib/bench-home";
+import { checkoutNameOf } from "../lib/repository";
 import { Project } from "../project";
 import { Recording } from "../recording";
-import type { Records, RunListingRow, RunRow } from "../records";
+import type { Records, RunFacts, RunListingRow, RunRow } from "../records";
+import { codeWords } from "../runs";
 import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -36,16 +40,35 @@ import type { InstanceContext } from "./verb-routes";
 interface ReadApiOptions {
 	records: Records;
 	/** The instance's attached servers: the assistants each graph is served by. */
-	discovery: Pick<AttachedGraphs, "assistantOf">;
+	discovery?: Pick<AttachedGraphs, "assistantOf">;
+	/** The same per checkout in use, where several are served. */
+	attached?: {
+		records: Records;
+		discovery: Pick<AttachedGraphs, "assistantOf">;
+	}[];
+	/** The switch over the checkouts in use; these records' own when not given. */
+	recording?: InstanceState["recording"];
+	/** The port the start command names, while nothing is attached. */
+	startPort?: number;
 	instance: InstanceState["instance"];
 }
 
 const isSettled = (run: RunRow): boolean =>
 	run.status !== "pending" && run.status !== "running";
 
+/** Where the run's code was, only when the project's runs come from several checkouts. */
+function codeField(
+	records: Records,
+	run: { branch?: string; commit: string; worktree: string },
+): { code?: RunCode } {
+	const at = records.checkouts.haveRunsOfSeveral() ? codeWords(run) : "";
+	return at ? { code: { at, checkout: run.worktree } } : {};
+}
+
 /** The run's summary without its price: what the poll reads, a still-running run's price being left to its own answer. */
-function runSummaryOf(records: Records, run: RunRow): RunSummary {
+function runSummaryOf(records: Records, run: RunFacts): RunSummary {
 	return {
+		...codeField(records, run),
 		graphId: run.graphId,
 		name: run.name,
 		address: `gbench://${records.project.name}/${run.graphId}/${run.name}`,
@@ -240,50 +263,126 @@ function serversOf(
 	}));
 }
 
+/** Every checkout's servers, each said whose it is when there are several. */
+function serversOfAll(options: ReadApiOptions): AgentServerState[] {
+	const { records, discovery, attached } = options;
+	const of = attached ?? (discovery ? [{ records, discovery }] : []);
+	return of
+		.flatMap((each) => {
+			const { folder } = each.records.project;
+			const servers = serversOf(each.records, each.discovery);
+			if (of.length === 1) return servers;
+			const checkout = { name: checkoutNameOf(folder), folder };
+			return servers.map((server) => ({ ...server, checkout }));
+		})
+		.sort((one, other) => (one.url < other.url ? -1 : 1));
+}
+
+/** The graphs whose runs are recorded and that no attached server gives: a server gone, or another checkout's. */
+function notAttachedOf(
+	records: Records,
+	servers: readonly AgentServerState[],
+): GraphState[] {
+	const given = new Set(
+		servers.flatMap(({ graphs }) => graphs.map((each) => each.graph_id)),
+	);
+	return records.runs
+		.countsByGraph()
+		.filter(({ graphId }) => !given.has(graphId))
+		.map(({ graphId, count }) => ({
+			graph_id: graphId,
+			assistant_id: graphId,
+			name: graphId,
+			state: "not-attached",
+			markSources: records.activity.markSeqsOf(graphId),
+			runCount: count,
+		}));
+}
+
+const graphIdsOf = (records: Records): string[] =>
+	records.graphs.list().map((graph) => graph.graphId);
+
 /** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */
-function langgraphConfigOf(folder: string): LanggraphConfigState | null {
-	const config = Project.find(folder);
+function langgraphConfigOf(
+	records: Records,
+	port?: number,
+): LanggraphConfigState | null {
+	const { folder } = records.project;
+	const [first] = Project.several(folder);
+	const config =
+		Project.find(folder, { served: graphIdsOf(records) }) ??
+		// several and none attached: the first says how one is served, never that this is an app
+		(first === undefined ? null : Project.find(join(folder, first)));
 	return config
 		? {
 				configFile: config.configFile,
 				language: config.language,
 				graphs: config.graphs.map((graph) => graph.id),
-				startCommand: Project.startCommand(config, folder),
+				startCommand: Project.startCommand(config, folder, port),
 			}
 		: null;
 }
 
 /** The selector's row (recording#D7): stored fields only. */
-const listingOf = (row: RunListingRow): RunListing => ({
-	graphId: row.graphId,
-	name: row.name,
-	threadId: row.threadId,
-	status: row.status,
-	...(row.threadStatus ? { threadStatus: row.threadStatus } : {}),
-	...(row.interrupt ? { interrupt: row.interrupt } : {}),
-	startedAt: row.startedAt,
-	...(row.endedAt ? { endedAt: row.endedAt } : {}),
-	...(row.recording === undefined ? {} : { recording: row.recording }),
-	byBench: row.byBench,
-	startedBy: row.startedBy,
-	calls: row.calls,
-	...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
-});
+const listingOf =
+	(records: Records) =>
+	(row: RunListingRow): RunListing => ({
+		...codeField(records, row),
+		graphId: row.graphId,
+		name: row.name,
+		threadId: row.threadId,
+		status: row.status,
+		...(row.threadStatus ? { threadStatus: row.threadStatus } : {}),
+		...(row.interrupt ? { interrupt: row.interrupt } : {}),
+		startedAt: row.startedAt,
+		...(row.endedAt ? { endedAt: row.endedAt } : {}),
+		...(row.recording === undefined ? {} : { recording: row.recording }),
+		byBench: row.byBench,
+		startedBy: row.startedBy,
+		calls: row.calls,
+		...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
+	});
+
+function homeField(): Pick<InstanceState, "home"> {
+	const home = benchHomeOf();
+	return isOwnHome(home) ? {} : { home };
+}
 
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
+	const servers = serversOfAll(options);
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
-		langgraphConfig: langgraphConfigOf(records.project.folder),
-		servers: serversOf(records, options.discovery),
+		...homeField(),
+		langgraphConfig: langgraphConfigOf(records, options.startPort),
+		servers,
+		notAttached: notAttachedOf(records, servers),
 		instance: options.instance,
-		runs: records.runs.listings({ limit: NEWEST_RUNS_SIZE }).map(listingOf),
+		runs: records.runs
+			.listings({ limit: NEWEST_RUNS_SIZE })
+			.map(listingOf(records)),
 		activity: records.activity
 			.tail(ACTIVITY_TAIL_SIZE)
 			.map((row) => placedRow({ records }, row)),
-		recording: Recording.switchOf(records),
+		recording: options.recording ?? Recording.switchOf(records),
+		...spendingField(records),
+		...experimentsField(records),
 	};
+}
+
+/** The rail's count of experiments; absent while there is none. */
+function experimentsField(
+	records: Records,
+): Pick<InstanceState, "experiments"> {
+	const count = records.experiments.count();
+	return count ? { experiments: { count } } : {};
+}
+
+/** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */
+function spendingField(records: Records): Pick<InstanceState, "spending"> {
+	const spending = spendingOf(records);
+	return spending ? { spending } : {};
 }
 
 /** Most runs one recording lists in the selector. */
@@ -304,18 +403,21 @@ export function runsResponse(records: Records, url: URL): Response {
 					...(graphId ? { graphId } : {}),
 					limit: RECORDING_RUNS_MOST,
 				})
-				.map(listingOf),
+				.map(listingOf(records)),
 		);
 	return Response.json(
 		records.runs
-			.listWithoutValues({ graphId, limit: NEWEST_RUNS_SIZE })
+			.heads({ graphId, limit: NEWEST_RUNS_SIZE })
 			.map((run) => runSummaryOf(records, run)),
 	);
 }
 
 /** `GET /api/recordings` (recording#D2): every recording, newest first; read when the selector opens. */
-export function recordingsResponse(records: Records): Response {
-	return Response.json(Recording.summaries(records));
+export function recordingsResponse(
+	records: Records,
+	checkouts?: InstanceContext["checkouts"],
+): Response {
+	return Response.json(Recording.summaries(records, checkouts));
 }
 
 export function runDetailResponse(
@@ -436,131 +538,28 @@ export function copyResponse(
 		: Response.json(copy);
 }
 
-/** `GET /api/experiments` (experiments#D34). */
-export const experimentsResponse = (context: ExperimentContext): Response =>
-	Response.json(Experiment.list(context));
-
-/** `GET /api/experiments/:id`, `exp:<n>` or `<n>` (experiments#D34). */
-export const experimentResponse = (
-	context: ExperimentContext,
-	id: string,
-): Response => found(Experiment.detail(context, id), `no experiment ${id}`);
-
-/** `GET /api/experiments/:id/comparisons`: its versions, comparisons and decisions. */
-export const comparisonsResponse = (
-	context: ExperimentContext,
-	id: string,
-): Response => {
-	const held = context.records.experiments.get(Number(id.replace("exp:", "")));
-	return found(
-		held && Compare.hidden(context, Compare.in(context, held)),
-		`no experiment ${id}`,
-	);
-};
-
-/** `GET /api/comparisons/:n`: one comparison, with its pairs once it is finished. */
-export const comparisonResponse = (
-	context: ExperimentContext,
-	n: string,
-): Response =>
-	found(
-		Compare.hidden(context, Compare.detail(context, Number(n))),
-		`no compare:${n}`,
-	);
-
-/** `GET /api/comparisons/:n/calibration`: the pairs the human calibrates on now, nothing in them naming a side. */
-export const calibrationResponse = (
-	context: ExperimentContext,
-	n: string,
-): Response =>
-	found(
-		Compare.judging(context, Number(n)),
-		`no correction of the judges on compare:${n} now`,
-	);
-
-/** `POST /api/comparisons/:n/calibration`: one act of theirs, kept at once. */
-export async function calibratedResponse(
-	context: ExperimentContext,
-	n: string,
-	request: Request,
-): Promise<Response> {
-	const act = (await request.json().catch(() => ({}))) as CalibrationAct;
-	const answer = Compare.judge(context, Number(n), act);
-	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
-}
-
-/** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words. */
-export const experimentFoundResponse = (
-	context: ExperimentContext,
-	id: string,
-	url: URL,
-): Response =>
-	found(
-		Experiment.found(context, id, url.searchParams.get("words") ?? ""),
-		`no experiment ${id}`,
-	);
-
-/** `POST /api/experiment/pause` and `/continue` (experiments#D5, #D23): the page's only write, the flag, its event and Activity row. */
-export function pauseResponse(
-	context: ExperimentContext,
-	pressed: "pause" | "continue",
-): Response {
-	const id = Experiment.openId(context);
-	if (!id) return new Response("no open experiment", { status: 409 });
-	if (pressed === "pause") Experiment.pause(context);
-	else Experiment.continue(context, "page");
-	context.records.activity.add({
-		kind: "event",
-		act: true,
-		text: `${pressed === "pause" ? "paused" : "continued"} ${id} on the page`,
-		experiment: {
-			id,
-			act: pressed,
-			needsHuman: Experiment.needsHuman(context),
-		},
-	});
-	return Response.json({ paused: pressed === "pause" });
-}
-
-export function activityResponse(
-	context: ExperimentContext,
-	url: URL,
-): Response {
+export function activityResponse(context: InstanceContext, url: URL): Response {
 	const since = Number(url.searchParams.get("since") ?? 0);
 	return Response.json(
 		context.records.activity
 			.since(Number.isFinite(since) ? since : 0, ACTIVITY_PAGE_MAX)
-			.map((row) => Compare.hiddenRow(context, placedRow(context, row))),
+			.map((row) => placedRow(context, row)),
 	);
 }
 
-/**
- * Where a row leads. A read of an experiment, a comparison or a variant was filed with its address as a graph, rows of
- * before too: it leads to its experiment, or to its lab. A lab's act leads to the experiment open now.
- */
+/** Where a row leads: a read of a variant was filed with its address as a graph; it leads to its lab. */
 export function placedRow(
-	{ records }: Pick<ExperimentContext, "records">,
+	{ records }: Pick<InstanceContext, "records">,
 	row: ActivityRow,
 ): ActivityRow {
 	const { graphId = "", run: _, ...rest } = row;
-	const open = records.experiments.current();
-	const n = Number(/^compare:(\d+)$/.exec(graphId)?.[1]);
-	const experiment =
-		graphId === "@exp"
-			? open?.id
-			: Number(/^exp:(\d+)$/.exec(graphId)?.[1]) ||
-				records.comparisons.get(n)?.experiment;
 	const lab = /^v:/.test(graphId)
 		? records.variants.get(graphId.slice(2))?.lab
 		: undefined;
-	if (experiment) return { ...rest, openExperiment: `exp:${experiment}` };
-	if (lab) return { ...rest, lab };
-	return open && row.lab !== undefined && !row.experiment
-		? { ...row, openExperiment: `exp:${open.id}` }
-		: row;
+	return lab ? { ...rest, lab } : row;
 }
 
-/** `GET /api/live` (SSE): the newest seq, now and on every records change (see-graph#D25). */
+/** `GET /api/live` (SSE): the newest seq, now and on every records change and version start (see-graph#D25, GUI-13). */
 export function liveResponse(
 	records: Records,
 	request: Request,
@@ -587,10 +586,11 @@ export function liveResponse(
 					encoder.encode(`data: ${JSON.stringify(message)}\n\n`),
 				);
 			};
-			let lastMark = records.changeMark();
+			// a line on an experiment that starts or ends may write no record, and what is under way shows: both move the feed
+			let lastMark = Overview.markOf(records);
 			send();
 			timer = setInterval(() => {
-				const mark = records.changeMark();
+				const mark = Overview.markOf(records);
 				if (mark === lastMark) return;
 				lastMark = mark;
 				writesSeen++;

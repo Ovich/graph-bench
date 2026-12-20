@@ -2,6 +2,7 @@
 // against their stand-in, each story on a topic of its own so it starts cold (D9); the stand-in is never reset.
 export {
 	callRowsOf,
+	capSet,
 	FLOW_TEST_LIMIT_MS,
 	gbenchSession,
 	runAddressOf,

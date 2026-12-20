@@ -275,7 +275,7 @@ const pageToolImportsAllowed: Record<string, string[]> = {
 		"apps/page/src/lib",
 		"apps/page/src/theme",
 	],
-	// experiments §3: the page's experiment/ also opens the page lab/' entry.
+	// node-replay#D8: the page's experiment/ is the Experiments screen's slot, empty until it is rebuilt.
 	"apps/page/src/experiment": [
 		"packages/contracts",
 		"apps/page/src/lib",
@@ -332,21 +332,12 @@ forbiddenImports.push(
 	})),
 );
 
-// the compare spec: it reads what the lab sent and the experiment's versions; neither knows it.
+// node-replay#D8: the lab is a scratch pad: it never imports the experiment, its judging or its replay.
 forbiddenImports.push(
-	...["experiment", "lab"].map((feature) => ({
-		from: `apps/gbench/src/${feature}/`,
-		to: "apps/gbench/src/compare",
-		why: `compare reads ${feature}, never the reverse`,
-	})),
-);
-
-// experiments §3: the lab asks the experiment's gate, never the reverse; the experiment reads rounds from the records.
-forbiddenImports.push(
-	...["lab", "runs", "discovery"].map((feature) => ({
-		from: "apps/gbench/src/experiment/",
+	...["experiment", "compare", "replay"].map((feature) => ({
+		from: "apps/gbench/src/lab/",
 		to: `apps/gbench/src/${feature}`,
-		why: "lab asks experiment's gate; experiment reads the records, never the reverse",
+		why: "a lab never feeds an experiment",
 	})),
 );
 

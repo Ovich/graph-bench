@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderWith } from "../calls/capture-fixture-files";
+import { setupOf } from "../records/recorded-fixture";
 import { runDetailResponse, runsResponse, stateOf } from "./read-api";
 
 const line = (fields: Record<string, unknown>) =>
@@ -29,17 +30,52 @@ function attachedFolder() {
 	const discovery = { assistantOf: () => "asst-agent" };
 	const hookWrote = (...lines: string[]) =>
 		writeFileSync(file(process.pid), `${lines.join("\n")}\n`);
-	const captureOf = () => {
-		const [server] = stateOf({
+	const stateNow = () =>
+		stateOf({
 			records,
 			discovery,
 			instance: { port: 0, startedAt: "", version: "" },
-		}).servers;
+		});
+	const captureOf = () => {
+		const [server] = stateNow().servers;
 		return [server?.capture, server?.captureReason];
 	};
 	const loaded = line({ type: "status", phase: "load", cwd: folder });
-	return { hookWrote, captureOf, loaded };
+	return { records, stateNow, hookWrote, captureOf, loaded };
 }
+
+test("the graphs with recorded runs that no attached server gives are named, with their runs; those it gives are not", () => {
+	const { records, stateNow } = attachedFolder();
+	const ran = (graphId: string, name: string) =>
+		records.runs.create({
+			graphId,
+			name,
+			runId: `${graphId}-${name}`,
+			threadId: "t",
+			startedBy: "graph-bench",
+			byBench: true,
+			worktree: "",
+			commit: "",
+		});
+	ran("agent", "r1");
+	ran("review", "r1");
+	ran("review", "r2");
+	expect(stateNow().notAttached).toMatchObject([
+		{ graph_id: "review", state: "not-attached", runCount: 2 },
+	]);
+	records.graphs.remove("agent");
+	records.servers.remove("http://127.0.0.1:2170");
+	expect(stateNow().servers).toEqual([]);
+	expect(
+		stateNow().notAttached.map(({ graph_id, runCount }) => [
+			graph_id,
+			runCount,
+		]),
+	).toEqual([
+		["agent", 1],
+		["review", 2],
+	]);
+});
 
 test("a server's capture is off with no hook, loaded before a call, active after one, bypass with its reason", () => {
 	const { hookWrote, captureOf, loaded } = attachedFolder();
@@ -125,4 +161,19 @@ test("a graph's runs list prices a settled run and leaves a running run's price 
 	};
 	expect(own).toHaveProperty("cost");
 	expect(own).toHaveProperty("readShare");
+});
+
+test("the poll counts the experiments for the rail, and says nothing while there is none (GP1 GUI-14)", () => {
+	const { records } = folderWith();
+	const poll = () =>
+		stateOf({
+			records,
+			discovery: { assistantOf: () => undefined },
+			instance: { port: 0, startedAt: "", version: "" },
+		}).experiments;
+	expect(poll()).toBeUndefined();
+	records.experiments.add("one", setupOf());
+	expect(poll()).toEqual({ count: 1 });
+	records.experiments.add("two", setupOf());
+	expect(poll()).toEqual({ count: 2 });
 });

@@ -50,7 +50,7 @@ test("the start command per toolchain, with a cd when the config lives above", (
 	const jsConfig = Project.find(js);
 	if (!jsConfig) throw new Error("no config");
 	expect(Project.startCommand(jsConfig, js)).toBe(
-		"npx @langchain/langgraph-cli dev --no-browser --port 2024",
+		"npx @langchain/langgraph-cli dev --no-browser --host localhost --port 2024",
 	);
 	mkdirSync(join(js, "sub"));
 	expect(Project.startCommand(jsConfig, join(js, "sub"))).toStartWith("cd ");
@@ -66,7 +66,7 @@ test("the start command per toolchain, with a cd when the config lives above", (
 	const pipConfig = Project.find(pip);
 	if (!pipConfig) throw new Error("no config");
 	expect(Project.startCommand(pipConfig, pip)).toBe(
-		"langgraph dev --no-browser --port 2024",
+		"langgraph dev --no-browser --host 127.0.0.1 --port 2024",
 	);
 	expect(Project.installLine(pipConfig)).toContain("pip install");
 });
@@ -103,4 +103,29 @@ test("problems: each one names what to change; a clean config has none", () => {
 	expect(Project.problems(unparsableConfig)[0]).toContain(
 		"does not parse as JSON",
 	);
+});
+
+test("the project opened: the repo root and a subfolder open the same one (nearest gbench.json, else where a bench was started)", () => {
+	const repo = scratchRepo({
+		"gbench.json": "{}",
+		"apps/graph/langgraph.json": "{}",
+	});
+	const sub = join(repo, "apps", "graph");
+	const never = () => false;
+	expect(Project.opened(repo, never)).toEqual({
+		folder: repo,
+		why: "nearest gbench.json",
+	});
+	expect(Project.opened(sub, never).folder).toBe(repo);
+	const bare = scratchRepo({ "apps/graph/langgraph.json": "{}" });
+	const bareSub = join(bare, "apps", "graph");
+	const startedAtRoot = (folder: string) => folder === bare;
+	expect(Project.opened(bareSub, startedAtRoot)).toEqual({
+		folder: bare,
+		why: "a bench started there",
+	});
+	expect(Project.opened(bareSub, never)).toEqual({
+		folder: bareSub,
+		why: "this folder",
+	});
 });

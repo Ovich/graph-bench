@@ -1,7 +1,7 @@
 // The price table (cost-cache#D11, #D12): the one shipped in the binary, dated, with the project's own rows from
 // `.graph-bench/prices.json` over it; a model's row found by its id, else by its id without a trailing date.
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { DATED_MODEL_ID, PROJECT_PRICES_FILE } from "./consts";
 import shipped from "./price-table.json";
 
@@ -112,38 +112,6 @@ export function pricedModelOf(request: unknown): string | null {
 	const { model, speed } = (request ?? {}) as Record<string, unknown>;
 	if (typeof model !== "string" || !model) return null;
 	return speed === "fast" ? `${model} fast` : model;
-}
-
-/** A model's price given for this project, its cache columns by the provider's usual ratios; or why the file cannot take it. */
-export function priceGiven(
-	folder: string,
-	model: string,
-	{ input, output }: Pick<PriceColumns, "input" | "output">,
-): PriceColumns | { ignored: string } {
-	const held = projectRowsOf(folder);
-	if (held && "ignored" in held)
-		return {
-			ignored: `${PROJECT_PRICES_FILE} cannot be read: ${held.ignored}`,
-		};
-	const known = priceTableOf(folder).rowOf(model);
-	if (known && !held?.models[model])
-		return {
-			ignored: `${model} has its price: $${known.input} in and $${known.output} out a million tokens`,
-		};
-	const row: PriceColumns = {
-		input,
-		output,
-		cache_read: input * 0.1,
-		write_5m: input * 1.25,
-		write_1h: input * 2,
-	};
-	const path = join(folder, PROJECT_PRICES_FILE);
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(
-		path,
-		`${JSON.stringify({ models: { ...held?.models, [model]: row } }, null, "\t")}\n`,
-	);
-	return row;
 }
 
 /** The project's price file as it stands, in one string (its mtime and size; empty when there is none): what a priced answer kept from before is checked against. */

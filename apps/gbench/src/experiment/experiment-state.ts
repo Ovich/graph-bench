@@ -1,107 +1,167 @@
-// An experiment's state as shown (D35 (4)): read from its stored state, the pause flag, the due stops and the spend.
-import type { ExperimentState } from "@graph-bench/contracts";
-import { Cost } from "../cost";
-import { moneyText } from "../lib/money-text";
+// An experiment as it stands: its file's lines, its cases on either side, what its replays cost. One runs at a time.
+import {
+	CONFIDENCE,
+	type ExperimentState,
+	leastCasesAt,
+	type StepName,
+	tuningConfidence,
+} from "@graph-bench/contracts";
+import { Cases } from "../cases";
+import type { JudgedExperiment } from "../compare";
 import { plural } from "../lib/plural";
-import type { ExperimentRecord } from "../records";
-import { type ExperimentContext, stopFactsOf } from "./experiment-rounds";
-import { dueStops } from "./experiment-stops";
-import { versionOfVariant } from "./experiment-versions";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	Records,
+	SampleRecord,
+} from "../records";
+import { rubricsOf } from "./rubric-history";
 
-interface ShownState {
-	state: ExperimentState;
-	/** Why the human is waited on, when a stop is due; a decision names its request, `v:<variant>`, until it is printed. */
-	reasons: string[];
-	/** The requests a waiting decision or question was filed on. */
-	waiting?: string[];
-	/** The question's spend across its experiments (D14). */
-	spent: number;
+export const experimentAddress = (n: number): string => `exp:${n}`;
+
+/** The prefix of every sample replayed under the experiment: `exp:<n>/`. */
+export const ownPrefix = (n: number): string => `${experimentAddress(n)}/`;
+
+/** The version the others are measured from. */
+export const originalIn = (
+	records: Records,
+	{ setup }: Pick<ExperimentRecord, "setup">,
+): string =>
+	setup.versions.find((name) => records.versions.get(name)?.original) ??
+	"original";
+
+/** The chances a version had to read better by luck, as its bar counts them: `2 versions and 1 change of the questions`. */
+export function triedText({
+	tried,
+	rubric,
+}: Pick<ComparisonRecord["setup"], "tried" | "rubric">): string {
+	const changes = rubric - 1;
+	return [
+		plural(tried, "version"),
+		...(changes ? [`${plural(changes, "change")} of the questions`] : []),
+	].join(" and ");
 }
 
-export function shownStateOf(
-	context: ExperimentContext,
-	experiment: ExperimentRecord,
-): ShownState {
-	const spent = context.records.experiments.questionSpendOf(
-		experiment.question,
+/** The experiment a version was tried in: the running one, else the newest that holds it. */
+export function experimentOfVersion(
+	records: Records,
+	version: string,
+): ExperimentRecord | undefined {
+	const holds = (each: ExperimentRecord) =>
+		each.setup.versions.includes(version) ||
+		samplesOf(records, each.n, version).length > 0;
+	const running = records.experiments.running();
+	return running && holds(running)
+		? running
+		: records.experiments.list().find(holds);
+}
+
+/** The newest experiment, ended or not, of the file at this path. */
+export const experimentOfFile = (
+	records: Records,
+	path: string,
+): ExperimentRecord | undefined =>
+	records.experiments.list().find(({ setup }) => setup.file.path === path);
+
+export const stepText = ({ graph, step }: StepName) => `${graph}/${step}`;
+
+/** What its own replays cost, and how many it holds of its own and reused. */
+function spendOf(records: Records, { n }: ExperimentRecord) {
+	const held = records.experiments.held(n);
+	const own = records.samples.headsNamed(
+		held
+			.map((each) => each.sampleId)
+			.filter((id) => id.startsWith(ownPrefix(n))),
 	);
-	if (experiment.state === "ended")
-		return { state: "ended", reasons: [], spent };
-	if (experiment.paused) return { state: "paused", reasons: [], spent };
-	if (experiment.state === "draft")
-		return { state: "draft", reasons: [], spent };
-	const facts = stopFactsOf(context, experiment);
-	const reasons = dueStops(facts);
-	if (reasons.length)
-		return {
-			state: "waiting for the human",
-			reasons,
-			waiting: facts.waiting.map(({ variant }) => variant),
-			spent,
-		};
-	if (spent >= experiment.mandate.budget)
-		return { state: "budget reached", reasons: [], spent };
-	return { state: "running", reasons: [], spent };
+	return {
+		spent: own.reduce((sum, each) => sum + each.cost, 0),
+		samples: { own: own.length, reused: held.length - own.length },
+	};
 }
 
-/**
- * The reasons as they are printed: a decision or a question named by its version's number, as the page names it. Worked
- * out here, where it is said, not in every read of the state: the versions are no state's to read.
- */
-export function namedReasons(
-	context: ExperimentContext,
+export function stateOf(
+	records: Records,
 	experiment: ExperimentRecord,
-	shown: ShownState,
-): ShownState {
-	const waiting = shown.waiting ?? [];
-	if (!waiting.length) return shown;
-	const reasons = shown.reasons.map((reason) =>
-		waiting.reduce((said, variant) => {
-			const address = versionOfVariant(context, experiment, variant)?.address;
-			return address
-				? said
-						.replaceAll(`v:${variant} `, `${address} `)
-						.replaceAll(`v:${variant}?`, `${address}?`)
-				: said;
-		}, reason),
-	);
-	return { ...shown, reasons };
+): ExperimentState {
+	const { n, setup } = experiment;
+	const { cases, versions } = setup;
+	const { read } = setup.file;
+	const tried = versions.filter(
+		(name) => !records.versions.get(name)?.original,
+	).length;
+	const counted = (set: readonly string[], confidence: number) => ({
+		...Cases.countedOf(Cases.named(records, set)),
+		needed: leastCasesAt(confidence),
+	});
+	return {
+		n,
+		address: experimentAddress(n),
+		question: experiment.question,
+		phase: experiment.state,
+		opened: experiment.opened,
+		...(experiment.ended ? { ended: experiment.ended } : {}),
+		workOn: stepText(read.workOn),
+		...(read.final ? { final: stepText(read.final) } : {}),
+		...(read.goodEnough ? { goodEnough: read.goodEnough } : {}),
+		by: read.by,
+		disputed: read.disputed,
+		cases: {
+			tuning: counted(
+				cases.tuning,
+				tuningConfidence(cases.test !== undefined, tried),
+			),
+			...(cases.test ? { test: counted(cases.test, CONFIDENCE) } : {}),
+		},
+		versions: versions.map((name) => {
+			const { commit = "", original = false } =
+				records.versions.get(name) ?? {};
+			// what is pinned now may be another experiment's
+			return { name, commit: original ? setup.original : commit, original };
+		}),
+		rubric: setup.rubric,
+		rubrics: rubricsOf(setup),
+		...spendOf(records, experiment),
+		decisions: records.decisions.of(n),
+	};
 }
 
-/** The state in the CLI's words, which speak of the human (D35 (4)). */
-export function stateWords(shown: ShownState): string {
-	switch (shown.state) {
-		case "draft":
-			return "draft, not agreed";
-		case "paused":
-			return "paused by the human";
-		case "waiting for the human":
-			return `waiting for the human: ${shown.reasons.join("; ")}`;
-		case "running":
-		case "budget reached":
-		case "ended":
-			return shown.state;
-	}
+/** Experiment `n`'s samples on one version, those reused from another experiment included; those made to confirm it apart. */
+export function samplesOf(
+	records: Records,
+	n: number,
+	version: string,
+	isFresh = false,
+): SampleRecord[] {
+	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
+	return records.experiments
+		.held(n)
+		.filter(
+			(each) =>
+				each.version === version && fresh.has(each.sampleId) === isFresh,
+		)
+		.flatMap((each) => {
+			const sample = records.samples.get(each.sampleId);
+			return sample ? [sample] : [];
+		});
 }
 
-export const spendWords = (spent: number, budget: number): string =>
-	`samples ${moneyText(spent)} of ${moneyText(budget)} on the question`;
-
-/** `, of which about $0.04 by estimate (2 tries)`: those that failed in a way that was probably billed; else nothing. */
-export function estimatedWords(
-	context: ExperimentContext,
-	experiment: ExperimentRecord,
-): string {
-	const { byEstimate, estimated, unpriced } =
-		context.records.experiments.estimatedSpendOf(experiment.question);
-	const given = Cost.given(context);
-	const typed = given.length ? `; ${given.join(", ")} as given` : "";
-	const unknown = unpriced
-		? `, and an unknown sum (${plural(unpriced, "answer")} of a model without a price)${typed}`
-		: typed;
-	return estimated
-		? `${unknown}, of which about ${moneyText(byEstimate)} by estimate (${estimated} ${estimated === 1 ? "sample" : "samples"})`
-		: unknown;
+/** The experiment as compare/ is handed it; `references` as its file holds them now. */
+export function judgedOf(
+	records: Records,
+	{ n, setup }: ExperimentRecord,
+	references?: Record<string, unknown>,
+): JudgedExperiment {
+	return {
+		n,
+		criteria: setup.rubric.criteria,
+		rubric: rubricsOf(setup).length,
+		versions: setup.versions.map((name) => ({
+			name,
+			...(records.versions.get(name)?.original ? { original: true } : {}),
+		})),
+		cases: setup.cases,
+		...(references ? { references } : {}),
+		replays: setup.replays,
+		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),
+	};
 }
-
-export const experimentAddress = (id: number): string => `exp:${id}`;

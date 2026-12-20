@@ -14,12 +14,12 @@ import {
 	type Message,
 	type Span,
 } from "@graph-bench/langgraph";
-import { Calls, type CapturedCall } from "../calls";
+import { Calls, type CapturedCall, labelsOfCall } from "../calls";
 import { Capture } from "../capture";
 import { Cost, callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
-import type { CallRecord, RunRow } from "../records";
+import { type CallRecord, latestRunOf, type RunRow } from "../records";
 import {
 	CAPTURE_FOR_EXACT_LAB,
 	DECODED_LOSSES,
@@ -74,7 +74,7 @@ export function foundCall(
 ): FoundCall | string {
 	const run =
 		address.run === "@last"
-			? context.records.runs.list({ graphId: address.graphId, limit: 1 })[0]
+			? latestRunOf(context, address.graphId)
 			: context.records.runs.get({
 					graphId: address.graphId,
 					name: address.run,
@@ -87,7 +87,7 @@ export function foundCall(
 	const callText = `${address.graphId}/${run.name}/${callNumber(address.n)}`;
 	if (!call) return `no model call ${callText}`;
 	const language =
-		context.records.graphs.get(address.graphId)?.language === "js"
+		context.records.graphs.languageOf(address.graphId) === "js"
 			? "js"
 			: "python";
 	return {
@@ -241,7 +241,7 @@ function madeLab(
 		...(options.error
 			? [
 					`the call failed: ${options.error}`,
-					"no original context: change its files, then resend (under an agreed experiment)",
+					"no original context: change its files, then resend",
 				]
 			: []),
 		...(options.note ? [options.note] : []),
@@ -296,6 +296,7 @@ function fromCall(
 			graphId: address.graphId,
 			node: found.call.node,
 			n: address.n,
+			...labelOfCall(found.call.params),
 		},
 		rebuilt.written,
 		{
@@ -540,4 +541,10 @@ function fromRequest(
 			"headers such as anthropic-beta are not carried; model and max_tokens are not checked, so a send may answer 400",
 		].join("\n"),
 	);
+}
+
+/** The call's first own label, kept on the lab's source (NEW-21). */
+function labelOfCall(params: unknown): { label?: string } {
+	const [label] = labelsOfCall(params);
+	return label ? { label } : {};
 }

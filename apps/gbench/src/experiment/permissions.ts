@@ -1,0 +1,92 @@
+// What Claude Code must be allowed to do for a run to go on alone: one prompt at night ends it. Read from its settings
+// files, before anything is spent; a run started with prompts off has nothing to ask, which no file says, so what is missing
+// is told and never refused.
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+interface Settings {
+	permissions?: { allow?: unknown; defaultMode?: unknown };
+}
+
+/** The modes that never ask. */
+const ASKS_NOTHING = ["bypassPermissions", "auto"];
+
+function settingsIn(path: string): Settings | undefined {
+	if (!existsSync(path)) return undefined;
+	try {
+		return JSON.parse(readFileSync(path, "utf8")) as Settings;
+	} catch {
+		return undefined;
+	}
+}
+
+/** A folder as a rule names it whole: `//c/…`, `//home/…`. */
+const wholeRuleOf = (folder: string): string =>
+	`/${folder.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)}`;
+
+/** The same, shorter under the home: `~/…`. */
+function ruleOf(folder: string): string {
+	const [rule, home] = [folder, homedir()].map(wholeRuleOf) as [string, string];
+	return rule.startsWith(`${home}/`) ? `~${rule.slice(home.length)}` : rule;
+}
+
+/** The folder a rule opens whole: `Read(~/a/**)` → `//c/Users/…/a`. */
+const folderOpened = (rule: string): string | undefined =>
+	/\((.+)\/\*\*\)$/
+		.exec(rule.replaceAll("\\", "/"))?.[1]
+		?.replace(/^~/, wholeRuleOf(homedir()));
+
+/**
+ * The rules missing for an agent on its own: the bench's command, git, the folder its versions are written in, the judges'
+ * files; in the words of the settings file, none when nothing would ask. Launching the judges asks for nothing.
+ */
+export function permissionsMissing(
+	/** The project's folder, and the agent's own configuration folder. */
+	{ folder, configFolder }: { folder: string; configFolder: string },
+	folders: { judges: string; work: string },
+	/** The bench as the agent runs it: `gbench`, or `npx -y graph-bench@<version>`. */
+	command = "gbench",
+): string[] {
+	const read = [
+		join(configFolder, "settings.json"),
+		join(folder, ".claude", "settings.json"),
+		join(folder, ".claude", "settings.local.json"),
+	].flatMap((path) => settingsIn(path)?.permissions ?? []);
+	if (read.some((each) => ASKS_NOTHING.includes(String(each.defaultMode))))
+		return [];
+	const allowed = read
+		.flatMap((each) => (Array.isArray(each.allow) ? each.allow : []))
+		.map(String);
+	const [judges, work] = [folders.judges, folders.work].map(ruleOf) as [
+		string,
+		string,
+	];
+	const isAllowed = (tool: string, isFor: (rule: string) => boolean) =>
+		allowed.some(
+			(rule) =>
+				rule === tool ||
+				// of a file tool it opens the project's folder alone, where none of these is
+				(tool === "Bash" && rule === "Bash(*)") ||
+				(rule.startsWith(`${tool}(`) && isFor(rule)),
+		);
+	const opens = (folder: string) => (rule: string) => {
+		const opened = folderOpened(rule);
+		return (
+			opened !== undefined && `${wholeRuleOf(folder)}/`.startsWith(`${opened}/`)
+		);
+	};
+	// `Bash(npx *)` and `Bash(gbench:*)`: what stands before the star begins the command
+	const begins = (typed: string) => (rule: string) =>
+		`${typed} `.startsWith(
+			`${rule.slice("Bash(".length, -1).replace(/(:| )?\*$/, "")} `,
+		);
+	return [
+		...(isAllowed("Bash", begins(command)) ? [] : [`Bash(${command}:*)`]),
+		...(isAllowed("Bash", begins("git")) ? [] : ["Bash(git:*)"]),
+		...(isAllowed("Read", opens(folders.work)) ? [] : [`Read(${work}/**)`]),
+		...(isAllowed("Edit", opens(folders.work)) ? [] : [`Edit(${work}/**)`]),
+		...(isAllowed("Read", opens(folders.judges)) ? [] : [`Read(${judges}/**)`]),
+		...(isAllowed("Edit", opens(folders.judges)) ? [] : [`Edit(${judges}/**)`]),
+	];
+}

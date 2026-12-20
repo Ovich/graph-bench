@@ -1,12 +1,7 @@
 // `bun run dev:field feed [<scenario>]` (dev tooling, never shipped): scripted runs against the example server through the
 // bench's own CLI, from source, so the page of a running `dev:field --examples` fills with fresh data. Every input comes
 // from the fixtures in examples/py-graph/src/dev/fixtures/; the same scenario gives the same data every time.
-import {
-	appendFileSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXAMPLES_PORTS } from "./config";
 import { devHomeEnv, sendEnv } from "./examples-mode";
@@ -48,50 +43,6 @@ const shifty = async (what: "list" | "unlist") => {
 };
 
 const input = (value: unknown) => ["--input", JSON.stringify(value)];
-
-/** The experiment as a CLI session runs it: a lab from an exact call, a mandate, the human's words (the fixture's), a round, a verdict. */
-const experiment: Scenario = (repo, devHome) => {
-	const f = fixture(repo, "experiment");
-	const lab = `dev-exp-t${Date.now() % 100_000}`;
-	const mandateFile = join(devHome, "dev-exp.mandate.json");
-	const agent = fixture(repo, "agent");
-	return [
-		{ args: ["run", "dev_agent_py", "--input", message(agent.question)] },
-		{
-			args: ["lab", "dev_agent_py/@last/0001", "--as", lab],
-			after: (out, context) => {
-				context.folder = out.match(/^folder: (.+)$/m)?.[1]?.trim() ?? "";
-			},
-		},
-		{
-			args: ["experiment", f.question, "--setup", mandateFile],
-			// a draft's every part: the lab its baseline, one case, no self-check in a feed
-			before: () =>
-				writeFileSync(
-					mandateFile,
-					JSON.stringify({
-						...f.mandate,
-						baseline: lab,
-						cases: 1,
-						self_check: false,
-					}),
-				),
-		},
-		{ args: ["experiment", "--agreed", f.agreed] },
-		{
-			args: ["resend", lab, "--n", "1", "--why", f.why],
-			before: (context) => {
-				const file = readdirSync(context.folder ?? "").find((name) =>
-					name.startsWith("system[0]"),
-				);
-				if (file)
-					appendFileSync(join(context.folder ?? "", file), `\n${f.edit}`);
-			},
-		},
-		{ args: ["verdict", `v:${lab}-2`, "keep", f.holds, "--agreed", f.agreed] },
-		{ args: ["experiment", "--end"] },
-	];
-};
 
 const SCENARIOS: Record<string, Scenario> = {
 	agent: (repo) => {
@@ -154,7 +105,6 @@ const SCENARIOS: Record<string, Scenario> = {
 		{ args: ["lab", "dev_agent_py/r1/0001", "--as", "dev-lab"] },
 		{ args: ["resend", "dev-lab", "--n", "1"] },
 	],
-	experiment,
 	// A call that ends `stop_reason: refusal` part-way through its JSON: the stop column, the stop line, the run header.
 	refusal: (repo) => [
 		{
@@ -215,7 +165,6 @@ const ALL = [
 	"nested",
 	"wide",
 	"lab",
-	"experiment",
 	"refusal",
 	"capture-off",
 	"down",

@@ -16,16 +16,8 @@ import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
 const timeOf = (iso: string) => localTimeOf(iso);
 
-/** `--asked '…' --answer '…'`: the act records a question with the human's answer, so it is not an open one. */
-const ANSWERED = /--asked\s+(['"])(.+?)\1\s+--answer\s+(['"])(.+?)\3/;
-
-/** What a row says, in one line: an answered question with its answer. */
-function wordsOf(row: ActivityRow): string {
-	const answered = row.command && ANSWERED.exec(row.command);
-	return answered
-		? `you answered “${answered[4]}” to: ${answered[2]}`
-		: row.text;
-}
+/** What a row says, in one line. */
+const wordsOf = (row: ActivityRow): string => row.text;
 
 /**
  * What an act left on its graph's mark, said once (see-graph#D28, experience-fixes#D16): the last mark its rows set;
@@ -53,15 +45,11 @@ function markLeftBy(
 	return left;
 }
 
-/** The line's outcome, once: its command's result, the mark the act left, the Experiments entry it marked (v2-F2). */
+/** The line's outcome, once: its command's result, the mark the act left (v2-F2). */
 function outcomeOf(line: ActivityLine, newSeen: Record<string, true>): string {
-	const needsHuman = line.alike.some((row) => row.experiment?.needsHuman)
-		? "Experiments marked"
-		: "";
 	return [
 		lookByKind[line.row.kind].result(line.row),
 		markLeftBy(line.alike, newSeen),
-		needsHuman,
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -91,11 +79,6 @@ const lookByKind: Record<
 		result: () => "",
 	},
 };
-
-/** The page's own Pause and Continue are the human's, written as events (experiments#D21, #D23); the CLI's `--continue` is a verb, the agent's. */
-const byThePerson = (row: ActivityRow): boolean =>
-	row.kind === "event" &&
-	(row.experiment?.act === "pause" || row.experiment?.act === "continue");
 
 /** One line of Activity: its first row, and the rows it stands for (itself and the alike events folded into it). */
 interface ActivityLine {
@@ -143,10 +126,8 @@ function isSameAct(line: ActivityLine, row: ActivityRow): boolean {
 }
 
 const verbOf = (row: ActivityRow) => row.command?.split(" ")[1];
-const experimentOf = (row: ActivityRow) =>
-	row.experiment?.id ?? row.openExperiment;
 
-/** The agent at one thing, act after act: the same command for the same experiment, a lab made or sent each time. */
+/** The agent at one thing, act after act: the same command, a lab made or sent each time. */
 const isSameWork = (one: ActivityRow, next: ActivityRow): boolean =>
 	one.kind === "verb" &&
 	next.kind === "verb" &&
@@ -154,8 +135,7 @@ const isSameWork = (one: ActivityRow, next: ActivityRow): boolean =>
 	next.act &&
 	one.lab !== undefined &&
 	next.lab !== undefined &&
-	verbOf(one) === verbOf(next) &&
-	experimentOf(one) === experimentOf(next);
+	verbOf(one) === verbOf(next);
 
 /** `×30`, for the acts a line stands for; a line as long as the rows kept says it may be more. */
 function timesOf(line: ActivityLine, rows: ActivityRow[]): string {
@@ -228,7 +208,6 @@ export function ActivityPanel(props: {
 						data-testid="activity-last"
 						onClick={() => props.onGo(place)}
 					>
-						{experimentOf(newest.row) && <b>{experimentOf(newest.row)}</b>}{" "}
 						{timesOf(newest, props.rows)}
 						{wordsOf(newest.row)}
 					</button>
@@ -282,9 +261,7 @@ export function ActivityPanel(props: {
 								data-act={isAct}
 							>
 								<span className="p">{timeOf(row.at)}</span>
-								<span className={look.whoClass}>
-									{byThePerson(row) ? "you" : look.who}
-								</span>
+								<span className={look.whoClass}>{look.who}</span>
 								<span className="line">
 									{timesOf(line, props.rows)}
 									{look.line(row)}

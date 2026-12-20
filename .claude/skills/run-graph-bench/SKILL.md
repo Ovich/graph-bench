@@ -31,11 +31,12 @@ List the person's real `~/.graph-bench` before and after: it must not change.
 
 ## 3. The servers
 
-`examples/js-graph` and `examples/py-graph`, each served by its own `langgraph dev --no-browser --port <port>` (Python also `--no-reload`), serving `agent_*`, `research_*`, `review_*` and the state fixture `nested_*`, against `examples/anthropic-stub/`. Ports from the brief's range, each checked free first; one held by someone else is never stopped. Install once: `npx -y yarn@1.22.22 install` in `js-graph`, `uv sync` in `py-graph`.
+`examples/js-graph` and `examples/py-graph`, each served by its own `langgraph dev --no-browser --port <port>` (Python also `--no-reload`), serving `agent_*`, `research_*`, `review_*`, the state fixture `nested_*` and `routed_*`, against `examples/anthropic-stub/`. Ports from the brief's range, each checked free first; one held by someone else is never stopped. Install once: `npx -y yarn@1.22.22 install` in `js-graph`, `uv sync` in `py-graph`.
 
 - `agent_*`: two model calls and one tool. A user text holding `refuse this call` is refused by the stand-in (400): the run ends `error`.
 - `research_*`: input `{"topic": …, "fanout": n}`; `plan`, `n` parallel `think` calls inside a subgraph, `write`: `fanout` 2 makes four calls, 150 makes 152.
 - `review_*`: no model call; `draft`, `approve` (an `interrupt()`; `yes` goes on), `publish`, `done`.
+- `routed_*`: input `{"topic": …}`; `route` (no call) sends the run on with `Command(goto="reply", update)`, no edge leaving it, then `reply` and `check` (one call each): a node replay reaches `reply` by a goto.
 
 **The stand-in**: `node examples/anthropic-stub/anthropic-stub.mjs <port> [capture-dir]`, ready when it prints `anthropic stand-in listening on 127.0.0.1:<port>`; its README holds what it answers, its pace (`STUB_FIRST_MS`, `STUB_TOKEN_MS`), its cache and its capture. It lives in its process: a restart empties its cache.
 
@@ -57,7 +58,7 @@ A lab's files are edited as raw bytes (the bench splices their exact bytes into 
 
 JSON never goes inline on a `gbench` line (PowerShell 5.1 strips inner double quotes): each input is written once under `$S/in/`, with no BOM (`printf '%s\n' '…' > "$S/in/x.json"`; PowerShell `[IO.File]::WriteAllText`), and passed with `--input-file`, `--value-file`, `--mandate` or `-` for stdin. A check that judges a cache outcome starts cold on a topic of its own (`{"topic": "gbv-<stamp> <name>", "fanout": 2}`), never `'@example'`; its second run starts within a minute, the stand-in not restarted between.
 
-What the person says in chat (an agreement, an answer, a yes) is fixed by the walk verbatim and given as written to `--agreed` or `--answer`; the agent's own question goes to `--asked`. A peer is played by the CLI verifier with `--by <name>`. Waiting on the person (exit 7, `next: gbench wait '@exp'`) runs as printed in a background task, bounded by its own limit.
+What the person says in chat (an agreement, an answer, a yes) is fixed by the walk verbatim and given as written to `--ok` or `--answer`; the agent's own question goes to `--asked`. A peer is played by the CLI verifier with `--by <name>`. Waiting on the person (exit 7, `next: gbench wait '@exp'`) runs as printed in a background task, bounded by its own limit.
 
 ## 6. Stop
 

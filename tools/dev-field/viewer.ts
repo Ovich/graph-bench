@@ -14,8 +14,6 @@ import {
 	clientResponse,
 	copyResponse,
 	costResponse,
-	experimentResponse,
-	experimentsResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
@@ -49,7 +47,7 @@ setInterval(() => {
 
 const startedAt = new Date().toISOString();
 const clock = () => new Date();
-// What the experiment readers are given: our snapshot's records, and no key (nothing is sent from here).
+// What the readers are given: our snapshot's records, and no key (nothing is sent from here).
 const context = { folder: sourceFolder, clock, authHeader: undefined, records };
 // No Host check (rule 0d: a local tool).
 const get =
@@ -124,10 +122,6 @@ const server = Bun.serve({
 		// A graph's drawing comes live from its Agent Server: the viewer reaches none.
 		"/api/graphs/:graphId/structure": get(
 			() => new Response("the dev viewer reaches no server", { status: 502 }),
-		),
-		"/api/experiments": get(() => experimentsResponse(context)),
-		"/api/experiments/:id": get((r: Req) =>
-			experimentResponse(context, r.params.id ?? ""),
 		),
 		"/api/activity": get((request) =>
 			activityResponse(context, new URL(request.url)),

@@ -17,14 +17,14 @@ import {
 import { labShownFor } from "./lab-show";
 import type { SpannedBody } from "./request-body";
 
-const CV =
+const DRAFT =
 	'Built the "platform" team\nfrom zero to twelve engineers across three countries';
 const SECTION = "one two three four five six seven eight nine ten";
 
 /** A body holding a system text block, a user text block and a tool_use block, with their spans. */
 function bodyOf(): SpannedBody {
 	const system = JSON.stringify(SECTION);
-	const user = JSON.stringify(CV);
+	const user = JSON.stringify(DRAFT);
 	const tool = JSON.stringify({
 		type: "tool_use",
 		id: "t",
@@ -258,7 +258,7 @@ test("a structured answer's words are its string values only, no keys", () => {
 describe("lines kept", () => {
 	const block = Array.from(
 		{ length: 40 },
-		(_, i) => `- line number ${i + 1} of the CV`,
+		(_, i) => `- line number ${i + 1} of the draft`,
 	).join("\n");
 	const answerOf = (drop: number[]) =>
 		block
@@ -280,7 +280,7 @@ describe("lines kept", () => {
 	test("2 missing: kept 38 of 40, both shown", () => {
 		const lines = linesFor(answerOf([3, 7]));
 		expect(lines[1]).toBe(
-			'    kept 38 of 40 lines of messages[1].content[0] found in the answer; missing: "- line number 4 of the CV", "- line number 8 of the CV"',
+			'    kept 38 of 40 lines of messages[1].content[0] found in the answer; missing: "- line number 4 of the draft", "- line number 8 of the draft"',
 		);
 	});
 
@@ -293,7 +293,7 @@ describe("lines kept", () => {
 	});
 
 	test("a moved line counts as kept; a repeated line counts once by membership", () => {
-		const moved = answerOf([0]).concat("\n- line number 1 of the CV");
+		const moved = answerOf([0]).concat("\n- line number 1 of the draft");
 		expect(linesFor(moved)).toHaveLength(1);
 		const repeated = linesKeptOf("}\n}\nend", ["}\nend"]);
 		expect(repeated).toEqual({ kept: 3, of: 3, missing: [] });

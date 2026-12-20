@@ -1,7 +1,7 @@
 // `show tag:<t>` (the tag-unit spec): every try of each lab's current variant in one read, bounded, or whole in a file.
 // And the tag's `--dry`, the cost on `--answers --json`, a grader's name with spaces.
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { labNames, type TagBench, tagBench } from "./tag-unit-bench";
 
@@ -36,7 +36,6 @@ const blocks = [
 
 async function tagged(labs: number) {
 	const bench = made();
-	await bench.experiment(50);
 	const names = labNames(labs);
 	for (const name of names) await bench.lab(name);
 	const { variants, tries } = bench.context.records;
@@ -51,7 +50,6 @@ async function tagged(labs: number) {
 				status: "answered",
 				cost: 0.0011,
 				response: { content: blocks, model: "m", usage: { input_tokens: 3 } },
-				experiment: 1,
 			});
 	}
 	tries.add({
@@ -61,7 +59,6 @@ async function tagged(labs: number) {
 		kind: "try",
 		status: "failed",
 		error: "529 overloaded_error: busy",
-		experiment: 1,
 	});
 	tries.add({
 		variant: "c0x",
@@ -147,53 +144,11 @@ test("bounded: what is printed is the start of what --out writes, no lab cut, an
 	expect((await bench.show("tag:t", { out: "no/such/all.json" })).exit).toBe(2);
 });
 
-test("a tag's --dry: what would be sent and at what price, or why not; nothing sent, nothing written", async () => {
-	const bench = made();
-	await bench.experiment(0.01);
-	for (const name of labNames(3)) await bench.lab(name);
-	const { records } = bench.context;
-	const mark = records.changeMark();
-	const plain = await bench.resend({ tag: "t", n: "3", dry: true });
-	expect(plain.exit).toBe(0);
-	expect(plain.text).toContain("would send 9 samples on 3 labs");
-	expect(plain.data).toMatchObject({ dry: true, sendable: true });
-	const over = await bench.resend({ tag: "t", n: "20", dry: true });
-	expect([over.exit, over.text.includes("would be refused: ")]).toEqual([
-		0,
-		(over.data as { sendable: boolean }).sendable === false,
-	]);
-	expect(records.changeMark()).toBe(mark);
-	await bench.resend({ n: "1" }, ["c0x"]);
-	const missing = await bench.resend({
-		tag: "t",
-		n: "3",
-		missing: true,
-		dry: true,
-	});
-	expect(missing.text).toContain("would send 8 samples on 3 labs");
-	expect(bench.total()).toBe(1);
-	const { Experiment } = await import("../experiment");
-	Experiment.pause(bench.context as never);
-	const paused = await bench.resend({ tag: "t", dry: true });
-	expect(paused.text).toContain("would be refused: paused by the human");
-	expect(bench.total()).toBe(1);
-	expect(existsSync(join(String(bench.context.folder), "t.json"))).toBe(false);
-});
-
-test("--answers --json gives each try's cost; a grader's name may hold spaces", async () => {
+test("--answers --json gives each try's cost", async () => {
 	const bench = await tagged(1);
 	const answers = await bench.show("v:c0x", { answers: true });
 	expect(
 		(answers.data as { sides: { tries: { cost?: number }[] }[] }).sides[0]
 			?.tries[0]?.cost,
 	).toBe(0.0011);
-	const { gradeVerb } = await import("./grade-verb");
-	const graded = await gradeVerb(bench.context as never, {
-		verb: "grade",
-		args: ["v:c0x/t:1", "pass"],
-		flags: { by: "the careful judge", why: "reads well" },
-		folder: ".",
-	});
-	expect(graded.exit).toBe(0);
-	expect(graded.text).toContain("(by the careful judge)");
 });

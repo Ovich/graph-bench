@@ -13,10 +13,8 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { Client } from "../client";
-import { Compare } from "../compare";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
-import { Experiment } from "../experiment";
 import { Lab } from "../lab";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -30,7 +28,7 @@ type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
 import { gbenchLine } from "../lib/command-lines";
-import type { RunRow } from "../records";
+import type { RunFacts, RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
 	RUNS_SCAN_MAX,
@@ -45,6 +43,7 @@ import { configHashOf } from "./run-labels";
 import { runAddressOf } from "./run-names";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
+	codeWords,
 	interruptWords,
 	nodesText,
 	ranInWords,
@@ -52,8 +51,9 @@ import {
 	threadGone,
 } from "./run-words";
 
-function runLine(run: RunRow): string {
-	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
+function runLine(run: RunFacts, hasSeveralCheckouts: boolean): string {
+	const code = hasSeveralCheckouts ? codeWords(run) : "";
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}${code && `  ${code}`}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
@@ -115,7 +115,9 @@ async function graphAnswer(
 			? drawingText(drawing)
 			: `structure: can't be read from ${row.url} now`,
 		graphRuns.length ? "runs, newest first:" : "no runs yet",
-		...graphRuns.map(runLine),
+		...graphRuns.map((run) =>
+			runLine(run, context.records.checkouts.haveRunsOfSeveral()),
+		),
 	].join("\n");
 	return aboutAddress(
 		context,
@@ -194,6 +196,33 @@ async function graphFormAnswer(
 	return flags["input-example"]
 		? inputExampleAnswer(runs, context, graphId)
 		: graphAnswer(runs, context, graphId);
+}
+
+/** A graph no server serves here now, with runs recorded of it: they are read without one. */
+function recordedOnlyAnswer(
+	{ records }: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+): VerbAnswer | undefined {
+	const held = records.runs.heads({
+		graphId,
+		limit: SHOW_RUNS_MAX,
+	});
+	const [newest] = held;
+	if (!newest) return undefined;
+	const isSeveral = context.records.checkouts.haveRunsOfSeveral();
+	return answerOf(
+		context,
+		"graph",
+		[
+			`${graphId}  no server attached`,
+			"its recorded runs, newest first:",
+			...held.map((run) => runLine(run, isSeveral)),
+		].join("\n"),
+		[gbenchLine("show", `${graphId}/${newest.name}`)],
+		EXIT.done,
+		{ runs: held },
+	);
 }
 
 function interruptedAnswer(runs: FolderRuns, context: InstanceContext) {
@@ -520,22 +549,6 @@ function labFormAnswer(
 		...(text("group") ? { group: text("group") } : {}),
 		...(text("max") ? { maxTokens: Number(text("max")) } : {}),
 	};
-	// experiments#D18: a variant's own form gains its verdicts, blind by --by
-	const variantOnly = /^v:([^/]+)$/.exec(typed)?.[1];
-	if (variantOnly !== undefined) {
-		const shown = Lab.show(context, typed, options);
-		if (shown.exit !== EXIT.done) return shown;
-		const [body, address] = shown.text.split("\naddress: ");
-		const section = Experiment.verdicts(context, variantOnly, text("by"));
-		return {
-			...shown,
-			text: [
-				body,
-				...section,
-				...(address ? [`address: ${address}`] : []),
-			].join("\n"),
-		};
-	}
 	if (/^(lab|v):/.test(typed)) return Lab.show(context, typed, options);
 	if (flags["up-to"])
 		return Lab.copyUpTo(context, typed, {
@@ -547,42 +560,24 @@ function labFormAnswer(
 	return undefined;
 }
 
-/** `'@exp'`, `exp:<n>`, `v:<variant> --brief`: experiment/'s forms (experiments#D18, #D22), read `--by` a peer. */
-function experimentFormAnswer(
+/** What `--answers` and `--group` refuse beside them (exp-reading#1249, exp-reading-3#1253). */
+function answersFlagsRefusal(
 	context: InstanceContext,
 	typed: string,
 	flags: Record<string, string | boolean>,
 ) {
-	const reader = typeof flags.by === "string" ? flags.by : undefined;
 	// exp-reading-3#1253: --group reads the answers
 	if (flags.group !== undefined && flags.answers !== true)
 		return refused(context, "show", "--group groups --answers: add --answers", [
 			gbenchLine("show", typed, "--answers", "--group", String(flags.group)),
 		]);
 	// exp-reading#1249: --answers is its own read
-	if (flags.answers === true && (flags.brief || flags.diff || flags.read))
+	if (flags.answers === true && (flags.diff || flags.read))
 		return refused(
 			context,
 			"show",
-			"--answers is its own read: drop --brief, --diff and --read",
+			"--answers is its own read: drop --diff and --read",
 			[gbenchLine("show", typed, "--answers")],
-		);
-	if (typed === "@exp" || typed === "@draft" || /^exp:\d+$/.test(typed))
-		return Experiment.show(context, typed, reader, {
-			isMarkdown: flags.md === true,
-			...(reader || typed === "@draft"
-				? {}
-				: { overview: Compare.overview(context, typed) }),
-			isWhole: flags.all === true,
-			rounds: flags.rounds === true,
-			rubrics: flags.rubrics === true,
-		});
-	if (flags.brief && /^v:[^/]+$/.test(typed))
-		return Experiment.brief(
-			context,
-			typed,
-			reader,
-			Lab.diffLines(context, typed.slice("v:".length)),
 		);
 	return undefined;
 }
@@ -855,14 +850,10 @@ const showAnswer: VerbHandler = async (context, request) => {
 			["gbench show '@interrupted'"],
 			EXIT.refused,
 		);
-	const experimentAnswer = experimentFormAnswer(context, typed, request.flags);
-	if (experimentAnswer) return experimentAnswer;
-	// experiments#D22: `@exp/v:<variant>/t:<n>` is the open experiment's variant and try
-	const labTyped = typed.startsWith("@exp/")
-		? typed.slice("@exp/".length)
-		: typed;
+	const flagsRefused = answersFlagsRefusal(context, typed, request.flags);
+	if (flagsRefused) return flagsRefused;
 	// call-labs#D15, #D23: a lab's and a variant's forms, Copy ↑ and --find, answered by lab/
-	const labAnswer = labFormAnswer(context, labTyped, request.flags);
+	const labAnswer = labFormAnswer(context, typed, request.flags);
 	if (labAnswer) return labAnswer;
 	const later = laterSprintOf(typed);
 	if (later !== undefined)
@@ -925,6 +916,8 @@ const showAnswer: VerbHandler = async (context, request) => {
 			request.flags,
 		);
 		if (answer) return answer;
+		const recorded = recordedOnlyAnswer(runs, context, address.graphId);
+		if (recorded) return recorded;
 		const attached = knownGraph(runs, context, "show", address.graphId);
 		if ("exit" in attached) return attached;
 	}
@@ -1044,121 +1037,9 @@ function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
 	];
 }
 
-/** `gbench show`, blind for a peer read `--by` (experiments#D18). */
-export const showVerb: VerbHandler = async (context, given) => {
-	const asPage = await pageFormAnswer(context, given);
-	if (asPage) return asPage;
-	const meant = versionMeant(context, given.args[0] ?? "");
-	if (meant && "refused" in meant)
-		return refused(context, "show", meant.refused, ["gbench show '@exp'"]);
-	const version = meant;
-	const request = version?.said ? { ...given, args: [version.about] } : given;
-	const shown = await cappedShow(context, request);
-	const line = version && gbenchLine("show", version.about);
-	const answer = version?.said
-		? { ...shown, text: `${version.said}\n${shown.text}` }
-		: { ...shown, next: [...shown.next, ...(line ? [line] : [])] };
-	const peer = request.flags.by;
-	return typeof peer === "string"
-		? Experiment.peerNextLines(context, answer, peer, {
-				fileHint: true,
-				about: request.args[0],
-			})
-		: answer;
-};
-
-/** Where a graph or a lab bears the name, it is theirs. */
-const isTakenName = (context: InstanceContext, name: string) =>
-	!!context.records.labs.get(name) ||
-	context.records.graphs.list().some(({ graphId }) => graphId === name);
-
-/** What `show v12` may take and still be the version's own view: `--diff` and how it is printed. */
-const VERSION_VIEW_FLAGS = new Set(["diff", "json", "pretty", "max"]);
-
-/**
- * The forms the page has and a graph or a lab does not: `baseline`; `v12` alone or `--diff [original|parent|v7]`, the
- * version as the page opens it; `v12/<case>`, that case's samples. Undefined for every other show.
- */
-async function pageFormAnswer(
-	context: InstanceContext,
-	given: Parameters<VerbHandler>[1],
-): Promise<VerbAnswer | undefined> {
-	const [typed = "", typedAgainst] = given.args;
-	const { experiments } = context.records;
-	const experiment = experiments.current() ?? experiments.lastEnded();
-	if (typed === "baseline" && !isTakenName(context, typed))
-		return Compare.baseline(context);
-	const [, name, place] = /^(v\d+)(?:\/(.+))?$/.exec(typed) ?? [];
-	if (!experiment || !name || isTakenName(context, name)) return undefined;
-	const version = Experiment.versionTyped(context, experiment, name);
-	if (!version) return undefined;
-	if (place !== undefined) {
-		const variant = version.cases.get(place);
-		if (!variant)
-			return refused(
-				context,
-				"show",
-				`${name} has no case ${place}; its cases: ${[...version.cases.keys()].join(", ")}`,
-				[gbenchLine("show", name)],
-			);
-		const shown = await cappedShow(context, {
-			...given,
-			args: [`v:${variant.name}`],
-		});
-		return {
-			...shown,
-			text: `${version.label}, case ${place}: v:${variant.name}\n${shown.text}`,
-		};
-	}
-	const isView = Object.keys(given.flags).every((flag) =>
-		VERSION_VIEW_FLAGS.has(flag),
-	);
-	return isView
-		? Compare.version(
-				context,
-				experiment,
-				version,
-				given.flags.diff === true ? typedAgainst : undefined,
-			)
-		: undefined;
-}
-
-/** `v7`, as the page and the human say it: that version of the open experiment, else of the last ended one; unsaid where a graph or a lab bears the name. */
-function versionMeant(
-	context: InstanceContext,
-	name: string,
-): { about: string; said: string } | { refused: string } | undefined {
-	const { experiments } = context.records;
-	const experiment = experiments.current() ?? experiments.lastEnded();
-	if (!experiment || !/^v\d+$/.test(name)) return undefined;
-	const version = Experiment.versionTyped(context, experiment, name);
-	const isTaken = isTakenName(context, name);
-	if (!version)
-		return isTaken
-			? undefined
-			: { refused: Experiment.noVersion(context, experiment, name) };
-	const about = `v:${version.newest.name}`;
-	const said = `${version.label} of exp:${experiment.id}: its newest request, one of ${version.cases.size}, ${about}`;
-	return { about, said: isTaken ? "" : said };
-}
-
-function blindAnswer(
-	context: InstanceContext,
-	typed: string | undefined,
-	flags: Record<string, string | boolean>,
-): VerbAnswer {
-	const alone = Object.keys(flags).every((flag) =>
-		["blind", "with", "json", "pretty"].includes(flag),
-	);
-	return typed && /^v:[^/]+$/.test(typed) && alone
-		? Lab.blind(context, typed, flagText(flags, "with"))
-		: refused(
-				context,
-				"show",
-				"--blind is its own read: gbench show v:<variant> --blind [--with v:<other>]",
-				["gbench show --help"],
-			);
-}
+/** `gbench show`. */
+export const showVerb: VerbHandler = async (context, request) =>
+	cappedShow(context, request);
 
 /** `gbench show` with its `--max` checked first and applied to every form. */
 const cappedShow: VerbHandler = async (context, request) => {
@@ -1189,17 +1070,10 @@ const cappedShow: VerbHandler = async (context, request) => {
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
 	const { out } = request.flags;
-	if (typed?.startsWith("compare:"))
-		return Compare.show(context, typed, {
-			disagreements: request.flags.disagreements === true,
-		});
 	if (typed?.startsWith("tag:"))
 		return Lab.showTag(context, typed.slice("tag:".length), {
 			maxTokens,
 			...(typeof out === "string" ? { out } : {}),
-			...(typeof request.flags.version === "string"
-				? { version: request.flags.version }
-				: {}),
 		});
 	const clientAnswer = typed
 		? clientFormAnswer(folderRunsOf(context), context, typed, request.flags)
@@ -1209,8 +1083,6 @@ const cappedShow: VerbHandler = async (context, request) => {
 		? stateFormAnswer(folderRunsOf(context), context, typed, request.flags)
 		: undefined;
 	if (stateAnswer) return stateAnswer;
-	// ideas-and-judge#1265: whole, and with no line that names a version
-	if (request.flags.blind) return blindAnswer(context, typed, request.flags);
 	const answer = await showAnswer(context, request);
 	// D14 (v1-F21): the address line is kept whatever the cap cuts
 	const lines = answer.text.split("\n");

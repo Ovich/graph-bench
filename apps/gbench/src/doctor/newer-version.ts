@@ -107,4 +107,4 @@ export async function newerVersionOf(
 
 /** The line `doctor` prints when npm holds a newer version (US7). */
 export const newerVersionLine = (latest: string, current: string): string =>
-	`graph-bench ${latest} is out (this is ${current}): npx -y graph-bench@${latest}, and update the graph-bench skill: /plugin marketplace update graph-bench`;
+	`graph-bench ${latest} is out (this is ${current}): the graph-bench skill brings it, once the person updates the skill; until then, keep to the version the skill names`;

@@ -1,272 +1,252 @@
-// The comparisons of versions and their pairs (the compare spec): what was set up, and what the judges picked. What the
-// picks come to is worked out where it is read, never stored.
+// The project's comparisons in the records (node-replay §3 compare): what each drew and gave its judges, and every answer
+// read back, one row per judged item and criterion. What they mean is `compare/`'s; this is only their rows. A judgement is
+// never replaced: the first answer for an item stands.
 import type { Database } from "bun:sqlite";
-import type {
-	BlindPair,
-	CaseFacts,
-	Comparison,
-	Finding,
-	Side,
-} from "@graph-bench/contracts";
-import { keptUntilWrite } from "./kept-readings";
+import type { RubricCriterion } from "@graph-bench/contracts";
 
-/** What a comparison was started with. */
-export interface ComparisonSetup
-	extends Pick<
-		Comparison,
-		| "kind"
-		| "fresh"
-		| "choseBy"
-		| "again"
-		| "casesShared"
-		| "replies"
-		| "failed"
-		| "leftOut"
-		| "messagesLeftOut"
-		| "lastPickAt"
-	> {
-	criteria: { name: string; asks: string }[];
-	/** The project's own instructions to the judge: their name, `coach@3f2a`. */
-	judge?: string;
-	/** Too many sends failed on one side. */
-	isShort: boolean;
-	/** By case. */
-	facts: Record<string, CaseFacts>;
-	/** A `--fresh` one: the shared cases with answers none of the two's earlier comparisons had read. */
-	freshCases?: string[];
-	/** `--import`: the file's name by its text, the judge, blind or not. */
-	imported?: { file: string; judge: string; blind: boolean };
-	/** `--sources`: the folder, as given; a `--fresh` one after it reads it too. */
-	sources?: string;
-	/** The judges' files, in order: the pair at `file` 1 is in the first. */
-	files: string[];
-	/** `Rubric.n`, and what its judges are told beside the criteria: a rubric that changes meanwhile changes neither. */
-	rubric?: number;
-	instructions?: string;
-	/** What it found, kept as it ended: a decision asks for it where no pick is read. */
-	found?: Finding;
-	/** Too many sends failed, or pairs ended without a pick, for any verdict. */
-	isVoid?: true;
-	/** A self-check, as it ended: whether the judges favoured no side and picked the same both ways round. */
-	selfCheck?: "passed" | "failed";
-	/** A look because most cases had one answer of a version. */
-	isThin?: true;
-	/** Pairs with no usable pick went to a fresh judge once. */
-	askedAgain?: true;
-	/** By a reply's address, its translation for the human. */
-	translations?: Record<string, string>;
-	/** The human's calibration on it: their own blind picks. */
-	calibration?: CalibrationPicks;
-	/** Pairs the human gave up on: seen since with what the judges found, they are never asked again. */
-	calibrationSeen?: number[];
-}
+export type JudgedSide = "a" | "b";
 
-/** The human's calibration on a comparison: the pairs in the order they are shown, and their picks. */
-export interface CalibrationPicks {
-	/** `n` of the comparison's pairs; `id` is all the page is told. */
-	pairs: {
-		n: number;
-		id: string;
-		first: Side;
-		better?: BlindPair["better"];
-		why?: string;
-	}[];
-	finishedAt?: string;
-	unseen?: number;
-}
-
-/** The side they picked, of a pair whose first reply was `first`. */
-export const sidePicked = ({
-	first,
-	better,
-}: CalibrationPicks["pairs"][number]): Side | "tie" | undefined =>
-	better === undefined || better === "tie"
-		? better
-		: (better === "1") === (first === "a")
-			? "a"
-			: "b";
-
-export interface ComparisonRecord {
-	id: number;
-	experiment: number;
-	/** Versions' keys. */
+/** One drawn pair: a case, a sample of each version. */
+export interface DrawnPair {
+	id: string;
+	case: string;
 	a: string;
 	b: string;
-	at: string;
-	ended?: string;
+}
+
+/** A judge's file: the reading it grades, the items in it, where its answers go. */
+export type JudgeFileRecord =
+	| {
+			grader: "pairwise";
+			path: string;
+			answers: string;
+			reading: string;
+			/** Blind ids, each a pair shown with `first` as reply A. */
+			items: { id: string; pair: string; first: JudgedSide }[];
+	  }
+	| {
+			grader: "single";
+			path: string;
+			answers: string;
+			reading: string;
+			/** Each output is answered yes or no, not graded. */
+			isYesOrNo?: true;
+			/** The second grading of a self-check, by another judge. */
+			again?: true;
+			/** Reply ids, each the same text of one case, read once for every sample that gave it. */
+			items: { id: string; samples: string[] }[];
+	  };
+
+export interface ComparisonSetup {
+	experiment: number;
+	a: string;
+	b: string;
+	selfCheck: boolean;
+	/**
+	 * What a version is confirmed on: the test cases, or, the experiment having none, samples of the tuning cases no
+	 * comparison had read; absent: its tuning cases as they are.
+	 */
+	set?: "test" | "fresh";
+	/** The number of the questions that judge it, those in force at its draw. */
+	rubric: number;
+	/** The confidence its verdicts are read at, fixed at the draw. */
+	confidence: number;
+	/** What each case counts as: its thread, or one it shares an input with; cases of one count as one. */
+	threads: Record<string, string>;
+	/** The fewest of them a verdict is read on, as the confidence asks. */
+	least: number;
+	/**
+	 * Which judging of these samples under this rubric it is, from the second on; on fresh samples, which try at
+	 * confirming the version.
+	 */
+	judging?: number;
+	/** The versions tried by then, the original aside. */
+	tried: number;
+	/** On the test cases: which look at them this was, from 1, and the other experiments that had looked. */
+	look?: number;
+	lookedIn?: number[];
+	/** The questions judged, as they were then. */
+	criteria: RubricCriterion[];
+	/** The references its checks read, as a fingerprint: others ask for a new comparison. */
+	references?: string;
+	folder: string;
+	pairs: DrawnPair[];
+	files: JudgeFileRecord[];
+	/**
+	 * The samples that count as the worst there is, no judge asked: their replay failed on the version itself, or they gave
+	 * one reading nothing to read where the version they are compared with did.
+	 */
+	failed?: { sample: string; why: string; reading?: string }[];
+	/** Each version's cases with no sample, or fewer than the `n` its rounds asked for, of those there are. */
+	missing?: {
+		version: string;
+		cases: string[];
+		short: string[];
+		of: number;
+		n: number;
+	}[];
+	/** How many replays of a version ran past the time limit until then: not counted, whether sent again or not. */
+	tooLong?: { version: string; replays: number }[];
+	leftOut: { sample: string; reading: string; why: string }[];
+	checksFailed: string[];
+	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
+	readTexts: { sample: string; readings: string[]; text: string }[];
+}
+
+export interface ComparisonRecord {
+	n: number;
 	setup: ComparisonSetup;
+	at: string;
 }
 
-export interface PairSide {
-	variant: string;
-	n: number;
-	/** As the judge read it. */
-	text: string;
-}
-
-export interface PairRecord {
-	n: number;
-	/** What the judge calls it; another for each order. */
-	blindId: string;
-	case: string;
-	a: PairSide;
-	b: PairSide;
-	/** The side shown first. */
-	first: Side;
-	/** Its file's place from 1; absent for a pair no judge has to read. */
-	file?: number;
-	better?: Side | "tie";
-	/** Its judge wrote another pick for it too. */
-	twice?: true;
-	grades?: Record<Side, Record<string, number>>;
+/**
+ * One answer: a pairwise pick as the first version's share (1, ½ on a tie, 0), a single grade, a check's pass (1) or
+ * fail (0). `from` is the answers file it came from, `checks`, `settled` (two equal replies, a tie) or `failed` (a failed
+ * sample: its pair, or itself where graded alone).
+ */
+export interface JudgementRecord {
+	from: string;
+	item: string;
+	reading: string;
+	value: number;
 	why?: string;
 }
 
-interface Row {
-	id: number;
-	experiment: number;
-	a: string;
-	b: string;
-	at: string;
-	ended: string | null;
+interface ComparisonRow {
+	n: number;
 	setup: string;
+	at: string;
 }
-const comparisonOf = ({ ended, setup, ...row }: Row): ComparisonRecord => ({
-	...row,
-	...(ended ? { ended } : {}),
-	setup: setupOf(JSON.parse(setup)),
+
+interface JudgementRow {
+	from_file: string;
+	item: string;
+	reading: string;
+	value: number;
+	why: string | null;
+}
+
+const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
+	n: row.n,
+	setup: JSON.parse(row.setup),
+	at: row.at,
 });
 
-/** Records of before name a self-check `same` and the human's calibration `human`: read in today's words. */
-function setupOf({
-	kind,
-	human,
-	humanSaw,
-	...setup
-}: ComparisonSetup & {
-	human?: CalibrationPicks;
-	humanSaw?: number[];
-}): ComparisonSetup {
-	const calibration = setup.calibration ?? human;
-	const seen = setup.calibrationSeen ?? humanSaw;
+export function comparisonReadsOf(database: Database) {
 	return {
-		...setup,
-		kind: (kind as string) === "same" ? "selfCheck" : kind,
-		...(calibration ? { calibration } : {}),
-		...(seen ? { calibrationSeen: seen } : {}),
-	};
-}
-
-export const comparisonReadsOf = (database: Database) => ({
-	comparisons: {
-		get: (id: number): ComparisonRecord | undefined => {
-			const row = database
-				.query<Row, [number]>("SELECT * FROM comparisons WHERE id = ?")
-				.get(id);
-			return row ? comparisonOf(row) : undefined;
-		},
-		/** Oldest first. */
-		/** Read once between two writes: one answer asks for them once a version, and their facts are long. */
-		of: (experiment: number): readonly ComparisonRecord[] =>
-			keptUntilWrite(database, `comparisons of ${experiment}`, () =>
+		comparisons: {
+			get: (n: number): ComparisonRecord | undefined => {
+				const row = database
+					.query<ComparisonRow, [number]>(
+						"SELECT * FROM comparisons WHERE n = ?",
+					)
+					.get(n);
+				return row ? comparisonOf(row) : undefined;
+			},
+			/** The newest comparisons, newest first: those the judges may still be answering. */
+			newest: (most: number): ComparisonRecord[] =>
 				database
-					.query<Row, [number]>(
-						"SELECT * FROM comparisons WHERE experiment = ? ORDER BY id",
+					.query<ComparisonRow, [number]>(
+						"SELECT * FROM comparisons ORDER BY n DESC LIMIT ?",
+					)
+					.all(most)
+					.map(comparisonOf),
+			/** Every look at test cases, of any experiment, oldest first. */
+			onTest: (): ComparisonRecord[] =>
+				database
+					.query<ComparisonRow, []>(
+						"SELECT * FROM comparisons WHERE json_extract(setup, '$.set') = 'test' ORDER BY n",
+					)
+					.all()
+					.map(comparisonOf),
+			/** The samples an experiment's comparisons have read. */
+			readSamples: (experiment: number): Set<string> =>
+				new Set(
+					comparisonReadsOf(database)
+						.comparisons.of(experiment)
+						.flatMap(({ setup }) => setup.pairs.flatMap(({ a, b }) => [a, b])),
+				),
+			/** An experiment's comparisons, oldest first. */
+			of: (experiment: number): ComparisonRecord[] =>
+				database
+					.query<ComparisonRow, [number]>(
+						"SELECT * FROM comparisons WHERE experiment = ? ORDER BY n",
 					)
 					.all(experiment)
 					.map(comparisonOf),
-			),
-		pairsOf: (id: number): PairRecord[] =>
-			database
-				.query<{ pair: string }, [number]>(
-					"SELECT pair FROM comparison_pairs WHERE comparison = ? ORDER BY n",
-				)
-				.all(id)
-				.map(({ pair }) => JSON.parse(pair) as PairRecord),
-		/** Those the human calibrates on now, from the draw until they finish or give up: no page names what they found. */
-		calibratingNow: (): readonly number[] =>
-			keptUntilWrite(database, "judged now", () =>
+			judgements: (n: number): JudgementRecord[] =>
 				database
-					.query<{ id: number }, []>(
-						"SELECT id FROM comparisons WHERE COALESCE(json_extract(setup, '$.calibration'), json_extract(setup, '$.human')) IS NOT NULL AND COALESCE(json_extract(setup, '$.calibration.finishedAt'), json_extract(setup, '$.human.finishedAt')) IS NULL",
+					.query<JudgementRow, [number]>(
+						"SELECT from_file, item, reading, value, why FROM judgements WHERE comparison = ? ORDER BY rowid",
 					)
-					.all()
-					.map(({ id }) => id),
-			),
-		/** By a try's address, the comparisons that read its reply, oldest first. */
-		readBy: (): ReadonlyMap<string, number[]> =>
-			keptUntilWrite(database, "read by", () => {
-				const read = new Map<string, number[]>();
-				for (const { id, address } of database
-					.query<{ id: number; address: string }, []>(
-						`SELECT DISTINCT comparison AS id, 'v:' || json_extract(pair, side.path || '.variant') || '/t:' || json_extract(pair, side.path || '.n') AS address
-						FROM comparison_pairs, (SELECT '$.a' AS path UNION SELECT '$.b') AS side ORDER BY comparison`,
-					)
-					.all())
-					read.set(address, [...(read.get(address) ?? []), id]);
-				return read;
-			}),
-	},
-});
+					.all(n)
+					.map((row) => ({
+						from: row.from_file,
+						item: row.item,
+						reading: row.reading,
+						value: row.value,
+						...(row.why === null ? {} : { why: row.why }),
+					})),
+		},
+	};
+}
 
 export function comparisonWritesOf(database: Database, now: () => string) {
-	const keep = (id: number, pairs: PairRecord[], setup?: ComparisonSetup) => {
-		for (const pair of pairs)
-			database.run("INSERT OR REPLACE INTO comparison_pairs VALUES (?, ?, ?)", [
-				id,
-				pair.n,
-				JSON.stringify(pair),
-			]);
-		if (setup)
-			database.run("UPDATE comparisons SET setup = ? WHERE id = ?", [
-				JSON.stringify(setup),
-				id,
-			]);
-	};
+	const reads = comparisonReadsOf(database);
 	return {
 		comparisons: {
-			...comparisonReadsOf(database).comparisons,
-			/** With its pairs, whole or not at all; `setupOf` is told the number it got. */
+			...reads.comparisons,
+			/** A new comparison of the experiment, its setup made knowing its number (its folder is named by it). */
 			add: (
-				made: Pick<ComparisonRecord, "experiment" | "a" | "b">,
-				pairs: PairRecord[],
-				setupOf: (id: number) => ComparisonSetup,
-			): number =>
+				experiment: number,
+				setupOf: (n: number) => ComparisonSetup,
+			): ComparisonRecord =>
 				database.transaction(() => {
-					const id = Number(
+					const at = now();
+					const n = Number(
 						database.run(
-							"INSERT INTO comparisons (experiment, a, b, at, setup) VALUES (?, ?, ?, ?, '{}')",
-							[made.experiment, made.a, made.b, now()],
+							"INSERT INTO comparisons (experiment, setup, at) VALUES (?, '{}', ?)",
+							[experiment, at],
 						).lastInsertRowid,
 					);
-					keep(id, pairs, setupOf(id));
-					return id;
-				})(),
-			/** One no judge has picked on yet, drawn again under its own number: its pairs and setup replaced whole. */
-			rebuild: (
-				id: number,
-				pairs: PairRecord[],
-				setup: ComparisonSetup,
-			): void =>
-				database.transaction(() => {
-					database.run("DELETE FROM comparison_pairs WHERE comparison = ?", [
-						id,
+					const setup = setupOf(n);
+					database.run("UPDATE comparisons SET setup = ? WHERE n = ?", [
+						JSON.stringify(setup),
+						n,
 					]);
-					keep(id, pairs, setup);
+					return { n, setup, at };
 				})(),
-			/** What the judges said, and what became of the comparison with it. */
-			pick: (
-				id: number,
-				picked: PairRecord[],
-				change: { setup?: ComparisonSetup; isEnded?: boolean },
-			): void =>
+			/** Drawn again in place: only while no judgement of a judge is recorded (the caller checks the files). */
+			redraw: (n: number, setup: ComparisonSetup) =>
 				database.transaction(() => {
-					keep(id, picked, change.setup);
-					if (change.isEnded)
-						database.run("UPDATE comparisons SET ended = ? WHERE id = ?", [
-							now(),
-							id,
-						]);
+					database.run("UPDATE comparisons SET setup = ?, at = ? WHERE n = ?", [
+						JSON.stringify(setup),
+						now(),
+						n,
+					]);
+					database.run(
+						"DELETE FROM judgements WHERE comparison = ? AND from_file IN ('checks', 'settled')",
+						[n],
+					);
+				})(),
+			/** The answers read; one already recorded for the same file, item and reading stays as it was. */
+			judged: (n: number, judgements: readonly JudgementRecord[]): number =>
+				database.transaction(() => {
+					let added = 0;
+					for (const each of judgements)
+						added += database.run(
+							`INSERT OR IGNORE INTO judgements (comparison, from_file, item, reading, value, why)
+							 VALUES (?, ?, ?, ?, ?, ?)`,
+							[
+								n,
+								each.from,
+								each.item,
+								each.reading,
+								each.value,
+								each.why ?? null,
+							],
+						).changes;
+					return added;
 				})(),
 		},
 	};

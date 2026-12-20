@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { calibrationPlaceOf } from "../experiment";
 import {
 	historyKeyOf,
 	historyPlaceOf,
@@ -8,8 +9,9 @@ import {
 const keyOf = (...args: Parameters<typeof historyPlaceOf>) =>
 	historyKeyOf(historyPlaceOf(...args));
 
-test("an experiment's address holds no tool, a run's holds the one shown", () => {
-	expect(keyOf({ lab: "", experiment: "exp:1" }, "calls")).toBe("exp:1");
+test("the Experiments screen's address holds no tool, a run's holds the one shown", () => {
+	expect(keyOf({ lab: "" }, "calls")).toBe("experiments");
+	expect(historyPlaceOfKey("experiments")).toEqual({ address: { lab: "" } });
 	expect(keyOf({ graphId: "g", run: "r1" }, "calls")).toBe(
 		'{"address":{"graphId":"g","run":"r1"},"tool":"calls"}',
 	);
@@ -37,38 +39,14 @@ test("a key the page never wrote is not a place", () => {
 	expect(historyPlaceOfKey('{"address":{"graphId":"g"}}')).toBeUndefined();
 });
 
-test("an experiment's and a comparison's address are the words a human says, and are read back", () => {
-	const comparison = { lab: "", comparison: { n: 4, pair: 12 } };
-	expect(keyOf({ ...comparison, experiment: "exp:1" }, "calls")).toBe(
-		"compare:4/12",
-	);
-	expect(historyPlaceOfKey("compare:4/12")).toEqual({ address: comparison });
-	const version = {
-		lab: "",
-		experiment: "exp:1",
-		round: { variant: "case-05-2", round: 1 },
-	};
-	expect(keyOf(version, "calls")).toBe("exp:1/v:case-05-2/r:1");
-	expect(historyPlaceOfKey("exp:1/v:case-05-2/r:1")).toEqual({
-		address: version,
+test("a calibration's address opens the Calibration screen, and is written back as it was", () => {
+	const key = "exp:3/calibration/disagreements/no%20BS";
+	const place = historyPlaceOfKey(key);
+	expect(place).toEqual({ address: { lab: key } });
+	expect(historyKeyOf(place ?? {})).toBe(key);
+	expect(calibrationPlaceOf(key)).toEqual({
+		experiment: 3,
+		disagreements: "no BS",
 	});
-	// one of its replies
-	const reply = { ...version, round: { ...version.round, try: 11 } };
-	expect(keyOf(reply, "calls")).toBe("exp:1/v:case-05-2/r:1/t:11");
-	expect(historyPlaceOfKey("exp:1/v:case-05-2/r:1/t:11")).toEqual({
-		address: reply,
-	});
-	// the pair that read a reply
-	const reads = { lab: "", comparison: { n: 4, reads: "v:case-05-2/t:11" } };
-	expect(keyOf(reads, "calls")).toBe("compare:4/v:case-05-2/t:11");
-	expect(historyPlaceOfKey("compare:4/v:case-05-2/t:11")).toEqual({
-		address: reads,
-	});
-	expect(historyPlaceOfKey("exp:19")).toEqual({
-		address: { lab: "", experiment: "exp:19" },
-	});
-	// as an older page wrote it
-	expect(
-		historyPlaceOfKey('{"address":{"lab":"","experiment":"exp:1"}}'),
-	).toEqual({ address: { lab: "", experiment: "exp:1" } });
+	expect(calibrationPlaceOf("exp:3/calibration")).toEqual({ experiment: 3 });
 });

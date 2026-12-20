@@ -20,6 +20,8 @@ test("a v6 database without the columns gets them, its old rows reading as attac
 	first.close();
 	const raw = new Database(path);
 	raw.run("DROP TABLE servers");
+	raw.run("DROP TABLE checkout_servers");
+	raw.run("DROP TABLE checkout_graphs");
 	raw.run(
 		"CREATE TABLE servers (url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL)",
 	);

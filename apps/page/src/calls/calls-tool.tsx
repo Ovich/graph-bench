@@ -12,6 +12,7 @@ import {
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
+import { callLabelOf } from "../lib/call-name";
 import {
 	ClockGrid,
 	ClockHead,
@@ -206,11 +207,15 @@ export function CallsTool(props: {
 
 /** An opened call's name, the same wherever a call opens. */
 export function CallTitle(props: {
-	row: Pick<CallRow, "number" | "path" | "node">;
+	row: Pick<CallRow, "number" | "path" | "node" | "label">;
 }) {
+	const label = callLabelOf(props.row);
 	return (
 		<>
-			<span>{pathOf(props.row as CallRow)}</span>
+			<span>
+				{label ? `${label} · ` : ""}
+				{pathOf(props.row as CallRow)}
+			</span>
 			<small>{props.row.number}</small>
 		</>
 	);
@@ -621,6 +626,11 @@ function CallsRow(props: {
 					...remarks.map((remark) => remark.words),
 				].join(" · ")}
 			>
+				{model && callLabelOf(row) && (
+					<span className="remark" data-testid="call-label">
+						{callLabelOf(row)}
+					</span>
+				)}
 				{remarks.map((remark) => (
 					<span
 						key={remark.words}

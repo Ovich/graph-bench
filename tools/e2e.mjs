@@ -18,15 +18,20 @@ const base = Number(basePort);
 const logs = mkdtempSync(join(tmpdir(), "gbench-e2e-logs-"));
 const PACED = [
 	"calls-tool",
-	"experiments-tool",
-	"experiment-steady",
-	"labs-tool",
 	"graph-tool-review",
 	"frame-smoke",
 	"run-switch",
+	"not-attached",
+	"index-page",
 	"components-gate",
 ];
-const NEEDS_NO_SERVER = ["frame-smoke", "run-switch", "components-gate"];
+const NEEDS_NO_SERVER = [
+	"frame-smoke",
+	"run-switch",
+	"not-attached",
+	"index-page",
+	"components-gate",
+];
 const specs = asked.length ? asked : [...PACED, "cache-tool"];
 const isTest = (name) => /^(tests|packages)[\\/]/.test(name);
 const started = [];

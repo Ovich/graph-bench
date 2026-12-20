@@ -1,6 +1,6 @@
 // The input or value text a verb is given from a file or stdin (see-graph#D15, #D40 (9)): read by the CLI, unparsed.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const UTF8_BOM = "\uFEFF";
 
@@ -30,6 +30,6 @@ export async function readGivenText(source: string): Promise<string> {
 	try {
 		return withoutByteOrderMark(readFileSync(source, "utf8"));
 	} catch {
-		throw new UnreadableGivenFile(`cannot read ${source}`);
+		throw new UnreadableGivenFile(`cannot read ${resolve(source)}`);
 	}
 }

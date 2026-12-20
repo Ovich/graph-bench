@@ -1,32 +1,26 @@
 // `gbench resend --tag <t>` (lab-tags#1256 §4.2): each tagged lab's current variant, as it was stored, resent as one
 // batch, gated and priced once before any send, one round per lab, side by side as the room takes them; each lab planned
 // again at its turn; one row per lab, counted from the records.
+
 import { EXIT, type ExitCode, type VerbAnswer } from "@graph-bench/contracts";
-import {
-	Experiment,
-	type GateAnswer,
-	type HeldVersion,
-	ORIGINAL,
-} from "../experiment";
+import { Cost, capOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
+import { benchKeyMissing } from "../lib/send-key";
 import { refused } from "../lib/verb-answers";
-import type { LabRecord, Records } from "../records";
-import { benchKeyMissing } from "./anthropic-endpoint";
+import { type LabRecord, type Records, Records as RecordsOf } from "../records";
 import {
 	IN_FLIGHT_LOOK_MS,
 	NEW_LAB_USER_FILE,
 	TRIES_DEFAULT,
 	TRIES_MOST,
 } from "./consts";
+import { paidSendRefusal } from "./free-sends";
 import type { LabContext } from "./lab-context";
 import { readBody, readIndex } from "./lab-folder";
-import { originalFor } from "./lab-reimport";
 import {
 	boundOf,
-	gatedSendOf,
-	gateRefusal,
 	keyRefusal,
 	labAnswer,
 	launchedPlan,
@@ -34,15 +28,18 @@ import {
 	nRefusal,
 	type PlannedVariant,
 	type PreparedSend,
+	planRefusal,
 	prepared,
 	requiredMissingIn,
 	type SendOptions,
+	sendKindOf,
+	sendRefusal,
 	sentAnswer,
 	spentText,
 	unknownCosts,
 } from "./lab-sending";
-import { estimateOf, type RoundOutcome } from "./lab-tries";
-import { dollarsInFlight, roomOf } from "./send-room";
+import type { RoundOutcome } from "./lab-tries";
+import { roomOf } from "./send-room";
 
 /** A lab's current variant: its index's base, else its recorded baseline (named as the lab, never sent). */
 export const currentVariantOf = (lab: LabRecord): string =>
@@ -69,24 +66,14 @@ export function taggedLabs(
 	);
 }
 
-/** What a send is for: each tagged lab's current variant, or its request of one version (`--version`). */
+/** What a send is for: each tagged lab's current variant. */
 interface Target {
-	/** None for `--version` alone: every lab of the experiment that has that version. */
-	tag?: string;
-	/** As it was typed, kept though the labs hold it now: every line said next names it. */
-	version?: HeldVersion;
-	/** The tagged labs that never had it. */
-	leftOut?: string[];
+	tag: string;
 }
-const wordsOf = ({ tag, version }: Target): string =>
-	[tag ? `tag ${tag}` : "", version?.address ?? ""].filter(Boolean).join(" ");
-const argsOf = ({ tag, version }: Target): string[] => [
-	...(tag ? ["--tag", tag] : []),
-	...(version ? ["--version", version.address] : []),
-];
-/** Where its answer points: the tag, or the version alone. */
-const addressOfTarget = ({ tag, version }: Target): string =>
-	tag ? `tag:${tag}` : (version?.address ?? "");
+const wordsOf = ({ tag }: Target): string => `tag ${tag}`;
+const argsOf = ({ tag }: Target): string[] => ["--tag", tag];
+/** Where its answer points: the tag. */
+const addressOfTarget = ({ tag }: Target): string => `tag:${tag}`;
 
 interface Planned {
 	send: PreparedSend;
@@ -97,26 +84,18 @@ const messageOf = (error: unknown): string =>
 	error instanceof Error ? error.message : String(error);
 
 /** What the batch sends of one lab; else why not, a folder that is gone or cannot be read included. */
-function plannedOf(
-	context: LabContext,
-	lab: LabRecord,
-	version: HeldVersion | undefined,
-): Planned | string {
+function plannedOf(context: LabContext, lab: LabRecord): Planned | string {
 	try {
-		return storedPlanOf(context, lab, version);
+		return storedPlanOf(context, lab);
 	} catch (error) {
 		return messageOf(error);
 	}
 }
 
 /** Built from what the lab stored, never from its folder's files. */
-function storedPlanOf(
-	context: LabContext,
-	lab: LabRecord,
-	version: HeldVersion | undefined,
-): Planned | string {
+function storedPlanOf(context: LabContext, lab: LabRecord): Planned | string {
 	const index = readIndex(lab.folder);
-	const variant = version ? Experiment.request(version, lab.name) : index.base;
+	const variant = index.base;
 	// a lab's own request a dry look named its original, never stored: its recorded body is what would go
 	const isStored = !!variant && !!context.records.variants.get(variant);
 	if (variant && (isStored || variant !== lab.name)) {
@@ -242,7 +221,7 @@ interface Sent {
 
 /** Why a batch stopped before its last lab, and the exit that says it. */
 interface Stop {
-	exit: 1 | 2 | 7;
+	exit: 1 | 2;
 	why: string;
 }
 
@@ -254,7 +233,6 @@ interface Batch {
 	/** What each lab held before a plain round. */
 	heldBefore?: number[];
 	labs: Map<string, Sent>;
-	experiment?: number;
 	stopped?: Stop;
 	ended: boolean;
 	done: Promise<void>;
@@ -263,8 +241,9 @@ interface Batch {
 /** In memory: the batches that run, and those that ended until an answer has said each variant's row. */
 const memory = new WeakMap<Records, Set<Batch>>();
 function batchesOf(records: Records): Set<Batch> {
-	const held = memory.get(records) ?? new Set();
-	memory.set(records, held);
+	const project = RecordsOf.ofProject(records);
+	const held = memory.get(project) ?? new Set();
+	memory.set(project, held);
 	return held;
 }
 const isFor = ({ labs }: Batch, variants: ReadonlySet<string>): boolean =>
@@ -311,7 +290,6 @@ function turnOf(
 	const now = plannedOf(
 		context,
 		context.records.labs.get(each.lab.name) ?? each.lab,
-		batch.of.version,
 	);
 	if (typeof now === "string" || now.plan.name !== each.plan.name) {
 		sent.why = typeof now === "string" ? now : "its variant changed";
@@ -323,35 +301,11 @@ function turnOf(
 		batch.labs.delete(each.lab.name);
 		return undefined;
 	}
-	const { experiments } = context.records;
-	const under = batch.experiment && experiments.get(batch.experiment);
-	const price = priceOf(context, now.plan);
-	if (under && under.state !== "draft")
-		batch.stopped ??=
-			price === null
-				? {
-						exit: EXIT.refused,
-						why: Experiment.noPrice(context, modelOf(now.plan.written)),
-					}
-				: Experiment.midway(
-						context,
-						under.id,
-						dollarsInFlight(context.records),
-						price * sent.tries,
-					);
-	else {
-		// nobody agreed to pay: only what is still free goes, and the gate says whether it may
-		const send = gatedSendOf(context, each.lab, now.plan, sent.tries, why);
-		if (send.kind !== "free") {
-			sent.why = "no longer free: it needs an agreed experiment";
-			return undefined;
-		}
-		const gated = Experiment.gate(context, send);
-		if (!gated.go)
-			batch.stopped = {
-				exit: gated.exit,
-				why: gated.why.split("\n")[0] ?? "",
-			};
+	// node-replay#D8, #D17: what is no longer free goes only within the project's cap
+	const stoppedNow = planRefusal(context, now.plan, sent.tries);
+	if (stoppedNow) {
+		sent.why = stoppedNow.why;
+		return undefined;
 	}
 	if (batch.stopped) return undefined;
 	const launched = launchedPlan(
@@ -359,7 +313,6 @@ function turnOf(
 		now.send,
 		now.plan,
 		sent.tries,
-		batch.experiment,
 		why,
 		true,
 	);
@@ -376,14 +329,14 @@ const lacksOf = (context: LabContext, variant: string, n: number): number =>
 
 /** What one send of a plan may cost; null with no price. */
 const priceOf = (context: LabContext, { written }: PlannedVariant) =>
-	estimateOf(context, modelOf(written), written.body.toString("utf8"));
+	Cost.mostOfSend(context, modelOf(written), written.body.toString("utf8"));
 
 /** The labs sent side by side, as many as the room takes; it goes on past the answer, and the instance with it. */
 function started(
 	context: LabContext,
 	of: Target,
 	labs: Priced[],
-	batch: Pick<Batch, "n" | "experiment" | "missing" | "heldBefore">,
+	batch: Pick<Batch, "n" | "missing" | "heldBefore">,
 	why: string | undefined,
 ): Batch {
 	const made: Batch = {
@@ -488,133 +441,75 @@ function estimateOfAll(context: LabContext, labs: Priced[]) {
 		dollars: dollarsWith(0),
 		dollarsWith,
 		unpriced: unpriced.length,
+		unpricedModels: [
+			...new Set(unpriced.flatMap(({ plan }) => modelOf(plan.written) ?? [])),
+		],
 		words: unpriced[0]
-			? `no price is known for ${modelOf(unpriced[0].plan.written)}: ${gbenchLine("experiment", "--price", `${modelOf(unpriced[0].plan.written)}=<input>/<output>`)}`
+			? `no price is known for ${modelOf(unpriced[0].plan.written)}`
 			: known.length
 				? `about ${moneyText(about)} as the samples so far, ${moneyText(dollarsWith(0))} at most`
 				: `${moneyText(dollarsWith(0))} at most`,
 	};
 }
 
-type TagOptions = Pick<SendOptions, "n" | "why" | "dry"> & {
-	/** `--version`, as typed. */
-	version?: string;
-};
+type TagOptions = Pick<SendOptions, "n" | "why" | "dry">;
 type Asked = TagOptions & { n: number; missing?: true };
 
 interface Agreed {
-	experiment?: number;
 	estimate: ReturnType<typeof estimateOfAll>;
-	/** `under exp:19; about $1.90 by estimate, $43.10 left of $50.00`. */
+	/** `about $1.90 as the samples so far, $2.40 at most`. */
 	words: string;
 }
 
-/** What is asked once before a batch's first send: the key, the gate, the budget with what is in flight; or the refusal. */
+/** What is asked once before a batch's first send: the key, then whether each send is still free; or the refusal. */
 function agreedOrRefused(
 	context: LabContext,
 	of: Target,
 	labs: Priced[],
-	options: Asked,
+	{ dry }: Asked,
 ): Agreed | VerbAnswer {
-	const { n, why, dry, missing } = options;
 	const keyMissing = benchKeyMissing(context.send);
 	if (keyMissing && !dry) {
 		const { why, next } = keyRefusal(keyMissing, context);
 		return refused(context, "resend", why, next);
 	}
-	const gated: GateAnswer = Experiment.gateAll(
-		context,
-		labs.map((each) =>
-			gatedSendOf(context, each.lab, each.plan, each.tries, why),
-		),
-		dry,
+	// node-replay#D17: the batch's changed sends, together, within the project's cap
+	const counted = labs.filter(
+		(each) =>
+			capOf(context.records) !== undefined ||
+			sendKindOf(context, each.plan, each.tries) === "counted",
 	);
-	if (!gated.go) return gateRefusal(context, addressOfTarget(of), gated);
-	const estimate = estimateOfAll(context, labs);
-	const { experiments } = context.records;
-	const experiment =
-		gated.experiment === undefined ? undefined : experiments.current();
-	if (!experiment)
-		return {
-			estimate,
-			words: `outside any experiment and its budget; ${estimate.words}`,
-		};
-	const { budget } = experiment.mandate;
-	const left = Experiment.leftOf(
-		context,
-		experiment,
-		dollarsInFlight(context.records),
-	);
-	if (estimate.dollars > left) {
-		// what is left pays for this total: each lab one try fewer, two, …
-		const fits = Array.from({ length: n - 1 }, (_, at) => at + 1).find(
-			(fewer) => {
-				const dollars = estimate.dollarsWith(fewer);
-				return dollars > 0 && dollars <= left;
-			},
-		);
-		return refused(
+	if (counted.length) {
+		const most = estimateOfAll(context, counted);
+		const stopped = paidSendRefusal(
 			context,
-			"resend",
-			`may spend ${moneyText(estimate.dollars)} on ${labs.length} labs (${Math.max(...labs.map((each) => each.tries))} tries each); ${moneyText(left)} left of ${moneyText(budget)}: lower --n or agree a larger budget with the human`,
-			[
-				fits === undefined
-					? "gbench show '@exp'"
-					: gbenchLine(
-							...["resend", ...argsOf(of), "--n", String(n - fits)],
-							...(missing ? ["--missing"] : []),
-							...(why ? ["--why", why] : []),
-						),
-			],
+			"counted",
+			most.unpriced ? null : most.dollars,
+			`the sends of ${plural(counted.length, "lab")} (${most.words})`,
+			most.unpricedModels,
 		);
+		if (stopped) return sendRefusal(context, addressOfTarget(of), stopped);
 	}
-	return {
-		experiment: experiment.id,
-		estimate,
-		words: `under exp:${experiment.id}${experiment.state === "draft" ? ", which waits for the human's yes: before it only the original's free samples go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
-	};
+	const estimate = estimateOfAll(context, labs);
+	return { estimate, words: estimate.words };
 }
 
 /** A lab that cannot be read holds nothing. */
-const heldVariantOf = (lab: LabRecord, version?: HeldVersion): string => {
+const heldVariantOf = (lab: LabRecord): string => {
 	try {
-		return version
-			? (Experiment.request(version, lab.name) ?? "")
-			: currentVariantOf(lab);
+		return currentVariantOf(lab);
 	} catch {
 		return "";
 	}
 };
-const answersOf = (
-	context: LabContext,
-	lab: LabRecord,
-	version: HeldVersion | undefined,
-) => context.records.tries.answeredOf(heldVariantOf(lab, version));
+const answersOf = (context: LabContext, lab: LabRecord) =>
+	context.records.tries.answeredOf(heldVariantOf(lab));
 
 const missingLine = (of: Target, n: number): string =>
 	gbenchLine("resend", ...argsOf(of), "--n", String(n), "--missing");
 
-/** What a confirmation needs next while one is due; else the rates once something was graded, else the answers. */
-const afterLine = (
-	context: LabContext,
-	{ tag, version }: Target,
-	[lab]: LabRecord[],
-): string => {
-	const variant = lab && heldVariantOf(lab, version);
-	const isGraded = variant && context.records.grades.list({ variant }).length;
-	return (
-		Experiment.dueLine(context) ??
-		(isGraded && !version && tag
-			? gbenchLine("rates", "--tag", tag)
-			: tag
-				? gbenchLine(
-						"show",
-						`tag:${tag}`,
-						...(version ? ["--version", version.address] : []),
-					)
-				: gbenchLine("show", version?.address ?? "'@exp'"))
-	);
-};
+/** The answers, once they are in. */
+const afterLine = ({ tag }: Target): string => gbenchLine("show", `tag:${tag}`);
 
 /** The total that finishes a plain round that was cut, when every lab held as many before; undefined when none does. */
 function finishingTotal({ n, heldBefore = [] }: Batch): number | undefined {
@@ -683,39 +578,24 @@ function tagAnswer(
 	const unknown = sent.flatMap((row) =>
 		unknownCosts(context, row.variant ?? "", row.round),
 	).length;
-	const experiment = context.records.experiments.current();
-	const sentAs =
-		agreed &&
-		experiment &&
-		Experiment.version(context, experiment, sent[0]?.variant ?? "")?.label;
 	// an act only when this call sent
 	return (agreed && sent.length ? sentAnswer : labAnswer)(
 		context,
 		addressOfTarget(of),
 		[
 			...said.head,
-			...(of.leftOut
-				? [
-						`left out, with no request of ${of.version?.address}: ${of.leftOut.join(", ")}`,
-					]
-				: []),
 			...rowLines(said.rows, said.stop),
 			...said.lines,
-			...(sentAs ? [`sent: ${sentAs}`] : []),
 			...(sent.length
 				? [`spent ${spentText(spent, unknown)} on this batch`]
 				: []),
-			...(Experiment.spendLine(context) ?? []),
 		].join("\n"),
 		said.next,
 		said.exit,
 		{
-			...(of.tag ? { tag: of.tag } : {}),
-			...(of.version ? { version: of.version.address } : {}),
-			...(of.leftOut ? { leftOut: of.leftOut } : {}),
+			tag: of.tag,
 			...said.data,
 			...(agreed && {
-				experiment: agreed.experiment,
 				estimate: {
 					dollars: agreed.estimate.dollars,
 					unpriced: agreed.estimate.unpriced,
@@ -740,7 +620,7 @@ function drySaid(
 	const agreed = agreedOrRefused(context, of, labs, options);
 	const sendable = !("exit" in agreed);
 	const tries = labs.reduce((sum, each) => sum + each.tries, 0);
-	// what each lab would send, by name: after an import, its newest request unless --version says another
+	// what each lab would send, by name: after an import, its newest request
 	const variants = labs.map(({ plan }) => `v:${plan.name}`);
 	return tagAnswer(context, of, {
 		head: [
@@ -753,7 +633,8 @@ function drySaid(
 			? ["dry: nothing sent, no cost"]
 			: [`would be refused: ${agreed.text.split("\n")[0]}`],
 		next: sendable ? [] : agreed.next,
-		exit: EXIT.done,
+		// NEW-14: a dry run that would be refused exits as the refusal does
+		exit: sendable ? EXIT.done : EXIT.refused,
 		data: { dry: true, sendable, tries, variants },
 	});
 }
@@ -761,91 +642,30 @@ function drySaid(
 const stillLine = (toGo: number, of: number): string =>
 	`still sending: ${toGo} of ${of} labs to go`;
 
-/**
- * The tries, the version and the tagged labs a send of a tag is for, those without that version named; with no tag, every
- * lab of the experiment that has the version; or its refusal.
- */
+/** The tries and the tagged labs a send of a tag is for, or its refusal. */
 function askedOf(
 	context: LabContext,
-	tag: string | undefined,
-	{ n, version: typed, dry }: TagOptions,
+	tag: string,
+	{ n }: TagOptions,
 ): { n: number; of: Target; labs: LabRecord[] } | VerbAnswer {
-	const nRefused = nRefusal(
-		context,
-		tag ? `--tag ${tag}` : `--version ${typed}`,
-		n,
-	);
+	const nRefused = nRefusal(context, `--tag ${tag}`, n);
 	if (nRefused) return nRefused;
-	const experiment = context.records.experiments.current();
-	const held =
-		typed === undefined
-			? undefined
-			: experiment && Experiment.versionTyped(context, experiment, typed);
-	const tagged = tag ? taggedLabs(context, tag, "resend") : undefined;
-	if (tagged && !Array.isArray(tagged)) return tagged;
-	// an original brought in and never sent is the original all the same: it is sent when asked
-	const version =
-		typed === ORIGINAL && tagged && experiment
-			? originalFor(context, held, tagged, dry === true)
-			: held;
-	const labs =
-		tagged ??
-		context.records.labs
-			.list()
-			.filter((lab) => version?.caseOfLab.has(lab.name));
-	const tries = n ?? TRIES_DEFAULT;
-	if (typed === undefined)
-		return { n: tries, labs, of: { ...(tag ? { tag } : {}) } };
-	const having = version
-		? labs.filter((lab) => Experiment.request(version, lab.name))
-		: [];
-	if (!version || having.length === 0)
-		return refused(
-			context,
-			"resend",
-			version
-				? `no lab${tag ? ` tagged ${tag}` : ""} has a request of ${version.label}`
-				: experiment && typed === ORIGINAL
-					? `the original was never sent under exp:${experiment.id}, samples from before it are none of its: send it once first`
-					: experiment && /^v\d+$/.test(typed)
-						? Experiment.noVersion(context, experiment, typed)
-						: `${typed} is no version of an open experiment: --version takes its number, v12, or original`,
-			!experiment
-				? ["gbench resend --help"]
-				: version || typed !== ORIGINAL
-					? ["gbench show '@exp'"]
-					: tag && labs.every((lab) => heldVariantOf(lab) === lab.name)
-						? [gbenchLine("resend", "--tag", tag)]
-						: labs.map((lab) => gbenchLine("resend", `v:${lab.name}`)),
-		);
-	const leftOut = labs
-		.filter((lab) => !having.includes(lab))
-		.map((lab) => lab.name);
-	return {
-		n: tries,
-		labs: having,
-		of: {
-			...(tag ? { tag } : {}),
-			version,
-			...(leftOut.length ? { leftOut } : {}),
-		},
-	};
+	const tagged = taggedLabs(context, tag, "resend");
+	if (!Array.isArray(tagged)) return tagged;
+	return { n: n ?? TRIES_DEFAULT, labs: tagged, of: { tag } };
 }
 
 /** `gbench resend --tag <t> [--n N] [--why '…']`: a new round on every lab; the why is recorded on a variant never sent before. */
 export async function sentTagged(
 	context: LabContext,
-	tag: string | undefined,
+	tag: string,
 	options: TagOptions,
 ): Promise<VerbAnswer> {
 	const { why, dry } = options;
 	const asked = askedOf(context, tag, options);
 	if ("exit" in asked) return asked;
 	const { n, of, labs } = asked;
-	const planned = labs.map((lab) => ({
-		lab,
-		plan: plannedOf(context, lab, of.version),
-	}));
+	const planned = labs.map((lab) => ({ lab, plan: plannedOf(context, lab) }));
 	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
 		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
 	);
@@ -864,16 +684,8 @@ export async function sentTagged(
 	const agreed = agreedOrRefused(context, of, sends, { ...options, n });
 	if ("exit" in agreed) return agreed;
 	told(context.records, variants);
-	const heldBefore = labs.map(
-		(lab) => answersOf(context, lab, of.version).count,
-	);
-	const batch = started(
-		context,
-		of,
-		sends,
-		{ n, experiment: agreed.experiment, heldBefore },
-		why,
-	);
+	const heldBefore = labs.map((lab) => answersOf(context, lab).count);
+	const batch = started(context, of, sends, { n, heldBefore }, why);
 	await Promise.race([batch.done, boundOf(context)]);
 	// told by this answer: no later one has to
 	if (batch.ended) batchesOf(context.records).delete(batch);
@@ -899,7 +711,7 @@ export async function sentTagged(
 			? [waitLineOf(batch)]
 			: toGo && total
 				? [missingLine(of, total)]
-				: [afterLine(context, of, labs)],
+				: [afterLine(of)],
 		exit: !batch.ended
 			? EXIT.stillRunning
 			: (batch.stopped?.exit ?? (short ? EXIT.failed : EXIT.done)),
@@ -913,7 +725,7 @@ export async function sentTagged(
  */
 export async function finishedTagged(
 	context: LabContext,
-	tag: string | undefined,
+	tag: string,
 	options: TagOptions,
 ): Promise<VerbAnswer> {
 	const { why, dry } = options;
@@ -927,7 +739,7 @@ export async function finishedTagged(
 		(await Promise.race([work, bound])) === "bound";
 	/** Read from each lab's folder: once a turn, never once a row. */
 	const variantsNow = (): ReadonlySet<string> =>
-		new Set(labs.map((lab) => heldVariantOf(lab, of.version)));
+		new Set(labs.map((lab) => heldVariantOf(lab)));
 	/** By variant, what the batches heard did not finish. */
 	const untold = new Map<string, { row: Row; batch: Batch }>();
 	const isLeftOut = ({ row, batch }: { row: Row; batch: Batch }) =>
@@ -935,7 +747,7 @@ export async function finishedTagged(
 	/** The labs to send: those that lack answers, a failed one only once its failure is told. */
 	const lacking = (): Priced[] =>
 		labs.flatMap((lab) => {
-			const plan = plannedOf(context, lab, of.version);
+			const plan = plannedOf(context, lab);
 			if (typeof plan === "string") return [];
 			const before = untold.get(plan.plan.name);
 			if (before && !isLeftOut(before)) return [];
@@ -978,14 +790,13 @@ export async function finishedTagged(
 				untold.delete(plan.name);
 				cut += records.tries.cutInLastRoundOf(plan.name);
 			}
-			const { experiment } = agreed;
-			own = started(context, of, sends, { n, experiment, missing: true }, why);
+			own = started(context, of, sends, { n, missing: true }, why);
 		} else if (!isInFlight() || (await isPast(Bun.sleep(IN_FLIGHT_LOOK_MS))))
 			break;
 		waited = true;
 	}
 	const isSending = isInFlight() || heard.some((batch) => !batch.ended);
-	const answers = labs.map((lab) => answersOf(context, lab, of.version));
+	const answers = labs.map((lab) => answersOf(context, lab));
 	const short = labs.filter((_, at) => (answers[at]?.count ?? 0) < n);
 	// told only by an answer that ends: a refusal, or the time running out, leaves it to the next call
 	if (!isSending) told(records, variantsNow());
@@ -994,7 +805,7 @@ export async function finishedTagged(
 	const said = new Set(rows.map((row) => row.lab));
 	for (const lab of isSending ? [] : short) {
 		if (said.has(lab.name)) continue;
-		const plan = plannedOf(context, lab, of.version);
+		const plan = plannedOf(context, lab);
 		rows.push(
 			noRound(
 				lab.name,
@@ -1032,7 +843,7 @@ export async function finishedTagged(
 		lines: left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
 			? [NOT_FINISHED_SO]
 			: [],
-		next: [isSending ? missingLine(of, n) : afterLine(context, of, labs)],
+		next: [isSending ? missingLine(of, n) : afterLine(of)],
 		exit: isSending
 			? EXIT.stillRunning
 			: stop && left.some(isLeftOut)

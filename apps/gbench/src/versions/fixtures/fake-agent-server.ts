@@ -1,0 +1,87 @@
+// A stand-in for a version's Agent Server in versions' and replay's tests: listens on the port it is given, answers `/ok`
+// (or, with `never-ready`, 503 for ever; with `crash`, ends at once, saying why). With `warming` it is an Agent Server
+// whose graph `agent_js` (nodes plan, write) is read slower than a read's bound for its first 3 s, as a JS server
+// compiling a graph on its first read (SH-MJ1). With `answers` it is one whose graph `shop` (nodes plan, write, send) replies
+// in the name its run's config gives, and replies nothing to a run without one.
+const [port, mode] = process.argv.slice(2);
+if (mode === "crash") {
+	console.error("fake server: cannot load graph agent_js");
+	process.exit(1);
+}
+// one whose graph lacks a package says so and goes on running, never answering; one that only notes it goes on starting
+if (mode === "module-missing") {
+	console.error(
+		"Error: Cannot find package 'zod' imported from graph.ts\n  code: 'ERR_MODULE_NOT_FOUND'",
+	);
+	await Bun.sleep(600_000);
+}
+if (mode === "module-noted") {
+	console.error("tracing is off: No module named 'ddtrace'");
+	for (let second = 0; second < 6; second++) {
+		await Bun.sleep(1_000);
+		console.error("fake server: starting");
+	}
+}
+const startedAt = performance.now();
+const WARMING_MS = 3_000;
+
+/** The graph that answers by its config: any thread stands before `write`. */
+const answering = async (path: string, request: Request) => {
+	if (path === "/info") return Response.json({ langgraph_js_version: "0.0.0" });
+	if (path === "/assistants/search")
+		return Response.json([{ graph_id: "shop", assistant_id: "a1" }]);
+	if (path === "/assistants/a1/graph")
+		return Response.json({
+			nodes: ["__start__", "plan", "write", "send"].map((id) => ({ id })),
+			edges: [],
+		});
+	if (path === "/assistants/a1/schemas")
+		return Response.json({ state_schema: { properties: { topic: {} } } });
+	if (path === "/threads")
+		return Response.json({ thread_id: crypto.randomUUID() });
+	if (path.endsWith("/state"))
+		return Response.json({ values: {}, next: ["write"], tasks: [] });
+	if (!path.endsWith("/runs/stream")) return undefined;
+	const { config } = (await request.json()) as {
+		config?: { configurable?: { shop?: string } };
+	};
+	const reply = `it comes Monday, says ${config?.configurable?.shop ?? "nobody"}`;
+	return new Response(
+		[
+			["metadata", { run_id: crypto.randomUUID() }],
+			["updates", { write: { reply } }],
+			["updates", { send: { sent: reply } }],
+		]
+			.map(
+				([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+			)
+			.join(""),
+		{ headers: { "content-type": "text/event-stream" } },
+	);
+};
+
+const route = async (request: Request): Promise<Response> => {
+	const path = new URL(request.url).pathname;
+	if (mode === "answers") {
+		const answer = path === "/ok" ? undefined : await answering(path, request);
+		if (answer) return answer;
+	}
+	if (mode === "never-ready") return new Response("starting", { status: 503 });
+	if (mode !== "warming" || path === "/ok") return Response.json({ ok: true });
+	if (path === "/info") return Response.json({ langgraph_js_version: "0.0.0" });
+	if (path === "/assistants/search")
+		return Response.json([{ graph_id: "agent_js", assistant_id: "a1" }]);
+	if (performance.now() - startedAt < WARMING_MS) await Bun.sleep(2_000);
+	if (path === "/assistants/a1/graph")
+		return Response.json({
+			nodes: [{ id: "__start__" }, { id: "plan" }, { id: "write" }],
+			edges: [],
+		});
+	if (path === "/assistants/a1/schemas")
+		return Response.json({ state_schema: { properties: { topic: {} } } });
+	return new Response("no such route", { status: 404 });
+};
+// on ::1 as `langgraph dev` serves at localhost, never every interface (FIX11)
+Bun.serve({ port: Number(port), hostname: "::1", fetch: route });
+console.log(`fake server on ${port}${mode ? ` (${mode})` : ""}`);
+console.error("fake server: a line on stderr");

@@ -1,0 +1,69 @@
+// The judges of an experiment's comparisons: the files that wait, one fresh judge each, handed to whoever leads them. A
+// file handed out is not given twice while its judge may still be reading; one that stays unanswered is given again, three
+// times in all.
+import type { ComparisonRecord, Records } from "../records";
+import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+
+/** How long a judge has with a file before another is asked. */
+const JUDGE_READS_MS = 10 * 60_000;
+
+/** A file handed out so often with no answer that can be read is given up: another judge would do no better. */
+const HANDED_MOST = 3;
+
+/** When each file was last handed out, how often, and whether a line has ended saying it is given up; by path. */
+export type HandedOut = Map<
+	string,
+	{ at: number; times: number; isSaid?: true }
+>;
+
+/** Whether its last judge had its time, and no other is to be asked. */
+export const isGivenUp = (
+	path: string,
+	handed: HandedOut,
+	now: number,
+): boolean => {
+	const { at, times, isSaid } = handed.get(path) ?? { at: 0, times: 0 };
+	return isSaid ?? (times >= HANDED_MOST && now - at > JUDGE_READS_MS);
+};
+
+/** A comparison's files not answered whole yet, its judges' answers read in first; `left`: the answers still to come. */
+export function waitingFiles(
+	records: Records,
+	record: ComparisonRecord,
+): { path: string; left: number }[] {
+	judgesRead(records, record);
+	return filesWaiting(comparisonState(records, record)).map(
+		({ path, items, answered }) => ({ path, left: items - answered }),
+	);
+}
+
+/** Every file of an experiment that waits for its judge. */
+export const filesToJudge = (records: Records, experiment: number): string[] =>
+	newestOf(records, experiment).flatMap((record) =>
+		waitingFiles(records, record).map(({ path }) => path),
+	);
+
+/** The newest comparison of each two versions on each set: an older one is never asked again. */
+function newestOf(records: Records, experiment: number): ComparisonRecord[] {
+	const newest = new Map<string, ComparisonRecord>();
+	for (const record of records.comparisons.of(experiment)) {
+		const { a, b, set } = record.setup;
+		newest.set([a, b, set].join("\n"), record);
+	}
+	return [...newest.values()];
+}
+
+/** The files free to hand out now, marked as handed. */
+export function handOut(
+	files: readonly string[],
+	handed: HandedOut,
+	now: number,
+): string[] {
+	const free = files.filter((path) => {
+		const { at, times } = handed.get(path) ?? { at: 0, times: 0 };
+		return times < HANDED_MOST && now - at > JUDGE_READS_MS;
+	});
+	for (const path of free)
+		handed.set(path, { at: now, times: (handed.get(path)?.times ?? 0) + 1 });
+	return free;
+}

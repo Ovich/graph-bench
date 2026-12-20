@@ -1,0 +1,28 @@
+/* SpendingCap: the project's cap in the rail (node-replay#D17), under the Call labs entry. */
+.rail-cap {
+	display: grid;
+	gap: 3px;
+	padding: 2px 10px 6px 34px;
+	color: var(--mute);
+	font: var(--t1) / 15px var(--sans);
+}
+.rail-cap.none {
+	color: var(--faint);
+}
+.rail-cap-bar {
+	height: 3px;
+	border-radius: 2px;
+	background: var(--line);
+	overflow: hidden;
+}
+.rail-cap-bar i {
+	display: block;
+	height: 100%;
+	background: var(--acc);
+}
+.rail-cap.full .rail-cap-bar i {
+	background: var(--err);
+}
+.app.folded .rail-cap {
+	display: none;
+}

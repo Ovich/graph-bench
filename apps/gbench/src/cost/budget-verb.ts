@@ -1,0 +1,72 @@
+// `gbench budget [<dollars> --ok '<their words>']` (node-replay#D17): the project's one spending cap, set in the
+// person's words, no period; alone, the cap with what is spent and left, split by where it went.
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { moneyText } from "../lib/money-text";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type { Records } from "../records";
+import { CAP_LINE, setCap, spendingOf } from "./spending-cap";
+
+/** `5`, `$5`, `2.50`: dollars, 0 or more; undefined for anything else. */
+function dollarsOf(typed: string): number | undefined {
+	const figure = typed.trim().replace(/^\$/, "");
+	if (!/^\d+(\.\d+)?$/.test(figure)) return undefined;
+	return Number(figure);
+}
+
+function shownAnswer(context: VerbContext<Records>): VerbAnswer {
+	const spending = spendingOf(context.records);
+	if (!spending)
+		return answerOf(
+			context,
+			"budget",
+			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; a lab's original context up to 3 samples, and its asks, go",
+			[CAP_LINE],
+			EXIT.done,
+			{ cap: null },
+		);
+	const { cap, spent, left } = spending;
+	return answerOf(
+		context,
+		"budget",
+		[
+			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)}`,
+			`  experiments ${moneyText(spent.experiments)} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
+			`set ${cap.at}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${cap.since}`}`,
+		].join("\n"),
+		[],
+		EXIT.done,
+		spending,
+	);
+}
+
+export async function budgetVerb(
+	context: VerbContext<Records>,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const [typed] = request.args;
+	if (typed === undefined) return shownAnswer(context);
+	const dollars = dollarsOf(typed);
+	if (dollars === undefined)
+		return refused(
+			context,
+			"budget",
+			`a cap is dollars, 0 or more: not ${typed}`,
+			[CAP_LINE],
+		);
+	const ok =
+		typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
+	if (!ok)
+		return refused(
+			context,
+			"budget",
+			"a cap is the person's: --ok '<their words>' quotes them",
+			[`gbench budget ${typed.replace(/^\$/, "")} --ok '<their words>'`],
+		);
+	setCap(context.records, dollars, ok, new Date().toISOString());
+	return shownAnswer(context);
+}

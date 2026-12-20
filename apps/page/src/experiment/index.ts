@@ -1,8 +1,10 @@
-export { CalibrationPage } from "./comparisons/calibration-page";
-export type { ExperimentsPick } from "./experiment-head";
-export { humanNeededFor, shownStateOf } from "./experiment-words";
+export { calibrationPlaceOf } from "./calibration-address";
 export {
-	EMPTY_LIST,
-	ExperimentsScreen,
-	useExperimentList,
-} from "./experiments-screen";
+	experimentAddressOf,
+	experimentsPlaceOf,
+	isExperimentsAddress,
+	LABS_ADDRESS,
+} from "./experiment-places";
+export { ExperimentsScreen } from "./experiments-screen";
+export { ExperimentsInstance } from "./instance-context";
+export { type ListedProject, ProjectList } from "./project-list";

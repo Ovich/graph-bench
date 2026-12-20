@@ -1,0 +1,138 @@
+// The experiment page's panels, as Finder shows folders: its versions, one of them, one of its cases. One opens only when
+// it is asked for; the deepest two stand side by side, or the deepest alone in a narrow window; how wide each is, the
+// person drags, and it is kept.
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { type ExperimentPlace, openedIn } from "./experiment-places";
+
+export type Pane = "versions" | "version" | "case";
+
+const PANES: readonly Pane[] = ["versions", "version", "case"];
+
+/** From this window width on, two panels stand side by side. */
+const TWO_FROM = 900;
+
+export const roomIn = (windowWidth: number): number =>
+	windowWidth >= TWO_FROM ? 2 : 1;
+
+/** The panels open at a place, as deep as its address says. */
+export const panesOpen = (place: ExperimentPlace): readonly Pane[] =>
+	PANES.slice(0, place.pair ? 3 : openedIn(place) === undefined ? 1 : 2);
+
+/** Those of them in sight: the deepest, as many as there is room for. */
+export const panesAt = (
+	place: ExperimentPlace,
+	room: number,
+): readonly Pane[] => panesOpen(place).slice(-room);
+
+/** Where the deepest panel closes to; none once the versions are alone. */
+export function placeAbove({
+	pair,
+	...version
+}: ExperimentPlace): ExperimentPlace | undefined {
+	if (pair) return version;
+	return openedIn(version) === undefined
+		? undefined
+		: { experiment: version.experiment };
+}
+
+const onResize = (changed: () => void) => {
+	addEventListener("resize", changed);
+	return () => removeEventListener("resize", changed);
+};
+
+export const useRoom = (): number =>
+	useSyncExternalStore(
+		onResize,
+		() => roomIn(innerWidth),
+		() => 2,
+	);
+
+/** No panel goes under this share of the width. */
+const LEAST_SHARE = 0.22;
+/** What an arrow key moves a line by. */
+const KEY_STEP = 0.02;
+
+const evenShares = (count: number): number[] => Array(count).fill(1 / count);
+
+/** The shares with the line after panel `line` moved by `by`; only the two panels beside it change. */
+export function sharesMoved(
+	shares: readonly number[],
+	line: number,
+	by: number,
+): number[] {
+	const [left = 0, right = 0] = [shares[line], shares[line + 1]];
+	const least = Math.min(LEAST_SHARE, left, right);
+	const next = Math.max(least, Math.min(left + right - least, left + by));
+	return shares.map((share, at) =>
+		at === line ? next : at === line + 1 ? left + right - next : share,
+	);
+}
+
+export const sharesKeyOf = (count: number) =>
+	`gbench.experiment.panels.${count}`;
+
+/** The widths kept for so many panels, or the same for each. */
+export function keptShares(
+	count: number,
+	storage?: Pick<Storage, "getItem">,
+): number[] {
+	try {
+		const held = JSON.parse(storage?.getItem(sharesKeyOf(count)) ?? "");
+		const isWhole =
+			Array.isArray(held) &&
+			held.length === count &&
+			held.every((each) => typeof each === "number" && each > 0) &&
+			Math.abs(held.reduce((sum, each) => sum + each, 0) - 1) < 0.01;
+		return isWhole ? held : evenShares(count);
+	} catch {
+		return evenShares(count);
+	}
+}
+
+/** A browser that keeps nothing: the widths hold until the page goes. */
+const storageOf = (): Storage | undefined => {
+	try {
+		return globalThis.localStorage;
+	} catch {
+		return undefined;
+	}
+};
+
+/** Each panel's share, and what makes the line after one of them move: the pointer, ← and →, twice for where it began. */
+export function usePanelShares(count: number) {
+	const [held, setHeld] = useState<Record<number, number[]>>({});
+	const shares = held[count] ?? keptShares(count, storageOf());
+	const keep = useCallback(
+		(next: number[]) => {
+			setHeld((before) => ({ ...before, [count]: next }));
+			storageOf()?.setItem(sharesKeyOf(count), JSON.stringify(next));
+		},
+		[count],
+	);
+	const lineAfter = (line: number) => ({
+		onPointerDown: (event: React.PointerEvent<HTMLElement>) =>
+			event.currentTarget.setPointerCapture(event.pointerId),
+		onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+			const grip = event.currentTarget;
+			if (!grip.hasPointerCapture(event.pointerId)) return;
+			const frame = grip.parentElement?.getBoundingClientRect();
+			const box = grip.getBoundingClientRect();
+			if (frame?.width)
+				keep(
+					sharesMoved(
+						shares,
+						line,
+						(event.clientX - (box.left + box.width / 2)) / frame.width,
+					),
+				);
+		},
+		onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+			const by = { ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP }[event.key];
+			if (by === undefined) return;
+			event.preventDefault();
+			keep(sharesMoved(shares, line, by));
+		},
+		onDoubleClick: () => keep(evenShares(count)),
+	});
+	return { shares, lineAfter };
+}

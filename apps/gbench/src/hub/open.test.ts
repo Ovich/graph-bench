@@ -2,7 +2,8 @@
 // back to the index with a note, unknown is 404, a bench that cannot start says why.
 import { expect, test } from "bun:test";
 import { type ActionDeps, openProject } from "./hub-actions";
-import { openUrlOf } from "./hub-record";
+import { openUrlOf, placeUrlOf } from "./hub-record";
+import { serveHubPage } from "./hub-server";
 import { forgetSizes } from "./projects";
 import { testHome } from "./test-homes";
 
@@ -68,4 +69,50 @@ test("the page line's link is the index's for that project: the key the index op
 	expect(openUrlOf("http://localhost:4174/", project.folder)).toBe(
 		`http://localhost:4174/open/${project.key}`,
 	);
+});
+
+test("a place's link wakes a stopped bench and keeps its place; another home's index, on the same port since, refuses it", async () => {
+	forgetSizes();
+	const [own, other] = [testHome(), testHome()];
+	const project = own.project("epsilon", { pid: null });
+	// the same folder, known to both homes
+	other.project("epsilon", { pid: null });
+	const started: string[] = [];
+	const served = (benchHome: string, port = 0) =>
+		serveHubPage({
+			benchHome,
+			port,
+			deps: deps({
+				start: async (folder) => {
+					started.push(folder);
+					return "http://localhost:47203/";
+				},
+			}),
+			onStopAsked: () => {},
+		});
+	const index = served(own.benchHome);
+	const link = placeUrlOf(
+		`http://localhost:${index.port}/`,
+		project.folder,
+		own.benchHome,
+		"exp:1/compare:3/p2",
+	);
+	expect(link).toEndWith("#exp:1/compare:3/p2");
+	const opened = await fetch(link.replace("localhost", "127.0.0.1"), {
+		redirect: "manual",
+	});
+	expect(opened.status).toBe(302);
+	// nothing after a `#` in the answer: the browser keeps the link's own
+	expect(opened.headers.get("location")).toBe("http://localhost:47203/");
+	expect(started).toEqual([project.folder]);
+	const port = index.port as number;
+	await index.stop(true);
+	const taken = served(other.benchHome, port);
+	const refused = await fetch(link.replace("localhost", "127.0.0.1"), {
+		redirect: "manual",
+	});
+	expect(refused.status).toBe(404);
+	expect(await refused.text()).toContain("of another home of the bench");
+	expect(started).toHaveLength(1);
+	await taken.stop(true);
 });

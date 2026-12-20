@@ -80,6 +80,18 @@ describe.each(hooks)("the %s hook", (hook) => {
 	);
 
 	test(
+		"FIX10 NEW-13: a class-named call is labelled by its metadata's label and its tags, seq:* left out",
+		async () => {
+			const run = await runClient(hook, standIn.url, "labelled", 1);
+			expect(run.exitCode, JSON.stringify(run.output)).toBe(0);
+			expect(
+				assembleCalls(capturedLines(run.captureDir))[0]?.start.labels,
+			).toEqual(["offer.settle"]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"tags a call with LangGraph's run context",
 		async () => {
 			const run = await runClient(hook, standIn.url, "tagged", 1);

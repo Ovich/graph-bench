@@ -3,36 +3,47 @@
 // no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool).
 import {
 	type InstancePing,
+	VERB_LINES,
 	VERB_NAMES,
+	type VerbAnswer,
+	type VerbLine,
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
-import { Discovery } from "../discovery";
-import { Recording } from "../recording";
+import { Discovery, startPort } from "../discovery";
 import { GBENCH_VERSION } from "../version";
+import {
+	calibrationActedResponse,
+	calibrationResponse,
+} from "./calibration-route";
+import { Checkouts, type CheckoutUse } from "./checkouts";
+import {
+	comparisonDetailResponse,
+	pairDetailResponse,
+	replayPairResponse,
+	sampleRunResponse,
+	versionDiffResponse,
+	versionReplaysResponse,
+} from "./comparison-route";
 import { answerVerb } from "./control-api";
+import {
+	experimentsOverviewResponse,
+	setupResponse,
+} from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
 import {
 	activityResponse,
 	cacheResponse,
-	calibratedResponse,
-	calibrationResponse,
 	callDetailResponse,
 	callsResponse,
 	channelLogResponse,
 	clientResponse,
-	comparisonResponse,
-	comparisonsResponse,
 	copyResponse,
 	costResponse,
-	experimentFoundResponse,
-	experimentResponse,
-	experimentsResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
-	pauseResponse,
 	recordingsResponse,
 	runDetailResponse,
 	runsResponse,
@@ -43,14 +54,27 @@ import {
 } from "./read-api";
 import type { InstanceContext } from "./verb-routes";
 
+/** What a stop is asked for: a checkout that leaves, or a build that replaces this one; neither, the stop itself. */
+export interface StopAsked {
+	checkout?: string;
+	isReplacing?: boolean;
+}
+export interface StopAnswer {
+	stopping: boolean;
+	/** Why it stays: the other checkouts that use it. */
+	usedBy?: CheckoutUse[];
+	/** Why it stays for now: the checkouts whose work a replacement would cut. */
+	sending?: string[];
+}
+
 interface PageServerOptions {
 	folder: string;
 	port: number;
 	secret: string;
-	/** What each verb's handler is given. */
+	/** The project's own context, the page's. */
 	verbContext: InstanceContext;
-	/** The start attach a verb waits on before it runs, bounded (experience-fixes#D16, w3-R18); absent, none. */
-	startAttached?: Promise<void>;
+	/** The checkouts served, each verb answered in its own; none, every verb is the page context's. */
+	checkouts?: Checkouts;
 	/** Told of every page's feed and every verb, so the instance ends once unused (graph-bench-connect#D3); absent, none. */
 	lifetime?: Pick<
 		InstanceLifetime,
@@ -60,9 +84,40 @@ interface PageServerOptions {
 	onStopAsked: () => void;
 }
 
+/** A verb's lines as they are said, then its answer; a caller gone meanwhile leaves the verb to its end. */
+function verbLines(
+	answered: (say: (line: string) => void) => Promise<VerbAnswer>,
+): ReadableStream<Uint8Array> {
+	return new ReadableStream({
+		async start(controller) {
+			const write = (line: VerbLine) => {
+				try {
+					controller.enqueue(
+						new TextEncoder().encode(`${JSON.stringify(line)}\n`),
+					);
+				} catch {
+					// its caller is gone
+				}
+			};
+			write({ answer: await answered((say) => write({ say })) });
+			try {
+				controller.close();
+			} catch {
+				// closed with its caller
+			}
+		},
+	});
+}
+
 export function servePage(options: PageServerOptions) {
 	const { folder, port, secret } = options;
 	const { records } = options.verbContext;
+	const checkouts =
+		options.checkouts ??
+		new Checkouts(options.verbContext, () => ({
+			stop: () => undefined,
+			startAttached: Promise.resolve(),
+		}));
 	const startedAt = new Date().toISOString();
 	const fromSecretHolder = (request: Request) =>
 		request.headers.get("authorization") === `Bearer ${secret}`;
@@ -76,7 +131,7 @@ export function servePage(options: PageServerOptions) {
 		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
 		(request: R) =>
 			answer(request);
-	/** The page's writes (experiments#D23, recording#D1): plain POSTs, no CORS. */
+	/** The page's writes (recording#D1): plain POSTs, no CORS. */
 	const forPageWrite = forPage;
 
 	return Bun.serve({
@@ -90,15 +145,24 @@ export function servePage(options: PageServerOptions) {
 			"/*": pageHtml,
 			"/api/*": () => new Response("not found", { status: 404 }),
 			"/_instance/*": () => new Response("not found", { status: 404 }),
-			"/api/state": forPage(() =>
-				Response.json(
+			"/api/state": forPage(async () => {
+				await checkouts.checked();
+				const { servers } = checkouts.page.records;
+				return Response.json(
 					stateOf({
 						records,
 						instance,
-						discovery: Discovery.open(records, options.verbContext),
+						attached: checkouts.contexts().map((each) => ({
+							records: each.records,
+							discovery: Discovery.open(each.records, each),
+						})),
+						recording: checkouts.recording(),
+						...(servers.list().length === 0 && {
+							startPort: await startPort(servers),
+						}),
 					}),
-				),
-			),
+				);
+			}),
 			"/api/runs": forPage((request) =>
 				runsResponse(records, new URL(request.url)),
 			),
@@ -163,8 +227,13 @@ export function servePage(options: PageServerOptions) {
 					// Live from the graph's server, never stored (see-graph#D6, #D25).
 					// `?xray=0` draws each subgraph as one node; the default draws its insides (calls#D36).
 					const xray = new URL(request.url).searchParams.get("xray") !== "0";
+					const served = checkouts
+						.contexts()
+						.map((each) => Discovery.open(each.records, each));
 					const drawing = await Discovery.structure(
-						Discovery.open(records, options.verbContext),
+						served.find((each) => each.graphRow(graphId)?.state === "up") ??
+							served.find((each) => each.graphRow(graphId)) ??
+							(served[0] as (typeof served)[number]),
 						graphId,
 						{ xray },
 					).catch(() => null);
@@ -177,73 +246,62 @@ export function servePage(options: PageServerOptions) {
 					return Response.json(drawing);
 				},
 			),
-			"/api/experiments": forPage(() =>
-				experimentsResponse(options.verbContext),
-			),
-			"/api/experiments/:id": forPage((request: Bun.BunRequest<string>) =>
-				experimentResponse(options.verbContext, request.params.id ?? ""),
-			),
-			"/api/experiments/:id/comparisons": forPage(
-				(request: Bun.BunRequest<string>) =>
-					comparisonsResponse(options.verbContext, request.params.id ?? ""),
-			),
-			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
-				comparisonResponse(options.verbContext, request.params.n ?? ""),
-			),
-			"/api/comparisons/:n/calibration": {
-				GET: forPage((request: Bun.BunRequest<string>) =>
-					calibrationResponse(options.verbContext, request.params.n ?? ""),
-				),
-				POST: forPageWrite((request: Bun.BunRequest<string>) =>
-					calibratedResponse(
-						options.verbContext,
-						request.params.n ?? "",
-						request,
-					),
-				),
-			},
-			// the route of before, for pages of 0.1.x
-			"/api/comparisons/:n/picks": {
-				GET: forPage((request: Bun.BunRequest<string>) =>
-					calibrationResponse(options.verbContext, request.params.n ?? ""),
-				),
-				POST: forPageWrite((request: Bun.BunRequest<string>) =>
-					calibratedResponse(
-						options.verbContext,
-						request.params.n ?? "",
-						request,
-					),
-				),
-			},
-			"/api/experiments/:id/found": forPage((request: Bun.BunRequest<string>) =>
-				experimentFoundResponse(
-					options.verbContext,
-					request.params.id ?? "",
-					new URL(request.url),
-				),
-			),
-			"/api/recordings": forPage(() => recordingsResponse(records)),
+			"/api/recordings": forPage(() => recordingsResponse(records, checkouts)),
 			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
 			"/api/record/on": {
 				POST: forPageWrite(() => {
-					Recording.start(options.verbContext);
-					return Response.json(Recording.switchOf(records));
+					checkouts.record(true);
+					return Response.json(checkouts.recording());
 				}),
 			},
 			"/api/record/off": {
 				POST: forPageWrite(() => {
-					Recording.stop(options.verbContext);
-					return Response.json(Recording.switchOf(records));
+					checkouts.record(false);
+					return Response.json(checkouts.recording());
 				}),
 			},
-			"/api/experiment/pause": {
-				POST: forPageWrite(() => pauseResponse(options.verbContext, "pause")),
-			},
-			"/api/experiment/continue": {
-				POST: forPageWrite(() =>
-					pauseResponse(options.verbContext, "continue"),
+			// node-replay T10: the overview and an experiment's setup; read-only
+			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
+			"/api/experiments/:n/setup": forPage((request: Bun.BunRequest<string>) =>
+				setupResponse(records, request.params.n),
+			),
+			// a version before any judge was asked: its replays beside the original's
+			"/api/experiments/:n/versions/:version": forPage(
+				(request: Bun.BunRequest<string>) =>
+					versionReplaysResponse(
+						records,
+						request.params.n,
+						request.params.version,
+					),
+			),
+			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					replayPairResponse(records, params.n, params.version, params.pair),
+			),
+			"/api/experiments/:n/versions/:version/diff": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					versionDiffResponse(records, params.n, params.version),
+			),
+			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
+			"/api/experiments/:n/calibration": {
+				GET: forPage((request: Bun.BunRequest<string>) =>
+					calibrationResponse(records, request.params.n),
+				),
+				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
+			// node-replay T11: the comparison detail, its pairs, a sample's run; read-only
+			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
+				comparisonDetailResponse(records, request.params.n),
+			),
+			"/api/comparisons/:n/pairs/:pair": forPage(
+				(request: Bun.BunRequest<string>) =>
+					pairDetailResponse(records, request.params.n, request.params.pair),
+			),
+			"/api/samples": forPage((request) =>
+				sampleRunResponse(records, new URL(request.url)),
+			),
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
 			),
@@ -285,21 +343,43 @@ export function servePage(options: PageServerOptions) {
 					server.timeout(request, 0);
 					// graph-bench-connect#D20: every verb, one-shot or held, is in progress until it answers
 					options.lifetime?.verbStarted();
-					try {
-						const verbRequest = (await request.json()) as VerbRequest;
-						await options.startAttached;
-						return Response.json(
-							await answerVerb(options.verbContext, verb, verbRequest),
-						);
-					} finally {
-						options.lifetime?.verbEnded();
-					}
+					const answered = async (say?: (line: string) => void) => {
+						try {
+							const verbRequest = (await request.json()) as VerbRequest;
+							return await checkouts.answer(
+								verbRequest.folder,
+								verb,
+								(context) =>
+									answerVerb(
+										say ? { ...context, say } : context,
+										verb,
+										verbRequest,
+									),
+							);
+						} finally {
+							options.lifetime?.verbEnded();
+						}
+					};
+					return request.headers.get("accept") === VERB_LINES
+						? new Response(verbLines(answered))
+						: Response.json(await answered());
 				},
 			},
 			"/_instance/stop": {
-				POST: (request) => {
+				POST: async (request) => {
 					if (!fromSecretHolder(request))
 						return new Response(null, { status: 401 });
+					const asked = (await request.json().catch(() => ({}))) as StopAsked;
+					await checkouts.checked();
+					const answer: StopAnswer = asked.isReplacing
+						? { stopping: false, sending: checkouts.sending() }
+						: {
+								stopping: false,
+								usedBy: asked.checkout ? checkouts.leave(asked.checkout) : [],
+							};
+					if (answer.sending?.length || answer.usedBy?.length)
+						return Response.json(answer);
+					if (!asked.isReplacing) checkouts.leaveAll();
 					setTimeout(options.onStopAsked, 50);
 					return Response.json({ stopping: true });
 				},

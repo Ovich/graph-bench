@@ -114,6 +114,50 @@ function rootRunIdOf(configurable) {
 	return invokeIds.get(marker);
 }
 
+// The same rule as callLabelsOf in packages/langgraph/chat-events (this file loads before any package): LangChain's
+// own names and tags left out; a run named by its model's class (ChatAnthropic, CachedChatAnthropic) carries no label.
+const DEFAULT_NAME =
+	/^(?=[A-Z])[A-Za-z0-9]*(Chat|Runnable|Fake|Anthropic|OpenAI|Ollama|Bedrock|Gemini|VertexAI|Mistral|Groq|Cohere)[A-Za-z0-9]*$/;
+const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
+
+/**
+ * A model call's labels: the run names, metadata labels and tags between it and its node (`withConfig({ runName })`,
+ * `metadata.label`, tags). The chat model's own tags and metadata reach only LangChain's callbacks, which this file,
+ * loaded before any package, cannot join (FIX10 NEW-13): the stream's start event carries them.
+ */
+function callLabelsOf(store, config, node) {
+	const labels = [];
+	const name = (value) => {
+		if (
+			typeof value === "string" &&
+			value.trim() &&
+			!DEFAULT_NAME.test(value.trim())
+		)
+			labels.push(value.trim());
+	};
+	const tags = (list) => {
+		if (Array.isArray(list))
+			for (const tag of list)
+				if (typeof tag === "string" && tag.trim() && !INTERNAL_TAG.test(tag))
+					labels.push(tag.trim());
+	};
+	const label = (metadata) => {
+		if (typeof metadata?.label === "string" && metadata.label.trim())
+			labels.push(metadata.label.trim());
+	};
+	let run = store;
+	for (let depth = 0; run && depth < 6 && run.name !== node; depth += 1) {
+		name(run.name);
+		label(run.metadata ?? run.extra?.metadata);
+		tags(run.tags);
+		run = run.parent_run;
+	}
+	name(config.runName);
+	label(config.metadata);
+	tags(config.tags);
+	return labels.length ? [...new Set(labels)].slice(0, 8) : undefined;
+}
+
 /** LangGraph JS keeps the running node's RunnableConfig in langchain-core's one AsyncLocalStorage. */
 function langGraphTags() {
 	try {
@@ -136,6 +180,7 @@ function langGraphTags() {
 			graph_id: metadata.graph_id,
 			// a graph invoked inside another's node has its own graph_id; serverInfo keeps the outermost invoke's
 			root_graph_id: config.serverInfo?.graphId || undefined,
+			labels: callLabelsOf(store, config, metadata.langgraph_node),
 		};
 	} catch {
 		return {};

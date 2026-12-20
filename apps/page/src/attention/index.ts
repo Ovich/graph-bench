@@ -3,7 +3,6 @@ export {
 	Attention,
 	type FromClient,
 	type GraphPlace,
-	isExperimentsMarked,
 	isLabPlace,
 	type LabPlace,
 	NEWEST_ACT_KEY,

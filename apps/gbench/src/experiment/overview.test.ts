@@ -1,0 +1,152 @@
+// The experiments as the page and the index list them: a version's result, what became of it, how far the one under way is,
+// and the best so far.
+import { expect, test } from "bun:test";
+import type { OverviewExperiment } from "@graph-bench/contracts";
+import { Overview } from "./overview";
+import { type Shop, shopWith } from "./shop.fixture";
+
+const SOONER = "Monday it comes, thank you";
+const COLDER = "Monday it comes";
+
+const seen = (shop: Shop) =>
+	Overview.of(shop.records).experiments[0] as OverviewExperiment;
+const versionIn = (shop: Shop, name: string) =>
+	seen(shop).versions.find((each) => each.name === name);
+
+async function shopStarted() {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	return shop;
+}
+
+test("what an experiment is, each version's result against the original, and its best: better on most, less what it is worse on", async () => {
+	const shop = await shopStarted();
+	expect(seen(shop)).toMatchObject({
+		n: 1,
+		question: "Customers learn when their order arrives",
+		phase: "running",
+		step: "shop/write",
+		final: "shop/send",
+		cases: 12,
+		comparisons: [],
+	});
+	expect(seen(shop).best).toBeUndefined();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	await shop.judged(shop.tryIt(shop.worktree("b", COLDER, "a")));
+	const { versions, comparisons, best, questions } = seen(shop);
+	expect(questions.map(({ name }) => name)).toEqual([
+		"says when",
+		"kind",
+		"length",
+	]);
+	expect(versions.map(({ name, why }) => [name, why])).toEqual([
+		["original", undefined],
+		["v2", `it says: ${SOONER}`],
+		["v3", `it says: ${COLDER}`],
+	]);
+	// v3 was read against v2 too: its result is the one against the original
+	const result = comparisons.find(({ n }) => n === versions[2]?.result);
+	expect([result?.a, result?.b]).toEqual(["original", "v3"]);
+	expect(comparisons.some(({ a, b }) => a === "v2" && b === "v3")).toBe(true);
+	expect(best).toEqual({
+		version: "v2",
+		results: [{ criterion: "says when", standing: "better" }],
+	});
+	expect(Overview.lineOf(seen(shop))).toEqual({
+		n: 1,
+		question: "Customers learn when their order arrives",
+		phase: "running",
+		at: comparisons[0]?.at as string,
+		best,
+	});
+});
+
+test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {
+	const shop = await shopStarted();
+	const told: string[] = [];
+	const tell = () => {
+		const { progress } = versionIn(shop, "v2") ?? {};
+		if (progress)
+			told.push(`${progress.doing} ${progress.done}/${progress.of}`);
+	};
+	shop.ways.onReplay = tell;
+	const line = shop.tryIt(shop.worktree("a", SOONER));
+	const mark = Overview.markOf(shop.records);
+	const watching = setInterval(tell, 1);
+	await shop.judged(line);
+	clearInterval(watching);
+	expect(told[0]).toBe("replaying 0/18");
+	expect(told).toContain("replaying 12/18");
+	expect(told.some((each) => each.startsWith("judging 0/"))).toBe(true);
+	expect(versionIn(shop, "v2")?.progress).toBeUndefined();
+	expect(Overview.markOf(shop.records)).not.toBe(mark);
+});
+
+test("a version replayed and not judged can be read, from its first replay until a judge has answered", async () => {
+	const shop = await shopStarted();
+	const told = new Set<string>();
+	const readable = () => versionIn(shop, "v2")?.unjudged ?? false;
+	shop.ways.onReplay = (id) =>
+		told.add(`${id.split("/")[2]} ${readable() ? "some in" : "none in"}`);
+	const made = shop.worktree("a", SOONER);
+	await shop.tryIt(made, { until: "replays" });
+	expect([...told]).toContain("v2 some in");
+	expect(versionIn(shop, "v2")).toMatchObject({ unjudged: true });
+	expect(versionIn(shop, "v2")?.result).toBeUndefined();
+	expect(versionIn(shop, "original")?.unjudged).toBeUndefined();
+	await shop.judged(shop.tryIt(made));
+	expect(versionIn(shop, "v2")?.unjudged).toBeUndefined();
+	expect(versionIn(shop, "v2")?.result).toBeDefined();
+});
+
+test("a version being finished: how far its replays held back are, then their judges; then confirmed, by both its comparisons", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const made = shop.worktree("a", SOONER);
+	await shop.judged(shop.tryIt(made));
+	const told = new Set<string>();
+	const tell = () => {
+		const { progress } = versionIn(shop, "v2") ?? {};
+		if (progress) told.add(`${progress.doing} ${progress.done}/${progress.of}`);
+	};
+	shop.ways.onReplay = tell;
+	const line = shop.finish(made);
+	const watching = setInterval(tell, 1);
+	await shop.judged(line);
+	clearInterval(watching);
+	// 8 conversations held back, 3 replays each
+	expect([...told].some((each) => /^replaying \d+\/24$/.test(each))).toBe(true);
+	expect([...told].some((each) => each.startsWith("judging "))).toBe(true);
+	expect(versionIn(shop, "v2")).toMatchObject({
+		decided: { kind: "confirmed", reason: "better again: says when" },
+	});
+	expect(versionIn(shop, "v2")?.progress).toBeUndefined();
+	const { comparisons, best, phase } = seen(shop);
+	expect(
+		comparisons
+			.filter(({ b }) => b === "v2")
+			.map(({ a, set }) => [a, set ?? "worked on"]),
+	).toEqual([
+		["original", "test"],
+		["original", "worked on"],
+	]);
+	expect([best?.version, phase]).toEqual(["v2", "ended"]);
+}, 20_000);
+
+test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {
+	const shop = await shopStarted();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	await shop.judged(shop.tryIt(shop.worktree("b", COLDER)));
+	const found = (version: string, kind: "confirmed" | "not confirmed") =>
+		shop.records.decisions.add(1, { version, kind, reason: "read it" });
+	expect(versionIn(shop, "v3")?.decided).toBeUndefined();
+	expect(seen(shop).best?.version).toBe("v2");
+	found("v3", "confirmed");
+	expect(versionIn(shop, "v3")?.decided).toEqual({
+		kind: "confirmed",
+		reason: "read it",
+	});
+	expect(seen(shop).best?.version).toBe("v3");
+	found("v3", "not confirmed");
+	expect(seen(shop).best?.version).toBe("v2");
+});

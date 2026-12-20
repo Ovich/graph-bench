@@ -1,0 +1,30 @@
+/* a failed read: what, why, the next step, a retry (GP1 GUI-18) */
+.read-problem {
+	display: grid;
+	justify-items: start;
+	gap: 6px;
+	max-width: 560px;
+	margin: 24px auto;
+	padding: 14px 16px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	font: var(--t3) / 1.5 var(--sans);
+	color: var(--ink);
+}
+.read-problem .faint {
+	font: var(--t2) var(--mono);
+	overflow-wrap: anywhere;
+}
+.read-retry {
+	margin-top: 4px;
+	padding: 3px 12px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: none;
+	color: var(--acc);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.read-retry:hover {
+	background: var(--sel);
+}

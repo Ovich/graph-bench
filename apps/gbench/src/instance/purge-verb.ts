@@ -6,6 +6,7 @@ import { rmSync } from "node:fs";
 import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
+import { countPurged, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
@@ -13,6 +14,7 @@ import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
+import { Records } from "../records";
 import { Runs } from "../runs";
 import { removeRecordedFiles } from "./recorded-files";
 import type { VerbHandler } from "./verb-routes";
@@ -36,18 +38,26 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return refused(
 			context,
 			"purge",
-			"--all takes no target: it purges every record of this folder",
-			[gbenchLine("purge", "--all"), gbenchLine("purge", graphId)],
+			"--all takes no target: it purges every record of this project",
+			[gbenchLine("purge", graphId)],
 		);
 	if (request.args.length > 1)
 		return refused(context, "purge", "purge takes one target at most", [
 			gbenchLine("purge", "<graph_id>"),
 		]);
-	Calls.captured.readNow(records, {
-		folder: records.project.captureFolder,
-		clock: context.clock,
-	});
-	if (all) return purgedEverything(context);
+	Calls.captured.readEvery(records, context.clock);
+	if (all) {
+		const { ok } = request.flags;
+		if (typeof ok !== "string" || !ok.trim())
+			return refused(
+				context,
+				"purge",
+				"purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
+				["gbench purge --all --ok '<their words>'"],
+			);
+		return purgedEverything(context);
+	}
+	sayUpgradeCopies(context);
 	if (graphId !== undefined && isRunOrThreadAddress(graphId))
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
@@ -69,9 +79,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		records.graphs.get(graphId) !== undefined ||
 		records.runs.countOf(graphId) > 0;
 	if (!known)
-		return refused(context, "purge", `no graph ${graphId} here`, [
-			gbenchLine("brief"),
-		]);
+		return refused(context, "purge", `no graph ${graphId} here`, ["gbench"]);
 	const purge = withWriters(
 		records,
 		Calls.captured.purgeOfGraph(records, {
@@ -118,10 +126,8 @@ function purgedOlderThan(
 		return refused(context, "purge", "--older-than takes <n>m|h|d|w", [
 			gbenchLine("purge", "--older-than", "1d"),
 		]);
-	Calls.captured.readNow(records, {
-		folder: records.project.captureFolder,
-		clock: context.clock,
-	});
+	Calls.captured.readEvery(records, context.clock);
+	sayUpgradeCopies(context);
 	const home = records.project.recordsFolder;
 	const bytesBefore = folderSize(home);
 	const selected = records.recordingsBefore(
@@ -149,7 +155,9 @@ function purgedOlderThan(
 				why: error instanceof Error ? error.message : String(error),
 			});
 		}
+	const spent = spendingOf(records)?.spent;
 	const deleted = records.deleteRecordings(selected.recordingIds);
+	countPurged(records, spent);
 	Lab.forgetGone(records);
 	const bytesAfter = folderSize(home);
 	const data: PurgeOlderData = {
@@ -166,7 +174,7 @@ function purgedOlderThan(
 		[
 			deleted.recordings === 0
 				? `nothing older than ${olderThan}: no recording ended before it`
-				: `removed ${plural(deleted.recordings, "recording")} (${plural(deleted.runs, "run")}, ${plural(deleted.labs, "lab")}, ${plural(deleted.experiments, "experiment")}) older than ${olderThan} · freed ${megabytes(freed)}`,
+				: `removed ${plural(deleted.recordings, "recording")} (${plural(deleted.runs, "run")}, ${plural(deleted.labs, "lab")}) older than ${olderThan} · freed ${megabytes(freed)}`,
 			"the files go first, best-effort, then the rows: a file that could not go is named below",
 			...notRemoved.map((file) => `left ${file.name}: ${file.why}`),
 		].join("\n"),
@@ -196,7 +204,7 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 			? `nothing captured for ${address}`
 			: [
 					`purged ${plural(purge.calls, "captured call")} of ${address}`,
-					`rewrote ${plural(purge.rewritten.length, "capture file")} without their lines`,
+					`rewrote ${plural(purge.rewritten.length, "capture file")}${ofCheckouts(purge)} without their lines`,
 				].join("\n"),
 		["gbench"],
 		EXIT.done,
@@ -204,12 +212,24 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	);
 }
 
+/** A purge of some records reaches none of what an upgrade copied: said, so nobody takes it for gone. */
+function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {
+	for (const path of Records.upgradeCopiesIn(records.project.recordsFolder))
+		notes?.push(
+			`not purged: ${path}, the records as an upgrade found them; only gbench purge --all removes it`,
+		);
+}
+
+/** Said when a purge reached other checkouts' files than one's own: the records are the project's. */
+const ofCheckouts = ({ checkouts }: { checkouts: number }): string =>
+	checkouts > 1 ? ` of ${checkouts} checkouts` : "";
+
 /** What a purge removed, each kind on a line: the rows, the raw capture files, and the files it had to leave (D34d). */
 function purgedLines(rows: string, purge: CapturedPurge): string {
 	const { removed, kept } = purge.files;
 	return [
 		rows,
-		`removed ${plural(removed.length, "capture file")} from the capture folder`,
+		`removed ${plural(removed.length, "capture file")} from ${purge.checkouts > 1 ? `the capture folders of ${purge.checkouts} checkouts` : "the capture folder"}`,
 		...kept.map(
 			(file) =>
 				`left ${file.name}: ${file.why}; its calls are deleted from the records only`,
@@ -217,7 +237,7 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 	].join("\n");
 }
 
-/** `purge --all`: every record of the folder, its capture files, its lab folders; the attached servers stay. */
+/** `purge --all`: every record of the folder, its capture files, its lab folders, its judges' files; the attached servers stay. */
 function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { records } = context;
 	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
@@ -231,7 +251,17 @@ function purgedEverything(context: Parameters<VerbHandler>[0]) {
 		"purge",
 		[
 			`purged every record of this folder: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")} and the rest of what the bench kept; the attached servers stay`,
-			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
+			`removed ${plural(purge.files.removed.length, "capture file")}${ofCheckouts(purge)} and ${plural(labs, "lab folder")} (${labsFolder})`,
+			...removal.upgradeCopies.map(
+				(path) => `removed ${path}, kept by an upgrade`,
+			),
+			...removal.ofExperiments.map(
+				({ path, what }) => `removed ${path}, ${what}`,
+			),
+			...removal.worktrees.map(
+				(path) =>
+					`left ${path}, a worktree of your repository: git worktree remove --force ${path}`,
+			),
 			...purge.files.kept.map((file) => `left ${file.name}: ${file.why}`),
 		].join("\n"),
 		["gbench"],
@@ -261,10 +291,12 @@ function withWriters(
 ): CapturedPurge {
 	const { kept } = purge.files;
 	if (kept.length === 0) return purge;
-	const writers = Capture.writersIn(
-		records.project.captureFolder,
-		records.servers.list().map((server) => server.url),
-		probe,
+	const writers = Records.everyCheckout(records).flatMap((each) =>
+		Capture.writersIn(
+			each.project.captureFolder,
+			each.servers.list().map((server) => server.url),
+			probe,
+		),
 	);
 	const roles = new Map(
 		writers.map((writer) => [writer.pid, Capture.writerRole(writer)]),

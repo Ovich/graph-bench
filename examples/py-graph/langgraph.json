@@ -6,6 +6,7 @@
     "research_py": "./src/research/graph.py:graph",
     "review_py": "./src/review/graph.py:graph",
     "nested_py": "./src/nested/graph.py:graph",
+    "routed_py": "./src/routed/graph.py:graph",
     "dev_agent_py": "src.dev.agent:graph",
     "dev_thread_py": "src.dev.thread:graph",
     "dev_steps_py": "src.dev.steps:graph",

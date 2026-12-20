@@ -3,6 +3,7 @@
 // come from the caller with each send (experience-fixes#D25), never read from the environment here, never stored,
 // printed or logged. No SDK: the wire is small and read here.
 
+export { ASKED_INSTEAD, askedBody } from "./asked";
 export {
 	type Answer,
 	AnthropicClient,

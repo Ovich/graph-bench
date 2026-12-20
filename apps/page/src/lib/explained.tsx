@@ -12,6 +12,8 @@ import { createPortal } from "react-dom";
 import "./explained.css";
 
 const WIDE = 300;
+/** As long as one line may get. */
+const LINE = 480;
 let putAway: (() => void) | undefined;
 
 /** Where a tip stands: under what it explains, or over it near the window's foot. */
@@ -47,7 +49,8 @@ export function useTip<At>() {
 export const Tip = (props: {
 	id?: string;
 	at: TipPlace;
-	width: number;
+	/** None: as wide as what it says. */
+	width?: number;
 	children: ReactNode;
 }) =>
 	createPortal(
@@ -55,7 +58,10 @@ export const Tip = (props: {
 			role="tooltip"
 			id={props.id}
 			className="tip"
-			style={{ ...props.at, width: props.width }}
+			style={{
+				...props.at,
+				...(props.width ? { width: props.width } : { maxWidth: LINE }),
+			}}
 		>
 			{props.children}
 		</div>,
@@ -66,6 +72,8 @@ export function Explained(props: {
 	says: ReactNode;
 	children: ReactNode;
 	className?: string;
+	/** What it is, for who does not see it: a drawing has no words. */
+	label?: string;
 	onPress?: () => void;
 }) {
 	const id = useId();
@@ -89,6 +97,7 @@ export function Explained(props: {
 				type="button"
 				ref={word}
 				className={`term ${props.className ?? ""}`}
+				aria-label={props.label}
 				aria-describedby={at && id}
 				onMouseEnter={open}
 				onMouseLeave={hide}

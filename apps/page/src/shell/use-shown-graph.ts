@@ -11,15 +11,13 @@ import { useEffect, useRef } from "react";
 import type { GraphPlace } from "../attention";
 import { useRunCalls } from "../calls";
 import { useGraphView } from "../graph";
+import { serverOfGraph } from "./graphs-once";
 import type { PageTool } from "./page-tools";
 
 export const serverOf = (
 	state: InstanceState | null,
 	graphId: string,
-): AgentServerState | undefined =>
-	state?.servers.find((server) =>
-		server.graphs.some((graph) => graph.graph_id === graphId),
-	);
+): AgentServerState | undefined => serverOfGraph(state?.servers ?? [], graphId);
 
 export function useShownGraph(options: {
 	place: GraphPlace | undefined;
@@ -34,6 +32,7 @@ export function useShownGraph(options: {
 	const shownGraph = options.graphs.find((graph) => graph.graph_id === graphId);
 	const server = graphId ? serverOf(options.lastState, graphId) : undefined;
 	const serverUrl = server?.url ?? "";
+	const isStateRead = options.lastState !== null;
 	// a place that names no run is the newest one's as the human came: the next run joins the list, it does not take over
 	const came = useRef<{ place: GraphPlace; run: string }>(undefined);
 	const askedRun =
@@ -57,8 +56,14 @@ export function useShownGraph(options: {
 	}, [place, shownRun]);
 	const openedCall = place?.call;
 	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
+	const notDrawn =
+		options.lastState && !server
+			? "The graph is drawn once its server is attached."
+			: view.structureProblem &&
+				`The graph's structure can't be read now: ${view.structureProblem}.`;
 	// A graph newly shown opens on State when its run's thread has more than one run, on Graph otherwise
-	// (graph-bench-state#D11); the graph the page loaded on keeps the tool the hash names.
+	// (graph-bench-state#D11), on Calls while its server draws none; the graph the page loaded on keeps the tool the hash
+	// names.
 	// A tool the human picked while the graph waited for its first run is kept.
 	const toolChosenFor = useRef(graphId);
 	const toolWhenShown = useRef(tool);
@@ -68,7 +73,8 @@ export function useShownGraph(options: {
 	}, [graphId]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: decided once per graph, when its run is known.
 	useEffect(() => {
-		if (!graphId || !shownRun || toolChosenFor.current === graphId) return;
+		if (!graphId || !shownRun || !isStateRead) return;
+		if (toolChosenFor.current === graphId) return;
 		toolChosenFor.current = graphId;
 		if (openedCall || tool !== toolWhenShown.current) return;
 		// app-project#1261: an app run has its calls and nothing a server feeds
@@ -76,8 +82,10 @@ export function useShownGraph(options: {
 		const onThread = view.runs.filter(
 			(run) => run.threadId === shownRun.threadId,
 		).length;
-		setTool(onThread > 1 ? "state" : "graph");
-	}, [graphId, shownRun?.name]);
+		setTool(
+			onThread > 1 ? "state" : shownGraph?.state === "up" ? "graph" : "calls",
+		);
+	}, [graphId, shownRun?.name, isStateRead]);
 	const failedCalls = calls.rows.filter(isFailedModelCall);
 	const pickableRuns = place ? view.runs : [];
 	// The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13).
@@ -92,6 +100,7 @@ export function useShownGraph(options: {
 			toolChosenFor.current = graph;
 		},
 		shownGraph,
+		notDrawn,
 		serverUrl,
 		serverCapture: graphId
 			? serverOf(options.lastState, graphId)?.capture
