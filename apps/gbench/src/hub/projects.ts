@@ -1,7 +1,7 @@
 // Every project home on this machine (index slice #1242 §4.1): the union of the instance records and the home dirs, each
-// summed up read-only. Never spawns git, never opens a home for writing, never computes a display name.
+// summed up read-only. Never spawns git, never opens a home for writing.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import type { ProjectEntry, ProjectsAnswer } from "@graph-bench/contracts";
 import { folderSize } from "../lib/folder-size";
 import { Project } from "../project";
@@ -123,7 +123,7 @@ export async function projectEntry(
 	const port = record?.port ?? null;
 	return {
 		key,
-		name: folder === null ? key : basename(folder),
+		name: record ? Records.displayName(record.folder, record.repository) : key,
 		folder,
 		folderGone,
 		newer,
@@ -144,13 +144,34 @@ export async function projectEntry(
 }
 
 /**
- * The index's rows in a fixed order (index slice #1242): by project name, case-insensitive, then by key. Never by
+ * The index's rows in a fixed order (index slice #1242): by project name, case-insensitive, then by key; of one name, the
+ * repository's own first, then by their folder in it. Never by
  * state, size or last run, so a purge, a delete or a refresh never moves a row (the human: "when I purge, the order
  * changes").
  */
 export function byProjectName(a: ProjectEntry, b: ProjectEntry): number {
-	const byName = a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+	const byName =
+		a.name.toLowerCase().localeCompare(b.name.toLowerCase()) ||
+		(a.within ?? "").localeCompare(b.within ?? "");
 	return byName !== 0 ? byName : a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+/** Several of one name: each with its folder inside the repository, or its whole folder where another has that too. */
+function toldApart(projects: ProjectEntry[]): ProjectEntry[] {
+	const insideOf = ({ folder }: ProjectEntry) =>
+		folder === null ? "" : Records.folderInRepository(folder);
+	return [...Map.groupBy(projects, (each) => each.name.toLowerCase()).values()]
+		.flatMap((alike) => {
+			if (alike.length === 1) return alike;
+			const insides = alike.map(insideOf);
+			return alike.map((entry, at) => {
+				const inside = insides[at] as string;
+				const isOnlyOne = insides.filter((each) => each === inside).length < 2;
+				const within = isOnlyOne ? inside : entry.folder;
+				return within ? { ...entry, within } : entry;
+			});
+		})
+		.sort(byProjectName);
 }
 
 /** The index's rows, in the fixed order of `byProjectName`; the bench home's whole size beside them. */
@@ -161,10 +182,9 @@ export async function listProjects(
 	const projects = await Promise.all(
 		projectKeys(benchHome).map((key) => projectEntry(benchHome, key, deps)),
 	);
-	projects.sort(byProjectName);
 	return {
 		home: benchHome,
 		totalBytes: cachedSize(benchHome, deps),
-		projects,
+		projects: toldApart(projects),
 	};
 }

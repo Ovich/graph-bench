@@ -23,7 +23,7 @@ function row(entry: ProjectEntry): string {
 	const where = entry.folderGone
 		? (entry.folder ?? "no instance record")
 		: `${entry.url ?? "no port yet"}  ${entry.folder}`;
-	return `  ${entry.name}  ${stateWords(entry)} · ${entry.runs} run${entry.runs === 1 ? "" : "s"} · ${sizeWords(entry.bytes)} · ${last}\n    ${where}  (${entry.key})`;
+	return `  ${entry.name}${entry.within ? ` · ${entry.within}` : ""}  ${stateWords(entry)} · ${entry.runs} run${entry.runs === 1 ? "" : "s"} · ${sizeWords(entry.bytes)} · ${last}\n    ${where}  (${entry.key})`;
 }
 
 export function projectsText(listing: ProjectsAnswer): string {

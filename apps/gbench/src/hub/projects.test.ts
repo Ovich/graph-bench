@@ -3,8 +3,12 @@
 
 import { Database } from "bun:sqlite";
 import { expect, spyOn, test } from "bun:test";
-import { join } from "node:path";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { folderSize } from "../lib/folder-size";
+import { scratchRepository } from "../lib/git-fixture";
+import { checkoutOf } from "../lib/repository";
+import { Records } from "../records";
 import { byProjectName, forgetSizes, listProjects } from "./projects";
 import { projectsText } from "./projects-text";
 import { testHome } from "./test-homes";
@@ -135,4 +139,92 @@ test("byProjectName compares names case-insensitively, then keys", () => {
 		({ name, key }) as Parameters<typeof byProjectName>[0];
 	const rows = [entry("b", "2"), entry("A", "9"), entry("a", "1")];
 	expect(rows.sort(byProjectName).map((r) => r.key)).toEqual(["1", "9", "2"]);
+});
+
+/** The projects of a scratch repository `app`, each as its instance leaves it; `named` lists them by folder. */
+function repositoryProjects() {
+	forgetSizes();
+	const { scratch, main, worktree } = scratchRepository();
+	const benchHome = join(scratch, "home", ".graph-bench");
+	mkdirSync(join(benchHome, "instances"), { recursive: true });
+	return {
+		scratch,
+		main,
+		worktree,
+		/** Opened from `checkout`: its records made, its instance recorded; the name its own page says. */
+		started(folder: string, checkout = folder): string {
+			const records = Records.open(folder, {
+				home: join(scratch, "home"),
+				clock: () => new Date("2026-12-01T00:00:00Z"),
+			});
+			const { name, recordsFolder } = Records.at(records, checkout).project;
+			records.close();
+			writeFileSync(
+				join(benchHome, "instances", `${basename(recordsFolder)}.json`),
+				JSON.stringify({
+					folder,
+					repository: checkoutOf(checkout)?.main,
+					port: 1,
+					secret: "s",
+					pid: null,
+				}),
+			);
+			return name;
+		},
+		named: async () => {
+			const { projects } = await listProjects(benchHome, {
+				answers: async () => false,
+			});
+			return projects
+				.map(({ folder, name, within }) => [folder, name, within])
+				.sort();
+		},
+	};
+}
+
+test("a project first opened from a worktree has its repository's name, on its own page and in the list, the worktree gone too", async () => {
+	const { main, worktree, started, named } = repositoryProjects();
+	const draft = worktree("draft-fixtures");
+	expect(started(draft)).toBe("app");
+	expect(await named()).toEqual([[draft, "app", undefined]]);
+	rmSync(draft, { recursive: true, force: true });
+	expect(await named()).toEqual([[draft, "app", undefined]]);
+	expect(started(draft, main)).toBe("app");
+});
+
+test("two projects of one repository: its name for both, the folder inside it beside the one below; alone, the name alone", async () => {
+	const { main, started, named } = repositoryProjects();
+	const graph = join(main, "packages", "graph");
+	expect(started(graph)).toBe("app");
+	expect(await named()).toEqual([[graph, "app", undefined]]);
+	expect(started(main)).toBe("app");
+	expect(await named()).toEqual([
+		[main, "app", undefined],
+		[graph, "app", "packages/graph"],
+	]);
+});
+
+test("the same name and the same place in it: each with its whole folder", async () => {
+	const { main, worktree, started, named } = repositoryProjects();
+	const draft = worktree("draft-fixtures");
+	started(main);
+	started(draft);
+	expect(await named()).toEqual([
+		[main, "app", main],
+		[draft, "app", draft],
+	]);
+});
+
+test("a project whose repository is gone keeps its name; one with no repository has its folder's, gone or not", async () => {
+	const { scratch, main, started, named } = repositoryProjects();
+	const plain = join(scratch, "plain");
+	mkdirSync(plain);
+	expect(started(plain)).toBe("plain");
+	started(join(main, "packages", "graph"));
+	renameSync(main, join(scratch, "moved"));
+	rmSync(plain, { recursive: true });
+	expect(await named()).toEqual([
+		[join(main, "packages", "graph"), "app", undefined],
+		[plain, "plain", undefined],
+	]);
 });

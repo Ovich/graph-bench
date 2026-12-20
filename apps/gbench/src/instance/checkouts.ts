@@ -69,7 +69,10 @@ export class Checkouts {
 			this.keepInUse();
 		}
 		this.page.folder = folder;
-		this.page.records.project.folder = folder;
+		const { project } = this.page.records;
+		project.folder = folder;
+		// the project's own folder may be a worktree that is gone: this checkout still says whose it is
+		project.name = checkout.context.records.project.name;
 		return checkout;
 	}
 

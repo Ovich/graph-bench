@@ -2,7 +2,7 @@
 // person: none is until they do. The purge itself waits for the confirm dialog's yes (`purge-confirm`).
 import type { ProjectEntry } from "@graph-bench/contracts";
 import { useState } from "react";
-import { cutoffOf, cutoffWords, sizeWords } from "./index-words";
+import { cutoffOf, cutoffWords, projectWords, sizeWords } from "./index-words";
 
 const ALL = "*";
 
@@ -69,7 +69,8 @@ export function PurgeControl(props: {
 				<option value={ALL}>all {props.projects.length} projects</option>
 				{props.projects.map((entry) => (
 					<option key={entry.key} value={entry.key}>
-						{entry.name}, {sizeWords(entry.bytes)}, {tailOf(entry.folder)}
+						{projectWords(entry)}, {sizeWords(entry.bytes)},{" "}
+						{tailOf(entry.folder)}
 					</option>
 				))}
 			</select>

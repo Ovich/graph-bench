@@ -21,6 +21,7 @@ const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 			state={
 				{
 					servers: [server],
+					notAttached: [],
 					instance: {},
 					project: { folder: "demo" },
 					...more,

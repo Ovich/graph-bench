@@ -14,7 +14,7 @@ import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { RecordBar } from "../recording";
-import { graphsOnce } from "./graphs-once";
+import { graphsOnce, graphsShown } from "./graphs-once";
 import {
 	CallLabsIcon,
 	ExperimentsIcon,
@@ -41,6 +41,7 @@ const graphStateShort: Record<GraphServingState, string> = {
 	unhealthy: "unhealthy",
 	"needs-credentials": "credentials",
 	gone: "gone",
+	"not-attached": "not attached",
 };
 
 const GRAPH_MARK_WORDS: Record<GraphMark, string> = {
@@ -76,8 +77,9 @@ export function Rail(props: {
 	);
 	const onExperiments = props.agentAt && isLabPlace(props.agentAt);
 	const servers = props.state?.servers ?? [];
+	const notAttached = props.state?.notAttached ?? [];
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
-	const graphMarks = graphsOnce(servers).flatMap((graph) => {
+	const graphMarks = graphsShown(props.state).flatMap((graph) => {
 		const mark = props.marks[graph.graph_id];
 		return mark && mark !== "new" ? [{ name: graph.name, mark }] : [];
 	});
@@ -183,11 +185,12 @@ export function Rail(props: {
 					disconnected={props.disconnected}
 				/>
 				<div className="rail-servers">
-					{servers.length === 0 && props.state?.langgraphConfig !== null && (
-						<div className="empty2" data-testid="sidebar-no-graph">
-							no graph attached yet
-						</div>
-					)}
+					{servers.length + notAttached.length === 0 &&
+						props.state?.langgraphConfig !== null && (
+							<div className="empty2" data-testid="sidebar-no-graph">
+								no graph attached yet
+							</div>
+						)}
 					{isShared ? (
 						<Graphs
 							graphs={graphsOnce(servers)}
@@ -198,6 +201,21 @@ export function Rail(props: {
 						servers.map((server) => (
 							<Server key={server.url} server={server} rail={props} />
 						))
+					)}
+					{notAttached.length > 0 && (
+						<section data-testid="sidebar-not-attached">
+							<div
+								className="srv"
+								data-component="server-row"
+								title="their runs are recorded; no server attached now gives them"
+							>
+								<span className="dot off" />
+								<span className="srv-url">
+									{graphStateShort["not-attached"]}
+								</span>
+							</div>
+							<Graphs graphs={notAttached} rail={props} />
+						</section>
 					)}
 				</div>
 			</section>
@@ -403,10 +421,11 @@ function GraphRow(props: {
 			{agentHere && (
 				<Pulse beat={rail.beat} off={rail.disconnected} title={AGENT_HERE} />
 			)}
-			{/* down says itself by the red dot; the rarer states keep their word */}
-			{graph.state && graph.state !== "up" && graph.state !== "cant-reach" && (
-				<span className="gstate">{graphStateShort[graph.state]}</span>
-			)}
+			{/* down says itself by the red dot, not attached by the line over it; the rarer states keep their word */}
+			{graph.state &&
+				!["up", "cant-reach", "not-attached"].includes(graph.state) && (
+					<span className="gstate">{graphStateShort[graph.state]}</span>
+				)}
 			{graph.runCount !== undefined && (
 				<span
 					className="c"

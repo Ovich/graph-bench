@@ -14,6 +14,7 @@ import type {
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
+import { checkoutOf } from "../lib/repository";
 import { type Blocks, blocksOf, forgetRecentBlocks } from "./blocks";
 import {
 	calibrationReadsOf,
@@ -47,7 +48,7 @@ import {
 import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
-import { projectDisplayName } from "./project-name";
+import { folderInRepository, projectDisplayName } from "./project-name";
 import { keepPlace, placeOf } from "./project-place";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
@@ -608,7 +609,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 	return {
 		project: {
 			id: folderHash(folder),
-			name: projectDisplayName(folder),
+			name: projectDisplayName(folder, checkoutOf(at.checkout)?.main),
 			/** The project's folder in the checkout these records are read for. */
 			folder: at.checkout,
 			/** The project's own folder under `~/.graph-bench/projects/`, where its labs live (call-labs#D12). */
@@ -682,6 +683,13 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						"SELECT COUNT(*) AS count FROM runs WHERE graph_id = ?",
 					)
 					.get(graphId)?.count ?? 0,
+			/** The graphs that have runs, by name, and how many. */
+			countsByGraph: (): { graphId: string; count: number }[] =>
+				database
+					.query<{ graphId: string; count: number }, []>(
+						"SELECT graph_id AS graphId, COUNT(*) AS count FROM runs GROUP BY graph_id ORDER BY graph_id",
+					)
+					.all(),
 			/** Newest first; one graph's, one recording's, one checkout's, when given. */
 			list: (options: {
 				graphId?: string;
@@ -1298,6 +1306,9 @@ export const Records = {
 	copyBeforeUpgrade: copyBeforeUpgradeOf,
 	upgradeCopiesIn,
 	summaryAt,
+	/** The project's name, as its own records say it. */
+	displayName: projectDisplayName,
+	folderInRepository,
 	placeOf,
 	keepPlace,
 };

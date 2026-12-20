@@ -25,6 +25,8 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 			);
 		case "gone":
 			return `not served by ${url} any more`;
+		case "not-attached":
+			return "not attached";
 	}
 }
 
@@ -55,6 +57,16 @@ export function graphBannerOf(graph: {
 					<>
 						<b>{graph.graphId}</b> is no longer served at its URL · its history
 						is kept · your agent's doctor check says what the server serves now
+					</>
+				),
+			};
+		case "not-attached":
+			return {
+				isError: false,
+				words: (
+					<>
+						<b>{graph.graphId}</b> is not attached now · what you see is the
+						history the bench stored
 					</>
 				),
 			};

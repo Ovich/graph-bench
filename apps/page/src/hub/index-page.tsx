@@ -10,7 +10,7 @@ import type {
 import { useCallback, useEffect, useState } from "react";
 import { type ListedProject, ProjectList } from "../experiment";
 import { useThemeToggle } from "../theme";
-import { agoWords, purgeWords, sizeWords } from "./index-words";
+import { agoWords, projectWords, purgeWords, sizeWords } from "./index-words";
 import { type Confirming, PurgeConfirm } from "./purge-confirm";
 import { PurgeControl } from "./purge-control";
 import "./index-page.css";
@@ -109,7 +109,7 @@ export function IndexPage() {
 		const purgeable =
 			listing?.projects.filter((p) => !p.folderGone && !p.newer).length ?? 0;
 		setAsked({
-			title: `Clear recordings older than ${words} in ${entry ? entry.name : `all ${purgeable} projects`}?`,
+			title: `Clear recordings older than ${words} in ${entry ? projectWords(entry) : `all ${purgeable} projects`}?`,
 			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs, calls, states and labs older than that go; the open recording stays. This cannot be undone.`,
 			ok: "Clear",
 			run: () => void purge(cutoff, entry?.key),
@@ -118,7 +118,7 @@ export function IndexPage() {
 
 	const askDelete = (entry: ProjectEntry) =>
 		setAsked({
-			title: `Delete everything of ${entry.name}?`,
+			title: `Delete everything of ${projectWords(entry)}?`,
 			body: "Its whole home folder goes: no bench can run there, its folder is gone. This cannot be undone.",
 			ok: "Delete",
 			run: () => void remove(entry.key),
@@ -185,12 +185,18 @@ export function IndexPage() {
 					)}
 				</p>
 			)}
-			{listing && listing.projects.length === 0 ? (
+			{!listing && !failed && (
+				<p className="f" data-testid="index-loading">
+					Reading the projects…
+				</p>
+			)}
+			{listing && listing.projects.length === 0 && (
 				<p className="f">
 					No project yet. One appears here once an agent starts the bench in its
 					folder.
 				</p>
-			) : (
+			)}
+			{listing && listing.projects.length > 0 && (
 				<ProjectList
 					projects={projects.map(
 						(entry): ListedProject => ({
@@ -280,6 +286,11 @@ function ProjectName({ entry }: { entry: ProjectEntry }) {
 				</a>
 			) : (
 				<span title={entry.folder ?? undefined}>{entry.name}</span>
+			)}
+			{entry.within && (
+				<span className="hubwithin" data-testid="project-within">
+					{entry.within}
+				</span>
 			)}
 		</span>
 	);

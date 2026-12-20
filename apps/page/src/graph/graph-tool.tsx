@@ -41,7 +41,8 @@ export function GraphTool(props: {
 	/** The graph shown: its zoom is kept per graph id for the page session. */
 	graphId: string;
 	served: ServedGraph | null;
-	structureProblem?: string;
+	/** Why there is no drawing, in a sentence; the run stays readable. */
+	notDrawn?: string;
 	run?: RunDetail;
 	/** The interrupt this run resumed, for the playback's position before its first task. */
 	resumedFrom?: RunDetail["interrupt"];
@@ -256,7 +257,7 @@ export function GraphTool(props: {
 								is missing from today's /graph.
 							</div>
 						)}
-						{!props.structureProblem && (
+						{!props.notDrawn && (
 							<div className="pane-top">
 								<XraySwitch xray={props.xray} onXray={props.onXray} />
 							</div>
@@ -264,16 +265,16 @@ export function GraphTool(props: {
 						<GraphViewport
 							graphId={props.graphId}
 							openKey={`${props.graphId}/${runKey}`}
-							layout={props.structureProblem ? null : (laid?.layout ?? null)}
+							layout={props.notDrawn ? null : (laid?.layout ?? null)}
 							highlighted={highlighted}
 							roomOf={() => roomOf(pane.current)}
 						>
 							{(zoom) =>
-								props.structureProblem ? (
+								props.notDrawn ? (
 									// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
 									<div className="banner" data-testid="graph-unavailable">
-										the graph's structure can't be read now:{" "}
-										{props.structureProblem}. The run below is from the records.
+										{props.notDrawn}
+										{props.run && " The run is read from the records."}
 									</div>
 								) : laid ? (
 									<GraphPictureSvg

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type {
 	ActivityRow,
 	AgentServerState,
+	GraphState,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
@@ -277,6 +278,27 @@ function serversOfAll(options: ReadApiOptions): AgentServerState[] {
 		.sort((one, other) => (one.url < other.url ? -1 : 1));
 }
 
+/** The graphs whose runs are recorded and that no attached server gives: a server gone, or another checkout's. */
+function notAttachedOf(
+	records: Records,
+	servers: readonly AgentServerState[],
+): GraphState[] {
+	const given = new Set(
+		servers.flatMap(({ graphs }) => graphs.map((each) => each.graph_id)),
+	);
+	return records.runs
+		.countsByGraph()
+		.filter(({ graphId }) => !given.has(graphId))
+		.map(({ graphId, count }) => ({
+			graph_id: graphId,
+			assistant_id: graphId,
+			name: graphId,
+			state: "not-attached",
+			markSources: records.activity.markSeqsOf(graphId),
+			runCount: count,
+		}));
+}
+
 const graphIdsOf = (records: Records): string[] =>
 	records.graphs.list().map((graph) => graph.graphId);
 
@@ -329,11 +351,13 @@ function homeField(): Pick<InstanceState, "home"> {
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
+	const servers = serversOfAll(options);
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
 		...homeField(),
 		langgraphConfig: langgraphConfigOf(records, options.startPort),
-		servers: serversOfAll(options),
+		servers,
+		notAttached: notAttachedOf(records, servers),
 		instance: options.instance,
 		runs: records.runs
 			.listings({ limit: NEWEST_RUNS_SIZE })

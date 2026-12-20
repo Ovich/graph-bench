@@ -101,6 +101,10 @@ body:has(.hubidx) {
 	outline-offset: 2px;
 	border-radius: var(--r);
 }
+.hubwithin {
+	font-weight: 400;
+	color: var(--faint);
+}
 .hubclean {
 	display: flex;
 	flex-wrap: wrap;

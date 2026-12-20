@@ -3,7 +3,6 @@
 import type { Database } from "bun:sqlite";
 import type {
 	AgentServerState,
-	GraphServingState,
 	ReachabilityState,
 } from "@graph-bench/contracts";
 
@@ -25,7 +24,7 @@ export interface GraphRow {
 	graphId: string;
 	url: string;
 	language: ServerLanguage;
-	state: GraphServingState;
+	state: ReachabilityState | "gone";
 	since: string;
 }
 

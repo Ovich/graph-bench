@@ -1,8 +1,16 @@
 // The index's words (index slice #1242): sizes, ages, the cutoff, and one purge's result in a line.
 import type {
+	ProjectEntry,
 	PurgeOlderAnswer,
 	PurgeOlderResult,
 } from "@graph-bench/contracts";
+
+/** A project in a line of words; beside another of its name, with what tells it apart. */
+export const projectWords = ({
+	name,
+	within,
+}: Pick<ProjectEntry, "name" | "within">): string =>
+	within ? `${name} · ${within}` : name;
 
 export function sizeWords(bytes: number): string {
 	if (bytes < 1024) return `${bytes} B`;

@@ -25,7 +25,7 @@ import { ActivityPanel } from "./activity-panel";
 import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
 import { GraphScreen } from "./graph-screen";
-import { graphsOnce } from "./graphs-once";
+import { graphsShown } from "./graphs-once";
 import {
 	type HistoryPlace,
 	historyKeyOf,
@@ -53,8 +53,10 @@ export function AppShell() {
 	const liveSeq = useLiveSeq();
 	const { lastState, disconnected, silentMs } = useBenchConnection(liveSeq);
 	const { theme, toggleTheme } = useThemeToggle();
-	const graphs = graphsOnce(lastState?.servers ?? []);
-	const landingGraph = landingGraphOf(lastState?.servers ?? []);
+	const graphs = graphsShown(lastState);
+	const landingGraph =
+		landingGraphOf(lastState?.servers ?? []) ??
+		lastState?.notAttached[0]?.graph_id;
 	const landing = landingGraph ? { graphId: landingGraph } : undefined;
 	const [placeAtLoad] = useState(() => {
 		const key = keyInAddress();

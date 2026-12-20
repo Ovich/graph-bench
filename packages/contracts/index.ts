@@ -105,8 +105,10 @@ export interface PurgeOlderData {
 export interface ProjectEntry {
 	/** The instance record's file name (`instances/<key>.json`) or the home dir's name; never re-hashed. */
 	key: string;
-	/** The folder's base name from its instance record, else the key (no git, no display name). */
+	/** Its repository's, as its own page says it, else its folder's; the key with no instance record. */
 	name: string;
+	/** Beside another of the same name: its folder inside the repository, or its whole folder. */
+	within?: string;
 	/** From the instance record; null when there is none. */
 	folder: string | null;
 	/** No instance record, or its folder no longer exists: no bench can run there. */
@@ -210,6 +212,8 @@ export interface InstanceState {
 	langgraphConfig: LanggraphConfigState | null;
 	/** The Agent Servers attached, each with its graphs. */
 	servers: AgentServerState[];
+	/** The graphs with recorded runs that none of those servers gives. */
+	notAttached: GraphState[];
 	instance: {
 		port: number;
 		startedAt: string;
@@ -327,8 +331,11 @@ export type ReachabilityState =
 	| "unhealthy"
 	| "needs-credentials";
 
-/** A graph's state: its server's reachability, or `gone` when its server no longer serves it, kept with its history (see-graph#D12). */
-export type GraphServingState = ReachabilityState | "gone";
+/**
+ * A graph's state: its server's reachability; `gone` when its server no longer serves it, kept with its history
+ * (see-graph#D12); `not-attached` when no attached server is its own, its recorded runs all there is.
+ */
+export type GraphServingState = ReachabilityState | "gone" | "not-attached";
 
 /** The capture hook's state in one server (capture-hook#D29), the words `doctor` prints: `active`, `loaded` (no model call yet), `bypass`, `off`. */
 export type ServerCaptureState = "active" | "loaded" | "bypass" | "off";

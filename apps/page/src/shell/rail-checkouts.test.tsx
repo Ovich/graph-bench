@@ -1,14 +1,18 @@
 // The left menu over several checkouts: the project's graphs once each, a line per checkout's server; one checkout, the
 // servers with their graphs as ever.
 import { expect, test } from "bun:test";
-import type { AgentServerState, InstanceState } from "@graph-bench/contracts";
+import type {
+	AgentServerState,
+	GraphState,
+	InstanceState,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { graphsOnce, serverOfGraph } from "./graphs-once";
 import { Rail } from "./rail";
 
 const graph = (
 	graph_id: string,
-	state: "up" | "cant-reach" | "gone" = "up",
+	state: "up" | "cant-reach" | "gone" | "not-attached" = "up",
 ) => ({
 	graph_id,
 	assistant_id: graph_id,
@@ -32,12 +36,17 @@ const server = (
 	...more,
 });
 
-const railOf = (servers: AgentServerState[], shownGraph = "agent") =>
+const railOf = (
+	servers: AgentServerState[],
+	shownGraph = "agent",
+	notAttached: GraphState[] = [],
+) =>
 	renderToStaticMarkup(
 		<Rail
 			state={
 				{
 					servers,
+					notAttached,
 					instance: {},
 					project: { folder: "demo", name: "demo" },
 				} as unknown as InstanceState
@@ -118,4 +127,25 @@ test("one checkout: the servers with their graphs, no section of their own", () 
 	expect(html).toContain(">capture off<");
 	expect(html).not.toContain("rail-checkouts");
 	expect(html).not.toContain("served by");
+});
+
+test("graphs with recorded runs and no server attached are listed and marked; with none at all, the menu says so", () => {
+	const alone = railOf([], "agent", [graph("agent", "not-attached")]);
+	expect(alone).not.toContain("no graph attached yet");
+	expect(alone).toContain(
+		'<span class="dot off"></span><span class="srv-url">not attached</span>',
+	);
+	expect(alone).toMatch(/class="g on dim"[^>]*sidebar-graph-agent.*?5 runs/);
+	// beside servers: under their own line, once
+	const beside = railOf(
+		[server(3001, undefined, [graph("review")])],
+		"review",
+		[graph("agent", "not-attached")],
+	);
+	expect(count(beside, ">not attached<")).toBe(1);
+	expect(beside.indexOf("sidebar-graph-review")).toBeLessThan(
+		beside.indexOf("sidebar-graph-agent"),
+	);
+	expect(railOf([])).toContain("no graph attached yet");
+	expect(railOf([])).not.toContain("not attached<");
 });

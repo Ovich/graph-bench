@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { briefVerb } from "../discovery";
+import { scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
 import { Checkouts } from "./checkouts";
 import { serveAgent } from "./fixtures/agent-server";
@@ -177,4 +178,24 @@ test("the page's Record button acts on every checkout in use", async () => {
 	expect(checkouts.recording().on).toBe(true);
 	checkouts.record(false);
 	expect(checkouts.recording()).toEqual({ on: false });
+});
+
+test("the page names the project by its repository, its first checkout's worktree gone", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const draft = worktree("draft-fixtures");
+	const clock = () => new Date("2026-12-01T00:00:00Z");
+	rmSync(draft, { recursive: true, force: true });
+	const records = Records.open(draft, { home: join(scratch, "home"), clock });
+	const page: InstanceContext = {
+		folder: draft,
+		clock,
+		authHeader: undefined,
+		records,
+	};
+	const checkouts = new Checkouts(page, () => ({
+		stop: () => undefined,
+		startAttached: Promise.resolve(),
+	}));
+	checkouts.resume(main);
+	expect(records.project.name).toBe("app");
 });

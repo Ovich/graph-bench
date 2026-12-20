@@ -10,6 +10,7 @@ const railWith = (experiments?: InstanceState["experiments"]) =>
 			state={
 				{
 					servers: [],
+					notAttached: [],
 					instance: {},
 					project: { folder: "demo" },
 					...(experiments ? { experiments } : {}),
