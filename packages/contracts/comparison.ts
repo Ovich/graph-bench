@@ -222,6 +222,4 @@ export interface ComparisonState {
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
-	/** The original's samples of an earlier commit, left out of the draw: another experiment pinned it anew since. */
-	olderLeftOut?: { version: string; commit: string; samples: number }[];
 }

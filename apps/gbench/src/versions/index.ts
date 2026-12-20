@@ -16,7 +16,9 @@ import {
 	serve,
 	stop,
 	versionDiffOf,
+	versionFoldersOf,
 	versionHeldAs,
+	versionLogsOf,
 	versionNamed,
 	versionOfCommit,
 	versionsAt,
@@ -45,9 +47,12 @@ export const Versions = {
 	serve,
 	stop,
 	named: versionNamed,
-	/** Two commits name the same code: one comparison, one code a version (node-replay FIX8). */
+	/** Two commits name the same code: equal, or one a short form of the other. */
 	isSameCommit,
 	parentOf: parentNameOf,
+	/** The worktrees versions ran in, those there are. */
+	foldersOf: versionFoldersOf,
+	logsOf: versionLogsOf,
 	/** The version's code against the original, for the page's diff (node-replay T11). */
 	diffOf: versionDiffOf,
 	replayRequires: replayRequiresOf,

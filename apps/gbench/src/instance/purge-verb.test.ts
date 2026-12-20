@@ -14,6 +14,7 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "../calls/capture-fixture-files";
+import { Compare } from "../compare";
 import { Lab } from "../lab";
 import { Records } from "../records";
 import { purgeVerb } from "./purge-verb";
@@ -81,7 +82,27 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	mkdirSync(join(Lab.folderOf(records.project.recordsFolder), "a-lab"), {
 		recursive: true,
 	});
+	const judges = Compare.judgesFolder(records.project);
+	mkdirSync(join(judges, "compare-1"), { recursive: true });
+	writeFileSync(join(judges, "compare-1", "single-kind-1.txt"), "an output");
+	// a version's: a worktree of the person's repository, and the bench's own logs beside it
+	const versions = join(records.project.recordsFolder, "versions");
+	mkdirSync(join(versions, "logs"), { recursive: true });
+	mkdirSync(join(versions, "replayed"));
+	writeFileSync(join(versions, "replayed", ".git"), "gitdir: elsewhere");
 	const all = await purgeVerb(context, purgeRequest([], { all: true }));
+	expect(all.text).toContain(
+		`removed ${judges}, what the judges read and wrote`,
+	);
+	expect(existsSync(judges)).toBe(false);
+	const left = join(versions, "replayed");
+	expect(all.text).toContain(
+		`left ${left}, a worktree of your repository: git worktree remove --force ${left}`,
+	);
+	const logs = join(versions, "logs");
+	expect(all.text).toContain(`removed ${logs}, the versions' logs`);
+	expect(existsSync(logs)).toBe(false);
+	expect(existsSync(left)).toBe(true);
 	expect(all.text).toContain("1 run, 1 captured call");
 	expect(all.text).toContain("1 capture file and 1 lab folder");
 	expect(existsSync(Lab.folderOf(records.project.recordsFolder))).toBe(false);

@@ -214,6 +214,7 @@ interface RecordsOptions {
 
 /** What an experiment is made of, under today's names; an older schema's, some under names of its own, are dropped. */
 const EXPERIMENT_TABLES = [
+	"cases",
 	"experiments",
 	"experiment_samples",
 	"comparisons",
@@ -252,7 +253,6 @@ const RECORDS_PURGED_TABLES = [
 	"graph_schemas",
 	"captured_calls",
 	"recordings",
-	"cases",
 	...EXPERIMENT_TABLES,
 ];
 
@@ -270,10 +270,9 @@ const copyBeforeUpgradeOf = (
 	copyBeforeUpgrade(recordsPath(folder, options.home), lostFrom);
 
 /** What the dropped replays and questions cost since a cap was first set, kept as a sum: the cap counts it still. */
-function keepWhatWasSpent(
-	database: Database,
-	isThere: (table: string) => boolean,
-): void {
+function keepWhatWasSpent(database: Database): void {
+	const isThere = (table: string) =>
+		database.query(`PRAGMA table_info(${table})`).all().length > 0;
 	const cap = database
 		.query<{ since: string }, [string]>(
 			"SELECT json_extract(value, '$.since') AS since FROM meta WHERE key = ?",
@@ -300,19 +299,13 @@ function keepWhatWasSpent(
 }
 
 /**
- * The experiments of an older schema dropped, whatever build made them: none is read, and the copy made first holds them.
+ * The experiments of an older schema dropped, whatever build made them, and their cases, which `start` makes anew from the
+ * runs: none is read, and the copy made first holds them.
  * Two things of theirs go on. Dollars they spent stay spent: the cap is the project's, and no one gave it anew. And the
  * next comparison takes the number after the last, as its judges' files stand in a folder named by it.
  */
 function dropOlderExperiments(database: Database): void {
-	const columnsOf = (table: string) =>
-		new Set(
-			database
-				.query<{ name: string }, []>(`PRAGMA table_info(${table})`)
-				.all()
-				.map(({ name }) => name),
-		);
-	keepWhatWasSpent(database, (table) => columnsOf(table).size > 0);
+	keepWhatWasSpent(database);
 	const last = database
 		.query<{ seq: number }, []>(
 			"SELECT seq FROM sqlite_sequence WHERE name = 'comparisons'",
@@ -325,11 +318,6 @@ function dropOlderExperiments(database: Database): void {
 			"INSERT INTO sqlite_sequence (name, seq) VALUES ('comparisons', ?)",
 			[last],
 		);
-	// a case is a recorded input, whatever asked for it: what only an older experiment read of it goes
-	const ofCases = columnsOf("cases");
-	for (const column of ["tag", "set_name"])
-		if (ofCases.has(column))
-			database.run(`ALTER TABLE cases DROP COLUMN ${column}`);
 	// a version's folder is made ready from nothing: what was copied there was told by the rows that went
 	database.run("DELETE FROM meta WHERE key LIKE 'ready:%'");
 }
@@ -672,19 +660,19 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					.get(runId);
 				return row ? runOf(blocks)(row) : undefined;
 			},
-			/** The runs the bench started itself (`gbench run`), those given a case aside, started at or after `since`. */
+			/** The runs the bench started itself (`gbench run`), started at or after `since`. */
 			byBenchSince: (since: string): RunRow[] =>
 				database
 					.query<RunRecord, [string]>(
-						"SELECT * FROM runs WHERE by_bench = 1 AND case_name IS NULL AND started_at >= ? ORDER BY started_at",
+						"SELECT * FROM runs WHERE by_bench = 1 AND started_at >= ? ORDER BY started_at",
 					)
 					.all(since)
 					.map(runOf(blocks)),
-			/** A graph's newest runs the bench started itself, those given a case aside, newest first. */
+			/** A graph's newest runs the bench started itself, newest first. */
 			recentByBench: (graphId: string, most: number): RunRow[] =>
 				database
 					.query<RunRecord, [string, number]>(
-						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 AND case_name IS NULL ORDER BY started_at DESC, rowid DESC LIMIT ?",
+						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 ORDER BY started_at DESC, rowid DESC LIMIT ?",
 					)
 					.all(graphId, most)
 					.map(runOf(blocks)),
@@ -951,16 +939,6 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!capturedColumns.some((column) => column.name === "labels_json"))
 		database.run("ALTER TABLE captured_calls ADD COLUMN labels_json TEXT");
-	// A case's thread: the column added in place; a case made without it has that of the run it was recorded in.
-	const caseColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(cases)")
-		.all();
-	if (!caseColumns.some((column) => column.name === "thread_id"))
-		database.run("ALTER TABLE cases ADD COLUMN thread_id TEXT");
-	database.run(
-		`UPDATE cases SET thread_id = (SELECT NULLIF(thread_id, '') FROM runs WHERE graph_id = cases.graph_id AND name = cases.source_run)
-		 WHERE thread_id IS NULL`,
-	);
 	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
 	const runColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(runs)")

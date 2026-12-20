@@ -53,7 +53,7 @@ export function comparisonDetailsOf({
 		sentWith &&
 		`sent with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`;
 	if (!comparison) return sent ? [sent] : [];
-	const { olderLeftOut = [], tried } = comparison;
+	const { tried } = comparison;
 	return [
 		sent,
 		...(comparison.missing ?? []).map(
@@ -74,9 +74,5 @@ export function comparisonDetailsOf({
 			]
 				.filter(Boolean)
 				.join(" · "),
-		...olderLeftOut.map(
-			(each) =>
-				`${each.version}: ${each.samples} ${each.samples === 1 ? "replay" : "replays"} of an older commit (${each.commit}) left out`,
-		),
 	].filter((line): line is string => Boolean(line));
 }

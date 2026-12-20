@@ -105,12 +105,10 @@ export function stateOf(
 			...(cases.test ? { test: counted(cases.test, CONFIDENCE) } : {}),
 		},
 		versions: versions.map((name) => {
-			const version = records.versions.get(name);
-			return {
-				name,
-				commit: version?.commit ?? "",
-				original: version?.original ?? false,
-			};
+			const { commit = "", original = false } =
+				records.versions.get(name) ?? {};
+			// what is pinned now may be another experiment's
+			return { name, commit: original ? setup.original : commit, original };
 		}),
 		rubric: setup.rubric,
 		rubrics: rubricsOf(setup),

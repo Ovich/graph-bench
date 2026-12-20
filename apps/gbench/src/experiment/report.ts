@@ -201,7 +201,7 @@ function reportText(
 ): string {
 	const { read } = experiment.setup.file;
 	const original = originalIn(records, experiment);
-	const pinned = records.versions.get(original);
+	const from = experiment.setup.original.slice(0, 7);
 	const list = (title: string, them: readonly string[]) =>
 		them.length
 			? [`## ${title}`, "", ...them.map((each) => `- ${each.trim()}`), ""]
@@ -212,7 +212,7 @@ function reportText(
 		return [
 			`# ${read.see}`,
 			"",
-			`${head.split(":")[0]}, worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${pinned?.commit.slice(0, 7) ?? ""}\`.`,
+			`${head.split(":")[0]}, worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${from}\`.`,
 			"",
 			...lines.map((each) => `- ${each.trim().replace(/ {2,}/, ": ")}`),
 			"",
@@ -228,7 +228,7 @@ function reportText(
 		"",
 		...(finished.toSettle ? [`To settle it: ${finished.toSettle}.`, ""] : []),
 		...(first ? [`**${first}.**`, ""] : []),
-		`Worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${pinned?.commit.slice(0, 7) ?? ""}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
+		`Worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
 		row(
 			"question",

@@ -3,6 +3,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ExperimentRecord } from "../records";
+import { stateOf } from "./experiment-state";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import type { VersionVerdict } from "./verdict";
@@ -334,6 +336,40 @@ test("another step or other cases are another experiment: what was replayed is u
 	const sent = shop.sent.length;
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.sent).toHaveLength(sent);
+});
+
+test("an earlier file started again is measured from the commit it was pinned to, whatever was pinned since", async () => {
+	const shop = shopWith();
+	const originalNow = () => shop.records.versions.get("original")?.commit;
+	await shop.judged(shop.start());
+	const first = originalNow() as string;
+	const worktree = shop.worktree("a", FIRST);
+	const before = await shop.judged(shop.tryIt(worktree));
+	// main goes on, and another experiment is measured from there
+	shop.commit(shop.folder, "it comes Monday, sorry");
+	const other = join(shop.folder, "other.yaml");
+	writeFileSync(other, FILE);
+	await shop.judged(shop.start({}, other));
+	const second = originalNow() as string;
+	expect(second).not.toBe(first);
+	const sent = shop.sent.length;
+
+	const said = `the original: pinned when it started · ${first.slice(0, 7)} "the shop"`;
+	expect((await shop.start({ check: true })).text).toContain(said);
+	const back = await shop.judged(shop.start());
+	expect(back.text).toStartWith("exp:1 goes on");
+	expect(back.text).toContain(said);
+	expect(originalNow()).toBe(first);
+	const again = await shop.judged(shop.tryIt(worktree));
+	expect(saysOf(again)).toEqual(saysOf(before));
+	// what there was is what it is: nothing sent, nothing judged anew
+	expect(shop.sent).toHaveLength(sent);
+	// each says its own, whichever is pinned now
+	const measuredFrom = (n: number) => {
+		const record = shop.records.experiments.get(n) as ExperimentRecord;
+		return stateOf(shop.records, record).versions[0]?.commit;
+	};
+	expect([measuredFrom(1), measuredFrom(2)]).toEqual([first, second]);
 });
 
 test("disputed cases: the result with and without them", async () => {

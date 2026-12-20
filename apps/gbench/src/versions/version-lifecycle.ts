@@ -1,5 +1,6 @@
 // A version's life: a commit of the folder the agent works in, or the pinned original; held, served, stopped. What is edited
 // there since changes nothing: the bench replays the commit from a worktree of its own.
+import { existsSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
 import type { VerbContext } from "../lib/verb-handler";
@@ -19,6 +20,7 @@ import {
 	commitsOver,
 	diffBetween,
 	holdCommit,
+	isCheckout,
 	isSameCommit,
 	removeWorktree,
 	repoRootOf,
@@ -207,7 +209,7 @@ export async function serve(
 		repoRoot,
 		say,
 		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
-		logsFolder: join(at.records.project.recordsFolder, "versions", "logs"),
+		logsFolder: versionLogsOf(at.records),
 		installLimitMs: INSTALL_LIMIT_S * 1000,
 		readyLimitMs: readyLimitS * 1000,
 	});
@@ -278,6 +280,22 @@ export function parentNameOf(at: VersionsAt, name: string): string | undefined {
 	return version && !version.original
 		? parentOf(repoRootOf(at.folder), version, versions)?.name
 		: undefined;
+}
+
+/** Where the versions' installs and servers log. */
+export const versionLogsOf = ({ project }: Pick<Records, "project">): string =>
+	join(project.recordsFolder, "versions", "logs");
+
+/** The worktrees of the person's repository that the bench made under its own home, those there are. */
+export function versionFoldersOf({
+	project,
+}: Pick<Records, "project">): string[] {
+	const folder = join(project.recordsFolder, "versions");
+	return existsSync(folder)
+		? readdirSync(folder)
+				.map((name) => join(folder, name))
+				.filter(isCheckout)
+		: [];
 }
 
 export function versionNamed(at: VersionsAt, name: string): VersionRecord {

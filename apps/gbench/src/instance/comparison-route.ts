@@ -70,14 +70,16 @@ export const sampleViewOf = (sample: SampleRecord): SampleView => ({
 
 function versionOf(
 	records: Records,
+	{ versions }: ExperimentState,
 	name: string,
 ): ComparedVersion | undefined {
 	const version = records.versions.get(name);
+	const its = versions.find((each) => each.name === name);
 	return version
 		? {
 				name: version.name,
 				ref: version.ref,
-				commit: version.commit,
+				commit: its?.commit ?? version.commit,
 				...(version.why ? { why: version.why } : {}),
 				original: version.original,
 				changes: version.changes,
@@ -116,7 +118,9 @@ function sidesOf(
 	of: { a: string; b: string },
 	first?: { case: string; a: string; b: string },
 ) {
-	const [a, b] = [versionOf(records, of.a), versionOf(records, of.b)];
+	const [a, b] = [of.a, of.b].map((name) =>
+		versionOf(records, experiment, name),
+	);
 	const found = records.cases.get(first?.case ?? "");
 	const sentWith = sentWithOf(
 		(first ? [first.a, first.b] : []).flatMap(

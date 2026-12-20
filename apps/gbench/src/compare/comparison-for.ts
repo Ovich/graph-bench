@@ -25,7 +25,6 @@ import {
 	writeJudgeFile,
 } from "./judge-files";
 import { verdictBarOf } from "./verdict-bar";
-import { type OlderCode, samplesAtCurrentCode } from "./version-codes";
 
 /** An experiment as its comparisons are judged: its questions, its versions, its cases by name. */
 export interface JudgedExperiment {
@@ -52,8 +51,6 @@ export interface Asked {
 	a: string;
 	b: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
-	/** Samples of an earlier commit of a version, left out: one comparison, one code a version. */
-	olderLeftOut: OlderCode[];
 }
 
 type Context = Pick<VerbContext<Records>, "records">;
@@ -70,22 +67,16 @@ export function askedOf(
 	const read =
 		set === "fresh" ? records.comparisons.readSamples(experiment.n) : new Set();
 	const on = (version: string) =>
-		samplesAtCurrentCode(
-			records,
-			version,
-			experiment
-				.samplesOf(version, set === "fresh")
-				.filter(({ id, caseName }) => names.has(caseName) && !read.has(id)),
-		);
+		experiment
+			.samplesOf(version, set === "fresh")
+			.filter(({ id, caseName }) => names.has(caseName) && !read.has(id));
 	const onA = on(a);
-	const onB = a === b ? onA : on(b);
 	return {
 		set,
 		experiment,
 		a,
 		b,
-		samples: { a: onA.current, b: onB.current },
-		olderLeftOut: a === b ? onA.older : [...onA.older, ...onB.older],
+		samples: { a: onA, b: a === b ? onA : on(b) },
 	};
 }
 

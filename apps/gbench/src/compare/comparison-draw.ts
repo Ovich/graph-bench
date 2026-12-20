@@ -51,8 +51,6 @@ export interface DrawAsked {
 	tooLong?: ComparisonSetup["tooLong"];
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
-	/** Samples of an earlier commit of a version, left out before the draw. */
-	olderLeftOut: NonNullable<ComparisonSetup["olderLeftOut"]>;
 	scripts: Scripts;
 }
 
@@ -449,9 +447,6 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
 				[...byText].map(([text, readings]) => ({ sample, readings, text })),
 			),
-			...(asked.olderLeftOut.length
-				? { olderLeftOut: asked.olderLeftOut }
-				: {}),
 		},
 		judgements: state.judgements,
 		texts: state.texts,

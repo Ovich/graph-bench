@@ -18,7 +18,12 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
+import type {
+	ExperimentRecord,
+	ExperimentSetup,
+	Records,
+	VersionRecord,
+} from "../records";
 import { Versions } from "../versions";
 import {
 	experimentAddress,
@@ -90,12 +95,7 @@ function plannedOf({ records, folder }: VerbContext<Records>, path: string) {
 	const first = planOf(records, folder, path);
 	const held = "plan" in first && heldBy(records, path, first.plan.read);
 	if (!held) return { planned: first, held: undefined };
-	const { tuning, test = [] } = held.setup.cases;
-	const pinned = records.versions.get(originalIn(records, held));
-	return {
-		planned: planOf(records, folder, path, [...tuning, ...test], pinned),
-		held,
-	};
+	return { planned: planOf(records, folder, path, held.setup), held };
 }
 
 /** What the original's replays cost, what each version does, and what is left. */
@@ -209,7 +209,7 @@ async function started(
 	];
 	for (const each of said) context.say?.(each);
 	const { experiment, changes } = held
-		? takenAgain(records, held, plan, context.clock())
+		? await takenAgain(context, held, plan)
 		: await begun(context, plan, replays);
 	const at = Versions.at(context);
 	const original = originalIn(records, experiment);
@@ -318,34 +318,40 @@ async function begun(
 		true,
 	);
 	const { tuning, test } = splitOf(records, cases);
-	const original = await Versions.pinOriginal(
-		Versions.at(context),
-		read.original ?? "HEAD",
-	);
-	endRunning(records);
+	const original = await measuredFrom(context, read.original ?? "HEAD");
 	const made = records.experiments.add(read.see, {
 		file: { path, read },
 		replays,
 		cases: { tuning, ...(test ? { test } : {}) },
 		versions: [original.name],
+		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),
 	});
 	return { experiment: made, changes: [] };
 }
 
-function endRunning(records: Records, but?: number): void {
-	for (const { n, state } of records.experiments.list())
-		if (state !== "ended" && n !== but) records.experiments.state(n, "ended");
+/** The original as that commit. The experiment that ran ends first: one that runs is measured from its own original. */
+async function measuredFrom(
+	context: VerbContext<Records>,
+	ref: string,
+	but?: number,
+): Promise<VersionRecord> {
+	const { experiments } = context.records;
+	for (const { n, state } of experiments.list())
+		if (state !== "ended" && n !== but) experiments.state(n, "ended");
+	return await Versions.pinOriginal(Versions.at(context), ref);
 }
 
 /** The same experiment, its file taken as it is now: questions changed are a new set, and asked again. */
-function takenAgain(
-	records: Records,
+async function takenAgain(
+	context: VerbContext<Records>,
 	{ n, setup }: ExperimentRecord,
 	{ path, read }: Plan,
-	at: Date,
-): { experiment: ExperimentRecord; changes: RubricChange[] } {
-	const rubric = rubricOfFile(read, at);
+): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
+	const { records } = context;
+	// another experiment may have moved it since
+	await measuredFrom(context, setup.original, n);
+	const rubric = rubricOfFile(read, context.clock());
 	const isSame = Bun.deepEquals(
 		JSON.parse(JSON.stringify(rubric.criteria)),
 		setup.rubric.criteria,
@@ -359,10 +365,8 @@ function takenAgain(
 	};
 	records.experiments.setup(n, taken);
 	records.experiments.question(n, read.see);
-	if (records.experiments.running()?.n !== n) {
-		endRunning(records, n);
+	if (records.experiments.running()?.n !== n)
 		records.experiments.state(n, "running");
-	}
 	return {
 		experiment: records.experiments.get(n) as ExperimentRecord,
 		changes: isSame ? [] : (rubricsOf(taken).at(-1)?.changes ?? []),

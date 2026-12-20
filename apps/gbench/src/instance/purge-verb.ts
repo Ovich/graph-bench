@@ -226,7 +226,7 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 	].join("\n");
 }
 
-/** `purge --all`: every record of the folder, its capture files, its lab folders; the attached servers stay. */
+/** `purge --all`: every record of the folder, its capture files, its lab folders, its judges' files; the attached servers stay. */
 function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { records } = context;
 	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
@@ -243,6 +243,13 @@ function purgedEverything(context: Parameters<VerbHandler>[0]) {
 			`removed ${plural(purge.files.removed.length, "capture file")}${ofCheckouts(purge)} and ${plural(labs, "lab folder")} (${labsFolder})`,
 			...removal.upgradeCopies.map(
 				(path) => `removed ${path}, kept by an upgrade`,
+			),
+			...removal.ofExperiments.map(
+				({ path, what }) => `removed ${path}, ${what}`,
+			),
+			...removal.worktrees.map(
+				(path) =>
+					`left ${path}, a worktree of your repository: git worktree remove --force ${path}`,
 			),
 			...purge.files.kept.map((file) => `left ${file.name}: ${file.why}`),
 		].join("\n"),

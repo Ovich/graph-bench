@@ -17,6 +17,8 @@ export interface ExperimentSetup {
 	cases: { tuning: string[]; test?: string[] };
 	/** Version names, the original first. */
 	versions: string[];
+	/** The commit the original was when it started: what it is measured from, whatever was pinned since. */
+	original: string;
 	/** The questions in force; from their first change on, every set that held, it last. */
 	rubric: Rubric;
 	rubrics?: Rubric[];

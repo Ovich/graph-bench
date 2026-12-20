@@ -14,7 +14,7 @@ import {
 	ReplayTooLong,
 	ReplayUnsafe,
 } from "../replay";
-import { Versions, type VersionsAt } from "../versions";
+import type { VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 
 /** Samples replayed at once. */
@@ -118,8 +118,7 @@ export function replaysMissing(
 				return (
 					fresh.has(sampleId) === isFresh &&
 					!read.has(sampleId) &&
-					head?.through === through &&
-					(!record || Versions.isSameCommit(head?.commit ?? "", record.commit))
+					head?.through === through
 				);
 			});
 			const reusable =

@@ -11,12 +11,12 @@ import { priceItText } from "../cost";
 import { idsApart } from "../lib/ids-apart";
 import { plural } from "../lib/plural";
 import type {
+	ExperimentSetup,
 	Records,
 	RunRow,
 	SampleRecord,
 	ScriptPlaces,
 	TaskIoRecord,
-	VersionRecord,
 } from "../records";
 import { Replay } from "../replay";
 import { Versions } from "../versions";
@@ -52,10 +52,8 @@ export function planOf(
 	records: Records,
 	folder: string,
 	path: string,
-	/** The cases an experiment of this file holds already: they stay, whatever was recorded since. */
-	held?: readonly string[],
-	/** Its original as it was pinned, once it has one. */
-	pinned?: VersionRecord,
+	/** What an experiment of this file holds already: its cases and its original stay, whatever came since. */
+	held?: Pick<ExperimentSetup, "cases" | "original">,
 ): Planned {
 	if (!existsSync(path)) return { refused: `no file ${path}`, next: [] };
 	const given = readExperimentFile(readFileSync(path, "utf8"));
@@ -79,7 +77,10 @@ export function planOf(
 		false,
 	);
 	if (held)
-		recorded.cases = held.flatMap((name) => records.cases.get(name) ?? []);
+		recorded.cases = Cases.named(records, [
+			...held.cases.tuning,
+			...(held.cases.test ?? []),
+		]);
 	if (isStepKnown) caseFaults(found, read, recorded, records);
 	if (recorded.cases.length)
 		replayFaults(found, read, recorded, records, tasksOf);
@@ -90,7 +91,7 @@ export function planOf(
 		recordedSamples(read, recorded, records, tasksOf),
 		{ broken, places, ...(references ? { references } : {}) },
 	);
-	const original = originalLine(found, read, records, folder, pinned);
+	const original = originalLine(found, read, records, folder, held?.original);
 	if (!runs.length && found.faults.length === 1) {
 		const { refused } = faulty(path, found.faults);
 		const isTrying =
@@ -148,12 +149,17 @@ function originalLine(
 	{ original }: ExperimentFile,
 	records: Records,
 	folder: string,
-	pinned: VersionRecord | undefined,
+	pinned: string | undefined,
 ): string {
-	const ref = pinned?.commit ?? original ?? "HEAD";
+	const ref = pinned ?? original ?? "HEAD";
 	const named = Versions.refNamed(folder, ref);
 	if (!named) {
-		if (original) found.at("original", `no branch or commit ${original}`);
+		if (pinned)
+			found.at(
+				"original",
+				`${shortCommit(pinned)}, what it was measured from when it started, is no longer in this repository`,
+			);
+		else if (original) found.at("original", `no branch or commit ${original}`);
 		return "the original: this folder has no commit yet";
 	}
 	const { commit, subject, branch } = named;
@@ -162,11 +168,9 @@ function originalLine(
 		.find(
 			(each) => !each.original && Versions.isSameCommit(each.commit, commit),
 		);
-	const name =
-		original ??
-		(pinned
-			? "pinned when it started"
-			: `this checkout's HEAD${branch ? `, branch ${branch}` : ""}`);
+	const name = pinned
+		? `pinned when it started${original ? `, from ${original}` : ""}`
+		: (original ?? `this checkout's HEAD${branch ? `, branch ${branch}` : ""}`);
 	return `the original: ${name} · ${shortCommit(commit)} "${subject}"${twin ? ` · this is ${twin.name}'s own commit: versions would be measured against ${twin.name}; name another with original: <branch or commit>` : ""}`;
 }
 

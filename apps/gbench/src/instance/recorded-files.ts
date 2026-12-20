@@ -1,9 +1,11 @@
-// The files that follow the records (recording-storage#1241): the capture files and the lab folders, removed with the
-// rows they belong to, by `purge --all`; moved aside by the blocks upgrade, whose rows are in its copy of the records.
+// The files that follow the records (recording-storage#1241): the capture files, the lab folders and the judges' files,
+// removed with the rows they belong to, by `purge --all`; moved aside by the blocks upgrade, whose rows are in its copy of the records.
 import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { Calls, type CapturedPurge } from "../calls";
+import { Compare } from "../compare";
 import { Lab } from "../lab";
 import { type Records, Records as RecordsOf } from "../records";
+import { Versions } from "../versions";
 
 interface RecordedFilesRemoval {
 	/** The captured calls' rows and raw capture files; a file a live hook still writes is left, with why. */
@@ -13,6 +15,10 @@ interface RecordedFilesRemoval {
 	labsFolder: string;
 	/** The copies an upgrade made of older records, and the lab folders it moved aside. */
 	upgradeCopies: string[];
+	/** What else the experiments left on the disk, and what it was. */
+	ofExperiments: { path: string; what: string }[];
+	/** The worktrees of the person's repository the versions ran in: left to them. */
+	worktrees: string[];
 }
 
 /** Where the blocks upgrade moves the lab folders of the rows it clears. */
@@ -36,7 +42,25 @@ export function removeRecordedFiles(records: Records): RecordedFilesRemoval {
 		...RecordsOf.upgradeCopiesIn(records.project.recordsFolder),
 		labsBeforeBlocksOf(records.project.recordsFolder),
 	].filter(existsSync);
-	for (const path of [labsFolder, ...upgradeCopies])
+	const ofExperiments = [
+		{
+			path: Compare.judgesFolder(records.project),
+			what: "what the judges read and wrote",
+		},
+		{ path: Versions.logsOf(records), what: "the versions' logs" },
+	].filter(({ path }) => existsSync(path));
+	for (const path of [
+		labsFolder,
+		...ofExperiments.map(({ path }) => path),
+		...upgradeCopies,
+	])
 		rmSync(path, { recursive: true, force: true });
-	return { captured, labs, labsFolder, upgradeCopies };
+	return {
+		captured,
+		labs,
+		labsFolder,
+		upgradeCopies,
+		ofExperiments,
+		worktrees: Versions.foldersOf(records),
+	};
 }

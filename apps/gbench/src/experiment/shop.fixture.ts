@@ -95,9 +95,13 @@ export interface Shop {
 	write: (text: string) => void;
 	/** A worktree whose step answers this; `null`: it throws. Its last commit says what it is. */
 	worktree: (name: string, reply: string | null, from?: string) => string;
-	/** The same in a worktree there is: its next commit. */
+	/** The same in a checkout there is, the shop's own too: its next commit. */
 	commit: (worktree: string, reply: string) => void;
-	start: (flags?: Record<string, string | boolean>) => Promise<VerbAnswer>;
+	/** `file`: another than the experiment's own. */
+	start: (
+		flags?: Record<string, string | boolean>,
+		file?: string,
+	) => Promise<VerbAnswer>;
 	tryIt: (
 		worktree: string,
 		flags?: Record<string, string | boolean>,
@@ -224,7 +228,8 @@ export function shopWith({
 			writeFileSync(join(worktree, "reply.txt"), reply);
 			git(worktree, "commit", "-qam", `it says: ${reply}`);
 		},
-		start: (flags) => startVerbOf(ways)(context, request("start", path, flags)),
+		start: (flags, file = path) =>
+			startVerbOf(ways)(context, request("start", file, flags)),
 		tryIt: (made, flags) =>
 			tryVerbOf(ways)(context, request("try", made, flags)),
 		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),

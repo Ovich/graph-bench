@@ -273,36 +273,6 @@ test("a judge file holds the step's outputs whole, never what the step was given
 	]);
 });
 
-test("a version is compared at the commit it has now only, the samples of an earlier one left out and said", () => {
-	const bench = benchWith([words]);
-	bench.records.versions.put({
-		name: "v2",
-		ref: "v2",
-		commit: "6f20621aaaa",
-		worktree: "",
-		original: false,
-		changes: [],
-	});
-	for (const name of CASES) {
-		bench.add(sampleOf(`exp:1/${name}/original/1`, { draft: "plain one two" }));
-		for (const [k, commit] of [
-			[1, "4dce053"],
-			[2, "6f20621"],
-		] as const)
-			bench.add({
-				...sampleOf(`exp:1/${name}/v2/${k}`, { draft: "its words here" }),
-				commit,
-			});
-	}
-	const { n, setup } = bench.draw();
-	const { pairs } = setup;
-	expect(pairs).toHaveLength(6);
-	expect(pairs.every((pair) => pair.b.endsWith("/2"))).toBe(true);
-	expect(Compare.stateOf(bench.records, n)?.olderLeftOut).toEqual([
-		{ version: "v2", commit: "4dce053", samples: 6 },
-	]);
-});
-
 test("pairs both ways round with the win rate's interval and each case's difference; grades; a yes or no; a check", () => {
 	const bench = benchWith([pairwise, single, yesOrNo, words]);
 	withEveryCase(bench);

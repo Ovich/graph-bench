@@ -1,12 +1,12 @@
 // Experiments an older build made are none of this one's: its upgrade drops them, with all that hangs on them, after a copy.
-// What was recorded stays, and an experiment starts there from 1, beside what git and the disk still hold of theirs.
+// What was recorded stays, its cases are made anew, and an experiment starts there from 1, beside what git and the disk still hold of theirs.
 import { Database } from "bun:sqlite";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { spendingOf } from "../cost";
-import { shopWith } from "./shop.fixture";
+import { CONFIG, shopWith } from "./shop.fixture";
 
 // git runs several times a version
 setDefaultTimeout(20_000);
@@ -17,6 +17,8 @@ function asSchema9(file: string): void {
 	for (const change of [
 		"ALTER TABLE cases ADD COLUMN tag TEXT NOT NULL DEFAULT 'shop/write'",
 		"ALTER TABLE cases ADD COLUMN set_name TEXT NOT NULL DEFAULT 'tuning'",
+		// as builds before the config was read whole kept them
+		"UPDATE cases SET configurable = '{}'",
 		"ALTER TABLE samples ADD COLUMN aside TEXT",
 		"ALTER TABLE experiments ADD COLUMN why TEXT",
 		"ALTER TABLE decisions ADD COLUMN words TEXT",
@@ -32,7 +34,7 @@ function asSchema9(file: string): void {
 	raw.close();
 }
 
-test("records of schema 9: the runs, cases and labs stay, no experiment is left, and one starts from 1 beside the dropped one's refs", async () => {
+test("records of schema 9: the runs and labs stay, no experiment is left, and one starts from 1, its cases made anew, beside the dropped one's refs", async () => {
 	const shop = shopWith();
 	await shop.judged(shop.start());
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
@@ -59,13 +61,13 @@ test("records of schema 9: the runs, cases and labs stay, no experiment is left,
 	expect(held).toEqual([expect.stringMatching(/\/v2 [0-9a-f]{40}$/)]);
 	const kept = () => ({
 		runs: shop.records.runs.list({ limit: 100 }),
-		cases: shop.records.cases.list(),
 		labs: shop.records.labs.list(),
 		recordings: shop.records.recordings.list(),
 		// the project's cap counts what they cost still
 		spent: spendingOf(shop.records)?.spent,
 	});
 	const before = kept();
+	const cases = shop.records.cases.list().map(({ name }) => name);
 	expect(before.spent?.experiments).toBeGreaterThan(0);
 	const compared = shop.records.comparisons.newest(1)[0];
 	shop.reopened(asSchema9);
@@ -79,6 +81,7 @@ test("records of schema 9: the runs, cases and labs stay, no experiment is left,
 	expect(existsSync(join(recordsFolder, "records-schema9.sqlite"))).toBe(true);
 	expect(kept()).toEqual(before);
 	expect(shop.records.experiments.list()).toEqual([]);
+	expect(shop.records.cases.list()).toEqual([]);
 	expect(shop.records.versions.list()).toEqual([]);
 	expect(shop.records.samples.headsOf("r1", "original")).toEqual([]);
 	expect(refs()).toEqual(held);
@@ -87,6 +90,11 @@ test("records of schema 9: the runs, cases and labs stay, no experiment is left,
 	const started = await shop.judged(shop.start());
 	expect(started.text).toStartWith("exp:1 started");
 	expect(shop.sent.length - sent).toBe(18);
+	const made = shop.records.cases.list();
+	expect(made.map(({ name }) => name)).toEqual(cases);
+	expect(made.every((each) => Bun.deepEquals(each.configurable, CONFIG))).toBe(
+		true,
+	);
 	const tried = await shop.judged(
 		shop.tryIt(shop.worktree("b", "it comes Monday, thank you")),
 	);
@@ -100,5 +108,5 @@ test("records of schema 9: the runs, cases and labs stay, no experiment is left,
 	expect(Math.min(...own)).toBeGreaterThan(compared?.n ?? 0);
 	shop.reopened(() => {});
 	expect(shop.records.experiments.list()).toHaveLength(1);
-	expect(kept().cases).toEqual(before.cases);
+	expect(shop.records.cases.list()).toEqual(made);
 });

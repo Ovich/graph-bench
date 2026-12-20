@@ -67,6 +67,7 @@ export const setupOf = (
 	replays: 1,
 	cases: { tuning: [] },
 	versions: ["original"],
+	original: "abc1234",
 	rubric: { criteria, at: "2026-12-18T12:00:00.000Z" },
 	...more,
 });

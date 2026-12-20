@@ -42,7 +42,6 @@ const ASKED = {
 		Array.from({ length: 12 }, (_, at) => [`c${at}`, `t${at}`]),
 	),
 	folder: "judge",
-	olderLeftOut: [],
 	scripts: { recordsFolder: "none", self: [] },
 };
 const criteria: RubricCriterion[] = [

@@ -17,7 +17,6 @@ import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { byChanceOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
-import { codeLines } from "./version-codes";
 
 /** The answers its judges wrote since the last read, recorded; how many were new. */
 export function judgesRead(
@@ -191,7 +190,6 @@ export function comparisonState(
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
-		...(setup.olderLeftOut ? { olderLeftOut: setup.olderLeftOut } : {}),
 	};
 }
 
@@ -386,7 +384,6 @@ export function comparisonLines(
 				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "sample")}, each the worst there is where the other side answered: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
 		),
 		...triedLines(state),
-		...codeLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
 		...(state.leftOut.length
 			? [

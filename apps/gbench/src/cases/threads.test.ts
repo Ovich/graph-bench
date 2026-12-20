@@ -1,11 +1,6 @@
-// What cases count as: the turns of one thread, or cases of one recorded input, as one; a case made before its thread was
-// kept takes it from its recorded run.
-import { Database } from "bun:sqlite";
+// What cases count as: the turns of one thread, or cases of one recorded input, as one.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type CaseRecord, Records } from "../records";
+import type { CaseRecord } from "../records";
 import { Cases } from "./index";
 
 const caseOf = (n: number, more: Partial<CaseRecord> = {}): CaseRecord => ({
@@ -75,35 +70,4 @@ test("with no thread a run stands for itself, and an empty state joins nothing",
 	expect(threadsIn(nine(() => ({})))).toBe(9);
 	expect(threadsIn(nine(() => ({ input: {} })))).toBe(9);
 	expect(threadsIn(nine(() => ({ sourceRun: "r1" })))).toBe(1);
-});
-
-test("a case made before its thread was kept has that of its recorded run, once the records open", () => {
-	const home = mkdtempSync(join(tmpdir(), "gbench-threads-"));
-	const folder = join(home, "project");
-	mkdirSync(folder);
-	const open = () => Records.open(folder, { home, clock: () => new Date() });
-	const records = open();
-	const filename = join(records.project.recordsFolder, "records.sqlite");
-	for (const n of [1, 2, 3]) records.cases.add(caseOf(n));
-	records.close();
-	const database = new Database(filename);
-	for (const [name, thread] of [
-		["r1", "one"],
-		["r2", "one"],
-		["r3", ""],
-	] as const)
-		database.run(
-			"INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, worktree, commit_sha, status, started_at) VALUES ('app', ?, ?, ?, 'app', 0, '', '', 'success', '')",
-			[name, thread, name],
-		);
-	database.run("ALTER TABLE cases DROP COLUMN thread_id");
-	database.close();
-	const again = open();
-	expect(again.cases.list().map((each) => each.thread)).toEqual([
-		"one",
-		"one",
-		undefined,
-	]);
-	expect(threadsIn(again.cases.list())).toBe(2);
-	again.close();
 });

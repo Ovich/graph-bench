@@ -91,8 +91,6 @@ export interface ComparisonSetup {
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
 	readTexts: { sample: string; readings: string[]; text: string }[];
-	/** Per version, its samples of an earlier commit left out of the draw: one comparison, one code a version. */
-	olderLeftOut?: { version: string; commit: string; samples: number }[];
 }
 
 export interface ComparisonRecord {
