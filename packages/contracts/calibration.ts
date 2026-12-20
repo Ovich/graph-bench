@@ -2,12 +2,12 @@
 // shuffled, labelled A / tie / B one criterion per pass on the page's labelling screen; then per criterion how far its
 // grader agrees (Cohen's κ with its 95 % range), trusted from 0.6. The page reads `CalibrationView` and posts
 // `CalibrationAct`.
-import type { CriterionGrader, NodesNamed } from "./rubric";
+import type { CriterionGrader } from "./rubric";
 
 /** A draw's pairs: half where the judges split, half by lot. */
 export const CALIBRATION_PAIRS = 30;
-/** A fix verified on this many pairs, none labelled before. */
-export const VERIFY_PAIRS = 20;
+/** Fewer pairs tell nothing of a judge: none are offered, none trusted. */
+export const LEAST_PAIRS = 20;
 /** κ from which a grader is trusted. */
 export const CALIBRATION_TRUSTED_FROM = 0.6;
 
@@ -26,9 +26,9 @@ export interface CalibrationCriterion {
 	name: string;
 	asks: string;
 	grader: Exclude<CriterionGrader, "programmatic">;
-	nodes: NodesNamed;
+	nodes: string[];
 	scale?: string[];
-	guardrail?: NodesNamed;
+	guardrail?: true;
 }
 
 /** One pair as the person reads it: its case, and per criterion both outputs (A first) of the criterion's nodes. */
@@ -87,7 +87,6 @@ export interface CalibrationView {
 	/** The draw being labelled, or the newest; its pairs only while its labels may still change. */
 	set?: {
 		n: number;
-		kind: "calibrate" | "verify";
 		at: string;
 		criteria: CalibrationCriterion[];
 		labelled: { count: number; of: number };

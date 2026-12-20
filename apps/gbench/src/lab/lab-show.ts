@@ -11,12 +11,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
-import {
-	gradeCountLines,
-	type LabRecord,
-	type TryRecord,
-	type VariantRecord,
-} from "../records";
+import type { LabRecord, TryRecord, VariantRecord } from "../records";
 import { NEW_LAB_NO_FREE_TRIES } from "./consts";
 import { unifiedDiff } from "./file-diff";
 import {
@@ -452,7 +447,7 @@ function answersShown(
 			);
 		}
 	}
-	// fix-brief-counts: a try is cut only under an explicit --max; graders read it whole
+	// fix-brief-counts: a try is cut only under an explicit --max
 	const maxChars =
 		options.maxTokens === undefined
 			? Number.POSITIVE_INFINITY
@@ -480,11 +475,6 @@ function answersShown(
 		sides.map((side) => `v:${side.variant} ${variationOf(side)}`).join(" · "),
 		// fix-group-config-show: with --group the grouped block stands in for the identical groups' departs lines
 		...(group ? [] : sides.flatMap(groupLines)),
-		...sides.flatMap((side) =>
-			gradeCountLines(
-				context.records.grades.list({ variant: side.variant }),
-			).map((line) => `  v:${side.variant} ${line}`),
-		),
 	];
 	// exp-reading-2#1250: asks under their try; copied spans once per identical group, on its first try
 	const notesOf = (side: (typeof sides)[number], n: number) => {

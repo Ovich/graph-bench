@@ -1,6 +1,6 @@
 // An experiment as the page and `gbench show --json` read it: what the person wants to see, the step worked on, its cases,
 // versions and questions, what its replays cost. The file it is says the rest.
-import type { Decision, VersionKeep } from "./decision";
+import type { Decision } from "./decision";
 import type { DecidedBy } from "./experiment-file";
 import type { HeldRubric, Rubric } from "./rubric";
 
@@ -20,34 +20,27 @@ export interface ExperimentState {
 	address: string;
 	/** What the person wants to see. */
 	question: string;
-	why?: string;
 	phase: ExperimentPhase;
 	opened: string;
 	ended?: string;
-	/** `<graph>/<step>`: the step worked on, and the one finally seen; none before the file. */
-	workOn?: string;
+	/** `<graph>/<step>`: the step worked on, and the one finally seen. */
+	workOn: string;
 	final?: string;
 	goodEnough?: string;
-	/** Who decided each line of its file; none before the file. */
-	by?: Record<string, DecidedBy>;
+	/** Who decided each line of its file. */
+	by: Record<string, DecidedBy>;
 	/** The cases where it is unclear what is right. */
-	disputed?: string[];
+	disputed: string[];
 	/** Its cases to work on, and those held back to confirm on. */
-	cases?: { tuning: CountedCases; test?: CountedCases };
-	/** Its versions, in the order they joined, the original first; `missing`: the worktree is gone. */
-	versions?: {
-		name: string;
-		commit: string;
-		original: boolean;
-		missing?: true;
-	}[];
+	cases: { tuning: CountedCases; test?: CountedCases };
+	/** Its versions, in the order they joined, the original first. */
+	versions: { name: string; commit: string; original: boolean }[];
 	/** The questions in force, and every set that held, oldest first. */
-	rubric?: Rubric;
+	rubric: Rubric;
 	rubrics: HeldRubric[];
 	/** Dollars its own replays cost; those reused from another experiment cost it nothing. */
 	spent: number;
 	samples: { own: number; reused: number };
-	/** Before `finish`: the decisions on its versions, oldest first; and each version's keep as they leave it. */
+	/** What `finish` found of its versions, oldest first. */
 	decisions: Decision[];
-	keeps: VersionKeep[];
 }

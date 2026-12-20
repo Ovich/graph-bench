@@ -1,14 +1,14 @@
 // What a comparison's answers come to, criterion by criterion (node-replay §3 compare, research rec 1): no overall winner.
 // A human believes these numbers, so every rule is here:
 //  1. a case counts once: the mean of its pairs (or of its samples); cases of one thread, or of one recorded input,
-//     count as one, their mean (drawn before: those of one run);
+//     count as one, their mean;
 //  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share; its win rate over the
 //     cases with the t interval of 3, from how far the cases differ, at 95 % or the stricter bar it was drawn with; better
-//     only when one half lies outside it, worse already when it does at 95 % (drawn before: Wilson's, as it was shown then);
+//     only when one half lies outside it, worse already when it does at 95 %;
 //  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
 //     whose variance is floored (intervals.ts); better only when nothing lies outside it on the other side of 0, worse already when it does not at 95 %;
 //  2–3: on fewer than its bar asks (6 at 95 %, contracts' leastCasesAt) a criterion reads "too few cases", its interval
-//     still shown (node-replay#D16); a comparison drawn before keeps 5, each case counted alone;
+//     still shown (node-replay#D16);
 //  4. per-case paired deltas, lowest first, say where it went worse;
 //  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); else it says
 //     what was seen, never "held": no drop, or so many down, and how many would breach it; with no case it is not checked;
@@ -24,8 +24,8 @@ import {
 	type FailsNow,
 	type GuardrailState,
 	leastCasesAt,
+	type RubricCriterion,
 	type SelfCheckMeasure,
-	type ThresholdStanding,
 	valueReachOf,
 } from "@graph-bench/contracts";
 import type { ComparisonSetup, JudgementRecord } from "../records";
@@ -34,11 +34,9 @@ import {
 	intervalOf,
 	isClearlyMore,
 	mean,
-	wilsonOf,
 	winRateOf,
 } from "./intervals";
 import { answersNameOf, isByJudge } from "./judge-files";
-import { type Reading, readingsOf } from "./readings";
 
 /** A self-check holds at this share of agreement; 70 to 90 % is usual for a pairwise judge. */
 const POSITION_CONSISTENT_LEAST = 0.7;
@@ -46,37 +44,31 @@ const RETEST_WITHIN_ONE_LEAST = 0.8;
 
 type CaseValue = { case: string; delta: number };
 
-/** The fewest cases a comparison drawn before its bar named them was read on. */
-const OLDER_LEAST = 5;
-const leastOf = ({ least = OLDER_LEAST }: ComparisonSetup) => least;
-
 /**
  * What a comparison of two versions counts at most, when that is too few for any verdict whatever its judges say: its cases
- * and the threads they are from. One drawn under older rules is read as it was.
+ * and the threads they are from.
  */
-function tooFewOf(
-	setup: ComparisonSetup,
-): { cases: number; n: number; needed: number } | undefined {
-	const { pairs, threads, selfCheck } = setup;
+function tooFewOf({
+	pairs,
+	threads,
+	selfCheck,
+	least,
+}: ComparisonSetup): { cases: number; n: number; needed: number } | undefined {
 	const names = [...new Set(pairs.map((pair) => pair.case))];
-	const n = new Set(names.map((name) => threads?.[name])).size;
-	const needed = leastOf(setup);
-	return threads && !selfCheck && n < Math.min(needed, leastCasesAt(CONFIDENCE))
-		? { cases: names.length, n, needed }
+	const n = new Set(names.map((name) => threads[name])).size;
+	return !selfCheck && n < Math.min(least, leastCasesAt(CONFIDENCE))
+		? { cases: names.length, n, needed: least }
 		: undefined;
 }
 
-/** What a verdict counts: a value a thread, the mean of its cases'; a case its own where none was kept. */
+/** What a verdict counts: a value a thread, the mean of its cases'. */
 const countedOf = (
-	{ threads, runs }: ComparisonSetup,
+	{ threads }: ComparisonSetup,
 	cases: readonly CaseValue[],
 ): number[] =>
-	[
-		...Map.groupBy(
-			cases,
-			(each) => (threads ?? runs)?.[each.case] ?? each.case,
-		),
-	].map(([, held]) => mean(held.map(({ delta }) => delta)));
+	[...Map.groupBy(cases, (each) => threads[each.case])].map(([, held]) =>
+		mean(held.map(({ delta }) => delta)),
+	);
 
 /**
  * The counted cases' interval and what it says. "Better" must pass the comparison's own bar, stricter at each repeat or
@@ -84,15 +76,13 @@ const countedOf = (
  * the one that says so.
  */
 function readAt(
-	setup: ComparisonSetup,
+	{ confidence, least }: ComparisonSetup,
 	counted: readonly number[],
 	even: number,
 	intervalAt: (confidence: number) => CaseInterval,
 ): { interval: CaseInterval; standing: CriterionStanding } {
-	const strict = intervalAt(setup.confidence ?? CONFIDENCE);
-	// one drawn before this rule stays as it was read
-	const usual = setup.threads ? intervalAt(CONFIDENCE) : strict;
-	const least = leastOf(setup);
+	const strict = intervalAt(confidence);
+	const usual = intervalAt(CONFIDENCE);
 	if (
 		usual.high < even &&
 		counted.length >= Math.min(least, leastCasesAt(CONFIDENCE))
@@ -159,10 +149,10 @@ const agreementState = (
 			? "holds"
 			: "fails";
 
-/** What one reading's verdict is read from: its pairs, its answers, the files' items. */
-export interface ReadingAnswers {
+/** What one question's verdict is read from: its pairs, its answers, the files' items. */
+export interface QuestionAnswers {
 	setup: ComparisonSetup;
-	reading: Reading;
+	question: RubricCriterion;
 	judgements: JudgementRecord[];
 }
 
@@ -172,10 +162,10 @@ const sortedDeltas = (deltas: { case: string; delta: number }[]) =>
 			one.delta - other.delta || one.case.localeCompare(other.case),
 	);
 
-const filesOf = ({ setup, reading }: ReadingAnswers) =>
-	setup.files.filter((file) => file.reading === reading.key);
+const filesOf = ({ setup, question }: QuestionAnswers) =>
+	setup.files.filter((file) => file.reading === question.name);
 
-const answeredOf = (input: ReadingAnswers) => {
+const answeredOf = (input: QuestionAnswers) => {
 	const answered = new Set(
 		input.judgements
 			.filter(isByJudge)
@@ -203,7 +193,6 @@ function sideDeltas(
 	deltas: { case: string; delta: number }[];
 	sides?: { a: number; b: number };
 } {
-	const all = { a: [] as number[], b: [] as number[] };
 	const byCase = { a: [] as CaseValue[], b: [] as CaseValue[] };
 	const deltas = [...Map.groupBy(setup.pairs, (pair) => pair.case)].flatMap(
 		([of, held]) => {
@@ -214,8 +203,6 @@ function sideDeltas(
 				});
 			const a = side("a");
 			const b = side("b");
-			all.a.push(...a);
-			all.b.push(...b);
 			if (!a.length || !b.length) return [];
 			byCase.a.push({ case: of, delta: mean(a) });
 			byCase.b.push({ case: of, delta: mean(b) });
@@ -225,38 +212,19 @@ function sideDeltas(
 	return {
 		deltas,
 		// the two figures their difference is taken of: counted as it is
-		...((setup.threads ?? setup.runs) && deltas.length
+		...(deltas.length
 			? {
 					sides: {
 						a: mean(countedOf(setup, byCase.a)),
 						b: mean(countedOf(setup, byCase.b)),
 					},
 				}
-			: all.a.length && all.b.length
-				? { sides: { a: mean(all.a), b: mean(all.b) } }
-				: {}),
+			: {}),
 	};
 }
 
-function thresholdOf(
-	reading: Reading,
-	values: { a: number[]; b: number[] },
-): CriterionVerdict["threshold"] {
-	const { threshold, grader } = reading.criterion;
-	if (!threshold) return undefined;
-	const bar = grader === "programmatic" ? 1 : threshold.min;
-	// nothing graded on a side is no standing yet, never below the bar
-	if (bar === undefined || !values.a.length || !values.b.length)
-		return undefined;
-	const standing = (held: number[]): ThresholdStanding =>
-		held.filter((value) => value >= bar).length / held.length >= threshold.share
-			? "meets"
-			: "below bar";
-	return { a: standing(values.a), b: standing(values.b) };
-}
-
 /** Each pair's pairwise answers on this reading, as the first version's share (both orders, or a settled tie), by pair id. */
-export function pairSharesOf(input: ReadingAnswers): Map<string, number[]> {
+export function pairSharesOf(input: QuestionAnswers): Map<string, number[]> {
 	const itemPair = new Map(
 		filesOf(input).flatMap((file) =>
 			file.grader === "pairwise"
@@ -278,7 +246,7 @@ export function pairSharesOf(input: ReadingAnswers): Map<string, number[]> {
 	return byPair;
 }
 
-function pairwiseVerdict(input: ReadingAnswers) {
+function pairwiseVerdict(input: QuestionAnswers) {
 	const { setup } = input;
 	const settled = new Set(
 		input.judgements
@@ -310,12 +278,7 @@ function pairwiseVerdict(input: ReadingAnswers) {
 	const counted = countedOf(setup, deltas);
 	const read = counted.length
 		? readAt(setup, counted, 0.5, (confidence) =>
-				setup.winRateBy === "spread"
-					? winRateOf(counted, confidence)
-					: wilsonOf(
-							counted.map((delta) => (delta + 1) / 2),
-							confidence,
-						),
+				winRateOf(counted, confidence),
 			)
 		: undefined;
 	const twice = [...byPair.values()].filter((values) => values.length === 2);
@@ -336,11 +299,11 @@ function pairwiseVerdict(input: ReadingAnswers) {
 
 /** Each sample's value on this reading: a single grade of the first grading (`isAgain`: of the second), or a check's pass. */
 export function sampleValues(
-	input: ReadingAnswers,
+	input: QuestionAnswers,
 	isAgain: boolean,
 ): Map<string, number> {
 	const { judgements } = input;
-	if (input.reading.criterion.grader === "programmatic")
+	if (input.question.grader === "programmatic")
 		return new Map(
 			judgements
 				.filter((each) => each.from === "checks")
@@ -368,13 +331,13 @@ export function sampleValues(
 	return values;
 }
 
-function gradedVerdict(input: ReadingAnswers) {
+function gradedVerdict(input: QuestionAnswers) {
 	const values = sampleValues(input, false);
 	const { deltas, sides } = sideDeltas(input.setup, (sample) =>
 		values.get(sample),
 	);
 	const counted = countedOf(input.setup, deltas);
-	const { grader } = input.reading.criterion;
+	const { grader } = input.question;
 	const reach = valueReachOf(grader);
 	const held = (bound: number) =>
 		Number.isFinite(bound) ? Math.max(-reach, Math.min(reach, bound)) : bound;
@@ -384,13 +347,6 @@ function gradedVerdict(input: ReadingAnswers) {
 				return { value, low: held(low), high: held(high) };
 			})
 		: undefined;
-	const sideValues = (which: "a" | "b") =>
-		[...new Set(input.setup.pairs.map((pair) => pair[which]))].flatMap(
-			(sample) => {
-				const value = values.get(sample);
-				return value === undefined ? [] : [value];
-			},
-		);
 	const again = sampleValues(input, true);
 	const twice = [...again].flatMap(([sample, grade]) => {
 		const first = values.get(sample);
@@ -412,10 +368,6 @@ function gradedVerdict(input: ReadingAnswers) {
 		...(failsNow.length ? { failsNow } : {}),
 		...(sides ? { sides } : {}),
 		...(read ? { difference: read.interval, standing: read.standing } : {}),
-		threshold: thresholdOf(input.reading, {
-			a: sideValues("a"),
-			b: sideValues("b"),
-		}),
 		selfCheck: {
 			measure: "test-retest" as const,
 			...(isByJudge ? { agreement } : {}),
@@ -433,51 +385,43 @@ const VERDICT_BY_GRADER = {
 	programmatic: gradedVerdict,
 } as const;
 
-/** Every reading's verdict, in the rubric's order. */
+/** Every question's verdict, in their order. */
 export function verdictsOf(
 	setup: ComparisonSetup,
 	judgements: readonly JudgementRecord[],
 ): CriterionVerdict[] {
 	const tooFew = tooFewOf(setup);
-	return readingsOf(setup.criteria).map((reading) => {
+	return setup.criteria.map((question) => {
+		const { name, grader, nodes, guardrail } = question;
 		const input = {
 			setup,
-			reading,
-			judgements: judgements.filter((each) => each.reading === reading.key),
+			question,
+			judgements: judgements.filter((each) => each.reading === name),
 		};
-		const { deltas, selfCheck, ...read } = VERDICT_BY_GRADER[
-			reading.criterion.grader
-		](input) as ReturnType<typeof gradedVerdict> & {
-			identical?: number;
-		};
-		const { threshold, ...rest } = read as typeof read & {
-			threshold?: CriterionVerdict["threshold"];
-		};
+		const { deltas, selfCheck, ...read } = VERDICT_BY_GRADER[grader](
+			input,
+		) as ReturnType<typeof gradedVerdict> & { identical?: number };
 		const counted = countedOf(setup, deltas);
 		const moved = {
 			up: counted.filter((delta) => delta > 0).length,
 			down: counted.filter((delta) => delta < 0).length,
 		};
 		return {
-			reading: reading.key,
-			criterion: reading.criterion.name,
-			grader: reading.criterion.grader,
-			nodes: reading.nodes,
+			reading: name,
+			grader,
+			nodes,
 			answered: answeredOf(input),
 			n: counted.length,
-			...(setup.runs ? { countedBy: "run" as const } : {}),
 			cases: deltas.length,
-			needed: leastOf(setup),
+			needed: setup.least,
 			moved,
 			standing: "not judged yet" as CriterionStanding,
 			// nothing read, and nothing that could be
 			...(tooFew && !counted.length
 				? { ...tooFew, standing: "too few cases" as const }
 				: {}),
-			...rest,
-			...(setup.threads ? {} : { olderRules: true as const }),
-			...(threshold ? { threshold } : {}),
-			...(reading.isGuardrail && !setup.selfCheck
+			...read,
+			...(guardrail && !setup.selfCheck
 				? guardrailOf(moved, counted.length)
 				: {}),
 			...(setup.selfCheck ? { selfCheck } : {}),

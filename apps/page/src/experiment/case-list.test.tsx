@@ -42,11 +42,10 @@ const row = (
 	id,
 	case: name,
 	readings: [
-		{ reading: "tone", criterion: "tone", grader: "single", ...tone },
-		{ reading: "pick", criterion: "pick", grader: "pairwise", ...pick },
+		{ reading: "tone", grader: "single", ...tone },
+		{ reading: "pick", grader: "pairwise", ...pick },
 		{
 			reading: "length",
-			criterion: "length",
 			grader: "programmatic",
 			...check,
 		},

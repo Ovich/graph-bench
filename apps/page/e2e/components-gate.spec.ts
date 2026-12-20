@@ -1,12 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	realpathSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -228,18 +221,17 @@ const { Compare } = await import(${JSON.stringify(compareEntry)});
 const { readFileSync, writeFileSync } = await import("node:fs");
 const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
 for (const [k, name] of cases.entries())
-	records.cases.add({ name, tag: "agent_js/callModel", graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1, set: "tuning" });
+	records.cases.add({ name, graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1 });
 records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", worktree: process.cwd(), original: true, changes: [] });
 records.versions.put({ name: "v2", ref: "shorter", commit: "7d02b11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", worktree: process.cwd(), why: "a shorter answer", original: false, changes: [{ path: "src/agent/graph.ts", added: 1, removed: 1 }] });
-const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: ["callModel"] }];
-const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { recording: 1 }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
+const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: true }];
+const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { recordings: [1] }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
 records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], rubric: { criteria: asked, at } });
-records.experiments.state(1, "running");
 for (const name of cases)
 	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]])
 		for (const k of [1, 2, 3, 4]) {
 			const id = "exp:1/" + name + "/" + version + "/" + k;
-			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? "7d02b11" : "a41c9e2", nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
+			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? "7d02b11" : "a41c9e2", nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", step: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
 			records.experiments.hold(1, { caseName: name, version, k, sampleId: id });
 		}
 const experiment = records.experiments.get(1);
@@ -249,7 +241,7 @@ for (const { path, answers } of drawn.setup.files) {
 	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
 }
 Compare.readJudgesNow(records);
-records.decisions.add(1, { version: "v2", kind: "continue", reason: "plainer on most cases, judged once", comparison: drawn.n });
+records.decisions.add(1, { version: "v2", kind: "not confirmed", reason: "plainer on most cases, judged once", comparison: drawn.n });
 offerLabels(records, experiment);`;
 
 test.describe.configure({ mode: "serial" });

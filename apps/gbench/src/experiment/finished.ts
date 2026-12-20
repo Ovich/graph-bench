@@ -13,9 +13,9 @@ import {
 	confirmationOf,
 } from "../compare";
 import { plural } from "../lib/plural";
-import type { ComparisonRecord, Records } from "../records";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import type { VersionsAt } from "../versions";
-import { type FiledExperiment, originalIn } from "./experiment-state";
+import { originalIn } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
 import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict";
@@ -39,13 +39,13 @@ export interface Finished extends Confirmation {
 	worse: string[];
 }
 
-export const confirmingSet = ({ setup }: FiledExperiment): CaseSet =>
+export const confirmingSet = ({ setup }: ExperimentRecord): CaseSet =>
 	setup.cases.test ? "test" : "fresh";
 
 /** The comparison that confirms a version under the questions in force, when it was drawn. */
 export function confirmingOf(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version: string,
 ): ComparisonRecord | undefined {
 	const rubric = rubricsOf(experiment.setup).length;
@@ -54,16 +54,14 @@ export function confirmingOf(
 		.of(experiment.n)
 		.findLast(
 			({ setup }) =>
-				setup.b === version &&
-				setup.set === set &&
-				(setup.rubric ?? 1) === rubric,
+				setup.b === version && setup.set === set && setup.rubric === rubric,
 		);
 }
 
 /** What a version is confirmed on, in words. */
-function confirmedOn(records: Records, { setup }: FiledExperiment): string {
+function confirmedOn(records: Records, { setup }: ExperimentRecord): string {
 	const { test, tuning } = setup.cases;
-	const { threads } = Cases.countedOf(Cases.inSet(records, test ?? tuning));
+	const { threads } = Cases.countedOf(Cases.named(records, test ?? tuning));
 	const conversations = plural(threads, "conversation");
 	return test
 		? `the ${conversations} held back`
@@ -103,7 +101,7 @@ const SET_WORDS = {
 /** `v3 against v2 on the cases worked on: kind (compare:9)`, for each comparison of it that reads worse somewhere. */
 function worseOf(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version?: string,
 ): string[] {
 	const rubric = rubricsOf(experiment.setup).length;
@@ -112,7 +110,7 @@ function worseOf(
 		.filter(
 			({ setup }) =>
 				!setup.selfCheck &&
-				(setup.rubric ?? 1) === rubric &&
+				setup.rubric === rubric &&
 				(version === undefined || setup.b === version),
 		)
 		.flatMap((each) => {
@@ -139,7 +137,7 @@ export interface Unsettled {
 export function finishedOf(
 	records: Records,
 	at: VersionsAt,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version: string,
 	unsettled?: Unsettled,
 ): Finished | undefined {
@@ -191,5 +189,5 @@ export function finishedOf(
 /** Every comparison of the experiment that reads worse somewhere. */
 export const worseEverywhere = (
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 ): string[] => worseOf(records, experiment);

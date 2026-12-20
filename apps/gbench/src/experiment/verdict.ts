@@ -17,7 +17,7 @@ import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
-import { type FiledExperiment, originalIn } from "./experiment-state";
+import { originalIn } from "./experiment-state";
 import {
 	type FinalUse,
 	finalStepOf,
@@ -82,13 +82,13 @@ export const comparisonOf = (
 				each.setup.a === a &&
 				each.setup.b === b &&
 				!each.setup.set &&
-				(each.setup.rubric ?? 1) === rubricsOf(setup).length,
+				each.setup.rubric === rubricsOf(setup).length,
 		);
 
 /** The version another was built on, as git shows it, when the experiment holds it. */
 export function parentIn(
 	at: VersionsAt,
-	{ setup }: FiledExperiment,
+	{ setup }: ExperimentRecord,
 	version: string,
 ): string | undefined {
 	const parent = Versions.parentOf(at, version);
@@ -215,7 +215,7 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 export function verdictOf(
 	records: Records,
 	at: VersionsAt,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version: string,
 	/** Another comparison with the original than the one on the cases worked on: what confirms it. */
 	confirming?: ComparisonRecord,
@@ -512,17 +512,12 @@ export function versionLine(
 	});
 	const finished = records.decisions
 		.of(n)
-		.findLast(
-			(each) =>
-				each.version === version &&
-				(each.kind === "confirmed" || each.kind === "not confirmed"),
-		);
+		.findLast((each) => each.version === version);
 	const setup = records.experiments.get(n)?.setup;
 	const askedThen = finished?.comparison
 		? records.comparisons.get(finished.comparison)?.setup.rubric
 		: undefined;
-	const isEarlier =
-		setup && askedThen && askedThen !== (rubricsOf(setup).length || 1);
+	const isEarlier = setup && askedThen && askedThen !== rubricsOf(setup).length;
 	const outcome =
 		finished &&
 		`${finished.kind}${isEarlier ? ` by questions ${askedThen}` : ""}`;

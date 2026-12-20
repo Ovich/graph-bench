@@ -153,13 +153,11 @@ function readOf(
 				read.length > 1 ? `(${readings.join(", ")})\n${text}` : text,
 			)
 			.join("\n");
-	const file = setup.file?.read;
-	const step = file?.workOn.step ?? records.cases.get(sample.caseName)?.node;
-	const reader = file?.read ?? comparison?.setup.reader;
+	const { workOn, read: reader } = setup.file.read;
 	return Compare.asRead(
 		records,
 		sample,
-		[step ?? sample.nodes[0]?.node ?? ""],
+		[workOn.step],
 		reader ? { experiment: n, reader } : undefined,
 	);
 }
@@ -232,19 +230,6 @@ function callLines(call: SampleCallRecord, at: number): string[] {
 			: ["    its raw answer was not recorded"]),
 	];
 }
-
-/** One replay alone, whatever holds it: each step's output, then each model call's raw answer. */
-export const sampleLines = (
-	records: Records,
-	sample: SampleRecord,
-): string[] => [
-	...(sample.failed ? [`  failed: ${sample.failed}`] : []),
-	...sample.nodes.flatMap(({ node }) => [
-		`  ${node}`,
-		...block(Compare.asRead(records, sample, [node])),
-	]),
-	...sample.calls.flatMap(callLines),
-];
 
 export function shownLines(
 	records: Records,

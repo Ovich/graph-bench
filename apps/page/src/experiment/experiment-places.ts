@@ -25,15 +25,8 @@ export const openedIn = ({
 export type ExperimentsPlace =
 	| { screen: "overview" }
 	| ({ screen: "experiment" } & ExperimentPlace)
-	/** A comparison by its number alone, as `gbench show` names it: its experiment is found. */
-	| { screen: "comparison"; comparison: number; pair?: string }
-	/** What an experiment is made of, at its questions when they are what is asked for. */
-	| {
-			screen: "setup";
-			experiment: number;
-			rubric?: number;
-			isAtQuestions?: true;
-	  }
+	/** What an experiment is made of, at one set of its questions when named. */
+	| { screen: "setup"; experiment: number; rubric?: number }
 	| { screen: "calibration"; calibration: CalibrationPlace }
 	| { screen: "sample"; id: string }
 	| { screen: "labs" }
@@ -46,17 +39,14 @@ export const OVERVIEW_PATH = "/api/experiments";
 export const LABS_ADDRESS = "labs:";
 
 const SETUP = /^exp:(\d+)\/setup(?:\/rubric:(\d+))?$/;
-/** Where an experiment's questions were agreed in older builds: they are read where it says what it is made of. */
-const WIZARD = /^exp:(\d+)\/wizard(?:\/.*)?$/;
-const COMPARISON = /^compare:(\d+)(?:\/(p\d+))?$/;
 
 /** `exp:<n>/setup[/rubric:<k>]`: what experiment `n` is made of, at one set of its questions when named. */
 export const setupAddressOf = (experiment: number, rubric?: number): string =>
 	`exp:${experiment}/setup${rubric ? `/rubric:${rubric}` : ""}`;
 
 const EXPERIMENT = /^exp:(\d+)(?:\/(?:compare:(\d+)|([^/:]+))(?:\/(p\d+))?)?$/;
-/** A sample's id: `exp:<n>/<case>/<version>/<k>` or `scratch/<case>/<version>/<k>`. */
-const SAMPLE = /^(?:exp:\d+|scratch)\/[^/]+\/[^/]+\/\d+$/;
+/** A sample's id: `exp:<n>/<case>/<version>/<k>`. */
+const SAMPLE = /^exp:\d+\/[^/]+\/[^/]+\/\d+$/;
 
 /** `exp:<n>[/compare:<m>[/<pair>]]`, as the bench prints them; `exp:<n>/<version>[/<pair>]` before its judges. */
 export const experimentAddressOf = (place: ExperimentPlace): string => {
@@ -77,20 +67,6 @@ export function experimentsPlaceOf(address: string): ExperimentsPlace {
 			screen: "setup",
 			experiment: Number(setupOf),
 			...(rubric ? { rubric: Number(rubric) } : {}),
-		};
-	const [, agreedIn] = WIZARD.exec(address) ?? [];
-	if (agreedIn)
-		return {
-			screen: "setup",
-			experiment: Number(agreedIn),
-			isAtQuestions: true,
-		};
-	const [, alone, pairOfIt] = COMPARISON.exec(address) ?? [];
-	if (alone)
-		return {
-			screen: "comparison",
-			comparison: Number(alone),
-			...(pairOfIt ? { pair: pairOfIt } : {}),
 		};
 	const calibration = calibrationPlaceOf(address);
 	if (calibration) return { screen: "calibration", calibration };

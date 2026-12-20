@@ -31,21 +31,37 @@ const samplesOf = (version: string): SampleRecord[] =>
 		};
 	});
 
+/** What every draw is given beside its samples. */
+const ASKED = {
+	experiment: 1,
+	set: "tuning" as const,
+	a: "old",
+	b: "new",
+	bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },
+	threads: Object.fromEntries(
+		Array.from({ length: 12 }, (_, at) => [`c${at}`, `t${at}`]),
+	),
+	folder: "judge",
+	olderLeftOut: [],
+	scripts: { recordsFolder: "none", self: [] },
+};
 const criteria: RubricCriterion[] = [
-	{ name: "tone", asks: "Which reads warmer?", grader: "pairwise", nodes: "*" },
-	{ name: "facts", asks: "Is it true?", grader: "single", nodes: "*" },
+	{
+		name: "tone",
+		asks: "Which reads warmer?",
+		grader: "pairwise",
+		nodes: ["reply"],
+	},
+	{ name: "facts", asks: "Is it true?", grader: "single", nodes: ["reply"] },
 ];
 
 const drawnOf = (a: string, b: string) =>
 	drawComparison({
-		experiment: 1,
-		set: "tuning",
+		...ASKED,
 		a,
 		b,
 		criteria,
-		folder: "judge",
 		samples: { a: samplesOf(a), b: samplesOf(b) },
-		scripts: { recordsFolder: "none", self: [] },
 	});
 
 type Of<G> = Extract<JudgeFileRecord, { grader: G }>;
@@ -111,27 +127,22 @@ test("a failed sample is the worst there is on every criterion, no judge asked: 
 				: sample,
 		);
 	const { setup, judgements, texts } = drawComparison({
-		experiment: 1,
-		set: "tuning",
-		a: "old",
-		b: "new",
+		...ASKED,
 		criteria: [
 			...criteria,
 			{
 				name: "short",
 				asks: "Short?",
 				grader: "programmatic",
-				nodes: "*",
+				nodes: ["reply"],
 				check: "words -9",
 			},
 		],
-		folder: "judge",
 		// the new one fails on two samples, both on a third
 		samples: {
 			a: crashed(samplesOf("old"), 5),
 			b: crashed(samplesOf("new"), 0, 4, 5),
 		},
-		scripts: { recordsFolder: "none", self: [] },
 	});
 	expect(setup.failed).toHaveLength(4);
 	const given = (reading: string) =>
@@ -156,17 +167,12 @@ test("a failed sample is the worst there is on every criterion, no judge asked: 
 	expect(graded).toHaveLength(68);
 	// every pair failed: lost, never "identical"
 	const all = drawComparison({
-		experiment: 1,
-		set: "tuning",
-		a: "old",
-		b: "new",
+		...ASKED,
 		criteria,
-		folder: "judge",
 		samples: {
 			a: samplesOf("old"),
 			b: samplesOf("new").map((each) => ({ ...each, failed: "boom" })),
 		},
-		scripts: { recordsFolder: "none", self: [] },
 	});
 	expect(verdictsOf(all.setup, all.judgements)[0]).toMatchObject({
 		standing: "worse",
@@ -195,20 +201,18 @@ test("a version that gives nothing where the original answered counts as failed,
 		name: "shape",
 		asks: "Right?",
 		grader: "programmatic",
-		nodes: "*",
+		nodes: ["reply"],
 		check: "shape",
-		guardrail: "*",
+		guardrail: true,
 	};
 	// cases c0 to c2 (samples 0 to 8): nothing of the new one; c3: nothing of either; c4: nothing of the old one alone
 	const draw = (reader?: string) =>
 		drawComparison({
-			experiment: 1,
-			set: "tuning",
-			a: "old",
-			b: "new",
-			criteria: [...criteria, shape],
-			folder: "judge",
-			...(reader ? { reader } : {}),
+			...ASKED,
+			criteria: [
+				...criteria.map((each) => (reader ? { ...each, reader } : each)),
+				shape,
+			],
 			samples: {
 				a: given("old", (at) =>
 					at >= 9 && at < 15 ? {} : { lines: `old ${at}` },
@@ -259,7 +263,7 @@ test("a version that gives nothing where the original answered counts as failed,
 				versions: { get: () => undefined },
 				samples: { headsNamed: () => [] },
 			} as never,
-			{ n: 1, at: "", setup: { ...setup, threads: {} } },
+			{ n: 1, at: "", setup },
 		);
 		expect(missing?.map(missingText)).toEqual([
 			"tone: 2 of 12 cases missing, neither side usable",

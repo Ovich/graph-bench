@@ -1,5 +1,4 @@
-// The decisions on an experiment's versions in the records (node-replay §3 decide/confirm): one row each, never changed;
-// what they come to is `keepsOf`'s in contracts.
+// What `finish` found of an experiment's versions, in the records: one row each time, never changed.
 import type { Database } from "bun:sqlite";
 import type { Decision } from "@graph-bench/contracts";
 
@@ -9,7 +8,6 @@ interface DecisionRow {
 	kind: Decision["kind"];
 	reason: string;
 	comparison: number | null;
-	words?: string | null;
 	at: string;
 }
 
@@ -29,7 +27,6 @@ export function decisionReadsOf(database: Database) {
 						kind: row.kind,
 						reason: row.reason,
 						...(row.comparison === null ? {} : { comparison: row.comparison }),
-						...(row.words ? { words: row.words } : {}),
 						at: row.at,
 					})),
 		},
@@ -44,14 +41,13 @@ export function decisionWritesOf(database: Database, now: () => string) {
 			add: (experiment: number, decision: Omit<Decision, "n" | "at">): number =>
 				Number(
 					database.run(
-						"INSERT INTO decisions (experiment, version, kind, reason, comparison, words, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO decisions (experiment, version, kind, reason, comparison, at) VALUES (?, ?, ?, ?, ?, ?)",
 						[
 							experiment,
 							decision.version,
 							decision.kind,
 							decision.reason,
 							decision.comparison ?? null,
-							decision.words ?? null,
 							now(),
 						],
 					).lastInsertRowid,

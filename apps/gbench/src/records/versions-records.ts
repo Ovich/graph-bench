@@ -104,19 +104,17 @@ export function versionWritesOf(database: Database, now: () => string) {
 			/** Adds it, or replaces the one of that name, its server's state kept. */
 			put: (version: VersionAdding) => {
 				database.run(
-					`INSERT INTO versions (name, ref, commit_sha, worktree, why, original, made_worktree, changes, added)
-					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+					`INSERT INTO versions (name, ref, commit_sha, worktree, why, original, changes, added)
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 					 ON CONFLICT (name) DO UPDATE SET ref = excluded.ref, commit_sha = excluded.commit_sha,
 					 worktree = excluded.worktree, why = excluded.why, original = excluded.original,
-					 made_worktree = excluded.made_worktree, changes = excluded.changes`,
+					 changes = excluded.changes`,
 					[
 						version.name,
 						version.ref,
 						version.commit,
 						version.worktree,
 						version.why ?? null,
-						version.original ? 1 : 0,
-						// what an older gbench reads: whether the worktree is the bench's own
 						version.original ? 1 : 0,
 						JSON.stringify(version.changes),
 						now(),

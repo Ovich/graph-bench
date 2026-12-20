@@ -1,7 +1,7 @@
 // How sure a verdict must be: 95 % on tuning while test cases will check the keep, stricter over the versions tried without
 // them, and at each later look at the test cases; fixed at the draw, so a version tried since changes no earlier verdict.
 import { expect, test } from "bun:test";
-import { intervalOf, wilsonOf } from "./intervals";
+import { intervalOf } from "./intervals";
 import { byChanceOf, verdictBarOf } from "./verdict-bar";
 
 const versions = (n: number) =>
@@ -108,11 +108,6 @@ test("a stricter bar widens the interval by the law's own figures, never past wh
 	expect(half(0.95)).toBeCloseTo(2.776, 3);
 	expect(half(0.975)).toBeCloseTo(3.495, 3);
 	expect(half(0.99)).toBeCloseTo(4.604, 3);
-	// the normal's: 2.2414 at 97.5 %
-	expect(wilsonOf([1, 1, 1, 1, 1, 1], 0.975).low).toBeCloseTo(
-		6 / (6 + 2.2414 ** 2),
-		4,
-	);
 });
 
 test("by chance: 1 in 40 for one version at 95 %, 1 in 8 over five, 1 in 40 again once the bar is shared", () => {

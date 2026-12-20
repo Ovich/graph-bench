@@ -97,7 +97,7 @@ const readThrough = (
 
 const guarded = (each: RubricCriterion): RubricCriterion => ({
 	...each,
-	guardrail: each.nodes,
+	guardrail: true,
 });
 
 /** Reads one file, gathering what is wrong as it goes. */

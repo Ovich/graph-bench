@@ -33,7 +33,12 @@ import {
 	makeCheckoutTables,
 } from "./checkout-records";
 import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
-import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
+import {
+	RECORDS_BUSY_TIMEOUT_MS,
+	RECORDS_SCHEMA_VERSION,
+	SPENDING_CAP_KEY,
+	SPENT_ON_DROPPED_KEY,
+} from "./consts";
 import {
 	copyBeforeUpgrade,
 	type UpgradeCopy,
@@ -41,7 +46,6 @@ import {
 } from "./copy-before-upgrade";
 import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
-import { gradesOf } from "./grades-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { keepPlace, placeOf } from "./project-place";
@@ -54,11 +58,10 @@ import {
 import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
-import { summaryAt } from "./summary-at";
+import { heldAt, summaryAt } from "./summary-at";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
 export type {
-	CalibrationBasis,
 	CalibrationPairRecord,
 	CalibrationSetRecord,
 } from "./calibrations-records";
@@ -70,7 +73,6 @@ export type {
 export type {
 	CaseParent,
 	CaseRecord,
-	CaseSet,
 } from "./cases-records";
 export type { AttachSource, GraphRow, ServerRow } from "./checkout-records";
 export type {
@@ -81,19 +83,13 @@ export type {
 	JudgeFileRecord,
 	JudgementRecord,
 } from "./comparisons-records";
+export { SPENDING_CAP_KEY, SPENT_ON_DROPPED_KEY } from "./consts";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export type {
 	ExperimentRecord,
 	ExperimentSetup,
-	ExperimentStored,
 	HeldSample,
 } from "./experiments-records";
-export type { GradeRecord, GradeTarget } from "./grades-records";
-export {
-	gradeCountLines,
-	gradeLine,
-	gradesOfTarget,
-} from "./grades-records";
 export { graphMarkNow } from "./graph-mark";
 export type {
 	LabRecord,
@@ -176,7 +172,7 @@ export interface RunRow extends RunRef {
 	recording?: number;
 	/** run-node#1247: the node a `run --node` started at; absent for a run started at the graph's start. */
 	startedAtNode?: string;
-	/** grades#1252: the case the run ran (`--case`, or its `--input-file`'s base name); absent for none. */
+	/** The case the run ran (`--case`, or its `--input-file`'s base name); absent for none. */
 	caseName?: string;
 	/** run-config#1254: the run's `configurable`, as `--config-file` gave it; absent for none. */
 	config?: Record<string, unknown>;
@@ -216,15 +212,27 @@ interface RecordsOptions {
 	home?: string;
 }
 
-/** The tables of the experiments before node replay (schema 8), dropped by schema 9 (node-replay#D11). */
-const OLD_EXPERIMENT_TABLES = [
+/** What an experiment is made of, under today's names; an older schema's, some under names of its own, are dropped. */
+const EXPERIMENT_TABLES = [
 	"experiments",
-	"experiment_events",
-	"verdicts",
+	"experiment_samples",
 	"comparisons",
+	"judgements",
+	"calibration_draws",
+	"decisions",
+	"versions",
+	"samples",
+	"sample_calls",
+	"sample_questions",
+];
+const DROPPED_BEFORE_10 = [
+	...EXPERIMENT_TABLES,
+	"experiment_events",
 	"experiment_versions",
 	"comparison_pairs",
+	"verdicts",
 	"calibrations",
+	"grades",
 ];
 
 const RECORDS_PURGED_TABLES = [
@@ -244,22 +252,13 @@ const RECORDS_PURGED_TABLES = [
 	"graph_schemas",
 	"captured_calls",
 	"recordings",
-	"grades",
-	"versions",
 	"cases",
-	"samples",
-	"sample_calls",
-	"sample_questions",
-	"experiment_samples",
-	"comparisons",
-	"judgements",
-	"calibration_draws",
-	"decisions",
+	...EXPERIMENT_TABLES,
 ];
 
 /** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
 const lostFrom = (schema: number): readonly string[] => [
-	...(schema < 9 ? OLD_EXPERIMENT_TABLES : []),
+	...(schema < 10 ? DROPPED_BEFORE_10 : []),
 	...(schema < 8 ? RECORDS_PURGED_TABLES : []),
 ];
 
@@ -269,6 +268,71 @@ const copyBeforeUpgradeOf = (
 	options: { home?: string } = {},
 ): UpgradeCopy | undefined =>
 	copyBeforeUpgrade(recordsPath(folder, options.home), lostFrom);
+
+/** What the dropped replays and questions cost since a cap was first set, kept as a sum: the cap counts it still. */
+function keepWhatWasSpent(
+	database: Database,
+	isThere: (table: string) => boolean,
+): void {
+	const cap = database
+		.query<{ since: string }, [string]>(
+			"SELECT json_extract(value, '$.since') AS since FROM meta WHERE key = ?",
+		)
+		.get(SPENDING_CAP_KEY);
+	if (!cap) return;
+	const dollars = ["samples", "sample_questions"]
+		.filter(isThere)
+		.reduce(
+			(sum, table) =>
+				sum +
+				(database
+					.query<{ dollars: number }, [string]>(
+						`SELECT TOTAL(cost) AS dollars FROM ${table} WHERE at >= ?`,
+					)
+					.get(cap.since)?.dollars ?? 0),
+			0,
+		);
+	// an upgrade cut off after the drop runs again, and finds none of them
+	database.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", [
+		SPENT_ON_DROPPED_KEY,
+		String(dollars),
+	]);
+}
+
+/**
+ * The experiments of an older schema dropped, whatever build made them: none is read, and the copy made first holds them.
+ * Two things of theirs go on. Dollars they spent stay spent: the cap is the project's, and no one gave it anew. And the
+ * next comparison takes the number after the last, as its judges' files stand in a folder named by it.
+ */
+function dropOlderExperiments(database: Database): void {
+	const columnsOf = (table: string) =>
+		new Set(
+			database
+				.query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+				.all()
+				.map(({ name }) => name),
+		);
+	keepWhatWasSpent(database, (table) => columnsOf(table).size > 0);
+	const last = database
+		.query<{ seq: number }, []>(
+			"SELECT seq FROM sqlite_sequence WHERE name = 'comparisons'",
+		)
+		.get()?.seq;
+	for (const table of DROPPED_BEFORE_10)
+		database.run(`DROP TABLE IF EXISTS ${table}`);
+	if (last)
+		database.run(
+			"INSERT INTO sqlite_sequence (name, seq) VALUES ('comparisons', ?)",
+			[last],
+		);
+	// a case is a recorded input, whatever asked for it: what only an older experiment read of it goes
+	const ofCases = columnsOf("cases");
+	for (const column of ["tag", "set_name"])
+		if (ofCases.has(column))
+			database.run(`ALTER TABLE cases DROP COLUMN ${column}`);
+	// a version's folder is made ready from nothing: what was copied there was told by the rows that went
+	database.run("DELETE FROM meta WHERE key LIKE 'ready:%'");
+}
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
 export const CLEARED_BEFORE_BLOCKS =
@@ -319,12 +383,14 @@ function recordsPath(folder: string, home?: string): string {
 
 /** Refuses records written by a newer gbench, for the writer and the reader alike (see-graph#D10). */
 function refuseNewer(database: Database, path: string) {
-	const stored = database
-		.query<{ version: number }, []>("SELECT version FROM schema_version")
-		.get();
-	if (stored && stored.version > RECORDS_SCHEMA_VERSION)
+	if ((storedSchema(database) ?? 0) > RECORDS_SCHEMA_VERSION)
 		throw new RecordsTooNew(path);
 }
+
+const storedSchema = (database: Database): number | undefined =>
+	database
+		.query<{ version: number }, []>("SELECT version FROM schema_version")
+		.get()?.version;
 
 /** The writer's side (c1-F9): the version table made and stamped once, refused if newer, an older one upgraded in place (calls#D10): its tables are created after, all `IF NOT EXISTS`. Returns the version found, undefined for a new database. */
 function createVersion(database: Database, path: string): number | undefined {
@@ -332,15 +398,13 @@ function createVersion(database: Database, path: string): number | undefined {
 		"CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
 	);
 	refuseNewer(database, path);
-	const stored = database
-		.query<{ version: number }, []>("SELECT version FROM schema_version")
-		.get();
-	if (!stored)
+	const stored = storedSchema(database);
+	if (stored === undefined)
 		database.run("INSERT INTO schema_version (version) VALUES (?)", [
 			RECORDS_SCHEMA_VERSION,
 		]);
 	// an older version is stamped last, once its upgrade has committed (`open`): a crash leaves it to run again
-	return stored?.version;
+	return stored;
 }
 
 interface RunRecord {
@@ -608,31 +672,22 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					.get(runId);
 				return row ? runOf(blocks)(row) : undefined;
 			},
-			/** The runs the bench started itself (`gbench run`), no case's replay, started at or after `since`. */
+			/** The runs the bench started itself (`gbench run`), those given a case aside, started at or after `since`. */
 			byBenchSince: (since: string): RunRow[] =>
 				database
 					.query<RunRecord, [string]>(
-						"SELECT * FROM runs WHERE by_bench = 1 AND case_name IS NULL AND experiment IS NULL AND started_at >= ? ORDER BY started_at",
+						"SELECT * FROM runs WHERE by_bench = 1 AND case_name IS NULL AND started_at >= ? ORDER BY started_at",
 					)
 					.all(since)
 					.map(runOf(blocks)),
-			/** A graph's newest runs the bench started itself, no case's replay, newest first. */
+			/** A graph's newest runs the bench started itself, those given a case aside, newest first. */
 			recentByBench: (graphId: string, most: number): RunRow[] =>
 				database
 					.query<RunRecord, [string, number]>(
-						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 AND case_name IS NULL AND experiment IS NULL ORDER BY started_at DESC, rowid DESC LIMIT ?",
+						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 AND case_name IS NULL ORDER BY started_at DESC, rowid DESC LIMIT ?",
 					)
 					.all(graphId, most)
 					.map(runOf(blocks)),
-			/** A graph's newest run the bench started itself, no case's replay. */
-			latestByBench: (graphId: string): RunRow | undefined => {
-				const row = database
-					.query<RunRecord, [string]>(
-						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 AND case_name IS NULL AND experiment IS NULL ORDER BY started_at DESC, rowid DESC LIMIT 1",
-					)
-					.get(graphId);
-				return row ? runOf(blocks)(row) : undefined;
-			},
 			/** How many runs one graph has. */
 			countOf: (graphId: string): number =>
 				database
@@ -859,12 +914,8 @@ function open(folder: string, options: RecordsOptions) {
 		database.close();
 		throw error;
 	}
-	// node-replay#D11: the old experiments' tables go with their code, their data never migrated
-	if (foundVersion !== undefined && foundVersion < 9)
-		database.transaction(() => {
-			for (const table of OLD_EXPERIMENT_TABLES)
-				database.run(`DROP TABLE IF EXISTS ${table}`);
-		})();
+	if (foundVersion !== undefined && foundVersion < 10)
+		database.transaction(() => dropOlderExperiments(database))();
 	database.run(RECORDS_TABLES);
 	// Records written before the activity's mark (same sprint, schema 1): the column added.
 	const activityColumns = database
@@ -883,9 +934,6 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!callColumns.some((column) => column.name === "raw_input"))
 		database.run("ALTER TABLE calls ADD COLUMN raw_input TEXT");
-	// A v3 database: a try names its experiment, an Activity row its experiment act (experiments#D13, #D21); the old rows none.
-	if (!activityColumns.some((column) => column.name === "experiment"))
-		database.run("ALTER TABLE activity ADD COLUMN experiment TEXT");
 	// A server's attach source (field-019#D7): the columns added in place; the old rows have none.
 	const serverColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(servers)")
@@ -897,37 +945,12 @@ function open(folder: string, options: RecordsOptions) {
 	// An event the verb that follows says (experience-fixes#D16): the column added in place; the old rows none.
 	if (!activityColumns.some((column) => column.name === "said_by_verb"))
 		database.run("ALTER TABLE activity ADD COLUMN said_by_verb INTEGER");
-	const tryColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(tries)")
-		.all();
-	if (!tryColumns.some((column) => column.name === "experiment"))
-		database.run("ALTER TABLE tries ADD COLUMN experiment INTEGER");
 	// from-runs labels: a captured call's own labels (run name, tags); the old rows none.
 	const capturedColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(captured_calls)")
 		.all();
 	if (!capturedColumns.some((column) => column.name === "labels_json"))
 		database.run("ALTER TABLE captured_calls ADD COLUMN labels_json TEXT");
-	// The person's words on a keep against its comparison: the column added in place; the old rows none.
-	const decisionColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(decisions)")
-		.all();
-	if (!decisionColumns.some((column) => column.name === "words"))
-		database.run("ALTER TABLE decisions ADD COLUMN words TEXT");
-	// A failed sample's error: the column added in place; the old rows none, as none was kept.
-	const sampleColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(samples)")
-		.all();
-	if (!sampleColumns.some((column) => column.name === "failed"))
-		database.run("ALTER TABLE samples ADD COLUMN failed TEXT");
-	if (!sampleColumns.some((column) => column.name === "aside"))
-		database.run("ALTER TABLE samples ADD COLUMN aside TEXT");
-	// The step a sample's call was made under: the column added in place; the old rows none.
-	const sampleCallColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(sample_calls)")
-		.all();
-	if (!sampleCallColumns.some((column) => column.name === "step"))
-		database.run("ALTER TABLE sample_calls ADD COLUMN step TEXT");
 	// A case's thread: the column added in place; a case made without it has that of the run it was recorded in.
 	const caseColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(cases)")
@@ -944,18 +967,15 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!runColumns.some((column) => column.name === "recording"))
 		database.run("ALTER TABLE runs ADD COLUMN recording INTEGER");
-	// exp-spend: the experiment a bench run was started under, its cost reported there
-	if (!runColumns.some((column) => column.name === "experiment"))
-		database.run("ALTER TABLE runs ADD COLUMN experiment INTEGER");
 	// run-node#1247: the node a `run --node` started at; the old rows none.
 	if (!runColumns.some((column) => column.name === "started_at_node"))
 		database.run("ALTER TABLE runs ADD COLUMN started_at_node TEXT");
-	// grades#1252: the case a run ran; the old rows none.
+	// The case a run ran; the old rows none.
 	if (!runColumns.some((column) => column.name === "case_name"))
 		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
 	if (!runColumns.some((column) => column.name === "config"))
 		database.run("ALTER TABLE runs ADD COLUMN config TEXT");
-	// A run's branch and a recording's checkout, in place too: schema 9 holds both, with them or without.
+	// A run's branch and a recording's checkout, in place too: a schema 9 database may lack them.
 	if (!runColumns.some((column) => column.name === "branch"))
 		database.run("ALTER TABLE runs ADD COLUMN branch TEXT");
 	const recordingColumns = database
@@ -978,19 +998,12 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!labColumns.some((column) => column.name === "tags"))
 		database.run("ALTER TABLE labs ADD COLUMN tags TEXT");
-	// ideas-and-judge#1265: a grade's check and whether it was filed on a neutral id; a try's estimated cost. Old rows none.
-	for (const [table, column, type] of [
-		["grades", "check_name", "TEXT"],
-		["grades", "blind", "INTEGER"],
-		["tries", "cost_estimated", "INTEGER"],
-	] as const)
-		if (
-			!database
-				.query<{ name: string }, []>(`PRAGMA table_info(${table})`)
-				.all()
-				.some((held) => held.name === column)
-		)
-			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+	// A try's estimated cost, added in place; the old rows none.
+	const tryColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(tries)")
+		.all();
+	if (!tryColumns.some((column) => column.name === "cost_estimated"))
+		database.run("ALTER TABLE tries ADD COLUMN cost_estimated INTEGER");
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1162,8 +1175,6 @@ function open(folder: string, options: RecordsOptions) {
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
 		...decisionWritesOf(database, now),
-		/** grades#1252: the grades graders attach; the newest per grader and target. */
-		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
 		purgeEverything: () => {
 			database
@@ -1257,12 +1268,18 @@ const read = (
 		project: folder,
 	});
 
-/** A project's records by its home's folder, read-only: nothing upgraded, no git asked, its own folder gone or not. */
-const readHome = (homeDir: string, folder: string): RecordsReader | null =>
-	readDatabase(join(homeDir, "records.sqlite"), {
+/**
+ * A project's records by its home's folder, read-only: no git asked, its own folder gone or not. None of an older schema:
+ * the experiments they hold are not read, and go once their bench opens them.
+ */
+function readHome(homeDir: string, folder: string): RecordsReader | null {
+	const held = heldAt(homeDir);
+	if (held && held.schema < RECORDS_SCHEMA_VERSION) return null;
+	return readDatabase(join(homeDir, "records.sqlite"), {
 		checkout: folder,
 		project: folder,
 	});
+}
 
 /**
  * What `reading` takes from the records of the project `folder` belongs to, as its checkout sees them; undefined when it

@@ -4,12 +4,8 @@
 import type { ExperimentFile, RubricCriterion } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
-import type { Records, SampleRecord } from "../records";
-import {
-	type FiledExperiment,
-	originalIn,
-	samplesOf,
-} from "./experiment-state";
+import type { ExperimentRecord, Records, SampleRecord } from "../records";
+import { originalIn, samplesOf } from "./experiment-state";
 
 /** The final step's name, when it is another than the one worked on. */
 export const finalStepOf = ({
@@ -55,7 +51,7 @@ function useOf(samples: readonly SampleRecord[], step: string) {
  */
 function isChangedBy(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	step: string,
 	version: string,
 	before: ReadonlyMap<string, SampleRecord[]>,
@@ -69,7 +65,6 @@ function isChangedBy(
 		.some(({ n }) =>
 			Compare.stateOf(records, n)?.verdicts.some(
 				({ nodes, standing }) =>
-					nodes !== "*" &&
 					nodes.includes(step) &&
 					(standing === "better" || standing === "worse"),
 			),
@@ -98,7 +93,7 @@ export interface FinalUse {
 
 export function finalUseOf(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 ): FinalUse | undefined {
 	const { setup } = experiment;
 	const { read, path } = setup.file;

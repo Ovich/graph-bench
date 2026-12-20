@@ -18,15 +18,13 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ExperimentSetup, Records } from "../records";
+import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
 import { Versions } from "../versions";
 import {
 	experimentAddress,
 	experimentOfFile,
-	type FiledExperiment,
 	judgedOf,
 	originalIn,
-	runningExperiment,
 } from "./experiment-state";
 import {
 	finalStepOf,
@@ -74,7 +72,7 @@ function heldBy(
 	records: Records,
 	path: string,
 	read?: ExperimentFile,
-): FiledExperiment | undefined {
+): ExperimentRecord | undefined {
 	const found = experimentOfFile(records, path);
 	const before = found?.setup.file.read;
 	return !before ||
@@ -105,7 +103,7 @@ function costLine(
 	records: Records,
 	{ replayCost, recorded, split }: Plan,
 	replays: number,
-	held: FiledExperiment | undefined,
+	held: ExperimentRecord | undefined,
 ): string {
 	const cases = recorded.cases.filter(({ name }) =>
 		split.tuning.includes(name),
@@ -141,7 +139,7 @@ function permissionLines(
 }
 
 /** How many chances a version had to read better there: the versions tried, and each change of the questions. */
-const triedIn = (held: FiledExperiment | undefined): number =>
+const triedIn = (held: ExperimentRecord | undefined): number =>
 	held ? held.setup.versions.length - 1 + rubricsOf(held.setup).length - 1 : 0;
 
 function checked(
@@ -310,7 +308,7 @@ async function begun(
 	context: VerbContext<Records>,
 	{ path, read }: Plan,
 	replays: number,
-): Promise<{ experiment: FiledExperiment; changes: RubricChange[] }> {
+): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
 	const { records, folder } = context;
 	const { cases } = recordedCases(
 		records,
@@ -332,7 +330,7 @@ async function begun(
 		versions: [original.name],
 		rubric: rubricOfFile(read, context.clock()),
 	});
-	return { experiment: made as FiledExperiment, changes: [] };
+	return { experiment: made, changes: [] };
 }
 
 function endRunning(records: Records, but?: number): void {
@@ -343,10 +341,10 @@ function endRunning(records: Records, but?: number): void {
 /** The same experiment, its file taken as it is now: questions changed are a new set, and asked again. */
 function takenAgain(
 	records: Records,
-	{ n, setup }: FiledExperiment,
+	{ n, setup }: ExperimentRecord,
 	{ path, read }: Plan,
 	at: Date,
-): { experiment: FiledExperiment; changes: RubricChange[] } {
+): { experiment: ExperimentRecord; changes: RubricChange[] } {
 	const rubric = rubricOfFile(read, at);
 	const isSame = Bun.deepEquals(
 		JSON.parse(JSON.stringify(rubric.criteria)),
@@ -361,12 +359,12 @@ function takenAgain(
 	};
 	records.experiments.setup(n, taken);
 	records.experiments.question(n, read.see);
-	if (runningExperiment(records)?.n !== n) {
+	if (records.experiments.running()?.n !== n) {
 		endRunning(records, n);
 		records.experiments.state(n, "running");
 	}
 	return {
-		experiment: records.experiments.get(n) as FiledExperiment,
+		experiment: records.experiments.get(n) as ExperimentRecord,
 		changes: isSame ? [] : (rubricsOf(taken).at(-1)?.changes ?? []),
 	};
 }

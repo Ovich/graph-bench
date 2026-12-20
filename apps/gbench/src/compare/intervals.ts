@@ -5,21 +5,6 @@ import { type CaseInterval, CONFIDENCE } from "@graph-bench/contracts";
 export const mean = (values: readonly number[]): number =>
 	values.reduce((sum, value) => sum + value, 0) / values.length;
 
-/** Where `within` (the share of a law between −x and x) reaches `confidence`, below `most`. */
-function halfWidthAt(
-	within: (x: number) => number,
-	confidence: number,
-	most: number,
-): number {
-	let [low, high] = [0, most];
-	for (let step = 0; step < 80; step++) {
-		const middle = (low + high) / 2;
-		if (within(middle) < confidence) low = middle;
-		else high = middle;
-	}
-	return low;
-}
-
 /** Student's t between −x and x, exact for whole degrees of freedom (Abramowitz & Stegun 26.7.3–4). */
 function withinT(x: number, freedom: number): number {
 	const angle = Math.atan(x / Math.sqrt(freedom));
@@ -35,24 +20,19 @@ function withinT(x: number, freedom: number): number {
 		: Math.sin(angle) * sum;
 }
 
-/** The normal law between −x and x, by its series. */
-function withinNormal(x: number): number {
-	let term = x;
-	let sum = x;
-	for (let k = 1; k < 150; k++) {
-		term *= -(x ** 2) / (2 * k);
-		sum += term / (2 * k + 1);
-	}
-	return sum * Math.sqrt(2 / Math.PI);
-}
-
 /** Past this many degrees of freedom the interval stays as wide: a bit wide, never too firm. */
 const FREEDOM_MOST = 30;
 
-/** Student's t at a confidence. */
+/** Student's t at a confidence: where the share of its law between −x and x reaches it. */
 export function tAt(freedom: number, confidence: number): number {
-	const within = (x: number) => withinT(x, Math.min(freedom, FREEDOM_MOST));
-	return Number(halfWidthAt(within, confidence, 1e6).toFixed(3));
+	let [low, high] = [0, 1e6];
+	for (let step = 0; step < 80; step++) {
+		const middle = (low + high) / 2;
+		if (withinT(middle, Math.min(freedom, FREEDOM_MOST)) < confidence)
+			low = middle;
+		else high = middle;
+	}
+	return Number(low.toFixed(3));
 }
 
 /**
@@ -107,26 +87,6 @@ export function winRateOf(
 		WIN_RATE_WIDER,
 	);
 	return { value: rate(value), low: rate(low), high: rate(high) };
-}
-
-/** How comparisons drawn before `winRateOf` read a win rate, kept so that they read as they were shown: Wilson's score interval, one yes or no a case. */
-export function wilsonOf(
-	byCase: readonly number[],
-	confidence = CONFIDENCE,
-): CaseInterval {
-	const value = mean(byCase);
-	const n = byCase.length;
-	const z = Number(halfWidthAt(withinNormal, confidence, 6).toFixed(6));
-	const zz = z ** 2;
-	const centre = (value + zz / (2 * n)) / (1 + zz / n);
-	const off =
-		(z / (1 + zz / n)) *
-		Math.sqrt((value * (1 - value)) / n + zz / (4 * n ** 2));
-	return {
-		value,
-		low: Math.max(0, centre - off),
-		high: Math.min(1, centre + off),
-	};
 }
 
 /** The fewest of `n` that must go down to be clearly more than `up`; none when not even the rest of them would. */

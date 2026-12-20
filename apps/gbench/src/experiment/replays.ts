@@ -119,7 +119,6 @@ export function replaysMissing(
 					fresh.has(sampleId) === isFresh &&
 					!read.has(sampleId) &&
 					head?.through === through &&
-					!head?.isAside &&
 					(!record || Versions.isSameCommit(head?.commit ?? "", record.commit))
 				);
 			});
@@ -129,9 +128,7 @@ export function replaysMissing(
 							.headsOf(found.name, version)
 							.filter(
 								(each) =>
-									!each.isAside &&
 									each.through === through &&
-									each.id.startsWith("exp:") &&
 									!each.id.startsWith(ownPrefix(n)) &&
 									!heldIds.has(each.id) &&
 									each.commit === record.commit,
@@ -298,9 +295,7 @@ function hungAgain(
 ): (Omit<SampleRecord, "at"> & { failed: string }) | undefined {
 	const setup = records.experiments.get(n)?.setup;
 	if (!setup) return undefined;
-	const isHeldBack = Array.isArray(setup.cases?.test)
-		? setup.cases.test.includes(found.name)
-		: false;
+	const isHeldBack = setup.cases.test?.includes(found.name);
 	const set = isFresh ? "fresh" : isHeldBack ? "test" : "tuning";
 	const key = `${set}/${version}`;
 	const hung = setup.hung ?? [];

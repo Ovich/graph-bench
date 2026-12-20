@@ -29,34 +29,23 @@ export interface CalibrationChange {
 	at: string;
 }
 
-/** What the graders were told when a draw was made: a change of any part asks for calibration again. */
-export interface CalibrationBasis {
-	/** Each LLM-graded criterion's fingerprint (question, anchors, brief, grader, nodes). */
-	criteria: Record<string, string>;
-	/** The judges' model, where an older draw named it. */
-	judgeModel?: string;
-	/** The fingerprint of the project's brief to the judges. */
-	judgeBrief?: string;
-}
-
 export interface CalibrationSetRecord {
 	n: number;
 	experiment: number;
-	kind: "calibrate" | "verify";
 	at: string;
 	criteria: string[];
-	basis: CalibrationBasis;
+	/** What each criterion's graders were told when it was drawn, as a fingerprint: reworded, it is drawn again. */
+	words: Record<string, string>;
 	pairs: CalibrationPairRecord[];
 	confirmed?: string;
 	changes?: CalibrationChange[];
 }
 
-type Body = Omit<CalibrationSetRecord, "n" | "experiment" | "kind" | "at">;
+type Body = Omit<CalibrationSetRecord, "n" | "experiment" | "at">;
 
 interface Row {
 	n: number;
 	experiment: number;
-	kind: CalibrationSetRecord["kind"];
 	body: string;
 	at: string;
 }
@@ -66,7 +55,6 @@ const recordOf = (row: Row): CalibrationSetRecord =>
 		...JSON.parse(row.body),
 		n: row.n,
 		experiment: row.experiment,
-		kind: row.kind,
 		at: row.at,
 	}) as CalibrationSetRecord;
 
@@ -76,7 +64,7 @@ export const calibrationReadsOf = (database: Database) => ({
 		of: (experiment: number): CalibrationSetRecord[] =>
 			database
 				.query<Row, [number]>(
-					"SELECT * FROM calibration_draws WHERE experiment = ? AND kind != 'skip' ORDER BY n",
+					"SELECT * FROM calibration_draws WHERE experiment = ? ORDER BY n",
 				)
 				.all(experiment)
 				.map(recordOf),
@@ -102,30 +90,16 @@ export function calibrationWritesOf(database: Database, now: () => string) {
 		calibrations: {
 			...reads.calibrations,
 			/** A new draw, its number given back. */
-			add: (
-				experiment: number,
-				kind: CalibrationSetRecord["kind"],
-				body: Body,
-			): number =>
+			add: (experiment: number, body: Body): number =>
 				Number(
 					database.run(
-						"INSERT INTO calibration_draws (experiment, kind, body, at) VALUES (?, ?, ?, ?)",
-						[experiment, kind, JSON.stringify(body), now()],
+						"INSERT INTO calibration_draws (experiment, body, at) VALUES (?, ?, ?)",
+						[experiment, JSON.stringify(body), now()],
 					).lastInsertRowid,
 				),
 			/** A draw no one labelled, gone: it is drawn again. */
 			remove: (n: number): void => {
 				database.run("DELETE FROM calibration_draws WHERE n = ?", [n]);
-			},
-			/** Pairs no one labelled, out of their draw. */
-			leaveOut: (n: number, pairs: readonly { id: string }[]): void => {
-				const body = bodyOf(n);
-				if (!body) return;
-				const ids = new Set(pairs.map(({ id }) => id));
-				write(n, {
-					...body,
-					pairs: body.pairs.filter(({ id }) => !ids.has(id)),
-				});
 			},
 			/** One label of the person's; a label changed is kept with its time. */
 			label: (

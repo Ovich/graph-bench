@@ -88,6 +88,8 @@ export interface Shop {
 	folder: string;
 	records: Records;
 	context: VerbContext<Records>;
+	/** The records closed, their file changed, and opened again. */
+	reopened: (change: (file: string) => void) => void;
 	/** The experiment's file, and the same written anew. */
 	path: string;
 	write: (text: string) => void;
@@ -149,13 +151,18 @@ export function shopWith({
 	let second = 0;
 	const clock = () =>
 		new Date(Date.parse("2026-12-19T10:00:00Z") + second++ * 1000);
-	const records = Records.open(folder, { home: root, clock });
+	let records = Records.open(folder, { home: root, clock });
 	recordConversations(records, conversations, { silent, threadOf });
 	if (dollars) setCap(records, dollars, "go on", clock().toISOString());
 	const path = join(folder, "experiment.yaml");
 	const write = (text: string) => writeFileSync(path, text);
 	write(FILE);
-	const context = { folder, clock, authHeader: undefined, records };
+	const context: VerbContext<Records> = {
+		folder,
+		clock,
+		authHeader: undefined,
+		records,
+	};
 	const sent: string[] = [];
 	const ways: Shop["ways"] = {
 		wait: { pollMs: 5, takenMs: 4_000, answerMs: 4_000 },
@@ -193,8 +200,17 @@ export function shopWith({
 	};
 	return {
 		folder,
-		records,
+		get records() {
+			return records;
+		},
 		context,
+		reopened: (change) => {
+			const { recordsFolder } = records.project;
+			records.close();
+			change(join(recordsFolder, "records.sqlite"));
+			records = Records.open(folder, { home: root, clock });
+			context.records = records;
+		},
 		path,
 		write,
 		worktree: (name, reply, from = "main") => {
@@ -223,7 +239,7 @@ export function shopWith({
 		},
 		cases: () => {
 			const { tuning } = records.experiments.list()[0]?.setup.cases ?? {};
-			return Array.isArray(tuning) ? tuning : [];
+			return tuning ?? [];
 		},
 		judged: async (line) => (await Promise.all([line, judging()]))[0],
 		sent,
@@ -378,6 +394,7 @@ function senderOf(
 				calls: [
 					{
 						node: "write",
+						step: "write",
 						model,
 						usage: {},
 						cost: model.endsWith("-next") ? null : PRICE,

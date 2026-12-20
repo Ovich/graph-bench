@@ -20,11 +20,4 @@ test("a question that must not worsen reads no loss seen only with no case down;
 		standingWordOf({ standing: "too few cases", guardrail: "no drop seen" }),
 	).toBe("can't tell");
 	expect(standingWordOf({ standing: "tied" })).toBe("same");
-	// what older rules settled is settled by none of today's
-	for (const settled of [
-		{ standing: "better" },
-		{ standing: "worse" },
-		{ standing: NONE, guardrail: "breached" },
-	] as const)
-		expect(standingWordOf({ ...settled, olderRules: true })).toBe("can't tell");
 });

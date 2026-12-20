@@ -1,6 +1,6 @@
 // What a lab may send (node-replay#D8, #D17): a lab is a scratch pad, so the original context's free samples and asks go
 // as they are; a changed send (an edit, --without, past the free samples) is paid, under the project's spending cap,
-// and counted on the lab alone, never on an experiment or a keep.
+// and counted on the lab alone, never on an experiment.
 import { EXIT } from "@graph-bench/contracts";
 import { capGate } from "../cost";
 import type { LabContext } from "./lab-context";

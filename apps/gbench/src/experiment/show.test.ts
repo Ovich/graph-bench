@@ -1,8 +1,8 @@
 // `show`: where an experiment stands, a version's verdict, one case whole, two versions side by side; a version of an earlier
-// experiment too, and experiments from before the file.
+// experiment too.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
-import type { SampleRecord } from "../records";
+import type { VersionRecord } from "../records";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { isExperimentAddress, showExperiment } from "./show-verb";
 
@@ -82,10 +82,9 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	expect(one.next).toEqual(["gbench try ../b", "gbench show v3"]);
 	expect(one.data).toHaveProperty("sample.calls");
 	expect(show(shop, `v3/${name}/2`).text).toContain("replay 2 of 3");
-	expect(show(shop, "v3/r99")).toMatchObject({
-		exit: 2,
-		next: ["gbench show v3"],
-	});
+	const none = show(shop, "v3/r99");
+	expect(none).toMatchObject({ exit: 2, next: ["gbench show v3"] });
+	expect(none.text).toMatch(/^v3 has no replay of r99; its cases: r\d+, r\d+/);
 });
 
 test("two versions side by side: judged against each other where one was built on the other, else each against the original", async () => {
@@ -104,7 +103,7 @@ test("two versions side by side: judged against each other where one was built o
 	expect(show(shop, "v4", { against: "v9" }).exit).toBe(0);
 });
 
-test("a version of an experiment that ended is still shown, by its own questions; one from before the file reads as ended", async () => {
+test("a version of an experiment that ended is still shown, by its own questions; one tried in none is said so", async () => {
 	const shop = await shopWithTwo();
 	shop.write(
 		FILE.replace("work_on: shop/write", "work_on: shop/write").replace(
@@ -117,77 +116,14 @@ test("a version of an experiment that ended is still shown, by its own questions
 	expect(isExperimentAddress(shop.records, "shop/r1")).toBe(false);
 	expect(show(shop, "v3").text).toContain("worse         says when");
 	expect(show(shop, "exp:1").text).toStartWith("exp:1 ended: ");
-	shop.records.experiments.add("Warmer?", {
-		cases: { tuning: "t" },
-		versions: ["original", "v2"],
-	} as never);
-	shop.records.versions.put({
-		...(shop.records.versions.get("v2") as never as object),
-		name: "older",
-	} as never);
-	const replay = shop.records.samples.get(shop.sent[0] as string);
-	for (const [k, failed] of [
-		["1", undefined],
-		["2", "it broke"],
-	] as const)
-		shop.records.samples.add({
-			...(replay as NonNullable<typeof replay>),
-			id: `scratch/r1/alone/${k}`,
-			caseName: "r1",
-			version: "alone",
-			...(failed ? { failed } : {}),
-		});
-	// replays no experiment holds, made on their own before the file: they are there, and each is read
-	const alone = show(shop, "alone");
-	expect(alone.exit).toBe(0);
-	expect(alone.text).toContain(
-		"no experiment holds it, so no verdict: 2 replays of it are kept",
-	);
-	expect(alone.next).toEqual(["gbench show alone/r1"]);
-	expect(show(shop, "alone/r1").text).toContain(
-		"alone/r1 · replay 1 of 2\n  write",
-	);
-	expect(show(shop, "alone/r1/2").text).toContain("failed: it broke");
-	// asked beside another, which nobody judged it with: said, and how each is read
-	expect(show(shop, "alone", { against: "v2" })).toMatchObject({
+	expect(show(shop, "exp:9")).toMatchObject({ exit: 2, text: "no exp:9" });
+	// made, and stopped before it was tried
+	const held = shop.records.versions.get("v2") as VersionRecord;
+	shop.records.versions.put({ ...held, name: "v4" });
+	expect(isExperimentAddress(shop.records, "v4")).toBe(true);
+	expect(show(shop, "v4")).toMatchObject({
 		exit: 2,
-		text: "no comparison of alone and v2; the replays of each are read case by case",
-		next: [
-			"gbench show alone/r1",
-			expect.stringMatching(/^gbench show v2\/r\d+$/),
-		],
-	});
-	expect(show(shop, "older")).toMatchObject({
-		exit: 2,
-		text: "older was tried in no experiment, and no replay of it is kept",
+		text: "v4 was tried in no experiment",
 		next: ["gbench show"],
 	});
-	const older = show(shop, "exp:3");
-	expect(older.text).toStartWith(
-		"exp:3 ended · from before an experiment was a file: Warmer?",
-	);
-	// its replays are kept, and each is read by the version's name
-	const sample = shop.records.samples.get("exp:1/r1/original/1");
-	shop.records.samples.add({
-		...(sample ??
-			(shop.records.samples.get(shop.sent[0] ?? "") as SampleRecord)),
-		id: "exp:3/r1/older/1",
-		caseName: "r1",
-		version: "older",
-	});
-	shop.records.experiments.hold(3, {
-		caseName: "r1",
-		version: "older",
-		k: 1,
-		sampleId: "exp:3/r1/older/1",
-	});
-	const kept = show(shop, "older");
-	expect(kept.exit).toBe(0);
-	expect(kept.text).toContain(
-		"of exp:3, from before an experiment was a file\n  1 replay kept; one is read with gbench show older/r1\n  no verdict",
-	);
-	expect(kept.next).toEqual(["gbench show older/r1"]);
-	expect(show(shop, "older/r1").text).toContain("thank you, it comes Monday");
-	expect(older.next).toHaveLength(1);
-	expect(show(shop, "exp:9")).toMatchObject({ exit: 2, text: "no exp:9" });
 });

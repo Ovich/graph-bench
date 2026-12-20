@@ -31,7 +31,7 @@ function sidesTaken(records: Records) {
 	const sides = new Map<string, { side: Side; by: number }>();
 	for (const { n, setup } of records.experiments.list())
 		for (const side of ["test", "tuning"] as const)
-			for (const { name } of Cases.inSet(records, setup.cases?.[side]))
+			for (const name of setup.cases[side] ?? [])
 				if (side === "tuning" || !sides.has(name))
 					sides.set(name, { side, by: n });
 	return sides;

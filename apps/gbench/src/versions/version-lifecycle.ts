@@ -194,9 +194,6 @@ export async function serve(
 ): Promise<Served> {
 	const version = versionNamed(at, name);
 	const repoRoot = repoRootOf(at.folder);
-	// one from before the bench held its commits is held from now on
-	if (!version.original)
-		holdCommit(repoRoot, projectIdOf(at.records), name, version.commit);
 	const place = projectPlaceOf(at.folder);
 	const say = (line: string) => {
 		if (at.notes?.includes(line)) return;

@@ -50,6 +50,7 @@ const captured = (node: string, body: unknown): CapturedCallRecord =>
 
 const call = (node: string, model?: string): SampleCallRecord => ({
 	node,
+	step: node,
 	...(model ? { model } : {}),
 	usage: {},
 	cost: 0,

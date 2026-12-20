@@ -5,7 +5,7 @@ import type { Records } from "../records";
 
 const PROJECT = /^gbench:\/\/[^/]+\//;
 const COMPARISON = /^(?:exp:\d+\/)?(compare:\d+(?:\/p\d+)?)$/;
-const WHOLE = /^(exp:\d+)(?:\/(?:setup|calibration|wizard))?$/;
+const WHOLE = /^(exp:\d+)(?:\/(?:setup|calibration))?$/;
 /** `exp:1/v4`, `exp:1/v4/p17`: a version's replays, before any judge. */
 const REPLAYS = /^exp:(\d+)\/([^/:]+)(?:\/(p\d+))?$/;
 /** `exp:1/r10/v4/2`: one replay. */

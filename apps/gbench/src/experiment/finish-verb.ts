@@ -12,17 +12,9 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ComparisonRecord, Records } from "../records";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
-import {
-	experimentOfVersion,
-	type FiledExperiment,
-	isFiled,
-	originalIn,
-	runningExperiment,
-	stateOf,
-	triedText,
-} from "./experiment-state";
+import { experimentOfVersion, originalIn, triedText } from "./experiment-state";
 import {
 	confirmingOf,
 	confirmingSet,
@@ -77,14 +69,19 @@ export const finishVerbOf =
 /** It ends with no version confirmed by this line: what each one showed. */
 function ended(context: VerbContext<Records>): VerbAnswer {
 	const { records } = context;
-	const newest = records.experiments.list().filter(isFiled)[0];
+	const [newest] = records.experiments.list();
 	if (!newest)
 		throw new Stopped("no experiment to finish", ["gbench start --help"]);
 	if (newest.state !== "ended") records.experiments.state(newest.n, "ended");
-	const experiment = records.experiments.get(newest.n) as FiledExperiment;
-	const confirmed = stateOf(records, experiment).keeps.find(
-		({ state }) => state === "confirmed",
-	);
+	const experiment = records.experiments.get(newest.n) as ExperimentRecord;
+	// what was found of it last
+	const confirmed = records.decisions
+		.of(experiment.n)
+		.findLast(
+			({ version, kind }, _, all) =>
+				kind === "confirmed" &&
+				all.findLast((each) => each.version === version)?.kind === kind,
+		);
 	const result =
 		confirmed &&
 		finishedOf(records, Versions.at(context), experiment, confirmed.version);
@@ -104,13 +101,13 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 function finishedBefore(
 	context: VerbContext<Records>,
 	asked: VersionAsked,
-): { experiment: FiledExperiment; finished: Finished } | undefined {
+): { experiment: ExperimentRecord; finished: Finished } | undefined {
 	const { records } = context;
-	if (runningExperiment(records)) return undefined;
+	if (records.experiments.running()) return undefined;
 	const name =
 		"name" in asked ? asked.name : Versions.heldAs(records, asked.commit)?.name;
 	const experiment = name && experimentOfVersion(records, name);
-	if (!name || !experiment || !isFiled(experiment)) return undefined;
+	if (!name || !experiment) return undefined;
 	const confirming = confirmingOf(records, experiment, name);
 	if (!confirming || Compare.waitingFiles(records, confirming).length)
 		return undefined;
@@ -155,7 +152,7 @@ async function finished(
 async function confirmed(
 	context: VerbContext<Records>,
 	ways: Ways,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	name: string,
 	line: string,
 ): Promise<Unsettled | undefined> {
@@ -197,7 +194,7 @@ async function confirmed(
 /** Too few conversations for the evidence asked by now: each look at them, and with none held back each version, asks for more. */
 function unsettledOf(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	conversations: number,
 	least: number,
 ): Unsettled {
@@ -213,11 +210,11 @@ function unsettledOf(
 	};
 }
 
-/** Kept, and what came of it, once a confirmation. */
+/** What came of it, once a look. */
 function decided(
 	records: Records,
-	{ n }: FiledExperiment,
-	{ version, isConfirmed, why, held, workedOn }: Finished,
+	{ n }: ExperimentRecord,
+	{ version, isConfirmed, why, held }: Finished,
 ): void {
 	const kind = isConfirmed ? "confirmed" : "not confirmed";
 	const comparison = held ? { comparison: held.comparison } : {};
@@ -231,18 +228,12 @@ function decided(
 				each.comparison === held?.comparison,
 		);
 	if (isToldAlready) return;
-	records.decisions.add(n, {
-		version,
-		kind: "keep",
-		reason: "to finish with",
-		comparison: workedOn.comparison,
-	});
 	records.decisions.add(n, { version, kind, reason: why, ...comparison });
 }
 
 function finishedAnswer(
 	context: VerbContext<Records>,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	result: Finished,
 ): VerbAnswer {
 	const { records } = context;

@@ -18,13 +18,12 @@ import {
 	type CriterionGrader,
 	type HalfAgreement,
 	type JudgeStanding,
+	LEAST_PAIRS,
 	type Rubric,
 	type RubricCriterion,
 	reasonInNames,
-	VERIFY_PAIRS,
 } from "@graph-bench/contracts";
 import type {
-	CalibrationBasis,
 	CalibrationPairRecord,
 	CalibrationSetRecord,
 	ComparisonRecord,
@@ -35,14 +34,13 @@ import type {
 import { shuffled, sideByLot } from "./by-lot";
 import { scriptsOf } from "./comparison-for";
 import { answersNameOf } from "./judge-files";
-import { readerIn, readingsOf } from "./readings";
 import { type SampleText, samplesRead } from "./sample-reading";
-import { pairSharesOf, type ReadingAnswers, sampleValues } from "./verdicts";
+import { pairSharesOf, type QuestionAnswers, sampleValues } from "./verdicts";
 
 /** The experiment as calibration reads it (experiment/'s `ExperimentState` is one). */
 export interface CalibratedExperiment {
 	n: number;
-	rubric?: Rubric;
+	rubric: Pick<Rubric, "criteria">;
 	/** The cases held back, by name: never asked. */
 	heldBack?: readonly string[];
 }
@@ -65,53 +63,21 @@ const isLlmGraded = (criterion: RubricCriterion): criterion is LlmCriterion =>
 const fingerprint = (value: unknown): string =>
 	createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 
-/** What a criterion's graders are told of it: its question, anchors, brief, grader and nodes. */
+/** What a criterion's graders are told of it: its question, anchors, grader and nodes. */
 export const criterionFingerprint = ({
 	asks,
 	scale,
-	brief,
 	grader,
 	nodes,
-}: RubricCriterion): string =>
-	fingerprint({ asks, scale, brief, grader, nodes });
+}: RubricCriterion): string => fingerprint({ asks, scale, grader, nodes });
 
-/** The project's brief to the judges, as a fingerprint; none without one. */
-const briefFingerprint = (judge?: Rubric["judge"]): string | undefined =>
-	judge ? fingerprint(judge.text) : undefined;
-
-const fingerprintsOf = (rubric: Rubric): Record<string, string> =>
+/** What the graders are told now, by criterion. */
+const wordsNow = ({ rubric }: CalibratedExperiment): Record<string, string> =>
 	Object.fromEntries(
 		rubric.criteria
 			.filter(isLlmGraded)
 			.map((each) => [each.name, criterionFingerprint(each)]),
 	);
-
-/**
- * What the graders are told now: the rubric's words and brief, and the judges' model as the newest draw names it.
- */
-function basisNow(
-	records: Pick<Records, "calibrations">,
-	experiment: CalibratedExperiment,
-): CalibrationBasis {
-	const model = records.calibrations.of(experiment.n).at(-1)?.basis.judgeModel;
-	const brief = briefFingerprint(experiment.rubric?.judge);
-	return {
-		criteria: experiment.rubric ? fingerprintsOf(experiment.rubric) : {},
-		...(model ? { judgeModel: model } : {}),
-		...(brief ? { judgeBrief: brief } : {}),
-	};
-}
-
-/** How the judge changed since `then`: its model (when both are named) or its brief; undefined when it did not. */
-function judgeChange(
-	then: CalibrationBasis,
-	now: CalibrationBasis,
-): string | undefined {
-	if (then.judgeModel && now.judgeModel && then.judgeModel !== now.judgeModel)
-		return `the judge model changed (${then.judgeModel} → ${now.judgeModel})`;
-	if (then.judgeBrief !== now.judgeBrief) return "the judge brief changed";
-	return undefined;
-}
 
 // ── where it stands ──────────────────────────────────────────────────────
 
@@ -143,81 +109,40 @@ const isTouched = ({ labels }: CalibrationPairRecord) =>
 const touchedOf = (set: CalibrationSetRecord): CalibrationPairRecord[] =>
 	set.pairs.filter(isTouched);
 
-/** The pairs of an older draw no one would be asked today and no one labelled: one text on both sides, or asked twice. */
-function outdatedOf({ pairs }: CalibrationSetRecord): CalibrationPairRecord[] {
-	const asked = new Set<string>();
-	return pairs.filter((pair) => {
-		const question = questionOf(pair);
-		const isAsked = asked.has(question);
-		asked.add(question);
-		const isOneText = Object.values(pair.outputs).some(
-			([one, other]) => one.trim() === other.trim(),
-		);
-		return (isAsked || isOneText) && !isTouched(pair);
-	});
-}
-
-/**
- * What is wrong with a draw being labelled, if anything: its words are no longer the rubric's, so it can only be drawn
- * again; or older rules let pairs in that tell nothing, so it is drawn again while no one labelled it, and only those pairs
- * leave it once someone did.
- */
-function outdatedDraw(
-	records: Pick<Records, "calibrations">,
-	experiment: CalibratedExperiment,
-	open: CalibrationSetRecord,
-): { why: string; isDrawnAgain: boolean } | undefined {
-	if (!editableDrawOf(records, experiment))
-		return {
-			why: "the rubric's words changed since they were drawn",
-			isDrawnAgain: true,
-		};
-	const outdated = outdatedOf(open);
-	if (!outdated.length) return undefined;
-	const why = `${outdated.length} ${outdated.length === 1 ? "has" : "have"} the same text on both sides, or repeat another`;
-	if (!touchedOf(open).length) return { why, isDrawnAgain: true };
-	records.calibrations.leaveOut(open.n, outdated);
-	return { why, isDrawnAgain: false };
-}
-
-/** A criterion's labels under the rubric in force: the newest finished draw given while its words and judge were as now. */
+/** A criterion's labels under the questions in force: the newest finished draw given while its words were as now. */
 export function carriedOf(
 	records: Pick<Records, "calibrations">,
 	experiment: CalibratedExperiment,
 	criterion: string,
 ): CalibrationSetRecord | undefined {
-	const now = basisNow(records, experiment);
-	if (!now.criteria[criterion]) return undefined;
+	const now = wordsNow(experiment)[criterion];
+	if (!now) return undefined;
 	return records.calibrations
 		.of(experiment.n)
 		.filter(
 			(set) =>
 				isLabelled(set) &&
 				set.criteria.includes(criterion) &&
-				set.basis.criteria[criterion] === now.criteria[criterion] &&
-				!judgeChange(set.basis, now),
+				set.words[criterion] === now,
 		)
 		.at(-1);
 }
 
-/** The LLM-graded criteria a new draw asks: every one when the judge changed since the newest record, else those not carried. */
+/** The LLM-graded criteria a new draw asks: those no labels are carried of. */
 export function dueCriteria(
 	records: Pick<Records, "calibrations" | "comparisons">,
 	experiment: CalibratedExperiment,
 ): string[] {
-	const names = (experiment.rubric?.criteria ?? [])
+	const names = experiment.rubric.criteria
 		.filter(isLlmGraded)
 		.map(({ name }) => name);
-	const newest = records.calibrations.of(experiment.n).at(-1);
-	const now = basisNow(records, experiment);
-	if (newest && judgeChange(newest.basis, now)) return names;
 	const compared = records.comparisons
 		.of(experiment.n)
 		.findLast(({ setup }) => !setup.selfCheck && !setup.set);
 	return names.filter((name) => {
 		const held = carriedOf(records, experiment, name);
 		// too few pairs to trust: asked again once another comparison brings more
-		const isShort = held && held.pairs.length < VERIFY_PAIRS;
+		const isShort = held && held.pairs.length < LEAST_PAIRS;
 		return !held || (isShort && compared && compared.at > held.at);
 	});
 }
@@ -242,14 +167,13 @@ function graderPickOf(
 	pair: DrawnPair,
 ): GraderPick | undefined {
 	const { setup } = comparison;
-	const reading = readingsOf(setup.criteria).find(
-		(each) => each.key === criterion.name,
-	);
-	if (!reading) return undefined;
-	const input: ReadingAnswers = {
+	const { name } = criterion;
+	const question = setup.criteria.find((each) => each.name === name);
+	if (!question) return undefined;
+	const input: QuestionAnswers = {
 		setup,
-		reading,
-		judgements: judgements.filter((each) => each.reading === reading.key),
+		question,
+		judgements: judgements.filter((each) => each.reading === name),
 	};
 	const whyOf = (from: string, item: string) =>
 		input.judgements.find((each) => each.from === from && each.item === item)
@@ -266,7 +190,7 @@ function graderPickOf(
 				for (const file of setup.files)
 					for (const item of file.items)
 						if (
-							file.reading === reading.key &&
+							file.reading === name &&
 							"pair" in item &&
 							item.pair === pair.id &&
 							item.first === first
@@ -283,7 +207,7 @@ function graderPickOf(
 		for (const file of setup.files)
 			for (const item of file.items)
 				if (
-					file.reading === reading.key &&
+					file.reading === name &&
 					"samples" in item &&
 					!("again" in file && file.again) &&
 					item.samples.includes(sample)
@@ -323,7 +247,7 @@ function candidatesOf(
 	experiment: CalibratedExperiment,
 	criteria: readonly LlmCriterion[],
 ): Candidate[] {
-	const now = basisNow(records, experiment);
+	const now = wordsNow(experiment);
 	const testCases = new Set(experiment.heldBack);
 	const asked = new Set(
 		records.calibrations
@@ -336,19 +260,12 @@ function candidatesOf(
 	const versus = compared.filter(({ setup }) => !setup.selfCheck);
 	return (versus.length ? versus : compared).flatMap((comparison) => {
 		const { setup } = comparison;
-		// judged under the same words and brief as now, on every criterion asked
-		const isSameWords =
-			briefFingerprint(setup.judge) === now.judgeBrief &&
-			criteria.every((criterion) => {
-				const then = setup.criteria.find(
-					(each) => each.name === criterion.name,
-				);
-				return (
-					then !== undefined &&
-					criterionFingerprint(then) === now.criteria[criterion.name]
-				);
-			});
-		if (setup.checksOnly || !isSameWords) return [];
+		// judged under the same words as now, on every criterion asked
+		const isSameWords = criteria.every(({ name }) => {
+			const then = setup.criteria.find((each) => each.name === name);
+			return then !== undefined && criterionFingerprint(then) === now[name];
+		});
+		if (!isSameWords) return [];
 		const judgements = records.comparisons.judgements(comparison.n);
 		// GP1 GUI-16: the same output on both sides (a settled tie) or a failed sample tells nothing of the grader: never drawn
 		const failed = new Set(setup.failed?.map((each) => each.sample));
@@ -377,6 +294,10 @@ function candidatesOf(
 	});
 }
 
+/** The reader a question's outputs were read through; none, the output as it is. */
+const readerIn = ({ setup }: ComparisonRecord, question: string): string =>
+	setup.criteria.find(({ name }) => name === question)?.reader ?? "";
+
 /** Each pair's two outputs on each criterion's nodes, as its judges read them; a pair left out on one is dropped. */
 function pairsShown(
 	records: Records,
@@ -385,9 +306,8 @@ function pairsShown(
 ): CalibrationPairRecord[] {
 	const texts = new Map<string, SampleText>();
 	for (const criterion of criteria)
-		for (const [reader, held] of Map.groupBy(
-			candidates,
-			({ comparison }) => readerIn(comparison.setup, criterion.name) ?? "",
+		for (const [reader, held] of Map.groupBy(candidates, ({ comparison }) =>
+			readerIn(comparison, criterion.name),
 		)) {
 			const samples = [
 				...new Set(held.flatMap(({ pair }) => [pair.a, pair.b])),
@@ -404,7 +324,7 @@ function pairsShown(
 		const outputs: Record<string, [string, string]> = {};
 		const grader: CalibrationPairRecord["grader"] = {};
 		for (const criterion of criteria) {
-			const reader = readerIn(comparison.setup, criterion.name) ?? "";
+			const reader = readerIn(comparison, criterion.name);
 			const read = (id: string) =>
 				texts.get(`${reader}\n${criterion.name}\n${id}`);
 			const [a, b] = [read(pair.a), read(pair.b)];
@@ -466,89 +386,68 @@ function spreadOverCases(
 }
 
 /**
- * `count` pairs on `criteria`, each question once and never one labelled before: half where the judges split, half by lot
- * from the rest, spread over the cases, shuffled; fewer when there are no more, none when so few tell nothing. Drawn `instead` of one being labelled, the
- * pairs the person labelled there under the same words are the first of them, with their labels.
+ * Pairs on the criteria `wanted`, each question once and never one labelled before: half where the judges split, half by
+ * lot from the rest, spread over the cases, shuffled; none when so few tell nothing. One no one labelled, its words no
+ * longer asked, makes way.
  */
-function drawn(
+function draw(
 	records: Records,
 	experiment: CalibratedExperiment,
 	wanted: readonly string[],
 	instead?: CalibrationSetRecord,
-): CalibrationSetRecord | undefined {
-	const count = CALIBRATION_PAIRS;
-	const criteria = (experiment.rubric?.criteria ?? [])
+): void {
+	const criteria = experiment.rubric.criteria
 		.filter(isLlmGraded)
 		.filter(({ name }) => wanted.includes(name));
-	if (!criteria.length) return undefined;
-	const held = basisNow(records, experiment);
-	const basis: CalibrationBasis = {
-		...held,
-		criteria: Object.fromEntries(
-			criteria.map(({ name }) => [name, held.criteria[name] as string]),
-		),
-	};
-	const isSameAsk =
-		instead &&
-		!judgeChange(instead.basis, basis) &&
-		Bun.deepEquals(instead.basis.criteria, basis.criteria);
-	const kept = isSameAsk ? touchedOf(instead) : [];
-	const isUntouched = instead && !touchedOf(instead).length;
-	const open = candidatesOf(records, experiment, criteria);
 	const names = criteria.map(({ name }) => name);
+	const now = wordsNow(experiment);
 	const asked = new Set(
 		records.calibrations
 			.of(experiment.n)
 			.flatMap(touchedOf)
 			.map((pair) => questionOf(pair, names)),
 	);
+	const open = candidatesOf(records, experiment, criteria);
 	const distinct = pairsShown(records, shuffled(open), criteria).filter(
 		(pair) => {
 			const question = questionOf(pair, names);
 			return !asked.has(question) && asked.add(question);
 		},
 	);
-	if (distinct.length + kept.length < VERIFY_PAIRS) return undefined;
-	if (isUntouched) records.calibrations.remove(instead.n);
+	if (distinct.length < LEAST_PAIRS) return;
+	if (instead && !touchedOf(instead).length)
+		records.calibrations.remove(instead.n);
 	const cases = new Map<string, number>();
-	for (const { case: of } of kept) cases.set(of, (cases.get(of) ?? 0) + 1);
-	const isSplit = ({ half }: CalibrationPairRecord) => half === "split";
 	const split = spreadOverCases(
-		distinct.filter(isSplit),
-		Math.max(0, Math.ceil(count / 2) - kept.filter(isSplit).length),
+		distinct.filter(({ half }) => half === "split"),
+		Math.ceil(CALIBRATION_PAIRS / 2),
 		cases,
 	);
 	const rest = spreadOverCases(
 		distinct.filter((pair) => !split.includes(pair)),
-		Math.max(0, count - split.length - kept.length),
+		CALIBRATION_PAIRS - split.length,
 		cases,
 	).map((pair) => ({ ...pair, half: "random" as const }));
-	const pairs = [...kept, ...shuffled([...split, ...rest])];
-	const n = records.calibrations.add(experiment.n, "calibrate", {
+	records.calibrations.add(experiment.n, {
 		criteria: names,
-		basis,
-		pairs,
-		...(kept.length ? { changes: instead?.changes } : {}),
+		words: Object.fromEntries(names.map((name) => [name, now[name] as string])),
+		pairs: shuffled([...split, ...rest]),
 	});
-	if (kept.length && instead) records.calibrations.remove(instead.n);
-	return records.calibrations
-		.of(experiment.n)
-		.find((each) => each.n === n) as CalibrationSetRecord;
 }
 
 /**
  * The pairs the person may label, ready on the page once there are enough: drawn while a question's judge is not checked
- * under its words as they are now, an older draw put right. Nothing asks for them, and fewer than can tell are not offered.
+ * under its words as they are now, one whose words changed drawn again. Nothing asks for them, and fewer than can tell are
+ * not offered.
  */
 export function offerPairs(
 	records: Records,
 	experiment: CalibratedExperiment,
 ): void {
 	const open = openDrawOf(records, experiment.n);
-	const isDrawn =
-		open && !outdatedDraw(records, experiment, open)?.isDrawnAgain;
+	if (open && editableDrawOf(records, experiment)) return;
 	const due = dueCriteria(records, experiment);
-	if (!isDrawn && due.length) drawn(records, experiment, due, open);
+	if (due.length) draw(records, experiment, due, open);
 }
 
 // ── agreement ────────────────────────────────────────────────────────────
@@ -645,7 +544,7 @@ const bothOf = (set: CalibrationSetRecord, criterion: string) =>
 /** Under so few pairs κ moves by half a point on one label: it trusts nothing, whatever it reads. */
 const trustOf = (kappa: number, pairs: number): CalibrationTrust => {
 	if (kappa < CALIBRATION_TRUSTED_FROM) return "not trusted";
-	return pairs < VERIFY_PAIRS ? "too few pairs" : "trusted";
+	return pairs < LEAST_PAIRS ? "too few pairs" : "trusted";
 };
 
 /** How far one criterion's grader agrees with the person on a draw. */
@@ -695,17 +594,15 @@ export function agreementOn(
 	};
 }
 
-/** Each LLM-graded criterion's agreement under the rubric in force, where its labels carry. */
+/** Each LLM-graded criterion's agreement under the questions in force, where its labels carry. */
 function agreementsOf(
 	records: Pick<Records, "calibrations">,
 	experiment: CalibratedExperiment,
 ): CriterionAgreement[] {
-	return (experiment.rubric?.criteria ?? [])
-		.filter(isLlmGraded)
-		.flatMap(({ name }) => {
-			const set = carriedOf(records, experiment, name);
-			return set ? [agreementOn(set, name)] : [];
-		});
+	return experiment.rubric.criteria.filter(isLlmGraded).flatMap(({ name }) => {
+		const set = carriedOf(records, experiment, name);
+		return set ? [agreementOn(set, name)] : [];
+	});
 }
 
 /** Each LLM judge of a comparison against the person's labels, by criterion, as it was worded there. */
@@ -714,11 +611,11 @@ export function judgesOf(
 	{ setup }: Pick<ComparisonRecord, "setup">,
 ): Record<string, JudgeStanding> {
 	if (setup.selfCheck) return {};
-	const { criteria, judge } = setup;
+	const { criteria } = setup;
 	const agreed = new Map(
 		agreementsOf(records, {
 			n: setup.experiment,
-			rubric: { criteria, at: "", ...(judge ? { judge } : {}) },
+			rubric: { criteria },
 		}).map((each) => [each.criterion, each]),
 	);
 	return Object.fromEntries(
@@ -770,10 +667,10 @@ export function labelledOtherwise(
 	records: Pick<Records, "calibrations" | "comparisons">,
 	{ setup }: Pick<ComparisonRecord, "setup">,
 ): Record<string, LabelledOtherwise[]> {
-	const { criteria, judge, b: version } = setup;
+	const { criteria, b: version } = setup;
 	const experiment: CalibratedExperiment = {
 		n: setup.experiment,
-		rubric: { criteria, at: "", ...(judge ? { judge } : {}) },
+		rubric: { criteria },
 	};
 	return Object.fromEntries(
 		criteria.filter(isLlmGraded).flatMap(({ name }) => {
@@ -809,12 +706,9 @@ function editableDrawOf(
 	experiment: CalibratedExperiment,
 ): CalibrationSetRecord | undefined {
 	const newest = records.calibrations.of(experiment.n).at(-1);
-	if (!newest || newest.confirmed || !experiment.rubric) return undefined;
-	const now = basisNow(records, experiment);
-	return !judgeChange(newest.basis, now) &&
-		newest.criteria.every(
-			(name) => newest.basis.criteria[name] === now.criteria[name],
-		)
+	if (!newest || newest.confirmed) return undefined;
+	const now = wordsNow(experiment);
+	return newest.criteria.every((name) => newest.words[name] === now[name])
 		? newest
 		: undefined;
 }
@@ -842,7 +736,7 @@ export function calibrationView(
 	records: Pick<Records, "calibrations" | "comparisons" | "samples">,
 	experiment: CalibratedExperiment,
 ): CalibrationView {
-	const criteria = (experiment.rubric?.criteria ?? []).filter(isLlmGraded);
+	const criteria = experiment.rubric.criteria.filter(isLlmGraded);
 	const open = openDrawOf(records, experiment.n);
 	const newest = records.calibrations.of(experiment.n).at(-1);
 	const editable = editableDrawOf(records, experiment);
@@ -861,7 +755,6 @@ export function calibrationView(
 			? {
 					set: {
 						n: shown.n,
-						kind: shown.kind,
 						at: shown.at,
 						criteria: criteria
 							.filter(({ name }) => shown.criteria.includes(name))

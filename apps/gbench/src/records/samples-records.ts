@@ -11,8 +11,8 @@ interface CallQuestion {
 
 export interface SampleCallRecord {
 	node: string;
-	/** The graph's own step it was made under, its subgraph's node or it alone; none for one kept before that was. */
-	step?: string;
+	/** The graph's own step it was made under, its subgraph's node or it alone. */
+	step: string;
 	label?: string;
 	model?: string;
 	effort?: string;
@@ -25,7 +25,7 @@ export interface SampleCallRecord {
 }
 
 export interface SampleRecord {
-	/** `scratch/<case>/<version>/<k>`, or an experiment's `exp:<n>/<case>/<version>/<k>`. */
+	/** `exp:<n>/<case>/<version>/<k>`. */
 	id: string;
 	caseName: string;
 	version: string;
@@ -48,8 +48,6 @@ export interface SampleRecord {
 	ms: number;
 	/** The error the version's own run ended on: a failed sample, its outputs those before it. */
 	failed?: string;
-	/** The person's words that set this failure aside: recorded, sent again, never counted. */
-	aside?: string;
 	at: string;
 }
 
@@ -66,13 +64,12 @@ interface SampleRow {
 	cache_write: number;
 	ms: number;
 	failed: string | null;
-	aside: string | null;
 	at: string;
 }
 
 interface CallRow {
 	node: string;
-	step: string | null;
+	step: string;
 	label: string | null;
 	model: string | null;
 	effort: string | null;
@@ -86,7 +83,7 @@ interface CallRow {
 
 const callOf = (row: CallRow): SampleCallRecord => ({
 	node: row.node,
-	...(row.step === null ? {} : { step: row.step }),
+	step: row.step,
 	...(row.label === null ? {} : { label: row.label }),
 	...(row.model === null ? {} : { model: row.model }),
 	...(row.effort === null ? {} : { effort: row.effort }),
@@ -107,7 +104,6 @@ export interface SampleHead {
 	cost: number;
 	calls: number;
 	isFailed: boolean;
-	isAside: boolean;
 }
 
 interface HeadRow {
@@ -119,7 +115,6 @@ interface HeadRow {
 	cost: number;
 	calls: number;
 	is_failed: number;
-	is_aside: number;
 }
 
 const headOf = (row: HeadRow): SampleHead => ({
@@ -131,11 +126,10 @@ const headOf = (row: HeadRow): SampleHead => ({
 	cost: row.cost,
 	calls: row.calls,
 	isFailed: row.is_failed === 1,
-	isAside: row.is_aside === 1,
 });
 
 const HEADS = `SELECT id, case_name, version, commit_sha, through, cost,
-	failed IS NOT NULL AS is_failed, aside IS NOT NULL AS is_aside,
+	failed IS NOT NULL AS is_failed,
 	(SELECT COUNT(*) FROM sample_calls WHERE sample_id = samples.id) AS calls FROM samples`;
 
 export function sampleReadsOf(database: Database) {
@@ -159,7 +153,6 @@ export function sampleReadsOf(database: Database) {
 		cache: { read: row.cache_read, write: row.cache_write },
 		ms: row.ms,
 		...(row.failed === null ? {} : { failed: row.failed }),
-		...(row.aside === null ? {} : { aside: row.aside }),
 		at: row.at,
 	});
 	return {
@@ -177,14 +170,6 @@ export function sampleReadsOf(database: Database) {
 						`${HEADS} WHERE case_name = ? AND version = ? ORDER BY at, id`,
 					)
 					.all(caseName, version)
-					.map(headOf),
-			/** Every sample of a version, whatever holds it, by case, oldest first. */
-			ofVersion: (version: string): SampleHead[] =>
-				database
-					.query<HeadRow, [string]>(
-						`${HEADS} WHERE version = ? ORDER BY case_name, at, id`,
-					)
-					.all(version)
 					.map(headOf),
 			/** The samples named, those found. */
 			headsNamed: (ids: string[]): SampleHead[] =>
@@ -221,13 +206,13 @@ export function sampleReadsOf(database: Database) {
 						"SELECT TOTAL(cost) AS dollars FROM sample_questions WHERE at >= ?",
 					)
 					.get(since)?.dollars ?? 0,
-			/** Dollars the samples whose ids start with the prefix (`exp:`, `scratch/`) cost, made at or after `since`. */
-			spentSince: (prefix: string, since: string): number =>
+			/** Dollars the samples made at or after `since` cost. */
+			spentSince: (since: string): number =>
 				database
-					.query<{ dollars: number }, [string, string]>(
-						"SELECT TOTAL(cost) AS dollars FROM samples WHERE substr(id, 1, length(?1)) = ?1 AND at >= ?2",
+					.query<{ dollars: number }, [string]>(
+						"SELECT TOTAL(cost) AS dollars FROM samples WHERE at >= ?",
 					)
-					.get(prefix, since)?.dollars ?? 0,
+					.get(since)?.dollars ?? 0,
 		},
 	};
 }
@@ -272,7 +257,7 @@ export function sampleWritesOf(database: Database, now: () => string) {
 								sample.id,
 								n + 1,
 								call.node,
-								call.step ?? null,
+								call.step,
 								call.label ?? null,
 								call.model ?? null,
 								call.effort ?? null,

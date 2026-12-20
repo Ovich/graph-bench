@@ -6,7 +6,6 @@ import { replayStartOf } from "./replay-start";
 
 const routed: CaseRecord = {
 	name: "t-r1-s2",
-	tag: "t",
 	graph: "routed_js",
 	node: "reply",
 	namespace: "",
@@ -18,7 +17,6 @@ const routed: CaseRecord = {
 	configurable: {},
 	startedAt: "2026-12-18T10:00:00.000Z",
 	calls: 1,
-	set: "tuning",
 	added: "2026-12-18T10:00:00.000Z",
 };
 

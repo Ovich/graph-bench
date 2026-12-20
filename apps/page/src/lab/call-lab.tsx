@@ -1,5 +1,5 @@
 // The call labs, browsable again (prototype `CallLab`, `WhatIf`; node-replay#D8): a scratch pad, never part of an
-// experiment or a keep. The labs listed; one lab with its recorded answer, the questions asked of it with their answers,
+// experiment. The labs listed; one lab with its recorded answer, the questions asked of it with their answers,
 // and each what-if edit as a diff against what it was made from. Read-only.
 import type { CallDetail, LabDetail, LabList } from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
@@ -25,7 +25,7 @@ function ScratchTag() {
 		<span
 			// tone-wait, never .wait: graph-tool.css's .wait draws a left border (GP1 GUI-17)
 			className="lab-tag tone-wait"
-			title="never part of an experiment or a keep"
+			title="never part of an experiment"
 		>
 			scratch
 		</span>

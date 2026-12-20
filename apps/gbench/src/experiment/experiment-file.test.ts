@@ -64,10 +64,13 @@ test("every line read; a question in each of its four forms, on the step worked 
 			guardrail,
 		]),
 	).toEqual([
-		["short", "programmatic", ["write_reply"]],
-		["facts", "yes or no", ["write_reply"]],
-		["tone", "single", ["write_reply"]],
+		["short", "programmatic", true],
+		["facts", "yes or no", true],
+		["tone", "single", true],
 	]);
+	expect(file?.mustNotWorsen.map(({ nodes }) => nodes)).toEqual(
+		Array(3).fill(["write_reply"]),
+	);
 	expect(file?.mustNotWorsen[2]?.scale).toEqual([
 		"cold",
 		"flat",

@@ -26,9 +26,9 @@ const RESULTS: Record<StandingWord, Result> = {
 	"can't tell": { word: "not clear", mark: "~", tone: "plain" },
 };
 
-/** A result in one word and a mark, in colour once today's rules settle it; a question not judged yet says so. */
+/** A result in one word and a mark, in colour once it is settled; a question not judged yet says so. */
 export const resultOf = (
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "olderRules">,
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
 ): Result =>
 	verdict.standing === "not judged yet"
 		? { word: "judging", mark: "·", tone: "plain" }
@@ -55,21 +55,18 @@ export function intervalWordsOf(verdict: OverviewVerdict): string {
 	return `${bound(interval.low)} to ${bound(interval.high)}${verdict.winRate ? " %" : ""}`;
 }
 
-/** The standing as it is told in words, `better by older rules` where older ones settled it. */
-export function standingTold({
-	olderRules,
-	...verdict
-}: Pick<OverviewVerdict, "standing" | "guardrail" | "olderRules">): string {
+/** The standing as it is told in words. */
+export function standingTold(
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+): string {
 	const word = standingWordOf(verdict);
-	const said =
-		word === "no loss seen" || word === "worse" ? word : verdict.standing;
-	return olderRules ? `${said} by older rules` : said;
+	return word === "no loss seen" || word === "worse" ? word : verdict.standing;
 }
 
 /** A mark's tooltip: `kind · 47 %, interval 34 to 60 % · no clear difference`. */
 export const toldOf = (verdict: OverviewVerdict): string =>
 	[
-		verdict.criterion,
+		verdict.reading,
 		figureOf(verdict) &&
 			`${figureOf(verdict)}, interval ${intervalWordsOf(verdict)}`,
 		standingTold(verdict),

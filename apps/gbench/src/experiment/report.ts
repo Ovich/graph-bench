@@ -4,13 +4,8 @@ import { writeFileSync } from "node:fs";
 import type { ComparisonState, ExperimentFile } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { moneyText } from "../lib/money-text";
-import type { ComparisonRecord, Records } from "../records";
-import {
-	experimentAddress,
-	type FiledExperiment,
-	originalIn,
-	stateOf,
-} from "./experiment-state";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { experimentAddress, originalIn, stateOf } from "./experiment-state";
 import { questionsOf } from "./final-step";
 import { type Finished, worseEverywhere } from "./finished";
 import {
@@ -25,7 +20,7 @@ import {
 } from "./verdict";
 
 /** Beside the file: `experiment.yaml` → `experiment.report.md`. */
-const reportPathOf = ({ setup }: FiledExperiment): string =>
+const reportPathOf = ({ setup }: ExperimentRecord): string =>
 	setup.file.path.replace(/\.[^.\\/]+$/, "").concat(".report.md");
 
 /** `the person: see, work_on · the agent: cases, says when`. */
@@ -67,7 +62,7 @@ const firstText = ({ first }: Finished): string | undefined =>
 /** A version's verdict on what confirms it, the final step first; what it was on the cases worked on, beside. */
 export function finishedLines(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	finished: Finished,
 ): string[] {
 	const { version, what, held, workedOn, worse, provesLess, toSettle } =
@@ -130,7 +125,7 @@ function sureOf(records: Records, record: ComparisonRecord): string[] {
 /** What an experiment taught, with no version confirmed. */
 export function learntLines(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 ): string[] {
 	const { read } = experiment.setup.file;
 	const state = stateOf(records, experiment);
@@ -178,7 +173,7 @@ const row = (...cells: string[]) => `| ${cells.map(cell).join(" | ")} |`;
 
 /** One question over both sets of cases. */
 function questionRows(
-	{ setup }: FiledExperiment,
+	{ setup }: ExperimentRecord,
 	{ held, workedOn }: Finished,
 ): string[] {
 	const saysIn = (verdict: VersionVerdict | undefined, name: string) => {
@@ -201,7 +196,7 @@ function questionRows(
 /** The page: what was asked for, what came of it, what speaks against it, and who decided what. */
 function reportText(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	finished: Finished | undefined,
 ): string {
 	const { read } = experiment.setup.file;
@@ -273,7 +268,7 @@ function reportText(
 
 export function writeReport(
 	records: Records,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	finished: Finished | undefined,
 ): string {
 	const path = reportPathOf(experiment);

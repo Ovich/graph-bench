@@ -5,16 +5,15 @@ import { EXIT, type ExperimentFile } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ComparisonRecord, Records, VersionRecord } from "../records";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	Records,
+	VersionRecord,
+} from "../records";
 import { type Committed, Versions, type VersionsAt } from "../versions";
 import { readExperimentFile } from "./experiment-file";
-import {
-	type FiledExperiment,
-	judgedOf,
-	originalIn,
-	runningExperiment,
-	samplesOf,
-} from "./experiment-state";
+import { judgedOf, originalIn, samplesOf } from "./experiment-state";
 import { offerLabels } from "./labels";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
@@ -84,8 +83,8 @@ const askedBy = ({
  * The running experiment, its file as it was last started. An edit that asks nothing anew is taken as it is; any other is
  * started first.
  */
-export function experimentToTry(records: Records): FiledExperiment {
-	const running = runningExperiment(records);
+export function experimentToTry(records: Records): ExperimentRecord {
+	const running = records.experiments.running();
 	if (!running)
 		throw new Stopped("no experiment is running", [startLineOf(records)]);
 	const { path, read } = running.setup.file;
@@ -110,17 +109,17 @@ export function experimentToTry(records: Records): FiledExperiment {
 		file: { path, read: given },
 	});
 	records.experiments.question(running.n, given.see);
-	return runningExperiment(records) as FiledExperiment;
+	return records.experiments.running() as ExperimentRecord;
 }
 
 /** Its questions, its cases and its numbers, with the version in it. */
 export function joined(
 	records: Records,
-	{ n, setup }: FiledExperiment,
+	{ n, setup }: ExperimentRecord,
 	name: string,
 	only?: string,
 	replays?: number,
-): FiledExperiment {
+): ExperimentRecord {
 	const isCheapLook = only !== undefined && !setup.versions.includes(name);
 	records.experiments.setup(n, {
 		...setup,
@@ -129,7 +128,7 @@ export function joined(
 			: { versions: [...setup.versions, name] }),
 		...(replays && !only && replays > setup.replays ? { replays } : {}),
 	});
-	return records.experiments.get(n) as FiledExperiment;
+	return records.experiments.get(n) as ExperimentRecord;
 }
 
 /** `v3 · the day first`. */
@@ -160,7 +159,7 @@ export async function versionReplayed(
 }
 
 /** The questions and references an experiment judges by, as its file holds them now. */
-export const judgedNow = (records: Records, experiment: FiledExperiment) =>
+export const judgedNow = (records: Records, experiment: ExperimentRecord) =>
 	judgedOf(
 		records,
 		experiment,
@@ -172,7 +171,7 @@ export async function versionJudged(
 	records: Records,
 	{ wait }: Ways,
 	at: VersionsAt,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	name: string,
 	againLine: string,
 ): Promise<ComparisonRecord[]> {
@@ -194,7 +193,7 @@ export async function versionJudged(
 /** The same error on the original: the project's, nothing a version can win or lose on. */
 function refuseProjectsError(
 	records: Records,
-	{ n }: FiledExperiment,
+	{ n }: ExperimentRecord,
 	version: string,
 	original: string,
 	{ crashed }: ReplaysDone,

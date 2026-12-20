@@ -10,7 +10,6 @@ import { Cases } from "./index";
 
 const caseOf = (n: number, more: Partial<CaseRecord> = {}): CaseRecord => ({
 	name: `c${n}`,
-	tag: "t",
 	graph: "app",
 	node: "write",
 	namespace: "",
@@ -22,7 +21,6 @@ const caseOf = (n: number, more: Partial<CaseRecord> = {}): CaseRecord => ({
 	configurable: {},
 	startedAt: "2026-12-19T10:00:00.000Z",
 	calls: 1,
-	set: "tuning",
 	added: "2026-12-19T10:00:00.000Z",
 	...more,
 });
@@ -101,11 +99,11 @@ test("a case made before its thread was kept has that of its recorded run, once 
 	database.run("ALTER TABLE cases DROP COLUMN thread_id");
 	database.close();
 	const again = open();
-	expect(again.cases.list("t").map((each) => each.thread)).toEqual([
+	expect(again.cases.list().map((each) => each.thread)).toEqual([
 		"one",
 		"one",
 		undefined,
 	]);
-	expect(threadsIn(again.cases.list("t"))).toBe(2);
+	expect(threadsIn(again.cases.list())).toBe(2);
 	again.close();
 });

@@ -16,6 +16,7 @@ import type {
 } from "../records";
 import { drawComparison, type Scripts } from "./comparison-draw";
 import { judgesRead } from "./comparison-state";
+import { drawnPairs } from "./drawn-pairs";
 import {
 	answersIn,
 	holdsAnswers,
@@ -23,8 +24,7 @@ import {
 	judgesFolderOf,
 	writeJudgeFile,
 } from "./judge-files";
-import { drawnPairs } from "./readings";
-import { rubricOf, verdictBarOf } from "./verdict-bar";
+import { verdictBarOf } from "./verdict-bar";
 import { type OlderCode, samplesAtCurrentCode } from "./version-codes";
 
 /** An experiment as its comparisons are judged: its questions, its versions, its cases by name. */
@@ -52,7 +52,7 @@ export interface Asked {
 	a: string;
 	b: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
-	/** Samples of an older commit of a version, left out: one comparison, one code a version (FIX8). */
+	/** Samples of an earlier commit of a version, left out: one comparison, one code a version. */
 	olderLeftOut: OlderCode[];
 }
 
@@ -171,7 +171,7 @@ function keptFiles(
 
 /** An experiment's own scripts: beside its file, or, by a bare name, in the bench's home. */
 export function scriptsOf(records: Records, experiment: number): Scripts {
-	const path = records.experiments.get(experiment)?.setup.file?.path;
+	const path = records.experiments.get(experiment)?.setup.file.path;
 	return {
 		recordsFolder: records.project.recordsFolder,
 		...(path ? { beside: dirname(path) } : {}),
@@ -218,7 +218,7 @@ function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 	const { a, b, samples, experiment } = asked;
 	const { references } = experiment;
 	return (
-		rubricOf(setup) === experiment.rubric &&
+		setup.rubric === experiment.rubric &&
 		setup.references === (references && shaOf(references)) &&
 		Bun.deepEquals(
 			JSON.parse(JSON.stringify(experiment.criteria)),

@@ -1,18 +1,21 @@
 // The project's spending cap (node-replay#D17): one cap the person sets, no period, standing until raised; every paid
-// send asks `capGate` before it goes: an experiment's round or confirm, a scratch replay, a lab's changed send, a run
+// send asks `capGate` before it goes: an experiment's replays and questions, a lab's changed send, a run
 // gbench starts. Spent counts from when a cap was first set, split by where it went. Free sends never ask.
 import { join } from "node:path";
 import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { moneyText } from "../lib/money-text";
-import type { CallRecord, Records, RunRow } from "../records";
+import {
+	type CallRecord,
+	type Records,
+	type RunRow,
+	SPENDING_CAP_KEY,
+	SPENT_ON_DROPPED_KEY,
+} from "../records";
 import { runCostOf } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
 import { priceTableOf } from "./price-table";
-
-/** Where the cap is kept: the records' `meta`. */
-const CAP_KEY = "spending_cap";
 
 /** The line that sets a cap, as the refusals give it. */
 export const CAP_LINE = "gbench budget <dollars> --ok '<their words>'";
@@ -20,7 +23,7 @@ export const CAP_LINE = "gbench budget <dollars> --ok '<their words>'";
 type Cap = ProjectSpending["cap"];
 
 export function capOf(records: Pick<Records, "meta">): Cap | undefined {
-	const kept = records.meta.get(CAP_KEY);
+	const kept = records.meta.get(SPENDING_CAP_KEY);
 	return kept ? (JSON.parse(kept) as Cap) : undefined;
 }
 
@@ -32,7 +35,7 @@ export function setCap(
 	at: string,
 ): Cap {
 	const cap: Cap = { dollars, ok, at, since: capOf(records)?.since ?? at };
-	records.meta.set(CAP_KEY, JSON.stringify(cap));
+	records.meta.set(SPENDING_CAP_KEY, JSON.stringify(cap));
 	return cap;
 }
 
@@ -68,17 +71,16 @@ function runDollars(records: Records, run: RunRow): number {
 /** What was spent since `since`, by where it went. */
 function spentSince(records: Records, since: string): ProjectSpending["spent"] {
 	const experiments =
-		records.samples.spentSince("exp:", since) +
-		records.samples.questionsSpentSince(since);
-	const scratch = records.samples.spentSince("scratch/", since);
+		records.samples.spentSince(since) +
+		records.samples.questionsSpentSince(since) +
+		Number(records.meta.get(SPENT_ON_DROPPED_KEY) ?? 0);
 	const labs = records.tries.spentSince(Date.parse(since));
 	const recordings = records.runs
 		.byBenchSince(since)
 		.reduce((sum, run) => sum + runDollars(records, run), 0);
 	return {
-		total: experiments + scratch + labs + recordings,
+		total: experiments + labs + recordings,
 		experiments,
-		scratch,
 		labs,
 		recordings,
 	};

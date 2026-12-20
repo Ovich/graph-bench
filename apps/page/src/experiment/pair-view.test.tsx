@@ -77,7 +77,6 @@ const pick = (
 	why: string,
 ): PairJudgement => ({
 	reading,
-	criterion: reading,
 	grader: "pairwise",
 	side: "pair",
 	value,
@@ -91,7 +90,6 @@ const graded = (
 	why?: string,
 ): PairJudgement => ({
 	reading,
-	criterion: reading,
 	grader: "single",
 	side,
 	value,
@@ -99,11 +97,10 @@ const graded = (
 });
 
 const gradesOf = (reading: string, a: number, b: number) =>
-	({ reading, criterion: reading, grader: "single", a, b }) as const;
+	({ reading, grader: "single", a, b }) as const;
 const picksOf = (reading: string, bShare: number, ordersDisagree = false) =>
 	({
 		reading,
-		criterion: reading,
 		grader: "pairwise",
 		bShare,
 		...(ordersDisagree ? { ordersDisagree } : {}),

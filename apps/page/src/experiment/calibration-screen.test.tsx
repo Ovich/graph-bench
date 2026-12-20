@@ -77,7 +77,6 @@ const viewOf = (labelled: boolean): CalibrationView => ({
 	criteria: [],
 	set: {
 		n: 7,
-		kind: "calibrate",
 		at: "2026-12-18T12:00:00Z",
 		criteria: criteria.map((name) => ({
 			name,

@@ -53,12 +53,7 @@ export const Cases = {
 		count: cases.length,
 		threads: new Set(threadsOf(cases).values()).size,
 	}),
-	/** A set of an experiment's cases: those named, or, from before its file, those of a tag. */
-	inSet: (
-		records: Records,
-		set: string | readonly string[] | undefined,
-	): CaseRecord[] =>
-		typeof set === "string"
-			? records.cases.list(set)
-			: (set ?? []).flatMap((name) => records.cases.get(name) ?? []),
+	/** The cases of these names, those there are. */
+	named: (records: Records, names: readonly string[]): CaseRecord[] =>
+		names.flatMap((name) => records.cases.get(name) ?? []),
 };

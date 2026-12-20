@@ -14,7 +14,10 @@ const missing = (what: string) => new Response(what, { status: 404 });
 /** An experiment's cases, those worked on first. */
 function casesOf(records: Records, { setup }: ExperimentRecord) {
 	const side = (set: "tuning" | "test") =>
-		Cases.inSet(records, setup.cases?.[set]).map((found) => ({ found, set }));
+		Cases.named(records, setup.cases[set] ?? []).map((found) => ({
+			found,
+			set,
+		}));
 	return [...side("tuning"), ...side("test")];
 }
 

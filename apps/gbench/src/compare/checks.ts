@@ -1,16 +1,10 @@
-// A programmatic criterion's check (node-replay §3 compare): a built-in or a file of the project's `checks/` folder, run on
+// A programmatic criterion's check (node-replay §3 compare): a built-in or a file of the project, run on
 // each sample; pass, fail or a share ("8 of 11 right") with why, or nothing when it has nothing to read (never a pass). A
 // file declares the nodes it reads (`export const nodes = ["n"] | "*"`) and receives `{ nodes, sources, arg, reference }`,
-// the case's reference when the experiment has any; a built-in reads the text of the node its `--node` names, else of the
-// criterion's nodes.
+// the case's reference when the experiment has any; a built-in reads the text of the criterion's nodes.
 import { existsSync, readFileSync } from "node:fs";
 import { checkParts, wordRange } from "@graph-bench/contracts";
-import {
-	type NodesWanted,
-	nodesIn,
-	probeScript,
-	runScript,
-} from "../lib/check-scripts";
+import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
 import {
 	isScriptPath,
 	type SampleRecord,
@@ -123,7 +117,7 @@ export const checkFileOf = (
 	return BUILT_IN[name] ? undefined : scriptFileOf(places, "checks", name);
 };
 
-/** What is wrong with a check the rubric names, in this project, or nothing. */
+/** What is wrong with a check a question names, in this project, or nothing. */
 export function checkError(
 	places: ScriptPlaces,
 	check: string,
@@ -202,20 +196,19 @@ function markOf(answer: unknown): CheckMark | null | string {
 export function marksOf(
 	samples: readonly SampleRecord[],
 	check: string,
-	wanted: NodesWanted,
+	wanted: string[],
 	scripts: ScriptPlaces & {
 		self: readonly string[];
 		references?: Record<string, unknown>;
 	},
 ): { marks: Map<string, CheckMark | null | string>; failed?: string } {
-	const { name, arg, node } = checkParts(check);
+	const { name, arg } = checkParts(check);
 	const builtIn = BUILT_IN[name];
-	if (builtIn) {
-		const read = node ? [node] : wanted;
+	if (builtIn)
 		return {
 			marks: new Map(
 				samples.map((sample) => {
-					const text = nodesIn(sample.nodes, read)
+					const text = nodesIn(sample.nodes, wanted)
 						.map(({ output }) => nodeOutputText(output))
 						.join("\n\n");
 					const sources = outputText(sample.sources ?? "");
@@ -226,7 +219,6 @@ export function marksOf(
 				}),
 			),
 		};
-	}
 	const ran = runScript(
 		scriptFileOf(scripts, "checks", name),
 		samples.map(({ nodes, sources, caseName }) => ({

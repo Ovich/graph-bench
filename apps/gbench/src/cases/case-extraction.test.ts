@@ -72,7 +72,6 @@ test("a top-level node's case: the state before it, written as the node that wro
 	expect(refused).toEqual([]);
 	expect(cases).toEqual([
 		{
-			tag: "app/draft",
 			graph: "app",
 			node: "draft",
 			namespace: "",
@@ -84,7 +83,6 @@ test("a top-level node's case: the state before it, written as the node that wro
 			configurable: { user_id: "u1" },
 			startedAt: "2026-12-18T10:00:00.000Z",
 			calls: 2,
-			set: "tuning",
 		},
 	]);
 });

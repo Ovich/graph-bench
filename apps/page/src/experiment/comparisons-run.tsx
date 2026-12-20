@@ -41,9 +41,7 @@ const columnsOf = (
 			givesWay: 1,
 			least: 40,
 			cell: ({ verdicts }) => (
-				<ResultMark
-					verdict={verdicts.find((each) => each.criterion === name)}
-				/>
+				<ResultMark verdict={verdicts.find((each) => each.reading === name)} />
 			),
 		}),
 	),

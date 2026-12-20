@@ -43,42 +43,32 @@ export interface ComparisonSetup {
 	b: string;
 	selfCheck: boolean;
 	/**
-	 * What a keep is confirmed on: the test cases, or, the experiment having none, samples of the tuning cases no
+	 * What a version is confirmed on: the test cases, or, the experiment having none, samples of the tuning cases no
 	 * comparison had read; absent: its tuning cases as they are.
 	 */
 	set?: "test" | "fresh";
-	/** The number of the rubric that judges it, the one in force at its draw; absent: the first. */
-	rubric?: number;
-	/** The confidence its verdicts are read at, fixed at the draw; absent: 95 %. */
-	confidence?: number;
-	/** What a win rate's interval is read from: the cases' real spread; absent: Wilson's, as it was drawn and shown. */
-	winRateBy?: "spread";
+	/** The number of the questions that judge it, those in force at its draw. */
+	rubric: number;
+	/** The confidence its verdicts are read at, fixed at the draw. */
+	confidence: number;
 	/** What each case counts as: its thread, or one it shares an input with; cases of one count as one. */
-	threads?: Record<string, string>;
-	/** Drawn before: the recorded run each case comes from, counted so; with neither, each counted alone, 5 enough. */
-	runs?: Record<string, string>;
+	threads: Record<string, string>;
 	/** The fewest of them a verdict is read on, as the confidence asks. */
-	least?: number;
+	least: number;
 	/**
 	 * Which judging of these samples under this rubric it is, from the second on; on fresh samples, which try at
 	 * confirming the version.
 	 */
 	judging?: number;
 	/** The versions tried by then, the original aside. */
-	tried?: number;
+	tried: number;
 	/** On the test cases: which look at them this was, from 1, and the other experiments that had looked. */
 	look?: number;
 	lookedIn?: number[];
-	/** The criteria judged (`--targets`), all of the rubric's by default, as the rubric held them then. */
+	/** The questions judged, as they were then. */
 	criteria: RubricCriterion[];
-	/** The project's own brief to the judges, as the rubric held it then. */
-	judge?: { name: string; text: string };
-	/** Before each question had its own: the one reader of all. */
-	reader?: string;
 	/** The references its checks read, as a fingerprint: others ask for a new comparison. */
 	references?: string;
-	/** `--checks-only`: only the programmatic criteria, no judge. */
-	checksOnly?: true;
 	folder: string;
 	pairs: DrawnPair[];
 	files: JudgeFileRecord[];
@@ -100,8 +90,8 @@ export interface ComparisonSetup {
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
-	readTexts?: { sample: string; readings: string[]; text: string }[];
-	/** Per version, its samples of an older commit left out of the draw (node-replay FIX8). */
+	readTexts: { sample: string; readings: string[]; text: string }[];
+	/** Per version, its samples of an earlier commit left out of the draw: one comparison, one code a version. */
 	olderLeftOut?: { version: string; commit: string; samples: number }[];
 }
 

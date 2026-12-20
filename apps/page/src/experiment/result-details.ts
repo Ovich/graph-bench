@@ -20,11 +20,11 @@ export function resultDetailsOf(
 	beside?: ComparisonState["beside"],
 	couldHide?: number,
 ): string[] {
-	const { n, cases, countedBy, breaksFrom, guardrail } = verdict;
+	const { n, cases, breaksFrom, guardrail } = verdict;
 	const { down } = verdict.moved;
 	const few =
 		verdict.standing === "too few cases" &&
-		tooFewText(cases, n, verdict.needed, countedBy);
+		tooFewText(cases, n, verdict.needed);
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
 	);
@@ -34,7 +34,7 @@ export function resultDetailsOf(
 		couldHide === undefined
 			? standingTold(verdict)
 			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} down, up to ${couldHide} could hide`,
-		few || casesText(cases, n, countedBy),
+		few || casesText(cases, n),
 		count < of && `${count} of ${of} answers in`,
 		interval && `confidence interval ${interval}`,
 		guardrail &&
@@ -44,7 +44,7 @@ export function resultDetailsOf(
 	].filter((line): line is string => Boolean(line));
 }
 
-/** What the whole comparison rests on: what was sent and what is missing, how many versions were tried, its rules. */
+/** What the whole comparison rests on: what was sent and what is missing, how many versions were tried. */
 export function comparisonDetailsOf({
 	comparison,
 	sentWith,
@@ -53,7 +53,7 @@ export function comparisonDetailsOf({
 		sentWith &&
 		`sent with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`;
 	if (!comparison) return sent ? [sent] : [];
-	const { olderLeftOut = [], mixedCommits = [], tried } = comparison;
+	const { olderLeftOut = [], tried } = comparison;
 	return [
 		sent,
 		...(comparison.missing ?? []).map(
@@ -63,7 +63,7 @@ export function comparisonDetailsOf({
 		...(comparison.tooLong ?? []).map(tooLongText),
 		comparison.leftOut.length > 0 &&
 			`${comparison.leftOut.length} left out: ${[...new Set(comparison.leftOut.map((each) => each.why))].join("; ")}`,
-		tried !== undefined &&
+		!comparison.selfCheck &&
 			[
 				`${tried} ${tried === 1 ? "version" : "versions"} tried`,
 				comparison.triedSince && `${comparison.triedSince} since`,
@@ -74,14 +74,9 @@ export function comparisonDetailsOf({
 			]
 				.filter(Boolean)
 				.join(" · "),
-		comparison.olderRules &&
-			`read by older rules, as it was shown then: ${comparison.olderRules}`,
 		...olderLeftOut.map(
 			(each) =>
 				`${each.version}: ${each.samples} ${each.samples === 1 ? "replay" : "replays"} of an older commit (${each.commit}) left out`,
-		),
-		...mixedCommits.map(
-			(each) => `${each.version} mixes commits ${each.commits.join(", ")}`,
 		),
 	].filter((line): line is string => Boolean(line));
 }

@@ -14,7 +14,6 @@ const spending = (spent: number, dollars = 5): ProjectSpending => ({
 	spent: {
 		total: spent,
 		experiments: spent / 2,
-		scratch: 0,
 		labs: spent / 2,
 		recordings: 0,
 	},
@@ -32,7 +31,7 @@ test("no cap: said so; a cap: spent of it, its bar, the split and the person's w
 	expect(html).toContain("of $5.00");
 	expect(html).toContain("width:25%");
 	expect(spendingTitleOf(spending(1.25))).toContain(
-		"experiments $0.63 · scratch replays $0.00 · labs $0.63 · recordings $0.00",
+		"experiments $0.63 · labs $0.63 · recordings $0.00",
 	);
 	expect(spendingTitleOf(spending(1.25))).toContain("five dollars, no more");
 	expect(

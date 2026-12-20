@@ -12,7 +12,6 @@ import {
 import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { answerWords } from "./answer-words";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
 import { askedIn, ReadableOutput } from "./readable-output";

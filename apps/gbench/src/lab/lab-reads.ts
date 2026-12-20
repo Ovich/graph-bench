@@ -12,7 +12,6 @@ import type {
 	LabSummary,
 	LabTry,
 	MatchVerdict,
-	TryGrade,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
@@ -117,11 +116,7 @@ export function labList(context: LabReadContext): LabList {
 const isoOf = (ms: number | undefined) =>
 	ms === undefined ? undefined : new Date(ms).toISOString();
 
-function tryOf(
-	each: TryRecord,
-	k: number | undefined,
-	grades: TryGrade[] | undefined,
-): LabTry {
+function tryOf(each: TryRecord, k: number | undefined): LabTry {
 	const usage =
 		each.usage === undefined ? undefined : ChatUsage.ofProvider(each.usage);
 	const sentAt = isoOf(each.sentMs);
@@ -147,34 +142,11 @@ function tryOf(
 		...(usage ? { usage } : {}),
 		cost: each.cost ?? null,
 		...(each.error ? { error: each.error } : {}),
-		...(grades ? { grades } : {}),
 	};
-}
-
-/** The marks on a variant's tries, by try `n`: every grade filed on them. */
-function marksOf(
-	context: LabReadContext,
-	variant: string,
-): Map<number, TryGrade[]> {
-	const marks = new Map<number, TryGrade[]>();
-	for (const grade of context.records.grades.list({ variant })) {
-		if (grade.target.kind !== "try") continue;
-		const { n } = grade.target;
-		marks.set(n, [
-			...(marks.get(n) ?? []),
-			{
-				by: grade.by,
-				...(grade.check ? { check: grade.check } : {}),
-				pass: grade.ok,
-			},
-		]);
-	}
-	return marks;
 }
 
 function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 	const tries = context.records.tries.ofVariant(variant);
-	const marks = marksOf(context, variant);
 	const asks = new Map<number, number>();
 	const byRound = new Map<number, LabTry[]>();
 	const kinds = new Map<number, TryRecord>();
@@ -183,9 +155,7 @@ function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 		if (k !== undefined) asks.set(each.n, k);
 		byRound.set(each.round, [
 			...(byRound.get(each.round) ?? []),
-			each.kind === "try"
-				? tryOf(each, k, marks.get(each.n))
-				: tryOf(each, k, undefined),
+			tryOf(each, k),
 		]);
 		if (!kinds.has(each.round)) kinds.set(each.round, each);
 	}

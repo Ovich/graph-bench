@@ -9,13 +9,9 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ComparisonRecord, Records } from "../records";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
-import {
-	type FiledExperiment,
-	originalIn,
-	triedText,
-} from "./experiment-state";
+import { originalIn, triedText } from "./experiment-state";
 import { replaysText, Stopped } from "./replays";
 import { caseLines } from "./show-case";
 import { crashedText } from "./start-verb";
@@ -107,7 +103,7 @@ export const tryVerbOf =
 /** Said before anything is paid for, never refused: these conversations can read no better any more, only a worse. */
 function tellTooFew(
 	context: VerbContext<Records>,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	name: string,
 ): void {
 	const { records } = context;

@@ -1,24 +1,25 @@
 // The project's experiments in the records (node-replay §3 experiment/): what each is made of, the samples its rounds
 // hold (replayed under it, or reused), the person's answers, and notes on samples. What they mean is `experiment/`'s.
 import type { Database } from "bun:sqlite";
-import type { ExperimentFile, Rubric } from "@graph-bench/contracts";
+import type {
+	ExperimentFile,
+	ExperimentPhase,
+	Rubric,
+} from "@graph-bench/contracts";
 
-/** Stored: a draft until the yes, then running, paused or ended; the phases the page shows beyond these are computed. */
-export type ExperimentStored = "draft" | "running" | "paused" | "ended";
-
-/** What an experiment is made of: its file as last taken; one from before the file, what its setup held. */
+/** What an experiment is made of: its file as last taken, and what it holds. */
 export interface ExperimentSetup {
 	/** Where its file is, and what it said when it was last taken. */
-	file?: { path: string; read: ExperimentFile };
+	file: { path: string; read: ExperimentFile };
 	/** How many replays a case it asks of every version. */
-	replays?: number;
-	/** Its cases to work on and those held back, by name; before the file, each set's tag. */
-	cases?: { tuning: string | string[]; test?: string | string[] };
+	replays: number;
+	/** Its cases to work on and those held back, by name. */
+	cases: { tuning: string[]; test?: string[] };
 	/** Version names, the original first. */
-	versions?: string[];
+	versions: string[];
 	/** The questions in force; from their first change on, every set that held, it last. */
-	rubric?: Rubric;
-	rubrics?: (Rubric & { words?: string })[];
+	rubric: Rubric;
+	rubrics?: Rubric[];
 	/** The replays of cases worked on that were made to confirm a version, by sample id: no verdict of a `try` reads them. */
 	fresh?: string[];
 	/** How many of its replays ran past the time limit, by `<set>/<version>`. */
@@ -30,8 +31,7 @@ export interface ExperimentSetup {
 export interface ExperimentRecord {
 	n: number;
 	question: string;
-	why?: string;
-	state: ExperimentStored;
+	state: ExperimentPhase;
 	setup: ExperimentSetup;
 	opened: string;
 	ended?: string;
@@ -48,8 +48,7 @@ export interface HeldSample {
 interface Row {
 	n: number;
 	question: string;
-	why: string | null;
-	state: ExperimentStored;
+	state: ExperimentPhase;
 	setup: string;
 	opened: string;
 	ended: string | null;
@@ -65,7 +64,6 @@ interface HeldRow {
 const experimentOf = (row: Row): ExperimentRecord => ({
 	n: row.n,
 	question: row.question,
-	...(row.why === null ? {} : { why: row.why }),
 	state: row.state,
 	setup: JSON.parse(row.setup) as ExperimentSetup,
 	opened: row.opened,
@@ -101,11 +99,11 @@ export function experimentReadsOf(database: Database) {
 						"SELECT COUNT(*) AS count FROM experiments",
 					)
 					.get()?.count ?? 0,
-			/** The one not ended, when any: one is open at a time. */
-			open: (): ExperimentRecord | undefined => {
+			/** The one that runs, when any: one at a time. */
+			running: (): ExperimentRecord | undefined => {
 				const row = database
 					.query<Row, []>(
-						"SELECT * FROM experiments WHERE state != 'ended' ORDER BY n DESC LIMIT 1",
+						"SELECT * FROM experiments WHERE state = 'running' ORDER BY n DESC LIMIT 1",
 					)
 					.get();
 				return row ? experimentOf(row) : undefined;
@@ -127,15 +125,10 @@ export function experimentWritesOf(database: Database, now: () => string) {
 	return {
 		experiments: {
 			...reads.experiments,
-			add: (
-				question: string,
-				setup: ExperimentSetup,
-				state: ExperimentStored = "running",
-			): ExperimentRecord => {
-				const at = now();
+			add: (question: string, setup: ExperimentSetup): ExperimentRecord => {
 				const { lastInsertRowid } = database.run(
-					"INSERT INTO experiments (question, state, setup, opened) VALUES (?, ?, ?, ?)",
-					[question, state, JSON.stringify(setup), at],
+					"INSERT INTO experiments (question, state, setup, opened) VALUES (?, 'running', ?, ?)",
+					[question, JSON.stringify(setup), now()],
 				);
 				return reads.experiments.get(
 					Number(lastInsertRowid),
@@ -154,7 +147,7 @@ export function experimentWritesOf(database: Database, now: () => string) {
 					n,
 				]);
 			},
-			state: (n: number, state: ExperimentStored) => {
+			state: (n: number, state: ExperimentPhase) => {
 				database.run(
 					"UPDATE experiments SET state = ?, ended = ? WHERE n = ?",
 					[state, state === "ended" ? now() : null, n],

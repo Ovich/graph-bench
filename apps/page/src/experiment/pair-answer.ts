@@ -22,7 +22,7 @@ const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
 const leanBy = (apart: number) => (apart > 0 ? "b" : apart < 0 ? "a" : "t");
 
 export function pairAnswerOf(
-	{ criterion, grader, bShare, ...on }: PairReadingSummary,
+	{ reading, grader, bShare, ...on }: PairReadingSummary,
 	a: string,
 	b: string,
 ): PairAnswer {
@@ -34,7 +34,7 @@ export function pairAnswerOf(
 			lean,
 			isSplit,
 			title: [
-				criterion,
+				reading,
 				`${b} picked in ${Math.round(bShare * 100)} % of the judgings`,
 				...(isSplit
 					? ["the judges picked differently one way round and the other"]
@@ -48,6 +48,6 @@ export function pairAnswerOf(
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,
-		title: `${criterion} · ${a} ${before} · ${b} ${now}`,
+		title: `${reading} · ${a} ${before} · ${b} ${now}`,
 	};
 }

@@ -144,13 +144,13 @@ test("its panel has its cases and each one's replays to open; no result, no mark
 		expect(html).not.toContain(gone);
 });
 
-test("a long run: the newest ten, any kept and the one open wherever they stand, the rest behind how many they are", () => {
+test("a long run: the newest ten, any confirmed and the one open wherever they stand, the rest behind how many they are", () => {
 	const versions = [
 		versionNamed("original"),
 		...Array.from({ length: 30 }, (_, at) =>
 			versionNamed(
 				`v${at + 2}`,
-				at === 3 ? { decided: { kind: "keep", reason: "warmer" } } : {},
+				at === 3 ? { decided: { kind: "confirmed", reason: "warmer" } } : {},
 			),
 		),
 	];
@@ -177,7 +177,7 @@ const menuOf = (held: OverviewExperiment, shown?: string) =>
 		/>,
 	);
 
-test("beside a case the same versions as a menu: names newest first, the open one marked, a dot on the one kept; not the original, nor one with nothing to open", () => {
+test("beside a case the same versions as a menu: names newest first, the open one marked, a dot on the one confirmed; not the original, nor one with nothing to open", () => {
 	const held = {
 		...withReplays,
 		versions: [...withReplays.versions, versionNamed("v5")],
@@ -187,8 +187,8 @@ test("beside a case the same versions as a menu: names newest first, the open on
 		[...html.matchAll(/data-testid="menu-(\w+)"/g)].map(([, name]) => name),
 	).toEqual(["v4", "v3", "v2"]);
 	expect(html).toMatch(/aria-current="true" data-testid="menu-v2"/);
-	expect(html).toMatch(/class="kept"[^>]*data-testid="menu-v3"/);
-	expect(html.match(/class="kept"/g)).toHaveLength(1);
+	expect(html).toMatch(/class="confirmed"[^>]*data-testid="menu-v3"/);
+	expect(html.match(/class="confirmed"/g)).toHaveLength(1);
 	expect(html).toContain('aria-label="open the list of versions"');
 	// as many as the list shows, the rest a press away in it
 	expect(html).not.toContain(">…<");
@@ -254,20 +254,13 @@ test("one version: what it changed, what it is read against, its code; nothing o
 		tried: 3,
 		triedSince: 2,
 		byChance: "1 in 13",
-		olderRules: "each case counted alone",
 		missing: [{ who: "v3", cases: ["c1"], short: [], of: 9 }],
 	});
 	const said = textOf(html);
 	expect(said).toStartWith(
 		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original original · held back v2 3 comparisons ▾ Code · 1 file",
 	);
-	for (const caveat of [
-		"tried",
-		"by chance",
-		"older rules",
-		"missing",
-		"sent with",
-	]) {
+	for (const caveat of ["tried", "by chance", "missing", "sent with"]) {
 		expect(said).not.toContain(caveat);
 		expect(html).toContain(caveat);
 	}
@@ -316,8 +309,8 @@ test("the results: one word a question in colour once settled, its score, its in
 				{ standing: "too few cases" },
 				{ standing: "not judged yet" },
 				{ standing: "tied" },
-				{ standing: "better", olderRules: true },
-				{ standing: "worse", olderRules: true },
+				{ standing: "better" },
+				{ standing: "worse" },
 			] as const
 		).map((each) => {
 			const { word, tone: inColour } = resultOf(each);
@@ -328,9 +321,8 @@ test("the results: one word a question in colour once settled, its score, its in
 		"not clear plain",
 		"judging plain",
 		"same plain",
-		// the list's mark and the detail say one thing, by today's rules
-		"not clear plain",
-		"not clear plain",
+		"better ok",
+		"worse err",
 	]);
 });
 
@@ -338,7 +330,6 @@ test("a question that must not worsen and lost nothing reads no loss, in grey, w
 	const kept: CriterionVerdict = {
 		...tone,
 		reading: "facts",
-		criterion: "facts",
 		n: 12,
 		cases: 12,
 		moved: { up: 0, down: 0 },
@@ -349,7 +340,6 @@ test("a question that must not worsen and lost nothing reads no loss, in grey, w
 	const wary: CriterionVerdict = {
 		...kept,
 		reading: "kind",
-		criterion: "kind",
 		moved: { up: 0, down: 2 },
 		guardrail: "drop not clear",
 	};
@@ -465,12 +455,7 @@ test("the interval is read as the record says, never from the bar alone", () => 
 	expect(told({ standing: "too few cases", n: 2 })).toBe(
 		"2 conversations, a result needs 6: not clear",
 	);
-	expect(told({ olderRules: true })).toBe(
-		"It was better by older rules: not clear",
-	);
-	expect(toldOf({ ...tone, olderRules: true })).toBe(
-		"tone · 83 %, interval 54 to 100 % · better by older rules",
-	);
+	expect(toldOf(tone)).toBe("tone · 83 %, interval 54 to 100 % · better");
 });
 
 test("the graph larger: a dot a case, the highest pile kept in it, whose each side is, what the score averages", () => {

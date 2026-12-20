@@ -15,6 +15,7 @@ import type {
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, marksOf } from "./checks";
+import { drawnPairs } from "./drawn-pairs";
 import {
 	answersPathOf,
 	type CaseShown,
@@ -22,7 +23,6 @@ import {
 	singleFileOf,
 	slugOf,
 } from "./judge-files";
-import { drawnPairs, type Reading, readingsOf } from "./readings";
 import { isEmptyText, type SampleText, samplesRead } from "./sample-reading";
 import type { verdictBarOf } from "./verdict-bar";
 
@@ -39,21 +39,20 @@ export interface DrawAsked {
 	a: string;
 	b: string;
 	criteria: RubricCriterion[];
-	judge?: { name: string; text: string };
 	/** What a good answer holds, by case, for the checks alone; its fingerprint. */
 	references?: { byCase: Record<string, unknown>; sha: string };
 	/** How sure its verdicts must be. */
-	bar?: ReturnType<typeof verdictBarOf>;
+	bar: ReturnType<typeof verdictBarOf>;
 	/** What each case counts as. */
-	threads?: Record<string, string>;
+	threads: Record<string, string>;
 	/** Each version's cases with no sample, or fewer than asked for. */
 	missing?: ComparisonSetup["missing"];
 	/** Each version's replays that ran past the time limit. */
 	tooLong?: ComparisonSetup["tooLong"];
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
-	/** Samples of an older commit of a version, left out before the draw (FIX8). */
-	olderLeftOut?: ComparisonSetup["olderLeftOut"];
+	/** Samples of an earlier commit of a version, left out before the draw. */
+	olderLeftOut: NonNullable<ComparisonSetup["olderLeftOut"]>;
 	scripts: Scripts;
 }
 
@@ -127,12 +126,12 @@ type Given<T> = { is: T } | { nothing: string };
  */
 function givenPairs<T>(
 	state: DrawState,
-	reading: Reading,
+	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
 	givenOf: (sample: SampleRecord) => Given<T>,
 ): { pair: DrawnPair; a?: T; b?: T }[] {
 	const isSelfCheck = state.asked.a === state.asked.b;
-	const { grader } = reading.criterion;
+	const { grader } = question;
 	const gaveOf = (id: string) => {
 		const sample = state.byId.get(id);
 		const given: Given<T> = !sample
@@ -148,11 +147,12 @@ function givenPairs<T>(
 		{ id, isCrash }: { id: string; isCrash: boolean },
 		why: string,
 	) => {
-		if (!isCrash) state.failed.push({ sample: id, why, reading: reading.key });
+		if (!isCrash)
+			state.failed.push({ sample: id, why, reading: question.name });
 		state.judgements.push({
 			from: grader === "programmatic" ? "checks" : "failed",
 			item: grader === "pairwise" ? pair.id : id,
-			reading: reading.key,
+			reading: question.name,
 			value:
 				grader === "pairwise"
 					? Number(side === "b")
@@ -175,7 +175,7 @@ function givenPairs<T>(
 				if ("nothing" in given)
 					state.leftOut.push({
 						sample: id,
-						reading: reading.key,
+						reading: question.name,
 						why: given.nothing,
 					});
 			return [];
@@ -195,7 +195,7 @@ function givenPairs<T>(
 /** The pairs of a reading, each side's text as its judges read it. */
 function readablePairs(
 	state: DrawState,
-	reading: Reading,
+	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
 ) {
 	const read = samplesRead(
@@ -203,38 +203,38 @@ function readablePairs(
 			const sample = state.byId.get(id);
 			return sample && !sample.failed ? sample : [];
 		}),
-		reading.nodes,
-		{ ...state.asked.scripts, name: reading.criterion.reader },
+		question.nodes,
+		{ ...state.asked.scripts, name: question.reader },
 	);
-	return givenPairs<string>(state, reading, pairs, ({ id }) => {
+	return givenPairs<string>(state, question, pairs, ({ id }) => {
 		const text: SampleText = read.get(id) ?? { leftOut: "no sample" };
 		if (typeof text !== "string") return { nothing: text.leftOut };
 		if (isEmptyText(text)) return { nothing: "an empty output" };
-		keepReadText(state, id, reading.key, text);
+		keepReadText(state, id, question.name, text);
 		return { is: text };
 	});
 }
 
 function drawPairwise(
 	state: DrawState,
-	reading: Reading,
+	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
 ) {
-	const judged = readablePairs(state, reading, pairs).flatMap(
+	const judged = readablePairs(state, question, pairs).flatMap(
 		({ pair, a, b }) => {
 			if (a === undefined || b === undefined) return [];
 			if (a.trim() !== b.trim()) return [{ pair, a, b }];
 			state.judgements.push({
 				from: "settled",
 				item: pair.id,
-				reading: reading.key,
+				reading: question.name,
 				value: 0.5,
 				why: "the same output on both sides",
 			});
 			return [];
 		},
 	);
-	const slug = slugOf(reading.key);
+	const slug = slugOf(question.name);
 	chunks(judged, PAIRS_PER_FILE).forEach((chunk, at) => {
 		const lots = chunk.map(sideByLot);
 		const turned = lots.map((side) => (side === "a" ? "b" : "a"));
@@ -275,20 +275,17 @@ function drawPairwise(
 				grader: "pairwise",
 				path,
 				answers,
-				reading: reading.key,
+				reading: question.name,
 				items,
 			});
-			state.texts.set(
-				path,
-				pairwiseFileOf(reading, cases, answers, state.asked.judge),
-			);
+			state.texts.set(path, pairwiseFileOf(question, cases, answers));
 		}
 	});
 }
 
 function drawSingle(
 	state: DrawState,
-	reading: Reading,
+	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
 ) {
 	interface Output {
@@ -298,18 +295,18 @@ function drawSingle(
 		samples: string[];
 	}
 	const outputs = new Map<string, Output>();
-	for (const { pair, a, b } of readablePairs(state, reading, pairs))
+	for (const { pair, a, b } of readablePairs(state, question, pairs))
 		for (const [sample, text] of [
 			[pair.a, a],
 			[pair.b, b],
 		] as const) {
 			if (text === undefined) continue;
-			const id = replyIdOf(reading.key, pair.case, text);
+			const id = replyIdOf(question.name, pair.case, text);
 			const held = outputs.get(id) ?? { id, of: pair, text, samples: [] };
 			if (!held.samples.includes(sample)) held.samples.push(sample);
 			outputs.set(id, held);
 		}
-	const slug = slugOf(reading.key);
+	const slug = slugOf(question.name);
 	const rounds = state.asked.a === state.asked.b ? [false, true] : [false];
 	/** The cases in an order by lot, each one's outputs too. */
 	const byLot = (held: readonly Output[]) =>
@@ -339,17 +336,14 @@ function drawSingle(
 					grader: "single",
 					path,
 					answers,
-					reading: reading.key,
-					...(reading.criterion.grader === "yes or no"
+					reading: question.name,
+					...(question.grader === "yes or no"
 						? { isYesOrNo: true as const }
 						: {}),
 					...(isAgain ? { again: true as const } : {}),
 					items: chunk.map(({ id, samples }) => ({ id, samples })),
 				});
-				state.texts.set(
-					path,
-					singleFileOf(reading, cases, answers, state.asked.judge),
-				);
+				state.texts.set(path, singleFileOf(question, cases, answers));
 			}
 		},
 	);
@@ -357,7 +351,7 @@ function drawSingle(
 
 function drawChecks(
 	state: DrawState,
-	reading: Reading,
+	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
 ) {
 	const idsOf = (side: "a" | "b") => new Set(pairs.map((pair) => pair[side]));
@@ -366,8 +360,8 @@ function drawChecks(
 			const sample = state.byId.get(id);
 			return sample && !sample.failed ? sample : [];
 		}),
-		reading.criterion.check ?? "",
-		reading.nodes,
+		question.check ?? "",
+		question.nodes,
 		{ ...state.asked.scripts, references: state.asked.references?.byCase },
 	);
 	// a check that breaks on the first version too is a broken check
@@ -379,7 +373,7 @@ function drawChecks(
 		state.checksFailed.push(failed ?? `${broke[0]} (${broke.length} samples)`);
 	for (const { pair, ...sides } of givenPairs<CheckMark>(
 		state,
-		reading,
+		question,
 		pairs,
 		({ id }) => {
 			const mark = marks.get(id);
@@ -394,7 +388,7 @@ function drawChecks(
 				state.judgements.push({
 					from: "checks",
 					item: pair[side],
-					reading: reading.key,
+					reading: question.name,
 					value: mark.value,
 					...(mark.why ? { why: mark.why } : {}),
 				});
@@ -431,8 +425,8 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			}),
 		),
 	};
-	for (const reading of readingsOf(asked.criteria))
-		DRAW_BY_GRADER[reading.criterion.grader](state, reading, pairs);
+	for (const question of asked.criteria)
+		DRAW_BY_GRADER[question.grader](state, question, pairs);
 	return {
 		setup: {
 			experiment: asked.experiment,
@@ -441,10 +435,8 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			selfCheck: isSelfCheck,
 			...(asked.set === "tuning" ? {} : { set: asked.set }),
 			...asked.bar,
-			winRateBy: "spread",
-			...(asked.threads ? { threads: asked.threads } : {}),
+			threads: asked.threads,
 			criteria: asked.criteria,
-			...(asked.judge ? { judge: asked.judge } : {}),
 			...(asked.references ? { references: asked.references.sha } : {}),
 			folder: asked.folder,
 			pairs,
@@ -457,7 +449,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
 				[...byText].map(([text, readings]) => ({ sample, readings, text })),
 			),
-			...(asked.olderLeftOut?.length
+			...(asked.olderLeftOut.length
 				? { olderLeftOut: asked.olderLeftOut }
 				: {}),
 		},

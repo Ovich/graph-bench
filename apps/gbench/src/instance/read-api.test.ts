@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderWith } from "../calls/capture-fixture-files";
+import { setupOf } from "../records/recorded-fixture";
 import { runDetailResponse, runsResponse, stateOf } from "./read-api";
 
 const line = (fields: Record<string, unknown>) =>
@@ -136,8 +137,8 @@ test("the poll counts the experiments for the rail, and says nothing while there
 			instance: { port: 0, startedAt: "", version: "" },
 		}).experiments;
 	expect(poll()).toBeUndefined();
-	records.experiments.add("one", {});
+	records.experiments.add("one", setupOf());
 	expect(poll()).toEqual({ count: 1 });
-	records.experiments.add("two", {});
+	records.experiments.add("two", setupOf());
 	expect(poll()).toEqual({ count: 2 });
 });

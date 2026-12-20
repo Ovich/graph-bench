@@ -1,4 +1,4 @@
-// A made-up experiment as the page reads it: v2 and v3 against the original, v3 kept, on three cases of two conversations.
+// A made-up experiment as the page reads it: v2 and v3 against the original, v3 confirmed, on three cases of two conversations.
 import type {
 	ComparisonDetail,
 	CriterionVerdict,
@@ -12,7 +12,6 @@ const AT = "2026-12-18T11:00:00.000Z";
 
 export const tone: CriterionVerdict = {
 	reading: "tone",
-	criterion: "tone",
 	grader: "pairwise",
 	nodes: ["write"],
 	answered: { count: 12, of: 12 },
@@ -28,9 +27,8 @@ export const tone: CriterionVerdict = {
 export const length: CriterionVerdict = {
 	...tone,
 	reading: "length",
-	criterion: "length",
 	grader: "programmatic",
-	nodes: "*",
+	nodes: ["write"],
 	answered: { count: 0, of: 0 },
 	moved: { up: 0, down: 3 },
 	winRate: undefined,
@@ -51,9 +49,9 @@ export const questions: RubricCriterion[] = [
 		name: "length",
 		asks: "words 10-45",
 		grader: "programmatic",
-		nodes: "*",
+		nodes: ["write"],
 		check: "words 10-45",
-		guardrail: "*",
+		guardrail: true,
 	},
 ];
 
@@ -145,6 +143,7 @@ export const detail = {
 		confidence: 0.95,
 		rubric: 1,
 		rubricNow: 1,
+		tried: 2,
 		leftOut: [],
 		checksFailed: [],
 	},
@@ -154,10 +153,15 @@ export const detail = {
 		question: "Is the reply warmer?",
 		phase: "running",
 		opened: AT,
+		workOn: "agent/write",
+		by: {},
+		disputed: [],
+		cases: { tuning: { count: 3, threads: 2, needed: 6 } },
+		versions: [],
 		spent: 0.42,
 		samples: { own: 12, reused: 0 },
 		decisions: [],
-		keeps: [],
+		rubric: { criteria: questions, at: AT },
 		rubrics: [],
 	} satisfies ExperimentState,
 	versions: {
@@ -178,7 +182,6 @@ export const detail = {
 		readings: [
 			{
 				reading: "tone",
-				criterion: "tone",
 				grader: "pairwise",
 				bShare: [1, 0, 0.25][at],
 			},

@@ -45,7 +45,7 @@ function experimentsAt(homeDir: string, folder: string): Shown | undefined {
 		kept.set(homeDir, { mark, shown });
 		return shown;
 	} catch {
-		// records an older gbench wrote: its bench upgrades them once it is opened
+		// one that cannot be read now: the others are listed
 		return undefined;
 	} finally {
 		reader.close();

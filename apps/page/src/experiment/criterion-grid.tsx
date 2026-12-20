@@ -117,7 +117,7 @@ function columnsOf({
 						className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
 						title={resultDetailsOf(
 							verdict,
-							judges?.[verdict.criterion],
+							judges?.[verdict.reading],
 							comparison.beside,
 							detail.couldHide?.[verdict.reading],
 						).join("\n")}

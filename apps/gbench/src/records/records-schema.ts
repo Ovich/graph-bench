@@ -1,4 +1,4 @@
-// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241); schema 9 drops the experiments' tables of before node replay (node-replay#D11).
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241); schema 9 drops the experiments' tables of before node replay (node-replay#D11); schema 10 every experiment made before it, its versions and replays included, and the grades.
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS runs (
 	started_by TEXT NOT NULL, by_bench INTEGER NOT NULL, label TEXT, input TEXT,
 	worktree TEXT NOT NULL, commit_sha TEXT NOT NULL, status TEXT NOT NULL, thread_status TEXT,
 	started_at TEXT NOT NULL, ended_at TEXT, interrupt TEXT, error TEXT, run_values TEXT, last_event_id TEXT,
-	recording INTEGER, experiment INTEGER, started_at_node TEXT, case_name TEXT, config TEXT, branch TEXT,
+	recording INTEGER, started_at_node TEXT, case_name TEXT, config TEXT, branch TEXT,
 	PRIMARY KEY (graph_id, name)
 );
 CREATE TABLE IF NOT EXISTS recordings (
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 );
 CREATE TABLE IF NOT EXISTS activity (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, act INTEGER NOT NULL,
-	graph_id TEXT, run TEXT, lab TEXT, mark TEXT, command TEXT, text TEXT NOT NULL, experiment TEXT,
+	graph_id TEXT, run TEXT, lab TEXT, mark TEXT, command TEXT, text TEXT NOT NULL,
 	said_by_verb INTEGER
 );
 CREATE TABLE IF NOT EXISTS calls (
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS variants (
 CREATE TABLE IF NOT EXISTS tries (
 	variant TEXT NOT NULL, round INTEGER NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, question TEXT,
 	sent_ms INTEGER, first_content_ms INTEGER, ended_ms INTEGER, status TEXT NOT NULL,
-	response TEXT, usage TEXT, cost REAL, error TEXT, body_hash TEXT, experiment INTEGER,
+	response TEXT, usage TEXT, cost REAL, error TEXT, body_hash TEXT, cost_estimated INTEGER,
 	PRIMARY KEY (variant, round, n)
 );
 CREATE TABLE IF NOT EXISTS reads (
@@ -86,30 +86,24 @@ CREATE TABLE IF NOT EXISTS captured_calls (
 CREATE INDEX IF NOT EXISTS captured_calls_by_run ON captured_calls (run_id, started_at);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, bytes TEXT NOT NULL) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS grades (
-	id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL,
-	graph_id TEXT, run_name TEXT, call_n INTEGER, variant TEXT, n INTEGER,
-	ok INTEGER NOT NULL, why TEXT NOT NULL, by TEXT NOT NULL, source TEXT, at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS grades_run ON grades (graph_id, run_name);
 CREATE TABLE IF NOT EXISTS versions (
 	name TEXT PRIMARY KEY, ref TEXT NOT NULL, commit_sha TEXT NOT NULL, worktree TEXT NOT NULL, why TEXT,
-	original INTEGER NOT NULL, made_worktree INTEGER NOT NULL, changes TEXT NOT NULL,
+	original INTEGER NOT NULL, changes TEXT NOT NULL,
 	port INTEGER, pid INTEGER, copied TEXT, log TEXT, added TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cases (
-	name TEXT PRIMARY KEY, tag TEXT NOT NULL, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,
+	name TEXT PRIMARY KEY, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,
 	source_run TEXT NOT NULL, task_id TEXT NOT NULL, step INTEGER NOT NULL, input TEXT NOT NULL, as_node TEXT NOT NULL,
-	parent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL, set_name TEXT NOT NULL,
+	parent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL,
 	added TEXT NOT NULL, thread_id TEXT, UNIQUE (graph_id, source_run, task_id)
 );
 CREATE TABLE IF NOT EXISTS samples (
 	id TEXT PRIMARY KEY, case_name TEXT NOT NULL, version TEXT NOT NULL, commit_sha TEXT NOT NULL, through TEXT,
 	nodes TEXT NOT NULL, sources TEXT NOT NULL, cost REAL NOT NULL, cache_read INTEGER NOT NULL,
-	cache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL, failed TEXT, aside TEXT
+	cache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL, failed TEXT
 );
 CREATE TABLE IF NOT EXISTS sample_calls (
-	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, step TEXT, label TEXT, model TEXT, effort TEXT,
+	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, step TEXT NOT NULL, label TEXT, model TEXT, effort TEXT,
 	usage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,
 	response TEXT, PRIMARY KEY (sample_id, n)
 ) WITHOUT ROWID;
@@ -117,7 +111,7 @@ CREATE TABLE IF NOT EXISTS sample_questions (
 	sample_id TEXT NOT NULL, call_n INTEGER NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, cost REAL, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS experiments (
-	n INTEGER PRIMARY KEY, question TEXT NOT NULL, why TEXT, state TEXT NOT NULL, setup TEXT NOT NULL,
+	n INTEGER PRIMARY KEY, question TEXT NOT NULL, state TEXT NOT NULL, setup TEXT NOT NULL,
 	opened TEXT NOT NULL, ended TEXT
 );
 CREATE TABLE IF NOT EXISTS experiment_samples (
@@ -132,7 +126,7 @@ CREATE TABLE IF NOT EXISTS judgements (
 	why TEXT, PRIMARY KEY (comparison, from_file, item, reading)
 );
 CREATE TABLE IF NOT EXISTS calibration_draws (
-	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
+	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS decisions (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, version TEXT NOT NULL, kind TEXT NOT NULL,
@@ -146,5 +140,4 @@ CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);
 CREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);
 CREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);
 CREATE INDEX IF NOT EXISTS tries_unpriced ON tries (variant) WHERE status = 'answered' AND cost IS NULL;
-CREATE INDEX IF NOT EXISTS grades_by_variant ON grades (variant);
 `;

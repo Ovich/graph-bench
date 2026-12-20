@@ -337,7 +337,7 @@ forbiddenImports.push(
 	...["experiment", "compare", "replay"].map((feature) => ({
 		from: "apps/gbench/src/lab/",
 		to: `apps/gbench/src/${feature}`,
-		why: "a lab never feeds a keep",
+		why: "a lab never feeds an experiment",
 	})),
 );
 

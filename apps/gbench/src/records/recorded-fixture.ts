@@ -2,8 +2,10 @@
 // be an experiment's cases. Written straight into the bench's own records; never reached by the CLI.
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
+import type { RubricCriterion } from "@graph-bench/contracts";
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
+import type { ExperimentSetup } from "./experiments-records";
 
 let counter = 0;
 
@@ -42,3 +44,29 @@ export const RECORDED = {
 	node: "n",
 	n: 1,
 } as const;
+
+/** What an experiment of the step `agent/draft` holds, for a test that reads none of its cases. */
+export const setupOf = (
+	criteria: RubricCriterion[] = [],
+	more: Partial<ExperimentSetup> = {},
+): ExperimentSetup => ({
+	file: {
+		path: "experiment.yaml",
+		read: {
+			see: "warmer?",
+			workOn: { graph: "agent", step: "draft" },
+			cases: { recordings: [1] },
+			better: criteria,
+			mustNotWorsen: [],
+			disputed: [],
+			mayPayFor: [],
+			safeToReplay: [],
+			by: {},
+		},
+	},
+	replays: 1,
+	cases: { tuning: [] },
+	versions: ["original"],
+	rubric: { criteria, at: "2026-12-18T12:00:00.000Z" },
+	...more,
+});

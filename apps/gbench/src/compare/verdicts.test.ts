@@ -1,5 +1,4 @@
-// Cases of one thread count as one in a verdict and for the fewest it needs; a comparison drawn before keeps its rule: those
-// of one run, or each case counted alone, five enough.
+// Cases of one thread count as one in a verdict and for the fewest it needs; what a guardrail says; which bar is read.
 import { expect, test } from "bun:test";
 import type { ComparisonSetup } from "../records";
 import { verdictsOf } from "./verdicts";
@@ -7,7 +6,7 @@ import { verdictsOf } from "./verdicts";
 /** `cases` cases of one check: all fail on `a` and pass on `b`, but `lost`, the other way round. */
 const readOf = (
 	cases: number,
-	more: Partial<ComparisonSetup>,
+	more: Partial<ComparisonSetup> = {},
 	lost: number[] = [],
 	/** The cases not lost pass on both. */
 	isEven = false,
@@ -18,14 +17,18 @@ const readOf = (
 		a: "original",
 		b: "v2",
 		selfCheck: false,
-		winRateBy: "spread",
+		rubric: 1,
+		confidence: 0.95,
+		least: 6,
+		tried: 1,
+		threads: Object.fromEntries(names.map((name) => [name, name])),
 		criteria: [
 			{
 				name: "length",
 				asks: "Short?",
 				grader: "programmatic",
-				nodes: "*",
-				guardrail: "*",
+				nodes: ["reply"],
+				guardrail: true,
 			},
 		],
 		folder: "",
@@ -38,6 +41,7 @@ const readOf = (
 		files: [],
 		leftOut: [],
 		checksFailed: [],
+		readTexts: [],
 		...more,
 	} as ComparisonSetup;
 	const [verdict] = verdictsOf(
@@ -62,7 +66,7 @@ const threadsOf = (cases: number, threads: number) =>
 	);
 
 test("12 cases from 4 threads are 4: too few; from 6 they are read, each thread once", () => {
-	expect(readOf(12, { least: 6, threads: threadsOf(12, 4) })).toMatchObject({
+	expect(readOf(12, { threads: threadsOf(12, 4) })).toMatchObject({
 		standing: "too few cases",
 		n: 4,
 		cases: 12,
@@ -75,7 +79,7 @@ test("12 cases from 4 threads are 4: too few; from 6 they are read, each thread 
 			`r${Math.max(0, at - 6)}`,
 		]),
 	);
-	const lopsided = readOf(12, { least: 6, threads }, [0, 1, 2, 3, 4, 5, 6]);
+	const lopsided = readOf(12, { threads }, [0, 1, 2, 3, 4, 5, 6]);
 	expect(lopsided).toMatchObject({ n: 6, cases: 12 });
 	expect(lopsided?.difference?.value).toBeCloseTo((5 - 1) / 6, 9);
 	// what its two sides say is what their difference is taken of
@@ -87,7 +91,7 @@ test("12 cases from 4 threads are 4: too few; from 6 they are read, each thread 
 });
 
 test("a pass rate's interval never leaves −1 to 1, whatever so few cases allow", () => {
-	const { low, high } = readOf(2, { least: 6 })?.difference ?? {};
+	const { low, high } = readOf(2)?.difference ?? {};
 	expect([low, high]).toEqual([-1, 1]);
 });
 
@@ -99,15 +103,13 @@ test("a guardrail counts threads too: one thread's cases going down are one case
 			`r${Math.max(0, at - 5)}`,
 		]),
 	);
-	expect(readOf(6, { least: 6 }, down)?.guardrail).toBe("breached");
-	expect(readOf(12, { least: 6, threads: one }, down)?.guardrail).toBe(
-		"drop not clear",
-	);
+	expect(readOf(6, {}, down)?.guardrail).toBe("breached");
+	expect(readOf(12, { threads: one }, down)?.guardrail).toBe("drop not clear");
 });
 
 test("a guardrail says what was seen, never that nothing changed: no drop, so many down, or that it cannot break", () => {
 	const guard = (cases: number, down: number[], same = false) => {
-		const read = readOf(cases, { least: 6 }, down, same);
+		const read = readOf(cases, {}, down, same);
 		return [read?.guardrail, read?.moved.down, read?.breaksFrom];
 	};
 	expect(guard(10, [], true)).toEqual(["no drop seen", 0, 6]);
@@ -119,24 +121,19 @@ test("a guardrail says what was seen, never that nothing changed: no drop, so ma
 		undefined,
 	]);
 	// every case that passed before and fails now, none other
-	expect(readOf(10, { least: 6 }, [0, 3, 7], true)?.failsNow).toEqual(
+	expect(readOf(10, {}, [0, 3, 7], true)?.failsNow).toEqual(
 		["c0", "c3", "c7"].map((of) => ({ case: of, before: "1/1", now: "0/1" })),
 	);
-	expect(readOf(10, { least: 6 }, [])).not.toHaveProperty("failsNow");
+	expect(readOf(10)).not.toHaveProperty("failsNow");
 });
 
-test("a comparison drawn before counts each case alone and reads five", () => {
-	expect(readOf(5, {})).toMatchObject({ standing: "better", n: 5, needed: 5 });
-	expect(readOf(5, { least: 6 })?.standing).toBe("too few cases");
-	expect(readOf(12, { least: 6, runs: threadsOf(12, 6) })).toMatchObject({
-		n: 6,
-		countedBy: "run",
-	});
+test("five cases are too few, whatever they say", () => {
+	expect(readOf(5)).toMatchObject({ standing: "too few cases", needed: 6 });
 });
 
 test("worse is read at 95 % whatever the bar, better at the bar: judging again washes neither way", () => {
 	// 8 cases, 4 of them down (or up), 4 even: past 95 %, not past 98.75 %
-	const read = (down: boolean, confidence: number, threads?: object) => {
+	const read = (down: boolean, confidence: number) => {
 		const names = Array.from({ length: 8 }, (_, at) => `c${at}`);
 		const [verdict] = verdictsOf(
 			{
@@ -144,10 +141,11 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 				a: "original",
 				b: "v2",
 				selfCheck: false,
-				winRateBy: "spread",
 				confidence,
 				least: 8,
-				criteria: [{ name: "kind", asks: "?", grader: "single", nodes: "*" }],
+				criteria: [
+					{ name: "kind", asks: "?", grader: "single", nodes: ["reply"] },
+				],
 				folder: "",
 				pairs: names.map((of) => ({
 					id: of,
@@ -169,7 +167,7 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 				],
 				leftOut: [],
 				checksFailed: [],
-				...threads,
+				threads: Object.fromEntries(names.map((name) => [name, name])),
 			} as unknown as ComparisonSetup,
 			names.flatMap((of, at) => [
 				{ from: "f.jsonl", item: `a-${of}`, reading: "kind", value: 3 },
@@ -183,18 +181,11 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 		);
 		return verdict;
 	};
-	const threads = {
-		threads: Object.fromEntries(
-			[...Array(8)].map((_, at) => [`c${at}`, `t${at}`]),
-		),
-	};
-	expect(read(false, 0.95, threads)?.standing).toBe("better");
-	expect(read(false, 0.9875, threads)?.standing).toBe("no clear difference");
-	expect(read(true, 0.95, threads)?.standing).toBe("worse");
-	const strict = read(true, 0.9875, threads);
+	expect(read(false, 0.95)?.standing).toBe("better");
+	expect(read(false, 0.9875)?.standing).toBe("no clear difference");
+	expect(read(true, 0.95)?.standing).toBe("worse");
+	const strict = read(true, 0.9875);
 	expect(strict?.standing).toBe("worse");
 	// the interval shown is the one that says so
 	expect(strict?.difference?.high).toBeLessThan(0);
-	// one drawn before stays as it was read
-	expect(read(true, 0.9875)?.standing).toBe("no clear difference");
 });

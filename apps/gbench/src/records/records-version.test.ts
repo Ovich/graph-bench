@@ -90,8 +90,8 @@ test("v2 records are upgraded in place: the calls cleared, raw_input and the lab
 	reopened.close();
 });
 
-// node-replay#D11: schema 9 drops the old experiments' tables, their data never migrated, and keeps everything else.
-test("v8 records are upgraded to 9 in place: the old experiment tables dropped, the labs and their tries kept", () => {
+// What became of the experiments of before node replay (schema 8): their tables dropped, everything else kept.
+test("v8 records are upgraded in place: the old experiment tables dropped, the labs and their tries kept", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-records-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -160,6 +160,6 @@ test("v8 records are upgraded to 9 in place: the old experiment tables dropped, 
 		reopened
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(9);
+	).toBe(RECORDS_SCHEMA_VERSION);
 	reopened.close();
 });

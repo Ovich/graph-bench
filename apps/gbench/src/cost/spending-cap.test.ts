@@ -38,10 +38,10 @@ function bench() {
 
 test("no cap: a paid send refused with the line that sets one; a $0 send goes; budget alone says none is set", async () => {
 	const { records, budget } = bench();
-	const refused = capGate(records, 0.02, "a scratch replay");
+	const refused = capGate(records, 0.02, "a run");
 	expect(refused?.exit).toBe(EXIT.refused);
 	expect(refused?.refused).toStartWith(
-		"no spending cap set: a scratch replay (est. $0.020)",
+		"no spending cap set: a run (est. $0.020)",
 	);
 	expect(refused?.next).toEqual([CAP_LINE]);
 	expect(capGate(records, 0, "a $0 sample")).toBeUndefined();
@@ -85,7 +85,6 @@ test("spent counts from the first cap, kept when it is raised, split by where it
 	expect(raised?.spent).toEqual({
 		total: 0,
 		experiments: 0,
-		scratch: 0,
 		labs: 0,
 		recordings: 0,
 	});
@@ -102,12 +101,12 @@ test("a send naming a model with no price is refused, naming it, until the perso
 	] as unknown as Parameters<typeof unpricedModelsOf>[1];
 	const models = unpricedModelsOf(records, calls);
 	expect(models).toEqual(["house-model-7"]);
-	const stopped = capGate(records, 0, "a scratch replay", {
+	const stopped = capGate(records, 0, "a run", {
 		models,
 		sendLine: "gbench run shop --input-file in.json",
 	});
 	expect(stopped?.refused).toBe(
-		"a scratch replay calls house-model-7, with no price: it would pass the cap as $0; nothing sent",
+		"a run calls house-model-7, with no price: it would pass the cap as $0; nothing sent",
 	);
 	expect(stopped?.next[0]).toContain('add "house-model-7"');
 	expect(stopped?.next[0]).toContain(join(".graph-bench", "prices.json"));
@@ -115,7 +114,7 @@ test("a send naming a model with no price is refused, naming it, until the perso
 		"gbench run shop --input-file in.json --unpriced-ok '<their words>'",
 	);
 	expect(
-		capGate(records, 0, "a scratch replay", { models, ok: "stub, free" }),
+		capGate(records, 0, "a run", { models, ok: "stub, free" }),
 	).toBeUndefined();
 	expect(
 		capGate(records, 0.01, "a stub's replay", { models: [] }),

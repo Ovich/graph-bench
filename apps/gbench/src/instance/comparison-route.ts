@@ -143,7 +143,6 @@ const couldHideIn = ({
 			.filter(
 				(verdict) =>
 					verdict.guardrail &&
-					!verdict.olderRules &&
 					verdict.standing === "no clear difference" &&
 					standingWordOf(verdict) !== "worse",
 			)
@@ -173,11 +172,7 @@ export function comparisonDetailResponse(
 		comparison,
 		judges: judgesOf(records, record),
 		pairs,
-		cases: caseSummariesOf(
-			pairs,
-			comparison.verdicts,
-			record.setup.threads ?? record.setup.runs,
-		),
+		cases: caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
 		conversations: comparison.threads,
 		couldHide: couldHideIn(comparison),
 		...(firstAsked.length ? { firstAsked } : {}),
@@ -214,9 +209,8 @@ export function pairDetailResponse(
 		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
 	if (!record || !pair || !judgements)
 		return missing(`no pair ${pairId} in compare:${n}`);
-	const { readTexts, criteria } = record.setup;
+	const { criteria } = record.setup;
 	const readerAt = (step: string | undefined) =>
-		record.setup.reader ??
 		criteria.find(
 			(each) => each.reader && step !== undefined && each.nodes.includes(step),
 		)?.reader;
@@ -224,14 +218,10 @@ export function pairDetailResponse(
 	const finalReader = readerAt(records.samples.get(pair.b)?.through);
 	return pairResponse(records, pair, {
 		judgements,
-		...(readTexts
-			? {
-					read: {
-						a: readTextsOf(record.setup, pair.a),
-						b: readTextsOf(record.setup, pair.b),
-					},
-				}
-			: {}),
+		read: {
+			a: readTextsOf(record.setup, pair.a),
+			b: readTextsOf(record.setup, pair.b),
+		},
 		...(reader ? { reader } : {}),
 		...(finalReader ? { finalReader } : {}),
 	});

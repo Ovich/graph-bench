@@ -6,10 +6,14 @@ import { Cases } from "../cases";
 import type { CaseSet } from "../compare";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { CaseRecord, ExperimentSetup, Records } from "../records";
+import type {
+	CaseRecord,
+	ExperimentRecord,
+	ExperimentSetup,
+	Records,
+} from "../records";
 import { ReplayFailed, ReplayRefused } from "../replay";
 import { VersionRefused, Versions } from "../versions";
-import type { FiledExperiment } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import {
 	type ReplayReach,
@@ -69,9 +73,9 @@ const casesOf = (
 	set: CaseSet,
 	only?: string,
 ): CaseRecord[] =>
-	Cases.inSet(
+	Cases.named(
 		records,
-		set === "test" ? setup.cases?.test : setup.cases?.tuning,
+		(set === "test" ? setup.cases.test : setup.cases.tuning) ?? [],
 	).filter(({ name }) => !only || name === only);
 
 /** The experiment's replays on these versions, what is missing sent; their servers stopped after. */
@@ -87,7 +91,7 @@ export async function withReplays(
 		set = "tuning",
 		onFirstOfEach,
 	}: {
-		experiment: FiledExperiment;
+		experiment: ExperimentRecord;
 		versions: readonly string[];
 		againLine: string;
 		/** One case alone. */

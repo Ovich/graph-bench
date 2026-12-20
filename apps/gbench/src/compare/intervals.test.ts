@@ -1,21 +1,7 @@
-// The verdicts' intervals (node-replay#D16): a floored t for differences and win rates, Wilson as older comparisons were
-// shown, none ever zero-width at small n; and how often a win rate reads better by chance, measured.
+// The verdicts' intervals (node-replay#D16): a floored t for differences and win rates, never zero-width at small n; and
+// how often a win rate reads better by chance, measured.
 import { expect, test } from "bun:test";
-import { intervalOf, wilsonOf, winRateOf } from "./intervals";
-
-test("Wilson bounds at 95 % match the known values", () => {
-	const twoOfTwo = wilsonOf([1, 1]);
-	expect(twoOfTwo.low).toBeCloseTo(0.3424, 4);
-	expect(twoOfTwo.high).toBe(1);
-	// 7 of 10: [0.3968, 0.8922]
-	const sevenOfTen = wilsonOf([1, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
-	expect(sevenOfTen.value).toBeCloseTo(0.7);
-	expect(sevenOfTen.low).toBeCloseTo(0.3968, 4);
-	expect(sevenOfTen.high).toBeCloseTo(0.8922, 4);
-	const noneOfFive = wilsonOf([0, 0, 0, 0, 0]);
-	expect(noneOfFive.low).toBeCloseTo(0, 9);
-	expect(noneOfFive.high).toBeCloseTo(0.4345, 4);
-});
+import { intervalOf, winRateOf } from "./intervals";
 
 test("a difference's interval is never zero-width: identical cases floored at one unit's variance", () => {
 	const two = intervalOf([1, 1]);

@@ -18,9 +18,7 @@ const firstOf = ({ rubrics }: ExperimentSetup): RubricCriterion[] =>
 
 /** The first questions that are asked otherwise now, or no more, under names of their own. */
 export function changedSince(setup: ExperimentSetup): RubricCriterion[] {
-	const now = new Map(
-		(setup.rubric?.criteria ?? []).map((each) => [each.name, each]),
-	);
+	const now = new Map(setup.rubric.criteria.map((each) => [each.name, each]));
 	return firstOf(setup)
 		.filter((each) => !Bun.deepEquals(each, now.get(each.name)))
 		.map((each) => ({ ...each, name: `${each.name}${FIRST}` }));

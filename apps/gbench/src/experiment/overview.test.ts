@@ -133,20 +133,20 @@ test("a version being finished: how far its replays held back are, then their ju
 	expect([best?.version, phase]).toEqual(["v2", "ended"]);
 }, 20_000);
 
-test("a version kept is the best whatever else reads better, one dropped is not; what was decided is said, a go-on not", async () => {
+test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {
 	const shop = await shopStarted();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	await shop.judged(shop.tryIt(shop.worktree("b", COLDER)));
-	const decide = (version: string, kind: "keep" | "drop" | "continue") =>
+	const found = (version: string, kind: "confirmed" | "not confirmed") =>
 		shop.records.decisions.add(1, { version, kind, reason: "read it" });
-	decide("v2", "continue");
-	expect(versionIn(shop, "v2")?.decided).toBeUndefined();
-	decide("v3", "keep");
+	expect(versionIn(shop, "v3")?.decided).toBeUndefined();
+	expect(seen(shop).best?.version).toBe("v2");
+	found("v3", "confirmed");
 	expect(versionIn(shop, "v3")?.decided).toEqual({
-		kind: "keep",
+		kind: "confirmed",
 		reason: "read it",
 	});
 	expect(seen(shop).best?.version).toBe("v3");
-	decide("v3", "drop");
+	found("v3", "not confirmed");
 	expect(seen(shop).best?.version).toBe("v2");
 });

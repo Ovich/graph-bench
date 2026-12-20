@@ -15,5 +15,4 @@ export const finalStepOf = ({
 export const isAskedAt = (
 	step: string | undefined,
 	{ nodes }: Pick<CriterionVerdict, "nodes">,
-): boolean =>
-	step !== undefined && nodes !== "*" && nodes.every((each) => each === step);
+): boolean => step !== undefined && nodes.every((each) => each === step);

@@ -1,7 +1,6 @@
 // A variant's tries as their answers (exp-reading#1249, #1250): the text joined, a JSON answer pretty and parsed,
-// identical ones grouped, each try's asks, copied spans and grades beside it.
+// identical ones grouped, each try's asks and copied spans beside it.
 import { replyValueAt, structuredOf } from "../lib/reply-paths";
-import { gradeLine, gradesOfTarget } from "../records";
 import { answerTextsOf } from "./copied-spans";
 import type { LabContext } from "./lab-context";
 import {
@@ -31,7 +30,6 @@ export function answersOf(
 		failed: boolean;
 		cost?: number;
 		copied: { words: number; block: string }[];
-		grades: { by: string; ok: boolean; why: string; check?: string }[];
 	}[];
 	groups: { tries: number[]; departs?: { line: number; text: string } }[];
 	notes: Record<number, { asked: string[]; copied: string[] }>;
@@ -47,13 +45,10 @@ export function answersOf(
 		: { windows: new Map<string, string>(), texts: new Map<string, string>() };
 	const windows = input.windows;
 	const notes: Record<number, { asked: string[]; copied: string[] }> = {};
-	// grades#1252: each try's grades, one line per grader, and in --json
-	const grades = context.records.grades.list({ variant });
 	const tries = held
 		.filter((each) => each.kind === "try")
 		.map((each) => {
 			const spans = copiedOfTry(each, windows);
-			const graded = gradesOfTarget(grades, "try", each.n);
 			const value = structuredOf(
 				replyValueAt(
 					{ response: each.response, usage: each.usage },
@@ -63,10 +58,7 @@ export function answersOf(
 			const failed = each.status !== "answered";
 			const words = failed ? 0 : answerWordsOf(value);
 			notes[each.n] = {
-				asked: [
-					...askedLines(held, each.n),
-					...graded.map((grade) => `  ${gradeLine(grade)}`),
-				],
+				asked: askedLines(held, each.n),
 				copied: copiedLines(
 					spans,
 					words,
@@ -91,7 +83,7 @@ export function answersOf(
 				whole.length <= maxChars
 					? whole
 					: `${whole.slice(0, cut > 0 ? cut : maxChars)}\n… ${whole.length - (cut > 0 ? cut : maxChars)} more chars: a higher --max`;
-			// a structured answer parsed for graders; prose or a failure, null
+			// a structured answer parsed; prose or a failure, null
 			const parsed =
 				each.status === "answered" && typeof value !== "string"
 					? (value ?? null)
@@ -104,12 +96,6 @@ export function answersOf(
 				failed,
 				cost: each.cost,
 				copied: copiedJson(spans),
-				grades: graded.map(({ by, ok, why, check }) => ({
-					by,
-					ok,
-					why,
-					...(check ? { check } : {}),
-				})),
 			};
 		});
 	const distinct = new Set(wholes).size;

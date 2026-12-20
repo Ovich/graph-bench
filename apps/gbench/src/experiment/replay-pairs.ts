@@ -25,13 +25,10 @@ export function replaysOf(
 	const original = originalIn(records, experiment);
 	const held = heldReplays(records, experiment);
 	// the order a comparison has its cases in
-	const cases = Cases.inSet(records, experiment.setup.cases?.tuning).sort(
+	const cases = Cases.named(records, experiment.setup.cases.tuning).sort(
 		(one, other) => one.name.localeCompare(other.name),
 	);
-	const most = Math.max(
-		experiment.setup.replays ?? 1,
-		...held.map(({ k }) => k),
-	);
+	const most = Math.max(experiment.setup.replays, ...held.map(({ k }) => k));
 	const on = (name: string, side: string) =>
 		held.filter((each) => each.caseName === name && each.version === side);
 	const pairs = cases.flatMap(({ name }, at) => {

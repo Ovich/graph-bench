@@ -6,7 +6,6 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { runningExperiment } from "./experiment-state";
 import { Work } from "./work";
 
 const JUDGE_LINE = "gbench judge";
@@ -28,7 +27,7 @@ export const judgeVerbOf =
 		const began = performance.now();
 		let idleSince = began;
 		for (;;) {
-			const running = runningExperiment(records);
+			const running = records.experiments.running();
 			const waiting = running ? Compare.filesToJudge(records, running.n) : [];
 			const files = Compare.handOut(waiting, Work.handed(records), Date.now());
 			if (files.length)

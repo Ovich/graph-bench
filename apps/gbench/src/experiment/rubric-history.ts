@@ -14,20 +14,15 @@ import type { ExperimentSetup } from "../records";
 export const questionText = (each: RubricCriterion): string =>
 	`${each.asks} (${each.grader === "programmatic" ? "check" : each.grader === "single" ? `grade: ${each.scale?.join(" / ")}` : each.grader}${each.reader ? `, read through ${each.reader}` : ""}${each.guardrail ? ", must not worsen" : ""})`;
 
-const linesOf = ({ criteria, judge }: Rubric): Map<string, string> =>
-	new Map([
-		...criteria.map((each): [string, string] => [
+const linesOf = ({ criteria }: Rubric): Map<string, string> =>
+	new Map(
+		criteria.map((each) => [
 			each.name,
-			[
-				questionText(each),
-				each.brief,
-				each.program && `its program ${each.program}`,
-			]
+			[questionText(each), each.program && `its program ${each.program}`]
 				.filter(Boolean)
 				.join(" · "),
 		]),
-		...(judge ? [["judge brief", judge.text] as [string, string]] : []),
-	]);
+	);
 
 /** What one set changes against the one before it, by the questions' names. */
 function rubricChangesOf(
@@ -45,13 +40,15 @@ function rubricChangesOf(
 }
 
 /** Every set that held, the one in force last. */
-export function rubricsOf({ rubrics, rubric }: ExperimentSetup): HeldRubric[] {
-	return (rubrics ?? (rubric ? [rubric] : [])).map((each, at, all) => ({
+export const rubricsOf = ({
+	rubric,
+	rubrics = [rubric],
+}: ExperimentSetup): HeldRubric[] =>
+	rubrics.map((each, at, all) => ({
 		...each,
 		n: at + 1,
 		changes: rubricChangesOf(all[at - 1], each),
 	}));
-}
 
 /** Each set with its date and what it changed. */
 export const rubricLines = ({ rubrics }: ExperimentState): string[] =>

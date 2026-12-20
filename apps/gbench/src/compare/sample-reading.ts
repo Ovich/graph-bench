@@ -4,12 +4,7 @@
 // reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`.
 import { existsSync } from "node:fs";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
-import {
-	type NodesWanted,
-	nodesIn,
-	probeScript,
-	runScript,
-} from "../lib/check-scripts";
+import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
 import {
 	isScriptPath,
 	type SampleRecord,
@@ -78,15 +73,9 @@ export function nodeOutputText(output: unknown): string {
 	return last ? aiMessageText(last.message.parts) : outputText(output);
 }
 
-function plainText(
-	nodes: SampleRecord["nodes"],
-	wanted: NodesWanted,
-): SampleText {
+function plainText(nodes: SampleRecord["nodes"], wanted: string[]): SampleText {
 	const read = nodesIn(nodes, wanted);
-	if (!read.length)
-		return {
-			leftOut: `no output of ${wanted === "*" ? "any node" : wanted.join(", ")}`,
-		};
+	if (!read.length) return { leftOut: `no output of ${wanted.join(", ")}` };
 	if (read.length === 1) return nodeOutputText(read[0]?.output);
 	return read
 		.map(({ node, output }) => `### ${node}\n${nodeOutputText(output)}`)
@@ -109,7 +98,7 @@ const readerAnswer = (answer: unknown, name: string): SampleText => {
 /** Each sample as its judges read the nodes `wanted`, by sample id. */
 export function samplesRead(
 	samples: readonly SampleRecord[],
-	wanted: NodesWanted,
+	wanted: string[],
 	reader: ScriptPlaces & { name?: string; self: readonly string[] },
 ): Map<string, SampleText> {
 	const { name } = reader;

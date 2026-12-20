@@ -15,28 +15,18 @@ import { LiveDot, ResultMark, Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
 
-const DECIDED: Record<
-	Exclude<Decided["kind"], "continue">,
-	{ word: string; tone: "ok" | "err" | "plain" }
-> = {
-	keep: { word: "kept", tone: "ok" },
-	confirmed: { word: "confirmed", tone: "ok" },
-	"not confirmed": { word: "not confirmed", tone: "err" },
-	drop: { word: "dropped", tone: "plain" },
+const TONES: Record<Decided["kind"], "ok" | "err"> = {
+	confirmed: "ok",
+	"not confirmed": "err",
 };
 
 /** What became of a version, its reason in the tooltip. */
 export function DecidedTag({ decided }: { decided?: Decided }) {
-	if (!decided || decided.kind === "continue") return null;
-	const { word, tone } = DECIDED[decided.kind];
+	if (!decided) return null;
+	const { kind, reason } = decided;
 	return (
-		<Tag
-			tone={tone}
-			title={[decided.reason, decided.words && `"${decided.words}"`]
-				.filter(Boolean)
-				.join("\n")}
-		>
-			{word}
+		<Tag tone={TONES[kind]} title={reason}>
+			{kind}
 		</Tag>
 	);
 }
@@ -67,7 +57,7 @@ function columnsOf(
 	const resultOn = ({ result }: OverviewVersion, question: string) =>
 		experiment.comparisons
 			.find(({ n }) => n === result)
-			?.verdicts.find(({ criterion }) => criterion === question);
+			?.verdicts.find(({ reading }) => reading === question);
 	return [
 		{
 			key: "version",
@@ -135,7 +125,7 @@ const beforeMarks = ({ progress, unjudged }: OverviewVersion) =>
 /** The newest versions listed before the rest wait behind "+n earlier". */
 const NEWEST = 10;
 
-/** Those listed, newest first: the newest, any kept, the one open and the original, wherever they stand; how many wait. */
+/** Those listed, newest first: the newest, any confirmed, the one open and the original, wherever they stand; how many wait. */
 export function versionsListed(
 	versions: readonly OverviewVersion[],
 	shown?: string,
@@ -147,7 +137,6 @@ export function versionsListed(
 				each.original ||
 				newest.includes(each) ||
 				each.name === shown ||
-				each.decided?.kind === "keep" ||
 				each.decided?.kind === "confirmed",
 		)
 		.reverse();

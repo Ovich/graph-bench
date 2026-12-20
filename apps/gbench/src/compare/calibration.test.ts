@@ -13,12 +13,12 @@ import type {
 import {
 	type CalibrationSetRecord,
 	type ComparisonRecord,
-	type ComparisonSetup,
 	type JudgeFileRecord,
 	type JudgementRecord,
 	Records,
 	type SampleRecord,
 } from "../records";
+import { setupOf } from "../records/recorded-fixture";
 import {
 	type CalibratedExperiment,
 	calibrationActed,
@@ -53,6 +53,17 @@ const clear: RubricCriterion = {
 	scale: ["1", "2", "3", "4", "5"],
 };
 const CASES = 40;
+/** What a comparison is drawn with, beside what each test says of it: each case a conversation of its own. */
+const drawnOn = (cases: readonly string[]) => ({
+	rubric: 1,
+	confidence: 0.95,
+	least: 6,
+	tried: 1,
+	threads: Object.fromEntries(cases.map((name) => [name, name])),
+	leftOut: [],
+	checksFailed: [],
+	readTexts: [],
+});
 const caseName = (at: number) => `c${String(at + 1).padStart(2, "0")}`;
 const sampleId = (at: number, version: string) =>
 	`exp:1/${caseName(at)}/${version}/1`;
@@ -77,6 +88,7 @@ const sampleOf = (at: number, version: string, same = false): SampleRecord => ({
 	calls: [
 		{
 			node: "draft",
+			step: "draft",
 			model: "claude-x",
 			usage: { input_tokens: 10 },
 			cost: 0.01,
@@ -163,8 +175,7 @@ function judgedComparison(
 		folder: "x",
 		pairs,
 		files,
-		leftOut: [],
-		checksFailed: [],
+		...drawnOn(pairs.map((pair) => pair.case)),
 	}));
 	records.comparisons.judged(record.n, judgements);
 	return record;
@@ -185,7 +196,11 @@ function bench({
 	mkdirSync(folder);
 	const records = Records.open(folder, { home, clock });
 	benches.push({ home, records });
-	const made = records.experiments.add("warmer?", {});
+	const rubric: Rubric = { criteria, at: clock().toISOString() };
+	const made = records.experiments.add(
+		"warmer?",
+		setupOf(criteria, { versions: ["original", "v2"] }),
+	);
 	for (let at = 0; at < CASES; at++)
 		for (const version of ["original", "v2"]) {
 			records.samples.add(sampleOf(at, version, at < identical));
@@ -196,7 +211,6 @@ function bench({
 				sampleId: sampleId(at, version),
 			});
 		}
-	const rubric: Rubric = { criteria, at: clock().toISOString() };
 	const experiment: CalibratedExperiment = { n: made.n, rubric };
 	const judged = judgedComparison(records, rubric.criteria, clearGrades);
 	if (identical)
@@ -316,7 +330,7 @@ function repeating(cases: number, isOriginalAlone = false) {
 				nodes: [{ node: "summary", output: `${text} ${of}` }],
 			});
 	records.comparisons.redraw(1, {
-		...(records.comparisons.get(1)?.setup as ComparisonSetup),
+		...(records.comparisons.get(1) as ComparisonRecord).setup,
 		pairs: [],
 		selfCheck: isOriginalAlone,
 	});
@@ -349,8 +363,7 @@ function repeating(cases: number, isOriginalAlone = false) {
 					items,
 				},
 			],
-			leftOut: [],
-			checksFailed: [],
+			...drawnOn(named),
 		}));
 		records.comparisons.judged(
 			n,
@@ -430,61 +443,30 @@ test("a split is the judges' answers differing (NEW-5): single grades equal on e
 	expect(halvesOf([5, 4]).has("split")).toBe(true);
 });
 
-/** A draw as older rules made it: its first `count` pairs with one text on both sides. */
-function asOlderRulesDrew(
-	records: Records,
-	set: CalibrationSetRecord,
-	count: number,
-	labelled = 0,
-): void {
-	const pairs = set.pairs.map((pair, at) => ({
-		...pair,
-		outputs:
-			at < count
-				? Object.fromEntries(
-						set.criteria.map((name) => [name, ["same", "same"]]),
-					)
-				: pair.outputs,
-		labels:
-			at >= count && at < count + labelled
-				? Object.fromEntries(set.criteria.map((name) => [name, "A"]))
-				: {},
-	}));
-	records.calibrations.remove(set.n);
-	records.calibrations.add(1, "calibrate", {
-		criteria: set.criteria,
-		basis: set.basis,
-		pairs,
-	} as Parameters<typeof records.calibrations.add>[2]);
-}
-
-test("pairs of older rules: with no label drawn anew; with labels only the empty ones leave, the labels kept; a question reworded, drawn anew", () => {
+test("the same pairs wait while nothing changes; a question reworded, they are drawn anew, those labelled kept aside", () => {
 	const { records, experiment } = bench();
-	const isOneText = ({ outputs }: CalibrationSetRecord["pairs"][number]) =>
-		Object.values(outputs).some(([one, other]) => one === other);
-	asOlderRulesDrew(records, offered(records, experiment), 10);
-	const anew = offered(records, experiment);
-	expect(records.calibrations.of(1)).toHaveLength(1);
-	expect(anew.pairs).toHaveLength(30);
-	expect(anew.pairs.some(isOneText)).toBe(false);
-	// four labelled: only the empty ones nobody labelled leave
-	asOlderRulesDrew(records, anew, 10, 4);
-	const righted = offered(records, experiment);
-	expect(righted.pairs).toHaveLength(20);
-	expect(righted.pairs.some(isOneText)).toBe(false);
-	expect(
-		righted.pairs.filter(({ labels }) => labels.tone === "A"),
-	).toHaveLength(4);
-	// nothing changed: the same pairs wait
-	expect(offered(records, experiment)).toEqual(righted);
-	const reworded = { ...tone, asks: "Kinder?" };
-	if (experiment.rubric) experiment.rubric.criteria = [reworded, clear];
-	judgedComparison(records, [reworded, clear]);
-	const again = offered(records, experiment);
-	expect(again.n).not.toBe(righted.n);
+	const first = offered(records, experiment);
+	expect(offered(records, experiment)).toEqual(first);
+	const reword = (asks: string) => {
+		const reworded = { ...tone, asks };
+		experiment.rubric.criteria = [reworded, clear];
+		judgedComparison(records, [reworded, clear]);
+		return offered(records, experiment);
+	};
+	// no one labelled any: they make way
+	const second = reword("Kinder?");
+	expect(records.calibrations.of(1)).toEqual([second]);
+	expect(second.pairs).toHaveLength(30);
 	expect(calibrationView(records, experiment).set?.criteria[0]?.asks).toBe(
 		"Kinder?",
 	);
+	// four labelled: none of them is asked again
+	for (const { id } of second.pairs.slice(0, 4))
+		records.calibrations.label(second.n, id, "tone", "A");
+	const third = reword("Gentler?");
+	expect(records.calibrations.of(1)).toHaveLength(2);
+	const labelled = second.pairs.slice(0, 4).map((pair) => pair.case);
+	expect(third.pairs.some((pair) => labelled.includes(pair.case))).toBe(false);
 });
 
 test("labels stay editable until confirmed, each change kept; a draw not wholly labelled cannot be confirmed", () => {
@@ -591,26 +573,13 @@ test("a question reworded is offered again on pairs never labelled; one left alo
 	expect(dueCriteria(records, experiment)).toEqual([]);
 	expect(offered(records, experiment).n).toBe(first.n);
 	const fixed = { ...tone, asks: "Which reads warmer to a customer?" };
-	if (experiment.rubric) experiment.rubric.criteria = [fixed, clear];
+	experiment.rubric.criteria = [fixed, clear];
 	judgedComparison(records, [fixed, clear]);
 	expect(dueCriteria(records, experiment)).toEqual(["tone"]);
 	// ten pairs no one labelled: too few to tell, so nothing new is offered, and clear's labels stand
 	expect(offered(records, experiment).n).toBe(first.n);
 	const view = calibrationView(records, experiment);
 	expect(view.agreement?.map(({ criterion }) => criterion)).toEqual(["clear"]);
-});
-
-test("a brief to the judges changes what they are told: every question is due again", () => {
-	const { records, experiment } = bench();
-	labelAll(records, experiment, offered(records, experiment));
-	const briefed: CalibratedExperiment = {
-		...experiment,
-		rubric: {
-			...(experiment.rubric as Rubric),
-			judge: { name: "coach@1", text: "Read as a hiring coach." },
-		},
-	};
-	expect(dueCriteria(records, briefed)).toEqual(["tone", "clear"]);
 });
 
 test("nobody is asked about a conversation held back", () => {

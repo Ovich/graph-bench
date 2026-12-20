@@ -95,8 +95,8 @@ function refuseUnreadable({ setup }: ComparisonRecord): void {
 
 /** Too few conversations were left on both sides for any result: failed, missing or with nothing to read. */
 function refuseTooFew({ setup }: ComparisonRecord): void {
-	const { pairs, threads = {}, selfCheck } = setup;
-	const left = new Set(pairs.map((pair) => threads[pair.case] ?? pair.case));
+	const { pairs, threads, selfCheck } = setup;
+	const left = new Set(pairs.map((pair) => threads[pair.case]));
 	if (selfCheck || left.size >= CONVERSATIONS_LEAST) return;
 	throw new Stopped(
 		`${plural(left.size, "conversation")} left to compare on, a result needs ${CONVERSATIONS_LEAST}`,

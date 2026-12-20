@@ -108,11 +108,11 @@ function askedOf(
 	named?: string,
 ): Asked | undefined {
 	const { calls } = shown.sample;
-	const step = setup.file?.read.workOn.step;
+	const { step } = setup.file.read.workOn;
 	const numbers = calls.map((_, index) => index + 1);
 	const own = numbers.filter((at) => {
 		const call = calls[at - 1];
-		return (call?.step ?? call?.node) === step;
+		return call?.step === step;
 	});
 	const behind = own.length ? own : numbers;
 	const at = named ? Number(named) : behind.at(-1);

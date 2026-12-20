@@ -13,7 +13,6 @@ import type {
 	Records,
 } from "../records";
 import { answersNameOf } from "./judge-files";
-import { readingsOf } from "./readings";
 
 /** Where an answer lands: its pair, and its side there (or the pair itself, for a pick). */
 interface Landing {
@@ -71,23 +70,19 @@ function answersByPair(
 	comparison: ComparisonRecord,
 ): Map<string, PairJudgement[]> {
 	const graderOf = new Map(
-		readingsOf(comparison.setup.criteria).map((reading) => [
-			reading.key,
-			reading.criterion,
-		]),
+		comparison.setup.criteria.map(({ name, grader }) => [name, grader]),
 	);
 	const landings = landingsOf(comparison);
 	const byPair = new Map<string, PairJudgement[]>();
 	for (const each of records.comparisons.judgements(comparison.n)) {
-		const criterion = graderOf.get(each.reading);
-		if (!criterion) continue;
+		const grader = graderOf.get(each.reading);
+		if (!grader) continue;
 		for (const landing of landings(each))
 			byPair.set(landing.pair, [
 				...(byPair.get(landing.pair) ?? []),
 				{
 					reading: each.reading,
-					criterion: criterion.name,
-					grader: criterion.grader,
+					grader,
 					side: landing.side,
 					value: each.value,
 					...(each.why ? { why: each.why } : {}),
@@ -120,7 +115,7 @@ const meanOf = (values: number[]): number | undefined =>
 function summaryOf(
 	reading: string,
 	answers: PairJudgement[],
-): Omit<PairReadingSummary, "criterion" | "grader"> {
+): Omit<PairReadingSummary, "grader"> {
 	const on = answers.filter((each) => each.reading === reading);
 	const sideValues = (side: "a" | "b") =>
 		on
@@ -157,17 +152,16 @@ export function pairRowsOf(
 	records: Pick<Records, "comparisons">,
 	comparison: ComparisonRecord,
 ): PairRow[] {
-	const readings = readingsOf(comparison.setup.criteria);
+	const { criteria } = comparison.setup;
 	const byPair = answersByPair(records, comparison);
 	return comparison.setup.pairs.map((pair) => {
 		const answers = byPair.get(pair.id) ?? [];
 		return {
 			id: pair.id,
 			case: pair.case,
-			readings: readings.map((reading) => ({
-				...summaryOf(reading.key, answers),
-				criterion: reading.criterion.name,
-				grader: reading.criterion.grader,
+			readings: criteria.map(({ name, grader }) => ({
+				...summaryOf(name, answers),
+				grader,
 			})),
 		};
 	});

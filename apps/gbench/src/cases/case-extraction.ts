@@ -100,7 +100,6 @@ function caseOfTask(
 		: undefined;
 	if (parent && "why" in parent) return notReplayable(parent.why);
 	return {
-		tag: `${graph}/${task.node}`,
 		graph,
 		node: task.node,
 		namespace: task.namespace,
@@ -114,7 +113,6 @@ function caseOfTask(
 		configurable,
 		startedAt: run.startedAt,
 		calls,
-		set: "tuning",
 	};
 }
 

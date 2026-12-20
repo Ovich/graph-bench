@@ -1,5 +1,5 @@
 // `gbench show [<version>[/<case>[/<replay>]]] [--against <version>]`: where the running experiment stands; a version's
-// verdict; one case whole. `show exp:<n>` reads any experiment, those from before the file too.
+// verdict; one case whole. `show exp:<n>` reads an earlier experiment.
 import {
 	EXIT,
 	standingWordOf,
@@ -16,16 +16,13 @@ import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import {
 	experimentOfVersion,
-	type FiledExperiment,
-	isFiled,
 	originalIn,
-	runningExperiment,
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
 import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
-import { caseOf, sampleLines, shownLines } from "./show-case";
+import { caseOf, shownLines } from "./show-case";
 import {
 	comparisonOf,
 	leftText,
@@ -50,8 +47,7 @@ export function isExperimentAddress(
 	const version = versionIn(typed);
 	return (
 		experimentOfVersion(records, version) !== undefined ||
-		records.versions.get(version) !== undefined ||
-		records.samples.ofVersion(version).length > 0
+		records.versions.get(version) !== undefined
 	);
 }
 
@@ -64,7 +60,7 @@ export function showExperiment(
 	const n = EXPERIMENT.exec(typed ?? "")?.[1];
 	const experiment = n
 		? records.experiments.get(Number(n))
-		: (runningExperiment(records) ?? records.experiments.list()[0]);
+		: (records.experiments.running() ?? records.experiments.list()[0]);
 	if (!experiment)
 		return refused(context, "show", n ? `no exp:${n}` : "no experiment yet", [
 			"gbench start --help",
@@ -72,146 +68,15 @@ export function showExperiment(
 	if (!typed || n) return standsAnswer(context, experiment);
 	const [version = "", name, replay] = typed.split("/");
 	const tried = experimentOfVersion(records, version);
-	const against = request.flags.against;
-	if (typeof against === "string" && !name)
-		return isFiled(tried)
-			? againstAnswer(context, tried, version, against)
-			: besideAnswer(context, tried, version, against);
-	if (!tried) return heldByNone(context, version, name, Number(replay));
+	if (!tried)
+		return refused(context, "show", `${version} was tried in no experiment`, [
+			"gbench show",
+		]);
 	if (name) return caseAnswer(context, tried, version, name, Number(replay));
-	return isFiled(tried)
-		? versionAnswer(context, tried, version)
-		: beforeTheFile(context, tried, version);
-}
-
-/** Two versions no file's experiment judged together: their comparison from before the file, or how each is read. */
-function besideAnswer(
-	context: VerbContext<Records>,
-	tried: ExperimentRecord | undefined,
-	version: string,
-	against: string,
-): VerbAnswer {
-	const { records } = context;
-	const both = [version, against];
-	const held = tried
-		? records.comparisons
-				.of(tried.n)
-				.findLast(
-					({ setup }) =>
-						setup.a !== setup.b &&
-						both.includes(setup.a) &&
-						both.includes(setup.b),
-				)
-		: undefined;
-	if (held)
-		return answerOf(
-			context,
-			"show",
-			`${held.setup.b} against ${held.setup.a}: judged in exp:${held.setup.experiment}, ${BEFORE_THE_FILE}`,
-			[`gbench show compare:${held.n}`],
-			EXIT.done,
-			{ comparison: held.n },
-		);
-	const read = both.flatMap((each) => {
-		const [first] = records.samples.ofVersion(each);
-		return first ? [gbenchLine("show", `${each}/${first.caseName}`)] : [];
-	});
-	return refused(
-		context,
-		"show",
-		`no comparison of ${version} and ${against}${read.length ? `; the replays of ${read.length === 2 ? "each" : "one"} are read case by case` : ", and no replay of either"}`,
-		read.length ? read : ["gbench show"],
-	);
-}
-
-/** A version no experiment holds: its replays there are all the same, made on their own or set aside, each read here. */
-function heldByNone(
-	context: VerbContext<Records>,
-	version: string,
-	name: string | undefined,
-	replay: number,
-): VerbAnswer {
-	const { records } = context;
-	const heads = records.samples.ofVersion(version);
-	const [first] = heads;
-	if (!first)
-		return refused(
-			context,
-			"show",
-			`${version} was tried in no experiment, and no replay of it is kept`,
-			["gbench show"],
-		);
-	const what = records.versions.get(version)?.why;
-	if (!name) {
-		const aside = heads.filter(({ isAside }) => isAside).length;
-		return answerOf(
-			context,
-			"show",
-			[
-				[version, what].filter(Boolean).join(" · "),
-				`  no experiment holds it, so no verdict: ${plural(heads.length, "replay")} of it ${heads.length === 1 ? "is" : "are"} kept${aside ? `, ${aside} set aside as failed` : ""}`,
-				`  the cases: ${shortList([...new Set(heads.map(({ caseName }) => caseName))])}`,
-			].join("\n"),
-			[gbenchLine("show", `${version}/${first.caseName}`)],
-			EXIT.done,
-			{ replays: heads },
-		);
-	}
-	const own = heads.filter(({ caseName }) => caseName === name);
-	const at = Number.isNaN(replay) ? 1 : replay;
-	const sample = records.samples.get(own[at - 1]?.id ?? "");
-	if (!sample)
-		return refused(
-			context,
-			"show",
-			`${version} has no replay ${Number.isNaN(replay) ? "" : `${replay} `}of ${name}; its cases: ${shortList([...new Set(heads.map(({ caseName }) => caseName))])}`,
-			[gbenchLine("show", version)],
-		);
-	return answerOf(
-		context,
-		"show",
-		[
-			`${version}/${name} · replay ${at} of ${own.length}${sample.aside ? " · set aside" : ""}`,
-			...sampleLines(records, sample),
-		].join("\n"),
-		[gbenchLine("show", version)],
-		EXIT.done,
-		{ sample },
-	);
-}
-
-const BEFORE_THE_FILE = "from before an experiment was a file";
-
-/** A version of an experiment from before the file: its replays are kept, and what was said of it stands by number. */
-function beforeTheFile(
-	context: VerbContext<Records>,
-	{ n }: ExperimentRecord,
-	version: string,
-): VerbAnswer {
-	const { records } = context;
-	const judged = records.comparisons
-		.of(n)
-		.findLast(({ setup }) => setup.b === version && !setup.set);
-	// those made beside it too: an experiment held only what its rounds sent
-	const kept = records.samples.ofVersion(version);
-	return answerOf(
-		context,
-		"show",
-		[
-			[version, records.versions.get(version)?.why].filter(Boolean).join(" · "),
-			`  of exp:${n}, ${BEFORE_THE_FILE}`,
-			`  ${keptText(version, kept)}`,
-			...(judged
-				? [`  its verdict against ${judged.setup.a}: compare:${judged.n}`]
-				: ["  no verdict"]),
-		].join("\n"),
-		[
-			judged
-				? `gbench show compare:${judged.n}`
-				: gbenchLine("show", `${version}/${kept[0]?.caseName ?? ""}`),
-		],
-		EXIT.done,
-	);
+	const { against } = request.flags;
+	return typeof against === "string"
+		? againstAnswer(context, tried, version, against)
+		: versionAnswer(context, tried, version);
 }
 
 /** `36 replays kept; one is read with gbench show v3/r4`. */
@@ -230,41 +95,36 @@ function standsAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const state = stateOf(records, experiment);
-	const { address, phase, question, workOn, goodEnough, samples, rubric } =
-		state;
-	const versions = (state.versions ?? []).filter((each) => !each.original);
-	const original = (state.versions ?? []).find((each) => each.original)?.name;
+	const { address, phase, question, cases, goodEnough, samples } = state;
+	const versions = state.versions.filter((each) => !each.original);
+	const original = originalIn(records, experiment);
 	const doing = Work.doing(records);
 	const newest = versions.at(-1);
 	return answerOf(
 		context,
 		"show",
 		[
-			`${address} ${phase}${isFiled(experiment) ? "" : ` · ${BEFORE_THE_FILE}`}: ${question}`,
-			...(workOn
-				? [
-						`  works on ${workOn}${state.cases ? `, ${plural(state.cases.tuning.count, "case")}${state.cases.test ? `, ${state.cases.test.count} held back` : ""}` : ""}`,
-					]
-				: []),
+			`${address} ${phase}: ${question}`,
+			`  works on ${state.workOn}, ${plural(cases.tuning.count, "case")}${cases.test ? `, ${cases.test.count} held back` : ""}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
 				: [
-						`  asks ${(rubric?.criteria ?? []).map(({ name }) => name).join(", ")}`,
+						`  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`,
 					]),
 			...versions.map(({ name }) =>
-				versionLine(records, experiment.n, original ?? "original", name),
+				versionLine(records, experiment.n, original, name),
 			),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
 			...(phase === "running" && doing ? [`  now: ${doing}`] : []),
 		].join("\n"),
-		newest && workOn
-			? [`gbench show ${newest.name}`]
-			: [
-					phase === "running"
-						? nextVersionOn(context, original ?? "original").line
-						: "gbench start --help",
-				],
+		[
+			newest
+				? `gbench show ${newest.name}`
+				: phase === "running"
+					? nextVersionOn(context, original).line
+					: "gbench start --help",
+		],
 		EXIT.done,
 		{ experiment: state },
 	);
@@ -272,7 +132,7 @@ function standsAnswer(
 
 function versionAnswer(
 	context: VerbContext<Records>,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version: string,
 ): VerbAnswer {
 	const { records } = context;
@@ -333,8 +193,17 @@ function caseAnswer(
 		name,
 		Number.isNaN(replay) ? undefined : replay,
 	);
-	// none under the experiment: made beside it, or there is none, and the cases there are are told
-	if (!shown) return heldByNone(context, version, name, replay);
+	if (!shown) {
+		const there = samplesOf(records, experiment.n, version);
+		return refused(
+			context,
+			"show",
+			there.length
+				? `${version} has no replay ${Number.isNaN(replay) ? "" : `${replay} `}of ${name}; its cases: ${shortList([...new Set(there.map(({ caseName }) => caseName))])}`
+				: `${version} has no replay yet`,
+			[gbenchLine("show", version)],
+		);
+	}
 	return {
 		...answerOf(
 			context,
@@ -348,7 +217,7 @@ function caseAnswer(
 				),
 			].join("\n"),
 			[
-				...(experiment.state === "running" && isFiled(experiment)
+				...(experiment.state === "running"
 					? [nextVersionOn(context, version).line]
 					: []),
 				`gbench show ${version}`,
@@ -369,7 +238,7 @@ function caseAnswer(
 /** Two versions side by side: judged against each other where they were, else each against the original. */
 function againstAnswer(
 	context: VerbContext<Records>,
-	experiment: FiledExperiment,
+	experiment: ExperimentRecord,
 	version: string,
 	against: string,
 ): VerbAnswer {

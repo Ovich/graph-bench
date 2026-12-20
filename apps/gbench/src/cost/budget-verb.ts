@@ -24,7 +24,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		return answerOf(
 			context,
 			"budget",
-			"no spending cap set: nothing paid is sent (experiment rounds, scratch replays, a lab's changed sends, runs gbench starts) until the person sets one; free lab samples and asks go",
+			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free lab samples and asks go",
 			[CAP_LINE],
 			EXIT.done,
 			{ cap: null },
@@ -35,7 +35,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		"budget",
 		[
 			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)}`,
-			`  experiments ${moneyText(spent.experiments)} · scratch replays ${moneyText(spent.scratch)} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
+			`  experiments ${moneyText(spent.experiments)} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
 			`set ${cap.at}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${cap.since}`}`,
 		].join("\n"),
 		[],

@@ -44,7 +44,7 @@
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
-.version-menu .kept::after {
+.version-menu .confirmed::after {
 	content: "";
 	position: absolute;
 	top: 13px;

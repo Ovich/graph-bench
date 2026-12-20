@@ -1,6 +1,6 @@
 // How sure a comparison must be before it says better or worse, fixed at its draw (an earlier verdict is never read again):
 // 95 %; stricter where a "better" would come by chance more often: at each later look at the test cases, at each judging
-// again of the same samples, and over the versions tried when no test cases will check the keep. The fewest cases follow.
+// again of the same samples, and over the versions tried when no conversation is held back to confirm on. The fewest cases follow.
 import {
 	CONFIDENCE,
 	leastCasesAt,
@@ -22,10 +22,6 @@ type Bar = Pick<
 >;
 
 type ReadForBar = Pick<Records, "comparisons" | "cases">;
-
-/** The number of the questions a comparison was judged by. */
-export const rubricOf = ({ rubric = 1 }: Pick<ComparisonSetup, "rubric">) =>
-	rubric;
 
 /** The looks any experiment took at one of these recorded inputs held back as test cases. */
 function looksBefore(records: ReadForBar, { cases }: BarAsked) {
@@ -63,7 +59,7 @@ function judgingsBefore(
 	return of.filter(
 		({ n, setup }) =>
 			!setup.set &&
-			rubricOf(setup) === experiment.rubric &&
+			setup.rubric === experiment.rubric &&
 			setup.criteria.some((each) => byJudges.includes(each.name)) &&
 			setup.pairs.some((pair) => read.has(pair.b)) &&
 			records.comparisons.judgements(n).some(isByJudge),
@@ -105,5 +101,5 @@ export function verdictBarOf(
 }
 
 /** How often a version no better reads "better" on a criterion by chance, over those tried (at most): `1 in 13`. */
-export const byChanceOf = (confidence: number, tried = 1): string =>
+export const byChanceOf = (confidence: number, tried: number): string =>
 	`1 in ${Math.max(1, Math.round(2 / ((1 - confidence) * Math.max(1, tried))))}`;

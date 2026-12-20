@@ -13,14 +13,13 @@ import type { CriterionGrader, RubricCriterion } from "./rubric";
 
 /** One question's result as a mark is drawn from it. */
 export interface OverviewVerdict {
-	criterion: string;
+	/** The question's name. */
+	reading: string;
 	grader: CriterionGrader;
 	standing: CriterionStanding;
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
 	guardrail?: GuardrailState;
-	/** Read by rules older than today's. */
-	olderRules?: true;
 }
 
 /** Two versions compared; a version's own comparisons are those it is `b` of. */
@@ -51,8 +50,8 @@ export interface OverviewVersion {
 	result?: number;
 	/** It has replays and nothing a judge said of them yet: they can be read. */
 	unjudged?: true;
-	/** The last decision on it, when it was kept, confirmed or dropped. */
-	decided?: Pick<Decision, "kind" | "reason" | "words">;
+	/** What `finish` last found of it. */
+	decided?: Pick<Decision, "kind" | "reason">;
 	progress?: VersionProgress;
 }
 
@@ -73,7 +72,7 @@ export interface ExperimentLine {
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
-	step?: string;
+	step: string;
 	final?: string;
 	cases: number;
 	spent: number;

@@ -1,29 +1,23 @@
 // compare (node-replay §3 compare): two versions of an experiment judged blind on the replays it holds, question by
 // question, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers, readers
 // and checks, the statistics. It is handed the experiment; it never imports experiment/.
-import {
-	CONFIDENCE,
-	checkParts,
-	type RubricCriterion,
-} from "@graph-bench/contracts";
+import type { RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
 import {
 	type ComparisonRecord,
-	isScriptPath,
 	type Records,
 	type SampleRecord,
 	type ScriptPlaces,
-	scriptFileOf,
 	scriptMarkOf,
 } from "../records";
-import { readsReferences, rubricCheckFault } from "./checks";
+import { checkFileOf, readsReferences, rubricCheckFault } from "./checks";
 import { askedOf, comparisonFor, scriptsOf } from "./comparison-for";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, waitingFiles } from "./judging";
 import { givesOn } from "./question-tries";
-import { readerError, samplesRead } from "./sample-reading";
+import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { CONVERSATIONS_SPLIT, doubtOf, fewText, settlesText } from "./settles";
 import { verdictBarOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
@@ -44,12 +38,12 @@ export { type Confirmation, confirmationOf } from "./confirmation";
 export type { HandedOut } from "./judging";
 export { pairAnswersOf, pairRowsOf } from "./pair-answers";
 
-/** A sample's texts as the comparison's judges read them, kept at its draw (GUI-2); none for a draw from before. */
+/** A sample's texts as the comparison's judges read them, kept at its draw. */
 export const readTextsOf = (
-	setup: { readTexts?: { sample: string; readings: string[]; text: string }[] },
+	{ readTexts }: Pick<ComparisonRecord["setup"], "readTexts">,
 	sample: string,
 ): { readings: string[]; text: string }[] =>
-	(setup.readTexts ?? [])
+	readTexts
 		.filter((each) => each.sample === sample)
 		.map(({ readings, text }) => ({ readings, text }));
 
@@ -73,12 +67,12 @@ export const Compare = {
 		const names =
 			(of.set === "test" ? experiment.cases.test : experiment.cases.tuning) ??
 			[];
-		const { confidence = CONFIDENCE, least = 0 } = verdictBarOf(
+		const { confidence, least } = verdictBarOf(
 			records,
 			{ ...askedOf({ records }, experiment, of), cases: names },
 			0,
 		);
-		const { threads } = Cases.countedOf(Cases.inSet(records, names));
+		const { threads } = Cases.countedOf(Cases.named(records, names));
 		return { confidence, least, conversations: threads };
 	},
 	/** A comparison's answers read on some of its pairs alone. */
@@ -101,20 +95,16 @@ export const Compare = {
 		rubricCheckFault(places, check, selfCommand()),
 	readerFault: (places: ScriptPlaces, reader: string): string | undefined =>
 		readerError(places, reader, selfCommand()),
-	/**
-	 * A question with its program's mark, when a file beside the experiment's answers it. One kept in the bench's home has
-	 * none: an experiment begun with it goes on as it was.
-	 */
+	/** A question with its program's mark, when a file of the project's answers it. */
 	withProgram: (
 		places: ScriptPlaces,
 		question: RubricCriterion,
 	): RubricCriterion => {
 		const { check, reader } = question;
-		const named = check ? checkParts(check).name : reader;
-		if (!named || !isScriptPath(named)) return question;
-		const program = scriptMarkOf(
-			scriptFileOf(places, check ? "checks" : "readers", named),
-		);
+		const file = check
+			? checkFileOf(places, check)
+			: reader && readerFileOf(places, reader);
+		const program = file ? scriptMarkOf(file) : undefined;
 		return program ? { ...question, program } : question;
 	},
 	givesOn: (
@@ -154,7 +144,7 @@ export const Compare = {
 	readJudgesNow: (records: Records): number[] =>
 		records.comparisons
 			.newest(WATCHED_COMPARISONS)
-			.filter((record) => record.setup.files?.length)
+			.filter((record) => record.setup.files.length)
 			.filter(
 				(record) => filesWaiting(comparisonState(records, record)).length > 0,
 			)

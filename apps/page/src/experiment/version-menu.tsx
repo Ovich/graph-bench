@@ -1,17 +1,17 @@
-// Beside an open case, the versions as a menu: their names alone, the one open marked, a dot on the one kept. Pointed at or
+// Beside an open case, the versions as a menu: their names alone, the one open marked, a dot on the one confirmed. Pointed at or
 // reached by the keyboard, a name tells what the version changed; nothing opens until it is pressed.
 import type {
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId } from "react";
 import { Tip, type TipPlace, useTip } from "../lib/explained";
 import type { ExperimentPlace } from "./experiment-places";
 import { placeOf, VersionTags, versionsListed } from "./version-list";
 import "./version-menu.css";
 
-const isKept = ({ decided }: OverviewVersion) =>
-	decided?.kind === "keep" || decided?.kind === "confirmed";
+const isConfirmed = ({ decided }: OverviewVersion) =>
+	decided?.kind === "confirmed";
 
 const STEP: Record<string, 1 | -1> = { ArrowDown: 1, ArrowUp: -1 };
 
@@ -85,7 +85,7 @@ export function VersionMenu(props: {
 							<button
 								type="button"
 								key={name}
-								className={isKept(version) ? "kept" : undefined}
+								className={isConfirmed(version) ? "confirmed" : undefined}
 								aria-current={name === shown ? "true" : undefined}
 								data-testid={`menu-${name}`}
 								onClick={() =>

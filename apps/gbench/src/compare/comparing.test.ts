@@ -20,8 +20,6 @@ import { showComparisonAnswer } from "./comparison-show";
 import { Compare, readTextsOf, shareOf } from "./index";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
-import { verdictsOf } from "./verdicts";
-import { mixedCommitsOf } from "./version-codes";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
 
@@ -123,8 +121,7 @@ const pairwise: RubricCriterion = {
 	asks: "Which reads warmer?",
 	grader: "pairwise",
 	nodes: ["draft"],
-	scale: ["cold", "flat", "fair", "warm", "warmest"],
-	guardrail: ["draft"],
+	guardrail: true,
 };
 const single: RubricCriterion = {
 	name: "facts",
@@ -132,7 +129,6 @@ const single: RubricCriterion = {
 	grader: "single",
 	nodes: ["draft"],
 	scale: ["none", "few", "half", "most", "all"],
-	threshold: { min: 4, share: 0.8 },
 };
 const yesOrNo: RubricCriterion = {
 	name: "warm",
@@ -146,7 +142,6 @@ const words: RubricCriterion = {
 	grader: "programmatic",
 	nodes: ["draft"],
 	check: "words 2-4",
-	threshold: { share: 0.9 },
 };
 
 function withEveryCase(
@@ -176,7 +171,7 @@ test("a sample reads as its node's output, several nodes each under its name, a 
 	const plain = samplesRead([one, two], ["draft"], scripts);
 	expect(plain.get(one.id)).toBe('{\n  "items": [\n    1,\n    2\n  ]\n}');
 	expect(plain.get(two.id)).toBe("hi");
-	expect(samplesRead([two], "*", scripts).get(two.id)).toBe(
+	expect(samplesRead([two], ["draft", "review"], scripts).get(two.id)).toBe(
 		'### draft\nhi\n\n### review\n{\n  "items": [\n    3\n  ]\n}',
 	);
 	expect(samplesRead([one], ["missing"], scripts).get(one.id)).toEqual({
@@ -214,7 +209,7 @@ test("a check declares its nodes and gets them with the sources and the case's r
 		{ q: "Q" },
 	);
 	const scripts = { recordsFolder: home, self: selfCommand() };
-	const markOf = (name: string, nodes: string[] | "*", references = {}) =>
+	const markOf = (name: string, nodes: string[], references = {}) =>
 		marksOf([sample], name, nodes, { ...scripts, references }).marks.get(
 			sample.id,
 		);
@@ -223,11 +218,11 @@ test("a check declares its nodes and gets them with the sources and the case's r
 		why: "plan,draft,review",
 	});
 	expect(markOf("pair", ["plan"])).toEqual({ value: 1 });
-	expect(markOf("words 2-3 --node draft", "*")).toEqual({
+	expect(markOf("words 2-3", ["draft"])).toEqual({
 		value: 1,
 		why: "3 words, 2-3 asked",
 	});
-	expect(markOf("words 1 --node review", "*")).toEqual({
+	expect(markOf("words 1", ["review"])).toEqual({
 		value: 1,
 		why: "1 words, 1 asked",
 	});
@@ -278,7 +273,7 @@ test("a judge file holds the step's outputs whole, never what the step was given
 	]);
 });
 
-test("a version re-pointed is compared at its current commit only; a comparison drawn before that rule says both", () => {
+test("a version is compared at the commit it has now only, the samples of an earlier one left out and said", () => {
 	const bench = benchWith([words]);
 	bench.records.versions.put({
 		name: "v2",
@@ -299,21 +294,16 @@ test("a version re-pointed is compared at its current commit only; a comparison 
 				commit,
 			});
 	}
-	const { pairs } = bench.draw().setup;
+	const { n, setup } = bench.draw();
+	const { pairs } = setup;
 	expect(pairs).toHaveLength(6);
 	expect(pairs.every((pair) => pair.b.endsWith("/2"))).toBe(true);
-	const both = ["1", "2"].map((k) => ({
-		id: `p${k}`,
-		case: "c1",
-		a: "exp:1/c1/original/1",
-		b: `exp:1/c1/v2/${k}`,
-	}));
-	expect(
-		mixedCommitsOf(bench.records, { a: "original", b: "v2", pairs: both }),
-	).toEqual([{ version: "v2", commits: ["4dce053", "6f20621"] }]);
+	expect(Compare.stateOf(bench.records, n)?.olderLeftOut).toEqual([
+		{ version: "v2", commit: "4dce053", samples: 6 },
+	]);
 });
 
-test("pairs both ways round with the win rate's interval and each case's difference; grades against their bar; a yes or no; a check", () => {
+test("pairs both ways round with the win rate's interval and each case's difference; grades; a yes or no; a check", () => {
 	const bench = benchWith([pairwise, single, yesOrNo, words]);
 	withEveryCase(bench);
 	const drawn = bench.draw();
@@ -335,40 +325,24 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	expect(facts?.standing).toBe("better");
 	// the variance floored at 1² / 6, t(5) 2.571 → ±0.4285
 	expect(facts?.difference?.low).toBeCloseTo(2 - 2.571 / 6, 3);
-	expect(facts?.threshold).toEqual({ a: "below bar", b: "meets" });
 	expect(warm?.sides).toEqual({ a: 0, b: 1 });
 	expect(warm?.difference?.value).toBe(1);
 	expect(warm?.standing).toBe("better");
 	// "plain cN" is 2 words, "warm reply cN" 3: both pass
 	expect(length?.sides).toEqual({ a: 1, b: 1 });
 	expect(length?.standing).toBe("no clear difference");
-	// one drawn before this interval reads as it was shown: Wilson 6 of 6 at 95 %, told apart from one read today
 	const { records } = bench;
-	const { setup } = drawn;
-	const [older] = verdictsOf(
-		{ ...setup, winRateBy: undefined },
-		records.comparisons.judgements(1),
-	);
-	expect(older?.winRate?.low).toBeCloseTo(0.6097, 3);
-	records.comparisons.add(1, () => ({
-		...setup,
-		winRateBy: undefined,
-		threads: undefined,
-	}));
-	records.comparisons.judged(2, records.comparisons.judgements(1));
 	const shown = (address: string) =>
 		showComparisonAnswer({ records } as never, address).text;
-	expect(shown("compare:2")).toContain("v2 better by older rules");
-	expect(shown("compare:1")).not.toContain("older rules");
+	expect(shown("compare:1")).toContain("tone (pairwise, draft): v2 better");
 	expect(shown("compare:1/p1")).toContain("tone · a shown first: v2 · stub");
 	const [row] = pairRowsOf(records, drawn);
 	expect(row?.readings).toEqual([
-		{ reading: "tone", criterion: "tone", grader: "pairwise", bShare: 1 },
-		{ reading: "facts", criterion: "facts", grader: "single", a: 3, b: 5 },
-		{ reading: "warm", criterion: "warm", grader: "yes or no", a: 0, b: 1 },
+		{ reading: "tone", grader: "pairwise", bShare: 1 },
+		{ reading: "facts", grader: "single", a: 3, b: 5 },
+		{ reading: "warm", grader: "yes or no", a: 0, b: 1 },
 		{
 			reading: "length",
-			criterion: "length",
 			grader: "programmatic",
 			a: 1,
 			b: 1,

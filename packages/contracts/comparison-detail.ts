@@ -18,7 +18,6 @@ export interface ComparedVersion {
 /** One pair's answers on one reading, summed over its judges: what the cases list shows per criterion. */
 export interface PairReadingSummary {
 	reading: string;
-	criterion: string;
 	grader: CriterionGrader;
 	/** Single: each side's mean grade; programmatic: each side's pass (1) or fail (0). */
 	a?: number;
@@ -131,7 +130,7 @@ export interface SampleCallView {
 
 /** A sample whole: a case replayed on a version, its nodes' outputs and every call. */
 export interface SampleView {
-	/** `exp:<n>/<case>/<version>/<k>` or `scratch/<case>/<version>/<k>`. */
+	/** `exp:<n>/<case>/<version>/<k>`. */
 	id: string;
 	case: string;
 	version: string;
@@ -152,7 +151,6 @@ export interface SampleView {
 /** One answer on a pair: a pick, a grade, a check's pass, or a settled tie. */
 export interface PairJudgement {
 	reading: string;
-	criterion: string;
 	grader: CriterionGrader;
 	/** The side it is on; `both` for one output both versions gave; `pair` for a pick. */
 	side: "a" | "b" | "both" | "pair";
@@ -181,7 +179,7 @@ export interface PairDetail {
 	sources: unknown;
 	a?: SampleView;
 	b?: SampleView;
-	/** Each side's text as the judges read it, kept at the draw; absent for a comparison drawn before it was kept. */
+	/** Each side's text as the judges read it, kept at the draw; absent before any judge was asked. */
 	read?: { a: ReadText[]; b: ReadText[] };
 	/** The project's reader that made the text of the case's own step; none: it is the step's output as it is. */
 	reader?: string;

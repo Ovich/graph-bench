@@ -58,7 +58,6 @@ async function projectServing(name: string, mode: string) {
 	await Versions.pinOriginal({ records, folder: repo }, "main");
 	records.cases.add({
 		name: "c1",
-		tag: "t",
 		graph: "agent_js",
 		node: "write",
 		namespace: "",
@@ -70,7 +69,6 @@ async function projectServing(name: string, mode: string) {
 		configurable: {},
 		startedAt: clock().toISOString(),
 		calls: 1,
-		set: "tuning",
 	});
 	const at = { records, folder: repo } as VersionsAt;
 	const check = () =>

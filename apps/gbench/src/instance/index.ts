@@ -323,6 +323,7 @@ const LOST_WORDS = [
 	["runs", "run"],
 	["experiments", "experiment"],
 	["comparisons", "comparison"],
+	["grades", "grade"],
 ] as const;
 
 /** The lines of an upgrade that dropped rows: where they are, as they were, and what is shown of them no more. */

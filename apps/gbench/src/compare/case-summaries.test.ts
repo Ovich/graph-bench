@@ -19,8 +19,8 @@ const row = (
 	id,
 	case: name,
 	readings: [
-		{ reading: "tone", criterion: "tone", grader: "single", ...tone },
-		{ reading: "pick", criterion: "pick", grader: "pairwise", bShare: pick },
+		{ reading: "tone", grader: "single", ...tone },
+		{ reading: "pick", grader: "pairwise", bShare: pick },
 	],
 });
 
@@ -104,7 +104,12 @@ test("the cases behind each number are as many as it says, whatever the conversa
 			a: "original",
 			b: "v2",
 			criteria: [
-				{ name: "right", grader: "programmatic", check: "right", nodes: "*" },
+				{
+					name: "right",
+					grader: "programmatic",
+					check: "right",
+					nodes: ["reply"],
+				},
 			],
 			pairs: names.flatMap((name) =>
 				[1, 2, 3].map((k) => ({
@@ -117,6 +122,7 @@ test("the cases behind each number are as many as it says, whatever the conversa
 			files: [],
 			threads,
 			least: 6,
+			confidence: 0.95,
 		} as unknown as ComparisonSetup;
 		// some replays have no answer: their case may be counted in nothing
 		const answered = setup.pairs

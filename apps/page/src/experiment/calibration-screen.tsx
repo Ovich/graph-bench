@@ -146,8 +146,7 @@ const Tag = (props: {
 	</span>
 );
 
-const nodesOf = (criterion: CalibrationCriterion) =>
-	criterion.nodes === "*" ? "every node" : criterion.nodes.join(", ");
+const nodesOf = (criterion: CalibrationCriterion) => criterion.nodes.join(", ");
 
 const CriterionName = (props: { criterion: CalibrationCriterion }) => (
 	<>
@@ -323,7 +322,7 @@ export function Labelling(props: {
 	const head = (
 		<Head
 			title="Calibration"
-			sub={`exp:${view.experiment}${set.kind === "verify" ? " · verifying" : ""}`}
+			sub={`exp:${view.experiment}`}
 			onLeft={props.onLeft}
 		>
 			<span

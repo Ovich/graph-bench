@@ -1,5 +1,5 @@
 // A comparison as it stands (node-replay §3 compare): its judges' answers read in, its verdicts, the lines that say it.
-// `compare`, `show compare:<n>[/<pair>]` and the instance's judge watcher all read it here.
+// `show compare:<n>[/<pair>]`, the verdicts and the instance's judge watcher all read it here.
 import {
 	type CaseInterval,
 	CONFIDENCE,
@@ -11,14 +11,13 @@ import {
 	type PairJudgement,
 	tooLongText,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
-import { byChanceOf, rubricOf } from "./verdict-bar";
+import { byChanceOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
-import { codeLines, mixedCommitsOf } from "./version-codes";
+import { codeLines } from "./version-codes";
 
 /** The answers its judges wrote since the last read, recorded; how many were new. */
 export function judgesRead(
@@ -31,23 +30,17 @@ export function judgesRead(
 	);
 }
 
-type ReadForState = Pick<
-	Records,
-	"cases" | "comparisons" | "samples" | "experiments" | "versions"
->;
+type ReadForState = Pick<Records, "comparisons" | "experiments" | "versions">;
 
-/** The cases compared and the threads they come from: as the draw counted them, else as they are known now. */
-function countsOf(
-	records: Pick<Records, "cases">,
-	{ pairs, threads }: ComparisonRecord["setup"],
-): { cases: number; threads: number } {
+/** The cases compared and the threads they come from, as the draw counted them. */
+function countsOf({ pairs, threads }: ComparisonRecord["setup"]): {
+	cases: number;
+	threads: number;
+} {
 	const names = [...new Set(pairs.map((pair) => pair.case))];
-	const keys = threads
-		? new Map(Object.entries(threads))
-		: Cases.threadsOf(names.flatMap((name) => records.cases.get(name) ?? []));
 	return {
 		cases: names.length,
-		threads: new Set(names.map((name) => keys.get(name) ?? name)).size,
+		threads: new Set(names.map((name) => threads[name])).size,
 	};
 }
 
@@ -65,8 +58,8 @@ function besideOf(
 						setup.a !== a &&
 						setup.a !== b &&
 						!setup.set &&
-						// figures of two rubrics are never side by side
-						rubricOf(setup) === rubricOf({ rubric }),
+						// figures of two sets of questions are never side by side
+						setup.rubric === rubric,
 				);
 	return (
 		other && {
@@ -148,22 +141,16 @@ function missingOf({
 	];
 }
 
-/** What the rules were when it was drawn, where they were otherwise: it stays as it was shown. */
-const olderRulesOf = ({ winRateBy, runs }: ComparisonRecord["setup"]) =>
-	runs
-		? "cases of one run counted as one, those of one thread or input did not"
-		: `${winRateBy ? "" : "win rates with a wider interval, "}a verdict from 5 cases, each counted alone`;
-
 export function comparisonState(
 	records: ReadForState,
 	{ n, setup, at }: ComparisonRecord,
 ): ComparisonState {
 	const judgements = records.comparisons.judgements(n);
-	const missing = setup.threads ? missingOf(setup) : [];
-	const { confidence = CONFIDENCE, tried, look } = setup;
+	const missing = missingOf(setup);
+	const { confidence, tried, look } = setup;
 	const { versions: held = [], rubrics } =
 		records.experiments.get(setup.experiment)?.setup ?? {};
-	const since = held.length - 1 - (tried ?? 0);
+	const since = held.length - 1 - tried;
 	const beside = besideOf(records, setup);
 	const answered = new Set(
 		judgements.map((each) => `${each.from}\n${each.item}`),
@@ -177,7 +164,7 @@ export function comparisonState(
 		selfCheck: setup.selfCheck,
 		at,
 		pairs: setup.pairs.length,
-		...countsOf(records, setup),
+		...countsOf(setup),
 		files: setup.files.map((file) => ({
 			path: file.path,
 			answers: file.answers,
@@ -189,13 +176,11 @@ export function comparisonState(
 		})),
 		verdicts: verdictsOf(setup, judgements),
 		confidence,
-		...(setup.threads ? {} : { olderRules: olderRulesOf(setup) }),
 		...(setup.judging ? { judging: setup.judging } : {}),
-		rubric: rubricOf(setup),
+		rubric: setup.rubric,
 		rubricNow: rubrics?.length ?? 1,
-		...(tried === undefined || setup.selfCheck
-			? {}
-			: { tried, ...(since > 0 ? { triedSince: since } : {}) }),
+		tried,
+		...(since > 0 && !setup.selfCheck ? { triedSince: since } : {}),
 		...(look === undefined
 			? { byChance: byChanceOf(confidence, tried) }
 			: { look, ...(setup.lookedIn ? { lookedIn: setup.lookedIn } : {}) }),
@@ -206,17 +191,8 @@ export function comparisonState(
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
-		...(setup.olderLeftOut?.length ? { olderLeftOut: setup.olderLeftOut } : {}),
-		...codesMixedOf(records, setup),
+		...(setup.olderLeftOut ? { olderLeftOut: setup.olderLeftOut } : {}),
 	};
-}
-
-function codesMixedOf(
-	records: Pick<Records, "samples">,
-	setup: ComparisonRecord["setup"],
-): Pick<ComparisonState, "mixedCommits"> {
-	const mixed = mixedCommitsOf(records, setup);
-	return mixed.length ? { mixedCommits: mixed } : {};
 }
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
@@ -233,18 +209,11 @@ const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
-/** `better`, `better by older rules`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
-const standingText = ({
-	standing,
-	n,
-	cases,
-	needed,
-	countedBy,
-	olderRules,
-}: CriterionVerdict) =>
-	(standing === "too few cases"
-		? `${standing} (${casesText(cases, n, countedBy)}, ${needed} needed)`
-		: standing) + (olderRules ? " by older rules" : "");
+/** `better`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
+const standingText = ({ standing, n, cases, needed }: CriterionVerdict) =>
+	standing === "too few cases"
+		? `${standing} (${casesText(cases, n)}, ${needed} needed)`
+		: standing;
 
 /** `3 of 10 cases`. */
 const ofCases = (count: number, { n }: CriterionVerdict) =>
@@ -287,7 +256,7 @@ function verdictLines(
 	judge: JudgeStanding | undefined,
 ): string[] {
 	const { a, b } = state;
-	const nodes = verdict.nodes === "*" ? "every node" : verdict.nodes.join(", ");
+	const nodes = verdict.nodes.join(", ");
 	const figures = [
 		verdict.winRate &&
 			`${b} wins ${percent(verdict.winRate.value)} [${percent(verdict.winRate.low)}, ${percent(verdict.winRate.high)}]`,
@@ -308,8 +277,6 @@ function verdictLines(
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
-		verdict.threshold &&
-			`threshold ${a} ${verdict.threshold.a}, ${b} ${verdict.threshold.b}`,
 		verdict.guardrail && guardrailText(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
@@ -353,8 +320,9 @@ function triedLines({
 	judging,
 	isFresh,
 	beside,
+	selfCheck,
 }: ComparisonState): string[] {
-	if (tried === undefined) return [];
+	if (selfCheck) return [];
 	const chance =
 		lookText({ look, lookedIn }) ??
 		(judging
@@ -404,7 +372,7 @@ export function comparisonLines(
 				: "no judge",
 		].join(" · "),
 		...state.verdicts.flatMap((verdict) =>
-			verdictLines(state, verdict, judges[verdict.criterion]),
+			verdictLines(state, verdict, judges[verdict.reading]),
 		),
 		...(state.missing ?? []).map(
 			(each) => `  ${missingText(each)}${each.why ? ` (${each.why})` : ""}`,
@@ -418,9 +386,6 @@ export function comparisonLines(
 				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "sample")}, each the worst there is where the other side answered: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
 		),
 		...triedLines(state),
-		...(state.olderRules
-			? [`  drawn under older rules: ${state.olderRules}`]
-			: []),
 		...codeLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
 		...(state.leftOut.length

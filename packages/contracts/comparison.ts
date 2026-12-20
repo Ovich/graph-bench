@@ -1,6 +1,6 @@
 // A comparison as `show compare:<n> --json` and the page read it (node-replay §3 compare): two versions of an experiment
 // judged on the same cases, criterion by criterion, with no overall winner.
-import type { CriterionGrader, NodesNamed, ThresholdStanding } from "./rubric";
+import type { CriterionGrader } from "./rubric";
 
 /** A mean over the cases and its 95 % interval, never zero-width; a difference's is unbounded (±Infinity) on one case. */
 export interface CaseInterval {
@@ -12,7 +12,7 @@ export interface CaseInterval {
 /** The usual confidence of a verdict's interval. */
 export const CONFIDENCE = 0.95;
 
-/** The confidence tuning cases are read at: the usual; with no test cases to check a keep, its doubt shared over the versions tried. */
+/** The confidence tuning cases are read at: the usual; with no test cases to confirm on, its doubt shared over the versions tried. */
 export const tuningConfidence = (isChecked: boolean, tried: number): number =>
 	isChecked ? CONFIDENCE : 1 - (1 - CONFIDENCE) / Math.max(1, tried);
 
@@ -24,23 +24,18 @@ export const leastCasesAt = (confidence: number): number =>
 	Math.ceil(Math.log2(2 / (1 - confidence)) - 1e-9);
 
 /** `12 cases`, or `9 cases from 2 threads` when a thread, or one input, gives several: a verdict counts the threads. */
-export const casesText = (
-	cases: number,
-	counted: number,
-	unit: "thread" | "run" = "thread",
-): string =>
-	`${cases} ${cases === 1 ? "case" : "cases"}${counted === cases ? "" : ` from ${counted} ${unit}${counted === 1 ? "" : "s"}`}`;
+export const casesText = (cases: number, counted: number): string =>
+	`${cases} ${cases === 1 ? "case" : "cases"}${counted === cases ? "" : ` from ${counted} thread${counted === 1 ? "" : "s"}`}`;
 
 /** `9 cases from 2 threads: a verdict needs 6, record 4 more threads`; nothing when there are enough. */
 export function tooFewText(
 	cases: number,
 	counted: number,
 	needed: number,
-	unit?: "run",
 ): string | undefined {
 	const more = needed - counted;
 	return more > 0
-		? `${casesText(cases, counted, unit)}: a verdict needs ${needed}, record ${more} more ${unit ?? "thread"}${more === 1 ? "" : "s"}`
+		? `${casesText(cases, counted)}: a verdict needs ${needed}, record ${more} more thread${more === 1 ? "" : "s"}`
 		: undefined;
 }
 
@@ -74,23 +69,17 @@ export type StandingWord =
 	| "no loss seen"
 	| "can't tell";
 
-/**
- * The word for a question's verdict by today's rules; one not judged yet, on too few cases, or settled by older rules,
- * can't tell: what those said stays in what is told beside it.
- */
+/** The word for a question's verdict; one not judged yet, or on too few cases, can't tell. */
 export function standingWordOf({
 	standing,
 	guardrail,
-	olderRules,
 }: {
 	standing: CriterionStanding;
 	guardrail?: GuardrailState;
-	olderRules?: true;
 }): StandingWord {
 	if (standing === "tied") return "same";
-	if (standing === "worse" || guardrail === "breached")
-		return olderRules ? "can't tell" : "worse";
-	if (standing === "better") return olderRules ? "can't tell" : "better";
+	if (standing === "worse" || guardrail === "breached") return "worse";
+	if (standing === "better") return "better";
 	return standing === "no clear difference" && guardrail === "no drop seen"
 		? "no loss seen"
 		: "can't tell";
@@ -140,19 +129,16 @@ export interface SelfCheckMeasure {
 	state: "holds" | "fails" | "unmeasured";
 }
 
-/** One criterion's verdict, read on some of the samples' nodes. */
+/** One question's verdict, read on some of the samples' nodes. */
 export interface CriterionVerdict {
-	/** The criterion's name; a guardrail read on other nodes than the criterion is `<name>@guardrail`. */
+	/** The question's name. */
 	reading: string;
-	criterion: string;
 	grader: CriterionGrader;
-	nodes: NodesNamed;
+	nodes: string[];
 	/** Judged items answered, of those given. */
 	answered: { count: number; of: number };
 	/** What the verdict counts: the threads its cases come from, of those with an answer on both sides. */
 	n: number;
-	/** One drawn when cases were counted by their run. */
-	countedBy?: "run";
 	/** Those cases, and how many of what it counts a verdict needs. */
 	cases: number;
 	needed: number;
@@ -169,9 +155,6 @@ export interface CriterionVerdict {
 	/** Each side's mean grade (single) or pass rate (programmatic). */
 	sides?: { a: number; b: number };
 	standing: CriterionStanding;
-	/** Read by rules older than today's: it stays as it was shown, and is never marked as a verdict of today. */
-	olderRules?: true;
-	threshold?: { a: ThresholdStanding; b: ThresholdStanding };
 	guardrail?: GuardrailState;
 	/** How many of those counted must go down to breach it, as many going up as did; none when it cannot. */
 	breaksFrom?: number;
@@ -217,12 +200,10 @@ export interface ComparisonState {
 	rubricNow: number;
 	/** The confidence its intervals are at: 0.95, or stricter on a later look, or with several versions and no test cases. */
 	confidence: number;
-	/** Drawn before today's rules, by which it stays as shown: what was otherwise. */
-	olderRules?: string;
 	/** Which judging of the same samples by the same rubric, or try at confirming on fresh ones, from the second on: each is read stricter. */
 	judging?: number;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
-	tried?: number;
+	tried: number;
 	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; on the tuning cases only. */
 	byChance?: string;
 	triedSince?: number;
@@ -241,8 +222,6 @@ export interface ComparisonState {
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
-	/** Per version, its samples of an older commit left out of the draw: one comparison, one code a version (FIX8). */
+	/** The original's samples of an earlier commit, left out of the draw: another experiment pinned it anew since. */
 	olderLeftOut?: { version: string; commit: string; samples: number }[];
-	/** Drawn before that rule: a version whose samples here span commits, each short; shown as a warning. */
-	mixedCommits?: { version: string; commits: string[] }[];
 }

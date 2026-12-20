@@ -4,12 +4,12 @@ import type { ProjectSpending } from "@graph-bench/contracts";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
 import "./spending-cap-line.css";
 
-/** The split on hover: experiments, scratch replays, labs, recordings, and the person's words. */
+/** The split on hover: experiments, labs, recordings, and the person's words. */
 export function spendingTitleOf(spending: ProjectSpending): string {
 	const { spent, cap } = spending;
 	return [
 		`spent ${dollarsOf(spent.total)} of the project's ${budgetOf(cap.dollars)} cap · ${dollarsOf(spending.left)} left`,
-		`experiments ${dollarsOf(spent.experiments)} · scratch replays ${dollarsOf(spent.scratch)} · labs ${dollarsOf(spent.labs)} · recordings ${dollarsOf(spent.recordings)}`,
+		`experiments ${dollarsOf(spent.experiments)} · labs ${dollarsOf(spent.labs)} · recordings ${dollarsOf(spent.recordings)}`,
 		`set in the person's words: "${cap.ok}"`,
 	].join("\n");
 }

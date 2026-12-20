@@ -242,8 +242,6 @@ export interface ProjectSpending {
 	spent: {
 		total: number;
 		experiments: number;
-		/** Replays outside an experiment, which an earlier bench could send. */
-		scratch: number;
 		labs: number;
 		/** Runs `gbench run` started. */
 		recordings: number;
@@ -1125,13 +1123,6 @@ interface LabVariant {
 	created: string;
 }
 
-/** One check's mark on one try. */
-export interface TryGrade {
-	check?: string;
-	by: string;
-	pass: boolean;
-}
-
 /** One try of a round (call-labs#D17, #D21). */
 export interface LabTry {
 	/** `v:<variant>/t:<n>`, or `v:<variant>/t:<n>/ask:<k>` for an ask. */
@@ -1153,7 +1144,6 @@ export interface LabTry {
 	/** Dollars, null when not priced. */
 	cost: number | null;
 	error?: string;
-	grades?: TryGrade[];
 }
 
 /** One round: one `resend` of one variant, or one `--ask` (call-labs#D7). */

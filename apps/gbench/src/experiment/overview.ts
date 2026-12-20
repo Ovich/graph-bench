@@ -10,7 +10,6 @@ import {
 	standingWordOf,
 	type VersionProgress,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
 import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
@@ -30,18 +29,14 @@ function comparisonShown(
 		a: setup.a,
 		b: setup.b,
 		...(setup.set ? { set: setup.set } : {}),
-		verdicts: verdicts
-			// a guardrail read on other steps is a reading of its own: a question has one mark
-			.filter((each) => each.reading === each.criterion)
-			.map((each) => ({
-				criterion: each.criterion,
-				grader: each.grader,
-				standing: each.standing,
-				...(each.winRate ? { winRate: each.winRate } : {}),
-				...(each.difference ? { difference: each.difference } : {}),
-				...(each.guardrail ? { guardrail: each.guardrail } : {}),
-				...(each.olderRules ? { olderRules: each.olderRules } : {}),
-			})),
+		verdicts: verdicts.map((each) => ({
+			reading: each.reading,
+			grader: each.grader,
+			standing: each.standing,
+			...(each.winRate ? { winRate: each.winRate } : {}),
+			...(each.difference ? { difference: each.difference } : {}),
+			...(each.guardrail ? { guardrail: each.guardrail } : {}),
+		})),
 	};
 }
 
@@ -51,14 +46,12 @@ function resultOf(
 	{ versions, rubrics }: ExperimentState,
 	version: string,
 ): ComparisonRecord | undefined {
-	const original = versions?.find((each) => each.original)?.name;
+	const original = versions.find((each) => each.original)?.name;
 	const its = comparisons.filter(
 		({ setup }) => setup.a === original && setup.b === version && !setup.set,
 	);
 	return (
-		its.findLast(
-			({ setup }) => (setup.rubric ?? 1) === (rubrics.length || 1),
-		) ?? its.at(-1)
+		its.findLast(({ setup }) => setup.rubric === rubrics.length) ?? its.at(-1)
 	);
 }
 
@@ -69,14 +62,14 @@ function progressOf(
 	version: string,
 	judgedIn: readonly ComparisonRecord[],
 ): VersionProgress | undefined {
-	const { cases, replays = 0 } = experiment.setup;
+	const { cases, replays } = experiment.setup;
 	const [named = ""] = Work.doing(records).split(": ");
 	const isNamed = named.split(", ").includes(version);
 	const replaysIn = (
-		set: string | readonly string[] | undefined,
+		set: readonly string[],
 		isFresh = false,
 	): VersionProgress => {
-		const names = new Set(Cases.inSet(records, set).map(({ name }) => name));
+		const names = new Set(set);
 		const done = heldReplays(records, experiment, isFresh).filter(
 			(each) => each.version === version && names.has(each.caseName),
 		).length;
@@ -91,33 +84,27 @@ function progressOf(
 		};
 	};
 	const isLeft = ({ done, of }: VersionProgress) => done < of;
-	const worked = replaysIn(cases?.tuning);
+	const worked = replaysIn(cases.tuning);
 	if (isNamed && isLeft(worked)) return worked;
 	const judging = judgedIn.map(judgesIn).find(isLeft);
 	if (judging || !isNamed) return judging;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
-	const confirming = cases?.test
+	const confirming = cases.test
 		? replaysIn(cases.test)
-		: replaysIn(cases?.tuning, true);
+		: replaysIn(cases.tuning, true);
 	return confirming.done && isLeft(confirming) ? confirming : undefined;
 }
 
-/** What is said of a version on the page: a go-on says nothing. */
+/** What `finish` last found of a version. */
 function decidedOn(
 	{ decisions }: ExperimentState,
 	version: string,
 ): OverviewVersion["decided"] {
 	const last = decisions.findLast((each) => each.version === version);
-	return last && last.kind !== "continue"
-		? {
-				kind: last.kind,
-				reason: last.reason,
-				...(last.words ? { words: last.words } : {}),
-			}
-		: undefined;
+	return last && { kind: last.kind, reason: last.reason };
 }
 
-/** The version kept, else the one better on most questions, those it is worse on taken off; the newest of two alike. */
+/** The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike. */
 function bestOf(
 	versions: readonly OverviewVersion[],
 	comparisons: readonly OverviewComparison[],
@@ -128,23 +115,23 @@ function bestOf(
 		const results = verdicts.flatMap((each) => {
 			const standing = standingWordOf(each);
 			return standing === "better" || standing === "worse"
-				? [{ criterion: each.criterion, standing }]
+				? [{ criterion: each.reading, standing }]
 				: [];
 		});
 		const better = results.filter((each) => each.standing === "better").length;
-		return better && decided?.kind !== "drop"
+		return better
 			? [
 					{
 						version: name,
 						results,
-						isKept: decided?.kind === "keep" || decided?.kind === "confirmed",
+						isConfirmed: decided?.kind === "confirmed",
 						score: 2 * better - results.length,
 					},
 				]
 			: [];
 	});
 	const best =
-		read.findLast((each) => each.isKept) ??
+		read.findLast((each) => each.isConfirmed) ??
 		read.reduce<(typeof read)[number] | undefined>(
 			(most, each) => (most && most.score > each.score ? most : each),
 			undefined,
@@ -167,7 +154,7 @@ function experimentShown(
 	const replayed = new Set(
 		heldReplays(records, record).map(({ version }) => version),
 	);
-	const versions = (state.versions ?? []).map(
+	const versions = state.versions.map(
 		({ name, original, commit }): OverviewVersion => {
 			const result = resultOf(drawn, state, name);
 			const isUnjudged = comparisons
@@ -202,8 +189,6 @@ function experimentShown(
 			};
 		},
 	);
-	const [first] = Cases.inSet(records, record.setup.cases?.tuning);
-	const step = state.workOn ?? (first && `${first.graph}/${first.node}`);
 	const best = bestOf(versions, comparisons);
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
@@ -217,11 +202,11 @@ function experimentShown(
 			(last, at) => (at > last ? at : last),
 		),
 		...(best ? { best } : {}),
-		...(step ? { step } : {}),
+		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
-		cases: (state.cases?.tuning.count ?? 0) + (state.cases?.test?.count ?? 0),
+		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
 		spent: state.spent,
-		questions: state.rubrics.at(-1)?.criteria ?? [],
+		questions: state.rubric.criteria,
 		versions,
 		comparisons,
 		...(toLabel ? { toLabel } : {}),
