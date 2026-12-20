@@ -5,6 +5,7 @@ import {
 	type PairJudgement,
 	type PairReadingSummary,
 	type ReadText,
+	type RubricCriterion,
 	reasonInNames,
 	type SampleCallView,
 	type SampleView,
@@ -13,6 +14,7 @@ import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
+import { CriterionName } from "./criterion-name";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
 import { askedIn, ReadableOutput } from "./readable-output";
 
@@ -249,6 +251,7 @@ function PairSide(props: {
 
 interface Answer extends PairAnswer {
 	reading: string;
+	asked?: RubricCriterion | undefined;
 	/** Each reason, whose it is said before it. */
 	reasons: { of?: string; why: string }[];
 }
@@ -289,12 +292,27 @@ export function answersOf(
 	judgements: readonly PairJudgement[],
 	a: string,
 	b: string,
+	questions?: ReadonlyMap<string, RubricCriterion>,
 ): Answer[] {
 	return readings.map((each) => {
+		const { reading } = each;
+		const asked = questions?.get(reading);
+		// half its answers say nothing yet
+		if (each.pending)
+			return {
+				reading,
+				asked,
+				words: "",
+				lean: "none",
+				isSplit: false,
+				title: "",
+				reasons: [],
+			};
 		const held = judgements.filter(({ reading }) => reading === each.reading);
 		const answer = pairAnswerOf(each, a, b);
 		return {
-			reading: each.reading,
+			reading,
+			asked,
 			...answer,
 			title: unaskedOf(held, a, b) ?? answer.title,
 			reasons: held.flatMap((judgement) => {
@@ -320,7 +338,13 @@ const answerColumns: GridColumn<Answer>[] = [
 		isKey: true,
 		givesWay: 2,
 		least: 80,
-		cell: ({ reading }) => reading,
+		cell: ({ reading, asked, reasons }) => (
+			<CriterionName
+				name={reading}
+				asked={asked}
+				isInRow={reasons.length > 0}
+			/>
+		),
 	},
 	{
 		key: "picked",
@@ -523,6 +547,9 @@ export function PairView(props: {
 	onSample?: (id: string) => void;
 	/** What the cases list says of it, question by question; none before a judge was asked. */
 	readings?: readonly PairReadingSummary[];
+	/** Its judges were asked: both sides were there. */
+	isAsked?: boolean;
+	questions?: ReadonlyMap<string, RubricCriterion>;
 }) {
 	const { pair, a, b, onSample, final, readings = [] } = props;
 	const ran = nodesOf(pair);
@@ -588,13 +615,15 @@ export function PairView(props: {
 						side={isReadFirst ? readHere(sides[at]) : sides[at]}
 						node={node}
 						isReadFirst={isReadFirst}
-						isJudged={readings.length > 0}
+						isJudged={props.isAsked ?? false}
 						{...(onSample ? { onSample } : {})}
 					/>
 				))}
 			</div>
 			{readings.length > 0 && (
-				<JudgesWords answers={answersOf(readings, pair.judgements, a, b)} />
+				<JudgesWords
+					answers={answersOf(readings, pair.judgements, a, b, props.questions)}
+				/>
 			)}
 			<div className="xp-folds">
 				{isReadFirst ? (

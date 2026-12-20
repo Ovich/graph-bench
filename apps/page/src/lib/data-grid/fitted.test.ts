@@ -10,7 +10,10 @@ const columns: ColumnFit[] = [
 	{ givesWay: 2, least: 40 },
 ];
 const natural = [60, 400, 70, 110];
-const heads = [50, 80, 30, 60];
+const heads = [
+	[50, 80, 30, 60],
+	[50, 80, 30, 45],
+];
 const at = (room: number) => fitted(columns, natural, heads, room);
 
 test("everything whole while there is room", () => {
@@ -24,12 +27,14 @@ test("then each gives way in its turn, those of one turn alike, none under its l
 	expect(at(310)).toEqual([60, 100, 55, 95]);
 	expect(at(265)).toEqual([60, 100, 40, 65]);
 	// no room at all: the least, scrolled
-	expect(at(100)).toEqual([60, 100, 40, 60]);
+	expect(at(100)).toEqual([60, 100, 40, 45]);
 });
 
-test("a head is read whole in two lines at most, broken where it is narrowest", () => {
+test("a head is read whole in so many lines at most, broken where it is narrowest", () => {
 	const letters = (words: string) => words.length;
-	expect(headLeast("keeps to the facts", letters)).toBe(9);
-	expect(headLeast("answers the question", letters)).toBe(11);
-	expect(headLeast("length", letters)).toBe(6);
+	expect(headLeast("keeps to the facts", letters, 2)).toBe(9);
+	expect(headLeast("keeps to the facts", letters, 3)).toBe(6);
+	expect(headLeast("length", letters, 2)).toBe(6);
+	expect(headLeast("keeps-to-the-facts", letters, 2)).toBe(9);
+	expect(headLeast("under-30", letters, 2)).toBe(6);
 });

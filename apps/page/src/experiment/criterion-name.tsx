@@ -1,0 +1,64 @@
+// A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, broken at them
+// where a band is narrow. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
+// the name as the experiment's file has it.
+import {
+	type CriterionAsked,
+	type CriterionGrader,
+	questionWordsOf,
+} from "@graph-bench/contracts";
+import { Fragment } from "react";
+import { Explained } from "../lib/explained";
+import "./criterion-name.css";
+
+/** `keeps to the facts` as `keeps-to-the-facts`. */
+export const identifierOf = (name: string): string =>
+	name.trim().replace(/\s+/g, "-");
+
+/** An identifier's parts, each ending where a line may. */
+export const partsOf = (name: string): string[] =>
+	identifierOf(name).split(/(?<=-)/);
+
+const ANSWERED: Record<CriterionGrader, string> = {
+	pairwise: "Judges pick one of the two",
+	"yes or no": "Judges answer yes or no",
+	single: "Judges grade 1 to 5",
+	programmatic: "Checked by a program",
+};
+
+export function CriterionName(props: {
+	name: string;
+	/** None once it is asked no more: the name alone. */
+	asked?: CriterionAsked | undefined;
+	/** In a row that is itself pressed: the row has the keyboard. */
+	isInRow?: boolean;
+}) {
+	const { name, asked } = props;
+	const shown = partsOf(name).map((part, at) => (
+		// biome-ignore lint/suspicious/noArrayIndexKey: a name's parts keep their order
+		<Fragment key={at}>
+			{at > 0 && <wbr />}
+			{part}
+		</Fragment>
+	));
+	const asks = asked && questionWordsOf(asked);
+	return (
+		<span className="criterion" data-component="CriterionName">
+			{asked ? (
+				<Explained
+					isInControl={props.isInRow}
+					says={
+						<span className="criterion-told">
+							<code>{identifierOf(name)}</code>
+							{asks && <span>{asks}</span>}
+							<small>{ANSWERED[asked.grader]}</small>
+						</span>
+					}
+				>
+					{shown}
+				</Explained>
+			) : (
+				shown
+			)}
+		</span>
+	);
+}

@@ -6,6 +6,7 @@ import {
 	standingWordOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
+import { identifierOf } from "./criterion-name";
 
 /** Decimals a difference is written with: less would read as none. */
 const DIGITS = 2;
@@ -74,7 +75,7 @@ export function standingTold(
 /** A mark's tooltip: `kind · 47 %, interval 34 to 60 % · no clear difference`. */
 export const toldOf = (verdict: OverviewVerdict): string =>
 	[
-		verdict.reading,
+		identifierOf(verdict.reading),
 		figureOf(verdict) &&
 			`${figureOf(verdict)}, interval ${intervalWordsOf(verdict)}`,
 		standingTold(verdict),
@@ -116,6 +117,12 @@ export const dayTimeOf = (at: string): string =>
 		hour: "2-digit",
 		minute: "2-digit",
 	})}`;
+
+/** `18:52`, or with its day once that is over. */
+export const sinceOf = (at: string, now: number): string =>
+	dayOf(at) === dayOf(new Date(now).toISOString())
+		? dayTimeOf(at).replace(/^.*, /, "")
+		: dayTimeOf(at);
 
 /** `now`, `12 min`, `3 h`, `yesterday`, then the day. */
 export function lastWordsOf(at: string, now: number): string {

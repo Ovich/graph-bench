@@ -61,6 +61,7 @@ const viewOf = (
 			b="v4"
 			node="write"
 			readings={readings}
+			isAsked={readings !== undefined}
 			onSample={() => {}}
 			{...more}
 		/>,

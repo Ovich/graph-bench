@@ -1,33 +1,33 @@
-// A comparison's cases and their pairs (prototype `CaseFilters`, `NodeCases`): every case open, its pairs under it, each a
-// row of the answers on each question under the one band that names them; which are shown and in what order, on one line. A
-// row opens its pair.
+// A version's cases and their pairs (prototype `CaseFilters`, `NodeCases`): every one of them from the first replay on, each
+// case a grid of its own; which are shown and in what order, on one line. While replays and answers come in nothing moves.
 import {
 	type CaseSummary,
 	casesText,
 	type PairRow,
+	type RubricCriterion,
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
-	memo,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
 import {
+	AS_RECORDED,
 	type CaseFilter,
 	type CaseOrder,
 	casesInOrder,
 	choicesOf,
-	deltaOf,
-	deltaWords,
 	EVERY_PAIR,
 	firstOrderOf,
+	isUnderWay,
 	pairsKept,
 	sameFilter,
 } from "./case-filters";
-import { pairAnswerOf } from "./pair-answer";
-import { Tag } from "./verdict-parts";
+import { CaseGrid } from "./case-grid";
+import { identifierOf, partsOf } from "./criterion-name";
 
 /** One of several, each in its words. */
 function Pick<Choice>(props: {
@@ -99,9 +99,10 @@ function ShowPick(props: {
 	);
 }
 
-/** What the cases go by: a question's paired difference, how far their own samples spread, or name; and which end first. */
+/** What the cases go by: as recorded, a question's paired difference, how far their own samples spread, or name; and which
+ * end first. While answers come in, only what none of them changes. */
 function OrderPick({
-	choice: { order, onOrder },
+	choice: { order, isUnderWay: isMoving, onOrder },
 	cases,
 }: {
 	choice: CaseChoice;
@@ -111,11 +112,16 @@ function OrderPick({
 		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
 	];
 	const choices: { choice: CaseOrder["by"]; words: string }[] = [
-		...readings.map((reading) => ({
-			choice: { delta: reading },
-			words: reading,
-		})),
-		{ choice: { spread: true }, words: "spread" },
+		{ choice: AS_RECORDED.by, words: "recorded" },
+		...(isMoving
+			? []
+			: [
+					...readings.map((reading) => ({
+						choice: { delta: reading },
+						words: identifierOf(reading),
+					})),
+					{ choice: { spread: true as const }, words: "spread" },
+				]),
 		{ choice: { name: true }, words: "name" },
 	];
 	return (
@@ -145,65 +151,26 @@ function OrderPick({
 	);
 }
 
-/** A case's line: its name, pairs, worse · same · better, the paired difference ordered by, and the unstable flag. */
-function CaseHead(props: {
-	name: string;
-	pairs: number;
-	summary?: CaseSummary;
-	deltaReading?: string;
-}) {
-	const { summary, deltaReading } = props;
-	const delta = deltaReading ? deltaOf(summary, deltaReading) : undefined;
-	return (
-		<summary>
-			<code>{props.name}</code>
-			<span className="xp-faint">
-				{props.pairs} {props.pairs === 1 ? "pair" : "pairs"}
-			</span>
-			{summary?.unstable && (
-				<Tag
-					tone="wait"
-					title={`its own samples spread ${Math.round(summary.spread.value * 100)} % of the scale${summary.spread.reading ? ` on ${summary.spread.reading}` : ""}: one sample of it is not to be trusted`}
-				>
-					unstable
-				</Tag>
-			)}
-			{summary && (
-				<span
-					className="wtl"
-					title="worse · same · better, over every pair and criterion"
-				>
-					{summary.wtl.losses}·{summary.wtl.ties}·{summary.wtl.wins}
-				</span>
-			)}
-			{delta !== undefined && (
-				<span
-					className={`delta ${delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : "xp-faint"}`}
-					title={`paired difference on ${deltaReading}, second version minus first, on this case`}
-				>
-					Δ {deltaWords(delta)}
-				</span>
-			)}
-		</summary>
-	);
-}
-
 /** Which pairs are listed and in what order: chosen over the list, and walked through beside it. */
 export interface CaseChoice {
 	filter: CaseFilter;
 	order: CaseOrder;
+	/** Replays or answers are still to come. */
+	isUnderWay: boolean;
 	/** The pairs kept, grouped by case, in that order. */
 	byCase: [string, PairRow[]][];
 	onFilter: (filter: CaseFilter, order?: CaseOrder) => void;
 	onOrder: (order: CaseOrder) => void;
 }
 
-/** The choice for one comparison's pairs; another comparison begins with its own. */
+/** The choice for one version's pairs; another begins with its own. */
 export function useCaseChoice(
 	/** What the pairs are of: another begins with its own choice. */
 	of: string,
 	pairs: readonly PairRow[],
 	cases: CaseSummary[],
+	/** The person has moved or opened something of it. */
+	isTouched = false,
 ): CaseChoice {
 	const [chosen, setChosen] = useState<{
 		of?: string;
@@ -212,100 +179,78 @@ export function useCaseChoice(
 	}>({});
 	const held = chosen.of === of ? chosen : {};
 	const { filter = EVERY_PAIR } = held;
-	const first = useMemo(() => firstOrderOf(cases), [cases]);
+	const underWay = isUnderWay(pairs);
+	// the cases stay where they are while answers come in, and after, under the hand of who touched them, until opened again
+	const still = useRef({ of, isStill: false, isTouched: false });
+	if (still.current.of !== of)
+		still.current = { of, isStill: false, isTouched: false };
+	still.current.isTouched ||= isTouched || chosen.of === of;
+	still.current.isStill =
+		underWay || (still.current.isStill && still.current.isTouched);
+	const { isStill } = still.current;
+	const first = useMemo(
+		() => (isStill ? AS_RECORDED : firstOrderOf(cases)),
+		[cases, isStill],
+	);
 	const order = held.order ?? first;
 	const byCase = useMemo(() => {
 		const kept = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
-		const ordered = casesInOrder(cases, order).map((each) => each.case);
-		const rank = (name: string) => {
-			const at = ordered.indexOf(name);
-			return at === -1 ? ordered.length : at;
-		};
-		return [...kept].sort(([one], [other]) => rank(one) - rank(other));
+		const rank = new Map(
+			casesInOrder(cases, order).map((each, at) => [each.case, at]),
+		);
+		const rankOf = (name: string) => rank.get(name) ?? rank.size;
+		return [...kept].sort(([one], [other]) => rankOf(one) - rankOf(other));
 	}, [pairs, filter, cases, order]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more, of });
 	return {
 		filter,
 		order,
+		isUnderWay: underWay,
 		byCase,
 		onFilter: (next, by) =>
-			choose({ filter: next, ...(by ? { order: by } : {}) }),
+			choose({ filter: next, ...(by && !underWay ? { order: by } : {}) }),
 		onOrder: (next) => choose({ order: next }),
 	};
 }
 
-/** A case and its pairs, each pair's answers in the columns the band over the list names. */
-const CaseRows = memo(function CaseRows(props: {
-	name: string;
-	rows: readonly PairRow[];
-	summary?: CaseSummary;
-	deltaReading?: string;
-	a: string;
-	b: string;
-	/** The pair open, when it is one of these. */
-	shown?: string;
-	onPair: (pair: string) => void;
-}) {
-	const { rows, a, b } = props;
-	return (
-		<details
-			className="pcase"
-			style={{ "--rows": rows.length } as CSSProperties}
-			open
-		>
-			<CaseHead
-				name={props.name}
-				pairs={rows.length}
-				summary={props.summary}
-				deltaReading={props.deltaReading}
-			/>
-			{rows.map((row) => (
-				<button
-					type="button"
-					className="prow"
-					key={row.id}
-					aria-pressed={row.id === props.shown}
-					data-pair={row.id}
-					onClick={() => props.onPair(row.id)}
-				>
-					<span className="pid">{row.id}</span>
-					{row.readings.map((reading) => {
-						const { words, lean, isSplit, title } = pairAnswerOf(reading, a, b);
-						return (
-							<span
-								key={reading.reading}
-								className={`ab ${lean}${isSplit ? " xp-split" : ""}`}
-								title={title}
-							>
-								{words}
-							</span>
-						);
-					})}
-				</button>
-			))}
-		</details>
-	);
-});
-
-/** A row brought into what its panel shows under the band, the panel moved up or down alone. */
-function inSight(row: HTMLElement | null | undefined, band: Element | null) {
+/** A row brought into what its panel shows, with its case's band where both fit; the panel moved up or down alone. */
+function inSight(row: HTMLElement | null | undefined) {
 	const panel = row?.closest("[data-pane]");
-	if (!row || !panel) return;
-	const fold = row.closest("details");
-	if (fold) fold.open = true;
-	const [at, frame] = [
-		row.getBoundingClientRect(),
-		panel.getBoundingClientRect(),
-	];
-	const top = frame.top + (band?.clientHeight ?? 0);
-	if (at.top < top) panel.scrollTop -= top - at.top;
+	const frame = panel?.getBoundingClientRect();
+	if (!row || !panel || !frame) return;
+	const at = row.getBoundingClientRect();
+	const band = row.closest(".xp-case")?.getBoundingClientRect() ?? at;
+	const top = at.bottom - band.top <= frame.height ? band.top : at.top;
+	if (top < frame.top) panel.scrollTop -= frame.top - top;
 	else if (at.bottom > frame.bottom)
 		panel.scrollTop += at.bottom - frame.bottom;
 }
+
+/** A character of the names' type, in pixels. */
+const CHARACTER = 7.3;
+/** The column of the cases' names: as wide as the longest, its room around it with it, in these bounds. */
+const NAME = { least: 72, most: 190, around: 30 };
+const nameWidthOf = (names: readonly string[]): number =>
+	Math.min(
+		NAME.most,
+		Math.max(
+			NAME.least,
+			...names.map((name) => Math.ceil(name.length * CHARACTER) + NAME.around),
+		),
+	);
+/** The narrowest a criterion's longest part is read in, and no cell under its answer. */
+const CELL_LEAST = 80;
+const leastOf = (readings: readonly { reading: string }[]): number =>
+	Math.max(
+		CELL_LEAST,
+		...readings.flatMap(({ reading }) =>
+			partsOf(reading).map((part) => Math.ceil(part.length * CHARACTER)),
+		),
+	);
 
 export function CaseList(props: {
 	pairs: readonly PairRow[];
@@ -314,6 +259,9 @@ export function CaseList(props: {
 	threads: number;
 	a: string;
 	b: string;
+	/** Its judges were asked. */
+	isAsked: boolean;
+	questions: ReadonlyMap<string, RubricCriterion>;
 	choice: CaseChoice;
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -321,72 +269,46 @@ export function CaseList(props: {
 	const { pairs, a, b, cases, shown } = props;
 	const { order, byCase } = props.choice;
 	const list = useRef<HTMLDivElement>(null);
-	const band = useRef<HTMLDivElement>(null);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, or whose it is, changes.
+	// a case out of sight takes the room it will have: its band's, as high as the names in it make it
+	const [band, setBand] = useState<number>();
+	const [firstCase] = byCase[0] ?? [];
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the first case's band is measured, whichever that is.
+	useLayoutEffect(() => {
+		const first = list.current?.querySelector<HTMLElement>(".xp-case-head");
+		if (!first) return;
+		const measure = () => setBand(first.offsetHeight);
+		measure();
+		const watch = new ResizeObserver(measure);
+		watch.observe(first);
+		return () => watch.disconnect();
+	}, [firstCase]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, whose it is, or the room of the cases over it changes.
 	useEffect(() => {
-		inSight(
-			list.current?.querySelector<HTMLElement>('[aria-pressed="true"]'),
-			band.current,
-		);
-	}, [shown, b]);
+		inSight(list.current?.querySelector<HTMLElement>('[aria-pressed="true"]'));
+	}, [shown, b, band]);
 	const readings = pairs[0]?.readings ?? [];
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
 	);
-	const deltaReading = "delta" in order.by ? order.by.delta : undefined;
+	const deltaOn =
+		"delta" in order.by
+			? order.by.delta
+			: "recorded" in order.by
+				? readings[0]?.reading
+				: undefined;
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
-	const counted = (
-		<>
-			<h3>Cases</h3>
-			<span
-				className="xp-faint"
-				title="a result counts the threads: cases of one conversation, or of one input, count as one"
-			>
-				{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
-				{casesText(caseCount, props.threads)}
-			</span>
-		</>
-	);
-	// nothing asked of them yet: each case is a line, its replays to open
-	if (!readings.length)
-		return (
-			<section data-component="NodeCases">
-				<div className="cases-h">{counted}</div>
-				<div className="unjudged" ref={list}>
-					{byCase.map(([name, rows]) => (
-						<div key={name}>
-							<code>{name}</code>
-							<span>
-								{rows.map(({ id }) => (
-									<button
-										type="button"
-										key={id}
-										aria-pressed={id === shown}
-										data-pair={id}
-										onClick={() => props.onPair(id)}
-									>
-										{id}
-									</button>
-								))}
-							</span>
-						</div>
-					))}
-				</div>
-			</section>
-		);
-	/** The band and the rows are one table: moved sideways, the one takes the other with it. */
-	const follow = (from: HTMLElement, to: HTMLElement | null) => {
-		if (to && to.scrollLeft !== from.scrollLeft)
-			to.scrollLeft = from.scrollLeft;
-	};
 	return (
-		<section
-			data-component="NodeCases"
-			style={{ "--of": readings.length } as CSSProperties}
-		>
+		<section data-component="NodeCases">
 			<div className="cases-h">
-				{counted}
+				<h3>Cases</h3>
+				<span
+					className="xp-faint"
+					title="a result counts the threads: cases of one conversation, or of one input, count as one"
+				>
+					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
+					{casesText(caseCount, props.threads)}
+				</span>
 				<span className="picks">
 					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
 					{cases.length > 1 && (
@@ -395,41 +317,34 @@ export function CaseList(props: {
 				</span>
 			</div>
 			<div
-				className="phead"
-				ref={band}
-				onScroll={(event) => follow(event.currentTarget, list.current)}
-			>
-				<div>
-					<span className="pid" />
-					{readings.map(({ reading }) => (
-						<span key={reading} title={reading}>
-							{reading}
-						</span>
-					))}
-				</div>
-			</div>
-			<div
 				className="plist"
 				data-component="CasePick"
 				ref={list}
-				onScroll={(event) => follow(event.currentTarget, band.current)}
+				style={
+					{
+						"--of": readings.length,
+						...(band ? { "--band": `${band}px` } : {}),
+						"--first": `${nameWidthOf(cases.map((each) => each.case))}px`,
+						"--least": `${leastOf(readings)}px`,
+						"--rows": Math.ceil(pairs.length / Math.max(1, caseCount)),
+					} as CSSProperties
+				}
 			>
-				{byCase.map(([name, rows]) => {
-					const summary = summaryOf.get(name);
-					return (
-						<CaseRows
-							key={name}
-							name={name}
-							rows={rows}
-							{...(summary ? { summary } : {})}
-							{...(deltaReading ? { deltaReading } : {})}
-							a={a}
-							b={b}
-							{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
-							onPair={props.onPair}
-						/>
-					);
-				})}
+				{byCase.map(([name, rows]) => (
+					<CaseGrid
+						key={name}
+						name={name}
+						rows={rows}
+						summary={summaryOf.get(name)}
+						deltaOn={deltaOn}
+						a={a}
+						b={b}
+						isAsked={props.isAsked}
+						questions={props.questions}
+						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+						onPair={props.onPair}
+					/>
+				))}
 			</div>
 		</section>
 	);

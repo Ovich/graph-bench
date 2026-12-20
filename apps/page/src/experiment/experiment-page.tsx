@@ -36,6 +36,7 @@ import {
 	usePanelShares,
 	useRoom,
 } from "./panes";
+import { questionsOf, verdictsOf } from "./questions";
 import { finalStepOf, isAskedAt } from "./steps";
 import { placeOf, VersionsPanel } from "./version-list";
 import { VersionMenu } from "./version-menu";
@@ -116,6 +117,8 @@ function Panel(props: {
 	isShown: boolean;
 	/** Changes with what is shown: it is then read from its top. */
 	of: string;
+	/** Told once it is moved from its top. */
+	onMoved?: () => void;
 	children: ReactNode;
 }) {
 	const { isShown } = props;
@@ -135,7 +138,9 @@ function Panel(props: {
 			ref={panel}
 			hidden={!isShown}
 			onScroll={(event) => {
-				if (isShown) scrolled.current = event.currentTarget.scrollTop;
+				if (!isShown) return;
+				scrolled.current = event.currentTarget.scrollTop;
+				if (scrolled.current > 0) props.onMoved?.();
 			}}
 			data-pane={props.pane}
 			data-component="Panel"
@@ -144,6 +149,13 @@ function Panel(props: {
 			{props.children}
 		</section>
 	);
+}
+
+/** What was last read of a thing, until it is read from its new place: a version's, once its judges are asked. */
+function useKept<Read>(of: string, read: Read | undefined): Read | undefined {
+	const kept = useRef<{ of: string; read: Read }>(undefined);
+	if (read !== undefined) kept.current = { of, read };
+	return read ?? (kept.current?.of === of ? kept.current.read : undefined);
 }
 
 const Note = (props: { children: ReactNode }) => (
@@ -160,40 +172,50 @@ export function ExperimentPage(props: {
 	const room = useRoom();
 	const frame = useRef<HTMLDivElement>(null);
 	const [chosenStep, setChosenStep] = useState<string>();
-	const place = placeRead(experiment, props.place);
-	const { pair, ...version } = place;
+	const { pair, ...version } = props.place;
 	const opened = openedIn(version);
-	const path = opened === undefined ? undefined : pathOf(version);
+	/** What is open, whatever it is read from: a version stays itself once its judges are asked. */
+	const of = `${opened}`;
+	const path =
+		opened === undefined ? undefined : pathOf(placeRead(experiment, version));
 	const { reading, retry } = useRetriedRead<ComparisonDetail>(
 		path,
 		props.liveSeq,
 	);
 	/** What was read of a version before it was turned to: its panel is never blank on the way. */
 	const ahead = useRef<{ path: string; detail: ComparisonDetail }>(undefined);
-	const detail =
+	const lastRead = useKept(
+		of,
 		reading && "value" in reading
 			? reading.value
-			: !reading && path !== undefined && ahead.current?.path === path
+			: path !== undefined && ahead.current?.path === path
 				? ahead.current.detail
-				: undefined;
+				: undefined,
+	);
+	const problem = reading && "problem" in reading ? reading.problem : undefined;
+	const detail = problem ? undefined : lastRead;
+	const moved = useRef<string>(undefined);
+	if (opened === undefined) moved.current = undefined;
 	const choice = useCaseChoice(
-		`${opened}`,
+		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
+		pair !== undefined || moved.current === of,
 	);
 	const listed = choice.byCase.flatMap(([, rows]) => rows);
 	const answered = detail?.comparison?.files.reduce(
 		(sum, file) => sum + file.answered,
 		0,
 	);
+	const row = detail?.pairs.find((each) => each.id === pair);
 	const pairReading = useVersionedRead<PairDetail>(
 		detail && pair ? `${path}/pairs/${encodeURIComponent(pair)}` : "",
-		`${answered}`,
+		`${answered}/${row?.toReplay ?? ""}`,
 	);
 	const name = nameIn(experiment, version) ?? detail?.b;
 
-	const open = panesOpen(place);
-	const panes = panesAt(place, room);
+	const open = panesOpen(props.place);
+	const panes = panesAt(props.place, room);
 	// beside a case, the versions are a menu of their names
 	const hasMenu = open.length === 3 && room > 1;
 	const { shares, lineAfter } = usePanelShares(panes.length);
@@ -210,7 +232,7 @@ export function ExperimentPage(props: {
 		onAddress(experimentAddressOf(next));
 	};
 	const latest = useRef("");
-	latest.current = experimentAddressOf(place);
+	latest.current = experimentAddressOf(props.place);
 	/** Another version, or this one against another: read before it is shown. A case open is closed, as it was this one's. */
 	const turnTo = async (next: ExperimentPlace) => {
 		const from = latest.current;
@@ -226,7 +248,7 @@ export function ExperimentPage(props: {
 		goTo(next, opening === undefined ? {} : { versions: opening });
 	};
 	const closeDeepest = () => {
-		const above = placeAbove(place);
+		const above = placeAbove(props.place);
 		return above ? goTo(above) : onAddress("");
 	};
 	const stepPair = (by: 1 | -1) => {
@@ -254,7 +276,6 @@ export function ExperimentPage(props: {
 			: goTo({ ...version, pair: id }, { version: id });
 	const onPair = useCallback((id: string) => pairPressed.current(id), []);
 
-	const problem = reading && "problem" in reading ? reading.problem : undefined;
 	const versionPanel = () =>
 		detail ? (
 			<VersionPanel
@@ -296,9 +317,10 @@ export function ExperimentPage(props: {
 		) : (
 			<Note>Reading…</Note>
 		);
-	const row = detail?.pairs.find((each) => each.id === pair);
-	const read =
-		pairReading && "value" in pairReading ? pairReading.value : undefined;
+	const read = useKept(
+		`${of}/${pair}`,
+		pairReading && "value" in pairReading ? pairReading.value : undefined,
+	);
 	const casePanel = () => (
 		<>
 			{detail && (
@@ -327,6 +349,8 @@ export function ExperimentPage(props: {
 					onStep={setChosenStep}
 					onSample={onAddress}
 					readings={row?.readings}
+					isAsked={detail.comparison !== undefined}
+					questions={questionsOf(detail)}
 				/>
 			) : (
 				<Note>
@@ -351,7 +375,7 @@ export function ExperimentPage(props: {
 			),
 		},
 		version: { of: `${detail?.b}`, draw: versionPanel },
-		case: { of: `${opened}/${pair}`, draw: casePanel },
+		case: { of: `${of}/${pair}`, draw: casePanel },
 	};
 	return (
 		<div className="xp" data-testid="experiment-page">
@@ -413,7 +437,18 @@ export function ExperimentPage(props: {
 									{...lineAfter(at - 1)}
 								/>
 							)}
-							<Panel pane={pane} isShown={at >= 0} of={drawn[pane].of}>
+							<Panel
+								pane={pane}
+								isShown={at >= 0}
+								of={drawn[pane].of}
+								{...(pane === "version"
+									? {
+											onMoved: () => {
+												moved.current = of;
+											},
+										}
+									: {})}
+							>
 								{drawn[pane].draw()}
 							</Panel>
 						</Fragment>
@@ -432,10 +467,10 @@ const nameIn = (
 	version ?? comparisons.find(({ n }) => n === comparison)?.b;
 
 /** The step finally seen and what is asked there, when it is another than the one improved. */
-function finalOf({ experiment, comparison }: ComparisonDetail) {
-	const step = finalStepOf(experiment);
+function finalOf(detail: ComparisonDetail) {
+	const step = finalStepOf(detail.experiment);
 	if (!step) return undefined;
-	const readings = (comparison?.verdicts ?? [])
+	const readings = verdictsOf(detail)
 		.filter((each) => isAskedAt(step, each))
 		.map(({ reading }) => reading);
 	return { step, readings };

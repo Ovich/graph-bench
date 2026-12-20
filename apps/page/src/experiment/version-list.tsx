@@ -3,12 +3,13 @@
 import type {
 	OverviewExperiment,
 	OverviewVersion,
-	VersionProgress,
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
+import { CriterionName } from "./criterion-name";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
+import { Progress } from "./progress";
 import { QuestionGrid } from "./question-grid";
 import { stepOf } from "./steps";
 import { LiveDot, ResultMark, Tag } from "./verdict-parts";
@@ -30,9 +31,6 @@ export function DecidedTag({ decided }: { decided?: Decided }) {
 		</Tag>
 	);
 }
-
-export const progressWordsOf = ({ doing, done, of }: VersionProgress) =>
-	`${doing} ${done} of ${of}`;
 
 /** The comparisons a version is part of. */
 export const comparisonsWith = (
@@ -77,14 +75,15 @@ function columnsOf(
 			cell: ({ why }) => why,
 		},
 		...experiment.questions.map(
-			({ name, asks }): GridColumn<OverviewVersion> => ({
-				key: `on ${name}`,
-				head: name,
-				title: asks,
+			(question): GridColumn<OverviewVersion> => ({
+				key: `on ${question.name}`,
+				head: <CriterionName name={question.name} asked={question} />,
 				holds: "mark",
 				givesWay: 1,
 				least: 40,
-				cell: (version) => <ResultMark verdict={resultOn(version, name)} />,
+				cell: (version) => (
+					<ResultMark verdict={resultOn(version, question.name)} />
+				),
 			}),
 		),
 		{
@@ -117,7 +116,7 @@ export const VersionTags = ({ version }: { version: OverviewVersion }) => (
 /** What stands where a version's marks would, until its judges have said something. */
 const beforeMarks = ({ progress, unjudged }: OverviewVersion) =>
 	progress ? (
-		<Tag tone="wait">{progressWordsOf(progress)}</Tag>
+		<Progress {...progress} />
 	) : unjudged ? (
 		<span className="xp-faint">not judged</span>
 	) : undefined;

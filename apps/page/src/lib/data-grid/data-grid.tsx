@@ -1,8 +1,8 @@
 // The one grid every list is drawn with, so a list is read the same way wherever it stands. Its columns are as wide as
 // what they hold and the room left over comes after the last one, never between two; where there is too little they give
-// way in an order, names last, and a head goes over two lines, never cut; a head stands as its cells do; a row is one line,
-// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; a band is where the grid starts and where a group does, and nothing is drawn between
-// rows. Callers say the columns, the rows and which column gives way first; no width, no line.
+// way in an order, names last, and a head goes over two lines, three at the last, never cut; a head stands as its cells do; a row is one line,
+// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; the one band is its columns' names, a group's name a plain heading, and nothing is
+// drawn between rows. Callers say the columns, the rows and which column gives way first; no width, no line.
 import {
 	type CSSProperties,
 	Fragment,
@@ -36,7 +36,7 @@ export interface GridColumn<Row> extends ColumnFit {
 }
 
 export interface GridGroup<Row> {
-	/** Its name, in a band; none, its rows follow the head. */
+	/** Its name, a heading over its rows; none, they follow the head. */
 	name?: ReactNode;
 	rows: readonly Row[];
 }
@@ -68,17 +68,26 @@ export const tracksOf = (columns: readonly ColumnFit[]): string =>
 
 const pen = () => document.createElement("canvas").getContext("2d");
 
+/** What holds a cell's words, in the font they are drawn with. */
+function wordIn(cell: Element): Element {
+	const [first] = cell.children;
+	return first && first.textContent === cell.textContent ? wordIn(first) : cell;
+}
+
 /** The least each head takes, its cell's room around it with it. */
-function headsIn(box: HTMLElement): number[] {
+function headsIn(box: HTMLElement, lines: number): number[] {
 	const cells = box.querySelectorAll<HTMLElement>(":scope > .dg-head > span");
 	const drawn = pen();
 	return [...cells].map((cell) => {
-		const style = getComputedStyle(cell);
 		if (!drawn || !cell.textContent) return 0;
+		const style = getComputedStyle(cell);
+		const { fontWeight, fontSize, fontFamily } = getComputedStyle(wordIn(cell));
 		// its parts: with tabular figures the whole `font` reads empty
-		drawn.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-		const words = headLeast(cell.textContent, (each) =>
-			Math.ceil(drawn.measureText(each).width),
+		drawn.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+		const words = headLeast(
+			cell.textContent,
+			(each) => Math.ceil(drawn.measureText(each).width),
+			lines,
 		);
 		const around = [style.paddingLeft, style.paddingRight]
 			.map(Number.parseFloat)
@@ -102,10 +111,16 @@ function useFitted(
 		const natural = getComputedStyle(box)
 			.gridTemplateColumns.split(" ")
 			.slice(0, columns.length)
-			.map(Number.parseFloat);
+			.map(Number.parseFloat)
+			.map((width, at) => Math.max(width, columns[at]?.room ?? 0));
 		// not drawn yet: there is nothing to measure
 		if (natural.some(Number.isNaN)) return;
-		const widths = fitted(columns, natural, headsIn(box), box.clientWidth);
+		const widths = fitted(
+			columns,
+			natural,
+			[headsIn(box, 2), headsIn(box, 3)],
+			box.clientWidth,
+		);
 		draw([...widths.map((width) => `${width}px`), REST].join(" "));
 		// still too many: the grid goes sideways within itself, those that stay each after the one before
 		const isWide =

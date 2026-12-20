@@ -2,10 +2,11 @@
 // what each grade means.
 import {
 	type CriterionGrader,
-	checkWordsOf,
+	questionWordsOf,
 	type RubricCriterion,
 } from "@graph-bench/contracts";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
+import { CriterionName } from "./criterion-name";
 
 const ANSWERED_BY: Record<CriterionGrader, string> = {
 	pairwise: "a judge, side by side",
@@ -21,7 +22,13 @@ const columns: GridColumn<RubricCriterion>[] = [
 		isKey: true,
 		givesWay: 3,
 		least: 80,
-		cell: ({ name }) => name,
+		cell: (question) => (
+			<CriterionName
+				name={question.name}
+				asked={question}
+				isInRow={question.scale !== undefined}
+			/>
+		),
 	},
 	{
 		key: "asks",
@@ -29,7 +36,7 @@ const columns: GridColumn<RubricCriterion>[] = [
 		givesWay: 1,
 		least: 80,
 		isRead: true,
-		cell: ({ asks, check }) => (check ? checkWordsOf(check) : asks),
+		cell: questionWordsOf,
 	},
 	{
 		key: "by",
@@ -57,7 +64,7 @@ export function QuestionGrid(props: { questions: readonly RubricCriterion[] }) {
 					: []),
 			]}
 			keyOf={({ name }) => name}
-			rowOf={({ scale, asks, check }) =>
+			rowOf={({ scale }) =>
 				scale
 					? {
 							more: (
@@ -68,7 +75,7 @@ export function QuestionGrid(props: { questions: readonly RubricCriterion[] }) {
 								</ol>
 							),
 						}
-					: { title: check ? undefined : asks }
+					: {}
 			}
 		/>
 	);

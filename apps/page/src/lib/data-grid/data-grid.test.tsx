@@ -1,5 +1,5 @@
 // The one grid's rules: a column as wide as what it holds and the room left over last; a head as its cells stand; a group
-// in its band; a row that opens something a control, one with more to read opening under itself.
+// under its name; a row that opens something a control, one with more to read opening under itself.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DataGrid, type GridColumn } from ".";
@@ -73,7 +73,7 @@ test("a head stands as its cells do: text left, marks in the middle, numbers rig
 	expect(html).toContain('title="how many it is part of"');
 });
 
-test("no head at all where no column has one; a group is named in a band of its own", () => {
+test("no head at all where no column has one; a group is named over its rows", () => {
 	const html = gridOf({
 		columns: columns.map(({ head: _, ...each }) => each),
 		groups: [{ rows: [v2] }, { name: "Must not get worse", rows: [v3] }],

@@ -1,0 +1,125 @@
+// One case, a grid of its own: in its band its name, the criteria's names and its paired difference; under it its pairs,
+// each answer under the name it answers. Every case is on the same tracks, so they line up down the page. A cell says how
+// far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
+import type {
+	CaseSummary,
+	PairReadingSummary,
+	PairRow,
+	RubricCriterion,
+} from "@graph-bench/contracts";
+import { memo } from "react";
+import { deltaOf, deltaWords } from "./case-filters";
+import { CriterionName, identifierOf } from "./criterion-name";
+import { pairAnswerOf } from "./pair-answer";
+
+/** A case whose own samples spread: a mark beside its name. */
+const Unstable = ({ spread }: Pick<CaseSummary, "spread">) => (
+	<span
+		className="xp-unstable"
+		role="img"
+		aria-label="unstable"
+		title={`unstable: its own samples spread ${Math.round(spread.value * 100)} % of the scale${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}, one sample of it is not to be trusted`}
+	>
+		±
+	</span>
+);
+
+function Delta({ summary, on }: { summary?: CaseSummary; on?: string }) {
+	const delta = on === undefined ? undefined : deltaOf(summary, on);
+	if (on === undefined || delta === undefined) return null;
+	return (
+		<span
+			className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : undefined}
+			title={`paired difference on ${identifierOf(on)}, second version minus first, on this case`}
+		>
+			Δ {deltaWords(delta)}
+		</span>
+	);
+}
+
+function Cell(props: {
+	row: PairRow;
+	reading: PairReadingSummary;
+	a: string;
+	b: string;
+	/** Its judges were asked. */
+	isAsked: boolean;
+}) {
+	const { row, reading, a, b } = props;
+	if (row.toReplay) return <span className="ab out" title="not replayed yet" />;
+	if (reading.pending)
+		return (
+			<span
+				className="ab"
+				title={props.isAsked ? "with the judges" : "not judged yet"}
+			/>
+		);
+	const { words, lean, isSplit, title } = pairAnswerOf(reading, a, b);
+	return (
+		<span className={`ab ${lean}${isSplit ? " xp-split" : ""}`} title={title}>
+			{words}
+		</span>
+	);
+}
+
+export const CaseGrid = memo(function CaseGrid(props: {
+	name: string;
+	rows: readonly PairRow[];
+	summary?: CaseSummary;
+	/** The criterion its paired difference is on. */
+	deltaOn?: string;
+	a: string;
+	b: string;
+	isAsked: boolean;
+	questions: ReadonlyMap<string, RubricCriterion>;
+	/** The pair open, when it is one of these. */
+	shown?: string;
+	onPair: (pair: string) => void;
+}) {
+	const { name, rows, summary, a, b } = props;
+	return (
+		<section
+			className="xp-case"
+			aria-label={name}
+			data-component="CaseGrid"
+			data-case={name}
+		>
+			<div className="xp-case-head">
+				<span className="pid">
+					<code>{name}</code>
+					{summary?.unstable && <Unstable spread={summary.spread} />}
+				</span>
+				{rows[0]?.readings.map(({ reading }) => (
+					<span key={reading}>
+						<CriterionName
+							name={reading}
+							asked={props.questions.get(reading)}
+						/>
+					</span>
+				))}
+				<span className="delta">
+					<Delta summary={summary} on={props.deltaOn} />
+				</span>
+			</div>
+			{rows.map((row) => (
+				<button
+					type="button"
+					className="prow"
+					key={row.id}
+					aria-pressed={row.id === props.shown}
+					data-pair={row.id}
+					onClick={() => props.onPair(row.id)}
+				>
+					<span className="pid">{row.id}</span>
+					{row.readings.map((reading) => (
+						<Cell
+							key={reading.reading}
+							{...{ row, reading, a, b }}
+							isAsked={props.isAsked}
+						/>
+					))}
+				</button>
+			))}
+		</section>
+	);
+});

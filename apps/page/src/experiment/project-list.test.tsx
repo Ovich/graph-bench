@@ -1,4 +1,4 @@
-// Projects with their experiments: a band each with its budget, a line an experiment with its best version and what got
+// Projects with their experiments: a heading each with its budget, a line an experiment with its best version and what got
 // better or worse on it; when something last came in.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,7 +14,7 @@ const textOf = (html: string) =>
 		.trim();
 const NOW = Date.parse(experiment.at) + 12 * 60_000;
 
-test("each project in a band with its budget; each experiment its best version, what got better and what worse, when", () => {
+test("each project named over its experiments with its budget; each experiment its best version, what got better and what worse, when", () => {
 	const html = renderToStaticMarkup(
 		<ProjectList
 			now={NOW}
@@ -59,6 +59,11 @@ test("one under way says what it does while nothing is better yet, and on what b
 	const doing = { doing: "replaying", done: 24, of: 36, on: "the day first" };
 	expect(shown({ doing })).toContain('title="the day first"');
 	expect(textOf(shown({ doing }))).toContain("24 of 36");
+	expect(shown({ doing })).toContain('data-component="Progress"');
+	// and beside the best so far
+	expect(textOf(shown({ doing, best: experiment.best }))).toContain(
+		"replaying 24 of 36 ▲ tone ▼ length",
+	);
 });
 
 test("a project's own page: its experiments alone, its name and its budget left to the menu; with none, what to do next", () => {

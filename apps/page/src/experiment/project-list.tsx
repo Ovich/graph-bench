@@ -4,17 +4,18 @@ import type { ExperimentLine } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
+import { CriterionName } from "./criterion-name";
+import { Progress } from "./progress";
 import { lastWordsOf } from "./verdict-figures";
 import { LiveDot } from "./verdict-parts";
-import { progressWordsOf } from "./version-list";
 import "./project-list.css";
 
 export interface ListedProject {
 	key: string;
-	/** In a band over its experiments; none where the page is the project's own. */
+	/** A heading over its experiments; none where the page is the project's own. */
 	name?: ReactNode;
 	budget?: { spent: number; dollars: number };
-	/** Said at the end of its band. */
+	/** Said at the end of its line. */
 	aside?: ReactNode;
 	experiments: readonly ExperimentLine[];
 }
@@ -33,22 +34,27 @@ function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
 }
 
 function Results({ best, doing, phase }: ExperimentLine) {
-	if (!best)
+	if (!best && !doing)
 		return (
-			<span className="pl-none" title={doing?.on}>
-				{phase === "ended"
-					? "nothing better"
-					: doing
-						? progressWordsOf(doing)
-						: "nothing better yet"}
+			<span className="pl-none">
+				{phase === "ended" ? "nothing better" : "nothing better yet"}
 			</span>
 		);
-	return best.results.map(({ criterion, standing }) => (
-		<span key={criterion} className="pl-result">
-			<span className={standing}>{standing === "better" ? "▲" : "▼"}</span>{" "}
-			{criterion}
-		</span>
-	));
+	return (
+		<>
+			{doing && (
+				<span className="pl-result" title={doing.on}>
+					<Progress {...doing} />
+				</span>
+			)}
+			{best?.results.map(({ criterion, standing, asked }) => (
+				<span key={criterion} className="pl-result">
+					<span className={standing}>{standing === "better" ? "▲" : "▼"}</span>{" "}
+					<CriterionName name={criterion} asked={asked} isInRow />
+				</span>
+			))}
+		</>
+	);
 }
 
 type Line = ExperimentLine & { project: string };

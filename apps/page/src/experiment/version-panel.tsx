@@ -1,12 +1,13 @@
-// One version, the middle panel: what it changed and what it is read against, its result question by question, then every
-// case it was run on. Read against another version, the same cases and outputs stand beside that one's.
+// One version, the middle panel: what it changed and what it is read against, how far it is, its result question by
+// question, then every case it is run on: the same rows in the same places from its first replay to its last answer. Read against another version, the same cases and outputs stand beside that one's.
 import type {
 	ComparisonDetail,
 	OverviewComparison,
 	OverviewExperiment,
+	OverviewVersion,
 	VersionDiff,
 } from "@graph-bench/contracts";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
@@ -15,10 +16,12 @@ import { CodeDiff } from "./code-diff";
 import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
+import { Progress } from "./progress";
+import { questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
-import { dayTimeOf } from "./verdict-figures";
+import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import { DecidedTag, placeOf, progressWordsOf } from "./version-list";
+import { DecidedTag, placeOf } from "./version-list";
 
 /** What a version can be read against: its newest comparison with each, the original first, then those held back. */
 export function sidesOf(
@@ -103,18 +106,38 @@ function VersionCode(props: {
 	);
 }
 
-/** What is wrong with the comparison itself, and judges still at work: a result is never read without it. */
-function StateTags({ comparison }: ComparisonDetail) {
-	if (!comparison) return <Tag>not judged</Tag>;
+/** How far it is, always in the same room: its replays, its judges, then when it was judged. */
+function Standing(props: {
+	comparison: ComparisonDetail["comparison"];
+	version?: OverviewVersion;
+}) {
+	const { comparison, version } = props;
 	const [done, of] = [
-		comparison.files.reduce((sum, file) => sum + file.answered, 0),
-		comparison.files.reduce((sum, file) => sum + file.items, 0),
+		comparison?.files.reduce((sum, file) => sum + file.answered, 0) ?? 0,
+		comparison?.files.reduce((sum, file) => sum + file.items, 0) ?? 0,
 	];
+	const progress =
+		done < of ? { doing: "judging" as const, done, of } : version?.progress;
+	return (
+		<span className="xp-standing xp-faint">
+			{progress ? (
+				<Progress {...progress} />
+			) : comparison ? (
+				<span title={`its judges were asked ${dayTimeOf(comparison.at)}`}>
+					judged {sinceOf(comparison.at, Date.now())}
+				</span>
+			) : (
+				"not judged"
+			)}
+		</span>
+	);
+}
+
+/** What is wrong with the comparison itself: a result is never read without it. */
+function StateTags({ comparison }: ComparisonDetail) {
+	if (!comparison) return null;
 	return (
 		<>
-			{done < of && (
-				<Tag tone="wait">{progressWordsOf({ doing: "judging", done, of })}</Tag>
-			)}
 			{comparison.failures?.map(({ version, failed, of: replays, why }) => (
 				<Tag key={version} tone="err" title={[...new Set(why)].join("\n")}>
 					{version === comparison.b ? "" : `${version}: `}
@@ -167,6 +190,7 @@ export function VersionPanel(props: {
 	const sides = sidesOf(experiment, name, comparison?.n);
 	const restsOn = comparisonDetailsOf(detail).join("\n") || undefined;
 	const isCodeOpen = openCode === name;
+	const questions = useMemo(() => questionsOf(detail), [detail]);
 	return (
 		<>
 			<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
@@ -174,6 +198,7 @@ export function VersionPanel(props: {
 				{version?.why && <h2>{version.why}</h2>}
 				<DecidedTag decided={readable[at]?.decided} />
 				<StateTags {...detail} />
+				<Standing comparison={comparison} version={readable[at]} />
 				<Steps
 					at={at}
 					of={readable.length}
@@ -209,14 +234,6 @@ export function VersionPanel(props: {
 						)}
 					</span>
 				</span>
-				{comparison && (
-					<ComparisonsRun
-						experiment={experiment}
-						version={name}
-						shown={comparison.n}
-						onComparison={openComparison}
-					/>
-				)}
 				{version && version.changes.length > 0 && (
 					<button
 						type="button"
@@ -239,6 +256,15 @@ export function VersionPanel(props: {
 						{countOf(experiment.toLabel, "pair")} to label
 					</button>
 				)}
+				{/* last: it comes with the first comparison, and moves nothing */}
+				{comparison && (
+					<ComparisonsRun
+						experiment={experiment}
+						version={name}
+						shown={comparison.n}
+						onComparison={openComparison}
+					/>
+				)}
 			</div>
 			{isCodeOpen && version && (
 				<VersionCode
@@ -247,16 +273,13 @@ export function VersionPanel(props: {
 					commit={version.commit}
 				/>
 			)}
-			{comparison && (
-				<div className="xp-block">
-					<CriterionGrid
-						detail={detail}
-						comparison={comparison}
-						choice={props.choice}
-						onShow={() => intoView(cases.current)}
-					/>
-				</div>
-			)}
+			<div className="xp-block">
+				<CriterionGrid
+					detail={detail}
+					choice={props.choice}
+					onShow={() => intoView(cases.current)}
+				/>
+			</div>
 			<div ref={cases}>
 				<CaseList
 					pairs={detail.pairs}
@@ -264,6 +287,8 @@ export function VersionPanel(props: {
 					threads={detail.conversations}
 					a={a}
 					b={name}
+					isAsked={comparison !== undefined}
+					questions={questions}
 					choice={props.choice}
 					shown={props.pair}
 					onPair={props.onPair}

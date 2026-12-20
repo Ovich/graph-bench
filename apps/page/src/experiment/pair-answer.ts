@@ -5,6 +5,7 @@ import type {
 	PairReadingSummary,
 } from "@graph-bench/contracts";
 import { answerWords } from "./answer-words";
+import { identifierOf } from "./criterion-name";
 
 export interface PairAnswer {
 	/** `v7`, `original`, `tie`; `5 · 4`; `✓ · ✕`. */
@@ -34,7 +35,7 @@ export function pairAnswerOf(
 			lean,
 			isSplit,
 			title: [
-				reading,
+				identifierOf(reading),
 				`${b} picked in ${Math.round(bShare * 100)} % of the judgings`,
 				...(isSplit
 					? ["the judges picked differently one way round and the other"]
@@ -48,6 +49,6 @@ export function pairAnswerOf(
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,
-		title: `${reading} · ${a} ${before} · ${b} ${now}`,
+		title: `${identifierOf(reading)} · ${a} ${before} · ${b} ${now}`,
 	};
 }

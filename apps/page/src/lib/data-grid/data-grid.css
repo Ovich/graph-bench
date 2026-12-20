@@ -1,4 +1,4 @@
-/* The one grid: rows on the same tracks, told apart by space; bands for its head and its groups; no line anywhere. */
+/* The one grid: rows on the same tracks, told apart by space; a band for its columns' names; no line anywhere. */
 .dg {
 	display: grid;
 	grid-template-columns: var(--dg-fitted, var(--dg-tracks));
@@ -65,10 +65,14 @@ a.dg-row {
 	outline-offset: -2px;
 }
 .dg-head,
-.dg-group,
-.dg-head:hover,
-.dg-group:hover {
+.dg-head:hover {
 	background: var(--bg);
+}
+.dg-group:hover {
+	background: none;
+}
+.dg-head,
+.dg-group {
 	color: var(--faint);
 	font-size: var(--t2);
 }
@@ -79,18 +83,14 @@ a.dg-row {
 	min-height: 30px;
 	font-weight: 500;
 }
-.dg-head > * {
+.dg-row.dg-head > * {
 	padding-block: 4px;
 	line-height: 1.25;
 	white-space: normal;
 }
-/* a group's band straight under the head: one band is enough */
-.dg-head:has(+ .dg-group) {
-	background: var(--bg2);
-}
 .dg-group {
-	min-height: 28px;
-	margin-top: 6px;
+	min-height: 30px;
+	padding-top: 6px;
 }
 .dg-group > * {
 	grid-column: 1 / -1;

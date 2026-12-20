@@ -8,6 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { Explained } from "../lib/explained";
+import { identifierOf } from "./criterion-name";
 import {
 	figureOf,
 	intervalWordsOf,
@@ -147,7 +148,7 @@ export function IntervalGraph(props: {
 	return (
 		<Explained
 			className={`interval-graph ${resultOf(props.verdict).tone}`}
-			label={`${props.verdict.reading}: ${figureOf(props.verdict)}, confidence interval ${intervalWordsOf(props.verdict)}`}
+			label={`${identifierOf(props.verdict.reading)}: ${figureOf(props.verdict)}, confidence interval ${intervalWordsOf(props.verdict)}`}
 			says={props.says}
 			onPress={props.onCases}
 		>
