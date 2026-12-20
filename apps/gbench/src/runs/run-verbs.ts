@@ -48,7 +48,10 @@ import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords, nodesText } from "./run-words";
 
-/** A graph_id the records know, or the one "no graph … attached" refusal with did-you-mean (PD42, v3-F2). */
+/** The newest runs a bare name is looked for in. */
+const RUNS_NAMED_FROM = 1_000;
+
+/** A graph_id the records know, or the one "no graph … attached" refusal with did-you-mean (PD42, v3-F2); a run's name alone, its whole address. */
 export function knownGraph(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -57,6 +60,15 @@ export function knownGraph(
 ) {
 	const known = runs.records.graphs.list().map((graph) => graph.graphId);
 	if (graphId && known.includes(graphId)) return { graphId };
+	const run = graphId
+		? runs.records.runs
+				.heads({ limit: RUNS_NAMED_FROM })
+				.find(({ name }) => name === graphId)
+		: undefined;
+	if (run)
+		return refused(context, kind, `${run.name} is a run of ${run.graphId}`, [
+			gbenchLine("show", `${run.graphId}/${run.name}`),
+		]);
 	const guess = graphId ? closestName(graphId, known) : undefined;
 	return refused(
 		context,

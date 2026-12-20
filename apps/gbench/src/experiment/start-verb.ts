@@ -228,6 +228,10 @@ async function started(
 				}
 			: {}),
 	});
+	if (done.sent)
+		context.say?.(
+			`  the original: ${replaysText(done)}; its outputs wait for the judging agent`,
+		);
 	const judged = judgedOf(records, experiment, plan.references);
 	const versions = experiment.setup.versions.filter(
 		(name) => name !== original && judged.samplesOf(name, false).length,
