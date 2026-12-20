@@ -28,6 +28,7 @@ const columns: GridColumn<RubricCriterion>[] = [
 		head: "Asks",
 		givesWay: 1,
 		least: 80,
+		isRead: true,
 		cell: ({ asks, check }) => (check ? checkWordsOf(check) : asks),
 	},
 	{
