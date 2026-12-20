@@ -113,26 +113,29 @@ function progressOf(
 
 /** What `finish` last found of a version. */
 function decidedOn(
-	{ decisions }: Pick<ExperimentState, "decisions">,
+	{ decisions }: ExperimentState,
 	version: string,
 ): OverviewVersion["decided"] {
 	const last = decisions.findLast((each) => each.version === version);
 	return last && { kind: last.kind, reason: last.reason };
 }
 
-/** An ended experiment ended by a version it confirmed, or without one. */
-const endedAs = ({
-	phase,
-	decisions,
-}: ExperimentState): ExperimentLine["ended"] =>
-	phase !== "ended"
-		? undefined
-		: decisions.some(
-					({ version }) =>
-						decidedOn({ decisions }, version)?.kind === "confirmed",
-				)
-			? "finished"
-			: "stopped";
+/**
+ * What ended it: `finish`, or `start` with another experiment. The line that did answered right after; before it has, an
+ * experiment opened since says it was `start`.
+ */
+function endedAs(
+	records: Records,
+	{ n, ended }: ExperimentState,
+): ExperimentLine["ended"] {
+	if (!ended) return undefined;
+	const by =
+		records.activity.firstVerbSince(ended, ["start", "finish"]) ??
+		(records.experiments.list().some((each) => each.n > n)
+			? "start"
+			: "finish");
+	return by === "finish" ? "finished" : "stopped";
+}
 
 /**
  * The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike.
@@ -253,7 +256,7 @@ function experimentShown(
 		state.rubric.criteria,
 		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
 	);
-	const ended = endedAs(state);
+	const ended = endedAs(records, state);
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
 		draw?.criteria.some((each) => pair.labels[each] === undefined),

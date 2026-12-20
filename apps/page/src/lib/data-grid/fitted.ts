@@ -11,6 +11,8 @@ export interface ColumnFit {
 	width?: number;
 	/** It takes the room the others leave, at its least where they leave none. One of a grid at most. */
 	fills?: boolean;
+	/** The widest it gets, however much room there is, so that what stands after it stays near. */
+	most?: number;
 	/** Kept for what is still to come, in pixels: it never widens once there. */
 	room?: number;
 }
@@ -62,10 +64,11 @@ export function fitted(
 	heads: readonly (readonly number[])[],
 	room: number,
 ): number[] {
-	const widths = columns.map(({ width, fills, least = 0 }, at) =>
-		width !== undefined || fills
-			? Math.max(width ?? least, heads[0]?.[at] ?? 0)
-			: (natural[at] ?? 0),
+	const widths = columns.map(
+		({ width, fills, least = 0, most = Number.POSITIVE_INFINITY }, at) =>
+			width !== undefined || fills
+				? Math.max(width ?? least, heads[0]?.[at] ?? 0)
+				: Math.min(most, natural[at] ?? 0),
 	);
 	const turns = [
 		...new Set(columns.flatMap(({ givesWay }) => givesWay ?? [])),
@@ -83,6 +86,10 @@ export function fitted(
 				over,
 			);
 	const filling = columns.findIndex(({ fills }) => fills);
-	if (filling >= 0 && over < 0) widths[filling] = (widths[filling] ?? 0) - over;
+	if (filling >= 0 && over < 0)
+		widths[filling] = Math.min(
+			columns[filling]?.most ?? Number.POSITIVE_INFINITY,
+			(widths[filling] ?? 0) - over,
+		);
 	return widths;
 }

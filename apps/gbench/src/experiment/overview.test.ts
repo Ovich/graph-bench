@@ -148,7 +148,15 @@ test("judged against the original and the version it was made from, one count to
 	expect(counts).toEqual(counts.toSorted((one, other) => one - other));
 	expect(seen(shop).ended).toBeUndefined();
 	await shop.finish();
-	expect(seen(shop)).toMatchObject({ phase: "ended", ended: "stopped" });
+	expect(seen(shop)).toMatchObject({ phase: "ended", ended: "finished" });
+	// as its lines are kept: what ended it is the first of the two that answered since
+	const { ended = "" } = shop.records.experiments.get(1) ?? {};
+	expect(
+		shop.records.activity.firstVerbSince(ended, ["start", "finish"]),
+	).toBeUndefined();
+	for (const command of ["gbench show", "gbench start a.yaml", "gbench finish"])
+		shop.records.activity.add({ kind: "verb", act: true, command, text: "" });
+	expect(seen(shop).ended).toBe("stopped");
 });
 
 test("a version can be read from before its first replay is in, as replays until a judge has answered", async () => {

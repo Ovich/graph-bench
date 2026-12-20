@@ -97,6 +97,10 @@ function watch(selector: string) {
 				}
 			}
 		});
+		// the bar alone while it is drawn: what it says changes
+		root.querySelectorAll(".progress i").forEach((bar, at) => {
+			put(`bar ${at}`, bar);
+		});
 		root.querySelectorAll(".xp-fold").forEach((fold, at) => {
 			put(`fold ${at}`, fold);
 		});
@@ -277,6 +281,17 @@ for (const viewport of SIZES) {
 				await expect(order.locator("option:checked")).toHaveText("says-when");
 				expect(await names()).not.toEqual(recorded);
 				expect((await names()).toSorted()).toEqual(recorded.toSorted());
+				// a pair opened narrows the panel and its title takes a second line: it stays whole
+				await page.setViewportSize({ width: 1200, height: 730 });
+				await page.waitForTimeout(400);
+				const title = panel.locator("h2");
+				const high = () => title.evaluate((each) => each.clientHeight);
+				const before = await high();
+				await panel.locator("[data-pair]").nth(1).click();
+				await expect(page.getByTestId("panel-case")).toBeVisible();
+				await page.waitForTimeout(400);
+				expect(await high()).toBeGreaterThan(before);
+				expect(await panel.evaluate((each) => each.scrollTop)).toBe(0);
 			}
 		} finally {
 			shop.stop();

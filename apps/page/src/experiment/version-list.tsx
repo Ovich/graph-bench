@@ -68,9 +68,11 @@ function columnsOf(
 			stays: true,
 			fills: true,
 			least: 140,
+			most: 560,
+			isTwoLines: true,
 			cell: ({ why, decided }) => (
 				<span className="xp-what">
-					<span>{why}</span>
+					<span className="dg-words">{why}</span>
 					<DecidedTag decided={decided} />
 				</span>
 			),

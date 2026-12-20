@@ -66,8 +66,10 @@ const columns = (now: number): GridColumn<Line>[] => [
 		head: "Experiment",
 		givesWay: 2,
 		least: 120,
+		most: 560,
+		isTwoLines: true,
 		cell: ({ question, phase }) => (
-			<span className={phase === "running" ? undefined : "pl-ended"}>
+			<span className={`dg-words${phase === "running" ? "" : " pl-ended"}`}>
 				{question}
 			</span>
 		),
@@ -84,6 +86,7 @@ const columns = (now: number): GridColumn<Line>[] => [
 		head: "Results",
 		fills: true,
 		least: 230,
+		most: 480,
 		cell: Results,
 	},
 	{

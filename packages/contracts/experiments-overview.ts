@@ -66,7 +66,7 @@ export interface ExperimentLine {
 	phase: ExperimentPhase;
 	/** When something last came in. */
 	at: string;
-	/** Once ended: by a version it confirmed, or without one. */
+	/** Once ended: by `finish`, or by another experiment that took its place. */
 	ended?: "finished" | "stopped";
 	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
 	best?: {

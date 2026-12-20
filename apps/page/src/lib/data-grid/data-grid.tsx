@@ -33,6 +33,8 @@ export interface GridColumn<Row> extends ColumnFit {
 	stays?: boolean;
 	/** There to be read: it takes the lines it needs, never cut. */
 	isRead?: boolean;
+	/** Its words, marked `dg-words`, go over a second line before they are cut. */
+	isTwoLines?: boolean;
 	cell: (row: Row) => ReactNode;
 }
 
@@ -150,8 +152,9 @@ const cellClass = <Row,>({
 	isKey,
 	isRead,
 	stays,
+	isTwoLines,
 }: GridColumn<Row>) =>
-	`dg-${holds}${isKey ? " dg-key" : ""}${isRead ? " dg-read" : ""}${stays ? " dg-stay" : ""}`;
+	`dg-${holds}${isTwoLines ? " dg-two" : ""}${isKey ? " dg-key" : ""}${isRead ? " dg-read" : ""}${stays ? " dg-stay" : ""}`;
 
 const stayOf = <Row,>({ stays }: GridColumn<Row>, at: number) =>
 	stays ? { style: { left: `var(--dg-left-${at})` } } : {};

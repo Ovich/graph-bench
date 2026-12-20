@@ -54,6 +54,16 @@
 	overflow: visible;
 	white-space: normal;
 }
+.dg-row:not(.dg-head) > .dg-two {
+	padding-block: 4px;
+	white-space: normal;
+}
+.dg-words {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
 .dg-row:hover {
 	background: var(--hov);
 }

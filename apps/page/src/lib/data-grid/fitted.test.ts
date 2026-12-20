@@ -41,6 +41,14 @@ test("a column told its width has it whatever it holds, and one that fills has t
 	expect(of([60, 300, 10], 400)).toEqual([60, 264, 76]);
 	expect(of([60, 20, 500], 400)).toEqual([60, 264, 76]);
 	expect(of([60, 20, 500], 220)).toEqual([60, 100, 60]);
+	// no wider than it is read in: the rest stays empty after the last one
+	const capped = told.map((each) =>
+		each.fills ? { ...each, most: 200 } : each,
+	);
+	expect(fitted(capped, [60, 20, 10], [[20, 60, 50]], 900)).toEqual([
+		60, 200, 76,
+	]);
+	expect(fitted([{ most: 300 }], [700], [[20]], 900)).toEqual([300]);
 });
 
 test("a head is read whole in so many lines at most, broken where it is narrowest", () => {

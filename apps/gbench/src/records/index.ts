@@ -854,6 +854,24 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		},
 		activity: {
 			since: activitySince,
+			/** Which of these verbs was the first to answer from that moment on; none when none did. */
+			firstVerbSince: (at: string, verbs: readonly string[]) => {
+				const { command } =
+					database
+						.query<{ command: string }, string[]>(
+							`SELECT command FROM activity WHERE kind = 'verb' AND at >= ? AND (${verbs
+								.map(() => "command = ? OR command LIKE ?")
+								.join(" OR ")}) ORDER BY seq LIMIT 1`,
+						)
+						.get(
+							at,
+							...verbs.flatMap((verb) => [
+								`gbench ${verb}`,
+								`gbench ${verb} %`,
+							]),
+						) ?? {};
+				return verbs.find((verb) => verb === command?.split(" ")[1]);
+			},
 			/** The seqs of the rows that mark a graph since its mark was last cleared (see-graph#D28). */
 			markSeqsOf: (graphId: string): number[] => {
 				const marking = database

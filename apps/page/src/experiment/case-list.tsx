@@ -235,7 +235,16 @@ function inSight(row: HTMLElement | null | undefined) {
 	const top = (isBoth ? band.top : at.top) - ROOM;
 	const bottom = at.bottom + ROOM;
 	if (top < frame.top) panel.scrollTop -= frame.top - top;
-	else if (bottom > frame.bottom) panel.scrollTop += bottom - frame.bottom;
+	else if (bottom > frame.bottom) {
+		// read from its top, it stays there while the row shows; else its title goes whole, never cut
+		const isAtTop = panel.scrollTop === 0;
+		if (isAtTop && at.top < frame.bottom - ROOM) return;
+		const title = panel.querySelector(".xp-sub")?.getBoundingClientRect();
+		panel.scrollTop += Math.max(
+			bottom - frame.bottom,
+			isAtTop && title ? title.bottom - frame.top : 0,
+		);
+	}
 }
 
 /** A character of the names' type, in pixels. */

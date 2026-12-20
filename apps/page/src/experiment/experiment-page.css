@@ -211,12 +211,14 @@
 }
 .xp-standing {
 	flex: none;
-	min-width: 190px;
+	min-width: 204px;
 	text-align: right;
 	white-space: nowrap;
 }
 .xp-standing .progress {
+	display: grid;
 	grid-template-columns: 56px auto;
+	justify-content: start;
 }
 /* what a version changed, and what became of it at the end of the same line */
 .xp-what {
@@ -227,8 +229,6 @@
 .xp-what > :first-child {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .xp .xp-steps button {
 	width: 26px;

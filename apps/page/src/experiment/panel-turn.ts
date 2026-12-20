@@ -90,7 +90,8 @@ export function usePanelTurn(
 			rows: (["versions", "version"] as const).flatMap((pane) => {
 				const row = rowIn(box, pane, opening[pane] ?? open[pane]);
 				const panel = row?.closest("[data-pane]");
-				return row?.checkVisibility() && panel
+				// one read from its top stays there: what it is of is not pushed out of sight
+				return row?.checkVisibility() && panel?.scrollTop
 					? [{ row, panel, top: row.getBoundingClientRect().top }]
 					: [];
 			}),
