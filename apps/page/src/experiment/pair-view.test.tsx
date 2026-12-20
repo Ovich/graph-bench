@@ -7,6 +7,7 @@ import type {
 	PairReadingSummary,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
+import { pairAnswerOf } from "./pair-answer";
 import { answersOf, PairView } from "./pair-view";
 
 const request = (text: string) => ({
@@ -151,11 +152,11 @@ test("a question's answers in one line, as the cases list has them: who was pick
 		["kind", "original", "a", true],
 	]);
 	expect(answers[1]?.reasons).toEqual([
-		{ of: "v4 first", why: "the day comes sooner in v4" },
-		{ of: "original first", why: "the day comes sooner in v4" },
+		{ of: "v4 shown first", why: "the day comes sooner in v4" },
+		{ of: "original shown first", why: "the day comes sooner in v4" },
 	]);
 	expect(answers[2]?.title).toBe(
-		"kind: judges picked v4 25 % of the time, and changed their pick with the order the two were shown in",
+		"kind: Judges changed their pick when the two outputs were swapped: original in one order, a tie in the other. Not reliable.",
 	);
 	const html = viewOf(
 		pairOf({
@@ -180,14 +181,14 @@ test("two outputs alike, or one that failed, need no judge: the pick says why on
 		answersOf([picksOf("kind", 0.5)], [settled], "original", "v4")[0],
 	).toMatchObject({
 		words: "tie",
-		title: "the two outputs are identical",
+		title: "The two outputs are identical: no judge was asked.",
 	});
 	const failed = { ...pick("kind", 1, "a", ""), failed: true as const };
 	expect(
 		answersOf([picksOf("kind", 0)], [failed], "original", "v4")[0],
 	).toMatchObject({
 		words: "original",
-		title: "v4 failed",
+		title: "v4 failed: counted as the worst answer.",
 	});
 });
 
@@ -312,6 +313,40 @@ test("GP1 context: a call named by its label, never a class name; only those cha
 	expect(html).toMatch(/>\+1<\/span><span class="xp-err">−1</);
 	expect(html).toContain("3 unchanged");
 	expect(html).toContain("call 2, call 3, call 4");
+});
+
+test("what judges picked, said as a reader says it: in both orders, swapped, or answered on each side", () => {
+	const told = (bShare: number, ordersDisagree?: true) =>
+		pairAnswerOf(
+			{
+				reading: "kind",
+				grader: "pairwise",
+				bShare,
+				...(ordersDisagree ? { ordersDisagree } : {}),
+			},
+			"original",
+			"v6",
+		).title;
+	expect(told(1)).toBe("kind: Judges preferred v6 in both orders.");
+	expect(told(0.5)).toBe("kind: Judges called it a tie in both orders.");
+	expect(told(0.5, true)).toBe(
+		"kind: Judges changed their pick when the two outputs were swapped: v6 in one order, original in the other. Not reliable.",
+	);
+	const on = (grader: "programmatic" | "yes or no", a: number, b: number) =>
+		pairAnswerOf(
+			{ reading: "rows of 30 words", grader, a, b },
+			"original",
+			"v6",
+		).title;
+	expect(on("programmatic", 0.85, 0.86)).toBe(
+		"rows-of-30-words: 85 % passed in original, 86 % in v6.",
+	);
+	expect(on("programmatic", 1, 0)).toBe(
+		"rows-of-30-words: passed in original, failed in v6.",
+	);
+	expect(on("yes or no", 1, 0)).toBe(
+		"rows-of-30-words: Judges answered yes for original, no for v6.",
+	);
 });
 
 test("a side gone from the records, and one whose replay failed, are said in its place", () => {

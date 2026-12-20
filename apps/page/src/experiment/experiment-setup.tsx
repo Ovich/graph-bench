@@ -201,7 +201,7 @@ function SetupQuestions(props: {
 	const shown = rubrics.find(({ n }) => n === numbered) ?? rubrics.at(-1);
 	if (!shown) return null;
 	const heldFrom = ({ n, at }: HeldRubric) =>
-		`${n === rubrics.length ? "in force" : "held"} from ${new Date(at).toLocaleString("sv-SE").slice(0, 16)}`;
+		`${n === rubrics.length ? "In force" : "Used"} from ${new Date(at).toLocaleString("sv-SE").slice(0, 16)}`;
 	return (
 		<div className="xw-step" data-component="SetupQuestions" ref={place}>
 			<h2>

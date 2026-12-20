@@ -264,11 +264,11 @@ const TONE_OF: Record<PairAnswer["lean"], string> = {
 /** Two outputs alike, or one that failed: why no judge was asked. */
 const unaskedOf = (held: readonly PairJudgement[], a: string, b: string) => {
 	if (held.length && held.every((each) => each.settled))
-		return "the two outputs are identical";
+		return "The two outputs are identical: no judge was asked.";
 	const failed = held.find((each) => each.failed && each.side === "pair");
 	return (
 		failed &&
-		`${failed.value === 0.5 ? "both" : failed.value === 1 ? b : a} failed`
+		`${failed.value === 0.5 ? "Both failed" : `${failed.value === 1 ? b : a} failed`}: counted as the worst answer.`
 	);
 };
 
@@ -279,7 +279,7 @@ const saidOf = (
 	b: string,
 ): string | undefined =>
 	shownFirst
-		? `${shownFirst === "a" ? a : b} first`
+		? `${shownFirst === "a" ? a : b} shown first`
 		: side === "a" || side === "b"
 			? { a, b }[side]
 			: undefined;

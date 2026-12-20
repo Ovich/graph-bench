@@ -18,6 +18,10 @@ import { groupsOf, isWhole, questionsOf, verdictsOf } from "./questions";
 import { resultDetailsOf } from "./result-details";
 import { figureOf, resultOf } from "./verdict-figures";
 
+/** `3/3` as people read it: `3 of 3 replays`. */
+const ofWords = (told: string) =>
+	told.replace(/^(\d+)\/(\d+)$/, "$1 of $2 replays");
+
 /** A number of a question's result, which opens the cases behind it; pressed again, every case. */
 function Count(props: {
 	way: Way;
@@ -38,7 +42,10 @@ function Count(props: {
 	const told =
 		way === "worse" &&
 		verdict.failsNow
-			?.map((each) => `${each.case}: passed ${each.before}, now ${each.now}`)
+			?.map(
+				(each) =>
+					`${each.case}: passed in ${ofWords(each.before)} before, ${ofWords(each.now)} now`,
+			)
 			.join("\n");
 	return (
 		<button
@@ -134,7 +141,8 @@ function columnsOf({
 		{
 			key: "score",
 			head: "Score",
-			title: "How often judges prefer it, or its difference in grade",
+			title:
+				"How often judges prefer this version, or its average difference in grade or pass rate",
 			holds: "num",
 			room: 58,
 			cell: whole(figureOf),

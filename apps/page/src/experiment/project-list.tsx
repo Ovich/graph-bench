@@ -23,7 +23,7 @@ export interface ListedProject {
 function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
 	const share = dollars > 0 ? Math.min(1, spent / dollars) : 1;
 	return (
-		<span className="pl-budget" title="Spent, of the project's budget">
+		<span className="pl-budget" title="Spent of the project's budget">
 			<span className="pl-bar">
 				<i style={{ width: `${share * 100}%` }} />
 			</span>

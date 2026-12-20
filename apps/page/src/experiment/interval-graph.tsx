@@ -49,12 +49,12 @@ export function readingOf(verdict: CriterionVerdict): {
 		standing === "too few cases" && tone === "plain"
 			? `${n} ${n === 1 ? unit.slice(0, -1) : unit}, a result needs ${needed}`
 			: word === "worse" && isTouching
-				? `${moved.down} ${unit} went down and ${moved.up} up, too many to be chance`
+				? `${moved.down} ${unit} got worse and ${moved.up} better, too many to be chance`
 				: word === "no loss"
-					? `None of the ${n} ${unit} went down`
+					? `None of the ${n} ${unit} got worse`
 					: isTouching
-						? "The bar touches the middle"
-						: "The bar is clear of the middle";
+						? "The interval includes no difference"
+						: "The interval is clear of no difference";
 	return { said, word, tone };
 }
 
@@ -121,7 +121,7 @@ export function IntervalTip(props: {
 					<b />
 				</dt>
 				<dd>
-					the score, {average}: {figureOf(verdict)}
+					score, {average}: {figureOf(verdict)}
 				</dd>
 				<dt aria-hidden="true">
 					<i />

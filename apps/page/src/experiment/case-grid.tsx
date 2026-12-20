@@ -18,7 +18,7 @@ const Unstable = ({ spread }: Pick<CaseSummary, "spread">) => (
 		className="xp-unstable"
 		role="img"
 		aria-label="unstable"
-		title={`Unstable: its replays were judged very differently${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}.`}
+		title={`Unstable: its replays got very different answers${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}. One replay alone is not reliable.`}
 	>
 		±
 	</span>
@@ -38,7 +38,7 @@ function Delta({
 	return (
 		<span
 			className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : undefined}
-			title={`Difference on ${identifierOf(on)} for this case; above 0, ${b} did better.`}
+			title={`${b} against the original on ${identifierOf(on)}, in this case: above 0 better, below 0 worse.`}
 		>
 			Δ {deltaWords(delta)}
 		</span>

@@ -81,7 +81,7 @@ export const CloseButton = (props: { what: string; onClose: () => void }) => (
 	<button
 		type="button"
 		aria-label={`close the ${props.what}`}
-		title="Esc"
+		title="Close (Esc)"
 		onClick={props.onClose}
 	>
 		×
