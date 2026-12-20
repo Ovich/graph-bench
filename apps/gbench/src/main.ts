@@ -377,9 +377,12 @@ async function instanceAnswer(
 			request.args = [resolve(command.args[0])];
 			request.typed = command.args[0];
 		}
-		if (verb === "start" && process.env.CLAUDECODE)
+		if (verb === "start" && process.env.CLAUDECODE) {
 			request.agentConfig =
 				process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+			if (process.env.npm_command === "exec")
+				request.agentCommand = `npx -y graph-bench@${GBENCH_VERSION}`;
+		}
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;

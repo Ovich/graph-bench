@@ -90,8 +90,12 @@ export function planOf(
 	const original = originalLine(found, read, records, folder, pinned);
 	if (!runs.length && found.faults.length === 1) {
 		const { refused } = faulty(path, found.faults);
+		const isTrying =
+			read.read ||
+			read.readAtFinal ||
+			questionsOf(read).some(({ check }) => check);
 		return {
-			refused: `${refused}\n  the rest of it is right: record conversations of ${read.workOn.graph}, then the same line`,
+			refused: `${refused}\n  nothing else is wrong in it${isTrying ? "; readers and checks not tried yet, as nothing is recorded" : ""}: record conversations of ${read.workOn.graph}, then the same line`,
 			next: ["gbench record on"],
 		};
 	}

@@ -59,6 +59,15 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	const shop = await shopWithTwo();
 	const verdict = show(shop, "v3");
 	expect(verdict.text).toContain("worse         says when: 6 of 6 cases down");
+	// served by a bench, an answer ends with the place the person opens
+	shop.context.pageUrl = "http://localhost:47100/";
+	expect(show(shop, "v3").text).toMatch(
+		/page {10}http:\/\/localhost:47100\/#exp:1\/compare:\d+$/,
+	);
+	expect(show(shop, `v3/${shop.cases()[0]}`).text).toMatch(
+		/page {10}http:\/\/localhost:47100\/#exp:1\/compare:\d+\/p\d+$/,
+	);
+	shop.context.pageUrl = undefined;
 	expect(verdict.next[0]).toMatch(/^gbench show v3\/r\d+$/);
 	const [name = ""] = shop.cases();
 	const one = show(shop, `v3/${name}`);
@@ -139,6 +148,15 @@ test("a version of an experiment that ended is still shown, by its own questions
 		"alone/r1 · replay 1 of 2\n  write",
 	);
 	expect(show(shop, "alone/r1/2").text).toContain("failed: it broke");
+	// asked beside another, which nobody judged it with: said, and how each is read
+	expect(show(shop, "alone", { against: "v2" })).toMatchObject({
+		exit: 2,
+		text: "no comparison of alone and v2; the replays of each are read case by case",
+		next: [
+			"gbench show alone/r1",
+			expect.stringMatching(/^gbench show v2\/r\d+$/),
+		],
+	});
 	expect(show(shop, "older")).toMatchObject({
 		exit: 2,
 		text: "older was tried in no experiment, and no replay of it is kept",

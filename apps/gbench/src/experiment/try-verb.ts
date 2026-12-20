@@ -164,7 +164,7 @@ async function tried(
 		context,
 		"try",
 		[
-			...verdictLines(records, verdict),
+			...verdictLines(context, verdict),
 			...(next.how ? [`  ${next.how}`] : []),
 		].join("\n"),
 		[next.line],
