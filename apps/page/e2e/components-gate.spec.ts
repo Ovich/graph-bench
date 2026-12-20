@@ -226,7 +226,7 @@ records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaaaaaaaa
 records.versions.put({ name: "v2", ref: "shorter", commit: "7d02b11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", worktree: process.cwd(), why: "a shorter answer", original: false, changes: [{ path: "src/agent/graph.ts", added: 1, removed: 1 }] });
 const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: true }];
 const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { recordings: [1] }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
-records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], rubric: { criteria: asked, at } });
+records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], original: "a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", rubric: { criteria: asked, at } });
 for (const name of cases)
 	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]])
 		for (const k of [1, 2, 3, 4]) {

@@ -1,7 +1,11 @@
 // What `try` and `finish` both do to a version: the running experiment as its file says it, the version its folder's
 // commit or its name stands for, its replays and those of the original, and its judges.
 import { existsSync, readFileSync } from "node:fs";
-import { EXIT, type ExperimentFile } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type ExperimentFile,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -11,7 +15,12 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { type Committed, Versions, type VersionsAt } from "../versions";
+import {
+	type Committed,
+	VersionRefused,
+	Versions,
+	type VersionsAt,
+} from "../versions";
 import { readExperimentFile } from "./experiment-file";
 import { judgedOf, originalIn, samplesOf } from "./experiment-state";
 import { offerLabels } from "./labels";
@@ -54,14 +63,41 @@ export function readNow(
 	}
 }
 
-/** The version asked, made where its commit is none yet. */
-export const versionOf = (
+/** The version asked, made where its commit is none yet; `onTwin`: what to run where another version has its very code. */
+export function versionOf(
 	at: VersionsAt,
 	asked: VersionAsked,
-): VersionRecord =>
-	"name" in asked
-		? Versions.named(at, asked.name)
-		: Versions.ofCommit(at, asked);
+	onTwin: (version: string) => string,
+): VersionRecord {
+	if ("name" in asked) return Versions.named(at, asked.name);
+	try {
+		return Versions.ofCommit(at, asked);
+	} catch (error) {
+		if (error instanceof VersionRefused && error.twin)
+			throw new VersionRefused(error.message, [onTwin(error.twin)]);
+		throw error;
+	}
+}
+
+/** `v2 is 3f2a1bc "the day first"; not in it, 1 file not committed: graph.ts`: what a line measures, where its folder holds more. */
+export function besideIt(
+	{ name, why }: VersionRecord,
+	asked: VersionAsked,
+): string[] {
+	if ("name" in asked || !asked.uncommitted.length) return [];
+	return [
+		`${name} is ${asked.commit.slice(0, 7)} "${why ?? ""}"; not in it, ${Versions.uncommittedText(asked.uncommitted)}`,
+	];
+}
+
+/** An answer with what is beside the commit said first in it. */
+export const withBeside = (
+	beside: readonly string[],
+	answer: VerbAnswer,
+): VerbAnswer => ({
+	...answer,
+	text: [...beside, answer.text].join("\n"),
+});
 
 /** The line that starts an experiment: the last one's file again, or what a file says. */
 const startLineOf = (records: Records): string => {
@@ -112,13 +148,12 @@ export function experimentToTry(records: Records): ExperimentRecord {
 	return records.experiments.running() as ExperimentRecord;
 }
 
-/** Its questions, its cases and its numbers, with the version in it. */
+/** The experiment with the version in it. */
 export function joined(
 	records: Records,
 	{ n, setup }: ExperimentRecord,
 	name: string,
 	only?: string,
-	replays?: number,
 ): ExperimentRecord {
 	const isCheapLook = only !== undefined && !setup.versions.includes(name);
 	records.experiments.setup(n, {
@@ -126,7 +161,6 @@ export function joined(
 		...(setup.versions.includes(name) || isCheapLook
 			? {}
 			: { versions: [...setup.versions, name] }),
-		...(replays && !only && replays > setup.replays ? { replays } : {}),
 	});
 	return records.experiments.get(n) as ExperimentRecord;
 }
@@ -168,16 +202,17 @@ export const judgedNow = (records: Records, experiment: ExperimentRecord) =>
 
 /** A version judged against the original and the one it was built on, on the cases worked on. */
 export async function versionJudged(
-	records: Records,
+	context: VerbContext<Records>,
 	{ wait }: Ways,
 	at: VersionsAt,
 	experiment: ExperimentRecord,
 	name: string,
 	againLine: string,
 ): Promise<ComparisonRecord[]> {
+	const { records } = context;
 	const parent = parentIn(at, experiment, name);
 	const compared = await scored(
-		records,
+		context,
 		judgedNow(records, experiment),
 		[
 			{ a: originalIn(records, experiment), b: name },

@@ -195,16 +195,21 @@ class FileReader {
 		const better = (held.get("better") ?? []).flatMap(({ by: who, value }) =>
 			questions([who, "better"], value),
 		);
-		const isBetterFaulty = this.faults.length > faultsBefore;
 		const mustNotWorsen = (held.get("must not worsen") ?? []).flatMap(
 			({ by: who, value }) => questions([who, "must not worsen"], value),
 		);
-		if (!better.length && !isBetterFaulty)
+		const atFinal = this.atFinalStep(held, final?.step, by);
+		const isAsked = [
+			better,
+			mustNotWorsen,
+			atFinal?.better ?? [],
+			atFinal?.mustNotWorsen ?? [],
+		].some((each) => each.length);
+		if (!isAsked && this.faults.length === faultsBefore)
 			this.fault(
 				["agent", "better"],
-				"missing: at least one question a version can win on",
+				"missing: at least one question, here or under must not worsen",
 			);
-		const atFinal = this.atFinalStep(held, final?.step, by);
 		this.eachNameOnce(better, mustNotWorsen, atFinal, by);
 		const read = one("read", "the name of a reader", text);
 		const optional = {

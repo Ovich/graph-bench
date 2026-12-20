@@ -172,6 +172,12 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	];
 	for (const flags of wrong)
 		expect((await shop.tryIt(worktree, flags)).exit).toBe(2);
+	// more than the budget holds: refused, and the next line asks for as many as before
+	expect(shop.records.experiments.get(1)?.setup.replays).toBe(5);
+	const again = await shop.tryIt("v2", { replays: "900" });
+	expect(again.text).toContain("over");
+	expect(again.next[0]).toStartWith("gbench budget ");
+	expect((await shop.tryIt("v2")).exit).toBe(0);
 });
 
 test("a version whose code fails: the failures count, against it; one that never runs is stopped early", async () => {
@@ -181,6 +187,72 @@ test("a version whose code fails: the failures count, against it; one that never
 	expect(answer.exit).toBe(1);
 	expect(answer.text).toContain("replays all failed: Error: no reply.txt");
 	expect(shop.sent.length).toBeLessThan(18 + 10);
+});
+
+test("files not committed: the commit is what runs, and the first line names it and them", async () => {
+	const shop = shopWith();
+	const said: string[] = [];
+	shop.context.say = (line) => said.push(line);
+	await shop.judged(shop.start());
+	said.length = 0;
+	const worktree = shop.worktree("a", FIRST);
+	writeFileSync(join(worktree, "reply.txt"), "changed since");
+	writeFileSync(join(worktree, "new.txt"), "x");
+	const answer = await shop.judged(shop.tryIt(worktree));
+	const { commit = "" } = shop.records.versions.get("v2") ?? {};
+	const first = `v2 is ${commit.slice(0, 7)} "it says: ${FIRST}"; not in it, 2 files not committed: reply.txt, new.txt`;
+	expect(said[0]).toBe(first);
+	expect(answer.text.split("\n")[0]).toBe(first);
+	expect(saysOf(answer)["says when"]).toBe("better");
+	const finished = await shop.judged(shop.finish(worktree));
+	expect(finished.text.split("\n")[0]).toBe(first);
+	// all committed, or named by its name: nothing to say
+	expect((await shop.tryIt("v2")).text).toStartWith("no experiment is running");
+	expect((await shop.finish("v2")).text).toStartWith("v2 · it says");
+});
+
+test("another commit of a version's very code is refused, and the line that adds replays to it is next", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	const same = shop.worktree("b", FIRST);
+	const refused = await shop.tryIt(same);
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("has committed the very code of v2");
+	expect(refused.next).toEqual(["gbench try v2 --replays 6"]);
+	const sent = shop.sent.length;
+	// the budget is the only limit
+	const more = await shop.judged(shop.tryIt("v2", { replays: "21" }));
+	expect(more.exit).toBe(0);
+	expect(shop.sent.length - sent).toBe(6 * 2 * 18);
+	expect((await shop.tryIt("v2", { replays: "0" })).exit).toBe(2);
+});
+
+test("half the pairs or more give a question nothing to read: told by question, the others judged", async () => {
+	const shop = shopWith();
+	mkdirSync(join(shop.folder, "readers"));
+	writeFileSync(
+		join(shop.folder, "readers", "none.mjs"),
+		'export default () => ({ leftOut: "no draft" });',
+	);
+	shop.write(`${FILE}  read: ./readers/none.mjs\n`);
+	await shop.judged(shop.start());
+	const said: string[] = [];
+	shop.context.say = (line) => said.push(line);
+	const worktree = shop.worktree("a", FIRST);
+	const answer = await shop.judged(shop.tryIt(worktree));
+	expect(said).toContain(
+		"  says when, kind: nothing to read on 18 of 18 pairs of original and v2, left out: no draft",
+	);
+	expect(answer.exit).toBe(0);
+	expect(answer.text).toContain(
+		"can't tell    says when: nothing to read on any case",
+	);
+	expect(saysOf(answer).length).toBe("no loss seen");
+	const finished = await shop.judged(shop.finish(worktree));
+	expect(finished.text.split("\n")[0]).toEndWith(
+		"· not confirmed on the 6 conversations held back · nothing to read: says when, kind",
+	);
 });
 
 test("what stops a version, each told to the agent with the line to go on with", async () => {
@@ -201,11 +273,6 @@ test("what stops a version, each told to the agent with the line to go on with",
 		),
 		"is not a git checkout": join(shop.folder, "..", "nowhere"),
 	};
-	const uncommitted = shop.worktree("loose", FIRST);
-	writeFileSync(join(uncommitted, "reply.txt"), "changed since");
-	const loose = await shop.tryIt(uncommitted);
-	expect(loose.text).toContain("1 file not committed");
-	expect(loose.next[0]).toStartWith("gbench try ");
 	for (const [why, worktree] of Object.entries(refusals)) {
 		const answer = await shop.tryIt(worktree);
 		expect(answer.exit).toBe(2);

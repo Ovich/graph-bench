@@ -161,6 +161,22 @@ test("1, 2 or 5 conversations: replayed, judged and read, never a result, and fi
 	}
 });
 
+test("nothing asked to win: confirmed where no loss is seen on the conversations held back, not where it can't tell", async () => {
+	const finishedWith = async (reply: string) => {
+		const shop = shopWith({ conversations: 24 });
+		shop.write(FILE.replace(/ {2}better:\n.*\n/, ""));
+		await shop.judged(shop.start());
+		const worktree = shop.worktree("a", reply);
+		return (await shop.judged(shop.finish(worktree))).text.split("\n")[0];
+	};
+	expect(await finishedWith(FIRST)).toEndWith(
+		"· confirmed on the 8 conversations held back · no loss seen: kind, length",
+	);
+	expect(await finishedWith("it comes")).toEndWith(
+		"· not confirmed on the 8 conversations held back · worse: kind",
+	);
+});
+
 test("too few worked on, enough held back: a version is confirmed on those alone, and never called better again", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.judged(shop.start());

@@ -40,6 +40,8 @@ export interface Plan {
 	split: Split;
 	/** What a good answer holds, by case. */
 	references?: Record<string, unknown>;
+	/** What would keep a question from any result, each in a line: the agent's to weigh. */
+	facts: string[];
 	/** What its versions are measured from, what the references do not do, and where a question gives nothing, each in a line. */
 	told: string[];
 	/** What one replay of every case worked on costs. */
@@ -104,6 +106,10 @@ export function planOf(
 		};
 	}
 	if (found.faults.length) return faulty(path, found.faults);
+	if (questionsOf(read).every(({ guardrail }) => guardrail))
+		found.facts.push(
+			"nothing is asked under better: a version can be worse here, or lose nothing, never better",
+		);
 	const split = splitOf(records, recorded.cases);
 	if (!split.workedOn)
 		return {
@@ -118,6 +124,7 @@ export function planOf(
 			recorded,
 			split,
 			...(references ? { references } : {}),
+			facts: found.facts,
 			told: [
 				original,
 				...referenceLines(read, recorded, references, places),
@@ -213,8 +220,10 @@ function faulty(path: string, faults: readonly FileFault[]) {
 	};
 }
 
-/** The faults of one file, each at the line it stands on, under whoever decided it. */
+/** The faults of one file, each at the line it stands on, under whoever decided it; and what is no fault, but told. */
 class Faults {
+	readonly facts: string[] = [];
+
 	constructor(
 		private readonly read: ExperimentFile,
 		private readonly lines: FileLines,
@@ -271,7 +280,9 @@ function stepFaults(
 		final.step !== workOn.step &&
 		!runs.some((run) => stepsBetween(tasksOf(run), workOn.step, final.step))
 	)
-		found.at("final", `${final.step} never ran after ${workOn.step}`);
+		found.facts.push(
+			`${final.step} never ran after ${workOn.step} in what is recorded: what is improved there may never be seen at the end`,
+		);
 	return true;
 }
 
@@ -334,8 +345,8 @@ function questionFaults(
 }
 
 /**
- * Each reader and each check run on the outputs recorded of its step, free. One that gives nothing on any of them is a
- * fault: every sample would be left out, once paid for. One that gives nothing on some is told, with the cases.
+ * Each reader and each check run on the outputs recorded of its step, free. One that gives nothing on some is told, with the
+ * cases; on all of them it is a fact of its own, as every pair would be left out.
  */
 function triedLines(
 	found: Faults,
@@ -351,15 +362,9 @@ function triedLines(
 		references?: Record<string, unknown>;
 	},
 ): string[] {
-	const isAtFinal = new Set(
-		[
-			...(read.atFinal?.better ?? []),
-			...(read.atFinal?.mustNotWorsen ?? []),
-		].map(({ name }) => name),
-	);
 	const seen = new Set<string>();
 	return questionsOf(read).flatMap((question) => {
-		const { name, check, reader, nodes, guardrail } = question;
+		const { check, reader, nodes } = question;
 		// questions read the same way give the same: told once
 		const key = check ?? `${reader ?? ""}\n${nodes}`;
 		// a check of what the references say has nothing to say where they say nothing: told with the references
@@ -386,14 +391,8 @@ function triedLines(
 			return [
 				`${what} ${gives} on ${shortList(without.map((each) => each.case))} as recorded (${first.why})`,
 			];
-		const inside = isAtFinal.has(name) ? ["at the final step"] : [];
-		const under = guardrail ? "must not worsen" : "better";
-		const [line = "", ...rest] =
-			check || !reader ? [...inside, under, name] : [...inside, "read"];
-		found.at(
-			line,
-			`${what} ${gives} on any of the ${plural(own.length, "output")} recorded: ${first.case}: ${first.why}`,
-			...rest,
+		found.facts.push(
+			`${what} ${gives} on any of the ${plural(own.length, "output")} recorded (${first.case}: ${first.why}): where the original's gives nothing, a pair is left out`,
 		);
 		return [];
 	});
@@ -618,15 +617,19 @@ export function planLines(
 	const { read, recorded, split, told } = plan;
 	const { cases, silent, refused } = recorded;
 	const { count, threads } = Cases.countedOf(cases);
+	const canWin = questionsOf(read).some(({ guardrail }) => !guardrail);
 	return [
 		...fewLines(plan, tried),
+		...plan.facts,
 		`${stepText(read.workOn)} · ${plural(count, "case")}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refused.length} cannot be replayed (${refused[0]?.source}: ${refused[0]?.why})` : ""}`,
 		`  ${shortList(cases.map(({ name }) => name))}`,
 		...told.map((each) => `  ${each}`),
-		`  ${Compare.settlesText(split.workedOn, split.heldBack)}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
+		`  ${Compare.settlesText(split.workedOn, split.heldBack, canWin)}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		`  ${[
 			...finalAsked(read),
-			`better: ${read.better.map(({ name }) => name).join(", ")}`,
+			...(read.better.length
+				? [`better: ${read.better.map(({ name }) => name).join(", ")}`]
+				: []),
 			...(read.mustNotWorsen.length
 				? [
 						`must not worsen: ${read.mustNotWorsen.map(({ name }) => name).join(", ")}`,

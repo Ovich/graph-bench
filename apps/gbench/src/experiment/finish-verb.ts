@@ -28,6 +28,7 @@ import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, scored } from "./scored";
 import { CONVERSATIONS_LEAST } from "./split";
 import {
+	besideIt,
 	experimentToTry,
 	headOf,
 	joined,
@@ -37,6 +38,7 @@ import {
 	versionJudged,
 	versionOf,
 	versionReplayed,
+	withBeside,
 } from "./trying";
 import { line as lineOf, pageOf } from "./verdict";
 import { nextVersionOn } from "./work-folder";
@@ -123,19 +125,23 @@ async function finished(
 ): Promise<VerbAnswer> {
 	const { records } = context;
 	const before = finishedBefore(context, asked);
-	if (before)
-		return finishedAnswer(context, before.experiment, before.finished);
 	const at = Versions.at(context);
+	if (before)
+		return withBeside(
+			besideIt(Versions.named(at, before.finished.version), asked),
+			finishedAnswer(context, before.experiment, before.finished),
+		);
 	const running = experimentToTry(records);
-	const version = versionOf(at, asked);
+	const version = versionOf(at, asked, (twin) => gbenchLine("finish", twin));
 	const { name } = version;
 	const line = gbenchLine("finish", name);
 	const experiment = joined(records, running, name);
-	context.say?.(headOf(version));
+	const beside = besideIt(version, asked);
+	for (const each of [...beside, headOf(version)]) context.say?.(each);
 	// what `try` does of it first, where it was not done
 	const replays = { experiment, againLine: line };
 	await versionReplayed(context, ways, version, replays);
-	await versionJudged(records, ways, at, experiment, name, line);
+	await versionJudged(context, ways, at, experiment, name, line);
 	const unsettled = await confirmed(context, ways, experiment, name, line);
 	const result = finishedOf(
 		records,
@@ -146,7 +152,7 @@ async function finished(
 	) as Finished;
 	decided(records, experiment, result);
 	if (result.isConfirmed) records.experiments.state(experiment.n, "ended");
-	return finishedAnswer(context, experiment, result);
+	return withBeside(beside, finishedAnswer(context, experiment, result));
 }
 
 /** The version and the original replayed on what confirms it, and judged there; or why that could tell nothing, unsent. */
@@ -180,7 +186,7 @@ async function confirmed(
 		`to confirm it: ${replaysText(done)}; its outputs wait for the judging agent`,
 	);
 	await scored(
-		records,
+		context,
 		{
 			...asked,
 			criteria: [...asked.criteria, ...changedSince(experiment.setup)],

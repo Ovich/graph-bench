@@ -9,14 +9,20 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	Records,
+	VersionRecord,
+} from "../records";
 import { Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
-import { replaysText, Stopped } from "./replays";
+import { REPLAYS, replaysText, Stopped } from "./replays";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
 import { crashedText } from "./start-verb";
 import {
+	besideIt,
 	experimentToTry,
 	headOf,
 	joined,
@@ -26,6 +32,7 @@ import {
 	versionJudged,
 	versionOf,
 	versionReplayed,
+	withBeside,
 } from "./trying";
 import {
 	nextOfVerdict,
@@ -35,8 +42,6 @@ import {
 	verdictOf,
 } from "./verdict";
 import { type Ways, working } from "./working";
-
-const REPLAYS_MOST = 20;
 
 export const tryVerbOf =
 	(ways: Ways = {}) =>
@@ -57,14 +62,11 @@ export const tryVerbOf =
 		const only = typeof flags.only === "string" ? flags.only : undefined;
 		const replays =
 			flags.replays === undefined ? undefined : Number(flags.replays);
-		if (
-			replays !== undefined &&
-			!(Number.isInteger(replays) && replays > 0 && replays <= REPLAYS_MOST)
-		)
+		if (replays !== undefined && !(Number.isInteger(replays) && replays > 0))
 			return refused(
 				context,
 				"try",
-				`--replays: 1 to ${REPLAYS_MOST} a case, in all`,
+				"--replays: a whole number a case, in all, 1 or more",
 				[gbenchLine("try", typed)],
 			);
 		if (flags.until !== undefined && flags.until !== "replays")
@@ -141,22 +143,58 @@ async function tried(
 	const running = experimentToTry(records);
 	const { only } = asked;
 	const { tuning } = running.setup.cases;
-	const version = versionOf(at, asked.version());
+	const typed = asked.version();
+	const version = versionOf(at, typed, (twin) =>
+		gbenchLine(
+			"try",
+			twin,
+			"--replays",
+			String(running.setup.replays + REPLAYS),
+		),
+	);
 	const { name } = version;
 	if (only && !tuning.includes(only))
 		throw new Stopped(
 			`--only ${only}: no case to work on; they are ${tuning.join(", ")}`,
 			[gbenchLine("try", name, "--only", tuning[0] ?? "")],
 		);
-	const line = asked.lineOf(name);
-	const experiment = joined(records, running, name, only, asked.replays);
-	context.say?.(headOf(version));
+	const experiment = joined(records, running, name, only);
+	const beside = besideIt(version, typed);
+	for (const each of [...beside, headOf(version)]) context.say?.(each);
 	if (!only) tellTooFew(context, experiment, name);
+	return withBeside(
+		beside,
+		await measured(context, ways, asked, version, experiment),
+	);
+}
+
+/** The version replayed and judged: its verdict, or its replays alone. */
+async function measured(
+	context: VerbContext<Records>,
+	ways: Ways,
+	asked: TryAsked,
+	version: VersionRecord,
+	joinedNow: ExperimentRecord,
+): Promise<VerbAnswer> {
+	const { records } = context;
+	const at = Versions.at(context);
+	const { only } = asked;
+	const { n, setup } = joinedNow;
+	const { tuning } = setup.cases;
+	const replays = Math.max(asked.replays ?? 0, setup.replays);
+	const { name } = version;
+	const line = asked.lineOf(name);
 	const done = await versionReplayed(context, ways, version, {
-		experiment,
+		experiment: joinedNow,
 		againLine: line,
-		...(only ? { only, replays: asked.replays ?? 1 } : {}),
+		...(only ? { only, replays: asked.replays ?? 1 } : { replays }),
 	});
+	// asked of every version from here on, once they are there: more than the budget holds changes nothing
+	const held = records.experiments.get(n) as ExperimentRecord;
+	const experiment = only
+		? held
+		: { ...held, setup: { ...held.setup, replays } };
+	records.experiments.setup(n, experiment.setup);
 	const spent = `  ${replaysText(done)}${crashedText(done.crashed)}`;
 	if (only)
 		return answerOf(
@@ -186,7 +224,7 @@ async function tried(
 		);
 	if (done.sent)
 		context.say?.(`${spent.trim()}; its outputs wait for the judging agent`);
-	await versionJudged(records, ways, at, experiment, name, line);
+	await versionJudged(context, ways, at, experiment, name, line);
 	const verdict = verdictOf(records, at, experiment, name) as VersionVerdict;
 	const next = nextOfVerdict(context, verdict);
 	const judgedOn = records.comparisons.get(

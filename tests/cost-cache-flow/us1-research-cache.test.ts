@@ -3,6 +3,7 @@
 import { afterAll, expect, test } from "bun:test";
 import {
 	cacheCallLinesOf,
+	capSet,
 	coldTopicInput,
 	FLOW_TEST_LIMIT_MS,
 	gbenchSession,
@@ -32,6 +33,8 @@ for (const example of servedExamples) {
 			const first = runAddressOf(
 				(await session.gbench("run", graph, "--input-file", input)).out,
 			);
+			// run again, it is paid as that one was
+			await capSet(session, 1);
 			const second = runAddressOf(
 				(await session.gbench("run", graph, "--input-file", input)).out,
 			);

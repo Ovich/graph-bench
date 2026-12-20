@@ -44,13 +44,14 @@ const columns: GridColumn<RubricCriterion>[] = [
 
 export function QuestionGrid(props: { questions: readonly RubricCriterion[] }) {
 	const guarded = props.questions.filter((each) => each.guardrail);
+	const toWin = props.questions.filter((each) => !each.guardrail);
 	return (
 		<DataGrid
 			component="QuestionGrid"
 			label="questions"
 			columns={columns}
 			groups={[
-				{ rows: props.questions.filter((each) => !each.guardrail) },
+				...(toWin.length ? [{ rows: toWin }] : []),
 				...(guarded.length
 					? [{ name: "Must not get worse", rows: guarded }]
 					: []),

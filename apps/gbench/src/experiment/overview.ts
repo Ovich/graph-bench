@@ -119,7 +119,7 @@ function bestOf(
 				: [];
 		});
 		const better = results.filter((each) => each.standing === "better").length;
-		return better
+		return better || decided?.kind === "confirmed"
 			? [
 					{
 						version: name,

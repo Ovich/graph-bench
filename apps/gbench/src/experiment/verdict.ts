@@ -109,6 +109,7 @@ function questionText(
 	const { moved, n, standing, needed, identical } = verdict;
 	const unit = unitOf(verdict);
 	if (identical !== undefined) return "the same output on every case";
+	if (standing === "too few cases" && !n) return "nothing to read on any case";
 	if (standing === "too few cases")
 		return `${verdict.winRate || verdict.difference ? `${moved.up} of ${n} ${unit} up, ${moved.down} down` : `${n} ${unit}`}; a result needs ${needed}`;
 	if (standing === "not judged yet") return "not judged yet";

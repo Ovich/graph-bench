@@ -3,6 +3,8 @@ export class VersionRefused extends Error {
 	constructor(
 		why: string,
 		readonly next: string[],
+		/** The version that has this very code already, when that is why. */
+		readonly twin?: string,
 	) {
 		super(why);
 	}

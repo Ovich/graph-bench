@@ -3,6 +3,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records, VersionRecord } from "../records";
 import {
@@ -66,19 +67,23 @@ export interface Committed {
 	/** Its branch, or the commit where it is on none. */
 	ref: string;
 	folder: string;
+	/** The files changed there since, which the commit has not. */
+	uncommitted: string[];
 }
 
 export function committedIn(given: string): Committed {
 	const folder = worktreeRootOf(given);
-	const checkout = checkoutOf(folder);
-	const changed = uncommittedIn(folder);
-	if (changed.length)
-		throw new VersionRefused(
-			`${changed.length} ${changed.length === 1 ? "file" : "files"} not committed in ${given}: ${changed.slice(0, 5).join(", ")}${changed.length > 5 ? ", …" : ""}; commit them, the message saying what the version changes`,
-			[],
-		);
-	return { ...checkout, folder };
+	return {
+		...checkoutOf(folder),
+		folder,
+		uncommitted: uncommittedIn(folder),
+	};
 }
+
+const FILES_SHOWN = 5;
+/** `2 files not committed: graph.ts, new-node.ts`. */
+export const uncommittedText = (files: readonly string[]): string =>
+	`${plural(files.length, "file")} not committed: ${files.slice(0, FILES_SHOWN).join(", ")}${files.length > FILES_SHOWN ? ` and ${files.length - FILES_SHOWN} more` : ""}`;
 
 /** The version a commit is already; none is made. */
 export const versionHeldAs = (
@@ -92,7 +97,7 @@ export const versionHeldAs = (
 /** A commit as a version: the one made of it, or the next (`v2`, `v3`), its words the commit's own. */
 export function versionOfCommit(
 	at: VersionsAt,
-	{ commit, ref, folder }: Committed,
+	{ commit, ref, folder, uncommitted }: Committed,
 ): VersionRecord {
 	const { records } = at;
 	const held = versionHeldAs(records, commit);
@@ -106,13 +111,21 @@ export function versionOfCommit(
 	const twin = versions.find(
 		(each) => codeOf(repoRoot, each.commit) === code,
 	)?.name;
-	if (twin)
-		throw new VersionRefused(
-			twin === ORIGINAL_NAME
-				? `${folder} holds the original's very code: commit a change first`
-				: `${folder} holds the very code of ${twin}: its results would be noise`,
-			twin === ORIGINAL_NAME ? [] : [`gbench show ${twin}`],
-		);
+	if (twin) {
+		const beside = uncommitted.length
+			? ` (${uncommittedText(uncommitted)})`
+			: "";
+		throw twin === ORIGINAL_NAME
+			? new VersionRefused(
+					`${folder} has committed the original's very code: commit a change first${beside}`,
+					[],
+				)
+			: new VersionRefused(
+					`${folder} has committed the very code of ${twin}${beside}: one code, measured under two names`,
+					[`gbench try ${twin}`],
+					twin,
+				);
+	}
 	const numbers = versions.map(({ name }) =>
 		Number(/^v(\d+)$/.exec(name)?.[1] ?? 1),
 	);

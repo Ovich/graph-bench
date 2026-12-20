@@ -129,8 +129,13 @@ test("what is missing is said where it would stand; a name asked twice, a key gi
 	expect(faultsIn("person:\n  see: x\nagent:\n  read: y\n")).toEqual([
 		"1: work_on: missing: the step to improve, <graph>/<step>",
 		"1: cases: missing: { recording: 3 }, { recording: [3, 4] } or { threads: [<id>, …] }",
-		"3: better: missing: at least one question a version can win on",
+		"3: better: missing: at least one question, here or under must not worsen",
 	]);
+	// nothing to win is the agent's to want: a cheaper model, and nothing lost
+	const guarded = WHOLE.replace(/^ {2}better:\n(?: {4}.*\n)+/m, "");
+	const { file, faults } = readExperimentFile(guarded);
+	expect(faults).toEqual([]);
+	expect(file?.better).toEqual([]);
 	const twice = WHOLE.replace("    tone:\n", "    says when:\n");
 	expect(faultsIn(twice)).toEqual([
 		"16: must not worsen › says when: another question has this name",

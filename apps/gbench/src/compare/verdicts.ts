@@ -398,6 +398,7 @@ export function verdictsOf(
 			question,
 			judgements: judgements.filter((each) => each.reading === name),
 		};
+		const answered = answeredOf(input);
 		const { deltas, selfCheck, ...read } = VERDICT_BY_GRADER[grader](
 			input,
 		) as ReturnType<typeof gradedVerdict> & { identical?: number };
@@ -410,7 +411,7 @@ export function verdictsOf(
 			reading: name,
 			grader,
 			nodes,
-			answered: answeredOf(input),
+			answered,
 			n: counted.length,
 			cases: deltas.length,
 			needed: setup.least,
@@ -419,6 +420,10 @@ export function verdictsOf(
 			// nothing read, and nothing that could be
 			...(tooFew && !counted.length
 				? { ...tooFew, standing: "too few cases" as const }
+				: {}),
+			// no output of it gives anything: no judge is asked, and none will answer
+			...(!answered.of && !counted.length
+				? { cases: 0, n: 0, standing: "too few cases" as const }
 				: {}),
 			...read,
 			...(guardrail && !setup.selfCheck

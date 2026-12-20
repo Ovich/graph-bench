@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { gbenchSession } from "../cost-cache-flow/cost-cache-session";
 
 export {
+	capSet,
 	coldTopicInput,
 	FLOW_TEST_LIMIT_MS,
 	runAddressOf,
@@ -61,23 +62,6 @@ export function capturedToolsOf(captureFolder: string): unknown {
 		.split("\n")
 		.map((line) => JSON.parse(line) as { tools: unknown });
 	return lines.findLast((line) => Array.isArray(line.tools))?.tools;
-}
-
-/**
- * Sets the project's spending cap in the person's words (node-replay#D17), so a lab's changed send goes: a lab is a
- * scratch pad, its paid sends counted on the cap alone, never on an experiment (node-replay#D8).
- */
-export async function capSet(
-	session: ReturnType<typeof labSession>,
-	dollars: number,
-): Promise<void> {
-	const set = await session.gbench(
-		"budget",
-		String(dollars),
-		"--ok",
-		`yes, up to $${dollars} on the stand-in`,
-	);
-	if (set.code !== 0) throw new Error(`cap not set: ${set.out}`);
 }
 
 /** Appends a line to the lab's system file, so its next send is a changed variant. */

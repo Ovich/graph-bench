@@ -40,16 +40,13 @@ import {
 import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
 import { type Plan, planLines, planOf } from "./plan";
-import { replaysMissing, replaysText } from "./replays";
+import { REPLAYS, replaysMissing, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
-import { scored } from "./scored";
+import { scored, unreadTexts } from "./scored";
 import { splitOf } from "./split";
 import { leftText, line, parentIn } from "./verdict";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, withReplays, working } from "./working";
-
-/** How many replays a case it asks of a version, unless `try --replays` says more. */
-const REPLAYS = 3;
 
 export const startVerbOf =
 	(ways: Ways = {}) =>
@@ -248,7 +245,7 @@ async function started(
 			];
 		}),
 	];
-	const [selfCheck] = await scored(records, judged, asked, again, ways.wait);
+	const [selfCheck] = await scored(context, judged, asked, again, ways.wait);
 	offerLabels(records, experiment);
 	const next = versions.at(-1);
 	const nextVersion = nextVersionOn(context, original);
@@ -269,7 +266,12 @@ async function started(
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			`  the original: ${replaysText(done)}${crashedText(done.crashed)}`,
 			...useLines(),
-			...(selfCheck ? judgesLines(records, selfCheck.n) : []),
+			...(selfCheck
+				? [
+						...unreadTexts(selfCheck).map((each) => `  ${each}`),
+						...judgesLines(records, selfCheck.n),
+					]
+				: []),
 			...(next ? [] : [`  ${nextVersion.how}`]),
 		].join("\n"),
 		[next ? `gbench show ${next}` : nextVersion.line],

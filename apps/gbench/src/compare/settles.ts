@@ -26,8 +26,14 @@ function looksIn(heldBack: number): number {
 }
 
 /** `12 to work on: only a version that wins on 10 of them can read better · 6 held back: one confirmation`. */
-export function settlesText(workedOn: number, heldBack: number): string {
-	const wins = fewestWins(workedOn, tuningConfidence(heldBack > 0, 1));
+export function settlesText(
+	workedOn: number,
+	heldBack: number,
+	canWin = true,
+): string {
+	const wins = canWin
+		? fewestWins(workedOn, tuningConfidence(heldBack > 0, 1))
+		: undefined;
 	const looks = looksIn(heldBack);
 	return [
 		`${workedOn} to work on${wins ? `: only a version that wins on ${wins === workedOn ? `all ${wins}` : `${wins} of them`} can read better` : ""}`,

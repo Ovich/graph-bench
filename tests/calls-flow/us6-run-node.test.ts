@@ -1,6 +1,7 @@
 // run-node#1247: `run <graph> --node <node>` runs one node alone on the input given, stops after it, and is recorded.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
+	capSet,
 	FLOW_TEST_LIMIT_MS,
 	gbenchSession,
 	runAddressOf,
@@ -22,6 +23,8 @@ beforeAll(async () => {
 	for (const example of served)
 		await session.gbench("attach", example.url ?? "");
 	await session.gbench("record", "on");
+	// a graph run again is paid as its last run was
+	await capSet(session, 1);
 }, FLOW_TEST_LIMIT_MS);
 
 /** What a Send-reached, a plain and a sink node take, per language (the research graph's own field names). */

@@ -152,7 +152,7 @@ describe("a commit as a version", () => {
 		expect(Versions.ofCommit(at, typed).name).toBe("v3");
 	});
 
-	test("files not committed, the very code of another or of the original, no checkout, a clone: refused, none made", () => {
+	test("the very code of another or of the original, no checkout, a clone: refused, none made; files not committed, named", () => {
 		const { repo, worktree, at } = project("refused");
 		added(at, worktree);
 		const whyOf = (folder: string) => {
@@ -164,14 +164,24 @@ describe("a commit as a version", () => {
 		};
 		writeFileSync(join(worktree, "graph.ts"), "export const a = 9;\n");
 		writeFileSync(join(worktree, "new-node.ts"), "export const n = 1;\n");
-		expect(whyOf(worktree)).toContain("2 files not committed in ");
+		expect(Versions.committedIn(worktree).uncommitted).toEqual([
+			"graph.ts",
+			"new-node.ts",
+		]);
+		// its commit is v2's all the same
+		expect(whyOf(worktree)).toBe("v2");
 		const same = join(root, "refused", "same");
 		git(repo, "worktree", "add", "-q", "-b", "same", same, "v2");
 		commit(same, { "notes.txt": "a\n" }, "a file");
 		git(same, "rm", "-q", "notes.txt");
 		git(same, "commit", "-qm", "and back");
-		expect(whyOf(same)).toContain("holds the very code of v2");
-		expect(whyOf(repo)).toContain("holds the original's very code");
+		expect(whyOf(same)).toContain(
+			"has committed the very code of v2: one code",
+		);
+		writeFileSync(join(repo, "beside.txt"), "x\n");
+		expect(whyOf(repo)).toEndWith(
+			"has committed the original's very code: commit a change first (1 file not committed: beside.txt)",
+		);
 		expect(whyOf(join(root, "refused", "nowhere"))).toContain(
 			"is not a git checkout",
 		);

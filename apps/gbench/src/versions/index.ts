@@ -15,6 +15,7 @@ import {
 	replayRequiresOf,
 	serve,
 	stop,
+	uncommittedText,
 	versionDiffOf,
 	versionFoldersOf,
 	versionHeldAs,
@@ -37,6 +38,7 @@ export const Versions = {
 	/** A command's versions: its records, its folder, and where what is said of its files goes. */
 	at: versionsAt,
 	committedIn,
+	uncommittedText,
 	ofCommit: versionOfCommit,
 	heldAs: versionHeldAs,
 	isCheckout,

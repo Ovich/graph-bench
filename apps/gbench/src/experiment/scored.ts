@@ -3,6 +3,7 @@
 import { EXIT } from "@graph-bench/contracts";
 import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
 import { plural } from "../lib/plural";
+import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import { Stopped } from "./replays";
 import { Work } from "./work";
@@ -29,17 +30,16 @@ export interface Compared {
 
 /** The comparisons asked, drawn as the samples are now and judged whole. */
 export async function scored(
-	records: Records,
+	{ records, say }: Pick<VerbContext<Records>, "records" | "say">,
 	experiment: JudgedExperiment,
 	asked: readonly Compared[],
 	againLine: string,
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
-	const drawn = asked.map((each) => {
-		const record = Compare.drawn({ records }, experiment, each);
-		refuseUnreadable(record);
-		return record;
-	});
+	const drawn = asked.map((each) =>
+		Compare.drawn({ records }, experiment, each),
+	);
+	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
 	return await judged(records, drawn, againLine, wait);
 }
 
@@ -78,15 +78,26 @@ export async function judged(
 	}
 }
 
-/** Half the outputs give the judges nothing to read: that is the reader's or the step's fault, no verdict. */
-function refuseUnreadable({ setup }: ComparisonRecord): void {
-	const { pairs, leftOut } = setup;
-	const out = new Set(leftOut.map((each) => each.sample));
-	const lost = pairs.filter((pair) => out.has(pair.a) || out.has(pair.b));
-	if (!pairs.length || lost.length * 2 < pairs.length) return;
-	throw new Stopped(
-		`${lost.length} of ${pairs.length} pairs of ${setup.a} and ${setup.b} give a judge nothing to read: ${[...new Set(leftOut.map((each) => each.why))].slice(0, 2).join("; ")}`,
-		[],
-		EXIT.failed,
+/** `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs give nothing. */
+export function unreadTexts({ setup }: ComparisonRecord): string[] {
+	const { a, b, pairs, leftOut } = setup;
+	const said = [...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
+		([question, held]) => {
+			const out = new Set(held.map((each) => each.sample));
+			const lost = pairs.filter((pair) => out.has(pair.a) || out.has(pair.b));
+			const why = [...new Set(held.map((each) => each.why))].slice(0, 2);
+			return lost.length * 2 >= pairs.length
+				? [
+						{
+							question,
+							text: `nothing to read on ${lost.length} of ${pairs.length} pairs of ${a} and ${b}, left out: ${why.join("; ")}`,
+						},
+					]
+				: [];
+		},
+	);
+	return [...Map.groupBy(said, ({ text }) => text)].map(
+		([text, held]) =>
+			`${held.map(({ question }) => question).join(", ")}: ${text}`,
 	);
 }
