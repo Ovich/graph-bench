@@ -1,37 +1,38 @@
-// The experiment page's panels, as Finder shows folders: its versions, one of them, one of its cases. As many stand side by
-// side as the window has room for, the deepest always among them; how wide each is, the person drags, and it is kept.
+// The experiment page's panels, as Finder shows folders: its versions, one of them, one of its cases. One opens only when
+// it is asked for; the deepest two stand side by side, or the deepest alone in a narrow window; how wide each is, the
+// person drags, and it is kept.
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { type ExperimentPlace, openedIn } from "./experiment-places";
 
 export type Pane = "versions" | "version" | "case";
 
-/** From these window widths on, two panels stand side by side, then three. */
+const PANES: readonly Pane[] = ["versions", "version", "case"];
+
+/** From this window width on, two panels stand side by side. */
 const TWO_FROM = 900;
-const THREE_FROM = 1900;
 
 export const roomIn = (windowWidth: number): number =>
-	windowWidth >= THREE_FROM ? 3 : windowWidth >= TWO_FROM ? 2 : 1;
+	windowWidth >= TWO_FROM ? 2 : 1;
 
-/** The panels shown at a place: down to the case when one is opened, or when there is room for it anyway. */
-export function panesAt(place: ExperimentPlace, room: number): Pane[] {
-	const all: Pane[] = ["versions", "version", "case"];
-	const depth = place.pair
-		? 3
-		: openedIn(place) !== undefined || room > 1
-			? Math.max(2, room)
-			: 1;
-	return all.slice(Math.max(0, depth - room), depth);
-}
+/** The panels open at a place, as deep as its address says. */
+export const panesOpen = (place: ExperimentPlace): readonly Pane[] =>
+	PANES.slice(0, place.pair ? 3 : openedIn(place) === undefined ? 1 : 2);
 
-/** Where Escape goes: out of what the window shows a panel for, then out of the experiment. */
-export function placeAbove(
-	{ pair, ...version }: ExperimentPlace,
+/** Those of them in sight: the deepest, as many as there is room for. */
+export const panesAt = (
+	place: ExperimentPlace,
 	room: number,
-): ExperimentPlace | undefined {
-	if (pair && room < 3) return version;
-	if (openedIn(version) !== undefined && room === 1)
-		return { experiment: version.experiment };
-	return undefined;
+): readonly Pane[] => panesOpen(place).slice(-room);
+
+/** Where the deepest panel closes to; none once the versions are alone. */
+export function placeAbove({
+	pair,
+	...version
+}: ExperimentPlace): ExperimentPlace | undefined {
+	if (pair) return version;
+	return openedIn(version) === undefined
+		? undefined
+		: { experiment: version.experiment };
 }
 
 const onResize = (changed: () => void) => {
@@ -43,7 +44,7 @@ export const useRoom = (): number =>
 	useSyncExternalStore(
 		onResize,
 		() => roomIn(innerWidth),
-		() => 3,
+		() => 2,
 	);
 
 /** No panel goes under this share of the width. */

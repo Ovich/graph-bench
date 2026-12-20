@@ -8,11 +8,7 @@ import type {
 import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
-import {
-	type ExperimentPlace,
-	experimentAddressOf,
-	setupAddressOf,
-} from "./experiment-places";
+import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { QuestionGrid } from "./question-grid";
 import { stepOf } from "./steps";
 import { LiveDot, ResultMark, Tag } from "./verdict-parts";
@@ -161,6 +157,8 @@ export function VersionList(props: {
 	experiment: OverviewExperiment;
 	shown?: string;
 	onPlace: (place: ExperimentPlace) => void;
+	/** The one open pressed again. */
+	onShown: () => void;
 }) {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
@@ -181,7 +179,14 @@ export function VersionList(props: {
 						testId: `version-${version.name}`,
 						isShown: version.name === props.shown,
 						...acrossMarks(experiment, version),
-						...(place ? { onOpen: () => props.onPlace(place) } : {}),
+						...(place
+							? {
+									onOpen: () =>
+										version.name === props.shown
+											? props.onShown()
+											: props.onPlace(place),
+								}
+							: {}),
 					};
 				}}
 			/>
@@ -203,6 +208,8 @@ export function VersionList(props: {
 export function VersionsPanel(props: {
 	experiment: OverviewExperiment;
 	shown?: string;
+	onPlace: (place: ExperimentPlace) => void;
+	onShown: () => void;
 	onAddress: (address: string) => void;
 }) {
 	const { experiment, onAddress } = props;
@@ -211,7 +218,7 @@ export function VersionsPanel(props: {
 	const tried = experiment.versions.filter((each) => !each.original).length;
 	return (
 		<>
-			<header className="xp-top" data-component="ExperimentHead">
+			<header className="xp-top" data-component="ExperimentHead" tabIndex={-1}>
 				<h1>{experiment.question}</h1>
 			</header>
 			<div className="xp-sub">
@@ -253,7 +260,8 @@ export function VersionsPanel(props: {
 			<VersionList
 				experiment={experiment}
 				shown={props.shown}
-				onPlace={(place) => onAddress(experimentAddressOf(place))}
+				onPlace={props.onPlace}
+				onShown={props.onShown}
 			/>
 		</>
 	);

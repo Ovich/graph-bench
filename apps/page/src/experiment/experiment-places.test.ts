@@ -1,12 +1,7 @@
 // The addresses the bench prints, each opening its place; how many panels show one, and where Escape goes from it.
 import { expect, test } from "bun:test";
 import { experiment, versionNamed } from "./experiment.fixture";
-import {
-	firstPlaceOf,
-	pairAfter,
-	pairShown,
-	placeRead,
-} from "./experiment-page";
+import { pairAfter, placeRead } from "./experiment-page";
 import {
 	experimentAddressOf,
 	experimentsPlaceOf,
@@ -17,6 +12,7 @@ import {
 import {
 	keptShares,
 	panesAt,
+	panesOpen,
 	placeAbove,
 	roomIn,
 	sharesKeyOf,
@@ -61,18 +57,10 @@ test("the other places: every experiment, a setup, the labels, a sample's run, t
 	expect(isExperimentsAddress("")).toBe(false);
 });
 
-test("an experiment alone opens on its newest version there is something to read of: its result, or its replays", () => {
-	const firstOf = (versions: typeof experiment.versions) =>
-		firstPlaceOf({ ...experiment, versions });
-	const compared = { experiment: 1, comparison: 3 };
-	expect(firstPlaceOf(experiment)).toEqual(compared);
-	expect(firstOf([...experiment.versions, versionNamed("v4")])).toEqual(
-		compared,
-	);
-	expect(
-		firstOf([...experiment.versions, versionNamed("v4", { unjudged: true })]),
-	).toEqual({ experiment: 1, version: "v4" });
-	expect(firstOf([versionNamed("original")])).toBeUndefined();
+test("an experiment's address opens its versions alone: none is chosen for the person", () => {
+	const alone = { experiment: 1 };
+	expect(placeRead(experiment, alone)).toEqual(alone);
+	expect(panesOpen(alone)).toEqual(["versions"]);
 });
 
 test("the address of a version's replays is its comparison's once its judges are asked, the same pair open", () => {
@@ -94,41 +82,36 @@ test("the address of a version's replays is its comparison's once its judges are
 	expect(placeRead(experiment, none)).toEqual(none);
 });
 
-test("as many panels as the window has room for, the deepest always among them", () => {
-	expect([2560, 1900, 1899, 900, 899].map(roomIn)).toEqual([3, 3, 2, 2, 1]);
-	const [list, version, one] = [
+test("as deep as the address says: the versions, one beside them, then its case beside it, the versions folded", () => {
+	expect([2560, 900, 899].map(roomIn)).toEqual([2, 2, 1]);
+	const places = [
 		{ experiment: 1 },
 		{ experiment: 1, comparison: 3 },
 		{ experiment: 1, comparison: 3, pair: "p1" },
 	];
-	expect([list, version, one].map((place) => panesAt(place, 1))).toEqual([
+	expect(places.map((place) => panesAt(place, 2))).toEqual([
+		["versions"],
+		["versions", "version"],
+		["version", "case"],
+	]);
+	expect(places.map((place) => panesAt(place, 1))).toEqual([
 		["versions"],
 		["version"],
 		["case"],
 	]);
-	expect([list, version, one].map((place) => panesAt(place, 2))).toEqual([
-		["versions", "version"],
-		["versions", "version"],
-		["version", "case"],
-	]);
-	for (const place of [list, version, one])
-		expect(panesAt(place, 3)).toEqual(["versions", "version", "case"]);
+	// what is folded away is still open: it comes back as it was
+	expect(places.map((place) => panesOpen(place).length)).toEqual([1, 2, 3]);
 });
 
-test("Escape goes out of the case, then of the version where it is alone, then of the experiment", () => {
+test("the deepest panel closes first: the case, then the version, then the experiment", () => {
 	const version = { experiment: 1, comparison: 3 };
-	const one = { ...version, pair: "p1" };
-	expect(placeAbove(one, 1)).toEqual(version);
-	expect(placeAbove(version, 1)).toEqual({ experiment: 1 });
-	expect(placeAbove({ experiment: 1 }, 1)).toBeUndefined();
-	expect(placeAbove(one, 2)).toEqual(version);
-	expect(placeAbove(version, 2)).toBeUndefined();
-	// with every panel in sight there is nothing to close
-	expect(placeAbove(one, 3)).toBeUndefined();
+	expect(placeAbove({ ...version, pair: "p1" })).toEqual(version);
+	expect(placeAbove(version)).toEqual({ experiment: 1 });
+	expect(placeAbove({ experiment: 1 })).toBeUndefined();
 	// the same of one not judged yet
 	const replayed = { experiment: 1, version: "v4" };
-	expect(placeAbove({ ...replayed, pair: "p1" }, 1)).toEqual(replayed);
-	expect(placeAbove(replayed, 1)).toEqual({ experiment: 1 });
+	expect(placeAbove({ ...replayed, pair: "p1" })).toEqual(replayed);
+	expect(placeAbove(replayed)).toEqual({ experiment: 1 });
 });
 
 test("a line moves the two panels beside it, neither under its least; the widths are kept by how many stand there", () => {
@@ -143,16 +126,6 @@ test("a line moves the two panels beside it, neither under its least; the widths
 	expect(keptShares(3, storage)).toEqual([1 / 3, 1 / 3, 1 / 3]);
 	for (const held of ["[0.6]", "[1,1]", "nonsense", "null"])
 		expect(keptShares(2, { getItem: () => held })).toEqual([0.5, 0.5]);
-});
-
-test("the pair open stays while others come in before it; one filtered out gives way to the first", () => {
-	const listed = [{ id: "p1" }, { id: "p22" }, { id: "p23" }];
-	expect(pairShown(listed.slice(1), undefined, undefined)).toBe("p22");
-	expect(pairShown(listed, undefined, "p22")).toBe("p22");
-	expect(pairShown(listed, "p23", "p22")).toBe("p23");
-	expect(pairShown(listed, "p9", undefined)).toBe("p1");
-	// none listed yet: the one asked for is waited for
-	expect(pairShown([], "p9", "p1")).toBe("p9");
 });
 
 test("a step goes to the pair after or before as the cases are listed, and not past either end", () => {

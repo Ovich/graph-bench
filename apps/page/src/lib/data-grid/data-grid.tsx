@@ -137,7 +137,12 @@ export function DataGrid<Row>(props: {
 						</div>
 					)}
 					{rows.map((row) => (
-						<Line key={keyOf(row)} row={row} columns={columns}>
+						<Line
+							key={keyOf(row)}
+							name={keyOf(row)}
+							row={row}
+							columns={columns}
+						>
 							{props.rowOf?.(row) ?? {}}
 						</Line>
 					))}
@@ -148,6 +153,7 @@ export function DataGrid<Row>(props: {
 }
 
 function Line<Row>(props: {
+	name: string;
 	row: Row;
 	columns: readonly GridColumn<Row>[];
 	children: GridRow;
@@ -174,6 +180,7 @@ function Line<Row>(props: {
 	);
 	const own = {
 		className: `dg-row${isShown ? " on" : ""}`,
+		"data-line": props.name,
 		"data-testid": testId,
 		title,
 	};

@@ -169,7 +169,7 @@ test("a question's answers in one line, as the cases list has them: who was pick
 		}),
 		[picksOf("kind", 0.25, true), gradesOf("facts", 5, 5)],
 	);
-	expect(html).toContain('class="xp-err split"');
+	expect(html).toContain('class="xp-err xp-split"');
 	// in the order of the results, a reason said twice said once
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
 		"Criterion Picked Why kind original original is warmer facts 5 · 5 fine",

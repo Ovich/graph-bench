@@ -1,5 +1,5 @@
-// What a comparison says, question by question: the result in a word, the cases that got better, stayed the same or got
-// worse, the score and its confidence interval; a number opens the cases behind it. What you finally see comes first,
+// What a comparison says, question by question: the result in a word, the cases that got worse, stayed the same or got
+// better, the score and its confidence interval; a number opens the cases behind it. What you finally see comes first,
 // then what is being improved, then what must not get worse.
 import {
 	type ComparisonDetail,
@@ -127,12 +127,13 @@ function columnsOf({
 				);
 			},
 		},
+		// as the graph reads: worse on the left
 		{
-			key: "better",
-			head: "Better",
-			title: "cases that got better",
+			key: "worse",
+			head: "Worse",
+			title: "cases that got worse",
 			holds: "num",
-			cell: countOf("better"),
+			cell: countOf("worse"),
 		},
 		{
 			key: "same",
@@ -141,11 +142,11 @@ function columnsOf({
 			cell: countOf("same"),
 		},
 		{
-			key: "worse",
-			head: "Worse",
-			title: "cases that got worse",
+			key: "better",
+			head: "Better",
+			title: "cases that got better",
 			holds: "num",
-			cell: countOf("worse"),
+			cell: countOf("better"),
 		},
 		{
 			key: "score",

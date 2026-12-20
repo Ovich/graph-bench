@@ -6,7 +6,7 @@ import type {
 	OverviewExperiment,
 	VersionDiff,
 } from "@graph-bench/contracts";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
@@ -14,7 +14,7 @@ import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
 import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
-import { type ExperimentPlace, experimentAddressOf } from "./experiment-places";
+import type { ExperimentPlace } from "./experiment-places";
 import { comparisonDetailsOf } from "./result-details";
 import { dayTimeOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
@@ -39,13 +39,15 @@ export function sidesOf(
 		.sort((one, other) => rank(one) - rank(other) || other.n - one.n);
 }
 
-/** The steps to the panel's neighbours: `‹ 6 of 7 ›`. */
+/** The steps to the panel's neighbours and the way out of it: `‹ 6 of 7 › ×`; one that is none of those listed, `–`. */
 export function Steps(props: {
 	at: number;
 	of: number;
 	what: string;
+	/** What the panel is of, when it is stepped by something smaller. */
+	closes?: string;
 	onStep: (by: 1 | -1) => void;
-	children?: ReactNode;
+	onClose: () => void;
 }) {
 	const { at, of, what, onStep } = props;
 	return (
@@ -58,7 +60,7 @@ export function Steps(props: {
 			>
 				‹
 			</button>
-			{at + 1} of {of}
+			{at < 0 ? "–" : at + 1} of {of}
 			<button
 				type="button"
 				aria-label={`next ${what}`}
@@ -67,10 +69,21 @@ export function Steps(props: {
 			>
 				›
 			</button>
-			{props.children}
+			<CloseButton what={props.closes ?? what} onClose={props.onClose} />
 		</span>
 	);
 }
+
+export const CloseButton = (props: { what: string; onClose: () => void }) => (
+	<button
+		type="button"
+		aria-label={`close the ${props.what}`}
+		title="Esc"
+		onClick={props.onClose}
+	>
+		×
+	</button>
+);
 
 /** The version's code against the original, read once asked for. */
 function VersionCode(props: { version: string; commit: string }) {
@@ -128,6 +141,11 @@ export function VersionPanel(props: {
 	detail: ComparisonDetail;
 	choice: CaseChoice;
 	pair?: string;
+	/** Another version, or this one against another: the case open stays, where it has it. */
+	onTurn: (place: ExperimentPlace) => void;
+	/** A pair of it, opened, or closed when it is the one open. */
+	onPair: (pair: string) => void;
+	onClose: () => void;
 	onAddress: (address: string) => void;
 }) {
 	const { experiment, detail, onAddress } = props;
@@ -135,14 +153,8 @@ export function VersionPanel(props: {
 	const [openCode, setOpenCode] = useState<string>();
 	const cases = useRef<HTMLDivElement>(null);
 	const version = detail.versions.b;
-	const opened = {
-		experiment: experiment.n,
-		...(comparison ? { comparison: comparison.n } : { version: name }),
-	};
-	const goTo = (place: ExperimentPlace) =>
-		onAddress(experimentAddressOf(place));
 	const openComparison = (n: number) =>
-		goTo({ experiment: experiment.n, comparison: n });
+		props.onTurn({ experiment: experiment.n, comparison: n });
 	const readable = experiment.versions.flatMap((each) => {
 		const place = each.original ? undefined : placeOf(experiment, each);
 		return place ? [{ ...each, place }] : [];
@@ -153,22 +165,21 @@ export function VersionPanel(props: {
 	const isCodeOpen = openCode === name;
 	return (
 		<>
-			<header className="xp-top" data-component="VersionHead">
+			<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
 				<code title={version?.commit.slice(0, 7)}>{name}</code>
 				{version?.why && <h2>{version.why}</h2>}
 				<DecidedTag decided={readable[at]?.decided} />
 				<StateTags {...detail} />
-				{at >= 0 && (
-					<Steps
-						at={at}
-						of={readable.length}
-						what="version"
-						onStep={(by) => {
-							const next = readable[at + by];
-							if (next) goTo(next.place);
-						}}
-					/>
-				)}
+				<Steps
+					at={at}
+					of={readable.length}
+					what="version"
+					onStep={(by) => {
+						const next = readable[at + by];
+						if (next) props.onTurn(next.place);
+					}}
+					onClose={props.onClose}
+				/>
 			</header>
 			<div className="xp-sub">
 				<span className="xp-against">
@@ -247,7 +258,7 @@ export function VersionPanel(props: {
 					b={name}
 					choice={props.choice}
 					shown={props.pair}
-					onPair={(pair) => goTo({ ...opened, pair })}
+					onPair={props.onPair}
 				/>
 			</div>
 		</>

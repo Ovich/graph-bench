@@ -30,10 +30,10 @@ const choiceOf = (filter: CaseFilter = { all: true }): CaseChoice => ({
 	filter,
 	order: { by: { name: true }, lowestFirst: true },
 	byCase: [],
-	chosen: "",
 	onFilter: () => {},
 	onOrder: () => {},
 });
+const turns = { onTurn: () => {}, onPair: () => {}, onClose: () => {} };
 const textOf = (html: string) =>
 	html
 		.replace(/<[^>]*>/g, " ")
@@ -48,7 +48,12 @@ const rowsOf = (html: string) =>
 
 const listOf = (held: OverviewExperiment, shown?: string) =>
 	renderToStaticMarkup(
-		<VersionList experiment={held} shown={shown} onPlace={() => {}} />,
+		<VersionList
+			experiment={held}
+			shown={shown}
+			onPlace={() => {}}
+			onShown={() => {}}
+		/>,
 	);
 
 test("the versions newest first, a mark a question against the original, what became of each, how many comparisons it is in", () => {
@@ -120,6 +125,7 @@ function Opened() {
 			detail={replayed}
 			choice={useCaseChoice("v4", replayed.pairs, replayed.cases)}
 			pair="p2"
+			{...turns}
 			onAddress={() => {}}
 		/>
 	);
@@ -128,10 +134,10 @@ function Opened() {
 test("its panel has its cases and each one's replays to open; no result, no mark, nothing to narrow them by", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 not judged ‹ 3 of 3 › against original Cases 3 pairs · 2 cases from 1 thread c1 p1 p2 c2 p3",
+		"v4 not judged ‹ 3 of 3 › × against original Cases 3 pairs · 2 cases from 1 thread c1 p1 p2 c2 p3",
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
-	for (const gone of ["CriterionGrid", "CaseFilters", "comparisons ▾"])
+	for (const gone of ["CriterionGrid", "CaseFilters", "phead", "comparisons ▾"])
 		expect(html).not.toContain(gone);
 });
 
@@ -162,6 +168,8 @@ test("the panel over them: what it asks, its key figures, its cases and question
 	const html = renderToStaticMarkup(
 		<VersionsPanel
 			experiment={{ ...experiment, final: "agent/send" }}
+			onPlace={() => {}}
+			onShown={() => {}}
 			onAddress={() => {}}
 		/>,
 	);
@@ -200,6 +208,7 @@ const panelOf = (
 			experiment={{ ...experiment, ...held }}
 			detail={{ ...detail, comparison: { ...detail.comparison, ...changes } }}
 			choice={choiceOf()}
+			{...turns}
 			onAddress={() => {}}
 		/>,
 	);
@@ -214,7 +223,7 @@ test("one version: what it changed, what it is read against, its code; nothing o
 	});
 	const said = textOf(html);
 	expect(said).toStartWith(
-		"v3 warmer, and shorter confirmed ‹ 2 of 2 › against original original · held back v2 3 comparisons ▾ Code · 1 file",
+		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original original · held back v2 3 comparisons ▾ Code · 1 file",
 	);
 	for (const caveat of [
 		"tried",
@@ -262,7 +271,7 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 test("the results: one word a question in colour once settled, its score, its interval; what must not get worse apart", () => {
 	const html = gridOf([tone, length]);
 	expect(textOf(html)).toBe(
-		"Criterion Result Better Same Worse Score Confidence interval tone ▲ better 0 1 1 83 % Must not get worse length ▼ worse −0.50",
+		"Criterion Result Worse Same Better Score Confidence interval tone ▲ better 1 1 0 83 % Must not get worse length ▼ worse −0.50",
 	);
 	expect(
 		(

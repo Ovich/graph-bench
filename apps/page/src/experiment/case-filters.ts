@@ -1,6 +1,6 @@
-// Which pairs the cases list shows and in what order its cases go (prototype `CaseFilters`, node-replay T13): the pairs
-// narrowed to where a reading differs, a check fails, the judges disagree across orders or the case is unstable; the
-// cases ordered by their paired difference on one reading (lowest first unless turned), by spread, or by name.
+// Which pairs the cases list shows and in what order its cases go (prototype `CaseFilters`, node-replay T13): all, those
+// behind a number of a result, those where a reading differs, a check fails, the judges disagree or the case is unstable;
+// the cases ordered by their paired difference on one reading (lowest first unless turned), by spread, or by name.
 import {
 	type CaseSummary,
 	casesByWay,
@@ -18,6 +18,8 @@ export type CaseFilter =
 	| { checkFails: true }
 	| { ordersDisagree: true }
 	| { unstable: true };
+
+export const EVERY_PAIR: CaseFilter = { all: true };
 
 const isEven = (reading: PairReadingSummary): boolean | undefined => {
 	if (reading.bShare !== undefined) return reading.bShare === 0.5;
@@ -80,30 +82,38 @@ function keepsPair(
 export const sameFilter = (one: CaseFilter, other: CaseFilter) =>
 	JSON.stringify(one) === JSON.stringify(other);
 
-/** The filters this comparison offers, in the prototype's order: a check or a pick only where a reading has one. */
-export function filtersOf(
-	readings: PairReadingSummary[],
+/** What can be shown of these pairs, each with how many there are: all, and only what has any, or is shown now. */
+export function choicesOf(
+	shown: CaseFilter,
+	pairs: readonly PairRow[],
+	cases: readonly CaseSummary[],
 ): { filter: CaseFilter; words: string }[] {
-	const hasChecks = readings.some((each) => each.grader === "programmatic");
-	const hasPicks = readings.some((each) => each.grader === "pairwise");
-	return [
-		{ filter: { all: true }, words: "all" },
-		...readings.map((reading) => ({
-			filter: { differs: reading.reading },
-			words: `where ${reading.reading} differs`,
+	const offered: { filter: CaseFilter; words: string }[] = [
+		...(pairs[0]?.readings ?? []).map(({ reading }) => ({
+			filter: { differs: reading },
+			words: `${reading} differs`,
 		})),
-		...(hasChecks
-			? [{ filter: { checkFails: true as const }, words: "a check fails" }]
-			: []),
-		...(hasPicks
+		{ filter: { checkFails: true }, words: "a check fails" },
+		{ filter: { ordersDisagree: true }, words: "judges disagree" },
+		{ filter: { unstable: true }, words: "unstable" },
+	];
+	return [
+		{ filter: EVERY_PAIR, words: `all · ${pairs.length}` },
+		// a number pressed in the results stands here while it is what is shown
+		...("went" in shown
 			? [
 					{
-						filter: { ordersDisagree: true as const },
-						words: "judges disagree across orders",
+						filter: shown,
+						words: `${shown.on} ${shown.went} · ${wentWords(shown, cases)}`,
 					},
 				]
 			: []),
-		{ filter: { unstable: true as const }, words: "unstable case" },
+		...offered.flatMap(({ filter, words }) => {
+			const count = pairsKept(filter, pairs, cases).length;
+			return count || sameFilter(filter, shown)
+				? [{ filter, words: `${words} · ${count}` }]
+				: [];
+		}),
 	];
 }
 

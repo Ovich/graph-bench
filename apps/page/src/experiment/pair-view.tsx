@@ -328,7 +328,7 @@ const answerColumns: GridColumn<Answer>[] = [
 		head: "Picked",
 		cell: ({ words, lean, isSplit, title }) => (
 			<code
-				className={`${TONE_OF[lean]}${isSplit ? " split" : ""}`}
+				className={`${TONE_OF[lean]}${isSplit ? " xp-split" : ""}`}
 				title={title}
 			>
 				{words}

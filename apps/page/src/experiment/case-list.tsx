@@ -1,78 +1,151 @@
-// A comparison's cases and their pairs (prototype `CaseFilters`, `NodeCases`): the pairs grouped by case, each case with
-// its wins, ties and losses, its paired difference and its spread (unstable flagged), in the order chosen; each row a
-// pair's answers per criterion, narrowed by the filters (`case-filters.ts`); a row opens the pair.
+// A comparison's cases and their pairs (prototype `CaseFilters`, `NodeCases`): every case open, its pairs under it, each a
+// row of the answers on each question under the one band that names them; which are shown and in what order, on one line. A
+// row opens its pair.
 import {
 	type CaseSummary,
 	casesText,
 	type PairRow,
 } from "@graph-bench/contracts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	memo,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	type CaseFilter,
 	type CaseOrder,
 	casesInOrder,
+	choicesOf,
 	deltaOf,
 	deltaWords,
-	filtersOf,
+	EVERY_PAIR,
 	firstOrderOf,
 	pairsKept,
 	sameFilter,
-	wentWords,
 } from "./case-filters";
 import { pairAnswerOf } from "./pair-answer";
 import { Tag } from "./verdict-parts";
 
-/** The order picker: which reading's paired difference, spread, or name; and which end first. */
-function CaseOrderPick(props: {
-	order: CaseOrder;
-	readings: string[];
-	onOrder: (order: CaseOrder) => void;
+/** One of several, each in its words. */
+function Pick<Choice>(props: {
+	label: string;
+	says: string;
+	choices: readonly { choice: Choice; words: string }[];
+	at: number;
+	isOn?: boolean;
+	testId?: string;
+	onPick: (choice: Choice) => void;
 }) {
-	const { order } = props;
-	const choices: { by: CaseOrder["by"]; words: string }[] = [
-		...props.readings.map((reading) => ({
-			by: { delta: reading },
-			words: `Δ ${reading}`,
-		})),
-		{ by: { spread: true }, words: "spread" },
-		{ by: { name: true }, words: "name" },
-	];
-	const chosen = choices.findIndex(
-		(each) => JSON.stringify(each.by) === JSON.stringify(order.by),
-	);
 	return (
-		<span className="corder" data-component="CaseOrder">
-			<label>
-				<span className="xp-faint">by</span>
-				<select
-					value={chosen}
-					aria-label="order the cases by"
-					onChange={(event) => {
-						const choice = choices[Number(event.target.value)];
-						if (choice) props.onOrder({ ...order, by: choice.by });
-					}}
+		<label>
+			<span className="xp-faint">{props.label}</span>
+			<select
+				value={props.at}
+				className={props.isOn ? "on" : undefined}
+				aria-label={props.says}
+				title={props.choices[props.at]?.words}
+				data-testid={props.testId}
+				onChange={(event) => {
+					const picked = props.choices[Number(event.target.value)];
+					if (picked) props.onPick(picked.choice);
+				}}
+			>
+				{props.choices.map(({ words }, at) => (
+					<option key={words} value={at}>
+						{words}
+					</option>
+				))}
+			</select>
+		</label>
+	);
+}
+
+/** Which pairs are shown: all, or those of one kind; anything but all is marked, and let go of with ×. */
+function ShowPick(props: {
+	choice: CaseChoice;
+	pairs: readonly PairRow[];
+	cases: readonly CaseSummary[];
+}) {
+	const { filter, onFilter } = props.choice;
+	const choices = choicesOf(filter, props.pairs, props.cases);
+	const isOn = !("all" in filter);
+	return (
+		<span data-component="CaseFilters">
+			<Pick
+				label="show"
+				says="which pairs are shown"
+				testId="cases-shown"
+				isOn={isOn}
+				choices={choices.map(({ filter: choice, words }) => ({
+					choice,
+					words,
+				}))}
+				at={choices.findIndex((each) => sameFilter(each.filter, filter))}
+				onPick={(next) => onFilter(next)}
+			/>
+			{isOn && (
+				<button
+					type="button"
+					aria-label="show all"
+					onClick={() => onFilter(EVERY_PAIR)}
 				>
-					{choices.map((each, at) => (
-						<option key={each.words} value={at}>
-							{each.words}
-						</option>
-					))}
-				</select>
-			</label>
+					×
+				</button>
+			)}
+		</span>
+	);
+}
+
+/** What the cases go by: a question's paired difference, how far their own samples spread, or name; and which end first. */
+function OrderPick({
+	choice: { order, onOrder },
+	cases,
+}: {
+	choice: CaseChoice;
+	cases: readonly CaseSummary[];
+}) {
+	const readings = [
+		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
+	];
+	const choices: { choice: CaseOrder["by"]; words: string }[] = [
+		...readings.map((reading) => ({
+			choice: { delta: reading },
+			words: reading,
+		})),
+		{ choice: { spread: true }, words: "spread" },
+		{ choice: { name: true }, words: "name" },
+	];
+	return (
+		<span data-component="CaseOrder">
+			<Pick
+				label="by"
+				says="order the cases by"
+				choices={choices}
+				at={choices.findIndex(
+					(each) => JSON.stringify(each.choice) === JSON.stringify(order.by),
+				)}
+				onPick={(by) => onOrder({ ...order, by })}
+			/>
 			<button
 				type="button"
-				title="turn the order"
-				onClick={() =>
-					props.onOrder({ ...order, lowestFirst: !order.lowestFirst })
+				aria-label={order.lowestFirst ? "lowest first" : "highest first"}
+				title={
+					order.lowestFirst
+						? "lowest first; press for the highest"
+						: "highest first; press for the lowest"
 				}
+				onClick={() => onOrder({ ...order, lowestFirst: !order.lowestFirst })}
 			>
-				{order.lowestFirst ? "lowest first ↑" : "highest first ↓"}
+				{order.lowestFirst ? "↑" : "↓"}
 			</button>
 		</span>
 	);
 }
 
-/** A case's line: its name, pairs, wins · ties · losses, the paired difference ordered by, and the unstable flag. */
+/** A case's line: its name, pairs, worse · same · better, the paired difference ordered by, and the unstable flag. */
 function CaseHead(props: {
 	name: string;
 	pairs: number;
@@ -98,9 +171,9 @@ function CaseHead(props: {
 			{summary && (
 				<span
 					className="wtl"
-					title="better · the same · worse, over every pair and criterion"
+					title="worse · same · better, over every pair and criterion"
 				>
-					{summary.wtl.wins}·{summary.wtl.ties}·{summary.wtl.losses}
+					{summary.wtl.losses}·{summary.wtl.ties}·{summary.wtl.wins}
 				</span>
 			)}
 			{delta !== undefined && (
@@ -121,13 +194,9 @@ export interface CaseChoice {
 	order: CaseOrder;
 	/** The pairs kept, grouped by case, in that order. */
 	byCase: [string, PairRow[]][];
-	/** What the person chose of the two: another choice begins at its first pair. */
-	chosen: string;
 	onFilter: (filter: CaseFilter, order?: CaseOrder) => void;
 	onOrder: (order: CaseOrder) => void;
 }
-
-const EVERY_PAIR: CaseFilter = { all: true };
 
 /** The choice for one comparison's pairs; another comparison begins with its own. */
 export function useCaseChoice(
@@ -163,11 +232,79 @@ export function useCaseChoice(
 		filter,
 		order,
 		byCase,
-		chosen: JSON.stringify([held.filter, held.order]),
 		onFilter: (next, by) =>
 			choose({ filter: next, ...(by ? { order: by } : {}) }),
 		onOrder: (next) => choose({ order: next }),
 	};
+}
+
+/** A case and its pairs, each pair's answers in the columns the band over the list names. */
+const CaseRows = memo(function CaseRows(props: {
+	name: string;
+	rows: readonly PairRow[];
+	summary?: CaseSummary;
+	deltaReading?: string;
+	a: string;
+	b: string;
+	/** The pair open, when it is one of these. */
+	shown?: string;
+	onPair: (pair: string) => void;
+}) {
+	const { rows, a, b } = props;
+	return (
+		<details
+			className="pcase"
+			style={{ "--rows": rows.length } as CSSProperties}
+			open
+		>
+			<CaseHead
+				name={props.name}
+				pairs={rows.length}
+				summary={props.summary}
+				deltaReading={props.deltaReading}
+			/>
+			{rows.map((row) => (
+				<button
+					type="button"
+					className="prow"
+					key={row.id}
+					aria-pressed={row.id === props.shown}
+					data-pair={row.id}
+					onClick={() => props.onPair(row.id)}
+				>
+					<span className="pid">{row.id}</span>
+					{row.readings.map((reading) => {
+						const { words, lean, isSplit, title } = pairAnswerOf(reading, a, b);
+						return (
+							<span
+								key={reading.reading}
+								className={`ab ${lean}${isSplit ? " xp-split" : ""}`}
+								title={title}
+							>
+								{words}
+							</span>
+						);
+					})}
+				</button>
+			))}
+		</details>
+	);
+});
+
+/** A row brought into what its panel shows under the band, the panel moved up or down alone. */
+function inSight(row: HTMLElement | null | undefined, band: Element | null) {
+	const panel = row?.closest("[data-pane]");
+	if (!row || !panel) return;
+	const fold = row.closest("details");
+	if (fold) fold.open = true;
+	const [at, frame] = [
+		row.getBoundingClientRect(),
+		panel.getBoundingClientRect(),
+	];
+	const top = frame.top + (band?.clientHeight ?? 0);
+	if (at.top < top) panel.scrollTop -= top - at.top;
+	else if (at.bottom > frame.bottom)
+		panel.scrollTop += at.bottom - frame.bottom;
 }
 
 export function CaseList(props: {
@@ -181,24 +318,23 @@ export function CaseList(props: {
 	shown?: string;
 	onPair: (pair: string) => void;
 }) {
-	const { pairs, a, b, cases } = props;
-	const { filter, order, byCase, onFilter, onOrder } = props.choice;
+	const { pairs, a, b, cases, shown } = props;
+	const { order, byCase } = props.choice;
 	const list = useRef<HTMLDivElement>(null);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it changes.
+	const band = useRef<HTMLDivElement>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, or whose it is, changes.
 	useEffect(() => {
-		list.current
-			?.querySelector('[aria-pressed="true"]')
-			?.scrollIntoView({ block: "nearest" });
-	}, [props.shown]);
+		inSight(
+			list.current?.querySelector<HTMLElement>('[aria-pressed="true"]'),
+			band.current,
+		);
+	}, [shown, b]);
 	const readings = pairs[0]?.readings ?? [];
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
 	);
 	const deltaReading = "delta" in order.by ? order.by.delta : undefined;
-	const deltaReadings = [
-		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
-	];
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
 	const counted = (
 		<>
@@ -226,7 +362,7 @@ export function CaseList(props: {
 									<button
 										type="button"
 										key={id}
-										aria-pressed={id === props.shown}
+										aria-pressed={id === shown}
 										data-pair={id}
 										onClick={() => props.onPair(id)}
 									>
@@ -239,110 +375,62 @@ export function CaseList(props: {
 				</div>
 			</section>
 		);
+	/** The band and the rows are one table: moved sideways, the one takes the other with it. */
+	const follow = (from: HTMLElement, to: HTMLElement | null) => {
+		if (to && to.scrollLeft !== from.scrollLeft)
+			to.scrollLeft = from.scrollLeft;
+	};
 	return (
-		<section data-component="NodeCases">
+		<section
+			data-component="NodeCases"
+			style={{ "--of": readings.length } as CSSProperties}
+		>
 			<div className="cases-h">
 				{counted}
-				{cases.length > 1 && (
-					<CaseOrderPick
-						order={order}
-						readings={deltaReadings}
-						onOrder={onOrder}
-					/>
-				)}
+				<span className="picks">
+					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
+					{cases.length > 1 && (
+						<OrderPick choice={props.choice} cases={cases} />
+					)}
+				</span>
 			</div>
-			<fieldset
-				className="filters"
-				aria-label="which pairs"
-				data-component="CaseFilters"
+			<div
+				className="phead"
+				ref={band}
+				onScroll={(event) => follow(event.currentTarget, list.current)}
 			>
-				{"went" in filter && (
-					<button
-						type="button"
-						aria-pressed="true"
-						title="every case again"
-						data-testid="went-filter"
-						onClick={() => onFilter(EVERY_PAIR)}
-					>
-						{filter.on} {filter.went} <span>{wentWords(filter, cases)}</span> ×
-					</button>
-				)}
-				{filtersOf(readings).map((each) => (
-					<button
-						type="button"
-						key={each.words}
-						aria-pressed={sameFilter(each.filter, filter)}
-						onClick={() => onFilter(each.filter)}
-					>
-						{each.words}
-						<span>{pairsKept(each.filter, pairs, cases).length}</span>
-					</button>
-				))}
-			</fieldset>
-			{byCase.length === 0 && <p className="xp-faint">No pair here.</p>}
-			<div data-component="CasePick" ref={list}>
-				{byCase.map(([name, rows]) => (
-					<details
-						className="pcase"
-						key={name}
-						open={
-							!("all" in filter) ||
-							rows.some((row) => row.id === props.shown) ||
-							name === byCase[0]?.[0]
-						}
-					>
-						<CaseHead
+				<div>
+					<span className="pid" />
+					{readings.map(({ reading }) => (
+						<span key={reading} title={reading}>
+							{reading}
+						</span>
+					))}
+				</div>
+			</div>
+			<div
+				className="plist"
+				data-component="CasePick"
+				ref={list}
+				onScroll={(event) => follow(event.currentTarget, band.current)}
+			>
+				{byCase.map(([name, rows]) => {
+					const summary = summaryOf.get(name);
+					return (
+						<CaseRows
+							key={name}
 							name={name}
-							pairs={rows.length}
-							summary={summaryOf.get(name)}
-							deltaReading={deltaReading}
+							rows={rows}
+							{...(summary ? { summary } : {})}
+							{...(deltaReading ? { deltaReading } : {})}
+							a={a}
+							b={b}
+							{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+							onPair={props.onPair}
 						/>
-						<div
-							className="phead"
-							style={{ gridTemplateColumns: columnsOf(readings.length) }}
-						>
-							<span>#</span>
-							{readings.map((reading) => (
-								<span key={reading.reading} title={reading.reading}>
-									{reading.reading}
-								</span>
-							))}
-						</div>
-						{rows.map((row) => (
-							<button
-								type="button"
-								className="prow"
-								key={row.id}
-								aria-pressed={row.id === props.shown}
-								data-pair={row.id}
-								style={{ gridTemplateColumns: columnsOf(readings.length) }}
-								onClick={() => props.onPair(row.id)}
-							>
-								<span className="xp-faint">{row.id}</span>
-								{row.readings.map((reading) => {
-									const { words, lean, isSplit, title } = pairAnswerOf(
-										reading,
-										a,
-										b,
-									);
-									return (
-										<span
-											key={reading.reading}
-											className={`ab ${lean}${isSplit ? " split" : ""}`}
-											title={title}
-										>
-											{words}
-										</span>
-									);
-								})}
-							</button>
-						))}
-					</details>
-				))}
+					);
+				})}
 			</div>
 		</section>
 	);
 }
-
-const columnsOf = (readings: number) =>
-	`32px repeat(${Math.max(readings, 1)}, minmax(0, 1fr))`;

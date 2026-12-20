@@ -58,6 +58,7 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 0e. **Our own runs of gbench never write the person's `~/.graph-bench`.** Test harnesses use a temporary home (`HOME`/`USERPROFILE`) and `GBENCH_NO_HUB=1`; every other run of ours (a verifier's pass, a builder's or fork's live check, a run by hand) sets `GBENCH_HOME=~/.graph-bench-test`, the one test home, and `GBENCH_NO_HUB=1` (or a `GBENCH_PORT` of its own), so the person's index on 4174 lists only real projects. Only the dev loop's client runs on the real home. The person's decision, 2026-12-10.
 0f. **The bench serves the agent first, then the person.** Nothing made for the page may slow a command, lengthen or change an output the agent uses, or ask the agent to work differently: the page adapts to how the agent works. A page change is measured with the page open during a batch: commands stay as fast as with it closed. The person, 2026-12-14.
 0g. **On the page things are told apart by space, a band or a fill, not by lines.** A line stands only between panels and under the bar that says where one is; a card only around what a person reads as one thing, as an output; a list is drawn with the one grid (`apps/page/src/lib/data-grid/`), which has none. The person, 2026-12-19.
+0h. **On the page the overview comes first, a detail on a click, and nothing opens unasked.** The person, 2026-12-20.
 
 ## Making things
 

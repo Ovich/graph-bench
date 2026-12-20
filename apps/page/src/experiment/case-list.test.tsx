@@ -1,13 +1,12 @@
-// The cases list (node-replay T13): cases ordered by their paired difference, lowest first, and turned; each case's
-// wins · ties · losses and its unstable flag; each filter (a reading differs, a check fails, judges disagree across
-// orders, an unstable case).
+// The cases list (node-replay T13): cases ordered by their paired difference, lowest first, and turned; every case open
+// under the one band, its worse · same · better and its unstable flag; what can be shown of them, each with its count.
 import { expect, test } from "bun:test";
 import type { CaseSummary, PairRow } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	casesInOrder,
+	choicesOf,
 	deltaWords,
-	filtersOf,
 	firstOrderOf,
 	pairsKept,
 } from "./case-filters";
@@ -106,21 +105,28 @@ test("each filter keeps its pairs: a reading differs, a check fails, judges disa
 	expect(kept({ checkFails: true })).toEqual(["p3"]);
 	expect(kept({ ordersDisagree: true })).toEqual(["p2"]);
 	expect(kept({ unstable: true })).toEqual(["p2"]);
-	const words = filtersOf(pairs[0]?.readings ?? []).map((each) => each.words);
-	expect(words).toEqual([
-		"all",
-		"where tone differs",
-		"where pick differs",
-		"where length differs",
-		"a check fails",
-		"judges disagree across orders",
-		"unstable case",
+});
+
+test("what can be shown, each with how many there are: what has none is not offered, but for what is shown now", () => {
+	const words = (shown: Parameters<typeof choicesOf>[0], of = pairs) =>
+		choicesOf(shown, of, cases).map((each) => each.words);
+	expect(words({ all: true })).toEqual([
+		"all · 4",
+		"tone differs · 1",
+		"pick differs · 1",
+		"length differs · 1",
+		"a check fails · 1",
+		"judges disagree · 1",
+		"unstable · 1",
 	]);
-	expect(
-		filtersOf([{ reading: "tone", criterion: "tone", grader: "single" }]).map(
-			(each) => each.words,
-		),
-	).toEqual(["all", "where tone differs", "unstable case"]);
+	const [even] = pairs;
+	expect(words({ all: true }, even ? [even] : [])).toEqual(["all · 1"]);
+	expect(words({ checkFails: true }, even ? [even] : [])).toEqual([
+		"all · 1",
+		"a check fails · 0",
+	]);
+	// a number pressed in the results, in its words
+	expect(words({ went: "worse", on: "tone" })[1]).toBe("tone worse · 1 case");
 });
 
 function Listed() {
@@ -138,10 +144,10 @@ function Listed() {
 	);
 }
 
-test("each case's line: wins · ties · losses, its paired difference, unstable flagged; the cases in order", () => {
+test("each case's line: worse · same · better, its paired difference, unstable flagged; the cases in order", () => {
 	const html = renderToStaticMarkup(<Listed />);
 	expect(html).toContain("4 pairs · 4 cases from 1 thread");
-	expect(html).toContain(">1·2·3<");
+	expect(html).toContain(">3·2·1<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");
 	expect(html).toMatch(/>unstable</);
@@ -150,6 +156,10 @@ test("each case's line: wins · ties · losses, its paired difference, unstable 
 		([, name]) => name,
 	);
 	expect(order).toEqual(["c2", "c4", "c1", "c3"]);
-	expect(html).toContain("ab t split");
+	expect(html).toContain("ab t xp-split");
 	expect(html).toContain('data-component="CaseOrder"');
+	// every case open, the questions named once over them all
+	expect(html.match(/<details[^>]* open=""/g)).toHaveLength(4);
+	expect(html.match(/<span title="tone">tone<\/span>/g)).toHaveLength(1);
+	expect(html).toMatch(/aria-pressed="true" data-pair="p1"/);
 });

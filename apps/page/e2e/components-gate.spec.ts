@@ -114,6 +114,7 @@ const PLACES = {
 		"Panel",
 		"ExperimentHead",
 		"VersionList",
+		"VersionsFold",
 		"VersionHead",
 		"ComparisonsRun",
 		"CriterionGrid",
@@ -488,7 +489,16 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="ProjectList"]')).toBeVisible();
 	await seen(page, "experiments");
 	await page.getByTestId("experiment-line-1").click();
+	// the versions alone; a click opens one, the same click closes it
+	await expect(page.getByTestId("version-v2")).toBeVisible();
+	await expect(page.getByTestId("panel-version")).toHaveCount(0);
+	await page.getByTestId("version-v2").click();
 	await expect(page.getByTestId("panel-version")).toContainText("clear");
+	await page.getByTestId("version-v2").click();
+	await expect(page.getByTestId("panel-version")).toHaveCount(0);
+	await page.getByTestId("version-v2").click();
+	await expect(page.getByTestId("panel-version")).toContainText("clear");
+	await expect(page.getByTestId("panel-case")).toHaveCount(0);
 	await seen(page, "experiments");
 	// its comparisons on demand; Escape closes the list and leaves the experiment
 	await page.getByTestId("comparisons-run").click();
@@ -503,12 +513,16 @@ test("the shell and the tools carry every named component", async ({
 	// the six cases seeded share one input: the number counts them as one conversation, and says both
 	await expect(number).toHaveText("1");
 	await number.click();
-	await expect(page.getByTestId("went-filter")).toContainText(
-		"1 conversation, 6 cases",
+	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
+		"title",
+		/1 conversation, 6 cases$/,
 	);
 	await expect(page.locator(".pcase")).toHaveCount(6);
 	await number.click();
-	await expect(page.getByTestId("went-filter")).toBeHidden();
+	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
+		"title",
+		/^all · /,
+	);
 	await page.locator(".interval-graph").first().hover();
 	await expect(page.locator('[data-component="IntervalTip"]')).toBeVisible();
 	await seen(page, "experiments");

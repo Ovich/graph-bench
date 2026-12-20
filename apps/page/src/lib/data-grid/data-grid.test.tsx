@@ -89,7 +89,7 @@ test("a row that opens something is a control, the one shown marked; one with mo
 	expect(opens.match(/<button/g)).toHaveLength(2);
 	expect(opens).toMatch(/class="dg-row on"[^>]*aria-current="true"/);
 	expect(gridOf({ rowOf: () => ({ href: "/open/a" }) })).toContain(
-		'<a class="dg-row" href="/open/a"',
+		'<a class="dg-row" data-line="v2" href="/open/a"',
 	);
 	const more = gridOf({ rowOf: () => ({ more: "every reason, whole" }) });
 	expect(more).toContain('aria-expanded="false"');
