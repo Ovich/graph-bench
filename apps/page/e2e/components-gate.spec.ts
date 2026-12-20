@@ -116,6 +116,8 @@ const PLACES = {
 		"NodeCases",
 		"CaseOrder",
 		"CaseFilters",
+		"CaseGrid",
+		"CriterionName",
 		"CasePick",
 		"CaseHead",
 		"AtlasPair",
@@ -527,7 +529,7 @@ test("the shell and the tools carry every named component", async ({
 		"title",
 		/1 conversation, 6 cases$/,
 	);
-	await expect(page.locator(".pcase")).toHaveCount(6);
+	await expect(page.locator(".xp-case")).toHaveCount(6);
 	await number.click();
 	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
 		"title",

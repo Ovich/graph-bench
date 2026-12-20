@@ -45,13 +45,13 @@ Stable hooks are `data-testid` and `data-component`; `apps/page/e2e/components-g
 | Address | What it shows |
 |---|---|
 | `#experiments` | `ProjectList`: each experiment in a line, its best version, what got better or worse, the project's budget |
-| `#exp:1` | `VersionList` alone: newest first, a mark a question, what became of each, `replaying 14 of 30` or `not judged` in place of marks |
-| `#exp:1/compare:2` | that version beside the list: `CriterionGrid` (what you see, to improve, must not get worse; Worse, Same, Better, the score, its confidence interval), then every case open (`NodeCases`) |
-| `#exp:1/v4` | a version replayed and not judged: its cases and outputs, no result; once judged, the same address shows its comparison |
+| `#exp:1` | `VersionList` alone: newest first, a mark a question, what became of each, `Progress` (a bar, `replaying 14 of 30`, `judging 40 of 216`) or `not judged` in place of marks |
+| `#exp:1/compare:2` | that version beside the list: `CriterionGrid` (what you see, to improve, must not get worse; Worse, Same, Better, the score, its confidence interval), then every case, a `CaseGrid` each on the same tracks (`NodeCases`) |
+| `#exp:1/v4` | a version from its first replay on: every criterion, case and pair in its place, a cell an outline (to replay), plain (to judge), then its answer; once judged, the same address shows its comparison |
 | `…/p1` | the case beside it: both outputs, the judges' words; the list is now `VersionMenu`. With a final step, its output first, the step improved one press away |
 | `#exp:1/setup`, `#exp:1/calibration` | the cases and questions; the pairs to label |
 
-Walk: a row opens, the same row, × or Esc closes, the deepest first; Back and Forward follow; the list keeps its place and the keyboard goes to what opened, then back to the row. In the menu the button or the version open gives the list back, another version closes the case; ↑ ↓ move in it, elsewhere ↑ ↓ j k step through the pairs. A number in the results opens the cases behind it, said in `cases-shown`. The interval's tooltip is the one place a sentence stands. Below 900 px one panel, the crumbs lead back.
+Walk: a row opens, the same row, × or Esc closes, the deepest first; Back and Forward follow; the list keeps its place and the keyboard goes to what opened, then back to the row. In the menu the button or the version open gives the list back, another version closes the case; ↑ ↓ move in it, elsewhere ↑ ↓ j k step through the pairs. A number in the results opens the cases behind it, said in `cases-shown`. A criterion is an identifier (`CriterionName`), its whole question and how it is answered in its tooltip; that and the interval's are the only places a sentence stands. Below 900 px one panel, the crumbs lead back.
 
 **The tools** of a run: a facts line, then a filter, a list and a pane (`inspector`); `1` to `6` switch them, `j`/`k`, arrows, Enter, Esc, `c`, `y` work in each. **The frame**: the left menu, `run-header`, `address-bar` (`/`), `activity` (`a`), `theme-toggle`, `disconnected-banner`. **Call labs** and the **index** of projects.
 
@@ -60,9 +60,9 @@ Walk: a row opens, the same row, × or Esc closes, the deepest first; Back and F
 Each part on three counts: **done as specified, usable, finished**.
 
 - **Read-only**: the page writes only Record, the calibration labels and, on the index, a purge. Any other acting control is a blocker.
-- **Results only**: no explanation, command or sentence on the experiment pages but that one tooltip; an unsettled result is grey.
+- **Results only**: no explanation, command or sentence on the experiment pages but in those tooltips; an unsettled result is grey.
 - **States**: empty, loading, failed, gone, a check that did not run, replays and judges under way. A blank page, a raw error or a wait with no end is a finding.
-- **Live**: a run and an experiment followed as they happen. An act of the agent never closes what the person opened, nor moves what they read.
+- **Live**: a run and an experiment followed as they happen. An act of the agent never closes what the person opened, nor moves what they read: from the first replay to the last answer nothing shifts, and half a criterion's answers show no result (`nothing-moves.spec.ts`).
 - **Large**: a run of 200 calls; an experiment of 12 questions and 100 cases of 3 replays, where the pass has one: a version opens in under half a second, and scrolls smoothly.
 - **Figures**: the same as `gbench show`, `show <version>`, `show compare:<n>/<pair>`, `show <run> --cost`.
 - **Clean**: no console error or failed request, on load and through the walk.

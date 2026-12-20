@@ -23,6 +23,7 @@ const PACED = [
 	"run-switch",
 	"not-attached",
 	"index-page",
+	"nothing-moves",
 	"components-gate",
 ];
 const NEEDS_NO_SERVER = [
@@ -30,6 +31,7 @@ const NEEDS_NO_SERVER = [
 	"run-switch",
 	"not-attached",
 	"index-page",
+	"nothing-moves",
 	"components-gate",
 ];
 const specs = asked.length ? asked : [...PACED, "cache-tool"];
