@@ -6,11 +6,13 @@ import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { lastWordsOf } from "./verdict-figures";
 import { LiveDot } from "./verdict-parts";
+import { progressWordsOf } from "./version-list";
 import "./project-list.css";
 
 export interface ListedProject {
 	key: string;
-	name: ReactNode;
+	/** In a band over its experiments; none where the page is the project's own. */
+	name?: ReactNode;
 	budget?: { spent: number; dollars: number };
 	/** Said at the end of its band. */
 	aside?: ReactNode;
@@ -30,11 +32,17 @@ function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
 	);
 }
 
-function Results({ best, phase }: ExperimentLine) {
+function Results({ best, doing, phase }: ExperimentLine) {
 	if (!best)
-		return phase === "ended" ? (
-			<span className="pl-none">nothing better</span>
-		) : null;
+		return (
+			<span className="pl-none" title={doing?.on}>
+				{phase === "ended"
+					? "nothing better"
+					: doing
+						? progressWordsOf(doing)
+						: "nothing better yet"}
+			</span>
+		);
 	return best.results.map(({ criterion, standing }) => (
 		<span key={criterion} className="pl-result">
 			<span className={standing}>{standing === "better" ? "▲" : "▼"}</span>{" "}
@@ -95,13 +103,14 @@ export function ProjectList(props: {
 			columns={columns(props.now ?? Date.now())}
 			groups={props.projects.map(
 				({ key, name, budget, aside, experiments }) => ({
-					name: (
-						<span className="pl-project">
-							<b>{name}</b>
-							{budget && <BudgetBar {...budget} />}
-							{aside && <span className="pl-aside">{aside}</span>}
-						</span>
-					),
+					name:
+						name === undefined ? undefined : (
+							<span className="pl-project">
+								<b>{name}</b>
+								{budget && <BudgetBar {...budget} />}
+								{aside && <span className="pl-aside">{aside}</span>}
+							</span>
+						),
 					rows: experiments.map((each) => ({ ...each, project: key })),
 				}),
 			)}

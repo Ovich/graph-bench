@@ -190,6 +190,7 @@ function experimentShown(
 		},
 	);
 	const best = bestOf(versions, comparisons);
+	const atWork = versions.findLast((each) => each.progress);
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
 		draw?.criteria.some((each) => pair.labels[each] === undefined),
@@ -202,6 +203,9 @@ function experimentShown(
 			(last, at) => (at > last ? at : last),
 		),
 		...(best ? { best } : {}),
+		...(atWork?.progress
+			? { doing: { ...atWork.progress, on: atWork.why ?? atWork.name } }
+			: {}),
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
 		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
@@ -230,11 +234,13 @@ export const Overview = {
 		phase,
 		at,
 		best,
+		doing,
 	}: OverviewExperiment): ExperimentLine => ({
 		n,
 		question,
 		phase,
 		at,
 		...(best ? { best } : {}),
+		...(doing ? { doing } : {}),
 	}),
 };

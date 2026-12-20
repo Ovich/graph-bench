@@ -67,6 +67,8 @@ export interface ExperimentLine {
 		version: string;
 		results: { criterion: string; standing: "better" | "worse" }[];
 	};
+	/** What is under way on it now, and on which version, in the version's own words. */
+	doing?: VersionProgress & { on: string };
 }
 
 /** An experiment with its versions and comparisons, every result on it. */
