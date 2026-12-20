@@ -2,6 +2,7 @@
 // questions first asked beside those in force; the report, and the same line again.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { setCap } from "../cost/spending-cap";
 import type { Finished } from "./finished";
 import { FILE, shopWith } from "./shop.fixture";
@@ -60,7 +61,7 @@ test("none held back: new replays of the same cases, said to prove less, and kep
 	const before = shop.sent.length;
 	const answer = await shop.judged(shop.finish(worktree));
 	expect(answer.text).toContain(
-		"confirmed on new replays of the 8 conversations worked on, as none was held back: it proves less",
+		"confirmed on new replays of the same 8 conversations, which proves less",
 	);
 	expect(shop.sent).toHaveLength(before + 48);
 	const { setup } = shop.records.comparisons.of(1).at(-1) ?? {};
@@ -88,10 +89,43 @@ test("another look asks for more evidence, whatever the version; too few convers
 	const sent = shop.sent.length;
 	const second = await shop.finish(worktree);
 	expect(second.exit).toBe(0);
-	expect(second.text).toContain("6 conversations cannot settle it any more");
-	expect(second.text).toContain("nothing was sent");
+	expect(second.text.split("\n")[0]).toEndWith(
+		"not confirmed: 6 conversations held back can't settle it at another look, it takes 7; nothing was sent",
+	);
 	expect(shop.sent).toHaveLength(sent);
 	expect(finishedIn(second).finished.isConfirmed).toBe(false);
+});
+
+test("few conversations, none held back: said first, told before a version is judged, and finish opens on it", async () => {
+	const shop = shopWith({ conversations: 6 });
+	const said: string[] = [];
+	shop.context.say = (line) => said.push(line);
+	const first = "6 conversations, none held back: they can settle one version";
+	const { text } = await shop.start({ check: true });
+	expect(text.split("\n")[0]).toBe(
+		`${first}, a second takes 7, and confirming on the same ones proves less. From 12, a third is held back, and you can try as many versions as you like: record 6 more first`,
+	);
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", "late")));
+	expect(said.join("\n")).not.toContain("any more");
+	const again = await shop.start({ check: true });
+	expect(again.text.split("\n")[0]).toStartWith(`${first}, and 1 was tried.`);
+	const worktree = shop.worktree("b", FIRST);
+	const second = await shop.judged(shop.tryIt(worktree));
+	expect(second.exit).toBe(0);
+	expect(said.join("\n")).toContain(
+		"6 conversations can't read it as better any more: after 2 versions that takes 7. A worse can still be told",
+	);
+	const sent = shop.sent.length;
+	const answer = await shop.finish(worktree);
+	const why =
+		"not confirmed: 6 conversations can't settle it after 2 versions, it takes 7; nothing was sent";
+	const [head, next] = answer.text.split("\n");
+	expect(head).toEndWith(`· ${why}`);
+	expect(next).toContain("from 12, a third is held back to confirm on");
+	expect(shop.sent).toHaveLength(sent);
+	const page = readFileSync(join(shop.folder, "experiment.report.md"), "utf8");
+	expect(page).toContain(`: ${why}.**`);
 });
 
 test("questions changed on the way: the result under the first ones is told where it is another; what reads worse is named", async () => {

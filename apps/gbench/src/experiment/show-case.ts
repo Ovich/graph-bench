@@ -143,7 +143,7 @@ function readOf(
 	records: Records,
 	{ comparison }: CaseShown,
 	sample: SampleRecord,
-	{ setup }: ExperimentRecord,
+	{ n, setup }: ExperimentRecord,
 ): string {
 	if (sample.failed) return `failed: ${sample.failed}`;
 	const read = comparison && readTextsOf(comparison.setup, sample.id);
@@ -155,11 +155,12 @@ function readOf(
 			.join("\n");
 	const file = setup.file?.read;
 	const step = file?.workOn.step ?? records.cases.get(sample.caseName)?.node;
+	const reader = file?.read ?? comparison?.setup.reader;
 	return Compare.asRead(
 		records,
 		sample,
 		[step ?? sample.nodes[0]?.node ?? ""],
-		file?.read ?? comparison?.setup.reader,
+		reader ? { experiment: n, reader } : undefined,
 	);
 }
 

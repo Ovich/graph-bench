@@ -10,6 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type { JudgedExperiment } from "../compare";
+import { plural } from "../lib/plural";
 import type {
 	ExperimentRecord,
 	ExperimentSetup,
@@ -52,6 +53,15 @@ export const originalIn = (
 ): string =>
 	(setup.versions ?? []).find((name) => records.versions.get(name)?.original) ??
 	"original";
+
+/** The chances a version had to read better by luck: `2 versions and 1 change of the questions`. */
+export function triedText({ setup }: FiledExperiment): string {
+	const changes = rubricsOf(setup).length - 1;
+	return [
+		plural(setup.versions.length - 1, "version"),
+		...(changes ? [`${plural(changes, "change")} of the questions`] : []),
+	].join(" and ");
+}
 
 /** The experiment a version was tried in, from before the file too: the running one, else the newest that holds it. */
 export function experimentOfVersion(

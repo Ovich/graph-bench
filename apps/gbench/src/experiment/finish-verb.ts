@@ -21,12 +21,14 @@ import {
 	originalIn,
 	runningExperiment,
 	stateOf,
+	triedText,
 } from "./experiment-state";
 import {
 	confirmingOf,
 	confirmingSet,
 	type Finished,
 	finishedOf,
+	type Unsettled,
 } from "./finished";
 import { changedSince } from "./first-asked";
 import { replaysText, Stopped } from "./replays";
@@ -136,8 +138,14 @@ async function finished(
 	const replays = { experiment, againLine: line };
 	await versionReplayed(context, ways, version, replays);
 	await versionJudged(records, ways, at, experiment, name, line);
-	const tooFew = await confirmed(context, ways, experiment, name, line);
-	const result = finishedOf(records, at, experiment, name, tooFew) as Finished;
+	const unsettled = await confirmed(context, ways, experiment, name, line);
+	const result = finishedOf(
+		records,
+		at,
+		experiment,
+		name,
+		unsettled,
+	) as Finished;
 	decided(records, experiment, result);
 	if (result.isConfirmed) records.experiments.state(experiment.n, "ended");
 	return finishedAnswer(context, experiment, result);
@@ -150,7 +158,7 @@ async function confirmed(
 	experiment: FiledExperiment,
 	name: string,
 	line: string,
-): Promise<string | undefined> {
+): Promise<Unsettled | undefined> {
 	const { records } = context;
 	const drawn = confirmingOf(records, experiment, name);
 	if (drawn) {
@@ -161,13 +169,9 @@ async function confirmed(
 	const set = confirmingSet(experiment);
 	const asked = judgedNow(records, experiment);
 	const of = { a: originalIn(records, experiment), b: name, set };
-	const { least, conversations, confidence } = Compare.evidenceFor(
-		{ records },
-		asked,
-		of,
-	);
+	const { least, conversations } = Compare.evidenceFor({ records }, asked, of);
 	if (conversations < least)
-		return `${plural(conversations, "conversation")} cannot settle it any more: looked at before, they would have to show ${Number((confidence * 100).toFixed(1))} %, which takes ${least}; nothing was sent`;
+		return unsettledOf(records, experiment, conversations, least);
 	const done = await versionReplayed(
 		context,
 		ways,
@@ -188,6 +192,25 @@ async function confirmed(
 		ways.wait,
 	);
 	return undefined;
+}
+
+/** Too few conversations for the evidence asked by now: each look at them, and with none held back each version, asks for more. */
+function unsettledOf(
+	records: Records,
+	experiment: FiledExperiment,
+	conversations: number,
+	least: number,
+): Unsettled {
+	const { setup } = experiment;
+	const isLookedAt = records.comparisons
+		.of(experiment.n)
+		.some(({ setup: { set } }) => set === confirmingSet(experiment));
+	return {
+		why: `${plural(conversations, "conversation")}${setup.cases.test ? " held back" : ""} can't settle it ${setup.cases.test || isLookedAt ? "at another look" : `after ${triedText(experiment)}`}, it takes ${least}; nothing was sent`,
+		toSettle: setup.cases.test
+			? "record new conversations, each look at the same ones asks for more"
+			: `record more conversations: from ${Compare.conversationsSplit}, a third is held back to confirm on`,
+	};
 }
 
 /** Kept, and what came of it, once a confirmation. */

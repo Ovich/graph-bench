@@ -3,7 +3,6 @@
 // sample out (`{ leftOut: '<why>' }`); without one, the default reader (node-replay#D18): a node whose output holds messages
 // reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`.
 import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
 import {
 	type NodesWanted,
@@ -11,32 +10,31 @@ import {
 	probeScript,
 	runScript,
 } from "../lib/check-scripts";
-import { readersFolderOf, type SampleRecord } from "../records";
+import {
+	isScriptPath,
+	type SampleRecord,
+	type ScriptPlaces,
+	scriptFileOf,
+} from "../records";
 
 /** What a judge reads of a sample, or why it reads nothing. */
 export type SampleText = string | { leftOut: string };
 
-/** Where the project's readers are: its folder in the bench's home. */
-export const readerFileOf = (recordsFolder: string, name: string): string =>
-	join(readersFolderOf(recordsFolder), `${name}.mjs`);
+export const readerFileOf = (places: ScriptPlaces, name: string): string =>
+	scriptFileOf(places, "readers", name);
 
-/** What is wrong with a reader's name, or nothing. */
+/** What is wrong with a reader's file: it is there, it loads, it is a function; run on nothing. */
 export function readerError(
-	recordsFolder: string,
-	name: string,
-): string | undefined {
-	if (!/^[\w-]+$/.test(name)) return `reader ${name}: a file's name`;
-	const file = readerFileOf(recordsFolder, name);
-	return existsSync(file) ? undefined : `reader ${name}: no ${file}`;
-}
-
-/** What is wrong with a reader's file, loaded and run on nothing. */
-export function readerProbeFault(
-	recordsFolder: string,
+	places: ScriptPlaces,
 	name: string,
 	self: readonly string[],
 ): string | undefined {
-	const probed = probeScript(readerFileOf(recordsFolder, name), self);
+	const file = readerFileOf(places, name);
+	if (!existsSync(file))
+		return isScriptPath(name)
+			? `reader ${name}: no file ${file}`
+			: `reader ${name}: name its file beside this one, ./readers/${name}.mjs`;
+	const probed = probeScript(file, self);
 	if ("failed" in probed) return `reader ${name}: ${probed.failed}`;
 	return probed.answers
 		? undefined
@@ -112,7 +110,7 @@ const readerAnswer = (answer: unknown, name: string): SampleText => {
 export function samplesRead(
 	samples: readonly SampleRecord[],
 	wanted: NodesWanted,
-	reader: { recordsFolder: string; name?: string; self: readonly string[] },
+	reader: ScriptPlaces & { name?: string; self: readonly string[] },
 ): Map<string, SampleText> {
 	const { name } = reader;
 	if (!name)
@@ -120,7 +118,7 @@ export function samplesRead(
 			samples.map((sample) => [sample.id, plainText(sample.nodes, wanted)]),
 		);
 	const ran = runScript(
-		readerFileOf(reader.recordsFolder, name),
+		readerFileOf(reader, name),
 		samples.map(({ nodes, sources }) => ({ nodes, sources, arg: "", wanted })),
 		reader.self,
 	);

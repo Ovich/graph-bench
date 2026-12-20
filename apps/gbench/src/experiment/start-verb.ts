@@ -140,6 +140,10 @@ function permissionLines(
 		: [];
 }
 
+/** How many chances a version had to read better there: the versions tried, and each change of the questions. */
+const triedIn = (held: FiledExperiment | undefined): number =>
+	held ? held.setup.versions.length - 1 + rubricsOf(held.setup).length - 1 : 0;
+
 function checked(
 	context: VerbContext<Records>,
 	request: VerbRequest,
@@ -164,7 +168,7 @@ function checked(
 		context,
 		"start",
 		[
-			...planLines(plan),
+			...planLines(plan, triedIn(held)),
 			costLine(records, plan, replays, held),
 			...permissionLines(context, request),
 			...(over ? [`  started now it is refused: ${over.refused}`] : []),
@@ -201,7 +205,7 @@ async function started(
 	if (over) return refused(context, "start", over.refused, over.next);
 	// said at once, before anything is paid for
 	const said = [
-		...planLines(plan),
+		...planLines(plan, triedIn(held)),
 		costLine(records, plan, replays, held),
 		...permissionLines(context, request),
 	];

@@ -302,6 +302,34 @@ test("each step has its own reader; each reader and check is tried on what was r
 	);
 });
 
+test("a check and a reader named by a path are files beside the experiment's, wherever the line is run", async () => {
+	const shop = shopWith();
+	shop.write(
+		`${FILE.replace("check: words 2-12", "check: ./checks/short.mjs 60")}  read: ./readers/own.mjs\n`,
+	);
+	const missing = await shop.start({ check: true });
+	expect(missing.text).toContain("experiment.yaml: 2 faults");
+	expect(missing.text).toContain(
+		`line 11: must not worsen › length: check ./checks/short.mjs: no file ${join(shop.folder, "checks", "short.mjs")}`,
+	);
+	expect(missing.text).toContain(
+		`line 14: read: reader ./readers/own.mjs: no file ${join(shop.folder, "readers", "own.mjs")}`,
+	);
+	for (const folder of ["checks", "readers"])
+		mkdirSync(join(shop.folder, folder));
+	writeFileSync(
+		join(shop.folder, "checks", "short.mjs"),
+		'export const nodes = ["write"]; export default ({ nodes: [{ output }], arg }) => ({ pass: output.reply.length < Number(arg) });',
+	);
+	writeFileSync(
+		join(shop.folder, "readers", "own.mjs"),
+		"export default ({ nodes: [{ output }] }) => output.reply;",
+	);
+	const right = await shop.start({ check: true });
+	expect(right.exit).toBe(0);
+	expect(right.text).not.toContain("gives nothing");
+});
+
 test("nothing recorded yet: every other fault is told all the same, and that the rest is right once it is", async () => {
 	const shop = shopWith({ conversations: 0 });
 	writeFileSync(join(shop.folder, "held.yaml"), "- not by case\n");
@@ -313,7 +341,9 @@ test("nothing recorded yet: every other fault is told all the same, and that the
 		"experiment.yaml: 5 faults",
 		expect.stringContaining("line 4: work_on: no recorded run of shop"),
 		expect.stringContaining("line 11: must not worsen › length: check wordz"),
-		expect.stringContaining("line 14: read: reader none-such: no "),
+		expect.stringContaining(
+			"line 14: read: reader none-such: name its file beside this one, ./readers/none-such.mjs",
+		),
 		expect.stringContaining("line 15: references: held.yaml: what each case"),
 		expect.stringContaining("line 16: original: no branch or commit nowhere"),
 	]);

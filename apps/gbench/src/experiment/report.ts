@@ -55,8 +55,10 @@ function lookText({
 	];
 }
 
-const outcomeOf = ({ isConfirmed, why, on }: Finished) =>
-	`${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
+const outcomeOf = ({ isConfirmed, why, on, toSettle }: Finished) =>
+	toSettle
+		? `not confirmed: ${why}`
+		: `${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
 
 const firstText = ({ first }: Finished): string | undefined =>
 	first &&
@@ -68,7 +70,8 @@ export function finishedLines(
 	experiment: FiledExperiment,
 	finished: Finished,
 ): string[] {
-	const { version, what, held, workedOn, worse, provesLess } = finished;
+	const { version, what, held, workedOn, worse, provesLess, toSettle } =
+		finished;
 	const { cost, goodEnough, finalUse } = workedOn;
 	const asked = (
 		label: string,
@@ -86,6 +89,7 @@ export function finishedLines(
 	const first = firstText(finished);
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
+		...(toSettle ? [line("to settle it", toSettle)] : []),
 		...(first ? [line("but", first)] : []),
 		...(held ? asked("final step", held, true) : []),
 		...(finalUse
@@ -227,6 +231,7 @@ function reportText(
 		"",
 		`**${version}${what ? `, ${what}` : ""}: ${outcomeOf(finished)}.**`,
 		"",
+		...(finished.toSettle ? [`To settle it: ${finished.toSettle}.`, ""] : []),
 		...(first ? [`**${first}.**`, ""] : []),
 		`Worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${pinned?.commit.slice(0, 7) ?? ""}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",

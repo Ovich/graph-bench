@@ -63,22 +63,24 @@ const FILE_FORM = `  person:                        # decided by the person; whe
       facts: { yes or no: "Does it promise only what the shop can keep?" }
       kind: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
       length: { check: words 10-45 }
-    read: <reader>               # optional: what a judge reads of the step, where its output as it is isn't enough
-    at the final step: { better: …, must not worsen: …, read: <reader> }   # its own questions and its own reader
-    references: <file>           # optional: what a good answer holds; read by checks alone
+      day first: { check: ./checks/day-first.mjs }
+    read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough
+    at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own questions and its own reader
+    references: ./references.yaml  # optional: what a good answer holds; read by checks alone
     good enough: <when to stop>
     how it gets there: <how a change at work_on is seen at final, where start finds no case using it>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
     original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
     may pay for: [<model>, …]
     safe to replay: [<step>, …]  # those that write and send nothing for real
-  a check: <words 10-45> | numbers-in-sources, or checks/<name>.mjs, named with what follows as its arg (\`check: days 2\`):
+  a check: words <10-45> | numbers-in-sources, the bench's own, or a program of yours, a file beside this one; what follows its path is its arg (check: ./checks/days.mjs 2):
     export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
     sources: what the step was given; reference: the case's own entry in the references
-  a reader: readers/<name>.mjs: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
+  a reader: a file beside this one too: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
     nodes holds the one step it is named for: work_on's, or final's under "at the final step"; export const nodes = ["<step>", …] gives it others of the replay
     --check runs each reader and each check on the recorded outputs, free, and says where one gives nothing
-  references: a YAML file beside this one, <case>: <anything the check reads>, one entry a case`;
+  a check or a reader changed is another question, asked again of every version by start
+  references: a YAML file, <case>: <anything the check reads>, one entry a case`;
 
 const verbTable: VerbEntry[] = [
 	{

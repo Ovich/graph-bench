@@ -42,6 +42,8 @@ export interface RubricCriterion {
 	nodes: NodesNamed;
 	/** The project's reader its judges read those nodes through; none: their output as it is. */
 	reader?: string;
+	/** Its check's or its reader's bytes in one word: changed, it is another question. */
+	program?: string;
 	/** An LLM grader's anchors, grade 1 first, `ANCHORED_GRADES` of them; absent on a programmatic criterion. */
 	scale?: string[];
 	/** A single grader's brief, told beside the question. */

@@ -25,6 +25,8 @@ export interface Finished extends Confirmation {
 	what?: string;
 	/** `the 6 conversations held back`. */
 	on: string;
+	/** There were too few conversations to look at all, and nothing was sent: what it would take. */
+	toSettle?: string;
 	/** None was held back: new replays of the cases worked on stand in, which proves less. */
 	provesLess: boolean;
 	/** On what confirms it, the first questions left out; none when there were too few conversations to look at all. */
@@ -65,7 +67,7 @@ function confirmedOn(records: Records, { setup }: FiledExperiment): string {
 	const conversations = plural(threads, "conversation");
 	return test
 		? `the ${conversations} held back`
-		: `new replays of the ${conversations} worked on, as none was held back: it proves less`;
+		: `new replays of the same ${conversations}, which proves less`;
 }
 
 const verdictsOf = (records: Records, { n }: ComparisonRecord) =>
@@ -127,13 +129,19 @@ function worseOf(
 		});
 }
 
-/** What a version came to; `tooFew`: why it could not be looked at, when it was not. */
+/** Why a version could not be looked at, too few conversations being left for it, and what it would take. */
+export interface Unsettled {
+	why: string;
+	toSettle: string;
+}
+
+/** What a version came to; `unsettled` when it could not be looked at. */
 export function finishedOf(
 	records: Records,
 	at: VersionsAt,
 	experiment: FiledExperiment,
 	version: string,
-	tooFew?: string,
+	unsettled?: Unsettled,
 ): Finished | undefined {
 	const tried = comparisonOf(
 		records,
@@ -143,7 +151,7 @@ export function finishedOf(
 	);
 	const workedOn = verdictOf(records, at, experiment, version);
 	const confirming = confirmingOf(records, experiment, version);
-	if (!tried || !workedOn || (!confirming && !tooFew)) return undefined;
+	if (!tried || !workedOn || (!confirming && !unsettled)) return undefined;
 	const { setup } = experiment;
 	const common = {
 		version,
@@ -154,7 +162,7 @@ export function finishedOf(
 		worse: worseOf(records, experiment, version),
 	};
 	if (!confirming)
-		return { ...common, isConfirmed: false, why: tooFew as string };
+		return { ...common, isConfirmed: false, ...(unsettled as Unsettled) };
 	const state = Compare.stateOf(records, confirming.n) as ComparisonState;
 	const asked = state.verdicts.filter(({ reading }) => !isFirstAsked(reading));
 	const now = confirmationOf(verdictsOf(records, tried), [

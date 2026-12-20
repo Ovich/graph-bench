@@ -4,11 +4,18 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import { Versions } from "../versions";
+import {
+	type FiledExperiment,
+	originalIn,
+	triedText,
+} from "./experiment-state";
 import { replaysText, Stopped } from "./replays";
 import { caseLines } from "./show-case";
 import { crashedText } from "./start-verb";
@@ -16,6 +23,7 @@ import {
 	experimentToTry,
 	headOf,
 	joined,
+	judgedNow,
 	readNow,
 	type VersionAsked,
 	versionJudged,
@@ -96,6 +104,24 @@ export const tryVerbOf =
 		);
 	};
 
+/** Said before anything is paid for, never refused: these conversations can read no better any more, only a worse. */
+function tellTooFew(
+	context: VerbContext<Records>,
+	experiment: FiledExperiment,
+	name: string,
+): void {
+	const { records } = context;
+	const { least, conversations } = Compare.evidenceFor(
+		{ records },
+		judgedNow(records, experiment),
+		{ a: originalIn(records, experiment), b: name },
+	);
+	if (conversations < least)
+		context.say?.(
+			`  ${plural(conversations, "conversation")} can't read it as better any more: after ${triedText(experiment)} that takes ${least}. A worse can still be told`,
+		);
+}
+
 interface TryAsked {
 	version: () => VersionAsked;
 	/** The same line, the version by its name. */
@@ -125,6 +151,7 @@ async function tried(
 	const line = asked.lineOf(name);
 	const experiment = joined(records, running, name, only, asked.replays);
 	context.say?.(headOf(version));
+	if (!only) tellTooFew(context, experiment, name);
 	const done = await versionReplayed(context, ways, version, {
 		experiment,
 		againLine: line,

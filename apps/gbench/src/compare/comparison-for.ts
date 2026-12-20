@@ -3,6 +3,7 @@
 // the same question, is kept: a changed question asks judges about itself alone.
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
+import { dirname } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
@@ -13,7 +14,7 @@ import type {
 	Records,
 	SampleRecord,
 } from "../records";
-import { drawComparison } from "./comparison-draw";
+import { drawComparison, type Scripts } from "./comparison-draw";
 import { judgesRead } from "./comparison-state";
 import {
 	answersIn,
@@ -168,6 +169,16 @@ function keptFiles(
 	);
 }
 
+/** An experiment's own scripts: beside its file, or, by a bare name, in the bench's home. */
+export function scriptsOf(records: Records, experiment: number): Scripts {
+	const path = records.experiments.get(experiment)?.setup.file?.path;
+	return {
+		recordsFolder: records.project.recordsFolder,
+		...(path ? { beside: dirname(path) } : {}),
+		self: selfCommand(),
+	};
+}
+
 function drawnFor({ records }: Context, asked: Asked, n: number) {
 	const { experiment } = asked;
 	const threads = threadsOf(records, asked.samples);
@@ -188,10 +199,7 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 		missing: missingOf(asked),
 		tooLong: tooLongOf(records, asked),
 		folder: judgesFolderOf(records.project, n),
-		scripts: {
-			recordsFolder: records.project.recordsFolder,
-			self: selfCommand(),
-		},
+		scripts: scriptsOf(records, experiment.n),
 	});
 	const kept = keptFiles(records, asked, drawn.setup.pairs);
 	const files = [

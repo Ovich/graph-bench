@@ -23,7 +23,6 @@ import {
 	reasonInNames,
 	VERIFY_PAIRS,
 } from "@graph-bench/contracts";
-import { selfCommand } from "../lib/self-command";
 import type {
 	CalibrationBasis,
 	CalibrationPairRecord,
@@ -34,6 +33,7 @@ import type {
 	Records,
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
+import { scriptsOf } from "./comparison-for";
 import { answersNameOf } from "./judge-files";
 import { readerIn, readingsOf } from "./readings";
 import { type SampleText, samplesRead } from "./sample-reading";
@@ -383,7 +383,6 @@ function pairsShown(
 	candidates: readonly Candidate[],
 	criteria: readonly LlmCriterion[],
 ): CalibrationPairRecord[] {
-	const recordsFolder = records.project.recordsFolder;
 	const texts = new Map<string, SampleText>();
 	for (const criterion of criteria)
 		for (const [reader, held] of Map.groupBy(
@@ -394,9 +393,8 @@ function pairsShown(
 				...new Set(held.flatMap(({ pair }) => [pair.a, pair.b])),
 			].flatMap((id) => records.samples.get(id) ?? []);
 			for (const [id, text] of samplesRead(samples, criterion.nodes, {
-				recordsFolder,
+				...scriptsOf(records, held[0]?.comparison.setup.experiment ?? 0),
 				...(reader ? { name: reader } : {}),
-				self: selfCommand(),
 			}))
 				texts.set(`${reader}\n${criterion.name}\n${id}`, text);
 		}
