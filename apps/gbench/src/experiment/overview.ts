@@ -127,7 +127,7 @@ function bestOf(
 			comparisons.find((each) => each.n === result)?.verdicts ?? [];
 		const results = verdicts.flatMap((each) => {
 			const standing = standingWordOf(each);
-			return !each.olderRules && (standing === "better" || standing === "worse")
+			return standing === "better" || standing === "worse"
 				? [{ criterion: each.criterion, standing }]
 				: [];
 		});

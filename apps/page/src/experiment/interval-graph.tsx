@@ -15,6 +15,7 @@ import {
 	placeOn,
 	placesOf,
 	resultOf,
+	standingTold,
 } from "./verdict-figures";
 import "./interval-graph.css";
 
@@ -46,7 +47,7 @@ export function readingOf(verdict: CriterionVerdict): {
 	const isTouching = low <= 50 && high >= 50;
 	const unit = n === cases ? "cases" : "conversations";
 	const said = olderRules
-		? "Read by older rules"
+		? `It was ${standingTold(verdict)}`
 		: standing === "too few cases" && tone === "plain"
 			? `${n} ${unit}, a result needs ${needed}`
 			: word === "worse" && isTouching

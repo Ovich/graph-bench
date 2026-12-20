@@ -26,17 +26,13 @@ const RESULTS: Record<StandingWord, Result> = {
 	"can't tell": { word: "not clear", mark: "~", tone: "plain" },
 };
 
-/** A result in one word and a mark, in colour once it is settled by today's rules; a question not judged yet says so. */
-export function resultOf(
+/** A result in one word and a mark, in colour once today's rules settle it; a question not judged yet says so. */
+export const resultOf = (
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "olderRules">,
-): Result {
-	if (verdict.standing === "not judged yet")
-		return { word: "judging", mark: "·", tone: "plain" };
-	const result = RESULTS[standingWordOf(verdict)];
-	return verdict.olderRules && result.tone !== "plain"
-		? { ...result, mark: "~", tone: "plain" }
-		: result;
-}
+): Result =>
+	verdict.standing === "not judged yet"
+		? { word: "judging", mark: "·", tone: "plain" }
+		: RESULTS[standingWordOf(verdict)];
 
 /** A real minus sign, never a hyphen (GP1 GUI-7). */
 const withMinus = (text: string) => text.replace(/^-/, "−");
@@ -59,11 +55,16 @@ export function intervalWordsOf(verdict: OverviewVerdict): string {
 	return `${bound(interval.low)} to ${bound(interval.high)}${verdict.winRate ? " %" : ""}`;
 }
 
-/** The standing as the record has it; one that lost nothing says that. */
-const standingTold = (verdict: OverviewVerdict): string => {
+/** The standing as it is told in words, `better by older rules` where older ones settled it. */
+export function standingTold({
+	olderRules,
+	...verdict
+}: Pick<OverviewVerdict, "standing" | "guardrail" | "olderRules">): string {
 	const word = standingWordOf(verdict);
-	return word === "no loss seen" ? word : verdict.standing;
-};
+	const said =
+		word === "no loss seen" || word === "worse" ? word : verdict.standing;
+	return olderRules ? `${said} by older rules` : said;
+}
 
 /** A mark's tooltip: `kind · 47 %, interval 34 to 60 % · no clear difference`. */
 export const toldOf = (verdict: OverviewVerdict): string =>
@@ -71,7 +72,7 @@ export const toldOf = (verdict: OverviewVerdict): string =>
 		verdict.criterion,
 		figureOf(verdict) &&
 			`${figureOf(verdict)}, interval ${intervalWordsOf(verdict)}`,
-		`${standingTold(verdict)}${verdict.olderRules ? " by older rules" : ""}`,
+		standingTold(verdict),
 	]
 		.filter(Boolean)
 		.join(" · ");

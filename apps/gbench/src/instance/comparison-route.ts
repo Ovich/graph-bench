@@ -143,6 +143,7 @@ const couldHideIn = ({
 			.filter(
 				(verdict) =>
 					verdict.guardrail &&
+					!verdict.olderRules &&
 					verdict.standing === "no clear difference" &&
 					standingWordOf(verdict) !== "worse",
 			)

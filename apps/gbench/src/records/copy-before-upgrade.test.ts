@@ -11,6 +11,7 @@ import {
 	readFileSync,
 	rmSync,
 	statSync,
+	truncateSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -161,6 +162,8 @@ test("a crash between the copy and the upgrade: the next open takes the same cop
 	expect(made).toEqual({
 		fromSchema: 8,
 		path: join(recordsFolder, "records-schema8.sqlite"),
+		// counted before the upgrade: after it there is nothing to count
+		lost: { experiments: 2 },
 	});
 	expect(countIn(path, "experiments")).toBe(2);
 	expect(Records.copyBeforeUpgrade(folder, { home })).toEqual(made);
@@ -194,6 +197,35 @@ test("an existing copy of another state is kept, whatever it is; the new one is 
 	expect(
 		countIn(join(recordsFolder, "records-schema8-3.sqlite"), "experiments"),
 	).toBe(3);
+});
+
+test("a copy is read back before anything is changed: one cut short on the disk, or without every row, is kept and counts for none", () => {
+	const spoilt: ((copy: string) => void)[] = [
+		(copy) => truncateSync(copy, statSync(copy).size - 4096),
+		(copy) => {
+			const raw = new Database(copy);
+			raw.run("DELETE FROM experiments WHERE id = 1");
+			raw.close();
+		},
+	];
+	for (const spoil of spoilt) {
+		const { home, folder } = scratchProject();
+		const { recordsFolder, copies } = olderRecords(folder, home, {
+			experiments: 400,
+		});
+		const first = join(recordsFolder, "records-schema8.sqlite");
+		expect(Records.copyBeforeUpgrade(folder, { home })?.path).toBe(first);
+		spoil(first);
+		// its mark says it is of this very state
+		Records.open(folder, { home, clock }).close();
+		expect(copies()).toEqual([
+			"records-schema8-2.sqlite",
+			"records-schema8.sqlite",
+		]);
+		expect(
+			countIn(join(recordsFolder, "records-schema8-2.sqlite"), "experiments"),
+		).toBe(400);
+	}
 });
 
 test("an upgrade that drops no row makes no copy; one that clears the records of before schema 8 does", () => {

@@ -164,7 +164,7 @@ test("a version of an experiment that ended is still shown, by its own questions
 	});
 	const older = show(shop, "exp:3");
 	expect(older.text).toStartWith(
-		"exp:3 (from before an experiment was a file): Warmer?",
+		"exp:3 ended · from before an experiment was a file: Warmer?",
 	);
 	// its replays are kept, and each is read by the version's name
 	const sample = shop.records.samples.get("exp:1/r1/original/1");

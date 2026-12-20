@@ -1,8 +1,11 @@
 // The Experiments screen: read-only but for the labels; its places are read by experiment-places.ts. Every experiment at no
 // place; one in its panels at `exp:<n>` and below; what one is made of at `exp:<n>/setup`; the Calibration screen, the one
 // place the person writes (node-replay#D14), at `exp:<n>/calibration`.
-import type { ExperimentsOverview } from "@graph-bench/contracts";
-import { ReadProblem } from "../lib/read-problem";
+import type {
+	ComparisonDetail,
+	ExperimentsOverview,
+} from "@graph-bench/contracts";
+import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import { calibrationAddressOf } from "./calibration-address";
 import { CalibrationScreen } from "./calibration-screen";
@@ -45,14 +48,53 @@ export function ExperimentsScreen(props: ScreenProps) {
 			<ExperimentSetupScreen
 				experiment={place.experiment}
 				rubric={place.rubric}
+				isAtQuestions={place.isAtQuestions}
 				liveSeq={props.liveSeq}
 				onAddress={props.onLab}
 			/>
 		);
+	if (place.screen === "comparison")
+		return <ComparisonScreen {...props} place={place} />;
 	return (
 		<OverviewScreen
 			{...props}
 			{...(place.screen === "experiment" ? { place } : {})}
+		/>
+	);
+}
+
+/** A comparison named by its number alone, in the experiment it says it is of. */
+function ComparisonScreen({
+	place: { comparison, pair },
+	...props
+}: ScreenProps & { place: { comparison: number; pair?: string } }) {
+	const { reading, retry } = useRetriedRead<ComparisonDetail>(
+		`/api/comparisons/${comparison}`,
+		props.liveSeq,
+	);
+	if (!reading)
+		return <p className="xp xp-note">Reading compare:{comparison}…</p>;
+	if ("value" in reading)
+		return (
+			<OverviewScreen
+				{...props}
+				place={{
+					experiment: reading.value.experiment.n,
+					comparison,
+					...(pair ? { pair } : {}),
+				}}
+			/>
+		);
+	return isNotThere(reading.problem) ? (
+		<p className="xp xp-note" data-testid="comparison-missing">
+			No comparison {comparison}.
+		</p>
+	) : (
+		<ReadProblem
+			testId="comparison-problem"
+			what={`compare:${comparison}`}
+			problem={reading.problem}
+			onRetry={retry}
 		/>
 	);
 }

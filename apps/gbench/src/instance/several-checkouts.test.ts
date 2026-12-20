@@ -390,7 +390,10 @@ test("the command that upgrades older records says where they are kept; one that
 	const raw = new Database(join(held, "records.sqlite"));
 	raw.run("DROP TABLE experiments");
 	raw.run("CREATE TABLE experiments (id INTEGER)");
-	raw.run("INSERT INTO experiments VALUES (1)");
+	raw.run("INSERT INTO experiments VALUES (1), (2), (3)");
+	raw.run("DROP TABLE comparisons");
+	raw.run("CREATE TABLE comparisons (id INTEGER)");
+	raw.run("INSERT INTO comparisons VALUES (1)");
 	raw.run("UPDATE schema_version SET version = 8");
 	raw.close();
 	const copy = join(held, "records-schema8.sqlite");
@@ -400,7 +403,7 @@ test("the command that upgrades older records says where they are kept; one that
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("records not opened, nothing changed");
 	rmSync(`${copy}.partial`, { recursive: true });
-	const line = `records upgraded from schema 8; as they were: ${copy}`;
+	const line = `records upgraded from schema 8; as they were: ${copy}\nits 3 experiments and 1 comparison can't be shown any more: that file keeps them`;
 	// a verb says it as the bare command does, once
 	expect((await gbench(here, "record")).text).toContain(line);
 	expect((await gbench(here)).text).not.toContain("as they were");

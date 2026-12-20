@@ -39,6 +39,7 @@ test("an address of the page is the thing it names for show, its project before 
 	for (const page of [
 		"exp:1",
 		"exp:1/setup",
+		"exp:1/wizard",
 		"gbench://shop/exp:1/calibration",
 	])
 		expect(asked(page)).toBe("exp:1");

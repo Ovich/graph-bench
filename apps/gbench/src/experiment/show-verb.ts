@@ -240,7 +240,7 @@ function standsAnswer(
 		context,
 		"show",
 		[
-			`${address} ${isFiled(experiment) ? phase : `(${BEFORE_THE_FILE})`}: ${question}`,
+			`${address} ${phase}${isFiled(experiment) ? "" : ` · ${BEFORE_THE_FILE}`}: ${question}`,
 			...(workOn
 				? [
 						`  works on ${workOn}${state.cases ? `, ${plural(state.cases.tuning.count, "case")}${state.cases.test ? `, ${state.cases.test.count} held back` : ""}` : ""}`,

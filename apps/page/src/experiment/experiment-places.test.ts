@@ -46,6 +46,24 @@ test("the other places: every experiment, a setup, the labels, a sample's run, t
 		rubric: 2,
 	});
 	expect(experimentsPlaceOf("exp:2/calibration").screen).toBe("calibration");
+	// where older builds agreed the questions: they are read in the setup
+	expect(experimentsPlaceOf("exp:1/wizard")).toEqual({
+		screen: "setup",
+		experiment: 1,
+		isAtQuestions: true,
+	});
+	// a comparison as `gbench show` names it
+	expect(experimentsPlaceOf("compare:2")).toEqual({
+		screen: "comparison",
+		comparison: 2,
+	});
+	expect(experimentsPlaceOf("compare:2/p4")).toEqual({
+		screen: "comparison",
+		comparison: 2,
+		pair: "p4",
+	});
+	for (const kept of ["compare:2", "compare:2/p4", "exp:1/wizard"])
+		expect(isExperimentsAddress(kept)).toBe(true);
 	for (const id of ["exp:1/c1/v2/3", "scratch/c1/v2/1"])
 		expect(experimentsPlaceOf(id)).toEqual({ screen: "sample", id });
 	expect(experimentsPlaceOf(LABS_ADDRESS)).toEqual({ screen: "labs" });

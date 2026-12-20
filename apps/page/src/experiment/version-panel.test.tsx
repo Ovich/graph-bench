@@ -317,6 +317,7 @@ test("the results: one word a question in colour once settled, its score, its in
 				{ standing: "not judged yet" },
 				{ standing: "tied" },
 				{ standing: "better", olderRules: true },
+				{ standing: "worse", olderRules: true },
 			] as const
 		).map((each) => {
 			const { word, tone: inColour } = resultOf(each);
@@ -327,7 +328,9 @@ test("the results: one word a question in colour once settled, its score, its in
 		"not clear plain",
 		"judging plain",
 		"same plain",
-		"better plain",
+		// the list's mark and the detail say one thing, by today's rules
+		"not clear plain",
+		"not clear plain",
 	]);
 });
 
@@ -462,7 +465,12 @@ test("the interval is read as the record says, never from the bar alone", () => 
 	expect(told({ standing: "too few cases", n: 2 })).toBe(
 		"2 conversations, a result needs 6: not clear",
 	);
-	expect(told({ olderRules: true })).toBe("Read by older rules: better");
+	expect(told({ olderRules: true })).toBe(
+		"It was better by older rules: not clear",
+	);
+	expect(toldOf({ ...tone, olderRules: true })).toBe(
+		"tone · 83 %, interval 54 to 100 % · better by older rules",
+	);
 });
 
 test("the graph larger: a dot a case, the highest pile kept in it, whose each side is, what the score averages", () => {

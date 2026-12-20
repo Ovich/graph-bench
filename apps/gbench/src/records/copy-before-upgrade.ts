@@ -1,5 +1,6 @@
 // An upgrade that drops or clears rows keeps them first: the whole database as it was, WAL included, in a copy beside
-// it. Read-only on the records, so a copy that cannot be made leaves them byte for byte as they were.
+// it, read back whole before it counts as one. Read-only on the records, so a copy that cannot be made leaves them byte
+// for byte as they were.
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import {
@@ -19,6 +20,8 @@ import { RECORDS_BUSY_TIMEOUT_MS } from "./consts";
 export interface UpgradeCopy {
 	fromSchema: number;
 	path: string;
+	/** How many rows of each table the upgrade drops or clears, of those that had any: the copy holds as many. */
+	lost: Record<string, number>;
 }
 
 /** The records are left in their older schema: no copy of what the upgrade would drop could be made. */
@@ -55,26 +58,27 @@ export function copyBeforeUpgrade(
 		records = new Database(path, { readonly: true, strict: true });
 		records.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
 		const fromSchema = schemaOf(records);
-		if (
-			fromSchema === undefined ||
-			!lostFrom(fromSchema).some((table) => hasRows(records as Database, table))
-		)
-			return undefined;
+		if (fromSchema === undefined) return undefined;
+		const lost = rowsIn(records, lostFrom(fromSchema));
+		if (!Object.keys(lost).length) return undefined;
 		for (let n = 1; ; n++) {
 			const copy = join(
 				dirname(path),
 				`records-schema${fromSchema}${n === 1 ? "" : `-${n}`}.sqlite`,
 			);
 			if (existsSync(copy)) {
-				if (stateCopiedIn(copy) === state) return { fromSchema, path: copy };
+				if (stateCopiedIn(copy) === state && !faultOf(copy, lost))
+					return { fromSchema, path: copy, lost };
 				continue;
 			}
 			partial = `${copy}.partial`;
 			rmSync(partial, { force: true });
 			records.run("VACUUM INTO ?", [partial]);
 			markCopyOf(partial, state);
+			const fault = faultOf(partial, lost);
+			if (fault) throw new Error(`the copy is not whole: ${fault}`);
 			renameSync(partial, copy);
-			return { fromSchema, path: copy };
+			return { fromSchema, path: copy, lost };
 		}
 	} catch (error) {
 		discard(partial);
@@ -109,9 +113,45 @@ const hasTable = (records: Database, table: string): boolean =>
 		.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
 		.get(table) !== null;
 
-const hasRows = (records: Database, table: string): boolean =>
-	hasTable(records, table) &&
-	records.query(`SELECT 1 FROM ${table} LIMIT 1`).get() !== null;
+/** How many rows each of these tables has, those with none left out. */
+const rowsIn = (
+	records: Database,
+	tables: readonly string[],
+): Record<string, number> =>
+	Object.fromEntries(
+		[...new Set(tables)].flatMap((table) => {
+			if (!hasTable(records, table)) return [];
+			const { n } = records
+				.query<{ n: number }, []>(`SELECT COUNT(*) AS n FROM ${table}`)
+				.get() ?? { n: 0 };
+			return n ? [[table, n]] : [];
+		}),
+	);
+
+/** What is wrong with a copy read back from the disk: damaged, or without every row the upgrade is about to lose. */
+function faultOf(
+	copy: string,
+	lost: Readonly<Record<string, number>>,
+): string | undefined {
+	let held: Database | undefined;
+	try {
+		held = new Database(copy, { readonly: true });
+		const said = held
+			.query<{ quick_check: string }, []>("PRAGMA quick_check(1)")
+			.get()?.quick_check;
+		if (said !== "ok") return said ?? "it cannot be checked";
+		const copied = rowsIn(held, Object.keys(lost));
+		const short = Object.keys(lost).find((each) => copied[each] !== lost[each]);
+		return (
+			short &&
+			`${copied[short] ?? 0} of the ${lost[short]} rows of ${short} are in it`
+		);
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	} finally {
+		held?.close();
+	}
+}
 
 /**
  * Which state of the records a copy holds: their files' bytes hashed, in the 32 bits SQLite keeps for its user. Never

@@ -11,7 +11,7 @@ import {
 	tooFewText,
 	tooLongText,
 } from "@graph-bench/contracts";
-import { intervalWordsOf, resultOf } from "./verdict-figures";
+import { intervalWordsOf, resultOf, standingTold } from "./verdict-figures";
 
 /** What one result rests on: its cases, its interval, what could still hide, its judge, the version it was built on. */
 export function resultDetailsOf(
@@ -20,7 +20,7 @@ export function resultDetailsOf(
 	beside?: ComparisonState["beside"],
 	couldHide?: number,
 ): string[] {
-	const { n, cases, countedBy, breaksFrom, guardrail, olderRules } = verdict;
+	const { n, cases, countedBy, breaksFrom, guardrail } = verdict;
 	const { down } = verdict.moved;
 	const few =
 		verdict.standing === "too few cases" &&
@@ -31,11 +31,9 @@ export function resultDetailsOf(
 	const interval = intervalWordsOf(verdict);
 	const { count, of } = verdict.answered;
 	return [
-		`${
-			couldHide === undefined
-				? verdict.standing
-				: `${down} of ${n} ${n === cases ? "cases" : "conversations"} down, up to ${couldHide} could hide`
-		}${olderRules ? " by older rules" : ""}`,
+		couldHide === undefined
+			? standingTold(verdict)
+			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} down, up to ${couldHide} could hide`,
 		few || casesText(cases, n, countedBy),
 		count < of && `${count} of ${of} answers in`,
 		interval && `confidence interval ${interval}`,

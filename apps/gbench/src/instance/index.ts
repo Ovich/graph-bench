@@ -18,6 +18,7 @@ import { Cost } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
+import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
@@ -317,13 +318,29 @@ function startedLine(running: RunningInstance): string {
 	return `bench started on 127.0.0.1:${running.record.port}${moved}; the page: ${pageUrlOf(running.record)}`;
 }
 
-/** The line of an upgrade that dropped rows: where they are, as they were. */
+/** What a person knows their records by, of the tables an upgrade drops or clears. */
+const LOST_WORDS = [
+	["runs", "run"],
+	["experiments", "experiment"],
+	["comparisons", "comparison"],
+] as const;
+
+/** The lines of an upgrade that dropped rows: where they are, as they were, and what is shown of them no more. */
 function upgradeLines({ upgradeCopy }: RunningInstance): string[] {
 	if (!upgradeCopy) return [];
-	const { fromSchema, path } = upgradeCopy;
+	const { fromSchema, path, lost } = upgradeCopy;
 	const labs = labsBeforeBlocksOf(dirname(path));
+	const gone = LOST_WORDS.flatMap(([table, word]) =>
+		lost[table] ? [plural(lost[table], word)] : [],
+	);
+	const named = [gone.slice(0, -1).join(", "), gone.at(-1)]
+		.filter(Boolean)
+		.join(" and ");
 	return [
 		`records upgraded from schema ${fromSchema}; as they were: ${path}${fromSchema < 8 && existsSync(labs) ? `, their lab folders: ${labs}` : ""}`,
+		...(named
+			? [`its ${named} can't be shown any more: that file keeps them`]
+			: []),
 	];
 }
 

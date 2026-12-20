@@ -24,6 +24,8 @@ export function ExperimentSetupScreen(props: {
 	experiment: number;
 	/** Opened on its questions, as this set of them had them. */
 	rubric?: number;
+	/** Opened on its questions, as they are in force. */
+	isAtQuestions?: boolean;
 	liveSeq: number;
 	onAddress: (address: string) => void;
 }) {
@@ -60,6 +62,7 @@ export function ExperimentSetupScreen(props: {
 		<ExperimentSetup
 			view={reading.value}
 			rubric={props.rubric}
+			isAtQuestions={props.isAtQuestions}
 			onAddress={props.onAddress}
 		/>
 	);
@@ -68,6 +71,7 @@ export function ExperimentSetupScreen(props: {
 export function ExperimentSetup(props: {
 	view: SetupView;
 	rubric?: number;
+	isAtQuestions?: boolean;
 	onAddress: (address: string) => void;
 }) {
 	const { view, onAddress } = props;
@@ -92,7 +96,11 @@ export function ExperimentSetup(props: {
 			<div className="xw-page">
 				<div className="xw-wrap">
 					<SetupCases view={view} />
-					<SetupQuestions rubrics={experiment.rubrics} rubric={props.rubric} />
+					<SetupQuestions
+						rubrics={experiment.rubrics}
+						rubric={props.rubric}
+						isAtQuestions={props.isAtQuestions}
+					/>
 				</div>
 			</div>
 		</section>
@@ -182,14 +190,16 @@ function SetupCases({ view }: { view: SetupView }) {
 function SetupQuestions(props: {
 	rubrics: ExperimentState["rubrics"];
 	rubric?: number;
+	isAtQuestions?: boolean;
 }) {
-	const { rubrics } = props;
+	const { rubrics, isAtQuestions } = props;
 	const [numbered, setNumbered] = useState(props.rubric);
 	const place = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		setNumbered(props.rubric);
-		if (props.rubric) place.current?.scrollIntoView({ block: "start" });
-	}, [props.rubric]);
+		if (props.rubric || isAtQuestions)
+			place.current?.scrollIntoView({ block: "start" });
+	}, [props.rubric, isAtQuestions]);
 	const shown = rubrics.find(({ n }) => n === numbered) ?? rubrics.at(-1);
 	if (!shown) return null;
 	const heldFrom = ({ n, at }: HeldRubric) =>

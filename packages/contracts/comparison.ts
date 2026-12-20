@@ -74,17 +74,23 @@ export type StandingWord =
 	| "no loss seen"
 	| "can't tell";
 
-/** The word for a question's verdict; one not judged yet, or on too few cases, can't tell. */
+/**
+ * The word for a question's verdict by today's rules; one not judged yet, on too few cases, or settled by older rules,
+ * can't tell: what those said stays in what is told beside it.
+ */
 export function standingWordOf({
 	standing,
 	guardrail,
+	olderRules,
 }: {
 	standing: CriterionStanding;
 	guardrail?: GuardrailState;
+	olderRules?: true;
 }): StandingWord {
 	if (standing === "tied") return "same";
-	if (standing === "worse" || guardrail === "breached") return "worse";
-	if (standing === "better") return "better";
+	if (standing === "worse" || guardrail === "breached")
+		return olderRules ? "can't tell" : "worse";
+	if (standing === "better") return olderRules ? "can't tell" : "better";
 	return standing === "no clear difference" && guardrail === "no drop seen"
 		? "no loss seen"
 		: "can't tell";
