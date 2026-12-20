@@ -1,6 +1,12 @@
 // The launcher's two messages, spawned under Node with the platform faked by a preload; no binary, no package.
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -40,6 +46,22 @@ test("a machine whose package npm skipped is told to reinstall with optional dep
 	expect(run.exitCode).toBe(1);
 	expect(run.stderr.toString().trim()).toBe(
 		"graph-bench: @graph-bench/linux-arm64 is not installed (npm skipped optional dependencies?). Reinstall without --no-optional / --omit=optional.",
+	);
+});
+
+test("npx's own copy without this machine's package is named, as npx would use it again for good", () => {
+	const copy = join(scratch, "_npx", "18002fac3a82c7f5");
+	const bin = join(copy, "node_modules", "graph-bench", "bin");
+	mkdirSync(bin, { recursive: true });
+	for (const file of ["gbench.cjs", "targets.json"])
+		copyFileSync(join(import.meta.dir, file), join(bin, file));
+	const run = Bun.spawnSync(["node", join(bin, "gbench.cjs"), "--version"], {
+		env: { ...process.env, GBENCH_BINARY: "" },
+		windowsHide: true,
+	});
+	expect(run.exitCode).toBe(1);
+	expect(run.stderr.toString()).toContain(
+		`is missing from npx's copy. Delete the folder ${copy}, then the same line again.`,
 	);
 });
 

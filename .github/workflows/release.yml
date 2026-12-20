@@ -115,6 +115,15 @@ jobs:
             return 1
           }
           for tarball in "${per_os_tarballs[@]}"; do publish "$tarball"; done
+          # npm shows a package a while after it takes it: an npx in between would keep a graph-bench without its binary
+          version="$(basename "${main_tarballs[0]}" .tgz)"; version="${version#graph-bench-}"
+          for os_cpu in win32-x64 darwin-x64 darwin-arm64 linux-x64 linux-arm64; do
+            for attempt in $(seq 1 60); do
+              npm view "@graph-bench/$os_cpu@$version" version --prefer-online > /dev/null 2>&1 && break
+              [ "$attempt" -lt 60 ] || { echo "::error::@graph-bench/$os_cpu@$version is not visible on npm after 15 min"; exit 1; }
+              sleep 15
+            done
+          done
           publish "${main_tarballs[0]}"
 
   # D15, D28: the release's notes carry each platform binary's SHA-256, as pack computed them from the binaries it packed
