@@ -432,3 +432,59 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 		shop.stop();
 	}
 });
+
+test("a narrow list of versions names its criteria by their numbers, the same the results table gives them", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(false);
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await page.getByTestId("version-v2").click();
+		const heads = page.locator(
+			'[data-pane="versions"] .dg-head [data-criterion]',
+		);
+		const headsNow = () =>
+			heads.evaluateAll((all) =>
+				all.map((each) => [
+					(each as HTMLElement).dataset.criterion,
+					each.textContent,
+				]),
+			);
+		// with room, their identifiers
+		const named = await headsNow();
+		expect(named.every(([, text]) => !/^\d+$/.test(text ?? ""))).toBe(true);
+		const grip = page.locator(".xp-grip");
+		await grip.focus();
+		for (let at = 0; at < 30; at++) await page.keyboard.press("ArrowLeft");
+		await page.waitForTimeout(300);
+		const numbered = await headsNow();
+		const inPanel = await page
+			.locator(
+				'[data-pane="version"] [data-component="CriterionGrid"] [data-criterion]',
+			)
+			.evaluateAll((all) =>
+				Object.fromEntries(
+					all.map((each) => [
+						(each as HTMLElement).dataset.criterion,
+						each.querySelector(".criterion-n")?.textContent,
+					]),
+				),
+			);
+		expect(numbered.length).toBe(named.length);
+		for (const [name, text] of numbered) {
+			expect(text).toMatch(/^\d+$/);
+			expect([name, text]).toEqual([name, inPanel[name ?? ""]]);
+		}
+		// as wide again, the same heads again
+		await grip.dblclick();
+		await page.waitForTimeout(300);
+		expect(await headsNow()).toEqual(named);
+	} finally {
+		shop.stop();
+	}
+});

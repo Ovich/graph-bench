@@ -144,7 +144,7 @@ function Opened() {
 test("its panel has every question and every case from the start, its replays to open; no result", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval tone Must not get worse length Cases 3 pairs · 2 cases from 1 conversation show all · 3 by recorded name ↑ c1 tone length p1 p2 c2 tone length p3",
+		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval 1 tone Must not get worse 2 length Cases 3 pairs · 2 cases from 1 conversation show all · 3 by recorded name ↑ c1 tone length p1 p2 c2 tone length p3",
 	);
 	expect(html.match(/class="ab out"/g)).toHaveLength(2);
 	expect(html.match(/class="ab" title="Not judged yet"/g)).toHaveLength(4);
@@ -327,7 +327,7 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 test("the results: one word a question in colour once settled, its score, its interval; what must not get worse apart", () => {
 	const html = gridOf([tone, length]);
 	expect(textOf(html)).toBe(
-		"Criterion Result Worse Same Better Score Confidence interval tone ▲ better 1 1 0 83 % Must not get worse length ▼ worse −0.50",
+		"Criterion Result Worse Same Better Score Confidence interval 1 tone ▲ better 1 1 0 83 % Must not get worse 2 length ▼ worse −0.50",
 	);
 	expect(
 		(
@@ -390,7 +390,7 @@ test("a question read otherwise against the version it was built on has a mark t
 
 test("half its answers are no result: the numbers count up in grey, its result, score and interval wait", () => {
 	const html = gridOf([{ ...tone, answered: { count: 3, of: 12 } }]);
-	expect(textOf(html)).toEndWith("Confidence interval tone 1 1 0");
+	expect(textOf(html)).toEndWith("Confidence interval 1 tone 1 1 0");
 	expect(html.match(/class="xp-count xp-faint"/g)).toHaveLength(2);
 });
 

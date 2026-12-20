@@ -84,3 +84,11 @@ export function groupsOf<
 	];
 	return groups.filter(({ rows }) => rows.length);
 }
+
+/** Each criterion's number, its place in the questions in force, from 1; one first asked has the number of its name now. */
+export function numbersOf(
+	criteria: readonly { name: string }[],
+): (name: string) => number | undefined {
+	const at = new Map(criteria.map(({ name }, index) => [name, index + 1]));
+	return (name) => at.get(name) ?? at.get(name.replace(/ \(first\)$/, ""));
+}

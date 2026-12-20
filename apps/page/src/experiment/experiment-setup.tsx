@@ -220,7 +220,11 @@ function SetupQuestions(props: {
 						</button>
 					))}
 			</h2>
-			<QuestionGrid questions={shown.criteria} steps={props.steps} />
+			<QuestionGrid
+				questions={shown.criteria}
+				steps={props.steps}
+				inForce={rubrics.at(-1)?.criteria}
+			/>
 		</div>
 	);
 }

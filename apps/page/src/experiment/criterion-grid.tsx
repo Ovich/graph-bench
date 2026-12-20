@@ -15,7 +15,13 @@ import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf } from "./criterion-name";
 import { IntervalGraph, IntervalTip } from "./interval-graph";
-import { groupsOf, isWhole, questionsOf, verdictsOf } from "./questions";
+import {
+	groupsOf,
+	isWhole,
+	numbersOf,
+	questionsOf,
+	verdictsOf,
+} from "./questions";
 import { resultDetailsOf } from "./result-details";
 import { besideWordsOf, figureOf, resultOf } from "./verdict-figures";
 
@@ -95,6 +101,7 @@ function columnsOf({
 }: GridProps): GridColumn<CriterionVerdict>[] {
 	const { judges, cases, comparison, a, b } = detail;
 	const questions = questionsOf(detail);
+	const numberOf = numbersOf(detail.experiment.rubric.criteria);
 	/** Nothing of it before all its answers are in: half of them read as a result is worse than none. */
 	const whole =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -112,7 +119,11 @@ function columnsOf({
 			givesWay: 2,
 			least: 96,
 			cell: ({ reading }) => (
-				<CriterionName name={reading} asked={questions.get(reading)} />
+				<CriterionName
+					name={reading}
+					asked={questions.get(reading)}
+					n={numberOf(reading)}
+				/>
 			),
 		},
 		{

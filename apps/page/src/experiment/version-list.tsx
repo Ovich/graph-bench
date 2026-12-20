@@ -4,10 +4,10 @@ import type {
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
-import { criterionColumnsOf } from "./criterion-column";
+import { criterionColumnsOf, namesLeastOf } from "./criterion-column";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { Progress } from "./progress";
 import { QuestionGrid } from "./question-grid";
@@ -48,9 +48,16 @@ export function placeOf(
 	return unjudged ? { experiment, version: name } : undefined;
 }
 
+/** The least the columns beside the criteria take: the version's name, what it changed, how many comparisons. */
+const VERSION_LEAST = 80;
+const WHAT_LEAST = 140;
+const WHAT_NUMBERED = 100;
+const COMPARISONS = 100;
+
 function columnsOf(
 	experiment: OverviewExperiment,
 	isAlone: boolean,
+	isNumbered: boolean,
 ): GridColumn<OverviewVersion>[] {
 	return [
 		{
@@ -67,7 +74,8 @@ function columnsOf(
 			head: "What changed",
 			stays: true,
 			fills: true,
-			least: 140,
+			// beside numbers, what it changed gives way further
+			least: isNumbered ? WHAT_NUMBERED : WHAT_LEAST,
 			most: 560,
 			isTwoLines: true,
 			cell: ({ why, decided }) => (
@@ -89,6 +97,7 @@ function columnsOf(
 				);
 				return parent && { version: parent.a, verdicts: parent.verdicts };
 			},
+			isNumbered,
 		),
 		// the panel beside the list says it of the one open
 		...(isAlone
@@ -163,12 +172,32 @@ export function VersionList(props: {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
 	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
+	const isAlone = props.shown === undefined;
+	// the list's own width decides, never the window's: under what the names need, their numbers stand
+	const [room, setRoom] = useState<number>();
+	const place = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const box = place.current;
+		if (!box) return;
+		const measure = () => setRoom(box.clientWidth);
+		measure();
+		const watch = new ResizeObserver(measure);
+		watch.observe(box);
+		return () => watch.disconnect();
+	}, []);
+	const isNumbered =
+		room !== undefined &&
+		room <
+			VERSION_LEAST +
+				WHAT_LEAST +
+				(isAlone ? COMPARISONS : 0) +
+				namesLeastOf(experiment.questions);
 	return (
-		<>
+		<div ref={place}>
 			<DataGrid
 				component="VersionList"
 				label="versions"
-				columns={columnsOf(experiment, props.shown === undefined)}
+				columns={columnsOf(experiment, isAlone, isNumbered)}
 				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {
@@ -200,7 +229,7 @@ export function VersionList(props: {
 					{isAll ? "fewer" : `+${earlier} earlier`}
 				</button>
 			)}
-		</>
+		</div>
 	);
 }
 
