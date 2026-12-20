@@ -1,7 +1,8 @@
 // `gbench start <file> [--check]`: the file checked, and what it costs said; then the original replayed and its judges
 // tried on it. Again after an edit: the questions changed are asked again of every version, on the replays there are. A
 // change of the cases, the steps or the original's code is another experiment.
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import {
 	EXIT,
 	type ExperimentFile,
@@ -16,6 +17,7 @@ import { capGate } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
+import { checkoutOf } from "../lib/repository";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
@@ -30,6 +32,7 @@ import {
 	experimentOfFile,
 	judgedOf,
 	originalIn,
+	samplesOf,
 } from "./experiment-state";
 import {
 	finalStepOf,
@@ -45,7 +48,7 @@ import { rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
 import { splitOf } from "./split";
 import { leftText, line, parentIn } from "./verdict";
-import { nextVersionOn } from "./work-folder";
+import { nextVersionOn, workFolderOf } from "./work-folder";
 import { lackingOf, type Ways, withReplays, working } from "./working";
 
 export const startVerbOf =
@@ -109,19 +112,43 @@ function costLine(
 	return `  costs about ${moneyText(replayCost * missing)} for the original, then ${moneyText(replayCost * replays)} a version; never more than the budget: ${leftText(records)}`;
 }
 
+/** What every version costs beside money: the steps that run for real, and the judges. */
+function runsLines({ read, original, split }: Plan, replays: number): string[] {
+	const isRunOn = finalStepOf(read) !== undefined;
+	const steps = [
+		...new Set([read.workOn.step, ...(isRunOn ? read.safeToReplay : [])]),
+	];
+	const judges = Compare.judgesFor(
+		questionsOf(read),
+		split.tuning.length * replays,
+	);
+	return [
+		`  ${steps.join(", ")} ${steps.length > 1 ? "run" : "runs"} for real on ${original}, the original, and on each version`,
+		...(judges
+			? [
+					`  about ${plural(judges, "judge")} a version, twice that for one built on another`,
+				]
+			: []),
+	];
+}
+
 function permissionLines(
-	{ records, folder }: VerbContext<Records>,
+	context: VerbContext<Records>,
 	{ agentConfig, agentCommand }: VerbRequest,
 ): string[] {
+	const { records, folder } = context;
 	if (!agentConfig) return [];
 	const missing = permissionsMissing(
 		{ folder, configFolder: agentConfig },
-		Compare.judgesFolder(records.project),
+		{
+			judges: Compare.judgesFolder(records.project),
+			work: workFolderOf(context),
+		},
 		agentCommand,
 	);
 	return missing.length
 		? [
-				`  the judging agent will ask for permission on these; tell the person: ${missing.join(", ")}`,
+				`  to go on alone, these need the person's leave, in their settings: ${missing.join(", ")}`,
 			]
 		: [];
 }
@@ -138,28 +165,30 @@ function checked(
 ): VerbAnswer {
 	const { planned, held } = plannedOf(context, path);
 	if ("refused" in planned)
-		return refused(context, "start", planned.refused, [
-			...planned.next,
-			`${line} --check`,
-		]);
+		return refused(
+			context,
+			"start",
+			[planned.refused, ...permissionLines(context, request)].join("\n"),
+			[...planned.next, `${line} --check`],
+		);
 	const { plan } = planned;
 	const { records } = context;
 	const replays = held?.setup.replays ?? REPLAYS;
-	const over = capGate(
-		records,
-		plan.replayCost * replays,
-		"the original's replays",
-	);
+	const elsewhere = runningElsewhere(context, path);
+	const over =
+		elsewhere ??
+		capGate(records, plan.replayCost * replays, "the original's replays");
 	return answerOf(
 		context,
 		"start",
 		[
 			...planLines(plan, triedIn(held)),
 			costLine(records, plan, replays, held),
+			...runsLines(plan, replays),
 			...permissionLines(context, request),
 			...(over ? [`  started now it is refused: ${over.refused}`] : []),
 		].join("\n"),
-		over && !held ? over.next : [line],
+		over && (elsewhere || !held) ? over.next : [line],
 		EXIT.done,
 		{
 			cases: plan.recorded.cases.map(({ name }) => name),
@@ -168,6 +197,40 @@ function checked(
 			refused: plan.recorded.refused,
 		},
 	);
+}
+
+/** When an experiment last replayed or judged anything; when it began, before that. */
+function lastDoneAt(
+	records: Records,
+	{ n, opened, setup }: ExperimentRecord,
+): string {
+	return [
+		opened,
+		...records.comparisons.of(n).map(({ at }) => at),
+		...setup.versions.flatMap((version) =>
+			samplesOf(records, n, version).map(({ at }) => at),
+		),
+	]
+		.sort()
+		.at(-1) as string;
+}
+
+/** The experiment another checkout runs, which this start would end: why not, and what lifts it. One whose folder is gone holds nothing. */
+function runningElsewhere(
+	{ records, folder }: VerbContext<Records>,
+	path: string,
+): { refused: string; next: string[] } | undefined {
+	const running = records.experiments.running();
+	if (!running || running.setup.file.path === path) return undefined;
+	const from = dirname(running.setup.file.path);
+	const theirs = existsSync(from) ? checkoutOf(from)?.root : undefined;
+	if (!theirs || theirs === checkoutOf(folder)?.root) return undefined;
+	return {
+		refused: `${experimentAddress(running.n)} runs from another checkout, ${theirs}: "${running.question}"; it last did something at ${new Date(lastDoneAt(records, running)).toLocaleString("sv-SE").slice(0, 16)}. One runs at a time, and starting here would end it`,
+		next: [
+			`once nobody works on it there, end it: gbench finish, run in ${theirs}`,
+		],
+	};
 }
 
 async function started(
@@ -189,11 +252,15 @@ async function started(
 		`the original's ${plural(plan.split.tuning.length * replays, "replay")}`,
 	);
 	if (over) return refused(context, "start", over.refused, over.next);
+	const elsewhere = runningElsewhere(context, path);
+	if (elsewhere)
+		return refused(context, "start", elsewhere.refused, elsewhere.next);
 	// said at once, before anything is paid for; from here on each conversation has its side
 	const taken = { ...plan, split: { ...plan.split, free: 0 } };
 	const said = [
 		...planLines(taken, triedIn(held)),
 		costLine(records, plan, replays, held),
+		...runsLines(plan, replays),
 		...permissionLines(context, request),
 	];
 	for (const each of said) context.say?.(each);

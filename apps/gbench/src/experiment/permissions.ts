@@ -37,11 +37,14 @@ const folderOpened = (rule: string): string | undefined =>
 		.exec(rule.replaceAll("\\", "/"))?.[1]
 		?.replace(/^~/, wholeRuleOf(homedir()));
 
-/** The rules missing for the bench's command and the judges' folder, in the words of the settings file; none when nothing would ask. */
+/**
+ * The rules missing for an agent on its own: the bench's command, git, the folder its versions are written in, the judges'
+ * files; in the words of the settings file, none when nothing would ask. Launching the judges asks for nothing.
+ */
 export function permissionsMissing(
 	/** The project's folder, and the agent's own configuration folder. */
 	{ folder, configFolder }: { folder: string; configFolder: string },
-	judgesFolder: string,
+	folders: { judges: string; work: string },
 	/** The bench as the agent runs it: `gbench`, or `npx -y graph-bench@<version>`. */
 	command = "gbench",
 ): string[] {
@@ -55,29 +58,35 @@ export function permissionsMissing(
 	const allowed = read
 		.flatMap((each) => (Array.isArray(each.allow) ? each.allow : []))
 		.map(String);
-	const judges = ruleOf(judgesFolder);
+	const [judges, work] = [folders.judges, folders.work].map(ruleOf) as [
+		string,
+		string,
+	];
 	const isAllowed = (tool: string, isFor: (rule: string) => boolean) =>
 		allowed.some(
 			(rule) =>
 				rule === tool ||
-				rule === `${tool}(*)` ||
+				// of a file tool it opens the project's folder alone, where none of these is
+				(tool === "Bash" && rule === "Bash(*)") ||
 				(rule.startsWith(`${tool}(`) && isFor(rule)),
 		);
-	const opensJudges = (rule: string) => {
+	const opens = (folder: string) => (rule: string) => {
 		const opened = folderOpened(rule);
 		return (
-			opened !== undefined &&
-			`${wholeRuleOf(judgesFolder)}/`.startsWith(`${opened}/`)
+			opened !== undefined && `${wholeRuleOf(folder)}/`.startsWith(`${opened}/`)
 		);
 	};
 	// `Bash(npx *)` and `Bash(gbench:*)`: what stands before the star begins the command
-	const opensCommand = (rule: string) =>
-		`${command} `.startsWith(
+	const begins = (typed: string) => (rule: string) =>
+		`${typed} `.startsWith(
 			`${rule.slice("Bash(".length, -1).replace(/(:| )?\*$/, "")} `,
 		);
 	return [
-		...(isAllowed("Bash", opensCommand) ? [] : [`Bash(${command}:*)`]),
-		...(isAllowed("Read", opensJudges) ? [] : [`Read(${judges}/**)`]),
-		...(isAllowed("Edit", opensJudges) ? [] : [`Edit(${judges}/**)`]),
+		...(isAllowed("Bash", begins(command)) ? [] : [`Bash(${command}:*)`]),
+		...(isAllowed("Bash", begins("git")) ? [] : ["Bash(git:*)"]),
+		...(isAllowed("Read", opens(folders.work)) ? [] : [`Read(${work}/**)`]),
+		...(isAllowed("Edit", opens(folders.work)) ? [] : [`Edit(${work}/**)`]),
+		...(isAllowed("Read", opens(folders.judges)) ? [] : [`Read(${judges}/**)`]),
+		...(isAllowed("Edit", opens(folders.judges)) ? [] : [`Edit(${judges}/**)`]),
 	];
 }

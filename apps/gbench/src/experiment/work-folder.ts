@@ -1,8 +1,9 @@
 // The one folder an agent works in: each of its commits can be a version, and the bench replays them from a copy of its own,
 // so the folder is never needed again for one that was tried.
+import { existsSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { gbenchLine } from "../lib/command-lines";
-import { mainFolderOf } from "../lib/repository";
+import { checkoutOf, mainFolderOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { Versions } from "../versions";
@@ -18,12 +19,35 @@ interface NextVersion {
 const gitLine = (...words: string[]) =>
 	gbenchLine(...words).replace(/^gbench/, "git");
 
-/** Where the newest version was committed, while it is a checkout still; else a folder beside the project. */
-function workFolderOf({ records, folder }: VerbContext<Records>): string {
-	const newest = records.versions.list().findLast((each) => !each.original);
-	if (newest && Versions.isCheckout(newest.worktree)) return newest.worktree;
+/** The folder a checkout's agent last tried a version from, kept by that checkout. */
+const triedFromKey = (folder: string) => `tried_from:${folder}`;
+
+/** The folder of a version this checkout's agent tried, its next ones written there too; never a checkout a person works in. */
+export function keepWorkFolder(
+	{ records, folder }: VerbContext<Records>,
+	tried: string,
+): void {
+	const checkout = checkoutOf(tried);
+	const isTheirs =
+		!checkout ||
+		checkout.root === checkout.main ||
+		checkout.root === checkoutOf(folder)?.root;
+	if (!isTheirs) records.meta.set(triedFromKey(folder), tried);
+}
+
+/** Where this checkout's agent last tried a version from, while it is a checkout still; else a folder beside the project, not there yet. */
+export function workFolderOf({
+	records,
+	folder,
+}: VerbContext<Records>): string {
+	const tried = records.meta.get(triedFromKey(folder));
+	if (tried && Versions.isCheckout(tried)) return tried;
 	const main = mainFolderOf(folder);
-	return join(dirname(main), `${basename(main)}-work`);
+	const beside = join(dirname(main), `${basename(main)}-work`);
+	for (let n = 1; ; n++) {
+		const free = n > 1 ? `${beside}-${n}` : beside;
+		if (!existsSync(free)) return free;
+	}
 }
 
 /** The next version, built on this one. */

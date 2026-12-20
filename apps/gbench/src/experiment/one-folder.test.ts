@@ -2,9 +2,12 @@
 // the bench needs the commit alone, so a version is finished with after its folder and its branch are gone.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
-import { shopWith } from "./shop.fixture";
+import { writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
+import { startVerbOf } from "./start-verb";
+import { nextVersionOn } from "./work-folder";
 
 setDefaultTimeout(30_000);
 
@@ -87,4 +90,71 @@ test("building on an older version is a branch in the same folder; a folder alre
 	});
 	const held = shop.records.versions.get("v2")?.commit.slice(0, 7);
 	expect(next).toEqual([`git -C ../shop-work checkout -b shop-work-2 ${held}`]);
+});
+
+test("the folder offered is one this checkout tried from: never another checkout's, nor one a person works in", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	// another checkout's agent made this one
+	const theirs = shop.worktree("shop-work", "their words");
+	const next = async () => {
+		const answer = await shop.start();
+		return answer.next[0];
+	};
+	const makesOne =
+		/^git worktree add \.\.\/shop-work-2 -b shop-work-2 [0-9a-f]{7}$/;
+	expect(await next()).toMatch(makesOne);
+	// tried from the person's own folder: a version, and not where the next is written
+	shop.commit(shop.folder, FIRST);
+	const tried = await shop.judged(shop.tryIt(shop.folder));
+	expect(tried.next[0]).toMatch(makesOne);
+	// the other one's newest version is not where this one goes on
+	const own = shop.worktree("mine", "Monday, thank you");
+	expect((await shop.judged(shop.tryIt(own))).next[0]).toContain("../mine");
+	const other = {
+		...shop,
+		context: { ...shop.context, folder: theirs },
+	};
+	expect(nextVersionOn(other.context, "original").line).not.toContain("mine");
+});
+
+test("an experiment another checkout runs is not ended by a start here: refused, naming it, its folder and when it last did something, until it is finished there", async () => {
+	const shop = shopWith();
+	const there = shop.worktree("theirs", FIRST);
+	const path = join(there, "experiment.yaml");
+	writeFileSync(path, FILE);
+	const from = (folder: string, flags = {}) => ({
+		verb: "start" as const,
+		args: [join(folder, "experiment.yaml")],
+		flags,
+		folder,
+	});
+	const start = startVerbOf(shop.ways);
+	const theirs = { ...shop.context, folder: there };
+	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
+	const refused = await shop.start();
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toMatch(
+		/^exp:1 runs from another checkout, .*theirs: "Customers learn when their order arrives"; it last did something at 2026-12-19 \d\d:\d\d\. One runs at a time, and starting here would end it$/,
+	);
+	expect(refused.next).toEqual([
+		expect.stringMatching(
+			/^once nobody works on it there, end it: gbench finish, run in .*theirs$/,
+		),
+	]);
+	const checked = await shop.start({ check: true });
+	expect(checked.text).toContain(
+		"started now it is refused: exp:1 runs from another checkout",
+	);
+	expect(checked.next).toEqual(refused.next);
+	expect(shop.records.experiments.running()?.n).toBe(1);
+	// from there it goes on, and once it is finished this one starts
+	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
+	await shop.finish();
+	expect((await shop.judged(shop.start())).text).toContain("exp:2 started");
+	// a checkout that is gone holds nothing
+	shop.records.experiments.state(2, "ended");
+	shop.records.experiments.state(1, "running");
+	git(shop.folder, "worktree", "remove", "--force", there);
+	expect((await shop.judged(shop.start())).exit).toBe(0);
 });

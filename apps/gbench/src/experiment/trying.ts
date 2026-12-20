@@ -29,6 +29,7 @@ import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { type ReplaysDone, Stopped } from "./replays";
 import { scored } from "./scored";
 import { parentIn } from "./verdict";
+import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
 
 /** A version as a line names it: by its name, or by what a folder had committed when it was typed. */
@@ -65,13 +66,16 @@ export function readNow(
 
 /** The version asked, made where its commit is none yet; `onTwin`: what to run where another version has its very code. */
 export function versionOf(
-	at: VersionsAt,
+	context: VerbContext<Records>,
 	asked: VersionAsked,
 	onTwin: (version: string) => string,
 ): VersionRecord {
+	const at = Versions.at(context);
 	if ("name" in asked) return Versions.named(at, asked.name);
 	try {
-		return Versions.ofCommit(at, asked);
+		const version = Versions.ofCommit(at, asked);
+		keepWorkFolder(context, asked.folder);
+		return version;
 	} catch (error) {
 		if (error instanceof VersionRefused && error.twin)
 			throw new VersionRefused(error.message, [onTwin(error.twin)]);

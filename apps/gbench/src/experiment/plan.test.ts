@@ -34,6 +34,8 @@ test("--check: the cases, the split, what they can settle and what it costs; not
 		"  6 to work on: only a version that wins on all 6 can read better · 6 held back: one confirmation",
 		"  better: says when · must not worsen: kind, length",
 		"  costs about $0.018 for the original, then $0.018 a version; never more than the budget: left $50.00",
+		`  write, send run for real on ${commit.slice(0, 7)}, the original, and on each version`,
+		"  about 4 judges a version, twice that for one built on another",
 	]);
 	expect(answer.next[0]).toMatch(/^gbench start .*experiment\.yaml/);
 	expect(shop.sent).toEqual([]);
@@ -503,16 +505,22 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	const [folder, configFolder] = [join(root, "app"), join(root, "claude")];
 	mkdirSync(join(folder, ".claude"), { recursive: true });
 	mkdirSync(configFolder);
-	const judges = "C:\\bench\\judges\\1a2b";
+	const folders = {
+		judges: "C:\\bench\\judges\\1a2b",
+		work: "C:\\code\\app-work",
+	};
 	const missing = (permissions?: unknown) => {
 		writeFileSync(
 			join(folder, ".claude", "settings.json"),
 			JSON.stringify(permissions ? { permissions } : {}),
 		);
-		return permissionsMissing({ folder, configFolder }, judges);
+		return permissionsMissing({ folder, configFolder }, folders);
 	};
 	const rules = [
 		"Bash(gbench:*)",
+		"Bash(git:*)",
+		"Read(//c/code/app-work/**)",
+		"Edit(//c/code/app-work/**)",
 		"Read(//c/bench/judges/1a2b/**)",
 		"Edit(//c/bench/judges/1a2b/**)",
 	];
@@ -528,25 +536,47 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	});
 	const { text } = await said;
 	expect(text).toContain(
-		"the judging agent will ask for permission on these; tell the person: Bash(gbench:*), Read(",
+		"to go on alone, these need the person's leave, in their settings: Bash(gbench:*), Bash(git:*), Read(",
 	);
 	expect(text).not.toMatch(/prompts off|settings\.json/);
+	// a file refused tells them all the same
+	shop.write(FILE.replace("shop/write", "shop/nowhere"));
+	const refused = await startVerbOf()(shop.context, {
+		verb: "start",
+		args: [shop.path],
+		flags: { check: true },
+		folder: shop.folder,
+		agentConfig: configFolder,
+	});
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain(
+		"to go on alone, these need the person's leave",
+	);
 	expect(missing({ allow: rules })).toEqual([]);
 	// a folder above it opens it too, however its home is written; another's does not
 	expect(
 		missing({
-			allow: ["Bash(gbench *)", "Read(//c/bench/**)", "Edit(//c/ben/**)"],
+			allow: [
+				"Bash(gbench *)",
+				"Bash(git *)",
+				"Read(//c/bench/**)",
+				"Read(//c/code/**)",
+				"Edit(//c/code/**)",
+				"Edit(//c/ben/**)",
+			],
 		}),
-	).toEqual([rules[2] as string]);
+	).toEqual([rules[5] as string]);
 	// run through npx, the rule names that: one of gbench alone lets nothing through
 	const throughNpx = (allow: string[]) => {
 		writeFileSync(
 			join(folder, ".claude", "settings.json"),
-			JSON.stringify({ permissions: { allow: [...allow, "Read", "Edit"] } }),
+			JSON.stringify({
+				permissions: { allow: [...allow, "Bash(git:*)", "Read", "Edit"] },
+			}),
 		);
 		return permissionsMissing(
 			{ folder, configFolder },
-			judges,
+			folders,
 			"npx -y graph-bench@0.2.0",
 		);
 	};
@@ -555,8 +585,33 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	]);
 	for (const rule of ["Bash(npx *)", "Bash(npx -y graph-bench@0.2.0:*)"])
 		expect(throughNpx([rule])).toEqual([]);
-	expect(missing({ allow: ["Bash(gbench:*)", "Read"] })).toEqual([
-		rules[2] as string,
-	]);
+	expect(missing({ allow: ["Bash(gbench:*)", "Bash(git:*)", "Read"] })).toEqual(
+		[rules[3] as string, rules[5] as string],
+	);
+	// `(*)` opens the project's folder alone
+	expect(missing({ allow: ["Bash(*)", "Read(*)", "Edit(*)"] })).toEqual(
+		rules.slice(2),
+	);
 	expect(missing({ defaultMode: "auto" })).toEqual([]);
+});
+
+test("the uncommitted files of the folder are named, the experiment's own aside: the original is the last commit", async () => {
+	const shop = shopWith();
+	writeFileSync(join(shop.folder, "reply.txt"), "not committed");
+	const said: string[] = [];
+	shop.context.say = (each) => said.push(each);
+	const checked = await shop.start({ check: true });
+	const line =
+		"1 file not committed: reply.txt. The original is the last commit, without it";
+	expect(checked.text).toContain(line);
+	await shop.judged(shop.start());
+	expect(said.join("\n")).toContain(line);
+});
+
+test("the steps that run for real are those a replay comes to: the one worked on alone, where it is the final one", async () => {
+	const shop = shopWith();
+	shop.write(FILE.replace("final: shop/send", "final: shop/write"));
+	expect((await shop.start({ check: true })).text).toMatch(
+		/\n {2}write runs for real on [0-9a-f]{7}, the original, and on each version\n/,
+	);
 });

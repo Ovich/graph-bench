@@ -132,7 +132,9 @@ async function finished(
 			finishedAnswer(context, before.experiment, before.finished),
 		);
 	const running = experimentToTry(records);
-	const version = versionOf(at, asked, (twin) => gbenchLine("finish", twin));
+	const version = versionOf(context, asked, (twin) =>
+		gbenchLine("finish", twin),
+	);
 	const { name } = version;
 	const line = gbenchLine("finish", name);
 	const experiment = joined(records, running, name);
@@ -256,9 +258,11 @@ function finishedAnswer(
 		(held ?? workedOn).comparison,
 	) as ComparisonRecord;
 	const [lost] = held?.lost ?? [];
+	// one held back is never opened: it may confirm another version yet
+	const isHeldBack = experiment.setup.cases.test !== undefined;
 	const next: { line: string; how?: string } = isConfirmed
 		? { line: `gbench show ${version}` }
-		: lost
+		: lost && !isHeldBack
 			? { line: `gbench show ${version}/${lost.case}` }
 			: nextVersionOn(context, version);
 	return {

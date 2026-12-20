@@ -2,7 +2,7 @@
 // questions, the steps nobody should replay for real, the models nobody agreed to pay for, the split, and what it costs.
 // Every fault at once, each at its line.
 import { existsSync, readFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, relative, resolve } from "node:path";
 import type { ExperimentFile, StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Cases, type RecordedCases, recordedCases } from "../cases";
@@ -40,6 +40,8 @@ export interface Plan {
 	split: Split;
 	/** What a good answer holds, by case. */
 	references?: Record<string, unknown>;
+	/** The commit its versions are measured from, short. */
+	original: string;
 	/** The looks taken already at the conversations held back. */
 	looksTaken: number;
 	/** What would keep a question from any result, each in a line: the agent's to weigh. */
@@ -96,11 +98,13 @@ export function planOf(
 		{ broken, places, ...(references ? { references } : {}) },
 	);
 	const original = originalLine(found, read, records, folder, held?.original);
-	const packages = packagesLines(
-		found,
+	const commit = Versions.refNamed(
 		folder,
 		held?.original ?? read.original ?? "HEAD",
-	);
+	)?.commit;
+	const uncommitted =
+		commit && !held && !read.original ? uncommittedLines(folder, path) : [];
+	const packages = packagesLines(found, folder, commit);
 	if (!runs.length && found.faults.length === 1) {
 		const { refused } = faulty(path, found.faults);
 		const isTrying =
@@ -130,11 +134,13 @@ export function planOf(
 			read,
 			recorded,
 			split,
+			original: shortCommit(commit ?? ""),
 			looksTaken: Compare.looksTaken(records, split.test ?? []),
 			...(references ? { references } : {}),
 			facts: found.facts,
 			told: [
 				original,
+				...uncommitted,
 				...packages,
 				...referenceLines(read, recorded, references, places),
 				...tried,
@@ -190,9 +196,24 @@ function originalLine(
 	return `the original: ${name} · ${shortCommit(commit)} "${subject}"${twin ? ` · this is ${twin.name}'s own commit: versions would be measured against ${twin.name}; name another with original: <branch or commit>` : ""}`;
 }
 
+/** The original is the last commit: what this folder holds beside it, the experiment's own file aside. */
+function uncommittedLines(folder: string, path: string): string[] {
+	const { folder: root, uncommitted } = Versions.committedIn(folder);
+	const own = relative(root, path).replaceAll("\\", "/");
+	const beside = uncommitted.filter((each) => each !== own);
+	return beside.length
+		? [
+				`${Versions.uncommittedText(beside)}. The original is the last commit, without ${beside.length > 1 ? "them" : "it"}`,
+			]
+		: [];
+}
+
 /** What the bench's copy of a commit installs; packages nothing says how to install are a fault: no server would start. */
-function packagesLines(found: Faults, folder: string, ref: string): string[] {
-	const commit = Versions.refNamed(folder, ref)?.commit;
+function packagesLines(
+	found: Faults,
+	folder: string,
+	commit: string | undefined,
+): string[] {
 	if (!commit) return [];
 	try {
 		const { installs, lacking } = Versions.packagesOf(folder, commit);

@@ -250,3 +250,13 @@ test("over the budget it is refused, with the line that raises it; the same line
 	setCap(shop.records, 5, "go on", "2026-12-19T12:00:00Z");
 	expect((await shop.judged(shop.finish(worktree))).exit).toBe(0);
 });
+
+test("not confirmed on the conversations held back: what is next is another version, never one of them opened", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const answer = await shop.judged(shop.finish(shop.worktree("a", "it comes")));
+	const { finished } = finishedIn(answer);
+	expect(finished.isConfirmed).toBe(false);
+	expect(finished.held?.lost.length).toBeGreaterThan(0);
+	expect(answer.next).toEqual(["gbench try ../a"]);
+});

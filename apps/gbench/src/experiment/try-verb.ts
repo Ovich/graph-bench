@@ -150,12 +150,11 @@ async function tried(
 	asked: TryAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const at = Versions.at(context);
 	const running = experimentToTry(records);
 	const { only } = asked;
 	const { tuning } = running.setup.cases;
 	const typed = asked.version();
-	const version = versionOf(at, typed, (twin) =>
+	const version = versionOf(context, typed, (twin) =>
 		gbenchLine(
 			"try",
 			twin,
