@@ -121,7 +121,6 @@ export const cases: ComparisonDetail["cases"] = [
 	case: name,
 	conversation,
 	pairs: 1,
-	wtl: { wins: 1, ties: 2, losses: 3 },
 	deltas: [{ reading: "tone", delta }],
 	spread: { value: 0 },
 	unstable: false,

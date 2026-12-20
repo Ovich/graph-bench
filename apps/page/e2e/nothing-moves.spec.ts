@@ -130,7 +130,9 @@ async function shopServed() {
 		isDone: () => until("done"),
 		stop: () => {
 			if (process.platform === "win32" && server.pid)
-				spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"]);
+				spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], {
+					windowsHide: true,
+				});
 			else server.kill("SIGKILL");
 		},
 	};

@@ -1,12 +1,10 @@
-// Each case of a comparison over its pairs (node-replay T13, research recs 1 and 2): wins, ties and losses of the second
-// version over every pair and reading, the paired difference per reading as `rates` gives it, and how far the case's
-// own samples spread, flagged unstable past a threshold. Worked out on the instance for the page (AGENTS.md rule 0f).
+// Each case of a comparison over its pairs (node-replay T13, research recs 1 and 2): the paired difference per reading as
+// `rates` gives it, once every pair has its answer, and how far the case's own samples spread, flagged unstable past a threshold. Worked out on the instance for the page (AGENTS.md rule 0f).
 import type {
 	CaseSummary,
 	CriterionVerdict,
 	PairReadingSummary,
 	PairRow,
-	WinsTiesLosses,
 } from "@graph-bench/contracts";
 
 /** A spread from here on marks the case unstable: two grade points apart, a check both passing and failing. */
@@ -14,14 +12,6 @@ export const UNSTABLE_SPREAD = 0.5;
 
 /** A single grade's range, 1 to 5: what a spread of 1 spans. */
 const GRADE_RANGE = 4;
-
-/** Which way one pair's answers on one reading lean: the second version better, even, worse; none unanswered. */
-function leanOf(reading: PairReadingSummary): "win" | "tie" | "loss" | "none" {
-	if (reading.bShare !== undefined)
-		return reading.bShare > 0.5 ? "win" : reading.bShare < 0.5 ? "loss" : "tie";
-	if (reading.a === undefined || reading.b === undefined) return "none";
-	return reading.b > reading.a ? "win" : reading.b < reading.a ? "loss" : "tie";
-}
 
 const scaleOf = (reading: PairReadingSummary) => (value: number) =>
 	reading.grader === "single" ? (value - 1) / GRADE_RANGE : value;
@@ -59,18 +49,6 @@ function spreadOf(rows: PairRow[]): CaseSummary["spread"] {
 	return widest;
 }
 
-/** Wins, ties and losses of the second version over these answers; an unanswered one counts in none. */
-function tallyOf(readings: PairReadingSummary[]): WinsTiesLosses {
-	const wtl = { wins: 0, ties: 0, losses: 0 };
-	for (const reading of readings) {
-		const lean = leanOf(reading);
-		if (lean === "win") wtl.wins++;
-		else if (lean === "tie") wtl.ties++;
-		else if (lean === "loss") wtl.losses++;
-	}
-	return wtl;
-}
-
 /** Each case of the pairs, in their order, with its paired differences from the verdicts, each once all its pairs have it, and what they count it with. */
 export function caseSummariesOf(
 	rows: PairRow[],
@@ -78,7 +56,6 @@ export function caseSummariesOf(
 	conversations: Record<string, string> = {},
 ): CaseSummary[] {
 	return [...Map.groupBy(rows, (row) => row.case)].map(([name, held]) => {
-		const wtl = tallyOf(held.flatMap((row) => row.readings));
 		const spread = spreadOf(held);
 		const conversation = conversations[name];
 		const pending = new Set(
@@ -90,7 +67,6 @@ export function caseSummariesOf(
 			case: name,
 			...(conversation ? { conversation } : {}),
 			pairs: held.length,
-			wtl,
 			deltas: verdicts.flatMap((verdict) => {
 				const found = verdict.deltas.find((each) => each.case === name);
 				return found && !pending.has(verdict.reading)

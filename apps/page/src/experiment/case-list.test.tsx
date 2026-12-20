@@ -19,7 +19,6 @@ const summary = (
 ): CaseSummary => ({
 	case: name,
 	pairs: 1,
-	wtl: { wins: 1, ties: 2, losses: 3 },
 	deltas: delta === undefined ? [] : [{ reading: "tone", delta }],
 	spread: { value: spread, reading: "tone" },
 	unstable: spread >= 0.5,
@@ -153,7 +152,6 @@ const orderIn = (html: string) =>
 test("each case is a grid: its name, the criteria's, its paired difference in the band, its pairs under it; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
 	expect(html).toContain("4 pairs · 4 cases from 1 thread");
-	expect(html).not.toContain("3·2·1");
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");

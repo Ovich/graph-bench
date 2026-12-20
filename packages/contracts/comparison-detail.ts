@@ -39,21 +39,12 @@ export interface PairRow {
 	readings: PairReadingSummary[];
 }
 
-/** The second version better (win), even (tie) or worse (loss), counted over pairs' answers. */
-export interface WinsTiesLosses {
-	wins: number;
-	ties: number;
-	losses: number;
-}
-
 /** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
 export interface CaseSummary {
 	case: string;
 	/** What a result counts it with: its thread or its recorded input, which other cases may share. */
 	conversation?: string;
 	pairs: number;
-	/** Over every pair and reading: the second version better (win), even (tie) or worse (loss). */
-	wtl: WinsTiesLosses;
 	/** Per reading, the paired difference on this case, second minus first, as `rates` gives it; once every pair has it. */
 	deltas: { reading: string; delta: number }[];
 	/** How far the case's own samples spread, 0 (all alike) to 1 (one end of the scale to the other), with the reading. */
