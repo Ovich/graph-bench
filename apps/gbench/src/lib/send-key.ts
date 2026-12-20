@@ -34,4 +34,5 @@ export const benchKeyMissing = (
 		? undefined
 		: `no ${BENCH_KEY_VARIABLE} in this shell (the one running gbench ${verb})`;
 
-export const KEY_HINT = `hint: set ${BENCH_KEY_VARIABLE} in this shell, then run the same command`;
+/** The key is the person's to set, never the agent's. */
+export const KEY_HINT = `hint: the person sets ${BENCH_KEY_VARIABLE} in their shell`;

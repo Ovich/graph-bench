@@ -1,7 +1,7 @@
 // field-019#D20: the field project's sequence, as the field met it: a gone-only [::1] row beside `application` attached on
 // 127.0.0.1; doctor, its `next:` line, doctor again. Nothing is rewritten into a URL it does not own.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { detachVerb } from "../discovery/discovery-verbs";
@@ -109,3 +109,40 @@ test("doctor names the host that answered, offers detach for the gone-only serve
 	]);
 	expect(doctorText(again)).not.toContain("not served any more");
 });
+
+test("an app, or a home told to look for nothing: no server is asked, none is missing; a bare port given is still checked", async () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-quiet-"));
+	const app = join(home, "app");
+	mkdirSync(app);
+	const ofApp = await doctor(app, { home });
+	expect(ofApp.servers).toEqual([]);
+	expect(ofApp.anyServerDown).toBe(false);
+	expect(ofApp.next).toEqual(["gbench"]);
+	expect(doctorText(ofApp)).toContain(
+		"no server attached, and none looked for",
+	);
+	const served = join(home, "served");
+	mkdirSync(served);
+	writeFileSync(join(served, "langgraph.json"), '{ "graphs": {} }');
+	const before = process.env.GBENCH_NO_DISCOVER;
+	process.env.GBENCH_NO_DISCOVER = "1";
+	try {
+		expect((await doctor(served, { home })).servers).toEqual([]);
+		const asked = await doctor(served, { home, url: String(PORT) });
+		expect(asked.servers[0]?.finding.kind).toBe("up");
+	} finally {
+		if (before === undefined) delete process.env.GBENCH_NO_DISCOVER;
+		else process.env.GBENCH_NO_DISCOVER = before;
+	}
+});
+
+test("a bare port asked while a program writes captures: its address, whole, is what the writer is held against", async () => {
+	const { home, folder, records } = fieldRecords();
+	mkdirSync(records.project.captureFolder, { recursive: true });
+	writeFileSync(
+		join(records.project.captureFolder, `${process.pid}.jsonl`),
+		`${JSON.stringify({ t: 1, pid: process.pid, type: "status", phase: "load", cwd: folder })}\n`,
+	);
+	const report = await doctor(folder, { home, url: String(PORT) });
+	expect(report.captureWriters.map(({ pid }) => pid)).toEqual([process.pid]);
+}, 30_000);

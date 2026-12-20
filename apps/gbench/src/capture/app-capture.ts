@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { PTH_FILE_NAME } from "./capture-plan";
+import { readRetentionDays } from "./capture-retention";
+import { NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY } from "./env-file";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
 import { importFlagFor, withOurFlag, withoutOurFlag } from "./node-options";
@@ -21,8 +23,11 @@ import type { PythonEnvironment } from "./python-environment";
 interface AppCaptureServices {
 	variables: NodeJS.ProcessEnv;
 	home?: string;
+	/** Where this version's hook files are, written or not. */
+	hookPaths: () => PinnedHook;
 	installHook: () => PinnedHook;
 	environmentOf: (folder: string) => PythonEnvironment | undefined;
+	saysYes: (question: string) => Promise<boolean>;
 }
 
 const PYTHON_FILES = ["pyproject.toml", "requirements.txt", "setup.py"];
@@ -89,11 +94,21 @@ const answerOf = (
 	exit,
 });
 
+const pthLines = ({ pythonFolder }: PinnedHook) => [
+	pythonFolder,
+	"import graph_bench_capture",
+];
+
 /** `gbench capture [on|off]` in a folder with no langgraph.json. */
-export function appCaptureAnswer(
-	request: { folder: string; address: string; mode?: "on" | "off" },
+export async function appCaptureAnswer(
+	request: {
+		folder: string;
+		address: string;
+		mode?: "on" | "off";
+		flags: Record<string, string | boolean>;
+	},
 	services: AppCaptureServices,
-): VerbAnswer {
+): Promise<VerbAnswer> {
 	const captureFolder = captureFolderOf(request.folder, services.home);
 	const languages = languagesOf(request.folder);
 	const environment = languages.python
@@ -108,13 +123,18 @@ export function appCaptureAnswer(
 			]
 		: [];
 	if (request.mode === "off") {
-		if (pth && existsSync(pth)) unlinkSync(pth);
+		const wasWritten = pth !== undefined && existsSync(pth);
+		if (wasWritten) unlinkSync(pth);
 		return answerOf(
 			request.address,
 			EXIT.done,
 			[
 				"capture off (app):",
-				...(pth ? [`  removed ${pth}`] : []),
+				...(wasWritten
+					? [`  removed ${pth}`]
+					: languages.python
+						? ["  nothing was written for Python here"]
+						: []),
 				...(languages.node
 					? [
 							`  drop ${NODE_OPTIONS_KEY}'s --import of the hook and ${CAPTURE_DIR_KEY} from your app's start`,
@@ -143,13 +163,42 @@ export function appCaptureAnswer(
 			{ refused: "no app" },
 			["gbench doctor"],
 		);
+	const isDry = request.flags["dry-run"] === true;
+	if (pth && (request.mode === "on" || isDry)) {
+		// the one file written outside the bench's home: shown first, and asked for, as for a server
+		const told = [
+			project,
+			...whatCaptureDoes(captureFolder, readRetentionDays(captureFolder)),
+			"",
+			`writes ${pth}:`,
+			...pthLines(services.hookPaths()).map((line) => `  ${line}`),
+		];
+		if (isDry)
+			return answerOf(
+				request.address,
+				EXIT.done,
+				[...told, "", "dry run, nothing written"],
+				{ dryRun: true },
+				["gbench capture on"],
+			);
+		const isAgreed =
+			request.flags.yes === true ||
+			(await services.saysYes("write this file?"));
+		if (!isAgreed)
+			return answerOf(
+				request.address,
+				EXIT.refused,
+				[...told, "", NOTHING_WRITTEN],
+				{ refused: "no yes" },
+				["gbench capture on --dry-run"],
+			);
+	}
 	const hook = services.installHook();
 	const lines = [project, ...bun];
 	if (request.mode === "on") {
 		mkdirSync(captureFolder, { recursive: true });
 		repairUnreadableFolder(captureFolder);
-		if (pth)
-			writeFileSync(pth, `${hook.pythonFolder}\nimport graph_bench_capture\n`);
+		if (pth) writeFileSync(pth, `${pthLines(hook).join("\n")}\n`);
 	}
 	if (languages.node)
 		lines.push(

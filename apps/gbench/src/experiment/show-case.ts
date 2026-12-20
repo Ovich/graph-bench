@@ -231,6 +231,34 @@ function callLines(call: SampleCallRecord, at: number): string[] {
 	];
 }
 
+/** What a call was sent, message by message; a captured one's whole request. */
+const sentText = (request: unknown): string =>
+	Array.isArray(request)
+		? request
+				.map((each) => `${each?.role ?? "message"}: ${rawAnswer(each)}`)
+				.join("\n")
+		: asText(request);
+
+/** One model call behind an output, alone: what it was sent, what it answered. */
+export function callShownLines(
+	{ version, sample, replay, case: name }: CaseShown,
+	at: number,
+): string[] | undefined {
+	const call = sample.calls[at - 1];
+	if (!call) return undefined;
+	const [head = "", ...answered] = callLines(call, at - 1);
+	return [
+		`${version}/${name}/${replay}`,
+		head,
+		"  sent",
+		...(call.request
+			? block(sentText(call.request))
+			: ["    its request was not recorded"]),
+		"  answered",
+		...answered,
+	];
+}
+
 export function shownLines(
 	records: Records,
 	shown: CaseShown,

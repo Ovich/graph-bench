@@ -16,7 +16,7 @@ import {
 } from "./capture-plan";
 import { readRetentionDays, writeRetentionDays } from "./capture-retention";
 import { type CaptureState, captureStateOf } from "./capture-state";
-import { planLines, whatCaptureDoes } from "./capture-text";
+import { NOTHING_WRITTEN, planLines, whatCaptureDoes } from "./capture-text";
 import {
 	type CaptureWriter,
 	livePidsIn,
@@ -239,15 +239,9 @@ async function onAnswer(
 		request.flags.yes === true ||
 		(await services.saysYes(`write these ${plan.changes.length} file(s)?`));
 	if (!said)
-		return refusal(
-			request,
-			[
-				...told,
-				"",
-				"nothing written: no yes. say yes on a terminal, or pass --yes once the human has agreed",
-			].join("\n"),
-			["gbench capture on --dry-run"],
-		);
+		return refusal(request, [...told, "", NOTHING_WRITTEN].join("\n"), [
+			"gbench capture on --dry-run",
+		]);
 	services.installHook();
 	// the bench makes the folder, with the user's inherited ACL, never the hook with a mode (D34c)
 	mkdirSync(sources.captureFolder, { recursive: true });
@@ -359,7 +353,7 @@ export const Capture = {
 				["gbench attach <url>"],
 			);
 		// app-project#1261: no langgraph.json, the app's own process is captured
-		if (!config) return appCaptureAnswer({ ...request, mode }, services);
+		if (!config) return await appCaptureAnswer({ ...request, mode }, services);
 		const dryRun = request.flags["dry-run"] === true;
 		const sources = sourcesFor(request.folder, services);
 		const retention = retentionLines(sources.captureFolder, days, dryRun);

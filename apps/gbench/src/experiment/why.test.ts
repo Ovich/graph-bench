@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import type { SampleRecord } from "../records";
 import { type Shop, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 import { whyVerb } from "./why-verb";
 
 // git runs several times a version
@@ -206,4 +207,42 @@ test("refused, nothing sent: no key, another maker's model, a call that is not t
 		"gbench why <version>/<case> '<question>'",
 	]);
 	expect(asked).toHaveLength(0);
+});
+
+test("show, with a call: that call alone, what it was sent and what it answered; one that is not there, refused", async () => {
+	const shop = await shopWithCalls([
+		call("write", "a plan"),
+		call("write", "thank you, late", {
+			request: [
+				{ role: "system", parts: [{ type: "text", text: "Be kind." }] },
+				{ role: "user", parts: [{ type: "text", text: "When?" }] },
+			],
+		}),
+	]);
+	const name = shop.cases()[0];
+	const show = (at: string) =>
+		showExperiment(shop.context, {
+			verb: "show",
+			args: [`v2/${name}${at}`],
+			flags: {},
+			folder: shop.folder,
+		});
+	const second = show("/4/2");
+	expect(second.text).toBe(
+		[
+			`v2/${name}/4`,
+			"  call 2 write · claude-haiku-5-5 · in ? out ? · $0.010",
+			"  sent",
+			"    system: Be kind.",
+			"    user: When?",
+			"  answered",
+			"    thank you, late",
+		].join("\n"),
+	);
+	expect(second.next).toEqual([`gbench show v2/${name}/4`]);
+	expect(show("/4/1").text).toContain('"content": "When does it arrive?"');
+	const none = show("/4/3");
+	expect(none.exit).toBe(2);
+	expect(none.text).toContain("has no call 3: 2 model calls behind it");
+	expect(show("/4").text).toContain("replay 4 of 4");
 });

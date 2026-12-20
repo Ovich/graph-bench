@@ -68,9 +68,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		records.graphs.get(graphId) !== undefined ||
 		records.runs.countOf(graphId) > 0;
 	if (!known)
-		return refused(context, "purge", `no graph ${graphId} here`, [
-			gbenchLine("brief"),
-		]);
+		return refused(context, "purge", `no graph ${graphId} here`, ["gbench"]);
 	const purge = withWriters(
 		records,
 		Calls.captured.purgeOfGraph(records, {

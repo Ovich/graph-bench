@@ -182,7 +182,7 @@ export function capGate(
 	if (estimate === null ? spending.left > 0 : most <= spending.left)
 		return undefined;
 	return {
-		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent passes the ${moneyText(spending.cap.dollars)} cap; nothing sent`,
+		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises; nothing sent`,
 		next: [
 			`gbench budget ${(Math.ceil((spending.spent.total + most) * 100) / 100 || 1).toFixed(2)} --ok '<their words>'`,
 		],

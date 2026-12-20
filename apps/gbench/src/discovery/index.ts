@@ -19,6 +19,7 @@ export {
 	ATTACH_EVERY_TICKS,
 	AUTH_ENV,
 	DEFAULT_SERVERS,
+	discoveryOff,
 	SERVER_WATCH_EVERY_MS,
 } from "./consts";
 

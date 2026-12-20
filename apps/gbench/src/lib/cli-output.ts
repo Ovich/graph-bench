@@ -1,6 +1,12 @@
-// PD42's output rules: `next:` lines runnable as printed in sh and PowerShell; `--json` prints one envelope.
+// PD42's output rules: `next:` lines runnable as printed in sh and PowerShell, any other line to follow a `hint:`;
+// `--json` prints one envelope.
 import { EXIT, isStateAnswer, type VerbAnswer } from "@graph-bench/contracts";
-import { oneLine, printableText, sendLineAfterDry } from "./command-lines";
+import {
+	oneLine,
+	printableText,
+	runsAsPrinted,
+	sendLineAfterDry,
+} from "./command-lines";
 
 export { EXIT } from "@graph-bench/contracts";
 
@@ -111,16 +117,19 @@ export function envelopeText(
 	answer: VerbAnswer,
 	next: string[],
 	pretty: boolean,
+	hint: string[] = [],
 ): string {
+	const hints = hint.length ? { hint } : {};
 	// graph-bench-state#D7 (V1-4): a state answer is its own envelope, flat, never nested in `data`
 	const envelope = isStateAnswer(answer.data)
-		? { ...answer.data, next }
+		? { ...answer.data, ...hints, next }
 		: {
 				kind: answer.kind,
 				address: answer.address,
 				data: answer.data,
 				truncated: answer.truncated,
 				...(answer.page ? { page: answer.page } : {}),
+				...hints,
 				next,
 			};
 	return JSON.stringify(withFigures(envelope), null, pretty ? 2 : undefined);
@@ -153,20 +162,23 @@ export function plainMarks(text: string): string {
 	return plain;
 }
 
-/** Prints the answer's text then its `next:` lines, or the envelope with `--json`, and exits with its code. */
+/** Prints the answer's text, its `hint:` lines, then its `next:` lines, each run as printed; or the envelope with `--json`, and exits with its code. */
 export function printAnswer(given: VerbAnswer, typed: string[]): never {
 	const answer = afterDry(given, typed);
 	// SECURITY.md: whatever a server or a model put in a line, only the answer's own `next:` lines start one
-	const next = nextLinesBeyond(answer, ["gbench", ...typed].join(" ")).map(
+	const lines = nextLinesBeyond(answer, ["gbench", ...typed].join(" ")).map(
 		oneLine,
 	);
+	const next = lines.filter(runsAsPrinted);
+	const hint = lines.filter((line) => !runsAsPrinted(line));
 	if (typed.includes("--json")) {
 		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
-		console.log(envelopeText(answer, next, pretty));
+		console.log(envelopeText(answer, next, pretty, hint));
 	} else {
 		const shown =
 			process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
 		console.log(shown(printableText(answer.text)));
+		for (const line of hint) console.log(shown(`hint: ${line}`));
 		for (const line of next) console.log(shown(`next: ${line}`));
 	}
 	process.exit(answer.exit);

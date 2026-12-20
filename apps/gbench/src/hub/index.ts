@@ -26,7 +26,7 @@ import { serveHubPage } from "./hub-server";
 import { listProjects } from "./projects";
 
 export type { HubState };
-export { HUB_SERVE_VERB, startsHub };
+export { HUB_SERVE_VERB, hubSkipped, startsHub };
 
 const HOME_CHECK_MS = 60_000;
 

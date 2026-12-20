@@ -3,7 +3,14 @@ import { join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
-import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
+import {
+	HUB_SERVE_VERB,
+	Hub,
+	type HubState,
+	hubSkipped,
+	serveHub,
+	startsHub,
+} from "./hub";
 import { openUrlOf, placeUrlOf } from "./hub/hub-record";
 import { projectsText } from "./hub/projects-text";
 import {
@@ -191,6 +198,11 @@ function stopText(outcome: StopOutcome): string {
 	}
 }
 
+const hubWords = (hub: HubState): string =>
+	hub.running
+		? `index ${hub.url} (running, ${hub.version})`
+		: `index ${hub.url}: not running${hub.heldBy === null ? "; any verb starts it" : ` (port held by pid ${hub.heldBy})`}`;
+
 async function doctorAnswer(
 	folder: string,
 	address: string,
@@ -206,15 +218,11 @@ async function doctorAnswer(
 		return refusalAnswer("doctor", address, report.message, [
 			"gbench doctor --url http://localhost:2024",
 		]);
-	const hub = await Hub.state();
+	const hub = hubSkipped() ? null : await Hub.state();
 	return {
 		kind: "doctor",
 		address,
-		text: `${doctorText(report)}\n${
-			hub.running
-				? `index ${hub.url} (running, ${hub.version})`
-				: `index ${hub.url}: not running${hub.heldBy === null ? "; any verb starts it" : ` (port held by pid ${hub.heldBy})`}`
-		}`,
+		text: `${doctorText(report)}\n${hub ? hubWords(hub) : "index: off here (GBENCH_NO_HUB or CI)"}`,
 		data: {
 			hub,
 			servers: report.servers,

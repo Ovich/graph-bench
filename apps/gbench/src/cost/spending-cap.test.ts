@@ -66,7 +66,9 @@ test("a cap is dollars in the person's words; $0 refuses every priced send, a $0
 	await budget(["0.05"], "five cents");
 	expect(capGate(records, 0.05, "a round")).toBeUndefined();
 	const over = capGate(records, 0.06, "a round");
-	expect(over?.refused).toContain("passes the $0.050 cap; nothing sent");
+	expect(over?.refused).toContain(
+		"passes the $0.050 cap, which only the person raises; nothing sent",
+	);
 	expect(over?.next).toEqual(["gbench budget 0.06 --ok '<their words>'"]);
 });
 

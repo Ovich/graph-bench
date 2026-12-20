@@ -28,6 +28,19 @@ test("no help names a plan's own number", () => {
 		expect(text).not.toMatch(/#[A-Z]{0,2}\d|\b[A-Z]{1,4}-?\d+\b/);
 });
 
+test("exit 3 of a run or a resume says to wait, never the same line again", () => {
+	for (const verb of ["run", "resume"]) {
+		const parsed = parseCommand([verb, "--help"]);
+		const text = "entry" in parsed ? verbHelpText(parsed.entry) : "";
+		expect(text).toContain("3 not finished: it runs on; gbench wait");
+		expect(text).not.toContain("3 not finished: the same line again");
+	}
+	const parsed = parseCommand(["try", "--help"]);
+	expect("entry" in parsed && verbHelpText(parsed.entry)).toContain(
+		"3 not finished: the same line again",
+	);
+});
+
 test("what a file's questions, checks, readers and references look like is in start's own help", () => {
 	const parsed = parseCommand(["start", "--help"]);
 	const text = "entry" in parsed ? verbHelpText(parsed.entry) : "";

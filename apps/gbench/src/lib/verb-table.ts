@@ -15,6 +15,8 @@ interface VerbEntry {
 	answeredBy?: VerbName;
 	/** The exit codes it gives, named in its `--help` (fixes#D6). */
 	exits: ExitCode[];
+	/** What to do on exit 3, where it is not the same line again. */
+	onNotFinished?: string;
 	/** Its first positional is a graph's or a run's address: another verb's flag typed on it keeps that address (FIX5). */
 	readsAddress?: true;
 }
@@ -30,8 +32,18 @@ const EXIT_WORDS: Record<ExitCode, string> = {
 	[EXIT.interrupted]: "interrupted",
 };
 
-const exitWords = (codes: ExitCode[]): string =>
-	codes.map((code) => `${code} ${EXIT_WORDS[code]}`).join(" · ");
+const exitWords = (codes: ExitCode[], onNotFinished?: string): string =>
+	codes
+		.map((code) =>
+			code === EXIT.stillRunning && onNotFinished
+				? `${code} not finished: ${onNotFinished}`
+				: `${code} ${EXIT_WORDS[code]}`,
+		)
+		.join(" · ");
+
+/** A run goes on by itself: the same line would start, and pay for, another. */
+const RUN_GOES_ON =
+	"it runs on; gbench wait <graph_id>/<run>, never this line again, which starts and pays for another";
 
 /** The address forms every verb reads (D14, call-labs#D15), in `gbench --help` (fixes#D6). */
 const ADDRESS_FORMS = [
@@ -129,7 +141,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench show   the experiment: where it stands, each version with a word a question",
 			"  <version>   its verdict: each question better, worse, can't tell or no loss seen (one that must not worsen, no case down), what could still hide, how sure it is, the cases to look at",
-			"  <version>/<case>[/<replay>]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions",
+			"  <version>/<case>[/<replay>[/<call>]]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions; with a call, that call alone, what it was sent too",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
 			"  exp:<n> | compare:<n>[/p<k>]   an earlier experiment, one of its comparisons",
 			"gbench show <address>      read a graph, a run or '@interrupted'",
@@ -221,7 +233,7 @@ const verbTable: VerbEntry[] = [
 			"gbench budget <dollars> --ok '<their words>'   the project's one spending cap, in the person's words; no period, it stands until raised; 0 allowed",
 			"gbench budget   the cap, what is spent and left: experiments, labs, recordings",
 			"  checked before every paid send: an experiment's replays, a lab's changed send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
-			"  free: a lab's original-context samples and asks. What is left pays for any experiment, with no new agreement",
+			"  free: a lab's original context up to 3 samples in all, and its asks. What is left pays for any experiment, with no new agreement",
 		].join("\n"),
 		flags: { ok: "text" },
 		answeredBy: "budget",
@@ -252,8 +264,10 @@ const verbTable: VerbEntry[] = [
 	{
 		verb: "doctor",
 		exits: [EXIT.done, EXIT.refused, EXIT.serverUnreachable],
-		usage:
+		usage: [
 			"gbench doctor [--url <url|port>]   an Agent Server's state, language and graphs; the instance",
+			"  once a day it asks npm whether a newer graph-bench is out, sending nothing of you or the project; GBENCH_NO_UPDATE_CHECK=1 turns that off",
+		].join("\n"),
 		flags: { url: "text" },
 	},
 	{
@@ -280,7 +294,7 @@ const verbTable: VerbEntry[] = [
 		],
 		usage:
 			[
-				"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run, wait up to 90 s",
+				"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run, wait up to 90 s; the same line again starts another",
 				"  --label <name>   name the run (unique per graph; not a number, r<n>, a graph_id or @…)",
 				"  --case <name>   the case it runs (default: --input-file's base name less its extension)",
 				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
@@ -309,6 +323,7 @@ const verbTable: VerbEntry[] = [
 			"config-file": "text",
 			"unpriced-ok": "text",
 		},
+		onNotFinished: RUN_GOES_ON,
 		answeredBy: "run",
 	},
 	{
@@ -347,6 +362,7 @@ const verbTable: VerbEntry[] = [
 			"value-file": "text",
 			"config-file": "text",
 		},
+		onNotFinished: RUN_GOES_ON,
 		answeredBy: "resume",
 	},
 	{
@@ -391,7 +407,7 @@ const verbTable: VerbEntry[] = [
 			"  --missing   bring each lab to --n samples in all instead, nothing sent twice; run it again on exit 3 only. It finishes, it never draws again: for fresh samples, send without it first",
 			"  --dry   on a tag too: what would be sent, what it may cost, or why it would be refused",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
-			"  a lab's original-context samples and asks are free; a changed send is priced, counted on the project's cap (gbench budget), never part of an experiment",
+			"  free: a lab's original context up to 3 samples in all, and its asks; any other send, or one that would pass the 3, is priced, counted on the project's cap (gbench budget), never part of an experiment",
 			"  --unpriced-ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0); without it such a send is refused",
 		].join("\n"),
 		flags: {
@@ -409,6 +425,8 @@ const verbTable: VerbEntry[] = [
 			tag: "text",
 			missing: "switch",
 		},
+		onNotFinished:
+			"the samples go on; read them with gbench show v:<variant>, and with --tag, the same line with --missing",
 		answeredBy: "resend",
 	},
 	{
@@ -640,7 +658,7 @@ export function usageText(): string {
 
 /** A verb's `--help`: its usage and the exit codes it gives (fixes#D6); show's also the address forms. */
 export function verbHelpText(entry: VerbEntry): string {
-	return `${entry.usage}${entry.verb === "show" ? `\n${ADDRESS_FORMS}` : ""}\nexit codes: ${exitWords(entry.exits)}`;
+	return `${entry.usage}${entry.verb === "show" ? `\n${ADDRESS_FORMS}` : ""}\nexit codes: ${exitWords(entry.exits, entry.onNotFinished)}`;
 }
 
 function editDistance(left: string, right: string): number {

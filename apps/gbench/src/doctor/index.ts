@@ -19,6 +19,7 @@ import { Cost } from "../cost";
 import {
 	AUTH_ENV,
 	DEFAULT_SERVERS,
+	discoveryOff,
 	startPort,
 	unreachableWords,
 } from "../discovery";
@@ -147,6 +148,10 @@ async function findingFor(
 		}
 	}
 }
+
+/** The address a finding speaks of, whole: what was asked may be a bare port. */
+const addressOf = (finding: ServerFinding): string =>
+	"info" in finding ? finding.info.url : (finding.tried[0] ?? finding.asked);
 
 /** doctor's own word for a finding, in the records' vocabulary, to compare with the instance's. */
 function stateOf(finding: ServerFinding): string {
@@ -282,12 +287,16 @@ export async function doctor(
 		graphs: recordedGraphs,
 		elsewhere,
 	} = opts.url === undefined ? known() : nothingKnown;
+	// an app runs its graphs itself: no server is missing
+	const isLookedFor = !discoveryOff() && !Project.isApp(folder);
 	const asked =
 		opts.url !== undefined
 			? [opts.url]
 			: recordedServers.length > 0
 				? recordedServers.map((server) => server.url)
-				: [...DEFAULT_SERVERS];
+				: isLookedFor
+					? [...DEFAULT_SERVERS]
+					: [];
 	const [findings, instance, newerVersion] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
@@ -353,7 +362,9 @@ export async function doctor(
 		server.finding.kind !== "up" ||
 		server.moved !== undefined ||
 		server.goneOnly === true;
-	const anyServerDown = judged ? servers.some(down) : servers.every(down);
+	const anyServerDown = judged
+		? servers.some(down)
+		: servers.length > 0 && servers.every(down);
 	const project = projectOf(
 		projectConfig,
 		folder,
@@ -412,7 +423,7 @@ export async function doctor(
 			[
 				...new Set([
 					...now.servers.map((server) => server.url),
-					...servers.map((server) => server.finding.asked),
+					...servers.map((server) => addressOf(server.finding)),
 				]),
 			],
 			opts.home,
@@ -578,7 +589,9 @@ export function doctorText(report: DoctorReport): string {
 		: "instance  none for this folder yet";
 	return [
 		...report.servers.map(serverLines),
-		...callsLineOf(report.servers),
+		...(report.servers.length
+			? callsLineOf(report.servers)
+			: ["no server attached, and none looked for"]),
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,
 		),

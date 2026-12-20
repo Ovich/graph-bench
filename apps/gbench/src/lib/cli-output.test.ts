@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { envelopeText, nextLinesBeyond, plainMarks } from "./cli-output";
+import { runsAsPrinted } from "./command-lines";
 
 test("GBENCH_ASCII=1: the answers' marks become ASCII, other text is kept", () => {
 	expect(
@@ -120,6 +121,26 @@ const piped = (env: Record<string, string>) => {
 test("piped, the marks stay UTF-8, so the block for the human reaches the chat as the page shows it; ASCII only when asked", () => {
 	expect(piped({ GBENCH_ASCII: "" })).toContain("Δ +0.8   30 W · 8 L");
 	expect(piped({ GBENCH_ASCII: "1" })).toContain("delta +0.8   30 W | 8 L");
+});
+
+test("next: holds only what runs as printed; what is left to fill in, or is no command, is a hint", () => {
+	const runs = [
+		"gbench show v2/r4",
+		"gbench why v2/r4/1 'is 3 < 4, and why?'",
+		"npx @langchain/langgraph-cli dev --no-browser",
+		'cd "../a b" && uv run langgraph dev',
+		"git worktree add ../app-work -b app-work 1a2b3c4",
+	];
+	const told = [
+		"gbench budget 2.00 --ok '<their words>'",
+		"gbench attach <url>",
+		"gbench purge '<graph_id>'",
+		"gbench why <version>/<case> '<question>'",
+		"gbench resend … (a value no shell quoting carries: not runnable as printed)",
+		"if your server moved: the same with its new URL",
+		'fix gbench.json: { "versions": {} }',
+	];
+	expect([...runs, ...told].filter(runsAsPrinted)).toEqual(runs);
 });
 
 test("the typed line again is kept while it still runs; once it failed another comes first, and alone it stays the next one", () => {

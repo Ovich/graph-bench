@@ -1,4 +1,4 @@
-// `gbench show [<version>[/<case>[/<replay>]]] [--against <version>]`: where the running experiment stands; a version's
+// `gbench show [<version>[/<case>[/<replay>[/<call>]]]] [--against <version>]`: where the running experiment stands; a version's
 // verdict; one case whole. `show exp:<n>` reads an earlier experiment.
 import {
 	EXIT,
@@ -22,7 +22,7 @@ import {
 } from "./experiment-state";
 import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
-import { caseOf, shownLines } from "./show-case";
+import { callShownLines, caseOf, shownLines } from "./show-case";
 import {
 	comparisonOf,
 	leftText,
@@ -66,13 +66,21 @@ export function showExperiment(
 			"gbench start --help",
 		]);
 	if (!typed || n) return standsAnswer(context, experiment);
-	const [version = "", name, replay] = typed.split("/");
+	const [version = "", name, replay, call] = typed.split("/");
 	const tried = experimentOfVersion(records, version);
 	if (!tried)
 		return refused(context, "show", `${version} was tried in no experiment`, [
 			"gbench show",
 		]);
-	if (name) return caseAnswer(context, tried, version, name, Number(replay));
+	if (name)
+		return caseAnswer(
+			context,
+			tried,
+			version,
+			name,
+			Number(replay),
+			call ? Number(call) : undefined,
+		);
 	const { against } = request.flags;
 	return typeof against === "string"
 		? againstAnswer(context, tried, version, against)
@@ -184,6 +192,7 @@ function caseAnswer(
 	version: string,
 	name: string,
 	replay: number,
+	call?: number,
 ): VerbAnswer {
 	const { records } = context;
 	const shown = caseOf(
@@ -203,6 +212,25 @@ function caseAnswer(
 				: `${version} has no replay yet`,
 			[gbenchLine("show", version)],
 		);
+	}
+	const address = `${version}/${name}/${shown.replay}`;
+	if (call !== undefined) {
+		const lines = callShownLines(shown, call);
+		return lines
+			? answerOf(
+					context,
+					"show",
+					lines.join("\n"),
+					[gbenchLine("show", address)],
+					EXIT.done,
+					{ call: shown.sample.calls[call - 1] },
+				)
+			: refused(
+					context,
+					"show",
+					`${address} has no call ${call}: ${plural(shown.sample.calls.length, "model call")} behind it`,
+					[gbenchLine("show", address)],
+				);
 	}
 	return {
 		...answerOf(
