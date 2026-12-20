@@ -45,7 +45,6 @@ import { gradesOf } from "./grades-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { keepPlace, placeOf } from "./project-place";
-import { checksFolderOf, readersFolderOf } from "./project-scripts";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
 	currentRecordingId,
@@ -105,6 +104,12 @@ export type {
 } from "./labs-records";
 export { importedWhy, isImportedWhy } from "./labs-records";
 export { latestRunOf } from "./latest-run";
+export {
+	isScriptPath,
+	type ScriptPlaces,
+	scriptFileOf,
+	scriptMarkOf,
+} from "./project-scripts";
 export type {
 	DeletedRecordings,
 	RecordingsBefore,
@@ -129,7 +134,6 @@ export type {
 	VersionRecord,
 	VersionServing,
 } from "./versions-records";
-export { checksFolderOf, readersFolderOf };
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {
@@ -1276,16 +1280,6 @@ function captureFolder(
 	return join(dirname(recordsPath(folder, options.home)), "capture");
 }
 
-/** Where a project's own checks and readers are kept, for a caller with no records open. */
-function scriptFolders(
-	folder: string,
-	options: { home?: string } = {},
-): { checks: string; readers: string } {
-	const place = placeOf(folder, benchHomeOf(options.home));
-	const records = dirname(recordsPath(place.folder, options.home));
-	return { checks: checksFolderOf(records), readers: readersFolderOf(records) };
-}
-
 export const Records = {
 	open,
 	at,
@@ -1294,7 +1288,6 @@ export const Records = {
 	read,
 	readFor,
 	captureFolder,
-	scriptFolders,
 	copyBeforeUpgrade: copyBeforeUpgradeOf,
 	upgradeCopiesIn,
 	summaryAt,

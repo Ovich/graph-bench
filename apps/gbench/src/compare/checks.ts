@@ -4,7 +4,6 @@
 // the case's reference when the experiment has any; a built-in reads the text of the node its `--node` names, else of the
 // criterion's nodes.
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { checkParts, wordRange } from "@graph-bench/contracts";
 import {
 	type NodesWanted,
@@ -12,7 +11,12 @@ import {
 	probeScript,
 	runScript,
 } from "../lib/check-scripts";
-import { checksFolderOf, type SampleRecord } from "../records";
+import {
+	isScriptPath,
+	type SampleRecord,
+	type ScriptPlaces,
+	scriptFileOf,
+} from "../records";
 import { isEmptyText, nodeOutputText, outputText } from "./sample-reading";
 
 export interface CheckMark {
@@ -110,32 +114,35 @@ const BUILT_IN: Record<
 
 export const BUILT_IN_CHECKS = Object.keys(BUILT_IN);
 
-/** Where the project's own checks are: its folder in the bench's home. */
-const checkFileOf = (recordsFolder: string, name: string): string =>
-	join(checksFolderOf(recordsFolder), `${name}.mjs`);
+/** The file of a check that is none of the bench's own. */
+export const checkFileOf = (
+	places: ScriptPlaces,
+	check: string,
+): string | undefined => {
+	const { name } = checkParts(check);
+	return BUILT_IN[name] ? undefined : scriptFileOf(places, "checks", name);
+};
 
 /** What is wrong with a check the rubric names, in this project, or nothing. */
 export function checkError(
-	recordsFolder: string,
+	places: ScriptPlaces,
 	check: string,
 ): string | undefined {
 	const { name, arg } = checkParts(check);
 	const builtIn = BUILT_IN[name];
 	if (builtIn) return builtIn.argError(arg);
-	if (!/^[\w-]+$/.test(name))
-		return `check ${name}: a built-in or a file's name`;
-	const file = checkFileOf(recordsFolder, name);
-	return existsSync(file)
-		? undefined
-		: `check ${name}: no ${file}; the built-ins are ${BUILT_IN_CHECKS.join(", ")}`;
+	const file = checkFileOf(places, check) as string;
+	if (existsSync(file)) return undefined;
+	return isScriptPath(name)
+		? `check ${name}: no file ${file}`
+		: `check ${name}: none of the bench's, which are ${BUILT_IN_CHECKS.join(", ")}; one of your own is named by its file beside this one, ./checks/${name}.mjs`;
 }
 
 /** Whether a check reads what the case should hold: a file of the project's whose text names its `reference`. */
-export function readsReferences(recordsFolder: string, check: string): boolean {
-	const { name } = checkParts(check);
-	const file = checkFileOf(recordsFolder, name);
+export function readsReferences(places: ScriptPlaces, check: string): boolean {
+	const file = checkFileOf(places, check);
 	return (
-		!BUILT_IN[name] &&
+		file !== undefined &&
 		existsSync(file) &&
 		/\breference\b/.test(readFileSync(file, "utf8"))
 	);
@@ -152,14 +159,15 @@ const isNodesDeclared = (nodes: unknown): boolean =>
  * export answers, it declares the nodes it reads (`export const nodes = ["n"] | "*"`).
  */
 export function rubricCheckFault(
-	recordsFolder: string,
+	places: ScriptPlaces,
 	check: string,
 	self: readonly string[],
 ): string | undefined {
-	const wrong = checkError(recordsFolder, check);
+	const wrong = checkError(places, check);
 	const { name } = checkParts(check);
-	if (wrong || BUILT_IN[name]) return wrong;
-	const probed = probeScript(checkFileOf(recordsFolder, name), self);
+	const file = checkFileOf(places, check);
+	if (wrong || !file) return wrong;
+	const probed = probeScript(file, self);
 	if ("failed" in probed) return `check ${name}: ${probed.failed}`;
 	if (!probed.answers)
 		return `check ${name}: its default export is not a function ({ nodes, sources, arg, reference }) => ({ pass, why }) or ({ right, of, why })`;
@@ -195,8 +203,7 @@ export function marksOf(
 	samples: readonly SampleRecord[],
 	check: string,
 	wanted: NodesWanted,
-	scripts: {
-		recordsFolder: string;
+	scripts: ScriptPlaces & {
 		self: readonly string[];
 		references?: Record<string, unknown>;
 	},
@@ -221,7 +228,7 @@ export function marksOf(
 		};
 	}
 	const ran = runScript(
-		checkFileOf(scripts.recordsFolder, name),
+		scriptFileOf(scripts, "checks", name),
 		samples.map(({ nodes, sources, caseName }) => ({
 			nodes,
 			sources,

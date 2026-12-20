@@ -18,13 +18,14 @@ file("broken", "export const nodes = [;\n");
 file("undeclared", "export default () => ({ pass: true });");
 file("inert", 'export const nodes = "*";\nexport const other = 1;');
 
-const faultOf = (check: string) => Compare.checkFault(folder, check);
+const faultOf = (check: string) =>
+	Compare.checkFault({ recordsFolder: folder }, check);
 
 test("a check's faults before anything is spent: built-in argument, file missing, not loading, not answering, no nodes", () => {
 	expect(faultOf("words 45-65")).toBeUndefined();
 	expect(faultOf("words lots")).toContain("words takes a range");
 	expect(faultOf("short")).toBeUndefined();
-	expect(faultOf("absent")).toContain("check absent: no ");
+	expect(faultOf("absent")).toContain("check absent: none of the bench's");
 	expect(faultOf("broken")).toContain("check broken: does not load:");
 	expect(faultOf("undeclared")).toContain(
 		"check undeclared: declares no nodes",

@@ -34,8 +34,8 @@ test("what a file's questions, checks, readers and references look like is in st
 	for (const said of [
 		'says when: "Which reply',
 		"gbench record lists the recordings",
-		"checks/<name>.mjs",
-		"readers/<name>.mjs",
+		"check: ./checks/day-first.mjs",
+		"read: ./readers/reply.mjs",
 		"reference: the case's own entry",
 		"<case>: <anything the check reads>",
 	])

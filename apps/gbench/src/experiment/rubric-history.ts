@@ -18,7 +18,13 @@ const linesOf = ({ criteria, judge }: Rubric): Map<string, string> =>
 	new Map([
 		...criteria.map((each): [string, string] => [
 			each.name,
-			[questionText(each), each.brief].filter(Boolean).join(" · "),
+			[
+				questionText(each),
+				each.brief,
+				each.program && `its program ${each.program}`,
+			]
+				.filter(Boolean)
+				.join(" · "),
 		]),
 		...(judge ? [["judge brief", judge.text] as [string, string]] : []),
 	]);

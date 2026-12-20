@@ -270,6 +270,49 @@ test("a question changed is asked again of every version, on the replays there a
 	expect(shop.records.experiments.list()).toHaveLength(1);
 });
 
+test("a check and a reader edited ask another question: told, then asked again of every version", async () => {
+	const shop = shopWith();
+	const script = (folder: string, name: string, body: string) => {
+		mkdirSync(join(shop.folder, folder), { recursive: true });
+		writeFileSync(join(shop.folder, folder, name), body);
+	};
+	const check = (when: string) =>
+		script(
+			"checks",
+			"short.mjs",
+			`export const nodes = ["write"]; export default ({ nodes: [{ output }] }) => ({ pass: ${when} });`,
+		);
+	const reader = (text: string) =>
+		script(
+			"readers",
+			"own.mjs",
+			`export default ({ nodes: [{ output }] }) => ${text};`,
+		);
+	check("true");
+	reader("output.reply ?? output");
+	shop.write(
+		`${FILE.replace("words 2-12", "./checks/short.mjs")}  read: ./readers/own.mjs\n`,
+	);
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", "Monday it comes, thank you");
+	const before = await shop.judged(shop.tryIt(worktree));
+	expect(saysOf(before).length).not.toBe("worse");
+	const sent = shop.sent.length;
+	check('!(output.reply ?? output).startsWith("Monday")');
+	const stale = await shop.tryIt(worktree);
+	expect(stale.exit).toBe(2);
+	expect(stale.text).toContain("or a check or a reader it names, changed");
+	const again = await shop.judged(shop.start());
+	expect(again.text).toContain("asked again of every version: length");
+	expect(saysOf(await shop.judged(shop.tryIt(worktree))).length).toBe("worse");
+	reader('"says: " + (output.reply ?? output)');
+	expect((await shop.tryIt(worktree)).exit).toBe(2);
+	const [read, files] = await Promise.all([shop.start(), shop.judging()]);
+	expect(read.text).toContain("says when");
+	expect(files.length).toBeGreaterThan(0);
+	expect(shop.sent).toHaveLength(sent);
+});
+
 test("another step or other cases are another experiment: what was replayed is used again, the first stays to read", async () => {
 	const shop = shopWith({ conversations: 13 });
 	await shop.judged(shop.start());

@@ -11,10 +11,10 @@ import { priceItText } from "../cost";
 import { idsApart } from "../lib/ids-apart";
 import { plural } from "../lib/plural";
 import type {
-	CaseRecord,
 	Records,
 	RunRow,
 	SampleRecord,
+	ScriptPlaces,
 	TaskIoRecord,
 	VersionRecord,
 } from "../records";
@@ -24,6 +24,7 @@ import { type FileFault, readExperimentFile } from "./experiment-file";
 import { stepText } from "./experiment-state";
 import type { FileLines } from "./file-lines";
 import { finalStepOf, questionsOf } from "./final-step";
+import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { isAgreed } from "./replays";
 import { CONVERSATIONS_LEAST, type Split, splitOf } from "./split";
 
@@ -58,8 +59,10 @@ export function planOf(
 ): Planned {
 	if (!existsSync(path)) return { refused: `no file ${path}`, next: [] };
 	const given = readExperimentFile(readFileSync(path, "utf8"));
-	const { file: read, lines, faults } = given;
-	if (!read) return faulty(path, faults);
+	const { file, lines, faults } = given;
+	if (!file) return faulty(path, faults);
+	const places = scriptPlacesOf(records, path);
+	const read = withPrograms(file, places);
 	const found = new Faults(read, lines, faults);
 	const runs = records.runs.list({
 		graphId: read.workOn.graph,
@@ -67,7 +70,7 @@ export function planOf(
 	});
 	const tasksOf = (run: RunRow) => records.state.tasksOf(run);
 	const isStepKnown = stepFaults(found, read, runs, records, tasksOf);
-	const broken = questionFaults(found, read, records);
+	const broken = questionFaults(found, read, places);
 	const recorded = recordedCases(
 		records,
 		folder,
@@ -85,7 +88,7 @@ export function planOf(
 		found,
 		read,
 		recordedSamples(read, recorded, records, tasksOf),
-		{ broken, records, ...(references ? { references } : {}) },
+		{ broken, places, ...(references ? { references } : {}) },
 	);
 	const original = originalLine(found, read, records, folder, pinned);
 	if (!runs.length && found.faults.length === 1) {
@@ -116,7 +119,7 @@ export function planOf(
 			...(references ? { references } : {}),
 			told: [
 				original,
-				...referenceLines(read, recorded, references, records),
+				...referenceLines(read, recorded, references, places),
 				...tried,
 			],
 			replayCost: recorded.cases
@@ -184,15 +187,14 @@ function referenceLines(
 	read: ExperimentFile,
 	{ cases }: RecordedCases,
 	references: Record<string, unknown> | undefined,
-	{ project }: Records,
+	places: ScriptPlaces,
 ): string[] {
 	if (!references) return [];
 	const bare = cases
 		.map(({ name }) => name)
 		.filter((name) => !(name in references));
 	const isRead = questionsOf(read).some(
-		({ check }) =>
-			check && Compare.readsReferences(project.recordsFolder, check),
+		({ check }) => check && Compare.readsReferences(places, check),
 	);
 	return [
 		`${read.references}: ${cases.length - bare.length} of ${plural(cases.length, "case")} covered${bare.length ? `, not ${shortList(bare)}` : ""}${isRead ? "" : "; no check here reads it"}`,
@@ -307,7 +309,7 @@ function stepsBetween(
 function questionFaults(
 	found: Faults,
 	read: ExperimentFile,
-	{ project }: Records,
+	places: ScriptPlaces,
 ): Set<string> {
 	const broken = new Set<string>();
 	const { better, mustNotWorsen, atFinal } = read;
@@ -322,7 +324,7 @@ function questionFaults(
 		),
 	];
 	for (const [[line, ...inside], { name, check }] of checked) {
-		const fault = check && Compare.checkFault(project.recordsFolder, check);
+		const fault = check && Compare.checkFault(places, check);
 		if (!fault) continue;
 		broken.add(check);
 		found.at(line as string, fault, ...inside, name);
@@ -331,7 +333,7 @@ function questionFaults(
 		[read.read, "read"],
 		[read.readAtFinal, "at the final step", "read"],
 	] as const) {
-		const fault = reader && Compare.readerFault(project.recordsFolder, reader);
+		const fault = reader && Compare.readerFault(places, reader);
 		if (!fault) continue;
 		broken.add(reader);
 		found.at(line, fault, ...inside);
@@ -349,11 +351,11 @@ function triedLines(
 	samples: readonly SampleRecord[],
 	{
 		broken,
-		records,
+		places,
 		references,
 	}: {
 		broken: ReadonlySet<string>;
-		records: Records;
+		places: ScriptPlaces;
 		references?: Record<string, unknown>;
 	},
 ): string[] {
@@ -370,8 +372,7 @@ function triedLines(
 		const key = check ?? `${reader ?? ""}\n${nodes}`;
 		// a check of what the references say has nothing to say where they say nothing: told with the references
 		const isOnReferences =
-			check !== undefined &&
-			Compare.readsReferences(records.project.recordsFolder, check);
+			check !== undefined && Compare.readsReferences(places, check);
 		const own = samples.filter(
 			({ caseName, nodes: there }) =>
 				there.some(({ node }) => nodes.includes(node)) &&
@@ -380,7 +381,7 @@ function triedLines(
 		if (seen.has(key) || broken.has(check ?? reader ?? "") || !own.length)
 			return [];
 		seen.add(key);
-		const without = Compare.givesOn(records, question, own, references);
+		const without = Compare.givesOn(places, question, own, references);
 		const [first] = without;
 		if (!first) return [];
 		const what = check
@@ -602,11 +603,27 @@ const finalAsked = ({ atFinal }: ExperimentFile): string[] => {
 	return names.length ? [`at the final step: ${names.join(", ")}`] : [];
 };
 
-/** What was recorded and left out, what it is measured from, and what the conversations can settle. */
-export function planLines({ read, recorded, split, told }: Plan): string[] {
+/** Too few conversations to hold some back: what they can settle, and how many more it takes; none with enough. */
+function fewLines({ split }: Plan, tried: number): string[] {
+	const { test, workedOn, conversations, leftOut } = split;
+	const more = Math.max(
+		Compare.conversationsSplit - conversations,
+		CONVERSATIONS_LEAST - leftOut,
+	);
+	return test ? [] : [Compare.fewText(workedOn, more, tried)];
+}
+
+/** What the conversations can settle, where they are few; what was recorded and left out, and what it is measured from. */
+export function planLines(
+	plan: Plan,
+	/** The versions tried already, questions changed on the way counted as more. */
+	tried = 0,
+): string[] {
+	const { read, recorded, split, told } = plan;
 	const { cases, silent, refused } = recorded;
 	const { count, threads } = Cases.countedOf(cases);
 	return [
+		...fewLines(plan, tried),
 		`${stepText(read.workOn)} · ${plural(count, "case")}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refused.length} cannot be replayed (${refused[0]?.source}: ${refused[0]?.why})` : ""}`,
 		`  ${shortList(cases.map(({ name }) => name))}`,
 		...told.map((each) => `  ${each}`),

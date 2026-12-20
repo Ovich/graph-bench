@@ -11,6 +11,7 @@ import type {
 	JudgeFileRecord,
 	JudgementRecord,
 	SampleRecord,
+	ScriptPlaces,
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, marksOf } from "./checks";
@@ -28,6 +29,9 @@ import type { verdictBarOf } from "./verdict-bar";
 /** Pairs a pairwise file holds at most, outputs a single grader's: with the sides by lot, smaller files gain 1 to 2 points. */
 const PAIRS_PER_FILE = 20;
 const OUTPUTS_PER_FILE = 30;
+
+/** Where an experiment's readers and checks are, and what runs them. */
+export type Scripts = ScriptPlaces & { self: readonly string[] };
 
 export interface DrawAsked {
 	experiment: number;
@@ -50,7 +54,7 @@ export interface DrawAsked {
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	/** Samples of an older commit of a version, left out before the draw (FIX8). */
 	olderLeftOut?: ComparisonSetup["olderLeftOut"];
-	scripts: { recordsFolder: string; self: readonly string[] };
+	scripts: Scripts;
 }
 
 export interface Drawn {

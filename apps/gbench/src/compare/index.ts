@@ -1,18 +1,30 @@
 // compare (node-replay §3 compare): two versions of an experiment judged blind on the replays it holds, question by
 // question, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers, readers
 // and checks, the statistics. It is handed the experiment; it never imports experiment/.
-import { CONFIDENCE, type RubricCriterion } from "@graph-bench/contracts";
+import {
+	CONFIDENCE,
+	checkParts,
+	type RubricCriterion,
+} from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
-import type { ComparisonRecord, Records, SampleRecord } from "../records";
-import { checkError, readsReferences, rubricCheckFault } from "./checks";
-import { askedOf, comparisonFor } from "./comparison-for";
+import {
+	type ComparisonRecord,
+	isScriptPath,
+	type Records,
+	type SampleRecord,
+	type ScriptPlaces,
+	scriptFileOf,
+	scriptMarkOf,
+} from "../records";
+import { readsReferences, rubricCheckFault } from "./checks";
+import { askedOf, comparisonFor, scriptsOf } from "./comparison-for";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, waitingFiles } from "./judging";
 import { givesOn } from "./question-tries";
-import { readerError, readerProbeFault, samplesRead } from "./sample-reading";
-import { doubtOf, settlesText } from "./settles";
+import { readerError, samplesRead } from "./sample-reading";
+import { CONVERSATIONS_SPLIT, doubtOf, fewText, settlesText } from "./settles";
 import { verdictBarOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
 
@@ -81,38 +93,52 @@ export const Compare = {
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
 	settlesText,
+	fewText,
+	conversationsSplit: CONVERSATIONS_SPLIT,
 	doubtOf,
-	/** What is wrong with a check the file names, run on nothing; with a reader. */
-	checkFault: (recordsFolder: string, check: string): string | undefined =>
-		checkError(recordsFolder, check) ??
-		rubricCheckFault(recordsFolder, check, selfCommand()),
-	/** What is wrong with a reader the file names, run on nothing. */
-	readerFault: (recordsFolder: string, reader: string): string | undefined =>
-		readerError(recordsFolder, reader) ??
-		readerProbeFault(recordsFolder, reader, selfCommand()),
+	/** What is wrong with a check or a reader a file names, run on nothing. */
+	checkFault: (places: ScriptPlaces, check: string): string | undefined =>
+		rubricCheckFault(places, check, selfCommand()),
+	readerFault: (places: ScriptPlaces, reader: string): string | undefined =>
+		readerError(places, reader, selfCommand()),
+	/**
+	 * A question with its program's mark, when a file beside the experiment's answers it. One kept in the bench's home has
+	 * none: an experiment begun with it goes on as it was.
+	 */
+	withProgram: (
+		places: ScriptPlaces,
+		question: RubricCriterion,
+	): RubricCriterion => {
+		const { check, reader } = question;
+		const named = check ? checkParts(check).name : reader;
+		if (!named || !isScriptPath(named)) return question;
+		const program = scriptMarkOf(
+			scriptFileOf(places, check ? "checks" : "readers", named),
+		);
+		return program ? { ...question, program } : question;
+	},
 	givesOn: (
-		{ project }: Pick<Records, "project">,
+		places: ScriptPlaces,
 		question: RubricCriterion,
 		samples: readonly SampleRecord[],
 		references?: Record<string, unknown>,
 	) =>
 		givesOn(question, samples, {
-			recordsFolder: project.recordsFolder,
+			...places,
 			self: selfCommand(),
 			...(references ? { references } : {}),
 		}),
 	readsReferences,
-	/** A sample as a judge of these steps reads it, through the project's reader when one is named. */
+	/** A sample as a judge of these steps reads it, through the reader an experiment names for them, when it names one. */
 	asRead: (
-		{ project }: Records,
+		records: Records,
 		sample: SampleRecord,
 		steps: string[],
-		reader?: string,
+		through?: { experiment: number; reader: string },
 	): string => {
 		const read = samplesRead([sample], steps, {
-			recordsFolder: project.recordsFolder,
-			self: selfCommand(),
-			...(reader ? { name: reader } : {}),
+			...scriptsOf(records, through?.experiment ?? 0),
+			...(through ? { name: through.reader } : {}),
 		}).get(sample.id);
 		return typeof read === "string" ? read : `(${read?.leftOut})`;
 	},

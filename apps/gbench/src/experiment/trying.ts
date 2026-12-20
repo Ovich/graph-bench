@@ -17,6 +17,7 @@ import {
 } from "./experiment-state";
 import { offerLabels } from "./labels";
 import { referencesNow } from "./plan";
+import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { type ReplaysDone, Stopped } from "./replays";
 import { scored } from "./scored";
 import { parentIn } from "./verdict";
@@ -94,12 +95,14 @@ export function experimentToTry(records: Records): FiledExperiment {
 	// as the records keep it: plain JSON
 	const given =
 		now?.file && !now.faults.length
-			? (JSON.parse(JSON.stringify(now.file)) as ExperimentFile)
+			? (JSON.parse(
+					JSON.stringify(withPrograms(now.file, scriptPlacesOf(records, path))),
+				) as ExperimentFile)
 			: undefined;
 	if (given && Bun.deepEquals(given, read)) return running;
 	if (!given || !Bun.deepEquals(askedBy(given), askedBy(read)))
 		throw new Stopped(
-			`${path} changed since it was started: what it asks now has to be asked of every version`,
+			`${path}, or a check or a reader it names, changed since it was started: what it asks now has to be asked of every version`,
 			[gbenchLine("start", path)],
 		);
 	records.experiments.setup(running.n, {
