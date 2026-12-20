@@ -6,7 +6,7 @@ The idea: no change is kept on impression. You give a coding agent a goal and a 
 
 It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. The page shows the same work the agent does: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
 
-An app that runs its graphs in its own process, with no Agent Server, is read too, from its captured model calls: see *No `langgraph.json`* in [Connect your project](#connect-your-project).
+An app that runs its graphs in its own process, with no Agent Server, is read too, from its captured model calls: see _No `langgraph.json`_ in [Connect your project](#connect-your-project).
 
 License: MIT. Maintained by [Ovich](https://github.com/Ovich/graph-bench). See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability; [RELEASING.md](RELEASING.md) says how a version is published to npm.
 
@@ -191,15 +191,15 @@ The loop an agent runs: **run → show → start → try → show → finish**. 
 
 Exit codes, the same for every verb:
 
-| code | meaning                           |
-| ---- | --------------------------------- |
-| 0    | done                              |
-| 1    | failed                            |
-| 2    | refused                           |
+| code | meaning                                                           |
+| ---- | ----------------------------------------------------------------- |
+| 0    | done                                                              |
+| 1    | failed                                                            |
+| 2    | refused                                                           |
 | 3    | not finished: the same line again; for a run, `gbench wait <run>` |
-| 4    | no progress                       |
-| 5    | unreachable                       |
-| 6    | interrupted                       |
+| 4    | no progress                                                       |
+| 5    | unreachable                                                       |
+| 6    | interrupted                                                       |
 
 `gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives.
 
