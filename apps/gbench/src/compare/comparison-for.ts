@@ -34,7 +34,6 @@ export interface JudgedExperiment {
 	rubric: number;
 	versions: { name: string; original?: boolean }[];
 	cases: { tuning: string[]; test?: string[] };
-	reader?: string;
 	references?: Record<string, unknown>;
 	/** How many samples a case it asks of each version. */
 	replays: number;
@@ -138,7 +137,7 @@ function tooLongOf(
 const shaOf = (value: unknown) =>
 	createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 
-/** The judge files of an earlier comparison that answer this one's questions whole: the same pairs, question and reader. */
+/** The judge files of an earlier comparison that answer this one's questions whole: the same pairs, and the question with its reader. */
 function keptFiles(
 	records: Records,
 	asked: Asked,
@@ -152,7 +151,6 @@ function keptFiles(
 				setup.a === a &&
 				setup.b === b &&
 				(setup.set ?? "tuning") === set &&
-				setup.reader === experiment.reader &&
 				JSON.stringify(setup.pairs) === JSON.stringify(pairs),
 		);
 	if (!before) return new Map();
@@ -177,7 +175,6 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 		...asked,
 		experiment: experiment.n,
 		criteria: experiment.criteria,
-		...(experiment.reader ? { reader: experiment.reader } : {}),
 		...(experiment.references
 			? {
 					references: {
@@ -208,13 +205,12 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 	return { ...drawn, setup: { ...drawn.setup, files } };
 }
 
-/** Whether the comparison was drawn as it would be now: the same pairs, questions, reader and references. */
+/** Whether the comparison was drawn as it would be now: the same pairs, questions and references. */
 function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 	const { a, b, samples, experiment } = asked;
 	const { references } = experiment;
 	return (
 		rubricOf(setup) === experiment.rubric &&
-		setup.reader === experiment.reader &&
 		setup.references === (references && shaOf(references)) &&
 		Bun.deepEquals(
 			JSON.parse(JSON.stringify(experiment.criteria)),

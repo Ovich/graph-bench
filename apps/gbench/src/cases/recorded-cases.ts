@@ -2,7 +2,7 @@
 // its run's name, short enough to say (`r4`); a run where the step called no model gives none, as nothing there can improve.
 import type { ExperimentFile, StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import type { CaseRecord, Records, RunRow } from "../records";
+import type { CaseRecord, Records, RunFacts, RunRow } from "../records";
 import { Versions } from "../versions";
 import {
 	type CaseDraft,
@@ -30,7 +30,7 @@ export interface RecordedCases {
 /** The threads a file's ids name, each by its id or by the start of it that one thread alone has. */
 function threadsNamed(
 	ids: readonly string[],
-	runs: readonly RunRow[],
+	runs: readonly RunFacts[],
 ): { threads: Set<string>; missing: string[] } {
 	const there = [...new Set(runs.map((run) => run.threadId))];
 	const missing: string[] = [];
@@ -61,16 +61,20 @@ export function recordedCases(
 	/** Kept in the records; else only told. */
 	isKept: boolean,
 ): RecordedCases {
-	const all = records.runs.listWithoutValues({
+	const all = records.runs.heads({
 		graphId: graph,
 		limit: RUNS_READ,
 	});
 	const named = "threads" in from ? threadsNamed(from.threads, all) : undefined;
-	const isAsked = (run: RunRow) =>
+	const isAsked = (run: RunFacts) =>
 		"recordings" in from
 			? from.recordings.includes(run.recording ?? 0)
 			: named?.threads.has(run.threadId);
-	const runs = all.filter(isAsked).reverse();
+	// each read whole: its config is what it is replayed with
+	const runs = all
+		.filter(isAsked)
+		.reverse()
+		.flatMap((head) => records.runs.get(head) ?? []);
 	const requires = Versions.replayRequires(folder, graph);
 	const found: RecordedCases = {
 		cases: [],

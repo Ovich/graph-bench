@@ -546,8 +546,9 @@ export function PairView(props: {
 			...(pair.b ? { sample: pair.b } : {}),
 		},
 	];
-	const isReadFirst =
-		pair.reader !== undefined && (isFinal || node === (props.node ?? steps[0]));
+	const isReadFirst = isFinal
+		? pair.finalReader !== undefined
+		: pair.reader !== undefined && node === (props.node ?? steps[0]);
 	/** What the judges of this step's questions read. */
 	const readHere = (side: Side): Side => ({
 		...side,

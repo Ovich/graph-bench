@@ -259,6 +259,7 @@ test("the project's reader made both steps' texts: each step shows what its own 
 		a: ranOn("original"),
 		b: ranOn("v4"),
 		reader: "threads",
+		finalReader: "sent",
 		read: { a: lines("original"), b: lines("v4") },
 	});
 	const final = { step: "send", readings: ["answers"] };
@@ -269,6 +270,10 @@ test("the project's reader made both steps' texts: each step shows what its own 
 	expect(shownIn(viewOf(ran, undefined, { final, step: "write" }))).toContain(
 		"v4 as written",
 	);
+	// a reader of the one step says nothing of the other
+	const own = viewOf({ ...ran, finalReader: undefined }, undefined, { final });
+	expect(shownIn(own)).toContain("v4 sent");
+	expect(shownIn(own)).not.toContain("v4 as sent");
 });
 
 test("GUI-2: what the judges read stands behind a fold; made by the project's reader it stands first, the output behind it", () => {

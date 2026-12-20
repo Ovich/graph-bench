@@ -1,12 +1,15 @@
 // What the page reads of a version before any judge was asked: its replays beside the original's, case by case, and one
 // of them whole; then the same version by its comparison, the same outputs with what was said of them.
 import { expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
 	type ComparisonDetail,
 	type PairDetail,
 	standingWordOf,
 } from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
+import { readersFolderOf } from "../records";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -88,10 +91,17 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 
 test("a version finished with: both outputs of the final step; replays made to confirm it are no pair of its replays; the questions first asked are named", async () => {
 	const atFinal = `  at the final step:
+    read: sent
     better:
       facts: Which promises only what the shop can keep?
 `;
 	const shop = shopWith({ conversations: 8 });
+	const readers = readersFolderOf(shop.records.project.recordsFolder);
+	mkdirSync(readers, { recursive: true });
+	writeFileSync(
+		join(readers, "sent.mjs"),
+		"export default ({ nodes }) => `as sent: ${JSON.stringify(nodes.at(-1).output)}`;",
+	);
 	shop.write(FILE.replace("  may pay for:", `${atFinal}  may pay for:`));
 	await shop.judged(shop.start());
 	shop.write(
@@ -127,6 +137,16 @@ test("a version finished with: both outputs of the final step; replays made to c
 		`${confirming?.n}`,
 	).json()) as ComparisonDetail;
 	expect(detail.firstAsked).toEqual(["kind (first)"]);
+	// the final step is read by a reader of its own, the step improved as it is
+	const read = (await pairDetailResponse(
+		shop.records,
+		`${confirming?.n}`,
+		"p1",
+	).json()) as PairDetail;
+	expect([read.reader, read.finalReader]).toEqual([undefined, "sent"]);
+	expect(
+		read.read?.b.find(({ readings }) => readings.includes("facts"))?.text,
+	).toStartWith("as sent: ");
 	expect(detail.comparison?.verdicts[0]).toMatchObject({
 		reading: "facts",
 		nodes: ["send"],

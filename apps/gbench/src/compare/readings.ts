@@ -1,7 +1,7 @@
 // What a comparison judges (node-replay §3 compare): each criterion read on its nodes, and a guardrail held on other nodes
 // read apart (`<name>@guardrail`); and the pairs it judges them on: the same case, a sample of each version.
 import type { NodesNamed, RubricCriterion } from "@graph-bench/contracts";
-import type { DrawnPair, SampleRecord } from "../records";
+import type { ComparisonSetup, DrawnPair, SampleRecord } from "../records";
 
 /** A criterion as one judging reads it: on these nodes, its state as a guardrail said or not. */
 export interface Reading {
@@ -40,6 +40,13 @@ export function readingsOf(criteria: readonly RubricCriterion[]): Reading[] {
 				];
 	});
 }
+
+/** The reader a question's outputs were read through; a comparison from before each question had its own names one for all. */
+export const readerIn = (
+	{ criteria, reader }: Pick<ComparisonSetup, "criteria" | "reader">,
+	question: string,
+): string | undefined =>
+	criteria.find(({ name }) => name === question)?.reader ?? reader;
 
 /** A sample's draw number, the `<k>` its id ends on. */
 const drawOf = (sample: SampleRecord): number =>

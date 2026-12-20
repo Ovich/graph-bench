@@ -193,7 +193,6 @@ export function judgedOf(
 	{ n, setup }: FiledExperiment,
 	references?: Record<string, unknown>,
 ): JudgedExperiment {
-	const { read } = setup.file.read;
 	return {
 		n,
 		criteria: setup.rubric.criteria,
@@ -203,7 +202,6 @@ export function judgedOf(
 			...(records.versions.get(name)?.original ? { original: true } : {}),
 		})),
 		cases: setup.cases,
-		...(read ? { reader: read } : {}),
 		...(references ? { references } : {}),
 		replays: setup.replays,
 		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),

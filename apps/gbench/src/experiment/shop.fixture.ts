@@ -18,6 +18,8 @@ import { tryVerbOf } from "./try-verb";
 import type { Ways } from "./working";
 
 export const MODEL = "claude-haiku-5-5";
+/** What every conversation ran with, and cannot be replayed without. */
+export const CONFIG = { shop: "The shop" };
 export const FILE = `person:
   see: Customers learn when their order arrives
   final: shop/send
@@ -137,6 +139,10 @@ export function shopWith({
 	const folder = join(root, "shop");
 	mkdirSync(folder);
 	writeFileSync(join(folder, "reply.txt"), "thank you, it comes Monday");
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ replay: { shop: { requires: ["configurable.shop"] } } }),
+	);
 	git(folder, "init", "-q", "-b", "main");
 	git(folder, "add", ".");
 	git(folder, "commit", "-qm", "the shop");
@@ -225,6 +231,13 @@ export function shopWith({
 	};
 }
 
+/** What each step wrote, as recorded. */
+const RESULTS: Record<string, unknown> = {
+	plan: { topic: "when it comes" },
+	write: { reply: "thank you for writing, it comes Monday" },
+	send: { sent: "thank you for writing, it comes Monday. The shop" },
+};
+
 /** So many conversations of one recorded run each: `plan`, then `write`, which calls the model, then `send`. */
 export function recordConversations(
 	records: Records,
@@ -234,27 +247,31 @@ export function recordConversations(
 		silent = [],
 		threadOf = (n: number) => `thread-${n}`,
 		first = 0,
+		config = CONFIG,
 	}: Pick<ShopMade, "silent" | "threadOf"> & {
 		graph?: string;
+		/** What they ran with; null: nothing. */
+		config?: Record<string, unknown> | null;
 		/** How many runs there are before. */
 		first?: number;
 	} = {},
 ): void {
 	records.recordings.start();
 	for (let n = first + 1; n <= first + count; n++)
-		recordRun(
-			records,
-			{ graphId: graph, name: `r${n}` },
-			threadOf(n),
-			!silent.includes(n),
-		);
+		recordRun(records, { graphId: graph, name: `r${n}` }, threadOf(n), {
+			isCalling: !silent.includes(n),
+			config,
+		});
 }
 
 function recordRun(
 	records: Records,
 	run: { graphId: string; name: string },
 	threadId: string,
-	isCalling: boolean,
+	{
+		isCalling,
+		config,
+	}: { isCalling: boolean; config: Record<string, unknown> | null },
 ): void {
 	records.runs.create({
 		...run,
@@ -264,6 +281,7 @@ function recordRun(
 		byBench: true,
 		worktree: "",
 		commit: "",
+		...(config ? { config } : {}),
 	});
 	records.runs.update(run, { status: "success" } as never);
 	const asked = { topic: `question of ${run.name}` };
@@ -283,6 +301,13 @@ function recordRun(
 			node,
 			step: step + 1,
 			input: states[step],
+		});
+		records.state.setTaskResult(run, {
+			taskId: `${run.name}-${node}`,
+			namespace: "",
+			node,
+			step: step + 1,
+			result: RESULTS[node],
 		});
 	});
 	if (isCalling)
@@ -329,6 +354,10 @@ function senderOf(
 		replay: async (_, found: CaseRecord, id) => {
 			onReplay(id);
 			sent.push(id);
+			if (!Bun.deepEquals(found.configurable, CONFIG))
+				throw new Error(
+					`${id} is replayed without the config it was recorded with`,
+				);
 			const version = id.split("/")[2] as string;
 			const [said = "", model = MODEL] = replyOf(version).split(" by ");
 			// no two replays are the same, as a model's are not

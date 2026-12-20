@@ -187,7 +187,7 @@ export function comparisonDetailResponse(
 const pairResponse = (
 	records: Records,
 	pair: { id: string; case: string; a: string; b: string },
-	judged: Pick<PairDetail, "judgements" | "read" | "reader">,
+	judged: Pick<PairDetail, "judgements" | "read" | "reader" | "finalReader">,
 ): Response => {
 	const [a, b] = [records.samples.get(pair.a), records.samples.get(pair.b)];
 	const detail: PairDetail = {
@@ -213,7 +213,14 @@ export function pairDetailResponse(
 		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
 	if (!record || !pair || !judgements)
 		return missing(`no pair ${pairId} in compare:${n}`);
-	const { readTexts, reader } = record.setup;
+	const { readTexts, criteria } = record.setup;
+	const readerAt = (step: string | undefined) =>
+		record.setup.reader ??
+		criteria.find(
+			(each) => each.reader && step !== undefined && each.nodes.includes(step),
+		)?.reader;
+	const reader = readerAt(records.cases.get(pair.case)?.node);
+	const finalReader = readerAt(records.samples.get(pair.b)?.through);
 	return pairResponse(records, pair, {
 		judgements,
 		...(readTexts
@@ -225,6 +232,7 @@ export function pairDetailResponse(
 				}
 			: {}),
 		...(reader ? { reader } : {}),
+		...(finalReader ? { finalReader } : {}),
 	});
 }
 

@@ -5,7 +5,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
-import { type NodesWanted, nodesIn, runScript } from "../lib/check-scripts";
+import {
+	type NodesWanted,
+	nodesIn,
+	probeScript,
+	runScript,
+} from "../lib/check-scripts";
 import { readersFolderOf, type SampleRecord } from "../records";
 
 /** What a judge reads of a sample, or why it reads nothing. */
@@ -15,7 +20,7 @@ export type SampleText = string | { leftOut: string };
 export const readerFileOf = (recordsFolder: string, name: string): string =>
 	join(readersFolderOf(recordsFolder), `${name}.mjs`);
 
-/** What is wrong with `--reader <name>`, or nothing. */
+/** What is wrong with a reader's name, or nothing. */
 export function readerError(
 	recordsFolder: string,
 	name: string,
@@ -23,6 +28,19 @@ export function readerError(
 	if (!/^[\w-]+$/.test(name)) return `reader ${name}: a file's name`;
 	const file = readerFileOf(recordsFolder, name);
 	return existsSync(file) ? undefined : `reader ${name}: no ${file}`;
+}
+
+/** What is wrong with a reader's file, loaded and run on nothing. */
+export function readerProbeFault(
+	recordsFolder: string,
+	name: string,
+	self: readonly string[],
+): string | undefined {
+	const probed = probeScript(readerFileOf(recordsFolder, name), self);
+	if ("failed" in probed) return `reader ${name}: ${probed.failed}`;
+	return probed.answers
+		? undefined
+		: `reader ${name}: its default export is not a function ({ nodes, sources }) => text or ({ leftOut: "<why>" })`;
 }
 
 /** An output as text: a string as it is, anything else as pretty JSON. */

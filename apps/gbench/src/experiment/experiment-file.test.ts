@@ -54,6 +54,7 @@ test("every line read; a question in each of its four forms, on the step worked 
 			asks: "Which reply tells the customer sooner?",
 			grader: "pairwise",
 			nodes: ["write_reply"],
+			reader: "reply-with-question",
 		},
 	]);
 	expect(

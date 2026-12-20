@@ -35,7 +35,7 @@ import type {
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
 import { answersNameOf } from "./judge-files";
-import { readingsOf } from "./readings";
+import { readerIn, readingsOf } from "./readings";
 import { type SampleText, samplesRead } from "./sample-reading";
 import { pairSharesOf, type ReadingAnswers, sampleValues } from "./verdicts";
 
@@ -377,7 +377,7 @@ function candidatesOf(
 	});
 }
 
-/** Each pair's two outputs on each criterion's nodes, through the comparison's reader; a pair left out on one is dropped. */
+/** Each pair's two outputs on each criterion's nodes, as its judges read them; a pair left out on one is dropped. */
 function pairsShown(
 	records: Records,
 	candidates: readonly Candidate[],
@@ -385,28 +385,28 @@ function pairsShown(
 ): CalibrationPairRecord[] {
 	const recordsFolder = records.project.recordsFolder;
 	const texts = new Map<string, SampleText>();
-	for (const [reader, held] of Map.groupBy(
-		candidates,
-		(each) => each.comparison.setup.reader ?? "",
-	)) {
-		const samples = [
-			...new Set(held.flatMap(({ pair }) => [pair.a, pair.b])),
-		].flatMap((id) => records.samples.get(id) ?? []);
-		for (const criterion of criteria)
+	for (const criterion of criteria)
+		for (const [reader, held] of Map.groupBy(
+			candidates,
+			({ comparison }) => readerIn(comparison.setup, criterion.name) ?? "",
+		)) {
+			const samples = [
+				...new Set(held.flatMap(({ pair }) => [pair.a, pair.b])),
+			].flatMap((id) => records.samples.get(id) ?? []);
 			for (const [id, text] of samplesRead(samples, criterion.nodes, {
 				recordsFolder,
 				...(reader ? { name: reader } : {}),
 				self: selfCommand(),
 			}))
 				texts.set(`${reader}\n${criterion.name}\n${id}`, text);
-	}
+		}
 	return candidates.flatMap(({ comparison, pair, picks }) => {
 		const isSplit = [...picks.values()].some(({ split }) => split);
 		const first = sideByLot();
-		const reader = comparison.setup.reader ?? "";
 		const outputs: Record<string, [string, string]> = {};
 		const grader: CalibrationPairRecord["grader"] = {};
 		for (const criterion of criteria) {
+			const reader = readerIn(comparison.setup, criterion.name) ?? "";
 			const read = (id: string) =>
 				texts.get(`${reader}\n${criterion.name}\n${id}`);
 			const [a, b] = [read(pair.a), read(pair.b)];
