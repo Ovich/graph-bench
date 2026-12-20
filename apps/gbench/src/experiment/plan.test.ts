@@ -341,11 +341,11 @@ test("each step has its own reader; each reader and check is tried on what was r
 	const right = await checked(AT_FINAL);
 	expect(right.exit).toBe(0);
 	expect(right.text).not.toContain("gives nothing");
-	// the final step read by the reader of the other one: every sample would be left out, and that is said first
+	// the final step read by the reader of the other one: no version could ever be judged on it
 	const wrong = await checked(AT_FINAL.replace("last", "own"));
-	expect(wrong.exit).toBe(0);
-	expect(wrong.text).toStartWith(
-		"reader own gives nothing on any of the 12 outputs recorded (r1: reader own answered null, expected a text",
+	expect(wrong.exit).toBe(2);
+	expect(wrong.text).toContain(
+		"line 15: at the final step › read: reader own gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r1: reader own answered null, expected a text",
 	);
 	// its file does not load, or is no function; what is wrong elsewhere is told with it
 	script("readers", "own", "export default 3;");
@@ -359,7 +359,7 @@ test("each step has its own reader; each reader and check is tried on what was r
 		"own",
 		"export default ({ nodes: [{ output }] }) => output.reply;",
 	);
-	// a check that breaks on one case is told, with the case; on every one it is told first
+	// a check that breaks on one case is told, with the case; on every one it is a fault
 	const named = FILE.replace("check: words 2-12", "check: topical");
 	const check = (when: string) =>
 		script(
@@ -375,10 +375,12 @@ test("each step has its own reader; each reader and check is tried on what was r
 	);
 	check("true");
 	const every = await checked("", named);
-	expect(every.exit).toBe(0);
-	expect(every.text).toMatch(
-		/^check topical gives nothing on any of the 12 outputs recorded \(r1: topical throws: Error: no topic\): where the original's gives nothing, a pair is left out\n/,
+	expect(every.exit).toBe(2);
+	expect(every.text).toContain(
+		"line 11: must not worsen › length: check topical gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r1: topical throws: Error: no topic",
 	);
+	expect((await shop.start()).exit).toBe(2);
+	expect(shop.sent).toEqual([]);
 });
 
 test("what keeps a question from any result is said first, and the line runs: nothing to win, a final step never seen after", async () => {

@@ -232,10 +232,11 @@ test("half the pairs or more give a question nothing to read: told by question, 
 	const shop = shopWith();
 	mkdirSync(join(shop.folder, "readers"));
 	writeFileSync(
-		join(shop.folder, "readers", "none.mjs"),
-		'export default () => ({ leftOut: "no draft" });',
+		join(shop.folder, "readers", "draft.mjs"),
+		// right on every output recorded, and on none replayed
+		'export default ({ nodes: [{ output }] }) => output.reply ?? { leftOut: "no draft" };',
 	);
-	shop.write(`${FILE}  read: ./readers/none.mjs\n`);
+	shop.write(`${FILE}  read: ./readers/draft.mjs\n`);
 	await shop.judged(shop.start());
 	const said: string[] = [];
 	shop.context.say = (line) => said.push(line);

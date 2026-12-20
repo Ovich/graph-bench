@@ -423,6 +423,24 @@ test("a question changed asks about itself alone: what judges answered on the sa
 	);
 });
 
+test("how many versions a few conversations are enough for, and what the next one needs", () => {
+	const said = (conversations: number, tried = 0) =>
+		Compare.fewText({ conversations, more: 3, tried }).split(
+			/, and confirming|\. From/,
+		)[0];
+	expect([6, 7, 8, 9, 10, 11].map((each) => said(each))).toEqual([
+		"6 conversations, none held back: enough for one version; a second needs 7",
+		"7 conversations, none held back: enough for 3 versions; a 4th needs 8 conversations",
+		"8 conversations, none held back: enough for 6 versions; a 7th needs 9 conversations",
+		"9 conversations, none held back: enough for 12 versions; a 13th needs 10 conversations",
+		"10 conversations, none held back: enough for 25 versions; a 26th needs 11 conversations",
+		"11 conversations, none held back: enough for 51 versions; a 52nd needs 12 conversations",
+	]);
+	expect(said(10, 2)).toBe(
+		"10 conversations, none held back: enough for 25 versions; 2 were tried",
+	);
+});
+
 test("what cases can settle: two that agree settle nothing, five are too few, six wins read better, every pair alike is tied", () => {
 	const standingOn = (count: number) => {
 		const bench = benchWith([pairwise], CASES.slice(0, count));

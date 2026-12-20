@@ -101,16 +101,16 @@ test("few conversations, none held back: said first, told before a version is ju
 	const shop = shopWith({ conversations: 6 });
 	const said: string[] = [];
 	shop.context.say = (line) => said.push(line);
-	const first = "6 conversations, none held back: they can settle one version";
+	const first = "6 conversations, none held back: enough for one version";
 	const { text } = await shop.start({ check: true });
 	expect(text.split("\n")[0]).toBe(
-		`${first}, a second takes 7, and confirming on the same ones proves less. From 12, a third is held back, and you can try as many versions as you like: record 6 more first`,
+		`${first}; a second needs 7, and confirming on the same ones proves less. From 12, a third is held back, and you can try as many versions as you like: record 6 more first`,
 	);
 	await shop.judged(shop.start());
 	await shop.judged(shop.tryIt(shop.worktree("a", "late")));
 	expect(said.join("\n")).not.toContain("any more");
 	const again = await shop.start({ check: true });
-	expect(again.text.split("\n")[0]).toStartWith(`${first}, and 1 was tried.`);
+	expect(again.text.split("\n")[0]).toStartWith(`${first}; 1 was tried.`);
 	const worktree = shop.worktree("b", FIRST);
 	const second = await shop.judged(shop.tryIt(worktree));
 	expect(second.exit).toBe(0);

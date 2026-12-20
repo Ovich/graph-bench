@@ -64,6 +64,16 @@ interface FewAsked {
 	tried: number;
 }
 
+const ORDINALS = new Intl.PluralRules("en", { type: "ordinal" });
+const ENDINGS: Partial<Record<Intl.LDMLPluralRule, string>> = {
+	one: "st",
+	two: "nd",
+	few: "rd",
+};
+/** `a 26th`, `a 3rd`, `an 8th`. */
+const ordinalOf = (n: number): string =>
+	`${/^(8|11$|18$)/.test(String(n)) ? "an" : "a"} ${n}${ENDINGS[ORDINALS.select(n)] ?? "th"}`;
+
 /** What few conversations allow, and what to do. */
 export function fewText({ conversations, more, tried }: FewAsked): string {
 	const there = `${conversations} ${conversations === 1 ? "conversation" : "conversations"}`;
@@ -78,12 +88,15 @@ export function fewText({ conversations, more, tried }: FewAsked): string {
 			...(split ? [split] : []),
 		].join(". ");
 	const versions = versionsIn(conversations);
-	const can = `they can settle ${versions === 1 ? "one version" : `${versions} versions`}`;
-	const next = versions === 1 ? "a second" : "one more";
-	return `${there}, none held back: ${
+	const enough = `enough for ${versions === 1 ? "one version" : `${versions} versions`}`;
+	const next =
+		versions === 1
+			? `a second needs ${conversations + 1}`
+			: `${ordinalOf(versions + 1)} needs ${conversations + 1} conversations`;
+	return `${there}, none held back: ${enough}; ${
 		tried
-			? `${can}, and ${tried} ${tried === 1 ? "was" : "were"} tried`
-			: `${can}, ${next} takes ${conversations + 1}, and confirming on the same ones proves less`
+			? `${tried} ${tried === 1 ? "was" : "were"} tried`
+			: `${next}, and confirming on the same ones proves less`
 	}. ${split}`;
 }
 

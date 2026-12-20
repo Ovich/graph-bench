@@ -345,8 +345,8 @@ function questionFaults(
 }
 
 /**
- * Each reader and each check run on the outputs recorded of its step, free. One that gives nothing on some is told, with the
- * cases; on all of them it is a fact of its own, as every pair would be left out.
+ * Each reader and each check run on the outputs recorded of its step, free. One that gives nothing on any of them is a fault:
+ * a pair needs both sides, so no version could be judged on it. One that gives nothing on some is told, with the cases.
  */
 function triedLines(
 	found: Faults,
@@ -362,9 +362,15 @@ function triedLines(
 		references?: Record<string, unknown>;
 	},
 ): string[] {
+	const isAtFinal = new Set(
+		[
+			...(read.atFinal?.better ?? []),
+			...(read.atFinal?.mustNotWorsen ?? []),
+		].map(({ name }) => name),
+	);
 	const seen = new Set<string>();
 	return questionsOf(read).flatMap((question) => {
-		const { check, reader, nodes } = question;
+		const { name, check, reader, nodes, guardrail } = question;
 		// questions read the same way give the same: told once
 		const key = check ?? `${reader ?? ""}\n${nodes}`;
 		// a check of what the references say has nothing to say where they say nothing: told with the references
@@ -391,8 +397,14 @@ function triedLines(
 			return [
 				`${what} ${gives} on ${shortList(without.map((each) => each.case))} as recorded (${first.why})`,
 			];
-		found.facts.push(
-			`${what} ${gives} on any of the ${plural(own.length, "output")} recorded (${first.case}: ${first.why}): where the original's gives nothing, a pair is left out`,
+		const inside = isAtFinal.has(name) ? ["at the final step"] : [];
+		const under = guardrail ? "must not worsen" : "better";
+		const [line = "", ...rest] =
+			check || !reader ? [...inside, under, name] : [...inside, "read"];
+		found.at(
+			line,
+			`${what} ${gives} on any of the ${plural(own.length, "output")} recorded, so no version can be judged on it; ${first.case}: ${first.why}`,
+			...rest,
 		);
 		return [];
 	});
