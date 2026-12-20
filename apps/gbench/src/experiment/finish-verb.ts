@@ -43,7 +43,7 @@ import {
 	versionOf,
 	versionReplayed,
 } from "./trying";
-import { line as lineOf, pageLine } from "./verdict";
+import { line as lineOf, pageOf } from "./verdict";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, working } from "./working";
 
@@ -234,17 +234,19 @@ function finishedAnswer(
 		: lost
 			? { line: `gbench show ${version}/${lost.case}` }
 			: nextVersionOn(context, version);
-	return answerOf(
-		context,
-		"finish",
-		[
-			...finishedLines(records, experiment, result),
-			...pageLine(context, judgedOn),
-			lineOf("report", path),
-			...(next.how ? [`  ${next.how}`] : []),
-		].join("\n"),
-		[next.line],
-		EXIT.done,
-		{ finished: result, report: path },
-	);
+	return {
+		...answerOf(
+			context,
+			"finish",
+			[
+				...finishedLines(records, experiment, result),
+				lineOf("report", path),
+				...(next.how ? [`  ${next.how}`] : []),
+			].join("\n"),
+			[next.line],
+			EXIT.done,
+			{ finished: result, report: path },
+		),
+		...pageOf(context, judgedOn),
+	};
 }

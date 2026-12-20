@@ -120,6 +120,7 @@ export function envelopeText(
 				address: answer.address,
 				data: answer.data,
 				truncated: answer.truncated,
+				...(answer.page ? { page: answer.page } : {}),
 				next,
 			};
 	return JSON.stringify(withFigures(envelope), null, pretty ? 2 : undefined);

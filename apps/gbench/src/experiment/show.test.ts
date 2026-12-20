@@ -59,13 +59,13 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	const shop = await shopWithTwo();
 	const verdict = show(shop, "v3");
 	expect(verdict.text).toContain("worse         says when: 6 of 6 cases down");
-	// served by a bench, an answer ends with the place the person opens
+	// served by a bench, an answer carries the place the person opens
 	shop.context.pageUrl = "http://localhost:47100/";
-	expect(show(shop, "v3").text).toMatch(
-		/page {10}http:\/\/localhost:47100\/#exp:1\/compare:\d+$/,
+	expect(show(shop, "v3").page).toMatch(
+		/^http:\/\/localhost:47100\/#exp:1\/compare:\d+$/,
 	);
-	expect(show(shop, `v3/${shop.cases()[0]}`).text).toMatch(
-		/page {10}http:\/\/localhost:47100\/#exp:1\/compare:\d+\/p\d+$/,
+	expect(show(shop, `v3/${shop.cases()[0]}`).page).toMatch(
+		/^http:\/\/localhost:47100\/#exp:1\/compare:\d+\/p\d+$/,
 	);
 	shop.context.pageUrl = undefined;
 	expect(verdict.next[0]).toMatch(/^gbench show v3\/r\d+$/);

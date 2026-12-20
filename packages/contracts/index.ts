@@ -173,6 +173,8 @@ export interface VerbAnswer {
 	/** The output lines, rendered by the instance; Activity stores the first. */
 	text: string;
 	exit: ExitCode;
+	/** What it speaks of on the person's page: an address they can open, its place after the `#`. */
+	page?: string;
 	/** Set by a verb whose answer changed something, an act on the page (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
 	acted?: true;
 }

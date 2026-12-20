@@ -30,6 +30,22 @@ export const hubUrlOf = (port: number) => `http://localhost:${port}/`;
 export const openUrlOf = (hubUrl: string, folder: string): string =>
 	`${hubUrl}open/${folderHash(projectFolderOf(folder))}`;
 
+/** A home in a few letters, for a link to say which one it was made in. */
+export const homeMarkOf = (benchHome: string): string =>
+	folderHash(benchHome).slice(0, 6);
+
+/**
+ * One place of a project's page by way of the index. Another home's index may answer on the same port by the time it is
+ * opened, and know the project too: the link says its home, and that index refuses it.
+ */
+export const placeUrlOf = (
+	hubUrl: string,
+	folder: string,
+	benchHome: string,
+	place: string,
+): string =>
+	`${openUrlOf(hubUrl, folder)}?home=${homeMarkOf(benchHome)}#${place}`;
+
 const recordPath = (benchHome: string) => join(benchHome, "hub.json");
 
 export function readHubRecord(benchHome: string): HubRecord | null {

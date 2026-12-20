@@ -30,7 +30,7 @@ import {
 	comparisonOf,
 	leftText,
 	nextOfVerdict,
-	pageLine,
+	pageOf,
 	verdictLines,
 	verdictOf,
 	versionLine,
@@ -296,23 +296,26 @@ function versionAnswer(
 	const differ = record ? labelledOtherwise(records, record) : {};
 	const isWaiting =
 		record !== undefined && Compare.waitingFiles(records, record).length > 0;
-	return answerOf(
-		context,
-		"show",
-		[
-			...verdictLines(context, verdict),
-			...labelled.flatMap(([name, { same, of }]) => [
-				`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
-				...(differ[name] ?? []).map(
-					(each) =>
-						`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: "${each.why}"` : ""}`,
-				),
-			]),
-		].join("\n"),
-		[isWaiting ? tryLine : nextOfVerdict(context, verdict).line],
-		EXIT.done,
-		{ verdict },
-	);
+	return {
+		...answerOf(
+			context,
+			"show",
+			[
+				...verdictLines(records, verdict),
+				...labelled.flatMap(([name, { same, of }]) => [
+					`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
+					...(differ[name] ?? []).map(
+						(each) =>
+							`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: "${each.why}"` : ""}`,
+					),
+				]),
+			].join("\n"),
+			[isWaiting ? tryLine : nextOfVerdict(context, verdict).line],
+			EXIT.done,
+			{ verdict },
+		),
+		...(record ? pageOf(context, record) : {}),
+	};
 }
 
 function caseAnswer(
@@ -332,33 +335,35 @@ function caseAnswer(
 	);
 	// none under the experiment: made beside it, or there is none, and the cases there are are told
 	if (!shown) return heldByNone(context, version, name, replay);
-	return answerOf(
-		context,
-		"show",
-		[
-			...shownLines(
-				records,
-				shown,
-				experiment,
-				originalIn(records, experiment),
-			),
-			...(shown.comparison && shown.pair
-				? pageLine(context, shown.comparison, shown.pair.id)
-				: []),
-		].join("\n"),
-		[
-			...(experiment.state === "running" && isFiled(experiment)
-				? [nextVersionOn(context, version).line]
-				: []),
-			`gbench show ${version}`,
-		],
-		EXIT.done,
-		{
-			sample: shown.sample,
-			...(shown.against ? { against: shown.against } : {}),
-			answers: shown.answers,
-		},
-	);
+	return {
+		...answerOf(
+			context,
+			"show",
+			[
+				...shownLines(
+					records,
+					shown,
+					experiment,
+					originalIn(records, experiment),
+				),
+			].join("\n"),
+			[
+				...(experiment.state === "running" && isFiled(experiment)
+					? [nextVersionOn(context, version).line]
+					: []),
+				`gbench show ${version}`,
+			],
+			EXIT.done,
+			{
+				sample: shown.sample,
+				...(shown.against ? { against: shown.against } : {}),
+				answers: shown.answers,
+			},
+		),
+		...(shown.comparison && shown.pair
+			? pageOf(context, shown.comparison, shown.pair.id)
+			: {}),
+	};
 }
 
 /** Two versions side by side: judged against each other where they were, else each against the original. */
