@@ -30,6 +30,7 @@ import {
 	comparisonOf,
 	leftText,
 	nextOfVerdict,
+	pageLine,
 	verdictLines,
 	verdictOf,
 	versionLine,
@@ -71,13 +72,56 @@ export function showExperiment(
 	if (!typed || n) return standsAnswer(context, experiment);
 	const [version = "", name, replay] = typed.split("/");
 	const tried = experimentOfVersion(records, version);
+	const against = request.flags.against;
+	if (typeof against === "string" && !name)
+		return isFiled(tried)
+			? againstAnswer(context, tried, version, against)
+			: besideAnswer(context, tried, version, against);
 	if (!tried) return heldByNone(context, version, name, Number(replay));
 	if (name) return caseAnswer(context, tried, version, name, Number(replay));
-	if (!isFiled(tried)) return beforeTheFile(context, tried, version);
-	const against = request.flags.against;
-	return typeof against === "string"
-		? againstAnswer(context, tried, version, against)
-		: versionAnswer(context, tried, version);
+	return isFiled(tried)
+		? versionAnswer(context, tried, version)
+		: beforeTheFile(context, tried, version);
+}
+
+/** Two versions no file's experiment judged together: their comparison from before the file, or how each is read. */
+function besideAnswer(
+	context: VerbContext<Records>,
+	tried: ExperimentRecord | undefined,
+	version: string,
+	against: string,
+): VerbAnswer {
+	const { records } = context;
+	const both = [version, against];
+	const held = tried
+		? records.comparisons
+				.of(tried.n)
+				.findLast(
+					({ setup }) =>
+						setup.a !== setup.b &&
+						both.includes(setup.a) &&
+						both.includes(setup.b),
+				)
+		: undefined;
+	if (held)
+		return answerOf(
+			context,
+			"show",
+			`${held.setup.b} against ${held.setup.a}: judged in exp:${held.setup.experiment}, ${BEFORE_THE_FILE}`,
+			[`gbench show compare:${held.n}`],
+			EXIT.done,
+			{ comparison: held.n },
+		);
+	const read = both.flatMap((each) => {
+		const [first] = records.samples.ofVersion(each);
+		return first ? [gbenchLine("show", `${each}/${first.caseName}`)] : [];
+	});
+	return refused(
+		context,
+		"show",
+		`no comparison of ${version} and ${against}${read.length ? `; the replays of ${read.length === 2 ? "each" : "one"} are read case by case` : ", and no replay of either"}`,
+		read.length ? read : ["gbench show"],
+	);
 }
 
 /** A version no experiment holds: its replays there are all the same, made on their own or set aside, each read here. */
@@ -256,7 +300,7 @@ function versionAnswer(
 		context,
 		"show",
 		[
-			...verdictLines(records, verdict),
+			...verdictLines(context, verdict),
 			...labelled.flatMap(([name, { same, of }]) => [
 				`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
 				...(differ[name] ?? []).map(
@@ -291,12 +335,17 @@ function caseAnswer(
 	return answerOf(
 		context,
 		"show",
-		shownLines(
-			records,
-			shown,
-			experiment,
-			originalIn(records, experiment),
-		).join("\n"),
+		[
+			...shownLines(
+				records,
+				shown,
+				experiment,
+				originalIn(records, experiment),
+			),
+			...(shown.comparison && shown.pair
+				? pageLine(context, shown.comparison, shown.pair.id)
+				: []),
+		].join("\n"),
 		[
 			...(experiment.state === "running" && isFiled(experiment)
 				? [nextVersionOn(context, version).line]

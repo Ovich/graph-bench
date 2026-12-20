@@ -72,6 +72,8 @@ export interface VerbRequest {
 	typed?: string;
 	/** The calling agent's own configuration folder, when it is Claude Code: `start` reads there what it may do unasked. */
 	agentConfig?: string;
+	/** The bench as that agent runs it, when not as `gbench`: what a permission rule must name. */
+	agentCommand?: string;
 	/** The command as the agent typed it, quoted to re-run, a file it named by its absolute path (fixes#D16); absent when it cannot run as printed. */
 	command?: string;
 }

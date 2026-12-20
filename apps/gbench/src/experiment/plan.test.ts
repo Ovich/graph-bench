@@ -322,7 +322,7 @@ test("nothing recorded yet: every other fault is told all the same, and that the
 	expect(right.exit).toBe(2);
 	expect(right.text).toContain("experiment.yaml: 1 fault\n");
 	expect(right.text).toContain(
-		"the rest of it is right: record conversations of shop, then the same line",
+		"nothing else is wrong in it; readers and checks not tried yet, as nothing is recorded: record conversations of shop, then the same line",
 	);
 	expect(right.next[0]).toBe("gbench record on");
 });
@@ -367,6 +367,23 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 			allow: ["Bash(gbench *)", "Read(//c/bench/**)", "Edit(//c/ben/**)"],
 		}),
 	).toEqual([rules[2] as string]);
+	// run through npx, the rule names that: one of gbench alone lets nothing through
+	const throughNpx = (allow: string[]) => {
+		writeFileSync(
+			join(folder, ".claude", "settings.json"),
+			JSON.stringify({ permissions: { allow: [...allow, "Read", "Edit"] } }),
+		);
+		return permissionsMissing(
+			{ folder, configFolder },
+			judges,
+			"npx -y graph-bench@0.2.0",
+		);
+	};
+	expect(throughNpx(["Bash(gbench:*)"])).toEqual([
+		"Bash(npx -y graph-bench@0.2.0:*)",
+	]);
+	for (const rule of ["Bash(npx *)", "Bash(npx -y graph-bench@0.2.0:*)"])
+		expect(throughNpx([rule])).toEqual([]);
 	expect(missing({ allow: ["Bash(gbench:*)", "Read"] })).toEqual([
 		rules[2] as string,
 	]);

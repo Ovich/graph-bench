@@ -37,11 +37,13 @@ const folderOpened = (rule: string): string | undefined =>
 		.exec(rule.replaceAll("\\", "/"))?.[1]
 		?.replace(/^~/, wholeRuleOf(homedir()));
 
-/** The rules missing for `gbench` and the judges' folder, in the words of the settings file; none when nothing would ask. */
+/** The rules missing for the bench's command and the judges' folder, in the words of the settings file; none when nothing would ask. */
 export function permissionsMissing(
 	/** The project's folder, and the agent's own configuration folder. */
 	{ folder, configFolder }: { folder: string; configFolder: string },
 	judgesFolder: string,
+	/** The bench as the agent runs it: `gbench`, or `npx -y graph-bench@<version>`. */
+	command = "gbench",
 ): string[] {
 	const read = [
 		join(configFolder, "settings.json"),
@@ -68,10 +70,13 @@ export function permissionsMissing(
 			`${wholeRuleOf(judgesFolder)}/`.startsWith(`${opened}/`)
 		);
 	};
+	// `Bash(npx *)` and `Bash(gbench:*)`: what stands before the star begins the command
+	const opensCommand = (rule: string) =>
+		`${command} `.startsWith(
+			`${rule.slice("Bash(".length, -1).replace(/(:| )?\*$/, "")} `,
+		);
 	return [
-		...(isAllowed("Bash", (rule) => /^Bash\(gbench\b/.test(rule))
-			? []
-			: ["Bash(gbench:*)"]),
+		...(isAllowed("Bash", opensCommand) ? [] : [`Bash(${command}:*)`]),
 		...(isAllowed("Read", opensJudges) ? [] : [`Read(${judges}/**)`]),
 		...(isAllowed("Edit", opensJudges) ? [] : [`Edit(${judges}/**)`]),
 	];

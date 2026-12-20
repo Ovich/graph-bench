@@ -405,9 +405,10 @@ export const questionLine = (
 	].join(" · ");
 /** The verdict in lines; a state under which nothing stands is left out. */
 export function verdictLines(
-	records: Records,
+	context: VerbContext<Records>,
 	verdict: VersionVerdict,
 ): string[] {
+	const { records } = context;
 	const { version, what, parent, questions, lost, finalUse, goodEnough, cost } =
 		verdict;
 	const record = records.comparisons.get(
@@ -452,8 +453,24 @@ export function verdictLines(
 			: []),
 		...(goodEnough ? [line("good enough", goodEnough)] : []),
 		line("cost", `${moneyText(cost)} · ${leftText(records)}`),
+		...pageLine(context, record),
 	];
 }
+
+/** Where the person sees it on their page: a version's result, or one pair of outputs; none outside a bench. */
+export const pageLine = (
+	{ pageUrl }: Pick<VerbContext<Records>, "pageUrl">,
+	{ n, setup }: ComparisonRecord,
+	pair?: string,
+): string[] =>
+	pageUrl
+		? [
+				line(
+					"page",
+					`${pageUrl}#exp:${setup.experiment}/compare:${n}${pair ? `/${pair}` : ""}`,
+				),
+			]
+		: [];
 
 /** What follows a verdict: the case it loses most on, else the next version, built on it. */
 export function nextOfVerdict(

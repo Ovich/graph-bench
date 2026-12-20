@@ -12,7 +12,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import type { ComparisonRecord, Records } from "../records";
 import { Versions } from "../versions";
 import {
 	experimentOfVersion,
@@ -43,7 +43,7 @@ import {
 	versionOf,
 	versionReplayed,
 } from "./trying";
-import { line as lineOf } from "./verdict";
+import { line as lineOf, pageLine } from "./verdict";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, working } from "./working";
 
@@ -224,7 +224,10 @@ function finishedAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const path = writeReport(records, experiment, result);
-	const { version, isConfirmed, held } = result;
+	const { version, isConfirmed, held, workedOn } = result;
+	const judgedOn = records.comparisons.get(
+		(held ?? workedOn).comparison,
+	) as ComparisonRecord;
 	const [lost] = held?.lost ?? [];
 	const next: { line: string; how?: string } = isConfirmed
 		? { line: `gbench show ${version}` }
@@ -236,6 +239,7 @@ function finishedAnswer(
 		"finish",
 		[
 			...finishedLines(records, experiment, result),
+			...pageLine(context, judgedOn),
 			lineOf("report", path),
 			...(next.how ? [`  ${next.how}`] : []),
 		].join("\n"),

@@ -125,12 +125,13 @@ function costLine(
 
 function permissionLines(
 	{ records, folder }: VerbContext<Records>,
-	{ agentConfig }: VerbRequest,
+	{ agentConfig, agentCommand }: VerbRequest,
 ): string[] {
 	if (!agentConfig) return [];
 	const missing = permissionsMissing(
 		{ folder, configFolder: agentConfig },
 		Compare.judgesFolder(records.project),
+		agentCommand,
 	);
 	return missing.length
 		? [
