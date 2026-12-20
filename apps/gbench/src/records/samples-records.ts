@@ -178,6 +178,14 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(caseName, version)
 					.map(headOf),
+			/** Every sample of a version, whatever holds it, by case, oldest first. */
+			ofVersion: (version: string): SampleHead[] =>
+				database
+					.query<HeadRow, [string]>(
+						`${HEADS} WHERE version = ? ORDER BY case_name, at, id`,
+					)
+					.all(version)
+					.map(headOf),
 			/** The samples named, those found. */
 			headsNamed: (ids: string[]): SampleHead[] =>
 				ids.length

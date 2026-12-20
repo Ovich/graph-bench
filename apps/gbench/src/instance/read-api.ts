@@ -23,7 +23,7 @@ import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { checkoutNameOf } from "../lib/repository";
 import { Project } from "../project";
 import { Recording } from "../recording";
-import type { Records, RunListingRow, RunRow } from "../records";
+import type { Records, RunFacts, RunListingRow, RunRow } from "../records";
 import { codeWords } from "../runs";
 import { State } from "../state";
 import { Versions } from "../versions";
@@ -65,7 +65,7 @@ function codeField(
 }
 
 /** The run's summary without its price: what the poll reads, a still-running run's price being left to its own answer. */
-function runSummaryOf(records: Records, run: RunRow): RunSummary {
+function runSummaryOf(records: Records, run: RunFacts): RunSummary {
 	return {
 		...codeField(records, run),
 		graphId: run.graphId,
@@ -390,7 +390,7 @@ export function runsResponse(records: Records, url: URL): Response {
 		);
 	return Response.json(
 		records.runs
-			.listWithoutValues({ graphId, limit: NEWEST_RUNS_SIZE })
+			.heads({ graphId, limit: NEWEST_RUNS_SIZE })
 			.map((run) => runSummaryOf(records, run)),
 	);
 }

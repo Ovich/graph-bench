@@ -159,7 +159,7 @@ function readOf(
 		records,
 		sample,
 		[step ?? sample.nodes[0]?.node ?? ""],
-		comparison?.setup.reader ?? file?.read,
+		file?.read ?? comparison?.setup.reader,
 	);
 }
 
@@ -231,6 +231,19 @@ function callLines(call: SampleCallRecord, at: number): string[] {
 			: ["    its raw answer was not recorded"]),
 	];
 }
+
+/** One replay alone, whatever holds it: each step's output, then each model call's raw answer. */
+export const sampleLines = (
+	records: Records,
+	sample: SampleRecord,
+): string[] => [
+	...(sample.failed ? [`  failed: ${sample.failed}`] : []),
+	...sample.nodes.flatMap(({ node }) => [
+		`  ${node}`,
+		...block(Compare.asRead(records, sample, [node])),
+	]),
+	...sample.calls.flatMap(callLines),
+];
 
 export function shownLines(
 	records: Records,

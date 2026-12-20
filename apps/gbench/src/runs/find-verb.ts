@@ -5,7 +5,7 @@ import { Calls } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import type { Records, RunRow } from "../records";
+import type { Records, RunFacts } from "../records";
 import { folderRunsOf } from "./folder-runs";
 import { runOfAddress } from "./run-verbs";
 
@@ -69,7 +69,7 @@ function nodeHitsOf(
 }
 
 function hitsOf(
-	runs: RunRow[],
+	runs: RunFacts[],
 	context: VerbContext<Records>,
 	wanted: string,
 	node: string | undefined,
@@ -115,7 +115,7 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 	});
 	const scope =
 		typeof request.flags.in === "string" ? request.flags.in : undefined;
-	let runs: RunRow[];
+	let runs: RunFacts[];
 	let scopeName: string;
 	let searched: { recording: number } | { run: string };
 	let recordingNumber: number | undefined;
@@ -146,7 +146,7 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 				[gbenchLine("record")],
 			);
 		runs = context.records.runs
-			.listWithoutValues({ recording, limit: RUNS_SEARCHED })
+			.heads({ recording, limit: RUNS_SEARCHED })
 			.reverse();
 		scopeName = recording ? `rec ${recording}` : "no recording";
 		searched = { recording };

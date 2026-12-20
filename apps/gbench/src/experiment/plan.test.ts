@@ -1,6 +1,6 @@
 // What `start` says before anything is spent: the file held against what was recorded, every fault at its line; which
 // conversations are worked on and which held back; what they can settle; what it would ask the person.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,9 @@ import { permissionsMissing } from "./permissions";
 import { planOf } from "./plan";
 import { FILE, shopWith } from "./shop.fixture";
 import { startVerbOf } from "./start-verb";
+
+// each check of a file runs its readers and its checks, each in a process of its own
+setDefaultTimeout(20_000);
 
 const check = async (
 	made: Parameters<typeof shopWith>[0],
@@ -216,7 +219,7 @@ test("references that leave cases out, or that no check reads, are told and stop
 	const reading = (text: string) => {
 		writeFileSync(
 			join(checks, "days.mjs"),
-			`export const nodes = ["write"];\nexport default (${text}) => null;\n`,
+			`export const nodes = ["write"];\nexport default (${text}) => ({ pass: true });\n`,
 		);
 		shop.write(
 			`${FILE.replace("length: { check: words 2-12 }", "days: { check: days }")}  references: held.yaml\n`,
@@ -231,6 +234,97 @@ test("references that leave cases out, or that no check reads, are told and stop
 	expect((await reading("{ nodes, reference }")).text).not.toContain(
 		"no check here reads it",
 	);
+});
+
+test("each step has its own reader; each reader and check is tried on what was recorded, before anything is paid for", async () => {
+	const shop = shopWith();
+	const { recordsFolder } = shop.records.project;
+	const script = (folder: "readers" | "checks", name: string, body: string) => {
+		mkdirSync(join(recordsFolder, folder), { recursive: true });
+		writeFileSync(join(recordsFolder, folder, `${name}.mjs`), body);
+	};
+	const AT_FINAL =
+		'  at the final step: { better: { warm: "Which is warmer?" }, read: last }\n';
+	const checked = async (more = "", file = FILE) => {
+		shop.write(`${file}  read: own\n${more}`);
+		return await shop.start({ check: true });
+	};
+	script(
+		"readers",
+		"own",
+		"export default ({ nodes: [{ output }] }) => output.reply;",
+	);
+	script(
+		"readers",
+		"last",
+		'export default ({ nodes: [{ node, output }] }) => node === "send" ? output.sent : ({ leftOut: "not what is sent" });',
+	);
+	const right = await checked(AT_FINAL);
+	expect(right.exit).toBe(0);
+	expect(right.text).not.toContain("gives nothing");
+	// the final step read by the reader of the other one: every sample would have been left out
+	const wrong = await checked(AT_FINAL.replace("last", "own"));
+	expect(wrong.exit).toBe(2);
+	expect(wrong.text).toContain(
+		"line 15: at the final step › read: reader own gives nothing on any of the 12 outputs recorded: r1: reader own answered null, expected a text",
+	);
+	// its file does not load, or is no function; what is wrong elsewhere is told with it
+	script("readers", "own", "export default 3;");
+	const broken = await checked("", FILE.replace("words 2-12", "wordz 1"));
+	expect(broken.text).toContain("experiment.yaml: 2 faults");
+	expect(broken.text).toContain(
+		"read: reader own: its default export is not a function",
+	);
+	script(
+		"readers",
+		"own",
+		"export default ({ nodes: [{ output }] }) => output.reply;",
+	);
+	// a check that breaks on one case is told, with the case; on every one it is a fault
+	const named = FILE.replace("check: words 2-12", "check: topical");
+	const check = (when: string) =>
+		script(
+			"checks",
+			"topical",
+			`export const nodes = ["write"]; export default ({ sources }) => { if (${when}) throw new Error("no topic"); return { pass: true }; };`,
+		);
+	check('sources.topic.endsWith("r3")');
+	const some = await checked("", named);
+	expect(some.exit).toBe(0);
+	expect(some.text).toContain(
+		"check topical gives nothing on r3 as recorded (topical throws: Error: no topic)",
+	);
+	check("true");
+	const every = await checked("", named);
+	expect(every.exit).toBe(2);
+	expect(every.text).toContain(
+		"line 11: must not worsen › length: check topical gives nothing on any of the 12 outputs recorded: r1: topical throws",
+	);
+});
+
+test("nothing recorded yet: every other fault is told all the same, and that the rest is right once it is", async () => {
+	const shop = shopWith({ conversations: 0 });
+	writeFileSync(join(shop.folder, "held.yaml"), "- not by case\n");
+	shop.write(
+		`${FILE.replace("words 2-12", "wordz 1")}  read: none-such\n  references: held.yaml\n  original: nowhere\n`,
+	);
+	const wrong = await shop.start({ check: true });
+	expect(wrong.text.split("\n")).toEqual([
+		"experiment.yaml: 5 faults",
+		expect.stringContaining("line 4: work_on: no recorded run of shop"),
+		expect.stringContaining("line 11: must not worsen › length: check wordz"),
+		expect.stringContaining("line 14: read: reader none-such: no "),
+		expect.stringContaining("line 15: references: held.yaml: what each case"),
+		expect.stringContaining("line 16: original: no branch or commit nowhere"),
+	]);
+	shop.write(FILE);
+	const right = await shop.start({ check: true });
+	expect(right.exit).toBe(2);
+	expect(right.text).toContain("experiment.yaml: 1 fault\n");
+	expect(right.text).toContain(
+		"the rest of it is right: record conversations of shop, then the same line",
+	);
+	expect(right.next[0]).toBe("gbench record on");
 });
 
 test("what would stop to ask the person: the rules Claude Code lacks, from its settings; none where it asks nothing", async () => {

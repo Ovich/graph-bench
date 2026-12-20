@@ -63,8 +63,8 @@ const FILE_FORM = `  person:                        # decided by the person; whe
       facts: { yes or no: "Does it promise only what the shop can keep?" }
       kind: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
       length: { check: words 10-45 }
-    at the final step: { better: …, must not worsen: … }
-    read: <reader>               # optional: what a judge reads, where the step's own output is not enough
+    read: <reader>               # optional: what a judge reads of the step, where its output as it is isn't enough
+    at the final step: { better: …, must not worsen: …, read: <reader> }   # its own questions and its own reader
     references: <file>           # optional: what a good answer holds; read by checks alone
     good enough: <when to stop>
     how it gets there: <how a change at work_on is seen at final, where start finds no case using it>
@@ -76,6 +76,8 @@ const FILE_FORM = `  person:                        # decided by the person; whe
     export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
     sources: what the step was given; reference: the case's own entry in the references
   a reader: readers/<name>.mjs: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
+    nodes holds the one step it is named for: work_on's, or final's under "at the final step"; export const nodes = ["<step>", …] gives it others of the replay
+    --check runs each reader and each check on the recorded outputs, free, and says where one gives nothing
   references: a YAML file beside this one, <case>: <anything the check reads>, one entry a case`;
 
 const verbTable: VerbEntry[] = [
@@ -110,8 +112,8 @@ const verbTable: VerbEntry[] = [
 		verb: "finish",
 		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench finish [<folder> | <version>]   the version confirmed on the conversations held back from the start, and at the final step; the report written beside the experiment's file. A version confirmed ends the experiment. Beside it, the judging agent: gbench judge",
-			"  the same line again goes on, and once done says the same; each other look at the held-back conversations asks for more evidence, whatever the version or the questions",
+			"gbench finish [<folder> | <version>]   the version confirmed on the conversations held back from the start, and at the final step; the report written beside the experiment's file. It costs money: the version and the original are replayed there. A version confirmed ends the experiment. Beside it, the judging agent: gbench judge",
+			"  the same line again goes on, and once done says the same; each further look at them raises the bar, whatever the version or the questions",
 			"  none held back: new replays of the cases worked on stand in, which proves less",
 			"  with no version   the experiment ends with what was learnt",
 		].join("\n"),

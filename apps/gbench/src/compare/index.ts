@@ -1,7 +1,7 @@
 // compare (node-replay §3 compare): two versions of an experiment judged blind on the replays it holds, question by
 // question, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers, readers
 // and checks, the statistics. It is handed the experiment; it never imports experiment/.
-import { CONFIDENCE } from "@graph-bench/contracts";
+import { CONFIDENCE, type RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
 import type { ComparisonRecord, Records, SampleRecord } from "../records";
@@ -10,7 +10,8 @@ import { askedOf, comparisonFor } from "./comparison-for";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, waitingFiles } from "./judging";
-import { readerError, samplesRead } from "./sample-reading";
+import { givesOn } from "./question-tries";
+import { readerError, readerProbeFault, samplesRead } from "./sample-reading";
 import { doubtOf, settlesText } from "./settles";
 import { verdictBarOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
@@ -85,7 +86,21 @@ export const Compare = {
 	checkFault: (recordsFolder: string, check: string): string | undefined =>
 		checkError(recordsFolder, check) ??
 		rubricCheckFault(recordsFolder, check, selfCommand()),
-	readerFault: readerError,
+	/** What is wrong with a reader the file names, run on nothing. */
+	readerFault: (recordsFolder: string, reader: string): string | undefined =>
+		readerError(recordsFolder, reader) ??
+		readerProbeFault(recordsFolder, reader, selfCommand()),
+	givesOn: (
+		{ project }: Pick<Records, "project">,
+		question: RubricCriterion,
+		samples: readonly SampleRecord[],
+		references?: Record<string, unknown>,
+	) =>
+		givesOn(question, samples, {
+			recordsFolder: project.recordsFolder,
+			self: selfCommand(),
+			...(references ? { references } : {}),
+		}),
 	readsReferences,
 	/** A sample as a judge of these steps reads it, through the project's reader when one is named. */
 	asRead: (

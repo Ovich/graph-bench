@@ -12,7 +12,7 @@ import type { ExperimentSetup } from "../records";
 
 /** A question in one line: what it asks, who answers it, what its grades mean. */
 export const questionText = (each: RubricCriterion): string =>
-	`${each.asks} (${each.grader === "programmatic" ? "check" : each.grader === "single" ? `grade: ${each.scale?.join(" / ")}` : each.grader}${each.guardrail ? ", must not worsen" : ""})`;
+	`${each.asks} (${each.grader === "programmatic" ? "check" : each.grader === "single" ? `grade: ${each.scale?.join(" / ")}` : each.grader}${each.reader ? `, read through ${each.reader}` : ""}${each.guardrail ? ", must not worsen" : ""})`;
 
 const linesOf = ({ criteria, judge }: Rubric): Map<string, string> =>
 	new Map([

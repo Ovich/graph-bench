@@ -178,6 +178,15 @@ export interface RunRow extends RunRef {
 	config?: Record<string, unknown>;
 }
 
+/** What a run is, without what it was given and what it came to. */
+export type RunFacts = Omit<RunRow, "input" | "values" | "config">;
+
+/**
+ * A run as a list reads it: its input, its final state and its config are left in the records. `config` says so, so that a
+ * run read without it is never taken for one recorded without any: it is no `RunRow`, and `get` reads the run whole.
+ */
+export type RunHead = RunFacts & { config: "not read" };
+
 type RunCreation = Omit<RunRow, "status" | "startedAt" | "recording"> &
 	Partial<Pick<RunRow, "status" | "startedAt">>;
 
@@ -352,38 +361,44 @@ interface RunRecord {
 	recording: number | null;
 	started_at_node: string | null;
 	case_name?: string | null;
-	config?: string | null;
+	config: string | null;
 	branch?: string | null;
 }
+
+const factsOf = (
+	row: Omit<RunRecord, "input" | "run_values" | "config">,
+): RunFacts => ({
+	graphId: row.graph_id,
+	name: row.name,
+	threadId: row.thread_id,
+	runId: row.run_id,
+	startedBy: row.started_by,
+	byBench: row.by_bench === 1,
+	label: orUndefined(row.label),
+	worktree: row.worktree,
+	commit: row.commit_sha,
+	...(row.branch ? { branch: row.branch } : {}),
+	status: row.status,
+	threadStatus: orUndefined(row.thread_status),
+	startedAt: row.started_at,
+	endedAt: orUndefined(row.ended_at),
+	interrupt: fromJson(row.interrupt) as RunInterrupt | undefined,
+	error: orUndefined(row.error),
+	lastEventId: orUndefined(row.last_event_id),
+	...(row.recording === null || row.recording === undefined
+		? {}
+		: { recording: row.recording }),
+	...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
+	...(row.case_name ? { caseName: row.case_name } : {}),
+});
 
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
 const runOf =
 	(blocks: Blocks) =>
 	(row: RunRecord): RunRow => ({
-		graphId: row.graph_id,
-		name: row.name,
-		threadId: row.thread_id,
-		runId: row.run_id,
-		startedBy: row.started_by,
-		byBench: row.by_bench === 1,
-		label: orUndefined(row.label),
+		...factsOf(row),
 		input: blocks.load(row.input),
-		worktree: row.worktree,
-		commit: row.commit_sha,
-		...(row.branch ? { branch: row.branch } : {}),
-		status: row.status,
-		threadStatus: orUndefined(row.thread_status),
-		startedAt: row.started_at,
-		endedAt: orUndefined(row.ended_at),
-		interrupt: fromJson(row.interrupt) as RunInterrupt | undefined,
-		error: orUndefined(row.error),
 		values: blocks.load(row.run_values),
-		lastEventId: orUndefined(row.last_event_id),
-		...(row.recording === null || row.recording === undefined
-			? {}
-			: { recording: row.recording }),
-		...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
-		...(row.case_name ? { caseName: row.case_name } : {}),
 		...(row.config
 			? { config: fromJson(row.config) as Record<string, unknown> }
 			: {}),
@@ -699,19 +714,19 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						options.limit,
 					)
 					.map(listingOf),
-			/** As `list`, but `input` and `values` left unread (a run's final state is tens of kB, the page's poll serves none of it). */
-			listWithoutValues: (options: {
+			/** As `list`, each run's heavy fields left unread: a final state is tens of kB, and the page's poll serves none of it. */
+			heads: (options: {
 				graphId?: string;
 				recording?: number;
 				limit: number;
-			}): RunRow[] =>
+			}): RunHead[] =>
 				database
 					.query<
-						RunRecord,
+						Omit<RunRecord, "input" | "run_values" | "config">,
 						[string | null, string | null, number | null, number | null, number]
 					>(
-						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, started_at_node, case_name, branch
+						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, worktree, commit_sha,
+							status, thread_status, started_at, ended_at, interrupt, error, last_event_id, recording, started_at_node, case_name, branch
 						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -721,7 +736,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						options.recording ?? null,
 						options.limit,
 					)
-					.map(runOf(blocks)),
+					.map((row) => ({ ...factsOf(row), config: "not read" })),
 		},
 		tasks: {
 			list: (run: RunRef): RunTask[] =>

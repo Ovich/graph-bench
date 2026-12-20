@@ -36,7 +36,6 @@ export interface DrawAsked {
 	b: string;
 	criteria: RubricCriterion[];
 	judge?: { name: string; text: string };
-	reader?: string;
 	/** What a good answer holds, by case, for the checks alone; its fingerprint. */
 	references?: { byCase: Record<string, unknown>; sha: string };
 	/** How sure its verdicts must be. */
@@ -201,7 +200,7 @@ function readablePairs(
 			return sample && !sample.failed ? sample : [];
 		}),
 		reading.nodes,
-		{ ...state.asked.scripts, name: state.asked.reader },
+		{ ...state.asked.scripts, name: reading.criterion.reader },
 	);
 	return givenPairs<string>(state, reading, pairs, ({ id }) => {
 		const text: SampleText = read.get(id) ?? { leftOut: "no sample" };
@@ -442,7 +441,6 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			...(asked.threads ? { threads: asked.threads } : {}),
 			criteria: asked.criteria,
 			...(asked.judge ? { judge: asked.judge } : {}),
-			...(asked.reader ? { reader: asked.reader } : {}),
 			...(asked.references ? { references: asked.references.sha } : {}),
 			folder: asked.folder,
 			pairs,

@@ -173,3 +173,24 @@ test("a file the version's commit holds is left as committed, and it is said whe
 	await Versions.stop(ofOne, "v2");
 	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=v2-own\n");
 }, 60_000);
+
+test("git-ignored files are cleared at each switch to another commit, and the caller's put back each time", async () => {
+	const { one, worktree, give, at, replayedIn } = project();
+	give(one, "one");
+	const work = worktree("work");
+	const ofOne = at(one);
+	asVersion(ofOne, work);
+	writeFileSync(join(work, "changed.txt"), "other code again\n");
+	git(work, "commit", "-qam", "again");
+	Versions.ofCommit(ofOne, Versions.committedIn(work));
+	for (const name of ["v2", "v3", "v2"]) {
+		await Versions.serve(ofOne, name, { readyLimitS: 30 });
+		expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=one\n");
+		expect(existsSync(join(replayedIn, CASES, "one.json"))).toBe(true);
+		// left there by a run, ignored as they are
+		writeFileSync(join(replayedIn, CASES, "left.json"), "{}");
+	}
+	await Versions.serve(ofOne, "v3", { readyLimitS: 30 });
+	expect(existsSync(join(replayedIn, CASES, "left.json"))).toBe(false);
+	await Versions.stop(ofOne, "all");
+}, 60_000);

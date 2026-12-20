@@ -28,7 +28,7 @@ type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
 import { gbenchLine } from "../lib/command-lines";
-import type { RunRow } from "../records";
+import type { RunFacts, RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
 	RUNS_SCAN_MAX,
@@ -51,7 +51,7 @@ import {
 	threadGone,
 } from "./run-words";
 
-function runLine(run: RunRow, hasSeveralCheckouts: boolean): string {
+function runLine(run: RunFacts, hasSeveralCheckouts: boolean): string {
 	const code = hasSeveralCheckouts ? codeWords(run) : "";
 	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}${code && `  ${code}`}`;
 }
@@ -204,7 +204,7 @@ function recordedOnlyAnswer(
 	context: InstanceContext,
 	graphId: string,
 ): VerbAnswer | undefined {
-	const held = records.runs.listWithoutValues({
+	const held = records.runs.heads({
 		graphId,
 		limit: SHOW_RUNS_MAX,
 	});

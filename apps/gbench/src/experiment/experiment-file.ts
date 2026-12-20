@@ -83,6 +83,23 @@ export function readExperimentFile(text: string): FileRead {
 	return { ...(file ? { file } : {}), lines, faults: reader.faults };
 }
 
+/** What may stand under `at the final step`. */
+const FINAL_FORM = "better, must not worsen and read";
+
+/** Questions read through a reader: a check is a program, and reads the step's output itself. */
+const readThrough = (
+	reader: string | undefined,
+	questions: readonly RubricCriterion[],
+): RubricCriterion[] =>
+	questions.map((each) =>
+		reader && each.grader !== "programmatic" ? { ...each, reader } : each,
+	);
+
+const guarded = (each: RubricCriterion): RubricCriterion => ({
+	...each,
+	guardrail: each.nodes,
+});
+
 /** Reads one file, gathering what is wrong as it goes. */
 class FileReader {
 	readonly faults: FileFault[] = [];
@@ -187,10 +204,12 @@ class FileReader {
 				["agent", "better"],
 				"missing: at least one question a version can win on",
 			);
-		const atFinal = this.finalQuestions(held, final?.step, by);
+		const atFinal = this.atFinalStep(held, final?.step, by);
 		this.eachNameOnce(better, mustNotWorsen, atFinal, by);
+		const read = one("read", "the name of a reader", text);
 		const optional = {
-			read: one("read", "the name of a reader", text),
+			read,
+			readAtFinal: atFinal?.read,
 			references: one("references", "a file of references, by case", text),
 			goodEnough: one("good enough", "when to stop, in words", text),
 			original: one("original", "the branch or commit measured from", text),
@@ -209,12 +228,19 @@ class FileReader {
 			workOn,
 			...(final ? { final } : {}),
 			cases,
-			better,
-			mustNotWorsen: mustNotWorsen.map((each) => ({
-				...each,
-				guardrail: each.nodes,
-			})),
-			...(atFinal ? { atFinal } : {}),
+			better: readThrough(read, better),
+			mustNotWorsen: readThrough(read, mustNotWorsen).map(guarded),
+			...(atFinal
+				? {
+						atFinal: {
+							better: readThrough(atFinal.read, atFinal.better),
+							mustNotWorsen: readThrough(
+								atFinal.read,
+								atFinal.mustNotWorsen,
+							).map(guarded),
+						},
+					}
+				: {}),
 			...Object.fromEntries(
 				Object.entries(optional).filter(([, value]) => value !== undefined),
 			),
@@ -247,32 +273,34 @@ class FileReader {
 				else named.add(name);
 	}
 
-	private finalQuestions(
+	/** What stands under `at the final step`: its questions, and the reader its judges read it through. */
+	private atFinalStep(
 		held: ReadonlyMap<Line, { by: DecidedBy; value: unknown }[]>,
 		step: string | undefined,
 		by: Record<string, DecidedBy>,
-	): ExperimentFile["atFinal"] {
+	): (NonNullable<ExperimentFile["atFinal"]> & { read?: string }) | undefined {
 		const given = held.get("at the final step");
 		if (!given) return undefined;
-		const found = { better: [], mustNotWorsen: [] } as NonNullable<
-			ExperimentFile["atFinal"]
-		>;
+		const found: NonNullable<ReturnType<FileReader["atFinalStep"]>> = {
+			better: [],
+			mustNotWorsen: [],
+		};
 		for (const { by: who, value } of given) {
 			const path = [who, "at the final step"];
 			if (!step) this.fault(path, "needs final: <graph>/<step>");
 			if (!isMap(value)) {
-				this.fault(path, "better and must not worsen, as at the step itself");
+				this.fault(path, `${FINAL_FORM}, as at the step itself`);
 				continue;
 			}
-			for (const [kind, map] of Object.entries(value)) {
-				const read = () =>
-					this.questionsOf([...path, kind], map, step ?? "*", by);
-				if (kind === "better") found.better.push(...read());
+			for (const [kind, held] of Object.entries(value)) {
+				const questions = () =>
+					this.questionsOf([...path, kind], held, step ?? "*", by);
+				if (kind === "better") found.better.push(...questions());
 				else if (kind === "must not worsen")
-					found.mustNotWorsen.push(
-						...read().map((each) => ({ ...each, guardrail: each.nodes })),
-					);
-				else this.fault([...path, kind], "better or must not worsen");
+					found.mustNotWorsen.push(...questions());
+				else if (kind !== "read") this.fault([...path, kind], FINAL_FORM);
+				else if (isText(held)) found.read = held.trim();
+				else this.fault([...path, kind], "the name of a reader");
 			}
 		}
 		return found;

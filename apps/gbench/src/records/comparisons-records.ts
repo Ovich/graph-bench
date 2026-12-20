@@ -73,6 +73,7 @@ export interface ComparisonSetup {
 	criteria: RubricCriterion[];
 	/** The project's own brief to the judges, as the rubric held it then. */
 	judge?: { name: string; text: string };
+	/** Before each question had its own: the one reader of all. */
 	reader?: string;
 	/** The references its checks read, as a fingerprint: others ask for a new comparison. */
 	references?: string;

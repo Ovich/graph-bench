@@ -215,6 +215,11 @@ export function pairDetailResponse(
 		return missing(`no pair ${pairId} in compare:${n}`);
 	const a = records.samples.get(pair.a);
 	const b = records.samples.get(pair.b);
+	const step = records.cases.get(pair.case)?.node ?? "";
+	const { criteria } = record.setup;
+	const reader =
+		record.setup.reader ??
+		criteria.find((each) => each.reader && each.nodes.includes(step))?.reader;
 	const detail: PairDetail = {
 		id: pair.id,
 		case: pair.case,
@@ -229,7 +234,7 @@ export function pairDetailResponse(
 					},
 				}
 			: {}),
-		...(record.setup.reader ? { reader: record.setup.reader } : {}),
+		...(reader ? { reader } : {}),
 		judgements,
 	};
 	return Response.json(detail);

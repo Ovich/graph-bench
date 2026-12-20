@@ -116,9 +116,32 @@ test("a version of an experiment that ended is still shown, by its own questions
 		...(shop.records.versions.get("v2") as never as object),
 		name: "older",
 	} as never);
+	const replay = shop.records.samples.get(shop.sent[0] as string);
+	for (const [k, failed] of [
+		["1", undefined],
+		["2", "it broke"],
+	] as const)
+		shop.records.samples.add({
+			...(replay as NonNullable<typeof replay>),
+			id: `scratch/r1/alone/${k}`,
+			caseName: "r1",
+			version: "alone",
+			...(failed ? { failed } : {}),
+		});
+	// replays no experiment holds, made on their own before the file: they are there, and each is read
+	const alone = show(shop, "alone");
+	expect(alone.exit).toBe(0);
+	expect(alone.text).toContain(
+		"no experiment holds it, so no verdict: 2 replays of it are kept",
+	);
+	expect(alone.next).toEqual(["gbench show alone/r1"]);
+	expect(show(shop, "alone/r1").text).toContain(
+		"alone/r1 · replay 1 of 2\n  write",
+	);
+	expect(show(shop, "alone/r1/2").text).toContain("failed: it broke");
 	expect(show(shop, "older")).toMatchObject({
 		exit: 2,
-		text: "older was tried in no experiment",
+		text: "older was tried in no experiment, and no replay of it is kept",
 		next: ["gbench show"],
 	});
 	const older = show(shop, "exp:3");

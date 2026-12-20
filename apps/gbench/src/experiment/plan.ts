@@ -10,7 +10,14 @@ import { Compare } from "../compare";
 import { priceItText } from "../cost";
 import { idsApart } from "../lib/ids-apart";
 import { plural } from "../lib/plural";
-import type { Records, RunRow, TaskIoRecord, VersionRecord } from "../records";
+import type {
+	CaseRecord,
+	Records,
+	RunRow,
+	SampleRecord,
+	TaskIoRecord,
+	VersionRecord,
+} from "../records";
 import { Replay } from "../replay";
 import { Versions } from "../versions";
 import { type FileFault, readExperimentFile } from "./experiment-file";
@@ -32,7 +39,7 @@ export interface Plan {
 	split: Split;
 	/** What a good answer holds, by case. */
 	references?: Record<string, unknown>;
-	/** What its versions are measured from, and what the references do not do, each in a line. */
+	/** What its versions are measured from, what the references do not do, and where a question gives nothing, each in a line. */
 	told: string[];
 	/** What one replay of every case worked on costs. */
 	replayCost: number;
@@ -60,7 +67,7 @@ export function planOf(
 	});
 	const tasksOf = (run: RunRow) => records.state.tasksOf(run);
 	const isStepKnown = stepFaults(found, read, runs, records, tasksOf);
-	questionFaults(found, read, records);
+	const broken = questionFaults(found, read, records);
 	const recorded = recordedCases(
 		records,
 		folder,
@@ -74,7 +81,20 @@ export function planOf(
 	if (recorded.cases.length)
 		replayFaults(found, read, recorded, records, tasksOf);
 	const references = referencesOf(found, read, recorded, dirname(path));
+	const tried = triedLines(
+		found,
+		read,
+		recordedSamples(read, recorded, records, tasksOf),
+		{ broken, records, ...(references ? { references } : {}) },
+	);
 	const original = originalLine(found, read, records, folder, pinned);
+	if (!runs.length && found.faults.length === 1) {
+		const { refused } = faulty(path, found.faults);
+		return {
+			refused: `${refused}\n  the rest of it is right: record conversations of ${read.workOn.graph}, then the same line`,
+			next: ["gbench record on"],
+		};
+	}
 	if (found.faults.length) return faulty(path, found.faults);
 	const split = splitOf(records, recorded.cases);
 	if (split.workedOn < CONVERSATIONS_LEAST)
@@ -90,7 +110,11 @@ export function planOf(
 			recorded,
 			split,
 			...(references ? { references } : {}),
-			told: [original, ...referenceLines(read, recorded, references, records)],
+			told: [
+				original,
+				...referenceLines(read, recorded, references, records),
+				...tried,
+			],
 			replayCost: recorded.cases
 				.filter(({ name }) => worked.has(name))
 				.reduce(
@@ -275,11 +299,13 @@ function stepsBetween(
 	];
 }
 
+/** What is wrong with the checks and the readers, run on nothing: those that are. */
 function questionFaults(
 	found: Faults,
 	read: ExperimentFile,
 	{ project }: Records,
-): void {
+): Set<string> {
+	const broken = new Set<string>();
 	const { better, mustNotWorsen, atFinal } = read;
 	const checked = [
 		...better.map((each) => [["better"], each] as const),
@@ -293,11 +319,127 @@ function questionFaults(
 	];
 	for (const [[line, ...inside], { name, check }] of checked) {
 		const fault = check && Compare.checkFault(project.recordsFolder, check);
-		if (fault) found.at(line as string, fault, ...inside, name);
+		if (!fault) continue;
+		broken.add(check);
+		found.at(line as string, fault, ...inside, name);
 	}
-	const fault =
-		read.read && Compare.readerFault(project.recordsFolder, read.read);
-	if (fault) found.at("read", fault);
+	for (const [reader, line, ...inside] of [
+		[read.read, "read"],
+		[read.readAtFinal, "at the final step", "read"],
+	] as const) {
+		const fault = reader && Compare.readerFault(project.recordsFolder, reader);
+		if (!fault) continue;
+		broken.add(reader);
+		found.at(line, fault, ...inside);
+	}
+	return broken;
+}
+
+/**
+ * Each reader and each check run on the outputs recorded of its step, free. One that gives nothing on any of them is a
+ * fault: every sample would be left out, once paid for. One that gives nothing on some is told, with the cases.
+ */
+function triedLines(
+	found: Faults,
+	read: ExperimentFile,
+	samples: readonly SampleRecord[],
+	{
+		broken,
+		records,
+		references,
+	}: {
+		broken: ReadonlySet<string>;
+		records: Records;
+		references?: Record<string, unknown>;
+	},
+): string[] {
+	const isAtFinal = new Set(
+		[
+			...(read.atFinal?.better ?? []),
+			...(read.atFinal?.mustNotWorsen ?? []),
+		].map(({ name }) => name),
+	);
+	const seen = new Set<string>();
+	return questionsOf(read).flatMap((question) => {
+		const { name, check, reader, nodes, guardrail } = question;
+		// questions read the same way give the same: told once
+		const key = check ?? `${reader ?? ""}\n${nodes}`;
+		// a check of what the references say has nothing to say where they say nothing: told with the references
+		const isOnReferences =
+			check !== undefined &&
+			Compare.readsReferences(records.project.recordsFolder, check);
+		const own = samples.filter(
+			({ caseName, nodes: there }) =>
+				there.some(({ node }) => nodes.includes(node)) &&
+				(!isOnReferences || (references && caseName in references)),
+		);
+		if (seen.has(key) || broken.has(check ?? reader ?? "") || !own.length)
+			return [];
+		seen.add(key);
+		const without = Compare.givesOn(records, question, own, references);
+		const [first] = without;
+		if (!first) return [];
+		const what = check
+			? `check ${check}`
+			: reader
+				? `reader ${reader}`
+				: `${nodes}'s output`;
+		const gives = check || reader ? "gives nothing" : "holds nothing to judge";
+		if (without.length < own.length)
+			return [
+				`${what} ${gives} on ${shortList(without.map((each) => each.case))} as recorded (${first.why})`,
+			];
+		const inside = isAtFinal.has(name) ? ["at the final step"] : [];
+		const under = guardrail ? "must not worsen" : "better";
+		const [line = "", ...rest] =
+			check || !reader ? [...inside, under, name] : [...inside, "read"];
+		found.at(
+			line,
+			`${what} ${gives} on any of the ${plural(own.length, "output")} recorded: ${first.case}: ${first.why}`,
+			...rest,
+		);
+		return [];
+	});
+}
+
+/** Each case's outputs as recorded, from the step worked on to the final one, as a replay of it would be read. */
+function recordedSamples(
+	{ workOn, final }: ExperimentFile,
+	{ cases }: RecordedCases,
+	records: Records,
+	tasksOf: (run: RunRow) => TaskIoRecord[],
+): SampleRecord[] {
+	return cases.flatMap(({ name, graph, sourceRun, taskId, input }) => {
+		const run = records.runs.get({ graphId: graph, name: sourceRun });
+		const tasks = run ? tasksOf(run) : [];
+		const own = tasks.findIndex((task) => task.taskId === taskId);
+		if (own < 0) return [];
+		const last =
+			final && final.step !== workOn.step
+				? tasks.findIndex(
+						({ node, namespace }, at) =>
+							at > own && node === final.step && !namespace,
+					)
+				: own;
+		return [
+			{
+				id: name,
+				caseName: name,
+				version: "",
+				commit: "",
+				nodes: tasks
+					.slice(own, last + 1 || own + 1)
+					.filter(({ result }) => result !== undefined)
+					.map(({ node, result }) => ({ node, output: result })),
+				sources: input,
+				calls: [],
+				cost: 0,
+				cache: { read: 0, write: 0 },
+				ms: 0,
+				at: "",
+			},
+		];
+	});
 }
 
 function caseFaults(
@@ -307,7 +449,7 @@ function caseFaults(
 	records: Records,
 ): void {
 	if (missing.length) {
-		const all = records.runs.listWithoutValues({
+		const all = records.runs.heads({
 			graphId: workOn.graph,
 			limit: RUNS_FOR_NAMES,
 		});
@@ -335,9 +477,10 @@ function caseFaults(
 				.filter(Boolean)
 				.join("; "),
 		);
-	const unknown = disputed.filter(
-		(name) => !made.some((each) => each.name === name),
-	);
+	// with no case read, nothing is known of a case the file names
+	const unknown = made.length
+		? disputed.filter((name) => !made.some((each) => each.name === name))
+		: [];
 	if (unknown.length) found.at("disputed", `no case ${unknown.join(", ")}`);
 }
 
@@ -421,7 +564,9 @@ function referencesOf(
 		return undefined;
 	}
 	const names = new Set(cases.map(({ name }) => name));
-	const strangers = Object.keys(held).filter((name) => !names.has(name));
+	const strangers = names.size
+		? Object.keys(held).filter((name) => !names.has(name))
+		: [];
 	if (strangers.length)
 		found.at(
 			"references",
