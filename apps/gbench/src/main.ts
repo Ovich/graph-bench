@@ -4,7 +4,7 @@ import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
-import { openUrlOf } from "./hub/hub-record";
+import { openUrlOf, placeUrlOf } from "./hub/hub-record";
 import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
@@ -428,6 +428,33 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		: startOrJoinAnswer(folder, address, command.args[0]);
 }
 
+/**
+ * An answer's place on the page, by way of the index: it opens when the bench has ended since, and starts it. The bench's
+ * own address where no index of this home runs. A browser keeps what stands after the `#` when it is sent on.
+ */
+function withPage(
+	answer: VerbAnswer,
+	hub: HubOutcome,
+	folder: string,
+): VerbAnswer {
+	const { page } = answer;
+	if (!page) return answer;
+	const address =
+		hub && "url" in hub
+			? placeUrlOf(
+					hub.url,
+					folder,
+					Instance.home(),
+					page.slice(page.indexOf("#") + 1),
+				)
+			: page;
+	return {
+		...answer,
+		page: address,
+		text: `${answer.text}\n  ${"page".padEnd(14)}${address}`,
+	};
+}
+
 /** The bench went away while it answered, or just before. */
 const isCutOff = (error: unknown): boolean =>
 	["ECONNRESET", "ConnectionClosed", "ConnectionRefused"].includes(
@@ -517,6 +544,6 @@ if (typed[0] === SERVE_VERB) {
 		process.stderr.write(`project ${project.folder} (${project.why})\n`);
 	const answer = await answerOf(typed, project.folder).catch(failedAnswer);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
-	await hubOnce.catch(() => null);
-	printAnswer(answer, typed);
+	const hub = await hubOnce.catch(() => null);
+	printAnswer(withPage(answer, hub, project.folder), typed);
 }

@@ -9,6 +9,7 @@ import {
 	openProject,
 	purgeOlder,
 } from "./hub-actions";
+import { homeMarkOf } from "./hub-record";
 import { listProjects } from "./projects";
 
 interface HubServerOptions {
@@ -43,6 +44,12 @@ export function serveHubPage(options: HubServerOptions) {
 			"/api/projects": async () =>
 				Response.json(await listProjects(benchHome, deps)),
 			"/open/:key": async (request: Bun.BunRequest<string>) => {
+				const home = new URL(request.url).searchParams.get("home");
+				if (home && home !== homeMarkOf(benchHome))
+					return text(
+						`this link is of another home of the bench than ${benchHome}, whose index this is: run gbench in its project to open it`,
+						404,
+					);
 				const outcome = await openProject(
 					benchHome,
 					request.params.key ?? "",

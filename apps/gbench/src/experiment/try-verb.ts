@@ -7,7 +7,7 @@ import {
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import type { ComparisonRecord, Records } from "../records";
 import { Versions } from "../versions";
 import { replaysText, Stopped } from "./replays";
 import { caseLines } from "./show-case";
@@ -24,6 +24,7 @@ import {
 } from "./trying";
 import {
 	nextOfVerdict,
+	pageOf,
 	type VersionVerdict,
 	verdictLines,
 	verdictOf,
@@ -161,15 +162,21 @@ async function tried(
 	await versionJudged(records, ways, at, experiment, name, line);
 	const verdict = verdictOf(records, at, experiment, name) as VersionVerdict;
 	const next = nextOfVerdict(context, verdict);
-	return answerOf(
-		context,
-		"try",
-		[
-			...verdictLines(context, verdict),
-			...(next.how ? [`  ${next.how}`] : []),
-		].join("\n"),
-		[next.line],
-		EXIT.done,
-		{ verdict },
-	);
+	const judgedOn = records.comparisons.get(
+		verdict.comparison,
+	) as ComparisonRecord;
+	return {
+		...answerOf(
+			context,
+			"try",
+			[
+				...verdictLines(records, verdict),
+				...(next.how ? [`  ${next.how}`] : []),
+			].join("\n"),
+			[next.line],
+			EXIT.done,
+			{ verdict },
+		),
+		...pageOf(context, judgedOn),
+	};
 }
