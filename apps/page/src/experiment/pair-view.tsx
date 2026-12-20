@@ -236,7 +236,7 @@ function PairSide(props: {
 					<ReadLines read={read} />
 				</div>
 			) : output ? (
-				<ReadableOutput output={output.output} />
+				<ReadableOutput output={output.output} name={props.node} />
 			) : (
 				sample &&
 				!sample.failed && (
@@ -593,6 +593,34 @@ export function PairView(props: {
 	const outputOn = (at: 0 | 1) =>
 		sides[at].sample?.nodes.find((each) => each.node === node)?.output;
 	const asked = askedIn(pair.sources);
+	const improved = props.node ?? steps[0];
+	/** What a step is to the experiment: the one the versions change, the one its questions are asked on, both, or neither. */
+	const stepTold = (step: string): { words: string; title: string } => {
+		const isWorkedOn = step === improved;
+		const isJudged = [...(props.questions?.values() ?? [])].some(({ nodes }) =>
+			nodes.includes(step),
+		);
+		const isRead =
+			step === final?.step
+				? pair.finalReader !== undefined
+				: isWorkedOn && pair.reader !== undefined;
+		const judged = `The step the questions are asked on${isRead ? "; shown as the judges read it" : ""}.`;
+		if (isWorkedOn && isJudged)
+			return {
+				words: "worked on · judged",
+				title: `The step the versions change, and ${judged.charAt(4).toLowerCase()}${judged.slice(5)}`,
+			};
+		if (isWorkedOn)
+			return {
+				words: "worked on",
+				title: "The step the versions change. No question is asked here.",
+			};
+		if (isJudged) return { words: "judged", title: judged };
+		return {
+			words: "",
+			title: "A step the replay ran through. No question is asked here.",
+		};
+	};
 	return (
 		<>
 			{asked && (
@@ -602,16 +630,21 @@ export function PairView(props: {
 			)}
 			{steps.length > 1 && (
 				<div className="xp-seg xp-step" data-component="ReplayChain">
-					{steps.map((each) => (
-						<button
-							type="button"
-							key={each}
-							aria-pressed={each === node}
-							onClick={() => props.onStep?.(each)}
-						>
-							{each}
-						</button>
-					))}
+					{steps.map((each) => {
+						const { words, title } = stepTold(each);
+						return (
+							<button
+								type="button"
+								key={each}
+								aria-pressed={each === node}
+								title={title}
+								onClick={() => props.onStep?.(each)}
+							>
+								{each}
+								{words && <span className="xp-faint"> · {words}</span>}
+							</button>
+						);
+					})}
 				</div>
 			)}
 			<div className="both" data-component="AtlasPair">
@@ -634,7 +667,9 @@ export function PairView(props: {
 			<div className="xp-folds">
 				{isReadFirst ? (
 					<Fold name={`${node}'s output`} testId="node-output">
-						<Both>{(at) => <ReadableOutput output={outputOn(at)} />}</Both>
+						<Both>
+							{(at) => <ReadableOutput output={outputOn(at)} name={node} />}
+						</Both>
 					</Fold>
 				) : (
 					(!pair.read || sides.some(({ read }) => read.length)) && (
@@ -675,7 +710,7 @@ export function PairView(props: {
 				)}
 				<ContextDiffs a={pair.a} b={pair.b} />
 				<Fold name="Case input" testId="case-input">
-					<ReadableOutput output={pair.sources} />
+					<ReadableOutput output={pair.sources} name="input" />
 				</Fold>
 			</div>
 		</>

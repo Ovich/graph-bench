@@ -498,7 +498,7 @@ export function Labelling(props: {
 			{pair.input !== undefined && (
 				<details className="cal-input" data-testid="case-input">
 					<summary>the case's input</summary>
-					<ReadableOutput output={pair.input} />
+					<ReadableOutput output={pair.input} name="input" />
 				</details>
 			)}
 			<div className="cal-question" data-testid="calibration-question">

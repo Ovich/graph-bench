@@ -36,7 +36,8 @@ test("a messages state reads as a transcript: roles, text, tool calls as chips, 
 	expect(html).toContain("role-tool");
 	expect(html).not.toContain("additional_kwargs");
 	expect(html).not.toContain("response_metadata");
-	expect(html).toContain(">turns<");
+	// what stands beside the conversation, in the JSON viewer
+	expect(html).toMatch(/data-testid="json-viewer".*turns/s);
 	expect(html).toContain('data-testid="raw-output-toggle"');
 });
 
@@ -63,9 +64,14 @@ test("an answer alone is read as it is: no role over it, nor the key it stands u
 	expect(html).toContain("It comes Monday.");
 	expect(html).not.toContain('class="role"');
 	expect(html).not.toContain(">messages<");
-	expect(
-		renderToStaticMarkup(<ReadableOutput output={{ messages, turns: 2 }} />),
-	).toContain(">messages<");
+	// with more beside it, the rest in the JSON viewer under it, the conversation not again
+	const more = renderToStaticMarkup(
+		<ReadableOutput output={{ messages, turns: 2 }} />,
+	);
+	expect(more).toMatch(
+		/data-testid="transcript".*data-testid="json-viewer".*turns/s,
+	);
+	expect(more.match(/It comes Monday\./g)).toHaveLength(1);
 });
 
 test("what was asked: the last thing a person wrote in the input, itself or under a key; nothing where none did", () => {
@@ -93,10 +99,11 @@ test("a pairwise reason in A/B terms reads in the versions' names for its order"
 test("the labels page reads an output as the case panel does: a step's fields as what they hold, a text as it is", () => {
 	const html = (text: string) => renderToStaticMarkup(<Answer text={text} />);
 	const sent = html(JSON.stringify({ sent: "It comes Monday.\n\nThe shop" }));
-	expect(sent).toContain("<span>sent</span>");
-	expect(sent).toContain("It comes Monday.\n\nThe shop</div>");
-	expect(sent).not.toContain("{");
-	expect(sent).toContain('data-testid="raw-output-toggle"');
+	// structured: the JSON viewer, with its own raw, folds and copy
+	expect(sent).toContain('data-testid="json-viewer"');
+	expect(sent).toContain("sent");
+	expect(sent).toContain("It comes Monday.");
+	expect(sent).not.toContain('data-testid="raw-output-toggle"');
 	for (const text of ["It comes Monday.", "{ not json", "12"])
 		expect(html(text)).toBe(`<div class="cal-text">${text}</div>`);
 });

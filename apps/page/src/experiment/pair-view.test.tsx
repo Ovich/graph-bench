@@ -215,14 +215,41 @@ test("a replay that runs on to the final step shows what is finally seen; the st
 	const pressed = (view: string) => {
 		const [, steps = ""] =
 			/data-component="ReplayChain">(.*?)<\/div>/.exec(view) ?? [];
-		return [...steps.matchAll(/aria-pressed="(\w+)">(\w+)</g)].map(
-			([, is, step]) => [step, is],
-		);
+		return [
+			...steps.matchAll(
+				/aria-pressed="(\w+)" title="([^"]*)">(\w+)(?:<span[^>]*> · ([^<]*))?/g,
+			),
+		].map(([, is, title, step, words = ""]) => [step, is, words, title]);
 	};
+	// which is which, said on each: no question is asked on the step worked on here
 	expect(pressed(html)).toEqual([
-		["write", "false"],
-		["send", "true"],
+		[
+			"write",
+			"false",
+			"worked on",
+			"The step the versions change. No question is asked here.",
+		],
+		[
+			"send",
+			"true",
+			"",
+			"A step the replay ran through. No question is asked here.",
+		],
 	]);
+	const asked = new Map([
+		[
+			"answers",
+			{
+				name: "answers",
+				asks: "",
+				grader: "pairwise" as const,
+				nodes: ["send"],
+			},
+		],
+	]);
+	expect(
+		pressed(viewOf(ran, undefined, { final, questions: asked }))[1],
+	).toEqual(["send", "true", "judged", "The step the questions are asked on."]);
 	const improved = viewOf(ran, undefined, { final, step: "write" });
 	expect(shownIn(improved)).toContain("v4 said");
 	expect(shownIn(improved)).not.toContain("v4 sent");
