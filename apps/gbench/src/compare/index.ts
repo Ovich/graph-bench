@@ -12,6 +12,7 @@ import {
 	scriptMarkOf,
 } from "../records";
 import { checkFileOf, readsReferences, rubricCheckFault } from "./checks";
+import { judgesFor } from "./comparison-draw";
 import {
 	askedOf,
 	comparisonFor,
@@ -20,7 +21,7 @@ import {
 } from "./comparison-for";
 import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
-import { filesToJudge, handOut, waitingFiles } from "./judging";
+import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
 import { givesOn } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { CONVERSATIONS_SPLIT, doubtOf, fewText, settlesText } from "./settles";
@@ -96,9 +97,11 @@ export const Compare = {
 	waitingFiles,
 	filesToJudge,
 	handOut,
+	isGivenUp,
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
 	settlesText,
+	judgesFor,
 	/** How many looks were taken at these cases held back, by any experiment. */
 	looksTaken: (records: Records, cases: readonly string[]): number =>
 		looksBefore(records, { cases }).length,

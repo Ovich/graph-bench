@@ -14,6 +14,7 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
+import { countUnkeptRun, streamDollars } from "../cost";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
@@ -100,8 +101,7 @@ export class FolderRuns {
 
 	/**
 	 * Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background.
-	 * While the bench does not record (recording#D3), the stream is left there (the run goes on, `on_disconnect:
-	 * continue`) and nothing is kept: false.
+	 * While the bench does not record (recording#D3), nothing of it is kept but what it costs: false.
 	 */
 	private async startFollowing(
 		server: ServerConnection,
@@ -135,7 +135,7 @@ export class FolderRuns {
 			throw new RunStartFailed("the server's stream named no run", EXIT.failed);
 		this.knownRunIds.add(runId);
 		if (this.records.recordings.current() === undefined) {
-			await iterator.return?.();
+			this.countUnkept(run.graphId, iterator);
 			return false;
 		}
 		this.records.runs.create({
@@ -181,6 +181,17 @@ export class FolderRuns {
 			rest,
 		);
 		return true;
+	}
+
+	/** A run with recording off is paid all the same: its stream is read to its end for what it costs, and nothing else. */
+	private countUnkept(
+		graphId: string,
+		iterator: AsyncIterator<StreamPart>,
+	): void {
+		const counted = streamDollars(this.records, {
+			[Symbol.asyncIterator]: () => iterator,
+		}).then((dollars) => countUnkeptRun(this.records, graphId, dollars));
+		this.context.holdFor?.(counted);
 	}
 
 	private metadataOf(name: string): Record<string, unknown> {

@@ -27,6 +27,8 @@ export interface ExperimentSetup {
 	/** How many of its replays ran past the time limit, by `<set>/<version>`. */
 	tooLong?: Record<string, number>;
 	/** `<case>/<version>`, once each time a replay of it ran past the limit. */
+	/** Why a case's replay last failed on a version, not by its doing, by `<case>/<version>`. */
+	failedSo?: Record<string, string>;
 	hung?: string[];
 }
 

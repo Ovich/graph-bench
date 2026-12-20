@@ -78,6 +78,23 @@ const chunks = <T>(items: readonly T[], size: number): T[][] =>
 		items.slice(at * size, at * size + size),
 	);
 
+/** About how many judges a comparison of so many pairs asks: a file each. */
+export const judgesFor = (
+	questions: readonly Pick<RubricCriterion, "grader">[],
+	pairs: number,
+): number =>
+	questions.reduce((sum, { grader }) => {
+		switch (grader) {
+			case "pairwise":
+				return sum + 2 * Math.ceil(pairs / PAIRS_PER_FILE);
+			case "single":
+			case "yes or no":
+				return sum + Math.ceil((2 * pairs) / OUTPUTS_PER_FILE);
+			case "programmatic":
+				return sum;
+		}
+	}, 0);
+
 /** The grade of a sample that failed: there is no output to read. */
 const LOWEST_GRADE = 1;
 

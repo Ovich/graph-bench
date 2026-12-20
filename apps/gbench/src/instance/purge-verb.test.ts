@@ -90,7 +90,17 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	mkdirSync(join(versions, "logs"), { recursive: true });
 	mkdirSync(join(versions, "replayed"));
 	writeFileSync(join(versions, "replayed", ".git"), "gitdir: elsewhere");
-	const all = await purgeVerb(context, purgeRequest([], { all: true }));
+	const unasked = await purgeVerb(context, purgeRequest([], { all: true }));
+	expect(unasked.exit).toBe(EXIT.refused);
+	expect(unasked.text).toStartWith(
+		"purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
+	);
+	expect(unasked.next).toEqual(["gbench purge --all --ok '<their words>'"]);
+	expect(records.runs.countOf("agent")).toBe(1);
+	const all = await purgeVerb(
+		context,
+		purgeRequest([], { all: true, ok: "delete it all" }),
+	);
 	expect(all.text).toContain(
 		`removed ${judges}, what the judges read and wrote`,
 	);
@@ -131,7 +141,12 @@ test("purge says how many checkouts' files it removed, when they are several's",
 	);
 	fill();
 	expect(
-		(await purgeVerb(context, purgeRequest([], { all: true }))).text,
+		(
+			await purgeVerb(
+				context,
+				purgeRequest([], { all: true, ok: "delete it all" }),
+			)
+		).text,
 	).toContain("removed 2 capture files of 2 checkouts and 0 lab folders");
 });
 

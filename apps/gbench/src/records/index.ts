@@ -39,6 +39,7 @@ import {
 	RECORDS_SCHEMA_VERSION,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
+	SPENT_UNKEPT_KEY,
 } from "./consts";
 import {
 	copyBeforeUpgrade,
@@ -84,7 +85,12 @@ export type {
 	JudgeFileRecord,
 	JudgementRecord,
 } from "./comparisons-records";
-export { SPENDING_CAP_KEY, SPENT_ON_DROPPED_KEY } from "./consts";
+export {
+	SPENDING_CAP_KEY,
+	SPENT_ON_DROPPED_KEY,
+	SPENT_UNKEPT_KEY,
+	UNKEPT_RUN_KEY,
+} from "./consts";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export type {
 	ExperimentRecord,
@@ -1166,6 +1172,11 @@ function open(folder: string, options: RecordsOptions) {
 				.transaction(() => {
 					for (const table of RECORDS_PURGED_TABLES)
 						database.run(`DELETE FROM ${table}`);
+					// with what they cost, the sums of it too: the budget counts from nothing again
+					database.run("DELETE FROM meta WHERE key IN (?, ?)", [
+						SPENT_ON_DROPPED_KEY,
+						SPENT_UNKEPT_KEY,
+					]);
 					blocks.sweep();
 				})
 				.immediate();

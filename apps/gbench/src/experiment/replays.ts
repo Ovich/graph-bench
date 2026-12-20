@@ -2,7 +2,7 @@
 // never sent again. Priced and checked before anything is sent; stopped early when going on would only spend: the version
 // fails every time, the service is down, a model nobody agreed to pay for.
 import { EXIT, type ExitCode } from "@graph-bench/contracts";
-import { Cost, capGate, priceItText } from "../cost";
+import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
@@ -222,6 +222,8 @@ export async function replayed(
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
 	let failedInARow = 0;
+	// why a case failed in an earlier line: the same again, and another time would only pay once more
+	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
 	const worker = async () => {
 		for (let each = queue.shift(); each && !stopped; each = queue.shift()) {
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
@@ -232,11 +234,20 @@ export async function replayed(
 				.replay(targets.get(keyOf(each)) as ReplayTarget, each.found, id)
 				.catch((error) => {
 					if (error instanceof ReplayCrashed) return error.sample;
+					if (!(error instanceof ReplayRefused)) throw error;
+					countUnkept(records, "experiments", error.spent);
+					done.cost += error.spent;
 					if (error instanceof ReplayTooLong)
 						return hungAgain(records, asked, each, id);
 					if (error instanceof ReplayUnsafe) throw error;
-					if (error instanceof ReplayRefused) return error.message;
-					throw error;
+					if (error.reason) keptReason(records, asked.n, each, error.reason);
+					if (error.reason && failedBefore[failedKey(each)] === error.reason)
+						stopped ??= new Stopped(
+							`${error.message}. A second time for the same reason, and each is paid: solve that first, then ${asked.againLine}`,
+							["gbench show"],
+							EXIT.failed,
+						);
+					return error.message;
 				});
 			if (typeof sample === "string" || !sample) {
 				failedInARow++;
@@ -328,6 +339,23 @@ function hungAgain(
 		ms: 0,
 		failed: "ran past the time limit, twice on this case",
 	};
+}
+
+const failedKey = ({ found, version }: ToReplay) => `${found.name}/${version}`;
+
+/** Why a case failed on a version, kept for the next line that replays it. */
+function keptReason(
+	records: Records,
+	n: number,
+	failed: ToReplay,
+	reason: string,
+): void {
+	const setup = records.experiments.get(n)?.setup;
+	if (setup)
+		records.experiments.setup(n, {
+			...setup,
+			failedSo: { ...setup.failedSo, [failedKey(failed)]: reason },
+		});
 }
 
 const neverRuns = ({ crashed, sent }: ReplaysDone): Stopped | undefined =>

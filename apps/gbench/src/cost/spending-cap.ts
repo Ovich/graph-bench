@@ -12,6 +12,8 @@ import {
 	type RunRow,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
+	SPENT_UNKEPT_KEY,
+	UNKEPT_RUN_KEY,
 } from "../records";
 import { runCostOf } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
@@ -68,16 +70,60 @@ function runDollars(records: Records, run: RunRow): number {
 	return dollars;
 }
 
+type Spent = ProjectSpending["spent"];
+type Unkept = Partial<Omit<Spent, "total">>;
+
+const unkeptOf = ({ meta }: Pick<Records, "meta">): Unkept =>
+	JSON.parse(meta.get(SPENT_UNKEPT_KEY) ?? "{}") as Unkept;
+
+/** Dollars paid with nothing of it kept, counted on the cap from when one is set. */
+export function countUnkept(
+	records: Pick<Records, "meta">,
+	where: keyof Unkept,
+	dollars: number,
+): void {
+	if (!dollars || !capOf(records)) return;
+	const unkept = unkeptOf(records);
+	records.meta.set(
+		SPENT_UNKEPT_KEY,
+		JSON.stringify({ ...unkept, [where]: (unkept[where] ?? 0) + dollars }),
+	);
+}
+
+/** Records deleted, what they cost still counted: `before`, the budget's count until then. */
+export function countPurged(records: Records, before: Spent | undefined): void {
+	const left = spendingOf(records)?.spent;
+	if (!before || !left) return;
+	for (const where of ["experiments", "labs", "recordings"] as const)
+		countUnkept(records, where, before[where] - left[where]);
+}
+
+/** A run with recording off, ended: its dollars counted, and what its graph's next one may cost. */
+export function countUnkeptRun(
+	records: Pick<Records, "meta">,
+	graphId: string,
+	dollars: number,
+): void {
+	if (!dollars) return;
+	records.meta.set(`${UNKEPT_RUN_KEY}:${graphId}`, String(dollars));
+	countUnkept(records, "recordings", dollars);
+}
+
 /** What was spent since `since`, by where it went. */
 function spentSince(records: Records, since: string): ProjectSpending["spent"] {
+	const unkept = unkeptOf(records);
 	const experiments =
+		(unkept.experiments ?? 0) +
 		records.samples.spentSince(since) +
 		records.samples.questionsSpentSince(since) +
 		Number(records.meta.get(SPENT_ON_DROPPED_KEY) ?? 0);
-	const labs = records.tries.spentSince(Date.parse(since));
+	const labs = (unkept.labs ?? 0) + records.tries.spentSince(Date.parse(since));
 	const recordings = records.runs
 		.byBenchSince(since)
-		.reduce((sum, run) => sum + runDollars(records, run), 0);
+		.reduce(
+			(sum, run) => sum + runDollars(records, run),
+			unkept.recordings ?? 0,
+		);
 	return {
 		total: experiments + labs + recordings,
 		experiments,
@@ -198,17 +244,18 @@ export function capGate(
 export function runEstimateOf(
 	records: Records,
 	graphId: string,
-): { dollars: number; from?: string; unpricedModels: string[] } {
+): { dollars: number; from: string; unpricedModels: string[] } {
 	const recent = records.runs.recentByBench(graphId, PRICED_RUN_LOOKBACK);
 	const [last] = recent;
-	if (!last) return { dollars: 0, unpricedModels: [] };
+	const unkept = Number(records.meta.get(`${UNKEPT_RUN_KEY}:${graphId}`) ?? 0);
+	if (!last) return { dollars: unkept, from: "not kept", unpricedModels: [] };
 	const priced = recent
 		.map((run) => ({ run, dollars: runDollars(records, run) }))
 		.find((each) => each.dollars > 0);
-	const basis = priced?.run ?? last;
+	const isUnkept = unkept > (priced?.dollars ?? 0);
 	return {
-		dollars: priced?.dollars ?? 0,
-		from: `${basis.graphId}/${basis.name}`,
+		dollars: isUnkept ? unkept : (priced?.dollars ?? 0),
+		from: isUnkept ? "not kept" : `${graphId}/${(priced?.run ?? last).name}`,
 		unpricedModels: unpricedModelsOf(
 			records,
 			Calls.read(records, last).map((read) => read.record),

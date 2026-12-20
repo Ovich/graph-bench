@@ -6,6 +6,7 @@ import { rmSync } from "node:fs";
 import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
+import { countPurged, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
@@ -37,15 +38,25 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return refused(
 			context,
 			"purge",
-			"--all takes no target: it purges every record of this folder",
-			[gbenchLine("purge", "--all"), gbenchLine("purge", graphId)],
+			"--all takes no target: it purges every record of this project",
+			[gbenchLine("purge", graphId)],
 		);
 	if (request.args.length > 1)
 		return refused(context, "purge", "purge takes one target at most", [
 			gbenchLine("purge", "<graph_id>"),
 		]);
 	Calls.captured.readEvery(records, context.clock);
-	if (all) return purgedEverything(context);
+	if (all) {
+		const { ok } = request.flags;
+		if (typeof ok !== "string" || !ok.trim())
+			return refused(
+				context,
+				"purge",
+				"purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
+				["gbench purge --all --ok '<their words>'"],
+			);
+		return purgedEverything(context);
+	}
 	sayUpgradeCopies(context);
 	if (graphId !== undefined && isRunOrThreadAddress(graphId))
 		return purgedRuns(context, graphId);
@@ -144,7 +155,9 @@ function purgedOlderThan(
 				why: error instanceof Error ? error.message : String(error),
 			});
 		}
+	const spent = spendingOf(records)?.spent;
 	const deleted = records.deleteRecordings(selected.recordingIds);
+	countPurged(records, spent);
 	Lab.forgetGone(records);
 	const bytesAfter = folderSize(home);
 	const data: PurgeOlderData = {
@@ -203,7 +216,7 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {
 	for (const path of Records.upgradeCopiesIn(records.project.recordsFolder))
 		notes?.push(
-			`not purged: ${path}, the records as an upgrade found them; gbench purge --all removes it`,
+			`not purged: ${path}, the records as an upgrade found them; only gbench purge --all removes it`,
 		);
 }
 

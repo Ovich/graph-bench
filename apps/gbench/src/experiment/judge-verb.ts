@@ -6,6 +6,7 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { givenUpText } from "./scored";
 import { Work } from "./work";
 
 const JUDGE_LINE = "gbench judge";
@@ -29,7 +30,11 @@ export const judgeVerbOf =
 		for (;;) {
 			const running = records.experiments.running();
 			const waiting = running ? Compare.filesToJudge(records, running.n) : [];
-			const files = Compare.handOut(waiting, Work.handed(records), Date.now());
+			const handed = Work.handed(records);
+			const files = Compare.handOut(waiting, handed, Date.now());
+			const given = waiting.filter((path) =>
+				Compare.isGivenUp(path, handed, Date.now()),
+			);
 			if (files.length)
 				return answerOf(
 					context,
@@ -45,7 +50,8 @@ export const judgeVerbOf =
 					{ files },
 				);
 			const now = performance.now();
-			if (Work.isUnderway(records) || waiting.length) idleSince = now;
+			if (Work.isUnderway(records) || waiting.length > given.length)
+				idleSince = now;
 			else {
 				const refusal = Work.refusal(records);
 				// one refused before it began may be an earlier line's: the line it was started beside gets its time
@@ -53,13 +59,15 @@ export const judgeVerbOf =
 					(refusal && refusal.at >= began) ||
 					now - idleSince >= waits.startMs
 				)
-					return said(
-						refusal
-							? `nothing to judge: the line was refused: ${refusal.why}`
-							: "nothing left to judge",
-						["gbench show"],
-						EXIT.done,
-					);
+					return given.length
+						? said(givenUpText(given), ["gbench show"], EXIT.failed)
+						: said(
+								refusal
+									? `nothing to judge: the line was refused: ${refusal.why}`
+									: "nothing left to judge",
+								["gbench show"],
+								EXIT.done,
+							);
 			}
 			if (now - began >= waits.answerMs)
 				return said(

@@ -1,0 +1,169 @@
+// What is paid with nothing of it kept: a replay that failed by no version's doing, a run with recording off. Each counts on
+// the budget, and the same failure a second time ends the line for good.
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { spendingOf } from "../cost";
+import { purgeVerb } from "../instance/purge-verb";
+import { ReplayFailed, type ReplayTarget } from "../replay";
+import { replayOnce } from "../replay/replay-once";
+import { FolderRuns } from "../runs/folder-runs";
+import { runVerb } from "../runs/run-verbs";
+import { MODEL, recordConversations, shopWith } from "./shop.fixture";
+
+setDefaultTimeout(20_000);
+
+const sse = (event: string, data: unknown) =>
+	`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+const metadata = { langgraph_node: "write", ls_model_name: MODEL };
+const [started, ended] = [
+	["on_chat_model_start", { input: { messages: [] } }],
+	[
+		"on_chat_model_end",
+		{
+			output: {
+				content: "ok",
+				usage_metadata: { input_tokens: 1_000_000, output_tokens: 0 },
+			},
+		},
+	],
+].map(([event, data]) =>
+	sse("events", {
+		event,
+		run_id: "call",
+		name: "write",
+		tags: [],
+		metadata,
+		data,
+	}),
+) as [string, string];
+
+/** An Agent Server whose runs call the model once, for a million tokens, then end as told. */
+let runsEnd = "";
+const server = Bun.serve({
+	hostname: "127.0.0.1",
+	port: 0,
+	async fetch(request) {
+		const path = new URL(request.url).pathname;
+		if (path === "/threads") return Response.json({ thread_id: "t" });
+		if (path.endsWith("/state"))
+			return Response.json({ values: {}, next: ["write"], tasks: [] });
+		if (path.endsWith("/runs/stream"))
+			return new Response(
+				`${sse("metadata", { run_id: "run" })}${started}${ended}${runsEnd}`,
+				{ headers: { "content-type": "text/event-stream" } },
+			);
+		return Response.json({ thread_id: "t", status: "idle", metadata: {} });
+	},
+});
+afterAll(() => server.stop(true));
+const url = `http://127.0.0.1:${server.port}`;
+
+test("a replay that fails by no doing of the version's says what its calls cost, and why in the same words each time", async () => {
+	runsEnd = sse("error", { error: "InternalServerError", message: "529" });
+	const failed = await replayOnce(
+		{
+			version: { name: "v2", commit: "c" },
+			connection: { url },
+			assistantId: "shop",
+			steps: ["write"],
+		} as unknown as ReplayTarget,
+		{
+			name: "r4",
+			graph: "shop",
+			node: "write",
+			asNode: "plan",
+			input: {},
+		} as never,
+		{ id: "exp:1/r4/v2/1", priceOf: () => 0.5 },
+	).catch((error) => error);
+	expect(failed).toBeInstanceOf(ReplayFailed);
+	expect(failed).toMatchObject({
+		spent: 0.5,
+		reason: "a service was down or refused more",
+	});
+});
+
+test("a replay's cost counts though it failed; the same failure in the next line ends it, exit 1, and what is left is not sent", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const tried = shop.worktree("a", "Monday it comes, thank you");
+	const [down] = shop.cases();
+	let sent = 0;
+	shop.ways.onReplay = (id) => {
+		if (!id.includes(`/${down}/v2/`)) return;
+		sent++;
+		throw Object.assign(
+			new ReplayFailed(`${id} failed on v2, not its doing: a service was down`),
+			{
+				spent: 0.5,
+				reason: "a service was down",
+			},
+		);
+	};
+	const spent = () => spendingOf(shop.records)?.spent.experiments ?? 0;
+	const [before, cameBack] = [spent(), shop.sent.length];
+	// beside the replays that came back, a cent each
+	const paid = () => sent * 0.5 + (shop.sent.length - cameBack) * 0.01;
+	const first = await shop.tryIt(tried);
+	expect(first.exit).toBe(3);
+	expect(first.next).toEqual(["gbench try v2"]);
+	expect(sent).toBeGreaterThan(0);
+	expect(spent() - before).toBeCloseTo(paid());
+	const again = await shop.tryIt(tried);
+	expect(again.exit).toBe(1);
+	expect(again.text).toContain(
+		"failed on v2, not its doing: a service was down. A second time for the same reason, and each is paid: solve that first, then gbench try v2",
+	);
+	expect(again.next).toEqual(["gbench show"]);
+	expect(spent() - before).toBeCloseTo(paid());
+	expect(shop.sent.length - cameBack).toBeLessThan(15);
+	// solved: the same line goes on
+	shop.ways.onReplay = undefined as never;
+	expect((await shop.judged(shop.tryIt(tried))).exit).toBe(0);
+});
+
+test("a run with recording off counts on the budget, and the next is held to it", async () => {
+	runsEnd = "";
+	const { records, context } = shopWith({ dollars: 0.8 });
+	records.recordings.stop();
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
+	const held: Promise<unknown>[] = [];
+	const runs = new FolderRuns(records, {
+		...context,
+		holdFor: (work) => held.push(work),
+	});
+	const before = records.runs.list({ limit: 100 }).length;
+	expect((await runs.start("shop", {}, {})).recorded).toBe(false);
+	await Promise.all(held);
+	expect(records.runs.list({ limit: 100 })).toHaveLength(before);
+	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(0.5);
+	const refused = await runVerb(context, {
+		verb: "run",
+		args: ["shop"],
+		flags: { background: true },
+		folder: context.folder,
+		inputText: "{}",
+	});
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain(
+		"over the project's cap: a run of shop (priced as its last run gbench started, not kept)",
+	);
+});
+
+test("recordings purged for their age still count on the budget; everything purged, in the person's words, starts it anew", async () => {
+	const { records, context } = shopWith();
+	recordConversations(records, 3, { first: 20 });
+	records.recordings.stop();
+	const spent = () => spendingOf(records)?.spent;
+	const before = spent();
+	expect(before?.recordings).toBeGreaterThan(0);
+	const later = { ...context, clock: () => new Date("2026-12-25T10:00:00Z") };
+	const purge = (flags: Record<string, string | boolean>) =>
+		purgeVerb(later, { verb: "purge", args: [], flags, folder: "" });
+	expect((await purge({ "older-than": "1d" })).text).toContain(
+		"removed 1 recording (15 runs, 0 labs)",
+	);
+	expect(spent()).toEqual(before);
+	expect((await purge({ all: true, ok: "delete it all" })).exit).toBe(0);
+	expect(spent()?.total).toBe(0);
+});

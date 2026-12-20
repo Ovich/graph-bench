@@ -7,3 +7,7 @@ export const RECORDS_BUSY_TIMEOUT_MS = 2_000;
 export const SPENDING_CAP_KEY = "spending_cap";
 /** Beside it: the dollars spent on experiments an upgrade dropped, which still count. */
 export const SPENT_ON_DROPPED_KEY = "spent_on_dropped";
+/** And those paid with nothing kept: replays that failed, runs with recording off. */
+export const SPENT_UNKEPT_KEY = "spent_unkept";
+/** What a graph's last run with recording off cost, by graph: what its next one may. */
+export const UNKEPT_RUN_KEY = "unkept_run";

@@ -2,6 +2,10 @@ import type { SampleRecord } from "../records";
 
 /** What a replay cannot do before any spend, and the line to try instead: answered as a refusal, exit 2. */
 export class ReplayRefused extends Error {
+	/** The dollars its calls cost before it ended, with no sample to hold them. */
+	spent = 0;
+	/** Why it failed, in the words every failure of its kind has; none where nothing was sent. */
+	reason?: string;
 	constructor(
 		why: string,
 		readonly next: string[] = [],

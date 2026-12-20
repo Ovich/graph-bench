@@ -3,7 +3,7 @@
 // again at its turn; one row per lab, counted from the records.
 
 import { EXIT, type ExitCode, type VerbAnswer } from "@graph-bench/contracts";
-import { Cost } from "../cost";
+import { Cost, capOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -475,7 +475,9 @@ function agreedOrRefused(
 	}
 	// node-replay#D17: the batch's changed sends, together, within the project's cap
 	const counted = labs.filter(
-		(each) => sendKindOf(context, each.plan, each.tries) === "counted",
+		(each) =>
+			capOf(context.records) !== undefined ||
+			sendKindOf(context, each.plan, each.tries) === "counted",
 	);
 	if (counted.length) {
 		const most = estimateOfAll(context, counted);
@@ -483,7 +485,7 @@ function agreedOrRefused(
 			context,
 			"counted",
 			most.unpriced ? null : most.dollars,
-			`the changed sends of ${plural(counted.length, "lab")} (${most.words})`,
+			`the sends of ${plural(counted.length, "lab")} (${most.words})`,
 			most.unpricedModels,
 		);
 		if (stopped) return sendRefusal(context, addressOfTarget(of), stopped);

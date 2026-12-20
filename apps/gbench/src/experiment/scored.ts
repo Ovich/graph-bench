@@ -51,6 +51,9 @@ export async function judged(
 	wait: JudgesWait = JUDGES_WAIT,
 ): Promise<ComparisonRecord[]> {
 	const name = drawn.at(-1)?.setup.b;
+	const handed = Work.handed(records);
+	// given up in an earlier line that said so: this one asks anew
+	for (const [path, { isSaid }] of handed) if (isSaid) handed.delete(path);
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
 	for (;;) {
@@ -58,13 +61,28 @@ export async function judged(
 			Compare.waitingFiles(records, record),
 		);
 		if (!files.length) return drawn;
+		const given = files.filter(({ path }) =>
+			Compare.isGivenUp(path, handed, Date.now()),
+		);
+		if (given.length === files.length) {
+			for (const { path } of given)
+				handed.set(path, {
+					...(handed.get(path) ?? { at: 0, times: 0 }),
+					isSaid: true,
+				});
+			throw new Stopped(
+				`${givenUpText(given.map(({ path }) => path))}. The other answers are kept; ${againLine} hands them to three more`,
+				["gbench show"],
+				EXIT.failed,
+			);
+		}
 		const answersLeft = files.reduce((sum, each) => sum + each.left, 0);
 		if (answersLeft < left) {
 			left = answersLeft;
 			movedAt = performance.now();
 		}
 		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
-		const isTaken = files.some(({ path }) => Work.handed(records).has(path));
+		const isTaken = files.some(({ path }) => handed.has(path));
 		const quiet = performance.now() - movedAt;
 		if (quiet > (isTaken ? wait.answerMs : wait.takenMs))
 			throw new Stopped(
@@ -77,6 +95,10 @@ export async function judged(
 		await Bun.sleep(wait.pollMs);
 	}
 }
+
+/** The judge files nobody answered, by name. */
+export const givenUpText = (paths: readonly string[]): string =>
+	`${plural(paths.length, "judge file")} given up, each handed to three judges with no answer that can be read: ${paths.join(", ")}`;
 
 /** `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs give nothing. */
 export function unreadTexts({ setup }: ComparisonRecord): string[] {

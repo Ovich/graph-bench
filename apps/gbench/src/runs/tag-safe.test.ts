@@ -87,5 +87,5 @@ test("purge is refused while labs are sending or queued, with the batch's wait; 
 	second.open();
 	await single;
 	expect(bench.context.records.labs.list().length).toBe(9);
-	expect((await purge({ all: true })).exit).toBe(0);
+	expect((await purge({ all: true, ok: "delete it all" })).exit).toBe(0);
 });

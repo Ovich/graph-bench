@@ -171,7 +171,6 @@ export function planRefusal(
 	n: number,
 ): SendRefusal | undefined {
 	const kind = sendKindOf(context, plan, n);
-	if (kind !== "counted") return undefined;
 	const model = modelOf(plan.written);
 	const price = Cost.mostOfSend(
 		context,
@@ -182,7 +181,7 @@ export function planRefusal(
 		context,
 		kind,
 		price === null ? null : price * n,
-		`a changed send of v:${plan.name} (${plural(n, "sample")}, priced at their max_tokens)`,
+		`a ${kind === "counted" ? "changed " : ""}send of v:${plan.name} (${plural(n, "sample")}, priced at their max_tokens)`,
 		price === null && model ? [model] : [],
 	);
 }
@@ -1057,6 +1056,16 @@ export async function askedTry(
 		return refused(context, "resend", why, next);
 	}
 	const { body, dropped } = askBodyOf(written, asked.response, question);
+	const askedModel = modelOf(written);
+	const most = Cost.mostOfSend(context, askedModel, body);
+	const stopped = paidSendRefusal(
+		context,
+		"ask",
+		most,
+		`a question to ${typed}, priced at its max_tokens`,
+		most === null && askedModel ? [askedModel] : [],
+	);
+	if (stopped) return refused(context, "resend", stopped.why, stopped.next);
 	const index = readIndex(lab.folder);
 	const round = sentRound(context, {
 		lab: lab.name,

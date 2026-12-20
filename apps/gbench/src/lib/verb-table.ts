@@ -232,8 +232,8 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench budget <dollars> --ok '<their words>'   the project's one spending cap, in the person's words; no period, it stands until raised; 0 allowed",
 			"gbench budget   the cap, what is spent and left: experiments, labs, recordings",
-			"  checked before every paid send: an experiment's replays, a lab's changed send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
-			"  free: a lab's original context up to 3 samples in all, and its asks. What is left pays for any experiment, with no new agreement",
+			"  checked before every paid send: an experiment's replays, a lab's send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
+			"  with none set, only a lab's original context up to 3 samples in all, and its asks, go. What is left pays for any experiment, with no new agreement",
 		].join("\n"),
 		flags: { ok: "text" },
 		answeredBy: "budget",
@@ -407,7 +407,7 @@ const verbTable: VerbEntry[] = [
 			"  --missing   bring each lab to --n samples in all instead, nothing sent twice; run it again on exit 3 only. It finishes, it never draws again: for fresh samples, send without it first",
 			"  --dry   on a tag too: what would be sent, what it may cost, or why it would be refused",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
-			"  free: a lab's original context up to 3 samples in all, and its asks; any other send, or one that would pass the 3, is priced, counted on the project's cap (gbench budget), never part of an experiment",
+			"  priced, and held to the project's cap (gbench budget), never part of an experiment; with no cap set, only a lab's original context up to 3 samples in all, and its asks, go",
 			"  --unpriced-ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0); without it such a send is refused",
 		].join("\n"),
 		flags: {
@@ -437,10 +437,10 @@ const verbTable: VerbEntry[] = [
 			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
 			"  <graph_id>   only that graph's captured calls",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them",
-			"  --all   every record of this folder (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade kept included; the attached servers stay, and the versions' worktrees, each named; takes no target",
-			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays; the files go first, best-effort, then the rows; takes no target and no --all",
+			"  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade kept included; the attached servers stay, and the versions' worktrees, each named; takes no target",
+			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays, and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
 		].join("\n"),
-		flags: { all: "switch", "older-than": "text" },
+		flags: { all: "switch", ok: "text", "older-than": "text" },
 		answeredBy: "purge",
 	},
 	{

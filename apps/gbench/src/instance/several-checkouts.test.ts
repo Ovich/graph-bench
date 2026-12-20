@@ -412,9 +412,9 @@ test("the command that upgrades older records says where they are kept; one that
 	expect((await gbench(here, "record")).text).toContain(line);
 	expect((await gbench(here)).text).not.toContain("as they were");
 	expect((await gbench(here, "purge")).text).toContain(`not purged: ${copy}`);
-	expect((await gbench(here, "purge", "--all")).text).toContain(
-		`removed ${copy}`,
-	);
+	expect(
+		(await gbench(here, "purge", "--all", "--ok", "delete it all")).text,
+	).toContain(`removed ${copy}`);
 	expect(existsSync(copy)).toBe(false);
 	await gbench(here, "--stop");
 }, 60_000);

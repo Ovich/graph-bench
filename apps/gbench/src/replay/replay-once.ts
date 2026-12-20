@@ -85,10 +85,27 @@ export async function replayOnce(
 			signal,
 		},
 	);
-	for await (const part of parts) fold.part(part);
+	/** A replay that leaves no sample, with what its calls cost all the same. */
+	const paid = <E extends ReplayRefused>(error: E, reason?: string): E => {
+		error.spent = fold.sample().cost;
+		error.reason = reason;
+		return error;
+	};
+	try {
+		for await (const part of parts) fold.part(part);
+	} catch (error) {
+		const broke = "its server's stream broke";
+		if (!signal.aborted)
+			throw paid(
+				new ReplayFailed(`${id}: ${broke}: ${(error as Error).message}`),
+				broke,
+			);
+	}
 	if (signal.aborted)
-		throw new ReplayTooLong(
-			`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
+		throw paid(
+			new ReplayTooLong(
+				`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
+			),
 		);
 	// a nested node's subgraph ran on to its end: only the node's own output is kept, every call still is (node-replay#D6)
 	const parentNode = found.parent?.node;
@@ -102,8 +119,10 @@ export async function replayOnce(
 		const { next } = await Threads.state(connection, threadId);
 		const stop = next.find((step) => unsafe.includes(step));
 		if (stop)
-			throw new ReplayUnsafe(
-				`${target.version.name} comes to ${stop} on ${found.name} before ${through}, and it is not under "safe to replay": list it once it writes and sends nothing for real`,
+			throw paid(
+				new ReplayUnsafe(
+					`${target.version.name} comes to ${stop} on ${found.name} before ${through}, and it is not under "safe to replay": list it once it writes and sends nothing for real`,
+				),
 			);
 	}
 	const captured =
@@ -140,9 +159,12 @@ export async function replayOnce(
 	const cause = outsideCauseOf(fold.error, captured);
 	const next: string[] = [];
 	if (cause)
-		throw new ReplayFailed(
-			`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}`,
-			next,
+		throw paid(
+			new ReplayFailed(
+				`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}`,
+				next,
+			),
+			cause,
 		);
 	throw new ReplayCrashed(
 		`${id} failed on ${target.version.name}: ${failed}`,

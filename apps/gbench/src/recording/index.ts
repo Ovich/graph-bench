@@ -163,7 +163,7 @@ function notRecordedAnswer(
 	return answerOf(
 		context,
 		verb,
-		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off\nask the human to press Record on the page, or: ${RECORD_ON_LINE}`,
+		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off; what it costs counts on the budget all the same\nask the human to press Record on the page, or: ${RECORD_ON_LINE}`,
 		[RECORD_ON_LINE],
 		EXIT.done,
 		{ recorded: false, graph: started.graphId, thread: started.threadId },

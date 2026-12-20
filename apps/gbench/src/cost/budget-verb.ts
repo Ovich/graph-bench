@@ -24,7 +24,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		return answerOf(
 			context,
 			"budget",
-			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free lab samples and asks go",
+			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; a lab's original context up to 3 samples, and its asks, go",
 			[CAP_LINE],
 			EXIT.done,
 			{ cap: null },
