@@ -54,7 +54,7 @@ Trusted publishing is set on a package that exists, so the first version is publ
    - Environments → new environment `npm`, required reviewer: yourself;
    - Secrets and variables → Actions → Variables → new repository variable `NPM_PUBLISH` = `on`.
 
-**The two gates.** GitHub enforces an environment's required reviewers only on a public repository (or a paid plan). While graph-bench is private, the `NPM_PUBLISH` variable is the only gate: a pushed `v*` tag publishes as soon as `prove` passes. Once public, the publish also waits for your approval. npm attaches provenance only to a package published from a public repository, so provenance comes once it is public. To pause publishing, set `NPM_PUBLISH` to anything but `on`.
+**The two gates.** A pushed `v*` tag publishes only while the `NPM_PUBLISH` variable is `on`, and only once you approve it in the `npm` environment. npm attaches provenance to what is published, as the repository is public. To pause publishing, set `NPM_PUBLISH` to anything but `on`.
 
 ## A release
 
@@ -67,15 +67,15 @@ Trusted publishing is set on a package that exists, so the first version is publ
    git push origin v<x.y.z>
    ```
 
-3. The `release` workflow runs: `pack`, `prove` ×5, then `publish` if `NPM_PUBLISH` is `on`. While the repository is private, `publish` starts as soon as `prove` passes: the variable is the only gate. Once public, it waits in the `npm` environment for your approval (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
+3. The `release` workflow runs: `pack`, `prove` ×5, then `publish` if `NPM_PUBLISH` is `on`. `publish` waits in the `npm` environment for your approval (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
 
 A tag that is not `v` + the root version fails `pack`; a `prove` failing on any OS publishes nothing.
 
 ## The skill
 
-The skill that drives the bench lives in its own repository, `Ovich/graph-bench-skills` (a Claude Code plugin marketplace: plugin `graph-bench`, skill `graph-bench`). It pins the bench exactly: `npx -y graph-bench@<version>` in `plugins/graph-bench/skills/graph-bench/SKILL.md`, and nowhere else.
+The skill that drives the bench lives in its own repository, `Ovich/graph-bench-skills` (a Claude Code plugin marketplace: plugin `graph-bench`, skill `graph-bench`). It pins the bench exactly: `npx -y graph-bench@<version>`, in two files of `plugins/graph-bench/skills/graph-bench/`: `SKILL.md`, and `references/experiments.md`, whose line is handed to the judging agent, which never reads `SKILL.md`.
 
-- **After a bench release**: in one pull request of the skills repository, set the pin in `SKILL.md` to the new version and `plugins/graph-bench/.claude-plugin/plugin.json`'s `version` to the same number.
+- **After a bench release**: in one pull request of the skills repository, set the pin in both files to the new version (`git grep graph-bench@` finds them all) and `plugins/graph-bench/.claude-plugin/plugin.json`'s `version` to the same number.
 - **A skill-only change**: bump `plugin.json`'s `version` alone (the next patch); the pin stays. The two versions are kept loosely: equal when both release, the pin is what pairs them.
 - **Every change users should get bumps `plugin.json`'s `version`**: Claude Code keeps an installed plugin at its version, so commits pushed without a new one never reach anyone.
 
