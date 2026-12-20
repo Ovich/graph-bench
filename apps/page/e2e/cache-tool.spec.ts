@@ -38,6 +38,10 @@ test("research_js run twice: the first names its double write, the second's call
 	try {
 		expect(gbench("attach", url as string).exit).toBe(0);
 		expect(gbench("record", "on").exit).toBe(0);
+		// a run like one whose price is known is paid: nothing more is sent before a budget is set
+		expect(
+			gbench("budget", "1", "--ok", "the stand-in costs nothing").exit,
+		).toBe(0);
 		const opened = JSON.parse(gbench("--json").out) as {
 			data: { url: string };
 		};
