@@ -99,7 +99,7 @@ function columnsOf({
 		{
 			key: "result",
 			head: "Result",
-			room: 92,
+			room: 116,
 			cell: whole((verdict) => {
 				const { word, mark, tone } = resultOf(verdict);
 				return (
