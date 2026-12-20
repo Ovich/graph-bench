@@ -2,14 +2,14 @@
 // of them whole; then the same version by its comparison, the same outputs with what was said of them.
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname } from "node:path";
 import {
 	type ComparisonDetail,
 	type PairDetail,
 	standingWordOf,
 } from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
-import { readersFolderOf } from "../records";
+import { scriptFileOf } from "../records";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -96,10 +96,10 @@ test("a version finished with: both outputs of the final step; replays made to c
       facts: Which promises only what the shop can keep?
 `;
 	const shop = shopWith({ conversations: 8 });
-	const readers = readersFolderOf(shop.records.project.recordsFolder);
-	mkdirSync(readers, { recursive: true });
+	const reader = scriptFileOf(shop.records.project, "readers", "sent");
+	mkdirSync(dirname(reader), { recursive: true });
 	writeFileSync(
-		join(readers, "sent.mjs"),
+		reader,
 		"export default ({ nodes }) => `as sent: ${JSON.stringify(nodes.at(-1).output)}`;",
 	);
 	shop.write(FILE.replace("  may pay for:", `${atFinal}  may pay for:`));
