@@ -26,12 +26,16 @@ export interface PairReadingSummary {
 	bShare?: number;
 	/** Pairwise: the judges picked differently with the replies shown one way round and the other. */
 	ordersDisagree?: true;
+	/** An answer on it is still to come; what is in of it says nothing yet, and is left out. */
+	pending?: true;
 }
 
 export interface PairRow {
 	/** `p1`, the address part `compare:<n>/<pair>`. */
 	id: string;
 	case: string;
+	/** A replay of it is still to come. */
+	toReplay?: true;
 	readings: PairReadingSummary[];
 }
 
@@ -50,7 +54,7 @@ export interface CaseSummary {
 	pairs: number;
 	/** Over every pair and reading: the second version better (win), even (tie) or worse (loss). */
 	wtl: WinsTiesLosses;
-	/** Per reading, the paired difference on this case, second minus first, as `rates` gives it. */
+	/** Per reading, the paired difference on this case, second minus first, as `rates` gives it; once every pair has it. */
 	deltas: { reading: string; delta: number }[];
 	/** How far the case's own samples spread, 0 (all alike) to 1 (one end of the scale to the other), with the reading. */
 	spread: { value: number; reading?: string };
@@ -85,7 +89,8 @@ export function casesByWay(
 
 /**
  * One version beside another, every case both were run on: `GET /api/comparisons/:n`, or, before any judge was asked,
- * `GET /api/experiments/:n/versions/:version`, the version beside the original as their replays come in.
+ * `GET /api/experiments/:n/versions/:version`, the version beside the original as their replays come in: every case and
+ * pair the comparison will have is there from the start, under the same ids.
  */
 export interface ComparisonDetail {
 	a: string;
@@ -100,7 +105,7 @@ export interface ComparisonDetail {
 	/** The model and effort its samples' calls were sent with, the most used; absent when no call says. */
 	sentWith?: { model: string; effort?: string };
 	pairs: PairRow[];
-	/** Each case of the pairs, in the draw's order. */
+	/** Each case of the pairs, in the order they were recorded. */
 	cases: CaseSummary[];
 	/** The conversations those cases come from: what a result counts. */
 	conversations: number;

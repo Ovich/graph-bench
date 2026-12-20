@@ -31,15 +31,31 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	await shop.judged(shop.start());
 	const made = shop.worktree("a", "Monday it comes, thank you");
 	expect(versionReplaysResponse(shop.records, "1", "v2").status).toBe(404);
-	await shop.tryIt(made, { until: "replays" });
-
 	const read = async () =>
 		(await versionReplaysResponse(
 			shop.records,
 			"1",
 			"v2",
 		).json()) as ComparisonDetail;
+	const early: Promise<ComparisonDetail>[] = [];
+	shop.ways.onReplay = () => early.push(read());
+	await shop.tryIt(made, { until: "replays" });
 	const detail = await read();
+	const judgedBy = detail.experiment.rubric.criteria;
+	// from its first replay on, the same cases and pairs in the same order; what is still to come says so
+	const placed = ({ cases, pairs }: ComparisonDetail) => [
+		cases.map((each) => each.case),
+		pairs.map((each) => `${each.id} ${each.case}`),
+	];
+	const all = await Promise.all(early);
+	expect(all.length).toBeGreaterThan(3);
+	for (const each of all) expect(placed(each)).toEqual(placed(detail));
+	const toCome = all.map(
+		({ pairs }) => pairs.filter(({ toReplay }) => toReplay).length,
+	);
+	expect(toCome[0]).toBe(detail.pairs.length);
+	expect(toCome.at(-1)).toBeLessThan(detail.pairs.length);
+	expect(detail.cases.map((each) => each.case)).toEqual(shop.cases());
 	expect(detail).toMatchObject({ a: "original", b: "v2" });
 	expect(detail.comparison).toBeUndefined();
 	expect(detail.versions.b?.why).toBe("it says: Monday it comes, thank you");
@@ -48,7 +64,15 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 		shop.cases().sort(),
 	);
 	expect(detail.conversations).toBe(shop.cases().length);
-	expect(detail.pairs.every((each) => !each.readings.length)).toBe(true);
+	// every question is there, its answers to come
+	expect(
+		detail.pairs.every(
+			({ toReplay, readings }) =>
+				!toReplay &&
+				readings.length === judgedBy.length &&
+				readings.every(({ pending }) => pending),
+		),
+	).toBe(true);
 	expect(new Set(detail.pairs.map(({ id }) => id)).size).toBe(
 		detail.pairs.length,
 	);
@@ -87,6 +111,10 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	const named = ({ pairs }: ComparisonDetail) =>
 		pairs.map((each) => `${each.id} ${each.case}`);
 	expect(named(judged)).toEqual(named(detail));
+	expect(judged.cases.map((each) => each.case)).toEqual(shop.cases());
+	expect(judged.pairs.flatMap(({ readings }) => readings)).not.toContainEqual(
+		expect.objectContaining({ pending: true }),
+	);
 	const same = (await pairDetailResponse(
 		shop.records,
 		`${last?.n}`,

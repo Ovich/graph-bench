@@ -25,7 +25,7 @@ export function shownAs(records: Records, typed: string): string {
 		const found = Experiment.replaysOf(records, Number(n), version)?.pairs.find(
 			({ id }) => id === pair,
 		);
-		return found
+		return found?.b
 			? `${version}/${found.case}/${found.b.split("/").at(-1)}`
 			: typed;
 	}

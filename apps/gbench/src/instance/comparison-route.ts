@@ -2,6 +2,7 @@
 // stand, composed here from compare/, experiment/ and versions/; no judge file, reader or check is run on a page read
 // (AGENTS.md rule 0f), the instance's watch reads the judges' answers in.
 import {
+	type CaseSummary,
 	type ComparedVersion,
 	type ComparisonDetail,
 	type ComparisonState,
@@ -24,6 +25,16 @@ import {
 import { Experiment } from "../experiment";
 import type { Records, SampleCallRecord, SampleRecord } from "../records";
 import { Versions } from "../versions";
+
+/** A comparison's cases in the order they were recorded, not the draw's, which goes by name. */
+const asRecorded = (
+	cases: CaseSummary[],
+	recorded: readonly string[],
+): CaseSummary[] => {
+	const at = new Map(recorded.map((name, index) => [name, index]));
+	const rank = (name: string) => at.get(name) ?? recorded.length;
+	return cases.sort((one, other) => rank(one.case) - rank(other.case));
+};
 
 const missing = (what: string) => new Response(what, { status: 404 });
 
@@ -129,7 +140,7 @@ function sidesOf(
 	records: Records,
 	experiment: ExperimentState,
 	of: { a: string; b: string },
-	first?: { case: string; a: string; b: string },
+	first?: { case: string; a?: string; b?: string },
 ) {
 	const [a, b] = [of.a, of.b].map((name) =>
 		versionOf(records, experiment, name),
@@ -137,7 +148,7 @@ function sidesOf(
 	const found = records.cases.get(first?.case ?? "");
 	const sentWith = sentWithOf(
 		(first ? [first.a, first.b] : []).flatMap(
-			(id) => records.samples.get(id)?.calls ?? [],
+			(id) => records.samples.get(id ?? "")?.calls ?? [],
 		),
 	);
 	return {
@@ -189,7 +200,10 @@ export function comparisonDetailResponse(
 		comparison,
 		judges: judgesOf(records, record),
 		pairs,
-		cases: caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
+		cases: asRecorded(
+			caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
+			Experiment.casesAsRecorded(records, record.setup.experiment),
+		),
 		conversations: comparison.threads,
 		couldHide: couldHideIn(comparison),
 		...(firstAsked.length ? { firstAsked } : {}),
@@ -199,14 +213,14 @@ export function comparisonDetailResponse(
 
 const pairResponse = (
 	records: Records,
-	pair: { id: string; case: string; a: string; b: string },
+	pair: { id: string; case: string; a?: string; b?: string },
 	judged: Pick<PairDetail, "judgements" | "read" | "reader" | "finalReader">,
 ): Response => {
-	const [a, b] = [records.samples.get(pair.a), records.samples.get(pair.b)];
+	const [a, b] = [pair.a, pair.b].map((id) => records.samples.get(id ?? ""));
 	const detail: PairDetail = {
 		id: pair.id,
 		case: pair.case,
-		sources: (a ?? b)?.sources ?? null,
+		sources: (a ?? b)?.sources ?? records.cases.get(pair.case)?.input ?? null,
 		...(a ? { a: sampleViewOf(a) } : {}),
 		...(b ? { b: sampleViewOf(b) } : {}),
 		...judged,
@@ -252,23 +266,32 @@ export function versionReplaysResponse(
 ): Response {
 	const experiment = Experiment.numbered(records, Number(n));
 	const replays = Experiment.replaysOf(records, Number(n), version ?? "");
-	if (!experiment || !replays?.pairs.length)
+	if (!experiment || !replays)
 		return missing(`no replay of ${version} in exp:${n}`);
 	const { original, pairs, conversations } = replays;
+	const readings = experiment.rubric.criteria.map(({ name, grader }) => ({
+		reading: name,
+		grader,
+		pending: true as const,
+	}));
 	const rows = pairs.map((each) => ({
 		id: each.id,
 		case: each.case,
-		readings: [],
+		...(each.a && each.b ? {} : { toReplay: true as const }),
+		readings,
 	}));
 	const detail: ComparisonDetail = {
 		...sidesOf(
 			records,
 			experiment,
 			{ a: original, b: version ?? "" },
-			pairs[0],
+			pairs.find(({ b }) => b) ?? pairs[0],
 		),
 		pairs: rows,
-		cases: caseSummariesOf(rows, []),
+		cases: asRecorded(
+			caseSummariesOf(rows, []),
+			Experiment.casesAsRecorded(records, Number(n)),
+		),
 		conversations,
 	};
 	return Response.json(detail);

@@ -2,6 +2,7 @@
 // and the best so far.
 import { expect, test } from "bun:test";
 import type { OverviewExperiment } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 
@@ -50,7 +51,17 @@ test("what an experiment is, each version's result against the original, and its
 	expect(comparisons.some(({ a, b }) => a === "v2" && b === "v3")).toBe(true);
 	expect(best).toEqual({
 		version: "v2",
-		results: [{ criterion: "says when", standing: "better" }],
+		results: [
+			{
+				criterion: "says when",
+				standing: "better",
+				// what its name stands for, for a list that has the experiment's line alone
+				asked: {
+					asks: "Which reply tells the customer sooner when the order arrives?",
+					grader: "pairwise",
+				},
+			},
+		],
 	});
 	expect(Overview.lineOf(seen(shop))).toEqual({
 		n: 1,
@@ -64,8 +75,11 @@ test("what an experiment is, each version's result against the original, and its
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {
 	const shop = await shopStarted();
 	const told: string[] = [];
+	let isSilent = false;
 	const tell = () => {
 		const { progress } = versionIn(shop, "v2") ?? {};
+		const { result } = versionIn(shop, "v2") ?? {};
+		if (told.length && !progress && !result) isSilent = true;
 		if (progress)
 			told.push(`${progress.doing} ${progress.done}/${progress.of}`);
 	};
@@ -77,12 +91,38 @@ test("the version under way says how far its replays are, then its judges; nothi
 	clearInterval(watching);
 	expect(told[0]).toBe("replaying 0/18");
 	expect(told).toContain("replaying 12/18");
+	// from the first replay to the last answer it says something
+	expect(isSilent).toBe(false);
 	expect(told.some((each) => each.startsWith("judging 0/"))).toBe(true);
 	expect(versionIn(shop, "v2")?.progress).toBeUndefined();
 	expect(Overview.markOf(shop.records)).not.toBe(mark);
 });
 
-test("a version replayed and not judged can be read, from its first replay until a judge has answered", async () => {
+test("half a question's answers are no result: no mark, no best, until they are all in", async () => {
+	const shop = await shopStarted();
+	const halves = new Set<string>();
+	const watching = setInterval(() => {
+		const { comparisons, best, versions } = seen(shop);
+		const [first] = comparisons;
+		const isPart = versions.some(
+			({ progress }) => progress?.doing === "judging",
+		);
+		const state = Compare.stateOf(shop.records, first?.n ?? 0);
+		for (const { reading, answered } of state?.verdicts ?? [])
+			if (isPart && answered.count < answered.of) {
+				const shown = first?.verdicts.find((each) => each.reading === reading);
+				halves.add(
+					`${shown?.standing} ${shown?.winRate ?? ""}${best ? "best" : ""}`,
+				);
+			}
+	}, 1);
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	clearInterval(watching);
+	expect([...halves]).toEqual(["not judged yet "]);
+	expect(seen(shop).best?.version).toBe("v2");
+});
+
+test("a version can be read from before its first replay is in, as replays until a judge has answered", async () => {
 	const shop = await shopStarted();
 	const told = new Set<string>();
 	const readable = () => versionIn(shop, "v2")?.unjudged ?? false;
@@ -91,6 +131,7 @@ test("a version replayed and not judged can be read, from its first replay until
 	const made = shop.worktree("a", SOONER);
 	await shop.tryIt(made, { until: "replays" });
 	expect([...told]).toContain("v2 some in");
+	expect([...told]).not.toContain("v2 none in");
 	expect(versionIn(shop, "v2")).toMatchObject({ unjudged: true });
 	expect(versionIn(shop, "v2")?.result).toBeUndefined();
 	expect(versionIn(shop, "original")?.unjudged).toBeUndefined();

@@ -71,7 +71,7 @@ function tallyOf(readings: PairReadingSummary[]): WinsTiesLosses {
 	return wtl;
 }
 
-/** Each case of the pairs, in the draw's order, with its paired differences from the verdicts and what they count it with. */
+/** Each case of the pairs, in their order, with its paired differences from the verdicts, each once all its pairs have it, and what they count it with. */
 export function caseSummariesOf(
 	rows: PairRow[],
 	verdicts: CriterionVerdict[],
@@ -81,6 +81,11 @@ export function caseSummariesOf(
 		const wtl = tallyOf(held.flatMap((row) => row.readings));
 		const spread = spreadOf(held);
 		const conversation = conversations[name];
+		const pending = new Set(
+			held.flatMap(({ readings }) =>
+				readings.filter((each) => each.pending).map(({ reading }) => reading),
+			),
+		);
 		return {
 			case: name,
 			...(conversation ? { conversation } : {}),
@@ -88,7 +93,9 @@ export function caseSummariesOf(
 			wtl,
 			deltas: verdicts.flatMap((verdict) => {
 				const found = verdict.deltas.find((each) => each.case === name);
-				return found ? [{ reading: verdict.reading, delta: found.delta }] : [];
+				return found && !pending.has(verdict.reading)
+					? [{ reading: verdict.reading, delta: found.delta }]
+					: [];
 			}),
 			spread,
 			unstable: spread.value >= UNSTABLE_SPREAD,
