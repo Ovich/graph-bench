@@ -125,9 +125,8 @@ function useFitted(
 			box.clientWidth,
 		);
 		draw([...widths.map((width) => `${width}px`), REST].join(" "));
-		// still too many: the grid goes sideways within itself, those that stay each after the one before
+		// still too many: the grid goes sideways within itself, never past its edge, those that stay each after the one before
 		const isWide =
-			columns.some(({ stays }) => stays) &&
 			widths.reduce((sum, width) => sum + width, 0) > box.clientWidth + 1;
 		box.classList.toggle("wide", isWide);
 		widths.reduce((left, width, at) => {

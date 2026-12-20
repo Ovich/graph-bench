@@ -90,6 +90,7 @@ function columnsOf({
 			key: "criterion",
 			head: "Criterion",
 			isKey: true,
+			stays: true,
 			givesWay: 2,
 			least: 96,
 			cell: ({ reading }) => (

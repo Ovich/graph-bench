@@ -355,3 +355,80 @@ for (const viewport of SIZES.slice(0, 2))
 			shop.stop();
 		}
 	});
+
+test("a version's panel at its narrowest: its cases and its results go sideways in their own box, to the last column, nothing clipped", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(true);
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await page.getByTestId("version-v2").click();
+		const panel = page.getByTestId("panel-version");
+		await expect(panel.locator("[data-pair]")).toHaveCount(18);
+		// dragged to its narrowest, then by the keyboard as far as it goes
+		const grip = page.locator(".xp-grip");
+		const box = await grip.boundingBox();
+		if (box) {
+			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(1530, box.y + box.height / 2, { steps: 8 });
+			await page.mouse.up();
+		}
+		await grip.focus();
+		for (let at = 0; at < 30; at++) await page.keyboard.press("ArrowRight");
+		await page.waitForTimeout(300);
+		// the panel itself never goes sideways: what is wider does, within its own box
+		expect(
+			await panel.evaluate((each) => each.scrollWidth - each.clientWidth),
+		).toBeLessThanOrEqual(1);
+		const results = panel.locator('[data-component="CriterionGrid"]');
+		expect(
+			await results.evaluate(
+				(each) =>
+					each.scrollWidth <= each.clientWidth + 1 ||
+					getComputedStyle(each).overflowX === "auto",
+			),
+		).toBe(true);
+		// the cases' own bar, at the panel's foot, brings their last column whole into view, names over their cells
+		await panel.locator("[data-case]").first().scrollIntoViewIfNeeded();
+		const bar = panel.getByTestId("cases-sideways");
+		await expect(bar).toBeInViewport();
+		await bar.evaluate((each) => {
+			each.scrollLeft = each.scrollWidth;
+		});
+		await page.waitForTimeout(200);
+		const seen = await panel.evaluate((each) => {
+			const list = each.querySelector(".plist") as HTMLElement;
+			const frame = list.getBoundingClientRect();
+			const head = each.querySelector(".xp-case-head") as HTMLElement;
+			const last = head.lastElementChild as HTMLElement;
+			const name = head.children[head.children.length - 2] as HTMLElement;
+			const cell = each.querySelector(
+				"[data-pair] .ab:last-child",
+			) as HTMLElement;
+			const at = last.getBoundingClientRect();
+			const [named, under] = [name, cell].map((one) =>
+				one.getBoundingClientRect(),
+			);
+			return {
+				isInside: at.left >= frame.left - 1 && at.right <= frame.right + 1,
+				isAligned: Math.abs((named?.left ?? 0) - (under?.left ?? 0)) < 1,
+				isAtEnd: list.scrollLeft + list.clientWidth >= list.scrollWidth - 1,
+				isWide: list.scrollWidth > list.clientWidth,
+			};
+		});
+		expect(seen).toEqual({
+			isInside: true,
+			isAligned: true,
+			isAtEnd: true,
+			isWide: true,
+		});
+	} finally {
+		shop.stop();
+	}
+});
