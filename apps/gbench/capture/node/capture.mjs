@@ -5,11 +5,15 @@
 // and the file is made at the first graph call: a process that never makes one (a dev server, a watcher) writes nothing.
 // It makes no network call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on
 // any error of its own lets the call through untouched (capture-hook#D1-D5, D25).
+// It also records each invocation of a served graph, the store calls its nodes make, the store's content at first touch
+// and the reads that leave the process, and gives a replay (metadata.gbench_replay) a private store seeded from
+// GBENCH_STORE_SEEDS (store-capture §3-§5, §7).
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { installStoreCapture } from "./store-capture.mjs";
 
 const CAPTURE_DIR = process.env.GBENCH_CAPTURE_DIR;
 const CAPTURE_FILE = CAPTURE_DIR
@@ -159,10 +163,13 @@ function callLabelsOf(store, config, node) {
 }
 
 /** LangGraph JS keeps the running node's RunnableConfig in langchain-core's one AsyncLocalStorage. */
+const runContext = () =>
+	globalThis[Symbol.for("ls:tracing_async_local_storage")]?.getStore();
+const nodeConfig = () => runContext()?.extra?.[Symbol.for("lc:child_config")];
+
 function langGraphTags() {
 	try {
-		const store =
-			globalThis[Symbol.for("ls:tracing_async_local_storage")]?.getStore();
+		const store = runContext();
 		const config = store?.extra?.[Symbol.for("lc:child_config")];
 		if (!config) return {};
 		const configurable = config.configurable ?? {};
@@ -176,7 +183,9 @@ function langGraphTags() {
 				configurable.checkpoint_ns ?? metadata.langgraph_checkpoint_ns,
 			task_id: configurable.__pregel_task_id,
 			step: metadata.langgraph_step,
-			root_run_id: rootRunIdOf(configurable),
+			// store-capture: an entry's root, so an in-app invocation is one run with its invoke line's
+			root_run_id: configurable.__gbench_root ?? rootRunIdOf(configurable),
+			entry: configurable.__gbench_entry,
 			graph_id: metadata.graph_id,
 			// a graph invoked inside another's node has its own graph_id; serverInfo keeps the outermost invoke's
 			root_graph_id: config.serverInfo?.graphId || undefined,
@@ -185,6 +194,14 @@ function langGraphTags() {
 	} catch {
 		return {};
 	}
+}
+
+/** The store capture once installed: which entries are a replay's. */
+let storeCapture = { inReplay: () => false };
+
+/** A model call is kept while the bench records, and always inside a replay. */
+function keptCall(tags) {
+	return recording() || storeCapture.inReplay(tags.entry);
 }
 
 /** A call inside a LangGraph run: its config names the node or the task (a call outside any run carries none). */
@@ -296,10 +313,18 @@ function patchDispatch(dispatcher) {
 			const host = String(
 				options.origin ? new URL(String(options.origin)).host : "",
 			);
-			if (!isModelCall(host.split(":")[0], path) || !recording())
+			if (!isModelCall(host.split(":")[0], path))
 				return originalDispatch(options, handler);
 			const tags = langGraphTags();
-			if (!insideGraphRun(tags)) return originalDispatch(options, handler);
+			if (!insideGraphRun(tags) || !keptCall(tags)) {
+				// a model call let through unkept, recording off: on this dispatcher, so no bypass
+				insideOwnDispatch = true;
+				try {
+					return originalDispatch(options, handler);
+				} finally {
+					insideOwnDispatch = false;
+				}
+			}
 			const store = fetchSeenByDispatcher.getStore();
 			if (store) store.seen = true;
 			const record = new CallRecord(
@@ -364,7 +389,7 @@ function wrapFetch(originalFetch) {
 					store.seen ||
 					!isModelCall(url.hostname, url.pathname) ||
 					!insideGraphRun(tags) ||
-					!recording()
+					!keptCall(tags)
 				)
 					return response;
 				const record = new CallRecord(
@@ -436,6 +461,14 @@ function install() {
 					{ path },
 				);
 		} catch {}
+	});
+	storeCapture = installStoreCapture({
+		captureDir: CAPTURE_DIR,
+		writeLine,
+		writeStatus,
+		recording,
+		nodeConfig,
+		isModelCall,
 	});
 	process.on("exit", () => {
 		if (fileStarted) writeStatus("exit", { calls: callsCaptured });

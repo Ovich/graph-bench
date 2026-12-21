@@ -12,6 +12,9 @@ import { dirname, join } from "node:path";
 import nodeHookSource from "../../capture/node/capture.mjs" with {
 	type: "text",
 };
+import nodeStoreCaptureSource from "../../capture/node/store-capture.mjs" with {
+	type: "text",
+};
 import pythonHookSource from "../../capture/python/graph_bench_capture.py" with {
 	type: "text",
 };
@@ -19,6 +22,8 @@ import { GBENCH_VERSION } from "../version";
 import { benchHomeFolder } from "./instance-record";
 
 const NODE_HOOK_RELATIVE_PATH = join("node", "capture.mjs");
+/** The Node hook's store capture, imported by it from beside it. */
+const NODE_STORE_CAPTURE_RELATIVE_PATH = join("node", "store-capture.mjs");
 const PYTHON_HOOK_FOLDER_RELATIVE_PATH = "python";
 const PYTHON_HOOK_RELATIVE_PATH = join(
 	PYTHON_HOOK_FOLDER_RELATIVE_PATH,
@@ -64,9 +69,13 @@ function writeReadOnlyUnlessSame(path: string, source: string): void {
 	chmodSync(path, READ_ONLY_MODE);
 }
 
-/** Writes this version's two hook files once, as embedded; the instance calls it at its start. */
+/** Writes this version's hook files once, as embedded; the instance calls it at its start. */
 export function writeCaptureHookFiles(): CaptureHookPaths {
 	const versionFolder = hookFolder();
+	writeReadOnlyUnlessSame(
+		join(versionFolder, NODE_STORE_CAPTURE_RELATIVE_PATH),
+		nodeStoreCaptureSource,
+	);
 	writeReadOnlyUnlessSame(
 		join(versionFolder, NODE_HOOK_RELATIVE_PATH),
 		nodeHookSource,

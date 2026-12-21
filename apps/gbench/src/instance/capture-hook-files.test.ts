@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { GBENCH_VERSION } from "../version";
 
 const sourcesFolder = join(import.meta.dir, "../../capture");
@@ -19,7 +19,7 @@ afterAll(() => {
 	rmSync(scratchHome, { recursive: true, force: true });
 });
 
-test("writes both hooks as the repository holds them, under the version, read-only", async () => {
+test("writes the hooks as the repository holds them, under the version, read-only", async () => {
 	const { writeCaptureHookFiles } = await import("./capture-hook-files");
 	const paths = writeCaptureHookFiles();
 	expect(paths.nodeHook).toBe(
@@ -35,6 +35,10 @@ test("writes both hooks as the repository holds them, under the version, read-on
 	expect(readFileSync(paths.nodeHook, "utf8")).toBe(
 		readFileSync(join(sourcesFolder, "node/capture.mjs"), "utf8"),
 	);
+	// the store capture it imports, beside it
+	expect(
+		readFileSync(join(dirname(paths.nodeHook), "store-capture.mjs"), "utf8"),
+	).toBe(readFileSync(join(sourcesFolder, "node/store-capture.mjs"), "utf8"));
 	const pythonHook = join(paths.pythonHookFolder, "graph_bench_capture.py");
 	expect(readFileSync(pythonHook, "utf8")).toBe(
 		readFileSync(join(sourcesFolder, "python/graph_bench_capture.py"), "utf8"),

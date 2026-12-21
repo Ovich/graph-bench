@@ -1,6 +1,7 @@
 // What the hooks' tests share: the examples' stand-in on a free port, a client run under a hook, and the records read back.
 
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -335,4 +336,88 @@ export async function runHookLoadedWithoutCaptureDir(
 	]);
 	if (exitCode !== 0) throw new Error(`${hook} script failed: ${stdout}`);
 	return stdout.trim();
+}
+
+const jsExample = join(repoRoot, "examples/js-graph");
+
+/** The JS example's dependencies, installed once as the run-graph-bench skill does (`uv run` does the same for Python). */
+function jsExampleInstalled(): void {
+	if (existsSync(join(jsExample, "node_modules/@langchain/langgraph"))) return;
+	const installed = spawnSync(
+		["npx", "-y", "yarn@1.22.22", "install", "--frozen-lockfile"],
+		{ cwd: jsExample, stdout: "pipe", stderr: "pipe", windowsHide: true },
+	);
+	if (installed.exitCode !== 0)
+		throw new Error(
+			`examples/js-graph: yarn install failed: ${installed.stderr.toString().slice(-2000)}`,
+		);
+}
+
+export type IntakeAppRun = {
+	exitCode: number;
+	output: { notes?: string[][]; appStore?: string[]; error?: string };
+	lines: CapturedLine[];
+};
+
+/**
+ * Runs the JS example's in-process app (`scripts/intake-app.ts`) under the Node hook, against the stand-in: `hook.json`
+ * as given, the Record switch on unless `recording` is false, a replay's seeds in their own folder.
+ */
+export async function runIntakeApp(
+	baseUrl: string,
+	args: string[],
+	{
+		recording = true,
+		hookSettings = { servedGraphs: ["intake_js", "profile_reading_js"] },
+		seeds = {},
+		runner = "node",
+	}: {
+		recording?: boolean;
+		hookSettings?: object;
+		seeds?: Record<string, object>;
+		runner?: "node" | "tsx";
+	} = {},
+): Promise<IntakeAppRun> {
+	jsExampleInstalled();
+	const folder = mkdtempSync(join(tmpdir(), "gbench-store-"));
+	const captureDir = join(folder, "capture");
+	const seedsDir = join(folder, "store-seeds");
+	mkdirSync(captureDir, { recursive: true });
+	mkdirSync(seedsDir);
+	writeFileSync(join(captureDir, "hook.json"), JSON.stringify(hookSettings));
+	if (recording) writeFileSync(join(captureDir, "recording"), "on\n");
+	for (const [replay, seed] of Object.entries(seeds))
+		writeFileSync(join(seedsDir, `${replay}.json`), JSON.stringify(seed));
+	const hookImport = ["--import", pathToFileUrl(nodeHookFile)];
+	const command =
+		runner === "node"
+			? ["node", ...hookImport, "scripts/intake-app.ts", ...args]
+			: ["npx", "-y", "tsx@4", "scripts/intake-app.ts", ...args];
+	const process = spawn(command, {
+		cwd: jsExample,
+		env: {
+			...Bun.env,
+			CI: "",
+			ANTHROPIC_API_KEY: FAKE_KEY,
+			ANTHROPIC_BASE_URL: baseUrl,
+			GBENCH_CAPTURE_DIR: captureDir,
+			GBENCH_STORE_SEEDS: seedsDir,
+			...(runner === "tsx" ? { NODE_OPTIONS: hookImport.join(" ") } : {}),
+		},
+		stdout: "pipe",
+		stderr: "pipe",
+		windowsHide: true,
+	});
+	const [stdout, stderr, exitCode] = await Promise.all([
+		new Response(process.stdout).text(),
+		new Response(process.stderr).text(),
+		process.exited,
+	]);
+	let output: IntakeAppRun["output"];
+	try {
+		output = JSON.parse(stdout.trim().split("\n").at(-1) ?? "");
+	} catch {
+		output = { error: `${stdout}\n${stderr}`.slice(-3000) };
+	}
+	return { exitCode, output, lines: capturedLines(captureDir) };
 }

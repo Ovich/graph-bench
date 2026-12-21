@@ -1,0 +1,16 @@
+/** The state `intake_js` and `profile_reading_js` share, and the store both read (store-capture §12). */
+import { Annotation, type BaseStore, getStore } from "@langchain/langgraph";
+
+export const IntakeState = Annotation.Root({
+  userId: Annotation<string>(),
+  lookup: Annotation<string | undefined>(),
+  database: Annotation<string | undefined>(),
+  notes: Annotation<string[]>({ reducer: (held, added) => held.concat(added), default: () => [] }),
+});
+export type IntakeRun = typeof IntakeState.State;
+
+export const storeOf = (): BaseStore => {
+  const store = getStore();
+  if (!store) throw new Error("intake_js reads the store: compile it with one, or serve it");
+  return store;
+};

@@ -25,7 +25,14 @@ export type StoreCall =
 			limit?: number;
 			result: StoreItem[];
 	  }
-	| { op: "put"; namespace: string[]; key: string; value: unknown }
+	| {
+			op: "put";
+			namespace: string[];
+			key: string;
+			value: unknown;
+			/** Minutes, when the put gave one: kept, and emulated by the replay store. */
+			ttl?: number;
+	  }
 	| { op: "delete"; namespace: string[]; key: string };
 
 /** Where a run, and so a pool entry, came from (store-capture §3): the app's in-process hook, or an Agent Server. One
@@ -77,6 +84,9 @@ export type StoreLine = CaptureLineHead & {
 	step: number;
 	/** The call's order within its root call. */
 	seq: number;
+	/** A replay's read the seed does not cover: a get outside its namespaces, subtrees and absent reads; a search
+	 * outside a subtree taken whole, or with a semantic query. */
+	miss?: true;
 } & StoreCall;
 
 /** A read outside the snapshot on replay, or any read as the view lists it, with its node and step. */
@@ -92,6 +102,8 @@ export interface Snapshot {
 	items: string[];
 	/** Set to the namespace's size when it holds more than 2,000 items: told, never cut. */
 	large?: number;
+	/** Taken with every namespace under it (a search's prefix, a declaration): a replayed search under it is covered. */
+	subtree?: true;
 }
 
 export interface SnapshotLine extends CaptureLineHead, Snapshot {
@@ -104,6 +116,21 @@ export interface ItemLine extends CaptureLineHead, StoreItem {
 	type: "item";
 	/** The hash of its namespace, key and value. */
 	hash: string;
+	/** The item's own times, ISO, so a replay keeps its recency order. */
+	created_at?: string;
+	updated_at?: string;
+}
+
+/** A root call's read that differs from what it took and wrote: another writer touched the store during the run, so
+ * its replay is not faithful. Written once per root call, naming the entry and the read. */
+export interface NotHermeticLine extends CaptureLineHead {
+	type: "not_hermetic";
+	entry: string;
+	node: string;
+	step: number;
+	op: "get" | "search";
+	namespace: string[];
+	key: string;
 }
 
 /** A read that left the process during an entry, other than a model call or the store's own connections (store-capture
@@ -124,13 +151,18 @@ export interface OutsideReadLine extends CaptureLineHead {
 /** The size over which a snapshot's namespace is told as probably shared (store-capture §4, §14 decision 2). */
 export const LARGE_NAMESPACE_ITEMS = 2000;
 
-/** `<records>/store-seeds/<replay id>.json`, written by the bench before a replay: the private store's content, and
- * the namespaces it holds, so a read in one of them finding nothing is not a miss. */
+/** `<records>/store-seeds/<replay id>.json`, written by the bench before a replay: the private store's content, with
+ * each item's own times, and what it covers, so a read there finding nothing is not a miss. */
 export interface ReplaySeedFile {
 	/** The case the seed is of. */
 	case: string;
+	/** The namespaces taken, each whole. */
 	namespaces: string[][];
-	items: StoreItem[];
+	/** The prefixes taken with everything under them: a search under one is covered. */
+	subtrees?: string[][];
+	/** The gets that found nothing at record time: the same get on replay is no miss. */
+	absent?: { namespace: string[]; key: string }[];
+	items: (StoreItem & { created_at?: string; updated_at?: string })[];
 }
 
 /** `hook.json` in a capture folder, written by the bench (at `record on` and at the instance's start) and read by the

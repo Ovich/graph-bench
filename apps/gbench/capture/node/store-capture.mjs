@@ -1,0 +1,620 @@
+// graph-bench store capture, part of the Node capture hook (capture.mjs installs it): each invocation of a served graph,
+// the store calls its nodes make, the store's content at first touch and the reads that leave the process, as lines of
+// FORMAT.md's "Store capture lines"; and a replay (metadata.gbench_replay) on graph-bench's replay store, seeded from
+// GBENCH_STORE_SEEDS (store-capture §3-§5, §7). LangGraph's own classes are patched as their modules load: Pregel's
+// stream for the invocations, the batched store every node is handed for its store calls, and the in-memory store's
+// class, extended for the replays. Importing this file does nothing; installStoreCapture does it all.
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash, randomUUID } from "node:crypto";
+import diagnosticsChannel from "node:diagnostics_channel";
+import { existsSync, readFileSync } from "node:fs";
+import * as nodeModule from "node:module";
+import { join } from "node:path";
+
+/** What the capture hook lends: its folder, its line writers, the Record switch, the running node's config. */
+let io;
+const writeLine = (line) => io.writeLine(line);
+const writeStatus = (phase, fields) => io.writeStatus(phase, fields);
+const recording = () => io.recording();
+const nodeConfig = () => io.nodeConfig();
+const isModelCall = (host, path) => io.isModelCall(host, path);
+
+const STORE_SEEDS = process.env.GBENCH_STORE_SEEDS;
+const SNAPSHOT_PAGE = 1000;
+const LARGE_NAMESPACE_ITEMS = 2000;
+/** The ids a namespace carries no value of: dropped from a recorded `configurable` without a word. */
+const RUN_IDS = new Set([
+	"thread_id",
+	"checkpoint_id",
+	"checkpoint_ns",
+	"checkpoint_map",
+	"run_id",
+	"assistant_id",
+	"graph_id",
+]);
+
+/** hook.json: the served graph ids, the seed declarations, the dataVersion; none: no invocation is an entry. */
+function hookSettings() {
+	try {
+		return JSON.parse(readFileSync(join(io.captureDir, "hook.json"), "utf8"));
+	} catch {
+		return undefined;
+	}
+}
+
+/** Each root call kept: its settings, input, replay id, store-call counter and the namespaces already taken. */
+const rootCalls = new Map();
+/** Each entry running: its root and the graph_id its invoke named, for a nested one to compare. */
+const entries = new Map();
+const itemsWritten = new Set();
+const unservedTold = new Set();
+let ReplayStore;
+const privateStores = new Map();
+
+const rootOfEntry = (entry) => rootCalls.get(entries.get(entry)?.root);
+
+const namespaceKey = (namespace) => JSON.stringify(namespace);
+const isUnder = (namespace, prefix) =>
+	prefix.length <= namespace.length &&
+	prefix.every((part, i) => namespace[i] === part);
+const itemOf = (item) =>
+	item ? { namespace: item.namespace, key: item.key, value: item.value } : null;
+const isoOf = (at) => (at instanceof Date ? at.toISOString() : at);
+const itemAddress = (namespace, key) => JSON.stringify([namespace, key]);
+
+/** A value as data: what JSON keeps; a function or a class instance without toJSON is dropped, its path told. */
+function dataOf(value, path, dropped, seen = new WeakSet()) {
+	if (value === null || ["string", "number", "boolean"].includes(typeof value))
+		return value;
+	if (typeof value !== "object" || seen.has(value)) {
+		if (value !== undefined) dropped.push(path);
+		return undefined;
+	}
+	seen.add(value);
+	if (Array.isArray(value))
+		return value.map((each, i) => dataOf(each, `${path}[${i}]`, dropped, seen));
+	const prototype = Object.getPrototypeOf(value);
+	if (prototype !== Object.prototype && prototype !== null) {
+		if (typeof value.toJSON === "function") return value;
+		dropped.push(path);
+		return undefined;
+	}
+	return Object.fromEntries(
+		Object.entries(value).map(([key, each]) => [
+			key,
+			dataOf(each, `${path}.${key}`, dropped, seen),
+		]),
+	);
+}
+
+/** A recorded configurable: run ids and internals (`__pregel_*`, `__gbench_*`) removed, the rest as data. */
+function configurableOf(configurable, dropped) {
+	const kept = Object.entries(configurable ?? {}).filter(
+		([key]) => !RUN_IDS.has(key) && !key.startsWith("__"),
+	);
+	return dataOf(Object.fromEntries(kept), "configurable", dropped);
+}
+
+/**
+ * graph-bench's replay store, on LangGraph's InMemoryStore: seeded items keep their own created_at and updated_at, a
+ * search answers newest updated first (as the Postgres store does), a put's TTL is kept and expires on the replay's
+ * clock (LangGraph JS's InMemoryStore ignores TTL; this one accepts it, never refuses it).
+ */
+function replayStoreOf(InMemory) {
+	const expired = (item) =>
+		item.expiresAt !== undefined && item.expiresAt <= Date.now();
+	return class GbenchReplayStore extends InMemory {
+		seeded(items) {
+			for (const item of items) {
+				const namespaceKey = item.namespace.join(":");
+				if (!this.data.has(namespaceKey))
+					this.data.set(namespaceKey, new Map());
+				this.data.get(namespaceKey).set(item.key, {
+					namespace: item.namespace,
+					key: item.key,
+					value: item.value,
+					createdAt: new Date(item.created_at ?? Date.now()),
+					updatedAt: new Date(item.updated_at ?? item.created_at ?? Date.now()),
+				});
+			}
+			return this;
+		}
+		getOperation(op) {
+			const item = super.getOperation(op);
+			return item && !expired(item) ? item : null;
+		}
+		filterItems(op) {
+			return super
+				.filterItems(op)
+				.filter((item) => !expired(item))
+				.sort((a, b) => b.updatedAt - a.updatedAt);
+		}
+		putOperation(op) {
+			super.putOperation(op);
+			const ttl = op.options?.ttl ?? op.ttl;
+			const item = this.data.get(op.namespace.join(":"))?.get(op.key);
+			if (item && ttl) item.expiresAt = Date.now() + ttl * 60_000;
+		}
+	};
+}
+
+/** A replay's private store, seeded from its seed file, and what the seed covers: a read outside it is a miss. */
+function privateStoreOf(replay) {
+	if (privateStores.has(replay)) return privateStores.get(replay);
+	if (!ReplayStore)
+		throw new Error(
+			"gbench: a replay's private store needs LangGraph's InMemoryStore, not loaded in this process",
+		);
+	const file = STORE_SEEDS && join(STORE_SEEDS, `${replay}.json`);
+	const seed =
+		file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+	const seeded = {
+		store: new ReplayStore().seeded(seed.items ?? []),
+		namespaces: new Set((seed.namespaces ?? []).map(namespaceKey)),
+		subtrees: seed.subtrees ?? [],
+		absent: new Set(
+			(seed.absent ?? []).map((read) => itemAddress(read.namespace, read.key)),
+		),
+	};
+	privateStores.set(replay, seeded);
+	return seeded;
+}
+
+/** On replay, a read the seed does not cover: a get outside its namespaces and absent reads, a search outside a
+ * subtree taken whole, or any semantic search. */
+const MISSES = {
+	get: (seed, [namespace, key]) =>
+		!seed.namespaces.has(namespaceKey(namespace)) &&
+		!seed.subtrees.some((prefix) => isUnder(namespace, prefix)) &&
+		!seed.absent.has(itemAddress(namespace, key)),
+	search: (seed, [prefix, options = {}]) =>
+		Boolean(options.query) ||
+		!seed.subtrees.some((subtree) => isUnder(prefix, subtree)),
+};
+
+/** The graph an invoke names: its own metadata.graph_id when it differs from its parent's, else its compiled name. */
+function graphNameOf(graph, options, parent) {
+	const named = options?.metadata?.graph_id ?? graph.config?.metadata?.graph_id;
+	return named && named !== parent?.named ? named : graph.name;
+}
+
+/** An invocation of a served graph, kept: its entry and the options it runs with; else undefined, run as it is. */
+async function entryBegun(graph, input, options) {
+	const outer = nodeConfig();
+	// the running node's, else the config it passed on; a marker of no live entry (a replayed configurable) is ignored
+	const parentEntry = [
+		outer?.configurable?.__gbench_entry,
+		options?.configurable?.__gbench_entry,
+	].find((entry) => entries.has(entry));
+	const parent = entries.get(parentEntry);
+	const root = rootCalls.get(parent?.root);
+	const replay = parent ? root?.replay : options?.metadata?.gbench_replay;
+	if (!parent && !replay && !recording()) return undefined;
+	const settings = root?.settings ?? hookSettings();
+	if (!settings) return undefined;
+	const name = graphNameOf(graph, options, parent);
+	if (!settings.servedGraphs?.includes(name)) {
+		if (!unservedTold.has(name)) {
+			unservedTold.add(name);
+			writeStatus("unserved_graph", { graph: name });
+		}
+		return undefined;
+	}
+	const entry = randomUUID();
+	const rootId = parent ? parent.root : entry;
+	entries.set(entry, {
+		root: rootId,
+		named: options?.metadata?.graph_id ?? parent?.named,
+	});
+	if (!parent)
+		rootCalls.set(entry, {
+			settings,
+			input,
+			replay,
+			seq: 0,
+			taken: new Set(),
+			subtrees: [],
+			known: new Map(),
+		});
+	const dropped = [];
+	const metadata = { ...outer?.metadata, ...options?.metadata };
+	writeLine({
+		type: "invoke",
+		entry,
+		root_run_id: rootId,
+		...(parent ? { parentEntry } : {}),
+		run_id: metadata.run_id,
+		thread: options?.configurable?.thread_id ?? outer?.configurable?.thread_id,
+		graph: name,
+		input: dataOf(input, "input", dropped),
+		configurable: configurableOf(options?.configurable, dropped),
+		...(dropped.length ? { dropped } : {}),
+		replay,
+		dataVersion: settings.dataVersion,
+	});
+	const next = {
+		...options,
+		configurable: {
+			...options?.configurable,
+			__gbench_entry: entry,
+			__gbench_root: rootId,
+		},
+	};
+	if (replay && !parent) {
+		const seeded = privateStoreOf(replay);
+		rootCalls.get(entry).seed = seeded;
+		next.store = seeded.store;
+	}
+	return {
+		options: next,
+		end() {
+			entries.delete(entry);
+			if (!parent) rootCalls.delete(entry);
+		},
+	};
+}
+
+function patchPregel(Pregel) {
+	const proto = Pregel?.prototype;
+	if (!proto?._streamIterator || proto.__gbenchPatched) return;
+	proto.__gbenchPatched = true;
+	const original = proto._streamIterator;
+	proto._streamIterator = async function* (input, options) {
+		let begun;
+		try {
+			begun = await entryBegun(this, input, options);
+		} catch (error) {
+			if (options?.metadata?.gbench_replay) throw error; // a replay never runs on the real store
+			writeStatus("hook_error", { error: String(error) });
+		}
+		if (!begun) return yield* original.call(this, input, options);
+		try {
+			return yield* original.call(this, input, begun.options);
+		} finally {
+			begun.end();
+		}
+	};
+}
+
+/** Where a declaration narrows a touch, the namespace it names for this input; else the touch's own scope. */
+function scopeOf(op, namespace, root) {
+	for (const declared of root.settings.seed ?? []) {
+		const firstPlaceholder = declared.findIndex((part) => part.includes("{"));
+		const literal =
+			firstPlaceholder < 0 ? declared : declared.slice(0, firstPlaceholder);
+		if (!isUnder(namespace, literal)) continue;
+		const resolved = declared.map((part) =>
+			part.replace(/\{(\w+)\}/g, (_, field) => root.input?.[field] ?? "\u0000"),
+		);
+		if (!resolved.some((part) => part.includes("\u0000")))
+			return { namespace: resolved, subtree: true };
+	}
+	return { namespace, subtree: op === "search" };
+}
+
+async function itemsUnder(store, namespace) {
+	const items = [];
+	for (let offset = 0; ; offset += SNAPSHOT_PAGE) {
+		const page = await store.search(namespace, {
+			limit: SNAPSHOT_PAGE,
+			offset,
+		});
+		items.push(...page);
+		if (page.length < SNAPSHOT_PAGE) return items;
+	}
+}
+
+/** The store's content where a call first touches, before it runs: each namespace once per root call, whole. */
+async function snapshotBefore(store, call, op, namespace) {
+	const { root } = call;
+	const scope = scopeOf(op, namespace, root);
+	const key = namespaceKey(scope.namespace);
+	if (
+		root.subtrees.some((prefix) => isUnder(scope.namespace, prefix)) ||
+		(!scope.subtree && root.taken.has(key))
+	)
+		return;
+	const found = await itemsUnder(store, scope.namespace);
+	const groups = new Map([[key, { namespace: scope.namespace, items: [] }]]);
+	for (const item of found) {
+		const itemKey = namespaceKey(item.namespace);
+		if (!scope.subtree && itemKey !== key) continue;
+		if (!groups.has(itemKey))
+			groups.set(itemKey, { namespace: item.namespace, items: [] });
+		groups.get(itemKey).items.push(item);
+	}
+	if (scope.subtree) root.subtrees.push(scope.namespace);
+	for (const [groupKey, group] of groups) {
+		if (root.taken.has(groupKey)) continue;
+		root.taken.add(groupKey);
+		for (const item of group.items)
+			root.known.set(
+				itemAddress(item.namespace, item.key),
+				JSON.stringify(item.value),
+			);
+		const hashes = group.items.map(writtenItem);
+		writeLine({
+			type: "snapshot",
+			entry: call.entry,
+			namespace: group.namespace,
+			items: hashes,
+			...(scope.subtree && groupKey === key ? { subtree: true } : {}),
+			...(hashes.length > LARGE_NAMESPACE_ITEMS
+				? { large: hashes.length }
+				: {}),
+		});
+	}
+}
+
+/** What the root call should read at an item, from what it took and wrote: undefined where it took nothing. */
+function expectedAt(root, namespace, key) {
+	const address = itemAddress(namespace, key);
+	if (root.known.has(address)) return root.known.get(address);
+	const covered =
+		root.taken.has(namespaceKey(namespace)) ||
+		root.subtrees.some((prefix) => isUnder(namespace, prefix));
+	return covered ? JSON.stringify(null) : undefined;
+}
+
+/** After a store call: its writes join what the root call knows; a read that disagrees means another writer, told once. */
+function heldAfter(call, op, args, result) {
+	const { root } = call;
+	if (op === "put" || op === "delete") {
+		root.known.set(
+			itemAddress(args[0], args[1]),
+			JSON.stringify(op === "put" ? args[2] : null),
+		);
+		return;
+	}
+	if (root.notHermetic) return;
+	const read =
+		op === "get"
+			? [{ namespace: args[0], key: args[1], value: result?.value ?? null }]
+			: (result ?? []);
+	const differing = read.find((item) => {
+		const expected = expectedAt(root, item.namespace, item.key);
+		return expected !== undefined && expected !== JSON.stringify(item.value);
+	});
+	if (!differing) return;
+	root.notHermetic = true;
+	writeLine({
+		type: "not_hermetic",
+		entry: call.entry,
+		node: call.node,
+		step: call.step,
+		op,
+		namespace: differing.namespace,
+		key: differing.key,
+	});
+}
+
+/** An item line, once per hash of its namespace, key and value, with its own created_at and updated_at. */
+function writtenItem(item) {
+	const { namespace, key, value } = item;
+	const hash = createHash("sha256")
+		.update(JSON.stringify([namespace, key, value]))
+		.digest("hex")
+		.slice(0, 32);
+	if (!itemsWritten.has(hash)) {
+		itemsWritten.add(hash);
+		writeLine({
+			type: "item",
+			hash,
+			namespace,
+			key,
+			value,
+			created_at: isoOf(item.createdAt),
+			updated_at: isoOf(item.updatedAt),
+		});
+	}
+	return hash;
+}
+
+/** The kept entry a store call or an outside read is made in, with its node and step; none outside one. */
+function callInEntry() {
+	const config = nodeConfig();
+	const entry = config?.configurable?.__gbench_entry;
+	const root = rootOfEntry(entry);
+	if (!root) return undefined;
+	return {
+		entry,
+		root,
+		node: config.metadata?.langgraph_node,
+		step: config.metadata?.langgraph_step,
+	};
+}
+
+const STORE_CALLS = {
+	get: ([namespace, key], result) => ({
+		namespace,
+		key,
+		result: itemOf(result),
+	}),
+	search: ([namespace, options = {}], result) => ({
+		namespace,
+		...(options.query ? { query: options.query } : {}),
+		...(options.filter ? { filter: options.filter } : {}),
+		...(options.offset ? { offset: options.offset } : {}),
+		...(options.limit !== undefined ? { limit: options.limit } : {}),
+		result: (result ?? []).map(itemOf),
+	}),
+	put: ([namespace, key, value, , options]) => ({
+		namespace,
+		key,
+		value,
+		...(options?.ttl ? { ttl: options.ttl } : {}),
+	}),
+	delete: ([namespace, key]) => ({ namespace, key }),
+};
+/** Inside a store call: a connection it opens is the store's own, not an outside read. */
+const insideStoreCall = new AsyncLocalStorage();
+
+function patchBatchedStore(Batched) {
+	const proto = Batched?.prototype;
+	if (!proto || proto.__gbenchPatched) return;
+	proto.__gbenchPatched = true;
+	for (const [op, fieldsOf] of Object.entries(STORE_CALLS)) {
+		const original = proto[op];
+		proto[op] = function (...args) {
+			let call;
+			try {
+				call = callInEntry();
+			} catch {}
+			if (!call) return original.apply(this, args);
+			const seq = ++call.root.seq;
+			return insideStoreCall.run(true, async () => {
+				const { seed } = call.root;
+				try {
+					if (!seed) await snapshotBefore(this.store, call, op, args[0]);
+				} catch (error) {
+					writeStatus("hook_error", { error: String(error) });
+				}
+				const result = await original.apply(this, args);
+				try {
+					if (!seed) heldAfter(call, op, args, result);
+					writeLine({
+						type: "store",
+						entry: call.entry,
+						node: call.node,
+						step: call.step,
+						seq,
+						op,
+						...fieldsOf(args, result),
+						...(seed && MISSES[op]?.(seed, args) ? { miss: true } : {}),
+					});
+				} catch (error) {
+					writeStatus("hook_error", { error: String(error) });
+				}
+				return result;
+			});
+		};
+	}
+}
+
+const LANGGRAPH_CLASSES = [
+	[
+		/[\\/]@langchain[\\/]langgraph[\\/]dist[\\/]pregel[\\/]index\.c?js$/,
+		"Pregel",
+		"pregel",
+	],
+	[
+		/[\\/]@langchain[\\/]langgraph-checkpoint[\\/]dist[\\/]store[\\/]batch\.c?js$/,
+		"AsyncBatchedStore",
+		"batched",
+	],
+	[
+		/[\\/]@langchain[\\/]langgraph-checkpoint[\\/]dist[\\/]store[\\/]memory\.c?js$/,
+		"InMemoryStore",
+		"memory",
+	],
+];
+
+/** Installs the store capture in this process: once, from the hook's install. */
+export function installStoreCapture(lent) {
+	io = lent;
+	watchOutsideReads();
+	const inReplay = (entry) => Boolean(rootOfEntry(entry)?.replay);
+	if (typeof nodeModule.registerHooks !== "function") {
+		writeStatus("store_inactive", {
+			reason: `node ${process.version} has no module.registerHooks (22.15 or 23.5 and later have it): store calls not captured`,
+		});
+		return { inReplay };
+	}
+	globalThis.__gbenchStoreCapture = {
+		pregel: patchPregel,
+		batched: patchBatchedStore,
+		memory: (InMemory) => {
+			ReplayStore ??= replayStoreOf(InMemory);
+		},
+	};
+	nodeModule.registerHooks({
+		load(url, context, nextLoad) {
+			const loaded = nextLoad(url, context);
+			try {
+				const path = decodeURIComponent(url);
+				const target = LANGGRAPH_CLASSES.find(([file]) => file.test(path));
+				if (!target || loaded.source == null) return loaded;
+				const [, className, patch] = target;
+				const source =
+					typeof loaded.source === "string"
+						? loaded.source
+						: Buffer.from(loaded.source).toString("utf8");
+				return {
+					...loaded,
+					source: `${source}\n;try{globalThis.__gbenchStoreCapture?.${patch}(${className})}catch{}\n`,
+				};
+			} catch (error) {
+				writeStatus("hook_error", { error: String(error) });
+				return loaded;
+			}
+		},
+	});
+	return { inReplay };
+}
+
+// Outside reads (§7): an HTTP request that is no model call, or a connection opened outside one and outside a store call
+let undiciConnecting = false;
+let socketJustOpened;
+function outsideRead(kind, host, path) {
+	if (insideStoreCall.getStore()) return;
+	const call = callInEntry();
+	if (!call) return;
+	writeLine({
+		type: "outside_read",
+		entry: call.entry,
+		node: call.node,
+		step: call.step,
+		kind,
+		host,
+		...(path ? { path } : {}),
+	});
+}
+
+function watchOutsideReads() {
+	diagnosticsChannel.subscribe("undici:client:beforeConnect", () => {
+		undiciConnecting = true;
+	});
+	diagnosticsChannel.subscribe("net.client.socket", ({ socket }) => {
+		try {
+			if (undiciConnecting) {
+				undiciConnecting = false;
+				return;
+			}
+			const call = callInEntry();
+			if (!call || insideStoreCall.getStore()) return;
+			const opened = { http: false };
+			socketJustOpened = opened;
+			queueMicrotask(() => {
+				if (socketJustOpened === opened) socketJustOpened = undefined;
+			});
+			socket.once("connectionAttempt", (ip, port) => {
+				if (!opened.http)
+					try {
+						writeLine({
+							type: "outside_read",
+							entry: call.entry,
+							node: call.node,
+							step: call.step,
+							kind: "tcp",
+							host: `${ip}:${port}`,
+						});
+					} catch {}
+			});
+		} catch {}
+	});
+	diagnosticsChannel.subscribe("http.client.request.start", ({ request }) => {
+		try {
+			if (socketJustOpened) socketJustOpened.http = true;
+			const path = String(request.path).split("?")[0];
+			if (!isModelCall(String(request.host), path))
+				outsideRead("http", String(request.host), path);
+		} catch {}
+	});
+	diagnosticsChannel.subscribe("undici:request:create", ({ request }) => {
+		try {
+			const url = new URL(String(request.origin));
+			const path = String(request.path).split("?")[0];
+			if (!isModelCall(url.hostname, path)) outsideRead("http", url.host, path);
+		} catch {}
+	});
+}
