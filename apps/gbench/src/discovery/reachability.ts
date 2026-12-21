@@ -3,7 +3,13 @@ import { CANT_REACH_AFTER_MS, MISSES_BEFORE_DOWN } from "./consts";
 
 export type Reachability =
 	/** `misses`: consecutive failed checks while still counted up (hysteresis, below `MISSES_BEFORE_DOWN`). */
-	| { kind: "up"; answeredAt: number; misses?: number }
+	| {
+			kind: "up";
+			answeredAt: number;
+			misses?: number;
+			/** Which question it answered, in the order they were sent: a brief takes no answer to one sent before it asked. */
+			question?: number;
+	  }
 	| { kind: "reloading"; lastAnswerAt: number }
 	| { kind: "cant-reach"; lastAnswerAt: number }
 	| { kind: "unhealthy" }

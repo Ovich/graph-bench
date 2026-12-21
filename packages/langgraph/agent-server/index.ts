@@ -332,12 +332,35 @@ export class ServerRefused extends Error {
 	constructor(
 		readonly path: string,
 		readonly status: number,
+		/** No answer: what the connection itself said, when it said something. */
+		failure?: unknown,
 	) {
-		super(`${path} answered ${status || "nothing"}`);
+		super(
+			status || failure === undefined
+				? `${path} answered ${status || "nothing"}`
+				: `${path}: ${connectionFailureText(failure)}`,
+		);
 	}
 	get needsCredentials(): boolean {
 		return this.status === 401 || this.status === 403;
 	}
+}
+
+/** What a request that got no answer met, in words: `the connection was closed before an answer (ECONNRESET)`. */
+export function connectionFailureText(failure: unknown): string {
+	const { code, name, message } = (failure ?? {}) as {
+		code?: string;
+		name?: string;
+		message?: string;
+	};
+	const said = code ?? (name && name !== "Error" ? name : undefined);
+	if (code === "ECONNRESET" || /socket hang up/i.test(message ?? ""))
+		return `the connection was closed before an answer (${said ?? message})`;
+	if (code === "ECONNREFUSED")
+		return "the connection was refused (ECONNREFUSED): nothing listens there";
+	if (name === "TimeoutError" || code === "ETIMEDOUT")
+		return `no answer in time (${said})`;
+	return `no answer: ${[said, message].filter(Boolean).join(": ") || String(failure)}`;
 }
 
 async function readJson(

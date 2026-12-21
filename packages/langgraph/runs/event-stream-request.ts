@@ -1,6 +1,8 @@
 // An Agent Server's `text/event-stream` opened with `node:http`, not `fetch`: under Bun, `fetch` hands back a large
 // frame's head and holds its tail until more bytes arrive, so an event followed by silence (an unstreamed call's
-// start) was read only with the next one. `node:http` gives each read as it lands.
+// start) was read only with the next one. `node:http` gives each read as it lands. Each stream on a connection of its
+// own, never one kept from an earlier stream: a kept one the server closed while idle fails the POST before any answer
+// (ECONNRESET), and a POST that may have started a run is never sent again.
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 
@@ -58,7 +60,7 @@ export function openEventStream(
 		}
 		const sent = send(
 			url,
-			{ method: init.method, headers: init.headers },
+			{ method: init.method, headers: init.headers, agent: false },
 			(response) =>
 				resolve({ status: response.statusCode ?? 0, body: bodyOf(response) }),
 		);

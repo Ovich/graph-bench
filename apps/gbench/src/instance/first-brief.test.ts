@@ -152,28 +152,59 @@ test("a server back since the last bench is up in the first brief, and a run is 
 }, 30_000);
 
 test("a server that stops between two briefs, or hangs, is never up in the next one", async () => {
-	let isHanging = false;
+	// what the server does with a request: answer, hold the graphs' list until let go, or never answer in time
+	let mode: "answers" | "holds" | "hangs" = "answers";
+	const held = Promise.withResolvers<void>();
+	const arrived = {
+		held: Promise.withResolvers<void>(),
+		hung: Promise.withResolvers<void>(),
+	};
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
 		port: 0,
 		idleTimeout: 0,
 		fetch: async (request) => {
-			if (isHanging) await Bun.sleep(20_000);
-			return new URL(request.url).pathname === "/assistants/search"
+			if (mode === "hangs") {
+				arrived.hung.resolve();
+				await Bun.sleep(20_000);
+			}
+			const isGraphs = new URL(request.url).pathname === "/assistants/search";
+			if (mode === "holds" && isGraphs) {
+				arrived.held.resolve();
+				await held.promise;
+			}
+			return isGraphs
 				? Response.json([{ graph_id: "agent", assistant_id: "a" }])
 				: Response.json({ ok: true, langgraph_js_version: "0" });
 		},
 	});
-	stops.push(() => server.stop(true));
+	stops.push(() => {
+		held.resolve();
+		return server.stop(true);
+	});
 	const url = `http://127.0.0.1:${server.port}`;
-	const { brief } = bench(scratchFolder()).start();
+	const folder = scratchFolder();
+	const { brief, checkouts } = bench(folder).start();
 	expect((await brief(undefined, [url])).text).toContain(`${url}  js  up`);
-	isHanging = true;
-	const asked = performance.now();
-	const told = await brief();
-	expect(performance.now() - asked).toBeLessThan(4_000);
-	expect(told.text).toContain(`${url}  js  does not answer now`);
-	expect(told.next.join()).not.toContain("gbench run");
+	// a check sent before it hangs, as the watch's tick may be: it answered, its graphs' list comes once the next brief has asked
+	mode = "holds";
+	const { early } = await checkouts.answer(
+		folder,
+		"brief",
+		async (context) => ({
+			early: Discovery.open(context.records, context).check(url),
+		}),
+	);
+	await arrived.held.promise;
+	mode = "hangs";
+	const told = brief();
+	// the brief's own check has reached it: the earlier one's answer comes after the brief asked
+	await arrived.hung.promise;
+	held.resolve();
+	expect((await early).kind).toBe("up");
+	const answer = await told;
+	expect(answer.text).toContain(`${url}  js  does not answer now`);
+	expect(answer.next.join()).not.toContain("gbench run");
 }, 30_000);
 
 test("the one server a checkout runs is attached by itself and said so; another checkout's never, at a default address either", async () => {

@@ -126,8 +126,8 @@ async function requestJson(
 			body: init.body === undefined ? undefined : JSON.stringify(init.body),
 			signal: AbortSignal.timeout(RUNS_REQUEST_TIMEOUT_MS),
 		});
-	} catch {
-		throw new ServerRefused(path, 0);
+	} catch (error) {
+		throw new ServerRefused(path, 0, error);
 	}
 	if (!response.ok) throw new ServerRefused(path, response.status);
 	return response.json();
@@ -269,9 +269,9 @@ async function* streamOf(
 			...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
 			...(init.signal ? { signal: init.signal } : {}),
 		});
-	} catch {
+	} catch (error) {
 		if (init.signal?.aborted) return;
-		throw new ServerRefused(path, 0);
+		throw new ServerRefused(path, 0, error);
 	}
 	if (response.status < 200 || response.status >= 300) {
 		await response.body.cancel();
