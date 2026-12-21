@@ -24,6 +24,16 @@ const linesOf = ({ criteria }: Rubric): Map<string, string> =>
 		]),
 	);
 
+/** A question asked before and now: reworded, or only its reader's or its check's program changed. */
+function whatChanged(
+	was: RubricCriterion | undefined,
+	is: RubricCriterion,
+): RubricChange["what"] {
+	const words = ({ program, reader, ...rest }: RubricCriterion) => rest;
+	if (!was || !Bun.deepEquals(words(was), words(is))) return "reworded";
+	return is.grader === "programmatic" ? "check changed" : "reader changed";
+}
+
 /** What one set changes against the one before it, by the questions' names. */
 function rubricChangesOf(
 	before: Rubric | undefined,
@@ -31,10 +41,16 @@ function rubricChangesOf(
 ): RubricChange[] {
 	if (!before) return [];
 	const [was, is] = [linesOf(before), linesOf(now)];
+	const wasAsked = new Map(before.criteria.map((each) => [each.name, each]));
 	return [...new Set([...is.keys(), ...was.keys()])].flatMap((name) => {
 		const change = { before: was.get(name), now: is.get(name) };
 		if (change.before === change.now) return [];
-		const what = !change.before ? "added" : change.now ? "reworded" : "dropped";
+		const asked = now.criteria.find((each) => each.name === name);
+		const what = !change.before
+			? "added"
+			: !asked
+				? "dropped"
+				: whatChanged(wasAsked.get(name), asked);
 		return [{ name, what, ...change }];
 	});
 }

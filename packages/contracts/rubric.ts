@@ -44,7 +44,8 @@ export type CriterionAsked = Pick<RubricCriterion, "asks" | "grader" | "check">;
 /** What a set of questions changes on one of them against the set before it, each side in one line. */
 export interface RubricChange {
 	name: string;
-	what: "reworded" | "added" | "dropped";
+	/** Its words, its reader (the program or which), or its check's program: changed alone, each is told as itself. */
+	what: "reworded" | "reader changed" | "check changed" | "added" | "dropped";
 	before?: string | undefined;
 	now?: string | undefined;
 }
@@ -55,8 +56,14 @@ export interface HeldRubric extends Rubric {
 	changes: RubricChange[];
 }
 
-const CHANGE_WORDS = { reworded: "reworded ", added: "+ ", dropped: "− " };
-/** `reworded kind, + next step, − length`. */
+const CHANGE_WORDS = {
+	reworded: "reworded ",
+	"reader changed": "reader changed ",
+	"check changed": "check changed ",
+	added: "+ ",
+	dropped: "− ",
+};
+/** `reworded kind, reader changed facts, + next step, − length`. */
 export const changesTextOf = (changes: readonly RubricChange[]): string =>
 	changes.map(({ name, what }) => CHANGE_WORDS[what] + name).join(", ");
 
