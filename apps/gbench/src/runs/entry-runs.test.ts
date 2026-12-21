@@ -7,10 +7,10 @@ import { join } from "node:path";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { Recording } from "../recording";
 import { runOriginOf } from "../records";
-import { Runs } from "../runs";
-import { Calls } from ".";
-import { callLines, folderWith, NOW } from "./capture-fixture-files";
-import { CaptureIntake } from "./capture-intake";
+import { Runs } from ".";
+import { Calls } from "../calls";
+import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
+import { CaptureIntake } from "../calls/capture-intake";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
