@@ -257,6 +257,11 @@ export class FollowedRuns {
 		private readonly now: () => Date,
 	) {}
 
+	/** Whether the run's stream is read now, or joined again after a drop. */
+	isReading(run: { graphId: string; name: string }): boolean {
+		return this.reading.has(`${run.graphId}/${run.name}`);
+	}
+
 	partsOf(run: { graphId: string; name: string }): number {
 		return this.partsByRun.get(`${run.graphId}/${run.name}`) ?? 0;
 	}

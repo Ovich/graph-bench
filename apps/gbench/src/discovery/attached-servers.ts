@@ -631,6 +631,14 @@ export class AttachedServers {
 		});
 	}
 
+	/** Whether a graph's server answers a probe sent now: never the watch's last state, nor its patience with misses. */
+	async answersNow(graphId: string): Promise<boolean> {
+		const url = this.graphRow(graphId)?.url;
+		return (
+			url !== undefined && (await AgentServer.probe(this.connectionTo(url))).ok
+		);
+	}
+
 	/**
 	 * One check of a server (D12), shared by the watch's tick and a brief that ask at once; returns its reachability.
 	 * `after`: a question one under way was sent before is not answered by it, so another is sent.

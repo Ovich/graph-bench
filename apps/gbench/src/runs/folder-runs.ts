@@ -339,7 +339,9 @@ export class FolderRuns {
 			{
 				status: () => this.records.runs.get(run)?.status,
 				parts: () => this.followed.partsOf(run),
-				unreachable: () => this.unreachable(run.graphId),
+				// a stream still read is its server reached, whatever the watch's last check said
+				unreachable: () =>
+					!this.followed.isReading(run) && this.unreachable(run.graphId),
 			},
 			forMs,
 		);

@@ -50,6 +50,7 @@ export type AttachedGraphs = Pick<
 	| "attachFound"
 	| "detach"
 	| "check"
+	| "answersNow"
 	| "isEmpty"
 	| "serverUrls"
 	| "view"

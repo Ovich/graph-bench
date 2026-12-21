@@ -86,14 +86,24 @@ export function knownGraph(
 	);
 }
 
-function unreachableAnswer(
+async function unreachableAnswer(
 	runs: FolderRuns,
 	context: InstanceContext,
 	kind: string,
 	graphId: string,
-): VerbAnswer {
+): Promise<VerbAnswer> {
 	const row = runs.discovery.graphRow(graphId);
 	const url = row?.url ?? "";
+	// a check the instance could not make in time says nothing of the server
+	const late = await instanceLagMs();
+	if (late >= INSTANCE_LAG_MS)
+		return answerOf(
+			context,
+			kind,
+			instanceBusyWords(url, late),
+			[gbenchLine("doctor"), "once its runs have ended, the same line again"],
+			EXIT.failed,
+		);
 	// The server answers and only the graph is gone from its list: refused, said as it is.
 	if (
 		row?.state === "gone" &&
@@ -113,6 +123,31 @@ function unreachableAnswer(
 		EXIT.serverUnreachable,
 	);
 }
+
+const INSTANCE_LAG_MS = 1_000;
+
+/** A model API refusing the graph server's own key or access (401, 403): said where it is fixed, never the key. */
+export const refusedKeyHint = (why: string): string[] =>
+	/\b40[13]\b/.test(why) &&
+	/api[-_ ]?key|authenticat|permission|unauthori[sz]ed|forbidden/i.test(why)
+		? [
+				"the model API refused the graph server's own key or access: fix it in that server's environment, then restart the server",
+			]
+		: [];
+
+/** How late a short timer fires in this instance: a busy instance checks its servers late. */
+export async function instanceLagMs(sampleMs = 50): Promise<number> {
+	const at = performance.now();
+	await Bun.sleep(sampleMs);
+	return Math.max(0, performance.now() - at - sampleMs);
+}
+
+export const instanceBusyWords = (url: string, lateMs: number) =>
+	`the bench's own instance is too busy to check ${url} (a short timer fired ${(lateMs / 1000).toFixed(1)} s late): its server may well answer`;
+
+/** The watch's last check said the graph's server is down: asked once more now, never refused on an old check. */
+const stillUnreachable = async (runs: FolderRuns, graphId: string) =>
+	runs.unreachable(graphId) && !(await runs.discovery.answersNow(graphId));
 
 /**
  * The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). What the agent wrote is
@@ -240,10 +275,18 @@ function waitAnswer(
 						text: `${address}  success${ran}`,
 						next: [gbenchLine("show", address), ...cache.next],
 					},
-		error: () => ({
-			text: `${address}  error: ${Calls.apiError(context.records, run) ?? row?.error ?? "failed"}${ran}`,
-			next: [gbenchLine("show", address), ...cache.next],
-		}),
+		error: () => {
+			const why =
+				Calls.apiError(context.records, run) ?? row?.error ?? "failed";
+			return {
+				text: `${address}  error: ${why}${ran}`,
+				next: [
+					gbenchLine("show", address),
+					...refusedKeyHint(why),
+					...cache.next,
+				],
+			};
+		},
 		interrupted: () => {
 			const interrupt = row?.interrupt;
 			// D20, D21 (v1-F14): its thread was resumed since; the run's end, and the newer run to read
@@ -283,8 +326,10 @@ function waitAnswer(
 			next: [gbenchLine("wait", address)],
 		}),
 		unreachable: () => ({
-			text: `${address}  can't reach ${runs.discovery.graphRow(run.graphId)?.url ?? "its server"}`,
+			// the server took the run: what failed is after its start, never "can't reach"
+			text: `${address}  started, then its stream was lost and ${runs.discovery.graphRow(run.graphId)?.url ?? "its server"} stopped answering; the run may go on there`,
 			next: [
+				gbenchLine("wait", address),
 				gbenchLine(
 					"attach",
 					run.graphId,
@@ -420,7 +465,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const graph = knownGraph(runs, context, "run", request.args[0]);
 	if (!("graphId" in graph) || "exit" in graph) return graph as VerbAnswer;
 	const { graphId } = graph;
-	if (runs.unreachable(graphId))
+	if (await stillUnreachable(runs, graphId))
 		return unreachableAnswer(runs, context, "run", graphId);
 	const label =
 		typeof request.flags.label === "string" ? request.flags.label : undefined;
@@ -435,16 +480,14 @@ export const runVerb: VerbHandler = async (context, request) => {
 		label === undefined
 			? undefined
 			: labelRefusal(label, graphIds, runs.namesOf(graphId));
-	const holder = runs.records.runs.get({
-		graphId,
-		name: label ?? "",
-	})?.worktree;
+	const held = runs.records.runs.get({ graphId, name: label ?? "" });
+	const holder = held?.worktree;
 	if (badLabel)
 		return refused(
 			context,
 			"run",
-			holder && holder !== context.folder
-				? `${badLabel}, by a run from ${holder}`
+			held
+				? `${badLabel}: its run is ${held.status}${holder && holder !== context.folder ? `, from ${holder}` : ""}`
 				: badLabel,
 			[
 				sameRunRelabelled(
@@ -452,6 +495,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 					graphId,
 					validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
 				),
+				...(held ? [gbenchLine("show", `${graphId}/${label}`)] : []),
 			],
 		);
 	const named = caseOf(request);
@@ -714,8 +758,17 @@ async function startAnswered(
 				error.exit,
 			);
 		if (!(error instanceof ServerRefused)) throw error;
+		const runs = folderRunsOf(context);
+		if (error.status === 0 && !(await runs.discovery.answersNow(graphId)))
+			return unreachableAnswer(runs, context, kind, graphId);
 		if (error.status === 0)
-			return unreachableAnswer(folderRunsOf(context), context, kind, graphId);
+			return answerOf(
+				context,
+				kind,
+				`${graphId}: the run's stream broke before it said anything (${error.message}); its server answers, so the run may go on there`,
+				[gbenchLine("show", graphId)],
+				EXIT.failed,
+			);
 		const exit = error.status < 500 ? EXIT.refused : EXIT.failed;
 		return answerOf(
 			context,
@@ -907,7 +960,7 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "resume", "which thread?", [
 			"gbench show '@interrupted'",
 		]);
-	if (runs.unreachable(thread.graphId))
+	if (await stillUnreachable(runs, thread.graphId))
 		return unreachableAnswer(runs, context, "resume", thread.graphId);
 	const threadRef = `${thread.graphId}/thread:${thread.threadId}`;
 	const interrupt = await runs.pendingInterrupt(
