@@ -1,6 +1,6 @@
 // One recorded run's cases of a node (node-replay#D4, #D6): per task of the node, the state values of the checkpoint it
 // ran from, the node that wrote that checkpoint, the run's configurable and start, the calls the node made; a nested
-// node also its parent graph's state before the subgraph. What cannot be replayed is refused, one line each.
+// node also each enclosing graph's state before its subgraph, at any depth. What cannot be replayed is refused, one line each.
 import { valueAtPath } from "../lib/value-at-path";
 import type {
 	CallRecord,
@@ -73,10 +73,6 @@ function caseOfTask(
 ): CaseDraft | Omit<CaseRefusal, "source"> {
 	const { run } = recorded;
 	const graph = run.graphId;
-	if (task.namespace.includes("|"))
-		return notReplayable(
-			`${asked.node} runs ${task.namespace.split("|").length} subgraph levels down; one level is replayed`,
-		);
 	const siblings = recorded.tasks.filter(
 		(other) =>
 			other.node === task.node &&
@@ -145,35 +141,62 @@ function stateBefore(
 	return { why: `no recorded task wrote the state before ${node}` };
 }
 
+/** The graphs a case's node runs inside, outermost first: its `parent`, then each `inner`. None at the top level. */
+export function enclosingOf({
+	parent,
+}: Pick<CaseRecord, "parent">): CaseParent[] {
+	const chain: CaseParent[] = [];
+	for (let level = parent; level; level = level.inner) chain.push(level);
+	return chain;
+}
+
 /**
- * The parent's task a subgraph namespace ran in: `refine:<task id>` by its id; `refine` alone (the JS server names no id)
- * the parent's one task of that node.
+ * The task a subgraph level ran in, in the graph around it (`outer`, `""` at the top): `refine:<task id>` by its id;
+ * `refine` alone (the JS server names no id) that graph's one task of that node.
  */
-export function parentTaskOf(
+function levelTaskOf(
 	tasks: TaskIoRecord[],
-	namespace: string,
+	outer: string,
+	level: string,
 ): TaskIoRecord | undefined {
-	const [node, taskId] = namespace.split(":");
+	const [node, taskId] = level.split(":");
 	const ofNode = tasks.filter(
 		(each) =>
-			each.namespace === "" &&
+			each.namespace === outer &&
 			(taskId ? each.taskId === taskId : each.node === node),
 	);
 	return ofNode.length === 1 ? ofNode[0] : undefined;
 }
 
-/** A subgraph's namespace: the parent's state before its task, so the subgraph's task is pending again. */
+/** The top graph's task a subgraph namespace, at any depth, ran in. */
+export const parentTaskOf = (
+	tasks: TaskIoRecord[],
+	namespace: string,
+): TaskIoRecord | undefined =>
+	levelTaskOf(tasks, "", namespace.split("|")[0] ?? namespace);
+
+/**
+ * A subgraph namespace's enclosing graphs, outermost first: each one's state before its subgraph's task, so that task
+ * is pending again when written.
+ */
 function parentOf(
 	recorded: RunOfCases,
 	namespace: string,
 ): CaseParent | { why: string } {
-	const node = namespace.split(":")[0] ?? namespace;
-	const task = parentTaskOf(recorded.tasks, namespace);
-	if (!task)
-		return {
-			why: `no one recorded task of the subgraph ${node} in the parent graph`,
-		};
-	const before = stateBefore(recorded, "", task.step, node);
-	if ("why" in before) return before;
-	return { node, ...before };
+	const levels = namespace.split("|");
+	let inner: CaseParent | undefined;
+	for (let depth = levels.length - 1; depth >= 0; depth--) {
+		const level = levels[depth] ?? "";
+		const outer = levels.slice(0, depth).join("|");
+		const node = level.split(":")[0] ?? level;
+		const task = levelTaskOf(recorded.tasks, outer, level);
+		if (!task)
+			return {
+				why: `no one recorded task of the subgraph ${node} in ${outer ? `the subgraph ${outer.split(":")[0]}` : "the parent graph"}`,
+			};
+		const before = stateBefore(recorded, outer, task.step, node);
+		if ("why" in before) return before;
+		inner = { node, ...before, ...(inner ? { inner } : {}) };
+	}
+	return inner ?? { why: `no subgraph in ${namespace}` };
 }

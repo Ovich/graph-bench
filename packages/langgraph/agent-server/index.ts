@@ -451,15 +451,16 @@ async function schemas(
 	)) as GraphSchemas;
 }
 
-/** `/assistants/{id}/subgraphs/{namespace}`: a subgraph's schemas, by its namespace (`refine`). */
+/**
+ * `/assistants/{id}/subgraphs`: every subgraph's schemas at any depth, by its namespace (`refine`, `chapter|section`).
+ */
 async function subgraphSchemas(
 	connection: ServerConnection,
 	assistantId: string,
-	namespace: string,
 ): Promise<Record<string, GraphSchemas>> {
 	return (await readJson(
 		connection,
-		`/assistants/${encodeURIComponent(assistantId)}/subgraphs/${encodeURIComponent(namespace)}`,
+		`/assistants/${encodeURIComponent(assistantId)}/subgraphs?recurse=true`,
 	)) as Record<string, GraphSchemas>;
 }
 

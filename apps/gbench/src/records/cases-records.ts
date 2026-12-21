@@ -2,19 +2,24 @@
 // this is only its rows. JSON kept as text, read back whole.
 import type { Database } from "bun:sqlite";
 
-/** A nested case's parent graph: its state before the subgraph's node, written first (node-replay#D6). */
+/**
+ * A nested case's enclosing graph: its state before the subgraph's node, written first (node-replay#D6); the outermost
+ * is the case's `parent`, each level down its `inner`, the last one enclosing the case's own graph.
+ */
 export interface CaseParent {
-	/** The subgraph's node in the parent graph. */
+	/** The subgraph's node in this graph. */
 	node: string;
 	values: unknown;
 	asNode: string;
+	/** The subgraph's own state before its next subgraph's node, when the case runs deeper still. */
+	inner?: CaseParent;
 }
 
 export interface CaseRecord {
 	name: string;
 	graph: string;
 	node: string;
-	/** `""` at the top level, `<parent>:<task id>` one subgraph level down. */
+	/** `""` at the top level, `<parent>:<task id>` one subgraph level down, each level more after a `|`. */
 	namespace: string;
 	sourceRun: string;
 	/** The conversation the run was a turn of; none when it had none. */

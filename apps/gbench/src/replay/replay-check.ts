@@ -1,6 +1,11 @@
 // Before any spend (node-replay §3 replay `check`): the run holds what the graph's replay requires, the version serves the
 // graph and its node, and the case's fields are in the version's state schema (else: drift, record again on it).
-import { AgentServer, type ServerConnection } from "@graph-bench/langgraph";
+import {
+	AgentServer,
+	type GraphSchemas,
+	type ServerConnection,
+} from "@graph-bench/langgraph";
+import { enclosingOf } from "../cases";
 import { valueAtPath } from "../lib/value-at-path";
 import type { CaseRecord, VersionRecord } from "../records";
 import { type Served, Versions, type VersionsAt } from "../versions";
@@ -95,7 +100,7 @@ async function assistantOf(
 }
 
 /**
- * The version's steps, once the node is among them (`<parent>:<node>` one subgraph down), and a later step at the top:
+ * The version's steps, once the node is among them (`<parent>:<node>` one subgraph down, `<parent>:<subgraph>` deeper), and a later step at the top:
  * refused where either is missing.
  */
 async function stepsHolding(
@@ -108,9 +113,10 @@ async function stepsHolding(
 	const topIds = (await AgentServer.graph(connection, assistantId)).nodes.map(
 		(each) => each.id,
 	);
-	const nodeId = found.parent
-		? `${found.parent.node}:${found.node}`
-		: found.node;
+	// the drawing shows one subgraph level: a deeper node is looked for by the level that holds its subgraphs
+	const nodeId = [...enclosingOf(found).map(({ node }) => node), found.node]
+		.slice(0, 2)
+		.join(":");
 	const ids = found.parent
 		? (
 				await AgentServer.graph(connection, assistantId, { xray: true })
@@ -141,14 +147,23 @@ async function refuseDrift(
 			schema: top.state_schema,
 		},
 	];
-	if (found.parent) {
+	// each enclosing subgraph's state, and the node's own graph's, against that subgraph's schema
+	const enclosing = enclosingOf(found);
+	if (enclosing.length) {
 		const inner = await AgentServer.subgraphSchemas(
 			connection,
 			assistantId,
-			found.parent.node,
-		).catch(() => ({}));
-		const schema = Object.values(inner)[0]?.state_schema;
-		if (schema) checked.push({ values: found.input, schema });
+		).catch(() => ({}) as Record<string, GraphSchemas>);
+		for (const depth of enclosing.keys()) {
+			const namespace = enclosing
+				.slice(0, depth + 1)
+				.map(({ node }) => node)
+				.join("|");
+			const schema = inner[namespace]?.state_schema;
+			const below = enclosing[depth + 1];
+			if (schema)
+				checked.push({ values: below ? below.values : found.input, schema });
+		}
 	}
 	for (const { values, schema } of checked) {
 		const known = propertiesOf(schema);

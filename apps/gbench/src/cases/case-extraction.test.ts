@@ -1,4 +1,4 @@
-// Case extraction from one recorded run (node-replay#D4, #D6): top level, one subgraph level down, and the refusals.
+// Case extraction from one recorded run (node-replay#D4, #D6): top level, subgraph levels down, and the refusals.
 import { expect, test } from "bun:test";
 import type {
 	CallRecord,
@@ -154,7 +154,45 @@ test("a JS server's subgraph namespace names no task id: the parent's one task o
 	});
 });
 
-test("refused, one line each: a missing requires key, two levels down, a fan-out, no state", () => {
+test("a node two subgraph levels down (a JS server's namespaces): each enclosing graph's state, outermost first", () => {
+	const { cases } = casesOfRun(
+		{
+			run,
+			checkpoints: [
+				checkpoint("", 1, ["chapter"], { topic: "t" }),
+				checkpoint("chapter", 1, ["section"], { topic: "t", outline: "o" }),
+				checkpoint("chapter|section", 0, ["write"], { outline: "o" }),
+			],
+			tasks: [
+				task("", "intake", 1, "t-intake"),
+				task("", "chapter", 2, "t-chapter"),
+				task("chapter", "plan", 1, "t-plan"),
+				task("chapter", "section", 2, "t-section"),
+				task("chapter|section", "write", 1, "t-write"),
+			],
+			calls: [modelCall("write", "t-write")],
+		},
+		{ node: "write", requires: [] },
+	);
+	expect(cases[0]).toMatchObject({
+		namespace: "chapter|section",
+		input: { outline: "o" },
+		asNode: "__start__",
+		calls: 1,
+		parent: {
+			node: "chapter",
+			values: { topic: "t" },
+			asNode: "intake",
+			inner: {
+				node: "section",
+				values: { topic: "t", outline: "o" },
+				asNode: "plan",
+			},
+		},
+	});
+});
+
+test("refused, one line each: a missing requires key, a level not recorded, a fan-out, no state", () => {
 	const missing = casesOfRun(
 		{ ...flat, run: { ...run, config: {} } },
 		{ node: "draft", requires: ["configurable.user_id"] },
@@ -168,13 +206,13 @@ test("refused, one line each: a missing requires key, two levels down, a fan-out
 	const deep = casesOfRun(
 		{
 			run,
-			checkpoints: [],
+			checkpoints: [checkpoint("a:1|b:2", 0, ["inner"], {})],
 			tasks: [task("a:1|b:2", "inner", 1, "t1")],
 			calls: [],
 		},
 		{ node: "inner", requires: [] },
 	).refused[0]?.why;
-	expect(deep).toContain("2 subgraph levels down");
+	expect(deep).toBe("no one recorded task of the subgraph b in the subgraph a");
 	const fanOut = casesOfRun(
 		{
 			run,

@@ -31,6 +31,8 @@ export interface ThreadTask {
 	path?: unknown[];
 	/** `{channel: value}` as the task wrote it, when the server gives it. */
 	result?: unknown;
+	/** A subgraph task's own state, read with `subgraphs`; none before it has a checkpoint. */
+	state?: ThreadState | null;
 }
 
 /** `/threads/{id}/state` and each entry of its history: a checkpoint's values and what runs next. */
@@ -178,10 +180,12 @@ async function get(
 async function state(
 	server: ServerConnection,
 	threadId: string,
+	/** `subgraphs`: each pending subgraph task's own state too, at any depth. */
+	opts: { subgraphs?: boolean } = {},
 ): Promise<ThreadState> {
 	return (await requestJson(
 		server,
-		`${threadPath(threadId)}/state`,
+		`${threadPath(threadId)}/state${opts.subgraphs ? "?subgraphs=true" : ""}`,
 	)) as ThreadState;
 }
 

@@ -1,16 +1,20 @@
 // One sample (node-replay#D5, #D6): a thread on the version's server, the case's state written as the node before it (a
-// nested case: the parent's first, then the subgraph's under its pending task), run with no input up to the node, or a
+// nested case: the top graph's first, then each subgraph's under its pending task, down to the node's own), run with no input up to the node, or a
 // node routed by `Command` reached by a goto (NEW-12, replay-start.ts), or `--through` a later one, with the recorded
 // configurable and `gbench: {replay, at}`.
 import {
 	RunStream,
 	ServerRefused,
 	type StreamPart,
+	type ThreadState,
 	Threads,
+	type ThreadTask,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
+import { enclosingOf } from "../cases";
 import type {
 	CapturedCallRecord,
+	CaseParent,
 	CaseRecord,
 	Records,
 	SampleRecord,
@@ -220,8 +224,8 @@ async function stateBefore(
 }
 
 /**
- * A new thread holding the case's state, written as the node before it (a nested case: the parent's, then the subgraph's
- * under its pending task), and how the run starts there. Nothing is sent to a model yet: a write the server refuses is a
+ * A new thread holding the case's state, written as the node before it (a nested case: the top graph's, then each
+ * subgraph's under its pending task, at any depth), and how the run starts there. Nothing is sent to a model yet: a write the server refuses is a
  * refusal (exit 2), never a failed sample.
  */
 async function threadAtNode(
@@ -246,13 +250,23 @@ async function threadAtNode(
 		});
 		const state = await Threads.state(connection, threadId);
 		const start = replayStartOf(found, state.next, target.version.name);
-		if (found.parent) {
-			const pending = state.tasks.find((task) => task.name === top.node);
+		const enclosing = enclosingOf(found);
+		let tasks = state.tasks;
+		let within = "";
+		for (const [depth, level] of enclosing.entries()) {
+			const pending = tasks.find((task) => task.name === level.node);
+			within = `${within ? `${within}|` : ""}${level.node}:${pending?.id}`;
+			const inner = enclosing[depth + 1];
 			await Threads.writeState(connection, threadId, {
-				values: found.input,
-				asNode: found.asNode,
-				checkpointNs: `${top.node}:${pending?.id}`,
+				values: inner ? inner.values : found.input,
+				asNode: (inner ?? found).asNode,
+				checkpointNs: within,
 			});
+			if (inner)
+				tasks = pendingWithin(
+					await Threads.state(connection, threadId, { subgraphs: true }),
+					enclosing.slice(0, depth + 1),
+				);
 		}
 		return { threadId, start };
 	} catch (error) {
@@ -261,6 +275,17 @@ async function threadAtNode(
 			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
 		);
 	}
+}
+
+/** The tasks pending in the subgraph the enclosing levels lead to, read down the top state's own subgraph states. */
+function pendingWithin(
+	top: ThreadState,
+	levels: readonly CaseParent[],
+): ThreadTask[] {
+	let tasks = top.tasks;
+	for (const { node } of levels)
+		tasks = tasks.find((task) => task.name === node)?.state?.tasks ?? [];
+	return tasks;
 }
 
 /** The run's captured calls once as many as the stream's are read, or none was captured, or the bound passed. */
