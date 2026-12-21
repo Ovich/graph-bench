@@ -5,7 +5,7 @@ import type { RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 
 /** `12 min` since the recording started, `<1 min` in its first minute. */
-function sinceWords(since: string | undefined, now: number): string {
+export function sinceWords(since: string | undefined, now: number): string {
 	if (!since) return "";
 	const minutes = Math.floor((now - Date.parse(since)) / 60_000);
 	if (minutes < 1) return "<1 min";

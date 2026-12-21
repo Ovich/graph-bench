@@ -1,3 +1,3 @@
 import "./recording.css";
 
-export { NotRecordingBanner, RecordBar } from "./record-bar";
+export { NotRecordingBanner, RecordBar, sinceWords } from "./record-bar";
