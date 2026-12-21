@@ -288,7 +288,7 @@ const verbTable: VerbEntry[] = [
 			"gbench capture [on|off] [--dry-run] [--ok '<their words>'] [--retention <days>]   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
 			"  --dry-run   what on would write, and a fake-key call as the hook would store it; nothing written",
 			"  --ok '<their words>'   answer the question: only with the human's own words (--yes is refused)",
-			"  --retention <days>   how long captured calls are kept (default 7)",
+			"  --retention <days>   how long the capture files, and the captured calls of no kept run, are kept (default 7); a kept run's calls and store capture go with the run",
 		].join("\n"),
 		flags: {
 			"dry-run": "switch",
