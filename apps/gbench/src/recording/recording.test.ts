@@ -2,7 +2,13 @@
 // stop cuts a run in flight; the v6 records' runs go into `before recordings`; the poll parses no run.
 import { Database } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
@@ -237,4 +243,36 @@ test("the poll lists runs from stored rows only: no run summed, the switch besid
 	});
 	expect(state.runs[0]).not.toHaveProperty("cost");
 	expect(state.runs[0]).not.toHaveProperty("readFromState");
+});
+
+test("store-capture §5: record on writes hook.json (served ids, seed declarations, dataVersion), rewritten when gbench.json changes; off takes it out", async () => {
+	const { records, context, folder } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({
+			graphs: { intake: "./a.ts:graph", application: "./b.ts:graph" },
+		}),
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({
+			dataVersion: "3",
+			store: { seed: [["documents", "{userId}"]] },
+		}),
+	);
+	await recordVerb(context, request(["on"]));
+	const file = join(records.project.captureFolder, "hook.json");
+	expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+		servedGraphs: ["intake", "application"],
+		seed: [["documents", "{userId}"]],
+		dataVersion: "3",
+	});
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ dataVersion: "4" }),
+	);
+	Recording.keepHookSettings(records);
+	expect(JSON.parse(readFileSync(file, "utf8")).dataVersion).toBe("4");
+	await recordVerb(context, request(["off"]));
+	expect(existsSync(file)).toBe(false);
 });
