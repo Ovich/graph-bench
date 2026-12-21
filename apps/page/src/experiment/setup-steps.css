@@ -1,0 +1,124 @@
+/* A drafted experiment's setup (prototype setup-progress): its line's next step, its steps under the line once pressed. */
+.sp-next {
+	margin-left: 12px;
+	color: var(--faint);
+	font-size: var(--t2);
+}
+.sp-faint {
+	color: var(--faint);
+}
+.sp-short {
+	color: var(--wait);
+}
+.sp-steps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+	gap: 12px 32px;
+	padding: 14px 16px 16px;
+	border-radius: var(--r);
+	background: var(--bg);
+	white-space: normal;
+}
+.sp-steps ol {
+	display: grid;
+	grid-template-columns: 18px 84px minmax(0, 1fr);
+	gap: 6px 10px;
+	align-content: start;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.sp-steps ol > li {
+	display: contents;
+}
+.sp-steps code {
+	color: var(--ink);
+	white-space: nowrap;
+}
+.sp-mark {
+	font-weight: 700;
+	text-align: center;
+}
+.sp-mark.done {
+	color: var(--ok);
+}
+.sp-mark.now {
+	color: var(--acc);
+}
+.sp-mark.todo,
+.sp-name.todo {
+	color: var(--faint);
+}
+.sp-name {
+	color: var(--ink);
+	font-weight: 500;
+}
+.sp-name.todo {
+	font-weight: 400;
+}
+.sp-words {
+	min-width: 0;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.sp-then {
+	grid-column: 2 / -1;
+	margin-top: 4px;
+	color: var(--faint);
+	font-size: var(--t2);
+}
+.sp-steps .sp-then code {
+	color: var(--mute);
+}
+.sp-mix h4 {
+	margin: 0 0 8px;
+	color: var(--faint);
+	font: 500 var(--t2) var(--sans);
+}
+.sp-steps .sp-mix h4 code {
+	color: var(--mute);
+}
+.sp-mix-grid {
+	display: grid;
+	grid-template-columns: max-content minmax(60px, 120px) max-content;
+	gap: 7px 10px;
+	align-items: center;
+	font-size: var(--t2);
+}
+.sp-mix-row {
+	display: contents;
+}
+/* the project list's budget bar: chosen against the wanted */
+.sp-bar {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--line2);
+	overflow: hidden;
+}
+.sp-bar i {
+	display: block;
+	height: 100%;
+	background: var(--mute);
+}
+.sp-fixes {
+	display: grid;
+	gap: 4px;
+	margin: 10px 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.sp-fixes b {
+	color: var(--wait);
+	font-weight: 500;
+}
+@media (max-width: 1000px) {
+	.sp-steps {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.sp-next {
+		display: block;
+		margin: 2px 0 0;
+	}
+}

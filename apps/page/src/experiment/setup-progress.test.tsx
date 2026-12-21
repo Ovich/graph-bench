@@ -1,0 +1,144 @@
+// Setup shown on the page (prototype setup-progress): the cases kept by graph filling from the first kept run, then an
+// experiment `start --check` drafted, its steps counted on its line and told under it once pressed, until it starts.
+import { expect, test } from "bun:test";
+import type { ExperimentsOverview } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CasePool } from "./case-pool";
+import { experiment, poolAt, setupAt } from "./experiment.fixture";
+import { Experiments } from "./experiments-screen";
+import { SetupSteps } from "./setup-steps";
+
+const textOf = (html: string) =>
+	html
+		.replace(/<[^>]*>/g, " ")
+		.replaceAll(/\s+/g, " ")
+		.replaceAll("&#x27;", "'")
+		.replaceAll("&quot;", '"')
+		.replaceAll("&lt;", "<")
+		.replaceAll("&gt;", ">")
+		.trim();
+const NOW = Date.parse("2026-12-18T11:00:00.000Z");
+const shown = (overview: Partial<ExperimentsOverview>) =>
+	renderToStaticMarkup(
+		<Experiments
+			overview={{ experiments: [], ...overview }}
+			onLab={() => {}}
+			now={NOW}
+		/>,
+	);
+
+test("no pool in the records: the screen as before it, no section of cases kept", () => {
+	expect(textOf(shown({}))).toBe(
+		"No experiments yet Tell your agent what you want to see get better.",
+	);
+	expect(shown({ experiments: [experiment] })).not.toContain("CasePool");
+});
+
+test("none kept: recording off, then on, each says what to do next", () => {
+	const off = renderToStaticMarkup(<CasePool pool={poolAt(0)} now={NOW} />);
+	expect(textOf(off)).toContain("Nothing kept yet: recording is off");
+	expect(textOf(off)).toContain("gbench record on");
+	const on = renderToStaticMarkup(
+		<CasePool
+			pool={poolAt(0)}
+			now={NOW}
+			recording={{ on: true, since: "2026-12-18T10:16:00.000Z" }}
+		/>,
+	);
+	expect(textOf(on)).toContain("Recording for 44 min · no run kept yet");
+	expect(textOf(on)).toContain("gbench capture run -- <its start command>");
+	expect(on).not.toContain("CasePoolGrid");
+	expect(textOf(shown({ pool: poolAt(0) }))).toStartWith(
+		"Experiments No experiments yet Tell your agent what you want to see get better. An experiment chooses",
+	);
+});
+
+test("filling: a row a served graph, its count, where from, its labels, stale, when", () => {
+	const three = textOf(shown({ pool: poolAt(3) }));
+	expect(three).toContain(
+		"It drafts one from the 3 cases kept of intake: gbench start experiments/intake.yaml --check",
+	);
+	expect(three).toContain(
+		"Graph Kept From Labels Stale Last kept intake 3 app 3 stage empty 2 partial 1 full 0 – 2 min",
+	);
+	expect(three).toContain(
+		"profile_reading 2 app 2 · inside application no labels – 31 min",
+	);
+	const fourteen = shown({ pool: poolAt(14) });
+	// two keys, then the rest on a press; a number value said with its colon
+	expect(textOf(fourteen)).toContain(
+		"intake 14 app 12 · server 2 stage empty 5 partial 9 full 0 lang en 11 fr 3 +1 key 1 2 min",
+	);
+	expect(fourteen).not.toContain("turn");
+	// a value none carries is faint, never in a shortfall's colour
+	expect(fourteen).toContain('class="pool-value zero"');
+	expect(fourteen).not.toContain("sp-short");
+});
+
+test("drafted: a line of its own, its goal in ink or its file, setup 1 of 4 and the next step", () => {
+	const html = shown({ pool: poolAt(14), setups: [setupAt(1)] });
+	expect(textOf(html)).toContain(
+		"Experiment Best Results Last intake should place every result the CV states, nothing invented setup 1 of 4 next: write its questions 17 min",
+	);
+	expect(html).toContain('data-testid="setup-line"');
+	expect(html).toContain('aria-expanded="false"');
+	expect(html).not.toContain("pl-ended dg-words");
+	// nothing opens unasked
+	expect(html).not.toContain("SetupSteps");
+	const noGoal = shown({ setups: [setupAt(1, { goal: undefined })] });
+	expect(textOf(noGoal)).toContain(
+		"experiments/intake.yaml · goal not written setup 1 of 4",
+	);
+});
+
+test("checked and budget given: the count and the next step on the line", () => {
+	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain(
+		"setup 3 of 4 next: the person's yes to a budget 2 min",
+	);
+	expect(textOf(shown({ setups: [setupAt(4)] }))).toContain(
+		"setup 4 of 4 ready: next, start it",
+	);
+});
+
+test("opened once drafted: each step in the CLI's words, the mix to come", () => {
+	const text = textOf(
+		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
+	);
+	expect(text).toBe(
+		"✓ drafted experiments/intake.yaml by start --check , from 14 cases kept of intake · may pay for claude-haiku-5-5 · 17 min " +
+			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
+			"○ checked gbench start experiments/intake.yaml --check once the questions are written " +
+			"○ budget once checked, what it costs: the person's yes, then gbench budget <dollars> --ok '<their words>' " +
+			"then gbench start experiments/intake.yaml The mix of cases shows once it is checked.",
+	);
+});
+
+test("opened once checked: every short value named, on the step and in the mix, with its fix", () => {
+	const html = renderToStaticMarkup(
+		<SetupSteps setup={setupAt(3)} now={NOW} />,
+	);
+	const text = textOf(html);
+	expect(text).toContain(
+		'✓ checked 13 chosen of 14 · short: stage:empty 5 of 8, stage:full 0 of 8 · 1 stale, not replayed · 1 read outside the seed, in ["preferences"]',
+	);
+	expect(text).toContain("● budget needs about $0.40: the person's yes");
+	expect(text).toContain(
+		"balance: stage · 8 wanted of each value stage:empty 5 of 8 · 5 kept stage:partial 8 of 8 · 9 kept stage:full 0 of 8 · 0 kept",
+	);
+	expect(text).toContain(
+		"stage:empty 3 more · stage:full 8 more keep using your app with recording on, or seed a state and gbench run intake --input-file <file>",
+	);
+	// bars scaled to the wanted count
+	expect(html).toContain('style="width:62.5%"');
+	expect(html).toContain('style="width:100%"');
+	expect(
+		textOf(renderToStaticMarkup(<SetupSteps setup={setupAt(4)} now={NOW} />)),
+	).toContain("✓ budget $5.00 for this project");
+});
+
+test("started: an experiment's own line, opened on a press, the setup gone", () => {
+	const html = shown({ pool: poolAt(14), experiments: [experiment] });
+	expect(html).toContain('data-testid="experiment-line-1"');
+	expect(html).not.toContain("setup-line");
+	expect(html).not.toContain('aria-expanded="false" ');
+});

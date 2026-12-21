@@ -54,3 +54,8 @@
 		display: none;
 	}
 }
+/* a drafted experiment pressed open to its setup steps */
+[data-component="ProjectList"] .dg-row[aria-expanded="true"] {
+	background: var(--sel);
+	box-shadow: inset 2px 0 0 var(--acc);
+}

@@ -3,7 +3,12 @@ import type { VersionProgress } from "@graph-bench/contracts";
 import type { CSSProperties } from "react";
 import "./progress.css";
 
-export const Progress = ({ doing, done, of }: VersionProgress) => (
+/** What is under way: a version's replays or judges, or an experiment's setup steps. */
+type Doing = Omit<VersionProgress, "doing"> & {
+	doing: VersionProgress["doing"] | "setup";
+};
+
+export const Progress = ({ doing, done, of }: Doing) => (
 	<span
 		className="progress"
 		data-component="Progress"

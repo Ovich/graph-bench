@@ -2,9 +2,11 @@
 import type {
 	ComparisonDetail,
 	CriterionVerdict,
+	ExperimentSetup,
 	ExperimentState,
 	OverviewExperiment,
 	OverviewVersion,
+	PoolGraph,
 	RubricCriterion,
 } from "@graph-bench/contracts";
 
@@ -214,3 +216,90 @@ export const replayed: ComparisonDetail = {
 	cases: cases.slice(0, 2).map((each) => ({ ...each, deltas: [] })),
 	conversations: 1,
 };
+
+/** The pool as JOBAPP's intake fills it (prototype setup-progress), at a moment: none kept, 3 kept, 14 kept. */
+export const poolAt = (kept: 0 | 3 | 14): PoolGraph[] => {
+	const at = "2026-12-18T10:58:00.000Z";
+	const nested = {
+		from: { app: 2, server: 0 },
+		labels: {},
+		stale: 0,
+		lastKept: "2026-12-18T10:29:00.000Z",
+	};
+	const none = { kept: 0, from: { app: 0, server: 0 }, labels: {}, stale: 0 };
+	if (kept === 0)
+		return ["intake", "application", "profile_reading"].map((graph) => ({
+			graph,
+			...none,
+		}));
+	return [
+		kept === 3
+			? {
+					graph: "intake",
+					kept,
+					from: { app: 3, server: 0 },
+					labels: { stage: { empty: 2, partial: 1, full: 0 } },
+					stale: 0,
+					lastKept: at,
+				}
+			: {
+					graph: "intake",
+					kept,
+					from: { app: 12, server: 2 },
+					labels: {
+						stage: { empty: 5, partial: 9, full: 0 },
+						lang: { en: 11, fr: 3 },
+						turn: { 1: 10, 2: 4 },
+					},
+					stale: 1,
+					lastKept: at,
+				},
+		{ graph: "application", kept: 2, ...nested },
+		{ graph: "profile_reading", kept: 2, inside: "application", ...nested },
+	];
+};
+
+/** intake's experiment as `start --check` drafted it, then at each later step. */
+const drafted: ExperimentSetup = {
+	file: "experiments/intake.yaml",
+	graph: "intake",
+	goal: "intake should place every result the CV states, nothing invented",
+	at: "2026-12-18T10:43:00.000Z",
+	done: 1,
+	drafted: {
+		at: "2026-12-18T10:43:00.000Z",
+		kept: 14,
+		models: ["claude-haiku-5-5"],
+	},
+	questions: { written: 0, of: 2, better: 1, mustNotWorsen: 1 },
+	budget: {},
+};
+
+export const setupAt = (
+	done: ExperimentSetup["done"],
+	more: Partial<ExperimentSetup> = {},
+): ExperimentSetup => ({
+	...drafted,
+	done,
+	...(done >= 2 && { questions: { ...drafted.questions, written: 2 } }),
+	...(done >= 3 && {
+		at: "2026-12-18T10:58:00.000Z",
+		checked: {
+			chosen: 13,
+			of: 14,
+			stale: 1,
+			outside: ['["preferences"]'],
+			balance: {
+				key: "stage",
+				values: [
+					{ value: "empty", chosen: 5, wanted: 8, kept: 5 },
+					{ value: "partial", chosen: 8, wanted: 8, kept: 9 },
+					{ value: "full", chosen: 0, wanted: 8, kept: 0 },
+				],
+			},
+		},
+		budget: { needed: 0.4 },
+	}),
+	...(done >= 4 && { budget: { needed: 0.4, given: 5 } }),
+	...more,
+});

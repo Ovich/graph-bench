@@ -1,11 +1,13 @@
 // Projects with their experiments, a line each: what it asks, its best version so far, what got better or worse on it. The
-// same list stands on the index, with every project, and on a project's own page, with its own.
-import type { ExperimentLine } from "@graph-bench/contracts";
+// same list stands on the index, with every project, and on a project's own page, with its own, there with those drafted
+// and not started first, each pressed open to its setup steps.
+import type { ExperimentLine, ExperimentSetup } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { CriterionName } from "./criterion-name";
 import { Progress } from "./progress";
+import { SetupGoal, SetupProgress, SetupSteps } from "./setup-steps";
 import { lastWordsOf } from "./verdict-figures";
 import "./project-list.css";
 
@@ -17,6 +19,8 @@ export interface ListedProject {
 	/** Said at the end of its line. */
 	aside?: ReactNode;
 	experiments: readonly ExperimentLine[];
+	/** Drafted or checked by `start --check`, not started: above its experiments. */
+	setups?: readonly ExperimentSetup[];
 }
 
 /** What is spent of a project's budget, as a bar and in dollars. */
@@ -58,9 +62,17 @@ function Results({ best, doing, phase }: ExperimentLine) {
 	);
 }
 
-type Line = ExperimentLine & { project: string };
+type Line =
+	| (ExperimentLine & { kind: "experiment"; project: string })
+	| { kind: "setup"; project: string; setup: ExperimentSetup };
 
-const columns = (now: number): GridColumn<Line>[] => [
+/** A column, with what it shows of an experiment and of one not started; nothing where it says nothing of the latter. */
+type ListColumn = Omit<GridColumn<Line>, "cell"> & {
+	cell: (line: ExperimentLine) => ReactNode;
+	setupCell?: (setup: ExperimentSetup) => ReactNode;
+};
+
+const listColumns = (now: number): ListColumn[] => [
 	{
 		key: "question",
 		head: "Experiment",
@@ -73,6 +85,7 @@ const columns = (now: number): GridColumn<Line>[] => [
 				{question}
 			</span>
 		),
+		setupCell: (setup) => <SetupGoal setup={setup} />,
 	},
 	{
 		key: "best",
@@ -88,6 +101,7 @@ const columns = (now: number): GridColumn<Line>[] => [
 		least: 230,
 		most: 480,
 		cell: Results,
+		setupCell: (setup) => <SetupProgress setup={setup} />,
 	},
 	{
 		key: "at",
@@ -95,6 +109,9 @@ const columns = (now: number): GridColumn<Line>[] => [
 		holds: "num",
 		width: 84,
 		cell: ({ at }) => <span className="pl-ended">{lastWordsOf(at, now)}</span>,
+		setupCell: ({ at }) => (
+			<span className="pl-ended">{lastWordsOf(at, now)}</span>
+		),
 	},
 	{
 		key: "ended",
@@ -103,19 +120,27 @@ const columns = (now: number): GridColumn<Line>[] => [
 	},
 ];
 
+const columns = (now: number): GridColumn<Line>[] =>
+	listColumns(now).map(({ cell, setupCell, ...column }) => ({
+		...column,
+		cell: (line) =>
+			line.kind === "setup" ? setupCell?.(line.setup) : cell(line),
+	}));
+
 export function ProjectList(props: {
 	projects: readonly ListedProject[];
 	/** What opening an experiment's line does. */
 	rowOf: (project: string, experiment: number) => GridRow;
 	now?: number;
 }) {
+	const now = props.now ?? Date.now();
 	return (
 		<DataGrid
 			component="ProjectList"
 			label="experiments"
-			columns={columns(props.now ?? Date.now())}
+			columns={columns(now)}
 			groups={props.projects.map(
-				({ key, name, budget, aside, experiments }) => ({
+				({ key, name, budget, aside, experiments, setups = [] }) => ({
 					name:
 						name === undefined ? undefined : (
 							<span className="pl-project">
@@ -124,14 +149,32 @@ export function ProjectList(props: {
 								{aside && <span className="pl-aside">{aside}</span>}
 							</span>
 						),
-					rows: experiments.map((each) => ({ ...each, project: key })),
+					rows: [
+						...setups.map(
+							(setup): Line => ({ kind: "setup", project: key, setup }),
+						),
+						...experiments.map(
+							(each): Line => ({ ...each, kind: "experiment", project: key }),
+						),
+					],
 				}),
 			)}
-			keyOf={({ project, n }) => `${project}/${n}`}
-			rowOf={({ project, n }) => ({
-				testId: `experiment-line-${n}`,
-				...props.rowOf(project, n),
-			})}
+			keyOf={(line) =>
+				line.kind === "setup"
+					? `${line.project}/${line.setup.file}`
+					: `${line.project}/${line.n}`
+			}
+			rowOf={(line) =>
+				line.kind === "setup"
+					? {
+							testId: "setup-line",
+							more: <SetupSteps setup={line.setup} now={now} />,
+						}
+					: {
+							testId: `experiment-line-${line.n}`,
+							...props.rowOf(line.project, line.n),
+						}
+			}
 		/>
 	);
 }

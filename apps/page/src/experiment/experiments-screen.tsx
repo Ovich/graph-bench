@@ -1,11 +1,13 @@
 // The Experiments screen: read-only but for the labels; its places are read by experiment-places.ts. Every experiment at no
 // place; one in its panels at `exp:<n>` and below; what one is made of at `exp:<n>/setup`; the Calibration screen, the one
 // place the person writes (node-replay#D14), at `exp:<n>/calibration`.
-import type { ExperimentsOverview } from "@graph-bench/contracts";
+import type { ExperimentsOverview, PoolGraph } from "@graph-bench/contracts";
+import { countOf } from "../lib/amount-words";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import { calibrationAddressOf } from "./calibration-address";
 import { CalibrationScreen } from "./calibration-screen";
+import { CasePool } from "./case-pool";
 import { ExperimentPage } from "./experiment-page";
 import {
 	type ExperimentPlace,
@@ -100,28 +102,62 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	);
 }
 
+/** No experiment yet: what to do next, naming the draft's command once cases are kept. */
+function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
+	const most = [...(props.pool ?? [])].sort((a, b) => b.kept - a.kept)[0];
+	return (
+		<div className="xp xp-empty" data-testid="overview-empty">
+			<b>No experiments yet</b>
+			<span className="xp-faint">
+				Tell your agent what you want to see get better.
+				{most?.kept ? (
+					<>
+						{" "}
+						It drafts one from the {countOf(most.kept, "case")} kept of{" "}
+						{most.graph}:{" "}
+						<code>gbench start experiments/{most.graph}.yaml --check</code>
+					</>
+				) : (
+					props.pool &&
+					" An experiment chooses its cases from the runs kept below."
+				)}
+			</span>
+		</div>
+	);
+}
+
 export function Experiments(props: {
 	overview: ExperimentsOverview;
 	onLab: (address: string) => void;
+	now?: number;
 }) {
-	const { experiments } = props.overview;
-	if (!experiments.length)
-		return (
-			<div className="xp xp-empty" data-testid="overview-empty">
-				<b>No experiments yet</b>
-				<span className="xp-faint">
-					Tell your agent what you want to see get better.
-				</span>
+	const { experiments, setups = [], pool } = props.overview;
+	const list =
+		experiments.length + setups.length === 0 ? (
+			<NoExperiments pool={pool} />
+		) : (
+			<div
+				className={pool ? "xp" : "xp xp-list"}
+				data-testid="experiments-screen"
+			>
+				<ProjectList
+					projects={[{ key: "", experiments, setups }]}
+					now={props.now}
+					rowOf={(_, experiment) => ({
+						onOpen: () => props.onLab(experimentAddressOf({ experiment })),
+					})}
+				/>
 			</div>
 		);
+	// no pool in the records: the list alone, as before there was one
+	if (!pool) return list;
 	return (
-		<div className="xp xp-list" data-testid="experiments-screen">
-			<ProjectList
-				projects={[{ key: "", experiments }]}
-				rowOf={(_, experiment) => ({
-					onOpen: () => props.onLab(experimentAddressOf({ experiment })),
-				})}
-			/>
+		<div className="xp xp-overview" data-testid="experiments-overview">
+			<section>
+				<h2 className="xp-section">Experiments</h2>
+				{list}
+			</section>
+			<CasePool pool={pool} now={props.now} />
 		</div>
 	);
 }

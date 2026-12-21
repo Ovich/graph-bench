@@ -103,9 +103,70 @@ export interface OverviewExperiment extends ExperimentLine {
 	toLabel?: number;
 }
 
+/** A served graph's cases kept, the pool an experiment chooses from (store-capture §3a). */
+export interface PoolGraph {
+	graph: string;
+	/** Entries: an identical input with an identical seed is one, so a graph's runs can be more. */
+	kept: number;
+	/** How many came from the app (`gbench capture run`), how many through a graph server. */
+	from: { app: number; server: number };
+	/** The served graph it ran inside, for one only ever invoked nested. */
+	inside?: string;
+	/** By label key, each value with how many entries carry it; `{}` with no label program. */
+	labels: Record<string, Record<string, number>>;
+	/** Recorded under an older `dataVersion`: never replayed. */
+	stale: number;
+	lastKept?: string;
+}
+
+/** One value of the key an experiment balances its cases on: chosen of those wanted, and how many the pool keeps. */
+export interface BalanceValue {
+	value: string;
+	chosen: number;
+	wanted: number;
+	kept: number;
+}
+
+/**
+ * An experiment `start --check` drafted or checked, not started yet: its own line until `start` (store-capture §15). Its
+ * four steps are drafted, questions written, checked, a budget; `done` 4 is ready to start.
+ */
+export interface ExperimentSetup {
+	/** The experiment file, as the agent types it: `experiments/intake.yaml`. */
+	file: string;
+	graph: string;
+	/** Its `see:`, once written. */
+	goal?: string;
+	/** When `start --check` last read it. */
+	at: string;
+	done: 1 | 2 | 3 | 4;
+	drafted: { at: string; kept: number; models: string[] };
+	questions: {
+		written: number;
+		of: number;
+		better: number;
+		mustNotWorsen: number;
+	};
+	/** Once checked: the cases it chose of those kept, and what it could not replay. */
+	checked?: {
+		chosen: number;
+		of: number;
+		stale: number;
+		/** Namespaces a replay read outside the seed. */
+		outside: string[];
+		balance?: { key: string; values: BalanceValue[] };
+	};
+	/** In dollars: about what it costs, once checked; what the person gave. */
+	budget: { needed?: number; given?: number };
+}
+
 /** `GET /api/experiments`: newest first. */
 export interface ExperimentsOverview {
 	experiments: OverviewExperiment[];
+	/** Every served graph's cases kept; absent where the records hold no pool. */
+	pool?: PoolGraph[];
+	/** Experiments drafted or checked, not started; newest first. */
+	setups?: ExperimentSetup[];
 }
 
 /** The index's `GET /api/experiments`: what each project's records say of its experiments and its budget, by its key. */
