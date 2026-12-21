@@ -3,62 +3,15 @@
 // top, the sample's output the step's own. The JS example on the stand-in for Anthropic, $0.
 import { expect, test } from "bun:test";
 import { casesOfRun } from "../../apps/gbench/src/cases";
-import type {
-	CheckpointStateRecord,
-	RunRow,
-	TaskIoRecord,
-} from "../../apps/gbench/src/records";
+import type { RunRow } from "../../apps/gbench/src/records";
 import { Replay, type ReplayTarget } from "../../apps/gbench/src/replay";
-import {
-	RunStream,
-	type ServerConnection,
-	Threads,
-} from "../../packages/langgraph";
+import { type ServerConnection, Threads } from "../../packages/langgraph";
 import { servedExamples, skipReasonOf } from "../calls-flow/gbench-session";
+import { recordedRun } from "./recorded-run";
 
 const js = servedExamples[0];
 const skipped = skipReasonOf(js);
 const STAND_IN_TEXT = "The stand-in answers in six tokens.";
-
-type Payload = { [key: string]: unknown };
-
-/** The run's checkpoints and started tasks, each task at the step after its namespace's last checkpoint. */
-async function recordedRun(server: ServerConnection, threadId: string) {
-	const checkpoints: CheckpointStateRecord[] = [];
-	const tasks: TaskIoRecord[] = [];
-	const stepOf = new Map<string, number>();
-	const parts = RunStream.start(server, threadId, {
-		assistantId: "deep_js",
-		input: { topic: "depth" },
-		streamMode: ["checkpoints", "tasks"],
-		streamSubgraphs: true,
-		streamResumable: false,
-	});
-	for await (const { event, namespace: levels, data } of parts) {
-		const namespace = levels.join("|");
-		const part = data as Payload;
-		if (event === "checkpoints") {
-			const step = (part.metadata as { step: number }).step;
-			stepOf.set(namespace, step);
-			checkpoints.push({
-				namespace,
-				checkpointId: `${namespace}#${step}`,
-				step,
-				next: part.next as string[],
-				values: part.values,
-				createdAt: "",
-			});
-		} else if (event === "tasks" && !("result" in part))
-			tasks.push({
-				namespace,
-				taskId: String(part.id),
-				node: String(part.name),
-				step: (stepOf.get(namespace) ?? -1) + 1,
-				input: part.input,
-			});
-	}
-	return { checkpoints, tasks };
-}
 
 test.skipIf(skipped !== undefined)(
 	skipped
@@ -75,7 +28,14 @@ test.skipIf(skipped !== undefined)(
 			config: {},
 		} as unknown as RunRow;
 		const { cases, refused } = casesOfRun(
-			{ run, ...(await recordedRun(server, thread.thread_id)), calls: [] },
+			{
+				run,
+				...(await recordedRun(server, thread.thread_id, {
+					assistantId: "deep_js",
+					input: { topic: "depth" },
+				})),
+				calls: [],
+			},
 			{ node: "write", requires: [] },
 		);
 		expect(refused).toEqual([]);
