@@ -103,3 +103,18 @@ test("a run created while the instance was down is recorded at the next start's 
 		byBench: false,
 	});
 });
+
+test("a look that finds nothing new on the server writes nothing: an idle bench moves no page", async () => {
+	const restarted = new FolderRuns(records, {
+		folder,
+		clock,
+		authHeader: undefined,
+		records,
+	});
+	// the thread was last updated before what the previous look recorded: nothing to look at
+	records.meta.set(`${OBSERVED_SINCE_KEY}${url}`, "2026-12-04T10:00:10Z");
+	const before = records.changeMark();
+	await restarted.observe(url);
+	await restarted.observe(url);
+	expect(records.changeMark()).toBe(before);
+});

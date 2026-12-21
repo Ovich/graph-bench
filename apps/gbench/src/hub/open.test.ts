@@ -116,3 +116,20 @@ test("a place's link wakes a stopped bench and keeps its place; another home's i
 	expect(started).toHaveLength(1);
 	await taken.stop(true);
 });
+
+test("an open never sizes the home: a running bench's page at once, however large its home", async () => {
+	forgetSizes();
+	const home = testHome();
+	const running = home.project("zeta", { pid: 111, port: 47_204 });
+	const sized: string[] = [];
+	const d = deps({
+		sizeOf: (dir) => {
+			sized.push(dir);
+			return 0;
+		},
+	});
+	expect(await openProject(home.benchHome, running.key, d)).toEqual({
+		redirect: "http://localhost:47204/",
+	});
+	expect(sized).toEqual([]);
+});

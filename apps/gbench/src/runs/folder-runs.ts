@@ -416,13 +416,15 @@ export class FolderRuns {
 		// imported (D19), one started between the attach and this tick is (T5, R1)
 		const since =
 			this.records.meta.get(sinceKey) ?? this.attachedAt(url) ?? nowIso;
-		const threads = await Threads.search(server, {
-			limit: OUTSIDE_THREADS_PER_TICK,
-			sortBy: "updated_at",
-		});
-		this.records.meta.set(sinceKey, nowIso);
+		const threads = (
+			await Threads.search(server, {
+				limit: OUTSIDE_THREADS_PER_TICK,
+				sortBy: "updated_at",
+			})
+		).filter((thread) => Date.parse(thread.updated_at) >= Date.parse(since));
+		// nothing moved on the server: nothing is written, so an idle bench writes nothing and no page reads again
+		if (threads.length) this.records.meta.set(sinceKey, nowIso);
 		for (const thread of threads) {
-			if (Date.parse(thread.updated_at) < Date.parse(since)) continue;
 			this.leftInterrupted(thread.thread_id, thread.status);
 			const runs = await ServerRuns.list(server, thread.thread_id);
 			for (const run of runs.slice().reverse())
