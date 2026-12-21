@@ -615,3 +615,13 @@ test("the steps that run for real are those a replay comes to: the one worked on
 		/\n {2}write runs for real on [0-9a-f]{7}, the original, and on each version\n/,
 	);
 });
+
+test("questions at the step worked on and at the final step: a line for each, the step named", async () => {
+	const { answer } = await check(
+		{},
+		`${FILE}  at the final step: { must not worsen: { sent short: { check: words 2-20 } } }\n`,
+	);
+	expect(answer.text).toContain(
+		"\n  at write: better: says when · must not worsen: kind, length\n  at the final step: sent short\n",
+	);
+});
