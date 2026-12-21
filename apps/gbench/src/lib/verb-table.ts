@@ -227,6 +227,17 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "judge",
 	},
 	{
+		verb: "set-aside",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench set-aside <version>…   versions that lead nowhere set aside: kept and read as before (gbench show <version>), never judged again when the questions, a reader or a check change, never the best nor confirmed; one built on it keeps its comparison with it. The original is never set aside; one being replayed or judged, once that line has ended",
+			"  --undo   brings them back; where the questions changed since their results, next: the line that judges them again from the replays kept, no new replay",
+			"  says which versions are set aside now",
+		].join("\n"),
+		flags: { undo: "switch" },
+		answeredBy: "set-aside",
+	},
+	{
 		verb: "budget",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [

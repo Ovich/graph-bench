@@ -28,6 +28,7 @@ import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { type ReplaysDone, Stopped } from "./replays";
 import { scored } from "./scored";
+import { refuseSetAside } from "./set-aside";
 import { parentIn } from "./verdict";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
@@ -159,6 +160,7 @@ export function joined(
 	name: string,
 	only?: string,
 ): ExperimentRecord {
+	refuseSetAside({ setup }, name);
 	const isCheapLook = only !== undefined && !setup.versions.includes(name);
 	records.experiments.setup(n, {
 		...setup,

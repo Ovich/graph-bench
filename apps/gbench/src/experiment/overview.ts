@@ -148,7 +148,8 @@ function bestOf(
 	upTo: number,
 ): ExperimentLine["best"] {
 	const original = versions.find((each) => each.original)?.name;
-	const read = versions.flatMap(({ name, result, decided }) => {
+	const read = versions.flatMap(({ name, result, decided, setAside }) => {
+		if (setAside) return [];
 		const whole = comparisons.filter(
 			({ n, a, b, set, verdicts }) =>
 				n <= upTo &&
@@ -217,7 +218,7 @@ function experimentShown(
 		heldReplays(records, record).map(({ version }) => version),
 	);
 	const versions = state.versions.map(
-		({ name, original, commit }): OverviewVersion => {
+		({ name, original, commit, setAside }): OverviewVersion => {
 			const result = resultOf(drawn, state, name);
 			const isUnjudged = comparisons
 				.filter(({ b }) => b === name)
@@ -245,6 +246,7 @@ function experimentShown(
 					: {}),
 				...(decided ? { decided } : {}),
 				...(progress ? { progress } : {}),
+				...(setAside ? { setAside } : {}),
 			};
 		},
 	);

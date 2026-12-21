@@ -46,6 +46,7 @@ import { type Plan, planLines, planOf } from "./plan";
 import { REPLAYS, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
+import { setAsideIn } from "./set-aside";
 import { splitOf } from "./split";
 import { leftText, line, parentIn } from "./verdict";
 import { nextVersionOn, workFolderOf } from "./work-folder";
@@ -291,8 +292,12 @@ async function started(
 			`  the original: ${replaysText(done)}; its outputs wait for the judging agent`,
 		);
 	const judged = judgedOf(records, experiment, plan.references);
+	const setAside = setAsideIn(experiment);
 	const versions = experiment.setup.versions.filter(
-		(name) => name !== original && judged.samplesOf(name, false).length,
+		(name) =>
+			name !== original &&
+			!setAside.has(name) &&
+			judged.samplesOf(name, false).length,
 	);
 	const asked = [
 		{ a: original, b: original },
@@ -320,7 +325,9 @@ async function started(
 			`${experimentAddress(experiment.n)} ${held ? "goes on" : "started"}: ${plan.read.see}`,
 			...(context.say ? [] : said),
 			...(askedAgain.length
-				? [`  asked again of every version: ${askedAgain.join(", ")}`]
+				? [
+						`  asked again of every version${setAside.size ? ` but those set aside, ${[...setAside].join(", ")}` : ""}: ${askedAgain.join(", ")}`,
+					]
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			`  the original: ${replaysText(done)}${crashedText(done.crashed)}`,
