@@ -1,0 +1,1 @@
+{"node_version":"20","graphs":{"intake":"./server-graph.mjs:graph"},"dependencies":["."],"env":".env"}

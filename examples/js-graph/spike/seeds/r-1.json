@@ -1,0 +1,3 @@
+[{"namespace":["documents","u1"],"key":"doc-118","value":{"name":"seeded.pdf","text":"Seeded nurse"}},
+ {"namespace":["profile","u1"],"key":"note","value":{"text":"seeded note"}},
+ {"namespace":["profile_writes","u1"],"key":"w-0","value":{"field":"duty","text":"Seeded duty"}}]
