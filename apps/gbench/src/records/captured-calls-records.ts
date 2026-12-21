@@ -32,7 +32,7 @@ export interface CapturedCallRecord {
 	/** The call's own labels (run name, tags) when the code set them; absent in older captures. */
 	labels?: string[];
 	/** store-capture: the innermost served-graph invocation the call ran in (`InvokeLine.entry`); an entry's cost is its
-	 * calls by entry. Its column comes with the schema bump; until then never set. */
+	 * calls' and its descendants'. Its column comes with the schema bump; until then never set. */
 	entry?: string;
 }
 
