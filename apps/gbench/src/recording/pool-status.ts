@@ -67,6 +67,14 @@ function namespaceSizesOf(records: Records, graph: string): string {
 	return [...sizes].map(([name, size]) => `${name} ${size}`).join(" · ");
 }
 
+/** `2 not hermetic`: entries whose root call read what another writer changed meanwhile (store-capture §4). */
+function notHermeticOf(records: Records, graph: string): string {
+	const count = records
+		.poolOf(graph)
+		.filter((entry) => entry.notHermetic).length;
+	return count ? `${count} not hermetic` : "";
+}
+
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
@@ -94,6 +102,7 @@ export function poolLines(records: Records): string[] {
 				`  ${row.graph}: ${row.kept} kept (${from})`,
 				row.inside ? `inside ${row.inside}` : "",
 				row.stale ? `${row.stale} stale` : "",
+				notHermeticOf(records, row.graph),
 				tags ? `tags ${tags}` : "",
 				sizes ? `store ${sizes}` : "",
 			]

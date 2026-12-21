@@ -8,6 +8,7 @@ import {
 	APP_RUNS_URL,
 	type InvokeLine,
 	type ItemLine,
+	type NotHermeticLine,
 	type OutsideReadLine,
 	type SnapshotLine,
 	type StoreLine,
@@ -77,6 +78,9 @@ function keepStoreLine(
 		case "outside_read":
 			records.entries.addOutsideRead(line as OutsideReadLine);
 			break;
+		case "not_hermetic":
+			records.entries.setNotHermetic(line as NotHermeticLine);
+			break;
 		default:
 			return undefined;
 	}
@@ -91,6 +95,7 @@ const STORE_LINES = new Set([
 	"snapshot",
 	"item",
 	"outside_read",
+	"not_hermetic",
 ]);
 
 /** The options the instance's intake started with, per capture folder: a verb's one read keys and tells calls the same way. */

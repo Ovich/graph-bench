@@ -5,12 +5,12 @@ import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
-import { Recording } from "../recording";
-import { runOriginOf } from "../records";
-import { Runs } from ".";
 import { Calls } from "../calls";
 import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
+import { Recording } from "../recording";
+import { runOriginOf } from "../records";
+import { Runs } from ".";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
@@ -33,6 +33,8 @@ const item = (key: string, value: unknown) =>
 		namespace: ["documents", "u1"],
 		key,
 		value,
+		created_at: "2026-12-01T00:00:00.000Z",
+		updated_at: "2026-12-02T00:00:00.000Z",
 	});
 
 const snapshot = (entry: string, keys: string[]) =>
@@ -77,6 +79,15 @@ test("17d: an invocation with no model call is a run of its graph, origin app; i
 		snapshot("e1", ["a"]),
 		read("e1", 1),
 		line({
+			type: "not_hermetic",
+			entry: "e1",
+			node: "read",
+			step: 1,
+			op: "get",
+			namespace: ["documents", "u1"],
+			key: "a",
+		}),
+		line({
 			type: "outside_read",
 			entry: "e1",
 			node: "read",
@@ -99,7 +110,13 @@ test("17d: an invocation with no model call is a run of its graph, origin app; i
 	expect(
 		records.entries.seedOf(records.entries.get("e1") as never).items,
 	).toEqual([
-		{ namespace: ["documents", "u1"], key: "a", value: { name: "cv" } },
+		{
+			namespace: ["documents", "u1"],
+			key: "a",
+			value: { name: "cv" },
+			created_at: "2026-12-01T00:00:00.000Z",
+			updated_at: "2026-12-02T00:00:00.000Z",
+		},
 	]);
 	expect(records.entries.outsideReads("e1")).toEqual([
 		{
@@ -111,6 +128,11 @@ test("17d: an invocation with no model call is a run of its graph, origin app; i
 			path: "/x",
 		},
 	]);
+	expect(records.entries.get("e1")?.notHermetic).toMatchObject({
+		op: "get",
+		key: "a",
+	});
+	expect(records.poolOf("intake")[0]?.notHermetic).toBe(true);
 });
 
 test("17d: a nested invocation is its own run under its own graph, its parent linked; the calls keep their run_id, an entry's cost takes its descendants'", () => {

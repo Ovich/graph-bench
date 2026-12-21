@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import type {
 	InvokeLine,
 	ItemLine,
+	NotHermeticLine,
 	OutsideReadLine,
 	PoolEntry,
 	RunOrigin,
@@ -34,6 +35,8 @@ export interface EntryRecord {
 	startedAt: string;
 	tags?: string[];
 	tagsHash?: string;
+	/** Its root call read what it had not taken nor written (another writer touched the store): the read named. */
+	notHermetic?: Omit<NotHermeticLine, "type" | "t" | "pid">;
 }
 
 /** A pool entry with what the pool shows of its run: whose graph it ran inside. */
@@ -41,6 +44,7 @@ type PoolEntryShown = PoolEntry & {
 	entry: string;
 	parentGraph?: string;
 	startedAt: string;
+	notHermetic?: true;
 };
 
 interface EntryRow {
@@ -59,13 +63,14 @@ interface EntryRow {
 	started_at: string;
 	tags: string | null;
 	tags_hash: string | null;
+	not_hermetic: string | null;
 }
 
 export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
 	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
-	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
@@ -74,11 +79,11 @@ CREATE TABLE IF NOT EXISTS store_ops (
 	namespace TEXT NOT NULL, key TEXT, call TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (entry, seq)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS snapshots (
-	entry TEXT NOT NULL, namespace TEXT NOT NULL, items TEXT NOT NULL, large INTEGER, taken_at TEXT NOT NULL,
+	entry TEXT NOT NULL, namespace TEXT NOT NULL, items TEXT NOT NULL, large INTEGER, subtree INTEGER, taken_at TEXT NOT NULL,
 	PRIMARY KEY (entry, namespace)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS items (
-	hash TEXT PRIMARY KEY, namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT
+	hash TEXT PRIMARY KEY, namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT, created_at TEXT, updated_at TEXT
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS outside_reads (
 	entry TEXT NOT NULL, node TEXT NOT NULL DEFAULT '', step INTEGER, kind TEXT NOT NULL, host TEXT NOT NULL,
@@ -123,7 +128,20 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 	startedAt: row.started_at,
 	...(row.tags ? { tags: JSON.parse(row.tags) } : {}),
 	...(row.tags_hash ? { tagsHash: row.tags_hash } : {}),
+	...(row.not_hermetic ? { notHermetic: JSON.parse(row.not_hermetic) } : {}),
 });
+
+/** An item of a seed, with its own times when the hook gave them (a replay keeps its recency order). */
+type SeedItem = StoreItem & { created_at?: string; updated_at?: string };
+
+/** The store an entry started on (store-capture §4): what a replay's private store is seeded with. */
+interface EntrySeed {
+	/** The namespaces taken, each whole: a read there finding nothing is no miss. */
+	namespaces: string[][];
+	/** Those taken with everything under them: a search under one is covered. */
+	subtrees: string[][];
+	items: SeedItem[];
+}
 
 /** An item's key in a seed: its namespace and key. */
 const itemKeyOf = ({ namespace, key }: Pick<StoreItem, "namespace" | "key">) =>
@@ -140,42 +158,62 @@ export function entryReadsOf(database: Database) {
 	 * The store as the entry started on it (store-capture §4): its root call's snapshots, each namespace as first
 	 * touched; a nested entry also the writes its call tree made before it started, by `seq`.
 	 */
-	const seedOf = (
-		entry: EntryRecord,
-	): { namespaces: string[][]; items: StoreItem[] } => {
+	const seedOf = (entry: EntryRecord): EntrySeed => {
 		const taken = database
-			.query<{ namespace: string; items: string }, [string]>(
-				`SELECT s.namespace, s.items FROM snapshots s JOIN entries e ON e.entry = s.entry
+			.query<
+				{ namespace: string; items: string; subtree: number | null },
+				[string]
+			>(
+				`SELECT s.namespace, s.items, s.subtree FROM snapshots s JOIN entries e ON e.entry = s.entry
 				WHERE e.root = ? ORDER BY s.taken_at, s.namespace`,
 			)
 			.all(entry.root);
-		const namespaces = new Map<string, string[]>();
+		const namespaces = new Map<string, { items: string[]; subtree: boolean }>();
 		for (const each of taken)
 			if (!namespaces.has(each.namespace))
-				namespaces.set(each.namespace, JSON.parse(each.items) as string[]);
-		const byKey = new Map<string, StoreItem>();
+				namespaces.set(each.namespace, {
+					items: JSON.parse(each.items) as string[],
+					subtree: each.subtree === 1,
+				});
+		const byKey = new Map<string, SeedItem>();
 		const item = database.query<
-			{ namespace: string; key: string; value: string | null },
+			{
+				namespace: string;
+				key: string;
+				value: string | null;
+				created_at: string | null;
+				updated_at: string | null;
+			},
 			[string]
-		>("SELECT namespace, key, value FROM items WHERE hash = ?");
-		for (const hashes of namespaces.values())
-			for (const hash of hashes) {
+		>(
+			"SELECT namespace, key, value, created_at, updated_at FROM items WHERE hash = ?",
+		);
+		for (const { items } of namespaces.values())
+			for (const hash of items) {
 				const row = item.get(hash);
 				if (!row) continue;
 				const held = {
 					namespace: JSON.parse(row.namespace) as string[],
 					key: row.key,
 					value: row.value === null ? null : JSON.parse(row.value),
+					...(row.created_at ? { created_at: row.created_at } : {}),
+					...(row.updated_at ? { updated_at: row.updated_at } : {}),
 				};
 				byKey.set(itemKeyOf(held), held);
 			}
 		if (entry.entry !== entry.root)
 			for (const write of database
 				.query<
-					{ op: string; namespace: string; key: string; call: string },
+					{
+						op: string;
+						namespace: string;
+						key: string;
+						call: string;
+						at: string;
+					},
 					[string, string]
 				>(
-					`SELECT o.op, o.namespace, o.key, o.call FROM store_ops o JOIN entries e ON e.entry = o.entry
+					`SELECT o.op, o.namespace, o.key, o.call, o.at FROM store_ops o JOIN entries e ON e.entry = o.entry
 					WHERE e.root = ? AND o.at < ? AND o.op IN ('put', 'delete') ORDER BY o.seq`,
 				)
 				.all(entry.root, entry.startedAt)) {
@@ -183,17 +221,25 @@ export function entryReadsOf(database: Database) {
 					namespace: JSON.parse(write.namespace) as string[],
 					key: write.key,
 				};
+				const before = byKey.get(itemKeyOf(written));
 				if (write.op === "delete") byKey.delete(itemKeyOf(written));
 				else
 					byKey.set(itemKeyOf(written), {
 						...written,
 						value: (JSON.parse(write.call) as { value?: unknown }).value,
+						created_at: before?.created_at ?? write.at,
+						updated_at: write.at,
 					});
 			}
+		const parsed = [...namespaces].map(([name, held]) => ({
+			namespace: JSON.parse(name) as string[],
+			...held,
+		}));
 		return {
-			namespaces: [...namespaces.keys()].map(
-				(each) => JSON.parse(each) as string[],
-			),
+			namespaces: parsed.map(({ namespace }) => namespace),
+			subtrees: parsed
+				.filter(({ subtree }) => subtree)
+				.map(({ namespace }) => namespace),
 			items: [...byKey.values()],
 		};
 	};
@@ -359,6 +405,7 @@ export function poolOf(
 			...(isStale ? { stale: true as const } : {}),
 			...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
 			startedAt: entry.startedAt,
+			...(entry.notHermetic ? { notHermetic: true as const } : {}),
 		});
 	}
 	return pool;
@@ -413,23 +460,26 @@ export function entryWritesOf(database: Database) {
 			},
 			addSnapshot: (line: SnapshotLine) =>
 				database.run(
-					"INSERT OR IGNORE INTO snapshots (entry, namespace, items, large, taken_at) VALUES (?, ?, ?, ?, ?)",
+					"INSERT OR IGNORE INTO snapshots (entry, namespace, items, large, subtree, taken_at) VALUES (?, ?, ?, ?, ?, ?)",
 					[
 						line.entry,
 						JSON.stringify(line.namespace),
 						JSON.stringify(line.items),
 						line.large ?? null,
+						line.subtree ? 1 : null,
 						isoOf(line.t),
 					],
 				),
 			addItem: (line: ItemLine) =>
 				database.run(
-					"INSERT OR IGNORE INTO items (hash, namespace, key, value) VALUES (?, ?, ?, ?)",
+					"INSERT OR IGNORE INTO items (hash, namespace, key, value, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
 					[
 						line.hash,
 						JSON.stringify(line.namespace),
 						line.key,
 						line.value === undefined ? null : JSON.stringify(line.value),
+						line.created_at ?? null,
+						line.updated_at ?? null,
 					],
 				),
 			addOutsideRead: (line: OutsideReadLine) =>
@@ -445,6 +495,12 @@ export function entryWritesOf(database: Database) {
 						isoOf(line.t),
 					],
 				),
+			/** The root call read what it had not taken nor written: kept on the entry the read was of. */
+			setNotHermetic: ({ type, t, pid, ...read }: NotHermeticLine) =>
+				database.run("UPDATE entries SET not_hermetic = ? WHERE entry = ?", [
+					JSON.stringify(read),
+					read.entry,
+				]),
 			setTags: (entry: string, tags: string[], tagsHash: string) =>
 				database.run(
 					"UPDATE entries SET tags = ?, tags_hash = ? WHERE entry = ?",
