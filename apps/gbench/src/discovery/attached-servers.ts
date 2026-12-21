@@ -216,7 +216,13 @@ function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
 /** The servers and graphs one instance attached, their state kept in the records and in memory. */
 export class AttachedServers {
 	private readonly reachabilityByUrl = new Map<string, Reachability>();
-	private readonly checks = new Map<string, Promise<Reachability>>();
+	/** The check under way of each server, and which question it is. */
+	private readonly checks = new Map<
+		string,
+		{ question: number; check: Promise<Reachability> }
+	>();
+	/** The questions put to the servers so far, checks and briefs alike, in order: no clock tells two apart. */
+	private questions = 0;
 	/** The servers whose address was looked at once: whether `localhost` reaches them. */
 	private readonly named = new Set<string>();
 	private readonly assistantByGraph = new Map<string, string>();
@@ -606,14 +612,17 @@ export class AttachedServers {
 
 	/** Every attached server as it answers now, asked together; one without an answer in time is not up. */
 	async viewNow(): Promise<ServerView[]> {
-		const askedAt = this.now();
+		const asked = ++this.questions;
 		await Promise.race([
-			Promise.allSettled(this.serverUrls().map((url) => this.check(url))),
+			Promise.allSettled(
+				this.serverUrls().map((url) => this.check(url, asked)),
+			),
 			Bun.sleep(BRIEF_CHECK_MS),
 		]);
 		return this.view().map((server) => {
 			const { reachability: last } = server;
-			return last.kind === "up" && last.answeredAt < askedAt
+			// up only by an answer to a question sent since: one under way before, or carried over a miss, is older
+			return last.kind === "up" && !((last.question ?? 0) > asked)
 				? {
 						...server,
 						reachability: { kind: "reloading", lastAnswerAt: last.answeredAt },
@@ -622,16 +631,22 @@ export class AttachedServers {
 		});
 	}
 
-	/** One check of a server (D12), shared by the watch's tick and a brief that ask at once; returns its reachability. */
-	check(url: string): Promise<Reachability> {
+	/**
+	 * One check of a server (D12), shared by the watch's tick and a brief that ask at once; returns its reachability.
+	 * `after`: a question one under way was sent before is not answered by it, so another is sent.
+	 */
+	check(url: string, after = 0): Promise<Reachability> {
 		const underWay = this.checks.get(url);
-		if (underWay) return underWay;
-		const check = this.checked(url).finally(() => this.checks.delete(url));
-		this.checks.set(url, check);
+		if (underWay && underWay.question > after) return underWay.check;
+		const question = ++this.questions;
+		const check = this.checked(url, question).finally(() => {
+			if (this.checks.get(url)?.check === check) this.checks.delete(url);
+		});
+		this.checks.set(url, { question, check });
 		return check;
 	}
 
-	private async checked(url: string): Promise<Reachability> {
+	private async checked(url: string, question: number): Promise<Reachability> {
 		const previous = this.reachabilityOf(url);
 		const probed = await AgentServer.probe(this.connectionTo(url));
 		let outcome: ProbeOutcome = probed.ok
@@ -640,11 +655,15 @@ export class AttachedServers {
 		let read: GraphsRead | undefined;
 		if (probed.ok) {
 			const byName = await this.nameByLocalhost(url);
-			if (byName) return this.checked(byName);
+			if (byName) return this.checked(byName, question);
 			read = await readGraphs(probed.connection);
 			if (read.kind === "needs-credentials") outcome = "needs-credentials";
 		}
-		const next = nextReachability(previous, outcome, this.now());
+		const reached = nextReachability(previous, outcome, this.now());
+		const next =
+			outcome === "answered" && reached.kind === "up"
+				? { ...reached, question }
+				: reached;
 		if (!probed.ok && outcome === "silent" && next.kind !== "up") {
 			const movedTo = await this.followMovedServer(url);
 			if (movedTo) return this.reachabilityOf(movedTo);
