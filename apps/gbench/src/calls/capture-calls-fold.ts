@@ -42,12 +42,13 @@ interface OpenCall {
 	chunks: Buffer[];
 }
 
-/** app-project#1261 §4: in an app project, a call without the server's run id is keyed by its invoke, else by its process and thread. */
+/**
+ * A call without the server's run id is keyed by its invoke (`root_run_id`, the root entry's run in any project,
+ * store-capture §3); in an app project (app-project#1261 §4) one with neither by its process and thread.
+ */
 function runKeyOf(start: Fields, app: boolean) {
-	const runId = textOf(start.run_id);
+	const runId = textOf(start.run_id) ?? textOf(start.root_run_id);
 	if (runId || !app) return { runId };
-	const rootRunId = textOf(start.root_run_id);
-	if (rootRunId) return { runId: rootRunId };
 	const thread = textOf(start.thread_id) ?? "no-thread";
 	return {
 		runId: `${numberOf(start.pid) ?? 0}:${thread}`,
@@ -70,16 +71,18 @@ function callOf(
 ): CapturedCallCreation {
 	const { start } = open;
 	const sentAt = numberOf(start.t) ?? 0;
+	// a call made in the app's own process, the server's run id absent: named as an app's are
+	const inApp = app || !textOf(start.run_id);
 	return {
 		id: `${textOf(start.id)}@${sentAt}`,
 		...runKeyOf(start, app),
 		threadId: textOf(start.thread_id),
 		assistantId:
 			textOf(start.assistant_id) ??
-			(app
+			(inApp
 				? (textOf(start.root_graph_id) ?? textOf(start.graph_id))
 				: undefined),
-		node: app ? nestedNodeOf(start) : textOf(start.node),
+		node: inApp ? nestedNodeOf(start) : textOf(start.node),
 		checkpointNs: textOf(start.checkpoint_ns),
 		taskId: textOf(start.task_id),
 		step: numberOf(start.step),
@@ -97,6 +100,7 @@ function callOf(
 		error: done.error,
 		pid: numberOf(start.pid) ?? 0,
 		...labelsOf(start.labels),
+		...(textOf(start.entry) ? { entry: textOf(start.entry) } : {}),
 	};
 }
 

@@ -25,6 +25,8 @@ import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { RecordingRecord, Records } from "../records";
 import { folderRunsOf } from "../runs/folder-runs";
 import { codeWords } from "../runs/run-words";
+import { removeHookSettings, writeHookSettings } from "./hook-settings";
+import { tagEntries } from "./pool-tags";
 
 type InstanceContext = VerbContext<Records>;
 
@@ -60,8 +62,10 @@ function syncFlag(records: Records): void {
 				...(process.platform === "win32" ? {} : { mode: 0o700 }),
 			});
 			if (!existsSync(flag)) writeFileSync(flag, "on\n");
+			writeHookSettings(records.project.captureFolder, records.project.folder);
 		} else {
 			rmSync(flag, { force: true });
+			removeHookSettings(records.project.captureFolder);
 			// nothing else in it: the folder the switch made goes with it
 			rmdirSync(records.project.captureFolder);
 			rmdirSync(dirname(records.project.captureFolder));
@@ -348,6 +352,13 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 
 export const Recording = {
 	switchOf,
+	/** `hook.json` written again when the project's files say something new, while recording is on. */
+	keepHookSettings: (records: Records) => {
+		if (records.recordings.current())
+			writeHookSettings(records.project.captureFolder, records.project.folder);
+	},
+	writeHookSettings,
+	tagEntries,
 	summaries,
 	start,
 	stop,

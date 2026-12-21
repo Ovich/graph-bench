@@ -2,7 +2,42 @@
 // `gbench purge`, so what the bench says it deleted is gone from the disk too (capture-hook#D14, D34d). A file a
 // running process still writes is left, and named.
 import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+
+/** Where each version server's hook writes, inside the project's capture folder (store-capture §5). */
+export const VERSIONS_CAPTURE_FOLDER = "versions";
+
+/**
+ * A capture folder's files, by their path inside it with `/`: its own `<pid>.jsonl`, and each version server's under
+ * `versions/<version>/` (store-capture §5).
+ */
+export function captureFilesIn(folder: string): string[] {
+	const jsonl = (inside: string) => {
+		try {
+			return readdirSync(join(folder, inside))
+				.filter((name) => name.endsWith(".jsonl"))
+				.map((name) => (inside ? `${inside}/${name}` : name));
+		} catch {
+			return [];
+		}
+	};
+	let versions: string[] = [];
+	try {
+		versions = readdirSync(join(folder, VERSIONS_CAPTURE_FOLDER));
+	} catch {
+		// no version server captured yet
+	}
+	return [
+		...jsonl(""),
+		...versions.flatMap((version) =>
+			jsonl(`${VERSIONS_CAPTURE_FOLDER}/${version}`),
+		),
+	];
+}
+
+/** The pid a capture file is named for. */
+export const pidOfCaptureFile = (path: string): number =>
+	Number.parseInt(basename(path), 10);
 
 /** The process a capture file is named for is no longer running. */
 export function pidIsGone(pid: number): boolean {
@@ -80,13 +115,7 @@ export function removeCaptureFiles(
 	isGone: (pid: number) => boolean,
 ): CaptureFilesRemoval {
 	const result: CaptureFilesRemoval = { removed: [], kept: [] };
-	let names: string[];
-	try {
-		names = readdirSync(folder).filter((name) => name.endsWith(".jsonl"));
-	} catch {
-		return result;
-	}
-	for (const name of names) {
+	for (const name of captureFilesIn(folder)) {
 		const path = join(folder, name);
 		let verdict: ReturnType<typeof removalVerdict>;
 		try {
@@ -99,11 +128,11 @@ export function removeCaptureFiles(
 			result.kept.push({ name, why: verdict.keep });
 			continue;
 		}
-		const pid = Number.parseInt(name, 10);
+		const pid = pidOfCaptureFile(name);
 		if (!Number.isInteger(pid) || !isGone(pid)) {
 			result.kept.push({
 				name,
-				why: `process ${name.replace(/\.jsonl$/, "")} still writes it`,
+				why: `process ${pid} still writes it`,
 			});
 			continue;
 		}

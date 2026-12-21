@@ -1,0 +1,296 @@
+// The store capture's lines into the records (store-capture §3, §3a, §4, §5; spec tests 6, 14, 15, 17d, 17e): entries
+// as runs, nested ones of their own graph, the join rule, items once by hash, retention, a version server's folder, the
+// pool. From fixture lines in FORMAT.md's "Store capture lines".
+import { expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { APP_RUNS_URL } from "@graph-bench/contracts";
+import { Recording } from "../recording";
+import { runOriginOf } from "../records";
+import { Runs } from "../runs";
+import { Calls } from ".";
+import { callLines, folderWith, NOW } from "./capture-fixture-files";
+import { CaptureIntake } from "./capture-intake";
+
+const line = (fields: object) =>
+	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
+
+const invoke = (entry: string, graph: string, extra: object = {}) =>
+	line({
+		type: "invoke",
+		entry,
+		root_run_id: entry,
+		graph,
+		input: { userId: "u1", documentId: "d1" },
+		configurable: {},
+		...extra,
+	});
+
+const item = (key: string, value: unknown) =>
+	line({
+		type: "item",
+		hash: `h-${key}`,
+		namespace: ["documents", "u1"],
+		key,
+		value,
+	});
+
+const snapshot = (entry: string, keys: string[]) =>
+	line({
+		type: "snapshot",
+		entry,
+		namespace: ["documents", "u1"],
+		items: keys.map((key) => `h-${key}`),
+	});
+
+const read = (entry: string, seq: number) =>
+	line({
+		type: "store",
+		entry,
+		node: "read",
+		step: 1,
+		seq,
+		op: "search",
+		namespace: ["documents", "u1"],
+		result: [],
+	});
+
+/** A folder whose intake makes entries' runs as the instance does: any project takes the app's invocations. */
+function projectWith(lines: string[], pid = 5) {
+	const made = folderWith();
+	writeFileSync(made.file(pid), `${lines.join("\n")}\n`);
+	const intake = {
+		...made.intake,
+		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
+			Runs.keepAppRun(made.records, made.folder, call, false),
+		keptEntry: (invoked: Parameters<typeof Runs.keepEntry>[2]) =>
+			Runs.keepEntry(made.records, made.folder, invoked),
+	};
+	Calls.captured.readNow(made.records, intake);
+	return { ...made, intake };
+}
+
+test("17d: an invocation with no model call is a run of its graph, origin app; its store calls, snapshot and outside reads kept by entry", () => {
+	const { records } = projectWith([
+		invoke("e1", "intake"),
+		item("a", { name: "cv" }),
+		snapshot("e1", ["a"]),
+		read("e1", 1),
+		line({
+			type: "outside_read",
+			entry: "e1",
+			node: "read",
+			step: 1,
+			kind: "http",
+			host: "api.example.com",
+			path: "/x",
+		}),
+	]);
+	const run = records.runs.ofRunId("e1");
+	expect(run).toMatchObject({
+		graphId: "intake",
+		name: "r1",
+		status: "success",
+	});
+	expect(run && runOriginOf(run)).toBe("app");
+	expect(
+		records.entries.storeOps("e1").map(({ op, seq, node }) => [op, seq, node]),
+	).toEqual([["search", 1, "read"]]);
+	expect(
+		records.entries.seedOf(records.entries.get("e1") as never).items,
+	).toEqual([
+		{ namespace: ["documents", "u1"], key: "a", value: { name: "cv" } },
+	]);
+	expect(records.entries.outsideReads("e1")).toEqual([
+		{
+			entry: "e1",
+			node: "read",
+			step: 1,
+			kind: "http",
+			host: "api.example.com",
+			path: "/x",
+		},
+	]);
+});
+
+test("17d: a nested invocation is its own run under its own graph, its parent linked; the calls keep their run_id, an entry's cost takes its descendants'", () => {
+	const nestedCall = callLines(5, 1, NOW - 900, {
+		root_run_id: "e1",
+		entry: "e2",
+		node: "gather",
+		graph_id: "profile_reading",
+	});
+	const rootCall = callLines(5, 2, NOW - 800, {
+		root_run_id: "e1",
+		entry: "e1",
+		node: "write",
+		graph_id: "application",
+	});
+	const { records } = projectWith([
+		invoke("e1", "application"),
+		invoke("e2", "profile_reading", { root_run_id: "e1", parentEntry: "e1" }),
+		...nestedCall,
+		...rootCall,
+	]);
+	expect(records.runs.ofRunId("e2")).toMatchObject({
+		graphId: "profile_reading",
+		name: "r1",
+	});
+	expect(records.entries.get("e2")).toMatchObject({
+		parentEntry: "e1",
+		root: "e1",
+		origin: "app",
+	});
+	// no run_id rewritten: both calls are of the root's invocation
+	const all = records.captured.ofRun("e1");
+	expect(all.map((call) => [call.runId, call.entry])).toEqual([
+		["e1", "e2"],
+		["e1", "e1"],
+	]);
+	expect(records.captured.ofRun("e2").map((call) => call.entry)).toEqual([
+		"e2",
+	]);
+});
+
+test("the join rule: a root entry of a server run is that run, never a second; a nested one in it gets its own row", () => {
+	const { records, folder } = projectWith([]);
+	records.runs.create({
+		graphId: "intake",
+		name: "r1",
+		threadId: "t1",
+		runId: "srv-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: folder,
+		commit: "",
+		startedAt: new Date(NOW - 2000).toISOString(),
+	});
+	for (const each of [
+		invoke("e1", "intake", { run_id: "srv-1", thread: "t1" }),
+		invoke("e2", "profile_reading", {
+			run_id: "srv-1",
+			root_run_id: "e1",
+			parentEntry: "e1",
+		}),
+	])
+		Runs.keepEntry(records, folder, JSON.parse(each));
+	expect(
+		records.runs.list({ graphId: "intake", limit: 9 }).map((run) => run.name),
+	).toEqual(["r1"]);
+	expect(records.entries.ofRun("srv-1")?.entry).toBe("e1");
+	expect(records.entries.get("e1")?.origin).toBe("server");
+	expect(records.runs.ofRunId("e2")?.graphId).toBe("profile_reading");
+});
+
+test("17e: an app run and a server run of one graph share the graph's row, the server's URL kept; the origin on each run", () => {
+	const { records, folder } = projectWith([]);
+	records.graphs.upsert({
+		graphId: "intake",
+		url: "http://127.0.0.1:2170",
+		language: "js",
+		state: "up",
+	});
+	records.runs.create({
+		graphId: "intake",
+		name: "r1",
+		threadId: "t1",
+		runId: "srv-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: folder,
+		commit: "",
+		startedAt: new Date(NOW - 2000).toISOString(),
+	});
+	Runs.keepEntry(records, folder, JSON.parse(invoke("e1", "intake")));
+	expect(records.graphs.get("intake")?.url).toBe("http://127.0.0.1:2170");
+	const runs = records.runs.list({ graphId: "intake", limit: 9 });
+	expect(runs.map((run) => [run.name, runOriginOf(run)]).sort()).toEqual([
+		["r1", "server"],
+		["r2", "app"],
+	]);
+	expect(records.graphs.get("intake")?.url).not.toBe(APP_RUNS_URL);
+});
+
+test("6: the same items read by ten invocations are stored once", () => {
+	const lines = [item("a", 1), item("b", 2)];
+	for (let n = 1; n <= 10; n++)
+		lines.push(
+			invoke(`e${n}`, "intake"),
+			item("a", 1),
+			item("b", 2),
+			snapshot(`e${n}`, ["a", "b"]),
+		);
+	const { records } = projectWith(lines);
+	expect(records.entries.kept()).toHaveLength(10);
+	expect(records.entries.itemCount()).toBe(2);
+});
+
+test("retention drops only calls attached to no run; a kept run's calls and its entries stay", () => {
+	const { records, intake } = projectWith([
+		invoke("e1", "intake"),
+		...callLines(5, 1, NOW - 900, {
+			root_run_id: "e1",
+			entry: "e1",
+			node: "read",
+		}),
+		...callLines(5, 2, NOW - 800, { run_id: "gone-run", node: "read" }),
+	]);
+	expect(records.captured.count()).toBe(2);
+	CaptureIntake.applyRetention(records, {
+		...intake,
+		clock: () => new Date(NOW + 30 * 86_400_000),
+	});
+	expect(records.captured.ofRun("e1")).toHaveLength(1);
+	expect(records.captured.count()).toBe(1);
+	expect(records.entries.get("e1")).toBeDefined();
+});
+
+test("14: a version server's folder is read too, offsets by path; its replay's entry and store calls kept, no run, never in the pool", () => {
+	const { records, intake } = projectWith([]);
+	const versionFolder = join(records.project.captureFolder, "versions", "v2");
+	mkdirSync(versionFolder, { recursive: true });
+	writeFileSync(
+		join(versionFolder, "5.jsonl"),
+		`${[invoke("x1", "intake", { run_id: "vs-run", replay: "s1" }), read("x1", 1)].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	expect(records.entries.ofReplay("s1").map((each) => each.entry)).toEqual([
+		"x1",
+	]);
+	expect(records.entries.storeOps("x1")).toHaveLength(1);
+	expect(records.runs.ofRunId("x1")).toBeUndefined();
+	expect(records.runs.ofRunId("vs-run")).toBeUndefined();
+	expect(records.poolOf("intake")).toEqual([]);
+	expect(records.captured.fileOffset("versions/v2/5.jsonl")).toBeGreaterThan(0);
+});
+
+test("15: the pool counts an identical input on an identical seed once; the tags program runs once per entry; a stale entry is kept apart", () => {
+	const { records, folder } = projectWith([
+		invoke("e1", "intake", { dataVersion: "3" }),
+		item("a", 1),
+		snapshot("e1", ["a"]),
+		invoke("e2", "intake", { dataVersion: "3" }),
+		snapshot("e2", ["a"]),
+		invoke("e3", "intake", { dataVersion: "4", input: { userId: "u2" } }),
+	]);
+	const counter = join(folder, "ran.txt");
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		`import { appendFileSync } from "node:fs";
+export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)}, "x"); return [\`user:\${input.userId}\`, \`seed:\${seed.length}\`, "not a tag"]; };`,
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set(["e1", "e2", "e3"]));
+	Recording.tagEntries(records, new Set(["e1", "e2", "e3"]));
+	const pool = records.poolOf("intake", "4");
+	expect(
+		pool.map(({ case: name, tags, stale }) => [name, tags, stale]),
+	).toEqual([
+		["r1", ["user:u1", "seed:1"], true],
+		["r3", ["user:u2", "seed:0"], undefined],
+	]);
+	expect(Bun.file(counter).size).toBe(3);
+});

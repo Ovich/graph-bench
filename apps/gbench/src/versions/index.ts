@@ -1,6 +1,7 @@
 // versions (node-replay §3): a version is code at a commit, served by an Agent Server from a worktree of the bench's own.
 // Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
+import { hookSettingsOf, projectPlaceOf } from "./project-config";
 import {
 	changesBetween,
 	diffBetween,
@@ -63,4 +64,8 @@ export const Versions = {
 	changesBetween,
 	diffBetween,
 	replayRequires: replayRequiresOf,
+	/** The `hook.json` a capture folder of the project at `folder` takes (store-capture §5). */
+	hookSettingsOf,
+	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
+	placeOf: projectPlaceOf,
 };

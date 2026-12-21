@@ -32,7 +32,7 @@ export interface CapturedCallRecord {
 	/** The call's own labels (run name, tags) when the code set them; absent in older captures. */
 	labels?: string[];
 	/** store-capture: the innermost served-graph invocation the call ran in (`InvokeLine.entry`); an entry's cost is its
-	 * calls' and its descendants'. Its column comes with the schema bump; until then never set. */
+	 * calls' and its descendants'. */
 	entry?: string;
 }
 
@@ -65,6 +65,7 @@ interface CapturedRow {
 	error: string | null;
 	pid: number;
 	labels_json: string | null;
+	entry: string | null;
 }
 
 const orUndefined = <T>(value: T | null): T | undefined =>
@@ -97,6 +98,7 @@ const capturedOf = (row: CapturedRow): CapturedCallRecord => ({
 	error: orUndefined(row.error),
 	pid: row.pid,
 	...(row.labels_json ? { labels: JSON.parse(row.labels_json) } : {}),
+	...(row.entry ? { entry: row.entry } : {}),
 });
 
 /** Capture files are read up to this byte; kept per file so a restart never reads a record twice (and a purged one never returns). */
@@ -111,9 +113,16 @@ export function capturedCallReadsOf(database: Database) {
 			.all(...parameters)
 			.map(capturedOf);
 	return {
-		/** One LangGraph run's captured calls, in the order they were sent. */
+		/** One run's captured calls, in the order they were sent: by its LangGraph run id, and an entry's run its own calls and
+		 * its descendants' (store-capture §3). */
 		ofRun: (runId: string): CapturedCallRecord[] =>
-			rowsWhere("WHERE run_id = ? ORDER BY started_at, id", runId),
+			rowsWhere(
+				`WHERE run_id = ? OR entry IN (WITH RECURSIVE below(entry) AS (
+					SELECT entry FROM entries WHERE entry = ? UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
+				) SELECT entry FROM below) ORDER BY started_at, id`,
+				runId,
+				runId,
+			),
 		/** The ids and capture-file pids of the calls of these LangGraph runs, to find their lines in the raw files. */
 		identifiersOfRuns: (
 			runIds: string[],
@@ -176,8 +185,8 @@ export function capturedCallWritesOf(database: Database) {
 				database.run(
 					`INSERT OR IGNORE INTO captured_calls (id, run_id, thread_id, assistant_id, node, checkpoint_ns, task_id, step,
 						order_in_node, host, path, status, request_headers_json, request_body, response_headers_json, response_body,
-						started_at, first_byte_at, done_at, retry, error, pid, labels_json)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						started_at, first_byte_at, done_at, retry, error, pid, labels_json, entry)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						call.id,
 						call.runId ?? null,
@@ -201,6 +210,7 @@ export function capturedCallWritesOf(database: Database) {
 						call.error ?? null,
 						call.pid,
 						call.labels?.length ? JSON.stringify(call.labels) : null,
+						call.entry ?? null,
 					],
 				).changes > 0;
 			if (added) renumber(call);
@@ -212,18 +222,14 @@ export function capturedCallWritesOf(database: Database) {
 		},
 		setFileOffset: (file: string, offset: number) =>
 			meta(fileOffsetKey(file), String(offset)),
-		/** Deletes the calls started before `cutoff` (ISO); returns how many. */
-		removeStartedBefore: (cutoff: string): number => {
-			const removed = database.run(
-				"DELETE FROM captured_calls WHERE started_at < ?",
-				[cutoff],
-			).changes;
-			// app-project#1261: an app's run is its captured calls; with none left, it goes too
+		/** Deletes the calls started before `cutoff` (ISO) attached to no kept run (store-capture §4: a kept run's calls go
+		 * with it); returns how many. */
+		removeStartedBefore: (cutoff: string): number =>
 			database.run(
-				"DELETE FROM runs WHERE started_by = 'app' AND NOT EXISTS (SELECT 1 FROM captured_calls c WHERE c.run_id = runs.run_id)",
-			);
-			return removed;
-		},
+				`DELETE FROM captured_calls WHERE started_at < ? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id = captured_calls.run_id)
+					AND NOT EXISTS (SELECT 1 FROM entries e JOIN runs r ON r.run_id = e.run_id WHERE e.entry = captured_calls.entry)`,
+				[cutoff],
+			).changes,
 		/** Deletes the calls of these assistants or of these LangGraph runs; returns how many. */
 		removeOf: (of: { assistantIds: string[]; runIds: string[] }): number => {
 			const marks = (values: string[]) => values.map(() => "?").join(", ");

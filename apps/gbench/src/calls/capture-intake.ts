@@ -1,15 +1,30 @@
 // The capture hook's files into the records (capture-hook#D6, #D14, #D24): the instance reads each `<pid>.jsonl` of its
-// folder's capture folder from where it stopped, keeps each complete call, drops what is older than the retention.
-import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+// folder's capture folder, and each version server's under `versions/` (store-capture §5), from where it stopped, keeps
+// each complete call and the store capture's lines (invocations, store calls, snapshots, items, outside reads), drops
+// what is older than the retention.
+import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { APP_RUNS_URL } from "@graph-bench/contracts";
+import {
+	APP_RUNS_URL,
+	type InvokeLine,
+	type ItemLine,
+	type OutsideReadLine,
+	type SnapshotLine,
+	type StoreLine,
+} from "@graph-bench/contracts";
 import {
 	type CapturedCallCreation,
 	type Records,
 	Records as RecordsOf,
 } from "../records";
 import { CaptureCallsFold } from "./capture-calls-fold";
-import { pidIsGone, removeCaptureFiles } from "./capture-files";
+import {
+	captureFilesIn,
+	pidIsGone,
+	pidOfCaptureFile,
+	removeCaptureFiles,
+	VERSIONS_CAPTURE_FOLDER,
+} from "./capture-files";
 import { retentionDaysOf } from "./capture-retention";
 import {
 	CAPTURE_INTAKE_EVERY_MS,
@@ -27,7 +42,56 @@ interface CaptureIntakeOptions {
 	isGone?: (pid: number) => boolean;
 	/** app-project#1261: the folder is an app project; each call kept is told, so its run is made. */
 	app?: { kept(call: CapturedCallCreation): void };
+	/** Each call kept, of any project: its run's end moves (store-capture §3, project mode). */
+	keptCall?(call: CapturedCallCreation): void;
+	/** An invocation of the project's own process (not a version server's): its run is made. */
+	keptEntry?(line: InvokeLine): void;
+	/** The roots whose lines this read kept: their entries' tags may change. */
+	touchedRoots?(roots: ReadonlySet<string>): void;
+	/** Before each tick's read: the hook's settings file kept current. */
+	beforeRead?(): void;
 }
+
+/** One store capture line into the records; the root call it is of, when it says. */
+function keepStoreLine(
+	records: Records,
+	line: { type?: unknown; entry?: unknown },
+	keptEntry: ((line: InvokeLine) => void) | undefined,
+): string | undefined {
+	switch (line.type) {
+		case "invoke": {
+			const invoke = line as InvokeLine;
+			if (keptEntry) keptEntry(invoke);
+			else records.entries.add(invoke);
+			return invoke.root_run_id;
+		}
+		case "store":
+			records.entries.addStoreCall(line as StoreLine);
+			break;
+		case "snapshot":
+			records.entries.addSnapshot(line as SnapshotLine);
+			break;
+		case "item":
+			records.entries.addItem(line as ItemLine);
+			return undefined;
+		case "outside_read":
+			records.entries.addOutsideRead(line as OutsideReadLine);
+			break;
+		default:
+			return undefined;
+	}
+	return typeof line.entry === "string"
+		? records.entries.get(line.entry)?.root
+		: undefined;
+}
+
+const STORE_LINES = new Set([
+	"invoke",
+	"store",
+	"snapshot",
+	"item",
+	"outside_read",
+]);
 
 /** The options the instance's intake started with, per capture folder: a verb's one read keys and tells calls the same way. */
 const started = new Map<string, CaptureIntakeOptions>();
@@ -62,14 +126,8 @@ function readCaptureFiles(
 	given: CaptureIntakeOptions,
 ): number {
 	const options = { ...started.get(given.folder), ...given };
-	let files: string[];
-	try {
-		files = readdirSync(options.folder).filter((name) =>
-			name.endsWith(".jsonl"),
-		);
-	} catch {
-		return 0;
-	}
+	const files = captureFilesIn(options.folder);
+	const roots = new Set<string>();
 	const cutoff = new Date(
 		(options.clock ?? (() => new Date()))().getTime() -
 			retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT) *
@@ -91,7 +149,12 @@ function readCaptureFiles(
 			if (call.startedAt < cutoff || !records.captured.add(call)) return;
 			kept++;
 			options.app?.kept(call);
+			options.keptCall?.(call);
 		};
+		// a version server's invocations make no run: replays and its other runs are never kept as runs
+		const keptEntry = name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`)
+			? undefined
+			: options.keptEntry;
 		for (const line of read.lines) {
 			let parsed: unknown;
 			try {
@@ -99,15 +162,26 @@ function readCaptureFiles(
 			} catch {
 				continue;
 			}
+			const type = (parsed as { type?: unknown } | null)?.type;
+			if (typeof type === "string" && STORE_LINES.has(type)) {
+				const root = keepStoreLine(
+					records,
+					parsed as { type: string },
+					keptEntry,
+				);
+				if (root) roots.add(root);
+				continue;
+			}
 			const complete = fold.take(parsed, line.at);
 			if (complete) keep(complete);
 		}
-		const pid = Number.parseInt(name, 10);
+		const pid = pidOfCaptureFile(name);
 		const gone = Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid);
 		for (const incomplete of fold.endedCalls(gone)) keep(incomplete);
 		const settled = fold.settledBefore(read.endOfCompleteLines);
 		if (settled !== held) records.captured.setFileOffset(name, settled);
 	}
+	if (roots.size) options.touchedRoots?.(roots);
 	return kept;
 }
 
@@ -136,6 +210,7 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 	applyRetention(records, options);
 	const tick = () => {
 		try {
+			options.beforeRead?.();
 			readCaptureFiles(records, options);
 		} catch {
 			// a file the hook is writing, read half: the next tick reads it whole

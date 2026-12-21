@@ -4,6 +4,10 @@
 // file `langgraph.json` names copied when the main checkout holds it, nothing required.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
+import type {
+	CaptureHookSettings,
+	ProjectSettings,
+} from "@graph-bench/contracts";
 import { langGraphConfigsBelow } from "../lib/langgraph-configs";
 import {
 	langGraphDevCommand,
@@ -12,7 +16,8 @@ import {
 } from "../lib/langgraph-dev-command";
 import { VersionRefused } from "./version-refused";
 
-export interface ProjectConfig {
+/** The store capture's keys (store-capture §4, §5): `dataVersion`, `store.seed`, `tags`. */
+export interface ProjectConfig extends ProjectSettings {
 	versions: {
 		/** Run each time another commit is put in the bench's copy; none: what its lockfile says (`packages.ts`). */
 		install?: string;
@@ -122,6 +127,27 @@ export function servedFolderOf(folder: string): {
 	return { path, language: fields && languageOfLangGraphJson(fields) };
 }
 
+/** The graph ids the project's `langgraph.json` serves (store-capture §3): what makes an invocation an entry. */
+export function servedGraphsOf(folder: string): string[] {
+	const graphs = langGraphFieldsOf(
+		join(folder, servedFolderOf(folder).path),
+	)?.graphs;
+	return typeof graphs === "object" && graphs !== null
+		? Object.keys(graphs)
+		: [];
+}
+
+/** What the hook reads in a capture folder (`hook.json`, store-capture §5): a folder's served ids and its gbench.json. */
+export function hookSettingsOf(folder: string): CaptureHookSettings {
+	const place = projectPlaceOf(folder);
+	const { dataVersion, store } = place.config;
+	return {
+		servedGraphs: servedGraphsOf(place.folder),
+		...(store?.seed ? { seed: store.seed } : {}),
+		...(dataVersion === undefined ? {} : { dataVersion }),
+	};
+}
+
 /** What is copied in: gbench.json's list, else the env file `langgraph.json` names when the main checkout holds it. */
 export function copyPathsOf(
 	config: ProjectConfig,
@@ -163,7 +189,35 @@ function configOf(parsed: unknown, path: string): ProjectConfig {
 		throw new VersionRefused(`${path}: versions.copy is a list of paths`, [
 			`fix ${path}: ${EXAMPLE_LINE}`,
 		]);
+	const { dataVersion, store, tags } = config;
+	if (dataVersion !== undefined && typeof dataVersion !== "string")
+		throw new VersionRefused(`${path}: dataVersion is a string`, [
+			`fix ${path}: { "dataVersion": "1" }`,
+		]);
+	const seed = (store as { seed?: unknown } | undefined)?.seed;
+	if (
+		seed !== undefined &&
+		!(
+			Array.isArray(seed) &&
+			seed.every(
+				(prefix) =>
+					Array.isArray(prefix) &&
+					prefix.every((part) => typeof part === "string"),
+			)
+		)
+	)
+		throw new VersionRefused(
+			`${path}: store.seed is a list of namespaces, each a list of strings`,
+			[`fix ${path}: { "store": { "seed": [["documents", "{userId}"]] } }`],
+		);
+	if (tags !== undefined && typeof tags !== "string")
+		throw new VersionRefused(`${path}: tags is the path of a program`, [
+			`fix ${path}: { "tags": "./case-tags.mjs" }`,
+		]);
 	return {
+		...(dataVersion === undefined ? {} : { dataVersion }),
+		...(seed === undefined ? {} : { store: { seed: seed as string[][] } }),
+		...(tags === undefined ? {} : { tags }),
 		versions: {
 			...(serve === undefined ? {} : { serve: serve as string }),
 			...(install === undefined ? {} : { install }),

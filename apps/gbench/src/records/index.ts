@@ -8,6 +8,7 @@ import type {
 	GraphMark,
 	RunCheckpoint,
 	RunInterrupt,
+	RunOrigin,
 	RunStatus,
 	RunTask,
 } from "@graph-bench/contracts";
@@ -47,6 +48,12 @@ import {
 	upgradeCopiesIn,
 } from "./copy-before-upgrade";
 import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
+import {
+	ENTRIES_TABLES,
+	entryReadsOf,
+	entryWritesOf,
+	poolOf,
+} from "./entries-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { folderInRepository, projectDisplayName } from "./project-name";
@@ -92,6 +99,11 @@ export {
 	UNKEPT_RUN_KEY,
 } from "./consts";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
+export {
+	type EntryRecord,
+	entryRunOf,
+	type PoolEntryShown,
+} from "./entries-records";
 export type {
 	ExperimentRecord,
 	ExperimentSetup,
@@ -153,6 +165,10 @@ interface RunRef {
 
 /** `RunRow.startedBy` of a run built from an app project's captured calls (app-project#1261). */
 export const APP_STARTED_BY = "app";
+
+/** Where a run came from (store-capture §3): made from the app's captured lines, or a server's run. */
+export const runOriginOf = (run: { startedBy: string }): RunOrigin =>
+	run.startedBy === APP_STARTED_BY ? "app" : "server";
 
 export interface RunRow extends RunRef {
 	threadId: string;
@@ -232,7 +248,8 @@ const EXPERIMENT_TABLES = [
 	"sample_calls",
 	"sample_questions",
 ];
-const DROPPED_BEFORE_10 = [
+/** What an upgrade to schema 10 or 11 drops: every experiment and its cases, made anew from the runs. */
+const DROPPED_EXPERIMENT_TABLES = [
 	...EXPERIMENT_TABLES,
 	"experiment_events",
 	"experiment_versions",
@@ -264,7 +281,7 @@ const RECORDS_PURGED_TABLES = [
 
 /** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
 const lostFrom = (schema: number): readonly string[] => [
-	...(schema < 10 ? DROPPED_BEFORE_10 : []),
+	...(schema < 11 ? DROPPED_EXPERIMENT_TABLES : []),
 	...(schema < 8 ? RECORDS_PURGED_TABLES : []),
 ];
 
@@ -317,7 +334,7 @@ function dropOlderExperiments(database: Database): void {
 			"SELECT seq FROM sqlite_sequence WHERE name = 'comparisons'",
 		)
 		.get()?.seq;
-	for (const table of DROPPED_BEFORE_10)
+	for (const table of DROPPED_EXPERIMENT_TABLES)
 		database.run(`DROP TABLE IF EXISTS ${table}`);
 	if (last)
 		database.run(
@@ -569,6 +586,7 @@ const jsonChanges = new Set<keyof RunChange>(["interrupt", "values"]);
 function readsOf(database: Database, at: CheckoutOf, path: string) {
 	const folder = at.project;
 	const blocks = blocksOf(database);
+	const entryReads = entryReadsOf(database);
 	/** Rows after `seq`, oldest first, at most `limit`. */
 	const activitySince = (seq: number, limit: number): ActivityRow[] =>
 		database
@@ -893,6 +911,10 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
+		...entryReads,
+		/** A graph's pool, stale against `dataVersion` (store-capture §3a). */
+		poolOf: (graph: string, dataVersion?: string) =>
+			poolOf(database, entryReads, graph, dataVersion),
 		...recordingReadsOf(database, at),
 		...labReadsOf(database),
 		...versionReadsOf(database),
@@ -933,9 +955,11 @@ function open(folder: string, options: RecordsOptions) {
 		database.close();
 		throw error;
 	}
-	if (foundVersion !== undefined && foundVersion < 10)
+	// store-capture §3a: schema 11 drops them again, as 10 did; runs, calls and labs stay
+	if (foundVersion !== undefined && foundVersion < 11)
 		database.transaction(() => dropOlderExperiments(database))();
 	database.run(RECORDS_TABLES);
+	database.run(ENTRIES_TABLES);
 	// Records written before the activity's mark (same sprint, schema 1): the column added.
 	const activityColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(activity)")
@@ -970,6 +994,9 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!capturedColumns.some((column) => column.name === "labels_json"))
 		database.run("ALTER TABLE captured_calls ADD COLUMN labels_json TEXT");
+	// store-capture §3: the innermost entry a call ran in; the old rows none
+	if (!capturedColumns.some((column) => column.name === "entry"))
+		database.run("ALTER TABLE captured_calls ADD COLUMN entry TEXT");
 	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
 	const runColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(runs)")
@@ -1176,6 +1203,7 @@ function open(folder: string, options: RecordsOptions) {
 		},
 		calls: callWritesOf(database),
 		state: stateWritesOf(database, now),
+		entries: { ...reads.entries, ...entryWritesOf(database).entries },
 		...labWritesOf(database, now),
 		...versionWritesOf(database, now),
 		...caseWritesOf(database, now),

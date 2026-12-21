@@ -5,7 +5,7 @@ import type { Records } from "../records";
 type InstanceContext = VerbContext<Records>;
 
 import { addressedRunsOf } from "./addressed-runs";
-import { keepAppRun } from "./app-runs";
+import { keepAppRun, keepEntry } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
 
 export { findVerb } from "./find-verb";
@@ -26,6 +26,8 @@ function rejoinRunning(context: InstanceContext): void {
 export const Runs = {
 	/** app-project#1261: an app project's run, made from its captured calls. */
 	keepAppRun,
+	/** store-capture §3: a served-graph invocation's run. */
+	keepEntry,
 	observe,
 	rejoinRunning,
 	/** The runs an address names, for a verb acting on their records: a run, or every run of a thread. */

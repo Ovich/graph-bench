@@ -1,0 +1,455 @@
+// The store capture's rows (store-capture §3, §3a, §4): each served-graph invocation the hook saw (an entry, a run of its
+// own or the server run it joins), its store calls, the namespaces it took at first touch, the items they hold once
+// each by hash, the reads that left its process. What they mean for a case is `cases/`'s; this is only the rows, and the
+// pool's read of them.
+import type { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import type {
+	InvokeLine,
+	ItemLine,
+	OutsideReadLine,
+	PoolEntry,
+	RunOrigin,
+	SnapshotLine,
+	StoreItem,
+	StoreLine,
+} from "@graph-bench/contracts";
+
+/** One served-graph invocation as kept: `runId` is the run row it lives on, its own (`entry`) or the server run it joins. */
+export interface EntryRecord {
+	entry: string;
+	/** The root call's entry: first touches, and so the seed, are counted per root call. */
+	root: string;
+	parentEntry?: string;
+	runId: string;
+	thread?: string;
+	graph: string;
+	origin: RunOrigin;
+	input: unknown;
+	configurable: Record<string, unknown>;
+	dropped?: string[];
+	replay?: string;
+	dataVersion?: string;
+	/** The invoke line's time, ISO. */
+	startedAt: string;
+	tags?: string[];
+	tagsHash?: string;
+}
+
+/** A pool entry with what the pool shows of its run: whose graph it ran inside. */
+export type PoolEntryShown = PoolEntry & {
+	entry: string;
+	parentGraph?: string;
+	startedAt: string;
+};
+
+interface EntryRow {
+	entry: string;
+	root: string;
+	parent_entry: string | null;
+	run_id: string;
+	thread_id: string | null;
+	graph_id: string;
+	origin: RunOrigin;
+	input: string | null;
+	configurable: string;
+	dropped: string | null;
+	replay: string | null;
+	data_version: string | null;
+	started_at: string;
+	tags: string | null;
+	tags_hash: string | null;
+}
+
+export const ENTRIES_TABLES = `
+CREATE TABLE IF NOT EXISTS entries (
+	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
+	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT
+);
+CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
+CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
+CREATE TABLE IF NOT EXISTS store_ops (
+	entry TEXT NOT NULL, seq INTEGER NOT NULL, node TEXT NOT NULL, step INTEGER NOT NULL, op TEXT NOT NULL,
+	namespace TEXT NOT NULL, key TEXT, call TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (entry, seq)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS snapshots (
+	entry TEXT NOT NULL, namespace TEXT NOT NULL, items TEXT NOT NULL, large INTEGER, taken_at TEXT NOT NULL,
+	PRIMARY KEY (entry, namespace)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS items (
+	hash TEXT PRIMARY KEY, namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS outside_reads (
+	entry TEXT NOT NULL, node TEXT NOT NULL DEFAULT '', step INTEGER, kind TEXT NOT NULL, host TEXT NOT NULL,
+	path TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, PRIMARY KEY (entry, at, kind, host, path)
+) WITHOUT ROWID;
+`;
+
+/**
+ * The run row an invoke line lives on, and where it came from (store-capture §3): a root entry of a server run joins
+ * that run (its `run_id`, one run, never two); any other is a run of its own, keyed by its entry.
+ */
+export function entryRunOf(line: InvokeLine): {
+	runId: string;
+	origin: RunOrigin;
+	joinsServerRun: boolean;
+} {
+	const joinsServerRun = Boolean(line.run_id && !line.parentEntry);
+	return {
+		runId: joinsServerRun ? (line.run_id as string) : line.entry,
+		origin: line.run_id ? "server" : "app",
+		joinsServerRun,
+	};
+}
+
+const isoOf = (epochMs: number) => new Date(epochMs).toISOString();
+const sha256 = (text: string) =>
+	createHash("sha256").update(text).digest("hex");
+
+const entryOf = (row: EntryRow): EntryRecord => ({
+	entry: row.entry,
+	root: row.root,
+	...(row.parent_entry ? { parentEntry: row.parent_entry } : {}),
+	runId: row.run_id,
+	...(row.thread_id ? { thread: row.thread_id } : {}),
+	graph: row.graph_id,
+	origin: row.origin,
+	input: row.input === null ? undefined : JSON.parse(row.input),
+	configurable: JSON.parse(row.configurable),
+	...(row.dropped ? { dropped: JSON.parse(row.dropped) } : {}),
+	...(row.replay ? { replay: row.replay } : {}),
+	...(row.data_version ? { dataVersion: row.data_version } : {}),
+	startedAt: row.started_at,
+	...(row.tags ? { tags: JSON.parse(row.tags) } : {}),
+	...(row.tags_hash ? { tagsHash: row.tags_hash } : {}),
+});
+
+/** An item's key in a seed: its namespace and key. */
+const itemKeyOf = ({ namespace, key }: Pick<StoreItem, "namespace" | "key">) =>
+	JSON.stringify([namespace, key]);
+
+export function entryReadsOf(database: Database) {
+	const get = (entry: string): EntryRecord | undefined => {
+		const row = database
+			.query<EntryRow, [string]>("SELECT * FROM entries WHERE entry = ?")
+			.get(entry);
+		return row ? entryOf(row) : undefined;
+	};
+	/**
+	 * The store as the entry started on it (store-capture §4): its root call's snapshots, each namespace as first
+	 * touched; a nested entry also the writes its call tree made before it started, by `seq`.
+	 */
+	const seedOf = (
+		entry: EntryRecord,
+	): { namespaces: string[][]; items: StoreItem[] } => {
+		const taken = database
+			.query<{ namespace: string; items: string }, [string]>(
+				`SELECT s.namespace, s.items FROM snapshots s JOIN entries e ON e.entry = s.entry
+				WHERE e.root = ? ORDER BY s.taken_at, s.namespace`,
+			)
+			.all(entry.root);
+		const namespaces = new Map<string, string[]>();
+		for (const each of taken)
+			if (!namespaces.has(each.namespace))
+				namespaces.set(each.namespace, JSON.parse(each.items) as string[]);
+		const byKey = new Map<string, StoreItem>();
+		const item = database.query<
+			{ namespace: string; key: string; value: string | null },
+			[string]
+		>("SELECT namespace, key, value FROM items WHERE hash = ?");
+		for (const hashes of namespaces.values())
+			for (const hash of hashes) {
+				const row = item.get(hash);
+				if (!row) continue;
+				const held = {
+					namespace: JSON.parse(row.namespace) as string[],
+					key: row.key,
+					value: row.value === null ? null : JSON.parse(row.value),
+				};
+				byKey.set(itemKeyOf(held), held);
+			}
+		if (entry.entry !== entry.root)
+			for (const write of database
+				.query<
+					{ op: string; namespace: string; key: string; call: string },
+					[string, string]
+				>(
+					`SELECT o.op, o.namespace, o.key, o.call FROM store_ops o JOIN entries e ON e.entry = o.entry
+					WHERE e.root = ? AND o.at < ? AND o.op IN ('put', 'delete') ORDER BY o.seq`,
+				)
+				.all(entry.root, entry.startedAt)) {
+				const written = {
+					namespace: JSON.parse(write.namespace) as string[],
+					key: write.key,
+				};
+				if (write.op === "delete") byKey.delete(itemKeyOf(written));
+				else
+					byKey.set(itemKeyOf(written), {
+						...written,
+						value: (JSON.parse(write.call) as { value?: unknown }).value,
+					});
+			}
+		return {
+			namespaces: [...namespaces.keys()].map(
+				(each) => JSON.parse(each) as string[],
+			),
+			items: [...byKey.values()],
+		};
+	};
+	/** Two entries with the same input on the same seed are one case: what each is, by hash. */
+	const hashesOf = (entry: EntryRecord) => {
+		const seed = seedOf(entry);
+		return {
+			inputHash: sha256(JSON.stringify(entry.input ?? null)),
+			snapshotHash: sha256(
+				JSON.stringify([
+					seed.namespaces.map((each) => JSON.stringify(each)).sort(),
+					seed.items
+						.map((each) =>
+							JSON.stringify([each.namespace, each.key, each.value]),
+						)
+						.sort(),
+				]),
+			),
+		};
+	};
+	return {
+		entries: {
+			get,
+			seedOf,
+			hashesOf,
+			/** How many items are held, each once by hash. */
+			itemCount: (): number =>
+				database
+					.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM items")
+					.get()?.count ?? 0,
+			/** The entries of a root call: what a new line of it may change. */
+			ofRoot: (root: string): EntryRecord[] =>
+				database
+					.query<EntryRow, [string]>("SELECT * FROM entries WHERE root = ?")
+					.all(root)
+					.map(entryOf),
+			/** Every entry kept with a run, none of a replay. */
+			kept: (): EntryRecord[] =>
+				database
+					.query<EntryRow, []>(
+						"SELECT * FROM entries WHERE replay IS NULL ORDER BY started_at",
+					)
+					.all()
+					.map(entryOf),
+			/** A replay's entries: its store lines become the sample's store. */
+			ofReplay: (replay: string): EntryRecord[] =>
+				database
+					.query<EntryRow, [string]>("SELECT * FROM entries WHERE replay = ?")
+					.all(replay)
+					.map(entryOf),
+			/** The entry a run row is: its own, or the server run's root entry. */
+			ofRun: (runId: string): EntryRecord | undefined => {
+				const row = database
+					.query<EntryRow, [string]>(
+						"SELECT * FROM entries WHERE run_id = ? ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1",
+					)
+					.get(runId);
+				return row ? entryOf(row) : undefined;
+			},
+			/** Its store calls, in order, as the hook wrote them. */
+			storeOps: (entry: string): StoreLine[] =>
+				database
+					.query<
+						{
+							seq: number;
+							node: string;
+							step: number;
+							op: string;
+							namespace: string;
+							key: string | null;
+							call: string;
+							at: string;
+						},
+						[string]
+					>("SELECT * FROM store_ops WHERE entry = ? ORDER BY seq")
+					.all(entry)
+					.map(
+						(row) =>
+							({
+								...(JSON.parse(row.call) as object),
+								type: "store",
+								t: Date.parse(row.at),
+								pid: 0,
+								entry,
+								seq: row.seq,
+								node: row.node,
+								step: row.step,
+								op: row.op,
+								namespace: JSON.parse(row.namespace),
+								...(row.key === null ? {} : { key: row.key }),
+							}) as StoreLine,
+					),
+			outsideReads: (
+				entry: string,
+			): Omit<OutsideReadLine, "type" | "t" | "pid">[] =>
+				database
+					.query<
+						{
+							node: string;
+							step: number | null;
+							kind: "http" | "tcp";
+							host: string;
+							path: string;
+						},
+						[string]
+					>(
+						"SELECT node, step, kind, host, path FROM outside_reads WHERE entry = ? ORDER BY at",
+					)
+					.all(entry)
+					.map((row) => ({
+						entry,
+						...(row.node ? { node: row.node } : {}),
+						...(row.step === null ? {} : { step: row.step }),
+						kind: row.kind,
+						host: row.host,
+						...(row.path ? { path: row.path } : {}),
+					})),
+		},
+	};
+}
+
+/**
+ * The pool (store-capture §3a): a graph's entries kept with a run that succeeded, none of a replay; an identical input
+ * on an identical seed counted once, the oldest kept; stale where its `dataVersion` is not the one asked (none on either
+ * side, nothing is checked).
+ */
+export function poolOf(
+	database: Database,
+	reads: ReturnType<typeof entryReadsOf>,
+	graph: string,
+	dataVersion?: string,
+): PoolEntryShown[] {
+	const rows = database
+		.query<
+			EntryRow & { case_name: string; parent_graph: string | null },
+			[string]
+		>(
+			`SELECT e.*, r.name AS case_name, p.graph_id AS parent_graph FROM entries e
+			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
+			LEFT JOIN entries p ON p.entry = e.parent_entry
+			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at`,
+		)
+		.all(graph);
+	const seen = new Set<string>();
+	const pool: PoolEntryShown[] = [];
+	for (const row of rows) {
+		const entry = entryOf(row);
+		const hashes = reads.entries.hashesOf(entry);
+		const same = `${hashes.inputHash}/${hashes.snapshotHash}`;
+		if (seen.has(same)) continue;
+		seen.add(same);
+		const isStale =
+			(dataVersion !== undefined || entry.dataVersion !== undefined) &&
+			dataVersion !== entry.dataVersion;
+		pool.push({
+			case: row.case_name,
+			entry: entry.entry,
+			graph,
+			origin: entry.origin,
+			tags: entry.tags ?? [],
+			...(entry.dataVersion ? { dataVersion: entry.dataVersion } : {}),
+			...hashes,
+			...(isStale ? { stale: true as const } : {}),
+			...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
+			startedAt: entry.startedAt,
+		});
+	}
+	return pool;
+}
+
+export function entryWritesOf(database: Database) {
+	return {
+		entries: {
+			/** An invoke line, on the run row it lives on; false when it is held already (its file read again). */
+			add: (line: InvokeLine): boolean => {
+				const { runId, origin } = entryRunOf(line);
+				return (
+					database.run(
+						`INSERT OR IGNORE INTO entries (entry, root, parent_entry, run_id, thread_id, graph_id, origin, input,
+						configurable, dropped, replay, data_version, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						[
+							line.entry,
+							line.root_run_id,
+							line.parentEntry ?? null,
+							runId,
+							line.thread ?? null,
+							line.graph,
+							origin,
+							line.input === undefined ? null : JSON.stringify(line.input),
+							JSON.stringify(line.configurable ?? {}),
+							line.dropped?.length ? JSON.stringify(line.dropped) : null,
+							line.replay ?? null,
+							line.dataVersion ?? null,
+							isoOf(line.t),
+						],
+					).changes > 0
+				);
+			},
+			addStoreCall: (line: StoreLine) => {
+				const { type, t, pid, entry, seq, node, step, op, namespace, ...call } =
+					line;
+				const key = "key" in call ? call.key : null;
+				database.run(
+					"INSERT OR IGNORE INTO store_ops (entry, seq, node, step, op, namespace, key, call, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+					[
+						entry,
+						seq,
+						node,
+						step,
+						op,
+						JSON.stringify(namespace),
+						key,
+						JSON.stringify(call),
+						isoOf(t),
+					],
+				);
+			},
+			addSnapshot: (line: SnapshotLine) =>
+				database.run(
+					"INSERT OR IGNORE INTO snapshots (entry, namespace, items, large, taken_at) VALUES (?, ?, ?, ?, ?)",
+					[
+						line.entry,
+						JSON.stringify(line.namespace),
+						JSON.stringify(line.items),
+						line.large ?? null,
+						isoOf(line.t),
+					],
+				),
+			addItem: (line: ItemLine) =>
+				database.run(
+					"INSERT OR IGNORE INTO items (hash, namespace, key, value) VALUES (?, ?, ?, ?)",
+					[
+						line.hash,
+						JSON.stringify(line.namespace),
+						line.key,
+						line.value === undefined ? null : JSON.stringify(line.value),
+					],
+				),
+			addOutsideRead: (line: OutsideReadLine) =>
+				database.run(
+					"INSERT OR IGNORE INTO outside_reads (entry, node, step, kind, host, path, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+					[
+						line.entry,
+						line.node ?? "",
+						line.step ?? null,
+						line.kind,
+						line.host,
+						line.path ?? "",
+						isoOf(line.t),
+					],
+				),
+			setTags: (entry: string, tags: string[], tagsHash: string) =>
+				database.run(
+					"UPDATE entries SET tags = ?, tags_hash = ? WHERE entry = ?",
+					[JSON.stringify(tags), tagsHash, entry],
+				),
+		},
+	};
+}

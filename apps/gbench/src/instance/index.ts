@@ -25,6 +25,7 @@ import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
 import { goesOn } from "../lib/verb-table";
 import { Project } from "../project";
+import { Recording } from "../recording";
 import { Records, RecordsTooNew, type UpgradeCopy } from "../records";
 import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
@@ -685,12 +686,16 @@ function startCheckoutWatch(
 	Cost.countOlder(context);
 	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
 	const app = Project.isApp(folder);
+	// store-capture §3, project mode: any project takes the app's invocations of its served graphs as runs
 	const intake = Calls.captured.startIntake(records, {
 		folder: records.project.captureFolder,
 		clock,
-		...(app && {
-			app: { kept: (call) => Runs.keepAppRun(records, folder, call) },
-		}),
+		...(app
+			? { app: { kept: (call) => Runs.keepAppRun(records, folder, call) } }
+			: { keptCall: (call) => Runs.keepAppRun(records, folder, call, false) }),
+		keptEntry: (line) => Runs.keepEntry(records, folder, line),
+		touchedRoots: (roots) => Recording.tagEntries(records, roots),
+		beforeRead: () => Recording.keepHookSettings(records),
 	});
 	const watch = startServerWatch(context, lifetime, {
 		attaches: !app,
