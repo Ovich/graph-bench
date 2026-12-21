@@ -10,21 +10,7 @@ export interface StepName {
 	step: string;
 }
 
-// The whole-graph experiment's lines (store-capture §3, §3a, §11). Types only: the parser accepts them later, and
-// `ExperimentFile` takes them when it does.
-
-/** `work_on: <graph>`: a served graph id, run whole on a case from the pool. */
-export interface WholeGraphName {
-	graph: string;
-}
-
-/** `work_on: <graph> | <graph>/<step>`. */
-export type WorkOn = WholeGraphName | StepName;
-
-/** `safe to replay: all | [steps…]`: `all` for a whole-graph case, its store being private. */
-export type SafeToReplay = "all" | string[];
-
-/** `cases: { from, labels?, balance?, at most? }`: whole-graph cases chosen from the pool. */
+/** `cases: { from, labels?, balance?, at most? }`: whole-graph cases chosen from the pool (store-capture §3a). */
 export interface CasesFromPool {
 	/** A served graph id. */
 	from: string;
@@ -36,8 +22,23 @@ export interface CasesFromPool {
 	atMost?: number;
 }
 
-/** `cases:` of either kind: from the pool (whole graph), or `{ threads … }` (step cases). */
-export type CasesLine = CasesFromPool | { threads: string[] };
+// The whole-graph lines (store-capture §3, §3a): `ExperimentFile` takes these with the parser that accepts them (T7/T8),
+// its `workOn`, `cases` and `safeToReplay` becoming `WorkOn`, `ExperimentCases` and `SafeToReplay`.
+
+/** `work_on: <graph> | <graph>/<step>`: no step, the whole graph. */
+export interface WorkOn {
+	graph: string;
+	step?: string;
+}
+
+/** `{ recordings }` and `{ threads }` for step cases; `{ from, … }` for whole-graph ones, from the pool. */
+export type ExperimentCases =
+	| { recordings: number[] }
+	| { threads: string[] }
+	| CasesFromPool;
+
+/** `safe to replay: all | [steps…]`: `all` for a whole-graph case, its store being private. */
+export type SafeToReplay = string[] | "all";
 
 export interface ExperimentFile {
 	/** What the person wants to see. */
