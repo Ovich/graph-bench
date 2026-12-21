@@ -2,6 +2,8 @@
 // nested case: the top graph's first, then each subgraph's under its pending task, down to the node's own), run with no input up to the node, or a
 // node routed by `Command` reached by a goto (NEW-12, replay-start.ts), or `--through` a later one, with the recorded
 // configurable and `gbench: {replay, at}`.
+
+import { readFileSync } from "node:fs";
 import {
 	RunStream,
 	ServerRefused,
@@ -12,6 +14,7 @@ import {
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { enclosingOf } from "../cases";
+import { processIsAlive } from "../lib/process-alive";
 import type {
 	CapturedCallRecord,
 	CaseParent,
@@ -27,6 +30,7 @@ import {
 	ReplayFailed,
 	ReplayRefused,
 	ReplayTooLong,
+	ReplayUnreachable,
 	ReplayUnsafe,
 } from "./replay-refused";
 import { type ReplayStart, replayStartOf } from "./replay-start";
@@ -271,10 +275,34 @@ async function threadAtNode(
 		return { threadId, start };
 	} catch (error) {
 		if (!(error instanceof ServerRefused)) throw error;
+		if (error.nothingListens)
+			throw new ReplayUnreachable(serverGoneWords(target));
 		throw new ReplayRefused(
 			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
 		);
 	}
+}
+
+const LOG_LINES_SHOWN = 5;
+
+/** A version's server gone from its port: where it was, whether its process lives, the last lines of its log. */
+function serverGoneWords({ version, served }: ReplayTarget): string {
+	const process = processIsAlive(served.pid)
+		? `its process (PID ${served.pid}) still runs`
+		: `its process (PID ${served.pid}) has exited`;
+	let tail = "";
+	try {
+		if (served.log)
+			tail = readFileSync(served.log, "utf8")
+				.trimEnd()
+				.split("\n")
+				.slice(-LOG_LINES_SHOWN)
+				.join("\n");
+	} catch {}
+	const log = served.log
+		? `; its log: ${served.log}${tail ? `, ending:\n${tail}` : ""}`
+		: "";
+	return `${version.name}'s server at ${served.url} does not answer: nothing listens on port ${served.port}, ${process}${log}`;
 }
 
 /** The tasks pending in the subgraph the enclosing levels lead to, read down the top state's own subgraph states. */

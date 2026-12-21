@@ -60,12 +60,24 @@ function run(cmd: string[], cwd: string): string {
 	return r.stdout.trim();
 }
 
+/** The dev CLI's refusal to replace an instance with a line under way (`InstanceSending`): left, nothing cut. */
+const STILL_SENDING = "is still sending for";
+
+/** Why the dev CLI left an instance on its build, from what it said: a line still under way there; none when it did not. */
+export function leftSendingWhy(said: string): string | undefined {
+	return said
+		.split("\n")
+		.find((line) => line.includes(STILL_SENDING))
+		?.trim();
+}
+
 /**
  * Each instance of the bench home that was left running and does not run `build`, started again on it: the dev CLI, run
  * once in its folder with a verb that only reads, replaces it on the same port where that is free. A slow one (busy
  * sending) or one whose process died with the old source under it (its page is bundled from that source) is started
  * again too; one stopped on purpose (no pid), or that runs a release, is left. Each is checked to answer on `build`
- * after, tried twice. Returns the folders started again, and those that did not come back.
+ * after, tried twice. One with a line under way is never replaced: the CLI refuses, and it is said with its checkouts.
+ * Returns the folders started again, those left sending, and those that did not come back.
  */
 export async function restartedOn(
 	benchHome: string,
@@ -83,19 +95,26 @@ export async function restartedOn(
 		// a release has no build: never ours to replace
 		if (ping && !ping.build) continue;
 		let back = false;
-		for (let tries = 0; tries < 2 && !back; tries++) {
-			spawnSync("bun", ["--no-env-file", main, "record"], {
+		let leftWhy: string | undefined;
+		for (let tries = 0; tries < 2 && !back && !leftWhy; tries++) {
+			const replacing = spawnSync("bun", ["--no-env-file", main, "record"], {
 				// the checkout it was started from; the project's folder may be in the main checkout only by name
 				cwd: existsSync(record.checkout ?? "")
 					? record.checkout
 					: record.folder,
 				env: { ...process.env, GBENCH_BUILD: build },
+				encoding: "utf8",
 				windowsHide: true,
 			});
-			back = await answersOn(path, build, waitMs);
+			leftWhy = leftSendingWhy(`${replacing.stdout}\n${replacing.stderr}`);
+			back = !leftWhy && (await answersOn(path, build, waitMs));
 		}
 		restarted.push(
-			back ? record.folder : `${record.folder} (did not come back)`,
+			leftWhy
+				? `${record.folder} (left on its build: ${leftWhy})`
+				: back
+					? record.folder
+					: `${record.folder} (did not come back)`,
 		);
 	}
 	if (await hubReplaced(benchHome, main, build)) restarted.push("the index");

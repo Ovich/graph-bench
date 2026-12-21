@@ -14,6 +14,9 @@ export class ReplayRefused extends Error {
 	}
 }
 
+/** A replay that met no server where its version's was: not the version's doing, and sent again once on its server now. */
+export class ReplayUnreachable extends ReplayRefused {}
+
 /** A replay that came to a step nobody said is safe to run: stopped before it, and every other with it. */
 export class ReplayUnsafe extends ReplayRefused {}
 

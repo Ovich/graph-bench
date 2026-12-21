@@ -9,8 +9,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { InstanceSending } from "../../apps/gbench/src/instance/busy-instance";
 import {
 	devHome,
+	leftSendingWhy,
 	liveInstances,
 	readState,
 	restartedOn,
@@ -200,3 +202,11 @@ test("an instance that was running before the source changed and died after is s
 		gbench("new000000000", "--stop");
 	}
 }, 60_000);
+
+test("an instance with a line under way is left on its build: the CLI's refusal is said with its checkouts, nothing cut", () => {
+	const refusal = new InstanceSending(["C:/work/app"]).message;
+	expect(leftSendingWhy(`recording on\ngbench: ${refusal}\n`)).toBe(
+		`gbench: ${refusal}`,
+	);
+	expect(leftSendingWhy("recording on\n")).toBeUndefined();
+});

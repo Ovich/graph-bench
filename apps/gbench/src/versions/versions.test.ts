@@ -235,6 +235,23 @@ describe("a version's server", () => {
 		expect(await portAnswers(second.port)).toBe(false);
 	}, 60_000);
 
+	test("a server up whose copied file changed since it started is started again on another port, and says which file (T17)", async () => {
+		const { repo, worktree, at } = project("moved");
+		await Versions.pinOriginal(at, "main");
+		added(at, worktree);
+		const said: string[] = [];
+		at.say = (line) => said.push(line);
+		const first = await Versions.serve(at, "v2", { readyLimitS: 30 });
+		writeFileSync(join(repo, ".env"), "SECRET=changed\n");
+		const moved = await Versions.serve(at, "v2", { readyLimitS: 30 });
+		expect(moved.port).not.toBe(first.port);
+		expect(moved.log).toBe(first.log);
+		expect(said).toContain(
+			"v2: its server started again, its .env changed since it started",
+		);
+		await Versions.stop(at, "all");
+	}, 60_000);
+
 	test("the original pinned again at another commit is installed again in its new worktree (SH-MJ1)", async () => {
 		const { repo, at } = project("repin");
 		await Versions.pinOriginal(at, "main");

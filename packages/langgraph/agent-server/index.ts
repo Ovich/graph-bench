@@ -333,7 +333,7 @@ export class ServerRefused extends Error {
 		readonly path: string,
 		readonly status: number,
 		/** No answer: what the connection itself said, when it said something. */
-		failure?: unknown,
+		readonly failure?: unknown,
 	) {
 		super(
 			status || failure === undefined
@@ -343,6 +343,12 @@ export class ServerRefused extends Error {
 	}
 	get needsCredentials(): boolean {
 		return this.status === 401 || this.status === 403;
+	}
+	/** No server at the address: the connection was refused, nothing listens on the port. */
+	get nothingListens(): boolean {
+		return (
+			(this.failure as { code?: string } | undefined)?.code === "ECONNREFUSED"
+		);
 	}
 }
 

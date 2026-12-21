@@ -55,6 +55,8 @@ export interface Served {
 	readyMs: number;
 	/** The ready wait it was given: what is left of it after `readyMs` is the graphs' to load (SH-MJ1). */
 	readyLimitMs: number;
+	/** Its server's log. */
+	log?: string;
 }
 
 const urlOf = (port: number) => `http://localhost:${port}`;
@@ -103,7 +105,18 @@ export async function serveVersion(
 			reused: true,
 			readyMs: 0,
 			readyLimitMs: setting.readyLimitMs,
+			...(version.log ? { log: version.log } : {}),
 		};
+	// a server up and answering, started again: say which of its files changed since, the cause of its new port
+	if (port && pid && processIsAlive(pid))
+		for (const { path } of copiedFilesOf(
+			root,
+			setting.source,
+			setting.inRepo,
+		).filter((each) => each.isOurs && each.state !== "same"))
+			setting.say(
+				`${version.name}: its server started again, its ${path} changed since it started`,
+			);
 	mkdirSync(setting.logsFolder, { recursive: true });
 	for (const each of records.versions.list())
 		if (
@@ -214,6 +227,7 @@ async function startServed(
 		reused: false,
 		readyMs: Math.round(performance.now() - startedMs),
 		readyLimitMs: setting.readyLimitMs,
+		log,
 	};
 }
 

@@ -12,6 +12,7 @@ import {
 	ReplayRefused,
 	type ReplayTarget,
 	ReplayTooLong,
+	ReplayUnreachable,
 	ReplayUnsafe,
 } from "../replay";
 import type { VersionsAt } from "../versions";
@@ -77,7 +78,14 @@ interface ToReplay {
 	k: number;
 	/** A sample of another experiment, held as it is. */
 	reused?: string;
+	/** Sent again on its version's server as it is now, the first send having met none. */
+	isSentAgain?: boolean;
 }
+
+/** Why a replay met no server, kept so the next line that meets it again says so instead of trying once more. */
+const SERVER_GONE = "its version's server was gone";
+/** A replay put back in the queue, to be sent again: no sample, and no failure. */
+const SENT_AGAIN = Symbol("sent again");
 
 interface ReplaysAsked {
 	n: number;
@@ -215,9 +223,19 @@ export async function replayed(
 	say(`${names.join(", ")}: starting its server`);
 	const targets = new Map<string, ReplayTarget>();
 	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
-	for (const each of toSend)
-		if (!targets.has(keyOf(each)))
-			targets.set(keyOf(each), await sender.check(each.found, each.version));
+	/** A case checked on its version, and every case of that version sent to the server this check found. */
+	const checked = async (each: ToReplay) => {
+		const target = await sender.check(each.found, each.version);
+		targets.set(keyOf(each), target);
+		onServerNow(targets, toSend, keyOf, each.version, target);
+	};
+	for (const each of toSend) if (!targets.has(keyOf(each))) await checked(each);
+	/** Its version checked again (its server started anew where it was gone), then sent again, once. */
+	const sentAgain = async (each: ToReplay): Promise<typeof SENT_AGAIN> => {
+		await checked(each);
+		queue.unshift({ ...each, isSentAgain: true });
+		return SENT_AGAIN;
+	};
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
@@ -230,10 +248,18 @@ export async function replayed(
 			say(
 				`${names.join(", ")}: ${done.sent} of ${plural(toSend.length, "replay")} in`,
 			);
-			const sample = await sender
+			const sample:
+				| Awaited<ReturnType<ReplaySender["replay"]>>
+				| string
+				| typeof SENT_AGAIN
+				| undefined = await sender
 				.replay(targets.get(keyOf(each)) as ReplayTarget, each.found, id)
-				.catch((error) => {
+				.catch(async (error) => {
 					if (error instanceof ReplayCrashed) return error.sample;
+					if (error instanceof ReplayUnreachable)
+						return each.isSentAgain
+							? serverGone(records, asked, each, error, failedBefore)
+							: sentAgain(each);
 					if (!(error instanceof ReplayRefused)) throw error;
 					countUnkept(records, "experiments", error.spent);
 					done.cost += error.spent;
@@ -249,6 +275,7 @@ export async function replayed(
 						);
 					return error.message;
 				});
+			if (sample === SENT_AGAIN) continue;
 			if (typeof sample === "string" || !sample) {
 				failedInARow++;
 				done.lost.push(sample || `${id} ran past the time limit`);
@@ -342,6 +369,48 @@ function hungAgain(
 }
 
 const failedKey = ({ found, version }: ToReplay) => `${found.name}/${version}`;
+
+/**
+ * A version's targets on the server its latest check found: a check may start the server anew, on another port (its
+ * copied files changed meanwhile), and a replay sent to the port before meets nothing.
+ */
+function onServerNow(
+	targets: Map<string, ReplayTarget>,
+	toSend: readonly ToReplay[],
+	keyOf: (each: ToReplay) => string,
+	version: string,
+	now: ReplayTarget,
+): void {
+	for (const each of toSend.filter((one) => one.version === version)) {
+		const target = targets.get(keyOf(each));
+		// a stand-in's targets may hold no connection
+		if (target && target.connection?.url !== now.connection?.url)
+			targets.set(keyOf(each), {
+				...target,
+				served: now.served,
+				connection: now.connection,
+			});
+	}
+}
+
+/** Met no server twice, its server started anew between: the line stops, saying why; the same line again only once. */
+function serverGone(
+	records: Records,
+	asked: ReplaysAsked,
+	each: ToReplay,
+	error: ReplayUnreachable,
+	failedBefore: Record<string, string>,
+): never {
+	const again = failedBefore[failedKey(each)] === SERVER_GONE;
+	keptReason(records, asked.n, each, SERVER_GONE);
+	throw new Stopped(
+		again
+			? `${error.message}. The second line in a row to meet it gone: read its log, then ${asked.againLine}`
+			: `${error.message}. Its server is started again by ${asked.againLine}`,
+		again ? ["gbench show"] : [asked.againLine],
+		EXIT.failed,
+	);
+}
 
 /** Why a case failed on a version, kept for the next line that replays it. */
 function keptReason(
