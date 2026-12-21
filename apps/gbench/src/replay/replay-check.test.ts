@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type CaseRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
-import { checkReplay } from "./replay-check";
+import { checkReplay, isDrawn } from "./replay-check";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-replay-check-"));
 const fixtures = join(import.meta.dir, "..", "versions", "fixtures").replaceAll(
@@ -91,3 +91,15 @@ test("a serve that fails names its cause and its log", async () => {
 		/original not ready: its server ended before it answered; its log: .*original\.log/,
 	);
 }, 60_000);
+
+test("a node is found in the drawing by its first two levels; a subgraph drawn without its insides passes by its own node", () => {
+	const deep = ["intake", "chapter:plan", "chapter:section", "finish"];
+	expect(isDrawn(deep, ["intake"])).toBe(true);
+	expect(isDrawn(deep, ["chapter", "section", "write"])).toBe(true);
+	expect(isDrawn(deep, ["chapter", "write"])).toBe(false);
+	expect(isDrawn(deep, ["outline"])).toBe(false);
+	// research_js: its subgraph reached by Send is drawn as one node
+	const sent = ["plan", "research", "write"];
+	expect(isDrawn(sent, ["research", "think"])).toBe(true);
+	expect(isDrawn(sent, ["review", "think"])).toBe(false);
+});

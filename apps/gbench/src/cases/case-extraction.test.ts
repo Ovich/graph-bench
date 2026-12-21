@@ -229,3 +229,43 @@ test("refused, one line each: a missing requires key, a level not recorded, a fa
 	).refused[0]?.why;
 	expect(noState).toBe("no recorded state before draft (step 1)");
 });
+
+test("a node inside a subgraph sent several times in one step (a Send fan-out) is refused, saying so; sent once, it is a case", () => {
+	const sent = (parts: string[]) =>
+		casesOfRun(
+			{
+				run,
+				checkpoints: [
+					checkpoint(
+						"",
+						1,
+						parts.map(() => "research"),
+						{ topic: "t" },
+					),
+					...parts.map((id) =>
+						checkpoint(`research:${id}`, 0, ["think"], { part: id }),
+					),
+				],
+				tasks: [
+					task("", "plan", 1, "t-plan"),
+					...parts.map((id) => task("", "research", 2, id)),
+					...parts.map((id) =>
+						task(`research:${id}`, "think", 1, `think-${id}`),
+					),
+				],
+				calls: [],
+			},
+			{ node: "think", requires: [] },
+		);
+	expect(sent(["a", "b"]).refused.map(({ why }) => why)).toEqual([
+		"it runs inside research, which ran 2 times in one step (a Send fan-out): not replayed",
+		"it runs inside research, which ran 2 times in one step (a Send fan-out): not replayed",
+	]);
+	const once = sent(["a"]);
+	expect(once.refused).toEqual([]);
+	expect(once.cases[0]?.parent).toMatchObject({
+		node: "research",
+		values: { topic: "t" },
+		asNode: "plan",
+	});
+});

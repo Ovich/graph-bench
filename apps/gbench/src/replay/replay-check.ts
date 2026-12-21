@@ -113,24 +113,38 @@ async function stepsHolding(
 	const topIds = (await AgentServer.graph(connection, assistantId)).nodes.map(
 		(each) => each.id,
 	);
-	// the drawing shows one subgraph level: a deeper node is looked for by the level that holds its subgraphs
-	const nodeId = [...enclosingOf(found).map(({ node }) => node), found.node]
-		.slice(0, 2)
-		.join(":");
+	const path = [...enclosingOf(found).map(({ node }) => node), found.node];
 	const ids = found.parent
 		? (
 				await AgentServer.graph(connection, assistantId, { xray: true })
 			).nodes.map((each) => each.id)
 		: topIds;
-	if (!ids.includes(nodeId))
+	if (!isDrawn(ids, path))
 		throw new ReplayRefused(
-			`not replayable: ${versionName}'s ${found.graph} has no node ${nodeId}`,
+			`not replayable: ${versionName}'s ${found.graph} has no node ${path.slice(0, 2).join(":")}`,
 		);
 	if (through !== undefined && !topIds.includes(through))
 		throw new ReplayRefused(
 			`not replayable: ${versionName}'s ${found.graph} has no step ${through}; its steps: ${topIds.filter((id) => !id.startsWith("__")).join(", ")}`,
 		);
 	return topIds.filter((id) => !id.startsWith("__"));
+}
+
+/**
+ * Whether a server's drawing holds a node, by its path of enclosing nodes: one subgraph level is drawn, so a deeper node
+ * by the level that holds its subgraph; a subgraph whose insides are not drawn (a JS server draws none of one reached by
+ * `Send`) by the subgraph's own node, its run then the replay's to try.
+ */
+export function isDrawn(
+	ids: readonly string[],
+	path: readonly string[],
+): boolean {
+	const [outer, inner] = path;
+	if (inner === undefined) return outer !== undefined && ids.includes(outer);
+	return (
+		ids.includes(`${outer}:${inner}`) ||
+		(ids.includes(outer ?? "") && !ids.some((id) => id.startsWith(`${outer}:`)))
+	);
 }
 
 /** A field of the case not in the version's state schema: drift, named. A schema of no known shape is not checked. */

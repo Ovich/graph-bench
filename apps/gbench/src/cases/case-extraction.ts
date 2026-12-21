@@ -194,6 +194,17 @@ function parentOf(
 			return {
 				why: `no one recorded task of the subgraph ${node} in ${outer ? `the subgraph ${outer.split(":")[0]}` : "the parent graph"}`,
 			};
+		// the subgraph run once per Send: writing the state before it sends them all again
+		const runs = recorded.tasks.filter(
+			(each) =>
+				each.namespace === outer &&
+				each.node === task.node &&
+				each.step === task.step,
+		).length;
+		if (runs > 1)
+			return {
+				why: `it runs inside ${node}, which ran ${runs} times in one step (a Send fan-out): not replayed`,
+			};
 		const before = stateBefore(recorded, outer, task.step, node);
 		if ("why" in before) return before;
 		inner = { node, ...before, ...(inner ? { inner } : {}) };
