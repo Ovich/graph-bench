@@ -110,17 +110,10 @@ function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
 			<b>No experiments yet</b>
 			<span className="xp-faint">
 				Tell your agent what you want to see get better.
-				{most?.kept ? (
-					<>
-						{" "}
-						It drafts one from the {countOf(most.kept, "case")} kept of{" "}
-						{most.graph}:{" "}
-						<code>gbench start experiments/{most.graph}.yaml --check</code>
-					</>
-				) : (
-					props.pool &&
-					" An experiment chooses its cases from the runs kept below."
-				)}
+				{most?.kept
+					? ` It drafts one from the ${countOf(most.kept, "case")} kept of ${most.graph}.`
+					: props.pool &&
+						" An experiment chooses its cases from the runs kept below."}
 			</span>
 		</div>
 	);

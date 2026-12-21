@@ -51,3 +51,13 @@ export function momentWordsOf(iso: string): string {
 /** The whole date and time, for a title. */
 export const wholeMomentOf = (iso: string): string =>
 	WHOLE.format(new Date(iso));
+
+/** How long since a moment: `12 min`, `2 h 5 min`, `<1 min` in its first minute. */
+export function sinceWords(since: string | undefined, now: number): string {
+	if (!since) return "";
+	const minutes = Math.floor((now - Date.parse(since)) / 60_000);
+	if (minutes < 1) return "<1 min";
+	return minutes < 60
+		? `${minutes} min`
+		: `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}

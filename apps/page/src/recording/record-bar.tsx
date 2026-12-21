@@ -3,16 +3,7 @@
 // switch as `gbench record on|off`.
 import type { RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
-
-/** `12 min` since the recording started, `<1 min` in its first minute. */
-export function sinceWords(since: string | undefined, now: number): string {
-	if (!since) return "";
-	const minutes = Math.floor((now - Date.parse(since)) / 60_000);
-	if (minutes < 1) return "<1 min";
-	return minutes < 60
-		? `${minutes} min`
-		: `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
+import { sinceWords } from "../lib/local-time";
 
 /** The minute, for the recording's duration in the bar. */
 function useNow(): number {

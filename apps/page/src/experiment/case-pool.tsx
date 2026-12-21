@@ -4,7 +4,7 @@
 import type { PoolGraph, RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { sinceWords } from "../recording";
+import { sinceWords } from "../lib/local-time";
 import { useExperimentsInstance } from "./instance-context";
 import { lastWordsOf } from "./verdict-figures";
 import "./case-pool.css";
@@ -180,20 +180,17 @@ function PoolEmpty(props: { recording?: RecordingSwitch; now: number }) {
 						yet
 					</b>
 					<span>
-						Start your app through the bench, from its folder:{" "}
-						<code>gbench capture run -- &lt;its start command&gt;</code>, and
-						use it. A run through a graph server is kept too.
+						Use your app, started through the bench by your agent, or run a
+						graph on its server: each run is kept.
 					</span>
 				</>
 			) : (
 				<>
 					<b>Nothing kept yet: recording is off</b>
 					<span>
-						Press <span className="pool-word">record</span> or ask your agent:{" "}
-						<code>gbench record on</code>. Then runs of your graphs are kept,
-						from your app started with{" "}
-						<code>gbench capture run -- &lt;its start command&gt;</code> or from
-						a graph server.
+						Press <span className="pool-word">record</span>, or ask your agent.
+						Then each run of your graphs is kept, from your app started through
+						the bench or from a graph server.
 					</span>
 				</>
 			)}

@@ -51,7 +51,7 @@ function StepWords(props: {
 		case "drafted":
 			return (
 				<>
-					<code>{file}</code> by <code>start --check</code>, from{" "}
+					<code>{file}</code>, drafted from{" "}
 					{countOf(setup.drafted.kept, "case")} kept of {setup.graph}
 					{setup.drafted.models.length > 0 && (
 						<>
@@ -78,12 +78,7 @@ function StepWords(props: {
 			);
 		case "checked": {
 			if (!checked)
-				return (
-					<>
-						<code>gbench start {file} --check</code> once the questions are
-						written
-					</>
-				);
+				return "your agent checks it once the questions are written";
 			const short = (checked.balance?.values ?? []).filter(isShort);
 			return (
 				<>
@@ -121,8 +116,7 @@ function StepWords(props: {
 					{budget.needed === undefined
 						? "once checked, what it costs"
 						: `needs about ${budgetOf(budget.needed)}`}
-					: the person's yes, then{" "}
-					<code>gbench budget &lt;dollars&gt; --ok '&lt;their words&gt;'</code>
+					: your yes to a budget, given through your agent
 				</>
 			);
 	}
@@ -176,8 +170,8 @@ function CaseMix(props: {
 						))}
 					</li>
 					<li>
-						keep using your app with recording on, or seed a state and{" "}
-						<code>gbench run {props.graph} --input-file &lt;file&gt;</code>
+						keep using your app with recording on, or ask your agent to seed a
+						state and run {props.graph} on it
 					</li>
 				</ul>
 			)}
@@ -214,9 +208,7 @@ export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 				})}
 				<li>
 					<span />
-					<span className="sp-then">
-						then <code>gbench start {setup.file}</code>
-					</span>
+					<span className="sp-then">then your agent starts it</span>
 				</li>
 			</ol>
 			{balance ? (

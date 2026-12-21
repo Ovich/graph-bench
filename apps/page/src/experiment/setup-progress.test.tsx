@@ -37,7 +37,7 @@ test("no pool in the records: the screen as before it, no section of cases kept"
 test("none kept: recording off, then on, each says what to do next", () => {
 	const off = renderToStaticMarkup(<CasePool pool={poolAt(0)} now={NOW} />);
 	expect(textOf(off)).toContain("Nothing kept yet: recording is off");
-	expect(textOf(off)).toContain("gbench record on");
+	expect(textOf(off)).toContain("Press record , or ask your agent.");
 	const on = renderToStaticMarkup(
 		<CasePool
 			pool={poolAt(0)}
@@ -46,7 +46,9 @@ test("none kept: recording off, then on, each says what to do next", () => {
 		/>,
 	);
 	expect(textOf(on)).toContain("Recording for 44 min · no run kept yet");
-	expect(textOf(on)).toContain("gbench capture run -- <its start command>");
+	expect(textOf(on)).toContain(
+		"Use your app, started through the bench by your agent, or run a graph on its server",
+	);
 	expect(on).not.toContain("CasePoolGrid");
 	expect(textOf(shown({ pool: poolAt(0) }))).toStartWith(
 		"Experiments No experiments yet Tell your agent what you want to see get better. An experiment chooses",
@@ -56,7 +58,7 @@ test("none kept: recording off, then on, each says what to do next", () => {
 test("filling: a row a served graph, its count, where from, its labels, stale, when", () => {
 	const three = textOf(shown({ pool: poolAt(3) }));
 	expect(three).toContain(
-		"It drafts one from the 3 cases kept of intake: gbench start experiments/intake.yaml --check",
+		"Tell your agent what you want to see get better. It drafts one from the 3 cases kept of intake. Cases kept",
 	);
 	expect(three).toContain(
 		"Graph Kept From Labels Stale Last kept intake 3 app 3 stage empty 2 partial 1 full 0 – 2 min",
@@ -105,11 +107,11 @@ test("opened once drafted: each step in the CLI's words, the mix to come", () =>
 		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
 	);
 	expect(text).toBe(
-		"✓ drafted experiments/intake.yaml by start --check , from 14 cases kept of intake · may pay for claude-haiku-5-5 · 17 min " +
+		"✓ drafted experiments/intake.yaml , drafted from 14 cases kept of intake · may pay for claude-haiku-5-5 · 17 min " +
 			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
-			"○ checked gbench start experiments/intake.yaml --check once the questions are written " +
-			"○ budget once checked, what it costs: the person's yes, then gbench budget <dollars> --ok '<their words>' " +
-			"then gbench start experiments/intake.yaml The mix of cases shows once it is checked.",
+			"○ checked your agent checks it once the questions are written " +
+			"○ budget once checked, what it costs: your yes to a budget, given through your agent " +
+			"then your agent starts it The mix of cases shows once it is checked.",
 	);
 });
 
@@ -121,12 +123,14 @@ test("opened once checked: every short value named, on the step and in the mix, 
 	expect(text).toContain(
 		'✓ checked 13 chosen of 14 · short: stage:empty 5 of 8, stage:full 0 of 8 · 1 stale, not replayed · 1 read outside the seed, in ["preferences"]',
 	);
-	expect(text).toContain("● budget needs about $0.40: the person's yes");
+	expect(text).toContain(
+		"● budget needs about $0.40: your yes to a budget, given through your agent",
+	);
 	expect(text).toContain(
 		"balance: stage · 8 wanted of each value stage:empty 5 of 8 · 5 kept stage:partial 8 of 8 · 9 kept stage:full 0 of 8 · 0 kept",
 	);
 	expect(text).toContain(
-		"stage:empty 3 more · stage:full 8 more keep using your app with recording on, or seed a state and gbench run intake --input-file <file>",
+		"stage:empty 3 more · stage:full 8 more keep using your app with recording on, or ask your agent to seed a state and run intake on it",
 	);
 	// bars scaled to the wanted count
 	expect(html).toContain('style="width:62.5%"');
