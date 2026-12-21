@@ -4,6 +4,7 @@
 // is being improved, then what must not get worse.
 import {
 	type ComparisonDetail,
+	type ComparisonState,
 	type CriterionVerdict,
 	casesByWay,
 	type Way,
@@ -14,9 +15,19 @@ import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf } from "./criterion-name";
 import { IntervalGraph, IntervalTip } from "./interval-graph";
-import { groupsOf, isWhole, questionsOf, verdictsOf } from "./questions";
+import {
+	groupsOf,
+	isWhole,
+	numbersOf,
+	questionsOf,
+	verdictsOf,
+} from "./questions";
 import { resultDetailsOf } from "./result-details";
-import { figureOf, resultOf } from "./verdict-figures";
+import { besideWordsOf, figureOf, resultOf } from "./verdict-figures";
+
+/** `3/3` as people read it: `3 of 3 replays`. */
+const ofWords = (told: string) =>
+	told.replace(/^(\d+)\/(\d+)$/, "$1 of $2 replays");
 
 /** A number of a question's result, which opens the cases behind it; pressed again, every case. */
 function Count(props: {
@@ -38,7 +49,10 @@ function Count(props: {
 	const told =
 		way === "worse" &&
 		verdict.failsNow
-			?.map((each) => `${each.case}: passed ${each.before}, now ${each.now}`)
+			?.map(
+				(each) =>
+					`${each.case}: passed in ${ofWords(each.before)} before, ${ofWords(each.now)} now`,
+			)
 			.join("\n");
 	return (
 		<button
@@ -63,13 +77,31 @@ const worstFirst = (reading: string): CaseOrder => ({
 	lowestFirst: true,
 });
 
+/** What a question reads against the version it was built on, where that is another word than against the original. */
+export function besideOf(
+	verdict: CriterionVerdict,
+	beside: ComparisonState["beside"],
+): string | undefined {
+	const than = beside?.verdicts.find(
+		({ reading }) => reading === verdict.reading,
+	);
+	if (!beside || !than || !isWhole(verdict) || !isWhole(than)) return undefined;
+	return besideWordsOf(
+		resultOf(verdict).word,
+		resultOf(than).word,
+		beside.version,
+	);
+}
+
 function columnsOf({
 	detail,
 	choice,
 	onShow,
+	onBeside,
 }: GridProps): GridColumn<CriterionVerdict>[] {
 	const { judges, cases, comparison, a, b } = detail;
 	const questions = questionsOf(detail);
+	const numberOf = numbersOf(detail.experiment.rubric.criteria);
 	/** Nothing of it before all its answers are in: half of them read as a result is worse than none. */
 	const whole =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -83,16 +115,21 @@ function columnsOf({
 			key: "criterion",
 			head: "Criterion",
 			isKey: true,
+			stays: true,
 			givesWay: 2,
 			least: 96,
 			cell: ({ reading }) => (
-				<CriterionName name={reading} asked={questions.get(reading)} />
+				<CriterionName
+					name={reading}
+					asked={questions.get(reading)}
+					n={numberOf(reading)}
+				/>
 			),
 		},
 		{
 			key: "result",
 			head: "Result",
-			room: 92,
+			room: 116,
 			cell: whole((verdict) => {
 				const { word, mark, tone } = resultOf(verdict);
 				return (
@@ -105,7 +142,7 @@ function columnsOf({
 							detail.couldHide?.[verdict.reading],
 						).join("\n")}
 					>
-						{tone === "plain" ? word : `${mark} ${word}`}
+						{verdict.standing === "not judged yet" ? word : `${mark} ${word}`}
 					</span>
 				);
 			}),
@@ -134,7 +171,8 @@ function columnsOf({
 		{
 			key: "score",
 			head: "Score",
-			title: "How often judges prefer it, or its difference in grade",
+			title:
+				"How often judges prefer this version, or its average difference in grade or pass rate",
 			holds: "num",
 			room: 58,
 			cell: whole(figureOf),
@@ -157,6 +195,26 @@ function columnsOf({
 				/>
 			)),
 		},
+		{
+			key: "beside",
+			width: 28,
+			cell: (verdict) => {
+				const told = besideOf(verdict, comparison?.beside);
+				return (
+					told && (
+						<button
+							type="button"
+							className="xp-beside"
+							title={told}
+							aria-label={told}
+							onClick={onBeside}
+						>
+							≠
+						</button>
+					)
+				);
+			},
+		},
 	];
 }
 
@@ -166,6 +224,8 @@ interface GridProps {
 	choice: CaseChoice;
 	/** The cases were chosen from here: they are brought into view. */
 	onShow: () => void;
+	/** The same version read against the one it was built on. */
+	onBeside?: () => void;
 }
 
 export const CriterionGrid = (props: GridProps) => (

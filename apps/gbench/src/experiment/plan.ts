@@ -643,13 +643,27 @@ export function referencesNow(
 	}
 }
 
-const finalAsked = ({ atFinal }: ExperimentFile): string[] => {
-	const names = [
-		...(atFinal?.better ?? []),
-		...(atFinal?.mustNotWorsen ?? []),
-	].map(({ name }) => name);
-	return names.length ? [`at the final step: ${names.join(", ")}`] : [];
-};
+/** The questions, a line for each step they are asked at where both have some: never read as the final step's alone. */
+function askedLines({
+	better,
+	mustNotWorsen,
+	atFinal,
+	workOn,
+}: ExperimentFile) {
+	const final = [...(atFinal?.better ?? []), ...(atFinal?.mustNotWorsen ?? [])];
+	const namesOf = (questions: readonly { name: string }[]) =>
+		questions.map(({ name }) => name).join(", ");
+	const own = [
+		...(better.length ? [`better: ${namesOf(better)}`] : []),
+		...(mustNotWorsen.length
+			? [`must not worsen: ${namesOf(mustNotWorsen)}`]
+			: []),
+	].join(" · ");
+	return [
+		...(own ? [`  ${final.length ? `at ${workOn.step}: ` : ""}${own}`] : []),
+		...(final.length ? [`  at the final step: ${namesOf(final)}`] : []),
+	];
+}
 
 /**
  * Few conversations: what they can settle, and how many new ones it takes for a third to be held back, those on no side
@@ -685,16 +699,6 @@ export function planLines(
 		`  ${shortList(cases.map(({ name }) => name))}`,
 		...told.map((each) => `  ${each}`),
 		`  ${Compare.settlesText({ ...split, looksTaken: plan.looksTaken, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
-		`  ${[
-			...finalAsked(read),
-			...(read.better.length
-				? [`better: ${read.better.map(({ name }) => name).join(", ")}`]
-				: []),
-			...(read.mustNotWorsen.length
-				? [
-						`must not worsen: ${read.mustNotWorsen.map(({ name }) => name).join(", ")}`,
-					]
-				: []),
-		].join(" · ")}`,
+		...askedLines(read),
 	];
 }

@@ -7,6 +7,7 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
+	type RefObject,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -363,6 +364,51 @@ export function CaseList(props: {
 					/>
 				))}
 			</div>
+			<SidewaysBar of={list} />
 		</section>
+	);
+}
+
+/**
+ * The cases' own sideways bar, held at the foot of the panel while they are in sight: theirs is under the last case, out of
+ * reach on a long list. Shown only where they are wider than the panel; it and the cases move together.
+ */
+function SidewaysBar({ of }: { of: RefObject<HTMLDivElement | null> }) {
+	const bar = useRef<HTMLDivElement>(null);
+	const [wide, setWide] = useState(0);
+	useEffect(() => {
+		const list = of.current;
+		if (!list) return;
+		const measure = () =>
+			setWide(list.scrollWidth > list.clientWidth + 1 ? list.scrollWidth : 0);
+		const watch = new ResizeObserver(measure);
+		watch.observe(list);
+		if (list.firstElementChild) watch.observe(list.firstElementChild);
+		const follow = () => {
+			if (bar.current && bar.current.scrollLeft !== list.scrollLeft)
+				bar.current.scrollLeft = list.scrollLeft;
+		};
+		list.addEventListener("scroll", follow);
+		measure();
+		return () => {
+			watch.disconnect();
+			list.removeEventListener("scroll", follow);
+		};
+	}, [of]);
+	if (!wide) return null;
+	return (
+		<div
+			className="xp-sideways"
+			ref={bar}
+			aria-hidden="true"
+			data-testid="cases-sideways"
+			onScroll={(event) => {
+				const list = of.current;
+				if (list && list.scrollLeft !== event.currentTarget.scrollLeft)
+					list.scrollLeft = event.currentTarget.scrollLeft;
+			}}
+		>
+			<div style={{ width: wide }} />
+		</div>
 	);
 }

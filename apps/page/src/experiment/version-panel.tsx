@@ -81,7 +81,7 @@ export const CloseButton = (props: { what: string; onClose: () => void }) => (
 	<button
 		type="button"
 		aria-label={`close the ${props.what}`}
-		title="Esc"
+		title="Close (Esc)"
 		onClick={props.onClose}
 	>
 		×
@@ -223,7 +223,10 @@ export function VersionPanel(props: {
 										type="button"
 										key={each.n}
 										aria-pressed={each.n === comparison?.n}
-										title={each.n === comparison?.n ? restsOn : undefined}
+										title={[
+											sideToldOf(experiment, each),
+											...(each.n === comparison?.n && restsOn ? [restsOn] : []),
+										].join("\n")}
 										onClick={() => openComparison(each.n)}
 									>
 										{sideWordsOf(sides, each)}
@@ -231,7 +234,14 @@ export function VersionPanel(props: {
 								))
 							) : (
 								// against itself, or read before any judge: there is no other side to choose
-								<button type="button" aria-pressed="true" title={restsOn}>
+								<button
+									type="button"
+									aria-pressed="true"
+									title={[
+										"Compared with the original.",
+										...(restsOn ? [restsOn] : []),
+									].join("\n")}
+								>
 									{a}
 								</button>
 							)}
@@ -287,6 +297,9 @@ export function VersionPanel(props: {
 					detail={detail}
 					choice={props.choice}
 					onShow={() => intoView(cases.current)}
+					{...(comparison?.beside
+						? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
+						: {})}
 				/>
 			</div>
 			<div ref={cases}>
@@ -305,6 +318,22 @@ export function VersionPanel(props: {
 			</div>
 		</>
 	);
+}
+
+/** What a side is, in one sentence. */
+function sideToldOf(
+	{ versions }: OverviewExperiment,
+	{ a, set }: OverviewComparison,
+): string {
+	const isOriginal = versions.some(
+		({ name, original }) => original && name === a,
+	);
+	if (!isOriginal) return `Compared with ${a}, the version it was built on.`;
+	return set === "test"
+		? "Compared with the original, on the conversations held back."
+		: set === "fresh"
+			? "Compared with the original, on fresh replays."
+			: "Compared with the original.";
 }
 
 /** `original`, `original · held back`; one that isn't the newest of its kind says when it was judged. */

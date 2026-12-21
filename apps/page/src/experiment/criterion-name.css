@@ -27,3 +27,14 @@
 	color: var(--faint);
 	font-size: var(--t2);
 }
+/* its number: quiet, before its name; alone where its name has no room */
+.criterion-n {
+	margin-right: 6px;
+	color: var(--faint);
+	font: var(--t1) var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.criterion-n.alone {
+	margin-right: 0;
+	font-size: var(--t2);
+}

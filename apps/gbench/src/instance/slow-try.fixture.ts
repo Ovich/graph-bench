@@ -1,8 +1,10 @@
 // The made-up shop's experiment served on its page, its next version tried as slowly as a real one: a replay, then an
 // answer, every so many milliseconds. `bun slow-try.fixture.ts <port> <ms> [mixed]` says `ready` once the original is judged, tries
-// the version when told a line, lets its replays in from the next line on, and says `done`; `mixed`: some cases are won, some lost, some even. For the page's own specs, which watch what moves.
+// the version when told a line, lets its replays in from the next line on, and says `done`; then sets it aside, says `aside`,
+// and brings it back, says `back`, a line each; `mixed`: some cases are won, some lost, some even. For the page's own specs, which watch what moves.
 import { readFileSync, writeFileSync } from "node:fs";
 import { judgeVerbOf } from "../experiment/judge-verb";
+import { setAsideVerb } from "../experiment/set-aside";
 import { answerJudgeFile, FILE, shopWith } from "../experiment/shop.fixture";
 import { servePage } from "./page-server";
 
@@ -93,3 +95,15 @@ await told.next();
 held.resolve();
 await both;
 console.log("done");
+
+// then, each when told: the version set aside, and brought back
+for (const flags of [{}, { undo: true }] as Record<string, boolean>[]) {
+	await told.next();
+	await setAsideVerb(shop.context, {
+		verb: "set-aside",
+		args: ["v2"],
+		flags,
+		folder: shop.folder,
+	});
+	console.log("undo" in flags ? "back" : "aside");
+}

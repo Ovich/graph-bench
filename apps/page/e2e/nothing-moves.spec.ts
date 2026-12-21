@@ -178,6 +178,7 @@ async function shopServed(isMixed: boolean) {
 		address: `http://localhost:${port}/`,
 		go: () => server.stdin?.write("go\n"),
 		isDone: () => until("done"),
+		until,
 		stop: () => {
 			if (process.platform === "win32" && server.pid)
 				spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], {
@@ -355,3 +356,188 @@ for (const viewport of SIZES.slice(0, 2))
 			shop.stop();
 		}
 	});
+
+test("a version's panel at its narrowest: its cases and its results go sideways in their own box, to the last column, nothing clipped", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(true);
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await page.getByTestId("version-v2").click();
+		const panel = page.getByTestId("panel-version");
+		await expect(panel.locator("[data-pair]")).toHaveCount(18);
+		// dragged to its narrowest, then by the keyboard as far as it goes
+		const grip = page.locator(".xp-grip");
+		const box = await grip.boundingBox();
+		if (box) {
+			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(1530, box.y + box.height / 2, { steps: 8 });
+			await page.mouse.up();
+		}
+		await grip.focus();
+		for (let at = 0; at < 30; at++) await page.keyboard.press("ArrowRight");
+		await page.waitForTimeout(300);
+		// the panel itself never goes sideways: what is wider does, within its own box
+		expect(
+			await panel.evaluate((each) => each.scrollWidth - each.clientWidth),
+		).toBeLessThanOrEqual(1);
+		const results = panel.locator('[data-component="CriterionGrid"]');
+		expect(
+			await results.evaluate(
+				(each) =>
+					each.scrollWidth <= each.clientWidth + 1 ||
+					getComputedStyle(each).overflowX === "auto",
+			),
+		).toBe(true);
+		// the cases' own bar, at the panel's foot, brings their last column whole into view, names over their cells
+		await panel.locator("[data-case]").first().scrollIntoViewIfNeeded();
+		const bar = panel.getByTestId("cases-sideways");
+		await expect(bar).toBeInViewport();
+		await bar.evaluate((each) => {
+			each.scrollLeft = each.scrollWidth;
+		});
+		await page.waitForTimeout(200);
+		const seen = await panel.evaluate((each) => {
+			const list = each.querySelector(".plist") as HTMLElement;
+			const frame = list.getBoundingClientRect();
+			const head = each.querySelector(".xp-case-head") as HTMLElement;
+			const last = head.lastElementChild as HTMLElement;
+			const name = head.children[head.children.length - 2] as HTMLElement;
+			const cell = each.querySelector(
+				"[data-pair] .ab:last-child",
+			) as HTMLElement;
+			const at = last.getBoundingClientRect();
+			const [named, under] = [name, cell].map((one) =>
+				one.getBoundingClientRect(),
+			);
+			return {
+				isInside: at.left >= frame.left - 1 && at.right <= frame.right + 1,
+				isAligned: Math.abs((named?.left ?? 0) - (under?.left ?? 0)) < 1,
+				isAtEnd: list.scrollLeft + list.clientWidth >= list.scrollWidth - 1,
+				isWide: list.scrollWidth > list.clientWidth,
+			};
+		});
+		expect(seen).toEqual({
+			isInside: true,
+			isAligned: true,
+			isAtEnd: true,
+			isWide: true,
+		});
+	} finally {
+		shop.stop();
+	}
+});
+
+test("a narrow list of versions names its criteria by their numbers, the same the results table gives them", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(false);
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await page.getByTestId("version-v2").click();
+		const heads = page.locator(
+			'[data-pane="versions"] .dg-head [data-criterion]',
+		);
+		const headsNow = () =>
+			heads.evaluateAll((all) =>
+				all.map((each) => [
+					(each as HTMLElement).dataset.criterion,
+					each.textContent,
+				]),
+			);
+		// with room, their identifiers
+		const named = await headsNow();
+		expect(named.every(([, text]) => !/^\d+$/.test(text ?? ""))).toBe(true);
+		const grip = page.locator(".xp-grip");
+		await grip.focus();
+		for (let at = 0; at < 30; at++) await page.keyboard.press("ArrowLeft");
+		await page.waitForTimeout(300);
+		const numbered = await headsNow();
+		const inPanel = await page
+			.locator(
+				'[data-pane="version"] [data-component="CriterionGrid"] [data-criterion]',
+			)
+			.evaluateAll((all) =>
+				Object.fromEntries(
+					all.map((each) => [
+						(each as HTMLElement).dataset.criterion,
+						each.querySelector(".criterion-n")?.textContent,
+					]),
+				),
+			);
+		expect(numbered.length).toBe(named.length);
+		for (const [name, text] of numbered) {
+			expect(text).toMatch(/^\d+$/);
+			expect([name, text]).toEqual([name, inPanel[name ?? ""]]);
+		}
+		// as wide again, the same heads again
+		await grip.dblclick();
+		await page.waitForTimeout(300);
+		expect(await headsNow()).toEqual(named);
+	} finally {
+		shop.stop();
+	}
+});
+
+test("a version set aside stays in its place in the list, greyed, its marks kept, a quiet tag saying so; brought back, only its tone changes", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1920, height: 950 });
+	const shop = await shopServed(false);
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		const row = page.getByTestId("version-v2");
+		await expect(row).toContainText("▲");
+		const where = () =>
+			row.evaluate((each) => {
+				const { left, top, width, height } = each.getBoundingClientRect();
+				return [left, top, width, height].map(Math.round).join(" ");
+			});
+		const before = await where();
+		const marks = await row.locator(".dg-mark").allTextContents();
+		shop.go();
+		await shop.until("aside");
+		const tag = row.getByText("set aside", { exact: true });
+		await expect(tag).toBeVisible();
+		await expect(tag).toHaveAttribute(
+			"title",
+			"Set aside: not judged again. Its results are from questions 1.",
+		);
+		await expect(row).toHaveClass(/quiet/);
+		expect(
+			await row.evaluate(
+				(each) => getComputedStyle(each.children[0] as Element).opacity,
+			),
+		).toBe("0.5");
+		expect(await row.locator(".dg-mark").allTextContents()).toEqual(marks);
+		expect(await where()).toBe(before);
+		// opened as before
+		await row.click();
+		await expect(page.getByTestId("panel-version")).toBeVisible();
+		await page.goto(`${shop.address}#exp:1`);
+		await expect(row).toBeVisible();
+		const opened = await where();
+		shop.go();
+		await shop.until("back");
+		await expect(tag).toHaveCount(0);
+		await expect(row).not.toHaveClass(/quiet/);
+		expect(await where()).toBe(opened);
+	} finally {
+		shop.stop();
+	}
+});

@@ -5,7 +5,6 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	type JudgeStanding,
-	judgeText,
 	missingText,
 	tooLongText,
 } from "@graph-bench/contracts";
@@ -14,8 +13,18 @@ import {
 	casesWordsOf,
 	intervalWordsOf,
 	resultOf,
-	standingTold,
+	standingSentenceOf,
 } from "./verdict-figures";
+
+const JUDGE_TOLD: Record<JudgeStanding["standing"], string> = {
+	agrees: "Its judge agrees with your labels",
+	disagrees: "Its judge does not agree with your labels",
+	unchecked: "Its judge is not checked against your labels yet",
+};
+
+/** `Its judge agrees with your labels on 26 of 30 pairs.` */
+const judgeTold = ({ standing, same, of }: JudgeStanding) =>
+	`${JUDGE_TOLD[standing]}${of ? ` on ${same} of ${of} pairs` : ""}.`;
 
 /** What one result rests on: its cases, its interval, what could still hide, its judge, the version it was built on. */
 export function resultDetailsOf(
@@ -29,7 +38,7 @@ export function resultDetailsOf(
 	const few =
 		verdict.standing === "too few cases" &&
 		n < verdict.needed &&
-		`${casesWordsOf(cases, n)}; a result needs ${verdict.needed}`;
+		`${casesWordsOf(cases, n)}; a result needs ${verdict.needed}.`;
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
 	);
@@ -37,15 +46,15 @@ export function resultDetailsOf(
 	const { count, of } = verdict.answered;
 	return [
 		couldHide === undefined
-			? standingTold(verdict)
-			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} got worse; on balance the real loss could reach ${couldHide} of ${n}`,
-		few || casesWordsOf(cases, n),
-		count < of && `${count} of ${of} answers in`,
-		interval && `confidence interval ${interval}`,
+			? standingSentenceOf(verdict)
+			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} got worse; the true loss could be up to ${couldHide} of ${n}.`,
+		few || `On ${casesWordsOf(cases, n)}.`,
+		count < of && `${count} of ${of} judge answers in.`,
+		interval && `Confidence interval: ${interval}.`,
 		guardrail &&
-			`must not get worse${breaksFrom ? `: ${breaksFrom} worse ${breaksFrom === 1 ? "case" : "cases"} would show that it did` : ""}`,
-		judge && of > 0 && `its judge ${judgeText(judge)}`,
-		than && `against ${beside?.version}: ${resultOf(than).word}`,
+			`Must not get worse${breaksFrom ? `: ${breaksFrom} ${breaksFrom === 1 ? "case" : "cases"} worse would show that it did` : ""}.`,
+		judge && of > 0 && judgeTold(judge),
+		than && `Against ${beside?.version}: ${resultOf(than).word}.`,
 	].filter((line): line is string => Boolean(line));
 }
 
@@ -56,7 +65,7 @@ export function comparisonDetailsOf({
 }: ComparisonDetail): string[] {
 	const sent =
 		sentWith &&
-		`replayed with ${sentWith.model}${sentWith.effort ? ` · ${sentWith.effort}` : ""}`;
+		`Replayed with ${sentWith.model}${sentWith.effort ? `, effort ${sentWith.effort}` : ""}.`;
 	if (!comparison) return sent ? [sent] : [];
 	const { tried } = comparison;
 	return [
@@ -67,21 +76,17 @@ export function comparisonDetailsOf({
 		),
 		...(comparison.tooLong ?? []).map(tooLongText),
 		comparison.leftOut.length > 0 &&
-			`${comparison.leftOut.length} left out: ${[...new Set(comparison.leftOut.map((each) => each.why))].join("; ")}`,
+			`${countOf(comparison.leftOut.length, "output")} not judged: ${[...new Set(comparison.leftOut.map((each) => each.why))].join("; ")}.`,
 		!comparison.selfCheck &&
-			[
-				`${tried} ${tried === 1 ? "version" : "versions"} tried`,
-				comparison.triedSince && `${comparison.triedSince} more since`,
-			]
-				.filter(Boolean)
-				.join(", "),
+			`${countOf(tried, "version")} tried${comparison.triedSince ? `, ${comparison.triedSince} more since` : ""}.`,
 		comparison.look &&
-			`the cases held back were looked at ${countOf(comparison.look, "time")}`,
-		comparison.judging && `judged ${countOf(comparison.judging, "time")}`,
+			`The held-back cases have been looked at ${countOf(comparison.look, "time")}.`,
+		comparison.judging &&
+			`These replays have been judged ${countOf(comparison.judging, "time")}.`,
 		!comparison.selfCheck &&
 			comparison.byChance &&
-			`about ${comparison.byChance} would read better by chance alone`,
+			`About ${comparison.byChance} criteria would read better by chance alone.`,
 		!comparison.selfCheck &&
-			`confidence intervals at ${Number((100 * comparison.confidence).toFixed(2))} %`,
+			`Confidence intervals at ${Number((100 * comparison.confidence).toFixed(2))} %.`,
 	].filter((line): line is string => Boolean(line));
 }

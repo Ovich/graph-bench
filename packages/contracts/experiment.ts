@@ -34,7 +34,13 @@ export interface ExperimentState {
 	/** Its cases to work on, and those held back to confirm on. */
 	cases: { tuning: CountedCases; test?: CountedCases };
 	/** Its versions, in the order they joined, the original first. */
-	versions: { name: string; commit: string; original: boolean }[];
+	versions: {
+		name: string;
+		commit: string;
+		original: boolean;
+		/** Set aside (`gbench set-aside`): judged no more; `rubric`, the questions its results are from. */
+		setAside?: { rubric?: number };
+	}[];
 	/** The questions in force, and every set that held, oldest first. */
 	rubric: Rubric;
 	rubrics: HeldRubric[];

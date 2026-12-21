@@ -25,7 +25,7 @@ const RESULTS: Record<StandingWord, Result> = {
 	worse: { word: "worse", mark: "▼", tone: "err" },
 	same: { word: "same", mark: "=", tone: "plain" },
 	"no loss seen": { word: "no loss", mark: "=", tone: "plain" },
-	"can't tell": { word: "not clear", mark: "~", tone: "plain" },
+	"can't tell": { word: "inconclusive", mark: "~", tone: "plain" },
 };
 
 /** Read on too few conversations for any result. */
@@ -77,16 +77,39 @@ export function standingTold(
 	return word === "no loss seen" || word === "worse" ? word : verdict.standing;
 }
 
-/** A mark's tooltip: `kind · 47 %, interval 34 to 60 % · no clear difference`. */
+/** A question read otherwise against the version it was built on: `Against v3, the version it was built on: worse.`; none
+ * when both read alike. */
+export const besideWordsOf = (
+	here: string,
+	there: string,
+	parent: string,
+): string | undefined =>
+	here === there || here === "judging" || there === "judging"
+		? undefined
+		: `Against ${parent}, the version it was built on: ${there}.`;
+
+/** A mark's tooltip: `kind: inconclusive. Score 47 %, confidence interval 34 to 60 %.` */
 export const toldOf = (verdict: OverviewVerdict): string =>
-	[
-		identifierOf(verdict.reading),
-		figureOf(verdict) &&
-			`${figureOf(verdict)}, interval ${intervalWordsOf(verdict)}`,
-		standingTold(verdict),
-	]
-		.filter(Boolean)
-		.join(" · ");
+	`${identifierOf(verdict.reading)}: ${resultOf(verdict).word}.${
+		figureOf(verdict)
+			? ` Score ${figureOf(verdict)}, confidence interval ${intervalWordsOf(verdict)}.`
+			: ""
+	}`;
+
+const STANDING_TOLD: Record<string, string> = {
+	better: "Better, beyond what chance would give.",
+	worse: "Worse, beyond what chance would give.",
+	"no loss seen": "No case got worse.",
+	"no clear difference": "Inconclusive: no clear difference either way.",
+	"too few cases": "Too few cases for a result.",
+	tied: "The outputs were identical on every pair.",
+	"not judged yet": "Not judged yet.",
+};
+
+/** What a result means, in one sentence. */
+export const standingSentenceOf = (
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+): string => STANDING_TOLD[standingTold(verdict)] ?? standingTold(verdict);
 
 type Scaled = Pick<CriterionVerdict, "winRate" | "difference" | "grader">;
 

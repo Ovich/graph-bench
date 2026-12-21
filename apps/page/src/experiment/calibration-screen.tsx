@@ -34,7 +34,7 @@ import { ReadableOutput } from "./readable-output";
 const LABELS: readonly CalibrationLabel[] = ["A", "tie", "B"];
 const KEYS: Record<string, CalibrationLabel> = { a: "A", t: "tie", b: "B" };
 const KEYS_HELP =
-	"A · T tie · B answers and moves on · ← → questions · after the last criterion: review";
+	"Keys: A, T (tie) or B labels the pair and moves on; ← → change criterion. After the last criterion comes the review.";
 
 const shortOf = (label: CalibrationLabel | undefined) =>
 	label === "tie" ? "T" : label;
@@ -122,7 +122,7 @@ const Head = (props: {
 		<button
 			type="button"
 			className="cal-back"
-			title="back"
+			title="Back"
 			aria-label="back"
 			onClick={props.onLeft}
 		>
@@ -195,7 +195,7 @@ function CaseName(props: {
 			{isShared && (
 				<span
 					className="cal-pid"
-					title="the pair's id: this case is drawn more than once"
+					title="This case appears more than once; the id tells its pairs apart."
 				>
 					{props.pair.id}
 				</span>
@@ -330,7 +330,7 @@ export function Labelling(props: {
 		>
 			<span
 				data-testid="calibration-progress"
-				title="labels given, every criterion's pass together"
+				title="Labels given, across all criteria"
 			>
 				{given} of {of} labels
 			</span>
@@ -399,7 +399,7 @@ export function Labelling(props: {
 												<button
 													type="button"
 													className="cal-pick"
-													title="open this question"
+													title="Open this criterion"
 													onClick={() =>
 														setPlace(openOn(shape, criterionAt, at))
 													}
@@ -416,7 +416,7 @@ export function Labelling(props: {
 				</div>
 				<div className="cal-foot">
 					{set.changes > 0 && (
-						<span title="labels changed after they were given; each is kept with its time">
+						<span title="Labels changed after they were given. Each change is kept with its time.">
 							{set.changes} changed
 						</span>
 					)}
@@ -432,8 +432,8 @@ export function Labelling(props: {
 						disabled={!allDone}
 						title={
 							allDone
-								? "your labels are final once confirmed; then the result"
-								: `${of - given} labels to give`
+								? "Once confirmed, your labels are final and the agreement is shown."
+								: `${of - given} labels left to give`
 						}
 						onClick={confirm}
 					>
@@ -467,7 +467,7 @@ export function Labelling(props: {
 								.filter(Boolean)
 								.join(" ")}
 							aria-current={step === place.step ? "true" : undefined}
-							title={`${step + 1}${isDone ? "" : " · to label"}`}
+							title={`Pair ${step + 1}${isDone ? "" : ", not labelled yet"}`}
 							onClick={() => setPlace({ ...place, step })}
 						/>
 					);
@@ -498,7 +498,7 @@ export function Labelling(props: {
 			{pair.input !== undefined && (
 				<details className="cal-input" data-testid="case-input">
 					<summary>the case's input</summary>
-					<ReadableOutput output={pair.input} />
+					<ReadableOutput output={pair.input} name="input" />
 				</details>
 			)}
 			<div className="cal-question" data-testid="calibration-question">
@@ -636,18 +636,21 @@ function AgreementTable(props: {
 				<tr>
 					<th>criterion</th>
 					<th>grader</th>
-					<th className="n" title="same label, of the pairs both labelled">
+					<th
+						className="n"
+						title="How often you and the judge gave the same label"
+					>
 						agreement
 					</th>
 					<th
 						className="n"
-						title="Cohen's κ on A / tie / B, its 95 % range by bootstrap"
+						title="Cohen's κ: agreement beyond chance, with its 95 % confidence interval"
 					>
 						Cohen's κ
 					</th>
-					<th title={`trusted at κ ≥ ${CALIBRATION_TRUSTED_FROM}`} />
+					<th title={`Trusted from κ ${CALIBRATION_TRUSTED_FROM}`} />
 					<th />
-					<th className="n" title="pairs you and the grader labelled otherwise">
+					<th className="n" title="Pairs where you and the judge disagree">
 						disagreements
 					</th>
 				</tr>
@@ -675,7 +678,7 @@ function AgreementTable(props: {
 							{!row.kappaNa ? (
 								<td
 									className="n"
-									title={`95 % range ${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])}`}
+									title={`95 % confidence interval: ${kappaText(row.kappaCi[0])} to ${kappaText(row.kappaCi[1])}`}
 								>
 									{kappaText(row.kappa)}{" "}
 									<span className="cal-faint">
@@ -699,7 +702,7 @@ function AgreementTable(props: {
 							<td>
 								<Tag
 									kind={isBad ? "bad" : row.trust === "trusted" ? "ok" : "wait"}
-									title={`${row.n} pairs`}
+									title={`On ${row.n} labelled pairs`}
 								>
 									{row.trust}
 								</Tag>
@@ -742,7 +745,9 @@ const Detail = ({ row }: { row: CriterionAgreement }) => (
 		<table className="cal-confusion">
 			<thead>
 				<tr>
-					<th title="your label, then the grader's">you \ grader</th>
+					<th title="Your labels in rows, the judge's in columns">
+						you \ grader
+					</th>
 					{LABELS.map((label) => (
 						<th key={label} className="n">
 							{label}
@@ -765,18 +770,22 @@ const Detail = ({ row }: { row: CriterionAgreement }) => (
 		</table>
 		<dl className="cal-kpis">
 			<div>
-				<dt title="of the pairs neither called a tie">without ties</dt>
+				<dt title="Agreement on the pairs neither of you called a tie">
+					without ties
+				</dt>
 				<dd>{percent(row.agreementNoTies)}</dd>
 			</div>
 			<div>
-				<dt title="pairs drawn by lot">random · {row.half.random.n}</dt>
+				<dt title="Pairs chosen at random">random · {row.half.random.n}</dt>
 				<dd>
 					{percent(row.half.random.agreement)} · κ{" "}
 					{kappaText(row.half.random.kappa)}
 				</dd>
 			</div>
 			<div>
-				<dt title="pairs where the judges split">split · {row.half.split.n}</dt>
+				<dt title="Pairs where the judges disagreed with each other">
+					split · {row.half.split.n}
+				</dt>
 				<dd>
 					{percent(row.half.split.agreement)} · κ{" "}
 					{kappaText(row.half.split.kappa)}
@@ -818,7 +827,7 @@ function DisagreementsView(props: {
 	return (
 		<section data-component="DisagreementsView" className="cal-disview">
 			<Head
-				title={props.criterion}
+				title={identifierOf(props.criterion)}
 				sub={`disagreements · ${shown?.pairs.length ?? 0}`}
 				onLeft={props.onLeft}
 			/>

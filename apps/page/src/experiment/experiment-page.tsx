@@ -426,7 +426,7 @@ export function ExperimentPage(props: {
 									aria-valuemin={0}
 									aria-valuemax={100}
 									aria-valuenow={Math.round((shares[at - 1] ?? 0) * 100)}
-									title="Drag, or press ← →, to resize; double-click to reset"
+									title="Drag, or press ← →, to resize. Double-click to reset."
 									{...lineAfter(at - 1)}
 								/>
 							)}

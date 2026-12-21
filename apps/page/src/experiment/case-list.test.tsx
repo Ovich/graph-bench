@@ -182,7 +182,9 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 		3,
 	);
 	expect(html.match(/class="ab" title="With the judges"/g)).toHaveLength(6);
-	expect(html).toContain('title="tone: original 3, v2 3"');
+	expect(html).toContain(
+		'title="tone: Judges graded original 3 of 5, v2 3 of 5."',
+	);
 	// only what no answer moves can be chosen to order them by
 	expect(html).toContain(">recorded</option>");
 	expect(html).not.toContain(">spread</option>");

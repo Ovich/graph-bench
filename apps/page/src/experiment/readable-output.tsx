@@ -1,6 +1,8 @@
 // A node's output as the person reads it: a messages list as a transcript (role, text, tool calls as chips, tool
-// results folded), any other key as a field, the raw JSON only behind a toggle. Never the stored shape first.
+// results folded), its raw JSON behind a toggle; plain text as text; anything else structured in the one JSON viewer the
+// State and Calls tools have, with its folds, copy and raw. Never the stored shape first.
 import { useState } from "react";
+import { JsonViewer } from "../lib/json-viewer";
 import "./readable-output.css";
 
 type Role = "user" | "assistant" | "system" | "tool";
@@ -172,49 +174,65 @@ export function askedIn(value: unknown): string | undefined {
 	);
 }
 
-function ValueOf(props: { value: unknown }) {
-	const { value } = props;
+/** The messages a value is, or holds under its one key: a conversation, read as one. */
+function conversationIn(value: unknown): ReadMessage[] | undefined {
 	const messages = messagesOf(value);
-	if (messages) return <Transcript messages={messages} />;
+	if (messages) return messages;
 	const message = messageOf(value);
-	if (message) return <Transcript messages={[message]} />;
-	if (typeof value === "string") return <div className="xd-text">{value}</div>;
-	if (typeof value === "number" || typeof value === "boolean" || value === null)
-		return <code className="xd-scalar">{String(value)}</code>;
-	if (isRecord(value)) {
-		const [only, ...others] = Object.values(value);
-		// a step that gives messages alone: the key says nothing more
-		return others.length === 0 && messagesOf(only) ? (
-			<ValueOf value={only} />
-		) : (
-			<Fields record={value} />
-		);
-	}
-	return <pre className="xd-output">{JSON.stringify(value, null, 2)}</pre>;
+	if (message) return [message];
+	if (!isRecord(value)) return undefined;
+	return Object.values(value).map(messagesOf).find(Boolean);
 }
 
-function Fields(props: { record: Record<string, unknown> }) {
-	return (
-		<div className="xd-fields">
-			{Object.entries(props.record).map(([key, value]) => (
-				<div className="xd-field" key={key}>
-					<span>{key}</span>
-					<ValueOf value={value} />
-				</div>
-			))}
-		</div>
+/** What a value holds beside its conversation, when it holds more: none for a conversation alone. */
+function besideIt(value: unknown): Record<string, unknown> | undefined {
+	if (!isRecord(value) || messagesOf(value) || messageOf(value))
+		return undefined;
+	const rest = Object.fromEntries(
+		Object.entries(value).filter(([, each]) => !messagesOf(each)),
 	);
+	return Object.keys(rest).length ? rest : undefined;
 }
 
-/** A node's output readable, with its raw JSON behind a toggle. */
-export function ReadableOutput(props: { output: unknown }) {
+/** A node's output readable: a conversation as one, what stands beside it and its raw JSON in the JSON viewer; text as
+ * text; the rest in the JSON viewer, under the node's name. */
+export function ReadableOutput(props: { output: unknown; name?: string }) {
 	const [isRaw, setRaw] = useState(false);
+	const { output, name = "output" } = props;
+	const messages = conversationIn(output);
+	const beside = besideIt(output);
+	if (typeof output === "string")
+		return (
+			<div className="xd-readable">
+				<div className="xd-text">{output}</div>
+			</div>
+		);
+	if (
+		typeof output === "number" ||
+		typeof output === "boolean" ||
+		output === null ||
+		output === undefined
+	)
+		return (
+			<div className="xd-readable">
+				<code className="xd-scalar">{String(output)}</code>
+			</div>
+		);
+	if (!messages)
+		return (
+			<div className="xd-readable">
+				<JsonViewer value={output} path={name} openDepth={3} />
+			</div>
+		);
 	return (
 		<div className="xd-readable">
 			{isRaw ? (
-				<pre className="xd-output">{JSON.stringify(props.output, null, 2)}</pre>
+				<JsonViewer value={output} path={name} openDepth={3} />
 			) : (
-				<ValueOf value={props.output} />
+				<>
+					<Transcript messages={messages} />
+					{beside && <JsonViewer value={beside} path={name} openDepth={3} />}
+				</>
 			)}
 			<button
 				type="button"

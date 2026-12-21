@@ -47,6 +47,8 @@ export interface GridGroup<Row> {
 /** What a row does and how it stands. */
 export interface GridRow {
 	isShown?: boolean;
+	/** Read and opened as the others, in a quieter tone: one set aside. */
+	isQuiet?: boolean;
 	onOpen?: () => void;
 	href?: string;
 	/** Read under the row once it is pressed; a row with it opens nothing else. */
@@ -125,9 +127,8 @@ function useFitted(
 			box.clientWidth,
 		);
 		draw([...widths.map((width) => `${width}px`), REST].join(" "));
-		// still too many: the grid goes sideways within itself, those that stay each after the one before
+		// still too many: the grid goes sideways within itself, never past its edge, those that stay each after the one before
 		const isWide =
-			columns.some(({ stays }) => stays) &&
 			widths.reduce((sum, width) => sum + width, 0) > box.clientWidth + 1;
 		box.classList.toggle("wide", isWide);
 		widths.reduce((left, width, at) => {
@@ -222,7 +223,8 @@ function Line<Row>(props: {
 	columns: readonly GridColumn<Row>[];
 	children: GridRow;
 }) {
-	const { isShown, onOpen, href, more, testId, title, across } = props.children;
+	const { isShown, isQuiet, onOpen, href, more, testId, title, across } =
+		props.children;
 	const [isOpen, setOpen] = useState(false);
 	const placeOf = (key?: string) =>
 		props.columns.findIndex((each) => each.key === key);
@@ -243,7 +245,7 @@ function Line<Row>(props: {
 		),
 	);
 	const own = {
-		className: `dg-row${isShown ? " on" : ""}`,
+		className: `dg-row${isShown ? " on" : ""}${isQuiet ? " quiet" : ""}`,
 		"data-line": props.name,
 		"data-testid": testId,
 		title,
