@@ -26,6 +26,7 @@ import {
 import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
+import { storeCaptureLine } from "../lib/store-capture-state";
 import { Project, type ProjectConfig } from "../project";
 import { type GraphRow, Records, type ServerRow } from "../records";
 import { GBENCH_VERSION } from "../version";
@@ -34,9 +35,7 @@ import {
 	CALLS_NOT_SEEN_LINE,
 	DOCTOR_CONNECT_TIMEOUT_MS,
 } from "./consts";
-
 import { newerVersionLine, newerVersionOf } from "./newer-version";
-import { storeCaptureLine } from "./store-capture-state";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
 

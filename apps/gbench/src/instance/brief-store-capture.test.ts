@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { RECORD_ON_LINE } from "../lib/command-lines";
 import { Records } from "../records";
 import { GBENCH_VERSION } from "../version";
-import { briefVerb } from ".";
+import { verbRoutes } from "./verb-routes";
 
 test("no server running: the version and store-capture line first, then record on before the server's start", async () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-brief-"));
@@ -22,7 +22,7 @@ test("no server running: the version and store-capture line first, then record o
 	);
 	const clock = () => new Date();
 	const records = Records.open(folder, { home, clock });
-	const answer = await briefVerb(
+	const answer = await verbRoutes.brief(
 		{
 			folder,
 			clock,

@@ -7,6 +7,7 @@ import type {
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { Experiment, Overview } from "../experiment";
+import { Recording } from "../recording";
 import type { ExperimentRecord, Records } from "../records";
 
 const missing = (what: string) => new Response(what, { status: 404 });
@@ -27,8 +28,14 @@ let keptOverview: { mark: string; overview: ExperimentsOverview } | undefined;
 /** `GET /api/experiments`: `ExperimentsOverview`, worked out again only when the records changed. */
 export function experimentsOverviewResponse(records: Records): Response {
 	const mark = Overview.markOf(records);
-	if (keptOverview?.mark !== mark)
-		keptOverview = { mark, overview: Overview.of(records) };
+	if (keptOverview?.mark !== mark) {
+		// store-capture §3a: the pool, one row per served graph, beside the experiments
+		const pool = Recording.poolGraphsOf(records);
+		keptOverview = {
+			mark,
+			overview: { ...Overview.of(records), ...(pool.length ? { pool } : {}) },
+		};
+	}
 	return Response.json(keptOverview.overview);
 }
 

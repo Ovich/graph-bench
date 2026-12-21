@@ -12,6 +12,7 @@ import {
 	whyVerb,
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
+import { storeCaptureLine } from "../lib/store-capture-state";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
@@ -19,6 +20,7 @@ import type {
 import { recordVerb } from "../recording";
 import type { Records } from "../records";
 import { findVerb, resumeVerb, runVerb, waitVerb } from "../runs";
+import { GBENCH_VERSION } from "../version";
 import { purgeVerb } from "./purge-verb";
 import { showAnyVerb } from "./verb-forms";
 
@@ -26,8 +28,17 @@ import { showAnyVerb } from "./verb-forms";
 export type InstanceContext = VerbContext<Records>;
 export type VerbHandler = VerbHandlerOf<Records>;
 
+/** The brief, its first line gbench's version and whether the store capture works here (CLI decision 13). */
+const briefWithVersion: VerbHandler = async (context, request) => {
+	const answer = await briefVerb(context, request);
+	return {
+		...answer,
+		text: `gbench ${GBENCH_VERSION} · ${storeCaptureLine()}\n${answer.text}`,
+	};
+};
+
 export const verbRoutes: Record<VerbName, VerbHandler> = {
-	brief: briefVerb,
+	brief: briefWithVersion,
 	attach: attachVerb,
 	detach: detachVerb,
 	run: runVerb,

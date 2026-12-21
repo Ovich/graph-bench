@@ -102,7 +102,6 @@ export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export {
 	type EntryRecord,
 	entryRunOf,
-	type PoolEntryShown,
 } from "./entries-records";
 export type {
 	ExperimentRecord,

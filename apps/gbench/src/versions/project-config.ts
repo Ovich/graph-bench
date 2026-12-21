@@ -128,7 +128,7 @@ export function servedFolderOf(folder: string): {
 }
 
 /** The graph ids the project's `langgraph.json` serves (store-capture §3): what makes an invocation an entry. */
-export function servedGraphsOf(folder: string): string[] {
+function servedGraphsOf(folder: string): string[] {
 	const graphs = langGraphFieldsOf(
 		join(folder, servedFolderOf(folder).path),
 	)?.graphs;

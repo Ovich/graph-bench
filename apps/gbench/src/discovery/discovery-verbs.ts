@@ -8,7 +8,6 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Capture, captureStateText } from "../capture";
-import { storeCaptureLine } from "../doctor/store-capture-state";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
@@ -19,7 +18,6 @@ import type {
 import { Project } from "../project";
 import { RECORD_ON_LINE, Recording } from "../recording";
 import type { Records } from "../records";
-import { GBENCH_VERSION } from "../version";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
@@ -364,17 +362,8 @@ function captureWordsOf(context: InstanceContext, server: ServerView): string {
 	);
 }
 
-/** The bare `gbench [<url>]` (D23): attach the URL if given, else, while none is, the server found for this checkout; then
- * brief, its first line gbench's version and whether the store capture works here (CLI decision 13). */
+/** The bare `gbench [<url>]` (D23): attach the URL if given, else, while none is, the server found for this checkout; then brief. */
 export const briefVerb: VerbHandler = async (context, request) => {
-	const answer = await briefOf(context, request);
-	return {
-		...answer,
-		text: `gbench ${GBENCH_VERSION} · ${storeCaptureLine()}\n${answer.text}`,
-	};
-};
-
-const briefOf: VerbHandler = async (context, request) => {
 	const discovery = discoveryOf(context);
 	const url = request.args[0];
 	// v3-F16: a bare `gbench <url>` says what it attached, before the brief

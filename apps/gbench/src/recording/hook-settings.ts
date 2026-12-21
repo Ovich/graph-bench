@@ -6,7 +6,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Versions } from "../versions";
 
-export const HOOK_SETTINGS_FILE = "hook.json";
+const HOOK_SETTINGS_FILE = "hook.json";
 
 /** Writes the folder's `hook.json` from the project at `projectFolder`, when it says something new; a gbench.json that
  * does not parse leaves the one written before (the verbs that read it say why). */

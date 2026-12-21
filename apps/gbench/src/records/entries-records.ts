@@ -37,7 +37,7 @@ export interface EntryRecord {
 }
 
 /** A pool entry with what the pool shows of its run: whose graph it ran inside. */
-export type PoolEntryShown = PoolEntry & {
+type PoolEntryShown = PoolEntry & {
 	entry: string;
 	parentGraph?: string;
 	startedAt: string;
