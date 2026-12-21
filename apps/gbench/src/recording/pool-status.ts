@@ -26,9 +26,10 @@ export function poolGraphsOf(records: Records): PoolGraph[] {
 		const tags: PoolGraph["tags"] = {};
 		for (const tag of pool.flatMap((entry) => entry.tags)) {
 			const [key, ...value] = tag.split(":");
-			const counts = (tags[key as string] ??= {});
+			const counts = tags[key as string] ?? {};
 			const named = value.join(":");
 			counts[named] = (counts[named] ?? 0) + 1;
+			tags[key as string] = counts;
 		}
 		const parents = new Set(pool.map((entry) => entry.parentGraph));
 		const inside = parents.size === 1 ? [...parents][0] : undefined;
