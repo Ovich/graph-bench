@@ -5,7 +5,16 @@
 // own child (a hidden console of cmd's, the log's handles kept) and ends with it. A process tree ended from the relay's
 // PID ends the command too.
 import { type ChildProcess, spawn } from "node:child_process";
-import { closeSync, openSync } from "node:fs";
+import {
+	closeSync,
+	existsSync,
+	openSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { selfCommand } from "./self-command";
 
 /** The hidden verb the relay runs under: `__logged <log> <command>`, in the command's folder. */
@@ -24,14 +33,36 @@ export function runLoggedCommand(log: string, command: string): void {
 	child.once("exit", (code) => process.exit(code ?? 1));
 }
 
-/** The command started detached in `cwd` with `env`, its output to `log` (emptied first); its process and PID. */
+/** The command started detached in `cwd` with `env`, its output to `log` (a new one, under a line saying when and what; the last few before it kept); its process and PID. */
+/** How many earlier logs of a command are kept beside its newest: `<name>.1.log` the one before. */
+const EARLIER_KEPT = 3;
+/** A log past this is cut to its end before it is kept: what failed last is at the end. */
+const KEPT_MOST_BYTES = 2_000_000;
+
+/** The log of the start before kept as `<name>.1.log`, those before it moved down, the oldest dropped. */
+export function keepEarlier(log: string): void {
+	if (!existsSync(log)) return;
+	const nth = (n: number) => log.replace(/(\.log)?$/, `.${n}$1`);
+	rmSync(nth(EARLIER_KEPT), { force: true });
+	for (let n = EARLIER_KEPT - 1; n >= 1; n--)
+		if (existsSync(nth(n))) renameSync(nth(n), nth(n + 1));
+	const { size } = statSync(log);
+	if (size <= KEPT_MOST_BYTES) renameSync(log, nth(1));
+	else {
+		const text = readFileSync(log);
+		writeFileSync(nth(1), text.subarray(size - KEPT_MOST_BYTES));
+		rmSync(log, { force: true });
+	}
+}
+
 export function spawnLogged(
 	command: string,
 	cwd: string,
 	log: string,
 	env: NodeJS.ProcessEnv,
 ): { child: ChildProcess; pid: number } {
-	closeSync(openSync(log, "w"));
+	keepEarlier(log);
+	writeFileSync(log, `# ${new Date().toISOString()} ${command}\n`);
 	const child =
 		process.platform === "win32"
 			? spawnRelayed(command, cwd, log, env)
