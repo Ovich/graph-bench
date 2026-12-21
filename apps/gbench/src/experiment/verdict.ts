@@ -74,16 +74,18 @@ export const comparisonOf = (
 	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
 	a: string,
 	b: string,
-): ComparisonRecord | undefined =>
-	records.comparisons
+): ComparisonRecord | undefined => {
+	const its = records.comparisons
 		.of(n)
-		.findLast(
-			(each) =>
-				each.setup.a === a &&
-				each.setup.b === b &&
-				!each.setup.set &&
-				each.setup.rubric === rubricsOf(setup).length,
+		.filter(
+			(each) => each.setup.a === a && each.setup.b === b && !each.setup.set,
 		);
+	// one set aside is read on the questions it was last judged on
+	return (
+		its.findLast((each) => each.setup.rubric === rubricsOf(setup).length) ??
+		(setup.setAside?.includes(b) ? its.at(-1) : undefined)
+	);
+};
 
 /** The version another was built on, as git shows it, when the experiment holds it. */
 export function parentIn(

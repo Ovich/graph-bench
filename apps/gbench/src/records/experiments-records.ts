@@ -30,6 +30,8 @@ export interface ExperimentSetup {
 	/** Why a case's replay last failed on a version, not by its doing, by `<case>/<version>`. */
 	failedSo?: Record<string, string>;
 	hung?: string[];
+	/** The versions set aside: kept and read, never judged again, never the best (`gbench set-aside`). */
+	setAside?: string[];
 }
 
 export interface ExperimentRecord {

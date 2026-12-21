@@ -115,8 +115,16 @@ export function stateOf(
 		versions: versions.map((name) => {
 			const { commit = "", original = false } =
 				records.versions.get(name) ?? {};
+			const on = setup.setAside?.includes(name)
+				? comparisonsOf(records, n, name).at(-1)?.setup.rubric
+				: null;
 			// what is pinned now may be another experiment's
-			return { name, commit: original ? setup.original : commit, original };
+			return {
+				name,
+				commit: original ? setup.original : commit,
+				original,
+				...(on !== null ? { setAside: on ? { rubric: on } : {} } : {}),
+			};
 		}),
 		rubric: setup.rubric,
 		rubrics: rubricsOf(setup),
@@ -144,6 +152,17 @@ export function samplesOf(
 			return sample ? [sample] : [];
 		});
 }
+
+/** A version's comparisons with the original on the cases worked on, oldest first. */
+const comparisonsOf = (records: Records, n: number, version: string) =>
+	records.comparisons
+		.of(n)
+		.filter(
+			({ setup }) =>
+				setup.b === version &&
+				!setup.set &&
+				records.versions.get(setup.a)?.original,
+		);
 
 /** The experiment as compare/ is handed it; `references` as its file holds them now. */
 export function judgedOf(

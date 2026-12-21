@@ -28,6 +28,10 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* set aside: in its place, read and opened as before, its words and marks faded */
+.dg-row.quiet > * {
+	opacity: 0.5;
+}
 /* a word with a tooltip has the ring of the keyboard whole around it */
 .dg-row > :has(.term) {
 	overflow: clip;

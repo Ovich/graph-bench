@@ -6,6 +6,7 @@ import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
 	finishVerbOf,
 	judgeVerbOf,
+	setAsideVerb,
 	startVerbOf,
 	tryVerbOf,
 	whyVerb,
@@ -43,5 +44,6 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	finish: finishVerbOf(),
 	why: whyVerb,
 	judge: judgeVerbOf(),
+	"set-aside": setAsideVerb,
 	budget: budgetVerb,
 };

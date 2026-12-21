@@ -57,6 +57,8 @@ export interface OverviewVersion {
 	/** What `finish` last found of it. */
 	decided?: Pick<Decision, "kind" | "reason">;
 	progress?: VersionProgress;
+	/** Set aside: judged no more, never the best; `rubric`, the questions its results are from. */
+	setAside?: { rubric?: number };
 }
 
 /** An experiment in one line, as a list of them shows it. */

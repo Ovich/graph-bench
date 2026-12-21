@@ -2,18 +2,19 @@
 import { expect, test } from "bun:test";
 import { parseCommand, usageText, verbHelpText } from "./verb-table";
 
-const verbs = [...usageText().matchAll(/^ {2}gbench ([a-z]+)/gm)].map(
+const verbs = [...usageText().matchAll(/^ {2}gbench ([a-z-]+)/gm)].map(
 	([, verb = ""]) => verb,
 );
 
 test("the experiment's verbs come before what reads and records runs", () => {
-	expect(verbs.slice(0, 6)).toEqual([
+	expect(verbs.slice(0, 7)).toEqual([
 		"start",
 		"try",
 		"finish",
 		"show",
 		"why",
 		"judge",
+		"set-aside",
 	]);
 	expect(verbs).toContain("run");
 });

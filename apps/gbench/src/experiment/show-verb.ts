@@ -22,6 +22,7 @@ import {
 } from "./experiment-state";
 import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
+import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import {
 	comparisonOf,
@@ -104,7 +105,10 @@ function standsAnswer(
 	const { records } = context;
 	const state = stateOf(records, experiment);
 	const { address, phase, question, cases, goodEnough, samples } = state;
-	const versions = state.versions.filter((each) => !each.original);
+	const setAside = setAsideIn(experiment);
+	const versions = state.versions.filter(
+		(each) => !each.original && !setAside.has(each.name),
+	);
 	const original = originalIn(records, experiment);
 	const doing = Work.doing(records);
 	const newest = versions.at(-1);
@@ -122,6 +126,7 @@ function standsAnswer(
 			...versions.map(({ name }) =>
 				versionLine(records, experiment.n, original, name),
 			),
+			...setAsideLines(experiment),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
 			...(phase === "running" && doing ? [`  now: ${doing}`] : []),
@@ -164,12 +169,19 @@ function versionAnswer(
 	const differ = record ? labelledOtherwise(records, record) : {};
 	const isWaiting =
 		record !== undefined && Compare.waitingFiles(records, record).length > 0;
+	const judgedOn = setAsideIn(experiment).has(version)
+		? judgedOnOf(records, experiment, version)
+		: undefined;
+	const [head = "", ...rest] = verdictLines(records, verdict);
 	return {
 		...answerOf(
 			context,
 			"show",
 			[
-				...verdictLines(records, verdict),
+				judgedOn === undefined
+					? head
+					: `${head} · set aside, its results from questions ${judgedOn}`,
+				...rest,
 				...labelled.flatMap(([name, { same, of }]) => [
 					`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
 					...(differ[name] ?? []).map(
