@@ -11,6 +11,7 @@ import {
 	type VersionProgress,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
+import { Recording } from "../recording";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
@@ -288,12 +289,16 @@ function experimentShown(
 }
 
 export const Overview = {
-	of: (records: Records): ExperimentsOverview => ({
-		experiments: records.experiments
-			.list()
-			.map((each) => experimentShown(records, each))
-			.sort((one, other) => other.n - one.n),
-	}),
+	of: (records: Records): ExperimentsOverview => {
+		const pool = Recording.poolGraphsOf(records);
+		return {
+			experiments: records.experiments
+				.list()
+				.map((each) => experimentShown(records, each))
+				.sort((one, other) => other.n - one.n),
+			...(pool.length ? { pool } : {}),
+		};
+	},
 	/** Changes when what it says may have: the records, or what a line is doing. */
 	markOf: (records: Records): string =>
 		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}`,

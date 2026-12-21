@@ -73,7 +73,7 @@
 		animation: none;
 	}
 }
-.pool-labels {
+.pool-tags {
 	display: grid;
 	gap: 2px;
 }

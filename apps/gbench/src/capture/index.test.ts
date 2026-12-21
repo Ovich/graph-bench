@@ -78,13 +78,13 @@ test("status: off until on, naming the records folder", async () => {
 	expect(status.next).toContain("gbench capture on");
 });
 
-test("on --yes for a Node server writes NODE_OPTIONS and the capture folder; off restores the file exactly", async () => {
+test("on --ok for a Node server writes NODE_OPTIONS and the capture folder; off restores the file exactly", async () => {
 	makeProject("js");
 	const envFile = join(project, ".env");
 	const original =
 		"NODE_OPTIONS=--import=../../apps/api/dev/text-import.mjs\nOTHER=1\n";
 	writeFileSync(envFile, original);
-	const on = await ask(["on"], { yes: true });
+	const on = await ask(["on"], { ok: "yes" });
 	expect(on.exit).toBe(EXIT.done);
 	expect(installed).toBe(1);
 	const written = readFileSync(envFile, "utf8");
@@ -107,8 +107,8 @@ test("on without a yes writes nothing and says how to answer", async () => {
 	expect(refused.exit).toBe(EXIT.refused);
 	expect(refused.text).toContain("NODE_OPTIONS=--import");
 	expect(refused.text).toContain("what capture does:");
-	// an agent passes --yes only on the human's word: it is never the next step offered
-	expect(refused.next.join(" ")).not.toContain("--yes");
+	// an agent passes --ok only with the human's words: it is never the next step offered
+	expect(refused.next.join(" ")).not.toContain("--ok");
 	expect(existsSync(join(project, ".env"))).toBe(false);
 	const yes = await ask(
 		["on"],
@@ -123,7 +123,7 @@ test("CI set: on is refused and nothing is written", async () => {
 	makeProject("js");
 	const refused = await ask(
 		["on"],
-		{ yes: true },
+		{ ok: "yes" },
 		servicesWith({ variables: { CI: "true" } }),
 	);
 	expect(refused.exit).toBe(EXIT.refused);
@@ -135,7 +135,7 @@ test("CI set: on is refused and nothing is written", async () => {
 test("the env file named by langgraph.json is the one written, a path with spaces quoted", async () => {
 	makeProject("js", "./config/server env");
 	mkdirSync(join(project, "config"));
-	await ask(["on"], { yes: true });
+	await ask(["on"], { ok: "yes" });
 	const file = join(project, "config", "server env");
 	expect(readFileSync(file, "utf8")).toContain(`--import "file:///`);
 	expect(readFileSync(file, "utf8")).toContain("gbench capture home ");
@@ -143,7 +143,7 @@ test("the env file named by langgraph.json is the one written, a path with space
 
 test("env given as an object in langgraph.json: nothing written, the lines to add are printed", async () => {
 	makeProject("js", { FOO: "1" });
-	const answer = await ask(["on"], { yes: true });
+	const answer = await ask(["on"], { ok: "yes" });
 	expect(answer.exit).toBe(EXIT.done);
 	expect(answer.text).toContain("writes nothing");
 	expect(answer.text).toContain("NODE_OPTIONS: --import");
@@ -160,7 +160,7 @@ test("a Python server: the .pth in its environment and the folder line in the en
 	makeProject("python");
 	const environment = makeEnvironment();
 	const services = servicesWith({ environmentOf: () => environment });
-	const on = await ask(["on"], { yes: true }, services);
+	const on = await ask(["on"], { ok: "yes" }, services);
 	expect(on.exit).toBe(EXIT.done);
 	const pth = join(environment.sitePackages, "graph_bench_capture.pth");
 	expect(readFileSync(pth, "utf8")).toBe(
@@ -181,7 +181,7 @@ test("a Python server: the .pth in its environment and the folder line in the en
 
 test("a Python server with no environment: nothing written, the .pth path and line printed", async () => {
 	makeProject("python");
-	const answer = await ask(["on"], { yes: true });
+	const answer = await ask(["on"], { ok: "yes" });
 	expect(answer.exit).toBe(EXIT.done);
 	expect(answer.text).toContain("writes nothing");
 	expect(answer.text).toContain("graph_bench_capture.pth");
@@ -274,7 +274,7 @@ test("a Python app: what is written in its environment is shown and asked for fi
 	expect((await ask(["off"], {}, services(true))).text).toContain(
 		"nothing was written for Python here",
 	);
-	const on = await ask(["on"], { yes: true }, services(false));
+	const on = await ask(["on"], { ok: "yes" }, services(false));
 	expect(on.text).toContain(`python: wrote ${pth}`);
 	expect(readFileSync(pth, "utf8")).toContain("import graph_bench_capture");
 	expect((await ask(["off"], {}, services(true))).text).toContain(
@@ -285,7 +285,7 @@ test("a Python app: what is written in its environment is shown and asked for fi
 
 test("on makes the capture folder itself, and off removes an env file on left empty but keeps one that held other lines", async () => {
 	makeProject("js");
-	const on = await ask(["on"], { yes: true });
+	const on = await ask(["on"], { ok: "yes" });
 	const folder = join(home, ".graph-bench", "projects");
 	expect(existsSync(folder)).toBe(true);
 	expect(existsSync(join(project, ".env"))).toBe(true);
@@ -293,7 +293,7 @@ test("on makes the capture folder itself, and off removes an env file on left em
 	await ask(["off"]);
 	expect(existsSync(join(project, ".env"))).toBe(false);
 	writeFileSync(join(project, ".env"), "KEEP=1\n");
-	await ask(["on"], { yes: true });
+	await ask(["on"], { ok: "yes" });
 	await ask(["off"]);
 	expect(readFileSync(join(project, ".env"), "utf8")).toBe("KEEP=1\n");
 	writeFileSync(join(project, ".env"), "");

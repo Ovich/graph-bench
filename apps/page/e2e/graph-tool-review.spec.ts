@@ -41,7 +41,7 @@ for (const [graphId, url] of examples) {
 		};
 		try {
 			expect(gbench("attach", url as string).exit).toBe(0);
-			expect(gbench("record", "on").exit).toBe(0);
+			expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
 			const ran = gbench("run", graphId, "--input", "@example");
 			test.skip(
 				ran.out.includes("not yet: sprint"),

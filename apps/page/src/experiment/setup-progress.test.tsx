@@ -55,16 +55,16 @@ test("none kept: recording off, then on, each says what to do next", () => {
 	);
 });
 
-test("filling: a row a served graph, its count, where from, its labels, stale, when", () => {
+test("filling: a row a served graph, its count, where from, its tags, stale, when", () => {
 	const three = textOf(shown({ pool: poolAt(3) }));
 	expect(three).toContain(
 		"Tell your agent what you want to see get better. It drafts one from the 3 cases kept of intake. Cases kept",
 	);
 	expect(three).toContain(
-		"Graph Kept From Labels Stale Last kept intake 3 app 3 stage empty 2 partial 1 full 0 – 2 min",
+		"Graph Kept From Tags Stale Last kept intake 3 app 3 stage empty 2 partial 1 full 0 – 2 min",
 	);
 	expect(three).toContain(
-		"profile_reading 2 app 2 · inside application no labels – 31 min",
+		"profile_reading 2 app 2 · inside application no tags – 31 min",
 	);
 	const fourteen = shown({ pool: poolAt(14) });
 	// two keys, then the rest on a press; a number value said with its colon

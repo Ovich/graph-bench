@@ -36,6 +36,7 @@ import {
 } from "./consts";
 
 import { newerVersionLine, newerVersionOf } from "./newer-version";
+import { storeCaptureLine } from "./store-capture-state";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
 
@@ -92,6 +93,8 @@ export interface DoctorReport {
 	keyRedacted?: RedactionResult;
 	/** Each live process writing a capture file, and the attached server it belongs to (null: another program, named by its command). */
 	captureWriters: CaptureWriter[];
+	/** store-capture §5: `store capture: on`, or off with why (Node older than 22.15 / 23.5). */
+	storeCapture?: string;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
@@ -428,6 +431,7 @@ export async function doctor(
 			],
 			opts.home,
 		),
+		storeCapture: storeCaptureLine(),
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
@@ -595,6 +599,7 @@ export function doctorText(report: DoctorReport): string {
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,
 		),
+		...(report.storeCapture ? [report.storeCapture] : []),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,

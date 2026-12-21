@@ -1,5 +1,5 @@
 // The cases kept, by served graph (store-capture §3a, prototype setup-progress): the pool an experiment chooses from, filling
-// while recording is on. A row a graph: how many kept, from the app or a graph server, its labels by key, how many stale, the
+// while recording is on. A row a graph: how many kept, from the app or a graph server, its tags by key, how many stale, the
 // last kept. With none kept, what to do next.
 import type { PoolGraph, RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import "./case-pool.css";
 
 /** How long a count that grew says by how much. */
 const GREW_MS = 1_500;
-/** Label keys shown before the rest are asked for. */
+/** Tag keys shown before the rest are asked for. */
 const FIRST_KEYS = 2;
 
 /** By how much each graph's count grew since the last read, for a moment. */
@@ -46,14 +46,14 @@ const valueWords = (value: string) =>
 	/^\d+$/.test(value) ? `${value}:` : value;
 
 /** A line per key, its values with their counts; past the first two, the rest on a press. */
-function LabelLines({ labels }: Pick<PoolGraph, "labels">) {
+function TagLines({ tags }: Pick<PoolGraph, "tags">) {
 	const [isAll, setAll] = useState(false);
-	const keys = Object.entries(labels);
-	if (keys.length === 0) return <span className="pool-faint">no labels</span>;
+	const keys = Object.entries(tags);
+	if (keys.length === 0) return <span className="pool-faint">no tags</span>;
 	const shown = isAll ? keys : keys.slice(0, FIRST_KEYS);
 	const hidden = keys.length - FIRST_KEYS;
 	return (
-		<span className="pool-labels">
+		<span className="pool-tags">
 			{shown.map(([key, values]) => (
 				<span key={key} className="pool-key">
 					<span>{key}</span>
@@ -136,12 +136,12 @@ const columns = (
 			),
 	},
 	{
-		key: "labels",
-		head: "Labels",
+		key: "tags",
+		head: "Tags",
 		isRead: true,
 		least: 240,
 		most: 560,
-		cell: ({ labels, kept }) => kept > 0 && <LabelLines labels={labels} />,
+		cell: ({ tags, kept }) => kept > 0 && <TagLines tags={tags} />,
 	},
 	{
 		key: "stale",

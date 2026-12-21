@@ -35,6 +35,9 @@ export function gbenchLine(...words: string[]): string {
 	return runnableLine(words) ?? notRunnableLine(words[0]);
 }
 
+/** Recording is the person's switch (CLI decision 2): their yes, in their words, rides on the line. */
+export const RECORD_ON_LINE = "gbench record on --ok '<their words>'";
+
 /** The hint in a `next:` line's place when a value cannot be printed to run (fixes#D1, w3-R9). */
 export function notRunnableLine(verb: string | undefined): string {
 	return `gbench ${verb ? `${verb} ` : ""}… (a value no shell quoting carries: not runnable as printed)`;

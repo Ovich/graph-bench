@@ -4,7 +4,7 @@
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls, callMatches, LABELS_HINT, labelsOfCall } from "../calls";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import { callNumber } from "./lab-addresses";
 import type { LabContext } from "./lab-context";
@@ -64,7 +64,7 @@ export function labsFromRuns(
 			context,
 			"lab",
 			`no recorded run of ${typed}: record a batch first (gbench record on, then run the graph)`,
-			[gbenchLine("record", "on")],
+			[RECORD_ON_LINE],
 		);
 	// a call's lab already open: the newest lab opened from that address
 	const openFrom = new Map<string, string>();

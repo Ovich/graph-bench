@@ -8,6 +8,7 @@ import { Calls } from "../calls";
 import { Cases, type RecordedCases, recordedCases } from "../cases";
 import { Compare } from "../compare";
 import { priceItText } from "../cost";
+import { RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { plural } from "../lib/plural";
 import type {
@@ -113,7 +114,7 @@ export function planOf(
 			questionsOf(read).some(({ check }) => check);
 		return {
 			refused: `${refused}\n  nothing else is wrong in it${isTrying ? "; readers and checks not tried yet, as nothing is recorded" : ""}: record conversations of ${read.workOn.graph}, then the same line`,
-			next: ["gbench record on"],
+			next: [RECORD_ON_LINE],
 		};
 	}
 	if (found.faults.length) return faulty(path, found.faults);
@@ -125,7 +126,7 @@ export function planOf(
 	if (!split.workedOn)
 		return {
 			refused: noneLeftText(recorded.cases.length, split),
-			next: ["gbench record on"],
+			next: [RECORD_ON_LINE],
 		};
 	const worked = new Set(split.tuning);
 	return {

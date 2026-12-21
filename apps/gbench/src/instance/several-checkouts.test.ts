@@ -105,9 +105,9 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	// one instance, both servers kept
 	expect(record()).toMatchObject({ pid, port });
 
-	await gbench(one, "record", "on");
+	await gbench(one, "record", "on", "--ok", "yes");
 	expect((await gbench(two, "record")).text).toContain("recording: off");
-	await gbench(two, "record", "on");
+	await gbench(two, "record", "on", "--ok", "yes");
 
 	expect((await runGraph(gbench, one)).exit).toBe(0);
 	expect((await runGraph(gbench, two)).exit).toBe(0);
@@ -189,7 +189,7 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	expect((await runGraph(gbench, one)).exit).toBe(0);
 	expect(ofOne.runCount()).toBe(sent + 1);
 
-	await gbench(one, "record", "on");
+	await gbench(one, "record", "on", "--ok", "yes");
 	await gbench(one, "--stop");
 	// still open, as when the bench itself stops, and said to record nothing until the checkout is back
 	const shownRec3 = (text: string) =>
@@ -216,7 +216,7 @@ test("a checkout with no run of its own reads the project's latest, and is told 
 	const [one, two] = folders as [string, string];
 	const { gbench } = bench(scratch);
 	await gbench(one, "attach", (servers[0] as { url: string }).url);
-	await gbench(one, "record", "on");
+	await gbench(one, "record", "on", "--ok", "yes");
 	await runGraph(gbench, one);
 	// one checkout's runs alone: nothing to tell apart
 	expect((await gbench(one, "record", "1")).text).not.toContain("one@");
@@ -266,7 +266,7 @@ test("a removed worktree uses nothing, and its runs stay", async () => {
 	expect((alone as { servers: object[] }).servers[0]).not.toHaveProperty(
 		"checkout",
 	);
-	await gbench(one, "record", "on");
+	await gbench(one, "record", "on", "--ok", "yes");
 	await runGraph(gbench, one);
 	rmSync(one, { recursive: true, force: true });
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
@@ -281,7 +281,7 @@ test("calls a second checkout's server captured while no bench ran reach the pro
 	const { gbench, record } = bench(scratch);
 	for (const [index, folder] of folders.entries())
 		await gbench(folder, "attach", (servers[index] as { url: string }).url);
-	await gbench(two, "record", "on");
+	await gbench(two, "record", "on", "--ok", "yes");
 	await runGraph(gbench, two);
 	await gbench(one, "--stop");
 	await gbench(two, "--stop");
@@ -323,7 +323,7 @@ test("another build never cuts a checkout's command in progress: it waits, then 
 	ends.push(holding.stop);
 	const older = bench(scratch, "build-a");
 	await older.gbench(one, "attach", holding.url);
-	await older.gbench(one, "record", "on");
+	await older.gbench(one, "record", "on", "--ok", "yes");
 	const { pid } = older.record();
 	const running = older.start(one, "run", "agent", "--input", "{}");
 	for (let tries = 0; tries < 100 && holding.runCount() === 0; tries++)

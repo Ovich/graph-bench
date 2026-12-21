@@ -69,7 +69,7 @@ export function gbenchSession(send: Record<string, string> = {}) {
 		// by the call that starts the instance, without the send variables (key-per-send#1251)
 		if (!recording && args[0] !== "--stop") {
 			recording = true;
-			await verbOf(["record", "on"], false);
+			await verbOf(["record", "on", "--ok", "yes"], false);
 		}
 		const verb = Bun.spawn(["bun", mainScript, ...args], {
 			cwd: folder,

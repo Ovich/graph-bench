@@ -18,7 +18,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -26,6 +26,7 @@ import type { RecordingRecord, Records } from "../records";
 import { folderRunsOf } from "../runs/folder-runs";
 import { codeWords } from "../runs/run-words";
 import { removeHookSettings, writeHookSettings } from "./hook-settings";
+import { poolGraphsOf, poolLines } from "./pool-status";
 import { tagEntries } from "./pool-tags";
 
 type InstanceContext = VerbContext<Records>;
@@ -39,7 +40,7 @@ function localTimeOf(iso: string): string {
 /** The flag file the capture hook checks before keeping a call (recording#D5); its presence is the switch. */
 export const RECORDING_FLAG_FILE = "recording";
 
-export const RECORD_ON_LINE = gbenchLine("record", "on");
+export { RECORD_ON_LINE };
 
 /** The bytes of a closed recording never change; an open one's are read each time. */
 const bytesKept = new WeakMap<Records, Map<number, number>>();
@@ -155,7 +156,7 @@ function briefLine(records: Records): string {
 	const open = records.recordings.current();
 	return open
 		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})`
-		: "recording: off · nothing new is kept · ask the human to press Record on the page, or: gbench record on";
+		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
 }
 
 /** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */
@@ -305,6 +306,15 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 			[RECORD_ON_LINE, gbenchLine("record", "off")],
 		);
 	if (which === "on") {
+		const ok =
+			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
+		if (!ok)
+			return refused(
+				context,
+				"record",
+				"recording is the person's switch: --ok '<their words>' quotes their yes",
+				[RECORD_ON_LINE],
+			);
 		const opened = start(context);
 		return answerOf(
 			context,
@@ -334,6 +344,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 		"record",
 		[
 			briefLine(context.records),
+			...poolLines(context.records),
 			...(recordings.length ? ["recordings, newest first:"] : []),
 			...recordings.map(recordingLine),
 		].join("\n"),
@@ -346,7 +357,11 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 				: []),
 		],
 		EXIT.done,
-		{ recording: switchOf(context.records), recordings },
+		{
+			recording: switchOf(context.records),
+			pool: poolGraphsOf(context.records),
+			recordings,
+		},
 	);
 };
 
@@ -359,6 +374,7 @@ export const Recording = {
 	},
 	writeHookSettings,
 	tagEntries,
+	poolGraphsOf,
 	summaries,
 	start,
 	stop,

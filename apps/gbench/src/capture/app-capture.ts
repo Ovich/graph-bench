@@ -10,10 +10,11 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { RECORD_ON_LINE } from "../lib/command-lines";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { PTH_FILE_NAME } from "./capture-plan";
 import { readRetentionDays } from "./capture-retention";
-import { NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
+import { isOkGiven, NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY } from "./env-file";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
 import { importFlagFor, withOurFlag, withoutOurFlag } from "./node-options";
@@ -182,8 +183,7 @@ export async function appCaptureAnswer(
 				["gbench capture on"],
 			);
 		const isAgreed =
-			request.flags.yes === true ||
-			(await services.saysYes("write this file?"));
+			isOkGiven(request.flags) || (await services.saysYes("write this file?"));
 		if (!isAgreed)
 			return answerOf(
 				request.address,
@@ -216,6 +216,6 @@ export async function appCaptureAnswer(
 		EXIT.done,
 		lines,
 		{ on: request.mode === "on", app: true, captureFolder },
-		request.mode === "on" ? ["gbench record on"] : ["gbench capture on"],
+		request.mode === "on" ? [RECORD_ON_LINE] : ["gbench capture on"],
 	);
 }

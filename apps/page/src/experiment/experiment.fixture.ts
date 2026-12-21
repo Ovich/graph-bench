@@ -222,11 +222,11 @@ export const poolAt = (kept: 0 | 3 | 14): PoolGraph[] => {
 	const at = "2026-12-18T10:58:00.000Z";
 	const nested = {
 		from: { app: 2, server: 0 },
-		labels: {},
+		tags: {},
 		stale: 0,
 		lastKept: "2026-12-18T10:29:00.000Z",
 	};
-	const none = { kept: 0, from: { app: 0, server: 0 }, labels: {}, stale: 0 };
+	const none = { kept: 0, from: { app: 0, server: 0 }, tags: {}, stale: 0 };
 	if (kept === 0)
 		return ["intake", "application", "profile_reading"].map((graph) => ({
 			graph,
@@ -238,7 +238,7 @@ export const poolAt = (kept: 0 | 3 | 14): PoolGraph[] => {
 					graph: "intake",
 					kept,
 					from: { app: 3, server: 0 },
-					labels: { stage: { empty: 2, partial: 1, full: 0 } },
+					tags: { stage: { empty: 2, partial: 1, full: 0 } },
 					stale: 0,
 					lastKept: at,
 				}
@@ -246,7 +246,7 @@ export const poolAt = (kept: 0 | 3 | 14): PoolGraph[] => {
 					graph: "intake",
 					kept,
 					from: { app: 12, server: 2 },
-					labels: {
+					tags: {
 						stage: { empty: 5, partial: 9, full: 0 },
 						lang: { en: 11, fr: 3 },
 						turn: { 1: 10, 2: 4 },

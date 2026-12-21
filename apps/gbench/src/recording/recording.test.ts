@@ -26,13 +26,17 @@ function freshProject() {
 const request = (args: string[]): VerbRequest => ({
 	verb: "record",
 	args,
-	flags: {},
+	// CLI decision 2: recording on carries the person's words
+	flags: args[0] === "on" ? { ok: "yes, record" } : {},
 	folder: "",
 });
 
 test("off by default; on, off, on makes two recordings, the capture flag following the switch", async () => {
 	const { records, context } = freshProject();
 	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
+	expect(Recording.switchOf(records)).toEqual({ on: false });
+	const unasked = await recordVerb(context, { ...request(["on"]), flags: {} });
+	expect(unasked.next).toEqual(["gbench record on --ok '<their words>'"]);
 	expect(Recording.switchOf(records)).toEqual({ on: false });
 	expect((await recordVerb(context, request([]))).text).toContain(
 		"recording: off",

@@ -16,7 +16,13 @@ import {
 } from "./capture-plan";
 import { readRetentionDays, writeRetentionDays } from "./capture-retention";
 import { type CaptureState, captureStateOf } from "./capture-state";
-import { NOTHING_WRITTEN, planLines, whatCaptureDoes } from "./capture-text";
+import {
+	CAPTURE_ON_LINE,
+	isOkGiven,
+	NOTHING_WRITTEN,
+	planLines,
+	whatCaptureDoes,
+} from "./capture-text";
 import {
 	type CaptureWriter,
 	livePidsIn,
@@ -236,7 +242,7 @@ async function onAnswer(
 			["gbench doctor"],
 		);
 	const said =
-		request.flags.yes === true ||
+		isOkGiven(request.flags) ||
 		(await services.saysYes(`write these ${plan.changes.length} file(s)?`));
 	if (!said)
 		return refusal(request, [...told, "", NOTHING_WRITTEN].join("\n"), [
@@ -333,6 +339,12 @@ export const Capture = {
 				request,
 				`capture takes on or off, not ${request.args.join(" ")}`,
 				["gbench capture --help"],
+			);
+		if (request.flags.yes === true)
+			return refusal(
+				request,
+				"--yes is now --ok '<their words>': the person's yes, in their words",
+				[CAPTURE_ON_LINE],
 			);
 		const days = retentionDaysGiven(request.flags.retention);
 		if (days === "invalid")

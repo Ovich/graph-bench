@@ -24,7 +24,14 @@ export function whatCaptureDoes(
 
 /** Why nothing was written, where nobody said yes. */
 export const NOTHING_WRITTEN =
-	"nothing written: no yes. say yes on a terminal, or pass --yes once the human has agreed";
+	"nothing written: no yes. say yes on a terminal, or pass --ok '<their words>' once the human has agreed";
+
+/** The person's yes as `--ok '<their words>'` gave it (CLI decision 2); none when not given. */
+export const isOkGiven = (flags: Record<string, unknown>): boolean =>
+	typeof flags.ok === "string" && flags.ok.trim() !== "";
+
+/** `--yes` is gone: the one spelling of a consent is `--ok`. */
+export const CAPTURE_ON_LINE = "gbench capture on --ok '<their words>'";
 
 /** The files a plan writes or changes, each with the lines in it. */
 export function planLines(

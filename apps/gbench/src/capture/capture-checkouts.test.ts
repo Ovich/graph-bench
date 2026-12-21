@@ -51,7 +51,7 @@ function project(more: Record<string, string> = {}) {
 	};
 	const capture = (folder: string, from: string, ...args: string[]) =>
 		Capture.answer(
-			{ folder, from, address: "gbench://p", args, flags: { yes: true } },
+			{ folder, from, address: "gbench://p", args, flags: { ok: "yes" } },
 			services,
 		);
 	return { scratch, main, worktree, capture };

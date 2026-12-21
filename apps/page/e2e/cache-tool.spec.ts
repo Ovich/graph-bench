@@ -37,7 +37,7 @@ test("research_js run twice: the first names its double write, the second's call
 	const input = JSON.stringify({ topic: `cache-tool e2e ${Date.now()}` });
 	try {
 		expect(gbench("attach", url as string).exit).toBe(0);
-		expect(gbench("record", "on").exit).toBe(0);
+		expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
 		// a run like one whose price is known is paid: nothing more is sent before a budget is set
 		expect(
 			gbench("budget", "1", "--ok", "the stand-in costs nothing").exit,

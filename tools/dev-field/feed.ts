@@ -190,6 +190,8 @@ export async function runFeed(
 			join(repo, "apps", "gbench", "src", "main.ts"),
 			"record",
 			"on",
+			"--ok",
+			"the dev field records",
 		],
 		{
 			cwd: join(repo, "examples", "py-graph"),
