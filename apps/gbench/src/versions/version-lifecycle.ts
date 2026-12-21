@@ -206,7 +206,7 @@ export async function serve(
 		at.notes?.push(line);
 		at.say?.(line);
 	};
-	at.source ??= copySourceOf(place.config, place.folder, repoRoot, say);
+	at.source ??= copySourceOf(place.config, place.folder);
 	return serveVersion(at.records, version, {
 		config: place.config,
 		source: at.source,

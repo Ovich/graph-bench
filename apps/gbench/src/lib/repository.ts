@@ -1,11 +1,5 @@
 // The git repository a folder is in, read from git's own files: every command asks it, and a git process costs 30 ms.
-import {
-	existsSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	statSync,
-} from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
 interface Checkout {
@@ -67,22 +61,6 @@ export function mainFolderOf(folder: string): string {
 	return checkout?.main && checkout.main !== checkout.root
 		? join(checkout.main, relative(checkout.root, resolve(folder)))
 		: folder;
-}
-
-/** The repository's other checkouts on disk, the main one first. */
-export function otherCheckoutsOf(folder: string): string[] {
-	const checkout = checkoutOf(folder);
-	if (!checkout) return [];
-	const linked = join(checkout.common, "worktrees");
-	const roots = (existsSync(linked) ? readdirSync(linked) : []).flatMap(
-		(name) => {
-			const dotGit = textOf(join(linked, name, "gitdir"));
-			return dotGit && existsSync(dotGit) ? [resolve(dirname(dotGit))] : [];
-		},
-	);
-	return [...(checkout.main ? [checkout.main] : []), ...roots].filter(
-		(root) => relative(root, checkout.root) !== "",
-	);
 }
 
 /** The branch checked out in `folder`; undefined when detached or outside git. */

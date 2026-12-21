@@ -1,4 +1,4 @@
-// The files a version is served with, over several checkouts: one checkout's whole, the shared original given the
+// The files a version is served with, over several checkouts: the caller's alone, never another's, the shared original given the
 // caller's by content; the folder a version was committed in given nothing.
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -78,34 +78,34 @@ function asVersion(at: VersionsAt, worktree: string): void {
 const serve = (at: VersionsAt) =>
 	Versions.serve(at, "original", { readyLimitS: 30 });
 
-test("a checkout that lacks a file leaves nothing of its own behind: every path from one that holds them all, which is named", async () => {
-	const { one, two, give, at, envOf } = project();
+test("a declared file only another checkout holds is never taken: refused, nothing copied, with what is missing and the fix", async () => {
+	const { main, one, two, give, at, original } = project();
+	give(main, "main");
 	give(one, "one");
-	give(two, "two", false);
-	const ofTwo = at(two);
-	await serve(ofTwo);
-	expect(envOf()).toBe("MARK=one");
-	expect(ofTwo.notes).toEqual([
-		`files copied from ${one}: this checkout lacks ${CASES}`,
-	]);
-}, 60_000);
-
-test("the main checkout comes before another one; none that holds them all is refused, nothing copied, each named with what it lacks", async () => {
-	const { main, one, two, give, at, original, envOf } = project();
 	give(two, "two", false);
 	const refused = (await serve(at(two)).catch(
 		(error: VersionRefused) => error,
 	)) as VersionRefused;
-	expect(refused.message).toContain("no checkout holds every path it names");
-	expect(refused.message).toContain(
-		`this one lacks ${CASES}, ${main} lacks ${ENV}, ${CASES}, and 1 more looked in`,
+	expect(refused.message).toBe(
+		`versions.copy: this checkout lacks ${CASES}; files are never taken from another checkout`,
 	);
+	expect(refused.next).toEqual([
+		`put ${CASES} in ${two}, or take it out of versions.copy in gbench.json`,
+	]);
 	expect(refused.message).not.toContain(one);
+	expect(refused.message).not.toContain(main);
 	expect(existsSync(join(original().worktree, ENV))).toBe(false);
-	give(one, "one");
+	expect(existsSync(join(original().worktree, CASES))).toBe(false);
+}, 60_000);
+
+test("a declared file this checkout holds is copied from it, nothing said, whatever the others hold", async () => {
+	const { main, two, give, at, envOf } = project();
 	give(main, "main");
-	await serve(at(two));
-	expect(envOf()).toBe("MARK=main");
+	give(two, "two");
+	const ofTwo = at(two);
+	await serve(ofTwo);
+	expect(envOf()).toBe("MARK=two");
+	expect(ofTwo.notes).toEqual([]);
 }, 60_000);
 
 test("a .env left unrecorded in the bench's worktree is replaced, and gone at the stop", async () => {

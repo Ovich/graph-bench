@@ -1,5 +1,5 @@
-// The files git does not hold that a version is served with (gbench.json's `versions.copy`): all from one checkout, the
-// caller's when it holds them, and followed by content, so a version shared by every checkout never keeps one's files
+// The files git does not hold that a version is served with (gbench.json's `versions.copy`): all from the caller's
+// checkout, never another's, and followed by content, so a version shared by every checkout never keeps one's files
 // under another's replay. Compared by hash, named in what is said, never shown.
 import { createHash } from "node:crypto";
 import {
@@ -11,8 +11,7 @@ import {
 	readlinkSync,
 	rmSync,
 } from "node:fs";
-import { isAbsolute, join, posix, relative, resolve } from "node:path";
-import { otherCheckoutsOf } from "../lib/repository";
+import { isAbsolute, join, posix, relative } from "node:path";
 import { copyPathsOf, type ProjectConfig } from "./project-config";
 import { isHeldByGit, unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
@@ -34,49 +33,24 @@ export interface CopiedFile {
 	state: "missing" | "same" | "different";
 }
 
-/** A worktree gbench made for a version, of this home or another: what it holds was copied from a checkout. */
-const MADE_FOR_VERSION = /[\\/]projects[\\/][0-9a-f]{16}[\\/]versions[\\/]/;
-
 /**
- * The caller's checkout when it holds every path, else the main one, else another of the repository; never mixed. `say`
- * is told which, when it is not the caller's. The env file `langgraph.json` names is optional; a path gbench.json names
- * is not.
+ * The caller's checkout, and only it: another checkout's files are its own, never taken. The env file
+ * `langgraph.json` names is optional; a path gbench.json names is not, and is refused with the fix when this checkout lacks it.
  */
 export function copySourceOf(
 	config: ProjectConfig,
 	folder: string,
-	repoRoot: string,
-	say: (line: string) => void,
 ): CopySource {
-	const named = config.versions.copy;
-	const inRepo = relative(resolve(repoRoot), folder);
-	const folders = [
-		folder,
-		...otherCheckoutsOf(folder)
-			.filter((root) => !MADE_FOR_VERSION.test(root))
-			.map((root) => join(root, inRepo)),
-	];
-	const holds = (each: string, path: string) => existsSync(join(each, path));
-	const lackedBy = (each: string) =>
-		(named ?? []).filter((path) => !holds(each, path));
-	for (const from of folders) {
-		const paths = copyPathsOf(config, from).filter((path) => holds(from, path));
-		if (named ? lackedBy(from).length : !paths.length) continue;
-		if (from !== folder)
-			say(
-				`files copied from ${from}: this checkout lacks ${(named ? lackedBy(folder) : paths).join(", ")}`,
-			);
-		return { from, paths };
-	}
-	if (!named) return { from: folder, paths: [] };
-	// the one that lacks the least is the one to complete
-	const [nearest, ...rest] = folders
-		.slice(1)
-		.sort((one, other) => lackedBy(one).length - lackedBy(other).length);
-	throw new VersionRefused(
-		`versions.copy: no checkout holds every path it names; this one lacks ${lackedBy(folder).join(", ")}${nearest ? `, ${nearest} lacks ${lackedBy(nearest).join(", ")}` : ""}${rest.length ? `, and ${rest.length} more looked in` : ""}`,
-		[`put ${lackedBy(folder).join(", ")} in ${folder}, or fix gbench.json`],
-	);
+	const holds = (path: string) => existsSync(join(folder, path));
+	const lacked = (config.versions.copy ?? []).filter((path) => !holds(path));
+	if (lacked.length)
+		throw new VersionRefused(
+			`versions.copy: this checkout lacks ${lacked.join(", ")}; files are never taken from another checkout`,
+			[
+				`put ${lacked.join(", ")} in ${folder}, or take ${lacked.length > 1 ? "them" : "it"} out of versions.copy in gbench.json`,
+			],
+		);
+	return { from: folder, paths: copyPathsOf(config, folder).filter(holds) };
 }
 
 /** Every path of the source as the worktree a version is served from has it now. */
