@@ -399,6 +399,21 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 		await panel.locator("[data-case]").first().scrollIntoViewIfNeeded();
 		const bar = panel.getByTestId("cases-sideways");
 		await expect(bar).toBeInViewport();
+		// flush on the panel's foot while cases go on past it: nothing of them shows under it
+		expect(
+			await panel.evaluate((each) => {
+				const foot =
+					each.getBoundingClientRect().top + each.clientTop + each.clientHeight;
+				const [under, list] = ['[data-testid="cases-sideways"]', ".plist"].map(
+					(one) =>
+						(each.querySelector(one) as HTMLElement).getBoundingClientRect(),
+				);
+				return {
+					isFlush: Math.abs((under?.bottom ?? 0) - foot) < 1,
+					isListPastIt: (list?.bottom ?? 0) > foot,
+				};
+			}),
+		).toEqual({ isFlush: true, isListPastIt: true });
 		await bar.evaluate((each) => {
 			each.scrollLeft = each.scrollWidth;
 		});

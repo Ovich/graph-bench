@@ -143,15 +143,21 @@
 }
 .xp-panel {
 	min-width: 0;
-	padding: 0 20px 40px;
+	--below: 40px;
+	padding: 0 20px;
 	background: var(--bg2);
 	overflow: auto;
 }
-/* its room above is in what scrolls, so a head that sticks stands at the very top */
-.xp-panel::before {
+/* its room above and below is in what scrolls: a sticky is held inside the padding, so a head that sticks stands at the
+   very top and the cases' bar at the very foot */
+.xp-panel::before,
+.xp-panel::after {
 	content: "";
 	display: block;
 	height: 18px;
+}
+.xp-panel::after {
+	height: var(--below);
 }
 .xp-grip {
 	display: grid;
@@ -739,7 +745,8 @@
 
 @media (max-width: 640px) {
 	.xp-panel {
-		padding: 0 14px 28px;
+		--below: 28px;
+		padding: 0 14px;
 	}
 	.xp-list {
 		padding: 14px 14px 28px;
