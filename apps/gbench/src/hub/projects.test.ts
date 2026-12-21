@@ -228,3 +228,34 @@ test("a project whose repository is gone keeps its name; one with no repository 
 		[plain, "plain", undefined],
 	]);
 });
+
+test("a known size is given at once and read again behind it; only a home never read is waited for", async () => {
+	forgetSizes();
+	const home = testHome();
+	home.project("eta", { pid: null });
+	let now = 0;
+	let bytes = 1_000;
+	let walks = 0;
+	const walked = Promise.withResolvers<void>();
+	const deps = {
+		answers: async () => false,
+		clock: () => now,
+		sizeOf: async () => {
+			walks++;
+			if (walks > 2) await walked.promise;
+			return bytes;
+		},
+	};
+	const first = await listProjects(home.benchHome, deps);
+	expect(first.projects[0]?.bytes).toBe(1_000);
+	now += 31_000;
+	bytes = 2_000;
+	// the walk behind it holds on: the listing answers with the size it knew
+	const stale = await listProjects(home.benchHome, deps);
+	expect(stale.projects[0]?.bytes).toBe(1_000);
+	walked.resolve();
+	await Bun.sleep(0);
+	expect((await listProjects(home.benchHome, deps)).projects[0]?.bytes).toBe(
+		2_000,
+	);
+});

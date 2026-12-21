@@ -18,7 +18,6 @@ import {
 	type ListedRecord,
 	type ListingDeps,
 	listProjects,
-	projectEntry,
 	projectKeys,
 	projectsFolder,
 	readListedRecord,
@@ -43,12 +42,15 @@ export async function openProject(
 ): Promise<OpenOutcome> {
 	if (!projectKeys(benchHome).includes(key))
 		return { notFound: `no project ${key}` };
-	const entry = await projectEntry(benchHome, key, deps);
-	if (entry.folderGone || entry.folder === null)
+	// only what an open needs: the record and whether its bench answers, never the home's size or summary
+	const record = readListedRecord(benchHome, key);
+	if (record === null || isGone(record))
 		return { redirect: `/?note=folder-gone:${encodeURIComponent(key)}` };
-	if (entry.state === "running" && entry.url) return { redirect: entry.url };
+	const answers =
+		record.pid !== null && (await deps.answers(record).catch(() => false));
+	if (answers) return { redirect: `http://localhost:${record.port}/` };
 	try {
-		return { redirect: await deps.start(entry.folder) };
+		return { redirect: await deps.start(record.folder) };
 	} catch (error) {
 		return { failed: error instanceof Error ? error.message : String(error) };
 	}

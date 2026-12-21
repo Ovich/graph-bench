@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectEntry, ProjectsAnswer } from "@graph-bench/contracts";
-import { folderSize } from "../lib/folder-size";
+import { folderSizeOf } from "../lib/folder-size";
 import { Project } from "../project";
 import { Records } from "../records";
 
@@ -21,20 +21,35 @@ export interface ListingDeps {
 	/** Whether the recorded bench answers as this folder's (the instance's own ping, with its secret). */
 	answers: (record: ListedRecord) => Promise<boolean>;
 	/** A home's size on disk; the listing caches it (§4.1: at most 30 s old). */
-	sizeOf?: (dir: string) => number;
+	sizeOf?: (dir: string) => number | Promise<number>;
 	clock?: () => number;
 }
 
 const SIZE_CACHE_MS = 30_000;
-const sizes = new Map<string, { bytes: number; at: number }>();
+const sizes = new Map<
+	string,
+	{ bytes: number; at: number; walking?: Promise<number> }
+>();
 
-function cachedSize(dir: string, deps: ListingDeps): number {
+/**
+ * A home's size, never holding the index: one known is given at once, read again behind it once 30 s old; only a home
+ * never read is waited for. A walk of a large home takes seconds, and an open or a refresh must not wait on it.
+ */
+async function cachedSize(dir: string, deps: ListingDeps): Promise<number> {
 	const now = (deps.clock ?? Date.now)();
 	const kept = sizes.get(dir);
-	if (kept && now - kept.at < SIZE_CACHE_MS) return kept.bytes;
-	const bytes = (deps.sizeOf ?? folderSize)(dir);
-	sizes.set(dir, { bytes, at: now });
-	return bytes;
+	if (kept && (kept.walking || now - kept.at < SIZE_CACHE_MS))
+		return kept.bytes;
+	const walking = Promise.resolve((deps.sizeOf ?? folderSizeOf)(dir)).then(
+		(bytes) => {
+			sizes.set(dir, { bytes, at: (deps.clock ?? Date.now)() });
+			return bytes;
+		},
+	);
+	if (!kept) return walking;
+	sizes.set(dir, { ...kept, walking });
+	walking.catch(() => sizes.set(dir, { bytes: kept.bytes, at: now }));
+	return kept.bytes;
 }
 
 /** Forgets the cached sizes: after a purge or a delete the next listing reads the disk again. */
@@ -133,7 +148,7 @@ export async function projectEntry(
 		url: port === null ? null : `http://localhost:${port}/`,
 		lastRun: newer ? null : lastRunSeen(summary.lastRun, answered),
 		runs: newer ? 0 : summary.runs,
-		bytes: hasHome ? cachedSize(home, deps) : 0,
+		bytes: hasHome ? await cachedSize(home, deps) : 0,
 		// a server is attached by langgraph.json or by URL; app only when neither (the verify's m6)
 		kind: folderGone
 			? null
@@ -179,12 +194,13 @@ export async function listProjects(
 	benchHome: string,
 	deps: ListingDeps,
 ): Promise<ProjectsAnswer> {
-	const projects = await Promise.all(
-		projectKeys(benchHome).map((key) => projectEntry(benchHome, key, deps)),
-	);
+	const [totalBytes, ...projects] = await Promise.all([
+		cachedSize(benchHome, deps),
+		...projectKeys(benchHome).map((key) => projectEntry(benchHome, key, deps)),
+	]);
 	return {
 		home: benchHome,
-		totalBytes: cachedSize(benchHome, deps),
-		projects: toldApart(projects),
+		totalBytes: totalBytes as number,
+		projects: toldApart(projects as ProjectEntry[]),
 	};
 }
