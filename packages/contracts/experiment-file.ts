@@ -10,6 +10,35 @@ export interface StepName {
 	step: string;
 }
 
+// The whole-graph experiment's lines (store-capture §3, §3a, §11). Types only: the parser accepts them later, and
+// `ExperimentFile` takes them when it does.
+
+/** `work_on: <graph>`: a served graph id, run whole on a case from the pool. */
+export interface WholeGraphName {
+	graph: string;
+}
+
+/** `work_on: <graph> | <graph>/<step>`. */
+export type WorkOn = WholeGraphName | StepName;
+
+/** `safe to replay: all | [steps…]`: `all` for a whole-graph case, its store being private. */
+export type SafeToReplay = "all" | string[];
+
+/** `cases: { from, labels?, balance?, at most? }`: whole-graph cases chosen from the pool. */
+export interface CasesFromPool {
+	/** A served graph id. */
+	from: string;
+	/** All must match. */
+	labels?: string[];
+	/** A label key: `--check` proposes a mix even across its values. */
+	balance?: string;
+	/** `at most`. */
+	atMost?: number;
+}
+
+/** `cases:` of either kind: from the pool (whole graph), or `{ threads … }` (step cases). */
+export type CasesLine = CasesFromPool | { threads: string[] };
+
 export interface ExperimentFile {
 	/** What the person wants to see. */
 	see: string;

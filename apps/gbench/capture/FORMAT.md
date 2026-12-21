@@ -37,6 +37,24 @@ Two more for an app's in-process graphs (app-project#1261), where no Agent Serve
 
 A call whose host is `api.anthropic.com`, or whose path ends in `/v1/messages` on any host.
 
+## Store capture lines
+
+What the hook writes of a served graph's invocations and the store calls their nodes make (store-capture §5); typed in `packages/contracts/store.ts` (`InvokeLine`, `StoreLine`, `SnapshotLine`, `ItemLine`).
+
+| `type`     | when                                                                                                | fields beyond `t`, `pid`                                                                                                               |
+| ---------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `invoke`   | a compiled graph named with a served graph id is invoked or streamed, nested or not: one entry each | `entry`, `parentEntry` (when nested in another entry), `graph`, `input`, `configurable`                                                |
+| `store`    | each store call a node makes, on the store as nodes see it                                          | `entry`, `node`, `step`, `seq`, `op`, `namespace`, `key`, `query`, `filter`, `offset`, `limit`, `result`, `value` (as the op has them) |
+| `snapshot` | a namespace's first touch within an entry, before the entry's first write there                     | `entry`, `namespace`, `items` (item hashes), `large` (its size, when over 2,000 items)                                                 |
+| `item`     | an item a snapshot holds, once per hash                                                             | `hash`, `namespace`, `key`, `value`                                                                                                    |
+
+- **`entry`** is the invocation's own LangGraph run id, `parentEntry` its innermost enclosing entry's. It is on `invoke`, `store` and the call lines (`start`) only, never on `item` or `status` lines. A call or a store call goes to the innermost entry; `run_id` and the other tags never change.
+- **`graph`** is `metadata.graph_id`, else the compiled graph's name; only names that are served graph ids (the bench's file in the capture folder lists them) are entries.
+- **`configurable`**: ids removed, values that aren't data dropped.
+- **`op`** is one of `get`, `search`, `put`, `delete`, `list`; one flat line shape for all. `namespace` is the prefix for `list`. `result`: `get` an item `{namespace, key, value}` or `null`, `search` a list of items, `list` a list of namespaces. `value` is what a `put` wrote. `node` and `step` are always present.
+- **`hash`** is the hash of the item's namespace, key and value: an item is written once, a snapshot lists hashes.
+- A replay's lines (a run with `metadata.gbench_replay`) are always written, whatever the recording flag.
+
 ## Status lines
 
 | `phase`      | fields                                                 | meaning                                                                                                                                                                                             |
