@@ -32,7 +32,9 @@ test("a replay meeting nothing on its server's port says where it was, that its 
 		].join("\n"),
 	);
 	// a process that has ended: its pid names nothing now
-	const ended = spawnSync(process.execPath, ["-e", "0"]).pid;
+	const ended = spawnSync(process.execPath, ["-e", "0"], {
+		windowsHide: true,
+	}).pid;
 	const url = `http://127.0.0.1:${port}`;
 	const target = {
 		version: { name: "v19" },
