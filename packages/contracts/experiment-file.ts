@@ -10,13 +10,14 @@ export interface StepName {
 	step: string;
 }
 
-/** `cases: { from, labels?, balance?, at most? }`: whole-graph cases chosen from the pool (store-capture §3a). */
+/** `cases: { from, tags?, balance?, at most? }`: cases chosen from the pool (store-capture §3a; CLI decisions 8, 9). */
 export interface CasesFromPool {
-	/** A served graph id. */
-	from: string;
+	/** An address: a graph's pool (`intake`), a recording (`recording:3`), a thread (`thread:<id>`), or a list of runs (`intake/r4`); it absorbs
+	 * `{ recordings }` and `{ threads }`. */
+	from: string | string[];
 	/** All must match. */
-	labels?: string[];
-	/** A label key: `--check` proposes a mix even across its values. */
+	tags?: string[];
+	/** A tag key: `--dry-run` proposes a mix even across its values. */
 	balance?: string;
 	/** `at most`. */
 	atMost?: number;
@@ -31,11 +32,8 @@ export interface WorkOn {
 	step?: string;
 }
 
-/** `{ recordings }` and `{ threads }` for step cases; `{ from, … }` for whole-graph ones, from the pool. */
-export type ExperimentCases =
-	| { recordings: number[] }
-	| { threads: string[] }
-	| CasesFromPool;
+/** One shape for every case, step or whole-graph: `{ from, … }` (CLI decision 9). */
+export type ExperimentCases = CasesFromPool;
 
 /** `safe to replay: all | [steps…]`: `all` for a whole-graph case, its store being private. */
 export type SafeToReplay = string[] | "all";

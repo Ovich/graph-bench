@@ -153,8 +153,9 @@ export interface ProjectSettings {
 	dataVersion?: string;
 	/** `{field}` is a value of the invocation's input; a declaration replaces the default scope for its literal prefix. */
 	store?: { seed?: string[][] };
-	/** `./case-labels.mjs`: `({ input, seed }) => string[]` of `key:value` tags, run once per entry at intake. */
-	label?: string;
+	/** `./case-tags.mjs`: `({ input, seed }) => string[]` of `key:value` tags, run once per entry at intake (CLI decision
+	 * 8: pool tags; a run's `--label` stays its unique name). */
+	tags?: string;
 }
 
 // ---------- the case pool (store-capture §3a, §11) ----------
@@ -163,30 +164,30 @@ export interface PoolEntry {
 	case: string;
 	graph: string;
 	origin: RunOrigin;
-	labels: string[];
+	tags: string[];
 	dataVersion?: string;
 	inputHash: string;
 	snapshotHash: string;
-	/** Recorded under another `dataVersion` than the version's under test: named at `--check`, never replayed. */
+	/** Recorded under another `dataVersion` than the version's under test: named at `--dry-run`, never replayed. */
 	stale?: true;
 }
 
-/** A choice of cases from the pool, as `cases: { from, labels, balance, at most }` asks it. */
+/** A choice of cases from the pool, as `cases: { from, tags, balance, at most }` asks it. */
 export interface PoolPick {
-	labels?: string[];
-	/** A label key the mix is balanced across. */
+	tags?: string[];
+	/** A tag key the mix is balanced across. */
 	balance?: string;
 	atMost?: number;
 }
 
-/** The mix `--check` proposes: the cases chosen, and what is missing (`0 of 8 with stage:full`). */
+/** The mix `--dry-run` proposes: the cases chosen, and what is missing (`0 of 8 with stage:full`). */
 export interface ProposedMix {
 	chosen: string[];
 	missing: string[];
 }
 
 /** A pool entry as the records keep it (`entries`): one served-graph invocation kept while recording was on. Replayed as
- * its input on a new thread: a source thread with earlier turns is told at `--check` ("earlier turns not replayed"); no
+ * its input on a new thread: a source thread with earlier turns is told at `--dry-run` ("earlier turns not replayed"); no
  * prior state is seeded in slice 1. */
 export interface PoolEntryRecord extends PoolEntry {
 	/** The hook's id for the invocation (`InvokeLine.entry`). */
@@ -199,8 +200,8 @@ export interface PoolEntryRecord extends PoolEntry {
 	configurable: Record<string, unknown>;
 	/** The invocation's start, ISO: given back on replay as `configurable.gbench.at`. */
 	startedAt: string;
-	/** The label program's hash the labels were computed with: recomputed when it changes. */
-	labelsHash?: string;
+	/** The tag program's hash the tags were computed with: recomputed when it changes. */
+	tagsHash?: string;
 }
 
 /** An item as the records keep it (`items`): once per hash of its namespace, key and value. */
