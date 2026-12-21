@@ -167,7 +167,7 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	// a label held by the other checkout's run is refused by its name
 	await runGraph(gbench, two, "--label", "try");
 	expect((await runGraph(gbench, one, "--label", "try")).text).toContain(
-		`label try is taken on this graph, by a run from ${two}`,
+		`label try is taken on this graph: its run is success, from ${two}`,
 	);
 	// an open recording's size is read as it stands, from any checkout
 	const sizeOf = async (folder: string, ...id: string[]) =>

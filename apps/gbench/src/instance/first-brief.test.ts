@@ -9,7 +9,7 @@ import { runningServers } from "../discovery/running-servers";
 import { scratchRepository } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
-import { runVerb } from "../runs";
+import { runVerb, waitVerb } from "../runs";
 import { Checkouts } from "./checkouts";
 import { serveAgent } from "./fixtures/agent-server";
 import { devServer } from "./fixtures/dev-server-process";
@@ -350,3 +350,139 @@ test("a version's server run from this checkout, and any while GBENCH_NO_DISCOVE
 		}).isEmpty(),
 	).toBe(true);
 }, 60_000);
+
+test("a run asked while the watch's last check said its server is down asks it again, and runs", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, checkouts, records } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	records.recordings.start();
+	// what an overloaded server, or a busy instance, leaves: a last check that got no answer
+	records.graphs.upsert({
+		graphId: "agent",
+		url: server.url,
+		language: "js",
+		state: "cant-reach",
+	});
+	const answer = await checkouts.answer(folder, "run", (context) =>
+		runVerb(context, {
+			verb: "run",
+			args: ["agent"],
+			flags: {},
+			inputText: "{}",
+			folder,
+		}),
+	);
+	expect(answer.text).not.toContain("can't reach");
+	expect(answer.text).toContain("agent/r1  success");
+	expect(answer.exit).toBe(0);
+}, 30_000);
+
+test("a run whose stream is read is waited on, never said unreachable by the watch's last check", async () => {
+	const server = serveAgent("agent", { holds: true });
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, checkouts, records } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	records.recordings.start();
+	const ask = (verb: "run" | "wait", args: string[], flags = {}) =>
+		checkouts.answer(folder, verb, (context) =>
+			(verb === "run" ? runVerb : waitVerb)(context, {
+				verb,
+				args,
+				flags,
+				inputText: "{}",
+				folder,
+			}),
+		);
+	expect((await ask("run", ["agent"], { background: true })).exit).toBe(3);
+	records.graphs.upsert({
+		graphId: "agent",
+		url: server.url,
+		language: "js",
+		state: "cant-reach",
+	});
+	const waited = await ask("wait", ["agent/r1"], { for: "1" });
+	expect(waited.text).not.toContain("can't reach");
+	expect([3, 4]).toContain(waited.exit);
+	expect(waited.next.join()).toContain("gbench wait agent/r1");
+	server.release();
+	// its end read before the records close
+	expect((await ask("wait", ["agent/r1"], { for: "10" })).exit).toBe(0);
+}, 30_000);
+
+test("a run whose stream breaks before its first part, its server answering, says so with the cause, never can't reach", async () => {
+	const { createServer } = await import("node:http");
+	const server = createServer((request, response) => {
+		const path = request.url ?? "";
+		// the run's own stream: the connection dropped before any answer
+		if (path.endsWith("/runs/stream")) return request.socket.destroy();
+		const json = (body: unknown) => {
+			response.setHeader("content-type", "application/json");
+			response.end(JSON.stringify(body));
+		};
+		if (path === "/ok") return json({ ok: true });
+		if (path === "/info") return json({ langgraph_js_version: "0.0.0" });
+		if (path === "/assistants/search")
+			return json([{ graph_id: "agent", assistant_id: "a1" }]);
+		if (path.startsWith("/assistants/")) return json({});
+		if (path === "/threads/search") return json([]);
+		return json({ thread_id: "t1", status: "idle", metadata: {}, values: {} });
+	});
+	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+	stops.push(() => server.close());
+	const { port } = server.address() as { port: number };
+	const url = `http://127.0.0.1:${port}`;
+	const folder = scratchFolder();
+	const { brief, checkouts } = bench(folder).start();
+	await brief(undefined, [url]);
+	const answer = await checkouts.answer(folder, "run", (context) =>
+		runVerb(context, {
+			verb: "run",
+			args: ["agent"],
+			flags: {},
+			inputText: "{}",
+			folder,
+		}),
+	);
+	expect(answer.text).not.toContain("can't reach");
+	expect(answer.text).toContain(
+		"agent: the run's stream broke before it said anything (",
+	);
+	expect(answer.text).toContain(
+		"its server answers, so the run may go on there",
+	);
+	expect(answer.exit).toBe(1);
+}, 30_000);
+
+test("a run waited on while its server answers its liveness late ends as it ends, never can't reach", async () => {
+	const server = serveAgent("agent", { holds: true });
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, checkouts, records } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	records.recordings.start();
+	const ask = (verb: "run" | "wait", args: string[], flags = {}) =>
+		checkouts.answer(folder, verb, (context) =>
+			(verb === "run" ? runVerb : waitVerb)(context, {
+				verb,
+				args,
+				flags,
+				inputText: "{}",
+				folder,
+			}),
+		);
+	expect((await ask("run", ["agent"], { background: true })).exit).toBe(3);
+	// the server at work: its /ok answers in 3 s, past every check's bound, for longer than the watch waits
+	server.busy(true);
+	const waited = ask("wait", ["agent/r1"], { for: "20" });
+	await Bun.sleep(10_000);
+	expect(records.graphs.list()[0]?.state).toBe("cant-reach");
+	server.release();
+	const answer = await waited;
+	expect(answer.text).not.toContain("can't reach");
+	expect(answer.text).toContain("agent/r1  success");
+	expect(answer.exit).toBe(0);
+	server.busy(false);
+}, 40_000);

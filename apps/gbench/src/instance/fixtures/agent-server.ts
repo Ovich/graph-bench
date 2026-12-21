@@ -12,6 +12,8 @@ export function serveAgent(
 	options: { holds?: boolean; port?: number } = {},
 ) {
 	const runs: FakeRun[] = [];
+	/** A server at work on a heavy run: its liveness answers late. */
+	let isBusy = false;
 	const threads = new Map<string, string>();
 	let release = () => {};
 	const released = new Promise<void>((done) => {
@@ -63,7 +65,10 @@ export function serveAgent(
 			const body = (await request.json().catch(() => ({}))) as {
 				metadata?: Record<string, unknown>;
 			};
-			if (area === "ok") return Response.json({ ok: true });
+			if (area === "ok") {
+				if (isBusy) await Bun.sleep(3_000);
+				return Response.json({ ok: true });
+			}
 			if (area === "info")
 				return Response.json({ langgraph_js_version: "0.0.0" });
 			if (area === "assistants")
@@ -113,6 +118,9 @@ export function serveAgent(
 		url: `http://127.0.0.1:${server.port}`,
 		runCount: () => runs.length,
 		release,
+		busy: (on: boolean) => {
+			isBusy = on;
+		},
 		stop: () => server.stop(true),
 	};
 }
