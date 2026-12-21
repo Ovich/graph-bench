@@ -1,7 +1,9 @@
 // A version's cases and their pairs (prototype `CaseFilters`, `NodeCases`): every one of them from the first replay on, each
-// case a grid of its own; which are shown and in what order, on one line. While replays and answers come in nothing moves.
+// case a grid of its own under one band of the criteria's names (prototype cases-band); which are shown and in what order,
+// on one line. While replays and answers come in nothing moves.
 import type {
 	CaseSummary,
+	PairReadingSummary,
 	PairRow,
 	RubricCriterion,
 } from "@graph-bench/contracts";
@@ -14,6 +16,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { headLeast } from "../lib/data-grid/fitted";
 import {
 	AS_RECORDED,
 	type CaseFilter,
@@ -27,7 +30,7 @@ import {
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid } from "./case-grid";
-import { identifierOf, partsOf } from "./criterion-name";
+import { CriterionName, identifierOf } from "./criterion-name";
 import { casesWordsOf } from "./verdict-figures";
 
 /** One of several, each in its words. */
@@ -225,17 +228,18 @@ export function useCaseChoice(
 /** Kept free between the panel's edge and what is brought to it. */
 const ROOM = 12;
 
-/** A row brought into what its panel shows, with its case's band where both fit; the panel moved up or down alone. */
-function inSight(row: HTMLElement | null | undefined) {
+/** A row brought into what its panel shows under the cases' band, with its case's head line where both fit; the panel moved
+ * up or down alone. */
+function inSight(row: HTMLElement | null | undefined, band: number) {
 	const panel = row?.closest("[data-pane]");
 	const frame = panel?.getBoundingClientRect();
 	if (!row || !panel || !frame) return;
 	const at = row.getBoundingClientRect();
-	const band = row.closest(".xp-case")?.getBoundingClientRect() ?? at;
-	const isBoth = at.bottom - band.top <= frame.height - 2 * ROOM;
-	const top = (isBoth ? band.top : at.top) - ROOM;
+	const head = row.closest(".xp-case")?.getBoundingClientRect() ?? at;
+	const isBoth = at.bottom - head.top <= frame.height - band - 2 * ROOM;
+	const top = (isBoth ? head.top : at.top) - ROOM;
 	const bottom = at.bottom + ROOM;
-	if (top < frame.top) panel.scrollTop -= frame.top - top;
+	if (top < frame.top + band) panel.scrollTop -= frame.top + band - top;
 	else if (bottom > frame.bottom) {
 		// read from its top, it stays there while the row shows; else its title goes whole, never cut
 		const isAtTop = panel.scrollTop === 0;
@@ -248,8 +252,11 @@ function inSight(row: HTMLElement | null | undefined) {
 	}
 }
 
-/** A character of the names' type, in pixels. */
+/** The band's head over the cases' and the pairs' names. */
+const LEAD = "case · pair";
+/** A character of the names' type, and of the answers' (11 px mono), in pixels. */
 const CHARACTER = 7.3;
+const ANSWER_CHARACTER = 6.7;
 /** The column of the cases' names: as wide as the longest, its room around it with it, in these bounds. */
 const NAME = { least: 72, most: 190, around: 30 };
 const nameWidthOf = (names: readonly string[]): number =>
@@ -260,15 +267,57 @@ const nameWidthOf = (names: readonly string[]): number =>
 			...names.map((name) => Math.ceil(name.length * CHARACTER) + NAME.around),
 		),
 	);
-/** The narrowest a criterion's longest part is read in, and no cell under its answer. */
-const CELL_LEAST = 80;
-const leastOf = (readings: readonly { reading: string }[]): number =>
+/** The widest answer a cell can hold, known before any is in, so that none that comes in moves a column. */
+const widestAnswerOf = (
+	{ grader }: PairReadingSummary,
+	a: string,
+	b: string,
+): string =>
+	grader === "pairwise"
+		? [a, b, "tie"].reduce((one, other) =>
+				other.length > one.length ? other : one,
+			)
+		: grader === "single"
+			? "4.5 · 4.5"
+			: "88 % · 88 %";
+/** A cell's room around its answer, a head's around its name. */
+const ANSWER_AROUND = 12;
+const NAME_AROUND = 8;
+/** The narrowest the cells are: their widest answer. */
+const answersLeastOf = (
+	readings: readonly PairReadingSummary[],
+	a: string,
+	b: string,
+): number =>
 	Math.max(
-		CELL_LEAST,
-		...readings.flatMap(({ reading }) =>
-			partsOf(reading).map((part) => Math.ceil(part.length * CHARACTER)),
+		0,
+		...readings.map(
+			(reading) =>
+				Math.ceil(widestAnswerOf(reading, a, b).length * ANSWER_CHARACTER) +
+				ANSWER_AROUND,
 		),
 	);
+/** The narrowest every criterion's name is read whole in, in three lines at most: under it the band says their numbers. */
+const namesLeastOf = (readings: readonly PairReadingSummary[]): number =>
+	Math.max(
+		0,
+		...readings.map(
+			({ reading }) =>
+				Math.ceil(
+					headLeast(
+						identifierOf(reading),
+						(words) => words.length * CHARACTER,
+						3,
+					),
+				) + NAME_AROUND,
+		),
+	);
+/** A case's paired difference, and the room between two columns. */
+const DELTA = 64;
+const GAP = 6;
+/** How wide the cases are with each criterion at its least. */
+const casesWide = (first: number, of: number, least: number) =>
+	first + of * (least + GAP) + DELTA + GAP;
 
 export function CaseList(props: {
 	pairs: readonly PairRow[];
@@ -287,24 +336,38 @@ export function CaseList(props: {
 	const { pairs, a, b, cases, shown } = props;
 	const { order, byCase } = props.choice;
 	const list = useRef<HTMLDivElement>(null);
-	// a case out of sight takes the room it will have: its band's, as high as the names in it make it
-	const [band, setBand] = useState<number>();
-	const [firstCase] = byCase[0] ?? [];
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the first case's band is measured, whichever that is.
+	const bandBox = useRef<HTMLDivElement>(null);
+	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
+	const [band, setBand] = useState(0);
+	const [room, setRoom] = useState<number>();
 	useLayoutEffect(() => {
-		const first = list.current?.querySelector<HTMLElement>(".xp-case-head");
-		if (!first) return;
-		const measure = () => setBand(first.offsetHeight);
+		const [over, under] = [bandBox.current, list.current];
+		if (!over || !under) return;
+		const measure = () => {
+			setBand(over.offsetHeight);
+			setRoom(under.clientWidth);
+		};
 		measure();
 		const watch = new ResizeObserver(measure);
-		watch.observe(first);
+		watch.observe(over);
+		watch.observe(under);
 		return () => watch.disconnect();
-	}, [firstCase]);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, whose it is, or the room of the cases over it changes.
+	}, []);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, whose it is, or the room of the band over it changes.
 	useEffect(() => {
-		inSight(list.current?.querySelector<HTMLElement>('[aria-pressed="true"]'));
+		inSight(
+			list.current?.querySelector<HTMLElement>('[aria-pressed="true"]'),
+			band,
+		);
 	}, [shown, b, band]);
 	const readings = pairs[0]?.readings ?? [];
+	const first = nameWidthOf([...cases.map((each) => each.case), LEAD]);
+	const namesLeast = Math.max(
+		answersLeastOf(readings, a, b),
+		namesLeastOf(readings),
+	);
+	const isNumbered =
+		room !== undefined && room < casesWide(first, readings.length, namesLeast);
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
@@ -317,7 +380,18 @@ export function CaseList(props: {
 				: undefined;
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
 	return (
-		<section data-component="NodeCases">
+		<section
+			data-component="NodeCases"
+			style={
+				{
+					"--of": readings.length,
+					"--first": `${first}px`,
+					"--least": `${isNumbered ? answersLeastOf(readings, a, b) : namesLeast}px`,
+					"--delta": `${DELTA}px`,
+					"--rows": Math.ceil(pairs.length / Math.max(1, caseCount)),
+				} as CSSProperties
+			}
+		>
 			<div className="cases-h">
 				<h3>Cases</h3>
 				<span
@@ -334,20 +408,17 @@ export function CaseList(props: {
 					)}
 				</span>
 			</div>
-			<div
-				className="plist"
-				data-component="CasePick"
-				ref={list}
-				style={
-					{
-						"--of": readings.length,
-						...(band ? { "--band": `${band}px` } : {}),
-						"--first": `${nameWidthOf(cases.map((each) => each.case))}px`,
-						"--least": `${leastOf(readings)}px`,
-						"--rows": Math.ceil(pairs.length / Math.max(1, caseCount)),
-					} as CSSProperties
-				}
-			>
+			<CasesBand
+				box={bandBox}
+				list={list}
+				readings={readings.map(({ reading }) => reading)}
+				questions={props.questions}
+				isNumbered={isNumbered}
+				deltaOn={deltaOn}
+				a={a}
+				b={b}
+			/>
+			<div className="plist" data-component="CasePick" ref={list}>
 				{byCase.map(([name, rows]) => (
 					<CaseGrid
 						key={name}
@@ -358,7 +429,6 @@ export function CaseList(props: {
 						a={a}
 						b={b}
 						isAsked={props.isAsked}
-						questions={props.questions}
 						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 						onPair={props.onPair}
 					/>
@@ -366,6 +436,92 @@ export function CaseList(props: {
 			</div>
 			<SidewaysBar of={list} />
 		</section>
+	);
+}
+
+/** Two boxes that go sideways together: either moved, the other follows. */
+function useSideways(
+	one: RefObject<HTMLElement | null>,
+	other: RefObject<HTMLElement | null>,
+	isThere: boolean,
+) {
+	useEffect(() => {
+		const [from, to] = [one.current, other.current];
+		if (!isThere || !from || !to) return;
+		const follow = (moved: HTMLElement, after: HTMLElement) => () => {
+			if (after.scrollLeft !== moved.scrollLeft)
+				after.scrollLeft = moved.scrollLeft;
+		};
+		const [forth, back] = [follow(from, to), follow(to, from)];
+		forth();
+		from.addEventListener("scroll", forth);
+		to.addEventListener("scroll", back);
+		return () => {
+			from.removeEventListener("scroll", forth);
+			to.removeEventListener("scroll", back);
+		};
+	}, [one, other, isThere]);
+}
+
+/**
+ * The criteria's names once over all the cases, on their tracks: at the panel's top while the cases are in sight, sideways
+ * with them, by their bar, the keyboard or a sideways wheel over it. Where a name would take more than three lines, the
+ * numbers the results give them; the name and the question in the tooltip.
+ */
+function CasesBand(props: {
+	box: RefObject<HTMLDivElement | null>;
+	list: RefObject<HTMLDivElement | null>;
+	readings: readonly string[];
+	questions: ReadonlyMap<string, RubricCriterion>;
+	isNumbered: boolean;
+	/** The criterion the cases' paired difference is on, when they go by one. */
+	deltaOn?: string | undefined;
+	a: string;
+	b: string;
+}) {
+	const { box, list, deltaOn } = props;
+	const track = useRef<HTMLDivElement>(null);
+	useSideways(list, track, true);
+	useEffect(() => {
+		const [over, cases] = [box.current, list.current];
+		if (!over || !cases) return;
+		const onWheel = (event: WheelEvent) => {
+			const by = event.shiftKey ? event.deltaY : event.deltaX;
+			if (!by) return;
+			event.preventDefault();
+			cases.scrollLeft += by;
+		};
+		over.addEventListener("wheel", onWheel, { passive: false });
+		return () => over.removeEventListener("wheel", onWheel);
+	}, [box, list]);
+	return (
+		<div className="xp-band" ref={box} data-component="CasesBand">
+			<div className="xp-band-track" ref={track}>
+				<div className="xp-band-grid">
+					<span className="pid">{LEAD}</span>
+					{props.readings.map((reading, at) => (
+						<span key={reading}>
+							<CriterionName
+								name={reading}
+								asked={props.questions.get(reading)}
+								n={at + 1}
+								numberIs={props.isNumbered ? "alone" : "told"}
+							/>
+						</span>
+					))}
+					<span
+						className="delta"
+						title={
+							deltaOn === undefined
+								? undefined
+								: `${props.b} against ${props.a} on ${identifierOf(deltaOn)}, what the cases go by: above 0 better, below 0 worse.`
+						}
+					>
+						{deltaOn !== undefined && "Δ"}
+					</span>
+				</div>
+			</div>
+		</div>
 	);
 }
 
@@ -384,17 +540,10 @@ function SidewaysBar({ of }: { of: RefObject<HTMLDivElement | null> }) {
 		const watch = new ResizeObserver(measure);
 		watch.observe(list);
 		if (list.firstElementChild) watch.observe(list.firstElementChild);
-		const follow = () => {
-			if (bar.current && bar.current.scrollLeft !== list.scrollLeft)
-				bar.current.scrollLeft = list.scrollLeft;
-		};
-		list.addEventListener("scroll", follow);
 		measure();
-		return () => {
-			watch.disconnect();
-			list.removeEventListener("scroll", follow);
-		};
+		return () => watch.disconnect();
 	}, [of]);
+	useSideways(of, bar, wide > 0);
 	if (!wide) return null;
 	return (
 		<div
@@ -402,11 +551,6 @@ function SidewaysBar({ of }: { of: RefObject<HTMLDivElement | null> }) {
 			ref={bar}
 			aria-hidden="true"
 			data-testid="cases-sideways"
-			onScroll={(event) => {
-				const list = of.current;
-				if (list && list.scrollLeft !== event.currentTarget.scrollLeft)
-					list.scrollLeft = event.currentTarget.scrollLeft;
-			}}
 		>
 			<div style={{ width: wide }} />
 		</div>

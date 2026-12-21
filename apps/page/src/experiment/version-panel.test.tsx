@@ -144,7 +144,7 @@ function Opened() {
 test("its panel has every question and every case from the start, its replays to open; no result", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval 1 tone Must not get worse 2 length Cases 3 pairs · 2 cases from 1 conversation show all · 3 by recorded name ↑ c1 tone length p1 p2 c2 tone length p3",
+		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval 1 tone Must not get worse 2 length Cases 3 pairs · 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair tone length Δ c1 p1 p2 c2 p3",
 	);
 	expect(html.match(/class="ab out"/g)).toHaveLength(2);
 	expect(html.match(/class="ab" title="Not judged yet"/g)).toHaveLength(4);

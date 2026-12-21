@@ -1,15 +1,15 @@
-// One case, a grid of its own: in its band its name, the criteria's names and its paired difference; under it its pairs,
-// each answer under the name it answers. Every case is on the same tracks, so they line up down the page. A cell says how
+// One case, a grid of its own: on its head line its name and its paired difference; under it its pairs, each answer under
+// the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
+// down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
 import type {
 	CaseSummary,
 	PairReadingSummary,
 	PairRow,
-	RubricCriterion,
 } from "@graph-bench/contracts";
 import { memo } from "react";
 import { deltaOf, deltaWords } from "./case-filters";
-import { CriterionName, identifierOf } from "./criterion-name";
+import { identifierOf } from "./criterion-name";
 import { pairAnswerOf } from "./pair-answer";
 
 /** A case whose own samples spread: a mark beside its name. */
@@ -79,7 +79,6 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	a: string;
 	b: string;
 	isAsked: boolean;
-	questions: ReadonlyMap<string, RubricCriterion>;
 	/** The pair open, when it is one of these. */
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -97,14 +96,6 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					<code>{name}</code>
 					{summary?.unstable && <Unstable spread={summary.spread} />}
 				</span>
-				{rows[0]?.readings.map(({ reading }) => (
-					<span key={reading}>
-						<CriterionName
-							name={reading}
-							asked={props.questions.get(reading)}
-						/>
-					</span>
-				))}
 				<span className="delta">
 					<Delta summary={summary} on={props.deltaOn} b={b} />
 				</span>

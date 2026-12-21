@@ -68,6 +68,22 @@ function watch(selector: string) {
 				.join(" ");
 			if (!places.includes(at)) places.push(at);
 		};
+		// the one band over the cases: each of its columns in one place, every cell of a pair under one of them
+		const band = [
+			...root.querySelectorAll(
+				'[data-component="CasesBand"] .xp-band-grid > *',
+			),
+		];
+		band.forEach((head, at) => {
+			put(`band ${at}`, head);
+		});
+		const bandLefts = band.map((each) => each.getBoundingClientRect().left);
+		for (const row of root.querySelectorAll<HTMLElement>("[data-pair]"))
+			for (const cell of row.children) {
+				const { left } = cell.getBoundingClientRect();
+				if (!bandLefts.some((each) => Math.abs(each - left) < 0.6))
+					watched.strays.push(`${row.dataset.pair}: ${cell.textContent}`);
+			}
 		for (const each of root.querySelectorAll<HTMLElement>(
 			"[data-case], [data-pair]",
 		)) {
@@ -264,10 +280,18 @@ for (const viewport of SIZES) {
 			await expect(order.locator("option:checked")).toHaveText(
 				width === 820 ? "name" : "recorded",
 			);
-			if (width === 1920)
-				await expect(
-					panel.locator('[data-pair="p2"][aria-pressed="true"]'),
-				).toBeVisible();
+			if (width === 1920) {
+				const shownRow = panel.locator('[data-pair="p2"][aria-pressed="true"]');
+				await expect(shownRow).toBeVisible();
+				// the pair shown stands clear of the band over the cases
+				const [row, over] = await Promise.all([
+					shownRow.boundingBox(),
+					panel.locator('[data-component="CasesBand"]').boundingBox(),
+				]);
+				expect((row?.y ?? 0) + 0.5).toBeGreaterThanOrEqual(
+					(over?.y ?? 0) + (over?.height ?? 0),
+				);
+			}
 			if (width === 1536) {
 				// opened again, it goes by its results
 				const names = () =>
@@ -421,7 +445,7 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 		const seen = await panel.evaluate((each) => {
 			const list = each.querySelector(".plist") as HTMLElement;
 			const frame = list.getBoundingClientRect();
-			const head = each.querySelector(".xp-case-head") as HTMLElement;
+			const head = each.querySelector(".xp-band-grid") as HTMLElement;
 			const last = head.lastElementChild as HTMLElement;
 			const name = head.children[head.children.length - 2] as HTMLElement;
 			const cell = each.querySelector(
@@ -444,10 +468,130 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 			isAtEnd: true,
 			isWide: true,
 		});
+		// back to the start, then the last criterion's name reached by Tab: the cases follow the band, it stays over its cells
+		await bar.evaluate((each) => {
+			each.scrollLeft = 0;
+		});
+		await page.waitForTimeout(100);
+		await panel.locator('[data-component="CasesBand"] .term').last().focus();
+		await page.waitForTimeout(200);
+		expect(
+			await panel.evaluate((each) => {
+				const term = each.querySelector(
+					'[data-component="CasesBand"] .xp-band-grid > :nth-last-child(2)',
+				) as HTMLElement;
+				const cell = each.querySelector(
+					"[data-pair] .ab:last-child",
+				) as HTMLElement;
+				const list = each.querySelector(".plist") as HTMLElement;
+				return {
+					isAligned:
+						Math.abs(
+							term.getBoundingClientRect().left -
+								cell.getBoundingClientRect().left,
+						) < 1,
+					isMoved: list.scrollLeft > 0,
+				};
+			}),
+		).toEqual({ isAligned: true, isMoved: true });
 	} finally {
 		shop.stop();
 	}
 });
+
+for (const [width, height] of [
+	[1920, 950],
+	[1536, 730],
+] as const)
+	test(`the cases' one band stays at the panel's top over its columns, pair open or not, light and dark, at ${width} wide; narrow, their numbers`, async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width, height });
+		const shop = await shopServed(true);
+		try {
+			await page.goto(`${shop.address}#exp:1`);
+			shop.go();
+			shop.go();
+			await shop.isDone();
+			await page.getByTestId("version-v2").click();
+			const panel = page.getByTestId("panel-version");
+			await expect(panel.locator("[data-pair]")).toHaveCount(18);
+			/** Scrolled down into the cases: the band at the panel's top once scrolled past its place, each column over its cells. */
+			const bandRead = () =>
+				panel.evaluate((each) => {
+					const band = each.querySelector(
+						'[data-component="CasesBand"]',
+					) as HTMLElement;
+					const top = each.getBoundingClientRect().top + each.clientTop;
+					each.scrollTop = 0;
+					const place = band.getBoundingClientRect().top - top;
+					each.scrollTop = place + 200;
+					// where it stands: at its place moved up by the scroll, held at the top once past it
+					const isSticky =
+						Math.abs(
+							band.getBoundingClientRect().top -
+								top -
+								Math.max(0, place - each.scrollTop),
+						) < 1;
+
+					const heads = [...band.querySelectorAll(".xp-band-grid > *")].map(
+						(head) => head.getBoundingClientRect().left,
+					);
+					const row = [
+						...each.querySelectorAll<HTMLElement>("[data-pair]"),
+					].find(
+						(one) =>
+							one.getBoundingClientRect().top >
+							band.getBoundingClientRect().bottom,
+					);
+					const cells = [...(row?.children ?? [])].map(
+						(cell) => cell.getBoundingClientRect().left,
+					);
+					return {
+						isAtTop: isSticky,
+						isPast: each.scrollTop > place,
+						isAligned:
+							cells.length > 0 &&
+							cells.every(
+								(left, at) => Math.abs(left - (heads[at] ?? -99)) < 0.5,
+							),
+						numbers: band.querySelectorAll(".criterion-n.alone").length,
+					};
+				});
+			for (const colorScheme of ["light", "dark"] as const) {
+				await page.emulateMedia({ colorScheme });
+				await page.waitForTimeout(200);
+				expect(await bandRead()).toMatchObject({
+					isAtTop: true,
+					isAligned: true,
+				});
+				await panel.locator("[data-pair]").nth(1).click();
+				await expect(page.getByTestId("panel-case")).toBeVisible();
+				await page.waitForTimeout(300);
+				expect(await bandRead()).toMatchObject({
+					isAtTop: true,
+					isAligned: true,
+				});
+				await page.getByRole("button", { name: "close the case" }).click();
+				await page.waitForTimeout(300);
+			}
+			// dragged as narrow as it goes: their numbers, the same the results give them, still over their cells
+			const grip = page.locator(".xp-grip").first();
+			await grip.focus();
+			for (let at = 0; at < 40; at++) await page.keyboard.press("ArrowRight");
+			await page.waitForTimeout(300);
+			// at 1536 the cases go on past the panel's foot: the band is held at its top, not merely in its place
+			expect(await bandRead()).toMatchObject({
+				isAtTop: true,
+				isAligned: true,
+				numbers: 3,
+				...(width === 1536 ? { isPast: true } : {}),
+			});
+		} finally {
+			shop.stop();
+		}
+	});
 
 test("a narrow list of versions names its criteria by their numbers, the same the results table gives them", async ({
 	page,

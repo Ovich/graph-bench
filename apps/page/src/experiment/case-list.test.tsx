@@ -149,7 +149,7 @@ function Listed({ of = pairs }: { of?: PairRow[] }) {
 const orderIn = (html: string) =>
 	[...html.matchAll(/data-case="(c\d)"/g)].map(([, name]) => name);
 
-test("each case is a grid: its name, the criteria's, its paired difference in the band, its pairs under it; unstable marked", () => {
+test("each case is a grid: its name and its paired difference on its head line, its pairs under it, the criteria named once over all; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
 	expect(html).toContain("4 pairs · 4 cases from 1 conversation");
 	expect(html).not.toContain("1 pair<");
@@ -161,8 +161,11 @@ test("each case is a grid: its name, the criteria's, its paired difference in th
 	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
 	expect(html).toContain("ab t xp-split");
 	expect(html).toContain('data-component="CaseOrder"');
-	// the questions named over every case
-	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(12);
+	// the questions named once, in the band over every case, their difference's column with them
+	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(3);
+	expect(html).toMatch(
+		/data-component="CasesBand".*case · pair.*CriterionName.*>Δ<\/span>.*data-case=/,
+	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p1"/);
 });
 

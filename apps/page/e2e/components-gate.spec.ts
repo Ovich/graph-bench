@@ -119,6 +119,7 @@ const PLACES = {
 		"CaseGrid",
 		"CriterionName",
 		"CasePick",
+		"CasesBand",
 		"CaseHead",
 		"AtlasPair",
 		"PairSide",

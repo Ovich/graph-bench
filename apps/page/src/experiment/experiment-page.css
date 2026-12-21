@@ -144,7 +144,8 @@
 .xp-panel {
 	min-width: 0;
 	--below: 40px;
-	padding: 0 20px;
+	--pane-x: 20px;
+	padding: 0 var(--pane-x);
 	background: var(--bg2);
 	overflow: auto;
 }
@@ -468,9 +469,8 @@
 .xp-sideways > div {
 	height: 1px;
 }
-/* a case out of sight is not drawn; it takes the room it will */
-.xp-case {
-	--delta: 64px;
+/* the band and every case on the same tracks */
+.xp :is(.xp-case, .xp-band-grid) {
 	display: grid;
 	grid-template-columns:
 		var(--first) repeat(var(--of), minmax(var(--least), 1fr))
@@ -483,8 +483,51 @@
 		var(--delta) +
 		6px
 	);
+}
+/* CasesBand: the criteria's names once, at the panel's top while the cases are in sight; a fill and room under it, no line */
+.xp-band {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	margin: 0 calc(-1 * var(--pane-x, 0px));
+	padding: 0 var(--pane-x, 0px) 6px;
+	background: var(--bg2);
+}
+.xp-band-track {
+	border-radius: var(--r);
+	overflow: hidden;
+}
+.xp-band-grid {
+	align-items: center;
+	min-height: 30px;
+	background: var(--bg);
+	color: var(--faint);
+	font-size: var(--t2);
+	font-weight: 500;
+	line-height: 1.25;
+}
+/* a name over the middle of its cells, as what they hold stands */
+.xp-band-grid > span {
+	padding: 5px 4px;
+	text-align: center;
+}
+.xp-band-grid .criterion,
+.xp-band-grid .criterion > .term {
+	font-weight: 500;
+	line-height: 1.25;
+}
+.xp .xp-band-grid > .pid {
+	padding-left: 10px;
+	color: var(--faint);
+}
+.xp .xp-band-grid > .delta {
+	padding-right: 10px;
+	text-align: right;
+}
+/* a case out of sight is not drawn; it takes the room it will */
+.xp-case {
 	content-visibility: auto;
-	contain-intrinsic-height: auto calc(var(--band, 30px) + var(--rows) * 28px);
+	contain-intrinsic-height: auto calc(28px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
 .xp-case:first-child {
@@ -502,21 +545,10 @@
 	border-radius: var(--r);
 	font-size: var(--t2);
 }
+/* a case's head line: its name and its difference, no fill; the band over them all says the columns */
 .xp-case-head {
-	min-height: 30px;
-	background: var(--bg);
-	color: var(--faint);
-	font-weight: 500;
-	line-height: 1.25;
-}
-/* a name over the middle of its cells, as what they hold stands */
-.xp-case-head > span {
-	padding-block: 5px;
-	text-align: center;
-}
-.xp-case-head .criterion,
-.xp-case-head .criterion > .term {
-	font-weight: 500;
+	min-height: 28px;
+	background: var(--bg2);
 	line-height: 1.25;
 }
 .xp .pid {
@@ -540,6 +572,9 @@
 .xp .pid code {
 	overflow-wrap: anywhere;
 }
+.xp .xp-case-head .pid code {
+	font-weight: 500;
+}
 .xp-unstable {
 	position: absolute;
 	right: 4px;
@@ -547,6 +582,7 @@
 	cursor: help;
 }
 .xp .xp-case-head .delta {
+	grid-column: -2 / -1;
 	padding-right: 10px;
 	text-align: right;
 	white-space: nowrap;
@@ -746,7 +782,7 @@
 @media (max-width: 640px) {
 	.xp-panel {
 		--below: 28px;
-		padding: 0 14px;
+		--pane-x: 14px;
 	}
 	.xp-list {
 		padding: 14px 14px 28px;
