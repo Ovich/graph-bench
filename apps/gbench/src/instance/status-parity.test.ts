@@ -638,3 +638,42 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 		shown?.stage.words,
 	);
 }, 60_000);
+
+test("SH3-4 parity: a graph's mark after an instance restart, its server kept: down while it was not reached, cleared once attached again up, as bare gbench says it up", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	await both(context, [server.url]);
+	const { records } = context;
+	// the restarted instance's first look did not reach it: its graphs marked down, as the watch marks them
+	records.graphs.upsert({
+		graphId: "agent",
+		url: server.url,
+		language: "js",
+		state: "cant-reach",
+	});
+	records.servers.upsert({
+		url: server.url,
+		language: "js",
+		state: "cant-reach",
+	});
+	records.activity.add({
+		kind: "event",
+		act: false,
+		graphId: "agent",
+		text: `can't reach ${server.url}`,
+		mark: "down",
+	});
+	// it answers again and is attached again (the restart's own attach)
+	await Discovery.open(records, context).attach(server.url, "attach");
+	const brief = await both(context);
+	parity(brief.lines, "its server up", brief.status.servers[server.url]?.state);
+	const lastMark = records.activity
+		.tail(50)
+		.filter((row) => row.graphId === "agent" && row.mark !== undefined)
+		.at(-1)?.mark;
+	// the page's mark is the newest row's that sets one: none left down
+	expect(lastMark).not.toBe("down");
+}, 30_000);

@@ -430,8 +430,15 @@ export class AttachedServers {
 		});
 		const attached: AttachedGraph[] = [];
 		const newlyAttached = new Set<string>();
+		// SH3-4: graphs the watch marked down (a restart's first look that did not reach their server) are up again here
+		const cameBack = new Set<string>();
 		for (const graph of attachable) {
 			const known = this.graphRow(graph.graph_id);
+			if (
+				known?.state &&
+				markOf(reachabilityFromRecord(known.state)) === "down"
+			)
+				cameBack.add(graph.graph_id);
 			const row: AttachedGraph = {
 				graphId: graph.graph_id,
 				url: server.url,
@@ -450,13 +457,19 @@ export class AttachedServers {
 		const firstGraphId = byGraphId[0]?.graphId;
 		for (const each of byGraphId) {
 			const isNew = newlyAttached.has(each.graphId);
-			if (!isNew && each.graphId !== firstGraphId) continue;
+			const isBack = cameBack.has(each.graphId);
+			if (!isNew && !isBack && each.graphId !== firstGraphId) continue;
 			this.records.activity.add({
 				kind: "event",
 				act: each.graphId === firstGraphId,
 				graphId: each.graphId,
 				text: `attached ${each.graphId} from ${server.url}${how}`,
-				...(isNew ? { mark: this.runsMarkOf(each.graphId) ?? "new" } : {}),
+				// a graph back up clears what its silence marked: its runs' mark, or none (as the watch's own "back" does)
+				...(isNew
+					? { mark: this.runsMarkOf(each.graphId) ?? "new" }
+					: isBack
+						? { mark: this.runsMarkOf(each.graphId) }
+						: {}),
 				...SAID_BY_VERB,
 			});
 		}
