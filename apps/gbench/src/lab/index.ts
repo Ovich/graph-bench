@@ -112,7 +112,8 @@ export const labVerb: VerbHandler<Records> = whyMeasured(
 			text: [opened.text, tags.length ? `tags: ${held}` : "", resend.hint]
 				.filter(Boolean)
 				.join("\n"),
-			next: [...resend.next, ...opened.next],
+			// T122: each line once: an unsendable lab's next is its show, the one opening it gave too
+			next: [...new Set([...resend.next, ...opened.next])],
 		};
 	},
 );
