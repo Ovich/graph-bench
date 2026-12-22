@@ -1,6 +1,10 @@
 // D1: a graph_id attached from one server is refused, per graph, when a second server serves it too.
 import { afterAll, expect, test } from "bun:test";
-import { AttachedServers, type DiscoveryRecords } from "./attached-servers";
+import {
+	AttachedServers,
+	type DiscoveryRecords,
+	isSameAgentServer,
+} from "./attached-servers";
 import { namedByLocalhost } from "./running-servers";
 
 const scratchServers: Array<{ stop(force?: boolean): void }> = [];
@@ -157,6 +161,72 @@ test("localhost:<port> is the loopback server already attached on that port, not
 	expect(records.servers.list().map((server) => server.url)).toEqual([
 		`http://127.0.0.1:${p4199}`,
 	]);
+});
+
+test("CI-1: an address names the same server as a recorded one under any loopback spelling of `localhost`, on the same port", () => {
+	const same: Array<[recorded: string, typed: string]> = [
+		["http://localhost:2024", "http://127.0.0.1:2024"],
+		["http://127.0.0.1:2024", "http://localhost:2024"],
+		["http://localhost:2024", "http://[::1]:2024"],
+		["http://localhost:2024", "[::1]:2024"],
+		["http://localhost:2024/", "localhost:2024"],
+		["http://127.0.0.1:2024", "127.0.0.1:2024"],
+		["http://127.0.0.1:2024", "2024"],
+	];
+	for (const [recorded, typed] of same)
+		expect({
+			recorded,
+			typed,
+			same: isSameAgentServer(recorded, typed),
+		}).toEqual({ recorded, typed, same: true });
+	const other: Array<[recorded: string, typed: string]> = [
+		["http://localhost:2024", "http://127.0.0.1:2025"],
+		// two literal loopbacks can be two servers (T91, field-019#D17): only `localhost` names either
+		["http://127.0.0.1:2024", "http://[::1]:2024"],
+		["http://localhost:2024", "http://example.test:2024"],
+	];
+	for (const [recorded, typed] of other)
+		expect({
+			recorded,
+			typed,
+			same: isSameAgentServer(recorded, typed),
+		}).toEqual({ recorded, typed, same: false });
+});
+
+test("CI-1: attach 127.0.0.1:<port> while the watch renames the probe's row to localhost:<port> is the same server, never refused", async () => {
+	const records = recordsInMemory();
+	let renameDuringRead: (() => void) | undefined;
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch(request) {
+			const path = new URL(request.url).pathname;
+			if (path === "/ok") return Response.json({ ok: true });
+			if (path === "/info")
+				return Response.json({ langgraph_js_version: "0.0.0" });
+			if (path === "/assistants/search") {
+				renameDuringRead?.();
+				renameDuringRead = undefined;
+				return Response.json([
+					{ graph_id: "renamed_js", assistant_id: "assistant-renamed_js" },
+				]);
+			}
+			return new Response("not found", { status: 404 });
+		},
+	});
+	scratchServers.push(server);
+	const literal = `http://127.0.0.1:${server.port}`;
+	const byName = `http://localhost:${server.port}`;
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach(literal, "probe");
+	renameDuringRead = () => records.servers.moveTo(literal, byName);
+	const again = await discovery.attach(literal, "attach");
+	expect(again).toMatchObject({ kind: "attached", refused: [] });
+	expect(records.graphs.list().map((row) => row.url)).toEqual([byName]);
+	expect(records.servers.list().map((row) => row.url)).toEqual([byName]);
+	const repointed = await discovery.repoint("renamed_js", literal);
+	expect(repointed).toMatchObject({ kind: "attached", refused: [] });
+	expect(records.servers.list().map((row) => row.url)).toEqual([byName]);
 });
 
 test("a server a re-point leaves with no attached graph is no longer kept (v4-F2)", async () => {
