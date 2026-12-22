@@ -2,7 +2,7 @@
 // as `experiments/<graph>.yaml` beside the project's gbench.json, else its langgraph.json (T85), untracked, every value the agent writes left as a `<fill: …>` the dry run
 // names by line. A path that is no file is refused with what it may have meant, never drafted.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, extname, join, relative } from "node:path";
+import { basename, extname, join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
@@ -198,7 +198,7 @@ export function drafted(
 		);
 	}
 	const path = join(draftsFolderOf(folder), `${graph}.yaml`);
-	const file = relative(folder, path).replaceAll("\\", "/");
+	const file = Versions.benchFileOf(folder, DRAFTS, `${graph}.yaml`);
 	const shown = pathFromCaller(context, path);
 	if (existsSync(path))
 		return answerOf(

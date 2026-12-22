@@ -83,6 +83,16 @@ const serverFolderOf = (projectFolder: string): string =>
 export const benchFilesFolderOf = (projectFolder: string): string =>
 	configFolderOf(projectFolder) ?? serverFolderOf(projectFolder);
 
+/** A file among the bench's own (benchFilesFolderOf), named from the project's folder with forward slashes: the records' name for it. */
+export const benchFileOf = (
+	projectFolder: string,
+	...parts: string[]
+): string =>
+	relative(
+		projectFolder,
+		join(benchFilesFolderOf(projectFolder), ...parts),
+	).replaceAll("\\", "/");
+
 /** The project's place: its gbench.json read, or the defaults where it has none. */
 export function projectPlaceOf(projectFolder: string): ProjectPlace {
 	const configFolder = configFolderOf(projectFolder);
