@@ -16,8 +16,11 @@ import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
 import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
+import { Runs } from "../runs";
 import { FolderRuns } from "../runs/folder-runs";
-import { RECORDING_FLAG_FILE, Recording, recordVerb } from ".";
+import { RECORDING_FLAG_FILE, Recording, recordVerbWith } from ".";
+
+const recordVerb = recordVerbWith(Runs.cutRecording);
 
 const clock = () => new Date("2026-12-10T10:00:00Z");
 
@@ -166,7 +169,7 @@ test("a stop cuts a run in flight: its status is cut, nothing after the stop is 
 	expect(
 		records.runs.get({ graphId: "review_js", name: "r1" })?.recording,
 	).toBe(records.recordings.current()?.id);
-	const stopped = Recording.stop(context);
+	const stopped = Recording.stop(context, Runs.cutRecording);
 	expect(stopped?.cut).toBe(1);
 	expect(records.runs.get({ graphId: "review_js", name: "r1" })?.status).toBe(
 		"cut",

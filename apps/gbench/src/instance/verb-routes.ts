@@ -19,9 +19,9 @@ import type {
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import { GBENCH_VERSION } from "../lib/version";
-import { recordVerb } from "../recording";
+import { recordVerbWith } from "../recording";
 import type { Records } from "../records";
-import { findVerb, resumeVerb, runVerb, waitVerb } from "../runs";
+import { findVerb, Runs, resumeVerb, runVerb, waitVerb } from "../runs";
 import { purgeVerb } from "./purge-verb";
 import { showAnyVerb } from "./verb-forms";
 
@@ -49,7 +49,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	lab: labVerb,
 	resend: resendVerb,
 	purge: purgeVerb,
-	record: recordVerb,
+	record: recordVerbWith(Runs.cutRecording),
 	find: findVerb,
 	start: inOwnNumbers(startVerbOf()),
 	try: inOwnNumbers(tryVerbOf()),

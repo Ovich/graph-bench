@@ -18,6 +18,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -27,8 +28,6 @@ import {
 	type Records,
 	Records as RecordsOf,
 } from "../records";
-import { folderRunsOf } from "../runs/folder-runs";
-import { codeWords } from "../runs/run-words";
 import { removeHookSettings, writeHookSettings } from "./hook-settings";
 import { poolGraphsOf, poolLines } from "./pool-status";
 import { tagEntries } from "./pool-tags";
@@ -156,9 +155,13 @@ function start(context: InstanceContext): RecordingRecord {
 	return opened;
 }
 
+/** What cuts a recording's runs still running, and says how many (recording#D4): runs/', handed in by the instance. */
+type CutRunning = (context: InstanceContext, recording: number) => number;
+
 /** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */
 function stop(
 	context: InstanceContext,
+	cutRunning: CutRunning,
 ): { recording: RecordingRecord; cut: number } | undefined {
 	const { records } = context;
 	const open = records.recordings.current();
@@ -166,7 +169,7 @@ function stop(
 		syncFlag(records);
 		return undefined;
 	}
-	const cut = folderRunsOf(context).followed.cutRecording(open.id);
+	const cut = cutRunning(context, open.id);
 	const closed = records.recordings.stop() ?? open;
 	syncFlag(records);
 	records.activity.add({
@@ -308,96 +311,102 @@ function recordingRunsAnswer(
 }
 
 /** `gbench record [on|off|<id>]` (recording#D1): the same switch as the page's Record button; a recording's runs. */
-export const recordVerb: VerbHandler<Records> = async (context, request) => {
-	const which = request.args[0];
-	if (which !== undefined && /^\d+$/.test(which) && request.args.length === 1) {
-		const window: { from?: number; to?: number } = {};
-		for (const edge of ["from", "to"] as const) {
-			const given = request.flags[edge];
-			if (given === undefined) continue;
-			const seconds =
-				typeof given === "string" ? secondsOfDay(given) : undefined;
-			if (seconds === undefined)
-				return refused(
-					context,
-					"record",
-					`--${edge} takes a local time, HH:MM or HH:MM:SS`,
-					[gbenchLine("record", `${which} --from 17:07 --to 17:10`)],
-				);
-			window[edge] = seconds;
+export const recordVerbWith =
+	(cutRunning: CutRunning): VerbHandler<Records> =>
+	async (context, request) => {
+		const which = request.args[0];
+		if (
+			which !== undefined &&
+			/^\d+$/.test(which) &&
+			request.args.length === 1
+		) {
+			const window: { from?: number; to?: number } = {};
+			for (const edge of ["from", "to"] as const) {
+				const given = request.flags[edge];
+				if (given === undefined) continue;
+				const seconds =
+					typeof given === "string" ? secondsOfDay(given) : undefined;
+				if (seconds === undefined)
+					return refused(
+						context,
+						"record",
+						`--${edge} takes a local time, HH:MM or HH:MM:SS`,
+						[gbenchLine("record", `${which} --from 17:07 --to 17:10`)],
+					);
+				window[edge] = seconds;
+			}
+			return recordingRunsAnswer(context, Number(which), window);
 		}
-		return recordingRunsAnswer(context, Number(which), window);
-	}
-	if (request.args.length > 1 || (which && which !== "on" && which !== "off"))
-		return refused(
-			context,
-			"record",
-			"record takes on, off, or a recording's number",
-			[RECORD_ON_LINE, gbenchLine("record", "off")],
-		);
-	if (which === "on") {
-		const ok =
-			typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
-		if (!ok)
+		if (request.args.length > 1 || (which && which !== "on" && which !== "off"))
 			return refused(
 				context,
 				"record",
-				"recording is the person's switch: --ok '<their words>' quotes their yes",
-				[RECORD_ON_LINE],
+				"record takes on, off, or a recording's number",
+				[RECORD_ON_LINE, gbenchLine("record", "off")],
 			);
-		const opened = start(context);
+		if (which === "on") {
+			const ok =
+				typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
+			if (!ok)
+				return refused(
+					context,
+					"record",
+					"recording is the person's switch: --ok '<their words>' quotes their yes",
+					[RECORD_ON_LINE],
+				);
+			const opened = start(context);
+			return answerOf(
+				context,
+				"record",
+				`recording: on (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run of this checkout is kept until: gbench record off`,
+				[gbenchLine("record", "off")],
+				EXIT.done,
+				{ recording: switchOf(context.records) },
+			);
+		}
+		if (which === "off") {
+			const stopped = stop(context, cutRunning);
+			return answerOf(
+				context,
+				"record",
+				stopped
+					? `recording: off · ${nameOf(stopped.recording)} kept ${stopped.recording.runCount} run${stopped.recording.runCount === 1 ? "" : "s"}${stopped.cut ? `, ${stopped.cut} cut by stop` : ""}`
+					: "recording: off (it was not on)",
+				[RECORD_ON_LINE],
+				EXIT.done,
+				{ recording: switchOf(context.records) },
+			);
+		}
+		const recordings = summaries(context.records, context.checkouts);
+		const storeIdle = storeIdleOf(context.records);
 		return answerOf(
 			context,
 			"record",
-			`recording: on (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run of this checkout is kept until: gbench record off`,
-			[gbenchLine("record", "off")],
+			[
+				briefLine(context.records, storeIdle),
+				...poolLines(context.records),
+				...(recordings.length ? ["recordings, newest first:"] : []),
+				...recordings.map(recordingLine),
+			].join("\n"),
+			[
+				context.records.recordings.current()
+					? gbenchLine("record", "off")
+					: RECORD_ON_LINE,
+				...(recordings[0]
+					? [gbenchLine("record", String(recordings[0].id))]
+					: []),
+			],
 			EXIT.done,
-			{ recording: switchOf(context.records) },
-		);
-	}
-	if (which === "off") {
-		const stopped = stop(context);
-		return answerOf(
-			context,
-			"record",
-			stopped
-				? `recording: off · ${nameOf(stopped.recording)} kept ${stopped.recording.runCount} run${stopped.recording.runCount === 1 ? "" : "s"}${stopped.cut ? `, ${stopped.cut} cut by stop` : ""}`
-				: "recording: off (it was not on)",
-			[RECORD_ON_LINE],
-			EXIT.done,
-			{ recording: switchOf(context.records) },
-		);
-	}
-	const recordings = summaries(context.records, context.checkouts);
-	const storeIdle = storeIdleOf(context.records);
-	return answerOf(
-		context,
-		"record",
-		[
-			briefLine(context.records, storeIdle),
-			...poolLines(context.records),
-			...(recordings.length ? ["recordings, newest first:"] : []),
-			...recordings.map(recordingLine),
-		].join("\n"),
-		[
-			context.records.recordings.current()
-				? gbenchLine("record", "off")
-				: RECORD_ON_LINE,
-			...(recordings[0]
-				? [gbenchLine("record", String(recordings[0].id))]
-				: []),
-		],
-		EXIT.done,
-		{
-			recording: {
-				...switchOf(context.records),
-				...(storeIdle ? { storeIdle } : {}),
+			{
+				recording: {
+					...switchOf(context.records),
+					...(storeIdle ? { storeIdle } : {}),
+				},
+				pool: poolGraphsOf(context.records),
+				recordings,
 			},
-			pool: poolGraphsOf(context.records),
-			recordings,
-		},
-	);
-};
+		);
+	};
 
 export const Recording = {
 	switchOf,

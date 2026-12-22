@@ -23,6 +23,7 @@ import type { AttachedGraphs } from "../discovery";
 import { Overview } from "../experiment";
 import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
+import { codeWords } from "../lib/code-words";
 import { checkoutNameOf } from "../lib/repository";
 import { Project } from "../project";
 import { Recording } from "../recording";
@@ -33,7 +34,6 @@ import {
 	type RunListingRow,
 	type RunRow,
 } from "../records";
-import { codeWords } from "../runs";
 import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,

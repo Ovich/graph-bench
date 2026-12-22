@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import type { RecordingSwitch, VerbName } from "@graph-bench/contracts";
 import { Recording } from "../recording";
 import { Records } from "../records";
+import { Runs } from "../runs";
 import type { InstanceContext } from "./verb-routes";
 
 /** What runs for one checkout while it uses the bench. */
@@ -245,7 +246,7 @@ export class Checkouts {
 	record(isOn: boolean): void {
 		for (const context of this.contexts())
 			if (isOn) Recording.start(context);
-			else Recording.stop(context);
+			else Recording.stop(context, Runs.cutRecording);
 	}
 }
 

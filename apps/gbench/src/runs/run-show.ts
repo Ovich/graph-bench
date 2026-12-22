@@ -28,6 +28,7 @@ import { State, VALUE_CHARS } from "../state";
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
+import { codeWords } from "../lib/code-words";
 import { gbenchLine } from "../lib/command-lines";
 import type { RunFacts, RunRow } from "../records";
 import {
@@ -44,7 +45,6 @@ import { configHashOf } from "./run-labels";
 import { runAddressOf } from "./run-names";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
-	codeWords,
 	interruptWords,
 	nodesText,
 	ranInWords,

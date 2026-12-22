@@ -11,7 +11,6 @@ import { folderRunsOf } from "./folder-runs";
 export { findVerb } from "./find-verb";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";
-export { codeWords } from "./run-words";
 
 /** One watch tick for a server that is up: outside runs (D19). */
 function observe(context: InstanceContext, url: string): Promise<void> {
@@ -24,6 +23,9 @@ function rejoinRunning(context: InstanceContext): void {
 }
 
 export const Runs = {
+	/** A recording's stop (recording#D4): its runs still running cut; how many. */
+	cutRecording: (context: InstanceContext, recording: number): number =>
+		folderRunsOf(context).followed.cutRecording(recording),
 	/** app-project#1261: an app project's run, made from its captured calls. */
 	keepAppRun,
 	/** store-capture §3: a served-graph invocation's run. */
