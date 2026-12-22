@@ -249,6 +249,17 @@ async function entryBegun(graph, input, options) {
 		dataVersion: settings.dataVersion,
 		// a root's end is said by its `root_ended` line (T67b)
 		...(parent ? {} : { endSaid: true }),
+		...(!parent && settings.seed?.length
+			? {
+					seedResolved: settings.seed.map((declared) => ({
+						declared,
+						...seedNamespaceOf(declared, {
+							input,
+							configurable: options?.configurable,
+						}),
+					})),
+				}
+			: {}),
 	});
 	const next = {
 		...options,

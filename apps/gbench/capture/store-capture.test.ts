@@ -177,6 +177,12 @@ describe("the node hook's store capture", () => {
 			expect(taken("documents")).toEqual([["documents", "u1"]]);
 			expect(taken("profile")).toEqual([["profile", "u1"]]);
 			expect(snapshotOf(run, ["profile", "u1"])?.subtree).toBeUndefined();
+			// the root's invoke line carries each outcome, for the bench to count misses from
+			expect(linesOf(run, "invoke")[0]?.seedResolved).toEqual([
+				{ declared: ["documents", "{userId}"], namespace: ["documents", "u1"] },
+				{ declared: ["profile", "{owner.person}"], missing: "owner.person" },
+			]);
+			expect(linesOf(run, "invoke")[1]?.seedResolved).toBeUndefined();
 			expect(linesOf(run, "invoke")[0]?.dataVersion).toBe("3");
 		},
 		PER_RUN_TIMEOUT_MS,

@@ -155,6 +155,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "captured_calls", column: "entry", type: "TEXT" }, // store-capture §3: the innermost entry a call ran in
 	{ table: "entries", column: "tags_program", type: "TEXT" }, // T52: what gave an entry its tags, re-tagged on open
 	{ table: "entries", column: "tags_rule", type: "INTEGER" },
+	{ table: "entries", column: "seed_resolved", type: "TEXT" }, // T76: the store.seed declarations as the hook resolved them
 	{ table: "samples", column: "store", type: "TEXT" }, // store-capture §5: a whole graph's sample keeps its run's store
 	{ table: "runs", column: "recording", type: "INTEGER" }, // a v6 database (recording#D2, #D6)
 	{ table: "runs", column: "started_at_node", type: "TEXT" }, // run-node#1247

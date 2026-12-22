@@ -39,7 +39,7 @@ test.each(cases)(
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
-const invoked = (entry: string, input: object) => [
+const invoked = (entry: string, input: object, fields: object = {}) => [
 	line({
 		type: "invoke",
 		entry,
@@ -47,32 +47,31 @@ const invoked = (entry: string, input: object) => [
 		graph: "intake",
 		input,
 		configurable: {},
+		...fields,
 	}),
 	line({ type: "snapshot", entry, namespace: ["documents", entry], items: [] }),
 ];
 
-/** A pool of intake: three runs touching `documents`, one with `owner.person` in its input. */
-function poolWithSeedMisses() {
+/** A pool of intake from these invoke lines, all touching `documents`, gbench.json declaring one seed scope there. */
+function poolWithSeedMisses(
+	declared = ["documents", "{owner.person}"],
+	invocations = [
+		invoked("e1", { owner: { person: "p1" } }),
+		invoked("e2", { owner: {} }),
+		invoked("e3", {}),
+	],
+) {
 	const made = folderWith();
 	writeFileSync(
 		join(made.folder, "gbench.json"),
-		JSON.stringify({ store: { seed: [["documents", "{owner.person}"]] } }),
+		JSON.stringify({ store: { seed: [declared] } }),
 	);
 	writeFileSync(
 		join(made.folder, "langgraph.json"),
 		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
 	);
 	made.records.recordings.start();
-	writeFileSync(
-		made.file(5),
-		`${[
-			invoked("e1", { owner: { person: "p1" } }),
-			invoked("e2", { owner: {} }),
-			invoked("e3", {}),
-		]
-			.flat()
-			.join("\n")}\n`,
-	);
+	writeFileSync(made.file(5), `${invocations.flat().join("\n")}\n`);
 	Calls.captured.readNow(made.records, {
 		...made.intake,
 		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
@@ -106,4 +105,27 @@ test("record's pool line tells it under its graph", async () => {
 	);
 	expect(said.text).toContain(`  intake: 3 kept`);
 	expect(said.text).toContain(`\n    ${MISSED}`);
+});
+
+test("what the hook resolved is never counted missing, though the record dropped it; an older hook's line is recomputed", () => {
+	const declared = ["documents", "{configurable.run_id}"];
+	const { records } = poolWithSeedMisses(declared, [
+		invoked(
+			"e1",
+			{},
+			{
+				seedResolved: [{ declared, namespace: ["documents", "run-1"] }],
+			},
+		),
+		invoked("e2", {}),
+	]);
+	const found = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		{ versionName: "the original", isKept: false },
+	);
+	expect(found.told).toContain(
+		'store.seed ["documents","{configurable.run_id}"]: configurable.run_id missing in 1 of 2 runs (default seed taken)',
+	);
 });

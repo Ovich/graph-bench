@@ -12,6 +12,7 @@ import type {
 	OutsideReadLine,
 	PoolEntry,
 	RunOrigin,
+	SeedResolved,
 	SnapshotLine,
 	StoreItem,
 	StoreLine,
@@ -41,6 +42,8 @@ export interface EntryRecord {
 	taggedBy?: TaggedBy;
 	/** Its root call read what it had not taken nor written (another writer touched the store): the read named. */
 	notHermetic?: Omit<NotHermeticLine, "type" | "t" | "pid">;
+	/** A root's `store.seed` declarations as the hook resolved them (T76); none from older hooks. */
+	seedResolved?: SeedResolved[];
 }
 
 /** The tags program's mark and the tagging rule's version an entry's tags were computed under (T52). */
@@ -80,13 +83,14 @@ interface EntryRow {
 	tags_program: string | null;
 	tags_rule: number | null;
 	not_hermetic: string | null;
+	seed_resolved: string | null;
 }
 
 export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
 	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
-	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
@@ -148,6 +152,7 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 		? { taggedBy: { program: row.tags_program, rule: row.tags_rule } }
 		: {}),
 	...(row.not_hermetic ? { notHermetic: JSON.parse(row.not_hermetic) } : {}),
+	...(row.seed_resolved ? { seedResolved: JSON.parse(row.seed_resolved) } : {}),
 });
 
 /** An item of a seed, with its own times when the hook gave them (a replay keeps its recency order). */
@@ -446,7 +451,7 @@ export function entryWritesOf(database: Database) {
 				return (
 					database.run(
 						`INSERT OR IGNORE INTO entries (entry, root, parent_entry, run_id, thread_id, graph_id, origin, input,
-						configurable, dropped, replay, data_version, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						configurable, dropped, replay, data_version, started_at, seed_resolved) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							line.entry,
 							line.root_run_id,
@@ -461,6 +466,7 @@ export function entryWritesOf(database: Database) {
 							line.replay ?? null,
 							line.dataVersion ?? null,
 							isoOf(line.t),
+							line.seedResolved ? JSON.stringify(line.seedResolved) : null,
 						],
 					).changes > 0
 				);

@@ -76,6 +76,8 @@ export interface InvokeLine extends CaptureLineHead {
 	dataVersion?: string;
 	/** A root's, from a hook that says its end by a `RootEndedLine` (T67b); absent from an older build's. */
 	endSaid?: true;
+	/** A root's: each `store.seed` declaration as the hook resolved it on this input and config (T76); none from older hooks. */
+	seedResolved?: SeedResolved[];
 }
 
 /** A root invocation's end, ok or error, written in the finally of its stream: the root's lines are all written (T67b). */
@@ -84,6 +86,12 @@ export interface RootEndedLine extends CaptureLineHead {
 	entry: string;
 	root_run_id: string;
 }
+
+/** A `store.seed` declaration resolved for one invocation: its namespace, else the placeholder path that found nothing. */
+export type SeedResolved = { declared: string[] } & (
+	| { namespace: string[] }
+	| { missing: string }
+);
 
 /** One store call, flat (store-capture §5), on the store as nodes see it, attributed to the innermost entry. */
 export type StoreLine = CaptureLineHead & {
