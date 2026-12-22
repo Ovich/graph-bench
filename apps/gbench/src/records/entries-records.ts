@@ -314,6 +314,15 @@ export function entryReadsOf(database: Database) {
 			get,
 			seedOf,
 			hashesOf,
+			/** The runs of the entries nested in a root run's call tree (T105: a failed seeded root fails them too). */
+			nestedRunsOf: (runId: string): string[] =>
+				database
+					.query<{ run_id: string }, [string]>(
+						`SELECT n.run_id FROM entries r JOIN entries n ON n.root = r.entry AND n.entry != r.entry
+						WHERE r.run_id = ? AND r.parent_entry IS NULL`,
+					)
+					.all(runId)
+					.map((row) => row.run_id),
 			/** How many items are held, each once by hash. */
 			itemCount: (): number =>
 				database

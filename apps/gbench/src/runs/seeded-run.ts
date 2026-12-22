@@ -194,6 +194,18 @@ async function keepSeededEnd(
 		endedAt: now(),
 		...(end.error ? { error: end.error } : {}),
 	});
+	// T105: a throw fails it at every level, its nested graphs' runs too: none is ever a case
+	for (const nested of end.error
+		? records.entries.nestedRunsOf(run.runId)
+		: []) {
+		const held = records.runs.ofRunId(nested);
+		if (held)
+			records.runs.update(held, {
+				status: "error",
+				endedAt: now(),
+				error: `its root ${end.graphId}/${run.name} failed: ${end.error}`,
+			});
+	}
 	if (end.serverRunId)
 		await captureThreadHistory(
 			records,

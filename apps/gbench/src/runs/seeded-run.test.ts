@@ -18,6 +18,7 @@ import { priceTableOf } from "../cost/price-table";
 import { recountSeededRuns, setCap, spendingOf } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import { moneyText } from "../lib/money-text";
+import { Recording } from "../recording";
 import { Records } from "../records";
 import { State } from "../state";
 import { Versions } from "../versions";
@@ -198,6 +199,61 @@ test("V1-51: a seeded run that found no key says how the bench's servers get the
 	expect(answer.text).toContain(
 		"hint: the bench's servers run with the environment of the shell its instance started from (less GBENCH_ANTHROPIC_*) and the env file their langgraph.json names",
 	);
+}, 120_000);
+
+test("T105: a seeded run that throws fails its nested graphs' runs too: none is kept as a case, and record says why", async () => {
+	const { records, repo, seed } = seededRepo("throws-nested");
+	writeFileSync(
+		join(repo, "langgraph.json"),
+		JSON.stringify({
+			graphs: { shop: "./g.ts:graph", reading: "./g.ts:graph" },
+		}),
+	);
+	const input = { topic: "x", fail: "reading: refuse this call" };
+	const started = await startSeededRun(
+		{ records, folder: repo },
+		"shop",
+		input,
+		seed,
+		{ hook: STAND_IN_HOOK },
+	);
+	seededRootKept(records, repo, started.threadId, input);
+	Runs.keepEntry(
+		records,
+		repo,
+		{
+			type: "invoke",
+			t: Date.now(),
+			pid: 1,
+			entry: "e-nested",
+			root_run_id: `e-${started.threadId}`,
+			parentEntry: `e-${started.threadId}`,
+			graph: "reading",
+			input: { userId: "u1" },
+			configurable: {},
+		} as Parameters<typeof Runs.keepEntry>[2],
+		{},
+	);
+	await seededRunAnswer(
+		answerContext(records, repo),
+		"shop",
+		seed,
+		started,
+		false,
+	);
+	const [nested] = records.runs.list({ graphId: "reading", limit: 5 });
+	expect(nested?.status).toBe("error");
+	expect(nested?.error).toContain("reading: refuse this call");
+	expect(records.poolOf("reading")).toEqual([]);
+	expect(
+		Recording.poolGraphsOf(records).map(({ graph, unkept }) => [
+			graph,
+			unkept?.why,
+		]),
+	).toEqual([
+		["shop", "its run failed: a failed run is never a case"],
+		["reading", "its run failed: a failed run is never a case"],
+	]);
 }, 120_000);
 
 test("T83: a seeded run keeps its input, its final state and its output, and is said seeded, never the app's", async () => {

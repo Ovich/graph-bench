@@ -58,13 +58,20 @@ export function poolGraphsOf(records: Records): PoolGraph[] {
 			tags,
 			stale: pool.filter((entry) => entry.stale).length,
 			...(lastKept ? { lastKept } : {}),
-			...(runs ? { unkept: { runs, why: unkeptWhyOf(records, graph) } } : {}),
+			...(runs
+				? { unkept: { runs, why: unkeptWhyOf(records, graph, runs) } }
+				: {}),
 		};
 	});
 }
 
-/** T51: why a graph's runs left no case: what its server's hook says, as doctor reads it. */
-function unkeptWhyOf(records: Records, graph: string): string {
+/** T51: why a graph's runs left no case: they all failed (T105), else what its server's hook says, as doctor reads it. */
+function unkeptWhyOf(records: Records, graph: string, runs: number): string {
+	const failed = records.runs
+		.list({ graphId: graph, limit: runs })
+		.filter((run) => run.status === "error").length;
+	if (failed === runs)
+		return `${runs === 1 ? "its run" : `all ${runs} of its runs`} failed: a failed run is never a case`;
 	const capture = Capture.stateOfGraphs(records, (id) => id, [graph]);
 	if (capture.storeIdle) return `store capture idle: ${capture.storeIdle}`;
 	return capture.kind === "off"

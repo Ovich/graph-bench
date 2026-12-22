@@ -110,7 +110,8 @@ function keptText(
 }
 
 /** `held back: 24 replays of 8 conversations, made by finish: seeded-hotel, r12, …; one is read with gbench show v2/seeded-hotel`
- * (T48): the replays `finish` made, by case, none where it made none. */
+ * (T48): the replays `finish` made, by case, none where it made none; `none held back: 24 new replays of …` where none was
+ * (T105, V1-57). */
 function heldBackLines(
 	records: Records,
 	{ n, setup }: ExperimentRecord,
@@ -128,7 +129,7 @@ function heldBackLines(
 	const [first] = names;
 	return first
 		? [
-				`  held back: ${plural(held.length, "replay")} of ${plural(names.length, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
+				`  ${test.size ? "held back" : "none held back"}: ${plural(held.length, test.size ? "replay" : "new replay")} of ${plural(names.length, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
 			]
 		: [];
 }

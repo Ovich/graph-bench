@@ -76,6 +76,17 @@ test("none held back: new replays of the same cases, said to prove less, and kep
 	expect(setup?.pairs.every(({ b }) => shop.sent.indexOf(b) >= before)).toBe(
 		true,
 	);
+	// T105 (V1-57): show says they are new replays, none held back
+	const listed = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(listed.text).toContain(
+		"  none held back: 24 new replays of 8 conversations, made by finish: ",
+	);
+	expect(listed.text).not.toContain("  held back:");
 	await shop.start();
 	expect((await shop.tryIt(worktree)).text.replace(/cost .*/, "")).toBe(
 		tried.text.replace(/cost .*/, ""),
