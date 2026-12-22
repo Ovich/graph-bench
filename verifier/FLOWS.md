@@ -46,14 +46,14 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   1. Read only `fresh.plugin`'s skill (its SKILL.md and what it links), as an agent that never saw graph-bench.
   2. In `fresh.project`, run `fresh.install`, then each command the skill gives, in its order, as printed: serve the graph, bare `gbench`, `doctor`, record, a first run on the stand-in.
   3. Open the page address bare `gbench` printed. Follow its first `next:` lines until a run shows with its calls.
-- **Judge:** the newcomer reaches a recorded run with no step outside the skill and the outputs. Every `next:` runs as printed. Nothing is written into the project but what the skill says (`git status` before and after). The skill's npx lines run the candidate (the env rewrote them in the plugin's copy: `fresh.skillOnCandidate`); every line the bench prints back runs the candidate too, never `graph-bench@<version>` from the registry. Init is the product here, so the verifier runs it: the one exception to "never set up".
+- **Judge:** the newcomer reaches a recorded run with no step outside the skill and the outputs. Every `next:` runs as printed. Nothing is written into the project but what the skill says (`git status` before and after). The skill's npx lines run the candidate (the env rewrote them in the plugin's copy: `fresh.skillOnCandidate`); every line the bench prints back runs the candidate too, never `graph-bench@<version>` from the registry. Init is the product here, so the verifier runs it: the one exception to "never set up". Before the release, the bench's own `next:` lines name `npx -y graph-bench@<candidate version>`, which is not on npm yet: expected, not a finding.
 - **Surfaces:** `apps/gbench/src/main.ts`, `apps/gbench/src/capture/**`, `apps/gbench/src/project/**`, `apps/gbench/src/discovery/**`, `apps/gbench/src/doctor/**`, `apps/gbench/src/instance/cli-status.ts`, `apps/gbench/src/lib/bench-home.ts`, `apps/gbench/capture/**`, `release/npm/**`, `apps/page/src/shell/no-graph-yet.tsx`, `verifier/env/fresh.ts`
 - **Scripted:** none.
 
 ## F-upgrade: a home made by the previous release
 
 - **Covers:** the candidate on a home the previous release made: the records upgrade, the restart line, an app hooked by the old build, the gather.
-- **Env:** upgrade (`fresh.ts --from <previous release>`: a home made by that release, its runs recorded and the app it hooked still running) · **Fixtures:** old-run-1, old-run-2, old-run-3.
+- **Env:** upgrade (`fresh.ts --from 0.2.2` until 0.3.0 is on npm: a home made by that release, its runs recorded and the app it hooked still running) · **Fixtures:** old-run-1, old-run-2, old-run-3.
 - **Steps:**
   1. Before: `upgrade.oldGbench` with `projects`, `show agent_js` and `record`: the counts of runs and calls.
   2. The candidate's bare `gbench`, then `doctor`, then the page.
