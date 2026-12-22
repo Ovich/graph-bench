@@ -139,3 +139,25 @@ test("a version of an experiment that ended is still shown, by its own questions
 		next: ["gbench show"],
 	});
 });
+
+test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the brief's words (one source)", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const trying = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	let lines: string[] = [];
+	for (
+		let tries = 0;
+		tries < 200 && !lines.some((each) => each.includes("judge file"));
+		tries++
+	) {
+		await Bun.sleep(10);
+		lines = show(shop, "exp:1").text.split("\n");
+	}
+	const answer = show(shop, "exp:1");
+	expect(answer.text).toMatch(
+		/\n {2}\d+ judge files? waiting: gbench judge(\n|$)/,
+	);
+	expect(answer.next[0]).toBe("gbench judge");
+	await shop.judged(trying);
+	expect(show(shop, "exp:1").text).not.toContain("judge file");
+});
