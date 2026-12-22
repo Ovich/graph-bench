@@ -1,0 +1,200 @@
+// A stage's times on the page (T149, T150; prototype stage-timers): the second quiet line in each box, the tip with its
+// times whole, the time left said with how it is computed, the finished track's total. All from the instance's `times`:
+// the page computes no rate, so it and the CLI say the same.
+import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
+import { type RefObject, useEffect, useId, useState } from "react";
+import { localTimeOf } from "../lib/local-time";
+
+const MINUTE = 60_000;
+
+/** `under a minute`, `21 min`, `1 h 5 min`: as the CLI says a stage took. */
+export function durationWords(ms: number): string {
+	const minutes = Math.round(ms / MINUTE);
+	if (minutes < 1) return "under a minute";
+	return minutes < 60
+		? `${minutes} min`
+		: `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+}
+
+const hhmm = (iso: string) => localTimeOf(iso, "minutes");
+
+const DAY = new Intl.DateTimeFormat([], {
+	weekday: "short",
+	day: "numeric",
+	month: "short",
+});
+
+/** `Tue 22 Dec, 23:28`. */
+function dayAndTimeOf(iso: string): string {
+	const parts = Object.fromEntries(
+		DAY.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]),
+	);
+	return `${parts.weekday} ${parts.day} ${parts.month}, ${hhmm(iso)}`;
+}
+
+/** The sentence every time left is told by: `about 15 min left: 19 replays to go at 1.3 a minute (the last 5 min)`. */
+export const timeLeftSentence = ({
+	words,
+	how,
+}: {
+	words: string;
+	how: string;
+}) => `${words}: ${how}`;
+
+/** The second line in a box: done `4 min · 23:12–23:16`, under way `21 min so far · since 23:28`; short in a narrow box. */
+export function StageTime({ times, now }: { times: StageTimes; now: number }) {
+	const { startedAt, endedAt, left } = times;
+	if (!startedAt) return null;
+	const words = endedAt
+		? timedDone(startedAt, endedAt)
+		: left
+			? {
+					long: `${durationWords(now - Date.parse(startedAt))} so far · since ${hhmm(startedAt)}`,
+					short: `${durationWords(now - Date.parse(startedAt))} · since ${hhmm(startedAt)}`,
+				}
+			: undefined;
+	if (!words) return null;
+	return (
+		<span className="stage-time" data-component="StageTime">
+			<span className="long">{words.long}</span>
+			<span className="short">{words.short}</span>
+		</span>
+	);
+}
+
+/** A done stage: past an hour the narrow box keeps the duration alone, its range in the tip. */
+function timedDone(startedAt: string, endedAt: string) {
+	const tookMs = Date.parse(endedAt) - Date.parse(startedAt);
+	const long = `${durationWords(tookMs)} · ${hhmm(startedAt)}–${hhmm(endedAt)}`;
+	return { long, short: tookMs >= 60 * MINUTE ? durationWords(tookMs) : long };
+}
+
+/** When a stage to come starts: once the one before it is done. */
+const STARTS_WHEN = (version: string) => [
+	"",
+	"when the dry run is done",
+	"when the original's replays are done",
+	`when ${version}'s replays are done`,
+	"when judging is done",
+];
+
+/** A box's tip: its name and count, then its times whole; under way the time left and how it is computed. */
+export function StageTipWords(props: {
+	name: string;
+	count: string | undefined;
+	times: StageTimes | undefined;
+	at: number;
+	version: string;
+	now: number;
+}) {
+	const { times, now } = props;
+	const rows: [string, string][] = [];
+	if (times?.startedAt) rows.push(["started", dayAndTimeOf(times.startedAt)]);
+	if (times?.startedAt && times.endedAt)
+		rows.push(
+			["ended", dayAndTimeOf(times.endedAt)],
+			[
+				"took",
+				durationWords(Date.parse(times.endedAt) - Date.parse(times.startedAt)),
+			],
+		);
+	else if (times?.startedAt && times.left)
+		rows.push(["so far", durationWords(now - Date.parse(times.startedAt))]);
+	if (!props.count)
+		rows.push(["starts", STARTS_WHEN(props.version)[props.at] ?? ""]);
+	return (
+		<>
+			<div className="stage-tip-title">
+				{props.name} · {props.count ?? "not started"}
+			</div>
+			{rows.length > 0 && (
+				<dl>
+					{rows.map(([what, said]) => (
+						<div key={what}>
+							<dt>{what}</dt>
+							<dd>{said}</dd>
+						</div>
+					))}
+				</dl>
+			)}
+			{times?.left && (
+				<p className="stage-tip-why">{timeLeftSentence(times.left)}</p>
+			)}
+		</>
+	);
+}
+
+/**
+ * One box's tip opened by a tap in `steps`: a second tap, a tap elsewhere or Escape closes it; hover and focus open it by
+ * CSS. Each box says its place by `data-tapped-tip`.
+ */
+export function useTappedTip(steps: RefObject<HTMLElement | null>) {
+	const [open, setOpen] = useState<string>();
+	useEffect(() => {
+		const onTap = (event: MouseEvent) => {
+			const box = (event.target as Element | null)?.closest?.(
+				"[data-tapped-tip]",
+			);
+			const at =
+				box && steps.current?.contains(box)
+					? (box.getAttribute("data-tapped-tip") ?? undefined)
+					: undefined;
+			if (at !== undefined && (event.target as Element).closest(".stage-tip"))
+				return;
+			setOpen((was) => (at === undefined || was === at ? undefined : at));
+		};
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setOpen(undefined);
+		};
+		document.addEventListener("click", onTap);
+		document.addEventListener("keydown", onKey);
+		return () => {
+			document.removeEventListener("click", onTap);
+			document.removeEventListener("keydown", onKey);
+		};
+	}, [steps]);
+	return (at: number) => open === String(at);
+}
+
+/** The line's words with their time left a word to point at: its tip the same sentence as the box's. */
+export function WordsWithTimeLeft({ stage }: { stage: ExperimentStage }) {
+	const id = useId();
+	const [isOpen, setOpen] = useState(false);
+	const left = stage.times?.at(-1)?.left;
+	const at = left ? stage.words.lastIndexOf(left.words) : -1;
+	if (!left || at < 0) return <>{stage.words}</>;
+	return (
+		<>
+			{stage.words.slice(0, at)}
+			<button
+				type="button"
+				className={`time-left${isOpen ? " open" : ""}`}
+				aria-describedby={id}
+				data-component="TimeLeft"
+				onClick={() => setOpen((was) => !was)}
+				onBlur={() => setOpen(false)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") setOpen(false);
+				}}
+			>
+				{left.words}
+				<span className="stage-tip" role="tooltip" id={id}>
+					{timeLeftSentence(left)}
+				</span>
+			</button>
+			{stage.words.slice(at + left.words.length)}
+		</>
+	);
+}
+
+/** ` · 1 h 8 min in all, since 23:12`: the finished track's total, once every stage timed is done. */
+export function totalWords(stage: ExperimentStage): string {
+	const times = stage.times ?? [];
+	const first = times[0]?.startedAt;
+	const last = times.at(-1)?.endedAt;
+	const isAllDone =
+		times.length > 0 && times.every(({ endedAt }) => endedAt) && !stage.halt;
+	return isAllDone && first && last
+		? ` · ${durationWords(Date.parse(last) - Date.parse(first))} in all, since ${hhmm(first)}`
+		: "";
+}

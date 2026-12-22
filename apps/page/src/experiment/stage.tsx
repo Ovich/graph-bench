@@ -2,7 +2,15 @@
 // by its share, then its words; at a version's head the five named, and under them two lines kept for what is under way or
 // what stopped it, its cause and who acts. The words are the instance's, the same the CLI prints.
 import type { ExperimentStage } from "@graph-bench/contracts";
+import { useId, useRef } from "react";
 import { useNow } from "../lib/clock";
+import {
+	StageTime,
+	StageTipWords,
+	totalWords,
+	useTappedTip,
+	WordsWithTimeLeft,
+} from "./stage-time";
 import "./stage.css";
 
 const STAGES = 5;
@@ -104,25 +112,58 @@ const NAMES = (version: string) => [
 /** The five stages named, at a version's head, each with how far it is. */
 export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 	const { stage } = props;
+	// T149: each box its time, ticking a minute at a time while one runs; its tip on hover, Tab or a tap
+	const now = useNow(60_000);
+	const tips = useId();
+	const steps = useRef<HTMLDivElement>(null);
+	const isOpen = useTappedTip(steps);
 	return (
 		<div
+			ref={steps}
 			className={`stage-steps${toneOf(stage)}`}
 			data-component="StageSteps"
 			style={{ "--share": `${shareOf(stage)}%` } as React.CSSProperties}
 		>
 			{NAMES(props.version).map((name, at) => {
 				const place = placeOf(stage, at);
+				const count =
+					place === "done"
+						? "done"
+						: place
+							? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? ""}`
+							: undefined;
+				const times = stage.times?.find((each) => each.at === at);
+				const tip = `${tips}-${at}`;
 				return (
-					<div key={name} className={place}>
+					<div
+						key={name}
+						className={`${place}${isOpen(at) ? " open" : ""}`}
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: each stage is reached by Tab to read its times
+						tabIndex={0}
+						aria-describedby={tip}
+						data-tapped-tip={at}
+					>
 						<b>{name}</b>
-						<span>
-							{place === "done"
-								? "done"
-								: place
-									? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? ""}`
-									: "—"}
+						<span className="count">
+							{count ?? "—"}
+							{times && <StageTime times={times} now={now} />}
 						</span>
 						<i />
+						<span
+							className="stage-tip"
+							role="tooltip"
+							id={tip}
+							data-component="StageTip"
+						>
+							<StageTipWords
+								name={name}
+								count={count}
+								times={times}
+								at={at}
+								version={props.version}
+								now={now}
+							/>
+						</span>
 					</div>
 				);
 			})}
@@ -158,8 +199,13 @@ export function StageLine({ stage }: { stage: ExperimentStage }) {
 				<HaltWords halt={stage.halt} />
 			) : (
 				<>
-					{stage.words}
+					{/* T150: the time left a word to point at, its tip how it is computed */}
+					<WordsWithTimeLeft stage={stage} />
 					{late && <span className="xp-faint"> · {late}</span>}
+					{/* T149: the finished track's total */}
+					{totalWords(stage) && (
+						<span className="xp-faint">{totalWords(stage)}</span>
+					)}
 				</>
 			)}
 		</p>

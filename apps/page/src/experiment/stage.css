@@ -77,11 +77,17 @@
 	font-variant-numeric: tabular-nums;
 }
 .stage-steps > div {
+	position: relative;
 	display: grid;
 	gap: 3px;
 	min-width: 0;
 	padding: 6px 8px 7px;
 	background: var(--bg);
+	container: step / inline-size;
+	cursor: default;
+}
+.stage-steps > div:hover {
+	box-shadow: inset 0 0 0 1px var(--line2);
 }
 .stage-steps > div:first-child {
 	border-radius: var(--r) 0 0 var(--r);
@@ -90,13 +96,13 @@
 	border-radius: 0 var(--r) var(--r) 0;
 }
 .stage-steps b,
-.stage-steps span {
+.stage-steps .count {
 	color: var(--faint);
 	line-height: 1.5;
 	overflow-wrap: break-word;
 }
 /* a step's count, `—` until it starts, wraps in a narrow column: two lines kept from the first frame, nothing moves (T64) */
-.stage-steps span {
+.stage-steps .count {
 	min-height: 3em;
 }
 .stage-steps b {
@@ -109,29 +115,155 @@
 .stage-steps :is(.done, .now, .halt) b {
 	color: var(--ink);
 }
-.stage-steps .done span {
+.stage-steps .done .count {
 	color: var(--ok);
 }
 .stage-steps .now {
 	background: var(--sel);
 }
-.stage-steps .now span {
+.stage-steps .now .count {
 	color: var(--acc);
 }
 .stage-steps.waiting .now {
 	background: var(--wait-bg);
 }
-.stage-steps.waiting .now span {
+.stage-steps.waiting .now .count {
 	color: var(--wait);
 }
 .stage-steps .halt {
 	background: var(--err-bg);
 }
-.stage-steps .halt span {
+.stage-steps .halt .count {
 	color: var(--err);
+}
+/* StageTime (T149): the stage's time in the second line its count keeps; quiet, one line, never a taller box */
+.stage-time {
+	display: block;
+	color: var(--faint);
+	font-size: var(--t1);
+	line-height: calc(var(--t2) * 1.5);
+	white-space: nowrap;
+}
+.stage-time .short {
+	display: none;
+}
+@container step (max-width: 130px) {
+	.stage-time .long {
+		display: none;
+	}
+	.stage-time .short {
+		display: inline;
+	}
+}
+/* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed */
+.stage-tip {
+	position: absolute;
+	z-index: 5;
+	top: calc(100% + 6px);
+	left: 0;
+	display: none;
+	width: max-content;
+	max-width: 300px;
+	padding: 8px 10px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+	color: var(--ink);
+	font-size: var(--t2);
+	font-weight: 400;
+	line-height: 1.5;
+	white-space: normal;
+	cursor: auto;
+}
+.stage-steps > div:nth-child(n + 4) .stage-tip {
+	right: 0;
+	left: auto;
+}
+.stage-tip dl {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 1px 12px;
+	margin: 0;
+}
+.stage-tip dl > div {
+	display: contents;
+}
+.stage-tip dt {
+	color: var(--faint);
+}
+.stage-tip dd {
+	margin: 0;
+}
+.stage-tip-title {
+	margin-bottom: 3px;
+	font-weight: 600;
+}
+.stage-tip-why {
+	margin: 5px 0 0;
+	padding-top: 5px;
+	border-top: 1px solid var(--line);
+	color: var(--mute);
+}
+:is(.stage-steps > div, .time-left):is(:focus-visible, .open) > .stage-tip {
+	display: block;
+}
+@media (hover: hover) {
+	:is(.stage-steps > div, .time-left):hover > .stage-tip {
+		display: block;
+	}
+}
+/* TimeLeft (T150): the line's time left, pointed at for how it is computed */
+.time-left {
+	position: relative;
+	display: inline-block;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	border-radius: 3px;
+	text-decoration: underline dotted var(--faint);
+	text-underline-offset: 3px;
+	cursor: help;
+}
+.time-left .stage-tip {
+	top: calc(1.5em + 4px);
+}
+/* the phone: the five stacked, one a row, the name left, count and time right, the bar under it; nothing cut */
+@media (max-width: 640px) {
+	.stage-steps {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.stage-steps > div {
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 12px;
+		align-items: start;
+		padding: 7px 10px 8px;
+	}
+	.stage-steps > div:first-child {
+		border-radius: var(--r) var(--r) 0 0;
+	}
+	.stage-steps > div:last-child {
+		border-radius: 0 0 var(--r) var(--r);
+	}
+	.stage-steps .count {
+		min-height: 0;
+		text-align: right;
+	}
+	.stage-steps i {
+		grid-column: 1 / -1;
+	}
+	.stage-steps > div .stage-tip,
+	.stage-steps > div:nth-child(n + 4) .stage-tip {
+		right: auto;
+		left: 10px;
+		max-width: calc(100% - 20px);
+	}
 }
 /* StageLine: three lines kept, so a halt arriving moves nothing under it */
 .stage-line {
+	position: relative;
 	min-height: 4.5em;
 	margin: 0 0 12px;
 	color: var(--mute);
