@@ -286,8 +286,11 @@ export interface StoreView {
 	seedNamespaces: SeedNamespace[];
 	/** The run's net effect, one per key. */
 	changes: StoreChange[];
-	/** Reads outside the snapshot. */
+	/** Reads outside the snapshot that found nothing (a semantic search whatever it found). */
 	misses: StoreRead[];
+	/** Searches outside the seed's walked prefixes that found items (T105, T94 #1): the original's reads alone were taken,
+	 * so a version may find there what the original never read; never a miss. */
+	searchedOutside?: StoreRead[];
 	/** Every store call, in order. */
 	ops: StoreOp[];
 	/** A replay: the case whose seed it started from. */

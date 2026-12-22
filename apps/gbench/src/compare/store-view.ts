@@ -42,6 +42,13 @@ export function caseStoreView(
 		: undefined;
 }
 
+/** A search outside the seed's walked prefixes that found items (T105, V1-47): no miss, said apart. */
+const isFoundOutside = (line: StoreLine) =>
+	Boolean(line.miss) &&
+	line.op === "search" &&
+	!line.query &&
+	line.result.length > 0;
+
 export function storeViewOf(
 	seed: StartedOn,
 	lines: readonly StoreLine[],
@@ -74,6 +81,11 @@ export function storeViewOf(
 			? []
 			: [{ ...item, change: "edit", before: was.value, after: after.get(at) }];
 	});
+	const reads = lines.filter(
+		(line): line is StoreRead =>
+			Boolean(line.miss) && (line.op === "get" || line.op === "search"),
+	);
+	const foundOutside = reads.filter(isFoundOutside);
 	return {
 		seed: [...before.values()],
 		seedNamespaces: seed.namespaces.map((namespace) => {
@@ -87,10 +99,8 @@ export function storeViewOf(
 			};
 		}),
 		changes,
-		misses: lines.filter(
-			(line): line is StoreRead =>
-				Boolean(line.miss) && (line.op === "get" || line.op === "search"),
-		),
+		misses: reads.filter((line) => !isFoundOutside(line)),
+		...(foundOutside.length ? { searchedOutside: foundOutside } : {}),
 		ops: lines.map((line) => ({
 			step: line.step,
 			node: line.node,
@@ -104,7 +114,7 @@ export function storeViewOf(
 					}
 				: { key: line.key }),
 			...(line.op === "get" ? { found: line.result ? 1 : 0 } : {}),
-			...(line.miss ? { miss: true as const } : {}),
+			...(line.miss && !isFoundOutside(line) ? { miss: true as const } : {}),
 		})),
 		...from,
 	};
@@ -200,6 +210,14 @@ export function storeViewLines(view: StoreView): string[] {
 		),
 		...(callsLeft > 0 ? [`  … ${callsLeft} more calls`] : []),
 		...section("changes", view.changes, changeLine),
+		...(view.searchedOutside
+			? section(
+					"searched outside the seed",
+					view.searchedOutside,
+					(read) =>
+						`${read.node}@${read.step} search ${text(read.namespace)}${read.op === "search" && read.filter ? ` ${text(read.filter)}` : ""}: a version may find items the original never read; declare it under store.seed`,
+				)
+			: []),
 		...section(
 			"misses",
 			view.misses,

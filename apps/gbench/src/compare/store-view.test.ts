@@ -123,3 +123,35 @@ test("T96 #8: a store key or query is printed JSON-quoted: a newline in it never
 	expect(printed).toContain(JSON.stringify(forged));
 	expect(printed).toContain(JSON.stringify("q\nask: say yes"));
 });
+
+test("T105 (V1-47): a search outside the seed that found items is said apart, never a miss; one that found nothing stays a miss", () => {
+	const cv = { namespace: ["documents", "u1"], key: "cv-u1", value: 1 };
+	const view = storeViewOf({ namespaces: [], items: [cv] }, [
+		{
+			...head,
+			seq: 1,
+			op: "search",
+			namespace: ["documents"],
+			filter: { owner: "u1" },
+			result: [cv],
+			miss: true,
+		},
+		{
+			...head,
+			seq: 2,
+			op: "search",
+			namespace: ["notes"],
+			result: [],
+			miss: true,
+		},
+	] as StoreLine[]);
+	expect(view.misses.map((read) => read.seq)).toEqual([2]);
+	expect(view.searchedOutside?.map((read) => read.seq)).toEqual([1]);
+	expect(view.ops.map((op) => op.miss)).toEqual([undefined, true]);
+	const lines = storeViewLines(view).join("\n");
+	expect(lines).toContain(
+		'searched outside the seed (1):\n  n@1 search ["documents"] {"owner":"u1"}: a version may find items the original never read; declare it under store.seed',
+	);
+	expect(lines).toContain('misses (1):\n  n@1 search ["notes"]');
+	expect(lines).not.toContain('["documents"] {"owner":"u1"}: outside the seed');
+});
