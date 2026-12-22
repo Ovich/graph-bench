@@ -181,7 +181,7 @@ export function envFileOf(folder: string): ServedEnvFile | undefined {
 }
 
 /** A server's env file: its text, where it is (langgraph.json for its `env` object), and the langgraph.json folder. */
-export interface ServedEnvFile {
+interface ServedEnvFile {
 	text: string;
 	file: string;
 	folder: string;

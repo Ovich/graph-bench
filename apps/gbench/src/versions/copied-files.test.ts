@@ -245,6 +245,9 @@ function serverInWorktree(before = "") {
 }
 const SERVER_ENV = "packages/graph-server/.env";
 const LOADER = "apps/api/dev/text-import.mjs";
+/** Served with the real hook: its loaders are found as a version server's are. */
+const serveHooked = (at: VersionsAt) =>
+	Versions.serve(at, "original", { hook: versionHook(), readyLimitS: 60 });
 const startedWithOf = (at: VersionsAt) =>
 	JSON.parse(
 		readFileSync(
@@ -259,21 +262,18 @@ const startedWithOf = (at: VersionsAt) =>
 test("T40: the original is served with its copied .env's NODE_OPTIONS, its copy's langgraph.json read once its commit is there", async () => {
 	const { at } = serverInWorktree();
 	await Versions.pinOriginal(at, "main");
-	await serve(at);
+	await serveHooked(at);
 	const original = Versions.named(at, "original");
 	expect(original.copied).toEqual([SERVER_ENV]);
-	expect(startedWithOf(at).NODE_OPTIONS).toBe(
-		`--import "${pathToFileURL(join(original.worktree, LOADER)).href}" --import stand-in`,
+	expect(startedWithOf(at).NODE_OPTIONS).toStartWith(
+		`--import "${pathToFileURL(join(original.worktree, LOADER)).href}" --import `,
 	);
-}, 60_000);
+}, 90_000);
 
 test("T44: the .env's relative loader is found from its langgraph.json folder, so a node process at the copy's root (pnpm) loads it", async () => {
 	const { at } = serverInWorktree("pnpm --version && ");
 	await Versions.pinOriginal(at, "main");
-	await Versions.serve(at, "original", {
-		hook: versionHook(),
-		readyLimitS: 60,
-	});
+	await serveHooked(at);
 	const captureFolder = Versions.captureFolderOf(at.records, "original");
 	expect(existsSync(join(captureFolder, "loader-ran"))).toBe(true);
 }, 90_000);
@@ -282,7 +282,7 @@ test("T44: a loader the .env names that is not there refuses before any server s
 	const { work, at } = serverInWorktree();
 	writeFileSync(join(work, SERVER_ENV), "NODE_OPTIONS=--import=./gone.mjs\n");
 	await Versions.pinOriginal(at, "main");
-	const refused = (await serve(at).catch(
+	const refused = (await serveHooked(at).catch(
 		(error: VersionRefused) => error,
 	)) as VersionRefused;
 	const served = join(
