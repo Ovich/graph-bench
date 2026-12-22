@@ -71,7 +71,15 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	expect(verdict.next[0]).toMatch(/^gbench show v3\/r\d+$/);
 	const [name = ""] = shop.cases();
 	const one = show(shop, `v3/${name}`);
-	expect(one.text).toContain(`v3/${name} · replay 1 of 3`);
+	// T54: where each sample was made
+	expect(one.text).toMatch(
+		new RegExp(
+			`v3/${name} · replay 1 of 3 · replayed in try \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d`,
+		),
+	);
+	expect(show(shop, `original/${name}`).text).toContain(
+		`original/${name} · replay 1 of 3 · from start `,
+	);
 	expect(one.text).toContain("says when: original · by rule");
 	expect(one.text).toContain(
 		"length: original passes (6 words, 2-12 asked) · v3 passes (3 words, 2-12 asked)",

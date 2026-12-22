@@ -2,6 +2,7 @@
 // answer. Where no replay is named it is the one that lost on the most questions.
 import { type PairJudgement, reasonInNames } from "@graph-bench/contracts";
 import { Compare, pairAnswersOf, readTextsOf } from "../compare";
+import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
 import type {
 	ComparisonRecord,
@@ -11,7 +12,7 @@ import type {
 	SampleCallRecord,
 	SampleRecord,
 } from "../records";
-import { originalIn, samplesOf } from "./experiment-state";
+import { originalIn, ownPrefix, samplesOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { comparisonOf } from "./verdict";
 
@@ -51,6 +52,8 @@ export interface CaseShown {
 	/** Which replay, of how many. */
 	replay: number;
 	of: number;
+	/** Where the sample was made: `replayed in finish 2026-12-22 03:41`, `from start …`, `from exp:3 …` (T54). */
+	made: string;
 	sample: SampleRecord;
 	against?: SampleRecord;
 	answers: PairJudgement[];
@@ -108,6 +111,7 @@ export function caseOf(
 		case: name,
 		replay: index + 1,
 		of: samples.length,
+		made: madeWhere(records, experiment, sample, original),
 		sample,
 		...(against ? { against } : {}),
 		answers: found?.answers ?? [],
@@ -137,6 +141,31 @@ function holding(
 						holds(each),
 				) ?? workedOn)
 		: workedOn;
+}
+
+/**
+ * Where a sample was made: another experiment's, kept; `finish`'s, on the conversations held back or made anew to
+ * confirm on; the original's before
+ * any version of its case was tried, `start`'s; else `try`'s.
+ */
+function madeWhere(
+	records: Records,
+	{ n, setup }: ExperimentRecord,
+	{ id, version, caseName, at }: SampleRecord,
+	original: string,
+): string {
+	const when = localTimeText(at);
+	if (!id.startsWith(ownPrefix(n))) return `from ${id.split("/")[0]} ${when}`;
+	if (setup.fresh?.includes(id) || setup.cases.test?.includes(caseName))
+		return `replayed in finish ${when}`;
+	const firstTried = records.experiments
+		.held(n)
+		.filter((each) => each.caseName === caseName && each.version !== original)
+		.flatMap((each) => records.samples.get(each.sampleId)?.at ?? [])
+		.sort()[0];
+	return version === original && (!firstTried || at < firstTried)
+		? `from start ${when}`
+		: `replayed in try ${when}`;
 }
 
 const numberOf = ({ id }: SampleRecord) => Number(id.split("/").at(-1)) || 0;
@@ -291,7 +320,7 @@ export function shownLines(
 	const read = (of: SampleRecord) =>
 		block(readOf(records, shown, of, experiment));
 	return [
-		`${version}/${shown.case} · replay ${replay} of ${of}`,
+		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
 		...answerLines(shown, original),
 		...(against ? [`  ${original}`, ...read(against)] : []),
 		`  ${version}`,

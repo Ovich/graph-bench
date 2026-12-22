@@ -304,6 +304,10 @@ test("T48: finish goes on past a call the API refused; its held-back replays are
 	expect(shown.text).toContain(
 		"never answered (refused by the API, or the run cut): not billed, $0",
 	);
+	// T54: said where it was made
+	expect(shown.text).toContain(
+		`v2/${name} · replay 1 of 3 · replayed in finish `,
+	);
 	// `show <version>` and the original's standing list them by case
 	for (const version of ["v2", "original"]) {
 		const listed = showExperiment(shop.context, {
