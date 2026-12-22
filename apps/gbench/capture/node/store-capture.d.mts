@@ -10,3 +10,8 @@ export declare function seedNamespaceOf(
 export declare function checkoutDataVersionOf(
 	folder: string,
 ): string | undefined;
+/** The configurable an invoke line records, imported by its test (T94b). */
+export declare function configurableOf(
+	configurable: Record<string, unknown> | undefined,
+	dropped: string[],
+): Record<string, unknown>;

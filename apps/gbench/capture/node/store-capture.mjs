@@ -44,6 +44,12 @@ const RUN_IDS = new Set(
 /** What the server puts in `configurable` and a capture file must never keep (T94 #3), as headers are redacted: its
  * auth objects (`langgraph_auth_user`, …) and the request headers it forwards (`x-*`, `authorization`, cookies). */
 const SERVER_SECRETS = /^(langgraph_|x-|authorization$|cookie$|set-cookie$)/i;
+/** A configurable key never kept, at any depth (T94b). */
+const SECRET_KEY =
+	/token|secret|passw|auth|cookie|session|api.?key|credential|bearer/i;
+/** A configurable string kept as "<redacted>", at any depth (T94b): a JWT, a bearer, a long opaque base64 or hex key. */
+const SECRET_VALUE =
+	/^(eyJ[\w-]+\.[\w-]+\.[\w-]*|bearer\s+\S+|[a-z0-9+/]{32,}={0,2})$/i;
 
 /** hook.json: the served graph ids, the seed declarations, the dataVersion; none: no invocation is an entry. */
 function hookSettings() {
@@ -142,14 +148,30 @@ function dataOf(value, path, dropped, seen = new WeakSet()) {
 	);
 }
 
+/** A configurable's data with its secrets out (T94b): keys like `apiKey` dropped, values like a JWT redacted. */
+function withoutSecrets(value) {
+	if (typeof value === "string")
+		return SECRET_VALUE.test(value) ? "<redacted>" : value;
+	if (Array.isArray(value)) return value.map(withoutSecrets);
+	if (value === null || Object.getPrototypeOf(value) !== Object.prototype)
+		return value;
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(([key]) => !SECRET_KEY.test(key))
+			.map(([key, each]) => [key, withoutSecrets(each)]),
+	);
+}
+
 /** A recorded configurable: run ids, internals (`__pregel_*`, `__gbench_*`) and what the server forwards of the request
  * (auth, headers) removed, the rest as data. */
-function configurableOf(configurable, dropped) {
+export function configurableOf(configurable, dropped) {
 	const kept = Object.entries(configurable ?? {}).filter(
 		([key]) =>
 			!RUN_IDS.has(key) && !key.startsWith("__") && !SERVER_SECRETS.test(key),
 	);
-	return dataOf(Object.fromEntries(kept), "configurable", dropped);
+	return withoutSecrets(
+		dataOf(Object.fromEntries(kept), "configurable", dropped),
+	);
 }
 
 /** The graph an invoke names: its own metadata.graph_id when it differs from its parent's, else its compiled name. */
