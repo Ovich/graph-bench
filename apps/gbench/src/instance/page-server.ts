@@ -13,6 +13,7 @@ import {
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
 import { Experiment } from "../experiment";
+import { forAnyMethod } from "../lib/allowed-methods";
 import { jsonPostOnly } from "../lib/json-post-only";
 import { serveLoopback } from "../lib/loopback-serve";
 import { processFaultLine } from "../lib/process-fault";
@@ -163,8 +164,10 @@ export function servePage(options: PageServerOptions) {
 			// The page at `/` and at every deep path; unknown API and instance routes stay 404 below.
 			"/": pageHtml,
 			"/*": pageHtml,
-			"/api/*": () => new Response("not found", { status: 404 }),
-			"/_instance/*": () => new Response("not found", { status: 404 }),
+			"/api/*": forAnyMethod(() => new Response("not found", { status: 404 })),
+			"/_instance/*": forAnyMethod(
+				() => new Response("not found", { status: 404 }),
+			),
 			"/api/state": forPage(async () => {
 				await checkouts.checked();
 				const { servers } = checkouts.page.records;

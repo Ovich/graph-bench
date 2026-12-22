@@ -107,3 +107,41 @@ test("no GET of the index changes anything: opening a stopped project's link sta
 	expect((await fetch(`${origin}/_hub/ping`)).status).toBe(200);
 	await index.stop(true);
 });
+
+test("the index's GET-only routes refuse any other method with 405 and its Allow (T118): a POST to a project's link starts nothing", async () => {
+	forgetSizes();
+	const home = testHome();
+	const stopped = home.project("eta", { pid: null });
+	const started: string[] = [];
+	const index = serveHubPage({
+		benchHome: home.benchHome,
+		port: 0,
+		deps: {
+			answers: async () => false,
+			start: async (folder) => {
+				started.push(folder);
+				return "";
+			},
+			purge: async () => {
+				throw new Error("not reached");
+			},
+		},
+		onStopAsked: () => {},
+	});
+	const origin = `http://127.0.0.1:${index.port}`;
+	for (const path of ["/", `/open/${stopped.key}`, "/api/projects"]) {
+		const refused = await fetch(`${origin}${path}`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: "{}",
+		});
+		expect([path, refused.status]).toEqual([path, 405]);
+		expect(refused.headers.get("allow")).toBe("GET, HEAD");
+	}
+	expect(started).toEqual([]);
+	expect((await fetch(`${origin}/`)).status).toBe(200);
+	expect((await fetch(`${origin}/api/projects`)).status).toBe(200);
+	const purge = await fetch(`${origin}/api/purge`);
+	expect([purge.status, purge.headers.get("allow")]).toEqual([405, "POST"]);
+	await index.stop(true);
+});

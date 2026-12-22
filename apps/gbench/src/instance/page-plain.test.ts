@@ -98,3 +98,29 @@ test("a simple cross-site POST to a calibration label is refused (415) and label
 	});
 	expect(asked.status).not.toBe(415);
 });
+
+test("a GET-only route refuses any other method with 405 and its Allow (T118); the page's own GETs and actions still answer", async () => {
+	for (const path of ["/", "/calls/application/turn%205/0001", "/api/state"]) {
+		const refused = await fetch(`${origin}${path}`, {
+			method: "POST",
+			headers: { "content-type": "text/plain;charset=UTF-8" },
+			body: "{}",
+		});
+		expect([path, refused.status]).toEqual([path, 405]);
+		expect(refused.headers.get("allow")).toBe("GET, HEAD");
+		expect(await refused.text()).not.toContain("<html");
+	}
+	expect((await fetch(`${origin}/`)).status).toBe(200);
+	expect((await fetch(`${origin}/api/state`)).status).toBe(200);
+	// a route made for POST names its own method; a path that is not there is 404 for every method
+	const asGet = await fetch(`${origin}/api/record/on`);
+	expect([asGet.status, asGet.headers.get("allow")]).toEqual([405, "POST"]);
+	expect(
+		(await fetch(`${origin}/api/nothing-here`, { method: "POST" })).status,
+	).toBe(404);
+	const recorded = await fetch(`${origin}/api/record/off`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+	});
+	expect(recorded.status).toBe(200);
+});
