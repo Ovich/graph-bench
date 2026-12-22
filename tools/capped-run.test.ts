@@ -38,3 +38,19 @@ test(
 	},
 	{ timeout: 60_000 },
 );
+
+// A detached server the command leaves behind, its parent gone: still the run's, listed and stopped.
+const detachedLeftBehind = `require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { detached: true, stdio: "ignore" }).unref(); setTimeout(() => process.exit(4), 500)`;
+
+test(
+	"a detached process the command leaves running is listed and stopped; the command's exit code stays",
+	() => {
+		const { status, said } = runCapped(2000, detachedLeftBehind);
+		expect(said).toContain(
+			"1 process(es) left running by the command, now stopped:",
+		);
+		expect(said).toContain("setTimeout(() => {}, 60000)");
+		expect(status).toBe(4);
+	},
+	{ timeout: 60_000 },
+);

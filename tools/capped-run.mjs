@@ -4,9 +4,11 @@
 // starts. Prints the tree's peak at the end; when the cap kills the run it says `killed at the <n> MB cap: <command>`
 // and exits 137. `--memory-mb 0` measures without a cap. The default cap is a full suite's measured peak with headroom.
 // - Windows: a Job Object (tools/capped-run.ps1); also lists and stops any process the command left running.
-// - Linux: a systemd user scope with MemoryMax; without systemd-run, `ulimit -v`, a cap per process, peak unknown.
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+// - Linux: a systemd user scope with MemoryMax. Without systemd-run (a container, macOS): a watchdog that sums the RSS of
+//   the command's process group and descendants every 200 ms, kills them all at the cap, and lists and stops what the
+//   command left running in its group.
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -26,10 +28,6 @@ if (!argv.length || !Number.isInteger(capMB) || capMB < 0)
 		"node tools/capped-run.mjs [--memory-mb <n>] <command> [args…]",
 	);
 const shown = argv.join(" ");
-
-const exitCode =
-	process.platform === "win32" ? runInJobObject() : runInMemoryScope();
-process.exit(exitCode);
 
 function runInJobObject() {
 	const script = resolve(import.meta.dirname, "capped-run.ps1");
@@ -53,11 +51,11 @@ function runInJobObject() {
 	return ran.status ?? 1;
 }
 
-function runInMemoryScope() {
+async function runInMemoryScope() {
 	const hasSystemdRun =
 		spawnSync("systemd-run", ["--user", "--scope", "--quiet", "true"])
 			.status === 0;
-	if (!hasSystemdRun) return runUnderUlimit();
+	if (!hasSystemdRun) return await runUnderRssWatchdog();
 	const scratch = mkdtempSync(join(tmpdir(), "capped-run-"));
 	const outcome = join(scratch, "outcome");
 	const limits =
@@ -96,21 +94,146 @@ function runInMemoryScope() {
 	return killedAtCap ? 137 : (ran.status ?? 1);
 }
 
-function runUnderUlimit() {
-	console.error(
-		"capped-run: no systemd-run; `ulimit -v` caps each process, not the tree, and no peak is measured",
-	);
-	const limit = capMB > 0 ? `ulimit -v ${capMB * 1024}; ` : "";
-	const ran = spawnSync("sh", ["-c", `${limit}exec "$@"`, "sh", ...argv], {
-		stdio: "inherit",
-	});
-	return ran.status ?? 1;
+let pageBytes;
+
+/** Every process as pid → its parent, its process group and its resident bytes: /proc on Linux, `ps` elsewhere. */
+function processTable() {
+	const table = new Map();
+	if (process.platform === "linux") {
+		pageBytes ??=
+			Number(spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8" }).stdout) ||
+			4096;
+		for (const name of readdirSync("/proc")) {
+			if (!/^\d+$/.test(name)) continue;
+			try {
+				const stat = readFileSync(`/proc/${name}/stat`, "utf8");
+				// after the command's closing parenthesis: state, ppid, pgrp, … rss is the 22nd field from there
+				const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+				table.set(Number(name), {
+					parent: Number(fields[1]),
+					group: Number(fields[2]),
+					residentBytes: Number(fields[21]) * pageBytes,
+				});
+			} catch {}
+		}
+		return table;
+	}
+	const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid=,pgid=,rss="], {
+		encoding: "utf8",
+	}).stdout;
+	for (const line of listed.split("\n")) {
+		const [pid, parent, group, residentKB] = line
+			.trim()
+			.split(/\s+/)
+			.map(Number);
+		if (pid)
+			table.set(pid, { parent, group, residentBytes: residentKB * 1024 });
+	}
+	return table;
 }
 
-function report(peakMB, killedAtCap) {
+/**
+ * The command's own processes: its process group, whatever descends from it though it left the group, and whatever was
+ * once seen so (`seen`, kept across samples), so a detached server whose parent ended is still the run's. One that leaves
+ * its parent within a sample (200 ms) and starts its own session escapes: only a cgroup holds those.
+ */
+function processesOfRun(table, rootPid, seen) {
+	const descends = (pid) => {
+		for (let at = pid, hops = 0; at > 1 && hops < 64; hops++) {
+			if (at === rootPid || seen.has(at)) return true;
+			at = table.get(at)?.parent ?? 0;
+		}
+		return false;
+	};
+	const ours = [...table].filter(
+		([pid, { group }]) => group === rootPid || descends(pid),
+	);
+	for (const [pid] of ours) seen.add(pid);
+	return ours;
+}
+
+function stopAll(pids, rootPid) {
+	try {
+		process.kill(-rootPid, "SIGKILL");
+	} catch {}
+	for (const pid of pids)
+		try {
+			process.kill(pid, "SIGKILL");
+		} catch {}
+}
+
+async function runUnderRssWatchdog() {
+	// its own process group, so the whole run is one kill away
+	const child = spawn(argv[0], argv.slice(1), {
+		stdio: "inherit",
+		detached: true,
+	});
+	let [peakBytes, killedAtCap] = [0, false];
+	const seen = new Set();
+	const sample = () => {
+		const ours = processesOfRun(processTable(), child.pid, seen);
+		const usedBytes = ours.reduce(
+			(sum, [, { residentBytes }]) => sum + residentBytes,
+			0,
+		);
+		peakBytes = Math.max(peakBytes, usedBytes);
+		if (capMB > 0 && usedBytes > capMB * 2 ** 20 && !killedAtCap) {
+			killedAtCap = true;
+			stopAll(
+				ours.map(([pid]) => pid),
+				child.pid,
+			);
+		}
+	};
+	const watching = setInterval(sample, 200);
+	for (const signal of ["SIGINT", "SIGTERM"])
+		process.on(signal, () => stopAll([], child.pid));
+	const status = await new Promise((settle) => {
+		child.on("error", (error) => {
+			console.error(`capped-run: cannot start ${argv[0]}: ${error.message}`);
+			settle(127);
+		});
+		child.on("exit", (code, signal) => settle(code ?? (signal ? 128 + 9 : 1)));
+	});
+	clearInterval(watching);
+	const left = processesOfRun(processTable(), child.pid, seen).filter(
+		([pid]) => pid !== child.pid,
+	);
+	report(
+		Math.round(peakBytes / 2 ** 20),
+		killedAtCap,
+		"resident in the tree, summed every 200 ms",
+	);
+	if (left.length) {
+		console.error(
+			`capped-run: ${left.length} process(es) left running by the command, now stopped:`,
+		);
+		for (const [pid] of left) {
+			let command = "(gone)";
+			try {
+				command = readFileSync(`/proc/${pid}/cmdline`, "utf8")
+					.replaceAll("\0", " ")
+					.trim();
+			} catch {}
+			console.error(`  ${pid} ${command}`);
+		}
+		stopAll(
+			left.map(([pid]) => pid),
+			child.pid,
+		);
+	}
+	return killedAtCap ? 137 : status;
+}
+
+function report(peakMB, killedAtCap, measured = "used by the tree") {
 	const capNote = capMB > 0 ? `cap ${capMB} MB` : "no cap";
 	console.error(
-		`capped-run: peak ${peakMB} MB used by the tree (${capNote}): ${shown}`,
+		`capped-run: peak ${peakMB} MB ${measured} (${capNote}): ${shown}`,
 	);
 	if (killedAtCap) console.error(`killed at the ${capMB} MB cap: ${shown}`);
 }
+
+// last, so every declaration above is in place before the run starts
+const exitCode =
+	process.platform === "win32" ? runInJobObject() : await runInMemoryScope();
+process.exit(exitCode);
