@@ -159,6 +159,14 @@ function lastRunSeen(
 	return unanswered && !benchAnswers ? { ...last, status: "unknown" } : last;
 }
 
+/** T68b: a repository root's home kept from before each of its servers was its own project, said so in every list. */
+function listedName({ folder, repository }: ListedRecord): string {
+	const name = Records.displayName(folder, repository);
+	return Project.sharedRootOf(folder) === folder
+		? `earlier shared records of ${name} (before projects per server)`
+		: name;
+}
+
 export async function projectEntry(
 	benchHome: string,
 	key: string,
@@ -180,7 +188,7 @@ export async function projectEntry(
 	const port = record?.port ?? null;
 	return {
 		key,
-		name: record ? Records.displayName(record.folder, record.repository) : key,
+		name: record ? listedName(record) : key,
 		folder,
 		repository: record?.repository ?? folder,
 		folderGone,

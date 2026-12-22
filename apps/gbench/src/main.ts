@@ -434,6 +434,8 @@ async function answerOf(
 	const withoutOk = okRefusalOf(entry.verb, command.args, flags);
 	if (withoutOk)
 		return refusalAnswer(entry.verb, address, withoutOk.why, withoutOk.next);
+	// before any verb reads or opens a new project's records
+	Hub.tellEarlierSharedHome(folder);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
 	if (command.command) {
 		// the app's tree ends with this process (T43): the hub, started beside the verb, is up before it, never in it

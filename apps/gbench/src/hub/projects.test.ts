@@ -4,6 +4,7 @@
 import { Database } from "bun:sqlite";
 import { expect, spyOn, test } from "bun:test";
 import {
+	existsSync,
 	mkdirSync,
 	renameSync,
 	rmSync,
@@ -11,11 +12,14 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
+import { folderHash } from "../lib/folder-hash";
 import { folderSize } from "../lib/folder-size";
 import { scratchRepository } from "../lib/git-fixture";
 import { checkoutOf } from "../lib/repository";
 import { sizeWords } from "../lib/size-words";
 import { Records } from "../records";
+import { Hub } from ".";
+import { deleteHome } from "./hub-actions";
 import { hubPort, hubUrlOf } from "./hub-record";
 import {
 	byProjectName,
@@ -362,4 +366,72 @@ test("T63: a home whose folder is gone but holds data stays listed, with where t
 	expect(projectsText(listing)).toContain(
 		`· delete it on the index: ${hubUrlOf(hubPort())}`,
 	);
+});
+
+test("T68b: a repository of several servers whose root gbench.json shared one home keeps it, named, told once to each new server's project, removable like any", async () => {
+	forgetSizes();
+	const { scratch, main } = scratchRepository();
+	const benchHome = join(scratch, "home", ".graph-bench");
+	const [graph, other] = ["graph", "other"].map((name) => {
+		const server = join(main, "packages", name);
+		mkdirSync(server, { recursive: true });
+		writeFileSync(
+			join(server, "langgraph.json"),
+			JSON.stringify({ graphs: { [name]: "./src/graph.ts:graph" } }),
+		);
+		return server;
+	}) as [string, string];
+	writeFileSync(join(main, "gbench.json"), '{ "dataVersion": "1" }');
+	// the home an earlier build shared for both servers, at the repository's root
+	Records.open(main, {
+		home: join(scratch, "home"),
+		clock: () => new Date("2026-12-01T00:00:00Z"),
+	}).close();
+	const sharedKey = folderHash(main);
+	const shared = join(projectsFolder(benchHome), sharedKey);
+	mkdirSync(join(benchHome, "instances"), { recursive: true });
+	writeFileSync(
+		join(benchHome, "instances", `${sharedKey}.json`),
+		JSON.stringify({ folder: main, port: 47_862, secret: "s", pid: null }),
+	);
+	const env = { home: process.env.GBENCH_HOME, port: process.env.GBENCH_PORT };
+	process.env.GBENCH_HOME = benchHome;
+	process.env.GBENCH_PORT = "47861";
+	try {
+		const listing = await listProjects(benchHome, {
+			answers: async () => false,
+		});
+		expect(listing.projects.map(({ key, name }) => [key, name])).toEqual([
+			[sharedKey, "earlier shared records of app (before projects per server)"],
+		]);
+		const said = (server: string) =>
+			Records.takeSaidOnce(join(projectsFolder(benchHome), folderHash(server)));
+		for (const server of [graph, other]) {
+			Hub.tellEarlierSharedHome(server);
+			Hub.tellEarlierSharedHome(server);
+			expect(said(server)).toBe(
+				`earlier records of this repository are in ${shared}: open http://localhost:47861/open/${sharedKey}`,
+			);
+			Hub.tellEarlierSharedHome(server);
+			expect(said(server)).toBeUndefined();
+		}
+		// the root's own project is told nothing, and its home is kept as it is
+		Hub.tellEarlierSharedHome(main);
+		expect(said(main)).toBeUndefined();
+		expect(existsSync(join(shared, "records.sqlite"))).toBe(true);
+		// removable like any home: once its folder is gone
+		rmSync(main, { recursive: true, force: true });
+		expect(
+			await deleteHome(benchHome, sharedKey, { answers: async () => false }),
+		).toMatchObject({ key: sharedKey });
+		expect(existsSync(shared)).toBe(false);
+	} finally {
+		for (const [name, value] of [
+			["GBENCH_HOME", env.home],
+			["GBENCH_PORT", env.port],
+		] as const)
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		rmSync(scratch, { recursive: true, force: true });
+	}
 });

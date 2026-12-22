@@ -180,6 +180,19 @@ function opened(
 		: { folder: here, why: "this folder" };
 }
 
+/**
+ * T68b: the root of `folder`'s repository when its gbench.json made it, before each of its several servers was its own
+ * project (T68), the one project of them all: its home is kept as it is, the earlier records of every server; none otherwise.
+ */
+function sharedRootOf(folder: string): string | undefined {
+	const root = checkoutOf(folder)?.root;
+	return root &&
+		existsSync(join(root, "gbench.json")) &&
+		langGraphConfigsBelow(root).length > 1
+		? root
+		: undefined;
+}
+
 /** graph-bench-connect#D4: runnable from `from`, as the project serves itself (T12); `cd '<folder>'; ` first when it runs elsewhere. */
 function startCommand(
 	config: LangGraphJson,
@@ -251,4 +264,5 @@ export const Project = {
 	installLine,
 	problems,
 	opened,
+	sharedRootOf,
 };
