@@ -17,6 +17,7 @@ import {
 	type StateOpened,
 	stateKeyOf,
 } from "../lib/kept";
+import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { NotRecordingBanner } from "../recording";
 import { RunPicker } from "../runs";
@@ -42,6 +43,7 @@ import { RunHeader } from "./run-header";
 import { useBenchConnection } from "./use-bench-connection";
 import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
+import { useRestartSeen } from "./use-restart-seen";
 import { useRunState } from "./use-run-channels";
 import { useShownGraph } from "./use-shown-graph";
 
@@ -51,7 +53,9 @@ import { useRailFolded } from "./use-rail-folded";
 /** The page's frame: the rail (project, recording, the Experiments entry, graphs), one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
 export function AppShell() {
 	const liveSeq = useLiveSeq();
-	const { lastState, disconnected, silentMs } = useBenchConnection(liveSeq);
+	const { lastState, disconnected, silentMs, answeredAt, pollNow } =
+		useBenchConnection(liveSeq);
+	const restartedAt = useRestartSeen(lastState?.instance.startedAt);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = graphsShown(lastState);
 	const landingGraph =
@@ -251,7 +255,7 @@ export function AppShell() {
 					}
 				/>
 			)}
-			<main className="main">
+			<main className={disconnected ? "main stale" : "main"}>
 				{/* a lab's sends are kept, recording or not */}
 				{lastState &&
 					!lastState.recording.on &&
@@ -267,13 +271,32 @@ export function AppShell() {
 				)}
 				{disconnected && (
 					<div
-						className="banner err"
+						className="banner err split"
 						role="status"
 						data-testid="disconnected-banner"
+						data-component="DisconnectedBanner"
 					>
-						The bench stopped: what you see is the last state the page had. Run{" "}
-						<span className="mono">gbench</span> to start it again; retrying
-						every 2 s.
+						<span>
+							<b>The bench is not answering</b>
+							{answeredAt !== undefined &&
+								` since ${localTimeOf(new Date(answeredAt).toISOString())}`}
+							. What you see is the last it gave; the page tries again every 2
+							s.
+						</span>
+						<button type="button" data-testid="try-now" onClick={pollNow}>
+							try now
+						</button>
+					</div>
+				)}
+				{!disconnected && restartedAt && (
+					<div
+						className="banner"
+						role="status"
+						data-testid="restarted-banner"
+						data-component="RestartedBanner"
+					>
+						<b>The bench started again</b> at{" "}
+						{localTimeOf(restartedAt, "minutes")}: what was open was read anew.
 					</div>
 				)}
 				{labPlace && (
@@ -320,9 +343,14 @@ export function AppShell() {
 						}
 					/>
 				)}
-				{!page.shown && (
-					<NoGraphYet langgraphConfig={lastState?.langgraphConfig} />
-				)}
+				{!page.shown &&
+					(lastState ? (
+						<NoGraphYet langgraphConfig={lastState.langgraphConfig} />
+					) : (
+						<p className="empty f" data-testid="bench-reading" role="status">
+							Reading the bench…
+						</p>
+					))}
 			</main>
 			<ActivityPanel
 				rows={rows}

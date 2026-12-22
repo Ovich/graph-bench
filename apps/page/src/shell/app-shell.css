@@ -951,3 +951,15 @@ button.cl:hover {
 	text-align: right;
 	white-space: nowrap;
 }
+/* T26: the bench away: its banner, the try-now at its end; what was last read stays, dimmed */
+.banner.split {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+}
+.banner.split button {
+	margin-left: auto;
+}
+.main.stale > :not(.banner) {
+	opacity: 0.55;
+}

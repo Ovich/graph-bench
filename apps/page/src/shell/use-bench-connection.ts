@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	type BenchConnection,
 	connectionAfter,
@@ -8,7 +8,9 @@ import {
 } from "./bench-connection";
 
 /** Polls `GET /api/state` every 2 s and at each live seq; the page is plain, so a restarted instance simply answers again. */
-export function useBenchConnection(liveSeq: number): BenchConnection {
+export function useBenchConnection(
+	liveSeq: number,
+): BenchConnection & { pollNow: () => void } {
 	const [connection, setConnection] = useState(initialConnection);
 	const poll = useRef<() => void>(() => undefined);
 	// One poll at a time, on one timer: overlapping polls abort and answer out of order, which flipped the status.
@@ -36,5 +38,6 @@ export function useBenchConnection(liveSeq: number): BenchConnection {
 	useEffect(() => {
 		poll.current();
 	}, [liveSeq]);
-	return connection;
+	const pollNow = useCallback(() => poll.current(), []);
+	return { ...connection, pollNow };
 }

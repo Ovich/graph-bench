@@ -15,9 +15,16 @@ export async function readJson<T>(
 			return { problem: `${response.status} ${await response.text()}` };
 		return { value: (await response.json()) as T };
 	} catch (error) {
-		return { problem: String(error) };
+		// the bench away: said in words, never the browser's error; an abort is the caller's own
+		return {
+			problem:
+				(error as Error).name === "AbortError" ? String(error) : NO_ANSWER,
+		};
 	}
 }
+
+/** A read the bench did not answer at all, as a failed read says it. */
+export const NO_ANSWER = "no answer from the bench";
 
 export interface RepeatedRead {
 	again(): void;

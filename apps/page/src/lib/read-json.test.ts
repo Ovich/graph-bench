@@ -43,7 +43,8 @@ test("a failed read keeps the last good value, its failure beside it; with none 
 	const held = heldFetches();
 	const got: JsonReading<number>[] = [];
 	const read = repeatedRead<number>("/p", (reading) => got.push(reading));
-	const failed = "TypeError: Failed to fetch";
+	// T26: the bench away is said in words, never the browser's error
+	const failed = "no answer from the bench";
 	for (const turn of ["fail", "answer", "fail", "fail", "answer"] as const) {
 		read.again();
 		held.at(-1)?.[turn](7);

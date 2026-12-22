@@ -38,6 +38,11 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	await expect(page.getByTestId("disconnected-banner")).toBeVisible({
 		timeout: 15_000,
 	});
+	// T26: said in words, with no command; the page tries again, and at once on "try now"
+	const banner = page.getByTestId("disconnected-banner");
+	await expect(banner).toContainText("The bench is not answering since");
+	await expect(banner).not.toContainText("gbench");
+	await expect(banner.getByTestId("try-now")).toBeVisible();
 	await expect(page.getByTestId("empty-state")).toBeVisible();
 
 	expect(consoleErrors).toEqual([]);
