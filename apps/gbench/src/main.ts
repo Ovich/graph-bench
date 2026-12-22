@@ -44,7 +44,6 @@ import {
 import { GBENCH_VERSION } from "./lib/version";
 import { Project } from "./project";
 import { Records } from "./records";
-import { GBENCH_VERSION } from "./lib/version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
