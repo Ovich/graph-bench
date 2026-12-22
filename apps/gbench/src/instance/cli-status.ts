@@ -8,6 +8,7 @@ import {
 	type ServerView,
 	serverStatusOf,
 } from "../discovery";
+import { invokedText } from "../lib/invoked-text";
 import { Project } from "../project";
 import { Recording } from "../recording";
 import type { Checkouts } from "./checkouts";
@@ -81,6 +82,36 @@ export function polledCliStatusOf(
  * and store capture; every checkout's servers are said.
  */
 export function pageCliStatusOf(checkouts: Checkouts): CliStatus {
+	return invokedStatusOf(pageStatusOf(checkouts));
+}
+
+/**
+ * V3-18: a status with its command lines (an older hook's restart, recording's switch) in the form the bench was invoked
+ * with, as bare `gbench` and doctor print them: the instance runs with its starter's environment.
+ */
+export function invokedStatusOf(
+	status: CliStatus,
+	command?: string,
+): CliStatus {
+	const invoked = (line: string) => invokedText(line, command);
+	return {
+		recording: invoked(status.recording),
+		storeCapture: invoked(status.storeCapture),
+		servers: Object.fromEntries(
+			Object.entries(status.servers).map(([url, words]) => [
+				url,
+				{
+					...words,
+					...(words.capture ? { capture: invoked(words.capture) } : {}),
+					...(words.notServed ? { notServed: invoked(words.notServed) } : {}),
+				},
+			]),
+		),
+		...(status.appProject ? { appProject: invoked(status.appProject) } : {}),
+	};
+}
+
+function pageStatusOf(checkouts: Checkouts): CliStatus {
 	const [used, ...others] = checkouts
 		.contexts()
 		.map((context) =>

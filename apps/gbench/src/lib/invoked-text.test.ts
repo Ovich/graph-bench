@@ -53,3 +53,29 @@ test("a line led by gbench as before; prose and the header's name stay", () => {
 		"cd 'a'; gbench record -- x",
 	);
 });
+
+test("V3-18: the page's status says its restart lines in the form the bench was invoked with, as bare gbench and doctor do", async () => {
+	const { invokedStatusOf } = await import("../instance/cli-status");
+	const restart =
+		"capture on · hook of an older gbench: restart the server: gbench record -- npx @langchain/langgraph-cli dev";
+	const status = invokedStatusOf(
+		{
+			recording: "recording: off · gbench record on --ok '<their words>'",
+			storeCapture: "store capture: on",
+			servers: {
+				"http://127.0.0.1:2024": { state: "up", capture: restart },
+			},
+		},
+		NPX,
+	);
+	expect(status.servers["http://127.0.0.1:2024"]?.capture).toBe(
+		invokedText(restart, NPX),
+	);
+	expect(status.servers["http://127.0.0.1:2024"]?.capture).toEndWith(
+		`${NPX} record -- npx @langchain/langgraph-cli dev`,
+	);
+	expect(status.recording).toBe(
+		`recording: off · ${NPX} record on --ok '<their words>'`,
+	);
+	expect(status.servers["http://127.0.0.1:2024"]?.state).toBe("up");
+});
