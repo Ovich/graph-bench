@@ -4,7 +4,13 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CliStatus } from "@graph-bench/contracts";
+import type {
+	CliStatus,
+	StoreLine,
+	StoreOp,
+	StoreView,
+} from "@graph-bench/contracts";
+import { storeViewLines, storeViewOf } from "../compare";
 import { Discovery } from "../discovery";
 import { Recording } from "../recording";
 import { Records } from "../records";
@@ -99,4 +105,92 @@ test("T126 parity: an app project with no run says the brief's app project line"
 	const context = contextAt(folderWith());
 	const { lines, status } = await both(context);
 	parity(lines, "app project", status.appProject);
+});
+
+/** The page's Store view model (apps/page/src/store/store-rows.ts), loaded by its path: this package's typecheck stays
+ * its own, the page's needing the DOM's. */
+interface PageStore {
+	storeRowsOf(view: StoreView): { kind: string }[];
+	storeCountsOf(
+		view: StoreView,
+		rows: unknown[],
+	): { changed: number; searchedOutside: number };
+	opRowsOf(view: StoreView, rows: unknown[]): { op: StoreOp }[];
+	opLeadOf(op: StoreOp): string;
+	kindCountsOf(kinds: string[]): { kind: string; count: number }[];
+	seedWordsOf(view: StoreView): string;
+}
+const pageStoreAt = join(
+	import.meta.dir,
+	"..",
+	"..",
+	"..",
+	"page",
+	"src",
+	"store",
+	"store-rows.ts",
+);
+
+test("T128 parity: the Store view, the CLI's show --store against the page's Store tool, read from the same StoreView", async () => {
+	const ns = ["profile_writes", "u1"];
+	const head = { node: "n", step: 1 } as const;
+	// a nested graph's calls took seq 3 and 4: the root's numbering jumps, in both
+	const view = storeViewOf(
+		{
+			namespaces: [ns, ["documents"]],
+			items: [{ namespace: ns, key: "w-0", value: 1 }],
+		},
+		[
+			{
+				...head,
+				seq: 1,
+				op: "get",
+				namespace: ns,
+				key: "w-0",
+				result: { namespace: ns, key: "w-0", value: 1 },
+			},
+			{ ...head, seq: 2, op: "put", namespace: ns, key: "w-0", value: 1 },
+			{ ...head, seq: 5, op: "put", namespace: ns, key: "w-2", value: 2 },
+			{
+				...head,
+				seq: 6,
+				op: "search",
+				namespace: ["notes"],
+				result: [{ namespace: ["notes"], key: "n", value: 0 }],
+				miss: true,
+			},
+		] as StoreLine[],
+	);
+	const {
+		kindCountsOf,
+		opLeadOf,
+		opRowsOf,
+		seedWordsOf,
+		storeCountsOf,
+		storeRowsOf,
+	} = (await import(pageStoreAt)) as PageStore;
+	const lines = storeViewLines(view);
+	const rows = storeRowsOf(view);
+	const counts = storeCountsOf(view, rows);
+	// the calls and their numbers
+	const cliNumbers = lines
+		.filter((line) => /^ {2}\d+ n@/.test(line))
+		.map((line) => {
+			const [n, , op] = line.trim().split(" ");
+			return `${n} ${op}`;
+		});
+	expect(opRowsOf(view, rows).map((each) => opLeadOf(each.op))).toEqual(
+		cliNumbers,
+	);
+	// the changes: a write back as it was is none, in both
+	expect(lines).toContain(`changes (${counts.changed}):`);
+	expect(kindCountsOf(rows.map((row) => row.kind))).not.toContainEqual(
+		expect.objectContaining({ kind: "edited" }),
+	);
+	// the searches outside the seed
+	expect(lines).toContain(
+		`searched outside the seed (${counts.searchedOutside}):`,
+	);
+	// the seed
+	expect(lines[0]).toStartWith(`seed: ${seedWordsOf(view)}`);
 });
