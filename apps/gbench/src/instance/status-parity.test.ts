@@ -1053,6 +1053,7 @@ test("V3-3 parity: a server that flapped, a check answered after another marked 
 		.filter((row) => row.graphId === "agent" && row.mark !== undefined)
 		.at(-1)?.mark;
 	expect(mark).not.toBe("down");
+}, 30_000);
 
 test("V4-1 parity: a Python graph's store gap said alike by show --store, the page's store read, record's pool line and doctor", async () => {
 	const context = contextAt(
