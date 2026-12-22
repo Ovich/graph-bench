@@ -5,7 +5,7 @@ import type { Records } from "../records";
 type InstanceContext = VerbContext<Records>;
 
 import { addressedRunsOf } from "./addressed-runs";
-import { keepAppRun, keepEntry, keepUnjoinedEntries } from "./app-runs";
+import { keepAppRun, keepEntry } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
 
 export { findVerb } from "./find-verb";
@@ -30,8 +30,6 @@ export const Runs = {
 	keepAppRun,
 	/** store-capture §3: a served-graph invocation's run. */
 	keepEntry,
-	/** V1-27: a server run's root entry no checkout recorded the run of, kept as a run of its own. */
-	keepUnjoinedEntries,
 	observe,
 	rejoinRunning,
 	/** The runs an address names, for a verb acting on their records: a run, or every run of a thread. */

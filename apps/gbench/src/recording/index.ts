@@ -180,28 +180,16 @@ function stop(
 	return { recording: closed, cut };
 }
 
-/**
- * Why the hook keeps no store while recording, when it cannot (its flag and hook.json kept current on the way): this
- * checkout's, and each other recording checkout's by its name, its server's lines landing in the same records (V1-28).
- */
-const storeIdleOf = (records: Records): string | undefined => {
-	const idle = RecordsOf.everyCheckout(records).flatMap((each) => {
-		const why = each.recordings.current() ? syncFlag(each) : undefined;
-		if (!why) return [];
-		return each.project.folder === records.project.folder
-			? [why]
-			: [`in ${checkoutWordsOf(each)}: ${why}`];
-	});
-	return idle.length ? idle.join("; ") : undefined;
-};
+/** Why the hook keeps no store while recording, when it cannot (its flag and hook.json kept current on the way). */
+const storeIdleOf = (records: Records): string | undefined =>
+	records.recordings.current() ? syncFlag(records) : undefined;
 
 /** The brief's line (recording#D1): on since when, and why the hook keeps no store when it cannot; or off with what to do. */
 function briefLine(records: Records, idle = storeIdleOf(records)): string {
 	const open = records.recordings.current();
-	const idleWords = idle ? ` · store capture idle: ${idle}` : "";
 	return open
-		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})${idleWords}`
-		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}${idleWords}`;
+		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})${idle ? ` · store capture idle: ${idle}` : ""}`
+		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
 }
 
 /** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */

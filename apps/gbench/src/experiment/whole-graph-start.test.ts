@@ -419,3 +419,27 @@ test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; e
 	expect(records.experiments.list()).toEqual([]);
 	expect(Overview.of(records).setups?.[0]?.done).toBe(4);
 });
+
+test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_on and from both wrong, both told", async () => {
+	const { folder, start } = projectWith([invoked("e1", "u1")]);
+	const short = await start("app");
+	expect([short.text.split(";")[0], short.next]).toEqual([
+		"no served graph app: did you mean application?",
+		["gbench start application"],
+	]);
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(
+		path,
+		filled(readFileSync(path, "utf8"))
+			.replace("work_on: intake", "work_on: intakx")
+			.replace("from: intake,", "from: intakx,"),
+	);
+	const dry = await start("experiments/intake.yaml", { "dry-run": true });
+	expect(dry.text).toContain(
+		"work_on: intakx: its name isn't a served graph id: did you mean intake?",
+	);
+	expect(dry.text).toContain(
+		"cases › from: intakx: its name isn't a served graph id: did you mean intake?",
+	);
+});

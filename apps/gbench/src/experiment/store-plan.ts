@@ -6,6 +6,7 @@ import { Calls } from "../calls";
 import { Capture } from "../capture";
 import type { CasesFound } from "../cases";
 import { storeCaptureLine } from "../lib/store-capture-state";
+import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 
@@ -33,10 +34,19 @@ export function unservedText(
 	graph: string,
 ): string | undefined {
 	const served = servedGraphsOf(folder);
+	const near = nearGraphOf(graph, served);
 	return served.includes(graph)
 		? undefined
-		: `${graph}: its name isn't a served graph id; ${served.length ? `langgraph.json serves ${served.join(", ")}` : "no langgraph.json serves a graph here"}`;
+		: `${graph}: its name isn't a served graph id${near ? `: did you mean ${near}?` : ""}; ${served.length ? `langgraph.json serves ${served.join(", ")}` : "no langgraph.json serves a graph here"}`;
 }
+
+/** The served graph a name is near: a typo away, or the start of its id (`intake` for `intake_js`). */
+export const nearGraphOf = (
+	name: string,
+	served: readonly string[],
+): string | undefined =>
+	closestName(name, [...served]) ??
+	served.find((each) => each.startsWith(name));
 
 /**
  * Replays read their seed through the store hook, loaded into every version server: where it can't load (Node before

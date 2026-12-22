@@ -81,7 +81,7 @@ export function projectPlaceOf(projectFolder: string): ProjectPlace {
 			[`fix line ${line} of ${file}: ${EXAMPLE_LINE}`],
 		);
 	}
-	return { config: configOf(parsed, file, text), folder: configFolder, file };
+	return { config: configOf(parsed, file), folder: configFolder, file };
 }
 
 function langGraphFieldsOf(
@@ -219,21 +219,13 @@ export function copyPathsOf(
 	return existsSync(join(mainFolder, path)) ? [path] : [];
 }
 
-/** `gbench.json at line 4`: where a key's value is, as a syntax error names its line (V1-29); the file alone where not found. */
-const placeOfKey = (path: string, text: string, key: string): string => {
-	const at = text.split("\n").findIndex((line) => line.includes(`"${key}"`));
-	return at < 0 ? path : `${path} at line ${at + 1}`;
-};
-
-function configOf(parsed: unknown, path: string, text: string): ProjectConfig {
+function configOf(parsed: unknown, path: string): ProjectConfig {
 	const config = (parsed ?? {}) as Record<string, unknown>;
-	const at = (key: string) => placeOfKey(path, text, key);
 	// node-replay#D1: the key is plural; the singular is refused, never read
 	if ("version" in config)
-		throw new VersionRefused(
-			`${at("version")} names "version": the key is "versions"`,
-			[`rename "version" to "versions" in ${path}`],
-		);
+		throw new VersionRefused(`${path} names "version": the key is "versions"`, [
+			`rename "version" to "versions" in ${path}`,
+		]);
 	const versions = (config.versions ?? {}) as Record<string, unknown>;
 	const { install, serve, copy } = versions;
 	if (
@@ -241,25 +233,23 @@ function configOf(parsed: unknown, path: string, text: string): ProjectConfig {
 		!(typeof serve === "string" && serve.includes("{port}"))
 	)
 		throw new VersionRefused(
-			`${at("serve")}: versions.serve is a command holding {port}`,
+			`${path}: versions.serve is a command holding {port}`,
 			[`fix ${path}: ${EXAMPLE_LINE}`],
 		);
 	if (install !== undefined && typeof install !== "string")
-		throw new VersionRefused(
-			`${at("install")}: versions.install is a command`,
-			[`fix ${path}: ${EXAMPLE_LINE}`],
-		);
+		throw new VersionRefused(`${path}: versions.install is a command`, [
+			`fix ${path}: ${EXAMPLE_LINE}`,
+		]);
 	if (
 		copy !== undefined &&
 		!(Array.isArray(copy) && copy.every((each) => typeof each === "string"))
 	)
-		throw new VersionRefused(
-			`${at("copy")}: versions.copy is a list of paths`,
-			[`fix ${path}: ${EXAMPLE_LINE}`],
-		);
+		throw new VersionRefused(`${path}: versions.copy is a list of paths`, [
+			`fix ${path}: ${EXAMPLE_LINE}`,
+		]);
 	const { dataVersion, store, tags } = config;
 	if (dataVersion !== undefined && typeof dataVersion !== "string")
-		throw new VersionRefused(`${at("dataVersion")}: dataVersion is a string`, [
+		throw new VersionRefused(`${path}: dataVersion is a string`, [
 			`fix ${path}: { "dataVersion": "1" }`,
 		]);
 	const seed = (store as { seed?: unknown } | undefined)?.seed;
@@ -275,11 +265,11 @@ function configOf(parsed: unknown, path: string, text: string): ProjectConfig {
 		)
 	)
 		throw new VersionRefused(
-			`${at("seed")}: store.seed is a list of namespaces, each a list of strings`,
+			`${path}: store.seed is a list of namespaces, each a list of strings`,
 			[`fix ${path}: { "store": { "seed": [["documents", "{userId}"]] } }`],
 		);
 	if (tags !== undefined && typeof tags !== "string")
-		throw new VersionRefused(`${at("tags")}: tags is the path of a program`, [
+		throw new VersionRefused(`${path}: tags is the path of a program`, [
 			`fix ${path}: { "tags": "./case-tags.mjs" }`,
 		]);
 	return {

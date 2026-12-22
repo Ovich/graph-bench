@@ -3,6 +3,7 @@
 import {
 	type CallKind,
 	EXIT,
+	type GraphServingState,
 	isModelCall,
 	resumeLineOf,
 	shownStatusOf,
@@ -99,6 +100,17 @@ async function graphSchemaAnswer(
 	);
 }
 
+/** A graph's serving state in words, never its token (V1-32). */
+const SERVING_WORDS: Record<GraphServingState, string> = {
+	up: "up",
+	reloading: "does not answer now: reloading, or stopped",
+	"cant-reach": "can't reach its server now: stopped, or moved",
+	unhealthy: "its server answers, unhealthy",
+	"needs-credentials": "needs credentials",
+	gone: "gone from its server",
+	"not-attached": "no attached server serves it",
+};
+
 async function graphAnswer(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -111,7 +123,7 @@ async function graphAnswer(
 	);
 	const graphRuns = runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX });
 	const text = [
-		`${graphId}  ${row.url}  ${row.language}  ${row.state}`,
+		`${graphId}  ${row.url}  ${row.language}  ${SERVING_WORDS[row.state]}`,
 		drawing
 			? drawingText(drawing)
 			: `structure: can't be read from ${row.url} now`,

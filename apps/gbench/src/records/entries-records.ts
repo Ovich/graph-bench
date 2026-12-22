@@ -293,15 +293,6 @@ export function entryReadsOf(database: Database) {
 					)
 					.all()
 					.map(entryOf),
-			/** Root entries of a server run no checkout recorded, begun before `before`: none of their runs is kept. */
-			unjoined: (before: string): EntryRecord[] =>
-				database
-					.query<EntryRow, [string]>(
-						`SELECT * FROM entries e WHERE e.parent_entry IS NULL AND e.replay IS NULL AND e.started_at < ?
-						AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id = e.run_id)`,
-					)
-					.all(before)
-					.map(entryOf),
 			/** A replay's entries: its store lines become the sample's store. */
 			ofReplay: (replay: string): EntryRecord[] =>
 				database

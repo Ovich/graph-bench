@@ -115,6 +115,12 @@ export function planOf(
 			...(held.cases.test ?? []),
 		]);
 	if (isWorkOnKnown) caseFaults(found, read, recorded, records, folder);
+	// work_on unknown: a from that names no served graph is told beside it
+	else if (!read.workOn.step)
+		for (const source of caseSourcesOf(read.cases.from) ?? []) {
+			const why = source.kind === "graph" && unservedText(folder, source.graph);
+			if (why) found.at("cases", why, "from");
+		}
 	if (recorded.cases.length)
 		replayFaults(found, read, recorded, records, tasksOf);
 	const emptyStore = !read.workOn.step && emptyStoreRefusal(recorded, folder);

@@ -3,7 +3,7 @@
 // running process still writes is left, and named.
 import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { Records } from "../records";
+import { Records } from "../records";
 import { VERSIONS_CAPTURE_FOLDER } from "../versions";
 
 /**
@@ -37,18 +37,15 @@ export function captureFilesIn(folder: string): string[] {
 /** A hook's `unserved_graph` status line (FORMAT.md), whole. */
 const UNSERVED_LINE = /^\{.*"phase":"unserved_graph".*$/gm;
 
-/** The names the app's hooks invoked that no served graph has, each with when it was seen; version servers' aside. */
-function unservedGraphsIn(folder: string): { graph: string; at: number }[] {
+/** The names the app's hooks invoked that no served graph has; version servers' aside. */
+function unservedGraphsIn(folder: string): string[] {
 	return captureFilesIn(folder)
 		.filter((name) => !name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`))
 		.flatMap((name) => {
 			try {
 				return [
 					...readFileSync(join(folder, name), "utf8").matchAll(UNSERVED_LINE),
-				].map(([text]) => {
-					const { graph, t } = JSON.parse(text);
-					return { graph: String(graph), at: Number(t) };
-				});
+				].map(([text]) => String(JSON.parse(text).graph));
 			} catch {
 				// a file gone meanwhile, or a last line cut short
 				return [];
@@ -57,8 +54,8 @@ function unservedGraphsIn(folder: string): { graph: string; at: number }[] {
 }
 
 /**
- * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name a recorded run or the
- * app's hook gave that no served graph has; a hook's line only while no case was kept after it, so naming the graph ends it.
+ * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name a recorded run, or the
+ * hook in any checkout of the project, gave that no served graph has; said until retention or purge takes its file.
  */
 export function unnamedGraphLines(
 	records: Records,
@@ -66,18 +63,12 @@ export function unnamedGraphLines(
 	graph = served.length === 1 ? served[0] : "<its id>",
 ): string[] {
 	if (!served.length) return [];
-	const lastKept = Math.max(
-		0,
-		...served.flatMap((each) =>
-			records.poolOf(each).map((entry) => Date.parse(entry.startedAt)),
-		),
-	);
 	return [
 		...new Set([
 			...records.runs.graphsRecorded(),
-			...unservedGraphsIn(records.project.captureFolder)
-				.filter(({ at }) => at > lastKept)
-				.map((each) => each.graph),
+			...Records.everyCheckout(records).flatMap((each) =>
+				unservedGraphsIn(each.project.captureFolder),
+			),
 		]),
 	]
 		.filter((each) => !served.includes(each))

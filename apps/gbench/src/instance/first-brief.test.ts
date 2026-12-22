@@ -9,7 +9,7 @@ import { runningServers } from "../discovery/running-servers";
 import { scratchRepository } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
-import { runVerb, waitVerb } from "../runs";
+import { runVerb, showVerb, waitVerb } from "../runs";
 import { Checkouts } from "./checkouts";
 import { serveAgent } from "./fixtures/agent-server";
 import { devServer } from "./fixtures/dev-server-process";
@@ -509,3 +509,21 @@ test("a run waited on while its server answers its liveness late ends as it ends
 	expect(answer.exit).toBe(0);
 	server.busy(false);
 }, 40_000);
+
+test("T24b V1-32: show of a graph whose server is down says so in words, never the state's token", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, checkouts, records } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	for (const list of [records.servers, records.graphs] as const)
+		for (const row of list.list())
+			(list.upsert as (row: object) => void)({ ...row, state: "cant-reach" });
+	const shown = await checkouts.answer(folder, "show", (context) =>
+		showVerb(context, { verb: "show", args: ["agent"], flags: {}, folder }),
+	);
+	expect(shown.text).toContain(
+		`agent  ${server.url}  js  can't reach its server now`,
+	);
+	expect(shown.text).not.toContain("cant-reach");
+}, 30_000);

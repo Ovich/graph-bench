@@ -12,7 +12,7 @@ import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 import { placeholderOf } from "./experiment-file";
-import { noCaseLines, servedGraphsOf } from "./store-plan";
+import { nearGraphOf, noCaseLines, servedGraphsOf } from "./store-plan";
 
 /** Where drafts are written, in the checkout. */
 const DRAFTS = "experiments";
@@ -82,8 +82,7 @@ function missingFile(
 		? stem
 		: guess
 			? undefined
-			: (closestName(stem, served) ??
-				served.find((each) => each.startsWith(stem)));
+			: nearGraphOf(stem, served);
 	return refused(
 		context,
 		"start",
@@ -111,7 +110,7 @@ export function drafted(
 		served.map((graph) => [graph, keptOf(records, graph, dataVersion)]),
 	);
 	if (!served.includes(typed)) {
-		const guess = closestName(typed, served);
+		const guess = nearGraphOf(typed, served);
 		return refused(
 			context,
 			"start",

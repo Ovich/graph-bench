@@ -12,7 +12,7 @@ import {
 	entryRunOf,
 	type Records,
 } from "../records";
-import { RUNS_SCAN_MAX, UNJOINED_RUN_WAIT_MS } from "./consts";
+import { RUNS_SCAN_MAX } from "./consts";
 import { commitOf } from "./run-labels";
 import { nextRunName } from "./run-names";
 
@@ -123,31 +123,4 @@ export function keepEntry(
 		startedAt,
 		endedAt: startedAt,
 	});
-}
-
-/**
- * The runs of root entries that joined a server run no checkout recorded (V1-27: the server attached only from a
- * checkout not recording), once a watch had its time to: each made from the entry, as the app's runs are, its end its
- * last call's, so its case is kept all the same. A watch that sees the run later finds it kept.
- */
-export function keepUnjoinedEntries(
-	records: Records,
-	folder: string,
-	now: Date,
-): void {
-	const before = new Date(now.getTime() - UNJOINED_RUN_WAIT_MS).toISOString();
-	for (const entry of records.entries.unjoined(before)) {
-		const calls = records.captured.ofRun(entry.runId);
-		createAppRun(records, folder, {
-			graphId: entry.graph,
-			runId: entry.runId,
-			threadId: entry.thread,
-			startedAt: entry.startedAt,
-			endedAt:
-				calls
-					.map((call) => call.doneAt ?? call.startedAt)
-					.sort()
-					.at(-1) ?? entry.startedAt,
-		});
-	}
 }

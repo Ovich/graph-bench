@@ -26,7 +26,8 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { Versions } from "../versions";
+import { ReplayRefused } from "../replay";
+import { VersionRefused, Versions } from "../versions";
 import { drafted } from "./draft";
 import {
 	experimentAddress,
@@ -311,7 +312,7 @@ async function started(
 		? takenAgain(context, held, plan)
 		: begun(context, plan, replays)
 	).catch((error) => {
-		undo?.();
+		undo?.(error);
 		throw error;
 	});
 	const at = Versions.at(context);
@@ -333,18 +334,9 @@ async function started(
 				}
 			: {}),
 	}).catch((error) => {
-		undo?.(experiment);
+		undo?.(error, experiment);
 		throw error;
 	});
-	if (undo && !records.experiments.held(experiment.n).length) {
-		undo(experiment);
-		return refused(
-			context,
-			"start",
-			`not started: none of the original's replays was kept${done.lost[0] ? ` (${done.lost[0]})` : ""}`,
-			[again],
-		);
-	}
 	if (done.sent)
 		context.say?.(
 			`  the original: ${replaysText(done)}; its outputs wait for the judging agent`,
@@ -459,12 +451,17 @@ async function begun(
 	return { experiment: made, changes: [] };
 }
 
-/** A start that replayed nothing leaves nothing: the experiment it made gone, the one that ran running again, its setup kept. */
+/**
+ * A start refused before its first replay kept anything leaves nothing (V2-7): the experiment it made gone, the one that ran
+ * running again, its setup kept. Replays sent and lost are the experiment's: told, and the same line goes on.
+ */
 function undoneStart(records: Records, path: string) {
 	const running = records.experiments.running();
 	const setup = records.setups.get(path);
-	return (made?: ExperimentRecord) => {
-		if (made && records.experiments.held(made.n).length) return;
+	return (error: unknown, made?: ExperimentRecord) => {
+		const isRefused =
+			error instanceof ReplayRefused || error instanceof VersionRefused;
+		if (!isRefused || (made && records.experiments.held(made.n).length)) return;
 		if (made) records.experiments.remove(made.n);
 		if (running) records.experiments.state(running.n, "running");
 		if (setup) records.setups.put(setup);

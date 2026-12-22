@@ -783,10 +783,8 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 						Runs.keepAppRun(records, folder, call, false),
 				}),
 		keptEntry: (line: InvokeLine) => Runs.keepEntry(records, folder, line),
-		touchedRoots: (roots: ReadonlySet<string>) => {
-			Runs.keepUnjoinedEntries(records, folder, clock());
-			Recording.tagEntries(records, roots);
-		},
+		touchedRoots: (roots: ReadonlySet<string>) =>
+			Recording.tagEntries(records, roots),
 	};
 }
 

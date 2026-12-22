@@ -19,6 +19,7 @@ import { Records } from "../records";
 import { Runs } from "../runs";
 import { FolderRuns } from "../runs/folder-runs";
 import { RECORDING_FLAG_FILE, Recording, recordVerbWith } from ".";
+import { poolLines } from "./pool-status";
 
 const recordVerb = recordVerbWith(Runs.cutRecording);
 
@@ -329,22 +330,29 @@ test("Activity says recording in the page's words: the checkout by its folder's 
 	expect(`${started} ${stopped}`).not.toMatch(/\brec \d/);
 });
 
-test("V1-28: another checkout recording whose store capture is idle is said in this one's brief and record, by its name", () => {
-	const home = mkdtempSync(join(tmpdir(), "gbench-idle-elsewhere-"));
+test("T24b V1-15: an unnamed graph the app's hook met in main is said by the record of a worktree's bench", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-unnamed-"));
 	const [main, linked] = [join(home, "main"), join(home, "linked")];
-	for (const folder of [main, linked]) mkdirSync(folder);
-	writeFileSync(
-		join(main, "langgraph.json"),
-		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
-	);
-	writeFileSync(join(main, "gbench.json"), JSON.stringify({ dataVersion: 7 }));
+	for (const folder of [main, linked]) {
+		mkdirSync(folder);
+		writeFileSync(
+			join(folder, "langgraph.json"),
+			JSON.stringify({ graphs: { intake: "./intake.ts:graph" } }),
+		);
+	}
 	const project = Records.open(main, { home, clock: () => new Date() });
-	const [ofMain, ofLinked] = [main, linked].map((folder) =>
-		Records.at(project, folder),
-	) as [Records, Records];
-	ofMain.recordings.start();
-	const line = Recording.briefLine(ofLinked);
-	expect(line).toStartWith("recording: off");
-	expect(line).toContain("store capture idle: in main: ");
-	expect(line).toContain("dataVersion is a string");
+	// the app ran in main: its hook wrote there, and kept nothing of the graph it could not name
+	mkdirSync(project.project.captureFolder, { recursive: true });
+	writeFileSync(
+		join(project.project.captureFolder, "7.jsonl"),
+		`${JSON.stringify({ t: Date.now(), pid: 7, type: "status", phase: "unserved_graph", graph: "LangGraph" })}\n`,
+	);
+	const worktree = Records.at(project, linked);
+	expect(worktree.project.captureFolder).not.toBe(
+		project.project.captureFolder,
+	);
+	expect(poolLines(worktree)[0]).toBe(
+		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "intake" })',
+	);
+	project.close();
 });
