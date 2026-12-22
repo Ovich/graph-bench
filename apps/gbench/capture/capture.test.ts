@@ -2,7 +2,10 @@
 // a request and its response recorded exactly, the fake key in no byte written, the tags, CI off, fail-safe, bypass.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
+import { join } from "node:path";
+import { gitEnvironment } from "../src/lib/git-environment";
 import {
 	assembleCalls,
 	capturedBytes,
@@ -218,4 +221,22 @@ describe.each(hooks)("the %s hook", (hook) => {
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
+});
+
+test("T42: the hooks, loaded from the source tree above, leave it as it is: no load mark, nothing untracked", () => {
+	expect(existsSync(join(import.meta.dir, "loaded"))).toBe(false);
+	const untracked = spawnSync(
+		"git",
+		[
+			"-C",
+			import.meta.dir,
+			"ls-files",
+			"--others",
+			"--exclude-standard",
+			"--",
+			".",
+		],
+		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
+	);
+	expect(untracked.stdout.trim()).toBe("");
 });

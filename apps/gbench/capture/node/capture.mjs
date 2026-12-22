@@ -489,11 +489,15 @@ function install() {
 }
 
 if (CAPTURE_FILE) {
-	// this hook's folder is in use while this process lives: the bench never prunes it (T19)
+	// this hook's folder is in use while this process lives: the bench never prunes it (T19). Only a hook folder the
+	// bench wrote (`<home>/capture/<build>/`) is marked: one loaded from the source tree leaves it as it is (T42)
 	try {
-		const loaded = new URL("../loaded/", import.meta.url);
-		mkdirSync(loaded, { recursive: true });
-		writeFileSync(new URL(String(process.pid), loaded), "");
+		const hookFolder = new URL("../", import.meta.url);
+		if (/\/capture\/[^/]+\/$/.test(hookFolder.pathname)) {
+			const loaded = new URL("loaded/", hookFolder);
+			mkdirSync(loaded, { recursive: true });
+			writeFileSync(new URL(String(process.pid), loaded), "");
+		}
 	} catch {}
 	try {
 		if (process.env.CI)

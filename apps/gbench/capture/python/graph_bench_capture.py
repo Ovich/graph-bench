@@ -93,10 +93,13 @@ def _capture_is_on():
         return False
     _capture["started"] = True
     try:
-        # this hook's folder is in use while this process lives: the bench never prunes it (T19)
-        loaded = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "loaded")
-        os.makedirs(loaded, exist_ok=True)
-        open(os.path.join(loaded, str(os.getpid())), "a").close()
+        # this hook's folder is in use while this process lives: the bench never prunes it (T19). Only a hook folder the
+        # bench wrote (`<home>/capture/<build>/`) is marked: one loaded from the source tree leaves it as it is (T42)
+        hook_folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if os.path.basename(os.path.dirname(hook_folder)) == "capture":
+            loaded = os.path.join(hook_folder, "loaded")
+            os.makedirs(loaded, exist_ok=True)
+            open(os.path.join(loaded, str(os.getpid())), "a").close()
     except Exception:
         pass
     try:
