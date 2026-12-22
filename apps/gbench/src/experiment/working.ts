@@ -84,31 +84,36 @@ const doneInTurn = (
 	work: () => Promise<VerbAnswer>,
 	key: string,
 ): Promise<VerbAnswer> =>
-	Work.done(context, `${line} ${key}`, async () => {
-		try {
-			return await work();
-		} catch (error) {
-			if (error instanceof Stopped)
-				return answerOf(
-					context,
-					kind,
-					error.message,
-					error.next.length ? error.next : [line],
-					error.exit,
-					{ stopped: error.message },
-				);
-			if (error instanceof ReplayFailed)
-				return answerOf(context, kind, error.message, [line], EXIT.failed);
-			if (error instanceof ReplayRefused || error instanceof VersionRefused)
-				return refused(
-					context,
-					kind,
-					error.message,
-					error.next.length ? error.next : [line],
-				);
-			throw error;
-		}
-	});
+	Work.done(
+		context,
+		line,
+		async () => {
+			try {
+				return await work();
+			} catch (error) {
+				if (error instanceof Stopped)
+					return answerOf(
+						context,
+						kind,
+						error.message,
+						error.next.length ? error.next : [line],
+						error.exit,
+						{ stopped: error.message },
+					);
+				if (error instanceof ReplayFailed)
+					return answerOf(context, kind, error.message, [line], EXIT.failed);
+				if (error instanceof ReplayRefused || error instanceof VersionRefused)
+					return refused(
+						context,
+						kind,
+						error.message,
+						error.next.length ? error.next : [line],
+					);
+				throw error;
+			}
+		},
+		key,
+	);
 
 /** The cases an experiment works on, or those it holds back; or one of them. */
 const casesOf = (

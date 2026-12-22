@@ -81,21 +81,23 @@ export const Work = {
 	/** When a judging agent last asked, epoch ms; 0 when none ever did. */
 	judgeAskedAt: (records: Records): number =>
 		Number(records.meta.get(JUDGE_ASKED_KEY) ?? 0),
-	/** `work` done after what is under way, its answer given to every line that asks the same. */
+	/** `work` done after what is under way, its answer given to every line that asks the same; `key` tells it from another of the same line. */
 	done(
 		{ records, holdFor }: Pick<VerbContext<Records>, "records" | "holdFor">,
 		line: string,
 		work: () => Promise<VerbAnswer>,
+		key = "",
 	): Promise<VerbAnswer> {
 		const now = underwayIn(records);
-		const same = now.lines.get(line);
+		const asked = `${line} ${key}`;
+		const same = now.lines.get(asked);
 		if (same) return same;
 		const answer = now.last.then(() => {
 			now.ended = undefined;
 			now.before = records.comparisons.newest(1)[0]?.n ?? 0;
 			return work();
 		});
-		now.lines.set(line, answer);
+		now.lines.set(asked, answer);
 		now.last = answer.then(
 			({ exit, text }) => {
 				now.ended = {
@@ -108,7 +110,7 @@ export const Work = {
 			() => {},
 		);
 		const ended = now.last.then(() => {
-			now.lines.delete(line);
+			now.lines.delete(asked);
 			if (!now.lines.size) now.doing = "";
 		});
 		holdFor?.(ended);

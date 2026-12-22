@@ -1,9 +1,11 @@
 // The judging agent's side: it is given each file once, ends by itself when nothing is left, and is told when the line it was
 // started beside was refused; an earlier line's refusal does not send it home.
 import { afterEach, expect, setSystemTime, test } from "bun:test";
+import type { VerbAnswer } from "@graph-bench/contracts";
 import { judgeVerbOf } from "./judge-verb";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
 import { Work } from "./work";
+import { working } from "./working";
 
 afterEach(() => {
 	setSystemTime();
@@ -96,4 +98,29 @@ test("an experiment finished and judged: nothing left to judge, the bench starte
 	expect(
 		await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(shop.context),
 	).toMatchObject({ exit: 0, text: "nothing left to judge" });
+});
+
+test("T47: the line the judging agent waits for is the line as typed, never with the key that tells it apart", async () => {
+	const shop = shopWith();
+	const refused: VerbAnswer = {
+		kind: "finish",
+		address: "gbench://shop",
+		data: {},
+		truncated: false,
+		next: [],
+		text: "refused: v2 is not there",
+		exit: 2,
+	};
+	await working(
+		shop.context,
+		"finish",
+		"gbench finish v2",
+		async () => refused,
+		"v2",
+	);
+	expect(Work.ended(shop.records)?.line).toBe("gbench finish v2");
+	const waiting = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(
+		shop.context,
+	);
+	expect(waiting.text).toContain("once gbench finish v2 runs");
 });
