@@ -264,7 +264,7 @@ for (const viewport of SIZES) {
 			const beside = await page.context().newPage();
 			await beside.setViewportSize(viewport);
 			await beside.goto(
-				`${shop.address}#exp:1/v2${width === 1920 ? "/p2" : ""}`,
+				`${shop.address}#exp:1/v1${width === 1920 ? "/p2" : ""}`,
 			);
 			const pane = width === 1920 ? "case" : "versions";
 			const isBeside = width > 900;
