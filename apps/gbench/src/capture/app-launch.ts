@@ -2,23 +2,71 @@
 // lives. Its output, input and signals pass through; its exit code is said, gbench exiting with its own. Run by the CLI,
 // the app being the agent's own process, never the instance's.
 import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { runnableLine } from "../lib/command-lines";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
+import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
-import { importFlagFor, withOurFlag } from "./node-options";
+import {
+	hasOurFlag,
+	importFlagFor,
+	withOurFlag,
+	withoutOurFlag,
+} from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
 
-/** What the app runs with: the hook loaded, writing into this checkout's capture folder. */
-const appEnvironmentOf = (folder: string): NodeJS.ProcessEnv => ({
-	...process.env,
-	NODE_OPTIONS: withOurFlag(
-		process.env.NODE_OPTIONS ?? "",
-		importFlagFor(fileUrlOf(writePinnedHook().nodeFile)),
-	),
-	GBENCH_CAPTURE_DIR: captureFolderOf(folder),
-});
+/** The env file the command's folder serves with: its `langgraph.json`'s `env`, else `.env` there. */
+function envFileIn(folder: string): string {
+	try {
+		const { env } = JSON.parse(
+			readFileSync(join(folder, "langgraph.json"), "utf8"),
+		) as { env?: unknown };
+		if (typeof env === "string") return resolve(folder, env);
+	} catch {
+		// no langgraph.json here, or none that reads: the folder's own `.env`
+	}
+	return join(folder, ".env");
+}
+
+/** A `NODE_OPTIONS` value without any gbench hook's flag, of this version or an older one. */
+function withoutAnyHook(value: string): string {
+	let left = value;
+	while (hasOurFlag(left)) left = withoutOurFlag(left);
+	return left.trim();
+}
+
+/**
+ * What the app runs with: the env file's `NODE_OPTIONS` (a server started with one in its shell ignores the file's),
+ * then the shell's, each without an older hook, then ours; writing into this checkout's capture folder. The loaders
+ * kept, to be said. The file is only read.
+ */
+function appEnvironmentOf(folder: string): {
+	env: NodeJS.ProcessEnv;
+	kept: string;
+} {
+	const file = envFileIn(process.cwd());
+	const fromFile = existsSync(file)
+		? withoutAnyHook(
+				variableValue(readFileSync(file, "utf8"), NODE_OPTIONS_KEY) ?? "",
+			)
+		: "";
+	const fromShell = withoutAnyHook(process.env.NODE_OPTIONS ?? "");
+	const kept = [...new Set([fromFile, fromShell])].filter(Boolean).join(" ");
+	return {
+		env: {
+			...process.env,
+			NODE_OPTIONS: withOurFlag(
+				kept,
+				importFlagFor(fileUrlOf(writePinnedHook().nodeFile)),
+			),
+			[CAPTURE_DIR_KEY]: captureFolderOf(folder),
+		},
+		kept,
+	};
+}
 
 /** The instance's `record` verb, as the CLI asks it. */
 type AskRecord = (
@@ -101,9 +149,10 @@ export async function recordAppAnswer(
 	const store = recording?.storeIdle
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
-	const ended = await runApp(command, appEnvironmentOf(request.folder), (pid) =>
+	const { env, kept } = appEnvironmentOf(request.folder);
+	const ended = await runApp(command, env, (pid) =>
 		say(
-			`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}`,
+			`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}`,
 		),
 	);
 	if (!wasOn) await askRecord(["off"], {});

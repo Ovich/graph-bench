@@ -3,7 +3,13 @@
 // the person's yes asked first, refused under NODE_ENV=production, and from Windows PowerShell as from sh.
 import { afterAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,7 +31,7 @@ const env = {
 	NODE_ENV: "development",
 };
 const gbench = (args: string[], more: Record<string, string> = {}) =>
-	spawnSync("bun", [entry, ...args], {
+	spawnSync("bun", ["--no-env-file", entry, ...args], {
 		cwd: project,
 		env: { ...env, ...more },
 		encoding: "utf8",
@@ -128,3 +134,31 @@ test.skipIf(process.platform === "win32")(
 	},
 	60_000,
 );
+
+test("the env file's loaders are kept, its older hook dropped, ours once; the file only read, the loader named", () => {
+	const envFile = join(project, ".env");
+	const before =
+		'NODE_OPTIONS=--import=./text-import.mjs --import "file:///C:/old/capture/0.1.0/node/capture.mjs"\n';
+	writeFileSync(envFile, before);
+	try {
+		const ran = gbench([
+			"record",
+			"--ok",
+			"yes",
+			"bun",
+			"-e",
+			"console.log('options:', process.env.NODE_OPTIONS)",
+		]);
+		const options =
+			ran.stdout.split("\n").find((line) => line.startsWith("options:")) ?? "";
+		expect(options.split("--import=./text-import.mjs")).toHaveLength(2);
+		expect(options.match(/capture\.mjs/g)).toHaveLength(1);
+		expect(options).not.toContain("/old/capture/");
+		expect(ran.stdout.split("\n")[0]).toContain(
+			"keeps your --import=./text-import.mjs",
+		);
+		expect(readFileSync(envFile, "utf8")).toBe(before);
+	} finally {
+		rmSync(envFile);
+	}
+}, 120_000);
