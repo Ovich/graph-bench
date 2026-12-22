@@ -6,11 +6,11 @@
 // class, extended for the replays. Importing this file does nothing; installStoreCapture does it all.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import diagnosticsChannel from "node:diagnostics_channel";
 import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { appFrameHere } from "./app-frame.mjs";
+import { watchOutsideReads } from "./outside-reads.mjs";
 import {
 	isMiss,
 	isUnder,
@@ -633,7 +633,7 @@ export function installStoreCapture(lent) {
 	ownDataVersion = STORE_SEEDS
 		? undefined
 		: checkoutDataVersionOf(process.cwd());
-	watchOutsideReads();
+	watchOutsideReads({ callInEntry, insideStoreCall, writeLine, io });
 	const inReplay = (entry) => Boolean(rootOfEntry(entry)?.replay);
 	if (typeof nodeModule.registerHooks !== "function") {
 		writeStatus("store_inactive", {
@@ -672,69 +672,4 @@ export function installStoreCapture(lent) {
 		},
 	});
 	return { inReplay };
-}
-
-// Outside reads (§7): an HTTP request that is no model call, or a connection opened outside one and outside a store call
-let undiciConnecting = false;
-let socketJustOpened;
-function outsideRead(kind, host, path) {
-	if (insideStoreCall.getStore()) return;
-	const call = callInEntry();
-	if (call) outsideReadLine(call, kind, host, path);
-}
-
-const outsideReadLine = (call, kind, host, path) =>
-	writeLine({
-		type: "outside_read",
-		entry: call.entry,
-		node: call.node,
-		step: call.step,
-		kind,
-		host,
-		...(path ? { path } : {}),
-	});
-
-/** An HTTP request: an outside read unless it is a model call; its path without the query. */
-function httpRequest(hostname, host, rawPath) {
-	const path = String(rawPath).split("?")[0];
-	if (!io.isModelCall(hostname, path)) outsideRead("http", host, path);
-}
-
-function watchOutsideReads() {
-	diagnosticsChannel.subscribe("undici:client:beforeConnect", () => {
-		undiciConnecting = true;
-	});
-	diagnosticsChannel.subscribe("net.client.socket", ({ socket }) => {
-		try {
-			if (undiciConnecting) {
-				undiciConnecting = false;
-				return;
-			}
-			const call = callInEntry();
-			if (!call || insideStoreCall.getStore()) return;
-			const opened = { http: false };
-			socketJustOpened = opened;
-			queueMicrotask(() => {
-				if (socketJustOpened === opened) socketJustOpened = undefined;
-			});
-			socket.once("connectionAttempt", (ip, port) => {
-				if (!opened.http)
-					try {
-						outsideReadLine(call, "tcp", `${ip}:${port}`);
-					} catch {}
-			});
-		} catch {}
-	});
-	diagnosticsChannel.subscribe("http.client.request.start", ({ request }) => {
-		try {
-			if (socketJustOpened) socketJustOpened.http = true;
-			httpRequest(String(request.host), String(request.host), request.path);
-		} catch {}
-	});
-	diagnosticsChannel.subscribe("undici:request:create", ({ request }) => {
-		try {
-			const url = new URL(String(request.origin));
-			httpRequest(url.hostname, url.host, request.path);
-		} catch {}
-	});
 }
