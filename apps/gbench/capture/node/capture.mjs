@@ -1,6 +1,6 @@
 // graph-bench capture hook for Node, loaded with NODE_OPTIONS=--import "file:///<path>/capture.mjs".
 // It records each model call this process makes inside a LangGraph run (request and response bytes, tags from the run
-// context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; the lines are described in FORMAT.md next to this file's
+// context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.<UTC day>.jsonl, one file per day; the lines are described in FORMAT.md next to this file's
 // folder. NODE_OPTIONS reaches every Node process of the shell, so a call outside any graph run is let through untouched
 // and the file is made at the first graph call: a process that never makes one (a dev server, a watcher) writes nothing.
 // It makes no network call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on
@@ -25,9 +25,6 @@ const HOOK_VERSION = (() => {
 })();
 
 const CAPTURE_DIR = process.env.GBENCH_CAPTURE_DIR;
-const CAPTURE_FILE = CAPTURE_DIR
-	? join(CAPTURE_DIR, `${process.pid}.jsonl`)
-	: undefined;
 // recording#D5: the bench's Record switch, a flag file in the capture folder, read before each model call
 const RECORDING_FLAG = CAPTURE_DIR ? join(CAPTURE_DIR, "recording") : undefined;
 function recording() {
@@ -51,13 +48,33 @@ let insideOwnDispatch = false;
 let fileStarted = false;
 const waitingStatus = [];
 
-function append(line) {
+// T59b: one file per UTC day, so retention deletes a live server's past days whole and never rewrites the file it
+// appends to. Each day's file starts with the last status of each phase so far (its load first): it reads alone.
+let dayFile;
+const statusSoFar = new Map();
+function appendTo(file, stamped) {
 	try {
-		appendFileSync(
-			CAPTURE_FILE,
-			`${JSON.stringify({ t: Date.now(), pid: process.pid, ...line })}\n`,
-		);
+		appendFileSync(file, `${JSON.stringify(stamped)}\n`);
 	} catch {}
+}
+function todaysFile() {
+	const file = join(
+		CAPTURE_DIR,
+		`${process.pid}.${new Date(Date.now()).toISOString().slice(0, 10)}.jsonl`,
+	);
+	if (dayFile !== undefined && file !== dayFile)
+		for (const stamped of statusSoFar.values()) appendTo(file, stamped);
+	dayFile = file;
+	return file;
+}
+/** A line to today's file, or to the file a call began in: a call's lines stay in one file. */
+function append(line, file = todaysFile()) {
+	const stamped = { t: Date.now(), pid: process.pid, ...line };
+	if (line.type === "status" && line.phase !== "exit") {
+		statusSoFar.delete(line.phase);
+		statusSoFar.set(line.phase, stamped);
+	}
+	appendTo(file, stamped);
 }
 function startFile() {
 	if (fileStarted) return;
@@ -73,9 +90,9 @@ function startFile() {
 	} catch {}
 	for (const line of waitingStatus.splice(0)) append(line);
 }
-function writeLine(line) {
+function writeLine(line, file) {
 	startFile();
-	append(line);
+	append(line, file);
 }
 function writeStatus(phase, fields = {}) {
 	const line = { type: "status", phase, ...fields };
@@ -221,6 +238,7 @@ const insideGraphRun = (tags) =>
 class CallRecord {
 	constructor(layer, method, origin, path, headerPairs, tags) {
 		this.id = `${process.pid}-${++callsSeen}`;
+		this.file = todaysFile();
 		this.bodyParts = undefined;
 		this.finished = false;
 		const requestHeaders = allowlisted(headerPairs, KEPT_REQUEST_HEADER);
@@ -238,7 +256,7 @@ class CallRecord {
 			request_headers: requestHeaders,
 			retry: Number(requestHeaders["x-stainless-retry-count"]) || 0,
 			...tags,
-		});
+		}, this.file);
 	}
 	requestBody(bytes) {
 		this.bodyParts = undefined;
@@ -246,7 +264,7 @@ class CallRecord {
 			type: "request_body",
 			id: this.id,
 			b64: bytes.toString("base64"),
-		});
+		}, this.file);
 	}
 	response(status, headerPairs) {
 		writeLine({
@@ -254,14 +272,14 @@ class CallRecord {
 			id: this.id,
 			status,
 			response_headers: allowlisted(headerPairs, KEPT_RESPONSE_HEADER),
-		});
+		}, this.file);
 	}
 	chunk(bytes) {
 		writeLine({
 			type: "chunk",
 			id: this.id,
 			b64: Buffer.from(bytes).toString("base64"),
-		});
+		}, this.file);
 	}
 	done(error) {
 		if (this.finished) return;
@@ -274,7 +292,7 @@ class CallRecord {
 			...(error
 				? { error: String(error?.message ?? error).slice(0, 500) }
 				: {}),
-		});
+		}, this.file);
 	}
 }
 
@@ -522,7 +540,7 @@ function endsWithItsRecord() {
 	listens.subscribe(handlers);
 }
 
-if (CAPTURE_FILE) {
+if (CAPTURE_DIR) {
 	// this hook's folder is in use while this process lives: the bench never prunes it (T19). Only a hook folder the
 	// bench wrote (`<home>/capture/<build>/`) is marked: one loaded from the source tree leaves it as it is (T42)
 	try {

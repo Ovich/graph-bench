@@ -1,7 +1,7 @@
 """graph-bench capture hook for Python, loaded by a .pth file (`import graph_bench_capture`) in the project's virtual environment.
 
 It records each model call this process makes inside a LangGraph run (request and response bytes, tags from the run
-context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; a call outside any graph run is let through untouched, and the
+context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.<UTC day>.jsonl, one file per day; a call outside any graph run is let through untouched, and the
 file is made at the first graph call, so a process of the environment that never makes one writes nothing; the lines are described in FORMAT.md next to this file's folder. It makes no network
 call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on any error of its own
 lets the call through untouched (capture-hook#D1-D5, D25).
@@ -39,22 +39,34 @@ HTTP_LIBRARIES = ("httpx", "httpx2")
 _write_lock = threading.Lock()
 _counts = {"seen": 0, "captured": 0, "first_call_announced": False, "bypass_announced": False}
 # the capture's own state: unknown until GBENCH_CAPTURE_DIR is set, then on (a file to write) or off (CI, or a folder it cannot make)
-_capture = {"file": None, "started": False, "on": False, "file_started": False}
+_capture = {"folder": None, "day_file": None, "started": False, "on": False, "file_started": False}
+# T59b: one file per UTC day, so retention deletes a live server's past days whole and never rewrites the file it appends
+# to; each day's file starts with the last status of each phase so far (its load first), so it reads alone
+_status_so_far = {}
 # status lines from before the file starts wait here, then go first
 _waiting_status = []
 
 
-def _write_line(line):
+def _write_line(line, file=None):
     _start_file()
-    _append(line)
+    _append(line, file)
+
+
+def _todays_file():
+    file = os.path.join(_capture["folder"], f"{os.getpid()}.{time.strftime('%Y-%m-%d', time.gmtime(time.time()))}.jsonl")
+    if _capture["day_file"] is not None and file != _capture["day_file"]:
+        for stamped in _status_so_far.values():
+            _append_to(file, stamped)
+    _capture["day_file"] = file
+    return file
 
 
 def _start_file():
-    if _capture["file_started"] or not _capture["file"]:
+    if _capture["file_started"] or not _capture["folder"]:
         return
     _capture["file_started"] = True
     try:
-        _make_capture_folder(os.path.dirname(_capture["file"]))
+        _make_capture_folder(_capture["folder"])
     except Exception:
         pass
     for line in _waiting_status:
@@ -62,18 +74,27 @@ def _start_file():
     del _waiting_status[:]
 
 
-def _append(line):
+def _append(line, file=None):
+    """A line to today's file, or to the file a call began in: a call's lines stay in one file."""
     try:
-        line = {"t": int(time.time() * 1000), "pid": os.getpid(), **line}
-        data = (json.dumps(line, default=str) + "\n").encode("utf-8")
         with _write_lock:
-            fd = os.open(_capture["file"], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-            try:
-                os.write(fd, data)
-            finally:
-                os.close(fd)
+            file = file or _todays_file()
+            stamped = {"t": int(time.time() * 1000), "pid": os.getpid(), **line}
+            if line.get("type") == "status" and line.get("phase") != "exit":
+                _status_so_far.pop(line.get("phase"), None)
+                _status_so_far[line.get("phase")] = stamped
+            _append_to(file, stamped)
     except Exception:
         pass
+
+
+def _append_to(file, stamped):
+    data = (json.dumps(stamped, default=str) + "\n").encode("utf-8")
+    fd = os.open(file, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, data)
+    finally:
+        os.close(fd)
 
 
 def _write_status(phase, **fields):
@@ -103,7 +124,7 @@ def _capture_is_on():
     except Exception:
         pass
     try:
-        _capture["file"] = os.path.join(capture_dir, f"{os.getpid()}.jsonl")
+        _capture["folder"] = capture_dir
         if os.environ.get("CI"):
             _write_status("load", inactive="CI", cwd=os.getcwd())
             return False
