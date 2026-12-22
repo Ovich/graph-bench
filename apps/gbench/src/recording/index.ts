@@ -18,12 +18,9 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { RECORD_PID_FLAG } from "../capture";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
-import { processIsAlive } from "../lib/process-alive";
-import { isSameProcess, processTable } from "../lib/process-table";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import { okRefusalOf } from "../lib/verb-table";
@@ -177,39 +174,19 @@ function start(context: InstanceContext): RecordingRecord {
 /** What cuts a recording's runs still running, and says how many (recording#D4): runs/', handed in by the instance. */
 type CutRunning = (context: InstanceContext, recording: number) => number;
 
-/** The `gbench record <app command>` that turned recording on, by its pid and when (epoch ms): recording ends with it
- * (T96 #10). */
-const RECORDED_BY_KEY = "recording:record-pid";
+/** T116a: the person's words that turned recording on, kept with the switch until `record off` withdraws them. */
+const CONSENT_KEY = "recording:ok";
 
-/** Whether the record's pid was still that `gbench record`, probed once per value: a pid is reused only once it ended. */
-let recordVerdict: { value: string; isSame: boolean } | undefined;
-
-/** The `gbench record` of `value` gone: not running, or its pid now a later program's (T114, as T96 #9); a value with no
- * time (an older gbench's), or a system that gives no start, goes by the pid alone. */
-function recordIsGone(value: string): boolean {
-	const [pid = 0, since] = value.split(" ").map(Number);
-	if (!pid) return false;
-	if (!processIsAlive(pid)) return true;
-	if (recordVerdict?.value !== value) {
-		const started = new Map(
-			processTable([pid]).map((row) => [row.pid, row.startedMs]),
-		);
-		recordVerdict = {
-			value,
-			isSame: !since || !started.has(pid) || isSameProcess(pid, since, started),
-		};
-	}
-	return !recordVerdict.isSame;
-}
-
-/** T96 #10: recording turned on by a `gbench record <app command>` whose process is gone (killed hard, no `finally`) is turned off. */
-function stopWhenItsRecordIsGone(
-	context: InstanceContext,
-	cutRunning: CutRunning,
-): void {
-	const value = context.records.meta.get(RECORDED_BY_KEY) ?? "";
-	if (value && context.records.recordings.current() && recordIsGone(value))
-		stop(context, cutRunning);
+/** `recording on for <project> (all its checkouts) (rec 3, since 12:01:05, by '<their words>')`; off: undefined. */
+function onSinceOf(records: {
+	recordings: Pick<Records["recordings"], "current">;
+	meta: Pick<Records["meta"], "get">;
+	project: { name: string };
+}): string | undefined {
+	const open = records.recordings.current();
+	if (!open) return undefined;
+	const words = records.meta.get(CONSENT_KEY);
+	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${words ? `, by '${words}'` : ""})`;
 }
 
 /** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */
@@ -218,7 +195,7 @@ function stop(
 	cutRunning: CutRunning,
 ): { recording: RecordingRecord; cut: number } | undefined {
 	const { records } = context;
-	records.meta.set(RECORDED_BY_KEY, "");
+	records.meta.set(CONSENT_KEY, "");
 	const open = records.recordings.current();
 	if (!open) {
 		syncFlag(records);
@@ -241,9 +218,9 @@ const storeIdleOf = (records: Records): string | undefined =>
 
 /** The brief's line (recording#D1): on since when, and why the hook keeps no store when it cannot; or off with what to do. */
 function briefLine(records: Records, idle = storeIdleOf(records)): string {
-	const open = records.recordings.current();
-	return open
-		? `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)})${idle ? ` · store capture idle: ${idle}` : ""}`
+	const on = onSinceOf(records);
+	return on
+		? `${on}${idle ? ` · store capture idle: ${idle}` : ""}`
 		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
 }
 
@@ -411,16 +388,14 @@ export const recordVerbWith =
 			const withoutOk = okRefusalOf("record", request.args, request.flags);
 			if (withoutOk)
 				return refused(context, "record", withoutOk.why, withoutOk.next);
-			const opened = start(context);
-			const recordPid = request.flags[RECORD_PID_FLAG];
-			context.records.meta.set(
-				RECORDED_BY_KEY,
-				typeof recordPid === "string" ? `${recordPid} ${Date.now()}` : "",
-			);
+			start(context);
+			// T116a: the words that turned it on stay with it; a record already on keeps the first ones
+			if (!context.records.meta.get(CONSENT_KEY))
+				context.records.meta.set(CONSENT_KEY, String(request.flags.ok).trim());
 			return answerOf(
 				context,
 				"record",
-				`${onWordsOf(context.records.project)} (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run is kept until: gbench record off`,
+				`${onSinceOf(context.records)} · every run is kept until: gbench record off`,
 				[gbenchLine("record", "off")],
 				EXIT.done,
 				{ recording: switchOf(context.records) },
@@ -473,6 +448,7 @@ export const recordVerbWith =
 export const Recording = {
 	switchOf,
 	onWordsOf,
+	onSinceOf,
 	keepHookSettings,
 	retireCaptureFolder,
 	tagEntries,
@@ -480,7 +456,6 @@ export const Recording = {
 	summaries,
 	start,
 	stop,
-	stopWhenItsRecordIsGone,
 	syncFlag,
 	briefLine,
 	storeIdleOf,

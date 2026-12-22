@@ -63,7 +63,7 @@ const APP = [
 	"8080",
 ];
 
-test("the app runs with the hook, its flags untouched, its output and exit code passed through; recording on only meanwhile", () => {
+test("the app runs with the hook, its flags untouched, its output and exit code passed through; recording stays on with the person's words until record off (T116a)", () => {
 	const asked = gbench(["record", ...APP]);
 	expect(asked.status).toBe(2);
 	expect(asked.stdout).toContain("gbench record --ok '<their words>' bun -e");
@@ -76,10 +76,26 @@ test("the app runs with the hook, its flags untouched, its output and exit code 
 	expect(said).toContain("--port 8080");
 	expect(said).toContain(join("capture"));
 	expect(said).toMatch(/--import "file:\/\/.*capture\.mjs"/);
-	expect(ran.stdout).toContain("app exited with code 3 · recording off again");
+	expect(ran.stdout).toContain(
+		"app exited with code 3 · recording on until gbench record off",
+	);
 	expect(ran.status).toBe(1);
+	// T116a: on after the app ended, the person's words and since when said by record (the brief's line) and doctor
+	const words =
+		/recording on for app \(all its checkouts\) \(rec \d+, since [\d:]+, by 'yes, record it'\)/;
+	expect(gbench(["record"]).stdout).toMatch(words);
+	expect(gbench(["doctor"]).stdout).toMatch(words);
+
+	// a restart needs no --ok
+	const again = gbench(["record", "--", ...APP]);
+	expect(again.stdout).toContain(
+		"app exited with code 3 · recording still on, as before",
+	);
+	// record off withdraws the words; the next record asks for them again
+	expect(gbench(["record", "off"]).stdout).toContain("recording: off");
 	expect(gbench(["record"]).stdout).toContain("recording: off");
-}, 120_000);
+	expect(gbench(["record", ...APP]).status).toBe(2);
+}, 180_000);
 
 test("refused under NODE_ENV=production, nothing started", () => {
 	const ran = gbench(["record", "--ok", "yes", ...APP], {
@@ -404,7 +420,7 @@ test("doctor names the top of an app tree whose gbench record is gone, with the 
 	}
 });
 
-test("gbench record killed hard: the instance, watching its pid, turns recording off within 5 s (T96 #10)", async () => {
+test("gbench record killed hard: recording stays on, the person's words with it, until record off (T116a, was T96 #10's watch)", async () => {
 	const ran = Bun.spawn(
 		[
 			"bun",
@@ -427,16 +443,13 @@ test("gbench record killed hard: the instance, watching its pid, turns recording
 		});
 	else ran.kill("SIGKILL");
 	await ran.exited;
-	const until = Date.now() + 5_000;
-	let said = gbench(["record"]).stdout;
-	while (!said.includes("recording: off") && Date.now() < until) {
-		await Bun.sleep(250);
-		said = gbench(["record"]).stdout;
-	}
-	expect(said).toContain("recording: off");
+	// past the instance's watch, which turned it off before
+	await Bun.sleep(3_000);
+	expect(gbench(["record"]).stdout).toContain("by 'yes'");
+	expect(gbench(["record", "off"]).stdout).toContain("recording: off");
 }, 60_000);
 
-test("the run ending in a throw still turns recording off (T96 #10, the finally)", async () => {
+test("the run ending in a throw leaves recording on, as any end of the app (T116a)", async () => {
 	const before = process.env.GBENCH_HOME;
 	process.env.GBENCH_HOME = join(home, "finally-home");
 	const asked: string[][] = [];
@@ -453,7 +466,7 @@ test("the run ending in a throw still turns recording off (T96 #10, the finally)
 				asked.push(args);
 				if (args[0] === "on") {
 					isOn = true;
-					expect(flags["record-pid"]).toBe(String(process.pid));
+					expect(flags).toEqual({ ok: "yes" });
 				}
 				if (args[0] === "off") isOn = false;
 				return {
@@ -471,8 +484,8 @@ test("the run ending in a throw still turns recording off (T96 #10, the finally)
 			},
 		);
 		await expect(answer).rejects.toThrow("said nothing");
-		expect(asked.at(-1)).toEqual(["off"]);
-		expect(isOn).toBe(false);
+		expect(asked.map((each) => each[0])).not.toContain("off");
+		expect(isOn).toBe(true);
 	} finally {
 		if (before === undefined) delete process.env.GBENCH_HOME;
 		else process.env.GBENCH_HOME = before;

@@ -70,6 +70,27 @@ test("off by default; on, off, on makes two recordings, the capture flag followi
 	expect((await recordVerb(context, request(["sideways"]))).exit).toBe(2);
 });
 
+test("T116a: the words that turned recording on stay with it, in its answer and the brief's line; a second on keeps the first; off withdraws them", async () => {
+	const { records, context } = freshProject();
+	const on = await recordVerb(context, request(["on"]));
+	const words =
+		/^recording on for project \(all its checkouts\) \(rec \d+, since [\d:]+, by 'yes, record'\)/;
+	expect(on.text).toMatch(words);
+	expect(on.text).toContain("every run is kept until: gbench record off");
+	expect(Recording.briefLine(records)).toMatch(words);
+	expect(Recording.onSinceOf(records)).toMatch(words);
+	await recordVerb(context, {
+		...request(["on"]),
+		flags: { ok: "other words" },
+	});
+	expect(Recording.briefLine(records)).toContain("by 'yes, record'");
+	await recordVerb(context, request(["off"]));
+	expect(Recording.onSinceOf(records)).toBeUndefined();
+	expect(Recording.briefLine(records)).toStartWith("recording: off");
+	await recordVerb(context, { ...request(["on"]), flags: { ok: "again" } });
+	expect(Recording.briefLine(records)).toContain("by 'again'");
+});
+
 test("record <n> --from/--to reads a local time window; a time it cannot read is refused", async () => {
 	const { context } = freshProject();
 	await recordVerb(context, request(["on"]));
@@ -415,21 +436,4 @@ test("T51: a graph with runs and no case says how many and why, the page's words
 	expect(poolLines(records)).toContain(
 		"  intake: 2 runs, none kept as a case (its server runs without the capture hook)",
 	);
-});
-
-test("T114 #10: recording follows the `gbench record` that turned it on by its pid and start: a pid now a later program's turns it off", async () => {
-	const { records, context } = freshProject();
-	await recordVerb(context, {
-		...request(["on"]),
-		flags: { ok: "yes, record", "record-pid": String(process.pid) },
-	});
-	Recording.stopWhenItsRecordIsGone(context, Runs.cutRecording);
-	expect(Recording.switchOf(records).on).toBe(true);
-	// the same pid, named at a time before this process started: another program's now
-	records.meta.set(
-		"recording:record-pid",
-		`${process.pid} ${Date.now() - 24 * 3_600_000}`,
-	);
-	Recording.stopWhenItsRecordIsGone(context, Runs.cutRecording);
-	expect(Recording.switchOf(records).on).toBe(false);
 });

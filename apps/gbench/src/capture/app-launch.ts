@@ -31,9 +31,6 @@ import { nodeVersion, storeCaptureWordsOf } from "./store-capture-state";
 /** What the app's processes inherit: the pid of the `gbench record` running them, which the hook writes in its load mark. */
 const RECORD_PID_KEY = "GBENCH_RECORD_PID";
 
-/** The internal flag `record on` is asked with by a `gbench record <app command>`: its pid, which the instance watches (T96 #10). */
-export const RECORD_PID_FLAG = "record-pid";
-
 /** A hooked process left running after its `gbench record` ended: the top of what is left of the app's tree. */
 export interface OutlivedApp {
 	pid: number;
@@ -300,10 +297,7 @@ export async function recordAppAnswer(
 				"recording is the person's switch: --ok '<their words>' quotes their yes",
 				[recordAppLineOf(command)],
 			);
-		const on = await askRecord(["on"], {
-			ok: request.ok,
-			[RECORD_PID_FLAG]: String(process.pid),
-		});
+		const on = await askRecord(["on"], { ok: request.ok });
 		if (on.exit !== EXIT.done) return on;
 	}
 	const now = wasOn ? before : await askRecord([], {});
@@ -316,22 +310,17 @@ export async function recordAppAnswer(
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
 	const { env, kept } = launch;
-	let ended: Awaited<ReturnType<typeof runApp>>;
-	try {
-		ended = await runApp(
-			command,
-			env,
-			lifeless,
-			(pid, unbound) =>
-				say(
-					`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
-				),
-			say,
-		);
-	} finally {
-		// T96 #10: off however the run ended; a record killed hard is turned off by the instance, which watches its pid
-		if (!wasOn) await askRecord(["off"], {});
-	}
+	// T116a: on until `gbench record off`, the person's words kept with it: the app's end turns nothing off
+	const ended = await runApp(
+		command,
+		env,
+		lifeless,
+		(pid, unbound) =>
+			say(
+				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+			),
+		say,
+	);
 	const how =
 		ended.signal !== null
 			? `stopped by ${ended.signal}`
@@ -339,8 +328,8 @@ export async function recordAppAnswer(
 	return {
 		kind: "record",
 		address,
-		text: `app ${how} · recording ${wasOn ? "still on, as before" : "off again"}`,
-		data: { app: ended, recording: { on: wasOn } },
+		text: `app ${how} · recording ${wasOn ? "still on, as before" : "on until gbench record off"}`,
+		data: { app: ended, recording: { on: true } },
 		truncated: false,
 		// what the run kept, per served graph
 		next: ["gbench record"],
