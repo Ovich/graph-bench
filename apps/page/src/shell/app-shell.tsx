@@ -295,12 +295,9 @@ export function AppShell() {
 				tabIndex={-1}
 			>
 				{/* a lab's sends are kept, recording or not */}
-				{lastState &&
-					!lastState.recording.on &&
-					!lastState.recording.partly &&
-					!labPlace && (
-						<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
-					)}
+				{lastState && !lastState.recording.on && !labPlace && (
+					<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
+				)}
 				{!disconnected && silentMs >= SILENCE_SAID_AFTER_MS && (
 					<div className="banner" role="status" data-testid="silent-banner">
 						No answer from the bench for {Math.floor(silentMs / 60_000)} min:

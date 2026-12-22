@@ -3,7 +3,7 @@
 // the captured calls and lab folders, then deletes here (§5.2).
 import type { Database } from "bun:sqlite";
 import type { Blocks } from "./blocks";
-import { openRecordingIds } from "./recordings-records";
+import { currentRecordingId } from "./recordings-records";
 
 /** A run the purge removes: its records key and the server's run id, the key `Calls.captured.purgeOfRuns` takes. */
 export interface RunKey {
@@ -37,7 +37,7 @@ interface StoredRecordingTime {
  * their last run's start, or their own start with no runs; the open recording never.
  */
 function recordingIdsBefore(database: Database, cutoff: Date): number[] {
-	const open = openRecordingIds(database);
+	const open = currentRecordingId(database);
 	const limit = cutoff.toISOString();
 	return database
 		.query<StoredRecordingTime, []>(
@@ -46,7 +46,7 @@ function recordingIdsBefore(database: Database, cutoff: Date): number[] {
 			FROM recordings r ORDER BY r.id`,
 		)
 		.all()
-		.filter((row) => !open.includes(row.id))
+		.filter((row) => row.id !== open)
 		.filter((row) => {
 			const at =
 				row.ended_at !== null && row.before === 0

@@ -30,5 +30,3 @@ export const LIVE_CHECK_INTERVAL_MS = 250;
 export const WORK_HOLD_MS = 12 * 60 * 60_000;
 /** How often the hook settings of every checkout are kept, for the whole project (T19). */
 export const KEEP_HOOK_SETTINGS_EVERY_MS = 30_000;
-/** How often the checkouts no command watches are read, for the whole project: once a tick of the intakes, not once by each (T19). */
-export const UNWATCHED_READ_EVERY_MS = 1_000;

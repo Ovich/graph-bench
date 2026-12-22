@@ -195,6 +195,6 @@ test("a live hook started in this checkout that writes into another checkout's c
 	expect(
 		captureStateText({ kind: "off", ...(elsewhere ? { elsewhere } : {}) }),
 	).toBe(
-		`capture off; GBENCH_CAPTURE_DIR is ${other}, not this checkout's ${own}: start the server with GBENCH_CAPTURE_DIR=${own}`,
+		`capture off; GBENCH_CAPTURE_DIR is ${other}, not the project's ${own}: start the server with GBENCH_CAPTURE_DIR=${own}`,
 	);
 });

@@ -1,4 +1,4 @@
-// Recording (recording#D1-D7): each checkout's own switch, off by default. While it is on, the bench keeps the runs started
+// Recording (recording#D1-D7): the project's switch, for all its checkouts (T15b), off by default. While it is on, the bench keeps the runs started
 // in the open recording, their calls, states and the capture hook's exact calls; while off, nothing new is kept. The page's
 // Record button and `gbench record on|off` drive it. The capture hook reads the switch per call from a flag file in its
 // capture folder (recording#D5), so turning it on or off needs no server restart.
@@ -9,7 +9,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	EXIT,
 	type RecordingSummary,
@@ -20,14 +20,11 @@ import {
 import { Calls } from "../calls";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
+import { folderHash } from "../lib/folder-hash";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import {
-	type RecordingRecord,
-	type Records,
-	Records as RecordsOf,
-} from "../records";
+import type { RecordingRecord, Records } from "../records";
 import { removeHookSettings, writeHookSettings } from "./hook-settings";
 import { poolGraphsOf, poolLines } from "./pool-status";
 import { tagEntries } from "./pool-tags";
@@ -69,7 +66,7 @@ function syncFlag(records: Records): string | undefined {
 			if (!existsSync(flag)) writeFileSync(flag, "on\n");
 			return writeHookSettings(
 				records.project.captureFolder,
-				records.project.folder,
+				checkoutsOnDisk(records),
 			);
 		} else {
 			rmSync(flag, { force: true });
@@ -86,16 +83,33 @@ function syncFlag(records: Records): string | undefined {
 	}
 }
 
-/** Every checkout recording has its flag and a `hook.json` saying what its files say now: one recording since before
- * an upgrade that brought `hook.json` gets it without being switched again. */
+/** The project's checkouts still on disk, the one these records are read for first: what `hook.json` says they serve. */
+const checkoutsOnDisk = (records: Records): [string, ...string[]] => [
+	records.project.folder,
+	...records.checkouts
+		.seen()
+		.filter((each) => each !== records.project.folder && existsSync(each)),
+];
+
+/**
+ * While recording, the flag and a `hook.json` saying what the checkouts' files say now: one recording since before an
+ * upgrade that brought `hook.json` gets it without being switched again. The capture folder each checkout had before
+ * one a project (T15b) loses both, so a hook started with it keeps nothing more there.
+ */
 function keepHookSettings(records: Records): void {
-	for (const each of RecordsOf.everyCheckout(records))
-		if (each.recordings.current()) syncFlag(each);
+	if (records.recordings.current()) syncFlag(records);
+	const projects = dirname(records.project.recordsFolder);
+	for (const checkout of records.checkouts.seen()) {
+		const before = join(projects, folderHash(checkout), "capture");
+		if (before === records.project.captureFolder) continue;
+		rmSync(join(before, RECORDING_FLAG_FILE), { force: true });
+		removeHookSettings(before);
+	}
 }
 
-/** The checkout as the person knows it on the page: its folder's name. */
-const checkoutWordsOf = (records: Records): string =>
-	basename(records.project.folder);
+/** `recording on for JOBAPP (all its checkouts)` (T15b): the switch is the project's, as record's and doctor's lines say. */
+const onWordsOf = (project: { name: string }): string =>
+	`recording on for ${project.name} (all its checkouts)`;
 
 const nameOf = (recording: RecordingRecord) =>
 	recording.before ? "before recordings" : `rec ${recording.id}`;
@@ -113,26 +127,13 @@ function bytesOf(records: Records, recording: RecordingRecord): number {
 }
 
 /** `GET /api/recordings`: every recording, newest first (recording#D2); read when the selector opens, never on the poll. */
-function summaries(
-	records: Records,
-	checkouts?: InstanceContext["checkouts"],
-): RecordingSummary[] {
-	// a checkout's hook is kept while it is there (Q1, T22b): on hold only once it is gone
-	const isOnHold = ({ endedAt, before, checkout }: RecordingRecord) =>
-		endedAt === undefined &&
-		!before &&
-		checkouts?.uses(checkout) === false &&
-		!existsSync(checkout);
+function summaries(records: Records): RecordingSummary[] {
 	return records.recordings.list().map((recording) => ({
 		id: recording.id,
 		name: nameOf(recording),
 		startedAt: recording.startedAt,
 		...(recording.endedAt ? { endedAt: recording.endedAt } : {}),
-		live:
-			recording.endedAt === undefined &&
-			!recording.before &&
-			!isOnHold(recording),
-		...(isOnHold(recording) ? { onHold: true as const } : {}),
+		live: recording.endedAt === undefined && !recording.before,
 		runCount: recording.runCount,
 		graphs: recording.graphs,
 		bytes: bytesOf(records, recording),
@@ -150,7 +151,7 @@ function start(context: InstanceContext): RecordingRecord {
 		records.activity.add({
 			kind: "event",
 			act: true,
-			text: `recording started in ${checkoutWordsOf(records)}: its runs are kept`,
+			text: `${onWordsOf(records.project)}: its runs are kept`,
 		});
 	return opened;
 }
@@ -175,7 +176,7 @@ function stop(
 	records.activity.add({
 		kind: "event",
 		act: true,
-		text: `recording stopped in ${checkoutWordsOf(records)}: ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
+		text: `recording off for ${records.project.name} (all its checkouts): ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
 	});
 	return { recording: closed, cut };
 }
@@ -188,7 +189,7 @@ const storeIdleOf = (records: Records): string | undefined =>
 function briefLine(records: Records, idle = storeIdleOf(records)): string {
 	const open = records.recordings.current();
 	return open
-		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})${idle ? ` · store capture idle: ${idle}` : ""}`
+		? `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)})${idle ? ` · store capture idle: ${idle}` : ""}`
 		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
 }
 
@@ -217,7 +218,7 @@ const sizeWords = (bytes: number): string =>
 
 /** One recording's line, as the selector shows it. */
 function recordingLine(recording: RecordingSummary): string {
-	return `${recording.live ? "● " : "  "}${recording.name}  ${localTimeOf(recording.startedAt)}${recording.endedAt ? `-${localTimeOf(recording.endedAt)}` : recording.onHold ? " (on hold: its checkout stopped)" : " (recording)"} · ${recording.runCount} run${recording.runCount === 1 ? "" : "s"} · ${recording.graphs.join(", ") || "no graph yet"} · ${sizeWords(recording.bytes)}${recording.cut ? ` · ${recording.cut} cut by stop` : ""}`;
+	return `${recording.live ? "● " : "  "}${recording.name}  ${localTimeOf(recording.startedAt)}${recording.endedAt ? `-${localTimeOf(recording.endedAt)}` : " (recording)"} · ${recording.runCount} run${recording.runCount === 1 ? "" : "s"} · ${recording.graphs.join(", ") || "no graph yet"} · ${sizeWords(recording.bytes)}${recording.cut ? ` · ${recording.cut} cut by stop` : ""}`;
 }
 
 /** `17:08:12`, local, for a run's line. */
@@ -262,9 +263,7 @@ function recordingRunsAnswer(
 	Calls.captured.readNow(context.records, {
 		folder: context.records.project.captureFolder,
 	});
-	const recording = summaries(context.records, context.checkouts).find(
-		(each) => each.id === id,
-	);
+	const recording = summaries(context.records).find((each) => each.id === id);
 	if (!recording)
 		return refused(context, "record", `no recording ${id}`, [
 			gbenchLine("record"),
@@ -358,7 +357,7 @@ export const recordVerbWith =
 			return answerOf(
 				context,
 				"record",
-				`recording: on (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run of this checkout is kept until: gbench record off`,
+				`${onWordsOf(context.records.project)} (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run is kept until: gbench record off`,
 				[gbenchLine("record", "off")],
 				EXIT.done,
 				{ recording: switchOf(context.records) },
@@ -377,7 +376,7 @@ export const recordVerbWith =
 				{ recording: switchOf(context.records) },
 			);
 		}
-		const recordings = summaries(context.records, context.checkouts);
+		const recordings = summaries(context.records);
 		const storeIdle = storeIdleOf(context.records);
 		return answerOf(
 			context,
@@ -410,7 +409,7 @@ export const recordVerbWith =
 
 export const Recording = {
 	switchOf,
-	checkoutWordsOf,
+	onWordsOf,
 	keepHookSettings,
 	writeHookSettings,
 	tagEntries,

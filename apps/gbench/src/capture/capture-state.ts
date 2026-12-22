@@ -23,7 +23,7 @@ export type CaptureState =
 	) & {
 		/** Why the hook keeps no invocation of a served graph (store-capture §5): `no hook.json in <folder>`. */
 		storeIdle?: string;
-		/** The folder a hook started in this checkout writes to, when it is not this checkout's own. */
+		/** The folder a hook started in this checkout writes to, when it is not the project's (T15b: one for all its checkouts). */
 		elsewhere?: { captureDir: string; ownDir: string };
 	};
 
@@ -33,7 +33,7 @@ export function captureStateText(state: CaptureState): string {
 		...(state.storeIdle ? [`store capture idle: ${state.storeIdle}`] : []),
 		...(state.elsewhere
 			? [
-					`GBENCH_CAPTURE_DIR is ${state.elsewhere.captureDir}, not this checkout's ${state.elsewhere.ownDir}: start the server with GBENCH_CAPTURE_DIR=${state.elsewhere.ownDir}`,
+					`GBENCH_CAPTURE_DIR is ${state.elsewhere.captureDir}, not the project's ${state.elsewhere.ownDir}: start the server with GBENCH_CAPTURE_DIR=${state.elsewhere.ownDir}`,
 				]
 			: []),
 	].join("; ");
@@ -246,8 +246,8 @@ function loadCwdOf(file: string): string | undefined {
 }
 
 /**
- * A live hook started in `projectFolder` that writes into another checkout's capture folder (its GBENCH_CAPTURE_DIR
- * names that one): the folder it writes to; none when every hook of this checkout writes into its own.
+ * A live hook started in `projectFolder` that writes into another folder than the project's (its GBENCH_CAPTURE_DIR
+ * names a checkout's own, as builds before T15b had it): the folder it writes to; none when every hook writes there.
  */
 export function captureDirElsewhereOf(
 	captureFolder: string,

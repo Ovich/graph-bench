@@ -26,7 +26,7 @@ import {
 	requestOf,
 	rowsOf,
 } from "./call-views";
-import { unnamedGraphLines } from "./capture-files";
+import { checkoutOfCaptureFile, unnamedGraphLines } from "./capture-files";
 import { CaptureIntake } from "./capture-intake";
 import {
 	purgeCapturedAll,
@@ -139,7 +139,7 @@ export const Calls = {
 		startIntake: CaptureIntake.start,
 		/** One read of the capture files now. */
 		readNow: CaptureIntake.readNow,
-		readEvery: CaptureIntake.readEvery,
+		readProject: CaptureIntake.readProject,
 		/** A run's model calls: the stream's each with its captured call, then the captured calls no stream call matches (`seen by the hook only`). */
 		of: joinedCallsOf,
 		/** A captured call's response as the message it carries. */
@@ -148,6 +148,7 @@ export const Calls = {
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
 		unnamedGraphLines,
+		checkoutOf: checkoutOfCaptureFile,
 	},
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,

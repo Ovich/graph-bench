@@ -63,6 +63,14 @@ export function mainFolderOf(folder: string): string {
 		: folder;
 }
 
+/** The same folder as `folder` in the checkout holding `inside`, of one repository (T15b); `folder` itself otherwise. */
+export function sameFolderIn(inside: string, folder: string): string {
+	const [there, here] = [checkoutOf(inside), checkoutOf(folder)];
+	return there && here && there.common === here.common
+		? join(there.root, relative(here.root, resolve(folder)))
+		: folder;
+}
+
 /** The branch checked out in `folder`; undefined when detached or outside git. */
 export function branchOf(folder: string): string | undefined {
 	return /^ref: refs\/heads\/(.+)$/.exec(headTextOf(folder))?.[1];

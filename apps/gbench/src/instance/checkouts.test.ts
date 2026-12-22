@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { briefVerb } from "../discovery";
 import { scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
@@ -163,28 +163,17 @@ test("a graph one checkout's server lost is up elsewhere while another's has it;
 	expect(checkouts.isUpElsewhere(one, "agent")).toBe(false);
 });
 
-test("the page's Record button acts on every checkout in use", async () => {
+test("T15b: one record switch for the project, whichever checkout turns it on", async () => {
 	const { one, two, make } = project();
 	const checkouts = make();
 	checkouts.resume(one);
 	checkouts.resume(two);
 	expect(checkouts.recording()).toEqual({ on: false });
-	const [first = "", second = ""] = checkouts
-		.contexts()
-		.map(({ folder }) => basename(folder));
-	checkouts.contexts()[0]?.records.recordings.start();
-	// T26: each named, so the page says which record and which do not
-	expect(checkouts.recording()).toEqual({
-		on: false,
-		partly: {
-			on: 1,
-			of: 2,
-			checkouts: [
-				{ name: first, on: true },
-				{ name: second, on: false },
-			],
-		},
-	});
+	checkouts.contexts()[1]?.records.recordings.start();
+	expect(checkouts.recording().on).toBe(true);
+	expect(checkouts.contexts()[0]?.records.recordings.current()).toBeDefined();
+	checkouts.record(false);
+	expect(checkouts.recording()).toEqual({ on: false });
 	checkouts.record(true);
 	expect(checkouts.recording().on).toBe(true);
 	checkouts.record(false);

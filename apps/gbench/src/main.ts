@@ -112,7 +112,6 @@ async function startOrJoinAnswer(
 	// Records from a newer gbench are refused before an instance starts on them (D10, R3).
 	const refusal = Instance.recordsRefusal(folder);
 	if (refusal) return refusal;
-	const place = Instance.placeOf(folder);
 	const instance = await Instance.startOrJoin(folder);
 	const hub = await hubOnce;
 	const labSends = labSendsOf(process.env);
@@ -132,16 +131,6 @@ async function startOrJoinAnswer(
 		// the human's link: by way of the index it answers when this bench has ended since, and starts it again
 		`page ${hub && "url" in hub ? openUrlOf(hub.url, folder) : instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
-		...(place.isEarlier
-			? [
-					`records of ${place.folder}: this repository's earlier project, opened in place`,
-				]
-			: []),
-		...(place.notOpened.length
-			? [
-					`earlier records of this repository, not opened: ${place.notOpened.map((each) => `${each.folder} (${each.runs} runs, schema ${each.schema})`).join(", ")}`,
-				]
-			: []),
 		...(hub ? [hubLine(hub)] : []),
 		...briefLines,
 		// key-per-send#1251: last, from this shell's own environment
@@ -155,7 +144,6 @@ async function startOrJoinAnswer(
 			port: instance.port,
 			url: instance.url,
 			started: instance.started,
-			records: place,
 			index: hub && "url" in hub ? hub.url : null,
 			brief: { ...(brief.data as object), labSends },
 		},

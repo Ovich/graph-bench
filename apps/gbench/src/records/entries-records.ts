@@ -2,6 +2,7 @@
 // own or the server run it joins), its store calls, the namespaces it took at first touch, the items they hold once
 // each by hash, the reads that left its process. What they mean for a case is `cases/`'s; this is only the rows, and the
 // pool's read of them.
+
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import type {
@@ -15,6 +16,7 @@ import type {
 	StoreItem,
 	StoreLine,
 } from "@graph-bench/contracts";
+import { codeWords } from "../lib/code-words";
 
 /** One served-graph invocation as kept: `runId` is the run row it lives on, its own (`entry`) or the server run it joins. */
 export interface EntryRecord {
@@ -47,9 +49,11 @@ interface TaggedBy {
 	rule: number;
 }
 
-/** A pool entry with what the pool shows of its run: whose graph it ran inside. */
+/** A pool entry with what the pool shows of its run: whose graph it ran inside, the checkout and commit it ran at. */
 type PoolEntryShown = PoolEntry & {
 	entry: string;
+	/** `fixes@1a2b3c4` (T15b): every checkout's runs are one pool, a case from changed code is told by it. */
+	code: string;
 	parentGraph?: string;
 	startedAt: string;
 	/** T51: when it was kept, its run's end (the invocation started earlier, a run of a minute earlier still). */
@@ -402,10 +406,12 @@ export function poolOf(
 				case_name: string;
 				parent_graph: string | null;
 				kept_at: string | null;
+				branch: string | null;
+				commit_sha: string;
 			},
 			[string]
 		>(
-			`SELECT e.*, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph FROM entries e
+			`SELECT e.*, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph, r.branch, r.commit_sha FROM entries e
 			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
 			LEFT JOIN entries p ON p.entry = e.parent_entry
 			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at`,
@@ -425,6 +431,10 @@ export function poolOf(
 		pool.push({
 			case: row.case_name,
 			entry: entry.entry,
+			code: codeWords({
+				commit: row.commit_sha,
+				...(row.branch ? { branch: row.branch } : {}),
+			}),
 			graph,
 			origin: entry.origin,
 			tags: entry.tags ?? [],

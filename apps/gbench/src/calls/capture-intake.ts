@@ -15,11 +15,7 @@ import {
 	type SnapshotLine,
 	type StoreLine,
 } from "@graph-bench/contracts";
-import {
-	type CapturedCallCreation,
-	type Records,
-	Records as RecordsOf,
-} from "../records";
+import type { CapturedCallCreation, Records } from "../records";
 import {
 	SEEDED_RUN_PREFIX,
 	VERSIONS_CAPTURE_FOLDER,
@@ -48,11 +44,12 @@ interface CaptureIntakeOptions {
 	/** Whether a pid still runs; the process's own check by default, injected by a test. */
 	isGone?: (pid: number) => boolean;
 	/** app-project#1261: the folder is an app project; each call kept is told, so its run is made. */
-	app?: { kept(call: CapturedCallCreation): void };
+	app?: { kept(call: CapturedCallCreation, file: string): void };
 	/** Each call kept, of any project: its run's end moves (store-capture §3, project mode). */
-	keptCall?(call: CapturedCallCreation): void;
-	/** An invocation of the project's own process (not a version server's): its run is made. */
-	keptEntry?(line: InvokeLine): void;
+	keptCall?(call: CapturedCallCreation, file: string): void;
+	/** An invocation of the project's own process (not a version server's): its run is made, of the checkout `file`'s
+	 * process ran in (T15b). */
+	keptEntry?(line: InvokeLine, file: string): void;
 	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle. */
 	touchedRoots?(roots: ReadonlySet<string>): void;
 	/** Before each tick's read: the hook's settings file kept current. */
@@ -215,12 +212,14 @@ function readCaptureFiles(
 		const keep = (call: CapturedCallCreation) => {
 			if (call.startedAt < cutoffNow() || !records.captured.add(call)) return;
 			kept++;
-			options.app?.kept(call);
-			options.keptCall?.(call);
+			options.app?.kept(call, path);
+			options.keptCall?.(call, path);
 		};
 		// a version server's invocations make no run: replays and its other runs are never kept as runs, but a seeded run
 		const isVersions = name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`);
-		const keptEntry = isVersions ? undefined : options.keptEntry;
+		const keptEntryOf = options.keptEntry;
+		const keptEntry =
+			keptEntryOf && ((line: InvokeLine) => keptEntryOf(line, path));
 		for (const line of read.lines) {
 			let parsed: unknown;
 			try {
@@ -236,14 +235,14 @@ function readCaptureFiles(
 				typeof replay === "string" &&
 				replay.startsWith(SEEDED_RUN_PREFIX)
 			) {
-				keepSeededRun(records, parsed as InvokeLine, options.keptEntry);
+				keepSeededRun(records, parsed as InvokeLine, keptEntry);
 				continue;
 			}
 			if (typeof type === "string" && STORE_LINES.has(type)) {
 				const root = keepStoreLine(
 					records,
 					parsed as { type: string },
-					keptEntry,
+					isVersions ? undefined : keptEntry,
 				);
 				if (root) roots.add(root);
 				continue;
@@ -299,15 +298,13 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 
 export const CaptureIntake = {
 	start: startCaptureIntake,
-	/** One read of every checkout's: before a purge, so nothing just written comes back, and after a replay, whose server may hold another one's env file. */
-	readEvery: (records: Records, clock?: () => Date) => {
-		for (const each of RecordsOf.everyCheckout(records)) {
-			const { captureFolder: folder } = each.project;
-			// an app's calls make its runs, which only its own intake does: left for it, their place in the file kept
-			const isApp = each.graphs.list().some(({ url }) => url === APP_RUNS_URL);
-			if (isApp && !started.has(folder)) continue;
-			readCaptureFiles(each, { folder, ...(clock ? { clock } : {}) });
-		}
+	/** One read of the project's folder: before a purge, so nothing just written comes back, and after a replay. */
+	readProject: (records: Records, clock?: () => Date) => {
+		const folder = records.project.captureFolder;
+		// an app's calls make its runs, which only its own intake does: left for it, their place in the file kept
+		const isApp = records.graphs.list().some(({ url }) => url === APP_RUNS_URL);
+		if (isApp && !started.has(folder)) return;
+		readCaptureFiles(records, { folder, ...(clock ? { clock } : {}) });
 	},
 	/** One read, for the verbs that must see what the hook just wrote. */
 	readNow: (records: Records, options: CaptureIntakeOptions) =>

@@ -16,7 +16,6 @@ import {
 } from "../calls/capture-fixture-files";
 import { Compare } from "../compare";
 import { Lab } from "../lab";
-import { Records } from "../records";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has (a low one such as 21 is a kernel thread on Linux, so its file is "still written"). */
@@ -120,34 +119,6 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(records.runs.countOf("agent")).toBe(0);
 	expect(records.captured.count()).toBe(0);
 	expect(records.graphs.get("agent")).toBeDefined();
-});
-
-test("purge says how many checkouts' files it removed, when they are several's", async () => {
-	const { records, file, folder } = folderWith();
-	const context = { folder, clock, authHeader: undefined, records };
-	const other = Records.at(records, `${folder}-other`);
-	const fill = () => {
-		writeFileSync(file(DEAD_PID), "{}\n");
-		other.recordings.start();
-		mkdirSync(other.project.captureFolder, { recursive: true });
-		writeFileSync(
-			join(other.project.captureFolder, `${DEAD_PID}.jsonl`),
-			"{}\n",
-		);
-	};
-	fill();
-	expect((await purgeVerb(context, purgeRequest([]))).text).toContain(
-		"removed 2 capture files from the capture folders of 2 checkouts",
-	);
-	fill();
-	expect(
-		(
-			await purgeVerb(
-				context,
-				purgeRequest([], { all: true, ok: "delete it all" }),
-			)
-		).text,
-	).toContain("removed 2 capture files of 2 checkouts and 0 lab folders");
 });
 
 test("purge leaves a capture file a running process still writes, and says so", async () => {

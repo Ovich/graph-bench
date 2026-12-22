@@ -430,7 +430,7 @@ async function settledCaptures(
 export function storeOfRecords(records: Records): StoreOfReplay {
 	return (replay) => {
 		try {
-			Calls.captured.readEvery(records);
+			Calls.captured.readProject(records);
 		} catch {
 			// a file the hook is writing, read half: what is stored so far is read
 		}
@@ -445,7 +445,7 @@ export function storeOfRecords(records: Records): StoreOfReplay {
 export function capturedOfRecords(records: Records): CapturedOfRun {
 	return (runId) => {
 		try {
-			Calls.captured.readEvery(records);
+			Calls.captured.readProject(records);
 		} catch {
 			// a file the hook is writing, read half: what is stored so far is read
 		}

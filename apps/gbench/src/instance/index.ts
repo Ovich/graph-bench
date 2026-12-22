@@ -16,7 +16,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
-import { Cost } from "../cost";
+import { Cost, carrySpend } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
@@ -32,6 +32,7 @@ import { Project } from "../project";
 import { Recording } from "../recording";
 import {
 	type CapturedCallCreation,
+	type GatheredCheckouts,
 	Records,
 	RecordsTooNew,
 	type UpgradeCopy,
@@ -55,7 +56,6 @@ import {
 	INSTANCE_STOP_LIMIT_MS,
 	KEEP_HOOK_SETTINGS_EVERY_MS,
 	START_LOCK_STALE_MS,
-	UNWATCHED_READ_EVERY_MS,
 	VERB_BOUND_DEFAULT_S,
 	VERB_BOUND_MAX_S,
 	VERB_HOLD_MARGIN_S,
@@ -180,6 +180,8 @@ interface RunningInstance {
 	replacedVersion?: string;
 	/** Older records this start upgraded, kept as they were. */
 	upgradeCopy?: UpgradeCopy;
+	/** The checkouts' records this start gathered into the project's (T15b). */
+	gathered?: GatheredCheckouts;
 }
 
 /** How often a command looks again while another replaces the instance. */
@@ -299,10 +301,15 @@ async function startHoldingLock(
 	const preferredPort =
 		recorded?.port ?? hashedPort(canonical, benchHomeFolder());
 	const port = freePortFrom(preferredPort);
+	// T15b: the records earlier builds kept per checkout gathered into the project's first, copied whole before any moves
+	const gathered = Records.gatherCheckouts(
+		canonical,
+		{ clock: () => new Date() },
+		carrySpend,
+	);
 	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it
 	const upgradeCopy = Records.copyBeforeUpgrade(canonical);
 	const checkout = canonicalFolder(folder);
-	Records.keepPlace(checkout, benchHomeFolder());
 	const record: InstanceRecord = {
 		folder: canonical,
 		repository: checkoutOf(checkout)?.main,
@@ -336,6 +343,7 @@ async function startHoldingLock(
 		record,
 		started: true,
 		...(upgradeCopy ? { upgradeCopy } : {}),
+		...(gathered ? { gathered } : {}),
 		takenPort: port === preferredPort ? undefined : preferredPort,
 	};
 }
@@ -360,7 +368,18 @@ const LOST_WORDS = [
 ] as const;
 
 /** The lines of an upgrade that dropped rows: where they are, as they were, and what is shown of them no more. */
-function upgradeLines({ upgradeCopy }: RunningInstance): string[] {
+function upgradeLines({ upgradeCopy, gathered }: RunningInstance): string[] {
+	return [
+		...(gathered ? [gatheredLine(gathered)] : []),
+		...upgradeCopyLines(upgradeCopy),
+	];
+}
+
+/** T15b: one project for every checkout, said once, where the copies are. */
+const gatheredLine = ({ kept, dropped, copies }: GatheredCheckouts): string =>
+	`records of every checkout gathered into this project: ${kept}'s kept${dropped.length ? `, ${dropped.join(", ")} dropped, their spend carried` : ""}; each one's copy: ${copies}`;
+
+function upgradeCopyLines(upgradeCopy: UpgradeCopy | undefined): string[] {
 	if (!upgradeCopy) return [];
 	const { fromSchema, path, lost } = upgradeCopy;
 	const labs = labsBeforeBlocksOf(dirname(path));
@@ -651,9 +670,6 @@ export const Instance = {
 	recordsRefusal,
 	/** The folder that holds the bench's `projects/`, its instance records and its notes (`~/.graph-bench`). */
 	home: benchHomeFolder,
-	/** Which records a folder opens, and the earlier ones of its repository left as they are. */
-	placeOf: (folder: string) =>
-		Records.placeOf(canonicalFolder(folder), benchHomeFolder()),
 	lastCheckoutOf,
 	/** Whether a bench was ever started for this folder, in this checkout or another: its instance record is kept. */
 	wasStartedIn: (folder: string): boolean => {
@@ -723,6 +739,7 @@ function serveStarted(
 		stopping = true;
 		lifetime.stop();
 		judges.stop();
+		intake.stop();
 		// GUI-3: the version servers it started end with it, never left serving
 		await Versions.stop(
 			{ records: verbContext.records, folder: canonical },
@@ -761,15 +778,24 @@ function serveStarted(
 	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
 	verbContext.records.tries.cutSending();
 	checkouts.resume(startedFrom);
-	// what a server wrote while no bench ran is the project's, whichever checkout starts this one
-	Calls.captured.readEvery(verbContext.records, clock);
+	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
+	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
 	writeBusyWith(canonical, null);
 }
 
-/** How a checkout's capture files are taken in: each call, each invocation, made its run. */
+/**
+ * How the project's capture files are taken in (T15b: every checkout's hook writes in one folder): each call, each
+ * invocation, made a run of the checkout its file's process ran in, at that checkout's commit and dataVersion.
+ */
 function intakeOf({ records, folder, clock }: InstanceContext) {
 	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
 	const isApp = Project.isApp(folder);
+	const key = Records.keyOf(folder);
+	const checkoutOf = (file: string) => {
+		const checkout = Calls.captured.checkoutOf(file, key);
+		const at = existsSync(checkout) ? checkout : folder;
+		return { at, records: Records.at(records, at) };
+	};
 	// store-capture §3, project mode: any project takes the app's invocations of its served graphs as runs
 	return {
 		folder: records.project.captureFolder,
@@ -777,64 +803,66 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 		...(isApp
 			? {
 					app: {
-						kept: (call: CapturedCallCreation) =>
-							Runs.keepAppRun(records, folder, call),
+						kept: (call: CapturedCallCreation, file: string) => {
+							const checkout = checkoutOf(file);
+							Runs.keepAppRun(checkout.records, checkout.at, call);
+						},
 					},
 				}
 			: {
-					keptCall: (call: CapturedCallCreation) =>
-						Runs.keepAppRun(records, folder, call, false),
+					keptCall: (call: CapturedCallCreation, file: string) => {
+						const checkout = checkoutOf(file);
+						Runs.keepAppRun(checkout.records, checkout.at, call, false);
+					},
 				}),
-		keptEntry: (line: InvokeLine) => Runs.keepEntry(records, folder, line),
+		keptEntry: (line: InvokeLine, file: string) => {
+			const checkout = checkoutOf(file);
+			Runs.keepEntry(checkout.records, checkout.at, {
+				...line,
+				...dataVersionIn(checkout.at),
+			});
+		},
 		touchedRoots: (roots: ReadonlySet<string>) =>
 			Recording.tagEntries(records, roots),
 	};
 }
 
-/** When each project-wide chore of the intakes last ran, by its name and the project's records folder. */
-const choreRanAt = new Map<string, number>();
-
-/** `chore` at most once in `everyMs` for the whole project: every checkout's intake asks each second (T19). */
-function onceForProject(
-	records: Records,
-	name: string,
-	everyMs: number,
-	chore: () => void,
-): void {
-	const key = `${name} ${records.project.recordsFolder}`;
-	const now = performance.now();
-	if (now - (choreRanAt.get(key) ?? Number.NEGATIVE_INFINITY) < everyMs) return;
-	choreRanAt.set(key, now);
-	chore();
+/** The dataVersion the checkout's gbench.json declares now (T15b): an entry's, whichever checkout's hook.json said one. */
+function dataVersionIn(checkout: string): { dataVersion?: string } {
+	try {
+		const { dataVersion } = Versions.placeOf(checkout).config;
+		return { dataVersion };
+	} catch {
+		return {};
+	}
 }
 
-/** What runs for one checkout while it uses the bench: its capture files read in, its attached servers watched. */
+/** The project's capture folder read in every second (T15b: every checkout's hook writes there), `hook.json` kept current. */
+function startProjectIntake(context: InstanceContext) {
+	const { records } = context;
+	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
+	repairUnreadableFolder(records.project.captureFolder);
+	let hookSettingsAt = Number.NEGATIVE_INFINITY;
+	return Calls.captured.startIntake(records, {
+		...intakeOf(context),
+		beforeRead: () => {
+			if (performance.now() - hookSettingsAt < KEEP_HOOK_SETTINGS_EVERY_MS)
+				return;
+			hookSettingsAt = performance.now();
+			Recording.keepHookSettings(records);
+		},
+	});
+}
+
+/** What runs for one checkout while it uses the bench: its attached servers watched. */
 function startCheckoutWatch(
 	context: InstanceContext,
 	isFirst: boolean,
 	lifetime: InstanceLifetime,
 ) {
-	const { records, folder } = context;
-	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
-	repairUnreadableFolder(records.project.captureFolder);
+	const { folder } = context;
 	// a model priced since: what its answers cost is in no spend yet
 	Cost.countOlder(context);
-	const intake = Calls.captured.startIntake(records, {
-		...intakeOf(context),
-		beforeRead: () => {
-			onceForProject(
-				records,
-				"hook settings",
-				KEEP_HOOK_SETTINGS_EVERY_MS,
-				() => Recording.keepHookSettings(records),
-			);
-			// Q1 (T22b): a checkout recording with no command of its own is kept too, its hook.json being this instance's
-			onceForProject(records, "unwatched", UNWATCHED_READ_EVERY_MS, () => {
-				for (const other of context.checkouts?.unwatched() ?? [])
-					Calls.captured.readNow(other.records, intakeOf(other));
-			});
-		},
-	});
 	const watch = startServerWatch(context, lifetime, {
 		attaches: !Project.isApp(folder),
 		// whose server answers at a default address is not known once several checkouts use the bench
@@ -843,9 +871,6 @@ function startCheckoutWatch(
 	});
 	return {
 		startAttached: watch.startAttached,
-		stop: () => {
-			intake.stop();
-			watch.stop();
-		},
+		stop: () => watch.stop(),
 	};
 }

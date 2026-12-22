@@ -1,0 +1,209 @@
+// One project a repository and folder (T15b): the records earlier builds kept under a checkout's or a subfolder's own
+// name gathered into the project's, once, at the first start under it. Every one copied whole first; one with records
+// moves; of several, the latest used is kept whole and the others dropped, what they spent counted on the kept one.
+import { Database } from "bun:sqlite";
+import { spawnSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+} from "node:fs";
+import { basename, join, relative } from "node:path";
+import { folderHash } from "../lib/folder-hash";
+import { gitEnvironment } from "../lib/git-environment";
+import { processIsAlive } from "../lib/process-alive";
+import { checkoutOf } from "../lib/repository";
+import { RECORDS_SCHEMA_VERSION } from "./consts";
+import { copyWhole } from "./copy-before-upgrade";
+import { heldAt } from "./summary-at";
+
+/** What a start gathered: said in one line. */
+export interface GatheredCheckouts {
+	/** The project whose records were kept whole, now the key's. */
+	kept: string;
+	/** Those dropped, their copies kept. */
+	dropped: string[];
+	/** Where the copies of every one gathered are, read back whole before anything moved. */
+	copies: string;
+}
+
+/** The records of a project, opened to count what it spent; `close` when done. */
+interface Opened {
+	close(): void;
+}
+
+const RECORDS_FILES = [
+	"records.sqlite",
+	"records.sqlite-wal",
+	"records.sqlite-shm",
+];
+/** Left where they are: a checkout's capture folder; the copies made here. */
+const NEVER_MOVED = ["capture", "checkout-copies"];
+
+const homeOf = (benchHome: string, folder: string) =>
+	join(benchHome, "projects", folderHash(folder));
+const instanceFileOf = (benchHome: string, folder: string) =>
+	join(benchHome, "instances", `${folderHash(folder)}.json`);
+
+/** The projects earlier builds started in this key's checkouts, at the same folder or below it, holding records. */
+function earlierOf(key: string, benchHome: string): string[] {
+	const own = checkoutOf(key);
+	if (!own) return [];
+	const inRepository = relative(own.root, key);
+	const instances = join(benchHome, "instances");
+	const started = existsSync(instances) ? readdirSync(instances) : [];
+	return started.flatMap((name) => {
+		const folder = name.endsWith(".json")
+			? recordedFolderOf(join(instances, name))
+			: undefined;
+		const checkout = folder && folder !== key ? checkoutOf(folder) : undefined;
+		if (!folder || checkout?.common !== own.common) return [];
+		const below = relative(inRepository, relative(checkout.root, folder));
+		return below.startsWith("..") ? [] : [folder];
+	});
+}
+
+function recordedFolderOf(file: string): string | undefined {
+	try {
+		return (JSON.parse(readFileSync(file, "utf8")) as { folder?: string })
+			.folder;
+	} catch {
+		return undefined;
+	}
+}
+
+/** When its records were last written: the database's own file, which its last close wrote everything into; a reader's
+ * open touches only the files beside it. */
+const lastUsedOf = (benchHome: string, folder: string): number =>
+	statSync(join(homeOf(benchHome, folder), "records.sqlite")).mtimeMs;
+
+/** A bench of an earlier build still running on them: they are gathered at a later start. */
+function isServed(benchHome: string, folder: string): boolean {
+	try {
+		const { pid } = JSON.parse(
+			readFileSync(instanceFileOf(benchHome, folder), "utf8"),
+		) as { pid: number | null };
+		return pid !== null && processIsAlive(pid);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Gathers into the key's records every earlier project of its repository and folder; undefined when there is none.
+ * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`.
+ */
+export function gatherCheckouts<R extends Opened>(
+	key: string,
+	benchHome: string,
+	open: (folder: string) => R,
+	carrySpend: (from: R, into: R) => void,
+): GatheredCheckouts | undefined {
+	const held = [key, ...earlierOf(key, benchHome)].filter((folder) => {
+		const records = heldAt(homeOf(benchHome, folder));
+		return (
+			records &&
+			records.schema <= RECORDS_SCHEMA_VERSION &&
+			!(folder !== key && isServed(benchHome, folder))
+		);
+	});
+	if (held.length === 0 || (held.length === 1 && held[0] === key))
+		return undefined;
+	// read before the copies, which open them
+	const [kept, ...dropped] = held.sort(
+		(one, other) => lastUsedOf(benchHome, other) - lastUsedOf(benchHome, one),
+	) as [string, ...string[]];
+	const copies = join(homeOf(benchHome, key), "checkout-copies");
+	mkdirSync(copies, { recursive: true });
+	const copyOf = (folder: string) =>
+		join(copies, `${basename(folder)}-${folderHash(folder).slice(0, 8)}`);
+	for (const folder of [kept, ...dropped])
+		copyWhole(
+			join(homeOf(benchHome, folder), "records.sqlite"),
+			`${copyOf(folder)}.sqlite`,
+		);
+	if (dropped.length) {
+		const into = open(kept);
+		for (const folder of dropped) {
+			const from = open(folder);
+			carrySpend(from, into);
+			from.close();
+		}
+		into.close();
+	}
+	for (const folder of dropped) {
+		moveEntries(homeOf(benchHome, folder), copyOf(folder));
+		removeRecords(benchHome, folder, key);
+	}
+	if (kept !== key) {
+		moveEntries(homeOf(benchHome, kept), homeOf(benchHome, key));
+		renamePaths(benchHome, kept, key);
+		removeRecords(benchHome, kept, key);
+	}
+	return { kept, dropped, copies };
+}
+
+/** Everything of a project's home but its capture folder and the copies, into `to`; the database files too. */
+function moveEntries(from: string, to: string): void {
+	mkdirSync(to, { recursive: true });
+	for (const name of readdirSync(from))
+		if (!NEVER_MOVED.includes(name))
+			renameSync(join(from, name), join(to, name));
+}
+
+/** The database left by a dropped project, and the instance record of one that is no project any more. */
+function removeRecords(benchHome: string, folder: string, key: string): void {
+	for (const file of RECORDS_FILES)
+		rmSync(join(homeOf(benchHome, folder), file), { force: true });
+	if (folder !== key)
+		rmSync(instanceFileOf(benchHome, folder), { force: true });
+}
+
+/**
+ * The paths the moved records hold under their old home (versions' worktrees, labs, judges' folders) named under the
+ * key's, as written and inside JSON; the versions' git worktrees told where they are now.
+ */
+function renamePaths(benchHome: string, kept: string, key: string): void {
+	const pairs = ["projects", "judges"].flatMap((where): [string, string][] => {
+		const [from, to] = [kept, key].map((each) =>
+			join(benchHome, where, folderHash(each)),
+		) as [string, string];
+		return [
+			[from, to],
+			[JSON.stringify(from).slice(1, -1), JSON.stringify(to).slice(1, -1)],
+		];
+	});
+	const judges = pairs[2] as [string, string];
+	if (existsSync(judges[0])) renameSync(judges[0], judges[1]);
+	const database = new Database(join(homeOf(benchHome, key), "records.sqlite"));
+	try {
+		const tables = database
+			.query<{ name: string }, []>(
+				"SELECT name FROM sqlite_master WHERE type = 'table'",
+			)
+			.all();
+		database.transaction(() => {
+			for (const { name } of tables)
+				for (const { name: column } of database
+					.query<{ name: string }, []>(`PRAGMA table_info("${name}")`)
+					.all())
+					for (const [from, to] of pairs)
+						database.run(
+							`UPDATE "${name}" SET "${column}" = REPLACE("${column}", ?1, ?2) WHERE typeof("${column}") = 'text' AND instr("${column}", ?1)`,
+							[from, to],
+						);
+		})();
+	} finally {
+		database.close();
+	}
+	const versions = join(homeOf(benchHome, key), "versions");
+	for (const name of existsSync(versions) ? readdirSync(versions) : [])
+		spawnSync("git", ["-C", join(versions, name), "worktree", "repair"], {
+			windowsHide: true,
+			env: gitEnvironment(),
+		});
+}

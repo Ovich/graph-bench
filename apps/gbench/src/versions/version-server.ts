@@ -473,7 +473,7 @@ function hookedEnvironment(
 ): NodeJS.ProcessEnv {
 	const captureFolder = versionCaptureFolderOf(records, name);
 	mkdirSync(captureFolder, { recursive: true });
-	writeHookSettings(captureFolder, folder);
+	writeHookSettings(captureFolder, [folder]);
 	const env = envFileOf(folder);
 	let nodeOptions: string;
 	try {

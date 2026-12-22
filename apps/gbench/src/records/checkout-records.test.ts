@@ -65,14 +65,11 @@ test("two checkouts each attach the same graph from their own server", () => {
 	expect(b.graphs.languageOf("agent")).toBe("js");
 });
 
-test("each checkout records on its own, its runs in its own recording", () => {
+test("T15b: one recording for the project, whichever checkout switched it on, the runs of every checkout in it", () => {
 	const { a, b, main, linked, project } = twoCheckouts();
 	const ofA = a.recordings.start();
-	const ofB = b.recordings.start();
-	expect(ofB.id).not.toBe(ofA.id);
-	b.recordings.stop();
-	expect(a.recordings.current()?.id).toBe(ofA.id);
-	expect(b.recordings.current()).toBeUndefined();
+	expect(b.recordings.start().id).toBe(ofA.id);
+	expect(b.recordings.current()?.id).toBe(ofA.id);
 	a.runs.create({
 		...run("r1", main, "2026-12-01T00:00:01Z"),
 		branch: "main",
@@ -82,10 +79,10 @@ test("each checkout records on its own, its runs in its own recording", () => {
 		recording: ofA.id,
 		branch: "main",
 	});
-	expect(
-		project.runs.get({ graphId: "agent", name: "r2" })?.recording,
-	).toBeUndefined();
-	// an open recording of any checkout is never purged
+	expect(project.runs.get({ graphId: "agent", name: "r2" })?.recording).toBe(
+		ofA.id,
+	);
+	// the open recording is never purged
 	expect(
 		project.recordingsBefore(new Date("2027-01-01")).recordingIds,
 	).not.toContain(ofA.id);
@@ -106,45 +103,32 @@ test("@last is the caller's checkout's; with none there, the project's, its chec
 	]);
 });
 
-test("two checkouts' capture folders are their own, a file of one pid read in each from its start", () => {
-	const { a, b } = twoCheckouts();
-	expect(a.project.captureFolder).not.toBe(b.project.captureFolder);
-	expect(a.project.recordsFolder).toBe(b.project.recordsFolder);
-	a.captured.setFileOffset("12.jsonl", 500);
-	expect(b.captured.fileOffset("12.jsonl")).toBe(0);
-	expect(a.captured.fileOffset("12.jsonl")).toBe(500);
-});
-
-test("a purge covers every checkout's capture files, each read first; one that no bench uses now included", () => {
+test("T15b: every checkout's hook writes in the project's one capture folder; a purge reads it once", () => {
 	const { a, b, project, main, linked } = twoCheckouts();
+	expect(a.project.captureFolder).toBe(b.project.captureFolder);
+	a.captured.setFileOffset("12.jsonl", 500);
+	expect(b.captured.fileOffset("12.jsonl")).toBe(500);
 	a.runs.create(run("r1", main, "2026-12-01T00:00:01Z"));
 	b.runs.create(run("r2", linked, "2026-12-01T00:00:02Z"));
 	expect(project.checkouts.seen()).toEqual([main, linked]);
-	// two ended processes, one in each checkout, the pids far past any live one
-	for (const [records, pid] of [
-		[a, 999_999_991],
-		[b, 999_999_992],
-	] as const) {
-		mkdirSync(records.project.captureFolder, { recursive: true });
+	// two ended processes, the pids far past any live one, and one a live process still writes: this test's own
+	mkdirSync(a.project.captureFolder, { recursive: true });
+	for (const pid of [999_999_991, 999_999_992])
 		writeFileSync(
-			join(records.project.captureFolder, `${pid}.jsonl`),
+			join(a.project.captureFolder, `${pid}.jsonl`),
 			`${JSON.stringify({ t: 1, pid, type: "status", phase: "load" })}\n`,
 		);
-	}
-	// and one a live process still writes, in the checkout the purge is not run from: this test's own
 	const live = `${process.pid}.jsonl`;
-	writeFileSync(join(b.project.captureFolder, live), "{}\n");
-	const purge = Calls.captured.purgeAll(a);
+	writeFileSync(join(a.project.captureFolder, live), "{}\n");
+	const purge = Calls.captured.purgeAll(b);
 	expect(purge.files.removed.toSorted()).toEqual([
 		"999999991.jsonl",
 		"999999992.jsonl",
 	]);
-	expect(purge.checkouts).toBe(2);
 	expect(purge.files.kept).toEqual([
 		{ name: live, why: `process ${process.pid} still writes it` },
 	]);
-	expect(readdirSync(a.project.captureFolder)).toEqual([]);
-	expect(readdirSync(b.project.captureFolder)).toEqual([live]);
+	expect(readdirSync(a.project.captureFolder)).toEqual([live]);
 });
 
 test("a schema 9 database from before: its attachments and recordings are the project folder's, filled once", () => {
@@ -179,7 +163,8 @@ test("a schema 9 database from before: its attachments and recordings are the pr
 	expect(opened.graphs.get("agent")?.url).toBe(A);
 	expect(opened.recordings.current()?.id).toBe(1);
 	expect(Records.at(opened, linked).graphs.list()).toEqual([]);
-	expect(Records.at(opened, linked).recordings.current()).toBeUndefined();
+	// T15b: the switch is the project's
+	expect(Records.at(opened, linked).recordings.current()?.id).toBe(1);
 	const filled = [rowsOf("checkout_servers"), rowsOf("checkout_graphs")];
 	makeCheckoutTables(raw, main);
 	opened.close();

@@ -31,10 +31,6 @@ export interface VerbContext<R> {
 	/** The checkouts using the bench, when an instance serves them. */
 	checkouts?: {
 		several(): boolean;
-		/** Whether the checkout uses the bench now: after its `--stop`, until it does again. */
-		uses(folder: string): boolean;
-		/** The checkouts recording with no command of their own: their hooks write, the ticks of those in use keep it. */
-		unwatched(): VerbContext<R>[];
 		/** Whether another checkout in use than `folder` has the graph up: it is the project's, so it is served still. */
 		isUpElsewhere(folder: string, graphId: string): boolean;
 		/** The checkout a server is attached from. */

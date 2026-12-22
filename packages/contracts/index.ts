@@ -260,7 +260,7 @@ export interface InstanceState {
 	runs: RunListing[];
 	/** The newest Activity rows, oldest first. */
 	activity: ActivityRow[];
-	/** The recording switch of the checkouts in use (recording#D1): on with the recording open, off, or partly on. */
+	/** The project's recording switch, for all its checkouts (recording#D1, T15b): on with the recording open, or off. */
 	recording: RecordingSwitch;
 	/** The project's spending cap and its spend (node-replay#D17); absent while none is set. */
 	spending?: ProjectSpending;
@@ -301,20 +301,11 @@ export interface ProjectSpending {
 }
 
 /** Whether a checkout records (recording#D1): its own switch, off by default; also what its capture hook keeps. */
-/** One checkout in use and whether it records, as the page names it: its folder's name. */
-export interface CheckoutRecording {
-	name: string;
-	on: boolean;
-}
-
 export interface RecordingSwitch {
 	on: boolean;
 	/** The open recording's id and start; absent when off. */
 	id?: number;
 	since?: string;
-	/** On the page, when the checkouts in use differ: how many record, of how many, and each by its folder's name; `on` is
-	 * then false. */
-	partly?: { on: number; of: number; checkouts?: CheckoutRecording[] };
 }
 
 /** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */
@@ -326,8 +317,6 @@ export interface RecordingSummary {
 	/** Absent while it records. */
 	endedAt?: string;
 	live: boolean;
-	/** Open, its checkout not using the bench: nothing is recorded until its next command, which goes on with it. */
-	onHold?: true;
 	runCount: number;
 	graphs: string[];
 	/** The bytes its runs keep in the records (calls, states, captures), approximate. */

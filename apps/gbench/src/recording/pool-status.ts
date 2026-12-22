@@ -93,6 +93,17 @@ function notHermeticOf(records: Records, graph: string): string {
 	return count ? `${count} not hermetic` : "";
 }
 
+/** `at fixes@1a2b3c4 3, main@9f8e7d6 1` (T15b): where the kept cases' code was, every checkout's runs one pool. */
+function codesOf(records: Records, graph: string): string {
+	const counts = new Map<string, number>();
+	for (const { code } of records.poolOf(graph))
+		counts.set(code, (counts.get(code) ?? 0) + 1);
+	const known = [...counts].filter(([code]) => code);
+	return known.length
+		? `at ${known.map(([code, count]) => `${code} ${count}`).join(", ")}`
+		: "";
+}
+
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
@@ -120,6 +131,7 @@ export function poolLines(records: Records): string[] {
 			const sizes = namespaceSizesOf(records, row.graph);
 			return [
 				`  ${row.graph}: ${row.kept} kept (${from})`,
+				codesOf(records, row.graph),
 				row.inside ? `inside ${row.inside}` : "",
 				row.stale ? `${row.stale} stale` : "",
 				notHermeticOf(records, row.graph),

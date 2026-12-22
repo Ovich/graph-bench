@@ -183,32 +183,6 @@ test("started: an experiment's own line, opened on a press, the setup gone", () 
 	expect(html).not.toContain('aria-expanded="false" ');
 });
 
-test("T26: some checkouts record, others not: the same truth as the rail's count, each checkout named, never 'recording is off'", () => {
-	const partly = renderToStaticMarkup(
-		<CasePool
-			pool={poolAt(0)}
-			now={NOW}
-			recording={{
-				on: false,
-				partly: {
-					on: 2,
-					of: 3,
-					checkouts: [
-						{ name: "JOBAPP", on: true },
-						{ name: "intake-restore", on: true },
-						{ name: "draft-fixtures", on: false },
-					],
-				},
-			}}
-		/>,
-	);
-	const text = textOf(partly);
-	expect(text).toContain("Nothing kept yet: recording in 2 of 3 checkouts");
-	expect(text).toContain("JOBAPP intake-restore draft-fixtures");
-	expect(text).toContain("to record in all of them (draft-fixtures too)");
-	expect(text).not.toContain("recording is off");
-});
-
 test("V2-17: stale cases are never offered for a draft: said stale, with how to keep fresh ones", () => {
 	const allStale = poolAt(3).map((graph) => ({ ...graph, stale: graph.kept }));
 	const said = textOf(shown({ pool: allStale }));

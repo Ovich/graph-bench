@@ -154,6 +154,19 @@ export function spendingOf(records: Records): ProjectSpending | undefined {
 	return { cap, spent, left: Math.max(0, cap.dollars - spent.total) };
 }
 
+/**
+ * A checkout's records dropped into the project's (T15b): what they spent since the project's cap counted on it, by
+ * where it went; their cap taken where the project has none.
+ */
+export function carrySpend(from: Records, into: Records): void {
+	const cap = capOf(into) ?? capOf(from);
+	if (!cap) return;
+	into.meta.set(SPENDING_CAP_KEY, JSON.stringify(cap));
+	const spent = spentSince(from, cap.since);
+	for (const where of ["experiments", "labs", "recordings"] as const)
+		countUnkept(into, where, spent[where]);
+}
+
 /** A paid send the cap stops: why, in one line, and the line that sets or raises it. */
 export interface CapRefusal {
 	refused: string;

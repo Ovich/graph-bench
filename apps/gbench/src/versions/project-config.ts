@@ -189,16 +189,24 @@ interface ServedEnvFile {
 	folder: string;
 }
 
-/** `hook.json` in a capture folder, from the project at `projectFolder`, when it is missing or says something old; a
+/** `hook.json` in a capture folder, from the project in these checkouts, when it is missing or says something old: the
+ * graphs any of them serves (T15b), the rest the first's (the intake reads each entry's dataVersion from its own); a
  * gbench.json refused takes away the one written before, so the hook goes idle as said: why, for the brief to say. */
 export function writeHookSettings(
 	captureFolder: string,
-	projectFolder: string,
+	projectFolders: readonly [string, ...string[]],
 ): string | undefined {
 	const file = join(captureFolder, HOOK_SETTINGS_FILE);
 	let settings: string;
 	try {
-		settings = `${JSON.stringify(hookSettingsOf(projectFolder))}\n`;
+		const [first, ...others] = projectFolders.map(hookSettingsOf) as [
+			CaptureHookSettings,
+			...CaptureHookSettings[],
+		];
+		const servedGraphs = [
+			...new Set([first, ...others].flatMap((each) => each.servedGraphs)),
+		];
+		settings = `${JSON.stringify({ ...first, servedGraphs })}\n`;
 	} catch (error) {
 		rmSync(file, { force: true });
 		return `hook.json not written: ${(error as Error).message}`;

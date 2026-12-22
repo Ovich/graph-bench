@@ -135,9 +135,8 @@ test("on in one checkout writes its env file alone; off gives it back byte for b
 	expect((await capture(one, one)).text).toContain("capture: on");
 	expect((await capture(two, two)).text).toContain("capture: off");
 	await capture(main, main, "on");
-	expect(captureFolderOf(main, scratch)).not.toBe(
-		captureFolderOf(one, scratch),
-	);
+	// T15b: every checkout's hook writes in the project's one folder
+	expect(captureFolderOf(main, scratch)).toBe(captureFolderOf(one, scratch));
 	// off in one leaves the other on
 	await capture(one, one, "off");
 	expect(read(one)).toBe(text[one] as string);

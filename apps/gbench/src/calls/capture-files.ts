@@ -2,14 +2,18 @@
 // `gbench purge`, so what the bench says it deleted is gone from the disk too (capture-hook#D14, D34d). A file a
 // running process still writes is left, and named.
 import {
+	closeSync,
 	existsSync,
+	openSync,
 	readdirSync,
 	readFileSync,
+	readSync,
 	rmSync,
 	statSync,
 } from "node:fs";
-import { basename, join } from "node:path";
-import { type RecordingRecord, Records } from "../records";
+import { basename, dirname, join } from "node:path";
+import { sameFolderIn } from "../lib/repository";
+import type { RecordingRecord, Records } from "../records";
 import { VERSIONS_CAPTURE_FOLDER, Versions } from "../versions";
 
 /**
@@ -65,33 +69,25 @@ function unservedGraphsIn(
 		});
 }
 
-/** The checkout's open recording, else its last one; none before it ever recorded. */
+/** The project's open recording, else its last one; none before it ever recorded. */
 function recordingOf(records: Records): RecordingRecord | undefined {
 	return (
 		records.recordings.current() ??
-		records.recordings
-			.list()
-			.find((each) => each.checkout === records.project.folder && !each.before)
+		records.recordings.list().find((each) => !each.before)
 	);
 }
 
 /**
- * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name run during this
- * checkout's recording (a recorded run, or the hook in any checkout of the project) that no checkout's langgraph.json
- * serves. Never a served id as the fix: a graph served elsewhere or gone is not said (T39).
+ * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name run during the
+ * project's recording (a recorded run, or the hook in any checkout) that no checkout's langgraph.json serves. Never a
+ * served id as the fix: a graph served elsewhere or gone is not said (T39).
  */
 export function unnamedGraphLines(records: Records): string[] {
 	const recording = recordingOf(records);
 	if (!recording) return [];
-	const checkouts = [
-		records,
-		...Records.everyCheckout(records).filter(
-			(each) => each.project.folder !== records.project.folder,
-		),
-	];
 	const served = new Set(
-		checkouts
-			.map((each) => each.project.folder)
+		records.checkouts
+			.seen()
 			.filter((folder) => existsSync(folder))
 			.flatMap((folder) => Versions.servedGraphIdsOf(folder)),
 	);
@@ -101,9 +97,7 @@ export function unnamedGraphLines(records: Records): string[] {
 	return [
 		...new Set([
 			...recording.graphs,
-			...checkouts.flatMap((each) =>
-				unservedGraphsIn(each.project.captureFolder, within),
-			),
+			...unservedGraphsIn(records.project.captureFolder, within),
 		]),
 	]
 		.filter((each) => !served.has(each))
@@ -112,6 +106,37 @@ export function unnamedGraphLines(records: Records): string[] {
 				`a run of graph "${each}" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })`,
 		);
 }
+
+/** Each capture file's checkout, read once: its process never moves. */
+const checkoutsOfFiles = new Map<string, string>();
+
+/**
+ * The project's folder in the checkout a capture file's process ran in (T15b: every checkout's hook writes in the
+ * project's one folder), by its `load` line's `cwd`; `project` itself when it names none, or a version server's.
+ */
+export function checkoutOfCaptureFile(path: string, project: string): string {
+	const known = checkoutsOfFiles.get(path);
+	if (known) return known;
+	if (basename(dirname(dirname(path))) === VERSIONS_CAPTURE_FOLDER)
+		return project;
+	let cwd: unknown;
+	const head = Buffer.alloc(LOAD_LINE_LIMIT);
+	try {
+		const file = openSync(path, "r");
+		const read = readSync(file, head, 0, LOAD_LINE_LIMIT, 0);
+		closeSync(file);
+		const text = head.subarray(0, read).toString("utf8");
+		cwd = JSON.parse(text.slice(0, text.indexOf("\n"))).cwd;
+	} catch {
+		return project;
+	}
+	const checkout =
+		typeof cwd === "string" ? sameFolderIn(cwd, project) : project;
+	checkoutsOfFiles.set(path, checkout);
+	return checkout;
+}
+/** A `load` line is far shorter: past it, the file says no checkout. */
+const LOAD_LINE_LIMIT = 64 * 1024;
 
 /** The pid a capture file is named for. */
 export const pidOfCaptureFile = (path: string): number =>

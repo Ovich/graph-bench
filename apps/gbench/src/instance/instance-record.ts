@@ -39,7 +39,7 @@ export function canonicalFolder(folder: string): string {
 
 /** The folder naming the project `folder` belongs to: one for every checkout of a repository. */
 export const projectFolderOf = (folder: string): string =>
-	Records.placeOf(presentFolder(folder), benchHomeFolder()).folder;
+	Records.keyOf(presentFolder(folder));
 
 /** Its real path; a project's folder that is in no checkout on disk is named as recorded. */
 function presentFolder(folder: string): string {

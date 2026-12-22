@@ -197,8 +197,6 @@ function PoolEmpty(props: {
 						graph on its server: each run is kept.
 					</span>
 				</>
-			) : recording?.partly ? (
-				<PartlyRecording partly={recording.partly} />
 			) : (
 				<>
 					<b>Nothing kept yet: recording is off</b>
@@ -210,42 +208,6 @@ function PoolEmpty(props: {
 				</>
 			)}
 		</div>
-	);
-}
-
-/** Some checkouts in use record, others not (T26): the same truth as the rail's "recording 2 of 3", each named. */
-function PartlyRecording({
-	partly,
-}: {
-	partly: NonNullable<RecordingSwitch["partly"]>;
-}) {
-	const named = partly.checkouts ?? [];
-	const off = named.filter((each) => !each.on);
-	return (
-		<>
-			<b>
-				Nothing kept yet: recording in {partly.on} of {partly.of} checkouts
-			</b>
-			{named.length > 0 && (
-				<span data-testid="pool-checkouts">
-					{named.map((each) => (
-						<span key={each.name} className="pool-checkout">
-							<i
-								className={each.on ? "dot" : "dot off"}
-								title={each.on ? "recording" : "not recording"}
-							/>
-							{each.name}
-						</span>
-					))}
-				</span>
-			)}
-			<span>
-				Press <span className="pool-word">record</span> to record in all of them
-				{off.length ? ` (${off.map((each) => each.name).join(", ")} too)` : ""}.
-				Then each run of your graphs is kept, from your app started through the
-				bench or from a graph server.
-			</span>
-		</>
 	);
 }
 

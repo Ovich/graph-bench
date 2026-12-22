@@ -315,9 +315,8 @@ export function RunPicker(props: {
 								</span>
 								<b>{each.name}</b>{" "}
 								<span className="f">
-									{timeOf(each.startedAt)} ·{" "}
-									{each.onHold ? "on hold" : durationOf(each)} · {each.runCount}{" "}
-									run{each.runCount === 1 ? "" : "s"} ·{" "}
+									{timeOf(each.startedAt)} · {durationOf(each)} ·{" "}
+									{each.runCount} run{each.runCount === 1 ? "" : "s"} ·{" "}
 									{each.graphs.join(", ") || "no graph yet"} ·{" "}
 									{sizeOf(each.bytes)}
 									{each.cut ? ` · ${each.cut} cut by stop` : ""}

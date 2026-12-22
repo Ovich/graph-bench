@@ -91,6 +91,32 @@ export function copyBeforeUpgrade(
 	}
 }
 
+/** A whole copy of the records at `path` in `copy`, read back with every table's rows before it counts as one (T15b). */
+export function copyWhole(path: string, copy: string): void {
+	const records = new Database(path, { readonly: true, strict: true });
+	try {
+		records.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
+		const tables = records
+			.query<{ name: string }, []>(
+				"SELECT name FROM sqlite_master WHERE type = 'table'",
+			)
+			.all();
+		const rows = rowsIn(
+			records,
+			tables.map(({ name }) => name),
+		);
+		rmSync(copy, { force: true });
+		records.run("VACUUM INTO ?", [copy]);
+		const fault = faultOf(copy, rows);
+		if (fault) {
+			discard(copy);
+			throw new Error(`the copy of ${path} is not whole: ${fault}`);
+		}
+	} finally {
+		records.close();
+	}
+}
+
 /** What a failed copy left, so a full disk gets its space back. */
 function discard(partial: string | undefined): void {
 	try {

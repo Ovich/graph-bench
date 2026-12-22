@@ -16,7 +16,7 @@ import type {
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
-import { checkoutOf } from "../lib/repository";
+import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { type Blocks, blocksOf, forgetRecentBlocks } from "./blocks";
 import {
 	calibrationReadsOf,
@@ -57,9 +57,9 @@ import {
 	poolOf,
 } from "./entries-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
+import { gatherCheckouts } from "./gather-checkouts";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { folderInRepository, projectDisplayName } from "./project-name";
-import { keepPlace, placeOf } from "./project-place";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
 	currentRecordingId,
@@ -113,6 +113,7 @@ export type {
 	ExperimentSetup,
 	HeldSample,
 } from "./experiments-records";
+export type { GatheredCheckouts } from "./gather-checkouts";
 export { graphMarkNow } from "./graph-mark";
 export type {
 	LabRecord,
@@ -662,12 +663,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			folder: at.checkout,
 			/** The project's own folder under `~/.graph-bench/projects/`, where its labs live (call-labs#D12). */
 			recordsFolder: dirname(path),
-			/** Where the capture hook of this checkout writes (capture-hook#D5): its own folder's, as its env file names it. */
-			captureFolder: join(
-				dirname(dirname(path)),
-				folderHash(at.checkout),
-				"capture",
-			),
+			/** Where the capture hook of every checkout writes (capture-hook#D5, T15b): the project's, as its env file names it. */
+			captureFolder: join(dirname(path), "capture"),
 		},
 		...attachedReadsOf(database, at),
 		checkouts: {
@@ -1121,19 +1118,10 @@ function open(folder: string, options: RecordsOptions) {
 	/** What each checkout writes as its own; every other write is the project's. */
 	const writesAt = (checkout: string) => {
 		const at = { checkout, project: folder };
-		// two checkouts' capture folders may each hold a file of one pid
-		const fileOf = (name: string) =>
-			checkout === folder ? name : `${folderHash(checkout)}/${name}`;
 		return {
 			...attachedWritesOf(database, at, now),
 			...recordingWritesOf(database, now, at),
-			captured: {
-				...capturedWrites,
-				fileOffset: (name: string) => capturedWrites.fileOffset(fileOf(name)),
-				setFileOffset: (name: string, offset: number) =>
-					capturedWrites.setFileOffset(fileOf(name), offset),
-				forgetFile: (name: string) => capturedWrites.forgetFile(fileOf(name)),
-			},
+			captured: capturedWrites,
 			runs: {
 				...reads.runs,
 				/** The run belongs to its checkout's open recording (recording#D2). */
@@ -1161,7 +1149,7 @@ function open(folder: string, options: RecordsOptions) {
 							run.error ?? null,
 							blocks.store(run.values),
 							run.lastEventId ?? null,
-							currentRecordingId(database, at) ?? null,
+							currentRecordingId(database) ?? null,
 							run.startedAtNode ?? null,
 							run.caseName ?? null,
 							asJson(run.config),
@@ -1347,10 +1335,6 @@ function at(records: Records, checkout: string): Records {
 	return view;
 }
 
-/** The project's records as each of its checkouts ever seen sees them: its capture folder, its file offsets. */
-const everyCheckout = (records: Records): Records[] =>
-	records.checkouts.seen().map((checkout) => at(records, checkout));
-
 /** A database opened read-only, refused when a newer gbench wrote it; null when there is none. */
 function readDatabase(path: string, of: CheckoutOf): RecordsReader | null {
 	let database: Database;
@@ -1402,8 +1386,7 @@ function readFor<T>(
 	options: { home?: string },
 	reading: (records: RecordsReader) => T,
 ): T | undefined {
-	const place = placeOf(folder, benchHomeOf(options.home));
-	const records = read(place.folder, { ...options, checkout: folder });
+	const records = read(mainFolderOf(folder), { ...options, checkout: folder });
 	if (!records) return undefined;
 	try {
 		return reading(records);
@@ -1412,18 +1395,20 @@ function readFor<T>(
 	}
 }
 
-/** The folder the hook is told as `GBENCH_CAPTURE_DIR`, for a caller with no records open (capture-hook#D5). */
+/** The folder the hook is told as `GBENCH_CAPTURE_DIR`, for a caller with no records open (capture-hook#D5): the project's. */
 function captureFolder(
 	folder: string,
 	options: { home?: string } = {},
 ): string {
-	return join(dirname(recordsPath(folder, options.home)), "capture");
+	return join(
+		dirname(recordsPath(mainFolderOf(folder), options.home)),
+		"capture",
+	);
 }
 
 export const Records = {
 	open,
 	at,
-	everyCheckout,
 	ofProject,
 	read,
 	readHome,
@@ -1442,6 +1427,17 @@ export const Records = {
 	/** The project's name, as its own records say it. */
 	displayName: projectDisplayName,
 	folderInRepository,
-	placeOf,
-	keepPlace,
+	/** The folder naming the records of the project `folder` belongs to: the same folder in the main checkout (T15b). */
+	keyOf: mainFolderOf,
+	gatherCheckouts: (
+		key: string,
+		options: RecordsOptions,
+		carrySpend: (from: Records, into: Records) => void,
+	) =>
+		gatherCheckouts(
+			key,
+			benchHomeOf(options.home),
+			(folder) => open(folder, options),
+			carrySpend,
+		),
 };

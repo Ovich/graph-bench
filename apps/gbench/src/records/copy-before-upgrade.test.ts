@@ -95,13 +95,11 @@ test("the client's layout: the older project under the repository's own key, ope
 	for (const from of ["worktree", "main"]) {
 		const { scratch, main, worktree } = scratchRepository();
 		const linked = worktree("fixes");
-		const benchHome = join(scratch, ".graph-bench");
 		const graph = join(main, "packages", "graph");
 		const { path, recordsFolder, copies } = olderRecords(graph, scratch);
 		const asked = join(from === "main" ? main : linked, "packages", "graph");
-		const place = Records.placeOf(asked, benchHome);
-		expect(place).toEqual({ folder: graph, isEarlier: false, notOpened: [] });
-		Records.open(place.folder, { home: scratch, clock }).close();
+		expect(Records.keyOf(asked)).toBe(graph);
+		Records.open(graph, { home: scratch, clock }).close();
 		expect(copies()).toEqual(["records-schema8.sqlite"]);
 		const copy = join(recordsFolder, "records-schema8.sqlite");
 		expect(countIn(copy, "experiments")).toBe(2);
@@ -113,7 +111,7 @@ test("the client's layout: the older project under the repository's own key, ope
 		expect(countIn(path, "experiments")).toBe(0);
 		expect(countIn(path, "runs")).toBe(1);
 		// a second open copies nothing again
-		Records.open(place.folder, { home: scratch, clock }).close();
+		Records.open(graph, { home: scratch, clock }).close();
 		expect(copies()).toHaveLength(1);
 	}
 });

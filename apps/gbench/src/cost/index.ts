@@ -34,6 +34,7 @@ export {
 	type CapRefusal,
 	capGate,
 	capOf,
+	carrySpend,
 	countPurged,
 	countUnkept,
 	countUnkeptRun,

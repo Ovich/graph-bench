@@ -1,5 +1,5 @@
-// The checkouts using the bench: one instance serves every checkout of a repository, each with its own attached server,
-// record switch and watch over the same records. Says who still uses it when one leaves, and who a stop would cut.
+// The checkouts using the bench: one instance serves every checkout of a repository, each with its own attached server
+// and watch over the same records; the record switch and the capture folder are the project's (T15b). Says who still uses it when one leaves, and who a stop would cut.
 import { existsSync } from "node:fs";
 import type { RecordingSwitch, VerbName } from "@graph-bench/contracts";
 import { Recording } from "../recording";
@@ -170,22 +170,6 @@ export class Checkouts {
 		return this.inUse().length > 1;
 	}
 
-	uses(folder: string): boolean {
-		return this.known.get(folder)?.isInUse ?? false;
-	}
-
-	/** The checkouts recording with no command of their own: the hook.json this instance writes keeps their hooks on. */
-	unwatched(): InstanceContext[] {
-		return Records.everyCheckout(this.page.records).flatMap(
-			({ project, recordings }) =>
-				recordings.current() &&
-				existsSync(project.folder) &&
-				!this.known.get(project.folder)?.watch
-					? [this.made(project.folder).context]
-					: [],
-		);
-	}
-
 	isUpElsewhere(folder: string, graphId: string): boolean {
 		return this.inUse().some(
 			([other, { context }]) =>
@@ -223,30 +207,16 @@ export class Checkouts {
 		for (const [, checkout] of this.inUse()) this.release(checkout);
 	}
 
-	/** The page's Record button, over every checkout in use; they may differ. */
+	/** The page's Record button: the project's switch, for all its checkouts (T15b). */
 	recording(): RecordingSwitch {
-		const contexts = this.contexts();
-		const switches = contexts.map(({ records }) => Recording.switchOf(records));
-		const on = switches.filter((each) => each.on);
-		return on.length === 0 || on.length === switches.length
-			? (switches[0] as RecordingSwitch)
-			: {
-					on: false,
-					partly: {
-						on: on.length,
-						of: switches.length,
-						checkouts: contexts.map(({ records }, at) => ({
-							name: Recording.checkoutWordsOf(records),
-							on: switches[at]?.on === true,
-						})),
-					},
-				};
+		return Recording.switchOf(this.page.records);
 	}
 
+	/** Switched from the checkout used last. */
 	record(isOn: boolean): void {
-		for (const context of this.contexts())
-			if (isOn) Recording.start(context);
-			else Recording.stop(context, Runs.cutRecording);
+		const [context] = this.contexts() as [InstanceContext];
+		if (isOn) Recording.start(context);
+		else Recording.stop(context, Runs.cutRecording);
 	}
 }
 
