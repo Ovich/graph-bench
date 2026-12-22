@@ -190,6 +190,22 @@ async function outputSoon(command: Command, limitMs: number): Promise<string> {
 	return text;
 }
 
+/** The system gives a start to the second; a file or a record naming a pid comes after its process starts. */
+const START_SLACK_MS = 2_000;
+
+/**
+ * Whether the process the system says started at `started` for `pid` is still the one a file named at `since` (epoch
+ * ms): started by then, a pid reused by a later program never (V1-24, T22b, T55); false where the system gives no start.
+ */
+export function isSameProcess(
+	pid: number,
+	since: number,
+	started: ReadonlyMap<number, number>,
+): boolean {
+	const start = started.get(pid);
+	return start !== undefined && start <= since + START_SLACK_MS;
+}
+
 /** Every process, or those `pids`, read now. */
 export const processTable = (pids?: readonly number[]): ProcessRow[] =>
 	pids?.length === 0 ? [] : rowsOf(outputNow(tableCommand(pids)));

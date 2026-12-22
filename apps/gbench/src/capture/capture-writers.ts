@@ -6,7 +6,11 @@
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
-import { listenersNow, processTable } from "../lib/process-table";
+import {
+	isSameProcess,
+	listenersNow,
+	processTable,
+} from "../lib/process-table";
 import type { HookLoaded } from "./capture-state";
 import { firstLineAtOf } from "./capture-state";
 
@@ -28,22 +32,6 @@ export interface ProcessProbe {
 	commandLines(pids: number[]): Map<number, string>;
 	/** When each of these pids started, epoch ms, as the system gives it. */
 	startedAt?(pids: number[]): Map<number, number>;
-}
-
-/** The system gives a start to the second; a hook's first line comes after its process starts. */
-const START_SLACK_MS = 2_000;
-
-/**
- * Whether the process the system says started at `started` for `pid` is still the one a file named at `since` (epoch
- * ms): started by then, a pid reused by a later program never (V1-24, T22b, T55); false where the system gives no start.
- */
-export function isSameProcess(
-	pid: number,
-	since: number,
-	started: ReadonlyMap<number, number>,
-): boolean {
-	const start = started.get(pid);
-	return start !== undefined && start <= since + START_SLACK_MS;
 }
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);

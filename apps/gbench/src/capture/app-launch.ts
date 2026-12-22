@@ -13,12 +13,9 @@ import { endsWithItsShell } from "../lib/ends-with-its-shell";
 import { envFileOf } from "../lib/langgraph-configs";
 import { processIsAlive } from "../lib/process-alive";
 import { startsEndWithThisProcess } from "../lib/process-job";
+import { isSameProcess } from "../lib/process-table";
 import { Project } from "../project";
-import {
-	isSameProcess,
-	type ProcessProbe,
-	systemProbe,
-} from "./capture-writers";
+import { type ProcessProbe, systemProbe } from "./capture-writers";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { forgetHookLoad, hookLoadsOf, recordOfHookLoad } from "./hook-files";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
