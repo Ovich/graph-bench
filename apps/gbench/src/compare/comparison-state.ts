@@ -9,6 +9,7 @@ import {
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
+	partlyReadTexts,
 	scoreOf,
 	standingWordOf,
 	tooLongText,
@@ -231,6 +232,14 @@ export function comparisonState(
 		...(setup.tooLong ? { tooLong: setup.tooLong } : {}),
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
 		...(handedSmaller ? { handedSmaller } : {}),
+		...(setup.unreadWhole
+			? {
+					unreadWhole: setup.unreadWhole.map((each) => ({
+						reading: each.reading,
+						case: each.case,
+					})),
+				}
+			: {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
 	};
@@ -443,11 +452,7 @@ export function comparisonLines(
 		),
 		...triedLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
-		...(state.handedSmaller
-			? [
-					`  ${plural(state.handedSmaller, "answer")} read partly: not counted, handed out again smaller; only whole reads are counted`,
-				]
-			: []),
+		...partlyReadTexts(state).map((each) => `  ${each}`),
 		...(state.leftOut.length
 			? [
 					`  left out: ${state.leftOut.length} (${[...new Set(state.leftOut.map((each) => each.why))].slice(0, 3).join("; ")})`,

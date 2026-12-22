@@ -5,6 +5,7 @@ import {
 	type CriterionVerdict,
 	judgeText,
 	missingText,
+	partlyReadTexts,
 	reasonInNames,
 	SAME_BAND,
 	type StandingWord,
@@ -381,6 +382,7 @@ export function sureLines(
 				`${each.version} failed on ${each.failed} of ${plural(each.of, "replay")}: ${[...new Set(each.why)].slice(0, 2).join("; ")}`,
 		),
 		...state.checksFailed.map((each) => `check failed: ${each}`),
+		...partlyReadTexts(state),
 	];
 	return said.length ? [line("how sure", said.join(" · "))] : [];
 }

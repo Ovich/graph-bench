@@ -214,6 +214,27 @@ export const tooLongText = (each: {
 }): string =>
 	`${each.version}: ${each.replays} ${each.replays === 1 ? "replay" : "replays"} ran too long`;
 
+/**
+ * T49: `3 answers read partly: …`, and per question the items never read whole, with the `read:` that would let its
+ * judges read less.
+ */
+export function partlyReadTexts({
+	handedSmaller,
+	unreadWhole = [],
+}: Pick<ComparisonState, "handedSmaller" | "unreadWhole">): string[] {
+	return [
+		...(handedSmaller
+			? [
+					`${handedSmaller} ${handedSmaller === 1 ? "answer" : "answers"} read partly: handed out again smaller; only whole reads are counted`,
+				]
+			: []),
+		...[...Map.groupBy(unreadWhole, (each) => each.reading)].map(
+			([reading, held]) =>
+				`${held.length} ${held.length === 1 ? "item" : "items"} couldn't be read whole: not counted (${reading}: ${[...new Set(held.map((each) => each.case))].join(", ")}); name a read: for "${reading}" that gives its judges less`,
+		),
+	];
+}
+
 export interface ComparisonState {
 	n: number;
 	/** `compare:<n>`. */
@@ -257,6 +278,8 @@ export interface ComparisonState {
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	/** Answers a judge gave without reading its file whole: not counted, their items handed out again smaller (T49). */
 	handedSmaller?: number;
+	/** Items still read partly after every smaller hand-out: never counted, by question and case (T49). */
+	unreadWhole?: { reading: string; case: string }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 }

@@ -103,9 +103,20 @@ function smallerFile(
 	} as JudgeFileRecord;
 }
 
+/** The case an item of a file is on: its pair's, or its first sample's. */
+const caseOf = (
+	setup: ComparisonRecord["setup"],
+	item: JudgeFileRecord["items"][number],
+): string =>
+	setup.pairs.find((pair) =>
+		"pair" in item
+			? pair.id === item.pair
+			: item.samples.includes(pair.a) || item.samples.includes(pair.b),
+	)?.case ?? "";
+
 /**
  * The comparison's items read partly and not answered whole, moved into smaller files, written and recorded, the record
- * given updated; how many moved.
+ * given updated; after the last round, never counted and said (`unreadWhole`). How many moved.
  */
 export function handOutSmaller(
 	records: Pick<Records, "comparisons">,
@@ -117,29 +128,43 @@ export function handOutSmaller(
 			.judgements(n)
 			.map((each) => `${each.from}\n${each.item}`),
 	);
+	const unreadWhole = [...(setup.unreadWhole ?? [])];
 	let movedCount = 0;
 	const files = setup.files.flatMap((file): JudgeFileRecord[] => {
-		const round = (file.smaller ?? 0) + 1;
 		const question = setup.criteria.find((each) => each.name === file.reading);
 		const name = answersNameOf(file);
-		const partly =
-			round > SMALLER_MOST || !question
-				? []
-				: partlyReadIn(file).filter((id) => !answered.has(`${name}\n${id}`));
-		const moved = partly.flatMap((id) => shownOf(setup, file, id) ?? []);
-		if (!question || !moved.length) return [file];
-		const wasMoved = new Set(moved.map((each) => each.was));
-		movedCount += moved.length;
+		const partly = new Set(
+			partlyReadIn(file).filter((id) => !answered.has(`${name}\n${id}`)),
+		);
+		if (!question || !partly.size) return [file];
 		const kept = {
 			...file,
-			items: file.items.filter((each) => !wasMoved.has(each.id)),
+			items: file.items.filter((each) => !partly.has(each.id)),
 		} as JudgeFileRecord;
+		const round = (file.smaller ?? 0) + 1;
+		movedCount += partly.size;
+		if (round > SMALLER_MOST) {
+			for (const item of file.items)
+				if (partly.has(item.id))
+					unreadWhole.push({
+						reading: file.reading,
+						case: caseOf(setup, item),
+						item: item.id,
+					});
+			return [kept];
+		}
+		const moved = [...partly].flatMap((id) => shownOf(setup, file, id) ?? []);
 		return [kept, smallerFile(question, file, moved, round)];
 	});
 	if (movedCount) {
-		records.comparisons.refiled(n, files);
+		const refiled = {
+			...setup,
+			files,
+			...(unreadWhole.length ? { unreadWhole } : {}),
+		};
+		records.comparisons.refiled(n, refiled);
 		// the caller's record reads as recorded: it goes on to read the files waiting
-		setup.files = files;
+		comparison.setup = refiled;
 	}
 	return movedCount;
 }

@@ -656,5 +656,43 @@ test("T49: an answer read partly is not counted; its item is handed out again in
 		comparisonLines(
 			Compare.stateOf(bench.records, drawn.n) as ComparisonState,
 		).join("\n"),
-	).toContain("1 answer read partly: not counted, handed out again smaller");
+	).toContain("1 answer read partly: handed out again smaller; only whole reads are counted");
+});
+
+test("T49: an item still read partly after the last smaller hand-out is never counted, and said with the read: to name", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const drawn = bench.draw();
+	const answerPartly = (path: string) => {
+		const record = bench.records.comparisons.get(drawn.n);
+		const file = record?.setup.files.find((each) => each.path === path);
+		const [item] = file?.items ?? [];
+		writeFileSync(
+			file?.answers ?? "",
+			JSON.stringify({
+				pair: item?.id,
+				read: "partial",
+				why: "long",
+				pick: "A",
+			}),
+		);
+		Compare.readJudgesNow(bench.records);
+	};
+	let path = drawn.setup.files[0]?.path ?? "";
+	for (const round of [1, 2, 3]) {
+		answerPartly(path);
+		path = path.replace(/\.txt$/, `-smaller-${round}.txt`);
+		expect(existsSync(path)).toBe(true);
+	}
+	answerPartly(path);
+	const state = Compare.stateOf(bench.records, drawn.n);
+	expect(state?.unreadWhole).toHaveLength(1);
+	expect(state?.files.find((each) => each.path === path)).toMatchObject({
+		items: 0,
+	});
+	const [tone] = bench.verdicts(drawn);
+	expect(tone?.answered.of).toBe(11);
+	expect(comparisonLines(state as ComparisonState).join("\n")).toContain(
+		`1 item couldn't be read whole: not counted (tone: ${state?.unreadWhole?.[0]?.case}); name a read: for "tone"`,
+	);
 });

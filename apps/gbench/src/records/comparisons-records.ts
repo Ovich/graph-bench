@@ -92,6 +92,8 @@ export interface ComparisonSetup {
 	/** How many replays of a version ran past the time limit until then: not counted, whether sent again or not. */
 	tooLong?: { version: string; replays: number }[];
 	leftOut: { sample: string; reading: string; why: string }[];
+	/** Items still read partly after every smaller hand-out: never counted (T49). */
+	unreadWhole?: { reading: string; case: string; item: string }[];
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
 	readTexts: { sample: string; readings: string[]; text: string }[];
@@ -234,11 +236,9 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 					);
 				})(),
 			/** Its judge files as they are now: items read partly moved into smaller files (T49); no judgement is touched. */
-			refiled: (n: number, files: readonly JudgeFileRecord[]) => {
-				const record = reads.comparisons.get(n);
-				if (!record) return;
+			refiled: (n: number, setup: ComparisonSetup) => {
 				database.run("UPDATE comparisons SET setup = ? WHERE n = ?", [
-					JSON.stringify({ ...record.setup, files }),
+					JSON.stringify(setup),
 					n,
 				]);
 			},
