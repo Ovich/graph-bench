@@ -1,6 +1,6 @@
 // gbench.json's `store.seed` placeholders (T76): `{<path>}` a dotted path into the invocation's input (`{owner.person}`,
 // `{items.0.id}`), `{configurable.<key>}` into its config. The hook's twin is `seedNamespaceOf` in
-// capture/node/store-capture.mjs, both tested on the same cases; one that resolves to nothing takes the default seed, told.
+// capture/node/replay-store.mjs, both tested on the same cases; one that resolves to nothing takes the default seed, told.
 // A taken seed names the run's own thread and run id by their placeholders (records/seed-templated.ts, T82).
 import {
 	type CaseSeed,
@@ -46,7 +46,7 @@ export const undeclaredSearchHint = (namespace: readonly string[]) =>
 	`a version's search on ${JSON.stringify(namespace)} may need items the original never read: declare it under store.seed`;
 
 /** A seed's placeholders filled with a run's own values, a namespace that names a value it lacks kept as it is: as the
- * hook's private store reads its seed file (store-capture.mjs `seedOnInvocation`). */
+ * hook's private store reads its seed file (replay-store.mjs `seedOnInvocation`). */
 export function seedResolved<Seed extends CaseSeed>(
 	seed: Seed,
 	ran: SeedInvocation,

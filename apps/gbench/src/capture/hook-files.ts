@@ -14,6 +14,9 @@ import { dirname, join } from "node:path";
 import nodeHookSource from "../../capture/node/capture.mjs" with {
 	type: "text",
 };
+import nodeReplayStoreSource from "../../capture/node/replay-store.mjs" with {
+	type: "text",
+};
 import nodeStoreCaptureSource from "../../capture/node/store-capture.mjs" with {
 	type: "text",
 };
@@ -27,6 +30,8 @@ import { GBENCH_VERSION } from "../lib/version";
 const NODE_HOOK_RELATIVE_PATH = join("node", "capture.mjs");
 /** The Node hook's store capture, imported by it from beside it. */
 const NODE_STORE_CAPTURE_RELATIVE_PATH = join("node", "store-capture.mjs");
+/** The replay store, imported by the store capture from beside it. */
+const NODE_REPLAY_STORE_RELATIVE_PATH = join("node", "replay-store.mjs");
 const PYTHON_HOOK_FOLDER_RELATIVE_PATH = "python";
 const PYTHON_HOOK_RELATIVE_PATH = join(
 	PYTHON_HOOK_FOLDER_RELATIVE_PATH,
@@ -45,6 +50,7 @@ interface CaptureHookPaths {
 const LOADED_RELATIVE_PATH = "loaded";
 
 const hookSources: [string, string][] = [
+	[NODE_REPLAY_STORE_RELATIVE_PATH, nodeReplayStoreSource],
 	[NODE_STORE_CAPTURE_RELATIVE_PATH, nodeStoreCaptureSource],
 	[NODE_HOOK_RELATIVE_PATH, nodeHookSource],
 	[PYTHON_HOOK_RELATIVE_PATH, pythonHookSource],
