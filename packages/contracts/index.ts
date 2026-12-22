@@ -141,8 +141,24 @@ export interface ProjectEntry {
 	runs: number;
 	/** The home directory's size on disk. */
 	bytes: number;
+	/** T59a: the same bytes by what grows them; absent with no home. */
+	split?: ProjectSizeSplit;
 	/** app-project#1261: `server` with a langgraph.json in the folder or above it, `app` without; null when the folder is gone. */
 	kind: "server" | "app" | null;
+}
+
+/** T59a: a project home's bytes by what grows them, measured file by file; the parts sum to its size. */
+export interface ProjectSizeSplit {
+	/** The records' database (`records.sqlite` and its WAL). */
+	records: number;
+	/** The capture folder: the hook's files. */
+	captures: number;
+	/** The versions' worktrees, their installs and logs. */
+	versions: number;
+	/** What an upgrade or a gather copied. */
+	copies: number;
+	/** The rest: labs, the replays' seeds, the instance's log. */
+	other: number;
 }
 
 /** `GET /api/projects` and `gbench projects --json`: the bench home, its whole size on disk, every project home. */

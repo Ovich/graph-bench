@@ -11,6 +11,14 @@ function stateWords(entry: ProjectEntry): string {
 	return "stopped";
 }
 
+/** T59a: what the size is made of, its parts that hold anything: ` (records 1.2 GB, captures 40 MB, …)`. */
+function splitWords({ split }: ProjectEntry): string {
+	const parts = Object.entries(split ?? {}).filter(([, bytes]) => bytes > 0);
+	return parts.length
+		? ` (${parts.map(([part, bytes]) => `${part} ${sizeWords(bytes)}`).join(", ")})`
+		: "";
+}
+
 function row(entry: ProjectEntry): string {
 	const last = entry.lastRun
 		? `last ${entry.lastRun.graph}/${entry.lastRun.run} ${localTimeText(entry.lastRun.startedAt)} · ${entry.lastRun.status}`
@@ -18,7 +26,7 @@ function row(entry: ProjectEntry): string {
 	const where = entry.folderGone
 		? (entry.folder ?? "no instance record")
 		: `${entry.url ?? "no port yet"}  ${entry.folder}`;
-	return `  ${entry.name}${entry.within ? ` · ${entry.within}` : ""}  ${stateWords(entry)} · ${entry.runs} run${entry.runs === 1 ? "" : "s"} · ${sizeWords(entry.bytes)} · ${last}\n    ${where}  (${entry.key})`;
+	return `  ${entry.name}${entry.within ? ` · ${entry.within}` : ""}  ${stateWords(entry)} · ${entry.runs} run${entry.runs === 1 ? "" : "s"} · ${sizeWords(entry.bytes)}${splitWords(entry)} · ${last}\n    ${where}  (${entry.key})`;
 }
 
 export function projectsText(listing: ProjectsAnswer): string {

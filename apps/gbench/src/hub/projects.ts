@@ -1,8 +1,13 @@
 // Every project home on this machine (index slice #1242 §4.1): the union of the instance records and the home dirs, each
 // summed up read-only. Never spawns git, never opens a home for writing.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { ProjectEntry, ProjectsAnswer } from "@graph-bench/contracts";
+import type {
+	ProjectEntry,
+	ProjectSizeSplit,
+	ProjectsAnswer,
+} from "@graph-bench/contracts";
 import { folderSizeOf } from "../lib/folder-size";
 import { Project } from "../project";
 import { Records } from "../records";
@@ -28,28 +33,66 @@ export interface ListingDeps {
 const SIZE_CACHE_MS = 30_000;
 const sizes = new Map<
 	string,
-	{ bytes: number; at: number; walking?: Promise<number> }
+	{ measured: unknown; at: number; walking?: Promise<unknown> }
 >();
 
 /**
  * A home's size, never holding the index: one known is given at once, read again behind it once 30 s old; only a home
  * never read is waited for. A walk of a large home takes seconds, and an open or a refresh must not wait on it.
  */
-async function cachedSize(dir: string, deps: ListingDeps): Promise<number> {
+async function cachedSize<T>(
+	dir: string,
+	deps: ListingDeps,
+	measure: () => T | Promise<T>,
+): Promise<T> {
 	const now = (deps.clock ?? Date.now)();
 	const kept = sizes.get(dir);
 	if (kept && (kept.walking || now - kept.at < SIZE_CACHE_MS))
-		return kept.bytes;
-	const walking = Promise.resolve((deps.sizeOf ?? folderSizeOf)(dir)).then(
-		(bytes) => {
-			sizes.set(dir, { bytes, at: (deps.clock ?? Date.now)() });
-			return bytes;
-		},
-	);
+		return kept.measured as T;
+	const walking = Promise.resolve(measure()).then((measured) => {
+		sizes.set(dir, { measured, at: (deps.clock ?? Date.now)() });
+		return measured;
+	});
 	if (!kept) return walking;
 	sizes.set(dir, { ...kept, walking });
-	walking.catch(() => sizes.set(dir, { bytes: kept.bytes, at: now }));
-	return kept.bytes;
+	walking.catch(() => sizes.set(dir, { measured: kept.measured, at: now }));
+	return kept.measured as T;
+}
+
+/** T59a: which part of a home's split each of its entries is. */
+function partOf(home: string, name: string): keyof ProjectSizeSplit {
+	if (name === "capture") return "captures";
+	if (name === "versions") return "versions";
+	if (name.startsWith("records.sqlite")) return "records";
+	const copies = [
+		Records.checkoutCopiesOf(home),
+		...Records.upgradeCopiesIn(home),
+	];
+	return copies.includes(join(home, name)) ? "copies" : "other";
+}
+
+/** T59a: a home's bytes by what grows them, each entry measured whole (`sizeOf` a folder's), so the parts sum exactly. */
+async function splitOf(
+	home: string,
+	sizeOf: (dir: string) => number | Promise<number>,
+): Promise<ProjectSizeSplit> {
+	const split = { records: 0, captures: 0, versions: 0, copies: 0, other: 0 };
+	const entries = await readdir(home, { withFileTypes: true }).catch(() => []);
+	await Promise.all(
+		entries.map(async (entry) => {
+			const path = join(home, entry.name);
+			const bytes = entry.isDirectory()
+				? await sizeOf(path)
+				: entry.isFile()
+					? await lstat(path).then(
+							({ size }) => size,
+							() => 0,
+						)
+					: 0;
+			split[partOf(home, entry.name)] += bytes;
+		}),
+	);
+	return split;
 }
 
 /** Forgets the cached sizes: after a purge or a delete the next listing reads the disk again. */
@@ -149,7 +192,15 @@ export async function projectEntry(
 		url: port === null ? null : `http://localhost:${port}/`,
 		lastRun: newer ? null : lastRunSeen(summary.lastRun, answered),
 		runs: newer ? 0 : summary.runs,
-		bytes: hasHome ? await cachedSize(home, deps) : 0,
+		...(hasHome
+			? await cachedSize(home, deps, async () => {
+					const split = await splitOf(home, deps.sizeOf ?? folderSizeOf);
+					return {
+						bytes: Object.values(split).reduce((sum, part) => sum + part, 0),
+						split,
+					};
+				})
+			: { bytes: 0 }),
 		// a server is attached by langgraph.json or by URL; app only when neither (the verify's m6)
 		kind: folderGone
 			? null
@@ -196,7 +247,7 @@ export async function listProjects(
 	deps: ListingDeps,
 ): Promise<ProjectsAnswer> {
 	const [totalBytes, ...projects] = await Promise.all([
-		cachedSize(benchHome, deps),
+		cachedSize(benchHome, deps, () => (deps.sizeOf ?? folderSizeOf)(benchHome)),
 		...projectKeys(benchHome).map((key) => projectEntry(benchHome, key, deps)),
 	]);
 	return {

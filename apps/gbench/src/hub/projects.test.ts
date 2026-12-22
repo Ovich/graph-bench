@@ -8,8 +8,14 @@ import { basename, join } from "node:path";
 import { folderSize } from "../lib/folder-size";
 import { scratchRepository } from "../lib/git-fixture";
 import { checkoutOf } from "../lib/repository";
+import { sizeWords } from "../lib/size-words";
 import { Records } from "../records";
-import { byProjectName, forgetSizes, listProjects } from "./projects";
+import {
+	byProjectName,
+	forgetSizes,
+	listProjects,
+	projectsFolder,
+} from "./projects";
 import { projectsText } from "./projects-text";
 import { testHome } from "./test-homes";
 
@@ -232,7 +238,10 @@ test("a project whose repository is gone keeps its name; one with no repository 
 test("a known size is given at once and read again behind it; only a home never read is waited for", async () => {
 	forgetSizes();
 	const home = testHome();
-	home.project("eta", { pid: null });
+	const { key } = home.project("eta", { pid: null });
+	mkdirSync(join(projectsFolder(home.benchHome), key, "capture"), {
+		recursive: true,
+	});
 	let now = 0;
 	let bytes = 1_000;
 	let walks = 0;
@@ -240,24 +249,28 @@ test("a known size is given at once and read again behind it; only a home never 
 	const deps = {
 		answers: async () => false,
 		clock: () => now,
-		sizeOf: async () => {
+		// the home's capture folder is the one walked here; the rest measures nothing
+		sizeOf: async (dir: string) => {
+			if (basename(dir) !== "capture") return 0;
 			walks++;
-			if (walks > 2) await walked.promise;
+			if (walks > 1) await walked.promise;
 			return bytes;
 		},
 	};
 	const first = await listProjects(home.benchHome, deps);
-	expect(first.projects[0]?.bytes).toBe(1_000);
+	expect(first.projects[0]?.split?.captures).toBe(1_000);
 	now += 31_000;
 	bytes = 2_000;
 	// the walk behind it holds on: the listing answers with the size it knew
 	const stale = await listProjects(home.benchHome, deps);
-	expect(stale.projects[0]?.bytes).toBe(1_000);
+	expect(stale.projects[0]?.split?.captures).toBe(1_000);
+	expect(stale.projects[0]?.bytes).toBe(first.projects[0]?.bytes);
 	walked.resolve();
-	await Bun.sleep(0);
-	expect((await listProjects(home.benchHome, deps)).projects[0]?.bytes).toBe(
-		2_000,
-	);
+	// the walk behind ends: the home's entries read and summed after the held folder
+	await Bun.sleep(50);
+	const read = (await listProjects(home.benchHome, deps)).projects[0];
+	expect(read?.split?.captures).toBe(2_000);
+	expect(read?.bytes).toBe((first.projects[0]?.bytes ?? 0) + 1_000);
 });
 
 test("T26: each project names its repository, the index's one row for all its checkouts and folders", async () => {
@@ -269,4 +282,43 @@ test("T26: each project names its repository, the index's one row for all its ch
 	});
 	const byKey = Object.fromEntries(listing.projects.map((p) => [p.key, p]));
 	expect(byKey[alone.key]?.repository).toBe(byKey[alone.key]?.folder ?? "");
+});
+
+test("T59a: each project's size split by what grows it, measured file by file: the parts sum to its size on disk", async () => {
+	forgetSizes();
+	const home = testHome();
+	const { key } = home.project("theta", { pid: null });
+	const projectHome = join(projectsFolder(home.benchHome), key);
+	const put = (path: string, bytes: number) => {
+		mkdirSync(join(projectHome, path, ".."), { recursive: true });
+		writeFileSync(join(projectHome, path), "x".repeat(bytes));
+	};
+	put("capture/12.jsonl", 100);
+	put("versions/replayed/index.js", 200);
+	put("checkout-copies/app-1234.sqlite", 300);
+	put("records-schema9.sqlite", 50);
+	put("labs/lab-1/request.json", 70);
+	put("store-seeds/exp%3A1.json", 5);
+	const [theta] = (
+		await listProjects(home.benchHome, { answers: async () => false })
+	).projects;
+	const records = theta?.split?.records ?? 0;
+	expect(records).toBeGreaterThan(0);
+	expect(theta?.split).toEqual({
+		records,
+		captures: 100,
+		versions: 200,
+		copies: 350,
+		other: 75,
+	});
+	expect(theta?.bytes).toBe(folderSize(projectHome));
+	expect(
+		projectsText({
+			home: home.benchHome,
+			totalBytes: 0,
+			projects: theta ? [theta] : [],
+		}),
+	).toContain(
+		`(records ${sizeWords(records)}, captures 100 B, versions 200 B, copies 350 B, other 75 B)`,
+	);
 });
