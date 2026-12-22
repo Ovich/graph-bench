@@ -28,7 +28,7 @@ export function notServedGraphsOf(state: InstanceState | null): Set<string> {
 /** What a graph's mark says: "not served now" while no server serves it, else the mark's own cause. */
 export function graphMarkWordsOf(
 	mark: GraphMark,
-	graph: Pick<GraphState, "name" | "state">,
+	graph: Pick<GraphState, "name" | "state" | "runCount">,
 	notServed: Set<string>,
 ): string {
 	const served =
@@ -36,5 +36,9 @@ export function graphMarkWordsOf(
 		(graph.state === undefined ||
 			graph.state === "up" ||
 			graph.state === "reloading");
-	return served ? MARK_WORDS_WHILE_SERVED[mark] : "not served now";
+	if (!served) return "not served now";
+	// V5-3: a graph with no run has no failed run: its down mark is its server's silence (D12)
+	if (mark === "down" && graph.runCount === 0)
+		return "its server did not answer";
+	return MARK_WORDS_WHILE_SERVED[mark];
 }

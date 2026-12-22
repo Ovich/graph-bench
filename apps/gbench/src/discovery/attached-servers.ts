@@ -689,7 +689,6 @@ export class AttachedServers {
 	}
 
 	private async checked(url: string, question: number): Promise<Reachability> {
-		const previous = this.reachabilityOf(url);
 		const probed = await AgentServer.probe(this.connectionTo(url));
 		let outcome: ProbeOutcome = probed.ok
 			? "answered"
@@ -701,15 +700,22 @@ export class AttachedServers {
 			read = await readGraphs(probed.connection);
 			if (read.kind === "needs-credentials") outcome = "needs-credentials";
 		}
+		if (
+			outcome === "silent" &&
+			nextReachability(this.reachabilityOf(url), outcome, this.now()).kind !==
+				"up"
+		) {
+			const movedTo = await this.followMovedServer(url);
+			if (movedTo) return this.reachabilityOf(movedTo);
+		}
+		// V3-3: the state as it is now, after every wait: a check sent alongside may have changed it since this one
+		// began, and a step from what it was then records no change the records have not seen
+		const previous = this.reachabilityOf(url);
 		const reached = nextReachability(previous, outcome, this.now());
 		const next =
 			outcome === "answered" && reached.kind === "up"
 				? { ...reached, question }
 				: reached;
-		if (!probed.ok && outcome === "silent" && next.kind !== "up") {
-			const movedTo = await this.followMovedServer(url);
-			if (movedTo) return this.reachabilityOf(movedTo);
-		}
 		this.reachabilityByUrl.set(url, next);
 		if (next.kind !== previous.kind) this.recordChange(url, previous, next);
 		else if (next.kind === "up" && outcome === "answered")

@@ -985,3 +985,62 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	}
 	await shop.judged(line);
 }, 60_000);
+
+test("V3-3 parity: a server that flapped, a check answered after another marked it down: bare gbench, the records doctor and the page read, and the graph's mark agree it is up", async () => {
+	const agent = serveAgent("agent");
+	stops.push(agent.stop);
+	// the agent server behind a door that answers /ok as the flap did: once late, three times failing, then at once
+	let oks: number | undefined;
+	const door = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			const { pathname, search } = new URL(request.url);
+			if (pathname === "/ok" && oks !== undefined) {
+				oks += 1;
+				if (oks === 1) await Bun.sleep(600);
+				else if (oks <= 4) return new Response("down", { status: 500 });
+			}
+			return fetch(`${agent.url}${pathname}${search}`, {
+				method: request.method,
+				headers: request.headers,
+				body: request.method === "GET" ? undefined : await request.text(),
+			});
+		},
+	});
+	stops.push(() => door.stop(true));
+	const url = `http://127.0.0.1:${door.port}`;
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	await both(context, [url]);
+	const discovery = Discovery.open(records, context);
+	oks = 0;
+	// the watch's check, sent first and answered last; briefs' sent after it find the server failing, then down
+	const watched = discovery.check(url);
+	await Bun.sleep(50);
+	for (const _ of [1, 2, 3])
+		await discovery.check(url, Number.MAX_SAFE_INTEGER);
+	expect(records.servers.list().find((row) => row.url === url)?.state).toBe(
+		"unhealthy",
+	);
+	await watched;
+	const { lines, status } = await both(context);
+	parity(lines, "its server up", status.servers[url]?.state);
+	// what doctor reads as "the running bench says", and the page's server, from the same records
+	expect(records.servers.list().find((row) => row.url === url)?.state).toBe(
+		"up",
+	);
+	const served = stateOf({
+		records,
+		discovery,
+		instance: { port: 0, startedAt: "", version: "" },
+	}).servers.find((each) => each.url === url);
+	expect(served?.up).toBe(true);
+	const mark = records.activity
+		.tail(50)
+		.filter((row) => row.graphId === "agent" && row.mark !== undefined)
+		.at(-1)?.mark;
+	expect(mark).not.toBe("down");
+}, 30_000);

@@ -33,7 +33,7 @@ const railWith = (server: AgentServerState, notServed?: string) =>
 			onExperiments={() => {}}
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
-			marks={{ dev_steps_py: "down" }}
+			marks={{ dev_steps_py: "down", agent_js: "down" }}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
@@ -101,7 +101,7 @@ test("V3-1: the graph switcher (g) says a served graph's down mark as its row do
 					state: "up",
 				},
 			]}
-			marks={{ dev_steps_py: "down" }}
+			marks={{ dev_steps_py: "down", agent_js: "down" }}
 			notServed={new Set()}
 			onGo={() => {}}
 			onClose={() => {}}
@@ -109,4 +109,24 @@ test("V3-1: the graph switcher (g) says a served graph's down mark as its row do
 	);
 	expect(html).toContain('title="last run failed"');
 	expect(html).not.toContain('title="down"');
+});
+
+test("V5-3: a served graph with no run whose mark is down was marked by its server's silence: never 'last run failed'", () => {
+	const html = railWith({
+		url,
+		language: "js",
+		up: true,
+		state: "up",
+		graphs: [
+			{
+				graph_id: "agent_js",
+				assistant_id: "a",
+				name: "agent_js",
+				state: "up",
+				runCount: 0,
+			},
+		],
+	});
+	expect(html).not.toContain("last run failed");
+	expect(html).toContain("agent_js: its server did not answer");
 });

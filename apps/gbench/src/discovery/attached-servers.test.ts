@@ -396,3 +396,52 @@ test("GBENCH_NO_DISCOVER: no server is looked for", async () => {
 		else process.env.GBENCH_NO_DISCOVER = before;
 	}
 });
+
+test("V3-3: a check answered after another marked the server down records it back, never leaves it down while it answers", async () => {
+	// the first /ok is answered late, the second at once as unhealthy, every later one up: two checks under way together
+	let oks = 0;
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			const path = new URL(request.url).pathname;
+			if (path === "/ok") {
+				oks += 1;
+				if (oks === 1) await Bun.sleep(300);
+				else if (oks === 2) return new Response("down", { status: 500 });
+				return Response.json({ ok: true });
+			}
+			if (path === "/info")
+				return Response.json({ langgraph_js_version: "0.0.0" });
+			if (path === "/assistants/search")
+				return Response.json([
+					{ graph_id: "flap_js", assistant_id: "assistant-flap_js" },
+				]);
+			return new Response("not found", { status: 404 });
+		},
+	});
+	scratchServers.push(server);
+	const url = `http://127.0.0.1:${server.port}`;
+	const records = recordsInMemory();
+	const texts: string[] = [];
+	records.activity.add = (row) => texts.push(row.text);
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({
+		graphId: "flap_js",
+		url,
+		language: "js",
+		state: "up",
+	});
+	const discovery = new AttachedServers(records, {}, () => Date.now());
+	// the watch's check, sent first and answered last; a brief's, sent after it, finds the server unhealthy
+	const watched = discovery.check(url);
+	await Bun.sleep(50);
+	expect((await discovery.check(url, Number.MAX_SAFE_INTEGER)).kind).toBe(
+		"unhealthy",
+	);
+	expect((await watched).kind).toBe("up");
+	expect((await discovery.check(url)).kind).toBe("up");
+	// the records follow the server's last answer, as bare gbench, doctor and the page read them
+	expect(records.servers.list()).toMatchObject([{ state: "up" }]);
+	expect(texts.at(-1)).toBe(`${url} back`);
+});
