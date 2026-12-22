@@ -4,9 +4,9 @@ import { expect, test } from "bun:test";
 import type { StoreRead, StoreView } from "@graph-bench/contracts";
 import { MANY_READS, RUN_STORE, RUN_TASK_STEPS } from "./store.fixture";
 import {
+	byItemOf,
 	itemAddressOf,
 	kindCountsOf,
-	namespaceGroupsOf,
 	opLeadOf,
 	opRowsOf,
 	opWordsOf,
@@ -108,20 +108,19 @@ test("the node that wrote it, and those that only read", () => {
 	expect(rowOf("last_seen").writers).toEqual([]);
 });
 
-test("by namespace, as first touched: written and missed first, the reads under them", () => {
-	const groups = namespaceGroupsOf(storeRowsOf(MANY_READS));
+test("D1-1, by item as its prototype: what the run wrote or missed first, in the order touched, then the reads folded by namespace", () => {
+	const byItem = byItemOf(storeRowsOf(MANY_READS));
 	expect(
-		groups.map((group) => [
-			group.namespace.join(" › "),
-			group.first.map((row) => row.key ?? "search"),
-			group.reads.length,
-		]),
+		byItem.first.map((row) => [row.namespace.join(" › "), row.key ?? "search"]),
 	).toEqual([
-		["profile_writes › u-7f3a", ["bio", "tier"], 0],
-		["documents › u-7f3a", [], 121],
-		["prefs › u-7f3a", ["theme"], 0],
-		["audit › u-7f3a", ["last_seen"], 0],
+		["profile_writes › u-7f3a", "bio"],
+		["profile_writes › u-7f3a", "tier"],
+		["prefs › u-7f3a", "theme"],
+		["audit › u-7f3a", "last_seen"],
 	]);
+	expect(
+		byItem.folds.map((fold) => [fold.namespace.join(" › "), fold.reads.length]),
+	).toEqual([["documents › u-7f3a", 121]]);
 });
 
 test("in order: one row per operation, what it did there", () => {

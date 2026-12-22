@@ -1,5 +1,5 @@
-// The Store page (store-capture §5): every item the run touched in its store, under its namespace, what the run did to it
-// against the seed, at which steps and by which node; the reads folded under those it wrote. Or every operation in the
+// The Store page (store-capture §5): every item the run touched in its store, as `namespace › key`, what the run did to it
+// against the seed, at which steps and by which node; what it wrote first, the reads folded after, by namespace (D1-1). Or every operation in the
 // order it ran. A row pressed opens its item beside or under the list: what the run changed, its value at the end, and
 // every operation on it, each with the model calls of its node at its step.
 import type {
@@ -26,10 +26,10 @@ import {
 import { AddressCell, MarkedWords } from "./address-cell";
 import { StorePane } from "./store-pane";
 import {
+	type ByItem,
+	byItemOf,
 	itemAddressOf,
 	kindCountsOf,
-	type NamespaceGroup,
-	namespaceGroupsOf,
 	namespaceWords,
 	type OpRow,
 	opLeadOf,
@@ -140,14 +140,16 @@ function StoreOfRun(props: StoreToolProps & { view: StoreView }) {
 			...storeTextsOf(each.row),
 			...(each.op ? [each.op.op, wordsText(opWordsOf(each as OpRow))] : []),
 		);
-	const groupsOf = (filter: string) =>
-		namespaceGroupsOf(
+	const byItemFor = (filter: string) =>
+		byItemOf(
 			rows.filter((row) =>
 				isKept({ open: row.open, row, kind: row.kind }, filter),
 			),
 		);
-	const shownOf = (group: NamespaceGroup) =>
-		group.reads.slice(0, readsShown[namespaceWords(group.namespace)] ?? 0);
+	const readsListedOf = ({ folds }: ByItem) =>
+		folds.flatMap((fold) =>
+			fold.reads.slice(0, readsShown[namespaceWords(fold.namespace)] ?? 0),
+		);
 	const openedListed: Listed | undefined = byItem
 		? listed.find((each) => each.open === opened.item)
 		: (ops.find((each) => each.op.seq === opened.seq) ??
@@ -157,6 +159,7 @@ function StoreOfRun(props: StoreToolProps & { view: StoreView }) {
 		<ToolPage
 			name="store"
 			placeholder="Filter items"
+			filterFirst
 			facts={<StoreFacts view={view} counts={counts} />}
 			extra={
 				<>
@@ -191,7 +194,7 @@ function StoreOfRun(props: StoreToolProps & { view: StoreView }) {
 								aria-pressed={opened.order === order}
 								title={
 									order === "item"
-										? "one row per item, under its namespace"
+										? "one row per item: what the run wrote first, the reads folded by namespace"
 										: "one row per operation, in the order they ran"
 								}
 								onClick={() => setOpened({ ...opened, order })}
@@ -204,11 +207,12 @@ function StoreOfRun(props: StoreToolProps & { view: StoreView }) {
 			}
 			items={(filter) =>
 				byItem
-					? groupsOf(filter).flatMap((group) =>
-							[...group.first, ...shownOf(group)].map(
+					? (() => {
+							const byItem = byItemFor(filter);
+							return [...byItem.first, ...readsListedOf(byItem)].map(
 								(row): Listed => ({ open: row.open, row, kind: row.kind }),
-							),
-						)
+							);
+						})()
 					: ops.filter((each) => isKept(each, filter))
 			}
 			keyOf={(each) => each.open}
@@ -237,8 +241,9 @@ function StoreOfRun(props: StoreToolProps & { view: StoreView }) {
 			{(shown, filter) =>
 				byItem ? (
 					<ItemList
-						groups={groupsOf(filter)}
+						byItem={byItemFor(filter)}
 						steps={steps}
+						shared={shared}
 						readsShown={readsShown}
 						onReads={(namespace, count) =>
 							setReadsShown({ ...readsShown, [namespace]: count })
@@ -420,33 +425,44 @@ function ListHead(props: { name: string; what: string; steps: number[] }) {
 }
 
 function ItemList(props: {
-	groups: NamespaceGroup[];
+	byItem: ByItem;
 	steps: number[];
+	shared: ReadonlySet<number>;
 	readsShown: Record<string, number>;
 	onReads: (namespace: string, count: number) => void;
 	openedKey?: string;
 	onOpen: (row: StoreRow) => void;
 }) {
-	const { groups, steps } = props;
-	const rowCount = groups.reduce(
-		(sum, group) =>
-			sum +
-			group.first.length +
-			1 +
-			(props.readsShown[namespaceWords(group.namespace)] ?? 0),
-		0,
-	);
+	const { byItem, steps } = props;
+	const rowCount =
+		byItem.first.length +
+		byItem.folds.reduce(
+			(sum, fold) =>
+				sum + 1 + (props.readsShown[namespaceWords(fold.namespace)] ?? 0),
+			0,
+		);
 	const { ref, width } = useToolList({ rowCount, opened: props.openedKey });
 	const names = useMemo(
 		() =>
-			groups.flatMap((group) =>
-				[...group.first, ...group.reads].map((row) => [
+			[...byItem.first, ...byItem.folds.flatMap((fold) => fold.reads)].map(
+				(row) => [
+					...row.namespace,
 					row.key ?? `search ${row.search?.query ?? ""}`,
-				]),
+				],
 			),
-		[groups],
+		[byItem],
 	);
-	const column = useNameColumn(names, [], width);
+	const column = useNameColumn(names, [], width, [], true);
+	const line = (row: StoreRow) => (
+		<ItemLine
+			key={row.open}
+			row={row}
+			steps={steps}
+			shared={props.shared}
+			open={row.open === props.openedKey}
+			onOpen={() => props.onOpen(row)}
+		/>
+	);
 	return (
 		<div
 			className="dt-pane list store-list"
@@ -457,62 +473,43 @@ function ItemList(props: {
 		>
 			<ListHead name="item" what="what the run did" steps={steps} />
 			<div className="dt-list">
-				{groups.map((group) => {
-					const named = namespaceWords(group.namespace);
+				{byItem.first.map(line)}
+				{byItem.folds.map((fold) => {
+					const named = namespaceWords(fold.namespace);
 					const shown = props.readsShown[named] ?? 0;
 					return (
-						<div key={named} data-testid="store-namespace">
-							<div className="store-group">
-								{named} <span>{group.first.length + group.reads.length}</span>
-							</div>
-							{group.first.map((row) => (
-								<ItemLine
-									key={row.open}
-									row={row}
-									steps={steps}
-									open={row.open === props.openedKey}
-									onOpen={() => props.onOpen(row)}
-								/>
-							))}
-							{group.reads.length > 0 && (
-								<button
-									type="button"
-									className="store-reads"
-									aria-expanded={shown > 0}
-									data-testid="store-reads"
-									onClick={() =>
-										props.onReads(named, shown > 0 ? 0 : READS_AT_ONCE)
-									}
-								>
-									<span aria-hidden="true">{shown > 0 ? "▾" : "▸"}</span>
-									{group.reads.length} read in {named}
-								</button>
-							)}
-							{group.reads.slice(0, shown).map((row) => (
-								<ItemLine
-									key={row.open}
-									row={row}
-									steps={steps}
-									open={row.open === props.openedKey}
-									onOpen={() => props.onOpen(row)}
-								/>
-							))}
-							{shown > 0 && group.reads.length > shown && (
+						<div key={named} data-testid="store-read-fold">
+							<button
+								type="button"
+								className="store-reads"
+								aria-expanded={shown > 0}
+								data-testid="store-reads"
+								onClick={() =>
+									props.onReads(named, shown > 0 ? 0 : READS_AT_ONCE)
+								}
+							>
+								<span aria-hidden="true">{shown > 0 ? "▾" : "▸"}</span>
+								{fold.reads.length} read in {named}
+							</button>
+							{fold.reads.slice(0, shown).map(line)}
+							{shown > 0 && fold.reads.length > shown && (
 								<button
 									type="button"
 									className="store-reads more"
 									data-testid="store-reads-more"
 									onClick={() => props.onReads(named, shown + READS_AT_ONCE)}
 								>
-									{Math.min(READS_AT_ONCE, group.reads.length - shown)} more of{" "}
-									{group.reads.length - shown}
+									{Math.min(READS_AT_ONCE, fold.reads.length - shown)} more of{" "}
+									{fold.reads.length - shown}
 								</button>
 							)}
 						</div>
 					);
 				})}
 			</div>
-			{groups.length === 0 && <div className="dt-none">No item matches.</div>}
+			{byItem.first.length + byItem.folds.length === 0 && (
+				<div className="dt-none">No item matches.</div>
+			)}
 		</div>
 	);
 }
@@ -520,6 +517,7 @@ function ItemList(props: {
 function ItemLine(props: {
 	row: StoreRow;
 	steps: number[];
+	shared: ReadonlySet<number>;
 	open: boolean;
 	onOpen: () => void;
 }) {
@@ -533,7 +531,8 @@ function ItemLine(props: {
 			onOpen={props.onOpen}
 			name={
 				<AddressCell
-					segments={[]}
+					segments={row.namespace}
+					shared={props.shared}
 					lead={row.search ? "search" : undefined}
 					name={row.key ?? (row.search?.query ? `"${row.search.query}"` : "")}
 				/>

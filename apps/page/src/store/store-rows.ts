@@ -242,27 +242,33 @@ export function storeStepsOf(
 	].sort((one, other) => one - other);
 }
 
-/** One namespace's rows: those written or missed, then the reads, folded. */
-export interface NamespaceGroup {
+/** A namespace's reads, folded under the rows listed first. */
+export interface ReadFold {
 	namespace: string[];
-	first: StoreRow[];
 	reads: StoreRow[];
 }
 
-/** The rows by namespace, in the order each namespace was first touched. */
-export function namespaceGroupsOf(rows: readonly StoreRow[]): NamespaceGroup[] {
-	const groups = new Map<string, NamespaceGroup>();
+/** The by-item list as its prototype draws it (D1-1): what the run wrote or missed first, each row its namespace and key,
+ * in the order touched; then each namespace's reads, one fold, in the order the namespace was first read. */
+export interface ByItem {
+	first: StoreRow[];
+	folds: ReadFold[];
+}
+
+export function byItemOf(rows: readonly StoreRow[]): ByItem {
+	const folds = new Map<string, ReadFold>();
+	const first: StoreRow[] = [];
 	for (const row of rows) {
+		if (isFirst(row)) {
+			first.push(row);
+			continue;
+		}
 		const at = namespaceKeyOf(row.namespace);
-		const group = groups.get(at) ?? {
-			namespace: row.namespace,
-			first: [],
-			reads: [],
-		};
-		groups.set(at, group);
-		(isFirst(row) ? group.first : group.reads).push(row);
+		const fold = folds.get(at) ?? { namespace: row.namespace, reads: [] };
+		folds.set(at, fold);
+		fold.reads.push(row);
 	}
-	return [...groups.values()];
+	return { first, folds: [...folds.values()] };
 }
 
 /** One operation of the run, in order: what it did to its item, as a chip counts it. */

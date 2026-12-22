@@ -126,16 +126,7 @@
 	text-align: center;
 }
 
-/* a namespace: a plain heading, its count beside it; its reads one fold under what was written */
-.store-group {
-	padding: 14px 8px 4px;
-	font: 500 var(--t2) var(--mono);
-	color: var(--mute);
-}
-.store-group span {
-	color: var(--faint);
-	font-family: var(--sans);
-}
+/* a namespace's reads: one fold, after what the run wrote (D1-1) */
 button.store-reads {
 	display: flex;
 	gap: 8px;
