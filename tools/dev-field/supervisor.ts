@@ -17,17 +17,24 @@ export interface Service {
 	onStart?: (pid: number) => void;
 }
 
+/**
+ * `pid` and what it started stopped. On POSIX a detached process leads its own group, its children (a command under
+ * `sh -c`) in it: the group is signalled; a process that leads none is signalled alone.
+ */
 export function killTree(pid: number): void {
-	if (process.platform === "win32")
+	if (process.platform === "win32") {
 		spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
 			windowsHide: true,
 			stdio: "ignore",
 		});
-	else {
+		return;
+	}
+	for (const target of [-pid, pid]) {
 		try {
-			process.kill(pid, "SIGTERM");
+			process.kill(target, "SIGTERM");
+			return;
 		} catch {
-			// already gone
+			// no such group: the process alone; neither: already gone
 		}
 	}
 }
