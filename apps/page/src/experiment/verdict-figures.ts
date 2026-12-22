@@ -109,14 +109,6 @@ export function intervalWordsOf(verdict: OverviewVerdict): string {
 	return `${bound(interval.low)} to ${bound(interval.high)}`;
 }
 
-/** T14: `−12 to +15`, the original against itself; "" before it is read. */
-export function spreadWordsOf(verdict: OverviewVerdict): string {
-	const { spread } = verdict;
-	return spread
-		? `${signed(scoreIn(verdict, spread.low))} to ${signed(scoreIn(verdict, spread.high))}`
-		: "";
-}
-
 /** What a score comes from, in one sentence: `v2 preferred in 74 % of comparisons.`, `Passed: 75 % in original, 90 % in v2.` */
 export function scoreToldOf(
 	{
