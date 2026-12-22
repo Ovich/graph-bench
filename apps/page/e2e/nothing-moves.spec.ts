@@ -54,6 +54,8 @@ function watch(selector: string) {
 	const add = (list: string[], each: string) => {
 		if (list.at(-1) !== each) list.push(each);
 	};
+	// here, not beside it: this runs in the page
+	const NOT_JUDGED_WORDS = "can't tell · not judged yet";
 	const root = document.querySelector<HTMLElement>(selector);
 	const see = () => {
 		if (!root) return;
@@ -131,7 +133,12 @@ function watch(selector: string) {
 				(cell) => cell.textContent ?? "",
 			);
 			const counted = counts.slice(0, 3).map(Number);
-			if (result && counted.reduce((sum, n) => sum + n, 0) < 6)
+			// SH3-10: a question not judged yet says so in the CLI's words, which is no result: never a half
+			if (
+				result &&
+				result !== NOT_JUDGED_WORDS &&
+				counted.reduce((sum, n) => sum + n, 0) < 6
+			)
 				watched.halves.push(`${name}: ${result}`);
 		}
 		// T50: how far it is, in the stage's words under the version's head
