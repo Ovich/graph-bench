@@ -3,6 +3,7 @@
 import {
 	type ComparisonState,
 	type CriterionVerdict,
+	identicalOutputsWordsOf,
 	judgeText,
 	missingText,
 	orderChangedOf,
@@ -121,10 +122,21 @@ const unitOf = (
 	return n === 1 ? unit : `${unit}s`;
 };
 
+/** A question's verdict in show's words; C3-2-13: with how many cases the version gave the original's outputs on. */
 function questionText(
 	verdict: CriterionVerdict,
 	state: ComparisonState,
 ): string {
+	const { identical, identicalCases } = verdict;
+	if (!identicalCases) return movedText(verdict, state);
+	const sameOutputs = identicalOutputsWordsOf(identicalCases);
+	return identical !== undefined
+		? sameOutputs
+		: `${movedText(verdict, state)} · ${sameOutputs}`;
+}
+
+/** How far a question's verdict moved, on how many, and what more would settle it. */
+function movedText(verdict: CriterionVerdict, state: ComparisonState): string {
 	const { confidence } = state;
 	const { moved, n, standing, identical } = verdict;
 	const unit = unitOf(verdict, state);

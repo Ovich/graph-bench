@@ -61,6 +61,16 @@ export function insideSpreadWordsOf(verdict: {
 	return `${score(interval.value)} is inside the ${score(spread.low)} to ${score(spread.high)} the original scores against itself`;
 }
 
+/** C3-2-13: a verdict whose version gave the original's outputs, as show and the page both say it. */
+export const identicalOutputsWordsOf = ({
+	count,
+	of,
+}: {
+	count: number;
+	of: number;
+}): string =>
+	`the version's outputs are identical to the original's on ${count} of ${of} cases: the change did not reach the output`;
+
 /** V5-4: why a result on too few cases can't tell, as show and the page both say it: `0 of 6 cases up, 0 down; a result
  * needs 7`, `6 conversations; a result needs 7` before any interval, `nothing to read on any case`. `unit` as counted. */
 export function tooFewReasonOf(
@@ -221,6 +231,9 @@ export interface CriterionVerdict {
 	failsNow?: FailsNow[];
 	/** NEW-19: every pair's two outputs identical, settled tied without a judge: how many pairs. */
 	identical?: number;
+	/** C3-2-13: the cases where every output of the version is identical to the original's, of the cases compared; none
+	 * where no case is. */
+	identicalCases?: { count: number; of: number };
 	/** Pairwise: the second version's win rate over the cases, its interval from how far they differ. */
 	winRate?: CaseInterval;
 	/** Single: grade points, second minus first; programmatic: pass rate, second minus first; a t interval, variance floored. */

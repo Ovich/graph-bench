@@ -62,6 +62,9 @@ function comparisonShown(
 						...(each.guardrail ? { guardrail: each.guardrail } : {}),
 						...(each.spread ? { spread: each.spread } : {}),
 						...(each.withinSpread ? { withinSpread: each.withinSpread } : {}),
+						...(each.identicalCases
+							? { identicalCases: each.identicalCases }
+							: {}),
 					},
 		),
 	};

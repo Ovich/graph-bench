@@ -9,7 +9,7 @@ import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { ReplayEnded } from "../replay";
 import { stateOf } from "./experiment-state";
-import { FILE, shopWith } from "./shop.fixture";
+import { FILE, MODEL, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import type { VersionVerdict } from "./verdict";
 import { Work } from "./work";
@@ -816,4 +816,17 @@ test("T123: after a reader changed, the dry run's judgments asked again are thos
 	delete shop.context.notes;
 	expect(asked).toBeGreaterThan(0);
 	expect(again).toBe(asked);
+});
+
+test("C3-2-13: a version whose outputs are the original's on every case says so: the change did not reach the output", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	// a commit that changes reply.txt, not what is said: the model named is the one already used
+	const same = await shop.judged(
+		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),
+	);
+	expect(same.exit).toBe(0);
+	expect(same.text).toContain(
+		"the version's outputs are identical to the original's on 6 of 6 cases: the change did not reach the output",
+	);
 });

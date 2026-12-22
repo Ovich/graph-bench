@@ -246,6 +246,35 @@ export function pairSharesOf(input: QuestionAnswers): Map<string, number[]> {
 	return byPair;
 }
 
+/**
+ * C3-2-13: the cases whose every pair gave the same output on both sides on this question: a pairwise pair settled so, or
+ * a graded pair's two samples read as one reply. Undefined where none is, or on a version compared with itself.
+ */
+function identicalCasesOf(
+	input: QuestionAnswers,
+): { count: number; of: number } | undefined {
+	const { setup } = input;
+	if (setup.selfCheck || setup.a === setup.b) return undefined;
+	const settled = new Set(
+		input.judgements
+			.filter((each) => each.from === "settled")
+			.map((each) => each.item),
+	);
+	const readAsOne = filesOf(input).flatMap((file) =>
+		file.grader === "single" && !file.again
+			? file.items.map((item) => new Set(item.samples))
+			: [],
+	);
+	const isIdentical = (pair: (typeof setup.pairs)[number]) =>
+		settled.has(pair.id) ||
+		readAsOne.some((samples) => samples.has(pair.a) && samples.has(pair.b));
+	const byCase = Map.groupBy(setup.pairs, (pair) => pair.case);
+	const count = [...byCase.values()].filter((pairs) =>
+		pairs.every(isIdentical),
+	).length;
+	return count ? { count, of: byCase.size } : undefined;
+}
+
 function pairwiseVerdict(input: QuestionAnswers) {
 	const { setup } = input;
 	const settled = new Set(
@@ -403,6 +432,7 @@ export function verdictsOf(
 			input,
 		) as ReturnType<typeof gradedVerdict> & { identical?: number };
 		const counted = countedOf(setup, deltas);
+		const identicalCases = identicalCasesOf(input);
 		const moved = {
 			up: counted.filter((delta) => delta > 0).length,
 			down: counted.filter((delta) => delta < 0).length,
@@ -430,6 +460,7 @@ export function verdictsOf(
 				? guardrailOf(moved, counted.length)
 				: {}),
 			...(setup.selfCheck ? { selfCheck } : {}),
+			...(identicalCases ? { identicalCases } : {}),
 			deltas: sortedDeltas(deltas),
 		};
 	});

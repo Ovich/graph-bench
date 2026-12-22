@@ -10,6 +10,7 @@ import {
 	columnDecimalsOf,
 	columnDollarsText,
 	type ExperimentLine,
+	identicalOutputsWordsOf,
 	type LabDetail,
 	labMatchLineOf,
 	type OverviewVerdict,
@@ -1524,6 +1525,41 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 			text: tooFewWordsOf(verdict),
 		}).toEqual({ reading: verdict.reading, ...cliOf(verdict.reading) });
 		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
+	}
+}, 60_000);
+
+test("C3-2-13 parity: a version that gave the original's outputs: show and the page's verdict (/api/experiments) carry the same count, said in the one sentence", async () => {
+	const { shopWith, MODEL } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	// reply.txt changed, the words said not: the version's outputs are the original's
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),
+	);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: {
+			comparisons: { b: string; set?: string; verdicts: OverviewVerdict[] }[];
+		}[];
+	};
+	const verdicts =
+		page.experiments[0]?.comparisons.findLast(
+			(each) => each.b === "v1" && !each.set,
+		)?.verdicts ?? [];
+	const same = verdicts.filter((each) => each.identicalCases);
+	expect(same.map((each) => each.reading)).toEqual(["says when", "kind"]);
+	for (const verdict of same) {
+		expect(verdict.identicalCases).toEqual({ count: 6, of: 6 });
+		expect(shown).toContain(
+			`${verdict.reading}: ${identicalOutputsWordsOf(verdict.identicalCases as { count: number; of: number })}`,
+		);
 	}
 }, 60_000);
 
