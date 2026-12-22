@@ -1292,3 +1292,25 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
 	}
 }, 60_000);
+
+test("V4-5 parity: the seed's counts, an item taken under a subtree among them, said alike by show --store and the page's Store facts, its list adding up to its count", async () => {
+	const view = storeViewOf(
+		{
+			namespaces: [["profile", "u1"], ["documents"]],
+			items: [
+				{ namespace: ["profile", "u1"], key: "note", value: 1 },
+				{ namespace: ["profile", "thread", "conv-2"], key: "offer", value: 2 },
+			],
+		},
+		[],
+	);
+	const { seedWordsOf } = (await import(pageStoreAt)) as PageStore;
+	const lines = storeViewLines(view);
+	expect(lines[0]).toBe(`seed: ${seedWordsOf(view)}`);
+	expect(seedWordsOf(view)).toBe("3 namespaces, 2 items");
+	const listed = lines.slice(1, 1 + view.seedNamespaces.length);
+	expect(listed).toContain('  ["profile","thread","conv-2"] 1 item');
+	expect(view.seedNamespaces.reduce((sum, { size }) => sum + size, 0)).toBe(
+		view.seed.length,
+	);
+});

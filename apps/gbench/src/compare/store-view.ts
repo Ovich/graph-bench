@@ -56,6 +56,18 @@ const isSearchedOutside = (line: StoreLine, isReplay: boolean) =>
 	!line.query &&
 	(isReplay || line.result.length > 0);
 
+/**
+ * The namespaces the seed is listed by (V4-5): those taken, then each an item sits in that none of them names (an item
+ * taken under a subtree), so the list's sizes add up to the seed's items.
+ */
+const seedNamespacesOf = ({ namespaces, items }: StartedOn) => {
+	const named = new Map(namespaces.map((each) => [JSON.stringify(each), each]));
+	for (const { namespace } of items)
+		if (!named.has(JSON.stringify(namespace)))
+			named.set(JSON.stringify(namespace), namespace);
+	return [...named.values()];
+};
+
 export function storeViewOf(
 	seed: StartedOn,
 	lines: readonly StoreLine[],
@@ -104,7 +116,7 @@ export function storeViewOf(
 	const foundOutside = reads.filter(isFoundOutside);
 	return {
 		seed: [...before.values()],
-		seedNamespaces: seed.namespaces.map((namespace) => {
+		seedNamespaces: seedNamespacesOf(seed).map((namespace) => {
 			const size = seed.items.filter((item) =>
 				Bun.deepEquals(item.namespace, namespace),
 			).length;
