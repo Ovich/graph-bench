@@ -1,5 +1,6 @@
 // `gbench` command lines that run as printed in sh, PowerShell 7 and Windows PowerShell 5.1 (D15, fixes#D1, D10).
 import { resolve } from "node:path";
+import { GBENCH_VERSION } from "../version";
 
 /** A graph_id the bench attaches (SECURITY.md): it goes bare into addresses and printed command lines. */
 export const COMMAND_SAFE_GRAPH_ID = /^[A-Za-z0-9_.-]+$/;
@@ -34,6 +35,19 @@ export function quotedWord(value: string): string | undefined {
 export function gbenchLine(...words: string[]): string {
 	return runnableLine(words) ?? notRunnableLine(words[0]);
 }
+
+/** The command the agent runs gbench with (T15): `npx -y graph-bench@<version>`, the dev shim, or `gbench` on PATH. */
+export function invokedCommand(env = process.env): string {
+	if (env.npm_command === "exec") return `npx -y graph-bench@${GBENCH_VERSION}`;
+	return env.GBENCH_BUILD === undefined ? "gbench" : "gbench-dev";
+}
+
+/** A printed line's `gbench` command as the agent invoked it, so it runs as printed: a `next:`, an `ask:` or a `fill:`. */
+export const invokedLine = (line: string, command = invokedCommand()): string =>
+	line.replace(
+		/^((?:\s*(?:ask|fill|next|hint): )?)gbench(?= |$)/,
+		`$1${command}`,
+	);
 
 /** Recording is the person's switch (CLI decision 2): their yes, in their words, rides on the line. */
 export const RECORD_ON_LINE = "gbench record on --ok '<their words>'";

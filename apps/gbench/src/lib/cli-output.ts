@@ -2,6 +2,7 @@
 // `--json` prints one envelope.
 import { EXIT, isStateAnswer, type VerbAnswer } from "@graph-bench/contracts";
 import {
+	invokedLine,
 	oneLine,
 	printableText,
 	runsAsPrinted,
@@ -173,13 +174,27 @@ export function printAnswer(given: VerbAnswer, typed: string[]): never {
 	const hint = lines.filter((line) => !runsAsPrinted(line));
 	if (typed.includes("--json")) {
 		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
-		console.log(envelopeText(answer, next, pretty, hint));
+		console.log(
+			envelopeText(
+				answer,
+				next.map((each) => invokedLine(each)),
+				pretty,
+				hint.map((each) => invokedLine(each)),
+			),
+		);
 	} else {
 		const shown =
 			process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
-		console.log(shown(printableText(answer.text)));
-		for (const line of hint) console.log(shown(`hint: ${line}`));
-		for (const line of next) console.log(shown(`next: ${line}`));
+		const invoked = (text: string) =>
+			shown(
+				text
+					.split("\n")
+					.map((each) => invokedLine(each))
+					.join("\n"),
+			);
+		console.log(invoked(printableText(answer.text)));
+		for (const line of hint) console.log(invoked(`hint: ${line}`));
+		for (const line of next) console.log(invoked(`next: ${line}`));
 	}
 	process.exit(answer.exit);
 }
