@@ -247,3 +247,28 @@ test("T128 (V2-8): an operation in order is numbered as the CLI numbers its call
 			.map((op) => `${op.seq} ${op.op}`),
 	);
 });
+
+test("V4-6: a delete of an item the store never held is one kind in both views, nothing removed, and says so", () => {
+	const view: StoreView = {
+		...RUN_STORE,
+		seed: [],
+		ops: [
+			{
+				seq: 1,
+				step: 1,
+				node: "n",
+				op: "delete",
+				namespace: ["profile", "u1"],
+				key: "absent",
+			},
+		],
+		changes: [],
+	};
+	const byItem = storeRowsOf(view);
+	const inOrder = opRowsOf(view, byItem);
+	expect(byItem.map((row) => row.kind)).toEqual(["written"]);
+	expect(inOrder.map((row) => row.kind)).toEqual(["written"]);
+	const nothingThere = { text: "deleted, nothing was there", quiet: true };
+	expect(byItem[0] && rowWordsOf(byItem[0])).toEqual(nothingThere);
+	expect(inOrder[0] && opWordsOf(inOrder[0])).toEqual(nothingThere);
+});
