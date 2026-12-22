@@ -156,6 +156,20 @@ test("the version under way says how far its replays are, then its judges; nothi
 	expect(Overview.markOf(shop.records)).not.toBe(mark);
 });
 
+test("W-16: while a line runs on another version, a judged one keeps where its records stand, as when none runs", async () => {
+	const shop = await shopStarted();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	const idle = versionIn(shop, "v1")?.stage;
+	expect(idle).toMatchObject({ at: 3, words: "v1 judged" });
+	const kept: unknown[] = [];
+	shop.ways.onReplay = () => {
+		if (versionIn(shop, "v2")?.progress) kept.push(versionIn(shop, "v1")?.stage);
+	};
+	await shop.judged(shop.tryIt(shop.worktree("b", COLDER, "a")));
+	expect(kept.length).toBeGreaterThan(0);
+	for (const each of kept) expect(each).toEqual(idle);
+});
+
 test("T51: a stage of replays under way says the time left, as those in so far took (T47's words)", async () => {
 	const shop = await shopStarted();
 	const said = new Set<string>();

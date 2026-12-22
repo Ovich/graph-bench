@@ -159,7 +159,8 @@ function replaysStandingOf(
 
 /**
  * Where a version stands: how far the line under way is on it, else what its records hold (`isNamed` undefined: no line
- * under way). Its replays, then its judges, then the same on what confirms it.
+ * under way; false: one under way on another, W-16: it stands as when none runs). Its replays, then its judges, then the
+ * same on what confirms it.
  */
 function standingOf(
 	records: Records,
@@ -184,18 +185,13 @@ function standingOf(
 		});
 	const worked = replaysIn(cases.tuning, isOriginal ? 1 : 2);
 	// all in, they stand until its judges are asked
-	if (isNamed !== false && (isLeft(worked) || !its.length)) return worked;
+	if (isLeft(worked) || !its.length) return worked;
 	// those it is judged in are drawn together, against the original and the version it was made from: one count
 	const judging = {
-		...judgingIn(
-			records,
-			its,
-			isNamed === undefined ? 0 : Work.before(records),
-		),
+		...judgingIn(records, its, isNamed ? Work.before(records) : 0),
 		track: [worked],
 	};
 	if (isLeft(judging)) return judging;
-	if (isNamed === false) return undefined;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
 	const confirming = {
 		...(cases.test
@@ -527,6 +523,9 @@ function experimentShown(
 	// as if nothing were there: the stage never goes back to the start
 	const isNaming =
 		isUnderway && state.versions.some(({ name }) => namedNow.includes(name));
+	// W-16: in progress, the versions its line names; naming none yet, as each stands (W-5)
+	const isAtWork = (version: string) =>
+		isUnderway && (!isNaming || namedNow.includes(version));
 	const standings = state.versions.map(({ name, original }) => {
 		const isNamed = isNaming ? namedNow.includes(name) : undefined;
 		return standingOf(
@@ -558,7 +557,11 @@ function experimentShown(
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
 			const standing = standings[at];
-			const progress = isUnderway &&
+			// W-16: one not in the line under way stands as when none runs; in progress only while its judges still answer
+			const isWorkedOn =
+				isAtWork(name) ||
+				(isUnderway && standing?.at === 3 && standing.done < standing.of);
+			const progress = isWorkedOn &&
 				standing && {
 					doing: standing.doing,
 					done: standing.done,
@@ -573,7 +576,7 @@ function experimentShown(
 							state.n,
 							standing,
 							name,
-							isUnderway,
+							isWorkedOn,
 							originalReplays,
 						)
 					: undefined;
