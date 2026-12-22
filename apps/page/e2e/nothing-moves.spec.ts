@@ -1010,3 +1010,72 @@ test("the bench stopped: the experiment open stays in place, dimmed, under the b
 		shop.stop();
 	}
 });
+
+test("at a phone's width an experiment opened by its address: what each version changed reads at the list's width, no ring nor tip unasked; Enter on its row still gives the keys (D1-8, D1-12, D1-4)", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const shop = await shopServed(false);
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		const list = page.locator('[data-component="VersionList"]');
+		const what = page.getByTestId("version-v1").locator(".xp-what");
+		await expect(what).toBeVisible();
+		// D1-12: opened by its address, nothing is focused for the person, no ring drawn, no tip over the crumbs
+		expect(
+			await page.evaluate(() =>
+				document.activeElement?.closest('[data-component="Crumbs"]')
+					? document.activeElement.matches(":focus-visible")
+					: false,
+			),
+		).toBe(false);
+		await expect(page.locator('[data-component="cell-overflow"]')).toBeHidden();
+		// D1-8: what changed takes most of the list's width, a line and not a word or two; nothing goes sideways
+		const [whatWidth, listWidth] = await Promise.all([
+			what.evaluate((each) => each.getBoundingClientRect().width),
+			list.evaluate((each) => each.clientWidth),
+		]);
+		expect(whatWidth).toBeGreaterThanOrEqual(listWidth * 0.6);
+		expect(
+			await list.evaluate((each) => each.scrollWidth - each.clientWidth),
+		).toBeLessThanOrEqual(1);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - innerWidth,
+			),
+		).toBeLessThanOrEqual(0);
+		const here = page.locator(
+			'[data-component="Crumbs"] [aria-current="page"]',
+		);
+		// D1-12: opened from the list by its address, the keys on nothing of it, the crumb not taking them
+		await page.evaluate(() => {
+			location.hash = "#experiments";
+		});
+		await expect(page.getByTestId("experiment-line-1")).toBeVisible();
+		await page.evaluate(() => {
+			(document.activeElement as HTMLElement | null)?.blur();
+			location.hash = "#exp:1";
+		});
+		await expect(page.getByTestId("experiment-page")).toBeVisible();
+		await expect(here).not.toBeFocused();
+		// D1-4 kept: back on the list, Enter on its row puts the keys on the crumb, its ring shown, no tip over the crumbs
+		for (let at = 0; at < 3; at++) {
+			if (await page.getByTestId("experiment-line-1").isVisible()) break;
+			await page.keyboard.press("Escape");
+			await page.waitForTimeout(200);
+		}
+		await page.getByTestId("experiment-line-1").focus();
+		await page.keyboard.press("Enter");
+		await expect(here).toBeFocused();
+		expect(await here.evaluate((on) => on.matches(":focus-visible"))).toBe(
+			true,
+		);
+		await expect(page.locator('[data-component="cell-overflow"]')).toBeHidden();
+	} finally {
+		shop.stop();
+	}
+});

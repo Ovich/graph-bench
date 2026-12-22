@@ -287,6 +287,10 @@ small.xp-room > .xp-score-interval {
 	flex: 1;
 	min-width: 0;
 }
+/* under its row at a phone's width (D1-8): the whole of it, wrapped, never cut */
+.dg-under .dg-words {
+	display: block;
+}
 /* what it changed over its result: each on one line where both stand */
 .xp-what-lines {
 	display: grid;

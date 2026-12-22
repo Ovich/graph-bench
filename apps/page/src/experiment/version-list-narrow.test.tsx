@@ -15,19 +15,20 @@ test("the heads stand by name with room, by number with less, and narrow where e
 	expect(criterionHeadsOf(undefined, true, experiment.questions)).toBe("named");
 });
 
-test("narrow: what changed keeps its least, the marks their number's width", () => {
+test("narrow: what changed leaves the columns for a line of its own under the row, the marks their number's width", () => {
 	const columns = versionColumnsOf(experiment, true, "narrow");
-	const what = columns.find(({ key }) => key === "what");
-	expect(what?.least).toBe(140);
+	expect(columns.map(({ key }) => key)).not.toContain("what");
+	expect(columns.find(({ key }) => key === "version")?.fills).toBe(true);
 	const marks = columns.filter(({ key }) => key.startsWith("on "));
 	expect(marks.map(({ width }) => width)).toEqual(
 		experiment.questions.map(() => 40),
 	);
 });
 
-test("numbered, as before: what changed gives way further, the marks keep room for how far a version is", () => {
+test("numbered, as before: what changed is a column that gives way further, the marks keep room for how far a version is", () => {
 	const columns = versionColumnsOf(experiment, true, "numbered");
 	expect(columns.find(({ key }) => key === "what")?.least).toBe(100);
+	expect(columns.find(({ key }) => key === "version")?.fills).toBeUndefined();
 	const marks = columns.filter(({ key }) => key.startsWith("on "));
 	expect(marks.map(({ width }) => width)).toEqual(
 		experiment.questions.map(() =>

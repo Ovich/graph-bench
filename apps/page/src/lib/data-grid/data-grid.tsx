@@ -60,6 +60,8 @@ export interface GridRow {
 	title?: string;
 	/** Said over several columns, from one to another by their keys, where their cells would be. */
 	across?: { from: string; to: string; says: ReactNode };
+	/** Read on a line of its own under the row's cells, across every column: words too long for a column's room. */
+	under?: ReactNode;
 }
 
 /** After the last column, the room left over. */
@@ -238,6 +240,7 @@ function Line<Row>(props: {
 		testId,
 		title,
 		across,
+		under,
 	} = props.children;
 	const [isOpen, setOpen] = useState(false);
 	const opener = useRef<HTMLButtonElement>(null);
@@ -251,7 +254,7 @@ function Line<Row>(props: {
 	const placeOf = (key?: string) =>
 		props.columns.findIndex((each) => each.key === key);
 	const [from, to] = [placeOf(across?.from), placeOf(across?.to)];
-	const cells = props.columns.map((each, at) =>
+	const columnCells = props.columns.map((each, at) =>
 		across && at === from ? (
 			<span
 				key={each.key}
@@ -265,6 +268,12 @@ function Line<Row>(props: {
 				{each.cell(props.row)}
 			</span>
 		),
+	);
+	const cells = (
+		<>
+			{columnCells}
+			{under !== undefined && <span className="dg-under">{under}</span>}
+		</>
 	);
 	const own = {
 		className: `dg-row${isShown ? " on" : ""}${isQuiet ? " quiet" : ""}`,

@@ -57,6 +57,12 @@
 	overflow: visible;
 	white-space: normal;
 }
+/* what a row says under its cells: a line of its own across them all, its words wrapped (D1-8) */
+.dg-row > .dg-under {
+	grid-column: 1 / -1;
+	padding-bottom: 6px;
+	white-space: normal;
+}
 .dg-key {
 	font-weight: 500;
 }

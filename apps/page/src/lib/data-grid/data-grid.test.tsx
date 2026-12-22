@@ -121,3 +121,13 @@ test("the columns that stay are marked in the head and in every row, each where 
 	);
 	expect(gridOf()).not.toContain("dg-stay");
 });
+
+test("what a row says under its cells stands on a line of its own across every column, after them (D1-8)", () => {
+	const html = gridOf({
+		rowOf: ({ name }) => ({ under: `${name} changed this` }),
+	});
+	expect(html).toMatch(
+		/data-line="v3">(<span[^>]*>.*?<\/span>){4}<span class="dg-under">v3 changed this<\/span><\/div>/,
+	);
+	expect(gridOf()).not.toContain("dg-under");
+});
