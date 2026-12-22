@@ -15,6 +15,7 @@ import {
 	placeOn,
 	placesOf,
 	resultOf,
+	tooFewWordsOf,
 } from "./verdict-figures";
 import "./interval-graph.css";
 
@@ -40,14 +41,14 @@ export function readingOf(verdict: CriterionVerdict): {
 	word: string;
 	tone: string;
 } {
-	const { standing, moved, n, needed, cases } = verdict;
+	const { standing, moved, n, cases } = verdict;
 	const { word, tone } = resultOf(verdict);
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
 	const isTouching = low <= 50 && high >= 50;
 	const unit = n === cases ? "cases" : "conversations";
 	const said =
 		standing === "too few cases" && tone === "plain"
-			? `${n} ${n === 1 ? unit.slice(0, -1) : unit}, a result needs ${needed}`
+			? (tooFewWordsOf(verdict) ?? "")
 			: word === "worse" && isTouching
 				? `${moved.down} ${unit} got worse and ${moved.up} better, too many to be chance`
 				: word === "no loss seen"
