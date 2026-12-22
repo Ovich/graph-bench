@@ -278,6 +278,13 @@ export class FollowedRuns {
 		return this.reading.has(`${run.graphId}/${run.name}`);
 	}
 
+	/** Whether a run of this thread is read now. */
+	followsThread(threadId: string): boolean {
+		for (const run of this.reading.values())
+			if (run.threadId === threadId) return true;
+		return false;
+	}
+
 	partsOf(run: { graphId: string; name: string }): number {
 		return this.partsByRun.get(`${run.graphId}/${run.name}`) ?? 0;
 	}

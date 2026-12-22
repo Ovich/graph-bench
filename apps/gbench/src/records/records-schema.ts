@@ -136,6 +136,7 @@ CREATE TABLE IF NOT EXISTS decisions (
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */
 export const RECORDS_INDEXES = `
 CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);
+CREATE INDEX IF NOT EXISTS captured_calls_by_entry ON captured_calls (entry);
 CREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);
 CREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);
 CREATE INDEX IF NOT EXISTS tries_unpriced ON tries (variant) WHERE status = 'answered' AND cost IS NULL;

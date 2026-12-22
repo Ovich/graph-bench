@@ -116,8 +116,9 @@ export function capturedCallReadsOf(database: Database) {
 		/** One run's captured calls, in the order they were sent: by its LangGraph run id, and an entry's run its own calls and
 		 * its descendants' (store-capture §3). */
 		ofRun: (runId: string): CapturedCallRecord[] =>
+			// two indexed reads, not one OR that scans every call (T38: each run start priced the runs since the cap)
 			rowsWhere(
-				`WHERE run_id = ? OR entry IN (WITH RECURSIVE below(entry) AS (
+				`WHERE run_id = ? UNION SELECT * FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
 					SELECT entry FROM entries WHERE entry = ? UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
 				) SELECT entry FROM below) ORDER BY started_at, id`,
 				runId,

@@ -20,7 +20,7 @@ import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
 import { graphMarkNow, type Records, Records as RecordsOf } from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
-import { commitOf, labelsOfThread } from "./run-labels";
+import { commitOf, commitOfSoon, labelsOfThread } from "./run-labels";
 import { RunStartFailed } from "./run-start-failed";
 
 export { RunStartFailed };
@@ -126,6 +126,8 @@ export class FolderRuns {
 		},
 	): Promise<boolean> {
 		const iterator = stream[Symbol.asyncIterator]();
+		// read while the server answers, so the instance is never held by it (T38)
+		const commit = commitOfSoon(this.context.folder);
 		const first = await Promise.race([
 			iterator.next(),
 			Bun.sleep(RUN_START_LIMIT_MS).then(() => "silent" as const),
@@ -162,7 +164,7 @@ export class FolderRuns {
 				? { startedAtNode: recorded.startedAtNode }
 				: {}),
 			worktree: this.context.folder,
-			commit: commitOf(this.context.folder),
+			commit: await commit,
 			branch: branchOf(this.context.folder),
 			status: "running",
 			...(recorded.caseName ? { caseName: recorded.caseName } : {}),
@@ -440,6 +442,8 @@ export class FolderRuns {
 			if (this.discovery.graphRow(left.graphId)?.url === url)
 				await this.settleLeftRunning(left);
 		for (const thread of threads) {
+			// T38: a thread whose run this bench reads now moves each second; listed once its run ends
+			if (this.followed.followsThread(thread.thread_id)) continue;
 			this.leftInterrupted(thread.thread_id, thread.status);
 			const runs = await ServerRuns.list(server, thread.thread_id);
 			for (const run of runs.slice().reverse())

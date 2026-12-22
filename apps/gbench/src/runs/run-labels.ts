@@ -14,13 +14,50 @@ const gitOut = (folder: string, args: string[]) => {
 	return git.exitCode === 0 ? git.stdout.toString() : undefined;
 };
 
+/** What the version is read from: the commit, its diff, its untracked files. */
+const VERSION_READS = [
+	["rev-parse", "HEAD"],
+	["diff", "HEAD"],
+	["status", "--porcelain"],
+];
+
+/** The same reads, in their own processes, the instance answering meanwhile (T38: three git runs per start held it). */
+const gitOutSoon = async (folder: string, args: string[]) => {
+	try {
+		const git = Bun.spawn(["git", ...args], {
+			cwd: folder,
+			env: gitEnvironment(),
+			windowsHide: true,
+			stderr: "ignore",
+		});
+		const out = await new Response(git.stdout).text();
+		return (await git.exited) === 0 ? out : undefined;
+	} catch {
+		// no git, or a folder gone: not a repository, as the synchronous read says
+		return undefined;
+	}
+};
+
 /** The graph's version (grades#1252): the commit, `<sha>+<8 hex>` when the tree is dirty. The hash covers `git diff HEAD`
  * and the untracked files' names only (partial: an untracked file's content does not move it). */
-export function commitOf(folder: string): string {
-	const sha = gitOut(folder, ["rev-parse", "HEAD"])?.trim();
+export const commitOf = (folder: string): string =>
+	versionOf(...(VERSION_READS.map((args) => gitOut(folder, args)) as Reads));
+
+/** `commitOf`, read without holding the instance. */
+export const commitOfSoon = async (folder: string): Promise<string> =>
+	versionOf(
+		...((await Promise.all(
+			VERSION_READS.map((args) => gitOutSoon(folder, args)),
+		)) as Reads),
+	);
+
+type Reads = [string | undefined, string | undefined, string | undefined];
+
+function versionOf(...[head, diffRead, status]: Reads): string {
+	const sha = head?.trim();
 	if (!sha) return NOT_A_GIT_REPOSITORY;
-	const diff = gitOut(folder, ["diff", "HEAD"]) ?? "";
-	const untracked = (gitOut(folder, ["status", "--porcelain"]) ?? "")
+	const diff = diffRead ?? "";
+	const untracked = (status ?? "")
 		.split(/\r?\n/)
 		.filter((line) => line.startsWith("??"))
 		.join("\n");
