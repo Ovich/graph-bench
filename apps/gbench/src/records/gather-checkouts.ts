@@ -241,7 +241,7 @@ export function gatherCheckouts<R extends GatheredRecords>(
 	);
 	sayOnce(
 		homeAt(key),
-		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend counted on it)` : ""}; copies in ${copies}`,
+		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend since the cap was set counted on it)` : ""}; copies in ${copies}`,
 	);
 	return { kept, dropped, copies };
 }
