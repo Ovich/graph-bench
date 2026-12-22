@@ -233,6 +233,7 @@ export async function withReplays(
 			},
 			sender,
 			(doing, nextTry) => Work.says(records, doing, nextTry),
+			(count) => Work.replaysInFlight(records, count),
 		);
 	} finally {
 		if (!given) await Versions.stop(at, "all").catch(() => []);

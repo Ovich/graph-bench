@@ -220,6 +220,7 @@ export async function replayed(
 	asked: ReplaysAsked,
 	sender: ReplaySender,
 	say: (doing: string, nextTry?: number) => void = () => {},
+	inFlightNow: (count: number) => void = () => {},
 ): Promise<ReplaysDone> {
 	const missing = replaysMissing(records, asked);
 	const of =
@@ -366,6 +367,7 @@ export async function replayed(
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
 			say(`${names.join(", ")}: ${progressText(done, startedAt)}`);
 			room.sent();
+			inFlightNow(room.inFlight);
 			let isClean = false;
 			try {
 				const sample = await sendOne(each, id);
@@ -414,6 +416,7 @@ export async function replayed(
 					pastCap(records, queue, sender, asked);
 			} finally {
 				room.back({ isClean });
+				inFlightNow(room.inFlight);
 			}
 		}
 	};

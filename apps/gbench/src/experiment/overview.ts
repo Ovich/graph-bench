@@ -24,7 +24,11 @@ import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
-import { judgingPaceWords, replaysLeftWords } from "./stage-pace";
+import {
+	inFlightWords,
+	judgingPaceWords,
+	replaysLeftWords,
+} from "./stage-pace";
 import { Work } from "./work";
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
@@ -207,12 +211,13 @@ function stageOf(
 			standing,
 			version,
 			isUnderway,
-			// T47, T51: replays say the time left, as those in so far took; T144: judging its rate and time left
+			// T47, T51: replays say the time left, as those in so far took; T144: judging its rate and time left; W-3b:
+			// replays in flight a minute with none back, beside the count of those in
 			isUnderway
-				? (standing.at === 3 ? judgingPaceWords : replaysLeftWords)(
-						key,
-						standing,
-					)
+				? standing.at === 3
+					? judgingPaceWords(key, standing)
+					: replaysLeftWords(key, standing) +
+						inFlightWords(Work.inFlight(records))
 				: undefined,
 		),
 		...(isUnderway ? { since: sinceOf(key, standing.done) } : {}),
@@ -557,9 +562,9 @@ export const Overview = {
 				: []),
 		];
 	},
-	/** Changes when what it says may have: the records, or what a line is doing. */
+	/** Changes when what it says may have: the records, what a line is doing, or its replays in flight standing a minute more. */
 	markOf: (records: Records): string =>
-		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}`,
+		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}${inFlightWords(Work.inFlight(records))}`,
 	/** An experiment in its line alone. */
 	lineOf: ({
 		n,
