@@ -163,12 +163,9 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-/* T51: a run's name on one line, whole on its tooltip; the heads whole */
-.recruns.here .rrr b,
-.recruns.here .rrhead span {
-	white-space: nowrap;
-}
+/* T51: a run's name on one line, whole on its tooltip */
 .recruns.here .rrr b {
+	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	font-weight: 500;
@@ -178,6 +175,8 @@
 	text-align: right;
 }
 .recruns.here .rrhead {
+	/* T51: the heads whole */
+	white-space: nowrap;
 	padding-bottom: 2px;
 	color: var(--faint);
 	font: 500 var(--t1) var(--sans);
