@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type {
 	CliStatus,
 	LabDetail,
@@ -14,6 +14,7 @@ import type {
 } from "@graph-bench/contracts";
 import { storeViewLines, storeViewOf } from "../compare";
 import { Discovery } from "../discovery";
+import { doctor, doctorText } from "../doctor";
 import { Recording } from "../recording";
 import { Records } from "../records";
 import { nestedProject } from "../runs/nested-run.fixture";
@@ -299,3 +300,66 @@ test("T123 parity: those held back, in conversations, as show says them; the sta
 	// in read as done (the page's stage.test pins its track to it)
 	expect(experiment.stage?.words).toContain("replayed");
 });
+
+test("T132 parity: store capture with a gbench record app and with a hooked server: on in bare gbench, the page and doctor alike", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	const app = Bun.spawn(["bun", "-e", "setInterval(() => {}, 1000)"], {
+		windowsHide: true,
+	});
+	stops.push(() => app.kill());
+	try {
+		const context = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		const loaded = (build: string) => {
+			const folder = join(
+				process.env.GBENCH_HOME as string,
+				"capture",
+				build,
+				"loaded",
+			);
+			mkdirSync(folder, { recursive: true });
+			return folder;
+		};
+		const off = await both(context);
+		parity(off.lines, "store capture, nothing hooked", off.status.storeCapture);
+		expect(off.status.storeCapture).toStartWith("store capture: off");
+		// an app a gbench record runs, on an older build's hook: its load mark names this project's capture folder
+		writeFileSync(
+			join(loaded("0.0.1-0123456789ab"), String(app.pid)),
+			`${process.pid} ${Date.now()} ${context.records.project.captureFolder}`,
+		);
+		const withApp = await both(context);
+		expect(withApp.status.storeCapture).toBe("store capture: on");
+		parity(
+			withApp.lines,
+			"store capture, a record's app",
+			withApp.status.storeCapture,
+		);
+		expect(withApp.status.recording).not.toContain("(no hooked app running)");
+		// doctor reads the records' home the context opened, the same capture folder
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		expect(doctorText(await doctor(context.folder, { home }))).toContain(
+			"store capture: on",
+		);
+		// the app ended; a server here loading the hook (this process, on another build's hook) holds it on
+		app.kill();
+		await app.exited;
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		writeFileSync(join(loaded("0.0.2-0123456789ab"), String(process.pid)), "");
+		const withServer = await both(context, [server.url]);
+		expect(withServer.status.storeCapture).toBe("store capture: on");
+		parity(
+			withServer.lines,
+			"store capture, a hooked server",
+			withServer.status.storeCapture,
+		);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);

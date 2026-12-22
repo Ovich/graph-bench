@@ -419,6 +419,7 @@ export async function doctor(
 					({ capture }) =>
 						capture?.kind === "loaded" || capture?.kind === "active",
 				),
+				Records.captureFolder(folder, { home: opts.home }),
 			),
 			servers.flatMap(({ finding: { asked }, capture }) =>
 				capture?.kind === "loaded" || capture?.kind === "active"

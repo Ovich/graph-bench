@@ -16,7 +16,10 @@ export function cliStatusOf(
 	const appProject = appProjectLine(context);
 	return {
 		recording: Recording.briefLine(context.records),
-		storeCapture: Capture.storeCaptureHereOf(isHooked),
+		storeCapture: Capture.storeCaptureHereOf(
+			isHooked,
+			context.records.project.captureFolder,
+		),
 		servers: words,
 		...(appProject ? { appProject } : {}),
 	};

@@ -370,8 +370,13 @@ export const Capture = {
 	/** `store capture: on`, or `off (why)`: the brief's, doctor's and `--dry-run`'s line (CLI decision 13). */
 	storeCaptureLine,
 	servedRecordedLine,
-	/** The brief's and doctor's: off while no server here loads the hook, whatever Node can (V1-39). */
-	storeCaptureHereOf,
+	/** The one store capture line of the brief, doctor and the page (T126): on where a server here loads the hook, or an
+	 * app a `gbench record` runs writes this capture folder, on any build's hook (T132); off otherwise (V1-39). */
+	storeCaptureHereOf: (
+		isServerHooked: boolean,
+		captureFolder: string,
+	): string =>
+		storeCaptureHereOf(isServerHooked || isHookedAppRunning(captureFolder)),
 	/** This build's hooks written to the home, as the instance does at its start: their paths. */
 	installHook: writePinnedHook,
 	/** The store hook a version server loads (store-capture §5): written now, its `NODE_OPTIONS` merged. */

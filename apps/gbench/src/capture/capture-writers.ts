@@ -4,6 +4,7 @@
 // writer belongs to an attached server when it is the process listening on the server's port, or one of its ancestors or
 // descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
+import { resolve } from "node:path";
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
 import {
@@ -66,6 +67,15 @@ export function captureWriterIsGone(
 	return !same;
 }
 
+/** One folder however it is written: separators, a trailing one, and on Windows its letters' case (T132). */
+const isSameFolder = (one: string, other: string): boolean => {
+	const plain = (folder: string) => {
+		const resolved = resolve(folder);
+		return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+	};
+	return plain(one) === plain(other);
+};
+
 /**
  * T116a, T117b: a hooked process writes this capture folder now: a writer of a file here, or a `gbench record`'s app by
  * its load mark, each still the process that began it (a pid the system gave to a later program is none).
@@ -80,7 +90,7 @@ export function isHookedAppRunning(
 	}
 	for (const [pid, folder] of hookLoadsOf()) {
 		const mark = recordOfHookLoad(pid, folder);
-		if (mark?.captureFolder !== captureFolder) continue;
+		if (!mark || !isSameFolder(mark.captureFolder, captureFolder)) continue;
 		const started =
 			mark.startedAt === null ? undefined : probe.startedAt?.([pid]);
 		if (

@@ -51,7 +51,7 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	return {
 		...answer,
 		text: [
-			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureHereOf(isHookedHere(answer))}`,
+			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureHereOf(isHookedHere(answer), context.records.project.captureFolder)}`,
 			...(saidOnce ? [saidOnce] : []),
 			answer.text,
 			...briefStatusLines(context.records),
