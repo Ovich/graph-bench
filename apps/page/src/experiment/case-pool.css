@@ -106,3 +106,20 @@
 	color: var(--acc);
 	font-size: var(--t2);
 }
+/* T26: which checkouts record, each with its dot */
+.pool-checkout {
+	display: inline-flex;
+	gap: 5px;
+	align-items: center;
+	margin-right: 12px;
+	font: var(--t2) var(--mono);
+}
+.pool-checkout .dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+.pool-checkout .dot.off {
+	background: var(--line2);
+}

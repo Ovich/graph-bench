@@ -390,6 +390,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 
 export const Recording = {
 	switchOf,
+	checkoutWordsOf,
 	keepHookSettings,
 	writeHookSettings,
 	tagEntries,

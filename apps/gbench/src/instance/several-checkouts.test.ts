@@ -154,7 +154,7 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	);
 	await gbench(one, "record", "off");
 	// neither on nor off on the page: one of the two records
-	expect((await state()).recording).toEqual({
+	expect((await state()).recording).toMatchObject({
 		on: false,
 		partly: { on: 1, of: 2 },
 	});

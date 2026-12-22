@@ -290,13 +290,20 @@ export interface ProjectSpending {
 }
 
 /** Whether a checkout records (recording#D1): its own switch, off by default; also what its capture hook keeps. */
+/** One checkout in use and whether it records, as the page names it: its folder's name. */
+export interface CheckoutRecording {
+	name: string;
+	on: boolean;
+}
+
 export interface RecordingSwitch {
 	on: boolean;
 	/** The open recording's id and start; absent when off. */
 	id?: number;
 	since?: string;
-	/** On the page, when the checkouts in use differ: how many record, of how many; `on` is then false. */
-	partly?: { on: number; of: number };
+	/** On the page, when the checkouts in use differ: how many record, of how many, and each by its folder's name; `on` is
+	 * then false. */
+	partly?: { on: number; of: number; checkouts?: CheckoutRecording[] };
 }
 
 /** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */

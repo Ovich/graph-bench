@@ -211,13 +211,22 @@ export class Checkouts {
 
 	/** The page's Record button, over every checkout in use; they may differ. */
 	recording(): RecordingSwitch {
-		const switches = this.contexts().map(({ records }) =>
-			Recording.switchOf(records),
-		);
+		const contexts = this.contexts();
+		const switches = contexts.map(({ records }) => Recording.switchOf(records));
 		const on = switches.filter((each) => each.on);
 		return on.length === 0 || on.length === switches.length
 			? (switches[0] as RecordingSwitch)
-			: { on: false, partly: { on: on.length, of: switches.length } };
+			: {
+					on: false,
+					partly: {
+						on: on.length,
+						of: switches.length,
+						checkouts: contexts.map(({ records }, at) => ({
+							name: Recording.checkoutWordsOf(records),
+							on: switches[at]?.on === true,
+						})),
+					},
+				};
 	}
 
 	record(isOn: boolean): void {

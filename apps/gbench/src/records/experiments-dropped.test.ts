@@ -14,7 +14,13 @@ test("a drop of older experiments is kept with its copy, and the page's state ca
 	mkdirSync(folder);
 	const clock = () => new Date("2026-12-22T00:41:00Z");
 	let records = Records.open(folder, { home, clock });
-	expect(stateOf({ records }).experiments).toBeUndefined();
+	expect(
+		stateOf({
+			records,
+			discovery: { assistantOf: () => undefined },
+			instance: { port: 1, startedAt: "", version: "" },
+		}).experiments,
+	).toBeUndefined();
 	const path = join(records.project.recordsFolder, "records.sqlite");
 	records.close();
 	const raw = new Database(path);
@@ -26,7 +32,11 @@ test("a drop of older experiments is kept with its copy, and the page's state ca
 	raw.run("UPDATE schema_version SET version = 10");
 	raw.close();
 	records = Records.open(folder, { home, clock });
-	const dropped = stateOf({ records }).experiments?.dropped;
+	const dropped = stateOf({
+		records,
+		discovery: { assistantOf: () => undefined },
+		instance: { port: 1, startedAt: "", version: "" },
+	}).experiments?.dropped;
 	expect(dropped).toMatchObject({
 		at: "2026-12-22T00:41:00.000Z",
 		fromSchema: 10,
@@ -34,6 +44,12 @@ test("a drop of older experiments is kept with its copy, and the page's state ca
 		count: 3,
 	});
 	expect(existsSync(dropped?.copy ?? "")).toBe(true);
-	expect(stateOf({ records }).experiments?.count).toBe(0);
+	expect(
+		stateOf({
+			records,
+			discovery: { assistantOf: () => undefined },
+			instance: { port: 1, startedAt: "", version: "" },
+		}).experiments?.count,
+	).toBe(0);
 	records.close();
 });

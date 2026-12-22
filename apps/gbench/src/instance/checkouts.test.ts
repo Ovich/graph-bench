@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { briefVerb } from "../discovery";
 import { scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
@@ -169,10 +169,21 @@ test("the page's Record button acts on every checkout in use", async () => {
 	checkouts.resume(one);
 	checkouts.resume(two);
 	expect(checkouts.recording()).toEqual({ on: false });
+	const [first, second] = checkouts
+		.contexts()
+		.map(({ folder }) => basename(folder));
 	checkouts.contexts()[0]?.records.recordings.start();
+	// T26: each named, so the page says which record and which do not
 	expect(checkouts.recording()).toEqual({
 		on: false,
-		partly: { on: 1, of: 2 },
+		partly: {
+			on: 1,
+			of: 2,
+			checkouts: [
+				{ name: first, on: true },
+				{ name: second, on: false },
+			],
+		},
 	});
 	checkouts.record(true);
 	expect(checkouts.recording().on).toBe(true);
