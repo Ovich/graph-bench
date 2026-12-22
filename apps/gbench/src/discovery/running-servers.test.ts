@@ -6,6 +6,7 @@ import { basename, join } from "node:path";
 import { devServer } from "../instance/fixtures/dev-server-process";
 import { git, scratchRepository } from "../lib/git-fixture";
 import {
+	listeners,
 	namedByLocalhost,
 	ownServers,
 	runningServers,
@@ -60,8 +61,11 @@ test("each checkout's server is its own, a worktree kept inside the main one too
 	const other = join(scratch, "not-git");
 	mkdirSync(other);
 	const ofOther = await serve(other);
-	const read = () => runningServers(basename(scratch));
-	const running = await read();
+	const read = (listening?: ReturnType<typeof listeners>) =>
+		runningServers(basename(scratch), listening);
+	// one reading of what listens, held: whatever else on the machine starts or stops meanwhile
+	const now = await listeners();
+	const running = await read(Promise.resolve(now));
 	expect(running.map((each) => each.urls[0]).sort()).toEqual(
 		[ofMain.url, ofInside.url, ofOther.url].sort(),
 	);
@@ -74,7 +78,7 @@ test("each checkout's server is its own, a worktree kept inside the main one too
 	expect(own(join(main, "docs"))).toEqual([]);
 	expect(own(other)).toEqual([ofOther.url]);
 	// read again only when what listens changed
-	expect(await read()).toBe(running);
+	expect(await read(Promise.resolve(now))).toBe(running);
 	await ofOther.stop();
 	expect((await read()).map((each) => each.urls[0])).not.toContain(ofOther.url);
 }, 60_000);
@@ -98,12 +102,13 @@ test("localhost names a server only where it reaches that one: two processes at 
 }, 30_000);
 
 test("a start command's port: the checkout's own, else the usual one; never another checkout's, nor one listened on", async () => {
+	// nothing else of the machine listens here: what the rule takes is only what it is given
 	const of = (own: string[], elsewhere: string[]) =>
-		startPort({
-			list: () => own.map((url) => ({ url })),
-			elsewhere: () => elsewhere,
-		});
-	expect(await startPort(undefined)).toBe(2024);
+		startPort(
+			{ list: () => own.map((url) => ({ url })), elsewhere: () => elsewhere },
+			Promise.resolve([]),
+		);
+	expect(await startPort(undefined, Promise.resolve([]))).toBe(2024);
 	expect(await of([], ["http://localhost:2024", "http://[::1]:2025"])).toBe(
 		2026,
 	);
@@ -116,7 +121,10 @@ test("a start command's port: the checkout's own, else the usual one; never anot
 	try {
 		const { main } = scratchRepository();
 		const { url } = await serve(main);
-		expect(await of([url], [])).not.toBe(Number(new URL(url).port));
+		const port = Number(new URL(url).port);
+		expect(
+			await startPort({ list: () => [{ url }], elsewhere: () => [] }),
+		).not.toBe(port);
 	} finally {
 		if (discover !== undefined) process.env.GBENCH_NO_DISCOVER = discover;
 	}

@@ -45,7 +45,8 @@ const LOOPBACK_OF: Record<string, string> = {
 	"[::]": "[::1]",
 };
 
-async function listeners(): Promise<Listener[]> {
+/** What listens on this machine now: each socket's address and its process. */
+export async function listeners(): Promise<Listener[]> {
 	const said = isWindows
 		? await outputOf("netstat", "-ano")
 		: await outputOf("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn");
@@ -91,12 +92,14 @@ const portOf = (url: string): number => Number(new URL(url).port);
  */
 export async function startPort(
 	servers: { list(): { url: string }[]; elsewhere(): string[] } | undefined,
+	listening = discoveryOff()
+		? Promise.resolve([])
+		: listeners().catch((): Listener[] => []),
 ): Promise<number> {
-	const listening = discoveryOff() ? [] : await listeners().catch(() => []);
 	const taken = new Set([
 		0,
 		...(servers?.elsewhere() ?? []).map(portOf),
-		...listening.map(({ port }) => port),
+		...(await listening).map(({ port }) => port),
 	]);
 	const own = (servers?.list() ?? []).map(({ url }) => portOf(url));
 	let port = own.find((each) => !taken.has(each)) ?? START_PORT;
@@ -159,11 +162,12 @@ async function folderOf(
 /** The last reading and what listened then: the processes are read again only once that changed. */
 let last: { key: string; servers: RunningServer[] } | undefined;
 
-/** `named`: what their command lines hold, narrowed in a test to its own processes. */
+/** `named`: what their command lines hold, narrowed in a test to its own processes; `listening`, what listens now. */
 export async function runningServers(
 	named = "langgraph",
+	listening = listeners(),
 ): Promise<RunningServer[]> {
-	const all = await listeners();
+	const all = await listening;
 	const key = JSON.stringify([named, all]);
 	if (last?.key === key) return last.servers;
 	const pids = new Set(all.map((each) => each.pid));
