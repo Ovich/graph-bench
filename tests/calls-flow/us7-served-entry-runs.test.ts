@@ -3,6 +3,7 @@
 // per entry, a duplicate adding none; bare gbench says its version first. The JS example copied into the session's
 // folder, its node_modules linked, served on the stand-in ($0, GBENCH_STUB) at a free port, stopped by its PID.
 import { afterAll, expect, test } from "bun:test";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
@@ -10,9 +11,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { platform } from "node:os";
 import { join, resolve } from "node:path";
-import { type Subprocess, spawn, spawnSync } from "bun";
 import { capSet, FLOW_TEST_LIMIT_MS, gbenchSession } from "./gbench-session";
 
 const example = resolve(import.meta.dir, "../../examples/js-graph");
@@ -23,15 +22,21 @@ const skipped = !standIn
 		? undefined
 		: "examples/js-graph not installed (yarn)";
 const session = gbenchSession();
-let server: Subprocess | undefined;
+let server: ChildProcess | undefined;
 afterAll(async () => {
 	await session.stop();
-	// npx starts the server as its child: the tree stopped by the PID this started
-	if (server && platform() === "win32")
-		spawnSync(["taskkill", "/PID", String(server.pid), "/T", "/F"], {
+	// npx starts the server below it: the whole tree stopped by the PID this started (on POSIX, its process group)
+	if (!server?.pid) return;
+	if (process.platform === "win32")
+		spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], {
 			windowsHide: true,
 		});
-	else server?.kill();
+	else
+		try {
+			process.kill(-server.pid, "SIGKILL");
+		} catch {
+			// the group is gone already
+		}
 });
 
 /** The example as the session folder's project, its model on the stand-in, with a tags program that counts its calls. */
@@ -81,7 +86,7 @@ test.skipIf(skipped !== undefined)(
 		const tagged = exampleProject(standIn ?? "");
 		expect((await session.gbench("capture", "on", "--ok", "yes")).code).toBe(0);
 		const free = Bun.listen({
-			hostname: "localhost",
+			hostname: "127.0.0.1",
 			port: 0,
 			socket: { data() {} },
 		});
@@ -90,24 +95,29 @@ test.skipIf(skipped !== undefined)(
 		// spike B: langgraph dev takes the env file's NODE_OPTIONS only when its process has none
 		const { NODE_OPTIONS: _shells, ...env } = Bun.env;
 		server = spawn(
+			"npx",
 			[
-				"npx",
 				"-y",
 				"@langchain/langgraph-cli",
 				"dev",
 				"--no-browser",
+				"--no-reload",
+				// bound to `localhost` it takes ::1 on some Linux hosts, where gbench reaches 127.0.0.1 (T77)
+				"--host",
+				"127.0.0.1",
 				"--port",
 				String(port),
 			],
 			{
 				cwd: session.folder,
 				env,
-				stdout: "ignore",
-				stderr: "ignore",
+				stdio: "ignore",
 				windowsHide: true,
+				shell: process.platform === "win32",
+				detached: process.platform !== "win32",
 			},
 		);
-		const url = `http://localhost:${port}`;
+		const url = `http://127.0.0.1:${port}`;
 		await until("the example served", 120_000, () =>
 			fetch(`${url}/ok`).then(
 				({ ok }) => ok,

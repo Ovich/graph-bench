@@ -2,7 +2,8 @@
 // The page's e2e and the server-backed tests with nothing skipped: the examples served on the stand-in for Anthropic (no
 // key), gbench from source. A name under tests/ or packages/ runs with `bun test`, any other is a Playwright spec of
 // apps/page/e2e; with none, every spec. `cache-tool` runs apart, its stand-in slower. Ports used: base … base+8, all free
-// before. Every wait is bounded; only what this script started is stopped, by its PID. Exits 1 when a test failed or
+// before. Every wait is bounded; only what this script started is stopped, by its PID and its tree (on POSIX each
+// server leads its own process group, stopped whole; also when a stack fails to come up). Exits 1 when a test failed or
 // was skipped, or a process it started outlived it (tools/test-leftovers.mjs). Light by default (T29): Playwright on
 // GBENCH_E2E_WORKERS workers (1), every node it starts capped at GBENCH_TEST_NODE_MB of heap (512; past it, the process
 // fails loudly). Needs, once: bun install; yarn in examples/js-graph; uv sync in examples/py-graph.
@@ -82,8 +83,22 @@ function start(name, command, args, cwd, env) {
 		stdio: ["ignore", log, log],
 		windowsHide: true,
 		shell: process.platform === "win32" && command !== process.execPath,
+		// its own process group on POSIX, so the server npx or uv starts below it stops with it
+		detached: process.platform !== "win32",
 	});
 	started.push(child.pid);
+}
+/** Ends a process this script started and everything below it. */
+function stopTree(pid) {
+	if (process.platform === "win32") {
+		spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"]);
+		return;
+	}
+	try {
+		process.kill(-pid, "SIGKILL");
+	} catch {
+		// the group is gone already
+	}
 }
 const answers = (url) =>
 	fetch(url, { signal: AbortSignal.timeout(2000) })
@@ -119,6 +134,9 @@ async function serve(stub, pace, { js, py }) {
 				"dev",
 				"--no-browser",
 				"--no-reload",
+				// bound to `localhost` it takes ::1 on some Linux hosts, where clients reach 127.0.0.1 (T77)
+				"--host",
+				"127.0.0.1",
 				"--port",
 				String(js),
 			],
@@ -143,7 +161,7 @@ async function serve(stub, pace, { js, py }) {
 		);
 	if (js)
 		await until("the JS example", 90_000, () =>
-			answers(`http://localhost:${js}/ok`),
+			answers(`http://127.0.0.1:${js}/ok`),
 		);
 	if (py)
 		await until("the Python example", 90_000, () =>
@@ -181,7 +199,7 @@ function run(command, args, env) {
 const servers = (stub, js, py) => ({
 	GBENCH_STUB: `http://127.0.0.1:${stub}`,
 	GBENCH_STUB_CAPTURE: join(logs, "capture"),
-	GBENCH_EXAMPLE_JS: `http://localhost:${js}`,
+	GBENCH_EXAMPLE_JS: `http://127.0.0.1:${js}`,
 	...(py ? { GBENCH_EXAMPLE_PY: `http://127.0.0.1:${py}` } : {}),
 });
 
@@ -248,16 +266,7 @@ try {
 			env: { ...process.env, GBENCH_HOME: smoke.home, GBENCH_NO_HUB: "1" },
 			timeout: 30_000,
 		});
-	for (const pid of started.reverse()) {
-		if (process.platform === "win32")
-			spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"]);
-		else
-			try {
-				process.kill(pid);
-			} catch {
-				// already gone
-			}
-	}
+	for (const pid of started.reverse()) stopTree(pid);
 }
 const left = stopLeftovers(startedMs);
 const sum = (word) => results.reduce((total, each) => total + each[word], 0);
