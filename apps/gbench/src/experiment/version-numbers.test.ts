@@ -1,7 +1,11 @@
 // T16, T51: each experiment numbers its own versions from v1; the kept names stay the project's, addresses unique by exp:<n>/.
 import { expect, test } from "bun:test";
-import type { ExperimentRecord, Records } from "../records";
-import { inOwnNumbers, versionNumbersOf } from "./version-numbers";
+import {
+	type ExperimentRecord,
+	type Records,
+	versionNumbersOf,
+} from "../records";
+import { inOwnNumbers } from "./version-numbers";
 
 const experiment = (n: number, versions: string[]) =>
 	({ n, setup: { versions: ["original", ...versions] } }) as ExperimentRecord;

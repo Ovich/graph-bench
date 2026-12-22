@@ -24,6 +24,7 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
+import { Project } from "../project";
 import type { Records } from "../records";
 import { State, VALUE_CHARS } from "../state";
 
@@ -46,7 +47,7 @@ import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
 import { configHashOf } from "./run-labels";
 import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
-import { runStoreOf, storeGapOf } from "./run-store";
+import { runStoreOf } from "./run-store";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
 	interruptWords,
@@ -584,7 +585,7 @@ function storeLensAnswer(context: InstanceContext, row: RunRow) {
 		return refused(
 			context,
 			"show",
-			`${address} has no store calls kept: ${storeGapOf(records.project.folder, row.graphId) ?? "recorded without the store hook"}`,
+			`${address} has no store calls kept: ${Project.storeGapOf(records.project.folder, row.graphId) ?? "recorded without the store hook"}`,
 			[gbenchLine("show", address)],
 		);
 	const { entry, view } = kept;

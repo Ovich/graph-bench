@@ -2,13 +2,12 @@
 // kept; the original and each version replayed, judged blind, its verdict. It never waits for the person, and tells the
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
 import type { ExperimentState } from "@graph-bench/contracts";
-import type { Records } from "../records";
+import { type Records, versionNumbersOf } from "../records";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { purgeExperiment } from "./purge-experiment";
 import { casesAsRecorded, replaysOf } from "./replay-pairs";
-import { versionNumbersOf } from "./version-numbers";
 
 export { finishVerbOf } from "./finish-verb";
 export { Halts } from "./halts";

@@ -5,7 +5,12 @@ import { resolve } from "node:path";
 import type { ComparisonState, ExperimentFile } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { moneyText } from "../lib/money-text";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import {
+	type ComparisonRecord,
+	type ExperimentRecord,
+	type Records,
+	versionNumbersOf,
+} from "../records";
 import {
 	experimentAddress,
 	originalIn,
@@ -24,7 +29,6 @@ import {
 	type VersionVerdict,
 	versionLine,
 } from "./verdict";
-import { versionNumbersOf } from "./version-numbers";
 
 /** Beside the file: `experiment.yaml` → `experiment.report.md`; a file kept relative is the project's, never the
  * working folder's (a seeded experiment's). */

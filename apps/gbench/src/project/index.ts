@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { pythonStoreGapOf } from "@graph-bench/contracts";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
 import { langGraphConfigsBelow } from "../lib/langgraph-configs";
 import {
@@ -317,6 +318,15 @@ function problems(config: LangGraphJson): string[] {
 	return found;
 }
 
+/** V4-1: why a graph's runs keep no store calls when the project serves it from a Python file (T124), in the one wording
+ * of show --store, the page's Store tool, record and doctor; undefined for a Node graph. */
+function storeGapOf(folder: string, graphId: string): string | undefined {
+	const language = find(folder, { served: [graphId] })?.graphs.find(
+		(graph) => graph.id === graphId,
+	)?.language;
+	return language === "python" ? pythonStoreGapOf([graphId]) : undefined;
+}
+
 export const Project = {
 	find,
 	several,
@@ -327,4 +337,6 @@ export const Project = {
 	opened,
 	sharedRootOf,
 	fromEachServer,
+	/** V4-1: why a Python graph's runs keep no store calls; undefined for a Node graph. */
+	storeGapOf,
 };

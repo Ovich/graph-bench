@@ -7,14 +7,14 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import { versionNumbersOf } from "../experiment/version-numbers";
 import { selfCommand } from "../lib/self-command";
 import type { VerbContext } from "../lib/verb-handler";
-import type {
-	ComparisonRecord,
-	JudgementRecord,
-	Records,
-	SampleRecord,
+import {
+	type ComparisonRecord,
+	type JudgementRecord,
+	type Records,
+	type SampleRecord,
+	versionNumbersOf,
 } from "../records";
 import {
 	type AnsweredHandOuts,

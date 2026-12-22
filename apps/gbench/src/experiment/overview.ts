@@ -12,7 +12,12 @@ import {
 	type VersionProgress,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import {
+	type ComparisonRecord,
+	type ExperimentRecord,
+	type Records,
+	versionNumbersOf,
+} from "../records";
 import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -20,7 +25,6 @@ import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { judgingPaceWords, replaysLeftWords } from "./stage-pace";
-import { versionNumbersOf } from "./version-numbers";
 import { Work } from "./work";
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;

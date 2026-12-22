@@ -143,7 +143,7 @@ export function storeResponse(records: Records, params: CallsParams): Response {
 		});
 	const kept = Runs.storeOf(records, run)?.view;
 	if (kept) return Response.json(kept);
-	const uncaptured = Runs.storeGapOf(records.project.folder, run.graphId);
+	const uncaptured = Project.storeGapOf(records.project.folder, run.graphId);
 	return Response.json(
 		uncaptured ? { ...noStoreCalls, uncaptured } : noStoreCalls,
 	);
