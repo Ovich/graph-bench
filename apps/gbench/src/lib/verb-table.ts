@@ -68,7 +68,7 @@ const FILE_FORM = `  person:                        # decided by the person; whe
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
   agent:
-    cases: { from: recording:<n> }  # from: <graph> (its kept cases), recording:<n>, thread:<id>, <graph>/<run>, or a list; a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
+    cases: { from: recording:<n> }  # from: <graph> (its kept cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
     better:                      # which of two is better; a question that holds a comma or a colon goes in quotes
       says when: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program

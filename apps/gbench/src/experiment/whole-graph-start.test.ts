@@ -73,7 +73,10 @@ function projectWith(invocations: string[][]) {
 		JSON.stringify({ dataVersion: "4" }),
 	);
 	const git = (...args: string[]) =>
-		spawnSync("git", ["-C", folder, ...args], { encoding: "utf8" });
+		spawnSync("git", ["-C", folder, ...args], {
+			encoding: "utf8",
+			windowsHide: true,
+		});
 	git("init", "-q", "-b", "main");
 	git("add", ".");
 	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the app");
