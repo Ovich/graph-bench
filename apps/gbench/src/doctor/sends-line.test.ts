@@ -18,7 +18,7 @@ const reportWith = (
 });
 
 test("lab sends is on or off from this shell, whatever the bench runs, and is the last line", () => {
-	const on = doctorText(reportWith({ port: 1, running: false }, "set"));
+	const on = doctorText(reportWith({ port: 1, state: "not-running" }, "set"));
 	expect(on.split("\n").at(-1)).toBe(
 		"lab sends: on (this shell has GBENCH_ANTHROPIC_API_KEY)",
 	);

@@ -21,6 +21,7 @@ import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
+import { keepProcessAlive } from "../lib/process-fault";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
@@ -62,6 +63,7 @@ import {
 import { freePortFrom, hashedPort } from "./folder-port";
 import {
 	benchHomeFolder,
+	busyWithOf,
 	canonicalFolder,
 	type InstanceRecord,
 	lastCheckoutOf,
@@ -69,6 +71,7 @@ import {
 	readInstanceRecord,
 	releaseStartLock,
 	takeStartLock,
+	writeBusyWith,
 	writeInstanceRecord,
 } from "./instance-record";
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
@@ -100,7 +103,10 @@ export async function pingOf(
 		);
 		if (!response.ok) return null;
 		const ping = (await response.json()) as InstancePing;
-		return ping.folder === record.folder ? ping : null;
+		// its secret answered: the recorded process, whatever name the folder it opened in place goes by
+		return ping.folder === record.folder || ping.pid === record.pid
+			? ping
+			: null;
 	} catch {
 		return null;
 	}
@@ -207,7 +213,11 @@ async function runningInstance(
 	// one command replaces it; the others, and one that comes to it late, read afresh what runs
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
 		if (performance.now() > giveUpAt)
-			throw new InstanceBusy(record.pid, record.port);
+			throw new InstanceBusy(
+				record.pid,
+				record.port,
+				busyWithOf(canonical, record.pid),
+			);
 		await Bun.sleep(REPLACING_RETRY_MS);
 		return runningInstance(folder, busyWaitMs, giveUpAt);
 	}
@@ -568,22 +578,43 @@ async function answersOnceFree(record: InstanceRecord): Promise<boolean> {
 	);
 }
 
+/** How the folder's instance stands, as doctor says it: answering (in how long), busy (alive on its port, silent), or not running. */
+export type InstanceStanding =
+	| {
+			port: number;
+			state: "running";
+			pid: number;
+			answeredMs: number;
+			authHeader: boolean;
+			fault?: string;
+	  }
+	| { port: number; state: "busy"; pid: number; busyWith?: string }
+	| { port: number; state: "not-running" };
+
 /** Never starts one: what doctor reports. */
-async function read(folder: string): Promise<{
-	port: number;
-	running: boolean;
-	authHeader?: boolean;
-} | null> {
+async function read(folder: string): Promise<InstanceStanding | null> {
 	const record = readInstanceRecord(projectFolderOf(folder));
 	if (!record) return null;
+	const askedAt = performance.now();
 	const ping = await pingOf(record);
-	return ping
-		? {
-				port: record.port,
-				running: true,
-				authHeader: ping.authHeader,
-			}
-		: { port: record.port, running: false };
+	if (ping)
+		return {
+			port: record.port,
+			state: "running",
+			pid: ping.pid,
+			answeredMs: performance.now() - askedAt,
+			authHeader: ping.authHeader,
+			...(ping.fault ? { fault: ping.fault } : {}),
+		};
+	const pid = liveInstancePid(record);
+	if (pid === null) return { port: record.port, state: "not-running" };
+	const busyWith = busyWithOf(record.folder, pid);
+	return {
+		port: record.port,
+		state: "busy",
+		pid,
+		...(busyWith ? { busyWith } : {}),
+	};
 }
 
 export const Instance = {
@@ -610,14 +641,27 @@ export const Instance = {
 		}
 	},
 };
-export { InstanceBusy, InstanceSending, notEndedWords } from "./busy-instance";
+export {
+	InstanceBusy,
+	InstanceSending,
+	liveInstancePid,
+	notEndedWords,
+} from "./busy-instance";
 export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
+export { verbFailureAnswer } from "./verb-failure-answer";
 
 /** The detached child's body: serve the project's page on its recorded port until stopped, for the checkout that starts it first. */
 export function serveInstance(canonical: string, startedFrom: string): void {
 	const record = readInstanceRecord(canonical);
 	if (!record) throw new Error(`no instance record for ${canonical}`);
+	keepProcessAlive();
+	const upgrade = Records.pendingUpgrade(canonical);
+	// said beside its record until it answers: a command it keeps waiting says what for
+	writeBusyWith(
+		canonical,
+		upgrade ? `migrating records ${upgrade}` : "starting: reading its records",
+	);
 	writeCaptureHookFiles();
 	const clock = () => new Date();
 	const verbContext: InstanceContext = {
@@ -677,6 +721,7 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	checkouts.resume(startedFrom);
 	// what a server wrote while no bench ran is the project's, whichever checkout starts this one
 	Calls.captured.readEvery(verbContext.records, clock);
+	writeBusyWith(canonical, null);
 }
 
 /** How a checkout's capture files are taken in: each call, each invocation, made its run. */

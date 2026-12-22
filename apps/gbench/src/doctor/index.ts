@@ -25,7 +25,7 @@ import {
 	startPort,
 	unreachableWords,
 } from "../discovery";
-import { Instance } from "../instance";
+import { Instance, type InstanceStanding } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
@@ -84,7 +84,7 @@ export interface DoctorReport {
 	auth: string;
 	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
 	prices: string;
-	instance: { port: number; running: boolean } | null;
+	instance: InstanceStanding | null;
 	/** key-per-send#1251: whether the shell running doctor has the key. */
 	labSends?: LabSendsWord;
 	/** The newer graph-bench npm holds, when it holds one (field-019#D8). */
@@ -344,7 +344,9 @@ export async function doctor(
 			(server) => server.url === finding.asked,
 		);
 		const differs =
-			instance?.running && recorded && recorded.state !== stateOf(finding);
+			instance?.state === "running" &&
+			recorded &&
+			recorded.state !== stateOf(finding);
 		const served = finding.kind === "up" ? finding.graphs : [];
 		const alsoServes = served.flatMap((graph) => {
 			const attached = recordedGraphs.find(
@@ -384,8 +386,17 @@ export async function doctor(
 	const anyServerDown = judged
 		? servers.some(down)
 		: servers.length > 0 && servers.every(down);
+	// the project's graphs served by a server that answers: no other one is to be started
+	const servedAt = servers.find(
+		(server) =>
+			server.finding.kind === "up" &&
+			server.finding.graphs.some((graph) =>
+				projectConfig?.graphs.some((own) => own.id === graph.graph_id),
+			),
+	)?.finding.asked;
 	const project = projectOf(
 		projectConfig,
+		servedAt,
 		folder,
 		await startPort({
 			list: () => recordedServers,
@@ -397,7 +408,7 @@ export async function doctor(
 		.map((server) => server.url);
 	const auth = authLine(
 		Boolean(authorization),
-		instance?.authHeader,
+		instance?.state === "running" ? instance.authHeader : undefined,
 		servers,
 		recordedNeeding,
 	);
@@ -424,12 +435,7 @@ export async function doctor(
 		servers,
 		auth,
 		prices: Cost.pricesLine(folder),
-		instance: instance
-			? {
-					port: instance.port,
-					running: instance.running,
-				}
-			: null,
+		instance,
 		labSends: labSendsOf(process.env),
 		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
@@ -459,11 +465,14 @@ interface DoctorProject {
 	graphs: string[];
 	/** Absent when the file does not parse: no command is offered for a config that can't serve (V1-7). */
 	startCommand?: string;
+	/** The server that answers with the project's graphs: no command to start another is offered. */
+	servedAt?: string;
 	problems: string[];
 }
 
 function projectOf(
 	config: ProjectConfig | null,
+	servedAt: string | undefined,
 	folder: string,
 	port: number,
 ): DoctorProject | null {
@@ -472,6 +481,7 @@ function projectOf(
 		configFile: config.configFile,
 		language: config.language,
 		graphs: config.graphs.map((graph) => graph.id),
+		...(servedAt ? { servedAt } : {}),
 		...(config.unreadable
 			? {}
 			: { startCommand: Project.startCommand(config, folder, port) }),
@@ -494,9 +504,11 @@ function projectLines(
 		...(project.problems.length === 0
 			? ["project: langgraph.json checks pass"]
 			: project.problems.map((problem) => `project: ${problem}`)),
-		...(project.startCommand
-			? [`project: serve it with: ${project.startCommand}`]
-			: []),
+		...(project.servedAt
+			? [`project: served at ${project.servedAt}`]
+			: project.startCommand
+				? [`project: serve it with: ${project.startCommand}`]
+				: []),
 	];
 }
 
@@ -605,10 +617,28 @@ function callsLineOf(servers: DoctorServer[]): string[] {
 	return [CALLS_NOT_SEEN_LINE];
 }
 
+/** The instance as it stands: running (and how fast it answered), busy and with what, or not running; a fault it kept. */
+function instanceLines(instance: InstanceStanding | null): string[] {
+	if (!instance) return ["instance  none for this folder yet"];
+	const at = `instance  port ${instance.port}`;
+	switch (instance.state) {
+		case "running":
+			return [
+				`${at}  running (pid ${instance.pid}, answered in ${(instance.answeredMs / 1000).toFixed(2)} s)`,
+				...(instance.fault
+					? [`instance  kept a fault: ${instance.fault}`]
+					: []),
+			];
+		case "busy":
+			return [
+				`${at}  busy (pid ${instance.pid}${instance.busyWith ? `, ${instance.busyWith}` : ""}): alive on its port, not answering yet`,
+			];
+		case "not-running":
+			return [`${at}  not running`];
+	}
+}
+
 export function doctorText(report: DoctorReport): string {
-	const instanceLine = report.instance
-		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
-		: "instance  none for this folder yet";
 	return [
 		...report.servers.map(serverLines),
 		...(report.servers.length
@@ -621,7 +651,7 @@ export function doctorText(report: DoctorReport): string {
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,
-		instanceLine,
+		...instanceLines(report.instance),
 		...(report.newerVersion
 			? [newerVersionLine(report.newerVersion, GBENCH_VERSION)]
 			: []),

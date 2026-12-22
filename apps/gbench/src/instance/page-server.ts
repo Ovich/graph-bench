@@ -12,6 +12,7 @@ import {
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
+import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../version";
 import {
 	calibrationActedResponse,
@@ -326,6 +327,7 @@ export function servePage(options: PageServerOptions) {
 						? { build: process.env.GBENCH_BUILD }
 						: {}),
 					authHeader: options.verbContext.authHeader !== undefined,
+					...(processFaultLine() ? { fault: processFaultLine() } : {}),
 				};
 				return Response.json(ping);
 			},

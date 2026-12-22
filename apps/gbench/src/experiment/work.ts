@@ -1,6 +1,7 @@
 // What the bench is doing for a project's experiment, one thing at a time: the line that asked waits for it, a second line
 // waits its turn, and the same line typed again joins it. Work goes on though its line was cut off; after the bench itself
-// ended, the same line starts it again from the records. Nothing of it is stored.
+// ended, the same line starts it again from the records. Only the judge files handed out are stored: a bench started again
+// never hands one out again before its judge had its time.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
@@ -24,7 +25,8 @@ interface Underway {
 /** By project: each checkout has a records object of its own. */
 const projects = new Map<string, Underway>();
 
-function underwayIn({ project }: Records): Underway {
+function underwayIn(records: Records): Underway {
+	const { project } = records;
 	const held = projects.get(project.recordsFolder);
 	if (held) return held;
 	const made: Underway = {
@@ -32,10 +34,34 @@ function underwayIn({ project }: Records): Underway {
 		last: Promise.resolve(),
 		doing: "",
 		before: 0,
-		handed: new Map(),
+		handed: keptHandOuts(records),
 	};
 	projects.set(project.recordsFolder, made);
 	return made;
+}
+
+const HANDED_OUT_KEY = "judge_files_handed_out";
+
+/** The hand-outs, read from the records' meta and written back at each change. */
+function keptHandOuts(records: Records): HandedOut {
+	const handed: HandedOut = new Map(
+		JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]"),
+	);
+	const keep = () =>
+		records.meta.set(HANDED_OUT_KEY, JSON.stringify([...handed]));
+	const set = handed.set.bind(handed);
+	const remove = handed.delete.bind(handed);
+	handed.set = (path, handedOut) => {
+		set(path, handedOut);
+		keep();
+		return handed;
+	};
+	handed.delete = (path) => {
+		const had = remove(path);
+		keep();
+		return had;
+	};
+	return handed;
 }
 
 export const Work = {

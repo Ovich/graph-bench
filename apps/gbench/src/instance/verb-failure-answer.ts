@@ -1,0 +1,80 @@
+// What a command answers when the bench did not answer it: busy is exit 3 with the same line (CLI decision 6), gone or
+// broken is exit 1 and says which; `--stop` is offered only for a bench that is broken, never one busy or of another build.
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { refusalAnswer } from "../lib/cli-output";
+import { gbenchLine } from "../lib/command-lines";
+import { goesOn } from "../lib/verb-table";
+import { RecordsNotCopied } from "../records";
+import { InstanceBusy, InstanceSending } from "./busy-instance";
+import { InstanceTooNew } from "./instance-version";
+
+/** The bench went away while it answered, or just before. */
+const isCutOff = (error: unknown): boolean =>
+	["ECONNRESET", "ConnectionClosed", "ConnectionRefused"].includes(
+		String((error as { code?: unknown }).code),
+	);
+
+const stillRunning = (
+	address: string,
+	text: string,
+	next: string[],
+): VerbAnswer => ({
+	kind: "still-running",
+	address,
+	text,
+	data: { stillRunning: true },
+	truncated: false,
+	next,
+	exit: EXIT.stillRunning,
+});
+
+const failed = (address: string, text: string, next: string[]): VerbAnswer => ({
+	kind: "failed",
+	address,
+	text,
+	data: { failed: text },
+	truncated: false,
+	next,
+	exit: EXIT.failed,
+});
+
+/** A held verb the instance did not answer within its bound is still running (PD33: 3), never a failure (R12). */
+export function verbFailureAnswer(
+	error: unknown,
+	address: string,
+	typed: string[],
+): VerbAnswer {
+	const sameLine = gbenchLine(...typed);
+	if (error instanceof InstanceBusy || error instanceof InstanceSending)
+		return stillRunning(address, error.message, [sameLine]);
+	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version; the newer CLI runs the line
+	if (error instanceof InstanceTooNew)
+		return refusalAnswer("instance", address, error.message, [
+			`npx -y graph-bench@${error.instanceVersion}${sameLine.slice("gbench".length)}`,
+		]);
+	if (error instanceof RecordsNotCopied)
+		return refusalAnswer("instance", address, error.message, ["gbench"]);
+	if (error instanceof DOMException && error.name === "TimeoutError")
+		return stillRunning(
+			address,
+			"the bench held the verb past its bound without an answer; what it started may still be running",
+			["gbench show '@interrupted'", "gbench doctor"],
+		);
+	if (isCutOff(error))
+		return goesOn(typed[0])
+			? stillRunning(
+					address,
+					"the bench ended in the middle of it; what came in is kept, and the same line goes on",
+					[sameLine],
+				)
+			: failed(
+					address,
+					"the bench is gone: its process ended before it answered; the same line starts it again",
+					[sameLine],
+				);
+	const why = error instanceof Error ? error.message : String(error);
+	return failed(address, `the bench is broken: ${why}`, [
+		"gbench --stop",
+		"gbench",
+	]);
+}

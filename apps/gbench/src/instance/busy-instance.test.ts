@@ -50,7 +50,7 @@ test("one that never answers gives instance busy (pid N) after the bounded wait"
 	).catch((caught: unknown) => caught);
 	expect(error).toBeInstanceOf(InstanceBusy);
 	expect((error as Error).message).toBe(
-		`instance busy (pid ${process.pid}) on :${record.port}, not answering`,
+		`instance busy (pid ${process.pid}) on :${record.port}: not answering yet; the same line runs once it is done`,
 	);
 	expect(performance.now() - started).toBeLessThan(2_000);
 });

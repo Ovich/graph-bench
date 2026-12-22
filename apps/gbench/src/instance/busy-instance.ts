@@ -2,15 +2,19 @@
 // (field-019#D18): joined once it answers, never replaced by a second instance on another port.
 import { processIsAlive } from "../lib/process-alive";
 import { portIsFree } from "./folder-port";
-import type { InstanceRecord } from "./instance-record";
+import { busyWithOf, type InstanceRecord } from "./instance-record";
 
-/** A live instance on its port that did not answer within the bound: `gbench --stop` is the fix. */
+/** A live instance on its port that did not answer within the bound: busy, the same line run again once it is done. */
 export class InstanceBusy extends Error {
 	constructor(
 		readonly pid: number,
 		readonly port: number,
+		/** What it said it is busy with, when it said (migrating its records). */
+		readonly busyWith?: string,
 	) {
-		super(`instance busy (pid ${pid}) on :${port}, not answering`);
+		super(
+			`instance busy (pid ${pid}) on :${port}${busyWith ? `, ${busyWith}` : ""}: not answering yet; the same line runs once it is done`,
+		);
 	}
 }
 
@@ -49,7 +53,7 @@ export async function answerOfBusy<Answer>(
 		if (!processIsAlive(pid)) return null;
 		await Bun.sleep(BUSY_RETRY_PAUSE_MS);
 	} while (performance.now() < deadline);
-	throw new InstanceBusy(pid, record.port);
+	throw new InstanceBusy(pid, record.port, busyWithOf(record.folder, pid));
 }
 
 const BUSY_RETRY_PAUSE_MS = 100;

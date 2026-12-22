@@ -69,6 +69,33 @@ export function readInstanceRecord(canonical: string): InstanceRecord | null {
 	}
 }
 
+/** What the instance is busy with, beside its record (`<hash>.busy.json`), so a command it cannot answer can say it. */
+const busyPath = (canonical: string) =>
+	recordPath(canonical).replace(/\.json$/, ".busy.json");
+
+/** Written by the instance itself around work that keeps it from answering (its start, an upgrade); null clears it. */
+export function writeBusyWith(canonical: string, what: string | null): void {
+	if (what === null) rmSync(busyPath(canonical), { force: true });
+	else
+		writeFileSync(
+			busyPath(canonical),
+			JSON.stringify({ pid: process.pid, what }),
+		);
+}
+
+/** What the instance with this pid said it is busy with; undefined when it said nothing, or another process did. */
+export function busyWithOf(canonical: string, pid: number): string | undefined {
+	try {
+		const said = JSON.parse(readFileSync(busyPath(canonical), "utf8")) as {
+			pid: number;
+			what: string;
+		};
+		return said.pid === pid ? said.what : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export function writeInstanceRecord(record: InstanceRecord): void {
 	const path = recordPath(record.folder);
 	mkdirSync(join(path, ".."), { recursive: true });

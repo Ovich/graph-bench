@@ -15,15 +15,13 @@ import { openUrlOf, placeUrlOf } from "./hub/hub-record";
 import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
-	InstanceBusy,
-	InstanceSending,
-	InstanceTooNew,
 	LAUNCH_VERB,
 	launchSelf,
 	notEndedWords,
 	SERVE_VERB,
 	type StopOutcome,
 	serveInstance,
+	verbFailureAnswer,
 } from "./instance";
 import { serveScripts } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
@@ -38,14 +36,13 @@ import { SCRIPT_HOST_VERB } from "./lib/script-host";
 import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
-	goesOn,
 	type ParsedCommand,
 	parseCommand,
 	usageText,
 	verbHelpText,
 } from "./lib/verb-table";
 import { Project } from "./project";
-import { Records, RecordsNotCopied } from "./records";
+import { Records } from "./records";
 import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
@@ -458,71 +455,6 @@ function withPage(
 	};
 }
 
-/** The bench went away while it answered, or just before. */
-const isCutOff = (error: unknown): boolean =>
-	["ECONNRESET", "ConnectionClosed", "ConnectionRefused"].includes(
-		String((error as { code?: unknown }).code),
-	);
-
-/** A held verb the instance did not answer within its bound is still running (PD33: 3), never a failure (R12). */
-function failedAnswer(error: unknown, folder: string): VerbAnswer {
-	const address = addressOf(folder);
-	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version
-	if (error instanceof InstanceBusy)
-		return {
-			kind: "failed",
-			address,
-			text: error.message,
-			data: { failed: error.message, pid: error.pid, port: error.port },
-			truncated: false,
-			next: ["gbench --stop"],
-			exit: EXIT.failed,
-		};
-	if (error instanceof InstanceSending)
-		return {
-			kind: "failed",
-			address,
-			text: error.message,
-			data: { failed: error.message },
-			truncated: false,
-			next: ["gbench"],
-			exit: EXIT.failed,
-		};
-	if (error instanceof InstanceTooNew)
-		return refusalAnswer("instance", address, error.message, ["gbench --stop"]);
-	if (error instanceof RecordsNotCopied)
-		return refusalAnswer("instance", address, error.message, ["gbench"]);
-	if (error instanceof DOMException && error.name === "TimeoutError")
-		return {
-			kind: "still-running",
-			address,
-			text: "the bench held the verb past its bound without an answer; what it started may still be running",
-			data: { stillRunning: true },
-			truncated: false,
-			next: ["gbench show '@interrupted'", "gbench doctor"],
-			exit: EXIT.stillRunning,
-		};
-	if (goesOn(typed[0]) && isCutOff(error))
-		return {
-			kind: "still-running",
-			address,
-			text: "the bench ended in the middle of it; what came in is kept, and the same line goes on",
-			data: { stillRunning: true },
-			truncated: false,
-			next: [gbenchLine(...typed)],
-			exit: EXIT.stillRunning,
-		};
-	return {
-		kind: "failed",
-		address,
-		text: error instanceof Error ? error.message : String(error),
-		data: { failed: String(error) },
-		truncated: false,
-		next: ["gbench --stop", "gbench"],
-		exit: EXIT.failed,
-	};
-}
-
 const typed = process.argv.slice(2);
 if (typed[0] === SERVE_VERB) {
 	const project = resolve(typed[1] ?? process.cwd());
@@ -546,7 +478,7 @@ if (typed[0] === SERVE_VERB) {
 	if (project.folder !== resolve(process.cwd()))
 		process.stderr.write(`project ${project.folder} (${project.why})\n`);
 	const answer = await answerOf(typed, project.folder).catch((error) =>
-		failedAnswer(error, project.folder),
+		verbFailureAnswer(error, addressOf(project.folder), typed),
 	);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
 	const hub = await hubOnce.catch(() => null);

@@ -1403,6 +1403,13 @@ export const Records = {
 	readFor,
 	captureFolder,
 	copyBeforeUpgrade: copyBeforeUpgradeOf,
+	/** The upgrade the project's records' next open makes, as words (`10 → 11`); undefined when they are current. */
+	pendingUpgrade: (folder: string): string | undefined => {
+		const schema = heldAt(dirname(recordsPath(folder)))?.schema;
+		return schema !== undefined && schema < RECORDS_SCHEMA_VERSION
+			? `${schema} → ${RECORDS_SCHEMA_VERSION}`
+			: undefined;
+	},
 	upgradeCopiesIn,
 	summaryAt,
 	/** The project's name, as its own records say it. */

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import type { ProjectsAnswer } from "@graph-bench/contracts";
 import { systemProbe } from "../capture/capture-writers";
-import { Instance, pingOf, spawnSelf } from "../instance";
+import { Instance, liveInstancePid, pingOf, spawnSelf } from "../instance";
 import { GBENCH_VERSION } from "../version";
 import {
 	ensureHub,
@@ -35,7 +35,9 @@ const benchHome = () => Instance.home();
 /** The real services: the instance's own ping, start and verb call. */
 function realDeps(): ActionDeps {
 	return {
-		answers: async (record) => (await pingOf(record)) !== null,
+		// a busy bench (alive on its port, not answering yet) runs: never listed stopped, never started twice
+		answers: async (record) =>
+			(await pingOf(record)) !== null || liveInstancePid(record) !== null,
 		start: async (folder) =>
 			(await Instance.startOrJoin(Instance.lastCheckoutOf(folder))).url,
 		purge: (folder, olderThan) =>

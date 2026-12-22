@@ -218,6 +218,8 @@ export interface InstancePing {
 	version?: string;
 	/** The source build a dev instance runs (`GBENCH_BUILD`, set by the dev-loop shim); absent for a release. */
 	build?: string;
+	/** The latest fault the instance kept and lived through (a rejected job, a write the disk refused); absent for none. */
+	fault?: string;
 }
 
 /** key-per-send#1251: the key and base URL a `resend` carries from the calling shell, for that act only; never stored. */
