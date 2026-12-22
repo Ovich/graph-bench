@@ -380,6 +380,14 @@
 	border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 	outline: 0;
 	cursor: pointer;
+	container: task-line / inline-size;
+}
+/* a phone's width: the timeline names its 0 and its span only, the marks between would be drawn over each other (D1-9) */
+@container task-line (max-width: 400px) {
+	.clock-axis i:not(:first-of-type),
+	.clock-grid:not(:first-of-type) {
+		display: none;
+	}
 }
 .task-line.head {
 	position: sticky;

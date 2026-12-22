@@ -2,7 +2,39 @@
 import { expect, test } from "bun:test";
 import type { LabDetail, LabList } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LabView, labReadOf } from "./call-lab";
+import { LabsList, LabView, labReadOf } from "./call-lab";
+
+const labsSheet = () =>
+	Bun.file(new URL("./call-lab.css", import.meta.url)).text();
+
+test("D1-7: a lab's name in the list breaks after an underscore only, never at its hyphen", () => {
+	const html = renderToStaticMarkup(
+		<LabsList
+			labs={[
+				{
+					name: "v5-hand",
+					source: { from: "new" },
+					created: "2026-12-22T10:00:00.000Z",
+					spent: 0,
+					variantCount: 1,
+					roundCount: 1,
+				} as unknown as LabList["labs"][number],
+			]}
+			onLab={() => {}}
+		/>,
+	);
+	expect(html).toContain('<span class="whole-word">v5-hand</span>');
+});
+
+test("D1-7: at a phone's width the list keeps its numbers in the card: where it came from and when go, Spent stays whole", async () => {
+	const sheet = await labsSheet();
+	const at = sheet.indexOf("@media (max-width: 640px)");
+	expect(at).toBeGreaterThan(-1);
+	const narrow = sheet.slice(at, sheet.indexOf("\n}", at));
+	expect(narrow).toMatch(
+		/\.lab-list :is\(th, td\):is\(:nth-child\(2\), :nth-child\(6\)\) \{[^}]*display: none/,
+	);
+});
 
 test("the scratch tag is a tag of its own tone, never the class that draws a left border", () => {
 	const lab = {

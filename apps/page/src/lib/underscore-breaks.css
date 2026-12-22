@@ -1,0 +1,4 @@
+/* a part of an identifier between its underscores: never broken at its hyphen */
+.whole-word {
+	white-space: nowrap;
+}

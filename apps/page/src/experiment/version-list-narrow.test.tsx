@@ -1,0 +1,37 @@
+// D1-8: at a phone's width the versions' list keeps what each changed readable beside its name: the numbered marks go
+// sideways at their own width, and no room is held for how far a version is (its words wrap over them, V2-12).
+import { expect, test } from "bun:test";
+import { experiment } from "./experiment.fixture";
+import { criterionHeadsOf, versionColumnsOf } from "./version-list";
+
+/** The list's width at 390 px, beside the folded rail. */
+const PHONE = 314;
+
+test("the heads stand by name with room, by number with less, and narrow where even numbers leave what changed under its least", () => {
+	expect(criterionHeadsOf(1200, true, experiment.questions)).toBe("named");
+	expect(criterionHeadsOf(400, true, experiment.questions)).toBe("numbered");
+	expect(criterionHeadsOf(PHONE, true, experiment.questions)).toBe("narrow");
+	// before it is measured: as it always stood
+	expect(criterionHeadsOf(undefined, true, experiment.questions)).toBe("named");
+});
+
+test("narrow: what changed keeps its least, the marks their number's width", () => {
+	const columns = versionColumnsOf(experiment, true, "narrow");
+	const what = columns.find(({ key }) => key === "what");
+	expect(what?.least).toBe(140);
+	const marks = columns.filter(({ key }) => key.startsWith("on "));
+	expect(marks.map(({ width }) => width)).toEqual(
+		experiment.questions.map(() => 40),
+	);
+});
+
+test("numbered, as before: what changed gives way further, the marks keep room for how far a version is", () => {
+	const columns = versionColumnsOf(experiment, true, "numbered");
+	expect(columns.find(({ key }) => key === "what")?.least).toBe(100);
+	const marks = columns.filter(({ key }) => key.startsWith("on "));
+	expect(marks.map(({ width }) => width)).toEqual(
+		experiment.questions.map(() =>
+			Math.ceil(240 / experiment.questions.length),
+		),
+	);
+});
