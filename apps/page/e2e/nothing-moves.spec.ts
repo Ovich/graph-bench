@@ -788,6 +788,92 @@ for (const [width, height] of [
 	[1920, 950],
 	[1536, 730],
 ] as const)
+	test(`W-15..W-18: a version still judging and one judged have the same head, row for row, at ${width} wide`, async ({
+		page,
+	}) => {
+		test.setTimeout(150_000);
+		await page.setViewportSize({ width, height });
+		const shop = await shopServed(false);
+		try {
+			await page.goto(`${shop.address}#exp:1`);
+			shop.go();
+			shop.go();
+			await shop.isDone();
+			for (const word of ["aside", "back", "second"]) {
+				shop.go();
+				await shop.until(word);
+			}
+			await page.getByTestId("version-v2").click({ timeout: 30_000 });
+			const panel = page.getByTestId("panel-version");
+			const standing = panel.locator(".xp-standing");
+			// W-15: judges asked, none answered yet: started, never judged
+			await expect(standing).toContainText(/^started \S/, {
+				timeout: 60_000,
+			});
+			const read = async () => {
+				await page.mouse.move(0, 0);
+				await page.waitForTimeout(300);
+				return panel.evaluate((root) => {
+					const frame = root.getBoundingClientRect();
+					const at = (selector: string) => {
+						const each = root.querySelector(selector);
+						if (!each) return `${selector}: none`;
+						const { left, top, width, height } = each.getBoundingClientRect();
+						return [left, top + root.scrollTop - frame.top, width, height]
+							.map((n) => n.toFixed(1))
+							.join(" ");
+					};
+					const bottomOf = (selector: string) =>
+						root.querySelector(selector)?.getBoundingClientRect().bottom ?? 0;
+					const topOf = (selector: string) =>
+						root.querySelector(selector)?.getBoundingClientRect().top ?? 0;
+					return {
+						rows: [
+							'[data-component="VersionHead"]',
+							".xp-sub",
+							'[data-component="StageSteps"]',
+							'[data-component="StageLine"]',
+							'[data-component="CriterionGrid"]',
+						].map(at),
+						// W-16: the table directly under the stage, no room kept for a summary
+						gap:
+							topOf('[data-component="CriterionGrid"]') -
+							bottomOf('[data-component="StageLine"]'),
+						summaries: root.querySelectorAll('[data-component="VerdictLine"]')
+							.length,
+						// W-17: the pane as wide inside whether it scrolls or not
+						inside: [frame.left, root.clientWidth].map((n) => n.toFixed(1)),
+						// W-18: every link of the head drawn alike, away from focus and hover
+						links: [...root.querySelectorAll(".xp-sub .xp-link")].map(
+							(link) =>
+								`${getComputedStyle(link).textDecorationLine} ${getComputedStyle(link).color}`,
+						),
+						standing: root.querySelector(".xp-standing")?.textContent ?? "",
+					};
+				});
+			};
+			const judging = await read();
+			await panel.getByRole("button", { name: "previous version" }).click();
+			await expect(standing).toContainText(/^judged \S/);
+			const judged = await read();
+			expect(judging.summaries).toBe(0);
+			expect(judged.summaries).toBe(0);
+			expect(judging.rows.filter((each) => each.endsWith("none"))).toEqual([]);
+			expect(judged.rows).toEqual(judging.rows);
+			expect(judging.gap).toBeLessThanOrEqual(16);
+			expect(judged.inside).toEqual(judging.inside);
+			expect(judging.links.length).toBeGreaterThan(0);
+			expect(new Set([...judging.links, ...judged.links]).size).toBe(1);
+			expect(judged.links[0]).toMatch(/^none /);
+		} finally {
+			shop.stop();
+		}
+	});
+
+for (const [width, height] of [
+	[1920, 950],
+	[1536, 730],
+] as const)
 	test(`a version's verdict is read without pointing, light and dark, at ${width} wide`, async ({
 		page,
 	}) => {
@@ -866,13 +952,12 @@ for (const [width, height] of [
 				await page.waitForTimeout(200);
 				const seen = await read();
 				// T14, T51: the shop's result lies inside the original's own spread, so it can't tell, the CLI's word (W-8)
-				// in the list, brief (T46): the spread on its tooltip and at the head, its figure inside it said plainly (W-9)
+				// in the list, brief (T46): the spread on its tooltip, its figure inside it said plainly (W-9)
 				expect(seen.inList).toMatch(
 					/^~ .* on (?:[a-z-]+|question \d+), can't tell · must not get worse: /,
 				);
-				expect(seen.atHead).toMatch(
-					/^~ .* on [a-z-]+, can't tell: [+−]?[\d.]+ is inside the [+−]?\d+ to [+−]?\d+ the original scores against itself/,
-				);
+				// W-16: the head says no result of its own, the table under it does
+				expect(seen.atHead).toBe("");
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
 				// 1920 has the interval's graph; 1536 its words under the score

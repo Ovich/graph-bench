@@ -2,8 +2,7 @@
 // first question to improve says, on how many cases, how sure, and what became of the questions that must not get worse.
 // Its two lines are there, empty, before any judge has said something: nothing moves when it is said. In the list of
 // versions, brief: no interval, a question by its own short name as the pane names it (T65), the guards counted (their names are
-// the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip and at the
-// version's head.
+// the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip.
 import {
 	insideSpreadWordsOf,
 	type OverviewVerdict,
@@ -100,7 +99,6 @@ function guardWordsOf(
 
 export function VerdictLine(props: {
 	verdicts: readonly OverviewVerdict[];
-	className?: string;
 	/** In the list of versions. */
 	isBrief?: boolean;
 }) {
@@ -113,7 +111,7 @@ export function VerdictLine(props: {
 	const mark = aim && aimWords ? `${resultOf(aim).mark} ` : "";
 	return (
 		<span
-			className={`xp-verdict-line${props.className ? ` ${props.className}` : ""}`}
+			className="xp-verdict-line"
 			title={
 				[whole, guardWordsOf(guards)?.words].filter(Boolean).join("\n") ||
 				undefined

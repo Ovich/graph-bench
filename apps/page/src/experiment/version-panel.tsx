@@ -15,11 +15,10 @@ import { CodeDiff } from "./code-diff";
 import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { isWhole, questionsOf, verdictsOf } from "./questions";
+import { questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageLine, StageSteps } from "./stage";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
-import { VerdictLine } from "./verdict-line";
 import { Tag } from "./verdict-parts";
 import { DecidedTag, placeOf } from "./version-list";
 
@@ -106,13 +105,14 @@ function VersionCode(props: {
 	);
 }
 
-/** Every judge file answered whole. */
+/** Every judgment in: each judge file answered whole (none to answer when checks alone judge it). */
 const isJudgedWhole = ({
 	files,
 }: NonNullable<ComparisonDetail["comparison"]>) =>
 	files.every(({ answered, items }) => answered >= items);
 
-/** When it was judged, always in the same room; how far it is, the stage under the head says. */
+/** When its round started, or once every judgment is in when it was judged, always in the same room; how far it is, the
+ * stage under the head says. */
 function Standing({
 	comparison,
 }: {
@@ -122,8 +122,8 @@ function Standing({
 		<span className="xp-standing xp-faint">
 			{comparison ? (
 				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
-					{/* V5-m3: judges still at work were asked then; judged once every file is answered */}
-					{isJudgedWhole(comparison) ? "judged" : "judges asked"}{" "}
+					{/* W-15: a round still judging started then; judged once every judgment is in */}
+					{isJudgedWhole(comparison) ? "judged" : "started"}{" "}
 					{sinceOf(comparison.at, Date.now())}
 				</span>
 			) : (
@@ -297,18 +297,13 @@ export function VersionPanel(props: {
 				</div>
 				<Standing comparison={comparison} />
 			</div>
-			{experiment.phase === "running" && readable[at]?.stage && (
+			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
+			{readable[at]?.stage && (
 				<>
 					<StageSteps stage={readable[at].stage} version={name} />
 					<StageLine stage={readable[at].stage} />
 				</>
 			)}
-			<VerdictLine
-				className="xp-verdict-head"
-				verdicts={verdictsOf(detail).map((each) =>
-					isWhole(each) ? each : { ...each, standing: "not judged yet" },
-				)}
-			/>
 			{isCodeOpen && version && (
 				<VersionCode
 					experiment={experiment.n}
