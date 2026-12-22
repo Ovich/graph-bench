@@ -145,3 +145,13 @@ test("gbench.json at the root, langgraph.json in the only package that has one: 
 	);
 	expect(copyPathsOf({ versions: {} }, two)).toEqual([]);
 });
+
+test("a gbench.json refused for its shape names the line, as a syntax error does (V1-29)", () => {
+	const repo = repoWith("shape", {
+		"langgraph.json": jsGraph,
+		"gbench.json": '{\n  "versions": {},\n  "dataVersion": 4\n}\n',
+	});
+	expect(() => projectPlaceOf(repo)).toThrow(
+		`${join(repo, "gbench.json")} at line 3: dataVersion is a string`,
+	);
+});
