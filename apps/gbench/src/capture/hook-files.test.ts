@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 
 const sourcesFolder = join(import.meta.dir, "../../capture");
 // GBENCH_HOME, not HOME: Bun on Linux keeps the home it started with, whatever HOME says later.
@@ -20,7 +20,7 @@ afterAll(() => {
 });
 
 test("writes the hooks as the repository holds them, under the version, read-only", async () => {
-	const { writeCaptureHookFiles } = await import("./capture-hook-files");
+	const { writeCaptureHookFiles } = await import("./hook-files");
 	const paths = writeCaptureHookFiles();
 	expect(paths.nodeHook).toBe(
 		join(

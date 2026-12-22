@@ -17,10 +17,10 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
+import { GBENCH_VERSION } from "../lib/version";
 import { recordVerb } from "../recording";
 import type { Records } from "../records";
 import { findVerb, resumeVerb, runVerb, waitVerb } from "../runs";
-import { GBENCH_VERSION } from "../version";
 import { purgeVerb } from "./purge-verb";
 import { showAnyVerb } from "./verb-forms";
 

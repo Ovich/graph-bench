@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { processIsAlive } from "../lib/process-alive";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 import { freePortFrom } from "./folder-port";
 import {
 	canonicalFolder,

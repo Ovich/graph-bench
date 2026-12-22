@@ -13,7 +13,7 @@ import {
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
 import { processFaultLine } from "../lib/process-fault";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 import {
 	calibrationActedResponse,
 	calibrationResponse,

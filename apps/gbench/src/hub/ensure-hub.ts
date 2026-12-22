@@ -2,7 +2,7 @@
 // older is stopped and started again, absent is started detached. A hub that cannot come up never fails the verb.
 import type { HubPing } from "@graph-bench/contracts";
 import { compareVersions, sameBuild } from "../instance/instance-version";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 import { hubUrlOf, removeHubRecord } from "./hub-record";
 
 export const HUB_SERVE_VERB = "__serve-hub";

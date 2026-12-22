@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RECORD_ON_LINE } from "../lib/command-lines";
+import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
-import { GBENCH_VERSION } from "../version";
 import { verbRoutes } from "./verb-routes";
 
 test("no server running: the version and store-capture line first, then record on before the server's start", async () => {

@@ -18,8 +18,8 @@ import nodeStoreCaptureSource from "../../capture/node/store-capture.mjs" with {
 import pythonHookSource from "../../capture/python/graph_bench_capture.py" with {
 	type: "text",
 };
-import { GBENCH_VERSION } from "../version";
-import { benchHomeFolder } from "./instance-record";
+import { benchHomeOf } from "../lib/bench-home";
+import { GBENCH_VERSION } from "../lib/version";
 
 const NODE_HOOK_RELATIVE_PATH = join("node", "capture.mjs");
 /** The Node hook's store capture, imported by it from beside it. */
@@ -41,7 +41,7 @@ interface CaptureHookPaths {
 /** This build's hook folder: the version, and a dev build's sha (`GBENCH_BUILD`), so dev and npm never share one hook. */
 const hookFolder = (): string =>
 	join(
-		benchHomeFolder(),
+		benchHomeOf(),
 		"capture",
 		process.env.GBENCH_BUILD
 			? `${GBENCH_VERSION}-dev-${process.env.GBENCH_BUILD}`

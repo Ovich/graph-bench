@@ -24,7 +24,7 @@ import {
 	stateViewResponse,
 	variantContextResponse,
 } from "../../apps/gbench/src/instance/read-api";
-import { GBENCH_VERSION } from "../../apps/gbench/src/version";
+import { GBENCH_VERSION } from "../../apps/gbench/src/lib/version";
 import { FOLLOW_INTERVAL_MS, follow } from "./follower";
 import pageHtml from "./page/index.html";
 

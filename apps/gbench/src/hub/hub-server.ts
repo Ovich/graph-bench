@@ -7,7 +7,7 @@ import {
 	INSTANCE_BUSY_WAIT_MS,
 	INSTANCE_START_LIMIT_MS,
 } from "../instance/consts";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 import { projectsExperiments } from "./experiments";
 import {
 	type ActionDeps,

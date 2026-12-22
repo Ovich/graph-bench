@@ -30,9 +30,9 @@ import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
 import { storeCaptureLine } from "../lib/store-capture-state";
+import { GBENCH_VERSION } from "../lib/version";
 import { Project, type ProjectConfig } from "../project";
 import { type GraphRow, Records, type ServerRow } from "../records";
-import { GBENCH_VERSION } from "../version";
 import {
 	CALLS_CAPTURED_LINE,
 	CALLS_NOT_SEEN_LINE,

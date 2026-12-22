@@ -15,6 +15,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { Capture } from "../capture";
 import { Cost } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
@@ -26,6 +27,7 @@ import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
 import { goesOn } from "../lib/verb-table";
+import { GBENCH_VERSION } from "../lib/version";
 import { Project } from "../project";
 import { Recording } from "../recording";
 import {
@@ -35,7 +37,6 @@ import {
 	type UpgradeCopy,
 } from "../records";
 import { Runs } from "../runs";
-import { GBENCH_VERSION } from "../version";
 import { Versions } from "../versions";
 import {
 	answerOfBusy,
@@ -46,7 +47,6 @@ import {
 	notEndedWords,
 	type UnansweringStop,
 } from "./busy-instance";
-import { writeCaptureHookFiles } from "./capture-hook-files";
 import { Checkouts, type CheckoutUse } from "./checkouts";
 import {
 	INSTANCE_BUSY_WAIT_MS,
@@ -647,7 +647,6 @@ export {
 	liveInstancePid,
 	notEndedWords,
 } from "./busy-instance";
-export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
 export { verbFailureAnswer } from "./verb-failure-answer";
 
@@ -662,7 +661,7 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 		canonical,
 		upgrade ? `migrating records ${upgrade}` : "starting: reading its records",
 	);
-	writeCaptureHookFiles();
+	Capture.installHook();
 	const clock = () => new Date();
 	const verbContext: InstanceContext = {
 		folder: canonical,

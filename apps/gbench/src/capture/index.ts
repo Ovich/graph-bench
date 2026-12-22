@@ -337,6 +337,8 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 	) ?? [];
 
 export const Capture = {
+	/** This build's hooks written to the home, as the instance does at its start: their paths. */
+	installHook: writePinnedHook,
 	/** The store hook a version server loads (store-capture §5): written now, its `NODE_OPTIONS` merged. */
 	versionHook,
 	/** Why a server of the project at a folder can't load the store hook: replays would read an empty store. */

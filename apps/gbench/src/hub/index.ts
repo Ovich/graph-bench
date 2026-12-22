@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import type { ProjectsAnswer } from "@graph-bench/contracts";
 import { systemProbe } from "../capture/capture-writers";
 import { Instance, liveInstancePid, pingOf, spawnSelf } from "../instance";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 import {
 	ensureHub,
 	HUB_SERVE_VERB,

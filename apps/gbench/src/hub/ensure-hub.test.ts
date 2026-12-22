@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 import { ensureHub, hubSkipped, startsHub, stopHub } from "./ensure-hub";
 import { serveHubPage } from "./hub-server";
 
