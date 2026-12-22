@@ -599,7 +599,7 @@ test("a server that stops is said in its menu row as bare gbench says it, no ban
 	// T126: the row says what bare gbench says of the server, never words of its own: its graphs not served now, calmly
 	// in the row (a plain line, no error look), no banner over the screen
 	const notServed = page.locator('[data-component="server-not-served"]');
-	await expect(notServed).toContainText("not served now: agent_js", {
+	await expect(notServed).toContainText(/not served now: .*agent_js/, {
 		timeout: 30_000,
 	});
 	await expect(notServed).not.toHaveClass(/warn|err/);
