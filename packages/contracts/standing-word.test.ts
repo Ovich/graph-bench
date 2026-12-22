@@ -1,6 +1,6 @@
 // The word a verdict is said in, the same wherever it is read.
 import { expect, test } from "bun:test";
-import { standingWordOf } from ".";
+import { standingWordOf, tooFewReasonOf } from ".";
 
 const NONE = "no clear difference";
 
@@ -41,4 +41,20 @@ test("T51: same only on an interval within the band of no change; inside the A/A
 			withinSpread: true,
 		}),
 	).toBe("can't tell");
+});
+
+test("V5-4: why too few cases can't tell, in the one sentence show and the page say it", () => {
+	const few = { n: 6, moved: { up: 0, down: 0 }, needed: 7 };
+	expect(
+		tooFewReasonOf(
+			{ ...few, winRate: { value: 0.5, low: 0, high: 1 } },
+			"cases",
+		),
+	).toBe("0 of 6 cases up, 0 down; a result needs 7");
+	expect(tooFewReasonOf(few, "conversations")).toBe(
+		"6 conversations; a result needs 7",
+	);
+	expect(tooFewReasonOf({ ...few, n: 0 }, "cases")).toBe(
+		"nothing to read on any case",
+	);
 });

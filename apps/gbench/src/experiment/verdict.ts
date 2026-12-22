@@ -10,6 +10,7 @@ import {
 	SAME_BAND,
 	type StandingWord,
 	standingWordOf,
+	tooFewReasonOf,
 	tooLongText,
 } from "@graph-bench/contracts";
 import { Compare, judgesOf, pairAnswersOf, shareOf } from "../compare";
@@ -117,12 +118,10 @@ function questionText(
 	state: ComparisonState,
 ): string {
 	const { confidence } = state;
-	const { moved, n, standing, needed, identical } = verdict;
+	const { moved, n, standing, identical } = verdict;
 	const unit = unitOf(verdict, state);
 	if (identical !== undefined) return "the same output on every case";
-	if (standing === "too few cases" && !n) return "nothing to read on any case";
-	if (standing === "too few cases")
-		return `${verdict.winRate || verdict.difference ? `${moved.up} of ${n} ${unit} up, ${moved.down} down` : `${n} ${unit}`}; a result needs ${needed}`;
+	if (standing === "too few cases") return tooFewReasonOf(verdict, unit);
 	if (standing === "not judged yet") return "not judged yet";
 	const down = `${moved.down} of ${n} down`;
 	if (verdict.withinSpread && standingWordOf(verdict) !== "same")
