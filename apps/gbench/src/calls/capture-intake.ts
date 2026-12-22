@@ -34,6 +34,7 @@ import {
 import { purgedEntryMark, purgeStoreOf } from "./capture-purge";
 import { retentionDaysOf } from "./capture-retention";
 import { CAPTURE_INTAKE_EVERY_MS } from "./consts";
+import { completeCutCalls } from "./cut-calls-repair";
 
 const NEWLINE = 0x0a;
 
@@ -391,6 +392,16 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 	// the folder is made by what first writes into it: the hook, or the record switch's flag
 	started.set(options.folder, options);
 	applyRetention(records, options);
+	// T151: the calls an intake before V3-17 cut, their done in the kept file, completed once before the first read
+	completeCutCalls(records, {
+		folder: options.folder,
+		isGone: options.isGone ?? pidIsGone,
+		app: Boolean(options.app),
+		completed: (call, file) => {
+			options.app?.kept(call, file);
+			options.keptCall?.(call, file);
+		},
+	});
 	const tick = () => {
 		try {
 			options.beforeRead?.();

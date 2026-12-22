@@ -160,6 +160,13 @@ export function capturedCallReadsOf(database: Database) {
 			const [where, values] = callsOfWhere(of);
 			return query(`WHERE ${where}`, values);
 		},
+		/** The ids and capture-file pids of the calls kept with `error`, as `incomplete` (T151). */
+		identifiersWithError: (error: string): Array<{ id: string; pid: number }> =>
+			database
+				.query<{ id: string; pid: number }, [string]>(
+					"SELECT id, pid FROM captured_calls WHERE error = ?",
+				)
+				.all(error),
 		get: (id: string): CapturedCallRecord | undefined =>
 			rowsWhere("WHERE id = ?", id)[0],
 		count: (): number =>
@@ -252,6 +259,23 @@ export function capturedCallWritesOf(database: Database) {
 			if (added) renumber(call);
 			return added;
 		},
+		/** T151: a call kept with `cutAs` (an earlier intake cut it) completed from its file's lines; false when none was. */
+		completeCut: (call: CapturedCallCreation, cutAs: string): boolean =>
+			database.run(
+				`UPDATE captured_calls SET status = ?, request_body = ?, response_headers_json = ?, response_body = ?,
+					first_byte_at = ?, done_at = ?, error = ? WHERE id = ? AND error = ?`,
+				[
+					call.status ?? null,
+					call.requestBody ?? null,
+					call.responseHeaders ? JSON.stringify(call.responseHeaders) : null,
+					call.responseBody ?? null,
+					call.firstByteAt ?? null,
+					call.doneAt ?? null,
+					call.error ?? null,
+					call.id,
+					cutAs,
+				],
+			).changes > 0,
 		/** A capture file was deleted: its offset and purged ids go with it, so a file of the same name (a reused pid) is read from its start. */
 		forgetFile: (file: string) => {
 			database.run("DELETE FROM meta WHERE key IN (?, ?)", [
