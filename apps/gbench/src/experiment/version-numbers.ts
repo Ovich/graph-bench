@@ -4,7 +4,7 @@
 import type { VerbHandler } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 
-export interface VersionNumbers {
+interface VersionNumbers {
 	/** The text with each kept name of the experiment's versions as it shows it. */
 	shown(text: string): string;
 	/** A typed version, or an address beginning with one (`v2/r3`, `exp:2/v2/r3`), as it is kept. */
@@ -38,7 +38,7 @@ export function versionNumbersOf(
 }
 
 /** The experiment a verb's words are read in: the one an `exp:<n>` or a `compare:<n>` names, else the running one, else the newest. */
-export function experimentOfWords(
+function experimentOfWords(
 	records: Records,
 	words: readonly string[],
 ): ExperimentRecord | undefined {
