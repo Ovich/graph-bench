@@ -23,13 +23,7 @@ export {
 	discoveryOff,
 	SERVER_WATCH_EVERY_MS,
 } from "./consts";
-export {
-	appProjectLine,
-	attachVerb,
-	briefVerb,
-	detachVerb,
-	serverStatusOf,
-} from "./discovery-verbs";
+export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export {
 	recordServedServers,
@@ -38,6 +32,7 @@ export {
 	sharedFolderLines,
 	startPort,
 } from "./running-servers";
+export { appProjectLine, serverStatusOf } from "./status-words";
 export { unreachableWords } from "./unreachable-words";
 
 /** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
