@@ -290,7 +290,7 @@ async function purgedVersions(
 		[
 			worktrees.length === 0
 				? "no version worktree to remove; the version servers are stopped"
-				: `removed ${plural(worktrees.length, "version worktree")} from your repository (git worktree remove, then prune) · freed ${sizeWords(freed)}; the version servers are stopped`,
+				: `removed ${plural(worktrees.length, "version worktree")} from your repository (git worktree remove, each alone; never a prune of your other worktrees) · freed ${sizeWords(freed)}; the version servers are stopped`,
 			...worktrees.map(
 				({ path, bytes }) => `removed ${path} (${sizeWords(bytes)})`,
 			),

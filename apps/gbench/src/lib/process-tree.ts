@@ -8,6 +8,12 @@ import { processTable } from "./process-table";
 export const commandLineOf = (pid: number): string | null =>
 	processTable([pid]).find((row) => row.pid === pid)?.command || null;
 
+/** The line a person runs to end a process tree the bench will not end itself: off Windows, its group (started detached). */
+export const treeStopLine = (
+	pid: number,
+	isWindows = process.platform === "win32",
+): string => (isWindows ? `taskkill /PID ${pid} /T /F` : `kill -- -${pid}`);
+
 /** Ends the pid and every process under it; true once the pid no longer runs. */
 export async function endProcessTree(
 	pid: number,

@@ -80,3 +80,21 @@ test("a simple cross-site POST (no-cors, text/plain) to Record is refused (415) 
 	expect(recorded.status).toBe(200);
 	expect(await recordingNow()).not.toEqual(before);
 });
+
+test("a simple cross-site POST to a calibration label is refused (415) and labels nothing (T98, T114)", async () => {
+	const refused = await fetch(`${origin}/api/experiments/1/calibration`, {
+		method: "POST",
+		headers: { "content-type": "text/plain;charset=UTF-8" },
+		body: JSON.stringify({ label: "a", item: "1" }),
+	});
+	expect(refused.status).toBe(415);
+	expect(refused.headers.get("access-control-allow-origin")).toBeNull();
+	expect(records.calibrations.of(1)).toEqual([]);
+	// the page's own JSON reaches the route (its answer the experiment's, never the 415)
+	const asked = await fetch(`${origin}/api/experiments/1/calibration`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ label: "a", item: "1" }),
+	});
+	expect(asked.status).not.toBe(415);
+});

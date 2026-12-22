@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { processIsAlive } from "../lib/process-alive";
-import { endProcessTree } from "../lib/process-tree";
+import { endProcessTree, treeStopLine } from "../lib/process-tree";
 import { Records, type VersionRecord } from "../records";
 import { runFolderOf, stopVersion } from "./version-server";
 
@@ -62,4 +62,23 @@ test("the server's own PID, started when it was recorded, is ended", async () =>
 	recordStarted(pid, Date.now());
 	await stopVersion(records, { ...version, pid });
 	expect(processIsAlive(pid)).toBe(false);
+});
+
+test("T114 R3: a server an older gbench started (no start kept) still serving: never ended nor waited on, the person told once how to stop it", async () => {
+	const serving = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 47_751,
+		fetch: () => new Response("ok"),
+	});
+	const older = { ...version, name: "v-older", port: 47_751, pid: process.pid };
+	records.meta.set(`started:${runFolderOf(records, older)}`, "");
+	const askedAt = performance.now();
+	await stopVersion(records, older);
+	expect(performance.now() - askedAt).toBeLessThan(5_000);
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
+		`version server pid ${process.pid} was started by an older gbench and is not stopped by this one; stop it: ${treeStopLine(process.pid)}`,
+	);
+	await stopVersion(records, older);
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
+	await serving.stop(true);
 });

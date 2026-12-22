@@ -2,8 +2,10 @@
 // worktrees whose folders are out of reach (a drive unmounted).
 import { expect, test } from "bun:test";
 import { renameSync } from "node:fs";
+import { join } from "node:path";
 import { git, scratchRepository } from "../lib/git-fixture";
-import { removeBenchWorktree } from "./version-git";
+import { placeCommit, removeBenchWorktree } from "./version-git";
+import { VersionRefused } from "./version-refused";
 
 test("the bench's worktree goes with its record; the person's worktree on an unmounted drive keeps its record", () => {
 	const repo = scratchRepository();
@@ -18,3 +20,14 @@ test("the bench's worktree goes with its record; the person's worktree on an unm
 	renameSync(`${persons}-away`, persons);
 	expect(git(persons, "rev-parse", "--abbrev-ref", "HEAD")).toBe("persons");
 });
+
+test("T114 R4: a commit git cannot place says the fix line with its paths quoted, a space in one never splitting it", async () => {
+	const repo = scratchRepository();
+	const path = join(repo.main, "..", "bench wt");
+	const refused = await placeCommit(repo.main, path, "0".repeat(40)).catch(
+		(error: unknown) => error,
+	);
+	expect(refused).toBeInstanceOf(VersionRefused);
+	const [line] = (refused as VersionRefused).next;
+	expect(line).toEndWith(`worktree remove --force '${path}'`);
+}, 20_000);

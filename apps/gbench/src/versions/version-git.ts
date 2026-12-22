@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
+import { quotedWord } from "../lib/command-lines";
 import { git } from "../lib/git";
 import { VersionRefused } from "./version-refused";
 
@@ -96,7 +97,7 @@ export function commitOf(repoRoot: string, ref: string): string {
 	);
 	if (!commit)
 		throw new VersionRefused(`no commit ${ref} in ${repoRoot}`, [
-			`git -C ${repoRoot} branch --all`,
+			`git -C ${pathWord(repoRoot)} branch --all`,
 		]);
 	return commit;
 }
@@ -183,9 +184,12 @@ export async function placeCommit(
 	}
 	throw new VersionRefused(
 		`git could not put ${commit.slice(0, 7)} in ${path}: ${said.split("\n").at(-1)}`,
-		[`git -C ${repoRoot} worktree remove --force ${path}`],
+		[`git -C ${pathWord(repoRoot)} worktree remove --force ${pathWord(path)}`],
 	);
 }
+
+/** A path in a printed git line, quoted as the shells need it (T114, R4): a space or a `$` in it never splits the line. */
+const pathWord = (path: string): string => quotedWord(path) ?? `'${path}'`;
 
 /** Everything git does not track in a worktree removed, what it ignores too, but folders named as one of `kept` (`node_modules`, wherever a workspace has one): what is left is the commit. */
 export function removeUntracked(

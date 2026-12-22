@@ -430,8 +430,34 @@ function removeRecords(benchHome: string, folder: string, key: string): void {
 }
 
 /**
+ * The columns the bench writes a path of its home in (T114, L4), as written or inside JSON: only these are renamed by a
+ * gather. A captured value naming the same path is the app's, kept as it was. Every column whose name says it holds a
+ * path is here or in `NEVER_HOME_PATHS` (gather-checkouts.test.ts holds the schema to it).
+ */
+export const HOME_PATH_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+	runs: ["worktree"],
+	labs: ["folder"],
+	versions: ["worktree", "log"],
+	experiments: ["setup"],
+	experiment_setups: ["path", "setup"],
+	comparisons: ["setup"],
+	// a version server's keys by its folder, the folder a checkout last tried a version from
+	meta: ["key", "value"],
+};
+
+/** Columns named for a path that is never one of the home: a namespace, an HTTP path, an answer's source, an entry. */
+export const NEVER_HOME_PATHS: Readonly<Record<string, readonly string[]>> = {
+	calls: ["path"],
+	reads: ["paths"],
+	captured_calls: ["path"],
+	outside_reads: ["path"],
+	judgements: ["from_file"],
+	entries: ["root", "root_seq"],
+};
+
+/**
  * The paths the moved records hold under their old home (versions' worktrees, labs, judges' folders) named under the
- * key's, as written and inside JSON; the versions' git worktrees told where they are now. A judges' folder the key had
+ * key's, in `HOME_PATH_COLUMNS`; the versions' git worktrees told where they are now. A judges' folder the key had
  * is set aside in `aside` first, as `moveEntries` does (T109: Bun's rename throws over a folder on Windows).
  */
 function renamePaths(
@@ -459,16 +485,12 @@ function renamePaths(
 	}
 	const database = new Database(join(homeOf(benchHome, key), "records.sqlite"));
 	try {
-		const tables = database
-			.query<{ name: string }, []>(
-				"SELECT name FROM sqlite_master WHERE type = 'table'",
-			)
-			.all();
 		database.transaction(() => {
-			for (const { name } of tables)
+			for (const [name, named] of Object.entries(HOME_PATH_COLUMNS))
 				for (const { name: column } of database
 					.query<{ name: string }, []>(`PRAGMA table_info("${name}")`)
-					.all())
+					.all()
+					.filter((each) => named.includes(each.name)))
 					for (const [from, to] of pairs)
 						database.run(
 							`UPDATE "${name}" SET "${column}" = REPLACE("${column}", ?1, ?2) WHERE typeof("${column}") = 'text' AND instr("${column}", ?1)`,

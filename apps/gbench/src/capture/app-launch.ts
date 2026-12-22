@@ -14,6 +14,7 @@ import { envFileOf } from "../lib/langgraph-configs";
 import { processIsAlive } from "../lib/process-alive";
 import { startsEndWithThisProcess } from "../lib/process-job";
 import { isSameProcess } from "../lib/process-table";
+import { treeStopLine } from "../lib/process-tree";
 import { Project } from "../project";
 import { type ProcessProbe, systemProbe } from "./capture-writers";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
@@ -79,7 +80,7 @@ export const outlivedAppLine = (
 	{ pid, record }: OutlivedApp,
 	isWindows = process.platform === "win32",
 ): string =>
-	`app pid ${pid} outlived its gbench record (pid ${record}): stop it with ${isWindows ? `taskkill /PID ${pid} /T /F` : `kill -- -${pid}`}`;
+	`app pid ${pid} outlived its gbench record (pid ${record}): stop it with ${treeStopLine(pid, isWindows)}`;
 
 /** The pipe a `gbench record` of this pid listens on while it lives; the hook (capture.mjs, endsWithItsRecord) names it alike. */
 export const recordLifelinePath = (pid: number): string =>

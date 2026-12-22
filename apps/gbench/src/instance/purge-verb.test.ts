@@ -563,6 +563,9 @@ test("T73: purge --versions removes the bench's version worktrees from the perso
 	expect(purged.text).toContain(
 		"removed 1 version worktree from your repository",
 	);
+	// T114 R2: what it does since T96 #7, each worktree alone, never a prune
+	expect(purged.text).toContain("never a prune of your other worktrees");
+	expect(purged.text).not.toContain("then prune");
 	expect(purged.text).toContain(`removed ${worktree} (`);
 	expect(purged.data).toMatchObject({ worktrees: [{ path: worktree }] });
 	expect(existsSync(worktree)).toBe(false);

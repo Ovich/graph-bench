@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
+import { restrictToOwner } from "../lib/owner-only-access";
 import {
 	DRAWN_ANSWER_SOURCES,
 	type JudgeFileRecord,
@@ -45,15 +46,24 @@ export const formerJudgesHomeOf = (project: {
 }): string =>
 	join(dirname(dirname(project.recordsFolder)), "judges", project.id);
 
-/** The folder of a comparison's files: where it was begun, the former place for a comparison begun there. */
+/** The former folders already cut to their owner by this process. */
+const formerCut = new Set<string>();
+
+/** The folder of a comparison's files: where it was begun, the former place for a comparison begun there, cut to its
+ * owner alone once used, as the project's own folder is (T114, #11). */
 export function judgesFolderOf(
 	project: { id: string; recordsFolder: string },
 	comparison: number,
 ): string {
-	const former = join(formerJudgesHomeOf(project), `compare-${comparison}`);
-	return existsSync(former)
-		? former
-		: join(judgesHomeOf(project), `compare-${comparison}`);
+	const formerHome = formerJudgesHomeOf(project);
+	const former = join(formerHome, `compare-${comparison}`);
+	if (!existsSync(former))
+		return join(judgesHomeOf(project), `compare-${comparison}`);
+	if (!formerCut.has(formerHome)) {
+		restrictToOwner(formerHome, 0o700);
+		formerCut.add(formerHome);
+	}
+	return former;
 }
 
 /** Answers stand beside their file: `pairwise-tone-1.txt`, `pairwise-tone-1.jsonl`. */

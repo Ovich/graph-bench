@@ -25,8 +25,8 @@ import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { isSameProcess, processTable } from "../lib/process-table";
-import { endProcessTree } from "../lib/process-tree";
-import type { Records, VersionRecord } from "../records";
+import { endProcessTree, treeStopLine } from "../lib/process-tree";
+import { Records, type VersionRecord } from "../records";
 import {
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
@@ -156,6 +156,9 @@ const hookedWith = (pid: number, { nodeFile }: VersionHook) =>
 
 /** A worktree's server as started: its PID and when, epoch ms; what tells it from a later program given that PID. */
 const startedKey = (root: string) => `started:${root}`;
+
+/** A server recorded with no start time (an older gbench's) whose stop line was said, by its PID: said once (T114). */
+const olderSaidKey = (root: string) => `older-said:${root}`;
 
 /** A server this instance started: its version's name and port, and when it started, until it is stopped. */
 export interface StartedServer {
@@ -404,7 +407,14 @@ export async function stopVersion(
 	const [startedPid, since] = (records.meta.get(startedKey(root)) ?? "")
 		.split(" ")
 		.map(Number);
-	if (pid && port)
+	const isOlderServer =
+		pid !== undefined &&
+		port !== undefined &&
+		startedPid !== pid &&
+		processIsAlive(pid) &&
+		(await portAnswers(port));
+	if (pid && isOlderServer) sayOlderServer(records, root, pid);
+	else if (pid && port)
 		await endServer({
 			name: version.name,
 			pid,
@@ -418,6 +428,17 @@ export async function stopVersion(
 		rmSync(join(root, path), { recursive: true, force: true });
 	}
 	records.versions.serving(version.name, { copied: [] });
+}
+
+/** T114 (R3): a server an older gbench started has no start time to tell it from a later program given its PID: never
+ * killed, never waited for; the person told once how to stop it. */
+function sayOlderServer(records: Records, root: string, pid: number): void {
+	if (records.meta.get(olderSaidKey(root)) === String(pid)) return;
+	records.meta.set(olderSaidKey(root), String(pid));
+	Records.sayOnce(
+		records.project.recordsFolder,
+		`version server pid ${pid} was started by an older gbench and is not stopped by this one; stop it: ${treeStopLine(pid)}`,
+	);
 }
 
 /**

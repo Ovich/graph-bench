@@ -416,3 +416,20 @@ test("T51: a graph with runs and no case says how many and why, the page's words
 		"  intake: 2 runs, none kept as a case (its server runs without the capture hook)",
 	);
 });
+
+test("T114 #10: recording follows the `gbench record` that turned it on by its pid and start: a pid now a later program's turns it off", async () => {
+	const { records, context } = freshProject();
+	await recordVerb(context, {
+		...request(["on"]),
+		flags: { ok: "yes, record", "record-pid": String(process.pid) },
+	});
+	Recording.stopWhenItsRecordIsGone(context, Runs.cutRecording);
+	expect(Recording.switchOf(records).on).toBe(true);
+	// the same pid, named at a time before this process started: another program's now
+	records.meta.set(
+		"recording:record-pid",
+		`${process.pid} ${Date.now() - 24 * 3_600_000}`,
+	);
+	Recording.stopWhenItsRecordIsGone(context, Runs.cutRecording);
+	expect(Recording.switchOf(records).on).toBe(false);
+});

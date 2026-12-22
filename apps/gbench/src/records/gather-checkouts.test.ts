@@ -19,6 +19,7 @@ import { Project } from "../project";
 import { Recording } from "../recording";
 import { Versions } from "../versions";
 import { Records, SPENT_ON_DROPPED_KEY } from ".";
+import { HOME_PATH_COLUMNS, NEVER_HOME_PATHS } from "./gather-checkouts";
 
 const clock = () => new Date("2026-12-01T00:00:00Z");
 
@@ -640,4 +641,59 @@ test("T109: kept and key both holding a judges' folder: the gather completes, th
 		),
 	).toBe(true);
 	expect(gather(main)).toBeUndefined();
+});
+
+test("T114 L4: a gather renames the bench's own path columns only: a captured value naming the old home keeps it", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { homeOf, gather, open, earlier } = scratchHome(scratch);
+	const one = worktree("one");
+	earlier(one, 1, 1, 1_000_000);
+	const oldLab = join(homeOf(one), "labs", "lab");
+	const captured = JSON.stringify({ note: `the app read ${oldLab}` });
+	const database = new Database(join(homeOf(one), "records.sqlite"));
+	database.run("UPDATE runs SET input = ?", [captured]);
+	database.close();
+	expect(gather(main)).toMatchObject({ kept: one });
+	const records = open(main);
+	expect(records.labs.get("lab")?.folder).toBe(
+		join(homeOf(main), "labs", "lab"),
+	);
+	records.close();
+	const moved = new Database(join(homeOf(main), "records.sqlite"));
+	expect(
+		moved.query<{ input: string }, []>("SELECT input FROM runs").get()?.input,
+	).toBe(captured);
+	moved.close();
+});
+
+test("T114 L4: every column named for a path is listed as the home's or never the home's, and every listed one exists", () => {
+	const { scratch, main } = scratchRepository();
+	const { homeOf, open } = scratchHome(scratch);
+	open(main).close();
+	const database = new Database(join(homeOf(main), "records.sqlite"));
+	const columns = database
+		.query<{ name: string }, []>(
+			"SELECT name FROM sqlite_master WHERE type = 'table'",
+		)
+		.all()
+		.flatMap(({ name: table }) =>
+			database
+				.query<{ name: string }, []>(`PRAGMA table_info("${table}")`)
+				.all()
+				.map(({ name }) => `${table}.${name}`),
+		);
+	database.close();
+	const listed = (by: Readonly<Record<string, readonly string[]>>) =>
+		Object.entries(by).flatMap(([table, names]) =>
+			names.map((name) => `${table}.${name}`),
+		);
+	const named = [...listed(HOME_PATH_COLUMNS), ...listed(NEVER_HOME_PATHS)];
+	const PATH_WORDS = /(^|_)(folder|worktree|paths?|file|log|dir|root)(_|$)/;
+	const unlisted = columns.filter(
+		(column) =>
+			PATH_WORDS.test(column.split(".")[1] ?? "") && !named.includes(column),
+	);
+	// a new column holding a path: add it to HOME_PATH_COLUMNS when the bench writes its home there, else NEVER_HOME_PATHS
+	expect(unlisted).toEqual([]);
+	expect(named.filter((column) => !columns.includes(column))).toEqual([]);
 });

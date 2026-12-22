@@ -23,6 +23,7 @@ import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { processIsAlive } from "../lib/process-alive";
+import { isSameProcess, processTable } from "../lib/process-table";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import { okRefusalOf } from "../lib/verb-table";
@@ -176,16 +177,38 @@ function start(context: InstanceContext): RecordingRecord {
 /** What cuts a recording's runs still running, and says how many (recording#D4): runs/', handed in by the instance. */
 type CutRunning = (context: InstanceContext, recording: number) => number;
 
-/** The `gbench record <app command>` that turned recording on, by its pid: recording ends with it (T96 #10). */
+/** The `gbench record <app command>` that turned recording on, by its pid and when (epoch ms): recording ends with it
+ * (T96 #10). */
 const RECORDED_BY_KEY = "recording:record-pid";
+
+/** Whether the record's pid was still that `gbench record`, probed once per value: a pid is reused only once it ended. */
+let recordVerdict: { value: string; isSame: boolean } | undefined;
+
+/** The `gbench record` of `value` gone: not running, or its pid now a later program's (T114, as T96 #9); a value with no
+ * time (an older gbench's), or a system that gives no start, goes by the pid alone. */
+function recordIsGone(value: string): boolean {
+	const [pid = 0, since] = value.split(" ").map(Number);
+	if (!pid) return false;
+	if (!processIsAlive(pid)) return true;
+	if (recordVerdict?.value !== value) {
+		const started = new Map(
+			processTable([pid]).map((row) => [row.pid, row.startedMs]),
+		);
+		recordVerdict = {
+			value,
+			isSame: !since || !started.has(pid) || isSameProcess(pid, since, started),
+		};
+	}
+	return !recordVerdict.isSame;
+}
 
 /** T96 #10: recording turned on by a `gbench record <app command>` whose process is gone (killed hard, no `finally`) is turned off. */
 function stopWhenItsRecordIsGone(
 	context: InstanceContext,
 	cutRunning: CutRunning,
 ): void {
-	const pid = Number(context.records.meta.get(RECORDED_BY_KEY) || 0);
-	if (pid && !processIsAlive(pid) && context.records.recordings.current())
+	const value = context.records.meta.get(RECORDED_BY_KEY) ?? "";
+	if (value && context.records.recordings.current() && recordIsGone(value))
 		stop(context, cutRunning);
 }
 
@@ -392,7 +415,7 @@ export const recordVerbWith =
 			const recordPid = request.flags[RECORD_PID_FLAG];
 			context.records.meta.set(
 				RECORDED_BY_KEY,
-				typeof recordPid === "string" ? recordPid : "",
+				typeof recordPid === "string" ? `${recordPid} ${Date.now()}` : "",
 			);
 			return answerOf(
 				context,
