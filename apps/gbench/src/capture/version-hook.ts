@@ -1,13 +1,13 @@
 // The store hook every version server loads (store-capture §5), whatever `capture on` says: this build's Node hook,
-// written, and the `NODE_OPTIONS` a version server starts with, its env file's (else the process's) with the hook's
-// `--import` in place of any of ours. Where it can't take the store, replays would read an empty store: refused.
+// written, and the `NODE_OPTIONS` a version server starts with, its env file's with the hook's `--import` in place of
+// any of ours. Where it can't take the store, replays would read an empty store: refused.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { storeCaptureLine } from "../lib/store-capture-state";
 import type { VersionHook } from "../versions";
 import { NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
-import { importFlagFor, withOurFlag } from "./node-options";
+import { importFlagFor, withOurFlag, withoutAnyHook } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
 
 export function versionHook(): VersionHook {
@@ -15,13 +15,12 @@ export function versionHook(): VersionHook {
 	const flag = importFlagFor(fileUrlOf(nodeFile));
 	return {
 		nodeFile,
+		// T40: never the instance's own NODE_OPTIONS, and no older hook of ours left beside this one
 		nodeOptionsFor: (envText) =>
 			withOurFlag(
-				(envText === undefined
-					? undefined
-					: variableValue(envText, NODE_OPTIONS_KEY)) ??
-					process.env.NODE_OPTIONS ??
-					"",
+				withoutAnyHook(
+					(envText && variableValue(envText, NODE_OPTIONS_KEY)) ?? "",
+				),
 				flag,
 			),
 		refusalIn: storeHookRefusal,

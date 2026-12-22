@@ -195,3 +195,77 @@ test("git-ignored files are cleared at each switch to another commit, and the ca
 	expect(existsSync(join(replayedIn, CASES, "left.json"))).toBe(false);
 	await Versions.stop(ofOne, "all");
 }, 60_000);
+
+/** T40, the client's shape: the server in packages/graph-server naming its .env, gbench.json and the untracked .env only
+ * in a worktree, the records an earlier worktree's. */
+function serverInWorktree() {
+	const { scratch, main, worktree } = scratchRepository();
+	const server = join(main, "packages", "graph-server");
+	mkdirSync(server, { recursive: true });
+	writeFileSync(
+		join(server, "langgraph.json"),
+		JSON.stringify({ graphs: { a: "./graph.ts:a" }, env: ".env" }),
+	);
+	writeFileSync(join(main, ".gitignore"), ".env\n");
+	git(main, "add", ".");
+	git(main, "commit", "-qm", "server");
+	const earlier = worktree("earlier");
+	const work = worktree("work");
+	writeFileSync(
+		join(work, "gbench.json"),
+		JSON.stringify({
+			versions: {
+				serve: `"${bun}" "${fixtures}/fake-agent-server.ts" {port}`,
+				copy: [SERVER_ENV],
+			},
+		}),
+	);
+	writeFileSync(
+		join(work, SERVER_ENV),
+		"NODE_OPTIONS=--import ./text-import.mjs\n",
+	);
+	const records = Records.open(earlier, {
+		home: join(scratch, "home"),
+		clock: () => new Date(),
+	});
+	stops.push(async () => {
+		await Versions.stop({ records, folder: work }, "all");
+		records.close();
+	});
+	const at: VersionsAt = { records: Records.at(records, work), folder: work };
+	return { work, at };
+}
+const SERVER_ENV = "packages/graph-server/.env";
+
+test("T40: the original is served with its copied .env's NODE_OPTIONS, its copy's langgraph.json read once its commit is there", async () => {
+	const { at } = serverInWorktree();
+	await Versions.pinOriginal(at, "main");
+	await serve(at);
+	const original = Versions.named(at, "original");
+	expect(original.copied).toEqual([SERVER_ENV]);
+	const startedWith = JSON.parse(
+		readFileSync(
+			join(
+				Versions.captureFolderOf(at.records, "original"),
+				"started-with.json",
+			),
+			"utf8",
+		),
+	);
+	expect(startedWith.NODE_OPTIONS).toBe(
+		"--import ./text-import.mjs --import stand-in",
+	);
+}, 60_000);
+
+test("T40: a versions.copy file the copy lacks after the copy step refuses the version, naming the file and its source, no server started", async () => {
+	const { work, at } = serverInWorktree();
+	await Versions.pinOriginal(at, "main");
+	at.source = { from: work, paths: [] };
+	const refused = (await serve(at).catch(
+		(error: VersionRefused) => error,
+	)) as VersionRefused;
+	expect(refused.message).toBe(
+		`original not ready: ${SERVER_ENV} (versions.copy) not found in ${work}`,
+	);
+	expect(Versions.named(at, "original").pid).toBeUndefined();
+}, 60_000);

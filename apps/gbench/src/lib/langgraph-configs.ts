@@ -14,9 +14,16 @@ const kept = new Map<string, { found: string[]; at: number }>();
 export function langGraphConfigsBelow(root: string): string[] {
 	const held = kept.get(root);
 	if (held && performance.now() - held.at < KEPT_MS) return held.found;
-	const found = checkoutOf(root) ? searched(root) : [];
+	// a folder that is no checkout yet (a version's copy before its commit is put there) is searched again once it is
+	if (!checkoutOf(root)) return [];
+	const found = searched(root);
 	kept.set(root, { found, at: performance.now() });
 	return found;
+}
+
+/** A checkout whose commit was just switched: its next search reads it anew. */
+export function forgetLangGraphConfigsBelow(root: string): void {
+	kept.delete(root);
 }
 
 /** Nearest folders first; a nested checkout (a worktree kept inside the repository) is another's. */

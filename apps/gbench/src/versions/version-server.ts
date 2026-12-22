@@ -20,6 +20,7 @@ import { basename, join } from "node:path";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
 import { oneLine } from "../lib/command-lines";
+import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
@@ -225,6 +226,7 @@ async function placed(
 	const isReady = isInstalled && done === commit;
 	if (!isReady) records.meta.set(key, "");
 	await placeCommit(repoRoot, root, commit);
+	forgetLangGraphConfigsBelow(root);
 	if (!isReady)
 		removeUntracked(root, isKept ? leaves.map((leaf) => basename(leaf)) : []);
 	return isReady || isKept;
@@ -253,6 +255,17 @@ async function startServed(
 	const copied = putFiles(root, files, (put) =>
 		records.versions.serving(version.name, { copied: put }),
 	);
+	// T40: a listed file the copy lacks refuses the version, never a server started without it
+	const lacked = (setting.config.versions.copy ?? []).find(
+		(path) => !existsSync(join(folder, path)),
+	);
+	if (lacked) {
+		await stopVersion(records, { ...version, copied });
+		throw new VersionRefused(
+			`${version.name} not ready: ${lacked} (versions.copy) not found in ${setting.source.from}`,
+			[],
+		);
+	}
 	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
