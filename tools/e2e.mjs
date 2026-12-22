@@ -100,7 +100,14 @@ async function serve(stub, pace, { js, py }) {
 		start(
 			`js-${js}`,
 			"npx",
-			["@langchain/langgraph-cli", "dev", "--no-browser", "--port", String(js)],
+			[
+				"@langchain/langgraph-cli",
+				"dev",
+				"--no-browser",
+				"--no-reload",
+				"--port",
+				String(js),
+			],
 			join(root, "examples/js-graph"),
 			to,
 		);

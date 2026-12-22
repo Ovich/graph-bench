@@ -50,7 +50,7 @@ test("the start command per toolchain, with a cd when the config lives above", (
 	const jsConfig = Project.find(js);
 	if (!jsConfig) throw new Error("no config");
 	expect(Project.startCommand(jsConfig, js)).toBe(
-		"npx @langchain/langgraph-cli dev --no-browser --host localhost --port 2024",
+		"npx @langchain/langgraph-cli dev --no-browser --no-reload --host localhost --port 2024",
 	);
 	mkdirSync(join(js, "sub"));
 	expect(Project.startCommand(jsConfig, join(js, "sub"))).toStartWith("cd ");
@@ -66,7 +66,7 @@ test("the start command per toolchain, with a cd when the config lives above", (
 	const pipConfig = Project.find(pip);
 	if (!pipConfig) throw new Error("no config");
 	expect(Project.startCommand(pipConfig, pip)).toBe(
-		"langgraph dev --no-browser --host 127.0.0.1 --port 2024",
+		"langgraph dev --no-browser --no-reload --host 127.0.0.1 --port 2024",
 	);
 	expect(Project.installLine(pipConfig)).toContain("pip install");
 });

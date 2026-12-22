@@ -353,6 +353,7 @@ test.beforeAll(async () => {
 			"@langchain/langgraph-cli",
 			"dev",
 			"--no-browser",
+			"--no-reload",
 			"--port",
 			String(JS_PORT),
 		],

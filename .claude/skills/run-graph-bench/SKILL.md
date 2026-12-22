@@ -31,7 +31,7 @@ List the person's real `~/.graph-bench` before and after: it must not change.
 
 ## 3. The servers
 
-`examples/js-graph` and `examples/py-graph`, each served by its own `langgraph dev --no-browser --port <port>` (Python also `--no-reload`), serving `agent_*`, `research_*`, `review_*`, the state fixture `nested_*` and `routed_*`, against `examples/anthropic-stub/`. Ports from the brief's range, each checked free first; one held by someone else is never stopped. Install once: `npx -y yarn@1.22.22 install` in `js-graph`, `uv sync` in `py-graph`.
+`examples/js-graph` and `examples/py-graph`, each served by its own `langgraph dev --no-browser --no-reload --port <port>` (never with reload: its watcher doubles the process tree), serving `agent_*`, `research_*`, `review_*`, the state fixture `nested_*` and `routed_*`, against `examples/anthropic-stub/`. Ports from the brief's range, each checked free first; one held by someone else is never stopped. Install once: `npx -y yarn@1.22.22 install` in `js-graph`, `uv sync` in `py-graph`.
 
 - `agent_*`: two model calls and one tool. A user text holding `refuse this call` is refused by the stand-in (400): the run ends `error`.
 - `research_*`: input `{"topic": …, "fanout": n}`; `plan`, `n` parallel `think` calls inside a subgraph, `write`: `fanout` 2 makes four calls, 150 makes 152.

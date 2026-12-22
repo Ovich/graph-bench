@@ -13,6 +13,7 @@ import {
 	langGraphDevCommand,
 	languageOfLangGraphJson,
 	type ProjectLanguage,
+	withoutReload,
 } from "../lib/langgraph-dev-command";
 import { VersionRefused } from "./version-refused";
 
@@ -90,9 +91,12 @@ function langGraphFieldsOf(
 	}
 }
 
-/** The command that serves a version's folder: gbench.json's, else the dev command its `langgraph.json` calls for. */
+/**
+ * The command that serves a version's folder: gbench.json's, else the dev command its `langgraph.json` calls for;
+ * a LangGraph `dev` in it always without its file watcher.
+ */
 export function serveCommandOf(config: ProjectConfig, folder: string): string {
-	if (config.versions.serve) return config.versions.serve;
+	if (config.versions.serve) return withoutReload(config.versions.serve);
 	const served = servedFolderOf(folder).path;
 	const fields = langGraphFieldsOf(join(folder, served));
 	if (!fields)

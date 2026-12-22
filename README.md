@@ -77,15 +77,15 @@ Run `gbench` from your LangGraph project's folder. It finds your `langgraph.json
 
 **A `langgraph.json` is there, nothing served**: `gbench` prints the project, its graphs and language, and `next:` the command that serves it. Run it in its own terminal; the bench attaches by itself as soon as it answers, no `attach` to type. `gbench doctor` lists what is wrong in the config, each problem with what to change.
 
-| language                                  | start command                                                                       |
-| ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| JS                                        | `npx @langchain/langgraph-cli dev --no-browser --port 2024`                         |
-| Python with `uv.lock` or `pyproject.toml` | `uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --port 2024`       |
-| Python otherwise                          | `pip install "langgraph-cli[inmem]"`, then `langgraph dev --no-browser --port 2024` |
+| language                                  | start command                                                                                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| JS                                        | `npx @langchain/langgraph-cli dev --no-browser --no-reload --port 2024`                         |
+| Python with `uv.lock` or `pyproject.toml` | `uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --no-reload --port 2024`       |
+| Python otherwise                          | `pip install "langgraph-cli[inmem]"`, then `langgraph dev --no-browser --no-reload --port 2024` |
 
 When the `langgraph.json` lives in a parent folder, the command starts with `cd '<folder>'; `.
 
-A `langgraph dev` server is a process tree (a file watcher and the server): stop the whole tree, not one PID, and know that a server under a file watcher may restart on its own state writes (`.langgraph_api/`); the page then reads _reloading_ for those seconds and settles by itself.
+A `langgraph dev` server is a process tree: stop the whole tree, not one PID. Serve it with `--no-reload` when an agent drives it: with reload on, a file watcher doubles the tree and its memory, and restarts the server on its own state writes (`.langgraph_api/`); the page then reads _reloading_ for those seconds and settles by itself.
 
 **No `langgraph.json`**: the folder is an app project, an app that invokes its graphs in its own Node or Python process. `gbench capture on`, in the app's folder, prints how to start the app with the hook loaded (Node) or, once you say yes, writes the `.pth` into its virtual environment (Python); then `gbench record on`, and each invoke appears as a run. Pass `{ metadata: { graph_id: "<name>" } }` when you invoke a graph to name it; unnamed runs show under `app`. Bun processes are not supported yet.
 

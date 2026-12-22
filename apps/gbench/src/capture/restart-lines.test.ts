@@ -50,7 +50,7 @@ describe("capture on: the restart, one line per shell", () => {
 		expect(lines).not.toContain("NODE_OPTIONS");
 		expect(lines).toContain("GBENCH_CAPTURE_DIR");
 		expect(lines).toContain(
-			"langgraph dev --no-browser --host 127.0.0.1 --port 2024",
+			"langgraph dev --no-browser --no-reload --host 127.0.0.1 --port 2024",
 		);
 	});
 
