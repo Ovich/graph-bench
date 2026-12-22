@@ -36,6 +36,7 @@ export {
 	capOf,
 	carrySpend,
 	countPurged,
+	countSpendFromNothing,
 	countUnkept,
 	countUnkeptRun,
 	forgetEndedRunDollars,

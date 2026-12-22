@@ -7,16 +7,19 @@ import { dirname, join } from "node:path";
 import {
 	type CliStatus,
 	type LabDetail,
+	type ProjectSpending,
 	pythonStoreGapOf,
 	type RunListing,
 	type StoreLine,
 	type StoreOp,
 	type StoreView,
+	spendKeptWordsOf,
 	tryCostWordsOf,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
 import { storeViewLines, storeViewOf } from "../compare";
+import { setCap } from "../cost/spending-cap";
 import { Discovery } from "../discovery";
 import { doctor, doctorText } from "../doctor";
 import { Recording } from "../recording";
@@ -27,6 +30,7 @@ import { runStoreOf } from "../runs/run-store";
 import { Checkouts } from "./checkouts";
 import { cliStatusOf, pageCliStatusOf, polledCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
+import { purgeVerb } from "./purge-verb";
 import { labResponse, runsResponse, stateOf, storeResponse } from "./read-api";
 import { startServerWatch } from "./server-watch";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
@@ -1209,3 +1213,30 @@ test("V3-2c parity: a server set for capture on this build's hook whose process 
 		else process.env.GBENCH_HOME = saved;
 	}
 }, 60_000);
+
+test("final-walk parity: the budget's spend, kept after purges or counted from $0 since purge --all, said alike by bare gbench and the page (/api/state)", async () => {
+	const context = contextAt(folderWith());
+	setCap(context.records, 5, "five dollars", "2026-12-22T20:00:00.000Z");
+	const pageState = () =>
+		stateOf({
+			records: context.records,
+			discovery: Discovery.open(context.records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		});
+	const said = async () => {
+		const { lines } = await both(context);
+		const { spending } = pageState();
+		const words = spendKeptWordsOf(spending as ProjectSpending);
+		parity(lines, "the budget's spend", words);
+		return words;
+	};
+	expect(await said()).toBe("kept after purges");
+	await purgeVerb(context, {
+		verb: "purge",
+		args: [],
+		flags: { all: true, ok: "delete it all" },
+		folder: context.folder,
+	});
+	expect(pageState().spending?.countedFrom).toEqual(expect.any(String));
+	expect(await said()).toBe("counted from $0 since purge --all");
+});

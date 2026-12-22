@@ -319,7 +319,9 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 		"instance: idle",
 		"experiment exp:1 running: original replayed",
 	]);
-	expect(budgetBriefLine(shop.records)).toBe("budget: $49.82 left of $50.00");
+	expect(budgetBriefLine(shop.records)).toBe(
+		"budget: $49.82 left of $50.00 · kept after purges",
+	);
 	// a version tried, its judges not back yet: the instance busy, the files waiting said
 	const trying = shop.tryIt(shop.worktree("a", SOONER));
 	let waiting: string[] = [];

@@ -10,7 +10,12 @@ import {
 } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge, type StoreFilesPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
-import { countPurged, forgetEndedRunDollars, spendingOf } from "../cost";
+import {
+	countPurged,
+	countSpendFromNothing,
+	forgetEndedRunDollars,
+	spendingOf,
+} from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { Lab } from "../lab";
@@ -435,6 +440,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	// T122: the person's consent stays: a recording open before goes on in a new one, the hook's flag as it was
 	const wasRecording = records.recordings.current() !== undefined;
 	records.purgeEverything();
+	countSpendFromNothing(records, context.clock().toISOString());
 	if (wasRecording) records.recordings.start();
 	forgetEndedRunDollars(records);
 	Lab.forgetGone(records);

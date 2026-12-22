@@ -1,5 +1,5 @@
 // Dollars and shares as both sides write them (cost-cache#D18, #D32, findings#2.7).
-import type { TryStatus } from "./index";
+import type { ProjectSpending, TryStatus } from "./index";
 
 /** Dollars, the same on the page and in the CLI: from $1 two decimals (`$12.30`), below it two figures that count (`$0.012`). */
 export function dollarsText(dollars: number): string {
@@ -28,4 +28,13 @@ export function tryCostWordsOf(
 	return held.estimated
 		? `about ${money(held.cost)}, by estimate`
 		: money(held.cost);
+}
+
+/** What became of the spend on a purge, the budget line's words on the page and in the CLI alike (final-walk, v4). */
+export function spendKeptWordsOf(
+	spending: Pick<ProjectSpending, "countedFrom">,
+): string {
+	return spending.countedFrom
+		? "counted from $0 since purge --all"
+		: "kept after purges";
 }

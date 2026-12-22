@@ -13,6 +13,7 @@ import {
 	type Records,
 	Records as RecordsOf,
 	type RunRow,
+	SPEND_RESET_KEY,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
@@ -184,7 +185,21 @@ export function spendingOf(records: Records): ProjectSpending | undefined {
 	const cap = capOf(records);
 	if (!cap) return undefined;
 	const spent = spentSince(records, cap.since);
-	return { cap, spent, left: Math.max(0, cap.dollars - spent.total) };
+	const resetAt = records.meta.get(SPEND_RESET_KEY);
+	return {
+		cap,
+		spent,
+		left: Math.max(0, cap.dollars - spent.total),
+		...(resetAt && resetAt > cap.since ? { countedFrom: resetAt } : {}),
+	};
+}
+
+/** `purge --all` deleted what was spent with every record: the budget counts from nothing from `at`, said so. */
+export function countSpendFromNothing(
+	records: Pick<Records, "meta">,
+	at: string,
+): void {
+	records.meta.set(SPEND_RESET_KEY, at);
 }
 
 /**

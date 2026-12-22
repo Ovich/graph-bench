@@ -361,6 +361,8 @@ export interface ProjectSpending {
 	};
 	/** The cap less what is spent; 0 at most. */
 	left: number;
+	/** When `gbench purge --all` last counted the spend from nothing again, after the cap's `since`; absent while none did. */
+	countedFrom?: string;
 }
 
 /** Whether a checkout records (recording#D1): its own switch, off by default; also what its capture hook keeps. */

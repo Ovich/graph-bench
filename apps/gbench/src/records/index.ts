@@ -133,6 +133,7 @@ export type {
 export { DRAWN_ANSWER_SOURCES } from "./comparisons-records";
 export {
 	EXPERIMENTS_DROPPED_KEY,
+	SPEND_RESET_KEY,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,

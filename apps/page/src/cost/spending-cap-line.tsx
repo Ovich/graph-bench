@@ -1,6 +1,6 @@
 // The project's spending cap in the rail (node-replay#D17): what is spent of it, a bar, and where it went on hover;
 // none set, said so, since nothing paid goes until the person sets one.
-import type { ProjectSpending } from "@graph-bench/contracts";
+import { type ProjectSpending, spendKeptWordsOf } from "@graph-bench/contracts";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
 import "./spending-cap-line.css";
 
@@ -44,7 +44,7 @@ export function SpendingCapLine(props: { spending?: ProjectSpending }) {
 			<span className="rail-cap-words">
 				Budget {dollarsOf(spending.spent.total)}{" "}
 				<span className="faint">
-					of {budgetOf(spending.cap.dollars)} · kept after purges but --all
+					of {budgetOf(spending.cap.dollars)} · {spendKeptWordsOf(spending)}
 				</span>
 			</span>
 			<span className="rail-cap-bar">

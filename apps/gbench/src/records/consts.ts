@@ -11,5 +11,7 @@ export const SPENT_ON_DROPPED_KEY = "spent_on_dropped";
 export const EXPERIMENTS_DROPPED_KEY = "experiments_dropped";
 /** And those paid with nothing kept: replays that failed, runs with recording off. */
 export const SPENT_UNKEPT_KEY = "spent_unkept";
+/** When `purge --all` last counted the budget's spend from nothing again. */
+export const SPEND_RESET_KEY = "spend_reset";
 /** What a graph's last run with recording off cost, by graph: what its next one may. */
 export const UNKEPT_RUN_KEY = "unkept_run";

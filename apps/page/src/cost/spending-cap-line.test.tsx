@@ -55,9 +55,14 @@ test("round 2: the budget's split is reached by the keyboard, said on focus", ()
 	expect(html).toContain("data-tip=");
 });
 
-test("final-walk: the spend is said kept after purges but --all, which counts it from nothing again", () => {
-	const html = renderToStaticMarkup(<SpendingCapLine spending={spending(0)} />);
-	expect(html).toContain("kept after purges but --all");
+test("final-walk: after purge --all reset the spend, the line says it counts from $0 since; otherwise kept after purges", () => {
+	const reset = { ...spending(0), countedFrom: "2026-12-22T21:30:00.000Z" };
+	const html = renderToStaticMarkup(<SpendingCapLine spending={reset} />);
+	expect(html).toContain("of $5.00 · counted from $0 since purge --all");
+	expect(html).not.toContain("· kept after purges");
+	expect(
+		renderToStaticMarkup(<SpendingCapLine spending={spending(1.25)} />),
+	).toContain("of $5.00 · kept after purges</span>");
 	expect(spendingTitleOf(spending(0))).toContain(
 		"purge --all counts it from nothing again",
 	);

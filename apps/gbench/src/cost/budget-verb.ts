@@ -2,6 +2,7 @@
 // person's words, no period; alone, the cap with what is spent and left, split by where it went.
 import {
 	EXIT,
+	spendKeptWordsOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -19,7 +20,7 @@ import { CAP_LINE, setCap, spendingOf } from "./spending-cap";
 export function budgetBriefLine(records: Records): string {
 	const spending = spendingOf(records);
 	return spending
-		? `budget: ${moneyText(spending.left)} left of ${moneyText(spending.cap.dollars)}`
+		? `budget: ${moneyText(spending.left)} left of ${moneyText(spending.cap.dollars)} · ${spendKeptWordsOf(spending)}`
 		: `budget: no cap set, nothing paid is sent: ${CAP_LINE}`;
 }
 
@@ -42,7 +43,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		context,
 		"budget",
 		[
-			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)}`,
+			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)} · ${spendKeptWordsOf(spending)}`,
 			`  experiments ${moneyText(spent.experiments)}${carried ? ` (${moneyText(carried)} carried from experiments an upgrade dropped)` : ""}${estimated ? ` (${moneyText(estimated)} estimated: calls answered without token counts)` : ""}${unanswered ? ` (${plural(unanswered, "call")} never answered, refused by the API or the run cut: not billed)` : ""} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
 			`set ${localTimeText(cap.at)}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${localTimeText(cap.since)}`}`,
 		].join("\n"),
