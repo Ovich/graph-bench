@@ -206,3 +206,15 @@ test("T123 (V2-21): results, not sentences: a setup ready says 'ready', the CLI'
 	expect(textOf(pool)).toContain("Cases kept by graph");
 	expect(pool).not.toContain("an experiment chooses from them");
 });
+
+test("V5-m4: a setup from an ended experiment's file says it is a new experiment from it, with its start line", () => {
+	const html = shown({ setups: [setupAt(4, { after: 3 })] });
+	expect(textOf(html)).toContain(
+		"a new experiment from experiments/intake.yaml (exp:3 ended) · gbench start experiments/intake.yaml",
+	);
+	expect(textOf(html)).toContain("setup 4 of 4 ready");
+	// one never started from another's file says nothing of it
+	expect(textOf(shown({ setups: [setupAt(4)] }))).not.toContain(
+		"a new experiment from",
+	);
+});

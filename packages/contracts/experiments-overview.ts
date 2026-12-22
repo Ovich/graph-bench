@@ -230,6 +230,8 @@ export interface ExperimentSetup {
 	};
 	/** In dollars: about what it costs, once checked; what the person gave. */
 	budget: { needed?: number; given?: number };
+	/** V5-m4: the ended experiment whose file this is: the setup is a new experiment from it, never that one. */
+	after?: number;
 }
 
 /** `GET /api/experiments`: newest first. */

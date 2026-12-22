@@ -2,6 +2,7 @@
 // `original:`, else HEAD, and the dry run says so; with nothing committed since, SH3-11 holds: the dry run says start refuses.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { git } from "../lib/git-fixture";
+import { Overview } from "./overview";
 import { shopWith } from "./shop.fixture";
 
 // git runs several times a version
@@ -24,6 +25,8 @@ test("start, finish for free, a commit: the dry run names HEAD, not the ended pi
 		`exp:1 ended; the original is HEAD ${head} now (set original: to choose)`,
 	);
 	expect(checked.text).not.toContain("refused");
+	// V5-m4: its setup row says it is a new experiment from exp:1's file, never exp:1 itself
+	expect(Overview.of(shop.records).setups?.[0]?.after).toBe(1);
 	const started = await shop.judged(shop.start());
 	expect(started.exit).toBe(0);
 	expect(started.text).toContain("exp:2 started");
