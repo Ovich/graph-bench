@@ -28,6 +28,7 @@ import {
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
+import { mostKeptGraphOf } from "./draft";
 import { confirmingOf } from "./finished";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
@@ -76,6 +77,18 @@ function inItsExperiment(
 	return { ...answer, next: answer.next.map(own) };
 }
 
+/** No experiment started yet: said, exit 0, with the start line for the graph most kept, else start's help. */
+function noExperimentYet(context: VerbContext<Records>): VerbAnswer {
+	const most = mostKeptGraphOf(context);
+	return answerOf(
+		context,
+		"show",
+		"no experiment yet",
+		[most ? gbenchLine("start", most.graph) : "gbench start --help"],
+		EXIT.done,
+	);
+}
+
 /** Whether `show` is asked of an experiment: nothing at all, `exp:<n>`, or a version one was tried with. */
 export function isExperimentAddress(
 	records: Records,
@@ -102,10 +115,10 @@ export function showExperiment(
 	const experiment = n
 		? records.experiments.get(Number(n))
 		: (records.experiments.running() ?? records.experiments.list()[0]);
+	// C3 #14: none started yet is a plain read, said with how one starts; an experiment named that isn't there, refused
+	if (!experiment && !n) return noExperimentYet(context);
 	if (!experiment)
-		return refused(context, "show", n ? `no exp:${n}` : "no experiment yet", [
-			"gbench start --help",
-		]);
+		return refused(context, "show", `no exp:${n}`, ["gbench start --help"]);
 	if (!typed || (n && !inOne))
 		return inItsExperiment(
 			records,

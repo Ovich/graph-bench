@@ -31,8 +31,9 @@ async function shopWithTwo() {
 
 test("the goal, each version with one word a question, what was sent and what is left; while a line runs, what it does", async () => {
 	const none = shopWith();
+	// C3 #14: a plain read with nothing to read is no refusal
 	expect(show(none)).toMatchObject({
-		exit: 2,
+		exit: 0,
 		text: "no experiment yet",
 		next: ["gbench start --help"],
 	});
