@@ -56,14 +56,21 @@ function Cell(props: {
 	isCompact: boolean;
 }) {
 	const { row, reading, a, b } = props;
-	if (row.toReplay) return <span className="ab out" title="Not replayed yet" />;
-	if (reading.pending)
+	// how far it is, in words where they fit (T50): never the version's answer before it has one
+	if (row.toReplay)
 		return (
-			<span
-				className="ab"
-				title={props.isAsked ? "With the judges" : "Not judged yet"}
-			/>
+			<span className="ab out to-come" title="Not replayed yet">
+				{!props.isCompact && "not replayed yet"}
+			</span>
 		);
+	if (reading.pending) {
+		const words = props.isAsked ? "with the judges" : "not judged yet";
+		return (
+			<span className="ab to-come" title={words}>
+				{!props.isCompact && words}
+			</span>
+		);
+	}
 	const { words, short, lean, isSplit, title } = pairAnswerOf(reading, a, b);
 	return (
 		<span
