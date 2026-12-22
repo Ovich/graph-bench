@@ -877,6 +877,37 @@ test("V5-7: a tags script changed with its balance key is said re-tagged by the 
 	tagsUnder("who");
 	const retagged = await dryBalancedBy("who");
 	expect(retagged).toContain("with who:u1");
-	expect(retagged).toContain("\n  re-tagged 3 cases (case-tags changed)");
+	// V5-7 minor: said beside the mix it changed, never after the questions where a cut answer loses it
+	expect(retagged).toMatch(
+		/\n {2}the mix: [^\n]*\n {2}re-tagged 3 cases \(case-tags changed\)\n/,
+	);
 	expect(await dryBalancedBy("who")).not.toContain("re-tagged");
+});
+
+test("V5-7 minor: a dry run refused after a tags script changed keeps the re-tag for the next answer that says it", async () => {
+	const { folder, records, start } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+	]);
+	const tagsWith = (body: string) =>
+		writeFileSync(join(folder, "case-tags.mjs"), `export default ${body};`);
+	tagsWith('() => ["lang:en"]');
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set());
+	await start("intake");
+	const dry = () => start("experiments/intake.yaml", { "dry-run": true });
+	tagsWith('() => ["lang:fr"]');
+	// the draft's placeholders refuse it
+	const refused = await dry();
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).not.toContain("re-tagged");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(path, filled(readFileSync(path, "utf8")));
+	expect((await dry()).text).toContain(
+		"\n  re-tagged 2 cases (case-tags changed)",
+	);
+	expect((await dry()).text).not.toContain("re-tagged");
 });

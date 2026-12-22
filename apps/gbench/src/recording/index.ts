@@ -39,7 +39,11 @@ import {
 	poolGraphsOf,
 	poolLines,
 } from "./pool-status";
-import { retaggedNow, tagEntries } from "./pool-tags";
+import {
+	retagForChangedProgram,
+	tagEntries,
+	takeRetaggedUnsaid,
+} from "./pool-tags";
 
 type InstanceContext = VerbContext<Records>;
 
@@ -460,7 +464,8 @@ export const Recording = {
 	keepHookSettings,
 	retireCaptureFolder,
 	tagEntries,
-	retaggedNow,
+	retagForChangedProgram,
+	takeRetaggedUnsaid,
 	poolGraphsOf,
 	poolBriefLines,
 	summaries,

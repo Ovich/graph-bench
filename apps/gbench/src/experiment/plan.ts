@@ -979,6 +979,8 @@ export function planLines(
 	tried = 0,
 	/** Every case named, as a dry run pins them. */
 	isEveryName = false,
+	/** The cases a changed case-tags script re-tagged, said beside the mix (T131, V5-7). */
+	retagged = 0,
 ): string[] {
 	const { read, recorded, split, told } = plan;
 	const { cases, silent, refused, of, lacking = [] } = recorded;
@@ -1000,6 +1002,9 @@ export function planLines(
 		...lacking.map(
 			(each) => `  ${each.startsWith("stale") ? each : `the mix: ${each}`}`,
 		),
+		...(retagged
+			? [`  re-tagged ${plural(retagged, "case")} (case-tags changed)`]
+			: []),
 		...refusedLines(refused, isEveryName),
 		...told.map((each) => `  ${each}`),
 		`  ${Compare.settlesText({ ...split, looksTaken: plan.looksTaken, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,

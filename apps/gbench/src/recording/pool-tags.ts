@@ -186,25 +186,26 @@ function taggedNow(
 
 /**
  * T131: the kept cases a changed case-tags script (its bytes, never its time) tagged otherwise, re-tagged now, before a
- * dry run reads the pool; how many, for it to say. None while the bench's own reads keep up.
+ * dry run reads the pool; kept unsaid like those the bench's own reads re-tag, for the answer that says them.
  */
-export function retaggedNow(records: Records): number {
+export function retagForChangedProgram(records: Records): void {
 	const program = tagsProgramOf(records.project.folder);
-	const stale = program
-		? records.entries
-				.kept()
-				.filter(
-					(entry) => entry.tags && entry.taggedBy?.program !== program.mark,
-				)
-		: [];
-	const now =
-		program && stale.length
-			? (taggedNow(records, program, stale).get(PROGRAM_CHANGED) ?? 0)
-			: 0;
-	// T131 reopened: those the bench's own reads re-tagged since the last dry run, said by this one, once
-	const before = Number(records.meta.get(RETAGGED_UNSAID_KEY) ?? 0);
-	if (before) records.meta.set(RETAGGED_UNSAID_KEY, "0");
-	return before + now;
+	if (!program) return;
+	const stale = records.entries
+		.kept()
+		.filter((entry) => entry.tags && entry.taggedBy?.program !== program.mark);
+	if (stale.length)
+		retaggedUnsaid(
+			records,
+			taggedNow(records, program, stale).get(PROGRAM_CHANGED) ?? 0,
+		);
+}
+
+/** How many cases a changed program re-tagged that no answer said yet, taken by the one that says them (V5-7): once. */
+export function takeRetaggedUnsaid(records: Records): number {
+	const unsaid = Number(records.meta.get(RETAGGED_UNSAID_KEY) ?? 0);
+	if (unsaid) records.meta.set(RETAGGED_UNSAID_KEY, "0");
+	return unsaid;
 }
 
 const PROGRAM_CHANGED = "tags program changed";
