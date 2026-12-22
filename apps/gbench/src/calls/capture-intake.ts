@@ -47,7 +47,7 @@ interface CaptureIntakeOptions {
 	keptCall?(call: CapturedCallCreation): void;
 	/** An invocation of the project's own process (not a version server's): its run is made. */
 	keptEntry?(line: InvokeLine): void;
-	/** The roots whose lines this read kept: their entries' tags may change. */
+	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle. */
 	touchedRoots?(roots: ReadonlySet<string>): void;
 	/** Before each tick's read: the hook's settings file kept current. */
 	beforeRead?(): void;
@@ -186,7 +186,7 @@ function readCaptureFiles(
 		const settled = fold.settledBefore(read.endOfCompleteLines);
 		if (settled !== held) records.captured.setFileOffset(name, settled);
 	}
-	if (roots.size) options.touchedRoots?.(roots);
+	options.touchedRoots?.(roots);
 	return kept;
 }
 

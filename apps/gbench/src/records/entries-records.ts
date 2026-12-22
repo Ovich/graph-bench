@@ -276,6 +276,15 @@ export function entryReadsOf(database: Database) {
 					.query<EntryRow, [string]>("SELECT * FROM entries WHERE root = ?")
 					.all(root)
 					.map(entryOf),
+			/** The tags an entry was given under this hash, when one was: a duplicate takes them, the program not run. */
+			tagsUnder: (tagsHash: string): string[] | undefined => {
+				const row = database
+					.query<{ tags: string }, [string]>(
+						"SELECT tags FROM entries WHERE tags_hash = ? AND tags IS NOT NULL LIMIT 1",
+					)
+					.get(tagsHash);
+				return row ? JSON.parse(row.tags) : undefined;
+			},
 			/** Every entry kept with a run, none of a replay. */
 			kept: (): EntryRecord[] =>
 				database

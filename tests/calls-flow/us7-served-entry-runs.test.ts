@@ -1,0 +1,156 @@
+// US7 (store-capture §3a, §5, tests 15, 17d, 17e; T23): a served graph's run, the hook loaded into its server, is one run
+// of its graph (origin server) and one of the graph nested in it, its call priced once; the pool's tags program run once
+// per entry, a duplicate adding none; bare gbench says its version first. The JS example copied into the session's
+// folder, its node_modules linked, served on the stand-in ($0) at a port of 47920-47939; both stopped by their PID.
+import { afterAll, expect, test } from "bun:test";
+import {
+	cpSync,
+	existsSync,
+	readFileSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { platform } from "node:os";
+import { join, resolve } from "node:path";
+import { type Subprocess, spawn, spawnSync } from "bun";
+import { startStandIn } from "../../apps/gbench/capture/capture-harness";
+import { capSet, FLOW_TEST_LIMIT_MS, gbenchSession } from "./gbench-session";
+
+const example = resolve(import.meta.dir, "../../examples/js-graph");
+const skipped = existsSync(join(example, "node_modules"))
+	? undefined
+	: "examples/js-graph not installed (yarn)";
+const PORT = 47931;
+const session = gbenchSession();
+let server: Subprocess | undefined;
+let stopStandIn = () => {};
+afterAll(async () => {
+	await session.stop();
+	stopStandIn();
+	// npx starts the server as its child: the tree stopped by the PID this started
+	if (server && platform() === "win32")
+		spawnSync(["taskkill", "/PID", String(server.pid), "/T", "/F"], {
+			windowsHide: true,
+		});
+	else server?.kill();
+});
+
+/** The example as the session folder's project, its model on the stand-in, with a tags program that counts its calls. */
+function exampleProject(standIn: string): string {
+	const { folder } = session;
+	for (const each of ["src", "langgraph.json", "package.json", "tsconfig.json"])
+		cpSync(join(example, each), join(folder, each), { recursive: true });
+	symlinkSync(
+		join(example, "node_modules"),
+		join(folder, "node_modules"),
+		"junction",
+	);
+	writeFileSync(
+		join(folder, ".env"),
+		`ANTHROPIC_BASE_URL=${standIn}\nANTHROPIC_API_KEY=stub-not-a-key\nLANGSMITH_TRACING=false\n`,
+	);
+	const tagged = join(folder, "tagged.txt");
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		`import { appendFileSync } from "node:fs";\nexport default ({ input }) => { appendFileSync(${JSON.stringify(tagged)}, "x"); return ["user:" + input.userId]; };\n`,
+	);
+	return tagged;
+}
+
+async function until(
+	what: string,
+	limitMs: number,
+	check: () => Promise<boolean>,
+) {
+	const deadline = Date.now() + limitMs;
+	while (!(await check())) {
+		if (Date.now() > deadline)
+			throw new Error(`${what}: not after ${limitMs / 1000} s`);
+		await Bun.sleep(500);
+	}
+}
+
+test.skipIf(skipped !== undefined)(
+	skipped
+		? `US7: skipped, ${skipped}`
+		: "US7 intake_js served with the hook: one server run and its nested run, priced once, tagged once per entry",
+	async () => {
+		const standIn = await startStandIn();
+		stopStandIn = standIn.stop;
+		const tagged = exampleProject(standIn.url);
+		expect((await session.gbench("capture", "on", "--ok", "yes")).code).toBe(0);
+		// spike B: langgraph dev takes the env file's NODE_OPTIONS only when its process has none
+		const { NODE_OPTIONS: _shells, ...env } = Bun.env;
+		server = spawn(
+			[
+				"npx",
+				"-y",
+				"@langchain/langgraph-cli",
+				"dev",
+				"--no-browser",
+				"--port",
+				String(PORT),
+			],
+			{
+				cwd: session.folder,
+				env,
+				stdout: "ignore",
+				stderr: "ignore",
+				windowsHide: true,
+			},
+		);
+		const url = `http://localhost:${PORT}`;
+		await until("the example served", 120_000, () =>
+			fetch(`${url}/ok`).then(
+				({ ok }) => ok,
+				() => false,
+			),
+		);
+		expect((await session.gbench("attach", url)).code).toBe(0);
+		const bare = await session.gbench();
+		expect(bare.out.split("\n")[0]).toMatch(/^gbench \S+ · store capture: on$/);
+		expect(bare.out.split("\n")[1]).toStartWith("page http://");
+
+		const input = await session.inputFile("intake.json", { userId: "u1" });
+		expect(
+			(await session.gbench("run", "intake_js", "--input-file", input)).code,
+		).toBe(0);
+		await until("the nested run kept", 10_000, async () =>
+			(await session.gbench("record", "1")).out.includes("· 2 runs ·"),
+		);
+		const cost = await session.gbench("show", "intake_js/r1", "--cost");
+		expect(cost.out).toContain("· 1 call ·");
+		const nested = await session.gbench("show", "profile_reading_js/r1");
+		expect(nested.out).toContain("calls: 1 model call");
+		expect(nested.out).not.toContain("duration 0.0 s");
+
+		// the first run changed the store; the second leaves it as it found it, so the third is its duplicate
+		await capSet(session, 1);
+		for (const _ of [2, 3])
+			expect(
+				(await session.gbench("run", "intake_js", "--input-file", input)).code,
+			).toBe(0);
+		await until("the third run kept", 10_000, async () =>
+			(await session.gbench("record", "1")).out.includes("· 6 runs ·"),
+		);
+		let pool = "";
+		await until("the entries tagged", 15_000, async () => {
+			pool = (await session.gbench("record")).out;
+			return (
+				/intake_js: .*tags user u1 2/.test(pool) &&
+				/profile_reading_js: .*tags user u1 2/.test(pool)
+			);
+		});
+		expect(pool).toContain("intake_js: 2 kept (2 server)");
+		expect(pool).toContain(
+			"profile_reading_js: 2 kept (2 server) · inside intake_js",
+		);
+		await Bun.sleep(3_000);
+		expect(readFileSync(tagged, "utf8").length).toBe(4);
+	},
+	FLOW_TEST_LIMIT_MS,
+);

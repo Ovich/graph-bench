@@ -1,7 +1,7 @@
 // The pool's tags (store-capture §3a, CLI decision 8): gbench.json's `"tags": "./case-tags.mjs"`, a project program given
-// `({ input, seed })` that returns a few `key:value` tags. Run once per entry, as it is kept, in its own process; kept
-// with the entry under a hash of the program, the input and the seed, so a changed program, or a seed still filling,
-// runs it again. The bench infers nothing of its own.
+// `({ input, seed })` that returns a few `key:value` tags. Run once per entry, in its own process, once a read brings no
+// more lines of its root (its seed whole); kept with the entry under a hash of the program, the input and the seed, which
+// a duplicate shares and takes the tags of, so only a changed program runs it again. The bench infers nothing of its own.
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { runScript, type ScriptInputAsked } from "../lib/check-scripts";
@@ -40,45 +40,62 @@ const tagsHashOf = (
 
 /** The program's last mark per project, to see it change between ticks. */
 const lastMarks = new Map<string, string>();
+/** The roots the last read touched, per project: still filling their seed, tagged once a read touches them no more. */
+const filling = new Map<string, ReadonlySet<string>>();
 
 /**
- * Tags the entries of these roots, and every kept entry when the program changed since the last call: those whose
- * hash moved, in one run of the program. A throw or an answer that is no list of tags keeps no tag, said by none.
+ * Tags the entries of the roots the last read touched and this one did not, and every kept entry when the program
+ * changed since the last call: those whose hash moved, in one run of the program; an entry whose hash another was
+ * tagged under takes its tags (a duplicate). A throw or an answer that is no list of tags keeps no tag, said by none.
  */
-export function tagEntries(records: Records, roots: ReadonlySet<string>): void {
-	const program = tagsProgramOf(records.project.folder);
+export function tagEntries(
+	records: Records,
+	touched: ReadonlySet<string>,
+): void {
+	const { folder } = records.project;
+	const settled = [...(filling.get(folder) ?? [])].filter(
+		(root) => !touched.has(root),
+	);
+	filling.set(folder, touched);
+	const program = tagsProgramOf(folder);
 	if (!program) return;
-	const changed = lastMarks.get(records.project.folder) !== program.mark;
-	lastMarks.set(records.project.folder, program.mark);
+	const changed = lastMarks.get(folder) !== program.mark;
+	lastMarks.set(folder, program.mark);
 	const entries: EntryRecord[] = changed
-		? records.entries.kept()
-		: [...roots].flatMap((root) =>
+		? records.entries.kept().filter((entry) => !touched.has(entry.root))
+		: settled.flatMap((root) =>
 				records.entries.ofRoot(root).filter((entry) => !entry.replay),
 			);
-	const due = entries.flatMap((entry) => {
+	// one program call per hash: an entry and its duplicates, here or tagged before, share its tags
+	const due = new Map<string, EntryRecord[]>();
+	for (const entry of entries) {
 		const tagsHash = tagsHashOf(program.mark, records.entries.hashesOf(entry));
-		return entry.tagsHash === tagsHash ? [] : [{ entry, tagsHash }];
-	});
-	if (!due.length) return;
-	const inputs = due.map(
-		({ entry }) =>
+		if (entry.tagsHash === tagsHash) continue;
+		const known = records.entries.tagsUnder(tagsHash);
+		if (known) records.entries.setTags(entry.entry, known, tagsHash);
+		else due.set(tagsHash, [...(due.get(tagsHash) ?? []), entry]);
+	}
+	if (!due.size) return;
+	const inputs = [...due.values()].map(
+		([entry]) =>
 			({
 				nodes: [],
 				sources: null,
 				arg: "",
 				wanted: "*",
-				input: entry.input,
-				seed: records.entries.seedOf(entry).items,
+				input: entry?.input,
+				seed: entry ? records.entries.seedOf(entry).items : [],
 			}) as ScriptInputAsked,
 	);
 	const ran = runScript(program.file, inputs, selfCommand());
-	for (const [at, { entry, tagsHash }] of due.entries()) {
+	for (const [at, [tagsHash, same]] of [...due].entries()) {
 		const answer = "answers" in ran ? ran.answers[at] : undefined;
 		const tags = Array.isArray(answer)
 			? answer.filter(
 					(tag): tag is string => typeof tag === "string" && TAG.test(tag),
 				)
 			: [];
-		records.entries.setTags(entry.entry, tags, tagsHash);
+		for (const entry of same)
+			records.entries.setTags(entry.entry, tags, tagsHash);
 	}
 }

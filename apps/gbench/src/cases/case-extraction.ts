@@ -45,8 +45,10 @@ export function casesOfRun(
 		if (task.node !== asked.node) continue;
 		const calls = callsOfTask(recorded.calls, task);
 		const made = caseOfTask(recorded, asked, task, calls.length);
-		if ("why" in made) refused.push({ source: recorded.run.name, ...made });
-		else cases.push(made);
+		// a fan-out's tasks share one reason: said once for the case (V1-10)
+		if (!("why" in made)) cases.push(made);
+		else if (!refused.some(({ why }) => why === made.why))
+			refused.push({ source: recorded.run.name, ...made });
 	}
 	return { cases, refused };
 }

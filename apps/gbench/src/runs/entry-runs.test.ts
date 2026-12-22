@@ -305,8 +305,12 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 		join(folder, "gbench.json"),
 		JSON.stringify({ tags: "./case-tags.mjs" }),
 	);
+	// tagged once a read brings no more of their lines; read again, nothing new runs it
 	Recording.tagEntries(records, new Set(["e1", "e2", "e3"]));
+	expect(Bun.file(counter).size).toBe(0);
+	Recording.tagEntries(records, new Set());
 	Recording.tagEntries(records, new Set(["e1", "e2", "e3"]));
+	Recording.tagEntries(records, new Set());
 	const pool = records.poolOf("intake", "4");
 	expect(
 		pool.map(({ case: name, tags, stale }) => [name, tags, stale]),
@@ -314,5 +318,5 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 		["r1", ["user:u1", "seed:1"], true],
 		["r3", ["user:u2", "seed:0"], undefined],
 	]);
-	expect(Bun.file(counter).size).toBe(3);
+	expect(Bun.file(counter).size).toBe(2);
 });

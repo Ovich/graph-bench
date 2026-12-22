@@ -1,6 +1,6 @@
-// The runs no Agent Server lists (app-project#1261 §5): an app project's, each made from its first captured call and
+// The runs no Agent Server lists (app-project#1261 Â§5): an app project's, each made from its first captured call and
 // ended at its last; and in any project, each served-graph invocation the hook saw in the app or nested in another
-// (store-capture §3), a run of its own graph. Created as ended, so the server watch never observes or rejoins one.
+// (store-capture Â§3), a run of its own graph. Created as ended, so the server watch never observes or rejoins one.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -40,7 +40,7 @@ function createAppRun(
 ): void {
 	const held = records.graphs.get(run.graphId);
 	// an app graph is always "up": a watch before app-project#1261 could have marked it unreachable; a served graph's row
-	// is the server's, its runs from the app beside its own (store-capture §3, project mode)
+	// is the server's, its runs from the app beside its own (store-capture Â§3, project mode)
 	if (!held || (held.url === APP_RUNS_URL && held.state !== "up"))
 		records.graphs.upsert({
 			graphId: run.graphId,
@@ -77,12 +77,20 @@ export function keepAppRun(
 ): void {
 	if (!call.runId) return;
 	const ended = call.doneAt ?? call.startedAt;
-	const known = records.runs.ofRunId(call.runId);
-	if (known) {
-		if (!known.endedAt || known.endedAt < ended)
+	const endMoved = (runId: string) => {
+		const known = records.runs.ofRunId(runId);
+		if (known && (!known.endedAt || known.endedAt < ended))
 			records.runs.update(known, { endedAt: ended });
-		return;
-	}
+		return known;
+	};
+	// a nested entry's run, and each above it up to the server's, lasts as long as its calls (store-capture §5)
+	for (
+		let entry = call.entry;
+		entry && entry !== call.runId;
+		entry = records.entries.get(entry)?.parentEntry
+	)
+		endMoved(entry);
+	if (endMoved(call.runId)) return;
 	if (create)
 		createAppRun(records, folder, {
 			graphId: call.assistantId ?? APP_GRAPH,
@@ -95,7 +103,7 @@ export function keepAppRun(
 }
 
 /**
- * The run an invoke line is of (store-capture §3): a root entry of a server run joins that run; any other is a run of its
+ * The run an invoke line is of (store-capture Â§3): a root entry of a server run joins that run; any other is a run of its
  * own graph, keyed by its entry, nested in another (its parent's run linked through the entry) or the app's. A replay's
  * is none.
  */

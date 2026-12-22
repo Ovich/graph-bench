@@ -119,7 +119,10 @@ async function startOrJoinAnswer(
 		flags: {},
 		folder,
 	});
+	// CLI decision 13: the brief's version line first of all, the page's address after
+	const [versionLine, ...briefLines] = brief.text.split("\n");
 	const lines = [
+		versionLine,
 		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
 		...instance.upgraded,
@@ -137,7 +140,7 @@ async function startOrJoinAnswer(
 				]
 			: []),
 		...(hub ? [hubLine(hub)] : []),
-		brief.text,
+		...briefLines,
 		// key-per-send#1251: last, from this shell's own environment
 		sendsLineOf(labSends),
 	];

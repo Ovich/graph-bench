@@ -71,7 +71,7 @@ export function gbenchSession(send: Record<string, string> = {}) {
 			recording = true;
 			await verbOf(["record", "on", "--ok", "yes"], false);
 		}
-		const verb = Bun.spawn(["bun", mainScript, ...args], {
+		const verb = Bun.spawn(["bun", "--no-env-file", mainScript, ...args], {
 			cwd: folder,
 			windowsHide: true,
 			env: withSend ? { ...env, ...send } : env,

@@ -222,7 +222,9 @@ test("refused, one line each: a missing requires key, a level not recorded, a fa
 		},
 		{ node: "draft", requires: [] },
 	).refused;
-	expect(fanOut[0]?.why).toContain("Send fan-out");
+	expect(fanOut.map(({ why }) => why)).toEqual([
+		"draft ran 2 times in one step (a Send fan-out): not replayed",
+	]);
 	const noState = casesOfRun(
 		{ run, checkpoints: [], tasks: [task("", "draft", 2, "a")], calls: [] },
 		{ node: "draft", requires: [] },
@@ -258,7 +260,6 @@ test("a node inside a subgraph sent several times in one step (a Send fan-out) i
 			{ node: "think", requires: [] },
 		);
 	expect(sent(["a", "b"]).refused.map(({ why }) => why)).toEqual([
-		"it runs inside research, which ran 2 times in one step (a Send fan-out): not replayed",
 		"it runs inside research, which ran 2 times in one step (a Send fan-out): not replayed",
 	]);
 	const once = sent(["a"]);

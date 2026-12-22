@@ -242,7 +242,8 @@ async function entryBegun(graph, input, options) {
 		entry,
 		root_run_id: rootId,
 		...(parent ? { parentEntry } : {}),
-		run_id: metadata.run_id,
+		// a server run's root invoke has its id in configurable alone; metadata takes it only further down
+		run_id: metadata.run_id ?? options?.configurable?.run_id,
 		thread: options?.configurable?.thread_id ?? outer?.configurable?.thread_id,
 		graph: name,
 		input: dataOf(input, "input", dropped),
