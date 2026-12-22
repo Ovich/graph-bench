@@ -15,21 +15,42 @@ export const EXAMPLES_PORTS = {
 	stub: 2194,
 	empty: 2195,
 } as const;
+/** What the `store` and `experiment` feeds run on: the JS example under `gbench record`, and a stand-in of its own when
+ * `--examples`' one does not answer. */
+export const JS_STACK_PORTS = {
+	js: 2196,
+	stub: 2197,
+} as const;
 
 type DevCommand =
 	| { kind: "viewer"; records: string; open: boolean }
-	| { kind: "examples"; open: boolean }
-	| { kind: "feed"; scenario: string };
+	| { kind: "examples"; open: boolean; devHome?: string }
+	| { kind: "feed"; scenario: string; devHome?: string };
 
-/** `bun run dev:field [--records <folder>] [--examples] [--no-open]`, `bun run dev:field feed [<scenario>]`. */
+/** `--home <folder>`: the dev home in place of `.dev-field/` (the verifier kit's environments, a short temp path). */
+function devHomeOf(argv: string[]): { devHome?: string } {
+	const flag = argv.indexOf("--home");
+	if (flag < 0) return {};
+	const asked = argv[flag + 1];
+	if (!asked) throw new Error("--home needs a folder");
+	return { devHome: resolve(asked) };
+}
+
+/** `bun run dev:field [--records <folder>] [--examples] [--no-open] [--home <folder>]`, `bun run dev:field feed [<scenario>] [--home <folder>]`. */
 export function parseCommand(
 	argv: string[],
 	repoRoot: string,
 	home: string = homedir(),
 ): DevCommand {
-	if (argv[0] === "feed") return { kind: "feed", scenario: argv[1] ?? "all" };
+	if (argv[0] === "feed")
+		return {
+			kind: "feed",
+			scenario: argv[1] && !argv[1].startsWith("--") ? argv[1] : "all",
+			...devHomeOf(argv),
+		};
 	const open = !argv.includes("--no-open");
-	if (argv.includes("--examples")) return { kind: "examples", open };
+	if (argv.includes("--examples"))
+		return { kind: "examples", open, ...devHomeOf(argv) };
 	const flag = argv.indexOf("--records");
 	if (flag >= 0 && !argv[flag + 1]) throw new Error("--records needs a folder");
 	const file = join(repoRoot, ".dev-field.json");

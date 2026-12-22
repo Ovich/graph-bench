@@ -1,7 +1,8 @@
 // `bun run dev:field`: the dev loop, from the repo root (dev tooling, never shipped).
 //   bun run dev:field [--records <folder>] [--no-open]   a read-only viewer of one records folder, page hot reload
 //   bun run dev:field --examples                         a dev instance over the example servers and the stand-in
-//   bun run dev:field feed [agent|thread|steps|state|client|fail|refusal|capture-off|all]   scripted runs against the examples
+//   bun run dev:field feed [<scenario>|all]                scripted runs against the examples (feed.ts lists them)
+//   --home <folder> (with --examples or feed)            a dev home of that folder in place of .dev-field/
 // The one URL is http://127.0.0.1:2190, no token: it is bound to 127.0.0.1 only. Ctrl+C stops what this started.
 import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -11,8 +12,9 @@ import { runFeed } from "./feed";
 import { createSupervisor, openInBrowser, waitForUrl } from "./supervisor";
 
 const repo = resolve(import.meta.dir, "..", "..");
-const devHome = join(repo, ".dev-field");
 const command = parseCommand(process.argv.slice(2), repo);
+const devHome =
+	(command.kind !== "viewer" && command.devHome) || join(repo, ".dev-field");
 
 if (command.kind === "feed") {
 	process.exit(await runFeed(command.scenario, repo, devHome));

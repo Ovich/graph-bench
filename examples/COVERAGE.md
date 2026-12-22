@@ -4,7 +4,12 @@
 
 How to read it: a scenario named here puts the data that screen reads into the records; the rows were mapped from the page's behaviour and the CLI's output, not checked by eye in a browser. "any" means every scenario does. A row marked *prototype only* names the prototype's own chrome, which the product does not have.
 
-Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `client` (an interrupt, then a resume), `fail`, `nested`, `wide`, `lab`, `refusal`, `capture-off`, `down`, `notserved`. Calls are `exact` because `--examples` turns capture on for the example project.
+Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `client` (an interrupt, then a resume), `fail`, `nested`, `wide`, `lab`, `refusal`, `capture-off`, `down`, `notserved`, `store-py`, `store`, `experiment`. Calls are `exact` because `--examples` turns capture on for the example project.
+
+`store` and `experiment` run on the JS stack, not on py-graph: the Python hook has no store capture. The feed serves a scratch copy of `examples/js-graph` (`<dev home>/js-app`, its own git repository, a `gbench.json` declaring `store.seed`, the stand-in's placeholder key in its `.env` alone) on 2196 under `gbench record`, against `--examples`' stand-in when it answers, else one of its own on 2197, for the feed's length; `bun verifier/env/up.ts` keeps it up instead. Its records are that project's: run `gbench` from `<dev home>/js-app` with the dev home's `HOME` and `GBENCH_HOME`. `experiment` reads the cases `store` kept: feed `store` first (`all` does). `--home <folder>` puts the dev home there instead of `.dev-field/`.
+
+- `store`: `intake_js` on the server's store under the hook (a search, gets, `profile_reading_js` invoked in a node with its own put: the nested put, then a put and a delete), `profile_reading_js` served alone, a seeded run with `--seed <file> --thread <uuid>`, one seeded from a kept run (`--seed intake_js/r1`), a seeded run whose graph fails (exit 1, the server's log named), a `--seed` file refused (exit 2), then `scripts/intake-app.ts` run under `gbench record` (the app-hosted case) once and on three threads.
+- `experiment`: `exp:1` whole-graph on `intake_js`, started, `v1` tried, finished with its verdicts; `exp:2` a call experiment on `profile_reading_js/read_note`, started and finished; `exp:3` whole-graph, started and `v2` tried with its judge files waiting (ready for `gbench judge`, then `finish`). The judgments are the feed's scripted judge's (`tools/dev-field/scripted-judge.ts`): placeholders, the first choice of each answer, never a reading.
 
 ## The legend, name by name
 
@@ -20,7 +25,8 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | cache-header, cache-bar, cache-tool, cache-stats | `agent` (run 2 reads what run 1 wrote), `thread` |
 | cache-node-filter, cache-legend, cache-calls, cache-request-bar, cache-timeline | `agent`, `thread` (5m and 1h markers, a write then reads) |
 | experiments-nav | any (the rail's entry) |
-| the Experiments screens (node-replay: `Overview`, `ExperimentSetup`, `ComparisonDetail`, `PairView`, `RunPage`, `CalibrationScreen`) | no scenario: each screen's states are in the page's unit tests (`apps/page/src/experiment/*.test.tsx`); a live walk fills them on `js-graph` and the stand-in with `lab --from-runs <graph_id> --node <node> --tag <t>`, `version pin`, `version add`, `experiment`, `budget`, `resend --tag <t> --versions original,<v>`, `compare` |
+| the Experiments screens (node-replay: `Overview`, `ExperimentSetup`, `ComparisonDetail`, `PairView`, `RunPage`, `CalibrationScreen`) | `experiment` (in the JS project: `exp:1` ended with verdicts, `exp:2` a call experiment, `exp:3` running with judge files waiting); each screen's states are also in the page's unit tests (`apps/page/src/experiment/*.test.tsx`) |
+| store views (a run's store reads and changes, seeded runs, the pool's store sizes) | `store` (in the JS project), `store-py` (a Python graph's store, which its hook does not capture) |
 | lab-mode, lab-round-context | `lab` |
 | call-model, call-parameters, call-block, call-context | `agent`, `steps` (parameters `thinking` and `effort`, kept because capture is exact) |
 | top-bar, tool-tabs, address-bar | any |
@@ -60,6 +66,7 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | `run`, `wait`, `resume` | `agent`, `thread` (`--thread`), `client` (`resume`) |
 | `show` (graph, run, call, `--state`, `--client`, `--cost`, `--cache`, `--changed`, `--check`) | after any scenario |
 | `lab`, `resend` | `lab` |
-| `start`, `try`, `judge`, `budget` | no scenario: their own tests (`apps/gbench/src/{versions,replay,experiment,compare,cost}/*.test.ts`) and the live walk above |
+| `start`, `try`, `judge`, `finish`, `budget` | `experiment` (the judging agent played by the scripted judge); `budget` is set by the JS feeds |
+| `run --seed`, `run --seed --thread`, `record -- <app>` | `store` |
 | `capture` | `--examples` runs `capture on` for the example project and `capture off` at Ctrl+C |
 | `purge` | not scripted: it deletes the records the page shows |

@@ -1,6 +1,6 @@
 // env.json: what a prepared, fresh or upgrade verification environment holds, written by its setup script and read by the
 // verifier and the other env scripts (verifier-kit "The two environments").
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 /** What the fresh-install environment adds: the newcomer's project, plugin and candidate, nothing started. */
 interface FreshInstall {
@@ -28,6 +28,24 @@ interface UpgradeFrom {
 	oldGbench: string;
 }
 
+/** What the prepared environment adds: its two projects, their pages and shells, the processes by role. */
+export interface PreparedEnv {
+	/** The checkout whose code serves the env (restart.ts reads its HEAD). */
+	checkout: string;
+	/** The folder `gbench` runs in for each project: the Python example, the JS stack's scratch copy. */
+	projects: { py: string; js: string };
+	/** Each project's page (the py one is the dev field's fixed address). */
+	pages: { py: string; js: string };
+	/** The variables every `gbench` of the env takes, for a shell to set (sh or PowerShell). */
+	shellEnv: Record<string, string>;
+	/** The JS feeds' input files (a flow that runs one again reads them here). */
+	inputs: string;
+	/** The started processes by role: `examples` (dev:field --examples), `js-server` (the record wrapper). */
+	processes: Record<string, number>;
+	/** Where each process logs. */
+	logs: string;
+}
+
 export interface EnvJson {
 	kind: "prepared" | "fresh" | "upgrade";
 	/** The commit under test. */
@@ -49,6 +67,8 @@ export interface EnvJson {
 	never_touch: string[];
 	fresh?: FreshInstall;
 	upgrade?: UpgradeFrom;
+	/** prepared: what it runs and where, for restart.ts, health.ts and down.ts and for a flow's steps. */
+	prepared?: PreparedEnv;
 }
 
 export const NEVER_TOUCH = [
@@ -59,6 +79,10 @@ export const NEVER_TOUCH = [
 	"C:\\JOBAPP*",
 	"ANTHROPIC_API_KEY",
 ];
+
+export function readEnv(path: string): EnvJson {
+	return JSON.parse(readFileSync(path, "utf8")) as EnvJson;
+}
 
 export function writeEnv(path: string, env: EnvJson): void {
 	writeFileSync(path, `${JSON.stringify(env, null, "\t")}\n`);

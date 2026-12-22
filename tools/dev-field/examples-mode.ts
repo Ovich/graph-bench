@@ -11,9 +11,13 @@ import { DEV_PORT, EXAMPLES_PORTS } from "./config";
 import type { Service } from "./supervisor";
 import { waitForUrl } from "./supervisor";
 
-/** The example project's Python environment: this checkout's, else the main checkout's (a worktree has none). */
-function pythonEnvironment(repo: string): string {
-	const here = join(repo, "examples", "py-graph", ".venv");
+/** An example's installed folder (a venv, node_modules): this checkout's, else the main checkout's (a worktree has none). */
+export function installedInCheckout(
+	repo: string,
+	relative: string,
+	installHint: string,
+): string {
+	const here = join(repo, relative);
 	if (existsSync(here)) return here;
 	const common = git(
 		repo,
@@ -21,20 +25,13 @@ function pythonEnvironment(repo: string): string {
 		"--path-format=absolute",
 		"--git-common-dir",
 	);
-	const main = join(
-		dirname(common.output.trim()),
-		"examples",
-		"py-graph",
-		".venv",
-	);
+	const main = join(dirname(common.output.trim()), relative);
 	if (existsSync(main)) return main;
-	throw new Error(
-		"no examples/py-graph/.venv: run `uv sync` in examples/py-graph first",
-	);
+	throw new Error(`no ${relative}: ${installHint}`);
 }
 
 /** The dev home of an earlier run: its folders are cut to their owner without inheritance (Windows), so grant first. */
-function removeHome(home: string): void {
+export function removeHome(home: string): void {
 	try {
 		rmSync(home, { recursive: true, force: true });
 	} catch {
@@ -57,10 +54,12 @@ function removeHome(home: string): void {
 	}
 }
 
-/** The environment a dev instance and the CLI share: a home of the dev tooling's own. */
+/** The environment a dev instance and the CLI share: a home of the dev tooling's own, the bench's home in it even when
+ * the shell names another. */
 export const devHomeEnv = (devHome: string) => ({
 	USERPROFILE: join(devHome, "home"),
 	HOME: join(devHome, "home"),
+	GBENCH_HOME: join(devHome, "home", ".graph-bench"),
 	GBENCH_NO_HUB: "1",
 });
 
@@ -104,7 +103,11 @@ export async function examplesServices(
 			}),
 		);
 	const stubUrl = `http://127.0.0.1:${stub}`;
-	const venv = pythonEnvironment(repo);
+	const venv = installedInCheckout(
+		repo,
+		join("examples", "py-graph", ".venv"),
+		"run `uv sync` in examples/py-graph first",
+	);
 	const gbench = (...args: string[]) =>
 		Bun.spawnSync(
 			[
