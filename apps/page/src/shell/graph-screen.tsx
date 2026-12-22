@@ -9,6 +9,7 @@ import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import { RunFailedBanner } from "../runs";
 import { StateTool } from "../state";
+import { type RunStore, StoreTool } from "../store";
 import type { PageTool } from "./page-tools";
 import { graphBannerOf } from "./serving-state-words";
 import type { ShownGraph } from "./use-shown-graph";
@@ -18,6 +19,8 @@ export function GraphScreen(props: {
 	shown: ShownGraph;
 	liveSeq: number;
 	tool: PageTool;
+	/** The shown run's store, read once for its tab and its tool. */
+	store: RunStore;
 	onOpenLab: (lab: string) => void;
 	onOpenCall: (call: string | undefined) => void;
 	/** From another page: a model call in Calls, a node in Graph, a step in State. */
@@ -177,6 +180,20 @@ export function GraphScreen(props: {
 							noRunOf("cache")
 						)
 					}
+					store={
+						shownRun ? (
+							<StoreTool
+								key={`${shownRun.graphId}/${shownRun.name}`}
+								run={shownRun}
+								calls={calls.rows}
+								reading={props.store.reading}
+								pickedCall={props.shown.openedCall}
+								onOpenCall={props.onGoToCall}
+							/>
+						) : (
+							noRunOf("store")
+						)
+					}
 				/>
 			</div>
 		</>
@@ -208,6 +225,7 @@ function ShownTool(props: {
 	calls: ReactNode;
 	cost: ReactNode;
 	cache: ReactNode;
+	store: ReactNode;
 }) {
 	switch (props.tool) {
 		case "client":
@@ -222,6 +240,8 @@ function ShownTool(props: {
 			return props.cost;
 		case "cache":
 			return props.cache;
+		case "store":
+			return props.store;
 		default: {
 			const unknownTool: never = props.tool;
 			throw new Error(`an unknown tool: ${String(unknownTool)}`);

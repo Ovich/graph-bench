@@ -1,4 +1,4 @@
-// The one header line: which graph and run, the six tools, the run's facts said once. The rest of what the run carries
+// The one header line: which graph and run, the tools, the run's facts said once. The rest of what the run carries
 // (thread, start, who started it, channels changed, capture) is one press away, in Run details.
 import {
 	type CallRow,
@@ -26,6 +26,8 @@ export function RunHeader(props: {
 	onOpenCall: (number: string) => void;
 	liveSeq: number;
 	tool: PageTool;
+	/** Whether a tool's tab is shown: Store only for a run with store calls. */
+	isOffered: (tool: PageTool) => boolean;
 	onTool: (tool: PageTool) => void;
 	onGraphs: () => void;
 	runPicker: ReactNode;
@@ -53,25 +55,28 @@ export function RunHeader(props: {
 			<span className="hd-sep">/</span>
 			{props.runPicker}
 			<div className="tabs" role="tablist" data-component="tool-tabs">
-				{PAGE_TOOLS.map((each, index) => (
-					<button
-						type="button"
-						role="tab"
-						key={each.tool}
-						aria-selected={props.tool === each.tool}
-						className={props.tool === each.tool ? "tab on" : "tab"}
-						data-testid={`tool-tab-${each.tool}`}
-						title={`${each.label} (${index + 1})`}
-						onClick={(event) => {
-							props.onTool(each.tool);
-							releaseFocusAfterPointer(event);
-						}}
-					>
-						{TOOL_ICONS[each.tool]}
-						<span>{each.label}</span>
-						<TabMark tool={each.tool} words={marks[each.tool]} />
-					</button>
-				))}
+				{PAGE_TOOLS.map(
+					(each, index) =>
+						props.isOffered(each.tool) && (
+							<button
+								type="button"
+								role="tab"
+								key={each.tool}
+								aria-selected={props.tool === each.tool}
+								className={props.tool === each.tool ? "tab on" : "tab"}
+								data-testid={`tool-tab-${each.tool}`}
+								title={`${each.label} (${index + 1})`}
+								onClick={(event) => {
+									props.onTool(each.tool);
+									releaseFocusAfterPointer(event);
+								}}
+							>
+								{TOOL_ICONS[each.tool]}
+								<span>{each.label}</span>
+								<TabMark tool={each.tool} words={marks[each.tool]} />
+							</button>
+						),
+				)}
 			</div>
 			<span className="grow" />
 			{run && (
