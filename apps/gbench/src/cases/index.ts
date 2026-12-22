@@ -24,7 +24,6 @@ export { type PoolAsked, type PooledCases, pooledCases } from "./pool-cases";
 export { proposedMix } from "./proposed-mix";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
 export {
-	type RunIds,
 	seedMissLines,
 	seedResolved,
 	seedTemplated,

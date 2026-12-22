@@ -36,7 +36,7 @@ export function seedNamespaceOf(
 }
 
 /** The ids a run is given that a namespace may be keyed by (an offer's `["profile","thread",<thread_id>]`). */
-export interface RunIds {
+interface RunIds {
 	thread_id?: string;
 	run_id?: string;
 }
