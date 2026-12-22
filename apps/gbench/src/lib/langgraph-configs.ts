@@ -47,8 +47,11 @@ function searched(root: string): string[] {
 	return found;
 }
 
+/** By name, so the servers are listed alike on every OS: readdir's order is the file system's (NTFS sorted, ext4 not; T91). */
 const entriesOf = (folder: string) =>
-	readdirSync(folder, { withFileTypes: true });
+	readdirSync(folder, { withFileTypes: true }).sort((one, other) =>
+		one.name < other.name ? -1 : one.name > other.name ? 1 : 0,
+	);
 
 /** A LangGraph server's env file: its text (none where no file is yet), where it is, and the `langgraph.json` folder. */
 export interface ServerEnvFile {
