@@ -32,7 +32,7 @@ import { scratchRepository } from "./lib/git-fixture";
 import { gbenchWordsOf, okRefusalOf, parseCommand } from "./lib/verb-table";
 import { Project as ServedProject } from "./project";
 import { Records } from "./records";
-import { asRecordedCall } from "./records/recorded-fixture";
+import { asRecordedCall, setupOf } from "./records/recorded-fixture";
 import { runVerb, showVerb } from "./runs";
 import { startedByOf } from "./runs/run-starters";
 
@@ -798,4 +798,23 @@ test("T68c: at the root of a repository of several servers, refused with one nex
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
 	}
+});
+
+test("T86: purge --versions while an experiment runs ends on lines that run: gbench finish, then the same purge", async () => {
+	const context = emptyProject();
+	const { n } = context.records.experiments.add("warmer", setupOf());
+	const refused = await routed(context, "purge", [], { versions: true });
+	expect([refused.exit, refused.next]).toEqual([
+		EXIT.refused,
+		["gbench finish", "gbench purge --versions"],
+	]);
+	expect(await refusedNextLines(context, refused)).toEqual([]);
+	// what `gbench finish` with no version does: the experiment ended, for free
+	context.records.experiments.state(n, "ended");
+	const [, purge] = refused.next.map((line) => wordsOf(line).slice(1));
+	const parsed = parseCommand(purge ?? []);
+	if ("refused" in parsed) throw new Error(parsed.refused);
+	const purged = await routed(context, "purge", parsed.args, parsed.flags);
+	expect(purged.exit).toBe(EXIT.done);
+	context.records.close();
 });

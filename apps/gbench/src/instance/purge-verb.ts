@@ -272,7 +272,7 @@ async function purgedVersions(
 			context,
 			"purge",
 			`exp:${running.n} is running on the version servers: end it first (gbench finish ends it for free), then purge --versions`,
-			["gbench finish"],
+			["gbench finish", gbenchLine("purge", "--versions")],
 		);
 	const worktrees = await Versions.removeFolders(Versions.at(context));
 	const freed = worktrees.reduce((sum, { bytes }) => sum + bytes, 0);
