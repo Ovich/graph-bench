@@ -20,7 +20,7 @@ import type {
 } from "../lib/verb-handler";
 import { GBENCH_VERSION } from "../lib/version";
 import { recordVerbWith } from "../recording";
-import type { Records } from "../records";
+import { Records } from "../records";
 import { findVerb, Runs, resumeVerb, runVerb, waitVerb } from "../runs";
 import { purgeVerb } from "./purge-verb";
 import { showAnyVerb } from "./verb-forms";
@@ -32,9 +32,17 @@ export type VerbHandler = VerbHandlerOf<Records>;
 /** The brief, its first line gbench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
+	// T56: a gather no reader has said yet is this brief's, whichever command started the bench
+	const gathered = Records.takeGatheredLine(
+		context.records.project.recordsFolder,
+	);
 	return {
 		...answer,
-		text: `gbench ${GBENCH_VERSION} · ${storeCaptureLine()}\n${answer.text}`,
+		text: [
+			`gbench ${GBENCH_VERSION} · ${storeCaptureLine()}`,
+			...(gathered ? [gathered] : []),
+			answer.text,
+		].join("\n"),
 		// the person's Activity: what was read, never the CLI's version line (V2-18)
 		said: "read the bench's brief",
 	};

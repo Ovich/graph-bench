@@ -8,11 +8,12 @@ import {
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { carrySpend, countUnkept, spendingOf } from "../cost";
 import { setCap } from "../cost/spending-cap";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
+import { localTimeText } from "../lib/local-time";
 import { Records, SPENT_ON_DROPPED_KEY } from ".";
 
 const clock = () => new Date("2026-12-01T00:00:00Z");
@@ -141,6 +142,11 @@ test("the client's home: its repository's projects gathered by git's common dir,
 		join(homeOf(main), "labs", "lab"),
 	);
 	records.close();
+	// T56: what it did kept in the project's home, said by the first reader only
+	expect(Records.takeGatheredLine(homeOf(main))).toBe(
+		`records of 4 checkouts gathered into this project on ${localTimeText(clock().toISOString())}: draft-fixtures kept, two, graph, ${basename(main)} dropped (their spend counted on it); copies in ${join(homeOf(main), "checkout-copies")}`,
+	);
+	expect(Records.takeGatheredLine(homeOf(main))).toBeUndefined();
 	// the checkouts' capture folders stay; their records and instance records go
 	for (const folder of [drafts, two, graph]) {
 		expect(existsSync(join(homeOf(folder), "capture"))).toBe(true);

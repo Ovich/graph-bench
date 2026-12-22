@@ -592,10 +592,14 @@ test("T15b: the checkouts' earlier records gathered into the project at its firs
 		if (Date.now() > up) throw new Error("the earlier bench never answered");
 		await Bun.sleep(200);
 	}
-	const brief = await gbench(two);
+	// T56: started by a command that is no brief, the gather waits for the first brief to say it, once
+	const shown = await gbench(two, "show", "agent/r1");
 	expect(processIsAlive(served.pid)).toBe(false);
-	expect(brief.text).toContain(
-		"records of every checkout gathered into this project",
+	expect(shown.text).toContain("agent/r1");
+	expect(shown.text).not.toContain("gathered");
+	const brief = await gbench(two);
+	expect(brief.text).toMatch(
+		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(their spend counted on it\); copies in /,
 	);
 	expect(brief.text).toContain(
 		join(
@@ -606,7 +610,7 @@ test("T15b: the checkouts' earlier records gathered into the project at its firs
 			"checkout-copies",
 		),
 	);
-	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
+	expect((await gbench(two)).text).not.toContain("gathered");
 	expect(
 		existsSync(
 			join(scratch, "bench-home", "instances", `${folderHash(one)}.json`),

@@ -29,7 +29,7 @@ import { Project } from "../project";
 import { Recording } from "../recording";
 import {
 	EXPERIMENTS_DROPPED_KEY,
-	type Records,
+	Records,
 	type RunFacts,
 	type RunListingRow,
 	type RunRow,
@@ -395,7 +395,14 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		recording: options.recording ?? Recording.switchOf(records),
 		...spendingField(records),
 		...experimentsField(records),
+		...gatheredField(records),
 	};
+}
+
+/** T56: a gather not said yet is the first reader's: this poll's, when no brief or doctor came first. */
+function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
+	const gathered = Records.takeGatheredLine(records.project.recordsFolder);
+	return gathered ? { gathered } : {};
 }
 
 /** The rail's count of experiments; absent while there is none. */

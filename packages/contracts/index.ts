@@ -267,6 +267,8 @@ export interface InstanceState {
 	/** How many experiments the project holds: the rail's count; and the last upgrade that dropped older ones, said where
 	 * one of them was open. */
 	experiments?: { count: number; dropped?: ExperimentsDropped };
+	/** T56: the checkouts a start gathered into the project, in the one poll that read it first; the page keeps it. */
+	gathered?: string;
 }
 
 /** An upgrade of the records that dropped the experiments made before it (store-capture §3a): when, from which format to

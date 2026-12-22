@@ -113,6 +113,8 @@ export interface DoctorReport {
 	storeCapture?: string;
 	/** T15b: `recording on for <project> (all its checkouts)`, or off; absent with no records yet. */
 	recording?: string;
+	/** T56: the checkouts a start gathered into the project, said by the first doctor or brief to come, then never. */
+	gathered?: string;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
@@ -284,6 +286,7 @@ const nothingKnown: {
 	graphs: GraphRow[];
 	elsewhere: string[];
 	recording?: string;
+	gathered?: string;
 } = { servers: [], graphs: [], elsewhere: [] };
 
 const portOf = (address: string): string =>
@@ -316,12 +319,14 @@ export async function doctor(
 			recording: records.recordings.current()
 				? Recording.onWordsOf(records.project)
 				: "recording: off",
+			gathered: Records.takeGatheredLine(records.project.recordsFolder),
 		})) ?? nothingKnown;
 	const {
 		servers: recordedServers,
 		graphs: recordedGraphs,
 		elsewhere,
 		recording,
+		gathered,
 	} = opts.url === undefined ? known() : nothingKnown;
 	// an app runs its graphs itself: no server is missing
 	const isLookedFor = !discoveryOff() && !Project.isApp(folder);
@@ -484,6 +489,7 @@ export async function doctor(
 		captureWriters,
 		outlivedApps: appsOutlivingTheirRecord(),
 		...(recording ? { recording } : {}),
+		...(gathered ? { gathered } : {}),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
 		storeCapture: storeCaptureOf(
 			storeCaptureLine(),
@@ -680,6 +686,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.outlivedApps ?? []).map((app) => outlivedAppLine(app)),
 		...(report.storeCapture ? [report.storeCapture] : []),
 		...(report.recording ? [report.recording] : []),
+		...(report.gathered ? [report.gathered] : []),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,

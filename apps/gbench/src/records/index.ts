@@ -57,7 +57,11 @@ import {
 	poolOf,
 } from "./entries-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
-import { earlierBenchesOf, gatherCheckouts } from "./gather-checkouts";
+import {
+	earlierBenchesOf,
+	gatherCheckouts,
+	takeGatheredLine,
+} from "./gather-checkouts";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { folderInRepository, projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
@@ -1441,5 +1445,8 @@ export const Records = {
 			benchHomeOf(options.home),
 			(folder) => open(folder, options),
 			carrySpend,
+			options.clock(),
 		),
+	/** T56: what the last gather did, said by the first brief, doctor or page to read it; undefined after. */
+	takeGatheredLine,
 };

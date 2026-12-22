@@ -11,10 +11,12 @@ import {
 	renameSync,
 	rmSync,
 	statSync,
+	writeFileSync,
 } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { gitEnvironment } from "../lib/git-environment";
+import { localTimeText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { checkoutOf } from "../lib/repository";
 import { RECORDS_SCHEMA_VERSION } from "./consts";
@@ -46,6 +48,9 @@ const RECORDS_FILES = [
 ];
 /** Left where they are: a checkout's capture folder; the copies made here. */
 const NEVER_MOVED = ["capture", "checkout-copies"];
+
+/** T56: the line a gather left in the key's home, until the first brief, doctor or page that reads takes it. */
+const UNSAID_GATHER = "checkouts-gathered.txt";
 
 const homeOf = (benchHome: string, folder: string) =>
 	join(benchHome, "projects", folderHash(folder));
@@ -108,13 +113,15 @@ function servingPidOf(benchHome: string, folder: string): number | undefined {
 
 /**
  * Gathers into the key's records every earlier project of its repository and folder; undefined when there is none.
- * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`.
+ * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`. What it did is kept in the
+ * key's home, said once by whoever reads next (`takeGatheredLine`), never only by the start that did it (T56).
  */
 export function gatherCheckouts<R extends Opened>(
 	key: string,
 	benchHome: string,
 	open: (folder: string) => R,
 	carrySpend: (from: R, into: R) => void,
+	now: Date,
 ): GatheredCheckouts | undefined {
 	const held = [key, ...earlierOf(key, benchHome)].filter((folder) => {
 		const records = heldAt(homeOf(benchHome, folder));
@@ -158,7 +165,27 @@ export function gatherCheckouts<R extends Opened>(
 		renamePaths(benchHome, kept, key);
 		removeRecords(benchHome, kept, key);
 	}
+	writeFileSync(
+		join(homeOf(benchHome, key), UNSAID_GATHER),
+		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend counted on it)` : ""}; copies in ${copies}`,
+	);
 	return { kept, dropped, copies };
+}
+
+/** The line of a gather not said yet in the project's `recordsFolder`, taken by one reader only: none after its first. */
+export function takeGatheredLine(recordsFolder: string): string | undefined {
+	const unsaid = join(recordsFolder, UNSAID_GATHER);
+	if (!existsSync(unsaid)) return undefined;
+	// renamed first: of two readers at once, one wins it
+	const taken = `${unsaid}.${process.pid}-${crypto.randomUUID()}`;
+	try {
+		renameSync(unsaid, taken);
+	} catch {
+		return undefined;
+	}
+	const line = readFileSync(taken, "utf8");
+	rmSync(taken, { force: true });
+	return line;
 }
 
 /** Everything of a project's home but its capture folder and the copies, into `to`; the database files too. */

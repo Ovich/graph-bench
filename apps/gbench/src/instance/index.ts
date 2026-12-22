@@ -376,16 +376,18 @@ const LOST_WORDS = [
 /** The lines of an upgrade that dropped rows: where they are, as they were, and what is shown of them no more. */
 function upgradeLines({ upgradeCopy, gathered }: RunningInstance): string[] {
 	return [
-		...(gathered ? [gatheredLine(gathered)] : []),
+		...(gathered ? gatheredLine(gathered) : []),
 		...upgradeCopyLines(upgradeCopy),
 	];
 }
 
-/** T15b: one project for every checkout, said once, where the copies are; or the earlier benches it waits on. */
-const gatheredLine = (gathered: GatheredCheckouts): string =>
+/** T15b: the earlier benches a gather waits on; one done is said by whoever reads next, never here (T56). */
+const gatheredLine = (gathered: GatheredCheckouts): string[] =>
 	"waitingOn" in gathered
-		? `records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: busy sending, they were left running; start this one again once they are done`
-		: `records of every checkout gathered into this project: ${gathered.kept}'s kept${gathered.dropped.length ? `, ${gathered.dropped.join(", ")} dropped, their spend carried` : ""}; the backup of each: ${gathered.copies}`;
+		? [
+				`records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: busy sending, they were left running; start this one again once they are done`,
+			]
+		: [];
 
 function upgradeCopyLines(upgradeCopy: UpgradeCopy | undefined): string[] {
 	if (!upgradeCopy) return [];
