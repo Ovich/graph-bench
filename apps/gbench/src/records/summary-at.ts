@@ -124,7 +124,7 @@ export function holdsNothingAt(homeDir: string): boolean {
 }
 
 /** T63: what a home's records say of the bench's worktrees, for `projects`. */
-export interface WorktreeUses {
+interface WorktreeUses {
 	/** When each folder a version was served from was last used, by its path (`used:<path>`), ms. */
 	usedAt: Map<string, number>;
 	/** An unfinished experiment names a version the bench serves from its own worktree (not the original). */
