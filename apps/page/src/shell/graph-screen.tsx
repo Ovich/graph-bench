@@ -110,6 +110,9 @@ export function GraphScreen(props: {
 					graph={
 						appRun ? (
 							<AppRunNote />
+						) : runReading ? (
+							// V3-15: the run is read before the graph is drawn bare, as the other tools wait for it
+							<RunReading />
 						) : (
 							<GraphTool
 								key={`${graphId}/${shownRun?.name ?? ""}`}
