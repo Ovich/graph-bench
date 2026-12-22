@@ -116,9 +116,11 @@ function watch(selector: string) {
 			}
 		});
 		// the track's segments while they are drawn: what they say changes
-		root.querySelectorAll(".stage-track i, .stage-steps i").forEach((bar, at) => {
-			put(`bar ${at}`, bar);
-		});
+		root
+			.querySelectorAll(".stage-track i, .stage-steps i")
+			.forEach((bar, at) => {
+				put(`bar ${at}`, bar);
+			});
 		root.querySelectorAll(".xp-fold").forEach((fold, at) => {
 			put(`fold ${at}`, fold);
 		});
@@ -294,11 +296,7 @@ for (const viewport of SIZES) {
 				"judging",
 				"judged",
 			]);
-			expect(watched.cell).toEqual([
-				"ab out to-come",
-				"ab to-come",
-				"answer",
-			]);
+			expect(watched.cell).toEqual(["ab out to-come", "ab to-come", "answer"]);
 			expect(await panel.evaluate((each) => each.scrollTop)).toBe(scrolled);
 			await expect(order.locator("option:checked")).toHaveText(
 				width === 820 ? "name" : "recorded",

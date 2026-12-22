@@ -494,51 +494,46 @@ test("the pair page's store: under the outputs, by item, the alike folded; a row
 				expect(section && cards && Math.abs(section.x - cards.x) < 1).toBe(
 					true,
 				);
+				// T50: one diff, the version against the original, its values whole
+				await expect(store).toContainText(
+					"v2 against original · 2 items changed",
+				);
 				await expect(page.getByTestId("pair-store-row")).toHaveCount(2);
 				await expect(page.getByTestId("pair-store-same")).toHaveAttribute(
 					"aria-expanded",
 					"false",
 				);
-				await expect(page.getByTestId("pair-store-item")).toHaveCount(0);
 				expect(await sideways(page, PAIR_STORE), at).toEqual([]);
 				expect(
-					await marksIn(page, '[data-testid="pair-store"]'),
-					at,
-				).toMatchObject({
-					add: true,
-					del: true,
-				});
+					await store
+						.locator(".sd-value")
+						.evaluateAll(
+							(all) =>
+								all.filter((each) => each.scrollWidth > each.clientWidth + 1)
+									.length,
+						),
+					`${at}: a value cut`,
+				).toBe(0);
 				await store.scrollIntoViewIfNeeded();
 				await page.screenshot({
 					path: info.outputPath(`pair-${viewport.width}-${colorScheme}.png`),
 				});
-				// a row opens the item: the seed, each side against it, the version against the original
-				await page.getByTestId("pair-store-row").first().click();
-				const item = page.getByTestId("pair-store-item");
-				await expect(item).toContainText("Seed");
-				await expect(item).toContainText("against the seed");
-				await expect(item).toContainText("v2 against");
-				expect(await sideways(page, PAIR_STORE), `${at}, opened`).toEqual([]);
-				await page.screenshot({
-					path: info.outputPath(
-						`pair-${viewport.width}-${colorScheme}-open.png`,
-					),
-				});
-				await page.keyboard.press("Escape");
-				await expect(item).toHaveCount(0);
-				// the case is still open: Escape closed only the item
-				await expect(page.getByTestId("panel-case")).toBeVisible();
 				await page.getByTestId("pair-store-same").click();
-				await expect(page.getByTestId("pair-store-row")).toHaveCount(4);
+				await expect(page.getByTestId("pair-store-same")).toHaveAttribute(
+					"aria-expanded",
+					"true",
+				);
+				// the case is still open
+				await expect(page.getByTestId("panel-case")).toBeVisible();
 
-				// the version not replayed yet: only the original's rows, every version cell grey, no fold
+				// the version not replayed yet: what the original changed against the seed, no fold
 				isReplayed = false;
 				await page.reload();
 				await expect(page.getByTestId("pair-store")).toBeVisible();
 				await expect(page.getByTestId("pair-store-row")).toHaveCount(4);
 				await expect(
-					page.getByTestId("pair-store").getByText("not replayed yet"),
-				).toHaveCount(4);
+					page.getByTestId("pair-store").getByText(/not replayed yet/),
+				).toHaveCount(1);
 				await expect(page.getByTestId("pair-store-same")).toHaveCount(0);
 				expect(await sideways(page, PAIR_STORE), `${at}, not replayed`).toEqual(
 					[],
