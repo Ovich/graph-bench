@@ -425,7 +425,7 @@ function readShown(
 		context,
 		variantAddress(variant.name),
 		[
-			`${variantAddress(variant.name)}  ${tries.length} answered samples`,
+			`${variantAddress(variant.name)}  ${plural(tries.length, "answered sample")}`,
 			...lines,
 		].join("\n"),
 		[gbenchLine("show", `v:${variant.name}`)],
