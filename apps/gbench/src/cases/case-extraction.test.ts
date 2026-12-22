@@ -6,7 +6,7 @@ import type {
 	RunRow,
 	TaskIoRecord,
 } from "../records";
-import { casesOfRun } from "./case-extraction";
+import { callsOfTask, casesOfRun } from "./case-extraction";
 
 const run = {
 	graphId: "app",
@@ -270,4 +270,21 @@ test("a node inside a subgraph sent several times in one step (a Send fan-out) i
 		values: { topic: "t" },
 		asNode: "plan",
 	});
+});
+
+test("a task's calls, priced for its estimate, are its own level's: a call of the same node and step in another subgraph is not (T16)", () => {
+	const untagged = (path: string[]) =>
+		({
+			kind: "model",
+			node: "write",
+			step: 2,
+			path,
+			params: {},
+		}) as unknown as CallRecord;
+	const top = untagged(["write"]);
+	const deep = untagged(["chapter", "section", "write"]);
+	expect(callsOfTask([top, deep], task("", "write", 2, "t1"))).toEqual([top]);
+	expect(
+		callsOfTask([top, deep], task("chapter:1|section:2", "write", 2, "t2")),
+	).toEqual([deep]);
 });

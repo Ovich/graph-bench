@@ -61,17 +61,29 @@ export function casesOfRun(
 	return { cases, refused };
 }
 
-/** The model calls the task made: by its task id when the call kept it, else by node and step. */
+/**
+ * The model calls the task made: by its task id when the call kept it, else by node and step at its subgraph level, so a
+ * task of the same node and step in another subgraph (one that cannot be replayed) is never priced with it.
+ */
 export function callsOfTask(
 	calls: CallRecord[],
-	task: Pick<TaskIoRecord, "node" | "taskId" | "step">,
+	task: Pick<TaskIoRecord, "node" | "taskId" | "step" | "namespace">,
 ): CallRecord[] {
+	const level = [
+		...task.namespace
+			.split("|")
+			.filter(Boolean)
+			.map((part) => part.split(":")[0]),
+		task.node,
+	].join("|");
 	return calls.filter((call) => {
 		if (call.kind !== "model" || call.node !== task.node) return false;
 		const taskId = (call.params as { taskId?: unknown } | undefined)?.taskId;
-		return typeof taskId === "string"
-			? taskId === task.taskId
-			: call.step === task.step;
+		if (typeof taskId === "string") return taskId === task.taskId;
+		return (
+			call.step === task.step &&
+			(!call.path.length || call.path.join("|") === level)
+		);
 	});
 }
 
