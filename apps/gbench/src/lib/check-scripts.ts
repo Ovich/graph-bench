@@ -1,7 +1,11 @@
 // A project's own script (a reader or a check, node-replay §3 compare) run by the bench in a process of its own: its
 // default export on each input, bounded per input. The script may declare `export const nodes = ["n"] | "*"`: each input's
-// nodes are cut to those, else to the nodes the caller asked for. What it answers is the caller's to read.
+// nodes are cut to those, else to the nodes the caller asked for. What it answers is the caller's to read. A process
+// costs half a second on a busy machine, so an answer is kept for the same script on the same inputs while neither it nor
+// a file beside it changed: a comparison drawn again while its judges answer runs no script again.
 import { spawnSync } from "node:child_process";
+import { readdirSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** The nodes a script reads: their names, or every node (`"*"`). */
@@ -89,6 +93,39 @@ async function boundedAnswer(answer: () => unknown): Promise<unknown> {
 	}
 }
 
+/** Answers kept, by script and inputs; the oldest dropped past this many. */
+const KEPT_ANSWERS = 500;
+const kept = new Map<string, unknown>();
+
+/** The script's folder as it is now: each file's name, size and time, so an edit of it or of a helper beside it is seen. */
+function folderNow(file: string): string {
+	const folder = dirname(file);
+	return readdirSync(folder)
+		.sort()
+		.map((name) => {
+			const stat = statSync(join(folder, name), { throwIfNoEntry: false });
+			return `${name} ${stat?.size} ${stat?.mtimeMs}`;
+		})
+		.join("\n");
+}
+
+/** The child run on `given`, or its answer kept from before; a failure is never kept. */
+function spawnedOnce<T>(
+	file: string,
+	given: unknown,
+	run: (input: string) => T | { failed: string },
+): T | { failed: string } {
+	const input = JSON.stringify(given);
+	const key = `${file}\n${Bun.hash(folderNow(file))}\n${Bun.hash(input)}`;
+	if (kept.has(key)) return kept.get(key) as T;
+	const answer = run(input);
+	if (typeof answer === "object" && answer && "failed" in answer) return answer;
+	if (kept.size >= KEPT_ANSWERS)
+		kept.delete(kept.keys().next().value as string);
+	kept.set(key, answer);
+	return answer;
+}
+
 /**
  * A script on many inputs, in its own process (`self` runs this program again): each answer as the script gave it, a throw
  * as `{ error }`; or why none came back at all.
@@ -98,13 +135,24 @@ export function runScript(
 	inputs: readonly ScriptInputAsked[],
 	self: readonly string[],
 ): { answers: unknown[] } | { failed: string } {
+	return spawnedOnce(file, inputs, (input) =>
+		runChild(file, input, inputs.length, self),
+	);
+}
+
+function runChild(
+	file: string,
+	input: string,
+	count: number,
+	self: readonly string[],
+): { answers: unknown[] } | { failed: string } {
 	const ran = spawnSync(
 		self[0] as string,
 		[...self.slice(1), SCRIPT_VERB, file],
 		{
-			input: JSON.stringify(inputs),
+			input,
 			encoding: "utf8",
-			timeout: (inputs.length + 1) * SCRIPT_SECONDS_PER_INPUT * 1000,
+			timeout: (count + 1) * SCRIPT_SECONDS_PER_INPUT * 1000,
 			windowsHide: true,
 			maxBuffer: 64 * 1024 * 1024,
 		},
@@ -125,11 +173,19 @@ export function probeScript(
 	file: string,
 	self: readonly string[],
 ): ScriptProbe | { failed: string } {
+	return spawnedOnce(file, PROBE, (input) => probeChild(file, input, self));
+}
+
+function probeChild(
+	file: string,
+	input: string,
+	self: readonly string[],
+): ScriptProbe | { failed: string } {
 	const ran = spawnSync(
 		self[0] as string,
 		[...self.slice(1), SCRIPT_VERB, file],
 		{
-			input: JSON.stringify(PROBE),
+			input,
 			encoding: "utf8",
 			timeout: SCRIPT_SECONDS_PER_INPUT * 1000,
 			windowsHide: true,

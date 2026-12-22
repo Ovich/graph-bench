@@ -198,7 +198,7 @@ export function shopWith({
 	});
 	const judging = async () => {
 		const given: string[] = [];
-		const judge = judgeVerbOf({ answerMs: 2_000, startMs: 150 });
+		const judge = judgeVerbOf({ answerMs: 2_000, startMs: 150, pollMs: 5 });
 		for (;;) {
 			const answer = await judge(context);
 			const { files } = (answer.data ?? {}) as { files?: string[] };

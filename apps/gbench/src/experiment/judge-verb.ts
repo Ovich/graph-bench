@@ -10,13 +10,14 @@ import { givenUpText } from "./scored";
 import { Work } from "./work";
 
 const JUDGE_LINE = "gbench judge";
-const POLL_MS = 500;
 
 interface JudgeWaits {
 	/** How long one answer is waited for: the judging agent asks again. */
 	answerMs: number;
 	/** How long nothing may be under way before it ends: the line it was started beside may still be on its way. */
 	startMs: number;
+	/** How often the records are read again while it waits: half a second unless said. */
+	pollMs?: number;
 }
 
 export const judgeVerbOf =
@@ -77,6 +78,6 @@ export const judgeVerbOf =
 					[JUDGE_LINE],
 					EXIT.stillRunning,
 				);
-			await Bun.sleep(Math.min(POLL_MS, waits.answerMs));
+			await Bun.sleep(Math.min(waits.pollMs ?? 500, waits.answerMs));
 		}
 	};
