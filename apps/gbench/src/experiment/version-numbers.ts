@@ -1,6 +1,7 @@
-// Each experiment numbers its own versions from v2 (T16, option B): a version's kept name stays the project's (`v16`, a
-// commit tried in two experiments keeps one), and each experiment shows and reads the n-th version it tried as `v<n+1>`,
-// at its verbs' edges and in what the page reads of it. Addresses stay unique through `exp:<n>/`.
+// Each experiment numbers its own versions from v1 (T16; T51: the original is `original`, the first tried v1): a version's
+// kept name stays the project's (`v16`, a commit tried in two experiments keeps one), and each experiment shows and reads
+// the n-th version it tried as `v<n>`, at its verbs' edges and in what the page reads of it. Addresses stay unique through
+// `exp:<n>/`.
 import type { VerbHandler } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 
@@ -22,7 +23,7 @@ export function versionNumbersOf(
 	const tried = (experiment?.setup.versions ?? []).filter(
 		(name) => !records.versions.get(name)?.original,
 	);
-	const shownOf = new Map(tried.map((kept, at) => [kept, `v${at + 2}`]));
+	const shownOf = new Map(tried.map((kept, at) => [kept, `v${at + 1}`]));
 	if (![...shownOf].some(([kept, shown]) => kept !== shown)) return AS_IS;
 	const keptOf = new Map([...shownOf].map(([kept, shown]) => [shown, kept]));
 	const names = new RegExp(`\\b(${tried.join("|")})\\b`, "g");

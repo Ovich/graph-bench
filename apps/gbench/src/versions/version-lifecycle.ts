@@ -128,9 +128,10 @@ export function versionOfCommit(
 				);
 	}
 	const numbers = versions.map(({ name }) =>
-		Number(/^v(\d+)$/.exec(name)?.[1] ?? 1),
+		Number(/^v(\d+)$/.exec(name)?.[1] ?? 0),
 	);
-	const name = `v${Math.max(1, ...numbers) + 1}`;
+	// T51: the first version tried is v1, the original keeping its own name
+	const name = `v${Math.max(0, ...numbers) + 1}`;
 	records.versions.put({
 		name,
 		commit,
