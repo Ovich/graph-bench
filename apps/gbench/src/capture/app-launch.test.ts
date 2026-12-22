@@ -82,7 +82,7 @@ test("the app runs with the hook, its flags untouched, its output and exit code 
 	expect(ran.status).toBe(1);
 	// T116a: on after the app ended, the person's words and since when said by record (the brief's line) and doctor
 	const words =
-		/recording on for app \(all its checkouts\) \(rec \d+, since [\d:]+, by 'yes, record it'\)/;
+		/recording on for app \(all its checkouts\) \(rec \d+, since [\d:]+, by 'yes, record it'\) \(no hooked app running\)/;
 	expect(gbench(["record"]).stdout).toMatch(words);
 	expect(gbench(["doctor"]).stdout).toMatch(words);
 

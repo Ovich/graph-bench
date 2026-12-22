@@ -18,6 +18,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { Capture } from "../capture";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
@@ -178,16 +179,22 @@ type CutRunning = (context: InstanceContext, recording: number) => number;
 /** T116a: the person's words that turned recording on, kept with the switch until `record off` withdraws them. */
 const CONSENT_KEY = "recording:ok";
 
-/** `recording on for <project> (all its checkouts) (rec 3, since 12:01:05, by '<their words>')`; off: undefined. */
+/**
+ * `recording on for <project> (all its checkouts) (rec 3, since 12:01:05, by '<their words>')`, and `(no hooked app
+ * running)` while no hooked process writes its capture folder, never taken for a capture under way (T116a); off: undefined.
+ */
 function onSinceOf(records: {
 	recordings: Pick<Records["recordings"], "current">;
 	meta: Pick<Records["meta"], "get">;
-	project: { name: string };
+	project: { name: string; captureFolder: string };
 }): string | undefined {
 	const open = records.recordings.current();
 	if (!open) return undefined;
 	const words = records.meta.get(CONSENT_KEY);
-	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${words ? `, by '${words}'` : ""})`;
+	const idle = Capture.hookedAppRunning(records.project.captureFolder)
+		? ""
+		: " (no hooked app running)";
+	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${words ? `, by '${words}'` : ""})${idle}`;
 }
 
 /** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */

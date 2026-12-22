@@ -91,6 +91,21 @@ test("T116a: the words that turned recording on stay with it, in its answer and 
 	expect(Recording.briefLine(records)).toContain("by 'again'");
 });
 
+test("T116a: on with no hooked app running says so, never taken for a capture under way; a hooked process writing here drops it", async () => {
+	const { records, context } = freshProject();
+	await recordVerb(context, request(["on"]));
+	expect(Recording.briefLine(records)).toMatch(
+		/by 'yes, record'\) \(no hooked app running\)$/,
+	);
+	// this test's own process as the hooked app, its capture file here
+	mkdirSync(records.project.captureFolder, { recursive: true });
+	writeFileSync(
+		join(records.project.captureFolder, `${process.pid}.jsonl`),
+		"",
+	);
+	expect(Recording.briefLine(records)).toMatch(/by 'yes, record'\)$/);
+});
+
 test("record <n> --from/--to reads a local time window; a time it cannot read is refused", async () => {
 	const { context } = freshProject();
 	await recordVerb(context, request(["on"]));
