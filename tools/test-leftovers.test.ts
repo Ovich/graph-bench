@@ -34,14 +34,16 @@ const listing = tableOf([
 	`103 ${run} ${since + 9} git worktree add C:/wt/sc-orch2`,
 	`2 0 0 another shell`,
 	`104 2 ${since + 9} bun C:/wt/sc-orch/apps/gbench/src/main.ts doctor`,
+	// a POSIX orphan: its shell's parent ended, it is reparented to init (T81)
+	`106 1 ${since + 9} /bin/sh -c "bun" "C:/wt/sc-orch/apps/gbench/src/versions/fixtures/fake-agent-server.ts" 44517 warming`,
 	// started before the run
 	`105 1 ${since - 5000} node C:/wt/sc-orch/tools/e2e.mjs`,
 ]);
 
-test("a leftover names the checkout as a whole path, started since the run, from the run or with its line lost", () => {
+test("a leftover names the checkout as a whole path, started since the run, from the run or with its line lost (an orphan reparented to init, T81)", () => {
 	expect(
 		leftoversIn(listing, since, "C:\\wt\\sc-orch", run).map(({ pid }) => pid),
-	).toEqual([101, 102]);
+	).toEqual([101, 102, 106]);
 });
 
 test("the run's own ancestors are never leftovers, though started just before it and naming the checkout (T43)", () => {

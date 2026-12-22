@@ -100,6 +100,17 @@ function stopTree(pid) {
 		// the group is gone already
 	}
 }
+/** Whether anything this script started as `pid` still runs: its process group on POSIX, the process on Windows. */
+function stillRuns(pid) {
+	try {
+		process.kill(process.platform === "win32" ? pid : -pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+/** How long the stops may take to land before what still runs is counted as left (T81). */
+const STOPS_LAND_MS = 10_000;
 const answers = (url) =>
 	fetch(url, { signal: AbortSignal.timeout(2000) })
 		.then((answer) => answer.ok)
@@ -267,8 +278,15 @@ try {
 			timeout: 30_000,
 		});
 	for (const pid of started.reverse()) stopTree(pid);
+	// a kill is only asked: the count waits for it to land, the loop free to reap this script's own children (T81)
+	await until("the stopped servers to end", STOPS_LAND_MS, () =>
+		started.every((pid) => !stillRuns(pid)),
+	).catch(() => {});
 }
-const left = stopLeftovers(startedMs);
+const outlived = started.filter(stillRuns);
+for (const pid of outlived)
+	console.error(`left running after its stop: pid ${pid} (its group)`);
+const left = stopLeftovers(startedMs) + outlived.length;
 const sum = (word) => results.reduce((total, each) => total + each[word], 0);
 console.log(
 	`e2e: ${sum("passed")} passed · ${sum("failed")} failed · ${sum("skipped")} skipped · ${left} left running · logs ${logs}`,

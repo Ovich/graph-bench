@@ -12,13 +12,15 @@ import { processTable } from "./process-table.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const flat = (text) => text.replaceAll(/\\+/g, "/").toLowerCase();
+/** The pid a POSIX orphan is reparented to. */
+const ORPHANS_REAPER = 1;
 const escaped = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * The processes of `table` (tools/process-table.mjs's rows) started at or after `sinceMs` whose command line names `checkout` as a whole path, and that
  * descend from `runPid` where the list still tells it: a parent alive since before the run that is not the run's is
  * someone else's. `runPid`'s own ancestors are never one (T43: a driver shell started just before the run, the capped
- * run whose job holds it).
+ * run whose job holds it). One reparented to init is an orphan whose line is lost (T81).
  */
 export function leftoversIn(table, sinceMs, checkout, runPid) {
 	const named = new RegExp(`${escaped(flat(checkout))}(?=[/"'\\s]|$)`);
@@ -36,6 +38,8 @@ export function leftoversIn(table, sinceMs, checkout, runPid) {
 	const isOthers = (pid) => {
 		for (let at = all.get(pid)?.parent, seen = 0; seen < 64; seen++) {
 			if (at === runPid) return false;
+			// T81: reparented to init, as a POSIX orphan is (a detached server whose starter ended): its line is lost too
+			if (at === ORPHANS_REAPER) return false;
 			const above = all.get(at);
 			// gone, or its number reused since: the line is lost, so it may be ours
 			if (!above || above.startMs > (all.get(pid)?.startMs ?? 0)) return false;
