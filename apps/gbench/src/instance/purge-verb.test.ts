@@ -131,24 +131,38 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(records.graphs.get("agent")).toBeDefined();
 });
 
-test("purge leaves a capture file a running process still writes, and says so", async () => {
+test("T60: purge <graph> and every graph's leave a running server's file of today as it is; its purged calls never come back", async () => {
 	const { records, intake, file, folder } = folderWith();
 	const context = { folder, clock, authHeader: undefined, records };
-	// written since this process started: a file older than its pid's process is a reused pid's (8568f0ab), no writer
-	writeFileSync(
-		file(process.pid),
-		`${callLines(process.pid, 1, Date.now(), tagsOf("think")).join("\n")}\n`,
-	);
+	runWithModelCalls(records, ["think"]);
+	const pid = process.pid;
+	const name = `${pid}.jsonl`;
+	const other = tagsOf("think", {
+		run_id: "other-run",
+		assistant_id: "asst-other",
+	});
+	const before = `${[...callLines(pid, 1, NOW - 300, tagsOf("think")), ...callLines(pid, 2, NOW - 200, other)].join("\n")}\n`;
+	writeFileSync(file(pid), before);
 	Calls.captured.readNow(records, intake);
-	const purged = await purgeVerb(context, purgeRequest([]));
-	expect(records.captured.count()).toBe(0);
-	// the writer is this test's own process: named by its command, never "left from an earlier start"
-	expect(purged.text).toContain(
-		`left ${process.pid}.jsonl: process ${process.pid} still writes it: `,
+	const liveLine = `1 call's raw lines stay in a running server's file of today (${file(pid)}) until retention removes it tomorrow; they're out of the records now and won't come back`;
+	const ofGraph = await purgeVerb(context, purgeRequest(["agent"]));
+	expect(ofGraph.text).toBe(
+		[
+			"purged 1 captured call of agent",
+			"removed 0 capture files from the capture folder",
+			liveLine,
+		].join("\n"),
 	);
-	expect(purged.text).toContain("(not the attached server)");
-	expect(purged.text).not.toContain("earlier start");
-	expect(existsSync(file(process.pid))).toBe(true);
+	const everyGraph = await purgeVerb(context, purgeRequest([]));
+	expect(everyGraph.text).toContain(liveLine);
+	expect(everyGraph.text).not.toContain(`left ${name}`);
+	expect(readFileSync(file(pid), "utf8")).toBe(before);
+	expect(records.captured.count()).toBe(0);
+	// read again from the file's start: neither comes back
+	records.captured.setFileOffset(name, 0);
+	expect(Calls.captured.readNow(records, intake)).toBe(0);
+	expect(records.captured.count()).toBe(0);
+	expect(records.captured.purgedOfFile(name).size).toBe(2);
 });
 
 /** Two runs of one thread (t1) and one of another (t2), a call of each captured in the process's own file. */

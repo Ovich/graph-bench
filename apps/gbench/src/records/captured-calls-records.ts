@@ -126,17 +126,26 @@ export function capturedCallReadsOf(database: Database) {
 				runId,
 				runId,
 			),
-		/** The ids and capture-file pids of the calls of these LangGraph runs, to find their lines in the raw files. */
-		identifiersOfRuns: (
-			runIds: string[],
-		): Array<{ id: string; pid: number }> =>
-			runIds.length === 0
-				? []
-				: database
-						.query<{ id: string; pid: number }, string[]>(
-							`SELECT id, pid FROM captured_calls WHERE run_id IN (${runIds.map(() => "?").join(", ")})`,
-						)
-						.all(...runIds),
+		/** The ids and capture-file pids of the calls of these assistants or LangGraph runs (as `removeOf` takes), or of
+		 * every call, to find their lines in the raw files. */
+		identifiersOf: (of?: {
+			assistantIds: string[];
+			runIds: string[];
+		}): Array<{ id: string; pid: number }> => {
+			const query = (where: string, values: string[]) =>
+				database
+					.query<{ id: string; pid: number }, string[]>(
+						`SELECT id, pid FROM captured_calls ${where}`,
+					)
+					.all(...values);
+			if (of === undefined) return query("", []);
+			if (of.assistantIds.length + of.runIds.length === 0) return [];
+			const marks = (values: string[]) => values.map(() => "?").join(", ");
+			return query(
+				`WHERE assistant_id IN (${marks(of.assistantIds)}) OR run_id IN (${marks(of.runIds)})`,
+				[...of.assistantIds, ...of.runIds],
+			);
+		},
 		get: (id: string): CapturedCallRecord | undefined =>
 			rowsWhere("WHERE id = ?", id)[0],
 		count: (): number =>

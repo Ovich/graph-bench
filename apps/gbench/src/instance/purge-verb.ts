@@ -4,7 +4,7 @@
 
 import { existsSync, rmSync } from "node:fs";
 import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
-import { Calls, type CapturedPurge, type CapturedRunsPurge } from "../calls";
+import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { countPurged, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
@@ -78,7 +78,10 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			),
 			["gbench"],
 			EXIT.done,
-			{ removed: purge.calls, files: purge.files },
+			{
+				removed: purge.calls,
+				files: { ...purge.files, leftLive: purge.leftLive },
+			},
 		);
 	}
 	const known =
@@ -103,7 +106,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		),
 		["gbench"],
 		EXIT.done,
-		{ removed: purge.calls, graphId, files: purge.files },
+		{
+			removed: purge.calls,
+			graphId,
+			files: { ...purge.files, leftLive: purge.leftLive },
+		},
 	);
 };
 
@@ -266,7 +273,7 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 }
 
 /** A running server's file of today keeps the purged calls' lines (T60): said, with why they stay gone. */
-const liveFileLines = (purge: CapturedRunsPurge) =>
+const liveFileLines = (purge: Pick<CapturedPurge, "leftLive">) =>
 	purge.leftLive.map(
 		({ path, calls }) =>
 			`${calls} ${calls === 1 ? "call's" : "calls'"} raw lines stay in a running server's file of today (${path}) until retention removes it tomorrow; they're out of the records now and won't come back`,
@@ -296,6 +303,7 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 			(file) =>
 				`left ${file.name}: ${file.why}; its calls are deleted from the records only`,
 		),
+		...liveFileLines(purge),
 	].join("\n");
 }
 
@@ -328,6 +336,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 					`removed ${path} (${sizeWords(bytes)}), a worktree the bench made to serve versions`,
 			),
 			...purge.files.kept.map((file) => `left ${file.name}: ${file.why}`),
+			...liveFileLines(purge),
 		].join("\n"),
 		["gbench"],
 		EXIT.done,
