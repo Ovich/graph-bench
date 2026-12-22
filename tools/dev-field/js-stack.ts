@@ -132,14 +132,18 @@ function started(
 	}: { cwd: string; env: NodeJS.ProcessEnv; logs: string; detached: boolean },
 ): ChildProcess {
 	const log = openSync(join(logs, `${name}.log`), "w");
-	const child = spawn(cmd[0] as string, cmd.slice(1), {
+	// detached, a shell that stays: `gbench record` stops its app once the shell that started it is gone
+	const line = detached
+		? [process.execPath, join(import.meta.dir, "shell-keeper.ts"), ...cmd]
+		: cmd;
+	const child = spawn(line[0] as string, line.slice(1), {
 		cwd,
 		env,
 		stdio: ["ignore", log, log],
 		windowsHide: true,
 		detached,
 		// npx is a .cmd on Windows
-		shell: process.platform === "win32" && cmd[0] === "npx",
+		shell: process.platform === "win32" && line[0] === "npx",
 	});
 	if (detached) child.unref();
 	return child;
