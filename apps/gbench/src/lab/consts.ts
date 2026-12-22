@@ -2,6 +2,9 @@
 export const MISSING_IN_STREAM = "missing: not in the stream";
 /** What a captured request that did not set a part says in its file (capture-hook#D9): the part was not sent. */
 export const MISSING_IN_REQUEST = "missing: not in the request";
+/** What a lab written new says of a part it has none of (V5-m7): no stream, so only what the call needs is written. */
+export const MISSING_IN_NEW_LAB =
+	"missing: none yet, write it if the call needs it";
 /** What a lab from a call the hook did not see says of itself, by the call's kind (field-019#D4, US4). */
 export const LAB_FROM_STREAM =
 	"assembled from the stream: format, tools, params not recorded (marked missing in their files)";

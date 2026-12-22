@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import {
 	type CliStatus,
 	type LabDetail,
+	labMatchLineOf,
 	type OverviewVerdict,
 	type ProjectSpending,
 	pythonStoreGapOf,
@@ -23,6 +24,7 @@ import { storeViewLines, storeViewOf } from "../compare";
 import { setCap } from "../cost/spending-cap";
 import { Discovery } from "../discovery";
 import { doctor, doctorText } from "../doctor";
+import { labVerb } from "../lab";
 import { Recording } from "../recording";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -330,6 +332,65 @@ test("V4-4 parity: a try billed but unanswered, its estimate said alike by show 
 	expect(words).toBe("about $0.00018, by estimate");
 	expect(await shown("v:held")).toContain(words);
 	expect(await shown("v:held/t:1")).toContain(words);
+}, 30_000);
+
+test("V5-m7 parity: a lab's match line, said alike by show lab: and the page's read, before a send and after", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const matchLines = async (name: string) => {
+		const cli = (
+			await verbRoutes.show(context, {
+				verb: "show",
+				args: [`lab:${name}`],
+				flags: {},
+				folder,
+			})
+		).text
+			.split("\n")
+			.find((line) => line.startsWith("match: "));
+		const page = labMatchLineOf(
+			(await labResponse(records, name).json()) as LabDetail,
+		);
+		return { cli, page };
+	};
+	const labWith = async (name: string, match?: LabDetail["match"]) => {
+		await labVerb(context, {
+			verb: "lab",
+			args: [],
+			flags: { new: name },
+			folder,
+		});
+		if (match)
+			records.variants.add({
+				name,
+				lab: name,
+				snapshot: "s",
+				changes: [],
+				match,
+			});
+	};
+	await labWith("unsent");
+	await labWith("hand", {
+		verdict: "nothing to compare",
+		why: "a lab written new",
+	});
+	await labWith("short", { verdict: "differs", byTokens: 76 });
+	for (const [name, words] of [
+		["unsent", "match: not sent yet"],
+		["hand", "match: nothing to compare: a lab written new"],
+		["short", "match: differs by 76 tokens"],
+	] as const) {
+		const { cli, page } = await matchLines(name);
+		expect(page).toStartWith(words);
+		expect(cli).toBe(page);
+	}
 }, 30_000);
 
 /** The page's experiment panel and stage, loaded by path: gbench's typecheck never takes in the page's DOM files. */

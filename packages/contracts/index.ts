@@ -1217,6 +1217,17 @@ export function matchWordsOf(match: MatchVerdict): string {
 	}
 }
 
+/** A lab's `match:` line, as `show lab:` and the lab page say it (V5-m7): its latest verdict, or why it has none. */
+export function labMatchLineOf(lab: {
+	match?: MatchVerdict;
+	variantCount: number;
+}): string {
+	if (lab.match) return `match: ${matchWordsOf(lab.match)}`;
+	return lab.variantCount
+		? "match: none, its answers are compared with no recorded one"
+		: "match: not sent yet";
+}
+
 /** A lab as `CallDetail.labs` lists it (call-labs#D27). */
 export interface CallLab {
 	name: string;

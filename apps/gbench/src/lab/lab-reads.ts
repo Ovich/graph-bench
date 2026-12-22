@@ -19,6 +19,7 @@ import type { LabRecord, TryRecord } from "../records";
 import {
 	CAPTURE_FOR_EXACT_LAB,
 	FORMAT_FILE,
+	MISSING_IN_NEW_LAB,
 	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
 	MISSING_IN_STREAM,
@@ -281,7 +282,8 @@ function parameterValuesOf(
 			([, value]) =>
 				value !== MISSING_IN_STREAM &&
 				value !== MISSING_IN_STATE &&
-				value !== MISSING_IN_REQUEST,
+				value !== MISSING_IN_REQUEST &&
+				value !== MISSING_IN_NEW_LAB,
 		),
 	);
 }

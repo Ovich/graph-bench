@@ -124,3 +124,45 @@ test("T127 (V2-24): a lab the list does not hold is never read (no 404 in the co
 	expect(labReadOf("nope", list)).toBe("missing");
 	expect(labReadOf("nope", undefined)).toBeUndefined();
 });
+
+const handLab = (over: object = {}) =>
+	({
+		name: "hand",
+		address: "lab:hand",
+		source: { from: "new" },
+		created: "2026-12-22T10:00:00.000Z",
+		spent: 0,
+		variantCount: 0,
+		roundCount: 0,
+		variants: [],
+		rounds: [],
+		reads: [],
+		...over,
+	}) as unknown as LabDetail;
+
+test("V5-m7: a hand lab recorded no answer: its answer heads in its own words, never `Recorded answer`", () => {
+	const html = renderToStaticMarkup(<LabView lab={handLab()} />);
+	expect(html).not.toContain("Recorded answer");
+	expect(html).toContain("First answer");
+	expect(html).toContain("Not sent yet.");
+});
+
+test("V5-m7: the lab page says the CLI's match line, before a send and after", () => {
+	expect(renderToStaticMarkup(<LabView lab={handLab()} />)).toContain(
+		"match: not sent yet",
+	);
+	const sent = handLab({
+		variantCount: 1,
+		match: { verdict: "nothing to compare", why: "a lab written by hand" },
+	});
+	expect(renderToStaticMarkup(<LabView lab={sent} />)).toContain(
+		"match: nothing to compare: a lab written by hand",
+	);
+	const differs = handLab({
+		variantCount: 1,
+		match: { verdict: "differs", byTokens: 76 },
+	});
+	expect(renderToStaticMarkup(<LabView lab={differs} />)).toContain(
+		"match: differs by 76 tokens",
+	);
+});

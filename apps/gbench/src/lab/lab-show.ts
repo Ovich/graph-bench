@@ -3,6 +3,7 @@
 import {
 	EXIT,
 	type LabFileChange,
+	labMatchLineOf,
 	matchWordsOf,
 	tryCostWordsOf,
 	type VerbAnswer,
@@ -116,7 +117,10 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 	const hint = fillHint(readFiles(lab.folder, index).files);
 	const lines = [
 		`lab:${lab.name}  from ${sourceText(lab)}`,
-		`match: ${match ? matchWordsOf(match) : variants.length ? "none, its answers are compared with no recorded one" : "not sent yet"}`,
+		labMatchLineOf({
+			...(match ? { match } : {}),
+			variantCount: variants.length,
+		}),
 		budgetText(context, lab),
 		...(lab.error ? [`the call failed: ${lab.error}`] : []),
 		...(index.note ? [index.note] : []),
