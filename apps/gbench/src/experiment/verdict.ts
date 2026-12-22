@@ -5,6 +5,8 @@ import {
 	type CriterionVerdict,
 	judgeText,
 	missingText,
+	orderChangedOf,
+	orderChangedWords,
 	partlyReadTexts,
 	reasonInNames,
 	SAME_BAND,
@@ -13,7 +15,13 @@ import {
 	tooFewReasonOf,
 	tooLongText,
 } from "@graph-bench/contracts";
-import { Compare, judgesOf, pairAnswersOf, shareOf } from "../compare";
+import {
+	Compare,
+	judgesOf,
+	pairAnswersOf,
+	pairRowsOf,
+	shareOf,
+} from "../compare";
 import { spendingOf } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -261,6 +269,7 @@ export function verdictOf(
 		)
 		.reduce((sum, each) => sum + each.cost, 0);
 	const what = records.versions.get(version)?.why;
+	const pairs = pairRowsOf(records, comparison);
 	return {
 		version,
 		...(what ? { what } : {}),
@@ -276,7 +285,12 @@ export function verdictOf(
 			return {
 				name: verdict.reading,
 				says,
-				text: [questionText(verdict, state), Compare.spreadText(verdict)]
+				// T146: beside the A/A line, how often the order the outputs were shown in changed the judges' pick
+				text: [
+					questionText(verdict, state),
+					Compare.spreadText(verdict),
+					orderChangedWords(orderChangedOf(pairs, verdict.reading)),
+				]
 					.filter(Boolean)
 					.join(" · "),
 				...(finalStep && verdict.nodes.includes(finalStep)

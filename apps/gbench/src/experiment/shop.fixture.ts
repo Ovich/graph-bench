@@ -51,7 +51,11 @@ const LIKES: Record<string, (text: string) => number> = {
 	"claims-shown-not-asserted": facts,
 };
 
-export function answerJudgeFile(path: string): void {
+/** `firstOnTie`: a judge that, seeing nothing between the two, picks the one shown first (T146). */
+export function answerJudgeFile(
+	path: string,
+	{ firstOnTie = false }: { firstOnTie?: boolean } = {},
+): void {
 	const text = readFileSync(path, "utf8");
 	const likes =
 		LIKES[/^criterion: ([^:(]+?)(?: \(first\))?:/m.exec(text)?.[1] ?? ""];
@@ -66,7 +70,7 @@ export function answerJudgeFile(path: string): void {
 			pair,
 			read: "whole",
 			why: "by rule",
-			pick: apart ? (apart > 0 ? "A" : "B") : "tie",
+			pick: apart ? (apart > 0 ? "A" : "B") : firstOnTie ? "A" : "tie",
 		};
 	});
 	const replies = [
@@ -131,6 +135,8 @@ export interface ShopMade {
 	/** The runs where the step called no model. */
 	silent?: readonly number[];
 	threadOf?: (n: number) => string;
+	/** Its stand-in judges pick the output shown first where they see nothing between the two. */
+	firstOnTie?: boolean;
 }
 
 const PRICE = 0.01;
@@ -140,6 +146,7 @@ export function shopWith({
 	dollars = 50,
 	silent = [],
 	threadOf = (n) => `thread-${n}`,
+	firstOnTie = false,
 }: ShopMade = {}): Shop {
 	const root = mkdtempSync(join(tmpdir(), "gbench-shop-"));
 	const folder = join(root, "shop");
@@ -197,7 +204,7 @@ export function shopWith({
 			const { files } = (answer.data ?? {}) as { files?: string[] };
 			for (const file of files ?? []) {
 				given.push(file);
-				answerJudgeFile(file);
+				answerJudgeFile(file, { firstOnTie });
 			}
 			if (!files && answer.exit === 0) return given;
 		}

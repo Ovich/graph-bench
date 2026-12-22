@@ -171,6 +171,13 @@
 .marks-key code {
 	color: var(--ink);
 }
+/* the dashed outline an answer the order changed has, drawn alone (T146, W-14) */
+.marks-key .marks-key-split {
+	display: inline-block;
+	width: 18px;
+	height: 0.9em;
+	vertical-align: -1px;
+}
 .pair-halt {
 	margin: 0 0 10px;
 	font-size: var(--t2);

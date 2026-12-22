@@ -317,7 +317,12 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	expect(shown("compare:1/p1")).toContain("tone · a shown first: v2 · stub");
 	const [row] = pairRowsOf(records, drawn);
 	expect(row?.readings).toEqual([
-		{ reading: "tone", grader: "pairwise", bShare: 1 },
+		{
+			reading: "tone",
+			grader: "pairwise",
+			bShare: 1,
+			orders: { bFirst: 1, bSecond: 1 },
+		},
 		{ reading: "facts", grader: "single", a: 3, b: 5 },
 		{ reading: "warm", grader: "yes or no", a: 0, b: 1 },
 		{
@@ -347,6 +352,8 @@ test("worse on every case breaches what must not worsen; a judge that picks by p
 	expect(rows).toHaveLength(6);
 	expect(rows.every((row) => row.readings[0]?.ordersDisagree)).toBe(true);
 	expect(rows[0]?.readings[0]?.bShare).toBe(0.5);
+	// T146: each order's pick, the first slot's every time
+	expect(rows[0]?.readings[0]?.orders).toEqual({ bFirst: 1, bSecond: 0 });
 });
 
 test("the original against itself: a pair the other way round, a grade and an answer asked twice; a yes and a no never agree", () => {

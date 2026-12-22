@@ -2,6 +2,7 @@
 // check; which side it leans to; what stands behind it.
 import {
 	type CriterionGrader,
+	orderPicksOf,
 	type PairReadingSummary,
 	valueReachOf,
 } from "@graph-bench/contracts";
@@ -42,12 +43,14 @@ function changeWords(
 
 const leanBy = (apart: number) => (apart > 0 ? "b" : apart < 0 ? "a" : "t");
 
-/** What judges picked in the two orders the outputs were shown in, as a reader says it. */
+/** What judges picked in the two orders the outputs were shown in, as a reader says it; split, each order named as the
+ * CLI names it (T146), so a reader sees whether the judge favours the first slot or the second. */
 function picksTold(
 	b: number,
 	a: string,
 	bName: string,
 	isSplit: boolean,
+	orders: PairReadingSummary["orders"],
 ): string {
 	const named = (share: number) =>
 		share > 0.5 ? bName : share < 0.5 ? a : "a tie";
@@ -57,6 +60,9 @@ function picksTold(
 			: b === 0.5
 				? "Judges called it a tie in both orders."
 				: `Judges preferred ${named(b)} more often than ${b > 0.5 ? a : bName}.`;
+	const picks = orderPicksOf({ orders }, a, bName);
+	if (picks)
+		return `Order changed the pick: ${bName} shown first: ${picks.bFirst} · ${bName} shown second: ${picks.bSecond}. Not reliable.`;
 	const [one, other] =
 		b === 0.5 ? [bName, a] : b > 0.5 ? [bName, "a tie"] : [a, "a tie"];
 	return `Judges changed their pick when the two outputs were swapped: ${one} in one order, ${other} in the other. Not reliable.`;
@@ -102,7 +108,7 @@ export function pairAnswerOf(
 			short: PICK_MARKS[lean],
 			lean,
 			isSplit,
-			title: `${identifierOf(reading)}: ${picksTold(bShare, a, b, isSplit)}`,
+			title: `${identifierOf(reading)}: ${picksTold(bShare, a, b, isSplit, on.orders)}`,
 		};
 	}
 	const [before, now] = [gradeWords(on.a, grader), gradeWords(on.b, grader)];

@@ -726,10 +726,10 @@ small.xp-room > .xp-score-interval {
 	/* toward the ink: 4.5:1 on its fill in both themes */
 	color: color-mix(in srgb, var(--err) 85%, var(--ink));
 }
-/* an answer that changed with the order the outputs were shown in */
+/* an answer that changed with the order the outputs were shown in: 2 px, so the dashes read in both themes (W-14) */
 .xp .xp-split {
-	outline: 1px dashed var(--wait);
-	outline-offset: -1px;
+	outline: 2px dashed var(--wait);
+	outline-offset: -2px;
 	border-radius: 3px;
 }
 .xp code.xp-split {
