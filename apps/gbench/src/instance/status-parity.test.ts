@@ -1083,7 +1083,14 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	// the brief says it in the same word, with the cause the page's stage holds
 	const brief = Overview.briefLines(shop.records).join("\n");
 	expect(brief).toContain("experiment exp:1 stopped: ");
-	expect(brief).toContain(`stopped: ${experiment?.stage?.halt?.cause}`);
+	expect(brief).toContain(`${experiment?.stage?.halt?.cause}`);
+	// V5-m12: stopped said once, by the state word
+	expect(
+		brief
+			.split("\n")
+			.find((line) => line.startsWith("experiment exp:1"))
+			?.match(/\bstopped\b/g)?.length,
+	).toBe(1);
 }, 60_000);
 
 test("V5-2 parity: a version address its experiment doesn't hold, said alike by show and the page's version place (/api/experiments)", async () => {
