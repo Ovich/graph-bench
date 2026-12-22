@@ -1,7 +1,8 @@
 // bun verifier/env/fresh.ts --out <dir> [--from <version>] [--packed <dist/npm folder>] [--skill <checkout>]
 // The fresh-install environment (verifier-kit "The two environments"): the candidate packed, examples/js-graph copied
 // into a temp git repository, an empty bench home, the skill copied into a temp plugin folder with its npx lines on the
-// candidate; nothing started. The verifier runs the init flows itself (FLOWS.md F-init-fresh).
+// candidate; only the examples' stand-in started, the project's .env pointing at it as a person's would, so the graph
+// runs at $0 with no key. The verifier runs the init flows itself (FLOWS.md F-init-fresh).
 // With --from <version>, the upgrade environment (F-upgrade): the home made by graph-bench@<version> from npm, its
 // runs recorded and the app it hooked left running; the verifier runs the candidate on it.
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
@@ -20,6 +21,7 @@ import {
 	writeShellHeads,
 } from "./newcomer-setup";
 import { homeOfPreviousRelease } from "./previous-release";
+import { projectOnStandIn } from "./stand-in";
 
 /** The plugin's checkout, read only: its tracked files are copied, nothing is written there. */
 const DEFAULT_SKILL_CHECKOUT = "C:/GBENCH/wt/skill-lean";
@@ -56,6 +58,12 @@ if (import.meta.main) {
 	const skill = pluginOnCandidate(skillCheckout, folders.plugin, candidate);
 	writeShellHeads(out, folders.home);
 
+	// the upgrade's previous release serves the project on a stand-in of its own
+	const standIn = previousRelease
+		? undefined
+		: await projectOnStandIn(folders.project, process.env).catch(
+				(failure: Error) => stop(failure.message),
+			);
 	const upgrade = previousRelease
 		? await homeOfPreviousRelease(
 				previousRelease,
@@ -76,9 +84,9 @@ if (import.meta.main) {
 			js: upgrade?.ports.js ?? 0,
 			py: 0,
 			app: 0,
-			stub: upgrade?.ports.stub ?? 0,
+			stub: upgrade?.ports.stub ?? standIn?.port ?? 0,
 		},
-		pids: upgrade?.pids ?? [],
+		pids: upgrade?.pids ?? (standIn ? [standIn.pid] : []),
 		fixtures: { runs: upgrade?.runs ?? {}, experiments: {}, labs: {} },
 		never_touch: NEVER_TOUCH,
 		fresh: {
@@ -96,6 +104,10 @@ if (import.meta.main) {
 	};
 	writeEnv(join(out, "env.json"), env);
 	console.log(`fresh: ${join(out, "env.json")}`);
+	if (standIn)
+		console.log(
+			`fresh: the examples' stand-in on 127.0.0.1:${standIn.port} (pid ${standIn.pid}); project/.env points at it, so the graph runs with no key; down.ts stops it`,
+		);
 	if (skill.pin)
 		console.log(
 			`fresh: the skill's graph-bench@${skill.pin} lines run the candidate ${rootPackage.version} in the plugin's copy (${skill.rewrittenFiles.length} files)`,

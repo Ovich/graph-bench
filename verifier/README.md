@@ -11,7 +11,7 @@ How graph-bench is verified: a prepared environment, a catalogue of flows, and r
 | `env/fresh.ts`                                     | `--out <dir> [--from <version>] [--packed <dist/npm>] [--skill <checkout>]`: the fresh-install (or, with `--from`, upgrade) environment, then `env.json` |
 | `env/restart.ts`                                   | `--env <env.json> --code`: restarts only what serves the code                                                                                            |
 | `env/health.ts`                                    | `--env <env.json>`: every port answers and the fixtures are in the records; prints ok or what is missing                                                 |
-| `env/down.ts`                                      | `--env <env.json>`: stops what it started, by PID                                                                                                        |
+| `env/down.ts`                                      | `--env <env.json>`: stops what its setup started, by PID (prepared, fresh or upgrade)                                                                    |
 | `env/env-json.ts`                                  | `env.json`'s shape                                                                                                                                       |
 | `select.ts`                                        | `<base>..<head>`: the flows whose surfaces a change touched                                                                                              |
 
@@ -37,9 +37,9 @@ How graph-bench is verified: a prepared environment, a catalogue of flows, and r
 The verifier never runs these: the setup seat does, and posts `env.json`'s path.
 
 - **prepared**: `bun verifier/env/up.ts --out <dir>`, then `bun verifier/env/health.ts --env <dir>/env.json` until it says ok. Both example servers, the JS intake app under `gbench record`, every feed scenario; the fixtures by name in `env.json`.
-- **fresh**: `bun verifier/env/fresh.ts --out <dir>`. A plugin fresh install, nothing started:
+- **fresh**: `bun verifier/env/fresh.ts --out <dir>`. A plugin fresh install, only the stand-in started:
   - `candidate/`: the build under test, packed (`bun run pack:npm --only <this host>`; `--packed <dist/npm>` reuses a pack);
-  - `project/`: `examples/js-graph`'s tracked files in a git repository of their own;
+  - `project/`: `examples/js-graph`'s tracked files in a git repository of their own, and the `.env` a person would write (ignored by its git): `ANTHROPIC_BASE_URL` on the examples' stand-in (`examples/anthropic-stub`, started on a free port, `ports.stub`, its PID in `pids`), `ANTHROPIC_API_KEY=stub-not-a-key`, `LANGSMITH_TRACING=false`; the newcomer runs the graph at $0 with no key and no word of a stand-in; `down` stops it;
   - `home/`: an empty bench home;
   - `plugin/`: the skill checkout's tracked files (default `C:/GBENCH/wt/skill-lean`, read only);
   - `shell-head.sh`, `shell-head.ps1`: the lines that put a shell in this env (its home, no hub, no key);

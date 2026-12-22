@@ -1,16 +1,14 @@
 // A home made by a previous release (verifier-kit F-upgrade): that release installed from npm, the project's app served
 // on the stand-in with that release's capture hook, a few runs recorded, and the app left running, hooked by it.
 // Every process runs in the env's temp home, no hub, no key; ports from the system's ephemeral range (never 2024, 4174).
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { freeLoopbackPort } from "../../apps/gbench/src/lib/free-port";
 import { gitEnvironment } from "../../apps/gbench/src/lib/git";
 import { killTree } from "../../tools/dev-field/supervisor";
 import { gitOrStop, repoRoot, stop } from "./newcomer-setup";
+import { answering, projectOnStandIn, startDetached } from "./stand-in";
 
-const STAND_IN = join(repoRoot, "examples/anthropic-stub/anthropic-stub.mjs");
-const SERVE_LIMIT_MS = 180_000;
 const RUNS_RECORDED = 3;
 const RUN_ADDRESS = /\bagent_js\/r\d+\b/;
 /** The budget's words: the stand-in answers every call, so nothing is paid. */
@@ -43,40 +41,6 @@ function envOfHome(home: string): NodeJS.ProcessEnv {
 		...kept
 	} = gitEnvironment();
 	return { ...kept, GBENCH_HOME: home, GBENCH_NO_HUB: "1" };
-}
-
-/** A process that outlives this script: its own group, nothing inherited on its stdio. */
-function startDetached(
-	commandLine: string,
-	cwd: string,
-	env: NodeJS.ProcessEnv,
-): number {
-	const started = spawn(commandLine, {
-		cwd,
-		env,
-		shell: true,
-		detached: true,
-		stdio: "ignore",
-		windowsHide: true,
-	});
-	started.unref();
-	if (!started.pid) stop(`could not start: ${commandLine}`);
-	return started.pid;
-}
-
-async function answering(url: string, what: string): Promise<void> {
-	const until = Date.now() + SERVE_LIMIT_MS;
-	while (Date.now() < until) {
-		const answered = await fetch(url).then(
-			() => true,
-			() => false,
-		);
-		if (answered) return;
-		await Bun.sleep(500);
-	}
-	throw new PreviousReleaseFailed(
-		`${what} did not answer ${url} within ${SERVE_LIMIT_MS / 1000} s`,
-	);
 }
 
 /** The previous release installed from npm into `folder`; its launcher's path. */
@@ -154,20 +118,14 @@ export async function homeOfPreviousRelease(
 	};
 	const started: number[] = [];
 	try {
-		const stub = freeLoopbackPort();
-		started.push(
-			startDetached(`"${node}" "${STAND_IN}" ${stub}`, repoRoot, env),
-		);
-		await answering(`http://127.0.0.1:${stub}/`, "the stand-in");
+		const standIn = await projectOnStandIn(projectFolder, env);
+		started.push(standIn.pid);
+		const stub = standIn.port;
 
 		symlinkSync(
 			exampleModules(),
 			join(projectFolder, "node_modules"),
 			"junction",
-		);
-		writeFileSync(
-			join(projectFolder, ".env"),
-			`ANTHROPIC_BASE_URL=http://127.0.0.1:${stub}\nANTHROPIC_API_KEY=stub-not-a-key\nLANGSMITH_TRACING=false\n`,
 		);
 		old("capture", "on", "--yes");
 
