@@ -328,6 +328,7 @@ const verbTable: VerbEntry[] = [
 				"    [--state-file <values>]   the thread's values first, written as a node after which nothing runs",
 				"    [--continue]   run on from the node to the graph's end",
 				"  --ok '<their words>'   run it though its last run's calls name a model with no price (they count as $0), the person's yes in their words; without it such a run is refused",
+				'  --seed <file|run>   run it on the bench\'s own hooked server of the original commit, its store a private one seeded with the file (a JSON array of { "namespace": [..], "key": "..", "value": .. }, "key": null for a namespace taken empty) or with a kept run\'s seed; the run is kept in the pool, your project and its store untouched',
 			].join("\n") +
 			"\n" +
 			JSON_RULES,
@@ -345,6 +346,7 @@ const verbTable: VerbEntry[] = [
 			case: "text",
 			"config-file": "text",
 			ok: "text",
+			seed: "text",
 		},
 		onNotFinished: RUN_GOES_ON,
 		answeredBy: "run",

@@ -30,6 +30,7 @@ type VerbHandler = VerbHandlerOf<Records>;
 import { gbenchLine } from "../lib/command-lines";
 import { closestName } from "../lib/verb-table";
 import { Recording } from "../recording";
+import { Versions } from "../versions";
 import {
 	RUN_WAIT_S,
 	RUNS_SCAN_MAX,
@@ -54,6 +55,7 @@ import {
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords, nodesText } from "./run-words";
+import { seedOfRun, seedOfText, startSeededRun } from "./seeded-run";
 
 /** The newest runs a bare name is looked for in. */
 const RUNS_NAMED_FROM = 1_000;
@@ -546,6 +548,8 @@ export const runVerb: VerbHandler = async (context, request) => {
 		return nodeRun(runs, context, graphId, request.flags.node, label, request);
 	const input = await inputOf(runs, context, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
+	if (typeof request.flags.seed === "string")
+		return seededRun(runs, context, graphId, input.value, request);
 	// run-config#1254: --config-file, else @last's config; --thread copies none
 	const lastConfig =
 		request.flags["config-file"] === "@last"
@@ -827,6 +831,58 @@ export function caseOf(
 	const base = request.inputFile.split(/[\\/]/).pop() ?? "";
 	const name = base.includes(".") ? base.slice(0, base.lastIndexOf(".")) : base;
 	return CASE_NAME.test(name) ? { caseName: name } : {};
+}
+
+/** `run --seed <file|run>` (CLI decision 10): on the original's hooked server, its store seeded; the pool keeps it. */
+async function seededRun(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	input: unknown,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const named = caseOf(request);
+	const caseName =
+		("caseName" in named && named.caseName) || `${graphId}-seeded`;
+	let seed: ReturnType<typeof seedOfText>;
+	if (request.seedText !== undefined)
+		seed = seedOfText(request.seedText, caseName);
+	else {
+		const address = runOfAddress(
+			runs,
+			context,
+			"run",
+			request.flags.seed as string,
+		);
+		if ("exit" in address) return address;
+		const row = context.records.runs.get(address);
+		seed = row
+			? seedOfRun(context.records, row, caseName)
+			: { refused: `no run ${address.graphId}/${address.name}` };
+	}
+	if ("refused" in seed)
+		return refused(context, "run", seed.refused, ["gbench run --help"]);
+	try {
+		const started = await startSeededRun(
+			Versions.at(context),
+			graphId,
+			input,
+			seed,
+		);
+		await started.ended;
+		return answerOf(
+			context,
+			"run",
+			`${graphId}/thread:${started.threadId}  ran on the original's server, its store seeded with ${seed.items.length} item${seed.items.length === 1 ? "" : "s"} in ${seed.namespaces.length} namespace${seed.namespaces.length === 1 ? "" : "s"}; your project and its store untouched`,
+			[gbenchLine("record")],
+			EXIT.done,
+			{ graph: graphId, thread: started.threadId, seeded: started.id },
+		);
+	} catch (error) {
+		return refused(context, "run", `--seed: ${(error as Error).message}`, [
+			"gbench doctor",
+		]);
+	}
 }
 
 /** NEW-20: `--config-file '@last'`: the configurable of the graph's newest recorded run that had one. */

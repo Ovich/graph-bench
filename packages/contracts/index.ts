@@ -62,6 +62,8 @@ export interface VerbRequest {
 	stateText?: string;
 	/** run-config#1254: `--config-file`, read by the CLI, unparsed: the run's `configurable`. */
 	configText?: string;
+	/** CLI decision 10: `run --seed <file>`, read by the CLI, unparsed; a `--seed <run>` stays in the flag. */
+	seedText?: string;
 	/** grades#1252: the `--input-file` path as typed, for a run's default case. */
 	inputFile?: string;
 	/** `lab --from-request` of several files or a folder, read by the CLI. */

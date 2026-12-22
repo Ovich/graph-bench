@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
@@ -337,6 +338,9 @@ async function instanceAnswer(
 			valueText: await givenText(flags, "value", []),
 		};
 		if (inputFile) request.inputFile = inputFile;
+		// CLI decision 10: `--seed <file>` read here; a run's address stays in the flag
+		if (typeof flags.seed === "string" && existsSync(flags.seed))
+			request.seedText = await readGivenText(flags.seed);
 		// run-node#1247: `--state-file <path>` read here, the instance handed its text
 		const stateFile = flags["state-file"];
 		delete flags["state-file"];
