@@ -18,6 +18,7 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
+import { closestName } from "../lib/verb-table";
 import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import {
@@ -325,13 +326,16 @@ function caseAnswer(
 		const there = [false, true].flatMap((isFresh) =>
 			samplesOf(records, experiment.n, version, isFresh),
 		);
+		const cases = [...new Set(there.map(({ caseName }) => caseName))];
+		// T122: a case not there: the one meant, its line the next
+		const guess = cases.includes(name) ? undefined : closestName(name, cases);
 		return refused(
 			context,
 			"show",
 			there.length
-				? `${version} has no replay ${Number.isNaN(replay) ? "" : `${replay} `}of ${name}; its cases: ${shortList([...new Set(there.map(({ caseName }) => caseName))])}`
+				? `${version} has no replay ${Number.isNaN(replay) ? "" : `${replay} `}of ${name}${guess ? `: did you mean ${guess}?` : ""}; its cases: ${shortList(cases)}`
 				: `${version} has no replay yet`,
-			[gbenchLine("show", version)],
+			[gbenchLine("show", guess ? `${version}/${guess}` : version)],
 		);
 	}
 	const address = `${version}/${name}/${shown.replay}`;

@@ -178,3 +178,19 @@ test("T72: a project in a subfolder of its repository works beside the repositor
 		join(dirname(repo), "JOBAPP-soft_skills-work"),
 	);
 });
+
+test("T122: show <version>/<a case not there> says the case meant, its line the next", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
+	const [name = ""] = shop.cases();
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: [`v1/${name}x`],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.exit).toBe(2);
+	expect(shown.text).toContain(`did you mean ${name}?`);
+	expect(shown.next).toEqual([`gbench show v1/${name}`]);
+});

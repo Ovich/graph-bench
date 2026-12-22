@@ -90,9 +90,12 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	expect(one.next).toEqual(["gbench try ../b", "gbench show v2"]);
 	expect(one.data).toHaveProperty("sample.calls");
 	expect(show(shop, `v2/${name}/2`).text).toContain("replay 2 of 3");
+	// T122: a case not there is answered with the one meant, its line the next
 	const none = show(shop, "v2/r99");
-	expect(none).toMatchObject({ exit: 2, next: ["gbench show v2"] });
-	expect(none.text).toMatch(/^v2 has no replay of r99; its cases: r\d+, r\d+/);
+	expect(none).toMatchObject({ exit: 2, next: ["gbench show v2/r9"] });
+	expect(none.text).toMatch(
+		/^v2 has no replay of r99: did you mean r9\?; its cases: r\d+, r\d+/,
+	);
 });
 
 test("two versions side by side: judged against each other where one was built on the other, else each against the original", async () => {
