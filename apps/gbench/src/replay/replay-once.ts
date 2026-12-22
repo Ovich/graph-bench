@@ -183,8 +183,13 @@ export async function replayOnce(
 	if (!fold.error) return sample;
 	const { name, text } = fold.error;
 	const failed = `${name ? `${name}: ` : ""}${text}`;
-	// V1-51: the server's own words, and how it gets its environment where a key or variable was missing
-	const said = (await Versions.failureLinesOf(target.served.log, failed))
+	// V1-51: the server's own words, and how it gets its environment where a key or variable was missing; best effort,
+	// never in the way of the failure itself
+	const said = (
+		await Versions.failureLinesOf(target.served?.log, failed).catch(
+			(): string[] => [],
+		)
+	)
 		.map((line) => `\n${line}`)
 		.join("");
 	const cause = outsideCauseOf(fold.error, captured);
