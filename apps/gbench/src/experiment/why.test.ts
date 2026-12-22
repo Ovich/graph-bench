@@ -88,13 +88,13 @@ async function shopWithCalls(calls: SampleRecord["calls"]): Promise<Shop> {
 	const worktree = shop.worktree("a", "late");
 	await shop.tryIt(worktree, { until: "replays" });
 	const found = shop.records.samples.get(
-		shop.sent.find((id) => id.includes("/v2/")) as string,
+		shop.sent.find((id) => id.includes("/v1/")) as string,
 	) as SampleRecord;
-	const id = `exp:1/${found.caseName}/v2/9`;
+	const id = `exp:1/${found.caseName}/v1/9`;
 	shop.records.samples.add({ ...found, id, calls });
 	shop.records.experiments.hold(1, {
 		caseName: found.caseName,
-		version: "v2",
+		version: "v1",
 		k: 9,
 		sampleId: id,
 	});
@@ -104,7 +104,7 @@ async function shopWithCalls(calls: SampleRecord["calls"]): Promise<Shop> {
 const why = (shop: Shop, at: string, question = QUESTION, key = "stub") =>
 	whyVerb(shop.context, {
 		verb: "why",
-		args: [`v2/${shop.cases()[0]}${at}`, question],
+		args: [`v1/${shop.cases()[0]}${at}`, question],
 		flags: {},
 		folder: shop.folder,
 		...(key
@@ -126,8 +126,8 @@ test("the step's last call is asked with its own request and answer; the others 
 	expect(answer.text).toContain("    The prompt puts thanks first.");
 	expect(answer.text).toContain("a lead to try, no proof");
 	expect(answer.next).toEqual([
-		`gbench why v2/${name}/4/1 '${QUESTION}'`,
-		`gbench show v2/${name}/4`,
+		`gbench why v1/${name}/4/1 '${QUESTION}'`,
+		`gbench show v1/${name}/4`,
 	]);
 	const [{ body, key } = { body: {}, key: null }] = asked.splice(0);
 	expect(key).toBe("stub");
@@ -223,14 +223,14 @@ test("show, with a call: that call alone, what it was sent and what it answered;
 	const show = (at: string) =>
 		showExperiment(shop.context, {
 			verb: "show",
-			args: [`v2/${name}${at}`],
+			args: [`v1/${name}${at}`],
 			flags: {},
 			folder: shop.folder,
 		});
 	const second = show("/4/2");
 	expect(second.text).toBe(
 		[
-			`v2/${name}/4`,
+			`v1/${name}/4`,
 			"  call 2 write · claude-haiku-5-5 · in ? out ? · $0.010",
 			"  sent",
 			"    system: Be kind.",
@@ -239,7 +239,7 @@ test("show, with a call: that call alone, what it was sent and what it answered;
 			"    thank you, late",
 		].join("\n"),
 	);
-	expect(second.next).toEqual([`gbench show v2/${name}/4`]);
+	expect(second.next).toEqual([`gbench show v1/${name}/4`]);
 	expect(show("/4/1").text).toContain('"content": "When does it arrive?"');
 	const none = show("/4/3");
 	expect(none.exit).toBe(2);

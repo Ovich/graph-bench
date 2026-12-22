@@ -43,7 +43,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 		kind: "no loss seen",
 		length: "no loss seen",
 	});
-	expect(answer.text).toContain(`v2 · it says: ${FIRST}`);
+	expect(answer.text).toContain(`v1 · it says: ${FIRST}`);
 	expect(answer.text).toContain(
 		"better        says when: 6 of 6 cases up, 0 down",
 	);
@@ -173,8 +173,8 @@ test("two lines at once: the second waits its turn; the same line twice is one; 
 		shop.judging(),
 	]);
 	expect(same).toBe(one);
-	expect(one.text).toStartWith("v2 · ");
-	expect(other.text).toStartWith("v3 · ");
+	expect(one.text).toStartWith("v1 · ");
+	expect(other.text).toStartWith("v2 · ");
 	expect(saysOf(other)).toMatchObject({ "says when": "worse", kind: "worse" });
 	// how often chance alone would read better is said of a better alone
 	expect(one.text).toContain("that is no better would read like this");
@@ -192,11 +192,11 @@ test("a version built on another is judged against it too", async () => {
 	const answer = await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday it comes", "a")),
 	);
-	expect(answer.text).toContain("built on v2");
-	expect(answer.text).toMatch(/says when: .* against v2: can't tell/);
-	expect(answer.text).toMatch(/worse +kind: .* against v2: worse/);
+	expect(answer.text).toContain("built on v1");
+	expect(answer.text).toMatch(/says when: .* against v1: can't tell/);
+	expect(answer.text).toMatch(/worse +kind: .* against v1: worse/);
 	expect(answer.text).toMatch(/look at +r\d+ loses 3 of 3 on kind: "by rule"/);
-	expect(answer.next[0]).toMatch(/^gbench show v3\/r\d+$/);
+	expect(answer.next[0]).toMatch(/^gbench show v2\/r\d+$/);
 });
 
 test("--only looks at one case, once, with no judge and no verdict; --until replays stops before them; --replays more", async () => {
@@ -213,17 +213,17 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	expect(
 		showExperiment(shop.context, {
 			verb: "show",
-			args: ["v2"],
+			args: ["v1"],
 			flags: {},
 			folder: shop.folder,
 		}).text,
 	).toMatch(
-		/18 replays kept; one is read with gbench show v2\/r\d+\n {2}not judged yet$/,
+		/18 replays kept; one is read with gbench show v1\/r\d+\n {2}not judged yet$/,
 	);
 	expect(shop.sent).toHaveLength(18 + 18);
 	// a version there is, by its name; a folder of that name that is no checkout changes nothing
-	mkdirSync(join(shop.folder, "v2"));
-	const more = await shop.judged(shop.tryIt("v2", { replays: "5" }));
+	mkdirSync(join(shop.folder, "v1"));
+	const more = await shop.judged(shop.tryIt("v1", { replays: "5" }));
 	expect(more.exit).toBe(0);
 	// five a case in all, of both
 	expect(shop.sent).toHaveLength(2 * 30);
@@ -236,10 +236,10 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 		expect((await shop.tryIt(worktree, flags)).exit).toBe(2);
 	// more than the budget holds: refused, and the next line asks for as many as before
 	expect(shop.records.experiments.get(1)?.setup.replays).toBe(5);
-	const again = await shop.tryIt("v2", { replays: "900" });
+	const again = await shop.tryIt("v1", { replays: "900" });
 	expect(again.text).toContain("over");
 	expect(again.next[0]).toStartWith("gbench budget ");
-	expect((await shop.tryIt("v2")).exit).toBe(0);
+	expect((await shop.tryIt("v1")).exit).toBe(0);
 });
 
 test("a version whose code fails: the failures count, against it; one that never runs is stopped early", async () => {
@@ -261,16 +261,16 @@ test("files not committed: the commit is what runs, and the first line names it 
 	writeFileSync(join(worktree, "reply.txt"), "changed since");
 	writeFileSync(join(worktree, "new.txt"), "x");
 	const answer = await shop.judged(shop.tryIt(worktree));
-	const { commit = "" } = shop.records.versions.get("v2") ?? {};
-	const first = `v2 is ${commit.slice(0, 7)} "it says: ${FIRST}"; not in it, 2 files not committed: reply.txt, new.txt`;
+	const { commit = "" } = shop.records.versions.get("v1") ?? {};
+	const first = `v1 is ${commit.slice(0, 7)} "it says: ${FIRST}"; not in it, 2 files not committed: reply.txt, new.txt`;
 	expect(said[0]).toBe(first);
 	expect(answer.text.split("\n")[0]).toBe(first);
 	expect(saysOf(answer)["says when"]).toBe("better");
 	const finished = await shop.judged(shop.finish(worktree));
 	expect(finished.text.split("\n")[0]).toBe(first);
 	// all committed, or named by its name: nothing to say
-	expect((await shop.tryIt("v2")).text).toStartWith("no experiment is running");
-	expect((await shop.finish("v2")).text).toStartWith("v2 · it says");
+	expect((await shop.tryIt("v1")).text).toStartWith("no experiment is running");
+	expect((await shop.finish("v1")).text).toStartWith("v1 · it says");
 });
 
 test("another commit of a version's very code is refused, and the line that adds replays to it is next", async () => {
@@ -282,14 +282,14 @@ test("another commit of a version's very code is refused, and the line that adds
 	git(same, "commit", "--amend", "--no-edit", "--date", "2000-01-01T00:00:00");
 	const refused = await shop.tryIt(same);
 	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain("has committed the very code of v2");
-	expect(refused.next).toEqual(["gbench try v2 --replays 6"]);
+	expect(refused.text).toContain("has committed the very code of v1");
+	expect(refused.next).toEqual(["gbench try v1 --replays 6"]);
 	const sent = shop.sent.length;
 	// the budget is the only limit
-	const more = await shop.judged(shop.tryIt("v2", { replays: "21" }));
+	const more = await shop.judged(shop.tryIt("v1", { replays: "21" }));
 	expect(more.exit).toBe(0);
 	expect(shop.sent.length - sent).toBe(6 * 2 * 18);
-	expect((await shop.tryIt("v2", { replays: "0" })).exit).toBe(2);
+	expect((await shop.tryIt("v1", { replays: "0" })).exit).toBe(2);
 });
 
 test("too few to read better is said only where judges are asked, at the very bar the verdict then has", async () => {
@@ -336,25 +336,25 @@ test("too few to read better is said only where judges are asked, at the very ba
 		};
 		expect(await said(shop.tryIt(shop.worktree("a", FIRST)))).toBeUndefined();
 		// the verdict stands, however many are tried since
-		expect(await said(shop.tryIt("v2"))).toBeUndefined();
+		expect(await said(shop.tryIt("v1"))).toBeUndefined();
 		const other = shop.worktree("b", "it comes late, no reason");
 		expect(await said(shop.tryIt(other))).toBe(two);
-		const stands = await shop.tryIt("v2");
+		const stands = await shop.tryIt("v1");
 		expect(saysOf(stands)["says when"]).toBe("better");
-		expect(await said(shop.tryIt("v2"))).toBeUndefined();
+		expect(await said(shop.tryIt("v1"))).toBeUndefined();
 		// more replays: judged anew, so said; once, then that verdict stands too
-		expect(await said(shop.tryIt("v2", { replays: "6" }))).toBe(again);
-		expect(await said(shop.tryIt("v2"))).toBeUndefined();
+		expect(await said(shop.tryIt("v1", { replays: "6" }))).toBe(again);
+		expect(await said(shop.tryIt("v1"))).toBeUndefined();
 		// as many are asked of every version from then on
-		expect(await said(shop.tryIt("v3"))).toBe(both);
+		expect(await said(shop.tryIt("v2"))).toBe(both);
 		// its judges never came: the same line says it again, at the bar it was drawn with
 		heard.length = 0;
-		const cut = shop.tryIt("v2", { replays: "7" });
+		const cut = shop.tryIt("v1", { replays: "7" });
 		// nobody judging: exit 4 (CLI decision 7)
 		expect((await cut).exit).toBe(4);
 		const [first] = heard.filter((each) => each.includes("can't read it"));
 		heard.length = 0;
-		await shop.judged(shop.tryIt("v2"));
+		await shop.judged(shop.tryIt("v1"));
 		expect(first).toBeDefined();
 		expect(heard.filter((each) => each.includes("can't read it"))).toEqual([
 			first as string,
@@ -377,7 +377,7 @@ test("half the pairs or more give a question nothing to read: told by question, 
 	const worktree = shop.worktree("a", FIRST);
 	const answer = await shop.judged(shop.tryIt(worktree));
 	expect(said).toContain(
-		"  says when, kind: nothing to read on 18 of 18 pairs of original and v2, left out: no draft",
+		"  says when, kind: nothing to read on 18 of 18 pairs of original and v1, left out: no draft",
 	);
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain(

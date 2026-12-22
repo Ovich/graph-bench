@@ -61,7 +61,7 @@ test("a replay that fails by no doing of the version's says what its calls cost,
 	runsEnd = sse("error", { error: "InternalServerError", message: "529" });
 	const failed = await replayOnce(
 		{
-			version: { name: "v2", commit: "c" },
+			version: { name: "v1", commit: "c" },
 			connection: { url },
 			assistantId: "shop",
 			steps: ["write"],
@@ -73,7 +73,7 @@ test("a replay that fails by no doing of the version's says what its calls cost,
 			asNode: "plan",
 			input: {},
 		} as never,
-		{ id: "exp:1/r4/v2/1", priceOf: () => 0.5 },
+		{ id: "exp:1/r4/v1/1", priceOf: () => 0.5 },
 	).catch((error) => error);
 	expect(failed).toBeInstanceOf(ReplayFailed);
 	expect(failed).toMatchObject({
@@ -89,10 +89,10 @@ test("a replay's cost counts though it failed; the same failure in the next line
 	const [down] = shop.cases();
 	let sent = 0;
 	shop.ways.onReplay = (id) => {
-		if (!id.includes(`/${down}/v2/`)) return;
+		if (!id.includes(`/${down}/v1/`)) return;
 		sent++;
 		throw Object.assign(
-			new ReplayFailed(`${id} failed on v2, not its doing: a service was down`),
+			new ReplayFailed(`${id} failed on v1, not its doing: a service was down`),
 			{
 				spent: 0.5,
 				reason: "a service was down",
@@ -105,13 +105,13 @@ test("a replay's cost counts though it failed; the same failure in the next line
 	const paid = () => sent * 0.5 + (shop.sent.length - cameBack) * 0.01;
 	const first = await shop.tryIt(tried);
 	expect(first.exit).toBe(3);
-	expect(first.next).toEqual(["gbench try v2"]);
+	expect(first.next).toEqual(["gbench try v1"]);
 	expect(sent).toBeGreaterThan(0);
 	expect(spent() - before).toBeCloseTo(paid());
 	const again = await shop.tryIt(tried);
 	expect(again.exit).toBe(1);
 	expect(again.text).toContain(
-		"failed on v2, not its doing: a service was down. A second time for the same reason, and each is paid: solve that first, then gbench try v2",
+		"failed on v1, not its doing: a service was down. A second time for the same reason, and each is paid: solve that first, then gbench try v1",
 	);
 	expect(again.next).toEqual(["gbench show"]);
 	expect(spent() - before).toBeCloseTo(paid());

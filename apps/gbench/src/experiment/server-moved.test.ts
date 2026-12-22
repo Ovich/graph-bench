@@ -35,7 +35,7 @@ function serverMoving(
 				if (replays === moves.afterReplays) port++;
 				if (moves.forGood || target.connection.url !== urlOf(port))
 					throw new ReplayUnreachable(
-						`v2's server at ${target.connection.url} does not answer: nothing listens there`,
+						`v1's server at ${target.connection.url} does not answer: nothing listens there`,
 					);
 				return inner.replay(target, found, id);
 			},
@@ -48,7 +48,7 @@ test("a server started anew at each case's check: every replay goes to the one s
 	await shop.judged(shop.start());
 	serverMoving(shop, { atCheck: true });
 	const tried = await shop.judged(shop.tryIt(shop.worktree("work", "Monday")));
-	expect(tried.text).toStartWith("v2 · it says: Monday");
+	expect(tried.text).toStartWith("v1 · it says: Monday");
 });
 
 test("a server that moves while the line runs: the replay that met nothing is sent again on it, and the try completes", async () => {
@@ -57,7 +57,7 @@ test("a server that moves while the line runs: the replay that met nothing is se
 	serverMoving(shop, { afterReplays: 3 });
 	const sentBefore = shop.sent.length;
 	const tried = await shop.judged(shop.tryIt(shop.worktree("work", "Monday")));
-	expect(tried.text).toStartWith("v2 · it says: Monday");
+	expect(tried.text).toStartWith("v1 · it says: Monday");
 	// none lost: each replay that met nothing was sent once more
 	expect(new Set(shop.sent.slice(sentBefore)).size).toBe(
 		shop.sent.length - sentBefore,
@@ -70,10 +70,10 @@ test("a server gone for good: the line stops saying why and the line that starts
 	serverMoving(shop, { forGood: true });
 	const folder = shop.worktree("work", "Monday");
 	const first = await shop.tryIt(folder);
-	expect(first.text).toContain("v2's server at http://localhost:");
+	expect(first.text).toContain("v1's server at http://localhost:");
 	expect(first.text).toContain("does not answer");
 	expect(first.text).toContain("Its server is started again by gbench try");
-	expect(first.next).toEqual(["gbench try v2"]);
+	expect(first.next).toEqual(["gbench try v1"]);
 	const second = await shop.tryIt(folder);
 	expect(second.text).toContain(
 		"The second line in a row to meet it gone: read its log, then gbench try",

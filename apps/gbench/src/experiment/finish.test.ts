@@ -26,7 +26,7 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	const answer = await shop.judged(shop.finish(worktree));
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toStartWith(
-		`v2 · it says: ${FIRST} · confirmed on the 8 conversations held back · better again: says when`,
+		`v1 · it says: ${FIRST} · confirmed on the 8 conversations held back · better again: says when`,
 	);
 	expect(answer.text).toContain(
 		"held back     says when: better · 8 of 8 cases",
@@ -56,7 +56,7 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect((await shop.finish(other)).text).toContain("no experiment is running");
 	expect(shop.records.versions.list().map(({ name }) => name)).toEqual([
 		"original",
-		"v2",
+		"v1",
 	]);
 });
 
@@ -219,7 +219,7 @@ test("questions changed on the way: the result under the first ones is told wher
 		"but           confirmed under the questions first asked · better again: says when",
 	);
 	expect(answer.text).toContain(
-		"reads worse   v2 against original on the cases worked on: facts (compare:",
+		"reads worse   v1 against original on the cases worked on: facts (compare:",
 	);
 	// both were asked in one look
 	const looks = shop.records.comparisons
@@ -236,7 +236,7 @@ test("no version: it ends with what was learnt, each version's result, what none
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain("exp:1 ended: Customers learn when");
 	expect(answer.text).toContain("no version was confirmed");
-	expect(answer.text).toContain("v2 · it says: late · worse");
+	expect(answer.text).toContain("v1 · it says: late · worse");
 	expect(answer.text).toContain("never won     says when");
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	expect(readFileSync(finishedIn(answer).report, "utf8")).toContain(
@@ -291,12 +291,12 @@ test("T48: finish goes on past a call the API refused; its held-back replays are
 	expect(answer.exit).toBe(0);
 	expect(answer.text).not.toContain("with no price");
 	expect(shop.sent).toHaveLength(before + 48);
-	const held = shop.sent.slice(before).find((id) => id.includes("/v2/"));
+	const held = shop.sent.slice(before).find((id) => id.includes("/v1/"));
 	const [, name] = held?.split("/") ?? [];
 	expect(shop.cases()).not.toContain(name);
 	const shown = showExperiment(shop.context, {
 		verb: "show",
-		args: [`v2/${name}`],
+		args: [`v1/${name}`],
 		flags: {},
 		folder: shop.folder,
 	});
@@ -309,7 +309,7 @@ test("T48: finish goes on past a call the API refused; its held-back replays are
 		`v2/${name} · replay 1 of 3 · replayed in finish `,
 	);
 	// `show <version>` and the original's standing list them by case
-	for (const version of ["v2", "original"]) {
+	for (const version of ["v1", "original"]) {
 		const listed = showExperiment(shop.context, {
 			verb: "show",
 			args: [version],

@@ -60,7 +60,7 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 			.stdout.trim()
 			.split("\n");
 	const held = refs();
-	expect(held).toEqual([expect.stringMatching(/\/v2 [0-9a-f]{40}$/)]);
+	expect(held).toEqual([expect.stringMatching(/\/v1 [0-9a-f]{40}$/)]);
 	const kept = () => ({
 		runs: shop.records.runs.list({ limit: 100 }),
 		labs: shop.records.labs.list(),
@@ -101,7 +101,7 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 		shop.tryIt(shop.worktree("b", "it comes Monday, thank you")),
 	);
 	expect(tried.exit).toBe(0);
-	expect(tried.text).toStartWith("v2 · it says: it comes Monday, thank you");
+	expect(tried.text).toStartWith("v1 · it says: it comes Monday, thank you");
 	// theirs is left as it was, ours is beside it
 	expect(refs()).toHaveLength(2);
 	expect(refs()).toEqual(expect.arrayContaining(held));

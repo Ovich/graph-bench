@@ -478,7 +478,7 @@ test("the pair page's store: one diff under the outputs, the version against the
 				// a new page each time: the pair read again
 				await page.goto("about:blank");
 				await page.goto(`${shop.address}#exp:1`);
-				await page.getByTestId("version-v2").click();
+				await page.getByTestId("version-v1").click();
 				const versionPanel = page.getByTestId("panel-version");
 				await versionPanel.locator("[data-pair]").first().click();
 				const store = page.getByTestId("pair-store");
@@ -496,7 +496,7 @@ test("the pair page's store: one diff under the outputs, the version against the
 				);
 				// T50: one diff, the version against the original, its values whole
 				await expect(store).toContainText(
-					"v2 against original · 2 items changed",
+					"v1 against original · 2 items changed",
 				);
 				await expect(page.getByTestId("pair-store-row")).toHaveCount(2);
 				await expect(page.getByTestId("pair-store-same")).toHaveAttribute(

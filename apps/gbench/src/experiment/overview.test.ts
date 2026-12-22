@@ -44,15 +44,15 @@ test("what an experiment is, each version's result against the original, and its
 	]);
 	expect(versions.map(({ name, why }) => [name, why])).toEqual([
 		["original", undefined],
-		["v2", `it says: ${SOONER}`],
-		["v3", `it says: ${COLDER}`],
+		["v1", `it says: ${SOONER}`],
+		["v2", `it says: ${COLDER}`],
 	]);
-	// v3 was read against v2 too: its result is the one against the original
+	// v2 was read against v1 too: its result is the one against the original
 	const result = comparisons.find(({ n }) => n === versions[2]?.result);
-	expect([result?.a, result?.b]).toEqual(["original", "v3"]);
-	expect(comparisons.some(({ a, b }) => a === "v2" && b === "v3")).toBe(true);
+	expect([result?.a, result?.b]).toEqual(["original", "v2"]);
+	expect(comparisons.some(({ a, b }) => a === "v1" && b === "v2")).toBe(true);
 	expect(best).toEqual({
-		version: "v2",
+		version: "v1",
 		results: [
 			{
 				criterion: "says when",
@@ -71,7 +71,7 @@ test("what an experiment is, each version's result against the original, and its
 		phase: "running",
 		at: comparisons[0]?.at as string,
 		best,
-		stage: { at: 3, done: 144, of: 144, unit: "judgments", words: "v3 judged" },
+		stage: { at: 3, done: 144, of: 144, unit: "judgments", words: "v2 judged" },
 	});
 });
 
@@ -79,14 +79,14 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 	const shop = await shopStarted();
 	const stopped = {
 		exit: EXIT.failed,
-		text: "v3's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'\nits log: …",
-		next: ["gbench try v3"],
+		text: "v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'\nits log: …",
+		next: ["gbench try v2"],
 	};
-	Halts.note(shop.records, "try", "gbench try v3", stopped);
+	Halts.note(shop.records, "try", "gbench try v2", stopped);
 	const halt = {
 		cause:
-			"v3's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
-		next: "gbench try v3",
+			"v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
+		next: "gbench try v2",
 		who: "agent" as const,
 	};
 	expect(seen(shop).stage?.halt).toEqual(halt);
@@ -102,21 +102,21 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 	// a show is no line of the experiment's; a try that goes on clears it
 	Halts.note(shop.records, "show", "gbench show", stopped);
 	expect(seen(shop).stage?.halt).toEqual(halt);
-	Halts.note(shop.records, "try", "gbench try v3", {
+	Halts.note(shop.records, "try", "gbench try v2", {
 		...stopped,
 		exit: EXIT.done,
 	});
 	expect(seen(shop).stage?.halt).toBeUndefined();
 	// a stop that waits on the person's yes says so: they act, not their agent
-	Halts.note(shop.records, "finish", "gbench finish v3", {
+	Halts.note(shop.records, "finish", "gbench finish v2", {
 		exit: EXIT.refused,
 		text: "finish stopped before the held-back check: claude-haiku-5-5 has no price",
-		next: ["gbench finish v3 --ok '<their words>'"],
+		next: ["gbench finish v2 --ok '<their words>'"],
 	});
 	expect(seen(shop).stage?.halt).toEqual({
 		cause:
 			"finish stopped before the held-back check: claude-haiku-5-5 has no price",
-		next: "gbench finish v3 --ok '<their words>'",
+		next: "gbench finish v2 --ok '<their words>'",
 		who: "person",
 	});
 });
@@ -126,8 +126,8 @@ test("the version under way says how far its replays are, then its judges; nothi
 	const told: string[] = [];
 	let isSilent = false;
 	const tell = () => {
-		const { progress } = versionIn(shop, "v2") ?? {};
-		const { result } = versionIn(shop, "v2") ?? {};
+		const { progress } = versionIn(shop, "v1") ?? {};
+		const { result } = versionIn(shop, "v1") ?? {};
 		if (told.length && !progress && !result) isSilent = true;
 		if (progress)
 			told.push(`${progress.doing} ${progress.done}/${progress.of}`);
@@ -143,7 +143,7 @@ test("the version under way says how far its replays are, then its judges; nothi
 	// from the first replay to the last answer it says something
 	expect(isSilent).toBe(false);
 	expect(told.some((each) => each.startsWith("judging 0/"))).toBe(true);
-	expect(versionIn(shop, "v2")?.progress).toBeUndefined();
+	expect(versionIn(shop, "v1")?.progress).toBeUndefined();
 	expect(Overview.markOf(shop.records)).not.toBe(mark);
 });
 
@@ -168,7 +168,7 @@ test("half a question's answers are no result: no mark, no best, until they are 
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	clearInterval(watching);
 	expect([...halves]).toEqual(["not judged yet "]);
-	expect(seen(shop).best?.version).toBe("v2");
+	expect(seen(shop).best?.version).toBe("v1");
 });
 
 test("judged against the original and the version it was made from, one count to its end; the best changes with that end alone", async () => {
@@ -178,7 +178,7 @@ test("judged against the original and the version it was made from, one count to
 	const told = new Set<string>();
 	const counts: number[] = [];
 	const watching = setInterval(() => {
-		const { progress } = versionIn(shop, "v3") ?? {};
+		const { progress } = versionIn(shop, "v2") ?? {};
 		if (!progress) return;
 		told.add(`${seen(shop).best?.version}`);
 		if (progress.doing === "judging") {
@@ -188,7 +188,7 @@ test("judged against the original and the version it was made from, one count to
 	}, 1);
 	await shop.judged(shop.tryIt(shop.worktree("b", SOONER, "a")));
 	clearInterval(watching);
-	const drawn = seen(shop).comparisons.filter(({ b }) => b === "v3");
+	const drawn = seen(shop).comparisons.filter(({ b }) => b === "v2");
 	expect(drawn).toHaveLength(2);
 	// two comparisons, and one whole from the start to the end
 	expect([...told].filter((each) => each.startsWith("of "))).toHaveLength(1);
@@ -211,19 +211,19 @@ test("judged against the original and the version it was made from, one count to
 test("a version can be read from before its first replay is in, as replays until a judge has answered", async () => {
 	const shop = await shopStarted();
 	const told = new Set<string>();
-	const readable = () => versionIn(shop, "v2")?.unjudged ?? false;
+	const readable = () => versionIn(shop, "v1")?.unjudged ?? false;
 	shop.ways.onReplay = (id) =>
 		told.add(`${id.split("/")[2]} ${readable() ? "some in" : "none in"}`);
 	const made = shop.worktree("a", SOONER);
 	await shop.tryIt(made, { until: "replays" });
-	expect([...told]).toContain("v2 some in");
-	expect([...told]).not.toContain("v2 none in");
-	expect(versionIn(shop, "v2")).toMatchObject({ unjudged: true });
-	expect(versionIn(shop, "v2")?.result).toBeUndefined();
+	expect([...told]).toContain("v1 some in");
+	expect([...told]).not.toContain("v1 none in");
+	expect(versionIn(shop, "v1")).toMatchObject({ unjudged: true });
+	expect(versionIn(shop, "v1")?.result).toBeUndefined();
 	expect(versionIn(shop, "original")?.unjudged).toBeUndefined();
 	await shop.judged(shop.tryIt(made));
-	expect(versionIn(shop, "v2")?.unjudged).toBeUndefined();
-	expect(versionIn(shop, "v2")?.result).toBeDefined();
+	expect(versionIn(shop, "v1")?.unjudged).toBeUndefined();
+	expect(versionIn(shop, "v1")?.result).toBeDefined();
 });
 
 test("a version being finished: how far its replays held back are, then their judges; then confirmed, by both its comparisons", async () => {
@@ -233,7 +233,7 @@ test("a version being finished: how far its replays held back are, then their ju
 	await shop.judged(shop.tryIt(made));
 	const told = new Set<string>();
 	const tell = () => {
-		const { progress } = versionIn(shop, "v2") ?? {};
+		const { progress } = versionIn(shop, "v1") ?? {};
 		if (progress) told.add(`${progress.doing} ${progress.done}/${progress.of}`);
 	};
 	shop.ways.onReplay = tell;
@@ -244,20 +244,20 @@ test("a version being finished: how far its replays held back are, then their ju
 	// 8 conversations held back, 3 replays each
 	expect([...told].some((each) => /^replaying \d+\/24$/.test(each))).toBe(true);
 	expect([...told].some((each) => each.startsWith("judging "))).toBe(true);
-	expect(versionIn(shop, "v2")).toMatchObject({
+	expect(versionIn(shop, "v1")).toMatchObject({
 		decided: { kind: "confirmed", reason: "better again: says when" },
 	});
-	expect(versionIn(shop, "v2")?.progress).toBeUndefined();
+	expect(versionIn(shop, "v1")?.progress).toBeUndefined();
 	const { comparisons, best, phase } = seen(shop);
 	expect(
 		comparisons
-			.filter(({ b }) => b === "v2")
+			.filter(({ b }) => b === "v1")
 			.map(({ a, set }) => [a, set ?? "worked on"]),
 	).toEqual([
 		["original", "test"],
 		["original", "worked on"],
 	]);
-	expect([best?.version, phase]).toEqual(["v2", "ended"]);
+	expect([best?.version, phase]).toEqual(["v1", "ended"]);
 	expect(seen(shop)).toMatchObject({ ended: "finished", heldBack: 8 });
 }, 20_000);
 
@@ -267,16 +267,16 @@ test("a version confirmed is the best whatever else reads better; what was found
 	await shop.judged(shop.tryIt(shop.worktree("b", COLDER)));
 	const found = (version: string, kind: "confirmed" | "not confirmed") =>
 		shop.records.decisions.add(1, { version, kind, reason: "read it" });
-	expect(versionIn(shop, "v3")?.decided).toBeUndefined();
-	expect(seen(shop).best?.version).toBe("v2");
-	found("v3", "confirmed");
-	expect(versionIn(shop, "v3")?.decided).toEqual({
+	expect(versionIn(shop, "v2")?.decided).toBeUndefined();
+	expect(seen(shop).best?.version).toBe("v1");
+	found("v2", "confirmed");
+	expect(versionIn(shop, "v2")?.decided).toEqual({
 		kind: "confirmed",
 		reason: "read it",
 	});
-	expect(seen(shop).best?.version).toBe("v3");
-	found("v3", "not confirmed");
 	expect(seen(shop).best?.version).toBe("v2");
+	found("v2", "not confirmed");
+	expect(seen(shop).best?.version).toBe("v1");
 });
 
 test("T51: a version better only on a question that must not get worse is never the best", async () => {

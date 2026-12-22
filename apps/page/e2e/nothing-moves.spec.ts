@@ -233,7 +233,7 @@ for (const viewport of SIZES) {
 			await page.goto(`${shop.address}#exp:1`);
 			await expect(page.getByTestId("version-original")).toBeVisible();
 			shop.go();
-			await page.getByTestId("version-v2").click({ timeout: 20_000 });
+			await page.getByTestId("version-v1").click({ timeout: 20_000 });
 			const panel = page.getByTestId("panel-version");
 			// before any replay is in, every case and every pair is there
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
@@ -323,7 +323,7 @@ for (const viewport of SIZES) {
 						);
 				const recorded = await names();
 				await page.getByRole("button", { name: "close the version" }).click();
-				await page.getByTestId("version-v2").click();
+				await page.getByTestId("version-v1").click();
 				await expect(order.locator("option:checked")).toHaveText(
 					"clear-to-trade-recruiter",
 				);
@@ -370,7 +370,7 @@ for (const viewport of SIZES.slice(0, 2))
 			await page.evaluate(watch, ".xp-list");
 			await versions.evaluate(watch, '[data-pane="versions"]');
 			shop.go();
-			await expect(versions.getByTestId("version-v2")).toBeVisible({
+			await expect(versions.getByTestId("version-v1")).toBeVisible({
 				timeout: 20_000,
 			});
 			// its row has joined: from here on every row stays too
@@ -387,7 +387,7 @@ for (const viewport of SIZES.slice(0, 2))
 			await versions.evaluate(watch, '[data-pane="versions"]');
 			shop.go();
 			await shop.isDone();
-			await expect(versions.getByTestId("version-v2")).toContainText("▲");
+			await expect(versions.getByTestId("version-v1")).toContainText("▲");
 			await page.waitForTimeout(700);
 			const [list, rows] = [await watchedIn(page), await watchedIn(versions)];
 			expectStill(list);
@@ -399,7 +399,7 @@ for (const viewport of SIZES.slice(0, 2))
 			expect(list.line).toEqual([
 				"|nothing better yet",
 				"|bar",
-				"v2|▲ clear-to-trade-recruiter",
+				"v1|▲ clear-to-trade-recruiter",
 			]);
 		} finally {
 			shop.stop();
@@ -417,7 +417,7 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		await page.getByTestId("version-v2").click();
+		await page.getByTestId("version-v1").click();
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		// dragged to its narrowest, then by the keyboard as far as it goes
@@ -561,7 +561,7 @@ for (const [width, height] of [
 			shop.go();
 			shop.go();
 			await shop.isDone();
-			await page.getByTestId("version-v2").click();
+			await page.getByTestId("version-v1").click();
 			const panel = page.getByTestId("panel-version");
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			/** Scrolled down into the cases: the band at the panel's top once scrolled past its place, each column over its cells. */
@@ -663,7 +663,7 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		await page.getByTestId("version-v2").click();
+		await page.getByTestId("version-v1").click();
 		const heads = page.locator(
 			'[data-pane="versions"] .dg-head [data-criterion]',
 		);
@@ -731,7 +731,7 @@ test("a version set aside stays in its place in the list, greyed, its marks kept
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		const row = page.getByTestId("version-v2");
+		const row = page.getByTestId("version-v1");
 		await expect(row).toContainText("▲");
 		const where = () =>
 			row.evaluate((each) => {
@@ -787,7 +787,7 @@ for (const [width, height] of [
 			shop.go();
 			shop.go();
 			await shop.isDone();
-			await page.getByTestId("version-v2").click();
+			await page.getByTestId("version-v1").click();
 			const panel = page.getByTestId("panel-version");
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			const read = () =>
@@ -805,7 +805,7 @@ for (const [width, height] of [
 					};
 					return {
 						inList: textOf(
-							'[data-testid="version-v2"] [data-component="VerdictLine"]',
+							'[data-testid="version-v1"] [data-component="VerdictLine"]',
 						),
 						atHead: textOf(
 							'[data-testid="panel-version"] [data-component="VerdictLine"]',
@@ -873,7 +873,7 @@ for (const [width, height] of [
 				expect(seen.results).toContain("Must not get worse");
 				expect(seen.results).not.toContain("%");
 				expect(seen.broken).toEqual([]);
-				expect(seen.sides).toContain("original → v2");
+				expect(seen.sides).toContain("original → v1");
 				expect(seen.graded).toBeGreaterThan(0);
 				// in light, where the two were alike; dark tells them apart by hue, as before
 				const [better = 0, same = 0] = seen.fills;
@@ -924,7 +924,7 @@ test("twelve criteria, a pair open at 1536: every case's cell in sight, its answ
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		await page.getByTestId("version-v2").click();
+		await page.getByTestId("version-v1").click();
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		await panel.locator("[data-pair]").nth(1).click();

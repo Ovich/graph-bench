@@ -21,10 +21,10 @@ test("an address of the page is the thing it names for show, its project before 
 		});
 	// replayed and not judged: the version, and a pair as its case and which of its replays
 	const [first = ""] = shop.cases().sort();
-	expect(asked("exp:1/v2")).toBe("v2");
-	expect(asked("exp:1/v2/p2")).toBe(`v2/${first}/2`);
-	expect(asked(`exp:1/${first}/v2/3`)).toBe(`v2/${first}/3`);
-	expect((await show("exp:1/v2/p2")).text).toContain(`v2/${first}`);
+	expect(asked("exp:1/v1")).toBe("v1");
+	expect(asked("exp:1/v1/p2")).toBe(`v1/${first}/2`);
+	expect(asked(`exp:1/${first}/v1/3`)).toBe(`v1/${first}/3`);
+	expect((await show("exp:1/v1/p2")).text).toContain(`v1/${first}`);
 
 	await shop.judged(shop.tryIt(made));
 	const [last] = shop.records.comparisons.newest(1);
@@ -51,9 +51,9 @@ test("what is no experiment's, and what another experiment would answer for, is 
 		"shop/r1",
 		"gbench://shop/shop/r1",
 		"shop/r1/0002:system[0]",
-		"v9/r1",
-		// v2 is of no experiment here, nor of a second one
-		"exp:1/v2/p2",
+		"v8/r1",
+		// v1 is of no experiment here, nor of a second one
+		"exp:1/v1/p2",
 		"exp:2/original",
 	])
 		expect(shownAs(shop.records, typed)).toBe(typed);

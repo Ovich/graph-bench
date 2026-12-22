@@ -42,11 +42,11 @@ test("the goal, each version with one word a question, what was sent and what is
 		"exp:1 running: Customers learn when their order arrives",
 		"  works on shop/write, 6 cases, 6 held back",
 		"  asks says when, kind, length",
-		"  v2 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
-		"  v3 · it says: it comes · worse says when, kind · no loss seen length",
+		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
+		"  v2 · it says: it comes · worse says when, kind · no loss seen length",
 		"  54 replays · $0.54 · left $49.46",
 	]);
-	expect(answer.next).toEqual(["gbench show v3"]);
+	expect(answer.next).toEqual(["gbench show v2"]);
 	const waits: string[] = [];
 	shop.ways.onReplay = () => {
 		waits.push(show(shop).text.split("\n").at(-1) ?? "");
@@ -57,24 +57,24 @@ test("the goal, each version with one word a question, what was sent and what is
 
 test("a version's verdict again, and one case: both outputs, what each judge chose and why, the model's raw answer", async () => {
 	const shop = await shopWithTwo();
-	const verdict = show(shop, "v3");
+	const verdict = show(shop, "v2");
 	expect(verdict.text).toContain("worse         says when: 6 of 6 cases down");
 	// served by a bench, an answer carries the place the person opens
 	shop.context.pageUrl = "http://localhost:47100/";
-	expect(show(shop, "v3").page).toMatch(
+	expect(show(shop, "v2").page).toMatch(
 		/^http:\/\/localhost:47100\/#exp:1\/compare:\d+$/,
 	);
-	expect(show(shop, `v3/${shop.cases()[0]}`).page).toMatch(
+	expect(show(shop, `v2/${shop.cases()[0]}`).page).toMatch(
 		/^http:\/\/localhost:47100\/#exp:1\/compare:\d+\/p\d+$/,
 	);
 	shop.context.pageUrl = undefined;
-	expect(verdict.next[0]).toMatch(/^gbench show v3\/r\d+$/);
+	expect(verdict.next[0]).toMatch(/^gbench show v2\/r\d+$/);
 	const [name = ""] = shop.cases();
-	const one = show(shop, `v3/${name}`);
+	const one = show(shop, `v2/${name}`);
 	// T54: where each sample was made
 	expect(one.text).toMatch(
 		new RegExp(
-			`v3/${name} · replay 1 of 3 · replayed in try \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d`,
+			`v2/${name} · replay 1 of 3 · replayed in try \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d`,
 		),
 	);
 	expect(show(shop, `original/${name}`).text).toContain(
@@ -82,33 +82,33 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	);
 	expect(one.text).toContain("says when: original · by rule");
 	expect(one.text).toContain(
-		"length: original passes (6 words, 2-12 asked) · v3 passes (3 words, 2-12 asked)",
+		"length: original passes (6 words, 2-12 asked) · v2 passes (3 words, 2-12 asked)",
 	);
 	expect(one.text).toContain(
-		"\n  original\n    thank you, it comes Monday (1)\n  v3\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v3 at send\n    it comes (1), the shop\n  call 1 write · claude-haiku-5-5 ",
+		"\n  original\n    thank you, it comes Monday (1)\n  v2\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v2 at send\n    it comes (1), the shop\n  call 1 write · claude-haiku-5-5 ",
 	);
-	expect(one.next).toEqual(["gbench try ../b", "gbench show v3"]);
+	expect(one.next).toEqual(["gbench try ../b", "gbench show v2"]);
 	expect(one.data).toHaveProperty("sample.calls");
-	expect(show(shop, `v3/${name}/2`).text).toContain("replay 2 of 3");
-	const none = show(shop, "v3/r99");
-	expect(none).toMatchObject({ exit: 2, next: ["gbench show v3"] });
-	expect(none.text).toMatch(/^v3 has no replay of r99; its cases: r\d+, r\d+/);
+	expect(show(shop, `v2/${name}/2`).text).toContain("replay 2 of 3");
+	const none = show(shop, "v2/r99");
+	expect(none).toMatchObject({ exit: 2, next: ["gbench show v2"] });
+	expect(none.text).toMatch(/^v2 has no replay of r99; its cases: r\d+, r\d+/);
 });
 
 test("two versions side by side: judged against each other where one was built on the other, else each against the original", async () => {
 	const shop = await shopWithTwo();
-	const apart = show(shop, "v3", { against: "v2" });
+	const apart = show(shop, "v2", { against: "v1" });
 	expect(apart.text.split("\n")).toEqual([
-		"v3 against v2, each judged against the original alone",
-		"  says when: v3 worse · v2 better",
-		"  kind: v3 worse · v2 no loss seen",
-		"  length: v3 no loss seen · v2 no loss seen",
+		"v2 against v1, each judged against the original alone",
+		"  says when: v2 worse · v1 better",
+		"  kind: v2 worse · v1 no loss seen",
+		"  length: v2 no loss seen · v1 no loss seen",
 	]);
 	await shop.judged(shop.tryIt(shop.worktree("c", "Monday", "a")));
-	expect(show(shop, "v4", { against: "v2" }).text).toContain(
-		"v4 against v2\n  says when: can't tell\n  kind: worse",
+	expect(show(shop, "v3", { against: "v1" }).text).toContain(
+		"v3 against v1\n  says when: can't tell\n  kind: worse",
 	);
-	expect(show(shop, "v4", { against: "v9" }).exit).toBe(0);
+	expect(show(shop, "v3", { against: "v8" }).exit).toBe(0);
 });
 
 test("a version of an experiment that ended is still shown, by its own questions; one tried in none is said so", async () => {
@@ -120,18 +120,18 @@ test("a version of an experiment that ended is still shown, by its own questions
 		),
 	);
 	await shop.judged(shop.start());
-	expect(isExperimentAddress(shop.records, "v3")).toBe(true);
+	expect(isExperimentAddress(shop.records, "v2")).toBe(true);
 	expect(isExperimentAddress(shop.records, "shop/r1")).toBe(false);
-	expect(show(shop, "v3").text).toContain("worse         says when");
+	expect(show(shop, "v2").text).toContain("worse         says when");
 	expect(show(shop, "exp:1").text).toStartWith("exp:1 ended: ");
 	expect(show(shop, "exp:9")).toMatchObject({ exit: 2, text: "no exp:9" });
 	// made, and stopped before it was tried
-	const held = shop.records.versions.get("v2") as VersionRecord;
-	shop.records.versions.put({ ...held, name: "v4" });
-	expect(isExperimentAddress(shop.records, "v4")).toBe(true);
-	expect(show(shop, "v4")).toMatchObject({
+	const held = shop.records.versions.get("v1") as VersionRecord;
+	shop.records.versions.put({ ...held, name: "v3" });
+	expect(isExperimentAddress(shop.records, "v3")).toBe(true);
+	expect(show(shop, "v3")).toMatchObject({
 		exit: 2,
-		text: "v4 was tried in no experiment",
+		text: "v3 was tried in no experiment",
 		next: ["gbench show"],
 	});
 });

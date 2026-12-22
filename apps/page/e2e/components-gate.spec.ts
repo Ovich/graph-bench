@@ -215,7 +215,7 @@ records.close();`,
 
 /**
  * Experiment 1 as its file, its replays and its judges would leave it: six cases of agent_js's callModel from the recorded
- * run \`ok\`, the original and v2 four times a case, a comparison whose judges answer from files written here (the two
+ * run \`ok\`, the original and v1 four times a case, a comparison whose judges answer from files written here (the two
  * orders split on the first pairs), a decision, and the pairs offered to label. No version server is started: the screens
  * read the records alone.
  */
@@ -240,25 +240,25 @@ const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
 for (const [k, name] of cases.entries())
 	records.cases.add({ name, graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1 });
 records.versions.put({ name: "original", ref: "HEAD", commit: before, worktree: process.cwd(), original: true });
-records.versions.put({ name: "v2", ref: "shorter", commit: after, worktree: process.cwd(), why: "a shorter answer", original: false });
+records.versions.put({ name: "v1", ref: "shorter", commit: after, worktree: process.cwd(), why: "a shorter answer", original: false });
 const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: true }];
 const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { from: "recording:1" }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
-records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], original: before, rubric: { criteria: asked, at } });
+records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v1"], original: before, rubric: { criteria: asked, at } });
 for (const name of cases)
-	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]])
+	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v1", "Six words."]])
 		for (const k of [1, 2, 3, 4]) {
 			const id = "exp:1/" + name + "/" + version + "/" + k;
-			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? after : before, nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", step: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
+			records.samples.add({ id, caseName: name, version, commit: version === "v1" ? after : before, nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", step: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
 			records.experiments.hold(1, { caseName: name, version, k, sampleId: id });
 		}
 const experiment = records.experiments.get(1);
-const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "v2" });
+const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "v1" });
 for (const { path, answers } of drawn.setup.files) {
 	const pairs = [...new Set(readFileSync(path, "utf8").match(/\\bp-[0-9a-f]{8}\\b/g))];
 	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
 }
 Compare.readJudgesNow(records);
-records.decisions.add(1, { version: "v2", kind: "not confirmed", reason: "plainer on most cases, judged once", comparison: drawn.n });
+records.decisions.add(1, { version: "v1", kind: "not confirmed", reason: "plainer on most cases, judged once", comparison: drawn.n });
 offerLabels(records, experiment);`;
 
 test.describe.configure({ mode: "serial" });
@@ -491,13 +491,13 @@ test("the shell and the tools carry every named component", async ({
 	await seen(page, "experiments");
 	await page.getByTestId("experiment-line-1").click();
 	// the versions alone; a click opens one, the same click closes it
-	await expect(page.getByTestId("version-v2")).toBeVisible();
+	await expect(page.getByTestId("version-v1")).toBeVisible();
 	await expect(page.getByTestId("panel-version")).toHaveCount(0);
-	await page.getByTestId("version-v2").click();
+	await page.getByTestId("version-v1").click();
 	await expect(page.getByTestId("panel-version")).toContainText("clear");
-	await page.getByTestId("version-v2").click();
+	await page.getByTestId("version-v1").click();
 	await expect(page.getByTestId("panel-version")).toHaveCount(0);
-	await page.getByTestId("version-v2").click();
+	await page.getByTestId("version-v1").click();
 	await expect(page.getByTestId("panel-version")).toContainText("clear");
 	await expect(page.getByTestId("panel-case")).toHaveCount(0);
 	// its code, against the original of its experiment

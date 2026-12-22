@@ -70,7 +70,7 @@ function project() {
 	};
 }
 
-/** The worktree as `v2`: other code than the original's, committed. */
+/** The worktree as `v1`: other code than the original's, committed. */
 function asVersion(at: VersionsAt, worktree: string): void {
 	writeFileSync(join(worktree, "changed.txt"), "other code\n");
 	git(worktree, "add", "changed.txt");
@@ -148,7 +148,7 @@ test("a version is given the caller's files too, never its own folder's, and tha
 	asVersion(at(one), two);
 	const ofOne = at(one);
 	// each case is checked on each version, in turn
-	for (const name of ["original", "v2", "original", "v2"])
+	for (const name of ["original", "v1", "original", "v1"])
 		await Versions.serve(ofOne, name, { hook: STAND_IN_HOOK, readyLimitS: 30 });
 	expect(envOf()).toBe("MARK=one");
 	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=one\n");
@@ -163,17 +163,17 @@ test("a version is given the caller's files too, never its own folder's, and tha
 test("a file the version's commit holds is left as committed, and it is said when it differs from the caller's", async () => {
 	const { one, worktree, give, at, replayedIn } = project();
 	give(one, "one");
-	const v2 = worktree("v2");
-	writeFileSync(join(v2, ENV), "MARK=v2-own\n");
-	git(v2, "add", "--force", ENV);
+	const v1 = worktree("v1");
+	writeFileSync(join(v1, ENV), "MARK=v2-own\n");
+	git(v1, "add", "--force", ENV);
 	const ofOne = at(one);
-	asVersion(ofOne, v2);
-	await Versions.serve(ofOne, "v2", { hook: STAND_IN_HOOK, readyLimitS: 30 });
+	asVersion(ofOne, v1);
+	await Versions.serve(ofOne, "v1", { hook: STAND_IN_HOOK, readyLimitS: 30 });
 	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=v2-own\n");
 	expect(ofOne.notes).toEqual([
-		`v2 is served with the ${ENV} its commit holds, not this checkout's`,
+		`v1 is served with the ${ENV} its commit holds, not this checkout's`,
 	]);
-	await Versions.stop(ofOne, "v2");
+	await Versions.stop(ofOne, "v1");
 	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=v2-own\n");
 }, 60_000);
 
@@ -186,14 +186,14 @@ test("git-ignored files are cleared at each switch to another commit, and the ca
 	writeFileSync(join(work, "changed.txt"), "other code again\n");
 	git(work, "commit", "-qam", "again");
 	Versions.ofCommit(ofOne, Versions.committedIn(work));
-	for (const name of ["v2", "v3", "v2"]) {
+	for (const name of ["v1", "v2", "v1"]) {
 		await Versions.serve(ofOne, name, { hook: STAND_IN_HOOK, readyLimitS: 30 });
 		expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=one\n");
 		expect(existsSync(join(replayedIn, CASES, "one.json"))).toBe(true);
 		// left there by a run, ignored as they are
 		writeFileSync(join(replayedIn, CASES, "left.json"), "{}");
 	}
-	await Versions.serve(ofOne, "v3", { hook: STAND_IN_HOOK, readyLimitS: 30 });
+	await Versions.serve(ofOne, "v2", { hook: STAND_IN_HOOK, readyLimitS: 30 });
 	expect(existsSync(join(replayedIn, CASES, "left.json"))).toBe(false);
 	await Versions.stop(ofOne, "all");
 }, 60_000);

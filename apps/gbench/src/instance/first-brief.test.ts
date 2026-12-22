@@ -356,13 +356,13 @@ test("a version's server run from this checkout, and any while GBENCH_NO_DISCOVE
 	expect((await brief()).text).toContain("nothing attached");
 	delete process.env.GBENCH_NO_DISCOVER;
 	records.versions.put({
-		name: "v2",
+		name: "v1",
 		ref: "main",
 		commit: "c",
 		worktree: main,
 		original: false,
 	});
-	records.versions.serving("v2", {
+	records.versions.serving("v1", {
 		port: Number(new URL(server.url).port),
 		pid: 1,
 		copied: [],

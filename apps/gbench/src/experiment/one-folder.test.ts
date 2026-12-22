@@ -36,8 +36,8 @@ test("the same line after another commit, while the first is measured: each is a
 		shop.tryIt(folder),
 		shop.judging(),
 	]);
-	expect(one.text).toStartWith(`v2 · it says: ${FIRST}`);
-	expect(other.text).toStartWith("v3 · it says: late");
+	expect(one.text).toStartWith(`v1 · it says: ${FIRST}`);
+	expect(other.text).toStartWith("v2 · it says: late");
 	const outputs = (version: string) => [
 		...new Set(
 			shop.sent
@@ -50,13 +50,13 @@ test("the same line after another commit, while the first is measured: each is a
 				),
 		),
 	];
-	expect(outputs("v2")).toEqual([FIRST]);
-	expect(outputs("v3")).toEqual(["late"]);
-	// what stopped v2 names it: the folder holds another by then
+	expect(outputs("v1")).toEqual([FIRST]);
+	expect(outputs("v2")).toEqual(["late"]);
+	// what stopped v1 names it: the folder holds another by then
 	shop.ways.wait = { pollMs: 5, takenMs: 40, answerMs: 4_000 };
 	const alone = await shop.tryIt(folder, { replays: "4" });
 	expect(alone.exit).toBe(4);
-	expect(alone.next[0]).toBe("gbench try v3 --replays 4");
+	expect(alone.next[0]).toBe("gbench try v2 --replays 4");
 });
 
 test("its folder and its branch gone, an earlier version is replayed again and finished with", async () => {
@@ -70,7 +70,7 @@ test("its folder and its branch gone, an earlier version is replayed again and f
 	git(shop.folder, "branch", "-D", "work");
 	git(shop.folder, "reflog", "expire", "--expire=now", "--all");
 	git(shop.folder, "gc", "-q", "--prune=now");
-	const answer = await shop.judged(shop.finish("v2"));
+	const answer = await shop.judged(shop.finish("v1"));
 	expect(answer.text).toContain("confirmed on the 8 conversations held back");
 });
 
@@ -87,11 +87,11 @@ test("building on an older version is a branch in the same folder; a folder alre
 	git(folder, "checkout", "-q", "--detach", "main");
 	const { next } = showExperiment(shop.context, {
 		verb: "show",
-		args: ["v2"],
+		args: ["v1"],
 		flags: {},
 		folder: shop.folder,
 	});
-	const held = shop.records.versions.get("v2")?.commit.slice(0, 7);
+	const held = shop.records.versions.get("v1")?.commit.slice(0, 7);
 	expect(next).toEqual([`git -C ../shop-work checkout -b shop-work-2 ${held}`]);
 });
 

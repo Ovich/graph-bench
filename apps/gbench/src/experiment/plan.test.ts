@@ -325,7 +325,7 @@ test("what versions are measured from is said; no such branch is a fault, and a 
 	await shop.judged(shop.start());
 	const worktree = shop.worktree("a", "Monday it comes");
 	await shop.judged(shop.tryIt(worktree));
-	const commit = shop.records.versions.get("v2")?.commit.slice(0, 7);
+	const commit = shop.records.versions.get("v1")?.commit.slice(0, 7);
 	const line = (text: string) =>
 		text.split("\n").find((each) => each.includes("the original: "));
 	expect(line((await shop.start({ "dry-run": true })).text)).toMatch(
@@ -333,7 +333,7 @@ test("what versions are measured from is said; no such branch is a fault, and a 
 	);
 	shop.write(`${FILE}  original: a\n`);
 	expect(line((await shop.start({ "dry-run": true })).text)).toBe(
-		`  the original: a · ${commit} "it says: Monday it comes" · this is v2's own commit: versions would be measured against v2; name another with original: <branch or commit>`,
+		`  the original: a · ${commit} "it says: Monday it comes" · this is v1's own commit: versions would be measured against v1; name another with original: <branch or commit>`,
 	);
 	shop.write(`${FILE}  original: no-such\n`);
 	const wrong = await shop.start({ "dry-run": true });
@@ -349,7 +349,7 @@ test("what versions are measured from is said; no such branch is a fault, and a 
 		"this checkout's HEAD, branch a",
 	);
 	expect("plan" in standing && standing.plan.told[0]).toContain(
-		"this is v2's own commit",
+		"this is v1's own commit",
 	);
 });
 

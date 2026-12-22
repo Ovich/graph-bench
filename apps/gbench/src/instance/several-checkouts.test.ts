@@ -625,11 +625,11 @@ test("T15b: the checkouts' earlier records gathered into the project at its firs
 }, 60_000);
 
 test("a line on a version's files is out before the command ends; a worktree is read from the shell's folder", async () => {
-	const { scratch, main, folders } = checkouts("one", "v2");
-	const [one, v2] = folders as [string, string];
+	const { scratch, main, folders } = checkouts("one", "v1");
+	const [one, v1] = folders as [string, string];
 	const fake = join(import.meta.dir, "..", "versions", "fixtures");
 	const serve = `"${process.execPath}" "${join(fake, "fake-agent-server.ts")}" {port} warming`;
-	for (const folder of [one, v2, main]) {
+	for (const folder of [one, v1, main]) {
 		writeFileSync(
 			join(folder, "gbench.json"),
 			JSON.stringify({ versions: { serve, copy: ["private.txt"] } }),
@@ -639,9 +639,9 @@ test("a line on a version's files is out before the command ends; a worktree is 
 		git(folder, "commit", "-qm", "served");
 	}
 	// a copied file this version's commit holds itself
-	writeFileSync(join(v2, "private.txt"), "v2");
-	git(v2, "add", "--force", "private.txt");
-	git(v2, "commit", "-qm", "changed");
+	writeFileSync(join(v1, "private.txt"), "v1");
+	git(v1, "add", "--force", "private.txt");
+	git(v1, "commit", "-qm", "changed");
 	writeFileSync(join(one, "private.txt"), "one");
 	const { gbench, start, record } = bench(scratch);
 	const held = Records.open(main, { home: scratch, clock: () => new Date() });
@@ -660,9 +660,9 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	);
 	// its stand-in server runs nothing: the experiment is there, and the version is served beside the original
 	await gbench(here, "start", "experiment.yaml");
-	const trying = start(here, "try", join("..", "..", "..", "v2"));
+	const trying = start(here, "try", join("..", "..", "..", "v1"));
 	const line =
-		"v2 is served with the private.txt its commit holds, not this checkout's";
+		"v1 is served with the private.txt its commit holds, not this checkout's";
 	let said = "";
 	const decoder = new TextDecoder();
 	for await (const chunk of trying.stderr) {
@@ -670,18 +670,18 @@ test("a line on a version's files is out before the command ends; a worktree is 
 		if (said.includes(line)) break;
 	}
 	expect(said).toContain(line);
-	expect(said).toContain("v2 · changed");
+	expect(said).toContain("v1 · changed");
 	// said while its server was still starting
 	expect(trying.exitCode).toBeNull();
 	const answer = await new Response(trying.stdout).text();
 	expect(await trying.exited).not.toBe(0);
 	expect(answer).not.toContain(line);
 	// the version by its name: another commit there since is another one
-	expect(answer).toContain("next: gbench try v2");
+	expect(answer).toContain("next: gbench try v1");
 	// the bench killed in the middle: not finished, and the same line is the next one
-	const cut = start(here, "try", join("..", "..", "..", "v2"));
+	const cut = start(here, "try", join("..", "..", "..", "v1"));
 	for await (const chunk of cut.stderr)
-		if (decoder.decode(chunk).includes("v2 · changed")) break;
+		if (decoder.decode(chunk).includes("v1 · changed")) break;
 	process.kill(record(main).pid);
 	const told = await new Response(cut.stdout).text();
 	expect(await cut.exited).toBe(3);

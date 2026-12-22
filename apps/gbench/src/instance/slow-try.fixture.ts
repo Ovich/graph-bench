@@ -114,7 +114,7 @@ for (const flags of [{}, { undo: true }] as Record<string, boolean>[]) {
 	await told.next();
 	await setAsideVerb(shop.context, {
 		verb: "set-aside",
-		args: ["v2"],
+		args: ["v1"],
 		flags,
 		folder: shop.folder,
 	});
