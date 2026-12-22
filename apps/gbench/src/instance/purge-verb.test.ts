@@ -153,9 +153,10 @@ test("purge says how many checkouts' files it removed, when they are several's",
 test("purge leaves a capture file a running process still writes, and says so", async () => {
 	const { records, intake, file, folder } = folderWith();
 	const context = { folder, clock, authHeader: undefined, records };
+	// written since this process started: a file older than its pid's process is a reused pid's (8568f0ab), no writer
 	writeFileSync(
 		file(process.pid),
-		`${callLines(process.pid, 1, NOW - 100, tagsOf("think")).join("\n")}\n`,
+		`${callLines(process.pid, 1, Date.now(), tagsOf("think")).join("\n")}\n`,
 	);
 	Calls.captured.readNow(records, intake);
 	const purged = await purgeVerb(context, purgeRequest([]));

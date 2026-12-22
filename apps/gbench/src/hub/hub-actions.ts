@@ -51,7 +51,10 @@ const openings = new Map<
 /** What the person does about a bench that could not start, by why; none where nothing they do helps. */
 function failureOf(error: unknown): { failed: string; next?: string } {
 	const failed = error instanceof Error ? error.message : String(error);
-	if (error instanceof InstanceBusy || error instanceof InstanceTooNew)
+	// T12: a busy bench is waited for, never stopped
+	if (error instanceof InstanceBusy)
+		return { failed, next: "open it again once it is done" };
+	if (error instanceof InstanceTooNew)
 		return {
 			failed,
 			next: "ask the agent working there to stop its bench, then open it again",
