@@ -121,7 +121,7 @@ test("T49: a whole graph's final state reads as what its run changed against the
 			'summary: "likes tea"',
 			"",
 			"### store changes",
-			'add ["facts"] k1: {"fact":"likes tea"}',
+			'add ["facts"] "k1": {"fact":"likes tea"}',
 		].join("\n"),
 	);
 	expect(changedStateText(input, input)).toBe("");
@@ -218,7 +218,7 @@ test("T55: the default reading shows the store items the runs read, once a pair,
 	const pairwise =
 		[...drawn.texts].find(([path]) => path.includes("pairwise"))?.[1] ?? "";
 	expect(pairwise.match(/### store read/g)).toHaveLength(1);
-	expect(pairwise).toContain('["cv"] u1: {"text":"Rust, 5 years"}');
+	expect(pairwise).toContain('["cv"] "u1": {"text":"Rust, 5 years"}');
 	expect(pairwise).not.toContain("never read");
 	expect(pairwise.indexOf("store read")).toBeLessThan(
 		pairwise.indexOf("  output A:"),

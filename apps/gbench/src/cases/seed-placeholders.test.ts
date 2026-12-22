@@ -222,6 +222,6 @@ test("T82: a miss keyed by the run's own thread names its placeholder, not a wid
 		]),
 	);
 	expect(lines).toContain(
-		'  offer_read@1 get ["profile","thread","T2"] offer: outside the seed; keyed by this run\'s own configurable.thread_id, which the seed names "{configurable.thread_id}" (a kept run\'s seed does)',
+		'  offer_read@1 get ["profile","thread","T2"] "offer": outside the seed; keyed by this run\'s own configurable.thread_id, which the seed names "{configurable.thread_id}" (a kept run\'s seed does)',
 	);
 });

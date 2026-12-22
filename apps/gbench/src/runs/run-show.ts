@@ -595,7 +595,7 @@ function storeLensAnswer(context: InstanceContext, row: RunRow) {
 			),
 			...(meddled
 				? [
-						`not hermetic: ${meddled.node}@${meddled.step} ${meddled.op} ${JSON.stringify(meddled.namespace)} ${meddled.key} read otherwise than it was taken; another writer touched the store during the run`,
+						`not hermetic: ${meddled.node}@${meddled.step} ${meddled.op} ${JSON.stringify(meddled.namespace)} ${JSON.stringify(meddled.key)} read otherwise than it was taken; another writer touched the store during the run`,
 					]
 				: []),
 		].join("\n"),

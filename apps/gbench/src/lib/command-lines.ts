@@ -169,7 +169,7 @@ export function oneLine(value: string): string {
 
 /**
  * An answer's text as printed (SECURITY.md): escapes and control characters but newlines and tabs dropped, and a
- * line of it that would read as a `next:` line indented, so only the answer's own `next:` lines start one.
+ * line of it that would read as a `next:`, `ask:`, `fill:` or `hint:` line indented, so only the answer's own start one (T96 #8).
  */
 export function printableText(text: string): string {
 	return (
@@ -177,6 +177,6 @@ export function printableText(text: string): string {
 			.replace(ANSI_ESCAPE, "")
 			// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is dropped
 			.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "")
-			.replace(/^next:/gm, "  next:")
+			.replace(/^(next|ask|fill|hint):/gm, "  $1:")
 	);
 }

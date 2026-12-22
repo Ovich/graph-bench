@@ -333,7 +333,7 @@ function toldOf(
 		for (const op of records.entries.storeOps(entry.entry))
 			if (op.op === "search" && op.query)
 				tell(
-					`semantic query not reproduced (search ${JSON.stringify(op.namespace)} "${op.query}"): the private store has no vectors`,
+					`semantic query not reproduced (search ${JSON.stringify(op.namespace)} ${JSON.stringify(op.query)}): the private store has no vectors`,
 					pooled.case,
 				);
 		const taken = records.entries.seedOf(entry);

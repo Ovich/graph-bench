@@ -115,9 +115,9 @@ export function storeViewOf(
 
 const text = (value: unknown) => JSON.stringify(value);
 
-/** `add ["profile_writes","u1"] w-2: {…}`, `edit … : before → after`, `remove … (was …)`. */
+/** `add ["profile_writes","u1"] "w-2": {…}` (keys and queries JSON-quoted, T96 #8), `edit … : before → after`, `remove … (was …)`. */
 const changeLine = ({ namespace, key, change, before, after }: StoreChange) =>
-	`${change} ${text(namespace)} ${key}${change === "add" ? `: ${text(after)}` : change === "remove" ? ` (was ${text(before)})` : `: ${text(before)} → ${text(after)}`}`;
+	`${change} ${text(namespace)} ${text(key)}${change === "add" ? `: ${text(after)}` : change === "remove" ? ` (was ${text(before)})` : `: ${text(before)} → ${text(after)}`}`;
 
 /** `### store changes`, one line per change, for a reader that reads the run's final state (store-capture §5). */
 export function storeChangesText({
@@ -161,7 +161,7 @@ export function storeReadText(
 				"### store read",
 				...[...items.values()].map(
 					({ namespace, key, value }) =>
-						`${text(namespace)} ${key}: ${text(value)}`,
+						`${text(namespace)} ${text(key)}: ${text(value)}`,
 				),
 			].join("\n")
 		: undefined;
@@ -193,8 +193,8 @@ export function storeViewLines(view: StoreView): string[] {
 		...section("calls", view.ops.slice(0, CALLS_SHOWN), (op) =>
 			[
 				`${op.seq} ${op.node}@${op.step} ${op.op} ${text(op.namespace)}`,
-				op.key,
-				op.query ? `"${op.query}"` : undefined,
+				op.key === undefined ? undefined : text(op.key),
+				op.query ? text(op.query) : undefined,
 				op.found === undefined ? undefined : `→ ${op.found}`,
 				op.miss ? "miss" : undefined,
 			]
@@ -207,7 +207,7 @@ export function storeViewLines(view: StoreView): string[] {
 			"misses",
 			view.misses,
 			(read) =>
-				`${read.node}@${read.step} ${read.op} ${text(read.namespace)}${read.op === "get" ? ` ${read.key}` : `${read.query ? ` "${read.query}", a semantic search` : ""}${read.filter ? ` ${text(read.filter)}` : ""}`}: outside the seed; ${read.keyedBy ? `keyed by this run's own ${read.keyedBy}, which the seed names "{${read.keyedBy}}" (a kept run's seed does)` : `widen it in ${SCOPE_FIX}`}`,
+				`${read.node}@${read.step} ${read.op} ${text(read.namespace)}${read.op === "get" ? ` ${text(read.key)}` : `${read.query ? ` ${text(read.query)}, a semantic search` : ""}${read.filter ? ` ${text(read.filter)}` : ""}`}: outside the seed; ${read.keyedBy ? `keyed by this run's own ${read.keyedBy}, which the seed names "{${read.keyedBy}}" (a kept run's seed does)` : `widen it in ${SCOPE_FIX}`}`,
 		),
 	];
 }
