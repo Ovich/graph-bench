@@ -30,6 +30,7 @@ import {
 	besideWordsOf,
 	figureOf,
 	intervalWordsOf,
+	notJudgedWordsOf,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
@@ -109,6 +110,8 @@ const FORMS: readonly Form[] = ["whole", "narrow", "numbered"];
 
 /** A name's number before it and its cell's room around it. */
 const NAME_AROUND = 34;
+/** The widest a result says, a question not judged yet in the CLI's words: its column holds room for it throughout. */
+const WIDEST_RESULT = "can't tell · not judged yet";
 /** The score's column in the narrow form, the interval's words under it. */
 const SCORE_WITH_INTERVAL = 84;
 /** The small graph of the narrow form: the interval and no difference, read at a glance. */
@@ -130,6 +133,22 @@ function columnsOf(
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, detail, choice, onShow }} />
 	);
+	const resultCell = whole((verdict) => {
+		const { word, mark, tone } = resultOf(verdict);
+		return (
+			<span
+				className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
+				title={resultDetailsOf(
+					verdict,
+					judges?.[verdict.reading],
+					comparison?.beside,
+					detail.couldHide?.[verdict.reading],
+				).join("\n")}
+			>
+				{`${mark} ${word}`}
+			</span>
+		);
+	});
 	return [
 		{
 			key: "criterion",
@@ -159,22 +178,17 @@ function columnsOf(
 			key: "result",
 			head: "Result",
 			room: 116,
-			cell: whole((verdict) => {
-				const { word, mark, tone } = resultOf(verdict);
-				return (
-					<span
-						className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
-						title={resultDetailsOf(
-							verdict,
-							judges?.[verdict.reading],
-							comparison?.beside,
-							detail.couldHide?.[verdict.reading],
-						).join("\n")}
-					>
-						{verdict.standing === "not judged yet" ? word : `${mark} ${word}`}
-					</span>
-				);
-			}),
+			// SH3-10: one not judged yet in the CLI's words; a result read on half its answers still waits. Its cell holds
+			// room for the widest of them from the first replay on, so that nothing beside it moves as they change
+			cell: (verdict) => (
+				<span className="xp-result" data-room={WIDEST_RESULT}>
+					{verdict.standing === "not judged yet" ? (
+						<span className="xp-faint">{notJudgedWordsOf(verdict)}</span>
+					) : (
+						resultCell(verdict)
+					)}
+				</span>
+			),
 		},
 		// as the graph reads: worse on the left
 		{

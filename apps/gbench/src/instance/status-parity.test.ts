@@ -923,3 +923,65 @@ test("V5-2 parity: a version address its experiment doesn't hold, said alike by 
 		);
 	}
 }, 60_000);
+
+test("SH3-10 parity: a comparison before judging, each question's result on the page in the words show says it under", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { Compare } = await import("../compare");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	let state: ReturnType<typeof Compare.stateOf>;
+	for (let i = 0; i < 300 && !state; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (!running) continue;
+		const comparison = shop.records.comparisons.of(running.n).at(-1);
+		if (
+			comparison?.setup.b === "v1" &&
+			Compare.filesToJudge(shop.records, running.n).length
+		)
+			state = Compare.stateOf(shop.records, comparison.n);
+	}
+	if (!state) throw new Error("no comparison waiting for its judges");
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	}).text.split("\n");
+	const { notJudgedWordsOf, resultOf } = (await import(
+		pageExperimentAt("verdict-figures.ts")
+	)) as {
+		notJudgedWordsOf: (verdict: object) => string;
+		resultOf: (verdict: object) => { word: string };
+	};
+	/** The label show says a question under (`can't tell`, `no loss seen`), and its text after the name. */
+	const cliOf = (reading: string) => {
+		const at = shown.findIndex((each) => each.includes(` ${reading}: `));
+		const label = shown
+			.slice(0, at + 1)
+			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
+			.findLast(Boolean);
+		return { label, text: shown[at]?.split(`${reading}: `)[1] };
+	};
+	const unjudged = state.verdicts.filter(
+		(each) => each.standing === "not judged yet",
+	);
+	expect(unjudged.length).toBeGreaterThan(0);
+	for (const verdict of state.verdicts) {
+		const cli = cliOf(verdict.reading);
+		const page =
+			verdict.standing === "not judged yet"
+				? notJudgedWordsOf(verdict)
+				: resultOf(verdict).word;
+		expect({ reading: verdict.reading, page }).toEqual({
+			reading: verdict.reading,
+			page:
+				verdict.standing === "not judged yet"
+					? `${cli.label} · ${cli.text}`
+					: (cli.label as string),
+		});
+	}
+	await shop.judged(line);
+}, 60_000);
