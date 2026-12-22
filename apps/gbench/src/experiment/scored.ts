@@ -41,17 +41,16 @@ export async function scored(
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
 	const before = asked.reduce(
-		(sum, each) =>
-			sum + Compare.askedBeforeWholeReads({ records }, experiment, each),
+		(sum, each) => sum + Compare.notCountedNow({ records }, experiment, each),
 		0,
 	);
 	const drawn = asked.map((each) =>
 		Compare.drawn({ records }, experiment, each),
 	);
-	// T49: said once, by the line that draws them again
+	// T49, T55: said once, by the line that draws them again
 	if (before)
 		notes?.push(
-			`judgments made before whole reads asked again on the kept replays: ${before}, 0 replays`,
+			`judgments asked or read otherwise now not counted, asked again on the kept replays: ${before}, 0 replays`,
 		);
 	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
 	return await judged(records, drawn, againLine, wait);

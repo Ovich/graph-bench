@@ -77,17 +77,34 @@ export const Compare = {
 		of: Parameters<typeof askedOf>[2],
 	): ComparisonRecord =>
 		comparisonFor(context, askedOf(context, experiment, of)),
-	/** T49: the judges' answers of the comparison of the two, drawn before whole reads, that drawing it now asks again. */
-	askedBeforeWholeReads: (
+	/**
+	 * T49, T55: the judges' answers of the comparison of the two that drawing it now does not count, asked again: all of one
+	 * drawn before whole reads, else those on a question asked or read otherwise now (another reader, the default reading).
+	 */
+	notCountedNow: (
 		context: { records: Records },
 		experiment: Parameters<typeof askedOf>[1],
 		of: Parameters<typeof askedOf>[2],
 	): number => {
 		const newest = newestOf(context.records, askedOf(context, experiment, of));
-		return newest && !newest.setup.wholeReads
-			? context.records.comparisons.judgements(newest.n).filter(isByJudge)
-					.length
-			: 0;
+		if (!newest) return 0;
+		const { criteria, wholeReads } = newest.setup;
+		const asNow = (each: RubricCriterion) =>
+			wholeReads === true &&
+			Bun.deepEquals(
+				JSON.parse(
+					JSON.stringify(
+						experiment.criteria.find(({ name }) => name === each.name) ?? null,
+					),
+				),
+				each,
+			);
+		const otherwise = new Set(
+			criteria.filter((each) => !asNow(each)).map(({ name }) => name),
+		);
+		return context.records.comparisons
+			.judgements(newest.n)
+			.filter((each) => isByJudge(each) && otherwise.has(each.reading)).length;
 	},
 	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
 	standing: (

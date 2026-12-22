@@ -628,13 +628,41 @@ test("T49 item 5: judgments made before whole reads are asked again on the kept 
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.context.notes).toContainEqual(
 		expect.stringMatching(
-			/^judgments made before whole reads asked again on the kept replays: [1-9]\d*, 0 replays$/,
+			/^judgments asked or read otherwise now not counted, asked again on the kept replays: [1-9]\d*, 0 replays$/,
 		),
 	);
 	expect(shop.sent).toHaveLength(sent);
 	shop.context.notes = [];
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.context.notes).toEqual([]);
+});
+
+test("T55: a reader set on the whole file after judging reads every question from then on, the first ones too, never the reading they were first asked with", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	mkdirSync(join(shop.folder, "readers"));
+	writeFileSync(
+		join(shop.folder, "readers", "own.mjs"),
+		'export default ({ nodes: [{ output }] }) => "read: " + (output.reply ?? output);',
+	);
+	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
+	await shop.judged(shop.start());
+	shop.context.notes = [];
+	await shop.judged(shop.finish(worktree));
+	const drawn = shop.records.comparisons.of(1).at(-1) as ComparisonRecord;
+	const byJudges = drawn.setup.criteria.filter(
+		({ grader }) => grader !== "programmatic",
+	);
+	expect(drawn.setup.criteria.map(({ name }) => name)).not.toContainEqual(
+		expect.stringContaining("(first)"),
+	);
+	expect(byJudges.length).toBeGreaterThan(0);
+	for (const each of byJudges) expect(each.reader).toBe("./readers/own.mjs");
+	expect(
+		drawn.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
+	).toBe(true);
 });
 
 const CUT =

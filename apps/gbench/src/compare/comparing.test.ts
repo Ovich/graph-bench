@@ -713,7 +713,7 @@ test("T49 item 5: a comparison judged before whole reads is drawn again on its s
 	const { wholeReads: _, ...before } = first.setup;
 	bench.records.comparisons.refiled(first.n, before);
 	expect(
-		Compare.askedBeforeWholeReads(bench, bench.experiment, {
+		Compare.notCountedNow(bench, bench.experiment, {
 			a: "original",
 			b: "v2",
 		}),
@@ -724,10 +724,34 @@ test("T49 item 5: a comparison judged before whole reads is drawn again on its s
 	expect(again.setup.judging).toBeUndefined();
 	expect(bench.records.comparisons.judgements(first.n)).toHaveLength(judged);
 	expect(
-		Compare.askedBeforeWholeReads(bench, bench.experiment, {
+		Compare.notCountedNow(bench, bench.experiment, {
 			a: "original",
 			b: "v2",
 		}),
 	).toBe(0);
 	expect(bench.draw().n).toBe(again.n);
+});
+
+test("T55: judgments drawn through another reading than now are not counted: drawn again, asked again on the same samples", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	mkdirSync(join(bench.records.project.recordsFolder, "readers"));
+	writeFileSync(
+		join(bench.records.project.recordsFolder, "readers", "own.mjs"),
+		'export default ({ nodes: [{ output }] }) => "read: " + output;',
+	);
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	bench.verdicts(first);
+	const read = { criteria: [{ ...pairwise, reader: "own" }] };
+	const of = { a: "original", b: "v2" };
+	const experiment = { ...bench.experiment, ...read };
+	expect(Compare.notCountedNow(bench, experiment, of)).toBe(12);
+	const again = bench.draw("original", "v2", read);
+	expect(again.n).toBe(first.n + 1);
+	expect(again.setup.criteria[0]?.reader).toBe("own");
+	expect(
+		again.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
+	).toBe(true);
+	expect(Compare.notCountedNow(bench, experiment, of)).toBe(0);
 });
