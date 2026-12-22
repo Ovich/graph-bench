@@ -171,7 +171,7 @@
 .marks-key code {
 	color: var(--ink);
 }
-/* the dashed outline an answer the order changed has, drawn alone (T146, W-14) */
+/* the dashed outline an answer whose two judgments disagreed has, drawn alone (T146, W-14) */
 .marks-key .marks-key-split {
 	display: inline-block;
 	width: 18px;

@@ -114,7 +114,7 @@ test("what can be shown, each with how many there are: what has none is not offe
 		"pick differs · 1",
 		"length differs · 1",
 		"a check fails · 1",
-		"order changed the pick · 1",
+		"judgments disagreed · 1",
 		"unstable · 1",
 	]);
 	const [even] = pairs;

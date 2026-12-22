@@ -11,7 +11,7 @@ import {
 import { identifierOf } from "./criterion-name";
 
 /** What a filter keeps: every pair; those behind a number of a question's result; those where a reading differs, where a
- * check fails, the judges disagree across orders, or the case is unstable. */
+ * check fails, a pair's two judgments disagree, or the case is unstable. */
 export type CaseFilter =
 	| { all: true }
 	| { went: Way; on: string }
@@ -96,7 +96,7 @@ export function choicesOf(
 		})),
 		{ filter: { checkFails: true }, words: "a check fails" },
 		// T146, W-14: what the split cell's outline means, in its words
-		{ filter: { ordersDisagree: true }, words: "order changed the pick" },
+		{ filter: { ordersDisagree: true }, words: "judgments disagreed" },
 		{ filter: { unstable: true }, words: "unstable" },
 	];
 	return [

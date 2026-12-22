@@ -156,7 +156,7 @@ test("a question's answers in one line, as the cases list has them: who was pick
 		{ of: "original shown first", why: "the day comes sooner in v4" },
 	]);
 	expect(answers[2]?.title).toBe(
-		"kind: Judges changed their pick when the two outputs were swapped: original in one order, a tie in the other. Not reliable.",
+		"kind: judgments disagreed: original and a tie. Not reliable.",
 	);
 	const html = viewOf(
 		pairOf({
@@ -342,7 +342,7 @@ test("GP1 context: a call named by its label, never a class name; only those cha
 	expect(html).toContain("call 2, call 3, call 4");
 });
 
-test("what judges picked, said as a reader says it: in both orders, swapped, or answered on each side", () => {
+test("what judges picked, said as a reader says it: in both judgments, the two disagreeing, or answered on each side", () => {
 	const told = (bShare: number, ordersDisagree?: true) =>
 		pairAnswerOf(
 			{
@@ -354,12 +354,12 @@ test("what judges picked, said as a reader says it: in both orders, swapped, or 
 			"original",
 			"v6",
 		).title;
-	expect(told(1)).toBe("kind: Judges preferred v6 in both orders.");
-	expect(told(0.5)).toBe("kind: Judges called it a tie in both orders.");
+	expect(told(1)).toBe("kind: Judges preferred v6 in both judgments.");
+	expect(told(0.5)).toBe("kind: Judges called it a tie in both judgments.");
 	expect(told(0.5, true)).toBe(
-		"kind: Judges changed their pick when the two outputs were swapped: v6 in one order, original in the other. Not reliable.",
+		"kind: judgments disagreed: original and v6. Not reliable.",
 	);
-	// T146: each order named as the CLI names it, so the slot the judge favours shows
+	// T146: the two picks as the CLI names them, which order said which left out
 	expect(
 		pairAnswerOf(
 			{
@@ -372,9 +372,7 @@ test("what judges picked, said as a reader says it: in both orders, swapped, or 
 			"original",
 			"v6",
 		).title,
-	).toBe(
-		"kind: Order changed the pick: v6 shown first: v6 · v6 shown second: tie. Not reliable.",
-	);
+	).toBe("kind: judgments disagreed: v6 and a tie. Not reliable.");
 	const on = (grader: "programmatic" | "yes or no", a: number, b: number) =>
 		pairAnswerOf(
 			{ reading: "rows of 30 words", grader, a, b },
