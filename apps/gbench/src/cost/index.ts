@@ -30,6 +30,7 @@ export {
 } from "./cost-lens";
 export type { PriceTable } from "./price-table";
 export {
+	CAP_LINE,
 	type CapRefusal,
 	capGate,
 	capOf,

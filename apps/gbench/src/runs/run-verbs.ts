@@ -8,7 +8,14 @@ import {
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
-import { Cost, capGate, costText, runEstimateOf } from "../cost";
+import {
+	CAP_LINE,
+	Cost,
+	capGate,
+	costText,
+	runEstimateOf,
+	spendingOf,
+} from "../cost";
 import { Discovery, type InputExample, placeholderPathOf } from "../discovery";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -447,13 +454,22 @@ export function sameRunRelabelled(
 }
 
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
-/** node-replay#D17: a run gbench starts is paid as its graph's last one was; none priced yet, it goes. */
+/** node-replay#D17: a run gbench starts is paid as its graph's last one was; none priced yet, it goes, but a graph's
+ * first run with no cap set is unpriced, and goes only on the person's yes (CLI decision 2). */
 function runCapRefusal(
 	records: Records,
 	graphId: string,
 	unpricedOk: string | undefined,
 ) {
 	const estimate = runEstimateOf(records, graphId);
+	if (estimate.isFirst && !unpricedOk?.trim() && !spendingOf(records))
+		return {
+			refused: `a first run of ${graphId} has no price yet and may pay; with no spending cap set it goes only on the person's yes; nothing sent`,
+			next: [
+				`gbench run ${graphId} <the same input> --ok '<their words>'`,
+				CAP_LINE,
+			],
+		};
 	if (estimate.dollars <= 0 && !estimate.unpricedModels.length)
 		return undefined;
 	return capGate(

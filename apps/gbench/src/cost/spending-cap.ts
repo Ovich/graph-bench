@@ -244,11 +244,23 @@ export function capGate(
 export function runEstimateOf(
 	records: Records,
 	graphId: string,
-): { dollars: number; from: string; unpricedModels: string[] } {
+): {
+	dollars: number;
+	from: string;
+	unpricedModels: string[];
+	/** No run of it known, kept or not: what it costs is not known at all. */
+	isFirst?: true;
+} {
 	const recent = records.runs.recentByBench(graphId, PRICED_RUN_LOOKBACK);
 	const [last] = recent;
 	const unkept = Number(records.meta.get(`${UNKEPT_RUN_KEY}:${graphId}`) ?? 0);
-	if (!last) return { dollars: unkept, from: "not kept", unpricedModels: [] };
+	if (!last)
+		return {
+			dollars: unkept,
+			from: "not kept",
+			unpricedModels: [],
+			...(unkept ? {} : { isFirst: true as const }),
+		};
 	const priced = recent
 		.map((run) => ({ run, dollars: runDollars(records, run) }))
 		.find((each) => each.dollars > 0);
