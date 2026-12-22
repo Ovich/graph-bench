@@ -112,5 +112,28 @@ test("T127 round 2 (V2-33): a project's name, place and state wrap inside their 
 		).exec(sheet)?.[1] ?? "";
 	expect(rule(".hubname")).toContain("flex-wrap: wrap");
 	expect(rule(".hubname")).toContain("min-width: 0");
-	expect(rule(".hubwithin")).toContain("overflow-wrap: anywhere");
+	// V4-11: a path breaks at its separators, inside a part only when that part alone is wider than the column
+	expect(rule(".hubwithin")).toContain("overflow-wrap: break-word");
+	expect(rule(".hubwithin")).not.toContain("anywhere");
+});
+
+test("V4-11: a repository's path may break after each separator only; a project with no run, no cap, no experiment says so", () => {
+	const html = renderToStaticMarkup(
+		<RepositoryList
+			rows={repositoriesOf([
+				entry({
+					key: "t",
+					folder: "C:\\Users\\stefa\\AppData\\Local\\Temp\\app",
+					repository: "C:\\Users\\stefa\\AppData\\Local\\Temp\\app",
+				}),
+			])}
+			experiments={{}}
+			actionsOf={() => null}
+		/>,
+	);
+	expect(html).toContain(
+		"C:\\<wbr/>Users\\<wbr/>stefa\\<wbr/>AppData\\<wbr/>Local\\<wbr/>Temp\\<wbr/>app",
+	);
+	const text = html.replace(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ");
+	expect(text).toContain("no cap no run none");
 });
