@@ -19,12 +19,23 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	const html = page.locator("html");
 	await expect(page.getByTestId("app-shell")).toBeVisible();
 	await expect(html).toHaveAttribute("data-theme", "light");
-	// the smoke's folder has no langgraph.json: an app project (app-project#1261), so no server advice
-	await expect(page.getByTestId("empty-state")).toContainText(
-		"App project: no run yet.",
+	// the smoke's folder has no langgraph.json: an app project (app-project#1261), so no server advice. Since T126 the
+	// page says the CLI's own lines (bare gbench's "app project: …" and "store capture: …"), each on a line of its own
+	const empty = page.getByTestId("empty-state");
+	await expect(empty).toContainText("app project: no run yet;");
+	await expect(page.getByTestId("empty-store-capture")).toContainText(
+		"store capture:",
 	);
+	const [said, storeLine] = await Promise.all([
+		empty.evaluate((node) => node.firstChild?.textContent ?? ""),
+		page.getByTestId("empty-store-capture").boundingBox(),
+	]);
+	expect(said).toMatch(/^app project: /);
+	const emptyBox = await empty.boundingBox();
+	// the store capture line below the app project line, never run on after it
+	expect((storeLine?.y ?? 0) > (emptyBox?.y ?? 0)).toBe(true);
 	await expect(page.getByTestId("sources-line")).toContainText(
-		"app · calls captured",
+		"app project: no run yet",
 	);
 	await expect(page.getByTestId("sidebar-no-graph")).toHaveCount(0);
 
