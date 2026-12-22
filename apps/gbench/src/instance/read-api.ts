@@ -439,11 +439,11 @@ function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
 	return gathered ? { gathered } : {};
 }
 
-/** The rail's count of experiments; absent while there is none. */
+/** The rail's count of experiments, the list's lines; absent while there is none. */
 function experimentsField(
 	records: Records,
 ): Pick<InstanceState, "experiments"> {
-	const count = records.experiments.count();
+	const count = Overview.lineCount(records);
 	const dropped = droppedOf(records.meta.get(EXPERIMENTS_DROPPED_KEY));
 	return count || dropped
 		? { experiments: { count, ...(dropped ? { dropped } : {}) } }

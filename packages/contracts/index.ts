@@ -325,7 +325,7 @@ export interface InstanceState {
 	recording: RecordingSwitch;
 	/** The project's spending cap and its spend (node-replay#D17); absent while none is set. */
 	spending?: ProjectSpending;
-	/** How many experiments the project holds: the rail's count; and the last upgrade that dropped older ones, said where
+	/** How many experiments the project holds, those drafted and not started with them (the list's lines): the rail's count; and the last upgrade that dropped older ones, said where
 	 * one of them was open. */
 	experiments?: { count: number; dropped?: ExperimentsDropped };
 	/** T56, T59a: what a start did on its own (the checkouts it gathered, the disk it freed), in the one poll that read it first; the page keeps it. */

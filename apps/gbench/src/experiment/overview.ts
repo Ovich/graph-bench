@@ -517,6 +517,9 @@ export const Overview = {
 			...(setups.length ? { setups } : {}),
 		};
 	},
+	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
+	lineCount: (records: Records): number =>
+		records.experiments.count() + records.setups.count(),
 	/**
 	 * D1-2: the experiment's state word, one for show's head, the brief and the page's stage: `stopped` while its line
 	 * stands halted (nothing runs), else its phase.
