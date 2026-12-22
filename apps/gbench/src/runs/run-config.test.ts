@@ -168,6 +168,26 @@ test("CLI decision 2: a graph's first run with no cap set is unpriced: refused w
 	expect(asked.next[0]).toBe(
 		"gbench run g <the same input> --ok '<their words>'",
 	);
+	// V1-35: the input given is said again, never a placeholder: its file, or the command as typed
+	const fromFile = await runVerb(
+		context,
+		request({ flags: {}, inputText: "{}", inputFile: "input.json" }),
+	);
+	expect(fromFile.next[0]).toBe(
+		"gbench run g --input-file input.json --ok '<their words>'",
+	);
+	const typed = await runVerb(
+		context,
+		request({
+			flags: {},
+			inputText: "{}",
+			inputFile: "input.json",
+			command: "gbench run g --input-file C:/p/input.json --background",
+		}),
+	);
+	expect(typed.next[0]).toBe(
+		"gbench run g --input-file C:/p/input.json --background --ok '<their words>'",
+	);
 	expect(runCreates()).toHaveLength(sent);
 	const ran = await runVerb(context, request({ inputText: "{}" }));
 	expect(ran.exit).toBe(EXIT.stillRunning);

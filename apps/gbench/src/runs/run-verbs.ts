@@ -462,15 +462,13 @@ function runCapRefusal(
 	records: Records,
 	graphId: string,
 	unpricedOk: string | undefined,
+	sameRun: string,
 ) {
 	const estimate = runEstimateOf(records, graphId);
 	if (estimate.isFirst && !unpricedOk?.trim() && !spendingOf(records))
 		return {
 			refused: `a first run of ${graphId} has no price yet and may pay; with no spending cap set it goes only on the person's yes; nothing sent`,
-			next: [
-				`gbench run ${graphId} <the same input> --ok '<their words>'`,
-				CAP_LINE,
-			],
+			next: [`${sameRun} --ok '<their words>'`, CAP_LINE],
 		};
 	if (estimate.dollars <= 0 && !estimate.unpricedModels.length)
 		return undefined;
@@ -480,7 +478,7 @@ function runCapRefusal(
 		`a run of ${graphId} (priced as its last run gbench started, ${estimate.from})`,
 		{
 			models: estimate.unpricedModels,
-			sendLine: `gbench run ${graphId} <the same input>`,
+			sendLine: sameRun,
 			...(unpricedOk ? { ok: unpricedOk } : {}),
 		},
 	);
@@ -542,6 +540,11 @@ export const runVerb: VerbHandler = async (context, request) => {
 		context.records,
 		graphId,
 		typeof request.flags.ok === "string" ? request.flags.ok : undefined,
+		// V1-35: the run again as it was typed, else with the input file given; only an input given inline is unsaid
+		request.command ??
+			(request.inputFile
+				? gbenchLine("run", graphId, "--input-file", request.inputFile)
+				: `gbench run ${graphId} <the same input>`),
 	);
 	if (overCap) return refused(context, "run", overCap.refused, overCap.next);
 	if (typeof request.flags.node === "string")

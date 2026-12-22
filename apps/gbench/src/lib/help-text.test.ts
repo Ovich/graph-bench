@@ -70,6 +70,12 @@ test("CLI decision 2: --yes and --unpriced-ok are refused, the line to run inste
 			"--unpriced-ok is now --ok '<their words>': the person's yes, in their words",
 		instead: "gbench run shop --ok '<their words>' --label a",
 	});
+	// V1-34: before an app's command, the next word is the app's own
+	expect(
+		parseCommand(["record", "--unpriced-ok", "node", "scripts/intake-app.ts"]),
+	).toMatchObject({
+		instead: "gbench record --ok '<their words>' node scripts/intake-app.ts",
+	});
 	expect(parseCommand(["resend", "lab", "--ok", "fine"])).toMatchObject({
 		flags: { ok: "fine" },
 	});

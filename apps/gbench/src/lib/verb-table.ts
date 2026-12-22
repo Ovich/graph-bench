@@ -658,7 +658,9 @@ export function parseCommand(
 		const name = word.slice(2);
 		// CLI decision 2: one spelling of the person's yes; the old ones refused with the line that says it
 		if (OLD_CONSENTS.has(name)) {
-			const after = rest.slice(at + (name === "yes" ? 1 : 2));
+			// --unpriced-ok took the words as its value; before an app's command (record) the next word is the app's (V1-34)
+			const hasValue = name !== "yes" && !entry.startsCommand;
+			const after = rest.slice(at + (hasValue ? 2 : 1));
 			return {
 				refused: `--${name} is now --ok '<their words>': the person's yes, in their words`,
 				instead: `${runnableLine([...(verb ? [verb] : []), ...rest.slice(0, at), "--ok"]) ?? `gbench ${verb} --ok`} '<their words>'${after.length ? ` ${runnableLine(after)?.replace(/^gbench /, "") ?? "…"}` : ""}`,
