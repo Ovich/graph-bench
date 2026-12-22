@@ -1016,10 +1016,10 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		flags: {},
 		folder: shop.folder,
 	}).text.split("\n");
-	const { notJudgedWordsOf, resultOf } = (await import(
+	const { noResultWordsOf, resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
 	)) as {
-		notJudgedWordsOf: (verdict: object) => string;
+		noResultWordsOf: (verdict: object) => string;
 		resultOf: (verdict: object) => { word: string };
 	};
 	/** The label show says a question under (`can't tell`, `no loss seen`), and its text after the name. */
@@ -1039,7 +1039,7 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		const cli = cliOf(verdict.reading);
 		const page =
 			verdict.standing === "not judged yet"
-				? notJudgedWordsOf(verdict)
+				? noResultWordsOf(verdict)
 				: resultOf(verdict).word;
 		expect({ reading: verdict.reading, page }).toEqual({
 			reading: verdict.reading,
