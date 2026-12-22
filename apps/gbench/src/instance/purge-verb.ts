@@ -429,14 +429,17 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const removal = removeRecordedFiles(records);
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
+	// T122: the person's consent stays: a recording open before goes on in a new one, the hook's flag as it was
+	const wasRecording = records.recordings.current() !== undefined;
 	records.purgeEverything();
+	if (wasRecording) records.recordings.start();
 	forgetEndedRunDollars(records);
 	Lab.forgetGone(records);
 	return answerOf(
 		context,
 		"purge",
 		[
-			`purged every record of this folder: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")}, the store of ${plural(purge.store.entries.length + purge.store.kept.entries, "invocation")} and the rest of what the bench kept; the attached servers stay`,
+			`purged every record of this project, for every checkout: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")}, the store of ${plural(purge.store.entries.length + purge.store.kept.entries, "invocation")} and the rest of what the bench kept; the attached servers stay${wasRecording ? "; recording stays on" : ""}`,
 			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
 			...removal.upgradeCopies.map(
 				(path) =>

@@ -582,3 +582,26 @@ test("T73: purge --versions removes the bench's version worktrees from the perso
 	);
 	expect(withTarget.exit).toBe(EXIT.refused);
 });
+
+test("T122: purge --all leaves recording as it was and says so; its words name the project, for every checkout, as its help does", async () => {
+	const { records, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	records.recordings.start();
+	const all = await purgeVerb(
+		context,
+		purgeRequest([], { all: true, ok: "delete it all" }),
+	);
+	expect(all.exit).toBe(EXIT.done);
+	expect(records.recordings.current()).toBeDefined();
+	expect(all.text).toContain("recording stays on");
+	expect(all.text).toContain(
+		"purged every record of this project, for every checkout",
+	);
+	records.recordings.stop();
+	const off = await purgeVerb(
+		context,
+		purgeRequest([], { all: true, ok: "delete it all" }),
+	);
+	expect(records.recordings.current()).toBeUndefined();
+	expect(off.text).not.toContain("recording stays on");
+});
