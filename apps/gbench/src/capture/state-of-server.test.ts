@@ -72,6 +72,6 @@ test("before a server's first graph call: on when its env file names the capture
 		kind: "loaded",
 	});
 	expect(captureStateText(Capture.stateOf(project, declared, own, home))).toBe(
-		"capture on · no graph call yet",
+		"capture on · no graph call since it started",
 	);
 });

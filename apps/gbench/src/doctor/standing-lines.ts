@@ -1,5 +1,6 @@
 // What doctor says of the processes it does not run: the bench's instance as it stands, and the hook each attached
 // server's own process loaded (T12).
+import { NO_CALL_SINCE_START } from "@graph-bench/contracts";
 import type { CaptureWriter } from "../capture";
 import { hookBuildWords, olderHookLine, thisBuildsHook } from "../capture";
 import type { InstanceStanding } from "../instance";
@@ -29,7 +30,7 @@ export function instanceLines(instance: InstanceStanding | null): string[] {
 }
 
 /**
- * `store capture: on · http://localhost:2024 hooked (this build), no graph call yet` (T39): from each attached server's
+ * `store capture: on · http://localhost:2024 hooked (this build), no graph call since it started` (T39): from each attached server's
  * own capture state, the one its line above says.
  */
 export function storeCaptureOf(
@@ -40,7 +41,7 @@ export function storeCaptureOf(
 	return `${line} · ${hooked
 		.map(
 			({ server, hook, called }) =>
-				`${server} hooked${hook === undefined ? "" : ` (${hookBuildWords(hook)})`}${called ? "" : ", no graph call yet"}`,
+				`${server} hooked${hook === undefined ? "" : ` (${hookBuildWords(hook)})`}${called ? "" : `, ${NO_CALL_SINCE_START}`}`,
 		)
 		.join("; ")}`;
 }

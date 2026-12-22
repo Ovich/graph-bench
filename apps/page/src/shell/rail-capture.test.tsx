@@ -46,7 +46,7 @@ const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 test("the rail's server row says its capture state in doctor's words, and says nothing while capture is on", () => {
 	expect(railOf(serverOf("active"))).not.toContain("server-capture");
 	expect(railOf(serverOf("loaded"))).toContain(
-		">capture on · no graph call yet<",
+		">capture on · no graph call since it started<",
 	);
 	expect(railOf(serverOf("bypass", "raw fetch"))).toContain(
 		">capture bypass: raw fetch<",
@@ -110,12 +110,14 @@ test("T126 V2-3: a server's capture is the CLI's words, never the page's own off
 			servers: {
 				[url]: {
 					state: "up",
-					capture: "capture on · no graph call yet · this build",
+					capture: "capture on · no graph call since it started · this build",
 				},
 			},
 		},
 	});
-	expect(html).toContain(">capture on · no graph call yet · this build<");
+	expect(html).toContain(
+		">capture on · no graph call since it started · this build<",
+	);
 	expect(html).not.toContain(">capture off<");
 });
 
@@ -243,13 +245,13 @@ test("V2-3: the server row's tooltip says the CLI's capture words, the row's own
 			servers: {
 				[url]: {
 					state: "up",
-					capture: "capture on · no graph call yet · this build",
+					capture: "capture on · no graph call since it started · this build",
 				},
 			},
 		},
 	});
 	expect(html).toContain(
-		'title="http://localhost:2025 · python · capture on · no graph call yet · this build',
+		'title="http://localhost:2025 · python · capture on · no graph call since it started · this build',
 	);
 	expect(html).not.toContain("· capture off");
 });

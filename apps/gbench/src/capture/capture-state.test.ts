@@ -166,7 +166,7 @@ test("store-capture §5: a hook idle for want of hook.json says so beside its st
 		storeIdle: "no hook.json in /c",
 	});
 	expect(captureStateText(stateOf(folder))).toBe(
-		"capture on · no graph call yet; store capture idle: no hook.json in /c",
+		"capture on · no graph call since it started; store capture idle: no hook.json in /c",
 	);
 	const ready = line({ pid: 21, type: "status", phase: "store_ready" });
 	const again = captureFolderWith({ 21: [loaded(21), idle, ready] });
@@ -196,5 +196,11 @@ test("a live hook started in this checkout that writes into another checkout's c
 		captureStateText({ kind: "off", ...(elsewhere ? { elsewhere } : {}) }),
 	).toBe(
 		`capture off; GBENCH_CAPTURE_DIR is ${other}, not the project's ${own}: start the server with GBENCH_CAPTURE_DIR=${own}`,
+	);
+});
+
+test("SH3-13: a hook loaded with no call in its process says only what is true, whatever runs were recorded before it", () => {
+	expect(captureStateText({ kind: "loaded" })).toBe(
+		"capture on · no graph call since it started",
 	);
 });

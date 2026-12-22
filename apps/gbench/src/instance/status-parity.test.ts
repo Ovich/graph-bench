@@ -785,3 +785,55 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	}
 	await shop.judged(line);
 }, 60_000);
+
+test("SH3-13 parity: a hooked server with no call since it started, its capture line one in bare gbench, doctor and the page", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const context = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		// this process serves it, on a build's hook: its load mark, and no graph call in its process yet
+		const loaded = join(
+			process.env.GBENCH_HOME as string,
+			"capture",
+			"0.0.2-0123456789ab",
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		writeFileSync(join(loaded, String(process.pid)), "");
+		const { lines, status } = await both(context, [server.url]);
+		const { serverCaptureWordsOf } = (await import(
+			join(
+				import.meta.dir,
+				"..",
+				"..",
+				"..",
+				"page",
+				"src",
+				"shell",
+				"server-capture-words.ts",
+			)
+		)) as {
+			serverCaptureWordsOf: (server: {
+				capture?: string;
+			}) => string | undefined;
+		};
+		const page = serverCaptureWordsOf({ capture: "loaded" });
+		const cli = status.servers[server.url]?.capture;
+		expect(cli).toStartWith(page as string);
+		parity(lines, "a hooked server's capture line", cli);
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		const told = doctorText(await doctor(context.folder, { home }));
+		expect(told).toContain(page as string);
+		for (const said of [cli, told, page])
+			expect(said).not.toContain("no graph call yet");
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);

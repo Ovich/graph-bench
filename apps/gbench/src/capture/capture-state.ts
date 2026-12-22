@@ -9,7 +9,10 @@ import {
 	readSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { ServerCaptureState } from "@graph-bench/contracts";
+import {
+	captureWordsOf,
+	type ServerCaptureState,
+} from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
 
@@ -41,18 +44,8 @@ export function captureStateText(state: CaptureState): string {
 }
 
 function kindText(state: CaptureState): string {
-	switch (state.kind) {
-		case "active":
-			return state.bypass
-				? `capture active; bypass: ${state.bypass}`
-				: "capture active";
-		case "loaded":
-			return "capture on · no graph call yet";
-		case "bypass":
-			return `capture bypass: ${state.reason}`;
-		case "off":
-			return "capture off";
-	}
+	const { capture, captureReason } = captureFieldsOf(state);
+	return captureWordsOf(capture, captureReason);
 }
 
 /** A state as the page's server list carries it (field-017#D8): the kind, and the bypass reason when there is one. */

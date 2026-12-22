@@ -457,6 +457,29 @@ export type GraphServingState = ReachabilityState | "gone" | "not-attached";
 /** The capture hook's state in one server (capture-hook#D29), the words `doctor` prints: `active`, `loaded` (no model call yet), `bypass`, `off`. */
 export type ServerCaptureState = "active" | "loaded" | "bypass" | "off";
 
+/** SH3-13: a hook loaded in a server with no graph call in its process: true whatever runs were recorded before it. */
+export const NO_CALL_SINCE_START = "no graph call since it started";
+
+/**
+ * A server's capture state in the words bare `gbench`, `doctor` and the page all say (SH3-13: one source); `reason` the
+ * bypass the hook reported.
+ */
+export function captureWordsOf(
+	capture: ServerCaptureState,
+	reason?: string | null,
+): string {
+	switch (capture) {
+		case "active":
+			return reason ? `capture active; bypass: ${reason}` : "capture active";
+		case "loaded":
+			return `capture on · ${NO_CALL_SINCE_START}`;
+		case "bypass":
+			return `capture bypass: ${reason ?? "reason unknown"}`;
+		case "off":
+			return "capture off";
+	}
+}
+
 /** app-project#1261: the one "server" an app project's graphs hang on: no Agent Server, its runs built from captured calls. */
 export const APP_RUNS_URL = "app:";
 export const isAppServer = (server: { url: string }): boolean =>

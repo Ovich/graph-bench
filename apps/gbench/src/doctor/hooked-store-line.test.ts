@@ -55,9 +55,9 @@ test("T39: a hooked server up, no graph call yet: the store capture line says it
 	mkdirSync(join(hookFolder, "loaded"), { recursive: true });
 	writeFileSync(join(hookFolder, "loaded", String(process.pid)), "");
 	const text = await report();
-	expect(text).toContain("capture on · no graph call yet");
+	expect(text).toContain("capture on · no graph call since it started");
 	expect(text).toContain(
-		`store capture: on · ${SERVER} hooked (this build), no graph call yet`,
+		`store capture: on · ${SERVER} hooked (this build), no graph call since it started`,
 	);
 	expect(text).not.toContain("no server here loads the hook");
 });
