@@ -238,3 +238,21 @@ test("m4: a search the hook marked outside the seed, under a namespace the seed 
 		"searched outside the seed",
 	);
 });
+
+test("SH3-14: the changes are counted by kind, new items apart from those edited or removed, as the page's lead says them", () => {
+	const ns = ["profile", "u1"];
+	const view = storeViewOf(
+		{
+			namespaces: [ns],
+			items: [
+				{ namespace: ns, key: "kept", value: 1 },
+				{ namespace: ns, key: "changed", value: "before" },
+				{ namespace: ns, key: "gone", value: true },
+			],
+		},
+		writes(ns),
+	);
+	expect(storeViewLines(view)).toContain(
+		"changes (3): 1 added, 1 edited, 1 removed",
+	);
+});

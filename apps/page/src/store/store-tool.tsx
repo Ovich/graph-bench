@@ -120,7 +120,7 @@ function StoreOfRun(props: StoreToolProps & { view: StoreView }) {
 	const [kinds, setKinds] = useState<ReadonlySet<StoreKind>>(new Set());
 	/** How many reads each namespace shows; none, folded. */
 	const [readsShown, setReadsShown] = useState<Record<string, number>>({});
-	const counts = storeCountsOf(view, rows);
+	const counts = storeCountsOf(view);
 	const byItem = opened.order === "item";
 	const listed: Listed[] = byItem
 		? rows.map((row) => ({ open: row.open, row, kind: row.kind }))
@@ -283,7 +283,7 @@ function StoreFacts(props: {
 			<Fact
 				lead
 				value={counts.changed}
-				label={`changed of ${countOf(counts.items, "item")}`}
+				label={`${counts.changed === 1 ? "change" : "changes"}${counts.changeKinds ? `: ${counts.changeKinds}` : ""}`}
 				testId="store-written"
 			/>
 			<Fact

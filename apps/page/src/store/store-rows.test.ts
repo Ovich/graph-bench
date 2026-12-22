@@ -29,10 +29,10 @@ const said = (key: string) => {
 	return { said: [mark, text, rest].filter(Boolean).join(" "), quiet };
 };
 
-test("the lead facts: 3 changed of 4 items, 6 operations, 1 miss", () => {
-	expect(storeCountsOf(RUN_STORE, rows)).toEqual({
-		items: 4,
+test("the lead facts (SH3-14): 3 changes, by kind as the CLI's `changes (3)` line says them, 6 operations, 1 miss", () => {
+	expect(storeCountsOf(RUN_STORE)).toEqual({
 		changed: 3,
+		changeKinds: "1 added, 1 edited, 1 removed",
 		operations: 6,
 		misses: 1,
 		searchedOutside: 0,
@@ -184,11 +184,11 @@ test("an item written back as it was says so, quietly", () => {
 	expect(kindCountsOf(storeRowsOf(view).map((each) => each.kind))).toEqual([
 		{ kind: "written", count: 1 },
 	]);
-	expect(storeCountsOf(view, storeRowsOf(view)).changed).toBe(0);
+	expect(storeCountsOf(view).changed).toBe(0);
 });
 
 test("T128 (V2-8, V2-19): the lead counts the CLI's changes, and its seed as the CLI's seed line does", () => {
-	const counts = storeCountsOf(RUN_STORE, rows);
+	const counts = storeCountsOf(RUN_STORE);
 	expect(counts.changed).toBe(RUN_STORE.changes.length);
 	expect(seedWordsOf(RUN_STORE)).toBe(
 		`${RUN_STORE.seedNamespaces.length} namespace${RUN_STORE.seedNamespaces.length === 1 ? "" : "s"}, ${RUN_STORE.seed.length} item${RUN_STORE.seed.length === 1 ? "" : "s"}`,
@@ -223,7 +223,7 @@ const SEARCHED_OUTSIDE: StoreView = {
 
 test("T112: a search outside the seed that found items is counted and marked apart; the misses stay misses", () => {
 	const outsideRows = storeRowsOf(SEARCHED_OUTSIDE);
-	expect(storeCountsOf(SEARCHED_OUTSIDE, outsideRows)).toMatchObject({
+	expect(storeCountsOf(SEARCHED_OUTSIDE)).toMatchObject({
 		misses: 1,
 		searchedOutside: 1,
 	});

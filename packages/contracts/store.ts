@@ -278,6 +278,29 @@ export interface StoreChange {
 	after?: unknown;
 }
 
+/** What each kind of change is called where the changes are counted: the page's row chips' words. */
+const CHANGE_KIND_WORDS = {
+	add: "added",
+	edit: "edited",
+	remove: "removed",
+} as const;
+
+/**
+ * The changes counted by kind (SH3-14): `2 added, 1 edited`, new items never counted among the ones changed; the
+ * CLI's `changes (n):` line and the Store tool's lead say it alike. Empty with no change.
+ */
+export const changeKindsText = (
+	changes: readonly Pick<StoreChange, "change">[],
+): string =>
+	(["add", "edit", "remove"] as const)
+		.map(
+			(kind) =>
+				[kind, changes.filter((each) => each.change === kind).length] as const,
+		)
+		.filter(([, count]) => count > 0)
+		.map(([kind, count]) => `${count} ${CHANGE_KIND_WORDS[kind]}`)
+		.join(", ");
+
 /** A namespace the seed holds, as taken: the page's seed headings. */
 export interface SeedNamespace {
 	namespace: string[];

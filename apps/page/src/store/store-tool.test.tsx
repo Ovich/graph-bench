@@ -67,11 +67,12 @@ test("while the store is read, it says so; an instance with no store read for ru
 	);
 });
 
-test("its facts: what it wrote of the items it touched, its operations, its miss, the case it was seeded from", () => {
+test('its facts (SH3-14): its changes by kind, never "of" a count read as the store\'s, its operations, its miss, the case it was seeded from', () => {
 	const markup = toolOf(RUN_STORE);
 	expect(markup).toContain(
-		'data-testid="store-written">3</b> changed of 4 items',
+		'data-testid="store-written">3</b> changes: 1 added, 1 edited, 1 removed',
 	);
+	expect(markup).not.toContain("changed of");
 	expect(markup).toContain("<b>6</b> operations");
 	expect(markup).toContain('class="fact warn"');
 	expect(markup).toContain("<b>1</b> miss");

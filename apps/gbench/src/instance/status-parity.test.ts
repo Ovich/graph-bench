@@ -125,7 +125,7 @@ interface PageStore {
 	storeCountsOf(
 		view: StoreView,
 		rows: unknown[],
-	): { changed: number; searchedOutside: number };
+	): { changed: number; changeKinds: string; searchedOutside: number };
 	opRowsOf(view: StoreView, rows: unknown[]): { op: StoreOp }[];
 	opLeadOf(op: StoreOp): string;
 	kindCountsOf(kinds: string[]): { kind: string; count: number }[];
@@ -194,7 +194,10 @@ test("T128 parity: the Store view, the CLI's show --store against the page's Sto
 		cliNumbers,
 	);
 	// the changes: a write back as it was is none, in both
-	expect(lines).toContain(`changes (${counts.changed}):`);
+	// SH3-14: and counted by kind alike, new items apart from those edited
+	expect(lines).toContain(
+		`changes (${counts.changed}): ${counts.changeKinds}`,
+	);
 	expect(kindCountsOf(rows.map((row) => row.kind))).not.toContainEqual(
 		expect.objectContaining({ kind: "edited" }),
 	);

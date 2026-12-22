@@ -1,7 +1,12 @@
 // A run's store as the Store tool lists it (store-capture §5): one row per item the run touched, what it did to it against
 // the seed, at which steps, by which node; a search, which names no item, one row per namespace and query. Or one row per
 // operation, in the order they ran. A read that found nothing is a read.
-import type { RunTask, StoreOp, StoreView } from "@graph-bench/contracts";
+import {
+	changeKindsText,
+	type RunTask,
+	type StoreOp,
+	type StoreView,
+} from "@graph-bench/contracts";
 import {
 	briefWords,
 	isSame,
@@ -312,13 +317,12 @@ export function opWordsOf({ op }: OpRow): RowWords {
 	return { text: `→ ${found}`, quiet: found === "nothing" };
 }
 
-/** What the lead facts count: the items changed (the CLI's changes, T128) of those touched, the operations, the misses,
- * the searches outside the seed. */
-export function storeCountsOf(view: StoreView, rows: readonly StoreRow[]) {
-	const items = rows.filter((row) => row.key !== undefined);
+/** What the lead facts count: the changes (the CLI's, T128) and their kinds as it says them (SH3-14), the operations,
+ * the misses, the searches outside the seed. */
+export function storeCountsOf(view: StoreView) {
 	return {
-		items: items.length,
 		changed: view.changes.length,
+		changeKinds: changeKindsText(view.changes),
 		operations: view.ops.length,
 		misses: view.ops.filter((op) => op.miss).length,
 		searchedOutside: view.searchedOutside?.length ?? 0,

@@ -2,6 +2,7 @@
 // change against it (one per key, a key left as it was not listed), the reads the seed did not cover, every store call in
 // order. Keys are paired by namespace and key only: the bench never guesses two keys are one item.
 import {
+	changeKindsText,
 	LARGE_NAMESPACE_ITEMS,
 	type StoreChange,
 	type StoreItem,
@@ -226,7 +227,11 @@ export function storeViewLines(view: StoreView): string[] {
 				.join(" "),
 		),
 		...(callsLeft > 0 ? [`  … ${callsLeft} more calls`] : []),
-		...section("changes", view.changes, changeLine),
+		...section("changes", view.changes, changeLine).map((line, at) =>
+			at === 0 && view.changes.length
+				? `${line} ${changeKindsText(view.changes)}`
+				: line,
+		),
 		...(view.searchedOutside
 			? section(
 					"searched outside the seed",
