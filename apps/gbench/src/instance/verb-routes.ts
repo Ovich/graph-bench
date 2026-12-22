@@ -1,7 +1,7 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbAnswer, VerbName } from "@graph-bench/contracts";
-import { Capture } from "../capture";
+import { Capture, type CaptureState, capturesTheStore } from "../capture";
 import { budgetBriefLine, budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
@@ -32,8 +32,8 @@ export type VerbHandler = VerbHandlerOf<Records>;
 
 /** Whether a server the brief read loads the hook (V1-39). */
 const isHookedHere = (answer: VerbAnswer): boolean =>
-	(answer.data as { servers?: { capture?: { kind: string } }[] }).servers?.some(
-		({ capture }) => capture?.kind === "loaded" || capture?.kind === "active",
+	(answer.data as { servers?: { capture?: CaptureState }[] }).servers?.some(
+		({ capture }) => capturesTheStore(capture),
 	) === true;
 
 /** T116d: the rest of the status in one read: the instance, the pool, the running experiment, the budget left. */

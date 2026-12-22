@@ -11,10 +11,12 @@ import {
 import { dirname, join, resolve } from "node:path";
 import {
 	captureWordsOf,
+	OLDER_HOOK_WORDS,
 	type ServerCaptureState,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
+import { isAnotherBuildsHook } from "./hook-files";
 
 export type CaptureState =
 	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
@@ -33,11 +35,24 @@ export type CaptureState =
 		storeIdle?: string;
 		/** The folder a hook started in this checkout writes to, when it is not the project's (T15b: one for all its checkouts). */
 		elsewhere?: { captureDir: string; ownDir: string };
+		/** V3-9: every process the state stands on runs another build's hook (`hook` null: a 0.2.x one, no store capture);
+		 * `restart` the server's line that loads this build's, when its address is known. */
+		olderHook?: { hook: string | null; restart?: string };
 	};
+
+/** V3-2c, V3-9: a server on another build's hook, with the one line that restarts it on this build's when known. */
+export const olderHookWords = (restart?: string): string =>
+	`${OLDER_HOOK_WORDS}: restart the server${restart ? `: ${restart}` : ""}`;
+
+/** V3-9: a state whose hook captures the store: loaded or active on a hook that has store capture (not a 0.2.x one). */
+export const capturesTheStore = (state: CaptureState | undefined): boolean =>
+	(state?.kind === "loaded" || state?.kind === "active") &&
+	state.olderHook?.hook !== null;
 
 export function captureStateText(state: CaptureState): string {
 	return [
 		kindText(state),
+		...(state.olderHook ? [olderHookWords(state.olderHook.restart)] : []),
 		...(state.storeIdle ? [`store capture idle: ${state.storeIdle}`] : []),
 		...(state.elsewhere
 			? [
@@ -77,6 +92,8 @@ interface HookProcess {
 	cwd: string;
 	exited: boolean;
 	assistantsCalled: Set<string>;
+	/** A Node hook's name from its load line (null: a 0.2.x hook naming none); undefined for a Python one. */
+	hook?: string | null;
 	bypassReason?: string;
 	storeIdle?: string;
 }
@@ -122,6 +139,8 @@ function hookProcessOf(pid: number, files: string[]): HookProcess | undefined {
 				// a load that installed nothing (`inactive`) is no hook in this process
 				if (typeof line.inactive === "string") return undefined;
 				cwd = typeof line.cwd === "string" ? line.cwd : undefined;
+				if (String(line.runtime).startsWith("node "))
+					hook.hook = typeof line.hook === "string" ? line.hook : null;
 				break;
 			case "bypass":
 				hook.bypassReason =
@@ -172,18 +191,33 @@ export function captureStateOf(
 		storeIdle?.startsWith("no hook.json") &&
 		existsSync(join(captureFolder, "hook.json"));
 	const told = storeIdle && !isBack ? { storeIdle } : {};
-	if (
-		hooked.some((hook) =>
-			assistantIds.some((id) => hook.assistantsCalled.has(id)),
-		)
-	)
+	const callers = hooked.filter((hook) =>
+		assistantIds.some((id) => hook.assistantsCalled.has(id)),
+	);
+	if (callers.length > 0)
 		return {
 			kind: "active",
 			...(bypass === undefined ? {} : { bypass }),
 			...told,
+			...olderHookOf(callers),
 		};
-	if (bypass !== undefined) return { kind: "bypass", reason: bypass, ...told };
-	return hooked.length > 0 ? { kind: "loaded", ...told } : { kind: "off" };
+	if (bypass !== undefined)
+		return { kind: "bypass", reason: bypass, ...told, ...olderHookOf(hooked) };
+	return hooked.length > 0
+		? { kind: "loaded", ...told, ...olderHookOf(hooked) }
+		: { kind: "off" };
+}
+
+/** V3-9: the processes a state stands on, when every one runs another build's hook: a 0.2.x one said first. */
+function olderHookOf(
+	processes: HookProcess[],
+): Pick<CaptureState, "olderHook"> {
+	if (!processes.every((process) => isAnotherBuildsHook(process.hook)))
+		return {};
+	const hook = processes.some((process) => process.hook === null)
+		? null
+		: (processes[0]?.hook as string);
+	return { olderHook: { hook } };
 }
 
 /** Enough of a hook's file to hold its first line, the load status (the status lines go first, FORMAT.md). */

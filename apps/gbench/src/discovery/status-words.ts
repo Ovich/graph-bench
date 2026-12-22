@@ -5,6 +5,7 @@ import {
 	Capture,
 	type CaptureState,
 	captureStateText,
+	capturesTheStore,
 	hookBuildWords,
 	type ServerHooks,
 } from "../capture";
@@ -70,9 +71,7 @@ export function serverStatusOf(
 			];
 		}),
 	);
-	const isHooked = [...captures.values()].some(
-		({ kind }) => kind === "loaded" || kind === "active",
-	);
+	const isHooked = [...captures.values()].some(capturesTheStore);
 	return { words, captures, isHooked };
 }
 
@@ -88,6 +87,7 @@ function captureOf(
 		(graphId) => discovery.assistantOf(graphId),
 		server.graphs.map((graph) => graph.graphId),
 		hooked.get(server.url),
+		server.url,
 	);
 }
 

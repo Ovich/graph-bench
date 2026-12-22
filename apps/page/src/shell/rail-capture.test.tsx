@@ -276,3 +276,20 @@ test("round 2 e2e: the footer says the app project line only while no server of 
 	});
 	expect(html).not.toContain("app project: no run yet");
 });
+
+test("V3-9: an active server on an older build's hook says the CLI's words and restart line under its row; plain active says none", () => {
+	const url = "http://localhost:2025";
+	const railSaying = (capture: string) =>
+		railOf(serverOf("active"), {
+			status: {
+				recording: "recording: off",
+				storeCapture: "store capture: off",
+				servers: { [url]: { state: "up", capture } },
+			},
+		});
+	const older =
+		"capture active; a hook from an older build: restart the server: gbench record -- npx @langchain/langgraph-cli dev --port 2025";
+	expect(railSaying(older)).toContain('data-testid="server-capture"');
+	expect(railSaying(older)).toContain(`>${older}<`);
+	expect(railSaying("capture active")).not.toContain("server-capture");
+});

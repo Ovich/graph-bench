@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Project } from "../project";
 import { captureFolderOf } from "./hook-location";
 import { Capture, captureStateText } from "./index";
 
@@ -177,4 +178,63 @@ test("V3-2c: hooksOfServers tells a server's process seen with no load mark (nul
 		if (saved === undefined) delete process.env.GBENCH_HOME;
 		else process.env.GBENCH_HOME = saved;
 	}
+});
+
+test("V3-9: a server whose live process runs a 0.2.x hook (no version in its load line) is named with its one restart line", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-state-home-"));
+	const project = realpathSync(
+		mkdtempSync(join(tmpdir(), "gbench-state-project-")),
+	);
+	// the env file names a hook folder keyed by version alone, as 0.2.x wrote it
+	writeFileSync(
+		join(project, ".env"),
+		`NODE_OPTIONS=--import "file:///home/capture/0.2.2/node/capture.mjs"\nGBENCH_CAPTURE_DIR=${captureFolderOf(project, home)}\n`,
+	);
+	const folder = captureFolderOf(project, home);
+	mkdirSync(folder, { recursive: true });
+	const line = (fields: object) =>
+		`${JSON.stringify({ t: 1, pid: process.pid, ...fields })}\n`;
+	writeFileSync(
+		join(folder, `${process.pid}.jsonl`),
+		line({
+			type: "status",
+			phase: "load",
+			runtime: "node v24.0.0",
+			cwd: project,
+			dispatcher: true,
+		}) + line({ type: "start", id: "c1", assistant_id: "a-1" }),
+	);
+	const declared = {
+		configFile: join(project, "langgraph.json"),
+		folder: project,
+		language: "js" as const,
+		graphs: [
+			{
+				id: "agent",
+				file: "agent.ts",
+				exportName: "graph",
+				language: "js" as const,
+			},
+		],
+	};
+	const own = [{ graph_id: "agent", assistant_id: "a-1" }];
+	const restart = Capture.servedRecordedLine(
+		"js",
+		Project.startCommand(declared, project, 35932),
+	);
+	expect(
+		captureStateText(
+			Capture.stateOf(
+				project,
+				declared,
+				own,
+				home,
+				undefined,
+				"http://localhost:35932",
+			),
+		),
+	).toBe(
+		`capture active; a hook from an older build: restart the server: ${restart}`,
+	);
+	expect(restart.match(/gbench record/g)?.length ?? 0).toBeLessThanOrEqual(1);
 });

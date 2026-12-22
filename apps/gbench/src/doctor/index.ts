@@ -8,6 +8,7 @@ import {
 	type CaptureState,
 	type CaptureWriter,
 	captureStateText,
+	capturesTheStore,
 	type OutlivedApp,
 	outlivedAppLine,
 	type RedactionResult,
@@ -364,8 +365,9 @@ export async function doctor(
 							folder,
 							projectConfig,
 							finding.graphs,
-							undefined,
+							opts.home,
 							hooks.get(addressOf(finding)),
+							finding.asked,
 						),
 					}
 				: {}),
@@ -459,14 +461,11 @@ export async function doctor(
 		storeCapture: withPythonStoreGap(
 			storeCaptureOf(
 				Capture.storeCaptureHereOf(
-					servers.some(
-						({ capture }) =>
-							capture?.kind === "loaded" || capture?.kind === "active",
-					),
+					servers.some(({ capture }) => capturesTheStore(capture)),
 					Records.captureFolder(folder, { home: opts.home }),
 				),
 				servers.flatMap(({ finding: { asked }, capture }) =>
-					capture?.kind === "loaded" || capture?.kind === "active"
+					capture && capturesTheStore(capture)
 						? [
 								{
 									server: asked,
@@ -661,9 +660,7 @@ export function doctorText(report: DoctorReport): string {
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,
 		),
-		...report.captureWriters.flatMap((writer) =>
-			serverHookLines(writer, report.langgraphConfig?.startCommand),
-		),
+		...report.captureWriters.flatMap((writer) => serverHookLines(writer)),
 		...(report.outlivedApps ?? []).map((app) => outlivedAppLine(app)),
 		...(report.storeCapture ? [report.storeCapture] : []),
 		...(report.recording ? [report.recording] : []),

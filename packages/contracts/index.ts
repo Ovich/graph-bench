@@ -469,6 +469,9 @@ export type ServerCaptureState =
 	| "not-loaded"
 	| "cant-tell";
 
+/** V3-2c, V3-9: a server whose process runs another build's hook than the bench's: said with its restart, never "on" alone. */
+export const OLDER_HOOK_WORDS = "a hook from an older build";
+
 /** SH3-13: a hook loaded in a server with no graph call in its process: true whatever runs were recorded before it. */
 export const NO_CALL_SINCE_START = "no graph call since it started";
 

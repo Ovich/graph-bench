@@ -2,7 +2,7 @@
 // server's own process loaded (T12).
 import { NO_CALL_SINCE_START, pythonStoreGapOf } from "@graph-bench/contracts";
 import type { CaptureWriter } from "../capture";
-import { hookBuildWords, olderHookLine, thisBuildsHook } from "../capture";
+import { hookBuildWords, isAnotherBuildsHook, olderHookLine } from "../capture";
 import type { InstanceStanding } from "../instance";
 
 /** The instance as it stands: running (and how fast it answered), busy and with what, or not running; a fault it kept. */
@@ -54,30 +54,15 @@ export const withPythonStoreGap = (
 	pythonGraphs.length ? `${line} · ${pythonStoreGapOf(pythonGraphs)}` : line;
 
 /**
- * What an attached server's own process loaded, when it is not this bench's hook with store capture: the bench's own
- * `store capture: on` says nothing of a server started with an older hook (its env file's NODE_OPTIONS).
+ * What an attached server's own process loaded, when its hook has no store capture: the bench's own `store capture: on`
+ * says nothing of it. A server on another build's hook is named by its own capture line, with its restart (V3-9).
  */
-export function serverHookLines(
-	writer: CaptureWriter,
-	startCommand: string | undefined,
-): string[] {
+export function serverHookLines(writer: CaptureWriter): string[] {
 	const { loaded, server } = writer;
 	// T103: an app, not the attached server, on another build's hook
 	if (!server) return olderHookLine(writer.pid, loaded?.hook);
-	if (!loaded) return [];
-	const ours = thisBuildsHook();
-	const isOurs = loaded.hook === ours || loaded.hook === "source";
-	if (isOurs && !loaded.storeOff) return [];
-	const hook =
-		loaded.hook === null
-			? "hook of an older gbench (it names no version)"
-			: `hook ${loaded.hook}`;
-	const store = loaded.storeOff
-		? `no store capture (${loaded.storeOff})`
-		: loaded.hook === null
-			? "no store capture"
-			: `not this bench's (${ours})`;
+	if (!loaded?.storeOff || isAnotherBuildsHook(loaded.hook)) return [];
 	return [
-		`server ${server}: ${hook}, ${store}: start it with gbench record ${startCommand ?? "<its command>"}`,
+		`server ${server}: ${hookBuildWords(loaded.hook)}, no store capture (${loaded.storeOff})`,
 	];
 }

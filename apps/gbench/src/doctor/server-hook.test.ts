@@ -35,7 +35,7 @@ function hookFile(...lines: object[]): string {
 	return file;
 }
 
-test("a server whose process loaded an older hook, naming no version, is said: no store capture, and how to start it", () => {
+test("V3-9: a server whose process loaded an older hook adds no line of its own: its capture line names it with its restart", () => {
 	const loaded = hookLoadedIn(
 		hookFile({
 			t: 1,
@@ -57,9 +57,8 @@ test("a server whose process loaded an older hook, naming no version, is said: n
 			},
 		],
 	});
-	expect(text).toContain(
-		"server http://localhost:2024: hook of an older gbench (it names no version), no store capture: start it with gbench record pnpm run serve --no-reload",
-	);
+	expect(text).not.toContain("server http://localhost:2024:");
+	expect(text).not.toContain("gbench record gbench record");
 });
 
 test("a server whose hook says store capture is inactive is said so, with its reason", () => {
@@ -94,7 +93,7 @@ test("a server whose hook says store capture is inactive is said so, with its re
 		],
 	});
 	expect(text).toContain(
-		"server http://localhost:2024: hook source, no store capture (node v22.12.0 has no module.registerHooks)",
+		"server http://localhost:2024: this build, no store capture (node v22.12.0 has no module.registerHooks)",
 	);
 });
 

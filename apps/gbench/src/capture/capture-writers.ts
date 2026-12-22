@@ -14,8 +14,13 @@ import {
 	processTable,
 } from "../lib/process-table";
 import type { HookLoaded } from "./capture-state";
-import { firstLineAtOf, lastLoadAtOf } from "./capture-state";
-import { hookLoadsOf, recordOfHookLoad, thisBuildsHook } from "./hook-files";
+import { firstLineAtOf, hookLoadedIn, lastLoadAtOf } from "./capture-state";
+import {
+	hookLoadsOf,
+	isAnotherBuildsHook,
+	recordOfHookLoad,
+	thisBuildsHook,
+} from "./hook-files";
 
 /** A live capture writer and the attached server it belongs to, or null when it is none of them. */
 export interface CaptureWriter {
@@ -113,7 +118,13 @@ export function isHookedAppRunning(
 ): boolean {
 	for (const [pid, files] of Calls.captured.filesByPid(captureFolder)) {
 		const file = files.at(-1);
-		if (file && !captureWriterIsGone(pid, file, probe)) return true;
+		// V3-9: a 0.2.x hook (its load line names no hook) has no store capture
+		if (
+			file &&
+			hookLoadedIn(file)?.hook !== null &&
+			!captureWriterIsGone(pid, file, probe)
+		)
+			return true;
 	}
 	for (const [pid, folder] of hookLoadsOf()) {
 		const mark = recordOfHookLoad(pid, folder);
@@ -143,10 +154,9 @@ export function olderHookLine(
 	pid: number,
 	hook: string | null | undefined,
 ): string[] {
-	const ours = thisBuildsHook();
-	if (hook === undefined || hook === ours || hook === "source") return [];
+	if (!isAnotherBuildsHook(hook)) return [];
 	return [
-		`pid ${pid} runs the hook of ${hook ?? "an older gbench"}; restart it to load ${ours}'s`,
+		`pid ${pid} runs the hook of ${hook ?? "an older gbench"}; restart it to load ${thisBuildsHook()}'s`,
 	];
 }
 

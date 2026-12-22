@@ -83,6 +83,11 @@ const hookFolder = (): string =>
 export const thisBuildsHook = (): string =>
 	basename(dirname(dirname(captureHookPaths().nodeHook)));
 
+/** T103, V3-9: a Node hook's name (its load line's `hook`, null for a 0.2.x hook that names none) that is not this build's
+ * nor the repository's source: its process runs on until restarted. */
+export const isAnotherBuildsHook = (hook: string | null | undefined): boolean =>
+	hook !== undefined && hook !== "source" && hook !== thisBuildsHook();
+
 /** The hook a server loaded, said: this build's (or the repository's source), another's, one naming no version. */
 export const hookBuildWords = (hook: string | null): string =>
 	hook === thisBuildsHook() || hook === "source"

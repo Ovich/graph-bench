@@ -8,6 +8,7 @@ import {
 	type GraphState,
 	type InstanceState,
 	isAppServer,
+	OLDER_HOOK_WORDS,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
@@ -331,8 +332,10 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 		: status?.servers[server.url];
 	const ownRestart = restartOf(server, useNow(5_000));
 	const restart = said ? undefined : ownRestart;
+	// active needs no word under the row, unless its hook is an older build's: its restart line is said (V3-9)
 	const capture = said
-		? said.capture?.startsWith("capture active")
+		? said.capture?.startsWith("capture active") &&
+			!said.capture.includes(OLDER_HOOK_WORDS)
 			? undefined
 			: said.capture
 		: isAppServer(server) || server.capture === "active"

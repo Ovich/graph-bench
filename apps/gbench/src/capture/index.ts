@@ -26,6 +26,7 @@ import {
 	captureDirElsewhereOf,
 	captureStateOf,
 	hookLoadedIn,
+	olderHookWords,
 } from "./capture-state";
 import {
 	isOkGiven,
@@ -71,12 +72,17 @@ export {
 	recordAppAnswer,
 } from "./app-launch";
 export type { CaptureState } from "./capture-state";
-export { captureFieldsOf, captureStateText } from "./capture-state";
+export {
+	captureFieldsOf,
+	captureStateText,
+	capturesTheStore,
+} from "./capture-state";
 export type { CaptureWriter, ProcessProbe } from "./capture-writers";
 export { olderHookLine, writerWords } from "./capture-writers";
 export {
 	captureHookPaths,
 	hookBuildWords,
+	isAnotherBuildsHook,
 	thisBuildsHook,
 } from "./hook-files";
 export type { ServerHooks } from "./hooks-on-poll";
@@ -341,6 +347,7 @@ function serverCaptureState(
 	served: Array<{ graph_id: string; assistant_id: string }>,
 	loadMark: ServerLoadMark,
 	elsewhereOf?: typeof captureDirElsewhereOf,
+	restartAt?: RestartAt,
 ): CaptureState {
 	const own = served.filter((graph) =>
 		project.graphs.some((declared) => declared.id === graph.graph_id),
@@ -352,13 +359,40 @@ function serverCaptureState(
 		own.map((graph) => graph.assistant_id),
 	);
 	const elsewhere = elsewhereOf?.(captureFolder, project.folder);
+	const restart = restartAt && restartLineOf(project, restartAt);
 	// the hook writes its file at a server's first graph call: before it, its load mark says it is on (V3-2c: the env
 	// file naming the capture says only that it is set)
 	return {
-		...(state.kind === "off" ? beforeFirstCall(project, loadMark) : state),
+		...(state.kind === "off"
+			? beforeFirstCall(project, loadMark, restart)
+			: withRestart(state, restart)),
 		...(elsewhere ? { elsewhere } : {}),
 	};
 }
+
+/** Where a server listens and where its restart line is run from: the line `cd`s to the project when they differ. */
+interface RestartAt {
+	serverUrl: string;
+	from: string;
+}
+
+/** V3-9: the one line that restarts a server on this build's hook: the record line the brief and doctor serve it with. */
+function restartLineOf(project: LangGraphJson, at: RestartAt): string {
+	// a bare address (`doctor --url localhost:2024`) is no URL to parse
+	const port = Number(/:(\d+)\/?$/.exec(at.serverUrl)?.[1]) || undefined;
+	return servedRecordedLine(
+		project.language,
+		Project.startCommand(project, at.from, port),
+	);
+}
+
+const withRestart = (
+	state: CaptureState,
+	restart: string | undefined,
+): CaptureState =>
+	state.olderHook && restart
+		? { ...state, olderHook: { ...state.olderHook, restart } }
+		: state;
 
 /**
  * What a server's own process left of the hook (`Capture.hooksOfServers`): the hook folder whose load mark it left, null
@@ -366,7 +400,6 @@ function serverCaptureState(
  */
 type ServerLoadMark = string | null | undefined;
 
-const OLDER_HOOK = "a hook from an older build: restart the server";
 const PROCESS_NOT_SEEN = "this server's process can't be seen";
 const RESTART_WITH_VARIABLES = "restart it with the hook's variables set";
 
@@ -378,11 +411,12 @@ const RESTART_WITH_VARIABLES = "restart it with the hook's variables set";
 function beforeFirstCall(
 	project: LangGraphJson,
 	loadMark: ServerLoadMark,
+	restart: string | undefined,
 ): CaptureState {
 	if (typeof loadMark === "string") return { kind: "loaded" };
 	if (!isCaptureNamed(project)) return { kind: "off" };
 	if (namedHookBuild(project) === "older")
-		return { kind: "cant-tell", reason: OLDER_HOOK };
+		return { kind: "cant-tell", reason: olderHookWords(restart) };
 	if (loadMark === undefined)
 		return { kind: "cant-tell", reason: PROCESS_NOT_SEEN };
 	return project.language === "js"
@@ -507,6 +541,7 @@ export const Capture = {
 		served: Array<{ graph_id: string; assistant_id: string }>,
 		home?: string,
 		loadMark?: ServerLoadMark,
+		serverUrl?: string,
 	): CaptureState {
 		return serverCaptureState(
 			captureFolderOf(folder, home),
@@ -514,6 +549,7 @@ export const Capture = {
 			served,
 			loadMark,
 			captureDirElsewhereOf,
+			serverUrl ? { serverUrl, from: folder } : undefined,
 		);
 	},
 
@@ -590,6 +626,7 @@ export const Capture = {
 		assistantOf: (graphId: string) => string | undefined,
 		graphIds: string[],
 		loadMark?: ServerLoadMark,
+		serverUrl?: string,
 	): CaptureState {
 		const config = Project.find(records.project.folder, { served: graphIds });
 		if (!config) return { kind: "off" };
@@ -604,6 +641,8 @@ export const Capture = {
 			config,
 			served,
 			loadMark,
+			undefined,
+			serverUrl ? { serverUrl, from: records.project.folder } : undefined,
 		);
 	},
 

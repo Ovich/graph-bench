@@ -432,6 +432,43 @@ test("T132 parity: store capture with a gbench record app and with a hooked serv
 	}
 }, 60_000);
 
+test("V3-9 parity: a server on a 0.2.x hook is named with one restart line in bare gbench, the page and doctor alike", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	// this process as the server's, hooked by 0.2.2: its load line names no hook version, and it called the graph
+	const captureFolder = context.records.project.captureFolder;
+	mkdirSync(captureFolder, { recursive: true });
+	const line = (fields: object) =>
+		`${JSON.stringify({ t: Date.now(), pid: process.pid, ...fields })}\n`;
+	writeFileSync(
+		join(captureFolder, `${process.pid}.jsonl`),
+		line({
+			type: "status",
+			phase: "load",
+			runtime: "node v24.0.0",
+			cwd: context.folder,
+			dispatcher: true,
+		}) + line({ type: "start", id: "c1", assistant_id: "a1" }),
+	);
+	const { lines, status } = await both(context, [server.url]);
+	const words = status.servers[server.url]?.capture;
+	parity(lines, "server capture, a 0.2.x hook", words);
+	expect(words).toContain("a hook from an older build: restart the server: ");
+	expect(words).toContain(`--port ${new URL(server.url).port}`);
+	// the 0.2.x hook has no store capture: never said on beside it
+	parity(lines, "store capture, a 0.2.x hook", status.storeCapture);
+	expect(status.storeCapture).not.toStartWith("store capture: on");
+	const home = dirname(dirname(dirname(context.records.project.recordsFolder)));
+	const said = doctorText(await doctor(context.folder, { home }));
+	expect(said).toContain(words as string);
+	expect(said).not.toContain("store capture: on");
+	expect(said).not.toContain("gbench record gbench record");
+	expect(said.match(/restart the server/g)?.length).toBe(1);
+}, 30_000);
+
 test("V2-8 parity: a recorded run's nested calls and its delete, numbered and changed alike in show --store and the Store tool", async () => {
 	const made = folderWith2();
 	const ns = ["profile_writes", "u1"];
