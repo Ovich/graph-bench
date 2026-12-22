@@ -102,7 +102,9 @@ test("V4-8: an item of the wrong shape (a string namespace, a part not a string,
 	).toBe(
 		'--seed item 2: its namespace is a string; give its parts as an array, ["documents", "u1"]',
 	);
-	expect(refusedOf([{ namespace: ["documents", 1], key: "a", value: {} }])).toBe(
+	expect(
+		refusedOf([{ namespace: ["documents", 1], key: "a", value: {} }]),
+	).toBe(
 		"--seed item 1: its namespace part 2 is a number; each part is a string",
 	);
 	expect(refusedOf([{ namespace: ["documents"], value: {} }])).toBe(
