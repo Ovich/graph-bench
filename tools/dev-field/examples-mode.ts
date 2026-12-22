@@ -173,8 +173,11 @@ export async function examplesServices(
 		},
 		{
 			name: "example server",
+			// the CLI's module, not its langgraph.exe: a uv venv's launcher fails to canonicalize from another checkout
 			cmd: [
-				join(venv, "Scripts", "langgraph.exe"),
+				join(venv, "Scripts", "python.exe"),
+				"-m",
+				"langgraph_cli",
 				"dev",
 				"--no-browser",
 				"--host",
@@ -188,6 +191,7 @@ export async function examplesServices(
 				ANTHROPIC_API_URL: stubUrl,
 				ANTHROPIC_API_KEY: "stub-not-a-key",
 				LANGSMITH_TRACING: "false",
+				PYTHONIOENCODING: "utf-8",
 				PATH: `${join(venv, "Scripts")};${process.env.PATH ?? ""}`,
 			},
 			keepAlive: true,
