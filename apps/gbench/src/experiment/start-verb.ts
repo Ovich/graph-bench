@@ -81,13 +81,7 @@ export const startVerbOf =
 		const asTyped = request.typed ?? given;
 		if (!given || !asTyped) {
 			// T85: the graph with the most kept runs proposed as a line, never drafted unnamed
-			const most = (() => {
-				try {
-					return mostKeptGraphOf(context);
-				} catch {
-					return undefined;
-				}
-			})();
+			const most = mostKeptGraphOf(context);
 			return refused(
 				context,
 				"start",

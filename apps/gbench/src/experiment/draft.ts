@@ -143,9 +143,16 @@ function mostKeptOf(
 	return graph && most?.count ? { graph, count: most.count } : undefined;
 }
 
-/** Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted. */
-export const mostKeptGraphOf = (context: VerbContext<Records>) =>
-	mostKeptOf(keptByGraph(context));
+/** Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted; none where the project can't be read. */
+export function mostKeptGraphOf(
+	context: VerbContext<Records>,
+): ReturnType<typeof mostKeptOf> {
+	try {
+		return mostKeptOf(keptByGraph(context));
+	} catch {
+		return undefined;
+	}
+}
 
 /** `typed` as the shell gave it; `resolved`, where it points: the shell hands a bare graph name over as a path too. */
 export function drafted(
