@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { CriterionName } from "./criterion-name";
-import { Progress } from "./progress";
 import { SetupGoal, SetupProgress, SetupSteps } from "./setup-steps";
+import { StageTrack } from "./stage";
 import { lastWordsOf } from "./verdict-figures";
 import "./project-list.css";
 
@@ -37,13 +37,9 @@ function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
 }
 
 /** How far what is under way is, alone; at rest, what its best version is better and worse on. */
-function Results({ best, doing, phase }: ExperimentLine) {
-	if (doing)
-		return (
-			<span title={doing.on}>
-				<Progress {...doing} />
-			</span>
-		);
+function Results({ best, doing, phase, stage }: ExperimentLine) {
+	if (stage && phase === "running" && (doing || stage.halt))
+		return <StageTrack stage={stage} />;
 	if (!best)
 		return (
 			<span className="pl-none">

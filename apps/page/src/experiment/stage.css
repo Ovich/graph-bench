@@ -1,0 +1,161 @@
+/* StageTrack: five segments, done in --ok, the one under way in the accent by its share (amber only while waiting), a
+   halt in --err, those to come hollow; then its words. */
+.stage {
+	display: inline-grid;
+	max-width: 100%;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 9px;
+	align-items: center;
+	vertical-align: middle;
+	color: var(--mute);
+	font-size: var(--t2);
+	font-variant-numeric: tabular-nums;
+}
+.stage.waiting {
+	color: var(--wait);
+}
+.stage.halt {
+	color: var(--err);
+}
+.stage.end {
+	color: var(--ok);
+}
+.stage-words {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.stage-track {
+	display: grid;
+	grid-template-columns: repeat(5, 16px);
+	gap: 2px;
+}
+.stage-track i,
+.stage-steps i {
+	height: 4px;
+	border-radius: 2px;
+	box-shadow: inset 0 0 0 1px var(--faint);
+}
+.stage-track i.done,
+.stage-steps .done i {
+	background: var(--ok);
+	box-shadow: none;
+}
+.stage-track i.halt,
+.stage-steps .halt i {
+	background: var(--err);
+	box-shadow: none;
+}
+.stage-track i.now,
+.stage-steps .now i {
+	--tone: var(--acc);
+	box-shadow: inset 0 0 0 1px var(--tone);
+	background: linear-gradient(var(--tone), var(--tone)) no-repeat;
+	background-size: var(--share) 100%;
+	transition: background-size 0.25s;
+}
+.waiting .stage-track i.now,
+.stage-steps.waiting .now i {
+	--tone: var(--wait);
+}
+/* StageSteps: the five named at a version's head */
+.stage-steps {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 2px;
+	margin: 4px 0 12px;
+	font-size: var(--t2);
+	font-variant-numeric: tabular-nums;
+}
+.stage-steps > div {
+	display: grid;
+	gap: 3px;
+	min-width: 0;
+	padding: 6px 8px 7px;
+	background: var(--bg);
+}
+.stage-steps > div:first-child {
+	border-radius: var(--r) 0 0 var(--r);
+}
+.stage-steps > div:last-child {
+	border-radius: 0 var(--r) var(--r) 0;
+}
+.stage-steps b,
+.stage-steps span {
+	overflow: hidden;
+	color: var(--faint);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.stage-steps b {
+	font-weight: 500;
+}
+.stage-steps i {
+	display: block;
+	height: 3px;
+}
+.stage-steps :is(.done, .now, .halt) b {
+	color: var(--ink);
+}
+.stage-steps .done span {
+	color: var(--ok);
+}
+.stage-steps .now {
+	background: var(--sel);
+}
+.stage-steps .now span {
+	color: var(--acc);
+}
+.stage-steps.waiting .now {
+	background: var(--wait-bg);
+}
+.stage-steps.waiting .now span {
+	color: var(--wait);
+}
+.stage-steps .halt {
+	background: var(--err-bg);
+}
+.stage-steps .halt span {
+	color: var(--err);
+}
+/* StageLine: three lines kept, so a halt arriving moves nothing under it */
+.stage-line {
+	min-height: 4.5em;
+	margin: 0 0 12px;
+	color: var(--mute);
+	font-size: var(--t2);
+	line-height: 1.5;
+}
+.stage-cause {
+	color: var(--err);
+}
+.stage-who {
+	color: var(--ink);
+	font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+	.stage-track i.now,
+	.stage-steps .now i {
+		transition: none;
+	}
+}
+.xp-stage-line {
+	margin: -4px 0 14px;
+}
+/* MarksKey: the cases' marks said in words */
+.marks-key {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	margin: 0 0 8px;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.marks-key b {
+	margin-right: 2px;
+	color: var(--ink);
+	font-weight: 600;
+}
+.marks-key code {
+	color: var(--ink);
+}

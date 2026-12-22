@@ -16,9 +16,9 @@ import { CodeDiff } from "./code-diff";
 import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { Progress } from "./progress";
 import { isWhole, questionsOf, verdictsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
+import { StageLine, StageSteps } from "./stage";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { VerdictLine } from "./verdict-line";
 import { Tag } from "./verdict-parts";
@@ -107,24 +107,15 @@ function VersionCode(props: {
 	);
 }
 
-/** How far it is, always in the same room: its replays, its judges, then when it was judged. */
-function Standing(props: {
+/** When it was judged, always in the same room; how far it is, the stage under the head says. */
+function Standing({
+	comparison,
+}: {
 	comparison: ComparisonDetail["comparison"];
-	version?: OverviewVersion;
 }) {
-	const { comparison, version } = props;
-	const [done, of] = [
-		comparison?.files.reduce((sum, file) => sum + file.answered, 0) ?? 0,
-		comparison?.files.reduce((sum, file) => sum + file.items, 0) ?? 0,
-	];
-	const progress =
-		version?.progress ??
-		(done < of ? { doing: "judging" as const, done, of } : undefined);
 	return (
 		<span className="xp-standing xp-faint">
-			{progress ? (
-				<Progress {...progress} />
-			) : comparison ? (
+			{comparison ? (
 				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
 					judged {sinceOf(comparison.at, Date.now())}
 				</span>
@@ -284,8 +275,14 @@ export function VersionPanel(props: {
 						</button>
 					)}
 				</div>
-				<Standing comparison={comparison} version={readable[at]} />
+				<Standing comparison={comparison} />
 			</div>
+			{experiment.phase === "running" && readable[at]?.stage && (
+				<>
+					<StageSteps stage={readable[at].stage} version={name} />
+					<StageLine stage={readable[at].stage} />
+				</>
+			)}
 			<VerdictLine
 				className="xp-verdict-head"
 				verdicts={verdictsOf(detail).map((each) =>

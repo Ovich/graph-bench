@@ -35,6 +35,7 @@ import {
 	identifierOf,
 	identifierWidthOf,
 } from "./criterion-name";
+import { MarksKey } from "./marks-key";
 import { casesWordsOf } from "./verdict-figures";
 
 /** One of several, each in its words. */
@@ -428,6 +429,12 @@ export function CaseList(props: {
 					)}
 				</span>
 			</div>
+			<MarksKey
+				a={a}
+				b={b}
+				deltaOn={props.isAsked ? deltaOn : undefined}
+				isUnstable={cases.some((each) => each.unstable)}
+			/>
 			<CasesBand
 				box={bandBox}
 				list={list}

@@ -10,9 +10,9 @@ import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { criterionColumnsOf, namesLeastOf } from "./criterion-column";
 import { identifierOf } from "./criterion-name";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
-import { Progress } from "./progress";
 import { QuestionGrid } from "./question-grid";
 import { numbersOf } from "./questions";
+import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
 import { VerdictLine } from "./verdict-line";
 import { Tag } from "./verdict-parts";
@@ -160,9 +160,9 @@ export const VersionTags = ({ version }: { version: OverviewVersion }) => (
 );
 
 /** What stands where a version's marks would, until its judges have said something. */
-const beforeMarks = ({ progress, unjudged }: OverviewVersion) =>
-	progress ? (
-		<Progress {...progress} />
+const beforeMarks = ({ progress, stage, unjudged }: OverviewVersion) =>
+	stage && (progress || stage.halt) ? (
+		<StageTrack stage={stage} />
 	) : unjudged ? (
 		<span className="xp-faint">not judged</span>
 	) : undefined;
@@ -330,6 +330,11 @@ export function VersionsPanel(props: {
 					</button>
 				)}
 			</div>
+			{experiment.phase === "running" && experiment.stage && (
+				<div className="xp-stage-line">
+					<StageTrack stage={experiment.stage} />
+				</div>
+			)}
 			{isAsking && (
 				<div className="xp-block">
 					<QuestionGrid
