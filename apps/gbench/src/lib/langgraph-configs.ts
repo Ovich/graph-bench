@@ -7,8 +7,8 @@ import { checkoutOf } from "./repository";
 const CONFIG_FILE = "langgraph.json";
 const SKIPPED = /^(\..*|node_modules|venv|__pycache__|dist|build)$/;
 const FOLDERS_MOST = 5_000;
-/** The page's state asks every second: a search is kept this long. */
-const KEPT_MS = 15_000;
+/** The page's state asks every second and the hook settings every 30 s: a search is kept this long (T19). */
+const KEPT_MS = 60_000;
 const kept = new Map<string, { found: string[]; at: number }>();
 
 export function langGraphConfigsBelow(root: string): string[] {

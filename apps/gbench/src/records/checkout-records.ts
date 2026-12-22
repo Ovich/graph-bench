@@ -91,9 +91,15 @@ export function attachedReadsOf(
 	database: Database,
 	{ checkout, project }: CheckoutOf,
 ) {
+	// made once and never dropped: asked once seen, not at each read of the watch's each second (T19)
+	let madeSeen = false;
+	const isMade = () => {
+		madeSeen ||= hasCheckoutTables(database);
+		return madeSeen;
+	};
 	/** A database no instance of this build opened yet has the project's own rows only. */
 	const rowsOf = <Row>(table: "servers" | "graphs", order: string): Row[] => {
-		if (hasCheckoutTables(database))
+		if (isMade())
 			return database
 				.query<Row, [string]>(
 					`SELECT * FROM checkout_${table} WHERE checkout = ? ORDER BY ${order}`,
@@ -112,7 +118,7 @@ export function attachedReadsOf(
 				rowsOf<StoredServer>("servers", "url").map(serverRow),
 			/** The URLs the project's other checkouts attached, up or not. */
 			elsewhere: (): string[] =>
-				hasCheckoutTables(database)
+				isMade()
 					? database
 							.query<{ url: string }, [string]>(
 								"SELECT url FROM checkout_servers WHERE checkout != ?",

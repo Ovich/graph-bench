@@ -54,7 +54,9 @@ import {
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
+	KEEP_HOOK_SETTINGS_EVERY_MS,
 	START_LOCK_STALE_MS,
+	UNWATCHED_READ_EVERY_MS,
 	VERB_BOUND_DEFAULT_S,
 	VERB_BOUND_MAX_S,
 	VERB_HOLD_MARGIN_S,
@@ -788,6 +790,23 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 	};
 }
 
+/** When each project-wide chore of the intakes last ran, by its name and the project's records folder. */
+const choreRanAt = new Map<string, number>();
+
+/** `chore` at most once in `everyMs` for the whole project: every checkout's intake asks each second (T19). */
+function onceForProject(
+	records: Records,
+	name: string,
+	everyMs: number,
+	chore: () => void,
+): void {
+	const key = `${name} ${records.project.recordsFolder}`;
+	const now = performance.now();
+	if (now - (choreRanAt.get(key) ?? Number.NEGATIVE_INFINITY) < everyMs) return;
+	choreRanAt.set(key, now);
+	chore();
+}
+
 /** What runs for one checkout while it uses the bench: its capture files read in, its attached servers watched. */
 function startCheckoutWatch(
 	context: InstanceContext,
@@ -802,10 +821,17 @@ function startCheckoutWatch(
 	const intake = Calls.captured.startIntake(records, {
 		...intakeOf(context),
 		beforeRead: () => {
-			Recording.keepHookSettings(records);
+			onceForProject(
+				records,
+				"hook settings",
+				KEEP_HOOK_SETTINGS_EVERY_MS,
+				() => Recording.keepHookSettings(records),
+			);
 			// Q1 (T22b): a checkout recording with no command of its own is kept too, its hook.json being this instance's
-			for (const other of context.checkouts?.unwatched() ?? [])
-				Calls.captured.readNow(other.records, intakeOf(other));
+			onceForProject(records, "unwatched", UNWATCHED_READ_EVERY_MS, () => {
+				for (const other of context.checkouts?.unwatched() ?? [])
+					Calls.captured.readNow(other.records, intakeOf(other));
+			});
 		},
 	});
 	const watch = startServerWatch(context, lifetime, {

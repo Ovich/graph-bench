@@ -133,11 +133,16 @@ function readCaptureFiles(
 	const options = { ...started.get(given.folder), ...given };
 	const files = captureFilesIn(options.folder);
 	const roots = new Set<string>();
-	const cutoff = new Date(
-		(options.clock ?? (() => new Date()))().getTime() -
-			retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT) *
-				86_400_000,
-	).toISOString();
+	// read when a call is there to keep: most ticks read no new line (T19)
+	let cutoff: string | undefined;
+	const cutoffNow = () => {
+		cutoff ??= new Date(
+			(options.clock ?? (() => new Date()))().getTime() -
+				retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT) *
+					86_400_000,
+		).toISOString();
+		return cutoff;
+	};
 	let kept = 0;
 	for (const name of files) {
 		const path = join(options.folder, name);
@@ -151,7 +156,7 @@ function readCaptureFiles(
 		// every read starts from the file's settled byte, so a call still open is folded again from its `start`
 		const fold = new CaptureCallsFold(Boolean(options.app));
 		const keep = (call: CapturedCallCreation) => {
-			if (call.startedAt < cutoff || !records.captured.add(call)) return;
+			if (call.startedAt < cutoffNow() || !records.captured.add(call)) return;
 			kept++;
 			options.app?.kept(call);
 			options.keptCall?.(call);

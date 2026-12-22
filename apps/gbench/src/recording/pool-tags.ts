@@ -42,6 +42,9 @@ const tagsHashOf = (
 const lastMarks = new Map<string, string>();
 /** The roots the last read touched, per project: still filling their seed, tagged once a read touches them no more. */
 const filling = new Map<string, ReadonlySet<string>>();
+/** When each project's program was last looked at by a read that brought nothing to tag: a change is seen within this. */
+const idleLookedAt = new Map<string, number>();
+const IDLE_PROGRAM_LOOK_MS = 5_000;
 
 /**
  * Tags the entries of the roots the last read touched and this one did not, and every kept entry when the program
@@ -57,6 +60,13 @@ export function tagEntries(
 		(root) => !touched.has(root),
 	);
 	filling.set(folder, touched);
+	// a read with nothing to tag looks for a changed program once in a few seconds, not each second (T19)
+	if (!touched.size && !settled.length) {
+		const now = performance.now();
+		const looked = idleLookedAt.get(folder) ?? Number.NEGATIVE_INFINITY;
+		if (now - looked < IDLE_PROGRAM_LOOK_MS) return;
+		idleLookedAt.set(folder, now);
+	}
 	const program = tagsProgramOf(folder);
 	if (!program) return;
 	const changed = lastMarks.get(folder) !== program.mark;

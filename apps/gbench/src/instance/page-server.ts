@@ -13,6 +13,7 @@ import {
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
 import { Experiment } from "../experiment";
+import { serveLoopback } from "../lib/loopback-serve";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
 import {
@@ -154,8 +155,7 @@ export function servePage(options: PageServerOptions) {
 	const experimentOfComparison = (n: string | undefined) =>
 		records.comparisons.get(Number(n))?.setup.experiment;
 
-	return Bun.serve({
-		hostname: "127.0.0.1",
+	return serveLoopback({
 		port,
 		// GBENCH_HOT (dev tooling): the page bundled again from source on each change, and reloaded in the open browser
 		development: process.env.GBENCH_HOT ? { hmr: true } : false,

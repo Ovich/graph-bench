@@ -798,10 +798,12 @@ export class AttachedServers {
 		// a server that was down announces each graph it serves again (c1-F9: the state passed, not a flag)
 		const cameBack = previous.kind !== "up";
 		const alsoServes: Array<{ graphId: string; attachedFrom: string }> = [];
+		// read once: the watch reconciles every server each second (T19)
+		const rows = new Map(this.graphRows().map((row) => [row.graphId, row]));
 		// SECURITY.md: a graph_id no command line carries is never attached, by the watch either
 		for (const graph of bySafeGraphId(served).safe) {
 			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
-			const known = this.graphRow(graph.graph_id);
+			const known = rows.get(graph.graph_id);
 			if (known && known.url !== url) {
 				alsoServes.push({ graphId: graph.graph_id, attachedFrom: known.url });
 				continue;
@@ -825,7 +827,7 @@ export class AttachedServers {
 				});
 		}
 		const servedIds = new Set(served.map((graph) => graph.graph_id));
-		for (const row of this.graphRows())
+		for (const row of rows.values())
 			if (
 				row.url === url &&
 				row.state !== "gone" &&

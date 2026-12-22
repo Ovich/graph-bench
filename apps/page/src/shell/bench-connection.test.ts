@@ -83,19 +83,16 @@ test("refusals are counted across polls that ran out, and only they", () => {
 	expect(after("arrarr").disconnected).toBe(false);
 });
 
-test("a poll that runs out is told from a refused one", async () => {
+test("V2-3: a poll waits for its answer, never aborted; a refusal is unreachable", async () => {
 	const realFetch = globalThis.fetch;
-	const failing = (error: unknown) => {
-		globalThis.fetch = (() => Promise.reject(error)) as unknown as typeof fetch;
-		return pollInstanceState();
-	};
+	const asked: (RequestInit | undefined)[] = [];
 	try {
-		expect(
-			await failing(new DOMException("signal timed out", "TimeoutError")),
-		).toEqual({ kind: "timedOut" });
-		expect(await failing(new TypeError("Failed to fetch"))).toEqual({
-			kind: "unreachable",
-		});
+		globalThis.fetch = ((_url: string, init?: RequestInit) => {
+			asked.push(init);
+			return Promise.reject(new TypeError("Failed to fetch"));
+		}) as unknown as typeof fetch;
+		expect(await pollInstanceState()).toEqual({ kind: "unreachable" });
+		expect(asked[0]?.signal).toBeUndefined();
 	} finally {
 		globalThis.fetch = realFetch;
 	}

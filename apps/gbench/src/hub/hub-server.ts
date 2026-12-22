@@ -7,6 +7,7 @@ import {
 	INSTANCE_BUSY_WAIT_MS,
 	INSTANCE_START_LIMIT_MS,
 } from "../instance/consts";
+import { serveLoopback } from "../lib/loopback-serve";
 import { GBENCH_VERSION } from "../lib/version";
 import { projectsExperiments } from "./experiments";
 import {
@@ -64,8 +65,7 @@ export function serveHubPage(options: HubServerOptions) {
 			{ headers: { "content-type": "text/html; charset=utf-8" } },
 		);
 	};
-	return Bun.serve({
-		hostname: "127.0.0.1",
+	return serveLoopback({
 		port: options.port,
 		development: false,
 		routes: {

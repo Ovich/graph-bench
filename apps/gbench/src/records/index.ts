@@ -1323,11 +1323,19 @@ const projectOfView = new WeakMap<object, Records>();
 const ofProject = (records: Records): Records =>
 	projectOfView.get(records) ?? records;
 
+/** Each checkout's view, made once: the watches ask for every checkout's each second (T19). */
+const viewsOfProject = new WeakMap<object, Map<string, Records>>();
+
 /** The same records as one checkout sees them: its own servers, record switch and capture folder, its runs its own. */
 function at(records: Records, checkout: string): Records {
 	const project = ofProject(records);
+	const views = viewsOfProject.get(project) ?? new Map<string, Records>();
+	viewsOfProject.set(project, views);
+	const kept = views.get(checkout);
+	if (kept) return kept;
 	const view = viewMakers.get(project)?.(checkout) as Records;
 	projectOfView.set(view, project);
+	views.set(checkout, view);
 	return view;
 }
 

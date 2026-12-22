@@ -4,6 +4,7 @@ import {
 	connectionAfter,
 	initialConnection,
 	POLL_INTERVAL_MS,
+	POLL_SILENT_AFTER_MS,
 	pollInstanceState,
 } from "./bench-connection";
 
@@ -13,15 +14,22 @@ export function useBenchConnection(
 ): BenchConnection & { pollNow: () => void } {
 	const [connection, setConnection] = useState(initialConnection);
 	const poll = useRef<() => void>(() => undefined);
-	// One poll at a time, on one timer: overlapping polls abort and answer out of order, which flipped the status.
+	// One poll at a time, on one timer: overlapping polls abort and answer out of order, which flipped the status. One
+	// in flight is waited for, its silence said meanwhile: aborted, a bench slower than the limit never filled the page.
 	useEffect(() => {
 		let stopped = false;
-		let inFlight = false;
+		let inFlightSince: number | undefined;
 		const pollOnce = async () => {
-			if (inFlight) return;
-			inFlight = true;
+			if (inFlightSince !== undefined) {
+				if (Date.now() - inFlightSince >= POLL_SILENT_AFTER_MS)
+					setConnection((previous) =>
+						connectionAfter(previous, { kind: "timedOut" }),
+					);
+				return;
+			}
+			inFlightSince = Date.now();
 			const outcome = await pollInstanceState();
-			inFlight = false;
+			inFlightSince = undefined;
 			if (stopped) return;
 			setConnection((previous) => connectionAfter(previous, outcome));
 		};

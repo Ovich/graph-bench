@@ -17,7 +17,8 @@ type StatePollOutcome =
 	| { kind: "timedOut" };
 
 export const POLL_INTERVAL_MS = 2_000;
-const POLL_TIMEOUT_MS = 4_000;
+/** A poll still unanswered this long is the bench's silence, said; the poll goes on waiting (V2-3). */
+export const POLL_SILENT_AFTER_MS = 4_000;
 /** An instance being replaced refuses for a moment: the dot greys only after this many refusals. */
 const POLLS_MISSED_BEFORE_DISCONNECTED = 3;
 /** A silence this long is said. */
@@ -60,19 +61,16 @@ export function connectionAfter(
 	}
 }
 
+/** One read of the state, waited for however long it takes: a slow bench answers late, never aborted (V2-3). */
 export async function pollInstanceState(): Promise<StatePollOutcome> {
 	try {
-		const response = await fetch("/api/state", {
-			signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
-		});
+		const response = await fetch("/api/state");
 		if (!response.ok) return { kind: "unreachable" };
 		return {
 			kind: "answered",
 			state: (await response.json()) as InstanceState,
 		};
-	} catch (error) {
-		return (error as Error).name === "TimeoutError"
-			? { kind: "timedOut" }
-			: { kind: "unreachable" };
+	} catch {
+		return { kind: "unreachable" };
 	}
 }
