@@ -29,6 +29,13 @@ const isWorkLeft = (
 	);
 };
 
+/** V5-10: a refusal before the judge came is an earlier line's, never its stop: nothing it would start, run again it is refused again. */
+const ownEnded = (
+	ended: ReturnType<typeof Work.ended>,
+	began: number,
+): ReturnType<typeof Work.ended> =>
+	ended && ended.exit === EXIT.refused && ended.at < began ? undefined : ended;
+
 interface JudgeWaits {
 	/** How long one answer is waited for: the judging agent asks again. */
 	answerMs: number;
@@ -74,7 +81,7 @@ export const judgeVerbOf =
 					said: `${plural(files.length, "set")} of answers handed to the judges`,
 				};
 			const now = performance.now();
-			const ended = Work.ended(records);
+			const ended = ownEnded(Work.ended(records), began);
 			// V5-1: a line stopped on its judge files, all answered since, is not waited for: the records say what is left
 			const isStopOver =
 				ended !== undefined && isJudgesStop(ended.why) && !waiting.length;

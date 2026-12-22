@@ -66,6 +66,22 @@ test("with nothing under way it ends; a refusal before it came is an earlier lin
 	expect(performance.now() - judgeBegan).toBeGreaterThanOrEqual(1_900);
 });
 
+test("V5-10: a start refused before the judge came is an earlier line's: nothing left to judge, exit 0, never the refused line as next", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	await shop.finish();
+	const refused = await shop.start();
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("its file starts it no more");
+	const answer = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(
+		shop.context,
+	);
+	expect(answer).toMatchObject({ exit: 0, text: "nothing left to judge" });
+	expect(answer.next.some((line) => line.startsWith("gbench start"))).toBe(
+		false,
+	);
+}, 60_000);
+
 test("T116c: a judge started before its line has files waits for them, then judges; nothing pending and no line running, nothing left", async () => {
 	const shop = shopWith();
 	const judge = judgeVerbOf({ answerMs: 5_000, startMs: 50, pollMs: 20 });
@@ -145,6 +161,9 @@ test("T47: the line the judging agent waits for is the line as typed, never with
 		text: "refused: v2 is not there",
 		exit: 2,
 	};
+	// the judge first: a refusal before it came is an earlier line's (V5-10)
+	const waiting = judgeVerbOf({ answerMs: 2_000, startMs: 100 })(shop.context);
+	await Bun.sleep(20);
 	await working(
 		shop.context,
 		"finish",
@@ -153,10 +172,7 @@ test("T47: the line the judging agent waits for is the line as typed, never with
 		{ key: "v2" },
 	);
 	expect(Work.ended(shop.records)?.line).toBe("gbench finish v2");
-	const waiting = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(
-		shop.context,
-	);
-	expect(waiting.text).toContain("once gbench finish v2 runs");
+	expect((await waiting).text).toContain("once gbench finish v2 runs");
 });
 
 test("m3: judge answers within its own bound, never a poll past it", async () => {
