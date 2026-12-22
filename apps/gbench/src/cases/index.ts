@@ -20,7 +20,12 @@ export {
 	sourceText,
 } from "./case-sources";
 export { type CasesFound, casesAsked } from "./cases-asked";
-export { type PoolAsked, type PooledCases, pooledCases } from "./pool-cases";
+export {
+	type PoolAsked,
+	type PooledCases,
+	pooledCases,
+	secretShapedLine,
+} from "./pool-cases";
 export { proposedMix } from "./proposed-mix";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
 export {

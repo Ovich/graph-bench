@@ -44,13 +44,39 @@ const RUN_IDS = new Set(
 /** What the server puts in `configurable` and a capture file must never keep (T94 #3), as headers are redacted: its
  * auth objects (`langgraph_auth_user`, …) and the request headers it forwards (`x-*`, `authorization`, cookies). */
 const SERVER_SECRETS = /^(langgraph_|x-|authorization$|cookie$|set-cookie$)/i;
-/** A configurable key never kept, at any depth (T94b): `auth` only as a word (T94c); an id's key (`…_id`, `…Id`) never. */
+/** A configurable key never kept, at any depth (T94b): an id's key (`…_id`, `…Id`) never (T94c), but a key's own (T113). */
 const SECRET_KEY = /token|secret|passw|cookie|api.?key|credential|bearer/i;
-const AUTH = /(?<![a-z])(auth|Auth|AUTH)(orization)?(?![a-z])/;
+/** A key naming a key, kept out even as an id (`private_key`, `aws_access_key_id`; T113). */
+const KEY_OF_A_KEY = /(private|signing|access|secret|api).?key/i;
+/** `auth` as one of a key's words (`auth`, `userAuth`, `authentication`), never inside another (`author`, T94c). */
+const AUTH_WORDS = new Set(["auth", "authorization", "authentication"]);
+const wordsOf = (key) =>
+	key
+		.replace(/([a-z\d])([A-Z])/g, "$1 $2")
+		.toLowerCase()
+		.split(/[^a-z\d]+/);
 const isSecretKey = (key) =>
-	!/(_id|Id)$/.test(key) && (SECRET_KEY.test(key) || AUTH.test(key));
-/** A configurable string kept as "<redacted>", at any depth (T94b): a JWT, a bearer, a long opaque base64 or hex key. */
-const SECRET_VALUE = /^(eyJ[\w-]+(\.[\w-]*){2}|bearer \S+|[a-z\d+/=]{32,})$/i;
+	KEY_OF_A_KEY.test(key) ||
+	(!/(_id|Id)$/.test(key) &&
+		(SECRET_KEY.test(key) ||
+			wordsOf(key).some((word) => AUTH_WORDS.has(word))));
+/** A configurable string kept as "<redacted>", at any depth (T94b, T113): a JWT, a bearer or basic credential, a PEM
+ * private key, a known service's token, or a long opaque key (base64 or base64url, letters and digits). */
+const SECRET_VALUES = [
+	/^eyJ[\w-]+(\.[\w-]*){2}$/,
+	/^(bearer|basic) \S+$/i,
+	/-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+	/^(sk[-_]|ghp_|github_pat_|xox[bp]-)[\w-]+$|^AKIA[\dA-Z]{16}$/,
+];
+const OPAQUE = /^(?=.*\d)(?=.*[a-z])[\w+/=-]{32,}$/i;
+/** An id, never redacted (T113): a UUID, a hex hash of 40 characters or fewer (a git sha), words joined (`my_long_name_2`). */
+const isId = (value) =>
+	/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value) ||
+	/^[\da-f]{1,40}$/i.test(value) ||
+	/^[a-z][a-z\d]*([_-][a-z\d]+)+$/.test(value);
+const isSecretValue = (value) =>
+	SECRET_VALUES.some((shape) => shape.test(value)) ||
+	(OPAQUE.test(value) && !isId(value));
 
 /** hook.json: the served graph ids, the seed declarations, the dataVersion; none: no invocation is an entry. */
 function hookSettings() {
@@ -151,28 +177,40 @@ function dataOf(value, path, dropped, seen = new WeakSet()) {
 	);
 }
 
-/** A configurable's data with its secrets out (T94b): keys like `apiKey` dropped, values like a JWT redacted. */
-function withoutSecrets(value) {
-	if (typeof value === "string")
-		return SECRET_VALUE.test(value) ? "<redacted>" : value;
-	if (Array.isArray(value)) return value.map(withoutSecrets);
+/** A configurable's data with its secrets out (T94b): keys like `apiKey` dropped, values like a JWT redacted; the path
+ * of each told to `leftOut` (T113: a replay sends it without them). */
+function withoutSecrets(value, path, leftOut) {
+	if (typeof value === "string") {
+		if (!isSecretValue(value)) return value;
+		leftOut.push(path);
+		return "<redacted>";
+	}
+	if (Array.isArray(value))
+		return value.map((each, i) =>
+			withoutSecrets(each, `${path}[${i}]`, leftOut),
+		);
 	if (Object.getPrototypeOf(value ?? 0) !== Object.prototype) return value;
 	return Object.fromEntries(
-		Object.entries(value)
-			.filter(([key]) => !isSecretKey(key))
-			.map(([key, each]) => [key, withoutSecrets(each)]),
+		Object.entries(value).flatMap(([key, each]) => {
+			if (!isSecretKey(key))
+				return [[key, withoutSecrets(each, `${path}.${key}`, leftOut)]];
+			leftOut.push(`${path}.${key}`);
+			return [];
+		}),
 	);
 }
 
 /** A recorded configurable: run ids, internals (`__pregel_*`, `__gbench_*`) and what the server forwards of the request
  * (auth, headers) removed, the rest as data. */
-export function configurableOf(configurable, dropped) {
+export function configurableOf(configurable, dropped, leftOut = []) {
 	const kept = Object.entries(configurable ?? {}).filter(
 		([key]) =>
 			!RUN_IDS.has(key) && !key.startsWith("__") && !SERVER_SECRETS.test(key),
 	);
 	return withoutSecrets(
 		dataOf(Object.fromEntries(kept), "configurable", dropped),
+		"configurable",
+		leftOut,
 	);
 }
 
@@ -230,6 +268,7 @@ async function entryBegun(graph, input, options) {
 			known: new Map(),
 		});
 	const dropped = [];
+	const secretShaped = [];
 	const metadata = { ...outer?.metadata, ...options?.metadata };
 	writeLine({
 		type: "invoke",
@@ -242,8 +281,9 @@ async function entryBegun(graph, input, options) {
 		thread: options?.configurable?.thread_id ?? outer?.configurable?.thread_id,
 		graph: name,
 		input: dataOf(input, "input", dropped),
-		configurable: configurableOf(options?.configurable, dropped),
+		configurable: configurableOf(options?.configurable, dropped, secretShaped),
 		...(dropped.length ? { dropped } : {}),
+		...(secretShaped.length ? { secretShaped } : {}),
 		replay,
 		// its own checkout's, hook.json's (the instance's checkout) only when it has none found (T97b)
 		dataVersion: ownDataVersion ?? settings.dataVersion,
@@ -325,18 +365,20 @@ function declaredScopeOf(namespace, root) {
 	return undefined;
 }
 
-/** A declared prefix's items, at most SEED_WALK_CAP of them; `cut` when it holds more. */
-async function itemsUnder(store, namespace) {
+/** A declared prefix's items, at most SEED_WALK_CAP of them; `cut` when it holds more: one past the cap read, never
+ * more (T113). */
+export async function itemsUnder(store, namespace) {
 	const items = [];
-	for (let offset = 0; ; offset += SNAPSHOT_PAGE) {
+	for (;;) {
+		const limit = Math.min(SNAPSHOT_PAGE, SEED_WALK_CAP + 1 - items.length);
 		const page = await store.search(namespace, {
-			limit: SNAPSHOT_PAGE,
-			offset,
+			limit,
+			offset: items.length,
 		});
 		items.push(...page);
 		if (items.length > SEED_WALK_CAP)
 			return { items: items.slice(0, SEED_WALK_CAP), cut: true };
-		if (page.length < SNAPSHOT_PAGE) return { items, cut: false };
+		if (page.length < limit) return { items, cut: false };
 	}
 }
 

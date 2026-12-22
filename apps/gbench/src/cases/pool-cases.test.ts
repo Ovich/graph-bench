@@ -8,7 +8,7 @@ import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
-import { Runs } from "../runs";
+import { Runs, showVerb } from "../runs";
 import { pooledCases, proposedMix } from ".";
 
 const line = (fields: object) =>
@@ -362,4 +362,33 @@ test("T101: a declared prefix the store could not list is said by the dry run: o
 	]);
 	const found = pooledCases(made.records, "intake", { from: "intake" }, asked);
 	expect(found.told).toContain(unlistable);
+});
+
+test("T113: the configurable keys left out at capture are named by the dry run and by show --store, never their values", async () => {
+	const [invoke, ...rest] = invoked("e1", "u1");
+	const leftOut = line({
+		...JSON.parse(invoke as string),
+		configurable: { llm: { key: "<redacted>" } },
+		secretShaped: ["configurable.apiKey", "configurable.llm.key"],
+	});
+	const made = poolWith([[leftOut, ...rest]]);
+	const said =
+		"configurable: 2 keys left out at capture (secret-shaped): apiKey, llm.key; a replay sends it without them";
+	expect(
+		pooledCases(made.records, "intake", { from: "intake" }, asked).told,
+	).toContain(`${said} (r1)`);
+	const shown = await showVerb(
+		{
+			records: made.records,
+			folder: made.folder,
+			clock: () => new Date(),
+		} as never,
+		{
+			verb: "show",
+			args: ["intake/r1"],
+			flags: { store: true },
+			folder: made.folder,
+		},
+	);
+	expect(shown.text).toContain(said);
 });

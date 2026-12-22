@@ -10,8 +10,19 @@ export declare function seedNamespaceOf(
 export declare function checkoutDataVersionOf(
 	folder: string,
 ): string | undefined;
-/** The configurable an invoke line records, imported by its test (T94b). */
+/** The configurable an invoke line records, imported by its test (T94b); each secret-shaped path told to `leftOut` (T113). */
 export declare function configurableOf(
 	configurable: Record<string, unknown> | undefined,
 	dropped: string[],
+	leftOut?: string[],
 ): Record<string, unknown>;
+/** A declared prefix's items, at most 2,000, one past read to say the cut (T113); imported by its test. */
+export declare function itemsUnder(
+	store: {
+		search(
+			namespace: string[],
+			options: { limit: number; offset: number },
+		): Promise<unknown[]>;
+	},
+	namespace: string[],
+): Promise<{ items: unknown[]; cut: boolean }>;

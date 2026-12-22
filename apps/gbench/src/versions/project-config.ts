@@ -301,6 +301,12 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 			`${path}: store.seed is a list of namespaces, each a list of strings`,
 			[`fix ${path}: { "store": { "seed": [["documents", "{userId}"]] } }`],
 		);
+	// T113: [] is every namespace: its walk would take the whole store
+	if ((seed as string[][] | undefined)?.some((prefix) => prefix.length === 0))
+		throw new VersionRefused(
+			`${path}: store.seed: an empty prefix would take the whole store; name a namespace`,
+			[`fix ${path}: { "store": { "seed": [["documents", "{userId}"]] } }`],
+		);
 	if (tags !== undefined && typeof tags !== "string")
 		throw new VersionRefused(`${path}: tags is the path of a program`, [
 			`fix ${path}: { "tags": "./case-tags.mjs" }`,

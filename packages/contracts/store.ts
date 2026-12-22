@@ -72,6 +72,9 @@ export interface InvokeLine extends CaptureLineHead {
 	configurable: Record<string, unknown>;
 	/** The paths of the non-data values dropped from `input` or `configurable`. */
 	dropped?: string[];
+	/** The paths in `configurable` left out as secret-shaped (T113): keys dropped, values `"<redacted>"`; a replay sends
+	 * the configurable without them. */
+	secretShaped?: string[];
 	/** `metadata.gbench_replay`: absent for app and server runs. */
 	replay?: string;
 	/** The `dataVersion` the hook's file held at the invoke. */

@@ -27,6 +27,11 @@ import {
 	undeclaredSearchHint,
 } from "./seed-placeholders";
 
+/** T113: what a replay sends without, said by the dry run and by show: the configurable's keys left out at capture,
+ * named, never their values. */
+export const secretShapedLine = (paths: readonly string[]): string =>
+	`configurable: ${paths.length} key${paths.length === 1 ? "" : "s"} left out at capture (secret-shaped): ${paths.map((path) => path.replace(/^configurable\./, "")).join(", ")}; a replay sends it without them`;
+
 /** The newest runs of a graph that are looked through. */
 const RUNS_READ = 5_000;
 
@@ -378,6 +383,8 @@ function toldOf(
 				`configurable values that aren't data dropped: ${entry.dropped.join(", ")}`,
 				pooled.case,
 			);
+		if (entry.secretShaped?.length)
+			tell(secretShapedLine(entry.secretShaped), pooled.case);
 		for (const read of records.entries.outsideReads(entry.entry)) {
 			const at = `${read.node ?? "?"} → ${read.host}${read.path ?? ""}`;
 			outside.add(at);

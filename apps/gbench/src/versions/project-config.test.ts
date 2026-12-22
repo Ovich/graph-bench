@@ -167,3 +167,13 @@ test("T85: the bench's own files of a project go beside its gbench.json, else be
 	});
 	expect(benchFilesFolderOf(atRoot)).toBe(atRoot);
 });
+
+test("T113: an empty store.seed prefix is refused: it would take the whole store", () => {
+	const repo = repoWith("empty-seed", {
+		"langgraph.json": jsGraph,
+		"gbench.json": JSON.stringify({ store: { seed: [["documents"], []] } }),
+	});
+	expect(() => projectPlaceOf(repo)).toThrow(
+		"store.seed: an empty prefix would take the whole store; name a namespace",
+	);
+});

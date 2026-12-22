@@ -13,6 +13,7 @@ import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
+import { secretShapedLine } from "../cases";
 import { Client } from "../client";
 import { storeViewLines } from "../compare";
 import { Cost } from "../cost";
@@ -597,6 +598,9 @@ function storeLensAnswer(context: InstanceContext, row: RunRow) {
 				? [
 						`not hermetic: ${meddled.node}@${meddled.step} ${meddled.op} ${JSON.stringify(meddled.namespace)} ${JSON.stringify(meddled.key)} read otherwise than it was taken; another writer touched the store during the run`,
 					]
+				: []),
+			...(entry.secretShaped?.length
+				? [secretShapedLine(entry.secretShaped)]
 				: []),
 		].join("\n"),
 		[gbenchLine("show", address, "--state")],

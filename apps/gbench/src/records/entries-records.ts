@@ -35,6 +35,8 @@ export interface EntryRecord {
 	input: unknown;
 	configurable: Record<string, unknown>;
 	dropped?: string[];
+	/** T113: the configurable's paths left out at capture as secret-shaped. */
+	secretShaped?: string[];
 	replay?: string;
 	dataVersion?: string;
 	/** The invoke line's time, ISO. */
@@ -79,6 +81,7 @@ interface EntryRow {
 	input: string | null;
 	configurable: string;
 	dropped: string | null;
+	secret_shaped: string | null;
 	replay: string | null;
 	data_version: string | null;
 	started_at: string;
@@ -94,7 +97,7 @@ export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
 	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
-	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER, secret_shaped TEXT
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
@@ -148,6 +151,7 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 	input: row.input === null ? undefined : JSON.parse(row.input),
 	configurable: JSON.parse(row.configurable),
 	...(row.dropped ? { dropped: JSON.parse(row.dropped) } : {}),
+	...(row.secret_shaped ? { secretShaped: JSON.parse(row.secret_shaped) } : {}),
 	...(row.replay ? { replay: row.replay } : {}),
 	...(row.data_version ? { dataVersion: row.data_version } : {}),
 	startedAt: row.started_at,
@@ -538,7 +542,7 @@ export function entryWritesOf(database: Database) {
 				return (
 					database.run(
 						`INSERT OR IGNORE INTO entries (entry, root, parent_entry, run_id, thread_id, graph_id, origin, input,
-						configurable, dropped, replay, data_version, started_at, seed_resolved, root_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						configurable, dropped, replay, data_version, started_at, seed_resolved, root_seq, secret_shaped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							line.entry,
 							line.root_run_id,
@@ -555,6 +559,9 @@ export function entryWritesOf(database: Database) {
 							isoOf(line.t),
 							line.seedResolved ? JSON.stringify(line.seedResolved) : null,
 							line.parentEntry ? (line.seq ?? null) : null,
+							line.secretShaped?.length
+								? JSON.stringify(line.secretShaped)
+								: null,
 						],
 					).changes > 0
 				);
