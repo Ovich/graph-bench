@@ -7,19 +7,12 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
-import { moneyText } from "../lib/money-text";
+import { dollarsOf, moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { type Records, SPENT_ON_DROPPED_KEY } from "../records";
 import { CAP_LINE, setCap, spendingOf } from "./spending-cap";
-
-/** `5`, `$5`, `2.50`: dollars, 0 or more; undefined for anything else. */
-function dollarsOf(typed: string): number | undefined {
-	const figure = typed.trim().replace(/^\$/, "");
-	if (!/^\d+(\.\d+)?$/.test(figure)) return undefined;
-	return Number(figure);
-}
 
 function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 	const spending = spendingOf(context.records);
