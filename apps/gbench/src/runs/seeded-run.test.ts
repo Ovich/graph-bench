@@ -98,7 +98,10 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 	);
 	git("add", ".");
 	git("commit", "-qm", "one");
-	const records = Records.open(repo, { home: join(root, "home"), clock: () => new Date() });
+	const records = Records.open(repo, {
+		home: join(root, "home"),
+		clock: () => new Date(),
+	});
 	opened.push(records);
 	const seed = seedOfText(
 		JSON.stringify([{ namespace: ["documents", "u1"], key: "cv", value: 1 }]),
