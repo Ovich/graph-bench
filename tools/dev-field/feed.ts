@@ -327,16 +327,16 @@ export async function runFeed(
 			);
 		}
 		// a first run of a graph has no price yet: it goes only under a cap; the stand-in charges nothing real
-		if (js)
+		for (const place of places)
 			Bun.spawnSync(
 				[
-					...js.gbench,
+					...place.gbench,
 					"budget",
 					"5",
 					"--ok",
 					"the dev field sends only to the stand-in",
 				],
-				{ cwd: js.cwd, env: js.env, windowsHide: true, stdout: "ignore" },
+				{ cwd: place.cwd, env: place.env, windowsHide: true, stdout: "ignore" },
 			);
 		const fixtures = readFixtures(devHome);
 		for (const name of names) {
