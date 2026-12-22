@@ -65,7 +65,9 @@ import { selfCommand } from ${JSON.stringify(join(import.meta.dir, "self-command
 const ran = runScript(${JSON.stringify(pidScript)}, [${JSON.stringify(input("1"))}], selfCommand());
 console.log(JSON.stringify(ran));`,
 	);
-	const run = Bun.spawnSync([process.execPath, "--no-env-file", bench]);
+	const run = Bun.spawnSync([process.execPath, "--no-env-file", bench], {
+		windowsHide: true,
+	});
 	const { answers } = JSON.parse(run.stdout.toString()) as {
 		answers: number[];
 	};
