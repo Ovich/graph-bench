@@ -116,7 +116,7 @@ test("T47: the line the judging agent waits for is the line as typed, never with
 		"finish",
 		"gbench finish v2",
 		async () => refused,
-		"v2",
+		{ key: "v2" },
 	);
 	expect(Work.ended(shop.records)?.line).toBe("gbench finish v2");
 	const waiting = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(

@@ -123,6 +123,10 @@ const FILE_FORM = `  person:                        # decided by the person; whe
   a check or a reader changed is another question, asked again of every version by start
   references: a YAML file, <case>: <anything the check reads>, one entry a case`;
 
+/** start, try and finish: how long one call holds its long work. */
+const WAIT_HELP =
+	"  --wait <minutes>   how long this call holds, saying where the work is each minute: 8 unsaid, under an agent tool's 10-minute limit; past it exit 3, the work goes on and the same line joins it; 0 holds 90 s";
+
 const verbTable: VerbEntry[] = [
 	{
 		verb: "start",
@@ -139,9 +143,10 @@ const verbTable: VerbEntry[] = [
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from the cases kept of it, untracked, each value to write a <fill: …>",
 			"  the same line again goes on; after an edit, the questions changed are asked of every version, on the replays kept; other cases, steps or original are another experiment",
 			"  --dry-run   only check: the exact cases start pins, what can't be replayed and why, what would leave a question without an answer, what they can settle, what it costs, what may stop to ask the person",
+			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
-		flags: { "dry-run": "switch" },
+		flags: { "dry-run": "switch", wait: "text" },
 		answeredBy: "start",
 	},
 	{
@@ -163,8 +168,9 @@ const verbTable: VerbEntry[] = [
 			"  --only <case>   one replay of one case, no judge: a cheap first look",
 			"  --until replays   stop before the judges, to read the outputs first",
 			"  --replays <n>   n a case in all instead of 3, on every version from then on; the budget is the only limit",
+			WAIT_HELP,
 		].join("\n"),
-		flags: { only: "text", until: "text", replays: "text" },
+		flags: { only: "text", until: "text", replays: "text", wait: "text" },
 		answeredBy: "try",
 	},
 	{
@@ -182,8 +188,9 @@ const verbTable: VerbEntry[] = [
 			"  the same line again goes on, and once done says the same; each further look at them raises the bar, whatever the version or the questions",
 			"  none held back: new replays of the cases worked on stand in, which proves less",
 			"  with no version   the experiment ends with what was learnt: nothing is replayed, it costs nothing",
+			WAIT_HELP,
 		].join("\n"),
-		flags: {},
+		flags: { wait: "text" },
 		answeredBy: "finish",
 	},
 	{

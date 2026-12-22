@@ -100,7 +100,7 @@ export const tryVerbOf =
 					...(only ? { only } : {}),
 					...(replays ? { replays } : {}),
 				}),
-			key,
+			{ key, wait: flags.wait },
 		);
 	};
 

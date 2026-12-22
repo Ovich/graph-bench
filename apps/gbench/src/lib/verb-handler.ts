@@ -18,6 +18,8 @@ export interface VerbContext<R> {
 	command?: string;
 	/** How long a `resend`, or an experiment's line, holds its answer, in a test; its own bound otherwise. */
 	boundMs?: number;
+	/** How often an experiment's line held says where its work is, in a test; each minute otherwise (T116b). */
+	progressEveryMs?: number;
 	/** The folder the command was typed in; absent, the project's: what `pathFromCaller` makes a printed path relative to. */
 	callerFolder?: string;
 	/** Lines an answer ends with, said by what it read on the way (`@last` of another checkout). */

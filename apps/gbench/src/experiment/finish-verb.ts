@@ -55,7 +55,9 @@ export const finishVerbOf =
 		const typed = request.typed ?? path;
 		const line = gbenchLine("finish", ...(typed ? [typed] : []));
 		if (!typed)
-			return working(context, "finish", line, async () => ended(context));
+			return working(context, "finish", line, async () => ended(context), {
+				wait: request.flags.wait,
+			});
 		const { key, version } = readNow(
 			context.records,
 			typed,
@@ -66,7 +68,7 @@ export const finishVerbOf =
 			"finish",
 			line,
 			async () => finished(context, ways, version()),
-			key,
+			{ key, wait: request.flags.wait },
 		);
 	};
 

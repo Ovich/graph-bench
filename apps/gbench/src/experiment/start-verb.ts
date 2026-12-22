@@ -112,8 +112,12 @@ export const startVerbOf =
 		const answer =
 			request.flags["dry-run"] === true
 				? dryRun(context, request, path, line)
-				: await working(context, "start", line, () =>
-						started(context, request, path, line, ways),
+				: await working(
+						context,
+						"start",
+						line,
+						() => started(context, request, path, line, ways),
+						{ wait: request.flags.wait },
 					);
 		return isTakenFromRoot
 			? {

@@ -13,6 +13,7 @@ import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import type { VersionVerdict } from "./verdict";
 import { Work } from "./work";
+import { waitMsOf } from "./working";
 
 // git runs several times a version
 setDefaultTimeout(20_000);
@@ -128,6 +129,52 @@ test("T47: a start whose replays outlast the bound answers how far they are, exi
 	expect(joined.exit).toBe(0);
 	expect(new Set(shop.sent).size).toBe(18);
 	expect(shop.sent).toHaveLength(18);
+});
+
+test("T116b: a held line says where its work is each minute, exit 3 only past its --wait, the same line with it as next", async () => {
+	const shop = shopWith();
+	const send = shop.ways.sender;
+	shop.ways.sender = (records, reach) => {
+		const sender = (send as NonNullable<typeof send>)(records, reach);
+		return {
+			...sender,
+			replay: async (...args) => {
+				await Bun.sleep(200);
+				return sender.replay(...args);
+			},
+		};
+	};
+	const said: string[] = [];
+	shop.context.say = (line) => said.push(line);
+	// a minute is 50 ms here, the bound 12 of them; each replay takes 200
+	shop.context.progressEveryMs = 50;
+	shop.context.boundMs = 600;
+	const bounded = await shop.start({ wait: "3" });
+	expect(bounded.exit).toBe(EXIT.stillRunning);
+	expect(bounded.next).toEqual([`${gbenchLine("start", shop.path)} --wait 3`]);
+	// beside start's own lines, where it is, each "minute"
+	const progress = said.filter((line) => line.startsWith("still under way,"));
+	expect(progress.length).toBeGreaterThanOrEqual(2);
+	for (const line of progress)
+		expect(line).toMatch(
+			/^still under way, \d+ min: replaying the original · \d+ of 18 replays/,
+		);
+	delete shop.context.boundMs;
+	delete shop.context.progressEveryMs;
+	delete shop.context.say;
+});
+
+test("T116b: --wait is 8 minutes unsaid, 90 s with 0, whole minutes else; anything else refused before any work", async () => {
+	expect(waitMsOf(undefined)).toBe(8 * 60_000);
+	expect(waitMsOf("0")).toBe(90_000);
+	expect(waitMsOf("3")).toBe(3 * 60_000);
+	expect(waitMsOf("2.5")).toEqual({
+		refused: '--wait takes whole minutes, 0 or more: "2.5" is not',
+	});
+	const shop = shopWith();
+	const refused = await shop.start({ wait: "soon" });
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(shop.sent).toHaveLength(0);
 });
 
 test("T47: the dry run's count is what start sends, and what it did not send is named", async () => {

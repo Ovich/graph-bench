@@ -38,20 +38,51 @@ export interface Ways {
 	rateLimitWaits?: RateLimitWaits;
 }
 
-/** How long a line holds its answer (PD §D5): past it, it says how far the work is, and the work goes on (T47). */
+/** How long a line holds its answer with `--wait 0` (PD §D5): past it, it says how far the work is, and the work goes on
+ * (T47). */
 const LINE_BOUND_MS = 90_000;
+/** `--wait` unsaid (T116b): minutes, under an agent tool's 10-minute limit. */
+const WAIT_DEFAULT_MINUTES = 8;
+const MINUTE_MS = 60_000;
+
+/** How long `--wait <minutes>` holds the line, or why it is refused. */
+export function waitMsOf(wait: unknown): number | { refused: string } {
+	if (wait === undefined) return WAIT_DEFAULT_MINUTES * MINUTE_MS;
+	const minutes = Number(wait);
+	if (typeof wait !== "string" || !/^\d+$/.test(wait.trim()))
+		return {
+			refused: `--wait takes whole minutes, 0 or more: ${JSON.stringify(wait)} is not`,
+		};
+	return minutes === 0 ? LINE_BOUND_MS : minutes * MINUTE_MS;
+}
+
+const stageWords = (records: Records) =>
+	Overview.stageNow(records)?.words ?? "its turn comes after the line before";
 
 /**
  * The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same
- * line. Past the bound, how far it is, exit 3: the same line joins the work again (CLI decision 6).
+ * line. Held `--wait` minutes (8 unsaid, 90 s with 0), saying where it is each minute (T116b); past the bound, how far it
+ * is, exit 3: the same line joins the work again (CLI decision 6).
  */
 export async function working(
 	context: VerbContext<Records>,
 	kind: string,
 	line: string,
 	work: () => Promise<VerbAnswer>,
-	key = "",
+	{ key = "", wait }: { key?: string; wait?: unknown } = {},
 ): Promise<VerbAnswer> {
+	const waitMs = waitMsOf(wait);
+	if (typeof waitMs !== "number")
+		return refused(context, kind, waitMs.refused, [`gbench ${kind} --help`]);
+	const again = wait === undefined ? line : `${line} --wait ${wait}`;
+	const startedAt = Date.now();
+	const progress = setInterval(
+		() =>
+			context.say?.(
+				`still under way, ${Math.round((Date.now() - startedAt) / MINUTE_MS)} min: ${stageWords(context.records)}`,
+			),
+		context.progressEveryMs ?? MINUTE_MS,
+	);
 	let bound: Timer | undefined;
 	const goesOn = new Promise<VerbAnswer>((resolve) => {
 		bound = setTimeout(
@@ -60,13 +91,13 @@ export async function working(
 					answerOf(
 						context,
 						kind,
-						`still under way: ${Overview.stageNow(context.records)?.words ?? "its turn comes after the line before"}; the same line joins it`,
-						[line],
+						`still under way: ${stageWords(context.records)}; the same line joins it`,
+						[again],
 						EXIT.stillRunning,
 						{ stillRunning: true },
 					),
 				),
-			context.boundMs ?? LINE_BOUND_MS,
+			context.boundMs ?? waitMs,
 		);
 	});
 	try {
@@ -76,6 +107,7 @@ export async function working(
 		]);
 	} finally {
 		clearTimeout(bound);
+		clearInterval(progress);
 	}
 }
 
