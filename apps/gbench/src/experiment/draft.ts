@@ -157,9 +157,13 @@ export function drafted(
 	const most = [...kept].sort(
 		([, one], [, other]) => other.count - one.count,
 	)[0];
+	// T85: a graph whose kept entries are all stale is answered for itself, never drafted as another
+	const stale = kept.get(typed)?.count
+		? undefined
+		: staleText(records, typed, dataVersion);
 	const graph = kept.get(typed)?.count
 		? typed
-		: most?.[1].count
+		: !stale && most?.[1].count
 			? (most[0] as string)
 			: undefined;
 	if (!graph)
@@ -167,10 +171,13 @@ export function drafted(
 			context,
 			"start",
 			[
-				...(staleText(records, typed, dataVersion) ?? [
-					`no kept run of ${typed}: nothing to draft from`,
-				]),
+				...(stale ?? [`no kept run of ${typed}: nothing to draft from`]),
 				...noCaseLines(typed),
+				...(stale && most?.[1].count
+					? [
+							`or another graph: ${most[0]} has ${most[1].count} kept, ${gbenchLine("start", most[0] as string)} drafts it`,
+						]
+					: []),
 			].join("\n"),
 			[],
 		);

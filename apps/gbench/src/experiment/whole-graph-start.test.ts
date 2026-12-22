@@ -223,6 +223,22 @@ test("19, the draft: none kept of the graph asked, the graph with the most; none
 		'1 kept of intake, all stale: kept under no dataVersion, gbench.json declares "4"; a store kept under another is never replayed',
 	);
 	expect(beforeAny.text).not.toContain('fill: "dataVersion"');
+	// T85: only stale of the graph asked: answered for it, never another drafted; one with kept runs named as another way
+	const { folder: other, start: startOther } = projectWith([
+		invoked("e1", "u1", "3"),
+		invoked("e2", "u2").map((each) =>
+			each
+				.replaceAll('"graph":"intake"', '"graph":"application"')
+				.replaceAll('"graph_id":"intake"', '"graph_id":"application"'),
+		),
+	]);
+	const asked = await startOther("intake");
+	expect(asked.exit).toBe(EXIT.refused);
+	expect(asked.text).toStartWith("1 kept of intake, all stale: ");
+	expect(asked.text.split("\n").at(-1)).toBe(
+		"or another graph: application has 1 kept, gbench start application drafts it",
+	);
+	expect(existsSync(join(other, "experiments"))).toBe(false);
 });
 
 test("18: --dry-run names the exact cases it would pin and each reason: stale, outside traffic (a TCP connection too), a semantic query, an unnamed graph; the page shows its setup", async () => {
