@@ -1918,3 +1918,27 @@ test("T146 parity: where the order the outputs were shown in changed the judges'
 		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
 	).toContain(` · order: ${orderWordsOf(reading, detail.a, detail.b)}`);
 }, 60_000);
+
+test("W-8, W-9 parity: a result inside the original's own spread, said by show and the version's line on the page in one set of words", async () => {
+	const { Compare } = await import("../compare");
+	const { aimWordsOf } = (await import(
+		pageExperimentAt("verdict-line.tsx")
+	)) as { aimWordsOf: (verdict: OverviewVerdict) => string | undefined };
+	const inside = {
+		reading: "holds-more-value",
+		grader: "pairwise",
+		standing: "no clear difference",
+		n: 7,
+		moved: { up: 4, down: 3 },
+		winRate: { value: 0.58, low: 0.45, high: 0.75 },
+		spread: { low: 0.51, high: 0.875 },
+		withinSpread: true,
+	} as const;
+	const cli = Compare.spreadText(inside as never);
+	expect(cli).toBe(
+		"can't tell: +16 is inside the +2 to +75 the original scores against itself",
+	);
+	expect(aimWordsOf(inside as unknown as OverviewVerdict)).toBe(
+		`4 of 7 cases better on holds-more-value, ${cli}`,
+	);
+});

@@ -10,11 +10,7 @@ import {
 	SAME_BAND,
 } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
-import {
-	intervalWordsOf,
-	resultOf,
-	tooFewWordsOf,
-} from "./verdict-figures";
+import { intervalWordsOf, resultOf, tooFewWordsOf } from "./verdict-figures";
 
 /** `5 of 6 cases better`, the way most of them went, in what the verdict counts: conversations, cases where each is one
  * (T123, as the CLI's); none where the counts are not there. */
