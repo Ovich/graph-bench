@@ -6,7 +6,12 @@ import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { AgentServer, RunStream, Threads } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
 import type { Records, RunRow } from "../records";
-import { SEEDED_RUN_PREFIX, Versions, type VersionsAt } from "../versions";
+import {
+	SEEDED_RUN_PREFIX,
+	type VersionHook,
+	Versions,
+	type VersionsAt,
+} from "../versions";
 
 /** One item as the file gives it; `key: null` names a namespace taken whole and empty. */
 interface GivenItem {
@@ -73,10 +78,9 @@ export async function startSeededRun(
 	graphId: string,
 	input: unknown,
 	seed: ReplaySeedFile,
+	hook: VersionHook = Capture.versionHook(),
 ): Promise<{ id: string; threadId: string; ended: Promise<void> }> {
-	const served = await Versions.serve(at, "original", {
-		hook: Capture.versionHook(),
-	});
+	const served = await Versions.serve(at, "original", { hook });
 	const connection = { url: served.url, headers: {} };
 	const connected = await AgentServer.connect(served.url);
 	if (!connected.ok)
