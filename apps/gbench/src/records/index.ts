@@ -7,6 +7,7 @@ import type {
 	ActivityRow,
 	ExperimentsDropped,
 	GraphMark,
+	MarkCause,
 	RunCheckpoint,
 	RunInterrupt,
 	RunOrigin,
@@ -693,6 +694,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					command: string | null;
 					text: string;
 					said_by_verb: number | null;
+					mark_cause: string | null;
 				},
 				[number, number]
 			>("SELECT * FROM activity WHERE seq > ? ORDER BY seq LIMIT ?")
@@ -712,6 +714,9 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						: row.mark === ""
 							? null
 							: (row.mark as GraphMark),
+				...(row.mark_cause === null
+					? {}
+					: { markCause: row.mark_cause as MarkCause }),
 				command: orUndefined(row.command),
 				...(row.said_by_verb === 1 ? { saidByVerb: true as const } : {}),
 				text: row.text,
@@ -1237,7 +1242,7 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, said_by_verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, said_by_verb, mark_cause) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
@@ -1249,6 +1254,7 @@ function open(folder: string, options: RecordsOptions) {
 							entry.command ?? null,
 							entry.text,
 							entry.saidByVerb ? 1 : null,
+							entry.markCause ?? null,
 						],
 					).lastInsertRowid,
 				),

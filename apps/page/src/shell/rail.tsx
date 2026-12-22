@@ -8,6 +8,7 @@ import {
 	type GraphState,
 	type InstanceState,
 	isAppServer,
+	type MarkCause,
 	OLDER_HOOK_WORDS,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
@@ -64,6 +65,8 @@ export function Rail(props: {
 	onCallLabsShown: boolean;
 	onCallLabs: () => void;
 	marks: Record<string, GraphMark>;
+	/** Each mark's cause, where its row named one (V3-13). */
+	markCauses: Record<string, MarkCause>;
 	shownGraph?: string;
 	onShow: (graphId: string) => void;
 	onGraphs: () => void;
@@ -183,7 +186,7 @@ export function Rail(props: {
 						"graphs (g)",
 						...graphMarks.map(
 							(each) =>
-								`${each.graph.name}: ${graphMarkWordsOf(each.mark, each.graph, notServed)}`,
+								`${each.graph.name}: ${graphMarkWordsOf(each.mark, each.graph, notServed, props.markCauses[each.graph.graph_id])}`,
 						),
 					].join("\n")}
 					onClick={props.onGraphs}
@@ -530,7 +533,13 @@ function GraphRow(props: {
 	const held = rail.marks[graph.graph_id];
 	const mark = held === "new" && !graph.runCount ? undefined : held;
 	const markWords =
-		mark && graphMarkWordsOf(mark, graph, notServedGraphsOf(rail.state));
+		mark &&
+		graphMarkWordsOf(
+			mark,
+			graph,
+			notServedGraphsOf(rail.state),
+			rail.markCauses[graph.graph_id],
+		);
 	const agentHere =
 		rail.agentAt &&
 		!isLabPlace(rail.agentAt) &&

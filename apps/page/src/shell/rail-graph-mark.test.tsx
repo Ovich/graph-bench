@@ -1,12 +1,16 @@
 import { expect, test } from "bun:test";
-import type { AgentServerState } from "@graph-bench/contracts";
+import type { AgentServerState, MarkCause } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GraphSwitcher } from "./keyboard-places";
 import { Rail } from "./rail";
 
 const url = "http://localhost:2025";
 
-const railWith = (server: AgentServerState, notServed?: string) =>
+const railWith = (
+	server: AgentServerState,
+	notServed?: string,
+	markCauses: Record<string, MarkCause> = {},
+) =>
 	renderToStaticMarkup(
 		<Rail
 			state={
@@ -34,6 +38,7 @@ const railWith = (server: AgentServerState, notServed?: string) =>
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{ dev_steps_py: "down", agent_js: "down" }}
+			markCauses={markCauses}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
@@ -102,6 +107,7 @@ test("V3-1: the graph switcher (g) says a served graph's down mark as its row do
 				},
 			]}
 			marks={{ dev_steps_py: "down", agent_js: "down" }}
+			markCauses={{}}
 			notServed={new Set()}
 			onGo={() => {}}
 			onClose={() => {}}
@@ -129,4 +135,35 @@ test("V5-3: a served graph with no run whose mark is down was marked by its serv
 	});
 	expect(html).not.toContain("last run failed");
 	expect(html).toContain("agent_js: its server did not answer");
+});
+
+test("V3-13: a graph with runs whose down mark is its server's silence says so, on its row, in the graphs tooltip and the switcher, never 'last run failed', even while the state read last still says up", () => {
+	const graph = {
+		graph_id: "agent_js",
+		assistant_id: "a",
+		name: "agent_js",
+		state: "up" as const,
+		runCount: 3,
+	};
+	const html = railWith(
+		{ url, language: "js", up: true, state: "up", graphs: [graph] },
+		undefined,
+		{ agent_js: "server-silent" },
+	);
+	expect(html).not.toContain("last run failed");
+	expect(html).toContain("agent_js: its server did not answer");
+	expect(html).toMatch(
+		/data-testid="mark-agent_js" title="its server did not answer"/,
+	);
+	const switcher = renderToStaticMarkup(
+		<GraphSwitcher
+			graphs={[graph]}
+			marks={{ agent_js: "down" }}
+			markCauses={{ agent_js: "server-silent" }}
+			notServed={new Set()}
+			onGo={() => {}}
+			onClose={() => {}}
+		/>,
+	);
+	expect(switcher).toContain('title="its server did not answer"');
 });

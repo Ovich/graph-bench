@@ -1,6 +1,10 @@
 // Discovery's own memory over the records (plan §3 discovery): the servers, their graphs and their reachability.
 
-import { APP_RUNS_URL, type GraphMark } from "@graph-bench/contracts";
+import {
+	APP_RUNS_URL,
+	type GraphMark,
+	type MarkCause,
+} from "@graph-bench/contracts";
 import {
 	AgentServer,
 	AssistantsRefused,
@@ -83,6 +87,8 @@ export interface DiscoveryRecords {
 			text: string;
 			/** The mark the row sets on its graph (D28); null clears it. */
 			mark?: GraphMark | null;
+			/** Why its down mark: its server's silence (V3-13); absent, a failed run. */
+			markCause?: MarkCause;
 		}): number;
 		/** The seqs of the rows marking a graph since its last clear; the records' (SH3-4), none in a stand-in. */
 		markSeqsOf?(graphId: string): number[];
@@ -868,7 +874,7 @@ export class AttachedServers {
 				...(mark === undefined ||
 				(mark === "down" && this.isUpElsewhere(graph.graphId))
 					? {}
-					: { mark }),
+					: { mark, ...(mark === "down" ? SERVER_SILENCE : {}) }),
 			});
 		}
 	}
@@ -969,6 +975,9 @@ export class AttachedServers {
 		return this.recordedServerUrls().length === 0;
 	}
 }
+
+/** A reachability change's down mark is its server's silence, never a failed run (V3-13). */
+const SERVER_SILENCE: { markCause: MarkCause } = { markCause: "server-silent" };
 
 /** The mark a server that stops answering sets on its graphs (D12, D28): down, none while reloading. */
 function markOf(next: Reachability): GraphMark | undefined {

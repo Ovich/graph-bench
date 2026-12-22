@@ -4,7 +4,11 @@ import type {
 	GraphMark,
 	GraphState,
 	InstanceState,
+	MarkCause,
 } from "@graph-bench/contracts";
+
+/** A down mark its server's silence set, in words (V5-3, V3-13). */
+const SERVER_SILENT_WORDS = "its server did not answer";
 
 const MARK_WORDS_WHILE_SERVED: Record<GraphMark, string> = {
 	// a served graph's down mark is its last run's error (see-graph#D28): the server answers
@@ -30,6 +34,8 @@ export function graphMarkWordsOf(
 	mark: GraphMark,
 	graph: Pick<GraphState, "name" | "state" | "runCount">,
 	notServed: Set<string>,
+	/** The cause the row that set the mark named (V3-13): its server's silence is said so, whatever the state read last. */
+	markCause?: MarkCause,
 ): string {
 	const served =
 		!notServed.has(graph.name) &&
@@ -37,8 +43,12 @@ export function graphMarkWordsOf(
 			graph.state === "up" ||
 			graph.state === "reloading");
 	if (!served) return "not served now";
-	// V5-3: a graph with no run has no failed run: its down mark is its server's silence (D12)
-	if (mark === "down" && graph.runCount === 0)
-		return "its server did not answer";
+	// V5-3: a graph with no run has no failed run: its down mark is its server's silence (D12); V3-13: so is one its
+	// silence set, the graph's runs whatever they were
+	if (
+		mark === "down" &&
+		(graph.runCount === 0 || markCause === "server-silent")
+	)
+		return SERVER_SILENT_WORDS;
 	return MARK_WORDS_WHILE_SERVED[mark];
 }

@@ -18,6 +18,7 @@ test("the reading words are a part of their own, which the folded rail hides", a
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
+			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}

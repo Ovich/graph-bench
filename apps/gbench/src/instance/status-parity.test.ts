@@ -1237,6 +1237,101 @@ test("V3-3 parity: a server that flapped, a check answered after another marked 
 	expect(mark).not.toBe("down");
 }, 30_000);
 
+test("V3-13 parity: a graph with runs whose server stopped answering: its mark says the server's silence on the page, never 'last run failed', as the CLI says its server is not up", async () => {
+	const agent = serveAgent("agent");
+	stops.push(agent.stop);
+	// the agent server behind a door whose /ok fails once told to, as a server busy restarting
+	let failing = false;
+	const door = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			const { pathname, search } = new URL(request.url);
+			if (pathname === "/ok" && failing)
+				return new Response("down", { status: 500 });
+			return fetch(`${agent.url}${pathname}${search}`, {
+				method: request.method,
+				headers: request.headers,
+				body: request.method === "GET" ? undefined : await request.text(),
+			});
+		},
+	});
+	stops.push(() => door.stop(true));
+	const url = `http://127.0.0.1:${door.port}`;
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	await both(context, [url]);
+	records.runs.create({
+		graphId: "agent",
+		name: "r1",
+		threadId: "t1",
+		runId: "r1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+		startedAt: new Date().toISOString(),
+	});
+	const discovery = Discovery.open(records, context);
+	failing = true;
+	for (const _ of [1, 2, 3])
+		await discovery.check(url, Number.MAX_SAFE_INTEGER);
+	const marked = records.activity
+		.tail(50)
+		.filter((row) => row.graphId === "agent" && row.mark !== undefined)
+		.at(-1);
+	expect(marked).toMatchObject({ mark: "down", markCause: "server-silent" });
+	const { lines, status } = await both(context);
+	const cli = status.servers[url]?.state;
+	expect(cli).not.toMatch(/\bup$/);
+	parity(lines, "its server not up", cli);
+	const { graphMarkWordsOf, notServedGraphsOf } = (await import(
+		join(
+			import.meta.dir,
+			"..",
+			"..",
+			"..",
+			"page",
+			"src",
+			"shell",
+			"graph-mark-words.ts",
+		)
+	)) as {
+		graphMarkWordsOf: (
+			mark: string,
+			graph: { name: string; state?: string; runCount?: number },
+			notServed: Set<string>,
+			markCause?: string,
+		) => string;
+		notServedGraphsOf: (state: unknown) => Set<string>;
+	};
+	const state = {
+		...stateOf({
+			records,
+			discovery,
+			instance: { port: 0, startedAt: "", version: "" },
+		}),
+		status,
+	};
+	const graph = state.servers
+		.flatMap((each) => each.graphs)
+		.find((each) => each.graph_id === "agent");
+	// as read now, and as a page still holding the state it read before the silence (its poll backing off)
+	for (const read of [graph, { ...graph, state: "up", runCount: 1 }]) {
+		const page = graphMarkWordsOf(
+			marked?.mark as string,
+			{ name: "agent", ...read },
+			notServedGraphsOf(state),
+			marked?.markCause,
+		);
+		expect(page).not.toContain("failed");
+		expect(["not served now", "its server did not answer"]).toContain(page);
+	}
+}, 30_000);
+
 test("V4-1 parity: a Python graph's store gap said alike by show --store, the page's store read, record's pool line and doctor", async () => {
 	const context = contextAt(
 		folderWith(

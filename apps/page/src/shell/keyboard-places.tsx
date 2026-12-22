@@ -1,5 +1,5 @@
 // The graph switcher (`g`) and the address field (`/`) of the prototype v17's p-find (see-graph#D27). Read-only: they only move the page.
-import type { GraphMark, GraphState } from "@graph-bench/contracts";
+import type { GraphMark, GraphState, MarkCause } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
 import { useKeyboardTip } from "../lib/explained";
@@ -9,6 +9,8 @@ import { addressFrom, type HeldPlaces } from "./page-address";
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
 	marks: Record<string, GraphMark>;
+	/** Each mark's cause, where its row named one (V3-13). */
+	markCauses: Record<string, MarkCause>;
 	/** The graphs the CLI says no server serves now: their mark says so (V3-1). */
 	notServed: Set<string>;
 	onGo: (graphId: string) => void;
@@ -67,6 +69,7 @@ export function GraphSwitcher(props: {
 									props.marks[graph.graph_id] as GraphMark,
 									graph,
 									props.notServed,
+									props.markCauses[graph.graph_id],
 								)}
 							/>
 						)}
