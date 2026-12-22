@@ -33,7 +33,7 @@ function dayAndTimeOf(iso: string): string {
 }
 
 /** The sentence every time left is told by: `about 15 min left: 19 replays to go at 1.3 a minute (the last 5 min)`. */
-export const timeLeftSentence = ({
+const timeLeftSentence = ({
 	words,
 	how,
 }: {
