@@ -152,6 +152,10 @@ test("how many more to record is true by the split itself: with so many new ones
 		`{ from: [${shop.records.recordings.list().map((_, at) => `recording:${at + 1}`)}] }`;
 
 	const free = shopWith({ conversations: 9 });
+	// T85: the dry run says start's count beside its own, from the one count
+	expect((await free.start({ "dry-run": true })).text).toContain(
+		"record 3 more first, 6 once started",
+	);
 	await added(free, 3, recordingsOf(free));
 
 	// started on them, all nine are worked on: said so from its first line on

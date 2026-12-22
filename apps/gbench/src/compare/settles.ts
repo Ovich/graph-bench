@@ -77,6 +77,8 @@ interface FewAsked {
 	conversations: number;
 	/** How many more it takes for a third to be held back; none when some are. */
 	more?: number;
+	/** How many once `start` has put the conversations on no side yet on the worked-on side (T85), when that is more. */
+	moreOnceStarted?: number;
 	tried: number;
 }
 
@@ -91,10 +93,15 @@ const ordinalOf = (n: number): string =>
 	`${/^(8|11$|18$)/.test(String(n)) ? "an" : "a"} ${n}${ENDINGS[ORDINALS.select(n)] ?? "th"}`;
 
 /** What few conversations allow, and what to do. */
-export function fewText({ conversations, more, tried }: FewAsked): string {
+export function fewText({
+	conversations,
+	more,
+	moreOnceStarted,
+	tried,
+}: FewAsked): string {
 	const there = `${conversations} ${conversations === 1 ? "conversation" : "conversations"}`;
 	const split = more
-		? `From ${CONVERSATIONS_SPLIT}, a third is held back, and you can try as many versions as you like: record ${more} more first`
+		? `From ${CONVERSATIONS_SPLIT}, a third is held back, and you can try as many versions as you like: record ${more} more first${moreOnceStarted && moreOnceStarted > more ? `, ${moreOnceStarted} once started` : ""}`
 		: undefined;
 	const least = leastCasesAt(CONFIDENCE);
 	if (conversations < least)

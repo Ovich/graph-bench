@@ -884,11 +884,20 @@ function fewLines({ split }: Plan, tried: number): string[] {
 		return workedOn < CONVERSATIONS_LEAST
 			? [Compare.fewText({ conversations: workedOn, tried })]
 			: [];
-	const more = Math.max(
-		Compare.conversationsSplit - conversations,
-		CONVERSATIONS_LEAST - heldBefore - free,
-	);
-	return [Compare.fewText({ conversations: workedOn, more, tried })];
+	// one count for the dry run and start (T85): start puts those on no side yet on the worked-on side
+	const moreWith = (onNoSide: number) =>
+		Math.max(
+			Compare.conversationsSplit - conversations,
+			CONVERSATIONS_LEAST - heldBefore - onNoSide,
+		);
+	return [
+		Compare.fewText({
+			conversations: workedOn,
+			more: moreWith(free),
+			moreOnceStarted: moreWith(0),
+			tried,
+		}),
+	];
 }
 
 /** The recording line, where a case was recorded before nested tasks were kept (T16). */
