@@ -32,7 +32,7 @@ import { Project } from "../project";
 import { Recording } from "../recording";
 import {
 	EXPERIMENTS_DROPPED_KEY,
-	Records,
+	type Records,
 	type RunFacts,
 	type RunListingRow,
 	type RunRow,
@@ -419,6 +419,8 @@ function homeField(): Pick<InstanceState, "home" | "hub"> {
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
+	// T151b: a poll takes no line said once from the CLI; it shows each in the Activity, for good
+	records.activity.addSaidOnce();
 	const servers = serversOfAll(options);
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
@@ -436,14 +438,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		recording: options.recording ?? Recording.switchOf(records),
 		...spendingField(records),
 		...experimentsField(records),
-		...gatheredField(records),
 	};
-}
-
-/** T56, T59a: what a start did not said yet is the first reader's: this poll's, when no brief or doctor came first. */
-function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
-	const gathered = Records.takeSaidOnce(records.project.recordsFolder);
-	return gathered ? { gathered } : {};
 }
 
 /** The rail's count of experiments, the list's lines; absent while there is none. */

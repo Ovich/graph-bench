@@ -254,11 +254,15 @@ async function runningInstance(
 			const stopped = await stop(folder, { isReplacing: true });
 			if (stopped.kind === "sending") throw new InstanceSending(stopped.for);
 			if (stopped.kind === "not-ended") throw new Error(notEndedWords(stopped));
-			return {
-				...(await startHoldingLock(canonical, folder, waitsEndAt)),
-				replacedVersion:
-					order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion,
-			};
+			const replacedVersion =
+				order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion;
+			const started = await startHoldingLock(canonical, folder, waitsEndAt);
+			// T151b: said by this command, and an Activity row for the page, whoever ran it
+			Records.sayInActivity(
+				Records.recordsFolderOf(canonical),
+				restartedLineOf(replacedVersion),
+			);
+			return { ...started, replacedVersion };
 		}
 	} finally {
 		releaseStartLock(canonical);
@@ -388,6 +392,10 @@ async function startHoldingLock(
 	Records.dropEmptyHomes(canonical, {}, Versions.dropVersionsFolder);
 	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it
 	const upgradeCopy = Records.copyBeforeUpgrade(canonical);
+	// T151b: said by this command, and an Activity row for the page, whoever ran it
+	if (upgradeCopy)
+		for (const line of upgradeCopyLines(upgradeCopy))
+			Records.sayInActivity(dirname(upgradeCopy.path), line);
 	const checkout = canonicalFolder(folder);
 	const record: InstanceRecord = {
 		folder: canonical,
@@ -432,10 +440,14 @@ async function startHoldingLock(
 	};
 }
 
+/** The line that says an older instance was replaced (graph-bench-connect#D9). */
+const restartedLineOf = (replacedVersion: string) =>
+	`restarted this folder's instance (was ${replacedVersion})`;
+
 /** The line that says a start, and a taken port when the instance moved (see-graph#D11, v3-F10). */
 function startedLine(running: RunningInstance): string {
 	if (running.replacedVersion !== undefined)
-		return `restarted this folder's instance (was ${running.replacedVersion}); the page: ${pageUrlOf(running.record)}`;
+		return `${restartedLineOf(running.replacedVersion)}; the page: ${pageUrlOf(running.record)}`;
 	const moved =
 		running.takenPort === undefined
 			? ""
@@ -509,7 +521,7 @@ async function startOrJoin(
 		restarted:
 			running.replacedVersion === undefined
 				? undefined
-				: `restarted this folder's instance (was ${running.replacedVersion})`,
+				: restartedLineOf(running.replacedVersion),
 		portMoved:
 			running.takenPort === undefined
 				? undefined
