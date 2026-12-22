@@ -42,6 +42,7 @@ import {
 	verbHelpText,
 } from "./lib/verb-table";
 import { Project } from "./project";
+import { recordAppAnswer } from "./recording";
 import { Records } from "./records";
 import { GBENCH_VERSION } from "./version";
 
@@ -411,6 +412,24 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 	if (entry.verb === "projects") return projectsAnswer(address);
 	if (entry.verb === "hub") return hubAnswer(address, command.args);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
+	if (command.command)
+		return recordAppAnswer(
+			{
+				folder,
+				address,
+				command: command.command,
+				...(typeof flags.ok === "string" ? { ok: flags.ok } : {}),
+			},
+			(args, asked) =>
+				Instance.call(folder, "record", {
+					verb: "record",
+					args,
+					flags: asked,
+					folder,
+				}),
+			// the first line at once, before the app's own; out of a `--json` envelope's way
+			flags.json ? console.error : console.log,
+		);
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "capture")
 		return Capture.answer(

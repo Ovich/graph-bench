@@ -202,7 +202,7 @@ test("19, the draft: none kept of the graph asked, the graph with the most; none
 	expect(none.text).toBe(
 		[
 			"no kept run of intake: nothing to draft from",
-			"ask: gbench record <your app's start command> --ok '<their words>'",
+			"ask: gbench record --ok '<their words>' <your app's start command>",
 			"fill: gbench run intake --input-file <input.json> --seed <file|run>, for a state the app hasn't reached",
 		].join("\n"),
 	);

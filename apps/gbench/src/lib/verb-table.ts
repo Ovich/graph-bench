@@ -19,6 +19,9 @@ interface VerbEntry {
 	onNotFinished?: string;
 	/** Its first positional is a graph's or a run's address: another verb's flag typed on it keeps that address (FIX5). */
 	readsAddress?: true;
+	/** A first positional for which this is true, or `--`, starts a command of the person's: it and every word after it
+	 * are that command's, flags included (`gbench record npm run dev`, CLI decision 1). */
+	startsCommand?: (word: string) => boolean;
 }
 
 /** What each exit code means (PD33, experiments#D19), the table `--help` prints (fixes#D6). */
@@ -466,6 +469,7 @@ const verbTable: VerbEntry[] = [
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
 			"gbench record [on --ok '<their words>'|off|<n>]   this checkout's recording switch (the page's Record button: every checkout's in use): on keeps every run started from now, off keeps nothing new",
+			"gbench record [--ok '<their words>'] [--] <your app's start command…>   runs your app with the capture hook, recording on while it runs (the person's yes when it was off); its output, exit code and Ctrl+C pass through, its own flags untouched after its first word; refused with NODE_ENV=production",
 			"  on --ok '<their words>'   opens a recording, the person's yes in their words: the runs of every graph of this project, their calls, states and exact calls, and the store capture's invocations (with the capture hook) are kept",
 			"  off   closes it; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
 			"  <n>   one recording's runs, one per line, by graph then thread (`gbench record 3`)",
@@ -474,6 +478,7 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: { from: "text", to: "text", ok: "text" },
 		answeredBy: "record",
+		startsCommand: (word) => !/^(on|off|\d+)$/.test(word),
 	},
 	{
 		verb: "find",
@@ -518,6 +523,8 @@ export interface ParsedCommand {
 	entry: VerbEntry;
 	args: string[];
 	flags: Record<string, string | boolean>;
+	/** The person's command after the verb's own words, as typed (`startsCommand`). */
+	command?: string[];
 }
 
 /** Why a command was refused, and the line to try instead. */
@@ -628,6 +635,14 @@ export function parseCommand(
 		if (word === "-h") {
 			flags.help = true;
 			continue;
+		}
+		if (
+			args.length === 0 &&
+			entry.startsCommand &&
+			(word === "--" || (!word.startsWith("-") && entry.startsCommand(word)))
+		) {
+			const command = rest.slice(word === "--" ? at + 1 : at);
+			if (command.length) return { entry, args, flags, command };
 		}
 		if (!word.startsWith("--")) {
 			args.push(word);

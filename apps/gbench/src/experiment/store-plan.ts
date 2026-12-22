@@ -13,7 +13,7 @@ const RUNS_LOOKED = 50;
 
 /** The lines that keep a first case of a graph, one the person's yes, one the agent's to fill. */
 export const noCaseLines = (graph: string): string[] => [
-	"ask: gbench record <your app's start command> --ok '<their words>'",
+	"ask: gbench record --ok '<their words>' <your app's start command>",
 	`fill: gbench run ${graph} --input-file <input.json> --seed <file|run>, for a state the app hasn't reached`,
 ];
 

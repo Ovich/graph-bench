@@ -369,11 +369,12 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 		);
 	}
 	const recordings = summaries(context.records, context.checkouts);
+	const storeIdle = storeIdleOf(context.records);
 	return answerOf(
 		context,
 		"record",
 		[
-			briefLine(context.records),
+			briefLine(context.records, storeIdle),
 			...poolLines(context.records),
 			...(recordings.length ? ["recordings, newest first:"] : []),
 			...recordings.map(recordingLine),
@@ -388,7 +389,10 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 		],
 		EXIT.done,
 		{
-			recording: switchOf(context.records),
+			recording: {
+				...switchOf(context.records),
+				...(storeIdle ? { storeIdle } : {}),
+			},
 			pool: poolGraphsOf(context.records),
 			recordings,
 		},
@@ -410,3 +414,4 @@ export const Recording = {
 	storeIdleOf,
 	notRecordedAnswer,
 };
+export { recordAppAnswer, recordAppLineOf } from "./app-launch";

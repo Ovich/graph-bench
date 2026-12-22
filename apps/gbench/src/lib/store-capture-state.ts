@@ -24,7 +24,7 @@ export function storeCaptureWordsOf(nodeVersion: string | undefined): string {
 let nodeVersionRead: string | undefined | null = null;
 
 /** The `node` on PATH's version, read once per process. */
-function nodeVersion(): string | undefined {
+export function nodeVersion(): string | undefined {
 	if (nodeVersionRead === null) {
 		const ran = spawnSync("node", ["--version"], {
 			encoding: "utf8",

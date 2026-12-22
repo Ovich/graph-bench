@@ -1,0 +1,120 @@
+// `gbench record <app command…>` (CLI decision 1): the agent's app run with the capture hook loaded, recording on while it
+// lives. Its output, input and signals pass through; its exit code is said, gbench exiting with its own. Run by the CLI,
+// the app being the agent's own process, never the instance's.
+import { spawn } from "node:child_process";
+import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
+import { Capture } from "../capture";
+import { refusalAnswer } from "../lib/cli-output";
+import { runnableLine } from "../lib/command-lines";
+import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
+
+/** The instance's `record` verb, as the CLI asks it. */
+type AskRecord = (
+	args: string[],
+	flags: Record<string, string>,
+) => Promise<VerbAnswer>;
+
+/** The line that asks the person: their yes first, then the app's command, whose own flags follow untouched. */
+export const recordAppLineOf = (command: readonly string[]): string =>
+	`gbench record --ok '<their words>' ${runnableLine([...command])?.replace(/^gbench /, "") ?? "<your app's start command>"}`;
+
+/** A word as cmd.exe passes it on whole, for the app's command run through the shell on Windows. */
+const cmdWord = (word: string): string =>
+	/[\s"&|<>^]/.test(word) ? `"${word.replaceAll('"', '""')}"` : word;
+
+/** Runs the app to its end; what it ended with. */
+function runApp(
+	command: readonly string[],
+	env: NodeJS.ProcessEnv,
+	started: (pid: number | undefined) => void,
+): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
+	const isWindows = process.platform === "win32";
+	// a `.cmd` or `.ps1` (npm, pnpm) starts only through the shell on Windows
+	const app = spawn(
+		command[0] ?? "",
+		isWindows ? command.slice(1).map(cmdWord) : command.slice(1),
+		{ stdio: "inherit", env, shell: isWindows },
+	);
+	started(app.pid);
+	// Ctrl+C reaches the app through the console on Windows; elsewhere, and a SIGTERM anywhere, it is passed on
+	const passOn = (signal: NodeJS.Signals) => {
+		if (!(isWindows && signal === "SIGINT")) app.kill(signal);
+	};
+	for (const signal of ["SIGINT", "SIGTERM"] as const)
+		process.on(signal, passOn);
+	return new Promise((resolve) => {
+		app.on("error", () => resolve({ code: 127, signal: null }));
+		app.on("exit", (code, signal) => resolve({ code, signal }));
+	});
+}
+
+export async function recordAppAnswer(
+	request: {
+		folder: string;
+		address: string;
+		command: readonly string[];
+		ok?: string;
+	},
+	askRecord: AskRecord,
+	say: (line: string) => void,
+): Promise<VerbAnswer> {
+	const { address, command } = request;
+	if (process.env.NODE_ENV === "production")
+		return refusalAnswer(
+			"record",
+			address,
+			"NODE_ENV is production: the bench records a development run of the app, never a production one",
+			["unset NODE_ENV in this shell, then the same command"],
+		);
+	const before = await askRecord([], {});
+	const wasOn =
+		(before.data as { recording?: { on?: boolean } }).recording?.on === true;
+	if (!wasOn) {
+		if (!request.ok?.trim())
+			return refusalAnswer(
+				"record",
+				address,
+				"recording is the person's switch: --ok '<their words>' quotes their yes",
+				[recordAppLineOf(command)],
+			);
+		const on = await askRecord(["on"], { ok: request.ok });
+		if (on.exit !== EXIT.done) return on;
+	}
+	const now = wasOn ? before : await askRecord([], {});
+	const { recording, pool = [] } = now.data as {
+		recording?: { storeIdle?: string };
+		pool?: PoolGraph[];
+	};
+	const node = nodeVersion();
+	const store = recording?.storeIdle
+		? `off (${recording.storeIdle})`
+		: storeCaptureWordsOf(node);
+	const ended = await runApp(
+		command,
+		Capture.appEnvironment(request.folder),
+		(pid) =>
+			say(
+				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}`,
+			),
+	);
+	if (!wasOn) await askRecord(["off"], {});
+	const how =
+		ended.signal !== null
+			? `stopped by ${ended.signal}`
+			: `exited with code ${ended.code}`;
+	return {
+		kind: "record",
+		address,
+		text: `app ${how} · recording ${wasOn ? "still on, as before" : "off again"}`,
+		data: { app: ended, recording: { on: wasOn } },
+		truncated: false,
+		// what the run kept, per served graph
+		next: ["gbench record"],
+		exit:
+			ended.signal !== null
+				? EXIT.interrupted
+				: ended.code === 0
+					? EXIT.done
+					: EXIT.failed,
+	};
+}

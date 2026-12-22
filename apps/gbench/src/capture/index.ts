@@ -38,7 +38,8 @@ import {
 	writerWords,
 } from "./capture-writers";
 import { askYesNo } from "./confirm";
-import { captureFolderOf, type PinnedHook } from "./hook-location";
+import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
+import { importFlagFor, withOurFlag } from "./node-options";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
 import {
 	findPythonEnvironment,
@@ -469,6 +470,16 @@ export const Capture = {
 				: [];
 		});
 		return serverCaptureState(records.project.captureFolder, config, served);
+	},
+
+	/** What an app `gbench record <cmd>` starts runs with: the hook loaded, writing into this checkout's capture folder. */
+	appEnvironment(folder: string): NodeJS.ProcessEnv {
+		const flag = importFlagFor(fileUrlOf(writePinnedHook().nodeFile));
+		return {
+			...process.env,
+			NODE_OPTIONS: withOurFlag(process.env.NODE_OPTIONS ?? "", flag),
+			GBENCH_CAPTURE_DIR: captureFolderOf(folder),
+		};
 	},
 
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */
