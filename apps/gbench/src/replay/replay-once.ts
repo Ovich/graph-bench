@@ -368,10 +368,13 @@ async function wholeGraphOf(
 	const values = await Threads.state(connection, threadId)
 		.then((state) => state.values)
 		.catch(() => undefined);
-	const store = caseStoreView(found, storeOf?.(id), {
-		thread_id: threadId,
-		run_id: runId,
-	});
+	const store = caseStoreView(
+		found,
+		storeOf?.(id),
+		{ thread_id: threadId, run_id: runId },
+		// T128: a replay's store holds the seed alone, so its search outside it is said apart
+		{ isReplay: true },
+	);
 	return {
 		...(values === undefined
 			? {}

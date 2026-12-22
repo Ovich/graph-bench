@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import type { StoreLine } from "@graph-bench/contracts";
 import type { SampleRecord } from "../records";
 import { samplesRead } from "./sample-reading";
-import { storeViewLines, storeViewOf } from "./store-view";
+import { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 
 const head = {
 	type: "store",
@@ -154,4 +154,53 @@ test("T105 (V1-47): a search outside the seed that found items is said apart, ne
 	);
 	expect(lines).toContain('misses (1):\n  n@1 search ["notes"]');
 	expect(lines).not.toContain('["documents"] {"owner":"u1"}: outside the seed');
+});
+
+test("T128 (V2-9): in a replay's view, a search outside the seed is said apart, never a miss, whatever it found; a get outside it stays a miss", () => {
+	const lines = [
+		{
+			...head,
+			seq: 1,
+			op: "search",
+			namespace: ["notes"],
+			result: [],
+			miss: true,
+		},
+		{
+			...head,
+			seq: 2,
+			op: "get",
+			namespace: ["notes"],
+			key: "n1",
+			result: null,
+			miss: true,
+		},
+		{
+			...head,
+			seq: 3,
+			op: "search",
+			namespace: ["notes"],
+			query: "cv",
+			result: [],
+			miss: true,
+		},
+	] as StoreLine[];
+	const replayed = caseStoreView(
+		{ name: "r12", seed: { namespaces: [["documents"]], items: [] } },
+		lines,
+		{},
+		{ isReplay: true },
+	);
+	expect(replayed?.searchedOutside?.map((read) => read.seq)).toEqual([1]);
+	expect(replayed?.misses.map((read) => read.seq)).toEqual([2, 3]);
+	expect(replayed?.ops.map((op) => op.miss)).toEqual([undefined, true, true]);
+	expect(storeViewLines(replayed as never).join("\n")).toContain(
+		'searched outside the seed (1):\n  n@1 search ["notes"]',
+	);
+	// the recorded run's own view keeps T105: found nothing, a miss
+	const recorded = caseStoreView(
+		{ name: "r12", seed: { namespaces: [["documents"]], items: [] } },
+		lines,
+	);
+	expect(recorded?.misses.map((read) => read.seq)).toEqual([1, 2, 3]);
 });

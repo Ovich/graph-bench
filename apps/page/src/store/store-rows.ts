@@ -11,12 +11,20 @@ import {
 } from "./value-change";
 
 /** What the run did to a row, the chips' words. */
-export type StoreKind = "added" | "edited" | "removed" | "read" | "missed";
+/** What the run did to a row, the chips' words; `written`, written back as it was: no change, as the CLI's changes say (T128). */
+export type StoreKind =
+	| "added"
+	| "edited"
+	| "removed"
+	| "written"
+	| "read"
+	| "missed";
 
 const STORE_KINDS: readonly StoreKind[] = [
 	"added",
 	"edited",
 	"removed",
+	"written",
 	"read",
 	"missed",
 ];
@@ -139,7 +147,7 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 					change.change
 				]
 			: writers.length > 0
-				? "edited"
+				? "written"
 				: missed
 					? "missed"
 					: "read";
@@ -198,9 +206,9 @@ export function rowWordsOf(row: StoreRow): RowWords {
 			return { mark: "+", text: "added", rest: briefWords(row.after) };
 		case "removed":
 			return { mark: "−", text: "removed", rest: briefWords(row.before) };
+		case "written":
+			return { text: "written, as it was", quiet: true };
 		case "edited": {
-			if (isSame(row.before, row.after) && row.had === row.has)
-				return { text: "written, as it was", quiet: true };
 			const [first, ...more] = changedPathsOf(row);
 			return {
 				mark: "~",
@@ -292,6 +300,10 @@ export function opRowsOf(view: StoreView, rows: readonly StoreRow[]): OpRow[] {
 		});
 }
 
+/** An operation's lead in order: its number as the CLI's calls list numbers it, its seq, then what it was (T128). */
+export const opLeadOf = (op: Pick<StoreOp, "seq" | "op">): string =>
+	`${op.seq} ${op.op}`;
+
 /** An operation's words after its address: `→ 2,000 items`, `→ nothing`, `written`, `deleted`. */
 export function opWordsOf({ op }: OpRow): RowWords {
 	if (op.op === "put") return { text: "written" };
@@ -300,17 +312,25 @@ export function opWordsOf({ op }: OpRow): RowWords {
 	return { text: `→ ${found}`, quiet: found === "nothing" };
 }
 
-/** What the lead facts count: the items written of those touched, the operations, the misses, the searches outside the seed. */
+/** What the lead facts count: the items changed (the CLI's changes, T128) of those touched, the operations, the misses,
+ * the searches outside the seed. */
 export function storeCountsOf(view: StoreView, rows: readonly StoreRow[]) {
 	const items = rows.filter((row) => row.key !== undefined);
 	return {
 		items: items.length,
-		written: items.filter((row) => row.writers.length > 0).length,
+		changed: view.changes.length,
 		operations: view.ops.length,
 		misses: view.ops.filter((op) => op.miss).length,
 		searchedOutside: view.searchedOutside?.length ?? 0,
 	};
 }
+
+/** The seed as the CLI's `seed:` line counts it (T128, V2-19): `4 namespaces, 5 items`. */
+export const seedWordsOf = ({
+	seed,
+	seedNamespaces,
+}: Pick<StoreView, "seed" | "seedNamespaces">): string =>
+	`${seedNamespaces.length} namespace${seedNamespaces.length === 1 ? "" : "s"}, ${seed.length} item${seed.length === 1 ? "" : "s"}`;
 
 /** Each kind with its count, in the chips' order; those with none left out. */
 export function kindCountsOf(

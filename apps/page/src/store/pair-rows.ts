@@ -1,7 +1,7 @@
 // A pair's store, one row per item, aligned across the seed both sides started from, the original and the version
 // (store-capture §5): what each side left there against the seed. Rows where the two differ first; those both left
 // alike, and those neither changed, apart. While the version is not replayed, only what the original changed.
-import type { StoreChange, StoreView } from "@graph-bench/contracts";
+import type { StoreChange, StoreRead, StoreView } from "@graph-bench/contracts";
 import { itemAddressOf } from "./store-rows";
 import { isSame } from "./value-change";
 
@@ -44,6 +44,37 @@ function sideOf(
 
 const sameEnd = (one: PairSide, other: PairSide) =>
 	one.has === other.has && (!one.has || isSame(one.value, other.value));
+
+/** A side's read outside the seed, as the CLI lists it: a search apart, or a miss (T128, V2-9). */
+export interface OutsideRead {
+	side: "a" | "b";
+	kind: "searched outside the seed" | "miss";
+	read: StoreRead;
+}
+
+/** Each side's reads outside the seed, the original's first: its searches apart, then its misses. */
+export const outsideReadsOf = (a: StoreView, b?: StoreView): OutsideRead[] =>
+	(
+		[
+			["a", a],
+			["b", b],
+		] as const
+	).flatMap(([side, view]): OutsideRead[] =>
+		view
+			? [
+					...(view.searchedOutside ?? []).map((read) => ({
+						side,
+						kind: "searched outside the seed" as const,
+						read,
+					})),
+					...view.misses.map((read) => ({
+						side,
+						kind: "miss" as const,
+						read,
+					})),
+				]
+			: [],
+	);
 
 /** The pair's rows: the items either side changed and, both replayed, every other item of the seed. */
 export function pairRowsOf(a: StoreView, b?: StoreView): PairRow[] {

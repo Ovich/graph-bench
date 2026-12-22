@@ -70,7 +70,7 @@ test("while the store is read, it says so; an instance with no store read for ru
 test("its facts: what it wrote of the items it touched, its operations, its miss, the case it was seeded from", () => {
 	const markup = toolOf(RUN_STORE);
 	expect(markup).toContain(
-		'data-testid="store-written">3</b> written of 4 items',
+		'data-testid="store-written">3</b> changed of 4 items',
 	);
 	expect(markup).toContain("<b>6</b> operations");
 	expect(markup).toContain('class="fact warn"');
@@ -126,6 +126,24 @@ test("T50: the pair's store is one diff, the version against the original, at pa
 	expect(markup).toContain("2 items both left alike ▸");
 	expect(markup).toContain("1 item neither changed ▸");
 	expect(count(markup, 'aria-expanded="false"')).toBe(2);
+});
+
+test("T128 (V2-9): the pair's store lists each side's search outside the seed apart from its misses, as the CLI does", () => {
+	const search = {
+		step: 2,
+		node: "read_notes",
+		seq: 4,
+		op: "search",
+		namespace: ["notes"],
+		result: [],
+		miss: true,
+	} as unknown as NonNullable<StoreView["searchedOutside"]>[number];
+	const markup = pairOf({ ...PAIR_VERSION, searchedOutside: [search] });
+	expect(markup).toContain('data-testid="pair-store-outside"');
+	expect(markup).toContain(
+		"<b>v4</b> · searched outside the seed · <code>read_notes@2 search [&quot;notes&quot;]</code>",
+	);
+	expect(pairOf(PAIR_VERSION)).not.toContain("pair-store-outside");
 });
 
 test("while the version is not replayed: what the original changed against the seed, no fold", () => {

@@ -30,6 +30,7 @@ export function caseStoreView(
 	{ name, seed }: { name: string; seed?: CaseSeed },
 	lines: readonly StoreLine[] = [],
 	ran: { thread_id?: string; run_id?: string } = {},
+	{ isReplay = false }: { isReplay?: boolean } = {},
 ): StoreView | undefined {
 	return lines.length || seed?.namespaces.length
 		? storeViewOf(
@@ -38,22 +39,28 @@ export function caseStoreView(
 					: { namespaces: [], items: [] },
 				lines,
 				{ seededFrom: name },
+				{ isReplay },
 			)
 		: undefined;
 }
 
-/** A search outside the seed's walked prefixes that found items (T105, V1-47): no miss, said apart. */
-const isFoundOutside = (line: StoreLine) =>
+/**
+ * A search outside the seed's walked prefixes, said apart, never a miss: in a recorded run when it found items (T105,
+ * V1-47); in a replay whatever it found, its store holding the seed alone (T128, V2-9). A semantic search stays a miss.
+ */
+const isSearchedOutside = (line: StoreLine, isReplay: boolean) =>
 	Boolean(line.miss) &&
 	line.op === "search" &&
 	!line.query &&
-	line.result.length > 0;
+	(isReplay || line.result.length > 0);
 
 export function storeViewOf(
 	seed: StartedOn,
 	lines: readonly StoreLine[],
 	from: Pick<StoreView, "seededFrom" | "seedTakenAt"> = {},
+	{ isReplay = false }: { isReplay?: boolean } = {},
 ): StoreView {
+	const isFoundOutside = (line: StoreLine) => isSearchedOutside(line, isReplay);
 	const before = new Map(
 		seed.items.map(({ namespace, key, value }) => [
 			keyOf({ namespace, key }),

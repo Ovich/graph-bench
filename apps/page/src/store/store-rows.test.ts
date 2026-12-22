@@ -7,9 +7,11 @@ import {
 	itemAddressOf,
 	kindCountsOf,
 	namespaceGroupsOf,
+	opLeadOf,
 	opRowsOf,
 	opWordsOf,
 	rowWordsOf,
+	seedWordsOf,
 	sharedSegmentsOf,
 	storeCountsOf,
 	storeRowsOf,
@@ -27,10 +29,10 @@ const said = (key: string) => {
 	return { said: [mark, text, rest].filter(Boolean).join(" "), quiet };
 };
 
-test("the lead facts: 3 written of 4 items, 6 operations, 1 miss", () => {
+test("the lead facts: 3 changed of 4 items, 6 operations, 1 miss", () => {
 	expect(storeCountsOf(RUN_STORE, rows)).toEqual({
 		items: 4,
-		written: 3,
+		changed: 3,
 		operations: 6,
 		misses: 1,
 		searchedOutside: 0,
@@ -173,11 +175,27 @@ test("an item written back as it was says so, quietly", () => {
 		changes: [],
 	};
 	const [row] = storeRowsOf(view);
-	expect(row?.kind).toBe("edited");
+	// T128 (V2-8): no edit, as the CLI's changes say: neither the chips nor the lead count it as one
+	expect(row?.kind).toBe("written");
 	expect(row && rowWordsOf(row)).toEqual({
 		text: "written, as it was",
 		quiet: true,
 	});
+	expect(kindCountsOf(storeRowsOf(view).map((each) => each.kind))).toEqual([
+		{ kind: "written", count: 1 },
+	]);
+	expect(storeCountsOf(view, storeRowsOf(view)).changed).toBe(0);
+});
+
+test("T128 (V2-8, V2-19): the lead counts the CLI's changes, and its seed as the CLI's seed line does", () => {
+	const counts = storeCountsOf(RUN_STORE, rows);
+	expect(counts.changed).toBe(RUN_STORE.changes.length);
+	expect(seedWordsOf(RUN_STORE)).toBe(
+		`${RUN_STORE.seedNamespaces.length} namespace${RUN_STORE.seedNamespaces.length === 1 ? "" : "s"}, ${RUN_STORE.seed.length} item${RUN_STORE.seed.length === 1 ? "" : "s"}`,
+	);
+	expect(seedWordsOf({ ...RUN_STORE, seed: [], seedNamespaces: [] })).toBe(
+		"0 namespaces, 0 items",
+	);
 });
 
 test("the namespace segments every row shares, past the first: dropped on a narrow list", () => {
@@ -220,4 +238,13 @@ test("T112: a search outside the seed that found items is counted and marked apa
 	]);
 	// still a read, never a miss
 	expect(outsideRows[1]?.kind).toBe("read");
+});
+
+test("T128 (V2-8): an operation in order is numbered as the CLI numbers its calls, by its seq", () => {
+	const ops = opRowsOf(RUN_STORE, rows);
+	expect(ops.map((each) => opLeadOf(each.op))).toEqual(
+		[...RUN_STORE.ops]
+			.sort((one, other) => one.seq - other.seq)
+			.map((op) => `${op.seq} ${op.op}`),
+	);
 });

@@ -312,7 +312,7 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 				const tool = page.getByTestId("store-tool");
 				await expect(tool).toBeVisible();
 				const facts = page.locator('[data-component="store-facts"]');
-				await expect(facts).toContainText("3 written of 4 items");
+				await expect(facts).toContainText("3 changed of 4 items");
 				await expect(facts).toContainText("6 operations");
 				await expect(facts).toContainText("1 miss");
 				await expect(facts).toContainText("seeded from c-0412");

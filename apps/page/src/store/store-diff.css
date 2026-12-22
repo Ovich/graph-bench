@@ -79,3 +79,13 @@
 	font: var(--t2) / 1.5 var(--mono);
 	overflow-wrap: anywhere;
 }
+.sd-outside {
+	margin: 0;
+	padding: 6px 14px;
+	list-style: none;
+	font: var(--t2) var(--sans);
+}
+.sd-outside code {
+	font: var(--t2) var(--mono);
+	overflow-wrap: anywhere;
+}

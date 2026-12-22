@@ -32,6 +32,7 @@ import {
 	namespaceGroupsOf,
 	namespaceWords,
 	type OpRow,
+	opLeadOf,
 	opRowsOf,
 	opWordsOf,
 	type RowWords,
@@ -40,6 +41,7 @@ import {
 	type StepMark,
 	type StoreKind,
 	type StoreRow,
+	seedWordsOf,
 	sharedSegmentsOf,
 	storeCountsOf,
 	storeRowsOf,
@@ -280,8 +282,8 @@ function StoreFacts(props: {
 		<>
 			<Fact
 				lead
-				value={counts.written}
-				label={`written of ${countOf(counts.items, "item")}`}
+				value={counts.changed}
+				label={`changed of ${countOf(counts.items, "item")}`}
 				testId="store-written"
 			/>
 			<Fact
@@ -304,6 +306,9 @@ function StoreFacts(props: {
 					testId="store-searched-outside"
 				/>
 			)}
+			<span className="fact" title={seed} data-testid="store-seed">
+				seed <b>{seedWordsOf(view)}</b>
+			</span>
 			{view.seededFrom && (
 				<span className="fact" title={seed}>
 					seeded from <b>{view.seededFrom}</b>
@@ -577,7 +582,7 @@ function OpList(props: {
 						title={`#${each.op.seq} at step ${each.op.step}`}
 						name={
 							<AddressCell
-								lead={each.op.op}
+								lead={opLeadOf(each.op)}
 								segments={each.row.namespace}
 								shared={props.shared}
 								name={

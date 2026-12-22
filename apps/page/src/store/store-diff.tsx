@@ -4,7 +4,14 @@
 import type { StoreView } from "@graph-bench/contracts";
 import { useState } from "react";
 import { countOf } from "../lib/amount-words";
-import { type PairRow, type PairSide, pairRowsOf } from "./pair-rows";
+import {
+	type OutsideRead,
+	outsideReadsOf,
+	type PairRow,
+	type PairSide,
+	pairRowsOf,
+} from "./pair-rows";
+import { SEARCHED_OUTSIDE_WORDS } from "./store-rows";
 import { type PathChange, pathChangesOf } from "./value-change";
 import "./store-diff.css";
 
@@ -76,6 +83,34 @@ function Folded(props: { rows: PairRow[]; became: string; testId: string }) {
 	);
 }
 
+/** Each side's reads outside the seed, as `show <pair> --store` lists them: a search apart, a miss (T128, V2-9). */
+function OutsideReads(props: {
+	reads: OutsideRead[];
+	labels: readonly [string, string];
+}) {
+	if (!props.reads.length) return null;
+	return (
+		<ul className="sd-outside" data-testid="pair-store-outside">
+			{props.reads.map(({ side, kind, read }) => (
+				<li
+					key={`${side}${read.seq}`}
+					title={
+						kind === "miss"
+							? "read outside the seed: on replay, nothing is there to find"
+							: SEARCHED_OUTSIDE_WORDS
+					}
+				>
+					<b>{props.labels[side === "a" ? 0 : 1]}</b> · {kind} ·{" "}
+					<code>
+						{read.node}@{read.step} {read.op} {JSON.stringify(read.namespace)}
+						{read.op === "get" ? ` ${JSON.stringify(read.key)}` : ""}
+					</code>
+				</li>
+			))}
+		</ul>
+	);
+}
+
 export function StoreDiff(props: {
 	/** The original's store; the version's, once it is replayed. */
 	a: StoreView;
@@ -105,6 +140,7 @@ export function StoreDiff(props: {
 				{changed.map(({ row, changes }) => (
 					<Item key={row.open} row={row} changes={changes} />
 				))}
+				<OutsideReads reads={outsideReadsOf(a, b)} labels={labels} />
 				{b && (
 					<>
 						<Folded
