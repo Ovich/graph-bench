@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VerbAnswer } from "@graph-bench/contracts";
+import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { stateOf } from "./experiment-state";
 import { FILE, shopWith } from "./shop.fixture";
@@ -218,6 +219,8 @@ test("another commit of a version's very code is refused, and the line that adds
 	await shop.judged(shop.start());
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	const same = shop.worktree("b", FIRST);
+	// another commit for sure: the same files, message and second would be the very commit, made again
+	git(same, "commit", "--amend", "--no-edit", "--date", "2000-01-01T00:00:00");
 	const refused = await shop.tryIt(same);
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("has committed the very code of v2");

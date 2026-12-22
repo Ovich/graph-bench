@@ -42,7 +42,15 @@ for (const [graphId, url] of examples) {
 		try {
 			expect(gbench("attach", url as string).exit).toBe(0);
 			expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
-			const ran = gbench("run", graphId, "--input", "@example");
+			// a first run with no cap set goes only on a yes (CLI decision 2)
+			const ran = gbench(
+				"run",
+				graphId,
+				"--input",
+				"@example",
+				"--ok",
+				"the stand-in costs nothing",
+			);
 			test.skip(
 				ran.out.includes("not yet: sprint"),
 				"gbench run is not built yet",

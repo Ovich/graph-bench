@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -231,6 +231,9 @@ const sideways = (page: Page) =>
 	);
 
 async function bench(scratch: string) {
+	// a project folder of its own: the home itself is no project (T15)
+	const project = join(scratch, "project");
+	mkdirSync(project);
 	const environment = {
 		...process.env,
 		HOME: scratch,
@@ -240,7 +243,7 @@ async function bench(scratch: string) {
 	};
 	const gbench = (...args: string[]) =>
 		spawnSync("bun", [entry, ...args], {
-			cwd: scratch,
+			cwd: project,
 			windowsHide: true,
 			env: environment,
 			encoding: "utf8",

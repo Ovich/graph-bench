@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type {
@@ -17,6 +17,26 @@ import { expect, type Page, test } from "@playwright/test";
 // stood in for, the picked run's held back, so the frame between the click and its answer is the one checked.
 // The instance runs under a scratch HOME; no graph server and no model are needed, and none served here is read.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
+
+/** gbench run in a project folder of its own under a scratch home: the home itself is no project (T15). */
+function scratchBench(prefix: string) {
+	const home = mkdtempSync(join(tmpdir(), prefix));
+	const project = join(home, "project");
+	mkdirSync(project);
+	return (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: project,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: home,
+				USERPROFILE: home,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+}
 const recordsEntry = resolve(import.meta.dirname, "../../gbench/src/records");
 const GRAPH = "switch_graph";
 const HELD_MS = 1_500;
@@ -184,21 +204,7 @@ async function standInForTheReadApi(page: Page, activity: ActivityRow[] = []) {
 test("a run switch shows a skeleton, never the previous run's numbers", async ({
 	page,
 }) => {
-	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-switch-"));
-	const environment = {
-		...process.env,
-		HOME: scratch,
-		USERPROFILE: scratch,
-		GBENCH_NO_HUB: "1",
-	};
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: scratch,
-			windowsHide: true,
-			env: environment,
-			encoding: "utf8",
-			timeout: 45_000,
-		});
+	const gbench = scratchBench("gbench-e2e-switch-");
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
@@ -256,20 +262,7 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 
 // Every read of the run refused at some live seqs: what is shown stays, and is read again when the bench answers.
 test("reads that fail keep the run on screen", async ({ page }) => {
-	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-kept-"));
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: scratch,
-			windowsHide: true,
-			env: {
-				...process.env,
-				HOME: scratch,
-				USERPROFILE: scratch,
-				GBENCH_NO_HUB: "1",
-			},
-			encoding: "utf8",
-			timeout: 45_000,
-		});
+	const gbench = scratchBench("gbench-e2e-kept-");
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
@@ -306,21 +299,7 @@ test("reads that fail keep the run on screen", async ({ page }) => {
 
 // A reload lands where the hash says, its tool too, held as it was; never on the newest act (experience-fixes#D16, v2-F14).
 test("a reload keeps the place and tool the hash names", async ({ page }) => {
-	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-reload-"));
-	const environment = {
-		...process.env,
-		HOME: scratch,
-		USERPROFILE: scratch,
-		GBENCH_NO_HUB: "1",
-	};
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: scratch,
-			windowsHide: true,
-			env: environment,
-			encoding: "utf8",
-			timeout: 45_000,
-		});
+	const gbench = scratchBench("gbench-e2e-reload-");
 	// The newest act is the jump graph's run: a page that follows lands there.
 	const newestAct: ActivityRow = {
 		seq: 1,
