@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { keepEarlier } from "./logged-command";
+import { appendRotated, keepEarlier } from "./logged-command";
 
 test("each start's log kept as .1, .2, .3, the oldest dropped", () => {
 	const log = join(mkdtempSync(join(tmpdir(), "gbench-logs-")), "v12.log");
@@ -29,4 +29,18 @@ test("a log past its bound is kept by its end", () => {
 	expect(kept.length).toBe(2_000_000);
 	expect(kept).toEndWith("the error at the end");
 	expect(existsSync(log)).toBe(false);
+});
+
+test("T59b: a log appended to for ever (the instance's) rotates past its bound, three kept before it", () => {
+	const log = join(mkdtempSync(join(tmpdir(), "gbench-logs-")), "instance.log");
+	for (const n of [1, 2, 3, 4, 5])
+		appendRotated(log, `${"x".repeat(2_000_000)}failure ${n}`);
+	appendRotated(log, "the last failure");
+	expect(readFileSync(log, "utf8")).toBe("the last failure");
+	expect(
+		[1, 2, 3].map((n) =>
+			readFileSync(log.replace(".log", `.${n}.log`), "utf8").slice(-9),
+		),
+	).toEqual(["failure 5", "failure 4", "failure 3"]);
+	expect(existsSync(log.replace(".log", ".4.log"))).toBe(false);
 });

@@ -1,5 +1,4 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
-import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	EXIT,
@@ -10,6 +9,7 @@ import {
 import { Halts } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
+import { appendRotated } from "../lib/logged-command";
 import { answerOf } from "../lib/verb-answers";
 import { goesOn } from "../lib/verb-table";
 import { isImportedWhy } from "../records";
@@ -122,13 +122,13 @@ function sentWordsOf(
 	return `“${variant.why}”: ${tries} ${tries === 1 ? "sample" : "samples"} on ${of}`;
 }
 
-/** The instance's own log, beside its records: what a verb could not do, with its stack (SH-MJ1). */
+/** The instance's own log, beside its records: what a verb could not do, with its stack (SH-MJ1); rotated as a version's log (T59b). */
 export const instanceLogOf = ({ records }: InstanceContext) =>
 	join(records.project.recordsFolder, "instance.log");
 
 function logged(context: InstanceContext, what: string, error: unknown): void {
 	const cause = error instanceof Error ? (error.stack ?? error.message) : error;
-	appendFileSync(
+	appendRotated(
 		instanceLogOf(context),
 		`${context.clock().toISOString()} ${what}: ${cause}\n`,
 	);
