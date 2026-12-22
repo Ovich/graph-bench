@@ -65,6 +65,36 @@ test("a call still open waits for its done; the process's exit or its pid gone k
 	expect(Buffer.from(incomplete?.responseBody ?? []).toString()).toBe(SSE);
 });
 
+// V3-17: an app run's second call was read open, its process then ended (its done and exit written past the read); asked
+// after the read, the process's end closed the call as incomplete, its done never read again.
+test("V3-17: a process that ends after its file was read keeps the call it finished, never one cut as incomplete", () => {
+	const { records, intake, file } = folderWith();
+	const [start, body, ...rest] = callLines(
+		11,
+		1,
+		NOW - 500,
+		tagsOf("read_note"),
+	);
+	writeFileSync(file(11), `${start}\n${body}\n`);
+	const endsBetweenReadAndCheck = (pid: number) => {
+		if (pid !== 11) return false;
+		appendFileSync(
+			file(11),
+			`${rest.join("\n")}\n${JSON.stringify({ type: "status", phase: "exit", t: NOW, pid: 11 })}\n`,
+		);
+		return true;
+	};
+	Calls.captured.readNow(records, {
+		...intake,
+		isGone: endsBetweenReadAndCheck,
+	});
+	Calls.captured.readNow(records, { ...intake, isGone: () => true });
+	const [call] = records.captured.ofRun("lg-run-1");
+	expect(call?.error).toBeUndefined();
+	expect(call?.status).toBe(200);
+	expect(call?.doneAt).toBe(new Date(NOW - 491).toISOString());
+});
+
 test("a call is numbered in its run, namespace and node by its start, whichever finished first", () => {
 	const { records, intake, file } = folderWith();
 	const second = callLines(9, 2, NOW - 100, tagsOf("think"));

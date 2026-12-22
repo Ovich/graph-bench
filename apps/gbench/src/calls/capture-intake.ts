@@ -271,6 +271,11 @@ function readCaptureFiles(
 	for (const name of files) {
 		const path = join(options.folder, name);
 		const held = records.captured.fileOffset(name);
+		// V3-17: asked before the read: a process gone then wrote all it will; one that ends during the read keeps its
+		// open calls open until the next tick, which reads the rest, never cutting a call whose done lies past this read
+		const pid = pidOfCaptureFile(name);
+		const gone =
+			Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid, path);
 		let read: ReturnType<typeof newLinesOf>;
 		try {
 			read = newLinesOf(path, held);
@@ -345,9 +350,6 @@ function readCaptureFiles(
 			const complete = fold.take(parsed, line.at);
 			if (complete) keep(complete);
 		}
-		const pid = pidOfCaptureFile(name);
-		const gone =
-			Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid, path);
 		if (gone) {
 			for (const root of open) ended.set(root, "stopped");
 			openRootsOf.delete(path);
