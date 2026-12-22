@@ -198,7 +198,7 @@ function rowLine(row: Row): string {
 			: "",
 	].filter(Boolean);
 	const n = row.answered + row.failed + row.sending + row.notSent;
-	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} samples: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
+	return `${row.lab}  v:${row.variant}  round ${row.round}  ${plural(n, "sample")}: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
 }
 
 // ── a batch ──────────────────────────────────────────────────────────────
@@ -620,7 +620,7 @@ function drySaid(
 	const variants = labs.map(({ plan }) => `v:${plan.name}`);
 	return tagAnswer(context, of, {
 		head: [
-			`would send ${tries} samples on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
+			`would send ${plural(tries, "sample")} on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
 			`requests: ${variants.join(", ")}`,
 		],
 		...(sendable ? { agreed } : {}),
@@ -695,7 +695,7 @@ export async function sentTagged(
 	const short = rows.some((row) => !row.variant || row.answered === 0);
 	return tagAnswer(context, of, {
 		head: [
-			`${wordsOf(of)}: ${labs.length} labs, ${n} samples each, ${agreed.words}`,
+			`${wordsOf(of)}: ${plural(labs.length, "lab")}, ${plural(n, "sample")} each, ${agreed.words}`,
 			...(batch.ended ? [] : [stillLine(toGo, labs.length)]),
 		],
 		agreed,
@@ -819,7 +819,7 @@ export async function finishedTagged(
 		head: [
 			...(agreed
 				? [
-						`${wordsOf(of)}: ${labs.length} labs, to ${n} samples each, ${agreed.words}`,
+						`${wordsOf(of)}: ${plural(labs.length, "lab")}, to ${plural(n, "sample")} each, ${agreed.words}`,
 					]
 				: []),
 			...(cut

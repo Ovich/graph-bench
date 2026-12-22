@@ -547,7 +547,7 @@ function roundLines(
 	outcome: RoundOutcome | undefined,
 	n: number,
 ): string[] {
-	if (!outcome) return [`  ${n} samples still answering`];
+	if (!outcome) return [`  ${plural(n, "sample")} still answering`];
 	return [
 		...outcome.tries.map((each) => {
 			const took = (
@@ -805,7 +805,7 @@ function dryAnswer(
 	n: number,
 ): VerbAnswer {
 	const lines = send.plans.flatMap((plan) => [
-		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} samples  body ${plan.written.body.length} bytes`,
+		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${plural(n, "sample")}  body ${plan.written.body.length} bytes`,
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 		...withoutLines(plan, "would send without"),
 	]);
@@ -958,7 +958,7 @@ export async function sentLab(
 		const outcome = ended ? settled[index] : undefined;
 		const variant = context.records.variants.get(plan.name);
 		lines.push(
-			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (original context)"}  round ${outcome?.round ?? "?"}  ${n} samples${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
+			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (original context)"}  round ${outcome?.round ?? "?"}  ${plural(n, "sample")}${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
 			...plan.changes.map(
 				(change) => `  changed ${change.file}  ${change.change}`,
 			),

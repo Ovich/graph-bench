@@ -9,6 +9,7 @@ import {
 import { ChatUsage } from "@graph-bench/langgraph";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
@@ -126,7 +127,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 		variants.length ? "variants:" : "no variant yet",
 		...variants.map((variant) => {
 			const tries = context.records.tries.ofVariant(variant.name);
-			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${tries.length} samples  ${costText(tries)}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
+			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${plural(tries.length, "sample")}  ${costText(tries)}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
 		}),
 	];
 	const last = variants.at(-1);
