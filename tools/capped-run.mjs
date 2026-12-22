@@ -4,9 +4,9 @@
 // starts. Prints the tree's peak at the end; when the cap kills the run it says `killed at the <n> MB cap: <command>`
 // and exits 137. `--memory-mb 0` measures without a cap. The default cap is a full suite's measured peak with headroom.
 // - Windows: a Job Object (tools/capped-run.ps1); also lists and stops any process the command left running.
-// - Linux: a systemd user scope with MemoryMax. Without systemd-run (a container, macOS): a watchdog that sums the RSS of
-//   the command's process group and descendants every 200 ms, kills them all at the cap, and lists and stops what the
-//   command left running in its group.
+// - Linux: a systemd user scope with MemoryMax. Without systemd-run (a container, macOS), or with one whose scope has no
+//   memory controller (a GitHub runner, T91): a watchdog that sums the RSS of the command's process group and descendants
+//   every 200 ms, kills them all at the cap, and lists and stops what the command left running in its group.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,11 +51,22 @@ function runInJobObject() {
 	return ran.status ?? 1;
 }
 
+/** The scope's cgroup, read from inside it: its memory.peak is there only where the user's manager has the memory controller. */
+const readsScopeMemory =
+	'cat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | tail -1)/memory.peak"';
+
 async function runInMemoryScope() {
-	const hasSystemdRun =
-		spawnSync("systemd-run", ["--user", "--scope", "--quiet", "true"])
-			.status === 0;
-	if (!hasSystemdRun) return await runUnderRssWatchdog();
+	const scopeProbe = spawnSync(
+		"systemd-run",
+		["--user", "--scope", "--quiet", "--", "sh", "-c", readsScopeMemory],
+		{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+	);
+	if (scopeProbe.status !== 0 && scopeProbe.error === undefined)
+		// T91: a GitHub runner has systemd-run but delegates no memory controller to the user: no cap, no peak there
+		console.error(
+			"capped-run: systemd-run's scope has no memory controller here: the watchdog caps the run",
+		);
+	if (scopeProbe.status !== 0) return await runUnderRssWatchdog();
 	const scratch = mkdtempSync(join(tmpdir(), "capped-run-"));
 	const outcome = join(scratch, "outcome");
 	const limits =
