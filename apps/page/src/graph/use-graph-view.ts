@@ -1,6 +1,6 @@
 // What the Graph tool shows: the graph's structure, live (see-graph#D6), its runs and the picked run, refetched at each live seq.
 import type { RunDetail, RunSummary } from "@graph-bench/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ServedGraph } from "./graph-drawing";
 
 /** The graph drawn with each subgraph as one node (0) or with its insides (1), as the server's `xray` (calls#D36). */
@@ -70,59 +70,82 @@ export function useGraphView(
 			current = false;
 		};
 	}, [graphId, structureKey, xray, hasStructure]);
+	// T51: the run asked, read one read at a time; a live seq while one is in flight asks one more after it, never drops
+	// it (a read slower than the seqs, as with a server going down, was dropped at each and the run never came)
+	const asked = useRef({ graphId, runName });
+	asked.current = { graphId, runName };
+	const runsRead = useRef({ inFlight: false, isDue: false, isMounted: true });
+	useEffect(() => {
+		runsRead.current.isMounted = true;
+		return () => {
+			runsRead.current.isMounted = false;
+		};
+	}, []);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the runs again (see-graph#D25).
 	useEffect(() => {
 		if (!graphId) return;
-		let current = true;
+		const reading = runsRead.current;
+		reading.isDue = true;
+		if (reading.inFlight) return;
+		reading.inFlight = true;
 		(async () => {
-			const list = await readJson<RunSummary[]>(
-				`/api/runs?graph=${encodeURIComponent(graphId)}`,
-			);
-			// the list could not be read: what is shown stays
-			if (isProblem(list)) return;
-			const name = runName ?? list[0]?.name;
-			const run = name
-				? await readJson<RunDetail>(
-						`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(name)}`,
-					)
-				: undefined;
-			const shown = run && !isProblem(run) ? run : undefined;
-			// The run before it on the same thread: the interrupt a resume answered (the playback's first position).
-			const earlier = shown
-				? list
-						.slice(list.findIndex((each) => each.name === shown.name) + 1)
-						.find((each) => each.threadId === shown.threadId)
-				: undefined;
-			const earlierDetail = earlier
-				? await readJson<RunDetail>(
-						`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(earlier.name)}`,
-					)
-				: undefined;
-			if (!current) return;
-			setView((held) => {
-				const listed = { ...held, runs: list, runsGraphId: graphId };
-				// the run shown is still listed and its read failed: it stays
-				if (
-					!shown &&
-					held.run?.graphId === graphId &&
-					held.run.name === name &&
-					list.some((each) => each.name === name)
-				)
-					return listed;
-				return {
-					...listed,
-					run: shown,
-					resumedFrom:
-						earlierDetail && !isProblem(earlierDetail)
-							? earlierDetail.interrupt
-							: undefined,
-				};
-			});
+			while (reading.isDue) {
+				reading.isDue = false;
+				const { graphId: graph, runName: named } = asked.current;
+				if (graph) await readRunsOf(graph, named);
+			}
+			reading.inFlight = false;
 		})();
-		return () => {
-			current = false;
-		};
 	}, [graphId, runName, liveSeq]);
+	async function readRunsOf(graphId: string, runName: string | undefined) {
+		const list = await readJson<RunSummary[]>(
+			`/api/runs?graph=${encodeURIComponent(graphId)}`,
+		);
+		// the list could not be read: what is shown stays
+		if (isProblem(list)) return;
+		const name = runName ?? list[0]?.name;
+		const run = name
+			? await readJson<RunDetail>(
+					`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(name)}`,
+				)
+			: undefined;
+		const shown = run && !isProblem(run) ? run : undefined;
+		// The run before it on the same thread: the interrupt a resume answered (the playback's first position).
+		const earlier = shown
+			? list
+					.slice(list.findIndex((each) => each.name === shown.name) + 1)
+					.find((each) => each.threadId === shown.threadId)
+			: undefined;
+		const earlierDetail = earlier
+			? await readJson<RunDetail>(
+					`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(earlier.name)}`,
+				)
+			: undefined;
+		const isStillAsked =
+			runsRead.current.isMounted &&
+			asked.current.graphId === graphId &&
+			asked.current.runName === runName;
+		if (!isStillAsked) return;
+		setView((held) => {
+			const listed = { ...held, runs: list, runsGraphId: graphId };
+			// the run shown is still listed and its read failed: it stays
+			if (
+				!shown &&
+				held.run?.graphId === graphId &&
+				held.run.name === name &&
+				list.some((each) => each.name === name)
+			)
+				return listed;
+			return {
+				...listed,
+				run: shown,
+				resumedFrom:
+					earlierDetail && !isProblem(earlierDetail)
+						? earlierDetail.interrupt
+						: undefined,
+			};
+		});
+	}
 	// Until the structure at the chosen xray arrives, none is handed on: the graph keeps its last drawing (V4-24).
 	const served = view.servedXray === xray ? view.served : null;
 	// A run read for another graph or another run name is never handed on, even for one frame (experience-fixes#D13).

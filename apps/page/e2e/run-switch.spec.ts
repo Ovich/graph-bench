@@ -261,6 +261,44 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 	}
 });
 
+test("T51: a run whose reads are slower than the live seqs still comes: a seq in flight asks once more, never drops the read", async ({
+	page,
+}) => {
+	const { gbench } = scratchBench("gbench-e2e-seqs-");
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page);
+		// a records change every 300 ms, as a server going down makes them: faster than r1's reads (HELD_MS)
+		let seq = 1;
+		await page.route("**/api/live", (route) =>
+			route.fulfill({
+				contentType: "text/event-stream",
+				body: `retry: 300\ndata: {"seq":${++seq}}\n\n`,
+			}),
+		);
+		await page.goto(opened.data.url);
+		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		await page.getByTestId("tool-tab-calls").click();
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"3 calls",
+		);
+		await page.getByTestId("run-picker-button").click();
+		await page
+			.getByTestId("run-menu")
+			.getByRole("menuitem")
+			.filter({ hasText: "r1" })
+			.click();
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"1 call",
+			{ timeout: 4 * HELD_MS },
+		);
+	} finally {
+		gbench("--stop");
+	}
+});
+
 // Every read of the run refused at some live seqs: what is shown stays, and is read again when the bench answers.
 test("reads that fail keep the run on screen", async ({ page }) => {
 	const { gbench } = scratchBench("gbench-e2e-kept-");
