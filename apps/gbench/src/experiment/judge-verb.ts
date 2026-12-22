@@ -6,11 +6,13 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
-import { givenUpText, isJudgesStop } from "./scored";
+import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
 import { Work } from "./work";
 import { lackingOf } from "./working";
 
 const JUDGE_LINE = "gbench judge";
+/** C3-2-10: files handed out so long with no answer are past the judges' own time: `gbench judge` says why. */
+const JUDGES_UNHEARD_MS = 5 * 60_000;
 
 /** Work still to come, read from the records (no line run since the bench started): replays missing, a version unjudged. */
 const isWorkLeft = (
@@ -123,7 +125,7 @@ export const judgeVerbOf =
 				// V1-58: the experiment's line first, the one that reads the answers in; then this one again
 				return said(
 					waiting.length
-						? `${plural(waiting.length, "file")} still with the judges`
+						? `${plural(waiting.length, "file")} still with the judges${unheardText(records, waiting, handed)}`
 						: `nothing to judge yet: ${stopped?.why ?? (Work.doing(records) || "no line is running")}; run ${JUDGE_LINE} again once ${stopped?.line ?? "the experiment's line"} runs`,
 					stopped && !waiting.length
 						? [stopped.line, JUDGE_LINE]
@@ -143,3 +145,17 @@ export const judgeVerbOf =
 			);
 		}
 	};
+
+/** `; no judge answered in 6 min: <why>` once the files waiting were all handed out that long ago; else nothing. */
+function unheardText(
+	records: Records,
+	waiting: readonly string[],
+	handed: ReturnType<typeof Work.handed>,
+): string {
+	const handedAt = waiting.map((path) => handed.get(path)?.at ?? 0);
+	if (handedAt.some((at) => !at)) return "";
+	const unheardMs = Date.now() - Math.max(...handedAt);
+	return unheardMs < JUDGES_UNHEARD_MS
+		? ""
+		: `; no judge answered in ${Math.floor(unheardMs / 60_000)} min: ${judgesUnheardWhy(records.project.folder)}`;
+}
