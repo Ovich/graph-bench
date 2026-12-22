@@ -30,7 +30,6 @@ export const NOTHING_WRITTEN =
 export const isOkGiven = (flags: Record<string, unknown>): boolean =>
 	typeof flags.ok === "string" && flags.ok.trim() !== "";
 
-
 /** The files a plan writes or changes, each with the lines in it. */
 export function planLines(
 	plan: CapturePlan,

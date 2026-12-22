@@ -120,7 +120,12 @@ export async function examplesServices(
 	console.log(
 		`resends carry GBENCH_ANTHROPIC_API_KEY=stub-not-a-key and GBENCH_ANTHROPIC_BASE_URL=${stubUrl} (the feed sets them on its CLI calls)`,
 	);
-	const captured = gbench("capture", "on", "--ok", "the dev field records its examples");
+	const captured = gbench(
+		"capture",
+		"on",
+		"--ok",
+		"the dev field records its examples",
+	);
 	console.log(
 		captured.exitCode === 0
 			? "capture on for examples/py-graph (off again at Ctrl+C)"
