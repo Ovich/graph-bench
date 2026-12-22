@@ -9,7 +9,11 @@
 // whose last message is a user's text -> tool_use of the first tool, input {"text": <that text>}; otherwise a short text.
 // Verifier modes (T136b), by a trigger in the last user text: "[rate-limit]" -> 429 rate_limit_error with retry-after
 // STUB_RETRY_AFTER_S (1) every time; "[rate-limit-once]" -> that 429 for the first send of a body, then its answer;
-// "[slow]" -> its answer held STUB_SLOW_MS (5000) before the first byte.
+// "[slow]" -> its answer held STUB_SLOW_MS (5000) before the first byte; "[vary]" (T136d) -> a text answer that depends
+// on the prompt: its words and a stable quality derive from a hash of the instruction (the system text, and the last
+// user text up to its first ": "), the quality moved by a jitter of at most STUB_VARY_JITTER (0.03) drawn per send of
+// the same body, so replays of one version differ a little. The answer reads "The stand-in's <tag> answer, quality
+// <0.00-1.00>." (the dev field's scripted judge picks by that quality).
 //
 // Its cache, as the API's: a marked prefix (the request's blocks in tools, system, messages order up to each
 // cache_control) is written when no readable entry holds it and read when one does. An entry becomes readable at its
@@ -54,6 +58,10 @@ const RATE_LIMIT_ONCE_TRIGGER = "[rate-limit-once]";
 const SLOW_TRIGGER = "[slow]";
 const RETRY_AFTER_S = Number(process.env.STUB_RETRY_AFTER_S ?? 1);
 const SLOW_MS = Number(process.env.STUB_SLOW_MS ?? 5000);
+const VARY_TRIGGER = "[vary]";
+const VARY_JITTER = Number(process.env.STUB_VARY_JITTER ?? 0.03);
+/** How often each body was answered in "[vary]": its next send draws the next jitter. */
+const variedSends = new Map();
 /** The bodies already rate-limited once, by their hash: their next send is answered. */
 const limitedOnce = new Set();
 const ANSWER_TOKENS = ["The", " stand-in", " answers", " in", " six", " tokens."];
@@ -135,7 +143,30 @@ const answerOf = (request, blocks) => {
   } else if (userText?.includes(RATE_LIMIT_TRIGGER)) return { kind: "rate-limited" };
   if (userText?.includes(REFUSE_TRIGGER)) return { kind: "refused-midway" };
   if (request.tools?.length && userText !== null) return { kind: "tool_use", tool: request.tools[0].name, input: { text: userText } };
+  if (userText?.includes(VARY_TRIGGER)) return { kind: "text", tokens: variedTokensOf(request, userText) };
   return { kind: "text" };
+};
+
+const hashOf = (text) => createHash("sha256").update(text).digest("hex");
+/** A text's hash as a number in [0, 1). */
+const unitOf = (text) => Number.parseInt(hashOf(text).slice(0, 8), 16) / 2 ** 32;
+
+/** What "[vary]" answers by: the system text, and the last user text up to its first ": " (the examples' prompts read
+ * "<instruction>: <the case's material>"). */
+const instructionOf = (request, userText) => {
+  const colon = userText.indexOf(": ");
+  return `${textsOf(request.system).join("\n")}\n${colon < 0 ? userText : userText.slice(0, colon)}`;
+};
+
+/** "[vary]"'s answer: its tag and quality from the instruction, the quality jittered by this body's send count. */
+const variedTokensOf = (request, userText) => {
+  const instruction = instructionOf(request, userText);
+  const body = hashOf(JSON.stringify(request));
+  const send = (variedSends.get(body) ?? 0) + 1;
+  variedSends.set(body, send);
+  const jitter = (unitOf(`${instruction}\n${body}\n${send}`) * 2 - 1) * VARY_JITTER;
+  const quality = Math.min(1, Math.max(0, unitOf(instruction) + jitter));
+  return ["The", " stand-in's", ` ${hashOf(instruction).slice(0, 6)}`, " answer,", " quality", ` ${quality.toFixed(2)}.`];
 };
 
 // prefix hash -> { readableAt, expiresAt }: the cache, in this process only.
@@ -214,7 +245,7 @@ const stopReasonOf = (answer) => (answer.kind === "tool_use" ? "tool_use" : answ
 /** A request whose last user text holds this is answered with part of a JSON text, then `stop_reason: refusal`. */
 const REFUSE_TRIGGER = "[refuse]";
 const REFUSED_TEXT_TOKENS = ['{"strategy": {"title": "', "Quarterly plan", '", "steps": ["draft'];
-const textTokensOf = (answer) => (answer.kind === "refused-midway" ? REFUSED_TEXT_TOKENS : ANSWER_TOKENS);
+const textTokensOf = (answer) => answer.tokens ?? (answer.kind === "refused-midway" ? REFUSED_TEXT_TOKENS : ANSWER_TOKENS);
 
 const sse = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`);
 

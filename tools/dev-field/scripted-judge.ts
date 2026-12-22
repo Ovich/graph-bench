@@ -1,31 +1,84 @@
 // The dev field's judging agent (dev tooling, never shipped): it runs `gbench judge` as the judging agent would and
-// answers each file it is handed from the file's own answer line, the first choice of each `<a|b>` and the output's id,
-// so an experiment's judgments come in at $0 and the same every time. It judges nothing: the verdicts are placeholders.
+// answers each file it is handed from the file's own answer line, so an experiment's judgments come in at $0 and the
+// same every time. It judges nothing: a pick goes to the output the examples' stand-in gave the higher quality in
+// "[vary]" (T136d), the first shown when the two are within NEAR_TIE (a judge's lean to position, so the two orders of a
+// pair can disagree), and to the first choice of each `<a|b>` when an output carries no quality.
 import { readFileSync, writeFileSync } from "node:fs";
 
-/** The answer lines of one judge file: one per output, its id taken from the line under each `## ` heading. */
-function scriptedAnswers(file: string): { to: string; lines: string } {
+/** Qualities closer than this read as a tie a judge breaks by position. */
+const NEAR_TIE = 0.1;
+/** How the stand-in's "[vary]" answer says its quality. */
+const STAND_IN_QUALITY = /\bquality (\d\.\d\d)\b/;
+
+/** One item of a judge file: its id, and the text under each of its labels (`output A`, `output B`, `output`). */
+type JudgedItem = { id: string; shown: Map<string, string> };
+
+/** The items under the file's `## case` headings: an id at the line's start, a label indented 2, its text 4. */
+function itemsOf(lines: readonly string[]): JudgedItem[] {
+	const items: JudgedItem[] = [];
+	let label = "";
+	for (const line of lines.slice(
+		lines.findIndex((each) => each.startsWith("## ")),
+	)) {
+		const item = items.at(-1);
+		if (line.startsWith("## ") || !line.trim()) continue;
+		if (!line.startsWith(" "))
+			items.push({ id: line.trim(), shown: new Map() });
+		else if (/^ {2}\S.*:$/.test(line)) {
+			label = line.trim().slice(0, -1);
+			item?.shown.set(label, "");
+		} else
+			item?.shown.set(label, `${item.shown.get(label) ?? ""}${line.trim()}\n`);
+	}
+	return items;
+}
+
+const qualityOf = (text: string | undefined): number | undefined => {
+	const found = STAND_IN_QUALITY.exec(text ?? "");
+	return found ? Number(found[1]) : undefined;
+};
+
+/** The pick between a pair's two outputs by their stand-in qualities; none when either carries none. */
+export function standInPick(
+	shownA: string,
+	shownB: string,
+): "A" | "B" | undefined {
+	const [a, b] = [qualityOf(shownA), qualityOf(shownB)];
+	if (a === undefined || b === undefined) return undefined;
+	return Math.abs(a - b) < NEAR_TIE || a > b ? "A" : "B";
+}
+
+/** The answer lines of one judge file: one per item, in its order. */
+export function scriptedAnswers(file: string): { to: string; lines: string } {
 	const text = readFileSync(file, "utf8").split(/\r?\n/);
 	const template = text.findIndex((line) => line.startsWith('{"'));
 	const to = text[template - 1]?.trim();
 	if (template < 0 || !to)
 		throw new Error(`${file}: no answer line to fill in`);
-	const ids = text.flatMap((line, at) =>
-		line.startsWith("## ") ? [text[at + 1]?.trim() ?? ""] : [],
-	);
 	const shape = JSON.parse(text[template] as string) as Record<string, string>;
-	const filled = (id: string) =>
-		Object.fromEntries(
+	const filled = ({ id, shown }: JudgedItem) => {
+		const picked = standInPick(
+			shown.get("output A") ?? "",
+			shown.get("output B") ?? "",
+		);
+		return Object.fromEntries(
 			Object.entries(shape).map(([key, value]) => {
-				const choices = /^<([^>]*\|[^>]*)>$/.exec(value);
-				if (choices) return [key, choices[1]?.split("|")[0]];
+				const choices = /^<([^>]*\|[^>]*)>$/.exec(value)?.[1]?.split("|");
+				if (choices)
+					return [
+						key,
+						picked && choices.includes(picked) ? picked : choices[0],
+					];
 				if (/\bid\b/.test(value)) return [key, id];
 				return [key, "scripted by the dev field"];
 			}),
 		);
+	};
 	return {
 		to,
-		lines: `${ids.map((id) => JSON.stringify(filled(id))).join("\n")}\n`,
+		lines: `${itemsOf(text)
+			.map((item) => JSON.stringify(filled(item)))
+			.join("\n")}\n`,
 	};
 }
 

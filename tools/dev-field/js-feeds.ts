@@ -164,6 +164,18 @@ const experimentFile = (devHome: string, name: string, text: string) => {
 	writeFileSync(join(folder, name), text);
 	return `experiments/${name}`;
 };
+/**
+ * The prompts of the whole-graph experiments (T136d): each holds the stand-in's "[vary]", so its answer and quality follow
+ * the prompt, and the scripted judge picks by them. Chosen by their hash against the original's: the better version's
+ * quality is clear of the original's by more than the judge's near tie and both jitters (every pair won), the can't-tell
+ * version's within it less both jitters (every pair split by position). vary-experiment.test.ts holds the outcomes.
+ */
+export const VARIED_PROMPTS = {
+	original: "[vary] Say what this person did",
+	better: "[vary] In plain words, say what this person did",
+	cantTell: "[vary] Name what this person did",
+	unjudged: "[vary] Say in a few words what this person did",
+} as const;
 const wholeGraph = (see: string) => `person:
   see: "${see}"
   may pay for: [claude-haiku-5-5]
@@ -191,8 +203,11 @@ agent:
 
 /** A version: the prompt of profile_reading_js changed in the work folder `start` named, committed. */
 function versionCommitted(devHome: string, worktree: string, prompt: string) {
-	const project = jsProjectOf(devHome);
-	const folder = join(project, worktree);
+	promptCommitted(join(jsProjectOf(devHome), worktree), prompt);
+}
+
+/** The prompt of profile_reading_js changed in `folder`, a checkout of the scratch project, and committed there. */
+function promptCommitted(folder: string, prompt: string) {
 	const source = join(folder, "src", "intake", "profile-reading.ts");
 	writeFileSync(
 		source,
@@ -208,9 +223,20 @@ function versionCommitted(devHome: string, worktree: string, prompt: string) {
 		"-c",
 		"user.email=dev-field@localhost",
 		"commit",
-		"-qam",
+		"-qm",
 		prompt,
+		"--",
+		source,
 	);
+}
+
+/** The scratch project's own prompt made the varied original, committed on main once, before the first experiment:
+ * every experiment after measures from it (the store feed's runs were recorded before). */
+function variedOriginalCommitted(devHome: string) {
+	const project = jsProjectOf(devHome);
+	const source = join(project, "src", "intake", "profile-reading.ts");
+	if (!readFileSync(source, "utf8").includes(VARIED_PROMPTS.original))
+		promptCommitted(project, VARIED_PROMPTS.original);
 }
 
 /** The work folder `start` asks for, made as its `next:` line says (`git worktree add <folder> -b <branch> <sha>`). */
@@ -231,9 +257,9 @@ function workFolderMade(devHome: string, out: string, context: Context) {
 	context.worktree = folder as string;
 }
 
-/** experiment: a whole-graph experiment on intake_js started, tried and finished with its verdicts (judged by the
- * scripted judge); a call experiment on profile_reading_js/read_note started, judged and finished; then a whole-graph
- * experiment started and tried, its version's judge files left waiting, ready for `gbench judge` and `finish`. Needs the
+/** experiment: a whole-graph experiment on intake_js started, tried on a better version and on one that can't tell, and
+ * finished with its verdicts (judged by the scripted judge, the can't-tell version's pairs split by order); a call
+ * experiment on profile_reading_js/read_note started, judged and finished; then a whole-graph experiment started and tried, its version's judge files left waiting, ready for `gbench judge` and `finish`. Needs the
  * `store` feed's kept cases first. */
 export const experimentFeed = (devHome: string): Step[] => {
 	const finished = experimentFile(
@@ -249,6 +275,7 @@ export const experimentFeed = (devHome: string): Step[] => {
 	);
 	return [
 		{
+			before: () => variedOriginalCommitted(devHome),
 			args: ["start", finished, "--wait", "5"],
 			judged: true,
 			fixture: "exp-finished",
@@ -260,7 +287,17 @@ export const experimentFeed = (devHome: string): Step[] => {
 				versionCommitted(
 					devHome,
 					context.worktree ?? "",
-					"In one plain sentence, say what this person did",
+					VARIED_PROMPTS.better,
+				),
+			args: (context) => ["try", context.worktree ?? "", "--wait", "5"],
+			judged: true,
+		},
+		{
+			before: (context) =>
+				versionCommitted(
+					devHome,
+					context.worktree ?? "",
+					VARIED_PROMPTS.cantTell,
 				),
 			args: (context) => ["try", context.worktree ?? "", "--wait", "5"],
 			judged: true,
@@ -284,7 +321,7 @@ export const experimentFeed = (devHome: string): Step[] => {
 				versionCommitted(
 					devHome,
 					context.worktree ?? "",
-					"Say in a few words what this person did",
+					VARIED_PROMPTS.unjudged,
 				),
 			// nobody judges: the bench waits 90 s for a judging agent, then leaves the files for one (exit 4)
 			args: (context) => ["try", context.worktree ?? "", "--wait", "0"],
