@@ -1,0 +1,333 @@
+// A run's store as the Store tool lists it (store-capture §5): one row per item the run touched, what it did to it against
+// the seed, at which steps, by which node; a search, which names no item, one row per namespace and query. Or one row per
+// operation, in the order they ran. A read that found nothing is a read.
+import type { RunTask, StoreOp, StoreView } from "@graph-bench/contracts";
+import {
+	briefWords,
+	isSame,
+	type PathChange,
+	pathChangesOf,
+	pathWords,
+} from "./value-change";
+
+/** What the run did to a row, the chips' words. */
+export type StoreKind = "added" | "edited" | "removed" | "read" | "missed";
+
+const STORE_KINDS: readonly StoreKind[] = [
+	"added",
+	"edited",
+	"removed",
+	"read",
+	"missed",
+];
+
+/** An item's address, as copied: the namespace's segments, then the key. */
+export const itemAddressOf = (namespace: string[], key: string): string =>
+	JSON.stringify([...namespace, key]);
+
+const namespaceKeyOf = (namespace: string[]) => JSON.stringify(namespace);
+
+/** `profile_writes › u-7f3a`. */
+export const namespaceWords = (namespace: string[]): string =>
+	namespace.join(" › ");
+
+/** A step's mark on a row's strip: a write wins over a read at the same step, a miss over a read. */
+export type StepMark = "write" | "miss" | "read";
+
+export interface StoreRow {
+	/** Its `data-open-key`: the item's address, or a search's namespace and query. */
+	open: string;
+	namespace: string[];
+	/** An item's key; none for a search. */
+	key?: string;
+	/** A search, which names no item: its query, when it had one, and what the last one found. */
+	search?: { query?: string; found: number };
+	kind: StoreKind;
+	/** In the seed, with its value there. */
+	had: boolean;
+	before?: unknown;
+	/** There at the run's end, with its value; unknown for an item read outside the seed. */
+	has: boolean;
+	after?: unknown;
+	ops: StoreOp[];
+	marks: ReadonlyMap<number, StepMark>;
+	writers: string[];
+	readers: string[];
+}
+
+const writes = (op: StoreOp) => op.op === "put" || op.op === "delete";
+
+function marksOf(ops: readonly StoreOp[]): Map<number, StepMark> {
+	const rank: Record<StepMark, number> = { read: 0, miss: 1, write: 2 };
+	const marks = new Map<number, StepMark>();
+	for (const op of ops) {
+		const mark: StepMark = writes(op) ? "write" : op.miss ? "miss" : "read";
+		const held = marks.get(op.step);
+		if (!held || rank[mark] > rank[held]) marks.set(op.step, mark);
+	}
+	return marks;
+}
+
+const nodesOf = (ops: readonly StoreOp[]) => [
+	...new Set(ops.map((op) => op.node)),
+];
+
+/** The rows of a run's store, in the order their first operation ran. */
+export function storeRowsOf(view: StoreView): StoreRow[] {
+	const seed = new Map(
+		view.seed.map((item) => [
+			itemAddressOf(item.namespace, item.key),
+			item.value,
+		]),
+	);
+	const changes = new Map(
+		view.changes.map((change) => [
+			itemAddressOf(change.namespace, change.key),
+			change,
+		]),
+	);
+	const held = new Map<string, StoreOp[]>();
+	for (const op of [...view.ops].sort((one, other) => one.seq - other.seq)) {
+		const open =
+			op.op === "search" || op.key === undefined
+				? `search:${JSON.stringify([op.namespace, op.query ?? ""])}`
+				: itemAddressOf(op.namespace, op.key);
+		held.set(open, [...(held.get(open) ?? []), op]);
+	}
+	return [...held].map(([open, ops]): StoreRow => {
+		const [first] = ops as [StoreOp];
+		const marks = marksOf(ops);
+		const writers = nodesOf(ops.filter(writes));
+		const readers = nodesOf(ops.filter((op) => !writes(op)));
+		const missed = ops.some((op) => op.miss);
+		if (first.op === "search" || first.key === undefined)
+			return {
+				open,
+				namespace: first.namespace,
+				search: {
+					...(first.query ? { query: first.query } : {}),
+					found: ops.at(-1)?.found ?? 0,
+				},
+				kind: missed ? "missed" : "read",
+				had: false,
+				has: false,
+				ops,
+				marks,
+				writers,
+				readers,
+			};
+		const had = seed.has(open);
+		const before = seed.get(open);
+		const change = changes.get(open);
+		const has = change ? change.change !== "remove" : had;
+		const after = change && change.change !== "remove" ? change.after : before;
+		const kind: StoreKind = change
+			? ({ add: "added", edit: "edited", remove: "removed" } as const)[
+					change.change
+				]
+			: writers.length > 0
+				? "edited"
+				: missed
+					? "missed"
+					: "read";
+		return {
+			open,
+			namespace: first.namespace,
+			key: first.key,
+			kind,
+			had,
+			...(had ? { before } : {}),
+			has,
+			...(has ? { after } : {}),
+			ops,
+			marks,
+			writers,
+			readers,
+		};
+	});
+}
+
+/** A row the run wrote, or a read the seed did not cover: listed first, the reads under them. */
+export const isFirst = (row: StoreRow): boolean => row.kind !== "read";
+
+/** What a read found, as said: `found`, `nothing`, `2,000 items`. */
+export function foundWords(op: Pick<StoreOp, "op" | "found">): string {
+	const found = op.found ?? 0;
+	if (found === 0) return "nothing";
+	return op.op === "search"
+		? `${found.toLocaleString("en")} ${found === 1 ? "item" : "items"}`
+		: "found";
+}
+
+/** A row's words: its mark (`+`, `~`, `−`), what it says, a rest said in a quieter tone; `quiet`, all of it. */
+export interface RowWords {
+	mark?: "+" | "~" | "−";
+	text: string;
+	rest?: string;
+	quiet?: boolean;
+}
+
+/** The paths an edit changed, against the seed. */
+export const changedPathsOf = (row: StoreRow): PathChange[] =>
+	pathChangesOf(row.before, row.after);
+
+/** What the run did to the row: `+ added`, `~ edited bio "likes hiking"`, `− removed`, `read only`, `nothing`. */
+export function rowWordsOf(row: StoreRow): RowWords {
+	if (row.search)
+		return {
+			text: `→ ${foundWords({ op: "search", found: row.search.found })}`,
+			quiet: row.search.found === 0,
+		};
+	switch (row.kind) {
+		case "added":
+			return { mark: "+", text: "added", rest: briefWords(row.after) };
+		case "removed":
+			return { mark: "−", text: "removed", rest: briefWords(row.before) };
+		case "edited": {
+			if (isSame(row.before, row.after) && row.had === row.has)
+				return { text: "written, as it was", quiet: true };
+			const [first, ...more] = changedPathsOf(row);
+			return {
+				mark: "~",
+				text: `edited ${first ? pathWords(first) : ""}`.trim(),
+				...(more.length ? { rest: `+${more.length}` } : {}),
+			};
+		}
+		case "read":
+		case "missed": {
+			const found = row.ops.some((op) => (op.found ?? 0) > 0);
+			return found ? { text: "read only" } : { text: "nothing", quiet: true };
+		}
+	}
+}
+
+/** The run's steps, those its root tasks ran and those its store calls were made at, in order. */
+export function storeStepsOf(
+	view: Pick<StoreView, "ops">,
+	tasks: readonly Pick<RunTask, "namespace" | "step">[] = [],
+): number[] {
+	return [
+		...new Set([
+			...tasks.filter((task) => !task.namespace).map((task) => task.step),
+			...view.ops.map((op) => op.step),
+		]),
+	].sort((one, other) => one - other);
+}
+
+/** One namespace's rows: those written or missed, then the reads, folded. */
+export interface NamespaceGroup {
+	namespace: string[];
+	first: StoreRow[];
+	reads: StoreRow[];
+}
+
+/** The rows by namespace, in the order each namespace was first touched. */
+export function namespaceGroupsOf(rows: readonly StoreRow[]): NamespaceGroup[] {
+	const groups = new Map<string, NamespaceGroup>();
+	for (const row of rows) {
+		const at = namespaceKeyOf(row.namespace);
+		const group = groups.get(at) ?? {
+			namespace: row.namespace,
+			first: [],
+			reads: [],
+		};
+		groups.set(at, group);
+		(isFirst(row) ? group.first : group.reads).push(row);
+	}
+	return [...groups.values()];
+}
+
+/** One operation of the run, in order: what it did to its item, as a chip counts it. */
+export interface OpRow {
+	open: string;
+	op: StoreOp;
+	row: StoreRow;
+	kind: StoreKind;
+}
+
+/** Every operation in the order it ran, each with the row of its item and what it did there. */
+export function opRowsOf(view: StoreView, rows: readonly StoreRow[]): OpRow[] {
+	const rowOf = new Map(
+		rows.flatMap((row) => row.ops.map((op) => [op.seq, row] as const)),
+	);
+	const there = new Map(
+		rows
+			.filter((row) => row.key !== undefined)
+			.map((row) => [row.open, row.had]),
+	);
+	return [...view.ops]
+		.sort((one, other) => one.seq - other.seq)
+		.flatMap((op): OpRow[] => {
+			const row = rowOf.get(op.seq);
+			if (!row) return [];
+			const was = there.get(row.open) ?? false;
+			const kind: StoreKind =
+				op.op === "put"
+					? was
+						? "edited"
+						: "added"
+					: op.op === "delete"
+						? "removed"
+						: op.miss
+							? "missed"
+							: "read";
+			if (op.op === "put") there.set(row.open, true);
+			if (op.op === "delete") there.set(row.open, false);
+			return [{ open: `op:${op.seq}`, op, row, kind }];
+		});
+}
+
+/** An operation's words after its address: `→ 2,000 items`, `→ nothing`, `written`, `deleted`. */
+export function opWordsOf({ op }: OpRow): RowWords {
+	if (op.op === "put") return { text: "written" };
+	if (op.op === "delete") return { text: "deleted" };
+	const found = foundWords(op);
+	return { text: `→ ${found}`, quiet: found === "nothing" };
+}
+
+/** What the lead facts count: the items written of those touched, the operations, the misses. */
+export function storeCountsOf(view: StoreView, rows: readonly StoreRow[]) {
+	const items = rows.filter((row) => row.key !== undefined);
+	return {
+		items: items.length,
+		written: items.filter((row) => row.writers.length > 0).length,
+		operations: view.ops.length,
+		misses: view.ops.filter((op) => op.miss).length,
+	};
+}
+
+/** Each kind with its count, in the chips' order; those with none left out. */
+export function kindCountsOf(
+	kinds: readonly StoreKind[],
+): { kind: StoreKind; count: number }[] {
+	return STORE_KINDS.map((kind) => ({
+		kind,
+		count: kinds.filter((each) => each === kind).length,
+	})).filter(({ count }) => count > 0);
+}
+
+/**
+ * The namespace segments every row shares, past the first: below 1000 px a row drops them and keeps the first segment
+ * and the key. Their places in the namespace.
+ */
+export function sharedSegmentsOf(namespaces: readonly string[][]): Set<number> {
+	const [first] = namespaces;
+	const shared = new Set<number>();
+	if (!first) return shared;
+	for (let at = 1; at < first.length; at++)
+		if (namespaces.every((each) => each[at] === first[at])) shared.add(at);
+	return shared;
+}
+
+/** The texts the filter reads in a row: its namespace, key, query, nodes and words. */
+export const storeTextsOf = (row: StoreRow): string[] => [
+	namespaceWords(row.namespace),
+	row.key ?? "",
+	row.search?.query ?? "",
+	...row.writers,
+	...row.readers,
+	(() => {
+		const words = rowWordsOf(row);
+		return [words.mark, words.text, words.rest].filter(Boolean).join(" ");
+	})(),
+];
