@@ -15,23 +15,16 @@ import { join } from "node:path";
 let io;
 const writeLine = (line) => io.writeLine(line);
 const writeStatus = (phase, fields) => io.writeStatus(phase, fields);
-const recording = () => io.recording();
-const nodeConfig = () => io.nodeConfig();
-const isModelCall = (host, path) => io.isModelCall(host, path);
 
 const STORE_SEEDS = process.env.GBENCH_STORE_SEEDS;
 const SNAPSHOT_PAGE = 1000;
 const LARGE_NAMESPACE_ITEMS = 2000;
 /** The ids a namespace carries no value of: dropped from a recorded `configurable` without a word. */
-const RUN_IDS = new Set([
-	"thread_id",
-	"checkpoint_id",
-	"checkpoint_ns",
-	"checkpoint_map",
-	"run_id",
-	"assistant_id",
-	"graph_id",
-]);
+const RUN_IDS = new Set(
+	"thread_id checkpoint_id checkpoint_ns checkpoint_map run_id assistant_id graph_id".split(
+		" ",
+	),
+);
 
 /** hook.json: the served graph ids, the seed declarations, the dataVersion; none: no invocation is an entry. */
 function hookSettings() {
@@ -200,7 +193,7 @@ function graphNameOf(graph, options, parent) {
 
 /** An invocation of a served graph, kept: its entry and the options it runs with; else undefined, run as it is. */
 async function entryBegun(graph, input, options) {
-	const outer = nodeConfig();
+	const outer = io.nodeConfig();
 	// the running node's, else the config it passed on; a marker of no live entry (a replayed configurable) is ignored
 	const parentEntry = [
 		outer?.configurable?.__gbench_entry,
@@ -209,7 +202,7 @@ async function entryBegun(graph, input, options) {
 	const parent = entries.get(parentEntry);
 	const root = rootCalls.get(parent?.root);
 	const replay = parent ? root?.replay : options?.metadata?.gbench_replay;
-	if (!parent && !replay && !recording()) return undefined;
+	if (!parent && !replay && !io.recording()) return undefined;
 	const settings = root?.settings ?? hookSettings();
 	idleSaid(settings);
 	if (!settings) return undefined;
@@ -434,7 +427,7 @@ function writtenItem(item) {
 
 /** The kept entry a store call or an outside read is made in, with its node and step; none outside one. */
 function callInEntry() {
-	const config = nodeConfig();
+	const config = io.nodeConfig();
 	const entry = config?.configurable?.__gbench_entry;
 	const root = rootOfEntry(entry);
 	if (!root) return undefined;
@@ -513,23 +506,12 @@ function patchBatchedStore(Batched) {
 	}
 }
 
-const LANGGRAPH_CLASSES = [
-	[
-		/[\\/]@langchain[\\/]langgraph[\\/]dist[\\/]pregel[\\/]index\.c?js$/,
-		"Pregel",
-		"pregel",
-	],
-	[
-		/[\\/]@langchain[\\/]langgraph-checkpoint[\\/]dist[\\/]store[\\/]batch\.c?js$/,
-		"AsyncBatchedStore",
-		"batched",
-	],
-	[
-		/[\\/]@langchain[\\/]langgraph-checkpoint[\\/]dist[\\/]store[\\/]memory\.c?js$/,
-		"InMemoryStore",
-		"memory",
-	],
-];
+/** The LangGraph modules patched, by their path under the last `@langchain/`: the class each exports, and its patch. */
+const LANGGRAPH_CLASSES = {
+	"langgraph/dist/pregel/index": ["Pregel", "pregel"],
+	"langgraph-checkpoint/dist/store/batch": ["AsyncBatchedStore", "batched"],
+	"langgraph-checkpoint/dist/store/memory": ["InMemoryStore", "memory"],
+};
 
 /** Installs the store capture in this process: once, from the hook's install. */
 export function installStoreCapture(lent) {
@@ -553,10 +535,11 @@ export function installStoreCapture(lent) {
 		load(url, context, nextLoad) {
 			const loaded = nextLoad(url, context);
 			try {
-				const path = decodeURIComponent(url);
-				const target = LANGGRAPH_CLASSES.find(([file]) => file.test(path));
-				if (!target || loaded.source == null) return loaded;
-				const [, className, patch] = target;
+				const path = decodeURIComponent(url).replaceAll("\\", "/");
+				const target = /.*\/@langchain\/(.+)\.c?js$/.exec(path)?.[1];
+				if (!Object.hasOwn(LANGGRAPH_CLASSES, target) || loaded.source == null)
+					return loaded;
+				const [className, patch] = LANGGRAPH_CLASSES[target];
 				const source =
 					typeof loaded.source === "string"
 						? loaded.source
@@ -580,7 +563,10 @@ let socketJustOpened;
 function outsideRead(kind, host, path) {
 	if (insideStoreCall.getStore()) return;
 	const call = callInEntry();
-	if (!call) return;
+	if (call) outsideReadLine(call, kind, host, path);
+}
+
+const outsideReadLine = (call, kind, host, path) =>
 	writeLine({
 		type: "outside_read",
 		entry: call.entry,
@@ -590,6 +576,11 @@ function outsideRead(kind, host, path) {
 		host,
 		...(path ? { path } : {}),
 	});
+
+/** An HTTP request: an outside read unless it is a model call; its path without the query. */
+function httpRequest(hostname, host, rawPath) {
+	const path = String(rawPath).split("?")[0];
+	if (!io.isModelCall(hostname, path)) outsideRead("http", host, path);
 }
 
 function watchOutsideReads() {
@@ -612,14 +603,7 @@ function watchOutsideReads() {
 			socket.once("connectionAttempt", (ip, port) => {
 				if (!opened.http)
 					try {
-						writeLine({
-							type: "outside_read",
-							entry: call.entry,
-							node: call.node,
-							step: call.step,
-							kind: "tcp",
-							host: `${ip}:${port}`,
-						});
+						outsideReadLine(call, "tcp", `${ip}:${port}`);
 					} catch {}
 			});
 		} catch {}
@@ -627,16 +611,13 @@ function watchOutsideReads() {
 	diagnosticsChannel.subscribe("http.client.request.start", ({ request }) => {
 		try {
 			if (socketJustOpened) socketJustOpened.http = true;
-			const path = String(request.path).split("?")[0];
-			if (!isModelCall(String(request.host), path))
-				outsideRead("http", String(request.host), path);
+			httpRequest(String(request.host), String(request.host), request.path);
 		} catch {}
 	});
 	diagnosticsChannel.subscribe("undici:request:create", ({ request }) => {
 		try {
 			const url = new URL(String(request.origin));
-			const path = String(request.path).split("?")[0];
-			if (!isModelCall(url.hostname, path)) outsideRead("http", url.host, path);
+			httpRequest(url.hostname, url.host, request.path);
 		} catch {}
 	});
 }
