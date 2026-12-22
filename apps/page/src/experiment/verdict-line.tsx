@@ -1,7 +1,7 @@
 // A version's result in one line, read without pointing at anything (prototype verdict-readable, `VerdictLine`): what its
 // first question to improve says, on how many cases, how sure, and what became of the questions that must not get worse.
 // Its two lines are there, empty, before any judge has said something: nothing moves when it is said. In the list of
-// versions, brief: no interval, a question by its number where the list numbers them, the guards counted (their names are
+// versions, brief: no interval, a question by its own short name as the pane names it (T65), the guards counted (their names are
 // the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip and at the
 // version's head.
 import { type OverviewVerdict, SAME_BAND } from "@graph-bench/contracts";
@@ -31,11 +31,11 @@ const HELD = new Set(["no loss", "same", "better"]);
 /** What the first question to improve says; nothing before it is judged; brief, without its interval or spread. */
 function aimWordsOf(
 	verdict: OverviewVerdict,
-	{ isBrief = false, nameOf = identifierOf }: Brief = {},
+	isBrief = false,
 ): string | undefined {
 	if (!isJudged(verdict)) return undefined;
 	const { word } = resultOf(verdict);
-	const on = `on ${nameOf(verdict.reading)}`;
+	const on = `on ${identifierOf(verdict.reading)}`;
 	if (word === "too few") return `too few cases for a result ${on}`;
 	if (verdict.standing === "tied")
 		return `same ${on}: the outputs were identical`;
@@ -48,12 +48,6 @@ function aimWordsOf(
 			? `the original alone varies ${spreadWordsOf(verdict)}`
 			: interval;
 	return `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? "not yet sure"}${doubt ? ` (${doubt})` : ""}`;
-}
-
-/** The list's form: no interval, the guards counted, a question named by its number where the list numbers them. */
-interface Brief {
-	isBrief?: boolean;
-	nameOf?: (reading: string) => string;
 }
 
 /** What became of the questions that must not get worse: `all 3 held`, `facts got worse`, `2 held, 1 not yet sure`. */
@@ -83,12 +77,12 @@ export function VerdictLine(props: {
 	verdicts: readonly OverviewVerdict[];
 	className?: string;
 	/** In the list of versions. */
-	brief?: Brief;
+	isBrief?: boolean;
 }) {
 	const guards = props.verdicts.filter((each) => each.guardrail);
 	const aim = props.verdicts.find((each) => !each.guardrail);
-	const aimWords = aim && aimWordsOf(aim, props.brief);
-	const guard = guardWordsOf(guards, props.brief?.isBrief);
+	const aimWords = aim && aimWordsOf(aim, props.isBrief);
+	const guard = guardWordsOf(guards, props.isBrief);
 	const whole = aim && aimWordsOf(aim);
 	const tone = aim ? resultOf(aim).tone : "plain";
 	const mark = aim && aimWords ? `${resultOf(aim).mark} ` : "";

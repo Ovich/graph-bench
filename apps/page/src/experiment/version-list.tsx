@@ -8,10 +8,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { criterionColumnsOf, namesLeastOf } from "./criterion-column";
-import { identifierOf } from "./criterion-name";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { QuestionGrid } from "./question-grid";
-import { numbersOf } from "./questions";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
 import { VerdictLine } from "./verdict-line";
@@ -66,14 +64,6 @@ const resultVerdictsOf = (
 	result: OverviewVersion["result"],
 ) => comparisons.find(({ n }) => n === result)?.verdicts ?? [];
 
-/** `question 2`: a question as the numbered list's heads name it. */
-const questionNumbered =
-	({ questions }: OverviewExperiment) =>
-	(reading: string): string => {
-		const n = numbersOf(questions)(reading);
-		return n === undefined ? identifierOf(reading) : `question ${n}`;
-	};
-
 /** The least the columns beside the criteria take: the version's name, what it changed, how many comparisons. */
 const VERSION_LEAST = 80;
 const WHAT_LEAST = 140;
@@ -110,10 +100,7 @@ function columnsOf(
 						<span className="dg-words">{why}</span>
 						{!original && (
 							<VerdictLine
-								brief={{
-									isBrief: true,
-									...(isNumbered && { nameOf: questionNumbered(experiment) }),
-								}}
+								isBrief
 								verdicts={resultVerdictsOf(experiment, result)}
 							/>
 						)}

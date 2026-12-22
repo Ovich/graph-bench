@@ -20,10 +20,9 @@
 .stage.end {
 	color: var(--ok);
 }
+/* whole words: a line too long wraps, never cut (T50, T65) */
 .stage-words {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: break-word;
 }
 .stage-track {
 	display: grid;
@@ -82,10 +81,8 @@
 }
 .stage-steps b,
 .stage-steps span {
-	overflow: hidden;
 	color: var(--faint);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: break-word;
 }
 .stage-steps b {
 	font-weight: 500;

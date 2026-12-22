@@ -42,13 +42,10 @@ test("in the list, brief: no spread or interval, the guards counted, the whole l
 		guardrail: "breached",
 	};
 	const html = renderToStaticMarkup(
-		<VerdictLine
-			brief={{ isBrief: true, nameOf: () => "question 1" }}
-			verdicts={[aim, guard]}
-		/>,
+		<VerdictLine isBrief verdicts={[aim, guard]} />,
 	);
 	expect(html).toContain(
-		"6 of 8 cases better on question 1, not yet sure</span>",
+		"6 of 8 cases better on says-when, not yet sure</span>",
 	);
 	expect(html).toContain(">must not get worse: 1 got worse<");
 	expect(html).toContain("recruiter-would-rather-receive got worse");
