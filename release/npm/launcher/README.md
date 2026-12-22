@@ -89,7 +89,7 @@ By default the bench records nothing of your model calls: it reads what the Agen
 - **Development servers only**: the hook does nothing when `CI` is set, and `gbench capture on` refuses then. Never turn it on for a deployed server.
 - **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls and the raw capture files of servers that have ended, `gbench purge <graph_id>` one graph's (a file that also holds other graphs' calls, or one a running server still writes, is left and named), `gbench purge --all --ok '<your words>'` every record of the project, its lab folders and what the judges read and wrote. Each says what it removed.
 
-`gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, `capture active`, `capture on · no graph call yet`, `capture bypass: <reason>` or `capture off`, and `key redacted: yes` from the same self-test.
+`gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, `capture active`, `capture on · no graph call since it started`, `capture bypass: <reason>` or `capture off`, and `key redacted: yes` from the same self-test.
 
 ## Threat model
 
