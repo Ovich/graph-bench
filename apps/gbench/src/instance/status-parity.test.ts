@@ -1848,8 +1848,9 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 		words,
 	);
 	expect(brief.join("\n")).not.toContain("v3");
-	// the version's own stage track on the page, under its own name
-	const track = experiment?.versions.find((each) => each.stage?.words);
+	// the version's own stage track on the page, under its own name: the one in progress (W-16: the others keep where
+	// their records stand)
+	const track = experiment?.versions.find((each) => each.progress);
 	expect(track?.name).toBe("v1");
 	expect(track?.stage?.words).toStartWith("replaying v1 · ");
 	expect(heldSaid).toHaveLength(1);
