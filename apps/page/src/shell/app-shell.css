@@ -893,6 +893,8 @@ button.cl:hover {
 	.rail-words,
 	.rail .c,
 	.rail .rect,
+	/* round 2: the recording line is the open rail's, never a syllable per line in 48 px */
+		.rail .recline,
 	.rail-servers,
 	.rail-checkouts,
 	.srvsum > span {
@@ -966,6 +968,27 @@ button.cl:hover {
 		max-width: 120px;
 	}
 }
+/* round 2: a phone's width, the tabs their icons alone (their names on hover and to a reader), never run off */
+@container hd (max-width: 560px) {
+	.tabs {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow-x: auto;
+	}
+	.tab .ic {
+		display: inline;
+	}
+	.tab .tab-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.tab {
+		padding: 0 6px;
+	}
+}
 /* `/` is the filter's on a page that has one, and the address field's on any other */
 .keys .finds,
 .keys .in-pane,
@@ -1029,4 +1052,25 @@ button.cl:hover {
 }
 .rail-reading .rail-sk:nth-child(3) {
 	width: 80%;
+}
+
+/* round 2: a title the keyboard reaches: said under its element while focused */
+.kbd-tip {
+	position: relative;
+}
+.kbd-tip:focus-visible::after {
+	content: attr(data-tip);
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 20;
+	width: max-content;
+	max-width: 280px;
+	padding: 6px 8px;
+	border-radius: var(--r);
+	background: var(--card);
+	box-shadow: 0 6px 18px rgb(15 20 35 / 0.18);
+	color: var(--ink);
+	font: var(--t2) / 16px var(--sans);
+	white-space: pre-wrap;
 }

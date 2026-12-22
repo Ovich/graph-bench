@@ -72,7 +72,7 @@ export function RunHeader(props: {
 								}}
 							>
 								{TOOL_ICONS[each.tool]}
-								<span>{each.label}</span>
+								<span className="tab-label">{each.label}</span>
 								<TabMark tool={each.tool} words={marks[each.tool]} />
 							</button>
 						),

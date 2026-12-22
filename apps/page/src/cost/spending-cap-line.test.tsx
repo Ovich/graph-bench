@@ -46,3 +46,11 @@ test("T121: the spend beside the budget says it is kept after purges", () => {
 		"spent so far, kept after purges",
 	);
 });
+
+test("round 2: the budget's split is reached by the keyboard, said on focus", () => {
+	const html = renderToStaticMarkup(
+		<SpendingCapLine spending={spending(1.25)} />,
+	);
+	expect(html).toContain('tabindex="0"');
+	expect(html).toContain("data-tip=");
+});
