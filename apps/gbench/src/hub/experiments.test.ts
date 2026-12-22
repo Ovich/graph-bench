@@ -47,6 +47,8 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 					question: "Warmer?",
 					phase: "running",
 					at: "2026-12-02T00:00:00.000Z",
+					// T50: where it stands, on the index too
+					stage: { at: 1, words: "original replays · not started" },
 				},
 			],
 			budget: { spent: 0, dollars: 5 },

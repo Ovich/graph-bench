@@ -37,7 +37,8 @@ Bun.serve({ hostname: "127.0.0.1", port: Number(port), idleTimeout: 0, fetch(req
 	if (pathname === "/block") { setTimeout(() => Bun.sleepSync(Number(searchParams.get("ms"))), 20); return new Response("blocks"); }
 	if (pathname === "/_instance/stop") { setTimeout(() => { Bun.sleepSync(Number(stopBlocks)); Bun.write(folder + "/ended-itself", "yes").then(() => process.exit(0)); }, 20); return Response.json({ stopping: true }); }
 	if (pathname === "/_instance/ping") return Response.json({ folder, pid: process.pid, version, authHeader: false });
-	return Response.json({ kind: "show", address: "gbench://", data: {}, truncated: false, next: [], text: "stand-in answered", exit: 0 });
+	// a verb is answered as the instance does: its lines, the answer last (VERB_LINES)
+	return new Response(JSON.stringify({ answer: { kind: "show", address: "gbench://", data: {}, truncated: false, next: [], text: "stand-in answered", exit: 0 } }) + "\\n");
 } });`;
 
 async function busyInstance(version: string, stopBlocksMs = 0) {

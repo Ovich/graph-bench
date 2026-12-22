@@ -332,7 +332,8 @@ test("several servers of one checkout are named, none attached; one whose folder
 	const { brief, records } = bench(main, { runningServers: found }).start();
 	const told = await brief();
 	expect(told.text).toContain("several servers run from this checkout");
-	expect(told.text).toContain(`${two.url}  ${join("packages", "graph")}`);
+	// T47: a printed path has forward slashes on every OS
+	expect(told.text).toContain(`${two.url}  packages/graph`);
 	expect([...told.next].sort()).toEqual(
 		[`gbench attach ${one.url}`, `gbench attach ${two.url}`].sort(),
 	);
