@@ -34,18 +34,26 @@ export function cliStatusOf(
 /** How long the poll reuses the status: its process probe and hook settings are not read at every poll. */
 const POLL_REUSE_MS = 2_000;
 
-const lastOf = new WeakMap<object, { at: number; status: CliStatus }>();
+const lastOf = new WeakMap<
+	object,
+	{ at: number; mark: string; status: CliStatus }
+>();
 
-/** The poll's status: read again at most every two seconds per project. */
+/**
+ * The poll's status: read again at most every two seconds per project, and at once when the records changed (round 2:
+ * the switch and its line never disagree for a poll).
+ */
 export function polledCliStatusOf(
 	context: InstanceContext,
 	servers: () => ServerView[],
 	now = Date.now(),
 ): CliStatus {
 	const last = lastOf.get(context.records);
-	if (last && now - last.at < POLL_REUSE_MS) return last.status;
+	const mark = context.records.changeMark();
+	if (last && last.mark === mark && now - last.at < POLL_REUSE_MS)
+		return last.status;
 	const status = cliStatusOf(context, servers());
-	lastOf.set(context.records, { at: now, status });
+	lastOf.set(context.records, { at: now, mark, status });
 	return status;
 }
 

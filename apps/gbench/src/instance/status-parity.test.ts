@@ -23,7 +23,7 @@ import { Runs } from "../runs";
 import { nestedProject } from "../runs/nested-run.fixture";
 import { runStoreOf } from "../runs/run-store";
 import { Checkouts } from "./checkouts";
-import { cliStatusOf, pageCliStatusOf } from "./cli-status";
+import { cliStatusOf, pageCliStatusOf, polledCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
 import { labResponse, runsResponse } from "./read-api";
 import { startServerWatch } from "./server-watch";
@@ -519,3 +519,22 @@ test("V2-3 parity: the page's status, read as /api/state reads it through the ch
 		else process.env.GBENCH_HOME = saved;
 	}
 }, 60_000);
+
+test("round 2: the switch and its line never disagree for a poll: a switch turned since the last read reads again", async () => {
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const at = Date.now();
+	expect(polledCliStatusOf(context, () => [], at).recording).toStartWith(
+		"recording: off",
+	);
+	await verbRoutes.record(context, {
+		verb: "record",
+		args: ["on"],
+		flags: { ok: "yes, record" },
+		folder: context.folder,
+	});
+	expect(polledCliStatusOf(context, () => [], at + 100).recording).toBe(
+		Recording.briefLine(context.records),
+	);
+});
