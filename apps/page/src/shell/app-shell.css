@@ -970,8 +970,10 @@ button.cl:hover {
 }
 /* round 2: a phone's width, the tabs their icons alone (their names on hover and to a reader), never run off */
 @container hd (max-width: 560px) {
+	/* the tabs a row of their own under the run (SH3-6): never pushed off by the header's names */
 	.tabs {
-		flex: 0 1 auto;
+		order: 10;
+		flex: 1 0 100%;
 		min-width: 0;
 		overflow-x: auto;
 	}
@@ -1073,4 +1075,14 @@ button.cl:hover {
 	color: var(--ink);
 	font: var(--t2) / 16px var(--sans);
 	white-space: pre-wrap;
+}
+/* a phone's width: the header wraps, its run and facts first, its tabs on a row of their own (SH3-6) */
+@media (max-width: 600px) {
+	.hd {
+		flex-wrap: wrap;
+		height: auto;
+		min-height: 48px;
+		padding-block: 4px;
+		row-gap: 2px;
+	}
 }

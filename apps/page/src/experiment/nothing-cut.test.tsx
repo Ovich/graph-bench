@@ -68,3 +68,31 @@ test("T135-1, T135-2: the rail's project name and home, and the app footer's lin
 	// the footer grows with a second line: no fixed height cuts it off
 	expect(ruleOf(sheet, ".rail-foot")).not.toMatch(/(^|\s)height: 34px/);
 });
+
+/** The rules of the media block that opens with `query` in a sheet. */
+const mediaOf = (sheet: string, query: string) => {
+	const at = sheet.indexOf(query);
+	if (at < 0) return "";
+	let depth = 0;
+	for (let end = sheet.indexOf("{", at); end < sheet.length; end++) {
+		if (sheet[end] === "{") depth++;
+		if (sheet[end] === "}" && --depth === 0) return sheet.slice(at, end);
+	}
+	return "";
+};
+
+test("SH3-6: at a phone's width a tool's bar wraps, its facts a line of their own, never drawn under the pills; the header wraps, its tabs a row of their own", async () => {
+	const bar = mediaOf(
+		await css("../lib/tool-page/dev-tool/dev-tool.css"),
+		"@media (max-width: 600px)",
+	);
+	expect(bar).toContain("flex-wrap: wrap");
+	expect(bar).toMatch(/\.dt-bar > \.facts \{[^}]*flex: 1 0 100%/);
+	const shell = await css("../shell/app-shell.css");
+	const header = mediaOf(shell, "@media (max-width: 600px)");
+	expect(header).toMatch(/\.hd \{[^}]*flex-wrap: wrap[^}]*\}/);
+	expect(header).toMatch(/\.hd \{[^}]*height: auto[^}]*\}/);
+	expect(mediaOf(shell, "@container hd (max-width: 560px)")).toMatch(
+		/\.tabs \{[^}]*flex: 1 0 100%/,
+	);
+});
