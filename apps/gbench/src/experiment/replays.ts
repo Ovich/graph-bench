@@ -105,6 +105,8 @@ interface ToReplay {
 	reused?: string;
 	/** Sent again on its version's server as it is now, the first send having met none. */
 	isSentAgain?: boolean;
+	/** Failed once where its case failed nowhere else: sent again live, this second failure the one that counts (T54). */
+	isRetried?: boolean;
 	/** The rate limits it met, and when the first was. */
 	limited?: { times: number; sinceMs: number };
 }
@@ -378,6 +380,17 @@ export async function replayed(
 					continue;
 				}
 				isClean = true;
+				if (
+					sample.failed &&
+					!each.isRetried &&
+					isFirstFailureOf(records, asked, each.found.name)
+				) {
+					// paid, never kept: a one-off on one side is no result until it fails again
+					countUnkept(records, "experiments", sample.cost);
+					done.cost += sample.cost;
+					queue.unshift({ ...each, isRetried: true });
+					continue;
+				}
 				records.samples.add(sample);
 				records.experiments.hold(asked.n, {
 					caseName: each.found.name,
@@ -427,6 +440,22 @@ export async function replayed(
 }
 
 /** A replay made to confirm a version: no verdict of a `try` reads it. */
+/** No replay of the case, on any version this line sends to, has failed in the experiment yet. */
+function isFirstFailureOf(
+	records: Records,
+	{ n, versions }: Pick<ReplaysAsked, "n" | "versions">,
+	caseName: string,
+): boolean {
+	return !records.experiments
+		.held(n)
+		.some(
+			(each) =>
+				each.caseName === caseName &&
+				versions.includes(each.version) &&
+				records.samples.get(each.sampleId)?.failed,
+		);
+}
+
 function keptFresh(records: Records, n: number, id: string): void {
 	const setup = records.experiments.get(n)?.setup;
 	if (setup)

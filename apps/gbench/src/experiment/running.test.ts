@@ -637,18 +637,19 @@ test("T49 item 5: judgments made before whole reads are asked again on the kept 
 	expect(shop.context.notes).toEqual([]);
 });
 
-test("T54: the original failing in its own replay is never 'the same way' as a version that did not fail", async () => {
-	const shop = shopWith();
-	await shop.judged(shop.start());
-	const worktree = shop.worktree("a", FIRST);
-	const why =
-		"SyntaxError: Expected ':' after property name in JSON at position 5800";
-	let failedOnce = "";
+const CUT =
+	"SyntaxError: Expected ':' after property name in JSON at position 5800";
+
+/** The original's 4th replay of one case fails `times` times, as the client's cut JSON did (T54). */
+function originalFails(shop: ReturnType<typeof shopWith>, times: number) {
+	const sent: string[] = [];
 	shop.ways.onReplay = (id) => {
 		const [, caseName = "", version, k] = id.split("/");
-		if (version !== "original" || k !== "4" || failedOnce) return;
-		failedOnce = id;
-		throw new ReplayCrashed(why, [], {
+		if (version !== "original" || k !== "4") return;
+		if (sent.length && !sent.includes(id)) return;
+		sent.push(id);
+		if (sent.length > times) return;
+		throw new ReplayCrashed(CUT, [], {
 			id,
 			caseName,
 			version,
@@ -659,12 +660,38 @@ test("T54: the original failing in its own replay is never 'the same way' as a v
 			cost: 0,
 			cache: { read: 0, write: 0 },
 			ms: 1,
-			failed: why,
+			failed: CUT,
 		});
 	};
-	const answer = await shop.judged(shop.tryIt(worktree, { replays: "4" }));
-	expect(failedOnce).not.toBe("");
-	expect(shop.records.samples.get(failedOnce)?.failed).toBe(why);
+	return sent;
+}
+
+test("T54: a replay failing once where its case fails nowhere else is sent again live, and the second answer kept", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const sent = originalFails(shop, 1);
+	const answer = await shop.judged(
+		shop.tryIt(shop.worktree("a", FIRST), { replays: "4" }),
+	);
+	expect(sent).toHaveLength(2);
+	expect(sent[0]).toBe(sent[1] as string);
+	expect(shop.records.samples.get(sent[0] as string)?.failed).toBeUndefined();
+	expect(answer.text).not.toContain("fail");
+	expect(answer.exit).toBe(0);
+});
+
+test("T54: failing again, it counts on its own side only, never as the project's", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const sent = originalFails(shop, 2);
+	const answer = await shop.judged(
+		shop.tryIt(shop.worktree("a", FIRST), { replays: "4" }),
+	);
+	expect(sent).toHaveLength(2);
+	expect(shop.records.samples.get(sent[0] as string)?.failed).toBe(CUT);
 	expect(answer.text).not.toContain("fail the same way");
+	expect(answer.text).toContain(
+		`fails on original only (1 of 24 replays): ${CUT}`,
+	);
 	expect(answer.exit).toBe(0);
 });
