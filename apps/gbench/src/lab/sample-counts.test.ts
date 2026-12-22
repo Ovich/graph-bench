@@ -61,3 +61,37 @@ test("SH3-9: one sample is said `1 sample`, in show lab: and in resend --tag --n
 	);
 	expect(dry.text).not.toMatch(/\b1 samples\b/);
 });
+
+test("V5-m14: show v:<variant> --read --varies counts one answered sample in the singular", async () => {
+	const context = bench();
+	await labVerb(
+		context as never,
+		{
+			args: [],
+			flags: { "from-request": "dev.json", as: "dev-lab", tag: "dev" },
+			inputText: body,
+		} as never,
+	);
+	context.records.variants.add({
+		name: "dev-lab-2",
+		lab: "dev-lab",
+		snapshot: "s",
+		changes: [],
+	});
+	context.records.tries.add({
+		variant: "dev-lab-2",
+		round: 1,
+		n: 1,
+		kind: "try",
+		status: "answered",
+		cost: 0.00001,
+		sentMs: 1,
+		response: { content: [{ type: "text", text: "hello" }] },
+	} as never);
+	const shown = labShownFor(context as never, "v:dev-lab-2", {
+		read: "response.content[0].text",
+		varies: true,
+	}).text;
+	expect(shown).toContain("1 answered sample");
+	expect(shown).not.toContain("1 answered samples");
+});
