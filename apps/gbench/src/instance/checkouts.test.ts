@@ -169,7 +169,7 @@ test("the page's Record button acts on every checkout in use", async () => {
 	checkouts.resume(one);
 	checkouts.resume(two);
 	expect(checkouts.recording()).toEqual({ on: false });
-	const [first, second] = checkouts
+	const [first = "", second = ""] = checkouts
 		.contexts()
 		.map(({ folder }) => basename(folder));
 	checkouts.contexts()[0]?.records.recordings.start();

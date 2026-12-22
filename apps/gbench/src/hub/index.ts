@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import type { ProjectsAnswer } from "@graph-bench/contracts";
 import { systemProbe } from "../capture/capture-writers";
 import { Instance, pingOf, spawnSelf } from "../instance";
+import { processIsAlive } from "../lib/process-alive";
 import { GBENCH_VERSION } from "../version";
 import {
 	ensureHub,
@@ -36,6 +37,7 @@ const benchHome = () => Instance.home();
 function realDeps(): ActionDeps {
 	return {
 		answers: async (record) => (await pingOf(record)) !== null,
+		isAlive: processIsAlive,
 		start: async (folder) =>
 			(await Instance.startOrJoin(Instance.lastCheckoutOf(folder))).url,
 		purge: (folder, olderThan) =>

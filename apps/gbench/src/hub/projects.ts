@@ -23,6 +23,8 @@ export interface ListingDeps {
 	/** A home's size on disk; the listing caches it (§4.1: at most 30 s old). */
 	sizeOf?: (dir: string) => number | Promise<number>;
 	clock?: () => number;
+	/** Whether the recorded bench's process lives: a bench too busy to answer its ping in time is still running (T26). */
+	isAlive?: (pid: number) => boolean;
 }
 
 const SIZE_CACHE_MS = 30_000;
@@ -131,15 +133,18 @@ export async function projectEntry(
 		? Records.summaryAt(home)
 		: { runs: 0, graphRunning: false };
 	const newer = "newer" in summary;
+	const pid = folderGone ? null : (record?.pid ?? null);
 	const answered =
-		!folderGone && record !== null && record.pid !== null
-			? await deps.answers(record).catch(() => false)
+		record !== null && pid !== null
+			? (await deps.answers(record).catch(() => false)) ||
+				(deps.isAlive?.(pid) ?? false)
 			: false;
 	const port = record?.port ?? null;
 	return {
 		key,
 		name: record ? Records.displayName(record.folder, record.repository) : key,
 		folder,
+		repository: record?.repository ?? folder,
 		folderGone,
 		newer,
 		state: folderGone ? "gone" : answered ? "running" : "stopped",

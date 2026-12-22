@@ -259,3 +259,18 @@ test("a known size is given at once and read again behind it; only a home never 
 		2_000,
 	);
 });
+
+test("T26: a bench too busy to answer its ping in time, its process alive, is running; a dead one stopped; each row names its repository", async () => {
+	forgetSizes();
+	const home = testHome();
+	const busy = home.project("busy", { pid: 444, port: 47_203 });
+	const dead = home.project("dead", { pid: 555, port: 47_204 });
+	const listing = await listProjects(home.benchHome, {
+		answers: async () => false,
+		isAlive: (pid) => pid === 444,
+	});
+	const byKey = Object.fromEntries(listing.projects.map((p) => [p.key, p]));
+	expect(byKey[busy.key]?.state).toBe("running");
+	expect(byKey[dead.key]?.state).toBe("stopped");
+	expect(byKey[busy.key]?.repository).toBe(byKey[busy.key]?.folder ?? "");
+});

@@ -113,6 +113,9 @@ export interface ProjectEntry {
 	within?: string;
 	/** From the instance record; null when there is none. */
 	folder: string | null;
+	/** The repository it is a checkout or a folder of (its main checkout), the index's one row; its own folder outside one;
+	 * null when there is no instance record. */
+	repository: string | null;
 	/** No instance record, or its folder no longer exists: no bench can run there. */
 	folderGone: boolean;
 	/** Records from a newer gbench: listed, never purged. */
