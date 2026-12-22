@@ -437,7 +437,8 @@ export function verdictsOf(
 
 /**
  * T14: each verdict beside the original's own spread on its question, the A/A comparison's interval: a result whose
- * figure lies inside it is what the original against itself gives, so it reads the same, never better or worse.
+ * figure lies inside it is what the original against itself gives, so it reads the same, never better or worse. One on
+ * too few cases for a result has none to hold to it: it can't tell.
  */
 export function heldToSpread(
 	verdicts: readonly CriterionVerdict[],
@@ -450,6 +451,7 @@ export function heldToSpread(
 		if (
 			!own ||
 			!interval ||
+			verdict.standing === "too few cases" ||
 			![interval.low, interval.high].every(Number.isFinite)
 		)
 			return verdict;
