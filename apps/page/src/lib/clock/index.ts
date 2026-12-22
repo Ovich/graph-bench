@@ -5,4 +5,5 @@ export {
 	type StripItem,
 	useWidth,
 } from "./run-strip";
+export { useNow } from "./now";
 export { type ClockWindow, clockWords } from "./window";

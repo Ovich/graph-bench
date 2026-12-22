@@ -3,23 +3,15 @@
 // switch as `gbench record on|off`.
 import type { RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
+import { useNow } from "../lib/clock";
 import { sinceWords } from "../lib/local-time";
-
-/** The minute, for the recording's duration in the bar. */
-function useNow(): number {
-	const [now, setNow] = useState(Date.now());
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), 15_000);
-		return () => clearInterval(timer);
-	}, []);
-	return now;
-}
 
 export function RecordBar(props: {
 	recording: RecordingSwitch | undefined;
 	disconnected: boolean;
 }) {
-	const now = useNow();
+	// the minute, for the recording's duration in the bar
+	const now = useNow(15_000);
 	// Pressed: the switch the page asked for, until the poll says the bench has it.
 	const [asked, setAsked] = useState<boolean>();
 	const on = props.recording?.on ?? false;
