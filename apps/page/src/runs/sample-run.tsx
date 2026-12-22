@@ -6,6 +6,7 @@ import { callNameOf } from "../lib/call-name";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import "./sample-run.css";
+import { Loading } from "../lib/loading";
 
 export const sampleRunPathOf = (id: string) =>
 	`/api/samples?id=${encodeURIComponent(id)}`;
@@ -158,9 +159,7 @@ export function SampleRunScreen(props: { id: string }) {
 	);
 	if (!reading)
 		return (
-			<div className="run-empty faint" data-testid="sample-run-loading">
-				Reading {props.id}…
-			</div>
+			<Loading testId="sample-run-loading" what={`reading ${props.id}…`} />
 		);
 	if ("problem" in reading && !isNotThere(reading.problem))
 		return (

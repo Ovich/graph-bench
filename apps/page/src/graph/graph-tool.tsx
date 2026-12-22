@@ -37,6 +37,7 @@ import { PlaybackScrubber } from "./playback-scrubber";
 import { TaskTimeline } from "./task-timeline";
 import type { GraphXray } from "./use-graph-view";
 import "./graph-tool.css";
+import { Loading } from "../lib/loading";
 
 export function GraphTool(props: {
 	/** The graph shown: its zoom is kept per graph id for the page session. */
@@ -298,7 +299,7 @@ export function GraphTool(props: {
 										filter={filter}
 									/>
 								) : (
-									<div className="empty">drawing the graph…</div>
+									<Loading what="drawing the graph…" long={false} />
 								)
 							}
 						</GraphViewport>

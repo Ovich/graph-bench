@@ -38,6 +38,7 @@ import { captureOffWordsOf } from "./capture-off-words";
 import { stopCellWordsOf } from "./stop-words";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
+import { Loading } from "../lib/loading";
 
 const pathOf = (row: CallRow) => row.path.join(" › ") || row.node;
 const nodeOf = (row: CallRow) => row.path.join("/") || row.node;
@@ -714,11 +715,7 @@ export function OpenedCallView(props: {
 				/>
 			);
 		case "pending":
-			return (
-				<div className="f call-reading" data-testid="call-reading">
-					reading the call…
-				</div>
-			);
+			return <Loading testId="call-reading" what="reading the call…" />;
 		case "failed":
 			return (
 				<div className="f call-reading" data-testid="call-read-failed">

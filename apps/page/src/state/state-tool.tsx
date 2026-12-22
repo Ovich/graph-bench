@@ -37,6 +37,7 @@ import { statePathOf } from "./state-text";
 import { NodeLink, type StateLinks, StepTasks } from "./step-tasks";
 import { isNamed, tickEvery } from "./step-ticks";
 import "./state-tool.css";
+import { Loading } from "../lib/loading";
 
 /** A run of this few channels opens its first one: the page is never one line on an empty sheet. */
 const FEW_ROWS = 5;
@@ -61,11 +62,7 @@ export function StateTool(props: StateToolProps) {
 		props.liveSeq,
 	);
 	if (!reading)
-		return (
-			<div className="empty" data-testid="state-reading">
-				reading the state…
-			</div>
-		);
+		return <Loading testId="state-reading" what="reading the state…" />;
 	if ("problem" in reading)
 		return (
 			<div className="empty" data-testid="state-read-failed">
@@ -435,7 +432,7 @@ function ChannelLine(props: {
 	const { row, steps, stepAt } = props;
 	const asValue = stepAt !== undefined || !changeBrief(row);
 	const words =
-		asValue && props.reading && !row.subgraph ? "…" : wordsOf(row, stepAt);
+		asValue && props.reading && !row.subgraph ? "—" : wordsOf(row, stepAt);
 	const quiet =
 		asValue && (stepAt === undefined || !row.writtenAt.includes(stepAt));
 	/** The last step this node wrote it at. */

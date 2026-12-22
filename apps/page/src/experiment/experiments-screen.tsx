@@ -20,6 +20,7 @@ import { GoneNotice, goneWhyOf } from "./gone-notice";
 import { useExperimentsInstance } from "./instance-context";
 import { ProjectList } from "./project-list";
 import "./experiment-page.css";
+import { Loading } from "../lib/loading";
 
 interface ScreenProps {
 	/** The screen's address: `""`, an experiment's, its setup's, its labels'. */
@@ -91,9 +92,7 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 		answered.current = overviewAnswerOf(answered.current, reading.value);
 	if (!reading)
 		return (
-			<p className="xp xp-note" data-testid="overview-loading">
-				Reading the experiments…
-			</p>
+			<Loading testId="overview-loading" what="reading the experiments…" />
 		);
 	if ("problem" in reading)
 		return (

@@ -220,7 +220,7 @@ export function RequestContext(props: {
 					) : reading && "problem" in reading ? (
 						`could not be read (${reading.problem})`
 					) : (
-						"reading…"
+						"—"
 					)}
 				</span>
 				{name === "context" && sides.length > 0 && (

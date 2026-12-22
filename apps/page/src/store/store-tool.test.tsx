@@ -55,7 +55,9 @@ const toolOf = (view: StoreView | { problem: string } | undefined) =>
 const count = (markup: string, part: string) => markup.split(part).length - 1;
 
 test("while the store is read, it says so; an instance with no store read for runs, as a run with none", () => {
-	expect(toolOf(undefined)).toContain("reading the store…");
+	expect(toolOf(undefined)).toMatch(
+		/data-component="Loading"[^>]*data-testid="store-reading"/,
+	);
 	expect(toolOf({ problem: "404 Not Found" })).toContain(
 		"No store call in this run.",
 	);

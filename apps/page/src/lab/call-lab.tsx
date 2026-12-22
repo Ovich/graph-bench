@@ -19,6 +19,7 @@ import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { useReadJson, useRetriedRead } from "../lib/use-read-json";
 import { RequestContext } from "./lab-context";
 import "./call-lab.css";
+import { Loading } from "../lib/loading";
 
 const labPathOf = (name: string) => `/api/labs/${encodeURIComponent(name)}`;
 
@@ -407,7 +408,7 @@ export function CallLabScreen(props: {
 			{isMissing ? (
 				<LabMissing name={props.name ?? ""} />
 			) : !reading ? (
-				<div className="lab-empty faint">Reading…</div>
+				<Loading what="reading the call…" />
 			) : "problem" in reading && props.name && isNotThere(reading.problem) ? (
 				<LabMissing name={props.name} />
 			) : "problem" in reading ? (

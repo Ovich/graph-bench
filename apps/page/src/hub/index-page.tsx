@@ -24,6 +24,7 @@ import {
 	repositoriesOf,
 } from "./repository-list";
 import "./index-page.css";
+import { Loading } from "../lib/loading";
 
 const REFRESH_MS = 15_000;
 
@@ -186,9 +187,7 @@ export function IndexPage() {
 				</p>
 			)}
 			{!listing && !failed && (
-				<p className="f" data-testid="index-loading">
-					Reading the projects…
-				</p>
+				<Loading testId="index-loading" what="reading the projects…" />
 			)}
 			{listing && listing.projects.length === 0 && (
 				<p className="f">

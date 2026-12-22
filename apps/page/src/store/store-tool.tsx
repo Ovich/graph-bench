@@ -49,6 +49,7 @@ import {
 	storeTextsOf,
 } from "./store-rows";
 import "./store-tool.css";
+import { Loading } from "../lib/loading";
 
 /** The reads of a namespace shown at a time, once their fold is opened. */
 const READS_AT_ONCE = 50;
@@ -82,11 +83,7 @@ interface StoreToolProps {
 export function StoreTool(props: StoreToolProps) {
 	const { reading } = props;
 	if (!reading)
-		return (
-			<div className="empty" data-testid="store-reading">
-				reading the store…
-			</div>
-		);
+		return <Loading testId="store-reading" what="reading the store…" />;
 	// an instance with no store read for runs: as a run with none
 	if ("problem" in reading && !reading.problem.startsWith("404"))
 		return (

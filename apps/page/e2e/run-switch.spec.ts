@@ -231,6 +231,9 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await expect(page.getByTestId("run-reading")).toContainText(
 			"reading the run…",
 		);
+		await expect(
+			page.getByTestId("run-reading").locator('[data-component="LoadingMark"]'),
+		).toBeVisible();
 		await expect(page.getByTestId("call-row")).toHaveCount(0);
 		await expect(page.getByText("newer_node")).toHaveCount(0);
 		await expect(page.getByTestId("calls-empty")).toHaveCount(0);

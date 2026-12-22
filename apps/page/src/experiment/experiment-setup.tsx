@@ -17,6 +17,7 @@ import { experimentAddressOf } from "./experiment-places";
 import { QuestionGrid } from "./question-grid";
 import { Tag } from "./verdict-parts";
 import "./experiment-setup.css";
+import { Loading } from "../lib/loading";
 
 const setupPathOf = (n: number) => `/api/experiments/${n}/setup`;
 
@@ -36,9 +37,7 @@ export function ExperimentSetupScreen(props: {
 		return (
 			<section className="xp xw" data-component="ExperimentSetup">
 				<div className="xw-page">
-					<div className="xw-note" data-testid="setup-loading">
-						Reading exp:{experiment}…
-					</div>
+					<Loading testId="setup-loading" what={`reading exp:${experiment}…`} />
 				</div>
 			</section>
 		);

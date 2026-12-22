@@ -501,7 +501,7 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.getByTestId("panel-case")).toBeHidden();
 	await expect(page.getByTestId("address-bar")).toContainText("compare:1");
 	await goTo(page, "exp:1/setup");
-	// the setup reads its experiment first ("Reading exp:1…")
+	// the setup reads its experiment first ("reading exp:1…", the one loader)
 	await expect(page.getByTestId("experiment-setup")).toBeVisible();
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");

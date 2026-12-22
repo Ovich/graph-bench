@@ -7,6 +7,7 @@ import { CallsTool } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
+import { Loading } from "../lib/loading";
 import { RunFailedBanner } from "../runs";
 import { StateTool } from "../state";
 import { type RunStore, StoreTool } from "../store";
@@ -258,15 +259,7 @@ function ShownTool(props: {
 
 /** A tool while its run is read: the strip above says "…", the tool says it reads (experience-fixes#D13). */
 function RunReading() {
-	return (
-		<div
-			className="empty"
-			data-testid="run-reading"
-			data-component="empty-state"
-		>
-			reading the run…
-		</div>
-	);
+	return <Loading testId="run-reading" what="reading the run…" />;
 }
 
 /** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the human). */

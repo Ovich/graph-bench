@@ -28,6 +28,7 @@ import {
 } from "./calibration-place";
 import { calibrationPathOf, sendCalibrationAct } from "./calibration-reads";
 import "./calibration-screen.css";
+import { Loading } from "../lib/loading";
 import { CriterionName, identifierOf } from "./criterion-name";
 import { ReadableOutput } from "./readable-output";
 
@@ -79,7 +80,7 @@ export function CalibrationScreen(props: CalibrationScreenProps) {
 						onRetry={retry}
 					/>
 				) : !view ? (
-					<p className="cal-faint">reading…</p>
+					<Loading what={`reading exp:${experiment}'s calibration…`} />
 				) : disagreements !== undefined ? (
 					<DisagreementsView
 						view={view}

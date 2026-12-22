@@ -22,6 +22,7 @@ import {
 } from "./client-list-model";
 import { useClientReading } from "./use-client-reading";
 import "./client-tool.css";
+import { Loading } from "../lib/loading";
 
 /** Where a `change` sends the person: State at the write it names, and the row to come back to. */
 export interface StateWriteLink {
@@ -64,12 +65,15 @@ export function ClientTool(props: {
 		[read, run.graphId, run.name],
 	);
 	if (!lists)
-		return (
+		return read.reading === "failed" ? (
 			<div className="empty" data-testid="client-reading">
-				{read.reading === "failed"
-					? `the client's side could not be read (${read.problem})`
-					: "reading what the client received…"}
+				the client's side could not be read ({read.problem})
 			</div>
+		) : (
+			<Loading
+				testId="client-reading"
+				what="reading what the client received…"
+			/>
 		);
 	const { out } = lists;
 	const all = [...lists.in, ...out, ...(lists.output ? [lists.output] : [])];

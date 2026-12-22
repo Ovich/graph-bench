@@ -51,6 +51,7 @@ import { useRunState } from "./use-run-channels";
 import { useShownGraph } from "./use-shown-graph";
 
 import "./app-shell.css";
+import { Loading } from "../lib/loading";
 import { useRailFolded } from "./use-rail-folded";
 
 /** The page's frame: the rail (project, recording, the Experiments entry, graphs), one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
@@ -383,9 +384,7 @@ export function AppShell() {
 							status={lastState.status}
 						/>
 					) : (
-						<p className="empty f" data-testid="bench-reading" role="status">
-							Reading the bench…
-						</p>
+						<Loading testId="bench-reading" what="reading the bench…" />
 					))}
 			</main>
 			<ActivityPanel

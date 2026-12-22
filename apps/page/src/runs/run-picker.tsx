@@ -354,7 +354,7 @@ export function OtherGraphsByRecording(props: {
 				data-testid="recording-selector"
 			>
 				<div className="recst">Other graphs, by recording</div>
-				{recordings === undefined && <div className="f rrempty">…</div>}
+				{recordings === undefined && <div className="f rrempty">—</div>}
 				{recordings?.length === 0 && (
 					<div className="f rrempty" data-testid="no-recording">
 						no recording yet
@@ -409,7 +409,7 @@ export function RecordingRuns(props: {
 		>
 			<div className="recst">runs in {props.name ?? "…"}</div>
 			{props.runs === undefined ? (
-				<div className="f rrempty">…</div>
+				<div className="f rrempty">—</div>
 			) : props.runs.length === 0 ? (
 				<div className="f rrempty">no run in this recording</div>
 			) : (

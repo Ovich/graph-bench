@@ -91,7 +91,7 @@ test("V2-31: a project with no recording says so once read, never a wait with no
 	expect(empty).not.toContain("…");
 	expect(empty).not.toContain("runs in");
 	const reading = otherGraphs(undefined);
-	expect(reading).toContain("…");
+	expect(reading).toContain('rrempty">—</div>');
 	expect(reading).not.toContain("no recording yet");
 });
 

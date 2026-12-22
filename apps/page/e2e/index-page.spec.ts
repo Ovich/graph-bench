@@ -81,14 +81,21 @@ for (const viewport of [
 				await route.continue();
 			});
 			await page.goto(address);
-			await expect(page.getByTestId("index-loading")).toHaveText(
-				"Reading the projects…",
-			);
+			// the one loader (loading-states): after 150 ms the graph mark and its words, the place busy; the head above stays put
+			const loading = page.getByTestId("index-loading");
+			await expect(loading).toHaveText("reading the projects…");
+			await expect(loading).toHaveAttribute("aria-busy", "true");
+			await expect(
+				loading.locator('[data-component="LoadingMark"]'),
+			).toBeVisible();
+			const head = page.locator('[data-component="hub-index"] > :first-child');
+			const headAt = await head.boundingBox();
 			const list = page.locator('[data-component="ProjectList"]');
 			await expect(list).toHaveCount(0);
 			answer();
 			await expect(list).toBeVisible();
 			await expect(page.getByTestId("index-loading")).toHaveCount(0);
+			expect(await head.boundingBox()).toEqual(headAt);
 			// T26: one row per repository, its own columns, its folders as lines under it
 			await expect(page.locator(".hubhead")).toHaveText(
 				"ProjectBudgetLast runExperimentsOn disk",

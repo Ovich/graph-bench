@@ -23,6 +23,7 @@ import {
 } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import "./cost-tool.css";
+import { Loading } from "../lib/loading";
 import { CostStrip } from "./cost-strip";
 import { KINDS, KindBar } from "./kind-bar";
 import { runCostWordsOf } from "./run-cost-words";
@@ -52,11 +53,7 @@ export function CostTool(props: {
 		props.liveSeq,
 	);
 	if (!reading)
-		return (
-			<div className="empty" data-testid="cost-reading">
-				reading the run's cost…
-			</div>
-		);
+		return <Loading testId="cost-reading" what="reading the run's cost…" />;
 	if ("problem" in reading)
 		return (
 			<div className="empty" data-testid="cost-read-failed">

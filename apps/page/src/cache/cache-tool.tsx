@@ -42,6 +42,7 @@ import {
 	widestInputOf,
 } from "./phase-bar";
 import "./cache-tool.css";
+import { Loading } from "../lib/loading";
 
 const cachePathOf = (graphId: string, runName: string, node?: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/cache${node ? `?node=${encodeURIComponent(node)}` : ""}`;
@@ -70,11 +71,7 @@ export function CacheTool(props: {
 	);
 	const reading = node ? (filtered ?? whole) : whole;
 	if (!reading || !whole)
-		return (
-			<div className="empty" data-testid="cache-reading">
-				reading the run's cache…
-			</div>
-		);
+		return <Loading testId="cache-reading" what="reading the run's cache…" />;
 	if ("problem" in reading)
 		return (
 			<div className="empty" data-testid="cache-read-failed">

@@ -12,10 +12,7 @@ test("nothing for 150 ms, then the mark and its words, then the long-wait line a
 	expect(loadingAtAfter(10_000)).toBe("long");
 });
 
-const at = (
-	stage: "wait" | "shown" | "long",
-	extra: { long?: false } = {},
-) =>
+const at = (stage: "wait" | "shown" | "long", extra: { long?: false } = {}) =>
 	renderToStaticMarkup(
 		<LoadingAt
 			at={stage}
@@ -36,7 +33,9 @@ test("a fast read says nothing: the space is kept, no words reach the live regio
 
 test("at 150 ms: the graph mark, hidden from readers, and its words, said once politely", () => {
 	const html = at("shown");
-	expect(html).toMatch(/<svg[^>]*data-component="LoadingMark"[^>]*aria-hidden="true"/);
+	expect(html).toMatch(
+		/<svg[^>]*data-component="LoadingMark"[^>]*aria-hidden="true"/,
+	);
 	expect(html.match(/class="[^"]*\bloading-node\b/g)).toHaveLength(5);
 	expect(html).toMatch(/role="status"[^>]*aria-live="polite"[^>]*>reading v2…/);
 	expect(html).not.toContain("taking long");

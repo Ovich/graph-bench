@@ -47,6 +47,7 @@ import { placeOf, VersionsPanel } from "./version-list";
 import { VersionMenu } from "./version-menu";
 import { CloseButton, Steps, VersionPanel } from "./version-panel";
 import "./experiment-page.css";
+import { Loading } from "../lib/loading";
 
 /** The place to read: a version once its judges are asked is its comparison, the same pair of it open. */
 /** Over a pair: what stopped its version's line, with who acts; what its case's marks mean (T50). */
@@ -365,7 +366,18 @@ export function ExperimentPage(props: {
 				)}
 			</>
 		) : (
-			<Note>Reading…</Note>
+			<>
+				<header className="xp-top" tabIndex={-1}>
+					<code>{name ?? opened}</code>
+					<span className="xp-steps">
+						<CloseButton
+							what="version"
+							onClose={() => goTo({ experiment: experiment.n })}
+						/>
+					</span>
+				</header>
+				<Loading what={`reading ${name ?? opened}…`} />
+			</>
 		);
 	const read = useKept(
 		`${of}/${pair}`,
@@ -403,12 +415,10 @@ export function ExperimentPage(props: {
 					isAsked={detail.comparison !== undefined}
 					questions={questionsOf(detail)}
 				/>
+			) : pairReading && "problem" in pairReading ? (
+				<Note>{pairReading.problem}</Note>
 			) : (
-				<Note>
-					{pairReading && "problem" in pairReading
-						? pairReading.problem
-						: "Reading…"}
-				</Note>
+				<Loading what="reading the pair…" />
 			)}
 		</>
 	);

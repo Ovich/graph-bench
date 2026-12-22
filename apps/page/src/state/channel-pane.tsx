@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { CallNumbers } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer } from "../lib/json-viewer";
+import { Loading } from "../lib/loading";
 import type { JsonReading } from "../lib/read-json";
 import { useReadJson } from "../lib/use-read-json";
 import { changedPathsOf } from "./changed-paths";
@@ -215,7 +216,7 @@ function Writes(props: {
 }) {
 	const { view, channel, run, reading, links, steps } = props;
 	const [opened, setOpened] = useState<number>();
-	if (!reading) return <p className="f">reading its writes…</p>;
+	if (!reading) return <Loading what="reading its writes…" />;
 	if ("problem" in reading)
 		return (
 			<p className="f">its writes could not be read ({reading.problem})</p>
