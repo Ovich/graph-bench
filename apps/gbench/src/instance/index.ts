@@ -276,13 +276,16 @@ async function runningOrStarted(
 	if (running) return { record: running, started: false };
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
 		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26).
-		await waitUntil(
-			async () => {
-				const starting = readInstanceRecord(canonical);
-				return starting !== null && (await instanceAnswers(starting));
-			},
-			INSTANCE_START_LIMIT_MS,
-			"the instance another gbench is starting",
+		await waitedOrBusy(
+			canonical,
+			waitUntil(
+				async () => {
+					const starting = readInstanceRecord(canonical);
+					return starting !== null && (await instanceAnswers(starting));
+				},
+				INSTANCE_START_LIMIT_MS,
+				"the instance another gbench is starting",
+			),
 		);
 		return {
 			record: readInstanceRecord(canonical) as InstanceRecord,
@@ -293,6 +296,28 @@ async function runningOrStarted(
 		return await startHoldingLock(canonical, folder, waitsEndAt);
 	} finally {
 		releaseStartLock(canonical);
+	}
+}
+
+/**
+ * A wait for this folder's instance to answer, run out while its process lives: busy, the same line run again, never a
+ * broken bench told to `--stop` the person's running capture (T102).
+ */
+async function waitedOrBusy(
+	canonical: string,
+	waiting: Promise<void>,
+): Promise<void> {
+	try {
+		await waiting;
+	} catch (error) {
+		const record = readInstanceRecord(canonical);
+		if (record?.pid != null && processIsAlive(record.pid))
+			throw new InstanceBusy(
+				record.pid,
+				record.port,
+				busyWithOf(canonical, record.pid),
+			);
+		throw error;
 	}
 }
 
@@ -360,18 +385,21 @@ async function startHoldingLock(
 	record.startedAt = new Date().toISOString();
 	writeInstanceRecord(record);
 	const started = record.pid;
-	await waitUntil(
-		async () => {
-			if (await instanceAnswers(record)) return true;
-			// it ended before it answered: said with its last words, never after the whole wait
-			if (!processIsAlive(started))
-				throw new Error(
-					`the instance ended as it started${startFaultOf(canonical, started) ?? ""}`,
-				);
-			return false;
-		},
-		INSTANCE_START_LIMIT_MS,
-		`the instance on port ${port}`,
+	await waitedOrBusy(
+		canonical,
+		waitUntil(
+			async () => {
+				if (await instanceAnswers(record)) return true;
+				// it ended before it answered: said with its last words, never after the whole wait
+				if (!processIsAlive(started))
+					throw new Error(
+						`the instance ended as it started${startFaultOf(canonical, started) ?? ""}`,
+					);
+				return false;
+			},
+			INSTANCE_START_LIMIT_MS,
+			`the instance on port ${port}`,
+		),
 	);
 	return {
 		record,

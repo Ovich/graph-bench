@@ -257,9 +257,13 @@ describe("the node hook's store capture", () => {
 				"profile_reading_js",
 			]);
 			const unnamed = await runIntakeApp(standIn.url, ["naming=unnamed"]);
-			expect(
-				unnamed.lines.find((line) => line.phase === "unserved_graph"),
-			).toMatchObject({ type: "status", graph: "LangGraph" });
+			const unserved = unnamed.lines.find(
+				(line) => line.phase === "unserved_graph",
+			);
+			expect(unserved).toMatchObject({ type: "status", graph: "LangGraph" });
+			// T102: the app's frame that invoked it, where to name the graph
+			expect(String(unserved?.at)).toMatch(/\.[cm]?[jt]s:\d+$/);
+			expect(String(unserved?.at)).not.toContain("node_modules");
 			// the served graph inside it is a root of its own
 			const [reading] = linesOf(unnamed, "invoke");
 			expect(reading).toMatchObject({ graph: "profile_reading_js" });

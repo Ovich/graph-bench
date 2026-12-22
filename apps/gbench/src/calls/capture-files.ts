@@ -70,11 +70,17 @@ export function captureFilesByPid(folder: string): Map<number, string[]> {
 	return byPid;
 }
 
+/** A name the app's hook invoked that no served graph has, and the app's frame that invoked it, when it said (T102). */
+interface UnservedGraph {
+	graph: string;
+	at?: string;
+}
+
 /** The names the app's hooks invoked that no served graph has, written in the window; version servers' aside. */
 function unservedGraphsIn(
 	folder: string,
 	within: (epochMs: number) => boolean,
-): string[] {
+): UnservedGraph[] {
 	return captureFilesIn(folder)
 		.filter((name) => !name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`))
 		.flatMap((name) => {
@@ -82,9 +88,15 @@ function unservedGraphsIn(
 				return [
 					...readFileSync(join(folder, name), "utf8").matchAll(UNSERVED_LINE),
 				]
-					.map(([text]) => JSON.parse(text) as { t: number; graph: unknown })
+					.map(
+						([text]) =>
+							JSON.parse(text) as { t: number; graph: unknown; at?: string },
+					)
 					.filter((line) => within(line.t))
-					.map((line) => String(line.graph));
+					.map((line) => ({
+						graph: String(line.graph),
+						...(line.at ? { at: line.at } : {}),
+					}));
 			} catch {
 				// a file gone meanwhile, or a last line cut short
 				return [];
@@ -117,16 +129,20 @@ export function unnamedGraphLines(records: Records): string[] {
 	const from = Date.parse(recording.startedAt);
 	const to = recording.endedAt ? Date.parse(recording.endedAt) : Infinity;
 	const within = (epochMs: number) => epochMs >= from && epochMs <= to;
-	return [
-		...new Set([
-			...recording.graphs,
-			...unservedGraphsIn(records.project.captureFolder, within),
-		]),
-	]
-		.filter((each) => !served.has(each))
+	// each name once, with the app's frame that invoked it when its hook said one
+	const frames = new Map<string, string | undefined>(
+		recording.graphs.map((graph) => [graph, undefined]),
+	);
+	for (const { graph, at } of unservedGraphsIn(
+		records.project.captureFolder,
+		within,
+	))
+		frames.set(graph, frames.get(graph) ?? at);
+	return [...frames]
+		.filter(([graph]) => !served.has(graph))
 		.map(
-			(each) =>
-				`a run of graph "${each}" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })`,
+			([graph, at]) =>
+				`a run of graph "${graph}" (not in langgraph.json${at ? `, invoked at ${at}` : ""}): name it, compile({ name: "<its langgraph.json id>" })`,
 		);
 }
 

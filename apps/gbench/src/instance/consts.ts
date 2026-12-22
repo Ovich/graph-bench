@@ -1,13 +1,14 @@
 /** The instances' port range (grounding#D19): a folder's port is its realpath hashed into it; the next free one when taken. */
 export const INSTANCE_PORT_FIRST = 47_100;
 export const INSTANCE_PORT_COUNT = 500;
-/** How long `gbench` waits for a started instance to answer. */
-export const INSTANCE_START_LIMIT_MS = 10_000;
 /** How long one asked to stop has to end its process: past a long synchronous read (30 s seen), inside a verb's 90 s. */
 export const INSTANCE_STOP_LIMIT_MS = 45_000;
 /** How long `gbench` waits for a live instance holding its port to answer before it says it is busy (field-019#D18), the
  * same for every verb (T38): past it, nothing was sent, and the answer says so. */
 export const INSTANCE_BUSY_WAIT_MS = 30_000;
+/** How long `gbench` waits for a started instance to answer, its own or another command's: T38's one bound (T102), a
+ * start busy reading its records being no broken bench. */
+export const INSTANCE_START_LIMIT_MS = INSTANCE_BUSY_WAIT_MS;
 /** How long a command waits, all told, on a busy instance and on another command's replacement of it: one deadline set
  * by `call()`, each wait taking what is left (T38). */
 export const INSTANCE_WAITS_LIMIT_MS =

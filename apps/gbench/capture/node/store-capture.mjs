@@ -10,6 +10,7 @@ import diagnosticsChannel from "node:diagnostics_channel";
 import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	isMiss,
 	isUnder,
@@ -174,6 +175,55 @@ export function configurableOf(configurable, dropped) {
 	);
 }
 
+/** The hook's own folder: its frames are never the app's. */
+const HOOK_FOLDER = dirname(fileURLToPath(import.meta.url));
+/** How deep a stack is read for the app's frame: LangGraph's own frames come first. */
+const APP_FRAME_DEPTH = 60;
+
+/**
+ * The app's frame that invoked a graph, `file:line` (T102): the first of `stack` outside node_modules, Node's own and
+ * the hook's folder; undefined when none is.
+ */
+export function firstAppFrameOf(stack, hookFolder = HOOK_FOLDER) {
+	for (const line of String(stack ?? "")
+		.split("\n")
+		.slice(1)) {
+		const frame = line.trim().replace(/^at (?:async )?/, "");
+		const located = frame.endsWith(")")
+			? frame.slice(frame.lastIndexOf("(") + 1, -1)
+			: frame;
+		const [, file, lineNumber] = /^(.+):(\d+):\d+$/.exec(located) ?? [];
+		if (!file) continue;
+		const path = file.startsWith("file://") ? pathOfUrl(file) : file;
+		if (
+			path.startsWith("node:") ||
+			/[\\/]node_modules[\\/]/.test(path) ||
+			path.startsWith(hookFolder)
+		)
+			continue;
+		return `${path}:${lineNumber}`;
+	}
+	return undefined;
+}
+
+/** A frame's file URL as a path; one this platform cannot read as a path, as it was written (never a throw in the app). */
+function pathOfUrl(url) {
+	try {
+		return fileURLToPath(url);
+	} catch {
+		return url;
+	}
+}
+
+/** Where the app invoked the graph running now, read from a stack deep enough to pass LangGraph's frames. */
+function appFrameHere() {
+	const depth = Error.stackTraceLimit;
+	Error.stackTraceLimit = APP_FRAME_DEPTH;
+	const { stack } = new Error();
+	Error.stackTraceLimit = depth;
+	return firstAppFrameOf(stack);
+}
+
 /** The graph an invoke names: its own metadata.graph_id when it differs from its parent's, else its compiled name. */
 function graphNameOf(graph, options, parent) {
 	const named = options?.metadata?.graph_id ?? graph.config?.metadata?.graph_id;
@@ -204,7 +254,8 @@ async function entryBegun(graph, input, options) {
 	if (!settings.servedGraphs?.includes(name)) {
 		if (!unservedTold.has(name)) {
 			unservedTold.add(name);
-			writeStatus("unserved_graph", { graph: name });
+			const at = appFrameHere();
+			writeStatus("unserved_graph", { graph: name, ...(at ? { at } : {}) });
 		}
 		return undefined;
 	}

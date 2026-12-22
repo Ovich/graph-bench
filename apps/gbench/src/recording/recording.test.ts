@@ -363,10 +363,10 @@ test("T39: the unnamed-graph advice only for a graph run during this recording t
 			worktree,
 			commit: "",
 		});
-	const unserved = (graph: string) =>
+	const unserved = (graph: string, at?: string) =>
 		appendFileSync(
 			join(project.project.captureFolder, "7.jsonl"),
-			`${JSON.stringify({ t: now, pid: 7, type: "status", phase: "unserved_graph", graph })}\n`,
+			`${JSON.stringify({ t: now, pid: 7, type: "status", phase: "unserved_graph", graph, ...(at ? { at } : {}) })}\n`,
 		);
 	// earlier: main served and ran its 7 graphs; the worktree recorded a graph since gone, and its hook an unnamed one
 	project.recordings.start();
@@ -383,11 +383,14 @@ test("T39: the unnamed-graph advice only for a graph run during this recording t
 	worktree.recordings.start();
 	now += 1000;
 	unserved("LangGraph");
+	// T102: a hook that said the app's frame that invoked it: the line names where to name the graph
+	unserved("soft-skills", "C:/app/src/skills.ts:42");
 	const advice = poolLines(worktree).filter((each) =>
 		each.startsWith("a run of graph"),
 	);
 	expect(advice).toEqual([
 		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		'a run of graph "soft-skills" (not in langgraph.json, invoked at C:/app/src/skills.ts:42): name it, compile({ name: "<its langgraph.json id>" })',
 	]);
 	project.close();
 });
