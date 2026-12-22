@@ -5,7 +5,7 @@ import { expect, test } from "bun:test";
 import type { InstanceState } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CaseGrid } from "../experiment/case-grid";
-import { Rail } from "../shell/rail";
+import { Rail } from "./rail";
 
 test("a case's name in the cases grid breaks after its underscores only", async () => {
 	const html = renderToStaticMarkup(

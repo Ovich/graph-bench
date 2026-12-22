@@ -18,10 +18,9 @@ const aim: OverviewVerdict = {
 };
 
 test("inside the A/A spread: can't tell, the CLI's word, and its figure inside the spread in plain words (T51, W-8, W-9)", () => {
-	const html = renderToStaticMarkup(<VerdictLine verdicts={[aim]} />).replaceAll(
-		"&#x27;",
-		"'",
-	);
+	const html = renderToStaticMarkup(
+		<VerdictLine verdicts={[aim]} />,
+	).replaceAll("&#x27;", "'");
 	expect(html).toContain(
 		"6 of 8 cases better on says-when, can't tell: +20 is inside the −20 to +30 the original scores against itself",
 	);
@@ -51,9 +50,7 @@ test("in the list, brief: no spread or interval, the guards counted, the whole l
 	const html = renderToStaticMarkup(
 		<VerdictLine isBrief verdicts={[aim, guard]} />,
 	).replaceAll("&#x27;", "'");
-	expect(html).toContain(
-		"6 of 8 cases better on says-when, can't tell</span>",
-	);
+	expect(html).toContain("6 of 8 cases better on says-when, can't tell</span>");
 	expect(html).toContain(">must not get worse: 1 got worse<");
 	expect(html).toContain("recruiter-would-rather-receive got worse");
 	expect(html).toContain("the −20 to +30 the original scores against itself");
