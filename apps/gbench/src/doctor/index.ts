@@ -12,6 +12,7 @@ import {
 	Capture,
 	type CaptureState,
 	type CaptureWriter,
+	captureHookPaths,
 	captureStateText,
 	type RedactionResult,
 } from "../capture";
@@ -25,7 +26,7 @@ import {
 	startPort,
 	unreachableWords,
 } from "../discovery";
-import { captureHookPaths, Instance, type InstanceStanding } from "../instance";
+import { Instance, type InstanceStanding } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";

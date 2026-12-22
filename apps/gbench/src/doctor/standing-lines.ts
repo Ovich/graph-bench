@@ -2,7 +2,8 @@
 // server's own process loaded (T12).
 import { basename, dirname } from "node:path";
 import type { CaptureWriter } from "../capture";
-import { captureHookPaths, type InstanceStanding } from "../instance";
+import { captureHookPaths } from "../capture";
+import type { InstanceStanding } from "../instance";
 
 /** The instance as it stands: running (and how fast it answered), busy and with what, or not running; a fault it kept. */
 export function instanceLines(instance: InstanceStanding | null): string[] {
