@@ -7,7 +7,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Capture, captureStateText } from "../capture";
+import { Capture, type CaptureState, captureStateText } from "../capture";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
@@ -33,6 +33,8 @@ import {
 	type ServerView,
 } from "./attached-servers";
 import {
+	alsoServesLine,
+	heldByWords,
 	isGraphServedNow,
 	isServedNow,
 	notServedLine,
@@ -159,7 +161,7 @@ function attachAnswer(
 				...outcome.attached.map((graph) => `  ${graph.graphId}  ${graph.url}`),
 				...inGraphIdOrder(outcome.refused).map(
 					(graph) =>
-						`${graph.graphId}: not attached, already attached from ${graph.attachedFrom}${attachedWords(graph)}`,
+						`${graph.graphId}: not attached, ${heldByWords(graph.attachedFrom)}${attachedWords(graph)}`,
 				),
 				...[...outcome.unsafe]
 					.sort()
@@ -339,8 +341,7 @@ function briefText(
 			...(isServedNow(server) ? [`  ${captureWordsOf(server)}`] : []),
 			...(isServedNow(server)
 				? server.alsoServes.map(
-						(graph) =>
-							`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+						(graph) => `  ${alsoServesLine(graph, server.url)}`,
 					)
 				: []),
 			...(folded ? [`  ${folded}`] : []),
@@ -349,15 +350,13 @@ function briefText(
 	return serverLines.join("\n");
 }
 
-/** The hook's state in a server, in `doctor`'s words (field-019#D5): read from the capture folder, graphs the project declares. */
-function captureWordsOf(context: InstanceContext, server: ServerView): string {
+/** The hook's state in a server, as `doctor` reads it (field-019#D5): from the capture folder, graphs the project declares. */
+function captureOf(context: InstanceContext, server: ServerView): CaptureState {
 	const discovery = discoveryOf(context);
-	return captureStateText(
-		Capture.stateOfGraphs(
-			context.records,
-			(graphId) => discovery.assistantOf(graphId),
-			server.graphs.map((graph) => graph.graphId),
-		),
+	return Capture.stateOfGraphs(
+		context.records,
+		(graphId) => discovery.assistantOf(graphId),
+		server.graphs.map((graph) => graph.graphId),
 	);
 }
 
@@ -415,19 +414,36 @@ export const briefVerb: VerbHandler = async (context, request) => {
 				: [];
 	// store-capture §5: every checkout recording has its hook.json, one switched on before an upgrade brought it too
 	Recording.keepHookSettings(context.records);
+	// V1-22: what the text says of capture, the envelope carries too, per server served, as doctor --json does
+	const captures = new Map(
+		servers
+			.filter(isServedNow)
+			.map((server) => [server.url, captureOf(context, server)]),
+	);
+	const storeIdle = Recording.storeIdleOf(context.records);
 	const text = [
 		...(attachedText ? [attachedText] : []),
-		briefText(servers, (server) => captureWordsOf(context, server)),
-		Recording.briefLine(context.records),
+		briefText(servers, (server) =>
+			captureStateText(captures.get(server.url) ?? { kind: "off" }),
+		),
+		Recording.briefLine(context.records, storeIdle),
 		...clearedOnceLine(context.records),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
 			: ["nothing new since the last brief"]),
 	].join("\n");
 	return answerOf(context, "brief", text, [...recordFirst, ...next], 0, {
-		servers: withServedFlags(servers),
+		servers: withServedFlags(servers).map((server) => ({
+			...server,
+			...(captures.has(server.url)
+				? { capture: captures.get(server.url) }
+				: {}),
+		})),
 		notices,
-		recording: Recording.switchOf(context.records),
+		recording: {
+			...Recording.switchOf(context.records),
+			...(storeIdle ? { storeIdle } : {}),
+		},
 	});
 };
 

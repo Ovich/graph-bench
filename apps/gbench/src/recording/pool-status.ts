@@ -6,7 +6,7 @@ import { Calls } from "../calls";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 
-/** The working tree's served graph ids and `dataVersion`; none where gbench.json does not parse. */
+/** The working tree's served graph ids and `dataVersion`; the graphs alone where gbench.json is refused (V1-23). */
 function servedOf(records: Records): {
 	graphs: string[];
 	dataVersion?: string;
@@ -15,7 +15,7 @@ function servedOf(records: Records): {
 		const settings = Versions.hookSettingsOf(records.project.folder);
 		return { graphs: settings.servedGraphs, dataVersion: settings.dataVersion };
 	} catch {
-		return { graphs: [] };
+		return { graphs: Versions.servedGraphIdsOf(records.project.folder) };
 	}
 }
 

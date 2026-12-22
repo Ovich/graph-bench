@@ -308,6 +308,11 @@ test("store-capture §5: a gbench.json refused leaves no hook.json, and the brie
 	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
 		false,
 	);
+	// V1-23: not JSON: the line to fix named, and the pool still said, by the graphs langgraph.json serves
+	writeFileSync(join(folder, "gbench.json"), '{\n  "tags": [\n}');
+	const status = (await recordVerb(context, request([]))).text;
+	expect(status).toContain("gbench.json is not JSON at line 3: ");
+	expect(status).toContain("cases kept, by served graph:\n  intake: none kept");
 });
 
 test("Activity says recording in the page's words: the checkout by its folder's name, never a recording's number", async () => {

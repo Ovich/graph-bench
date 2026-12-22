@@ -6,7 +6,9 @@
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { processIsAlive } from "../lib/process-alive";
+import { firstLineAtOf } from "./capture-state";
 
 /** A live capture writer and the attached server it belongs to, or null when it is none of them. */
 export interface CaptureWriter {
@@ -22,7 +24,12 @@ export interface ProcessProbe {
 	parents(): Map<number, number>;
 	/** The command lines of these pids, as the system gives them. */
 	commandLines(pids: number[]): Map<number, string>;
+	/** When each of these pids started, epoch ms, as the system gives it. */
+	startedAt?(pids: number[]): Map<number, number>;
 }
+
+/** The system gives a start to the second; a hook's first line comes after its process starts. */
+const START_SLACK_MS = 2_000;
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
@@ -40,6 +47,25 @@ export function livePidsIn(
 	return names
 		.map((name) => Number(name.match(/^(\d+)\.jsonl$/)?.[1]))
 		.filter((pid) => Number.isInteger(pid) && isAlive(pid));
+}
+
+/** The live pids still the processes that wrote their files: one reused by a program started after its file's first
+ * line is none (V1-24, T22b). */
+export function hookedPidsIn(
+	captureFolder: string,
+	probe: ProcessProbe = systemProbe,
+): number[] {
+	const pids = livePidsIn(captureFolder);
+	const started = pids.length ? probe.startedAt?.(pids) : undefined;
+	return pids.filter((pid) => {
+		const since = started?.get(pid);
+		const wrote = firstLineAtOf(join(captureFolder, `${pid}.jsonl`));
+		return (
+			since === undefined ||
+			wrote === undefined ||
+			since <= wrote + START_SLACK_MS
+		);
+	});
 }
 
 /** Whether `a` and `b` are one process, or one is an ancestor of the other. */
@@ -194,6 +220,21 @@ export const systemProbe: ProcessProbe = {
 				parents.set(pid as number, ppid as number);
 		}
 		return parents;
+	},
+	startedAt(pids) {
+		const out =
+			process.platform === "win32"
+				? powershell(
+						`Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $(([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds())" }`,
+					)
+				: run("ps", ["-o", "pid=,lstart=", "-p", pids.join(",")]);
+		const started = new Map<number, number>();
+		for (const line of out.split(/\r?\n/)) {
+			const match = line.trim().match(/^(\d+)\s+(.*)$/);
+			const at = Number(match?.[2]) || Date.parse(match?.[2] ?? "");
+			if (match?.[1] && Number.isFinite(at)) started.set(Number(match[1]), at);
+		}
+		return started;
 	},
 	commandLines(pids) {
 		const lines = new Map<number, string>();

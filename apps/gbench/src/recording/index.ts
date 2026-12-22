@@ -177,10 +177,13 @@ function stop(
 	return { recording: closed, cut };
 }
 
+/** Why the hook keeps no store while recording, when it cannot (its flag and hook.json kept current on the way). */
+const storeIdleOf = (records: Records): string | undefined =>
+	records.recordings.current() ? syncFlag(records) : undefined;
+
 /** The brief's line (recording#D1): on since when, and why the hook keeps no store when it cannot; or off with what to do. */
-function briefLine(records: Records): string {
+function briefLine(records: Records, idle = storeIdleOf(records)): string {
 	const open = records.recordings.current();
-	const idle = open ? syncFlag(records) : undefined;
 	return open
 		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})${idle ? ` · store capture idle: ${idle}` : ""}`
 		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
@@ -404,5 +407,6 @@ export const Recording = {
 	stop,
 	syncFlag,
 	briefLine,
+	storeIdleOf,
 	notRecordedAnswer,
 };

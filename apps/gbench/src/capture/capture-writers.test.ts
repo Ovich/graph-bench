@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	hookedPidsIn,
 	livePidsIn,
 	type ProcessProbe,
 	shortCommand,
@@ -81,4 +82,20 @@ test("a command line reads as its program and first words: interpreter, options 
 	);
 	expect(shortCommand("bun test src/x.test.ts")).toBe("bun test x.test.ts");
 	expect(shortCommand("")).toBe("");
+});
+
+test("V1-24: a pid reused by a program started after its hook's file began is no capture writer", () => {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-writers-"));
+	const own = process.pid;
+	writeFileSync(
+		join(folder, `${own}.jsonl`),
+		`{"t":${Date.now()},"type":"status"}\n`,
+	);
+	const startedAt = (at: number) => () => new Map([[own, at]]);
+	const table = { ...probe, startedAt: startedAt(Date.now() - 60_000) };
+	expect(hookedPidsIn(folder, table)).toEqual([own]);
+	const reused = { ...probe, startedAt: startedAt(Date.now() + 60_000) };
+	expect(hookedPidsIn(folder, reused)).toEqual([]);
+	// the system says nothing of it: kept, never guessed away
+	expect(hookedPidsIn(folder, probe)).toEqual([own]);
 });

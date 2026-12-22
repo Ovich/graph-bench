@@ -29,7 +29,7 @@ import {
 } from "./capture-text";
 import {
 	type CaptureWriter,
-	livePidsIn,
+	hookedPidsIn,
 	type ProcessProbe,
 	shortCommand,
 	systemProbe,
@@ -424,7 +424,7 @@ export const Capture = {
 		probe?: ProcessProbe,
 	): CaptureWriter[] {
 		return writersOf(
-			livePidsIn(captureFolderOf(folder, home)),
+			hookedPidsIn(captureFolderOf(folder, home), probe),
 			serverUrls,
 			probe,
 		);
@@ -436,7 +436,7 @@ export const Capture = {
 		serverUrls: string[],
 		probe?: ProcessProbe,
 	): CaptureWriter[] {
-		return writersOf(livePidsIn(captureFolder), serverUrls, probe);
+		return writersOf(hookedPidsIn(captureFolder, probe), serverUrls, probe);
 	},
 
 	writerWords,

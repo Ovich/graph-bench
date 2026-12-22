@@ -5,6 +5,7 @@ import {
 	hookSettingsOf,
 	PROJECT_CONFIG_FILE,
 	projectPlaceOf,
+	servedGraphIdsOf,
 } from "./project-config";
 import {
 	changesBetween,
@@ -71,6 +72,7 @@ export const Versions = {
 	replayRequires: replayRequiresOf,
 	/** The `hook.json` a capture folder of the project at `folder` takes (store-capture §5). */
 	hookSettingsOf,
+	servedGraphIdsOf,
 	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
 	/** What a commit's gbench.json declares its stored data's shape (store-capture §5): a case kept under another is stale. */

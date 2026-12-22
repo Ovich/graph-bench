@@ -15,6 +15,7 @@ export type {
 	DiscoveryRecords,
 	ServerView,
 } from "./attached-servers";
+export { alsoServesLine } from "./brief-serving";
 export {
 	ATTACH_EVERY_TICKS,
 	AUTH_ENV,
@@ -22,7 +23,6 @@ export {
 	discoveryOff,
 	SERVER_WATCH_EVERY_MS,
 } from "./consts";
-
 export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export { runningServers, startPort } from "./running-servers";

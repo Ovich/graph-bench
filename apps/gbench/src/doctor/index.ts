@@ -18,6 +18,7 @@ import {
 import { Cost } from "../cost";
 import {
 	AUTH_ENV,
+	alsoServesLine,
 	DEFAULT_SERVERS,
 	discoveryOff,
 	runningServers,
@@ -572,8 +573,7 @@ function serverLines(server: DoctorServer): string {
 				`  ${graphId}: not served by ${server.finding.asked} any more`,
 		),
 		...server.alsoServes.map(
-			(graph) =>
-				`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+			(graph) => `  ${alsoServesLine(graph, server.finding.asked)}`,
 		),
 		...(server.capture ? [`  ${captureStateText(server.capture)}`] : []),
 		...(server.reloads ? [RELOAD_ADVICE] : []),

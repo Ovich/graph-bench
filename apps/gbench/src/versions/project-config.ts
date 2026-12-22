@@ -2,12 +2,14 @@
 // what a graph's replay requires; every key optional. The nearest one walking up from the project's folder to the
 // repository's root; none at all is the simple case: its lockfile's install, the dev command for its language, the env
 // file `langgraph.json` names copied when the main checkout holds it, nothing required.
+
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import type {
 	CaptureHookSettings,
 	ProjectSettings,
 } from "@graph-bench/contracts";
+import { jsonFaultLine } from "../lib/json-fault-line";
 import { langGraphConfigsBelow } from "../lib/langgraph-configs";
 import {
 	langGraphDevCommand,
@@ -67,12 +69,14 @@ export function projectPlaceOf(projectFolder: string): ProjectPlace {
 		};
 	const file = join(configFolder, PROJECT_CONFIG_FILE);
 	let parsed: unknown;
+	const text = readFileSync(file, "utf8");
 	try {
-		parsed = JSON.parse(readFileSync(file, "utf8"));
+		parsed = JSON.parse(text);
 	} catch (error) {
+		const line = jsonFaultLine(text);
 		throw new VersionRefused(
-			`${file} is not JSON: ${(error as Error).message}`,
-			[`fix ${file}: ${EXAMPLE_LINE}`],
+			`${file} is not JSON at line ${line}: ${(error as Error).message}`,
+			[`fix line ${line} of ${file}: ${EXAMPLE_LINE}`],
 		);
 	}
 	return { config: configOf(parsed, file), folder: configFolder, file };
@@ -130,6 +134,14 @@ export function servedFolderOf(folder: string): {
 	const fields = langGraphFieldsOf(join(folder, path));
 	return { path, language: fields && languageOfLangGraphJson(fields) };
 }
+
+/** The graph ids served from the project's place, its gbench.json left unread: said even where that file is refused. */
+export const servedGraphIdsOf = (projectFolder: string): string[] =>
+	servedGraphsOf(
+		nearestHolding(projectFolder, PROJECT_CONFIG_FILE) ??
+			nearestHolding(projectFolder, LANGGRAPH_FILE) ??
+			resolve(projectFolder),
+	);
 
 /** The graph ids the project's `langgraph.json` serves (store-capture §3): what makes an invocation an entry. */
 function servedGraphsOf(folder: string): string[] {

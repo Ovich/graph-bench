@@ -188,20 +188,34 @@ export function captureStateOf(
 /** Enough of a hook's file to hold its first line, the load status (the status lines go first, FORMAT.md). */
 const HEAD_BYTES = 16_384;
 
-function loadCwdOf(file: string): string | undefined {
-	let head = "";
+function headOf(file: string): string {
 	try {
 		const descriptor = openSync(file, "r");
 		try {
 			const bytes = Buffer.alloc(HEAD_BYTES);
-			head = bytes.toString("utf8", 0, readSync(descriptor, bytes));
+			return bytes.toString("utf8", 0, readSync(descriptor, bytes));
 		} finally {
 			closeSync(descriptor);
 		}
 	} catch {
+		return "";
+	}
+}
+
+/** When a hook's file began: its first line's time, epoch ms. */
+export function firstLineAtOf(file: string): number | undefined {
+	try {
+		const { t } = JSON.parse(headOf(file).split("\n")[0] ?? "") as {
+			t?: unknown;
+		};
+		return typeof t === "number" ? t : undefined;
+	} catch {
 		return undefined;
 	}
-	for (const text of head.split("\n")) {
+}
+
+function loadCwdOf(file: string): string | undefined {
+	for (const text of headOf(file).split("\n")) {
 		const line = lineOf(text);
 		if (line?.type === "status" && line.phase === "load")
 			return typeof line.cwd === "string" && typeof line.inactive !== "string"

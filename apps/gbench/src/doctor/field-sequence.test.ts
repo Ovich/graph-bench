@@ -141,7 +141,7 @@ test("a bare port asked while a program writes captures: its address, whole, is 
 	mkdirSync(records.project.captureFolder, { recursive: true });
 	writeFileSync(
 		join(records.project.captureFolder, `${process.pid}.jsonl`),
-		`${JSON.stringify({ t: 1, pid: process.pid, type: "status", phase: "load", cwd: folder })}\n`,
+		`${JSON.stringify({ t: Date.now(), pid: process.pid, type: "status", phase: "load", cwd: folder })}\n`,
 	);
 	const report = await doctor(folder, { home, url: String(PORT) });
 	expect(report.captureWriters.map(({ pid }) => pid)).toEqual([process.pid]);

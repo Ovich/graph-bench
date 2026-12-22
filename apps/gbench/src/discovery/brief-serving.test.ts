@@ -2,6 +2,8 @@
 import { expect, test } from "bun:test";
 import type { ServerView } from "./attached-servers";
 import {
+	alsoServesLine,
+	heldByWords,
 	notServedLine,
 	servedGraphIds,
 	withServedFlags,
@@ -68,4 +70,22 @@ test("graphs an up server no longer lists fold into not served now, never next, 
 	expect(
 		withServedFlags([relisted])[0]?.graphs.map((graph) => graph.served),
 	).toEqual([true, false, false]);
+});
+
+test("V1-26: a graph the app's runs hold is said so, with how to attach it from the server; never `attached from app:`", () => {
+	expect(
+		alsoServesLine(
+			{ graphId: "intake_js", attachedFrom: "app:" },
+			"http://127.0.0.1:2024",
+		),
+	).toBe(
+		"also serves intake_js (held by your app's runs; to attach it from this server: gbench detach intake_js, then gbench attach intake_js http://127.0.0.1:2024)",
+	);
+	expect(
+		alsoServesLine(
+			{ graphId: "agent", attachedFrom: "http://localhost:2025" },
+			"http://127.0.0.1:2024",
+		),
+	).toBe("also serves agent (attached from http://localhost:2025)");
+	expect(heldByWords("app:")).toBe("held by your app's runs");
 });
