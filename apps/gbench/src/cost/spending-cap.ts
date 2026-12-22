@@ -120,7 +120,13 @@ export function countUnkeptRun(
  * the cap now on its recordings, said once.
  */
 export function recountSeededRuns(records: Records): void {
-	const marked = records.runs.markSeededByBench();
+	const candidates = records.runs.unmarkedOfVersionPids();
+	if (!candidates.length) return;
+	// exact: the entry the version server's own invoke line names seeded, never the pid alone
+	const seeded = Calls.captured.seededEntriesIn(records.project.captureFolder);
+	const marked = records.runs.markByBench(
+		candidates.flatMap(({ runId }) => (seeded.has(runId) ? [runId] : [])),
+	);
 	if (!marked.length) return;
 	const since = capOf(records)?.since;
 	const dollars = marked

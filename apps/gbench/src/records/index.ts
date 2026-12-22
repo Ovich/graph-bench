@@ -736,10 +736,11 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					.all(since)
 					.map(runOf(blocks)),
 			/**
-			 * T71: seeded runs the intake kept before it marked them the bench's, marked now: a root entry's row whose calls a
-			 * version server's process made (its capture file under `versions/`, by pid). Those marked, none a second time.
+			 * T71: the rows a seeded run may have been kept as before the intake marked them the bench's: a root entry's row,
+			 * not the bench's, whose calls a version server's process made (its capture file under `versions/`, by pid).
+			 * Only a pre-filter: `markByBench` takes those whose entry the version's own invoke line names seeded.
 			 */
-			markSeededByBench: (): RunRow[] => {
+			unmarkedOfVersionPids: (): RunRow[] => {
 				const versionPids = database
 					.query<{ key: string }, []>(
 						"SELECT key FROM meta WHERE key LIKE 'capture_offset:versions/%'",
@@ -750,15 +751,24 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 				if (!versionPids.length) return [];
 				return database
 					.query<RunRecord, number[]>(
-						`UPDATE runs SET by_bench = 1 WHERE by_bench = 0 AND started_by = '${APP_STARTED_BY}'
+						`SELECT * FROM runs WHERE by_bench = 0 AND started_by = '${APP_STARTED_BY}'
 						AND run_id IN (SELECT entry FROM entries WHERE parent_entry IS NULL)
 						AND EXISTS (SELECT 1 FROM captured_calls cc WHERE cc.entry IN (SELECT entry FROM entries WHERE root = runs.run_id)
-							AND cc.pid IN (${versionPids.map(() => "?").join(", ")}))
-						RETURNING *`,
+							AND cc.pid IN (${versionPids.map(() => "?").join(", ")}))`,
 					)
 					.all(...versionPids)
 					.map(runOf(blocks));
 			},
+			/** These runs made the bench's (T71); those it changed. */
+			markByBench: (runIds: readonly string[]): RunRow[] =>
+				runIds.length
+					? database
+							.query<RunRecord, string[]>(
+								`UPDATE runs SET by_bench = 1 WHERE by_bench = 0 AND run_id IN (${runIds.map(() => "?").join(", ")}) RETURNING *`,
+							)
+							.all(...runIds)
+							.map(runOf(blocks))
+					: [],
 			/** A graph's newest runs the bench started itself, newest first. */
 			recentByBench: (graphId: string, most: number): RunRow[] =>
 				database

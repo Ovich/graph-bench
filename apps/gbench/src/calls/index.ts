@@ -32,6 +32,9 @@ import {
 	unnamedGraphLines,
 } from "./capture-files";
 import { CaptureIntake } from "./capture-intake";
+
+export type { SeededRoot } from "./capture-intake";
+
 import {
 	purgeCapturedAll,
 	purgeCapturedOfGraph,
@@ -145,6 +148,8 @@ export const Calls = {
 		/** One read of the capture files now. */
 		readNow: CaptureIntake.readNow,
 		readProject: CaptureIntake.readProject,
+		/** The root entries a version server's hook named seeded runs' (T71). */
+		seededEntriesIn: CaptureIntake.seededEntriesIn,
 		/** A run's model calls: the stream's each with its captured call, then the captured calls no stream call matches (`seen by the hook only`). */
 		of: joinedCallsOf,
 		/** A captured call's response as the message it carries. */

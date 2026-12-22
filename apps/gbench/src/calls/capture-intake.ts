@@ -45,12 +45,18 @@ interface CaptureIntakeOptions {
 	/** Each call kept, of any project: its run's end moves (store-capture §3, project mode). */
 	keptCall?(call: CapturedCallCreation, file: string): void;
 	/** An invocation of the project's own process (not a version server's): its run is made, of the checkout `file`'s
-	 * process ran in (T15b); `byBench`, a seeded run's root: the bench sent it, its spend on the budget (T71). */
-	keptEntry?(line: InvokeLine, file: string, byBench?: boolean): void;
+	 * process ran in (T15b); `seeded`, a seeded run's root: the bench sent it, its spend on the budget, its label its
+	 * name (T71). */
+	keptEntry?(line: InvokeLine, file: string, seeded?: SeededRoot): void;
 	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle. */
 	touchedRoots?(roots: ReadonlySet<string>): void;
 	/** Before each tick's read: the hook's settings file kept current. */
 	beforeRead?(): void;
+}
+
+/** A seeded run's root as the intake keeps it (T71): the bench's, named by its `--label` when it had one. */
+export interface SeededRoot {
+	label?: string;
 }
 
 /**
@@ -60,20 +66,24 @@ interface CaptureIntakeOptions {
 function keepSeededRun(
 	records: Records,
 	line: InvokeLine,
-	keptEntry: ((line: InvokeLine, byBench?: boolean) => void) | undefined,
+	keptEntry: ((line: InvokeLine, seeded?: SeededRoot) => void) | undefined,
 ): void {
 	const { replay = "", run_id: _, ...kept } = line;
-	keptEntry?.(kept, !line.parentEntry);
-	if (line.parentEntry) return;
+	if (line.parentEntry) {
+		keptEntry?.(kept);
+		return;
+	}
 	const file = `${encodeURIComponent(replay)}.json`;
-	let seed: ReplaySeedFile;
+	let seed: ReplaySeedFile | undefined;
 	try {
 		seed = JSON.parse(
 			readFileSync(join(Versions.storeSeedsFolderOf(records), file), "utf8"),
 		);
 	} catch {
-		return;
+		// read already, or gone: the run is kept all the same
 	}
+	keptEntry?.(kept, seed?.label ? { label: seed.label } : {});
+	if (!seed) return;
 	// T59a: read once its run is over, the seed goes
 	Versions.dropSeedFile(records, replay);
 	const head = { t: line.t, pid: line.pid };
@@ -98,6 +108,35 @@ function keepSeededRun(
 			items,
 		});
 	}
+}
+
+/** T71: the root entries a version server's hook named a seeded run's, read from its files (the intake strips the mark). */
+function seededEntriesIn(folder: string): Set<string> {
+	const seeded = new Set<string>();
+	for (const name of captureFilesIn(folder)) {
+		if (!name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`)) continue;
+		let text: string;
+		try {
+			text = readFileSync(join(folder, name), "utf8");
+		} catch {
+			continue;
+		}
+		for (const line of text.split("\n")) {
+			if (!line.includes(`"${SEEDED_RUN_PREFIX}`)) continue;
+			try {
+				const invoke = JSON.parse(line) as InvokeLine;
+				if (
+					invoke.type === "invoke" &&
+					!invoke.parentEntry &&
+					invoke.replay?.startsWith(SEEDED_RUN_PREFIX)
+				)
+					seeded.add(invoke.entry);
+			} catch {
+				// a line still being written
+			}
+		}
+	}
+	return seeded;
 }
 
 /** One store capture line into the records; the root call it is of, when it says; false for a line of no store. */
@@ -207,8 +246,8 @@ function readCaptureFiles(
 		const keptEntryOf = options.keptEntry;
 		const keptEntry =
 			keptEntryOf &&
-			((line: InvokeLine, byBench?: boolean) =>
-				keptEntryOf(line, path, byBench));
+			((line: InvokeLine, seeded?: SeededRoot) =>
+				keptEntryOf(line, path, seeded));
 		for (const line of read.lines) {
 			let parsed: unknown;
 			try {
@@ -299,4 +338,5 @@ export const CaptureIntake = {
 	readNow: (records: Records, options: CaptureIntakeOptions) =>
 		readCaptureFiles(records, options),
 	applyRetention,
+	seededEntriesIn,
 };

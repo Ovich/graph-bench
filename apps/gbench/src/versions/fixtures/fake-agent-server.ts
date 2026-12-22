@@ -51,20 +51,29 @@ const answering = async (path: string, request: Request) => {
 	if (path.endsWith("/state"))
 		return Response.json({ values: {}, next: ["write"], tasks: [] });
 	if (!path.endsWith("/runs/stream")) return undefined;
-	const { config } = (await request.json()) as {
+	const { config, input } = (await request.json()) as {
 		config?: { configurable?: { shop?: string } };
+		input?: { slowMs?: number };
 	};
 	const reply = `it comes Monday, says ${config?.configurable?.shop ?? "nobody"}`;
+	const events = [
+		["metadata", { run_id: crypto.randomUUID() }],
+		["updates", { write: { reply } }],
+		["updates", { send: { sent: reply } }],
+	].map(
+		([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+	);
+	// an input's `slowMs`: the run's first event at once, its last that much later (T71: a run read in the background)
+	const slowMs = input?.slowMs ?? 0;
 	return new Response(
-		[
-			["metadata", { run_id: crypto.randomUUID() }],
-			["updates", { write: { reply } }],
-			["updates", { send: { sent: reply } }],
-		]
-			.map(
-				([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
-			)
-			.join(""),
+		new ReadableStream({
+			async start(controller) {
+				controller.enqueue(new TextEncoder().encode(events[0]));
+				await Bun.sleep(slowMs);
+				controller.enqueue(new TextEncoder().encode(events.slice(1).join("")));
+				controller.close();
+			},
+		}),
 		{ headers: { "content-type": "text/event-stream" } },
 	);
 };

@@ -2,6 +2,7 @@
 
 import {
 	EXIT,
+	type ReplaySeedFile,
 	resumeLineOf,
 	type VerbAnswer,
 	type VerbRequest,
@@ -866,44 +867,63 @@ async function seededRun(
 	if ("refused" in seed)
 		return refused(context, "run", seed.refused, ["gbench run --help"]);
 	try {
+		const label = request.flags.label;
+		// T71: its --label rides on the seed file; the intake names the run so
 		const started = await startSeededRun(
 			Versions.at(context),
 			graphId,
 			input,
-			seed,
+			typeof label === "string" ? { ...seed, label } : seed,
 		);
-		const seeded = `its store seeded with ${seed.items.length} item${seed.items.length === 1 ? "" : "s"} in ${seed.namespaces.length} namespace${seed.namespaces.length === 1 ? "" : "s"}; your project and its store untouched`;
-		const data = {
-			graph: graphId,
-			thread: started.threadId,
-			seeded: started.id,
-		};
-		// T71: --background answers at once; the instance reads the run to its end, the intake keeps it
-		if (request.flags.background) {
-			started.ended.catch(() => {});
-			return answerOf(
-				context,
-				"run",
-				`${graphId}/thread:${started.threadId}  started in the background on the original's server, ${seeded}`,
-				[gbenchLine("record")],
-				EXIT.stillRunning,
-				data,
-			);
-		}
-		await started.ended;
-		return answerOf(
+		return await seededRunAnswer(
 			context,
-			"run",
-			`${graphId}/thread:${started.threadId}  ran on the original's server, ${seeded}`,
-			[gbenchLine("record")],
-			EXIT.done,
-			data,
+			graphId,
+			seed,
+			started,
+			Boolean(request.flags.background),
 		);
 	} catch (error) {
 		return refused(context, "run", `--seed: ${(error as Error).message}`, [
 			"gbench doctor",
 		]);
 	}
+}
+
+/** A seeded run's answer: at its end, or at once with `background` (T71), the instance reading it to its end. */
+export async function seededRunAnswer(
+	context: InstanceContext,
+	graphId: string,
+	seed: ReplaySeedFile,
+	started: Awaited<ReturnType<typeof startSeededRun>>,
+	background: boolean,
+): Promise<VerbAnswer> {
+	const seeded = `its store seeded with ${seed.items.length} item${seed.items.length === 1 ? "" : "s"} in ${seed.namespaces.length} namespace${seed.namespaces.length === 1 ? "" : "s"}; your project and its store untouched`;
+	const data = {
+		graph: graphId,
+		thread: started.threadId,
+		seeded: started.id,
+	};
+	// T71: --background answers at once; the instance reads the run to its end, the intake keeps it
+	if (background) {
+		started.ended.catch(() => {});
+		return answerOf(
+			context,
+			"run",
+			`${graphId}/thread:${started.threadId}  started in the background on the original's server, ${seeded}`,
+			[gbenchLine("record")],
+			EXIT.stillRunning,
+			data,
+		);
+	}
+	await started.ended;
+	return answerOf(
+		context,
+		"run",
+		`${graphId}/thread:${started.threadId}  ran on the original's server, ${seeded}`,
+		[gbenchLine("record")],
+		EXIT.done,
+		data,
+	);
 }
 
 /** NEW-20: `--config-file '@last'`: the configurable of the graph's newest recorded run that had one. */

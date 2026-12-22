@@ -36,6 +36,8 @@ function createAppRun(
 		startedAt: string;
 		endedAt: string;
 		label?: string;
+		/** The name it was given (a seeded run's `--label`), the next one when none or taken. */
+		named?: string;
 		byBench?: boolean;
 	},
 ): void {
@@ -54,7 +56,9 @@ function createAppRun(
 		.map((each) => each.name);
 	records.runs.create({
 		graphId: run.graphId,
-		name: nextRunName(names),
+		// T71: a seeded run's --label is its name, as a run's (the verb refused one already taken)
+		name:
+			run.named && !names.includes(run.named) ? run.named : nextRunName(names),
 		threadId: run.threadId ?? "",
 		runId: run.runId,
 		startedBy: APP_STARTED_BY,
@@ -106,13 +110,13 @@ export function keepAppRun(
 /**
  * The run an invoke line is of (store-capture §3): a root entry of a server run joins that run; any other is a run of its
  * own graph, keyed by its entry, nested in another (its parent's run linked through the entry) or the app's. A replay's
- * is none. `byBench`: a seeded run's root, the bench's send, counted on the budget (T71).
+ * is none. `seeded`: a seeded run's root, the bench's send, counted on the budget, named by its label (T71).
  */
 export function keepEntry(
 	records: Records,
 	folder: string,
 	line: InvokeLine,
-	byBench = false,
+	seeded?: { label?: string },
 ): void {
 	const { runId, joinsServerRun } = entryRunOf(line);
 	if (!records.entries.add(line) || joinsServerRun || line.replay) return;
@@ -124,6 +128,7 @@ export function keepEntry(
 		threadId: line.thread,
 		startedAt,
 		endedAt: startedAt,
-		byBench,
+		byBench: seeded !== undefined,
+		...(seeded?.label ? { label: seeded.label, named: seeded.label } : {}),
 	});
 }

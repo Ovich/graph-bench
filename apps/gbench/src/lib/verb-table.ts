@@ -349,7 +349,7 @@ const verbTable: VerbEntry[] = [
 				"  --case <name>   the case it runs (default: --input-file's base name less its extension)",
 				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
 				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume)",
-				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
+				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>; with --seed, gbench record (a seeded run has no wait)",
 				"  --config-file <path|->   the run's configurable (a JSON object), sent as its config and recorded; '@last' reuses the last run's",
 				"  --node <node> --input-file <node input>   run that one node alone on the input you give it, stop after it",
 				"    [--state-file <values>]   the thread's values first, written as a node after which nothing runs",

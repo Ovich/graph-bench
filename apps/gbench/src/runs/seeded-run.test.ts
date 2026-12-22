@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
 import { runCostOf } from "../cost/call-pricing";
@@ -21,6 +22,7 @@ import { Records } from "../records";
 import { Versions } from "../versions";
 import { STAND_IN_HOOK } from "../versions/fixtures/stand-in-hook";
 import { Runs } from ".";
+import { seededRunAnswer } from "./run-verbs";
 import { seedOfText, startSeededRun } from "./seeded-run";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-seeded-run-"));
@@ -127,7 +129,7 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 	);
 }, 120_000);
 
-/** 12 seeded runs as a version server's hook writes them, each one priced model call; `byBench` false: as kept before T71. */
+/** 12 seeded runs as a version server's hook writes them, each one priced model call; `keptAsBench` false: as kept before T71. */
 function twelveSeededRuns(keptAsBench: boolean) {
 	const made = folderWith();
 	const { records } = made;
@@ -139,8 +141,14 @@ function twelveSeededRuns(keptAsBench: boolean) {
 		keptEntry: (
 			line: Parameters<typeof Runs.keepEntry>[2],
 			_file: string,
-			byBench?: boolean,
-		) => Runs.keepEntry(records, made.folder, line, keptAsBench && byBench),
+			seeded?: Parameters<typeof Runs.keepEntry>[3],
+		) =>
+			Runs.keepEntry(
+				records,
+				made.folder,
+				line,
+				keptAsBench ? seeded : undefined,
+			),
 	};
 	const versionFolder = join(
 		records.project.captureFolder,
@@ -154,6 +162,8 @@ function twelveSeededRuns(keptAsBench: boolean) {
 			case: "soft",
 			namespaces: [["documents", "u1"]],
 			items: [{ namespace: ["documents", "u1"], key: "cv", value: index }],
+			// T71: the first one given --label
+			...(index === 0 ? { label: "cv-gap" } : {}),
 		});
 		const at = NOW - 60_000 + index * 1000;
 		return [
@@ -184,10 +194,35 @@ function twelveSeededRuns(keptAsBench: boolean) {
 		];
 	}).flat();
 	writeFileSync(join(versionFolder, "77.jsonl"), `${lines.join("\n")}\n`);
+	// the project's own process under the same pid: an app run, never taken for a seeded one
+	writeFileSync(
+		made.file(77),
+		`${[
+			JSON.stringify({
+				type: "invoke",
+				t: NOW - 5000,
+				pid: 77,
+				entry: "a1",
+				root_run_id: "a1",
+				graph: "soft_skills",
+				input: {},
+				configurable: {},
+			}),
+			...callLines(
+				77,
+				99,
+				NOW - 4990,
+				{ entry: "a1", assistant_id: "soft_skills", node: "write" },
+				{ request: '{"model":"claude-haiku-5-5"}' },
+			),
+		].join("\n")}\n`,
+	);
 	Calls.captured.readNow(records, intake);
 	opened.push(records);
 	const runsOf = () =>
-		records.runs.listings({ graphId: "soft_skills", limit: 50 });
+		records.runs
+			.listings({ graphId: "soft_skills", limit: 50 })
+			.filter((run) => records.runs.get(run)?.runId !== "a1");
 	const showCost = () =>
 		runsOf().reduce((sum, { name }) => {
 			const row = records.runs.get({ graphId: "soft_skills", name });
@@ -203,6 +238,10 @@ test("T71: 12 seeded runs: each shows its call in record <n>, and the budget's r
 	const { records, runsOf, showCost } = twelveSeededRuns(true);
 	expect(runsOf().map((run) => run.calls)).toEqual(Array(12).fill(1));
 	expect(runsOf().map((run) => run.byBench)).toEqual(Array(12).fill(true));
+	// --label: the run's name and label, as a plain run's; the others numbered
+	const labelled = records.runs.get({ graphId: "soft_skills", name: "cv-gap" });
+	expect(labelled?.label).toBe("cv-gap");
+	expect(labelled?.runId).toBe("s0");
 	const sum = showCost();
 	expect(sum).toBeGreaterThan(0);
 	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(sum, 12);
@@ -217,6 +256,7 @@ test("T71: an old-shape home's seeded runs, counted at the next start by exactly
 	const sum = showCost();
 	recountSeededRuns(records);
 	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(sum, 12);
+	expect(records.runs.ofRunId("a1")?.byBench).toBe(false);
 	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
 		`12 seeded runs counted: +${moneyText(sum)} in recordings`,
 	);
@@ -224,3 +264,62 @@ test("T71: an old-shape home's seeded runs, counted at the next start by exactly
 	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(sum, 12);
 	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
 });
+
+test("T71: run --seed --background answers at once, exit 3; the instance reads the run to its end after", async () => {
+	const fixtures = join(
+		import.meta.dir,
+		"..",
+		"versions",
+		"fixtures",
+	).replaceAll("\\", "/");
+	const bun = process.execPath.replaceAll("\\", "/");
+	const repo = join(root, "slow");
+	git(root, "init", "-q", "-b", "main", repo);
+	writeFileSync(
+		join(repo, "gbench.json"),
+		JSON.stringify({
+			versions: {
+				serve: `"${bun}" "${fixtures}/fake-agent-server.ts" {port} answers`,
+			},
+		}),
+	);
+	git(repo, "add", ".");
+	git(repo, "commit", "-qm", "one");
+	const records = Records.open(repo, {
+		home: join(root, "slow-home"),
+		clock: () => new Date(),
+	});
+	opened.push(records);
+	const seed = seedOfText(
+		JSON.stringify([{ namespace: ["documents", "u1"], key: "cv", value: 1 }]),
+		"gap",
+	);
+	if ("refused" in seed) throw new Error(seed.refused);
+	const started = await startSeededRun(
+		{ records, folder: repo },
+		"shop",
+		{ topic: "x", slowMs: 3000 },
+		seed,
+		STAND_IN_HOOK,
+	);
+	const at = performance.now();
+	const context = {
+		folder: repo,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+	} as unknown as Parameters<typeof seededRunAnswer>[0];
+	const answer = await seededRunAnswer(context, "shop", seed, started, true);
+	expect(performance.now() - at).toBeLessThan(1000);
+	expect(answer.exit).toBe(EXIT.stillRunning);
+	expect(answer.text).toContain("started in the background");
+	expect(answer.next).toEqual(["gbench record"]);
+	let ended = false;
+	void started.ended.then(() => {
+		ended = true;
+	});
+	await Bun.sleep(100);
+	expect(ended).toBe(false);
+	await started.ended;
+	expect(performance.now() - at).toBeGreaterThan(2500);
+}, 120_000);

@@ -160,6 +160,8 @@ export interface ReplaySeedFile {
 	/** The gets that found nothing at record time: the same get on replay is no miss. */
 	absent?: { namespace: string[]; key: string }[];
 	items: (StoreItem & { created_at?: string; updated_at?: string })[];
+	/** A seeded run's `--label` (T71): the intake names its run so. */
+	label?: string;
 }
 
 /** `hook.json` in a capture folder, written by the bench (at `record on` and at the instance's start) and read by the

@@ -14,7 +14,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { Calls, type SeededRoot } from "../calls";
 import { Capture } from "../capture";
 import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
@@ -862,13 +862,13 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 						Runs.keepAppRun(checkout.records, checkout.at, call, false);
 					},
 				}),
-		keptEntry: (line: InvokeLine, file: string, byBench?: boolean) => {
+		keptEntry: (line: InvokeLine, file: string, seeded?: SeededRoot) => {
 			const checkout = checkoutOf(file);
 			Runs.keepEntry(
 				checkout.records,
 				checkout.at,
 				{ ...line, ...dataVersionIn(checkout.at) },
-				byBench,
+				seeded,
 			);
 		},
 		touchedRoots: (roots: ReadonlySet<string>) =>
