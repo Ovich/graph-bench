@@ -48,3 +48,23 @@ test("round 2 (V2-12): a version row's stage words across its columns wrap, and 
 	expect(across).toContain("overflow: visible");
 	expect(ruleOf(sheet, ".dg-row > .dg-mark")).toContain("overflow: visible");
 });
+
+test("T135-1, T135-2: the rail's project name and home, and the app footer's line, wrap whole, never cut", async () => {
+	const sheet = await css("../shell/app-shell.css");
+	for (const part of [".rail-project b", ".rail-home", ".srvsum > span"]) {
+		const rule = ruleOf(sheet, part);
+		expect([part, rule.includes("ellipsis"), rule.includes("nowrap")]).toEqual([
+			part,
+			false,
+			false,
+		]);
+		expect([part, rule.includes("overflow-wrap: anywhere")]).toEqual([
+			part,
+			true,
+		]);
+	}
+	expect(ruleOf(sheet, ".rail-project")).not.toMatch(/(^|\s)height: 48px/);
+	expect(ruleOf(sheet, ".srvsum")).not.toContain("white-space: nowrap");
+	// the footer grows with a second line: no fixed height cuts it off
+	expect(ruleOf(sheet, ".rail-foot")).not.toMatch(/(^|\s)height: 34px/);
+});

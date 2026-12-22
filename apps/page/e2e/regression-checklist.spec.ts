@@ -261,11 +261,10 @@ test("20: at 1920 and 1536 nothing scrolls sideways, no word is cut, the keys re
 					found.push(
 						`scrolls sideways: ${root.scrollWidth} > ${root.clientWidth}`,
 					);
-				// a long description may end in an ellipsis; so may, until fixed, the two cuts T135 found and posted:
-				// T135-1 the rail's project name (a long folder name), T135-2 the app footer's store capture words
+				// a long description may end in an ellipsis
 				const isLong = (element: Element) =>
 					element.closest(
-						"[data-long], .dg-read, .lab-answer, pre, code.json, .json-viewer, .call-block, textarea, select, [data-testid='project-name'], [data-testid='app-project-status']",
+						"[data-long], .dg-read, .lab-answer, pre, code.json, .json-viewer, .call-block, textarea, select",
 					);
 				for (const element of document.querySelectorAll<HTMLElement>(
 					"body *",
