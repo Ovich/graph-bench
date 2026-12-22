@@ -9,11 +9,12 @@ import {
 	Hub,
 	type HubState,
 	hubSkipped,
+	openUrlOf,
+	placeUrlOf,
+	projectsText,
 	serveHub,
 	startsHub,
 } from "./hub";
-import { openUrlOf, placeUrlOf } from "./hub/hub-record";
-import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
 	LAUNCH_VERB,

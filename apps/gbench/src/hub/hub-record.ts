@@ -2,7 +2,7 @@
 // version. The only file the hub writes besides deleting a dead home.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { projectFolderOf } from "../instance/instance-record";
+import { projectFolderOf } from "../instance";
 import { folderHash } from "../lib/folder-hash";
 
 interface HubRecord {

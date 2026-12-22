@@ -25,6 +25,8 @@ import {
 import { serveHubPage } from "./hub-server";
 import { listProjects } from "./projects";
 
+export { openUrlOf, placeUrlOf } from "./hub-record";
+export { projectsText } from "./projects-text";
 export type { HubState };
 export { HUB_SERVE_VERB, hubSkipped, startsHub };
 

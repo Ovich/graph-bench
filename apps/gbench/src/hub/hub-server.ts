@@ -3,7 +3,7 @@
 import type { HubPing, OpeningProject } from "@graph-bench/contracts";
 import indexHtml from "@graph-bench/page/src/hub/index.html";
 import openingHtml from "@graph-bench/page/src/hub/opening.html";
-import { INSTANCE_REACH_LIMIT_MS } from "../instance/consts";
+import { INSTANCE_REACH_LIMIT_MS } from "../instance";
 import { serveLoopback } from "../lib/loopback-serve";
 import { GBENCH_VERSION } from "../lib/version";
 import { projectsExperiments } from "./experiments";

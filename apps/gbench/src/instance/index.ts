@@ -727,7 +727,9 @@ export {
 	liveInstancePid,
 	notEndedWords,
 } from "./busy-instance";
-export { InstanceTooNew } from "./instance-version";
+export { INSTANCE_REACH_LIMIT_MS } from "./consts";
+export { projectFolderOf } from "./instance-record";
+export { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 export { verbFailureAnswer } from "./verb-failure-answer";
 
 /** The detached child's body: serve the project's page on its recorded port until stopped, for the checkout that starts it first. */

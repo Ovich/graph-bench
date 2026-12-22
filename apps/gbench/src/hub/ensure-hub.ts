@@ -1,7 +1,7 @@
 // Starting, joining and stopping the hub (index slice #1242 §4.4): a verb pings the index's port; equal or newer joins,
 // older is stopped and started again, absent is started detached. A hub that cannot come up never fails the verb.
 import type { HubPing } from "@graph-bench/contracts";
-import { compareVersions, sameBuild } from "../instance/instance-version";
+import { compareVersions, sameBuild } from "../instance";
 import { GBENCH_VERSION } from "../lib/version";
 import { hubUrlOf, removeHubRecord } from "./hub-record";
 
