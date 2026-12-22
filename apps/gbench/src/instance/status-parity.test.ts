@@ -1786,3 +1786,68 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 	expect(version).toContain("v1");
 	expect(version).not.toMatch(/\bv3\b/);
 }, 60_000);
+
+test("W-3b parity: a stage of replays counts those in, never those in flight; once it has not moved for a minute, those in flight beside it, alike in bare gbench and the page", async () => {
+	const { setSystemTime } = await import("bun:test");
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 6 });
+	await shop.judged(shop.start());
+	// each replay of the version waits to be let through: those let through are in, the others in flight
+	const gates: (() => void)[] = [];
+	const made = shop.ways.sender;
+	shop.ways.sender = (records, reach) => {
+		const sender = made?.(records, reach) as NonNullable<typeof made> extends (
+			...args: never[]
+		) => infer S
+			? S
+			: never;
+		return {
+			...sender,
+			replay: async (...args: Parameters<typeof sender.replay>) => {
+				await new Promise<void>((pass) => gates.push(pass));
+				return sender.replay(...args);
+			},
+		};
+	};
+	const inFlightOf = async (count: number) => {
+		for (let i = 0; i < 300 && gates.length < count; i++) await Bun.sleep(10);
+		expect(gates.length).toBe(count);
+	};
+	const line = shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	try {
+		// the first alone, then four at once
+		await inFlightOf(1);
+		gates.shift()?.();
+		await inFlightOf(4);
+		gates.shift()?.();
+		gates.shift()?.();
+		await inFlightOf(4);
+		const stage = () => Overview.of(shop.records).experiments[0]?.stage;
+		expect(stage()?.words).toBe("replaying v1 · 3 of 18 replays");
+		setSystemTime(new Date(Date.now() + 4 * 60_000));
+		const words = "replaying v1 · 3 of 18 replays · 4 in flight for 4 min";
+		const page = (await experimentsOverviewResponse(shop.records).json()) as {
+			experiments: { stage: { words: string } }[];
+		};
+		expect(page.experiments[0]?.stage.words.startsWith(words)).toBe(true);
+		parity(
+			Overview.briefLines(shop.records),
+			"a stage's replays in, those in flight beside them",
+			page.experiments[0]?.stage.words,
+		);
+	} finally {
+		setSystemTime();
+		for (;;) {
+			for (const pass of gates.splice(0)) pass();
+			const settled = await Promise.race([
+				line.then(() => true),
+				Bun.sleep(20).then(() => false),
+			]);
+			if (settled) break;
+		}
+	}
+}, 60_000);

@@ -7,6 +7,11 @@ import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import { type Records, Records as RecordsOf } from "../records";
 
+export interface ReplaysInFlight {
+	count: number;
+	sinceMs: number;
+}
+
 interface Underway {
 	/** What each line under way or waiting asks, by the line. */
 	lines: Map<string, Promise<VerbAnswer>>;
@@ -15,6 +20,8 @@ interface Underway {
 	/** What is being done now, in words; a rate limit's next try, epoch ms. */
 	doing: string;
 	nextTry?: number;
+	/** Replays sent and not back yet, and when one last came back (or the first went out), epoch ms (W-3b). */
+	replays: ReplaysInFlight;
 	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
 	ended?: {
 		line: string;
@@ -40,6 +47,7 @@ function underwayIn(records: Records): Underway {
 		lines: new Map(),
 		last: Promise.resolve(),
 		doing: "",
+		replays: { count: 0, sinceMs: 0 },
 		before: 0,
 		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
 		records,
@@ -92,7 +100,10 @@ export const Work = {
 		);
 		const ended = now.last.then(() => {
 			now.lines.delete(asked);
-			if (!now.lines.size) now.doing = "";
+			if (!now.lines.size) {
+				now.doing = "";
+				now.replays = { count: 0, sinceMs: 0 };
+			}
 		});
 		holdFor?.(ended);
 		return answer;
@@ -104,6 +115,16 @@ export const Work = {
 		now.doing = doing;
 		now.nextTry = nextTry;
 	},
+	/** How many replays are in flight now: one back, or the first out, restarts how long they have stood. */
+	replaysInFlight: (records: Records, count: number) => {
+		const now = underwayIn(records);
+		const isMoved = count < now.replays.count || !now.replays.count;
+		now.replays = {
+			count,
+			sinceMs: isMoved ? Date.now() : now.replays.sinceMs,
+		};
+	},
+	inFlight: (records: Records): ReplaysInFlight => underwayIn(records).replays,
 	nextTry: (records: Records): number | undefined =>
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,

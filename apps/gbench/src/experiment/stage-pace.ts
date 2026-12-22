@@ -3,6 +3,7 @@
 // by the count's key: its moves are kept here, between reads. Told as of the count's last move, never of the read: the
 // page's overview, kept until the records change, and the CLI's line read later say the same at the same count (V5-m6).
 import { timeLeftWords } from "./replays-text";
+import type { ReplaysInFlight } from "./work";
 
 interface Count {
 	done: number;
@@ -70,4 +71,18 @@ export function judgingPaceWords(
 	const perMinute = (answers / spanMs) * 60_000;
 	const rate = perMinute < 1 ? "under 1/min" : `~${Math.round(perMinute)}/min`;
 	return `, ${rate}${timeLeftWords(((of - done) / perMinute) * 60_000)}`;
+}
+
+/** How long replays in flight may stand, none back, before the stage says them: slow told from stuck (W-3b). */
+const STANDING_MS = 60_000;
+
+/** ` · 2 in flight for 4 min`: the replays out, once none came back for a minute; nothing before. */
+export function inFlightWords(
+	{ count, sinceMs }: ReplaysInFlight,
+	now = Date.now(),
+): string {
+	const standingMs = now - sinceMs;
+	return count && standingMs >= STANDING_MS
+		? ` · ${count} in flight for ${Math.floor(standingMs / 60_000)} min`
+		: "";
 }
