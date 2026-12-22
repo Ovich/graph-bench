@@ -47,6 +47,18 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect((await shop.finish()).text).toBe(answer.text);
 	expect(shop.sent).toHaveLength(before + 48);
 	expect(shop.records.comparisons.of(1)).toHaveLength(3);
+	// T122: ended, show v1 reads finish's comparison, and its next runs: the experiment, never a refused try
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	const last = shop.records.comparisons.of(1).at(-1);
+	expect(
+		(shown.data as { verdict: { comparison: number } }).verdict.comparison,
+	).toBe(last?.n as number);
+	expect(shown.next).toEqual(["gbench show exp:1"]);
 	// ended: a new commit there is refused, and is no version yet
 	// the looks taken are counted wherever those conversations are held back again
 	expect((await shop.start({ "dry-run": true })).text).toContain(

@@ -25,6 +25,7 @@ import {
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
+import { confirmingOf } from "./finished";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
@@ -189,10 +190,20 @@ function versionAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const at: VersionsAt = Versions.at(context);
-	const tryLine = gbenchLine("try", version);
+	// T122: an ended experiment takes no try: its show is the next line, its version read at its last comparison
+	const isEnded = experiment.state === "ended";
+	const tryLine = isEnded
+		? gbenchLine("show", `exp:${experiment.n}`)
+		: gbenchLine("try", version);
 	if (version === originalIn(records, experiment))
 		return standsAnswer(context, experiment);
-	const verdict = verdictOf(records, at, experiment, version);
+	const verdict = verdictOf(
+		records,
+		at,
+		experiment,
+		version,
+		isEnded ? confirmingOf(records, experiment, version) : undefined,
+	);
 	if (!verdict)
 		return answerOf(
 			context,
@@ -216,7 +227,8 @@ function versionAnswer(
 		? judgedOnOf(records, experiment, version)
 		: undefined;
 	const [head = "", ...rest] = verdictLines(records, verdict);
-	const next = isWaiting ? { line: tryLine } : nextOfVerdict(context, verdict);
+	const next =
+		isWaiting || isEnded ? { line: tryLine } : nextOfVerdict(context, verdict);
 	return {
 		...answerOf(
 			context,
