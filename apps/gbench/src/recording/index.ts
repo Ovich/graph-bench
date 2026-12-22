@@ -54,12 +54,20 @@ export const RECORDING_FLAG_FILE = "recording";
 
 export { RECORD_ON_LINE };
 
+const withWords = (words: string | undefined) => (words ? { words } : {});
+
 function switchOf(records: Records): RecordingSwitch {
 	const open = records.recordings.current();
 	const hookErrors = hookErrorsOf(records);
 	return {
 		...(open
-			? { on: true, id: open.id, since: open.startedAt }
+			? {
+					on: true,
+					id: open.id,
+					since: open.startedAt,
+					// T121: the page says the line the brief and doctor say
+					...withWords(onSinceOf(records)),
+				}
 			: { on: false }),
 		...(hookErrors ? { hookErrors } : {}),
 	};

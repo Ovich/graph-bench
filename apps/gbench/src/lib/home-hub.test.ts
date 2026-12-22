@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { homeHubUrlOf, writeHubRecord } from "./home-hub";
+import { homeHubUrlOf, hubSkipped, writeHubRecord } from "./home-hub";
 
 const homeWithHub = (pid: number) => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-home-hub-"));
@@ -36,5 +36,20 @@ test("a home with no hub record, or one whose process is gone, links to none: ne
 	} finally {
 		rmSync(empty, { recursive: true, force: true });
 		rmSync(gone, { recursive: true, force: true });
+	}
+});
+
+test("T121: a home of its own (a test's GBENCH_HOME) starts an index only on the port GBENCH_PORT names, never 4174", () => {
+	const home = homeWithHub(process.pid);
+	try {
+		expect(hubSkipped({ GBENCH_HOME: home })).toBe(true);
+		expect(homeHubUrlOf(home, { GBENCH_HOME: home })).toBeUndefined();
+		const own = { GBENCH_HOME: home, GBENCH_PORT: "47861" };
+		expect(hubSkipped(own)).toBe(false);
+		expect(homeHubUrlOf(home, own)).toBe("http://localhost:47861/");
+		// the person's own home keeps its default
+		expect(hubSkipped({})).toBe(false);
+	} finally {
+		rmSync(home, { recursive: true, force: true });
 	}
 });

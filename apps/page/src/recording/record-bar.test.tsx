@@ -27,3 +27,17 @@ test("T101: the capture hooks' errors are counted beside the switch, the first o
 	expect(html).toContain('title="the store serves no search"');
 	expect(shown({ on: false })).not.toContain("hook-errors");
 });
+
+test("T121, T126 V2-1: on, the CLI's own line under the switch: rec, since, by whose words, no hooked app running", () => {
+	const words =
+		"recording on for app (all its checkouts) (rec 2, since 13:05, by 'yes, record') (no hooked app running)";
+	const html = shown({
+		on: true,
+		id: 2,
+		since: new Date().toISOString(),
+		words,
+	});
+	expect(html).toContain('data-testid="recording-line"');
+	expect(html).toContain("by &#x27;yes, record&#x27;) (no hooked app running)");
+	expect(shown({ on: false, words } as never)).not.toContain("recording-line");
+});

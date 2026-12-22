@@ -253,7 +253,9 @@ async function doctorAnswer(
 		text: [
 			doctorText(report),
 			...(saidOnce ? [saidOnce] : []),
-			hub ? hubWords(hub) : "index: off here (GBENCH_NO_HUB or CI)",
+			hub
+				? hubWords(hub)
+				: "index: off here (GBENCH_NO_HUB, CI, or a GBENCH_HOME of its own with no GBENCH_PORT for its index)",
 		].join("\n"),
 		data: {
 			hub,

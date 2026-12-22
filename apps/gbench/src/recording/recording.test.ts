@@ -106,6 +106,16 @@ test("T116a: on with no hooked app running says so, never taken for a capture un
 	expect(Recording.briefLine(records)).toMatch(/by 'yes, record'\)$/);
 });
 
+test("T121, T126 V2-1: the page's switch carries the CLI's own line, the app gone said; off, none", async () => {
+	const { records, context } = freshProject();
+	await recordVerb(context, request(["on"]));
+	const line = Recording.onSinceOf(records);
+	expect(line).toMatch(/\(no hooked app running\)$/);
+	expect(Recording.switchOf(records)).toMatchObject({ on: true, words: line });
+	await recordVerb(context, request(["off"]));
+	expect(Recording.switchOf(records)).toEqual({ on: false });
+});
+
 test("record <n> --from/--to reads a local time window; a time it cannot read is refused", async () => {
 	const { context } = freshProject();
 	await recordVerb(context, request(["on"]));

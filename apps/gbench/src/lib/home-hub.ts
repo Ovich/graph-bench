@@ -2,7 +2,7 @@
 // which version. The hub writes it; anything of the same home reads it, the instance's page for its hub link (T121).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hubUrlOf } from "./bench-home";
+import { hubUrlOf, isOwnHome } from "./bench-home";
 import { processIsAlive } from "./process-alive";
 
 export interface HubRecord {
@@ -31,11 +31,20 @@ export function removeHubRecord(benchHome: string): void {
 	rmSync(recordPath(benchHome), { force: true });
 }
 
-/** CI and `GBENCH_NO_HUB` start no index, and link to none. */
+/**
+ * CI and `GBENCH_NO_HUB` start no index, and link to none; nor does a home other than the person's own (a test's
+ * `GBENCH_HOME`) unless `GBENCH_PORT` names its index's port (T121): it never takes 4174, where the person's index may be.
+ */
 export function hubSkipped(
 	env: Record<string, string | undefined> = process.env,
 ): boolean {
-	return Boolean(env.CI) || Boolean(env.GBENCH_NO_HUB);
+	const otherHome =
+		Boolean(env.GBENCH_HOME) && !isOwnHome(env.GBENCH_HOME as string);
+	return (
+		Boolean(env.CI) ||
+		Boolean(env.GBENCH_NO_HUB) ||
+		(otherHome && !env.GBENCH_PORT)
+	);
 }
 
 /**

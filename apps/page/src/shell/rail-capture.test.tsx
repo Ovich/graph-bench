@@ -75,3 +75,18 @@ test("T121: the hub button links to this home's own index alone; with none (GBEN
 	expect(linked).toContain('href="http://localhost:47861/"');
 	expect(linked).toContain('data-component="all-projects-link"');
 });
+
+test("T121, T126 V2-2: the app gone is not served now, never restarting…; a graph server down a moment still restarts", () => {
+	const since = new Date().toISOString();
+	const down = (url: string): AgentServerState => ({
+		...serverOf(undefined),
+		url,
+		up: false,
+		state: "cant-reach",
+		graphs: [{ graph_id: "intake", assistant_id: "a", name: "intake", since }],
+	});
+	const app = railOf(down("app:"));
+	expect(app).toContain("not served now");
+	expect(app).not.toContain("restarting…");
+	expect(railOf(down("http://localhost:2025"))).toContain("restarting…");
+});

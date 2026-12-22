@@ -19,7 +19,7 @@ You are the quality owner of graph-bench's page, and of this skill. Its consumer
 
 ## Run it
 
-Through `run-graph-bench`: the binary, the test home (`GBENCH_HOME=~/.graph-bench-test`, `GBENCH_NO_HUB=1`), never the person's `~/.graph-bench`. Your own Chromium and profile; never CDP 9222 or 9333, nor a Playwright MCP browser. Open what `gbench` prints; any deep address opens.
+Through `run-graph-bench`: the binary, the test home (`GBENCH_HOME=~/.graph-bench-test`, `GBENCH_NO_HUB=1`), never the person's `~/.graph-bench`. Your own Chromium and profile; never CDP 9222 or 9333, nor a Playwright MCP browser. Open what `gbench` prints; any deep address opens. **Never follow a link that leaves your own bench's port** (the hub's 4174, an Agent Server's port, another home's): the page offering one is a finding; stop there and report it.
 
 **A second bench on a copied home takes over the first one's port**, its record (`<home>/instances/*.json`) being copied with it: delete those files from the copy before it is first served.
 

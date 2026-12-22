@@ -62,6 +62,12 @@ export function RecordBar(props: {
 					)}
 				</span>
 			</button>
+			{/* T121: the CLI's own line, the app gone said as gone (no hooked app running) */}
+			{on && props.recording?.words && (
+				<div className="recline f" data-testid="recording-line">
+					{props.recording.words}
+				</div>
+			)}
 			{props.recording?.hookErrors && (
 				<span
 					className="rechookerr"

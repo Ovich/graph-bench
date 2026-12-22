@@ -1,6 +1,7 @@
 /* The Record switch and the recording selector, from the prototype (2026-12-10, recording#D1, #D2). */
 .recbar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
 	padding: 0 8px;
@@ -255,4 +256,13 @@
 /* T101: the capture hooks' errors, beside the switch */
 .rechookerr {
 	color: #e5484d;
+}
+
+/* T121: the CLI's recording line under the switch, wrapped */
+.recline {
+	flex-basis: 100%;
+	white-space: normal;
+	font-size: 11px;
+	line-height: 15px;
+	overflow-wrap: anywhere;
 }

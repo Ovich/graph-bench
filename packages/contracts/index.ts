@@ -345,6 +345,8 @@ export interface RecordingSwitch {
 	/** The open recording's id and start; absent when off. */
 	id?: number;
 	since?: string;
+	/** While on, the CLI's own line (T116a, T121): since when, by whose words, `(no hooked app running)` when none runs. */
+	words?: string;
 	/** T101: the capture hooks' errors since the recording began (all kept, when off): how many, the first one's words. */
 	hookErrors?: { count: number; first: string };
 }

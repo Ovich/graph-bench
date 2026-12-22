@@ -300,6 +300,8 @@ const RESTART_MS = 60_000;
 function restartOf(server: AgentServerState, now: number) {
 	if (server.state !== "reloading" && server.state !== "cant-reach")
 		return undefined;
+	// T121: an app that ended is gone, never restarting: recording stays on, said by the record line
+	if (isAppServer(server)) return { words: "not served now", dot: "dot off" };
 	const since = Math.min(
 		...server.graphs.flatMap(({ since }) => (since ? [Date.parse(since)] : [])),
 	);
