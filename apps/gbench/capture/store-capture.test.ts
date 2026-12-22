@@ -1,6 +1,7 @@
 // The Node hook's store capture (store-capture §12 tests 1-3, 5-10, 17a, 17d, the hook's side of 18): the JS example's
 // intake_js run in-process by its app script, under the hook, against the examples' stand-in.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { seedTemplated } from "../src/cases";
 import {
 	type IntakeAppRun,
 	runIntakeApp,
@@ -356,6 +357,56 @@ describe("the node hook's store capture", () => {
 				],
 				["tcp", `127.0.0.1:${port}`, undefined, "document_read", intake?.entry],
 			]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T82, an offer's shape: a seed taken under thread T1, its thread by its placeholder, read by a replay under T2",
+		async () => {
+			const taken = await runIntakeApp(standIn.url, ["thread=T1"]);
+			const items = linesOf(taken, "item").map(({ namespace, key, value }) => ({
+				namespace,
+				key,
+				value,
+			})) as { namespace: string[]; key: string; value: unknown }[];
+			const seed = {
+				case: "offer",
+				namespaces: linesOf(taken, "snapshot").map(
+					(line) => line.namespace as string[],
+				),
+				items,
+			};
+			const templated = seedTemplated(seed, { thread_id: "T1" });
+			expect(templated.namespaces).toContainEqual([
+				"profile",
+				"thread",
+				"{configurable.thread_id}",
+			]);
+			const run = await runIntakeApp(
+				standIn.url,
+				["thread=T2", "replays=r-templated,r-literal"],
+				{ seeds: { "r-templated": templated, "r-literal": seed } },
+			);
+			expect(run.output.notes?.map((notes) => notes[0])).toEqual([
+				"1 cv, skills nothing, offer found",
+				"1 cv, skills nothing, offer nothing",
+			]);
+			const [templatedRead, literalRead] = ["r-templated", "r-literal"].map(
+				(replay) => {
+					const root = linesOf(run, "invoke").find(
+						(line) => line.replay === replay && !line.parentEntry,
+					);
+					return storeLinesAt(run, "profile,thread,T2").find(
+						(line) => line.entry === root?.entry,
+					);
+				},
+			);
+			expect(templatedRead?.miss).toBeUndefined();
+			expect(literalRead).toMatchObject({
+				miss: true,
+				keyedBy: "configurable.thread_id",
+			});
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

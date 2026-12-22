@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { AgentServer, RunStream, Threads } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
+import { seedTemplated } from "../cases";
 import { type Records, type RunRow, SEEDED_STARTED_BY } from "../records";
 import {
 	SEEDED_RUN_PREFIX,
@@ -60,7 +61,7 @@ export function seedOfText(
 	};
 }
 
-/** The seed a kept run started on; why not, when it kept none. */
+/** The seed a kept run started on, its own thread and run id by their placeholders (T82); why not, when it kept none. */
 export function seedOfRun(
 	records: Records,
 	run: RunRow,
@@ -68,7 +69,10 @@ export function seedOfRun(
 ): ReplaySeedFile | { refused: string } {
 	const entry = records.entries.ofRun(run.runId);
 	return entry
-		? { case: caseName, ...records.entries.seedOf(entry) }
+		? seedTemplated(
+				{ case: caseName, ...records.entries.seedOf(entry) },
+				{ thread_id: entry.thread, run_id: entry.runId },
+			)
 		: {
 				refused: `${run.graphId}/${run.name} kept no store: it ran without the capture hook`,
 			};
@@ -82,13 +86,17 @@ interface SeededRunEnd {
 	run?: string;
 }
 
-/** Starts the graph on the original's hooked server, its store seeded; the replay id it runs under. */
+/** Starts the graph on the original's hooked server, its store seeded, on the thread given (`--thread`, T82) or a new one;
+ * the replay id it runs under. */
 export async function startSeededRun(
 	at: VersionsAt,
 	graphId: string,
 	input: unknown,
 	seed: ReplaySeedFile,
-	hook: VersionHook = Capture.versionHook(),
+	{
+		hook = Capture.versionHook(),
+		threadId: given,
+	}: { hook?: VersionHook; threadId?: string } = {},
 ): Promise<{ id: string; threadId: string; ended: Promise<SeededRunEnd> }> {
 	const served = await Versions.serve(at, "original", { hook });
 	const connection = { url: served.url, headers: {} };
@@ -101,9 +109,11 @@ export async function startSeededRun(
 	if (!graph) throw new Error(`the original serves no graph ${graphId}`);
 	const id = `${SEEDED_RUN_PREFIX}${randomUUID()}`;
 	Versions.writeSeedFile(at.records, id, seed);
-	const { thread_id: threadId } = await Threads.create(connection, {
-		graph_id: graphId,
-	});
+	const { thread_id: threadId } = await Threads.create(
+		connection,
+		{ graph_id: graphId },
+		given,
+	);
 	const startedAt = new Date().toISOString();
 	const parts = RunStream.start(connection, threadId, {
 		assistantId: graph.assistant_id,

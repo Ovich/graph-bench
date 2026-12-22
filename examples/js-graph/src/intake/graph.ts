@@ -22,13 +22,16 @@ const databaseTouched = (address: string) =>
 /** The workflow, on a store of the app's own or, with none, on the server's; `name` as it is compiled. */
 export function intakeWith({ store, name = "intake_js" }: { store?: BaseStore; name?: string } = {}) {
   return new StateGraph(IntakeState)
-    .addNode("document_read", async (state: IntakeRun) => {
+    .addNode("document_read", async (state: IntakeRun, config: RunnableConfig) => {
       const store = storeOf();
       const cvs = await store.search(["documents"], { filter: { owner: state.userId, kind: "cv" }, offset: 0, limit: 5 });
       const skills = await store.get(["soft_skills", state.userId], "list");
       if (state.lookup) await fetch(state.lookup).then((response) => response.text()).catch(() => "");
       if (state.database) await databaseTouched(state.database);
-      return { notes: [`${cvs.length} cv, skills ${skills ? "found" : "nothing"}`] };
+      const offer = state.threadOffer
+        ? `, offer ${(await store.get(["profile", "thread", config.configurable?.thread_id], "offer")) ? "found" : "nothing"}`
+        : "";
+      return { notes: [`${cvs.length} cv, skills ${skills ? "found" : "nothing"}${offer}`] };
     })
     .addNode("profile_read", async (state: IntakeRun, config: RunnableConfig) => {
       // the node's own config passed on: the nested invoke inherits this run's metadata, graph_id included

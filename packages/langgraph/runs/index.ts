@@ -138,14 +138,19 @@ async function requestJson(
 const threadPath = (threadId: string) =>
 	`/threads/${encodeURIComponent(threadId)}`;
 
-/** `metadata.graph_id` lets the thread's state be written before any run on it (run-node#1247). */
+/** `metadata.graph_id` lets the thread's state be written before any run on it (run-node#1247); a thread id given is
+ * taken, the thread kept as it is when the server holds it already. */
 async function create(
 	server: ServerConnection,
 	metadata?: Record<string, unknown>,
+	threadId?: string,
 ): Promise<Thread> {
 	return (await requestJson(server, "/threads", {
 		method: "POST",
-		body: metadata ? { metadata } : {},
+		body: {
+			...(metadata ? { metadata } : {}),
+			...(threadId ? { thread_id: threadId, if_exists: "do_nothing" } : {}),
+		},
 	})) as Thread;
 }
 

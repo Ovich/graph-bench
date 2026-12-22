@@ -6,6 +6,7 @@
 //   documents=<n>                      adds n documents of another user to the shared namespace
 //   lookup=<url> database=<host:port>  reads outside the store from a node
 //   meddle=1                           another writer changes the profile note while the run reads it
+//   thread=<id>                        runs on that thread_id, reading the offer kept under it (an offer graph's shape)
 import { InMemoryStore } from "@langchain/langgraph";
 import { intakeWith } from "../src/intake/graph.ts";
 
@@ -25,20 +26,22 @@ await store.put(["documents", "u2"], "doc-200", { owner: "u2", kind: "cv", text:
 for (let n = 0; n < Number(asked.documents ?? 0); n += 1)
   await store.put(["documents", "u2"], `bulk-${n}`, { owner: "u2", kind: "note", text: `note ${n}` });
 await store.put(["profile", "u1"], "note", { text: "likes logistics" });
+if (asked.thread) await store.put(["profile", "thread", asked.thread], "offer", { role: "Warehouse lead" });
 await store.put(["profile_writes", "u1"], "w-0", { field: "duty", text: "Stocked shelves" });
 await store.put(["profile_writes", "u1"], "w-1", { field: "team", text: "Led a team" });
 
 const naming = asked.naming ?? "compiled";
 const graph = intakeWith({ store, name: naming === "compiled" ? "intake_js" : "LangGraph" });
-const input = { userId: "u1", lookup: asked.lookup, database: asked.database };
+const input = { userId: "u1", lookup: asked.lookup, database: asked.database, ...(asked.thread ? { threadOffer: true } : {}) };
 const metadata = naming === "metadata" ? { graph_id: "intake_js" } : {};
+const configurable = asked.thread ? { thread_id: asked.thread } : {};
 const notes: string[][] = [];
 if (asked.replays)
   for (const out of await Promise.all(
-    asked.replays.split(",").map((replay: string) => graph.invoke(input, { metadata: { ...metadata, gbench_replay: replay } })),
+    asked.replays.split(",").map((replay: string) => graph.invoke(input, { configurable, metadata: { ...metadata, gbench_replay: replay } })),
   ))
     notes.push(out.notes);
 else
-  for (let n = 0; n < Number(asked.invocations ?? 1); n += 1) notes.push((await graph.invoke(input, { metadata })).notes);
+  for (let n = 0; n < Number(asked.invocations ?? 1); n += 1) notes.push((await graph.invoke(input, { configurable, metadata })).notes);
 const kept = await store.search(["profile_writes", "u1"]);
 console.log(JSON.stringify({ notes, appStore: kept.map((item) => item.key).sort() }));

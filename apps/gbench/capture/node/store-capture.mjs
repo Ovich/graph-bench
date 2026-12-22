@@ -149,8 +149,28 @@ function replayStoreOf(InMemory) {
 	};
 }
 
-/** A replay's private store, seeded from its seed file, and what the seed covers: a read outside it is a miss. */
-function privateStoreOf(replay) {
+/** A seed's namespaces with their placeholders filled for this invocation (`{configurable.thread_id}`, T82), one that
+ * names a value it lacks kept as it is. Twin of `seedResolved` in apps/gbench/src/cases/seed-placeholders.ts. */
+function seedOnInvocation(seed, invocation) {
+	const to = (namespace) =>
+		seedNamespaceOf(namespace, invocation).namespace ?? namespace;
+	return {
+		namespaces: (seed.namespaces ?? []).map(to),
+		subtrees: (seed.subtrees ?? []).map(to),
+		absent: (seed.absent ?? []).map((read) => ({
+			...read,
+			namespace: to(read.namespace),
+		})),
+		items: (seed.items ?? []).map((item) => ({
+			...item,
+			namespace: to(item.namespace),
+		})),
+	};
+}
+
+/** A replay's private store, seeded from its seed file as this invocation reads it, and what the seed covers: a read
+ * outside it is a miss. */
+function privateStoreOf(replay, invocation) {
 	if (privateStores.has(replay)) return privateStores.get(replay);
 	if (!ReplayStore)
 		throw new Error(
@@ -159,14 +179,16 @@ function privateStoreOf(replay) {
 	// the id URI-encoded: a sample id (`exp:3/r4/v2/1`) holds characters no file name may
 	const file =
 		STORE_SEEDS && join(STORE_SEEDS, `${encodeURIComponent(replay)}.json`);
-	const seed =
-		file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+	const seed = seedOnInvocation(
+		file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {},
+		invocation,
+	);
 	const seeded = {
-		store: new ReplayStore().seeded(seed.items ?? []),
-		namespaces: new Set((seed.namespaces ?? []).map(namespaceKey)),
-		subtrees: seed.subtrees ?? [],
+		store: new ReplayStore().seeded(seed.items),
+		namespaces: new Set(seed.namespaces.map(namespaceKey)),
+		subtrees: seed.subtrees,
 		absent: new Set(
-			(seed.absent ?? []).map((read) => itemAddress(read.namespace, read.key)),
+			seed.absent.map((read) => itemAddress(read.namespace, read.key)),
 		),
 	};
 	privateStores.set(replay, seeded);
@@ -270,7 +292,10 @@ async function entryBegun(graph, input, options) {
 		},
 	};
 	if (replay && !parent) {
-		const seeded = privateStoreOf(replay);
+		const seeded = privateStoreOf(replay, {
+			input,
+			configurable: options?.configurable,
+		});
 		rootCalls.get(entry).seed = seeded;
 		next.store = seeded.store;
 	}
@@ -499,6 +524,13 @@ const STORE_CALLS = {
 	}),
 	delete: ([namespace, key]) => ({ namespace, key }),
 };
+/** A miss's namespace holding the run's own thread or run id: what the seed would name by its placeholder (T82). */
+function keyedByOf(namespace, configurable) {
+	const key = ["thread_id", "run_id"].find(
+		(id) => configurable?.[id] && namespace.includes(configurable[id]),
+	);
+	return key ? { keyedBy: `configurable.${key}` } : {};
+}
 /** Inside a store call: a connection it opens is the store's own, not an outside read. */
 const insideStoreCall = new AsyncLocalStorage();
 
@@ -533,7 +565,9 @@ function patchBatchedStore(Batched) {
 						seq,
 						op,
 						...fieldsOf(args, result),
-						...(seed && MISSES[op]?.(seed, args) ? { miss: true } : {}),
+						...(seed && MISSES[op]?.(seed, args)
+							? { miss: true, ...keyedByOf(args[0], call.root.configurable) }
+							: {}),
 					});
 				} catch (error) {
 					writeStatus("hook_error", { error: String(error) });

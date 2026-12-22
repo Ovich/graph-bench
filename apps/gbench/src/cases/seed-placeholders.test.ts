@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { seedNamespaceOf as hookResolver } from "../../capture/node/store-capture.mjs";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
+import { caseStoreView, storeViewLines, storeViewOf } from "../compare";
 import { recordVerbWith } from "../recording";
+import type { CaseRecord } from "../records";
 import { Runs } from "../runs";
 import { pooledCases } from ".";
 import { seedNamespaceOf } from "./seed-placeholders";
@@ -127,5 +129,99 @@ test("what the hook resolved is never counted missing, though the record dropped
 	);
 	expect(found.told).toContain(
 		'store.seed ["documents","{configurable.run_id}"]: configurable.run_id missing in 1 of 2 runs (default seed taken)',
+	);
+});
+
+test("T82: an offer's seed, taken under its thread, names it by its placeholder; told by the dry run, read as a replay's own thread", () => {
+	const offer = ["profile", "thread", "T1"];
+	const { records } = poolWithSeedMisses(
+		["documents", "{owner.person}"],
+		[
+			[
+				line({
+					type: "invoke",
+					entry: "e1",
+					root_run_id: "e1",
+					thread: "T1",
+					graph: "intake",
+					input: {},
+					configurable: {},
+				}),
+				line({
+					type: "item",
+					hash: "h1",
+					namespace: offer,
+					key: "offer",
+					value: 1,
+				}),
+				line({
+					type: "snapshot",
+					entry: "e1",
+					namespace: offer,
+					items: ["h1"],
+				}),
+			],
+		],
+	);
+	const found = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		{ versionName: "the original", isKept: false },
+	);
+	const templated = ["profile", "thread", "{configurable.thread_id}"];
+	expect(found.cases[0]?.seed).toMatchObject({
+		namespaces: [templated],
+		items: [{ namespace: templated, key: "offer" }],
+	});
+	expect(found.told).toContain(
+		'store namespace ["profile","thread","{configurable.thread_id}"] is keyed by the run\'s own id: seeded through its placeholder, each replay reading its own (r1)',
+	);
+	const replayed = caseStoreView(
+		found.cases[0] as CaseRecord,
+		[
+			{
+				type: "store",
+				t: 0,
+				pid: 0,
+				entry: "r",
+				node: "n",
+				step: 1,
+				seq: 1,
+				op: "put",
+				namespace: ["profile", "thread", "T2"],
+				key: "offer",
+				value: 2,
+			},
+		],
+		"T2",
+	);
+	expect(replayed?.changes).toEqual([
+		expect.objectContaining({ change: "edit", before: 1, after: 2 }),
+	]);
+});
+
+test("T82: a miss keyed by the run's own thread names its placeholder, not a wider seed", () => {
+	const lines = storeViewLines(
+		storeViewOf({ namespaces: [], items: [] }, [
+			{
+				type: "store",
+				t: 0,
+				pid: 0,
+				entry: "r",
+				node: "offer_read",
+				step: 1,
+				seq: 1,
+				op: "get",
+				namespace: ["profile", "thread", "T2"],
+				key: "offer",
+				result: null,
+				miss: true,
+				keyedBy: "configurable.thread_id",
+			},
+		]),
+	);
+	expect(lines).toContain(
+		'  offer_read@1 get ["profile","thread","T2"] offer: outside the seed; keyed by this run\'s own configurable.thread_id, which the seed names "{configurable.thread_id}" (a kept run\'s seed does)',
 	);
 });

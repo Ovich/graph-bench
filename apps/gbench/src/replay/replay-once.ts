@@ -357,7 +357,7 @@ async function wholeGraphOf(
 	const values = await Threads.state(connection, threadId)
 		.then((state) => state.values)
 		.catch(() => undefined);
-	const store = caseStoreView(found, storeOf?.(id));
+	const store = caseStoreView(found, storeOf?.(id), threadId);
 	return {
 		...(values === undefined
 			? {}

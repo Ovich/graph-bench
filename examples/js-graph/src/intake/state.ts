@@ -5,6 +5,8 @@ export const IntakeState = Annotation.Root({
   userId: Annotation<string>(),
   lookup: Annotation<string | undefined>(),
   database: Annotation<string | undefined>(),
+  /** Reads the offer kept under the run's own thread, as JOBAPP's offer graph does (`["profile","thread",<thread_id>]`). */
+  threadOffer: Annotation<boolean | undefined>(),
   notes: Annotation<string[]>({ reducer: (held, added) => held.concat(added), default: () => [] }),
 });
 export type IntakeRun = typeof IntakeState.State;

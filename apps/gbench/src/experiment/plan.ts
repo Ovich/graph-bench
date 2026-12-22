@@ -577,6 +577,7 @@ function recordedSamples(
 		const store = caseStoreView(
 			found,
 			isWhole ? records.entries.storeOps(taskId) : [],
+			found.thread,
 		);
 		const last =
 			final && final.step !== workOn.step

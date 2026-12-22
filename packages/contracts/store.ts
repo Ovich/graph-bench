@@ -104,6 +104,8 @@ export type StoreLine = CaptureLineHead & {
 	/** A replay's read the seed does not cover: a get outside its namespaces, subtrees and absent reads; a search
 	 * outside a subtree taken whole, or with a semantic query. */
 	miss?: true;
+	/** A miss whose namespace holds the run's own id (T82): `configurable.thread_id` or `configurable.run_id`. */
+	keyedBy?: string;
 } & StoreCall;
 
 /** A read outside the snapshot on replay, or any read as the view lists it, with its node and step. */

@@ -152,7 +152,7 @@ test("T83: a seeded run that throws is failed, with its error and its server's l
 		"shop",
 		input,
 		seed,
-		STAND_IN_HOOK,
+		{ hook: STAND_IN_HOOK },
 	);
 	seededRootKept(records, repo, started.threadId, input);
 	const answer = await seededRunAnswer(
@@ -182,7 +182,7 @@ test("T83: a seeded run keeps its input, its final state and its output, and is 
 		"shop",
 		input,
 		seed,
-		STAND_IN_HOOK,
+		{ hook: STAND_IN_HOOK },
 	);
 	seededRootKept(records, repo, started.threadId, input);
 	const answer = await seededRunAnswer(
@@ -236,7 +236,7 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 		"shop",
 		{ topic: "x" },
 		seed,
-		STAND_IN_HOOK,
+		{ hook: STAND_IN_HOOK },
 	);
 	await started.ended;
 	expect(started.id).toStartWith("seeded-run:");
@@ -253,6 +253,16 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 	expect(JSON.parse(readFileSync(startedWith, "utf8")).GBENCH_STORE_SEEDS).toBe(
 		Versions.storeSeedsFolderOf(records),
 	);
+	// T82: --thread is the thread the seeded run is given, what its seed's `{configurable.thread_id}` reads
+	const onThread = await startSeededRun(
+		{ records, folder: repo },
+		"shop",
+		{ topic: "x" },
+		seed,
+		{ hook: STAND_IN_HOOK, threadId: "offer-thread" },
+	);
+	await onThread.ended;
+	expect(onThread.threadId).toBe("offer-thread");
 }, 120_000);
 
 /** 12 seeded runs as a version server's hook writes them, each one priced model call; `keptAsBench` false: as kept before T71. */
@@ -398,7 +408,7 @@ test("T71: run --seed --background answers at once, exit 3; the instance reads t
 		"shop",
 		{ topic: "x", slowMs: 3000 },
 		seed,
-		STAND_IN_HOOK,
+		{ hook: STAND_IN_HOOK },
 	);
 	const at = performance.now();
 	const answer = await seededRunAnswer(

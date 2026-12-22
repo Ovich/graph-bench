@@ -9,6 +9,8 @@ import {
 	type StoreRead,
 	type StoreView,
 } from "@graph-bench/contracts";
+import { seedResolved } from "../cases";
+import type { CaseSeed } from "../records";
 
 /** What a run started on: the namespaces taken whole, and their items. */
 interface StartedOn {
@@ -21,16 +23,25 @@ const keyOf = ({ namespace, key }: { namespace: string[]; key: string }) =>
 
 /**
  * A whole graph's case run as its readers and judges get it (T57): against the case's seed, its store lines after; none
- * where nothing was seeded or written. The dry run reads the recorded run with its own lines, a replay with its own.
+ * where nothing was seeded or written. The dry run reads the recorded run with its own lines, a replay with its own; the
+ * seed's `{configurable.thread_id}` as the thread the run ran on (T82).
  */
 export function caseStoreView(
-	{ name, seed }: { name: string; seed?: StartedOn },
+	{ name, seed }: { name: string; seed?: CaseSeed },
 	lines: readonly StoreLine[] = [],
+	thread?: string,
 ): StoreView | undefined {
 	return lines.length || seed?.namespaces.length
-		? storeViewOf(seed ?? { namespaces: [], items: [] }, lines, {
-				seededFrom: name,
-			})
+		? storeViewOf(
+				seed
+					? seedResolved(seed, {
+							input: {},
+							configurable: { thread_id: thread },
+						})
+					: { namespaces: [], items: [] },
+				lines,
+				{ seededFrom: name },
+			)
 		: undefined;
 }
 
@@ -196,7 +207,7 @@ export function storeViewLines(view: StoreView): string[] {
 			"misses",
 			view.misses,
 			(read) =>
-				`${read.node}@${read.step} ${read.op} ${text(read.namespace)}${read.op === "get" ? ` ${read.key}` : `${read.query ? ` "${read.query}", a semantic search` : ""}${read.filter ? ` ${text(read.filter)}` : ""}`}: outside the seed; widen it in ${SCOPE_FIX}`,
+				`${read.node}@${read.step} ${read.op} ${text(read.namespace)}${read.op === "get" ? ` ${read.key}` : `${read.query ? ` "${read.query}", a semantic search` : ""}${read.filter ? ` ${text(read.filter)}` : ""}`}: outside the seed; ${read.keyedBy ? `keyed by this run's own ${read.keyedBy}, which the seed names "{${read.keyedBy}}" (a kept run's seed does)` : `widen it in ${SCOPE_FIX}`}`,
 		),
 	];
 }

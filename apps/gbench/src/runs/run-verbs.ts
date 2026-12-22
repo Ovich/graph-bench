@@ -864,6 +864,12 @@ async function seededRun(
 	}
 	if ("refused" in seed)
 		return refused(context, "run", seed.refused, ["gbench run --help"]);
+	// T82: --thread names the thread the seeded run is given on the bench's server, what `{configurable.thread_id}` reads
+	const thread =
+		typeof request.flags.thread === "string"
+			? threadIdOf(runs, context, graphId, request.flags.thread)
+			: undefined;
+	if (typeof thread === "object") return thread;
 	try {
 		const label = request.flags.label;
 		// T71: its --label rides on the seed file; the intake names the run so
@@ -872,6 +878,7 @@ async function seededRun(
 			graphId,
 			input,
 			typeof label === "string" ? { ...seed, label } : seed,
+			{ threadId: thread },
 		);
 		return await seededRunAnswer(
 			context,

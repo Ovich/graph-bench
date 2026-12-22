@@ -50,8 +50,12 @@ const answering = async (path: string, request: Request) => {
 		});
 	if (path === "/assistants/a1/schemas")
 		return Response.json({ state_schema: { properties: { topic: {} } } });
-	if (path === "/threads")
-		return Response.json({ thread_id: crypto.randomUUID() });
+	if (path === "/threads") {
+		const { thread_id } = (await request.json().catch(() => ({}))) as {
+			thread_id?: string;
+		};
+		return Response.json({ thread_id: thread_id ?? crypto.randomUUID() });
+	}
 	if (path.endsWith("/state"))
 		return Response.json({ values: {}, next: ["write"], tasks: [] });
 	const threadId = path.split("/")[2] ?? "";

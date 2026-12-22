@@ -353,14 +353,14 @@ const verbTable: VerbEntry[] = [
 				"  --label <name>   name the run (unique per graph; not a number, r<n>, a graph_id or @…)",
 				"  --case <name>   the case it runs (default: --input-file's base name less its extension)",
 				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
-				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume)",
+				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume); with --seed, the thread id the seeded run is given",
 				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>; with --seed, gbench record (a seeded run has no wait)",
 				"  --config-file <path|->   the run's configurable (a JSON object), sent as its config and recorded; '@last' reuses the last run's",
 				"  --node <node> --input-file <node input>   run that one node alone on the input you give it, stop after it",
 				"    [--state-file <values>]   the thread's values first, written as a node after which nothing runs",
 				"    [--continue]   run on from the node to the graph's end",
 				"  --ok '<their words>'   run it though its last run's calls name a model with no price (they count as $0), the person's yes in their words; without it such a run is refused",
-				'  --seed <file|run>   run it on the bench\'s own hooked server of the original commit, its store a private one seeded with the file (a JSON array of { "namespace": [..], "key": "..", "value": .. }, "key": null for a namespace taken empty) or with a kept run\'s seed; the run is kept in the pool, your project and its store untouched',
+				'  --seed <file|run>   run it on the bench\'s own hooked server of the original commit, its store a private one seeded with the file (a JSON array of { "namespace": [..], "key": "..", "value": .. }, "key": null for a namespace taken empty; a namespace part "{configurable.thread_id}" or "{configurable.run_id}" is the run\'s own) or with a kept run\'s seed; the run is kept in the pool, your project and its store untouched',
 			].join("\n") +
 			"\n" +
 			JSON_RULES,

@@ -1,7 +1,8 @@
 // gbench.json's `store.seed` placeholders (T76): `{<path>}` a dotted path into the invocation's input (`{owner.person}`,
 // `{items.0.id}`), `{configurable.<key>}` into its config. The hook's twin is `seedNamespaceOf` in
 // capture/node/store-capture.mjs, both tested on the same cases; one that resolves to nothing takes the default seed, told.
-import type { EntryRecord, Records } from "../records";
+// A taken seed names the run's own thread and run id by their placeholders (T82), each replay reading them as its own.
+import type { CaseSeed, EntryRecord, Records } from "../records";
 import { Versions } from "../versions";
 
 const PLACEHOLDER = /\{([^{}]+)\}/g;
@@ -32,6 +33,63 @@ export function seedNamespaceOf(
 		}),
 	);
 	return missing === undefined ? { namespace } : { missing };
+}
+
+/** The ids a run is given that a namespace may be keyed by (an offer's `["profile","thread",<thread_id>]`). */
+export interface RunIds {
+	thread_id?: string;
+	run_id?: string;
+}
+
+/** A seed with each namespace mapped: its namespaces, subtrees, absent reads and items alike. */
+function eachNamespace<Seed extends CaseSeed>(
+	seed: Seed,
+	to: (namespace: string[]) => string[],
+): Seed {
+	return {
+		...seed,
+		namespaces: seed.namespaces.map(to),
+		...(seed.subtrees ? { subtrees: seed.subtrees.map(to) } : {}),
+		...(seed.absent
+			? {
+					absent: seed.absent.map((read) => ({
+						...read,
+						namespace: to(read.namespace),
+					})),
+				}
+			: {}),
+		items: seed.items.map((item) => ({
+			...item,
+			namespace: to(item.namespace),
+		})),
+	};
+}
+
+/** A taken seed, each namespace part that is the run's thread or run id named by its placeholder (`{configurable.thread_id}`). */
+export function seedTemplated<Seed extends CaseSeed>(
+	seed: Seed,
+	ran: RunIds,
+): Seed {
+	const placeholders = new Map(
+		Object.entries(ran).flatMap(([key, id]) =>
+			id ? [[id, `{configurable.${key}}`] as const] : [],
+		),
+	);
+	return eachNamespace(seed, (namespace) =>
+		namespace.map((part) => placeholders.get(part) ?? part),
+	);
+}
+
+/** A seed's placeholders filled with a run's own values, a namespace that names a value it lacks kept as it is: as the
+ * hook's private store reads its seed file (store-capture.mjs `seedOnInvocation`). */
+export function seedResolved<Seed extends CaseSeed>(
+	seed: Seed,
+	ran: SeedInvocation,
+): Seed {
+	return eachNamespace(seed, (namespace) => {
+		const resolved = seedNamespaceOf(namespace, ran);
+		return "namespace" in resolved ? resolved.namespace : namespace;
+	});
 }
 
 const literalOf = (declared: readonly string[]) => {

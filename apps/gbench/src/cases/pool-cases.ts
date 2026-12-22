@@ -19,7 +19,7 @@ import type { CaseRefusal } from "./case-extraction";
 import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
 import { proposedMix, tagValueOf } from "./proposed-mix";
 import type { RecordedCases } from "./recorded-cases";
-import { seedMissLines } from "./seed-placeholders";
+import { seedMissLines, seedTemplated } from "./seed-placeholders";
 
 /** The newest runs of a graph that are looked through. */
 const RUNS_READ = 5_000;
@@ -188,7 +188,8 @@ function balanceOf(
 	};
 }
 
-/** The store as the invocation started on it, and what that covers: each namespace whole, each searched prefix's subtree, each get that found nothing. */
+/** The store as the invocation started on it, and what that covers: each namespace whole, each searched prefix's subtree,
+ * each get that found nothing; a namespace keyed by its thread or run id by its placeholder (T82). */
 function seedOf(records: Records, entry: EntryRecord): CaseSeed {
 	const { namespaces, subtrees, items } = records.entries.seedOf(entry);
 	const absent = records.entries
@@ -198,13 +199,22 @@ function seedOf(records: Records, entry: EntryRecord): CaseSeed {
 				? [{ namespace: op.namespace, key: op.key }]
 				: [],
 		);
-	return {
-		namespaces,
-		...(subtrees.length ? { subtrees } : {}),
-		...(absent.length ? { absent } : {}),
-		items,
-	};
+	return seedTemplated(
+		{
+			namespaces,
+			...(subtrees.length ? { subtrees } : {}),
+			...(absent.length ? { absent } : {}),
+			items,
+		},
+		runIdsOf(entry),
+	);
 }
+
+/** The thread and run ids an entry ran under, what its seed's namespaces may be keyed by. */
+const runIdsOf = (entry: EntryRecord) => ({
+	thread_id: entry.thread,
+	run_id: entry.runId,
+});
 /** The case of a pool entry: held already when an experiment pinned it, else drafted, and pinned when kept. */
 function caseOf(
 	records: Records,
@@ -283,14 +293,22 @@ function toldOf(
 					`semantic query not reproduced (search ${JSON.stringify(op.namespace)} "${op.query}"): the private store has no vectors`,
 					pooled.case,
 				);
-		for (const [namespace, size] of namespaceSizes(
-			records.entries.seedOf(entry).items,
-		))
+		const taken = records.entries.seedOf(entry);
+		for (const [namespace, size] of namespaceSizes(taken.items))
 			if (size > LARGE_NAMESPACE_ITEMS)
 				tell(
 					`${namespace} has ${size.toLocaleString("en-US")} items: it looks shared; scope it in gbench.json: { "store": { "seed": [${namespace.replace(/]$/, ', "{userId}"]')}] } }`,
 					pooled.case,
 				);
+		const templated = seedTemplated(taken, runIdsOf(entry)).namespaces;
+		for (const namespace of templated.filter(
+			(each, at) =>
+				JSON.stringify(each) !== JSON.stringify(taken.namespaces[at]),
+		))
+			tell(
+				`store namespace ${JSON.stringify(namespace)} is keyed by the run's own id: seeded through its placeholder, each replay reading its own`,
+				pooled.case,
+			);
 		if (entry.notHermetic)
 			tell(
 				"not hermetic: something else wrote the store during the original run, its replay may read otherwise",
