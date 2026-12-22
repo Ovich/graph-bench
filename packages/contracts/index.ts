@@ -422,6 +422,16 @@ export interface RunListing {
 	startedAtNode?: string;
 	/** Its own question, recorded only when the run ended on one. */
 	interrupt?: RunInterrupt;
+	nestedIn?: NestedIn;
+}
+
+/** A served graph's run nested in another's node (T16, T127): the run it is nested in, and who started the outermost
+ * one, the origin it takes, as the CLI's show says (`started by graph-bench, nested in intake/r1`). */
+export interface NestedIn {
+	graphId: string;
+	name: string;
+	startedBy: string;
+	byBench: boolean;
 }
 
 export interface LanggraphConfigState {
@@ -510,6 +520,7 @@ export function shownStatusOf(run: {
 
 export interface RunSummary {
 	code?: RunCode;
+	nestedIn?: NestedIn;
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;
 	/** grades#1252: the case the run ran. */

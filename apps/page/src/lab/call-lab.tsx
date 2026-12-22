@@ -1,7 +1,15 @@
 // The call labs, browsable again (prototype `CallLab`, `WhatIf`; node-replay#D8): a scratch pad, never part of an
-// experiment. The labs listed; one lab with its recorded answer, the questions asked of it with their answers,
-// and each what-if edit as a diff against what it was made from. Read-only.
-import type { CallDetail, LabDetail, LabList } from "@graph-bench/contracts";
+// experiment. The labs listed; one lab with its recorded answer, each resend's tries as the CLI's `resend` lists them
+// (T127), the questions asked of it with their answers, and each what-if edit as a diff against what it was made from.
+// Read-only.
+import type {
+	CallDetail,
+	LabContext,
+	LabDetail,
+	LabList,
+	LabRound,
+	LabTry,
+} from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
@@ -116,20 +124,116 @@ function RecordedAnswer(props: { lab: LabDetail }) {
 					.map((block) => block.text)
 					.join("\n")
 			: undefined;
-	const firstTry = props.lab.rounds
-		.flatMap((round) => (round.kind === "try" ? round.tries : []))
+	// the lab's own variant first (no parent): a what-if's answer is never shown as the lab's (T127, V2-23)
+	const answered = props.lab.rounds
+		.filter((round) => round.kind === "try")
+		.toSorted(
+			(one, other) =>
+				Number(isWhatIf(props.lab, one.variant)) -
+				Number(isWhatIf(props.lab, other.variant)),
+		)
+		.flatMap((round) => round.tries)
 		.find((each) => each.reply);
-	const text = recorded || firstTry?.reply;
+	const text = recorded || answered?.reply;
 	return (
 		<section className="lab-sec">
 			<h3>
 				Recorded answer
-				{!recorded && firstTry ? <span>the first resend's</span> : null}
+				{!recorded && answered ? (
+					<span>{variantOf(answered)}'s first resend</span>
+				) : null}
 			</h3>
 			{text ? (
 				<pre className="lab-answer">{text}</pre>
 			) : (
 				<p className="faint lab-line">No answer recorded.</p>
+			)}
+		</section>
+	);
+}
+
+/** A variant made from another one: a what-if edit, not the lab's own context. */
+const isWhatIf = (lab: LabDetail, variant: string) =>
+	lab.variants.some((each) => each.name === variant && each.parent);
+
+/** `v:<variant>` of a try's address (`v:<variant>/t:<n>`). */
+const variantOf = (each: LabTry) => each.address.split("/")[0] ?? each.address;
+
+/** A try's outcome as the CLI's `resend` says it: answered with its cost and time, or failed with the API's words. */
+function tryWords(each: LabTry): string {
+	const took =
+		each.tookMs === undefined ? "" : `${(each.tookMs / 1000).toFixed(1)} s`;
+	if (each.status === "sending") return "answering…";
+	if (each.status === "failed")
+		return ["failed", each.error ?? "", took].filter(Boolean).join(" · ");
+	return ["answered", dollars(each.cost), took].filter(Boolean).join(" · ");
+}
+
+/** The files a variant's tries were sent without, read from its context (CLI: `sent without: <files>`). */
+function SentWithout(props: { lab: string; variant: string }) {
+	const path = `${labPathOf(props.lab)}/variants/${encodeURIComponent(props.variant)}/context`;
+	const reading = useReadJson<LabContext>(path, path);
+	const missing =
+		reading && "value" in reading ? reading.value.missing : undefined;
+	return missing?.length ? (
+		<p className="faint lab-line">sent without: {missing.join(", ")}</p>
+	) : null;
+}
+
+/** One resend: its variant and round, then each try, the way `gbench resend` lists them. */
+function RoundTries(props: { lab: LabDetail; round: LabRound }) {
+	const { round } = props;
+	return (
+		<div className="lab-round" data-testid="lab-round">
+			<div className="lab-edit-h">
+				<code>v:{round.variant}</code>
+				<span className="faint">
+					round {round.round} · {round.tries.length}{" "}
+					{round.tries.length === 1 ? "sample" : "samples"}
+					{round.cost !== null ? ` · ${dollars(round.cost)}` : ""}
+				</span>
+			</div>
+			<table className="lab-tbl lab-tries">
+				<tbody>
+					{round.tries.map((each) => (
+						<tr key={each.address}>
+							<td>
+								<code>t:{each.n}</code>
+							</td>
+							<td className={each.status === "failed" ? "lab-failed" : ""}>
+								{tryWords(each)}
+							</td>
+							<td className="soft">{each.reply?.split("\n")[0] ?? ""}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+			<SentWithout lab={props.lab.name} variant={round.variant} />
+		</div>
+	);
+}
+
+/** Every resend's tries, oldest first (T127, V2-5): what the CLI's `resend` listed, failures and their why included. */
+function Resends(props: { lab: LabDetail }) {
+	const rounds = props.lab.rounds.filter((round) => round.kind === "try");
+	return (
+		<section className="lab-sec" data-component="LabRounds">
+			<h3>
+				Resends{" "}
+				<span>
+					{rounds.length} {rounds.length === 1 ? "round" : "rounds"}
+				</span>
+			</h3>
+			{rounds.length ? (
+				rounds.map((round) => (
+					<RoundTries
+						key={`${round.variant}-${round.round}`}
+						lab={props.lab}
+						round={round}
+					/>
+				))
+			) : (
+				<p className="faint lab-line">Not resent yet.</p>
 			)}
 		</section>
 	);
@@ -224,10 +328,35 @@ export function LabView(props: { lab: LabDetail }) {
 			</div>
 			{lab.note && <p className="faint lab-line">{pageNoteOf(lab.note)}</p>}
 			<RecordedAnswer lab={lab} />
+			<Resends lab={lab} />
 			<AskWhy lab={lab} />
 			<WhatIf lab={lab} />
 		</div>
 	);
+}
+
+function LabMissing(props: { name: string }) {
+	return (
+		<div className="lab-empty" data-testid="lab-missing">
+			<b>No lab {props.name}</b>
+			<span className="faint">
+				Pick one from the call labs, or ask your agent to make one from a
+				recorded call.
+			</span>
+		</div>
+	);
+}
+
+/** One lab's read, once the list says it is there; `missing` for one it does not hold, never read for a 404 (T127,
+ * V2-24); undefined until the list is read. */
+export function labReadOf(
+	name: string,
+	list: LabList | undefined,
+): string | "missing" | undefined {
+	if (!list) return undefined;
+	return list.labs.some((lab) => lab.name === name)
+		? labPathOf(name)
+		: "missing";
 }
 
 /** The labs listed, or one lab; read at each live seq, a send in a batch shows up as it lands. */
@@ -237,15 +366,16 @@ export function CallLabScreen(props: {
 	onLab: (name: string) => void;
 	onList: () => void;
 }) {
-	const list = useRetriedRead<LabList>(
-		props.name ? undefined : "/api/labs",
-		props.liveSeq,
-	);
+	const list = useRetriedRead<LabList>("/api/labs", props.liveSeq);
+	const listed =
+		list.reading && "value" in list.reading ? list.reading.value : undefined;
+	const oneRead = props.name ? labReadOf(props.name, listed) : undefined;
 	const one = useRetriedRead<LabDetail>(
-		props.name ? labPathOf(props.name) : undefined,
+		oneRead === "missing" ? undefined : oneRead,
 		props.liveSeq,
 	);
 	const { reading, retry } = props.name ? one : list;
+	const isMissing = props.name !== undefined && oneRead === "missing";
 	return (
 		<div className="lab-screen" data-testid="call-lab-screen">
 			<nav className="lab-crumbs">
@@ -259,16 +389,12 @@ export function CallLabScreen(props: {
 					</>
 				)}
 			</nav>
-			{!reading ? (
+			{isMissing ? (
+				<LabMissing name={props.name ?? ""} />
+			) : !reading ? (
 				<div className="lab-empty faint">Reading…</div>
 			) : "problem" in reading && props.name && isNotThere(reading.problem) ? (
-				<div className="lab-empty" data-testid="lab-missing">
-					<b>No lab {props.name}</b>
-					<span className="faint">
-						Pick one from the call labs, or ask your agent to make one from a
-						recorded call.
-					</span>
-				</div>
+				<LabMissing name={props.name} />
 			) : "problem" in reading ? (
 				<ReadProblem
 					testId="lab-problem"

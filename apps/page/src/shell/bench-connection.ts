@@ -17,6 +17,13 @@ type StatePollOutcome =
 	| { kind: "timedOut" };
 
 export const POLL_INTERVAL_MS = 2_000;
+/** The longest wait between two asks of a bench that refuses: a restart is seen within it. */
+const REFUSED_WAIT_MOST_MS = 16_000;
+
+/** How long until the next ask, after `missed` refusals in a row: twice as long each time, up to 16 s, so that a bench
+ * restarting fills the console with no line every 2 s (T127, V2-25); an answer brings it back to every 2 s. */
+export const waitAfterMissed = (missed: number): number =>
+	Math.min(POLL_INTERVAL_MS * 2 ** missed, REFUSED_WAIT_MOST_MS);
 /** A poll still unanswered this long is the bench's silence, said; the poll goes on waiting (V2-3). */
 export const POLL_SILENT_AFTER_MS = 4_000;
 /** An instance being replaced refuses for a moment: the dot greys only after this many refusals. */

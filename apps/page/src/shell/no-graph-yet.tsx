@@ -11,6 +11,16 @@ function StoreCaptureSaid(props: { status?: CliStatus }) {
 	) : null;
 }
 
+/** A command's words, each kept whole: a line breaks between them, never at a `-` inside one (T127, V2-22). */
+const commandWordsOf = (command: string) =>
+	command.split(" ").map((word, at) => (
+		// biome-ignore lint/suspicious/noArrayIndexKey: a command's words are fixed in order
+		<span key={at}>
+			{at > 0 && " "}
+			<span className="cmd-word">{word}</span>
+		</span>
+	));
+
 export function NoGraphYet(props: {
 	langgraphConfig: LanggraphConfigState | null | undefined;
 	status?: CliStatus;
@@ -50,7 +60,7 @@ export function NoGraphYet(props: {
 						data-testid="start-command"
 						data-component="start-command"
 					>
-						{config.startCommand}
+						{commandWordsOf(config.startCommand)}
 					</span>
 				</>
 			)}

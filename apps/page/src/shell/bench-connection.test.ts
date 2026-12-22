@@ -5,6 +5,7 @@ import {
 	connectionAfter,
 	initialConnection,
 	pollInstanceState,
+	waitAfterMissed,
 } from "./bench-connection";
 
 const state: InstanceState = {
@@ -96,4 +97,10 @@ test("V2-3: a poll waits for its answer, never aborted; a refusal is unreachable
 	} finally {
 		globalThis.fetch = realFetch;
 	}
+});
+
+test("T127 (V2-25): a bench that refuses is asked less and less often, its console kept quiet; an answer brings it back to 2 s", () => {
+	expect([0, 1, 2, 3, 4, 9].map(waitAfterMissed)).toEqual([
+		2_000, 4_000, 8_000, 16_000, 16_000, 16_000,
+	]);
 });

@@ -434,21 +434,20 @@
 	outline: none;
 }
 
-/* NodeCases: what it counts and what of it is shown, always one line */
+/* NodeCases: what it counts and what of it is shown; its words whole, on a second line where they must (T127, V2-12) */
 .xp .cases-h {
 	display: flex;
-	gap: 10px;
+	flex-wrap: wrap;
+	gap: 4px 10px;
 	align-items: center;
 	min-height: 26px;
 	margin-bottom: 8px;
-	white-space: nowrap;
 }
 .xp .cases-h h3 {
 	font: 600 var(--t3) var(--sans);
 }
 .xp .cases-h > .xp-faint {
-	overflow: hidden;
-	text-overflow: ellipsis;
+	min-width: 0;
 }
 /* where the line is short, what is shown of the cases says how many: their whole count can wait */
 .xp [data-component="NodeCases"] {
@@ -683,7 +682,6 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	transition: background 0.3s;
 }
 /* still to be replayed */
 .xp .ab.out {
@@ -873,9 +871,6 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.xp .ab {
-		transition: none;
-	}
 	.xp-fold > :is(summary, .xp-fold-name)::before {
 		transition: none;
 	}

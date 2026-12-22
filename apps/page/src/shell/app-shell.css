@@ -320,9 +320,9 @@ span.rail-flag.waiting {
 	align-items: center;
 	gap: 7px;
 	width: 100%;
-	height: 28px;
+	min-height: 28px;
 	/* the mark's slot (7px and the gap) sits where the indent was: names stay where they were */
-	padding: 0 10px 0 9px;
+	padding: 4px 10px 4px 9px;
 	border: 0;
 	border-radius: var(--r);
 	background: none;
@@ -339,33 +339,11 @@ span.rail-flag.waiting {
 	background: var(--sel);
 	color: var(--ink);
 }
+/* a name is never cut: a long one goes on over a second line, whole (T127, V2-12) */
 .rail .g .gname {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-/* a long name is cut where its neighbours' are alike: the shared start first, down to its ellipsis; the part that tells it
-   apart stays whole; the shared end after it (V2-2, V2-12) */
-.rail .g .gname.cut {
-	display: flex;
-	text-overflow: clip;
-}
-.rail .g .ghead {
-	flex: 0 1000 auto;
-	min-width: 2ch;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.rail .g .gkeep {
-	flex: none;
-}
-.rail .g .gtail {
-	flex: 0 1 auto;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 }
 .rail button.g.dim .gname,
 .rail .g .gstate {
@@ -645,6 +623,9 @@ span.rail-flag.waiting {
 	background: var(--card);
 	color: var(--ink);
 	font-size: var(--t2);
+}
+.empty .m .cmd-word {
+	white-space: nowrap;
 }
 .empty a {
 	color: var(--acc);

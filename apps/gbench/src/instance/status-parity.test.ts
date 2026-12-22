@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
 	CliStatus,
+	LabDetail,
+	RunListing,
 	StoreLine,
 	StoreOp,
 	StoreView,
@@ -14,8 +16,10 @@ import { storeViewLines, storeViewOf } from "../compare";
 import { Discovery } from "../discovery";
 import { Recording } from "../recording";
 import { Records } from "../records";
+import { nestedProject } from "../runs/nested-run.fixture";
 import { cliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
+import { labResponse, runsResponse } from "./read-api";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 const stops: (() => unknown)[] = [];
@@ -194,3 +198,71 @@ test("T128 parity: the Store view, the CLI's show --store against the page's Sto
 	// the seed
 	expect(lines[0]).toStartWith(`seed: ${seedWordsOf(view)}`);
 });
+
+test("T127 parity: a nested run's origin and call count, and a lab's tries, as the CLI's show says them", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = async (address: string) =>
+		(
+			await verbRoutes.show(context, {
+				verb: "show",
+				args: [address],
+				flags: {},
+				folder,
+			})
+		).text;
+	const listed = (await runsResponse(
+		records,
+		new URL("http://localhost/api/runs"),
+	).json()) as RunListing[];
+	const nested = listed.find((run) => run.graphId === "profile_reading");
+	const root = listed.find((run) => run.graphId === "intake");
+	// the page's origin words end the CLI's started line: "…, nested in intake/r1"
+	expect(await shown("profile_reading/r1")).toContain(
+		`nested in ${nested?.nestedIn?.graphId}/${nested?.nestedIn?.name}`,
+	);
+	// the count the picker lists is the count the CLI's show says
+	expect(await shown("intake/r1")).toContain(
+		`${root?.calls} model call${root?.calls === 1 ? "" : "s"}`,
+	);
+	// a lab's tries: every try the CLI's show lists, the page's read serves, its failure in the same words
+	records.labs.create({
+		name: "pace",
+		source: { from: "new" },
+		folder: join(folder, "pace"),
+	});
+	records.variants.add({
+		name: "pace",
+		lab: "pace",
+		snapshot: "s",
+		changes: [],
+	});
+	for (let n = 1; n <= 5; n++)
+		records.tries.add({
+			variant: "pace",
+			round: 1,
+			n,
+			kind: "try",
+			status: n === 2 ? "failed" : "answered",
+			cost: n === 2 ? null : 0.00001,
+			sentMs: n,
+			...(n === 2
+				? { error: "429 rate_limit_error: slow down" }
+				: { response: { content: [{ type: "text", text: `answer ${n}` }] } }),
+		} as never);
+	const cli = (await shown("v:pace")).split("\n");
+	const lab = (await labResponse(records, "pace").json()) as LabDetail;
+	const tries = lab.rounds.flatMap((round) => round.tries);
+	expect(tries.map((each) => each.address)).toEqual(
+		cli.flatMap((line) => /^\s+(v:pace\/t:\d+)\s/.exec(line)?.[1] ?? []),
+	);
+	for (const each of tries.filter((one) => one.error))
+		expect(cli.some((line) => line.includes(each.error as string))).toBe(true);
+}, 30_000);

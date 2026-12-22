@@ -130,6 +130,8 @@ const columns = (
 	{
 		key: "from",
 		head: "From",
+		// its words whole, on a second line where they must (T127, V2-12)
+		isRead: true,
 		givesWay: 1,
 		least: 60,
 		most: 200,

@@ -36,3 +36,14 @@ test("a run the shown graph does not have is said; its runs, and another graph's
 	});
 	expect(open("agent")).toEqual({ goTo: { graphId: "agent" } });
 });
+
+test("T127 (V2-24): the CLI's form of a version's replay is said, never silently not opened", () => {
+	expect(go("v1/r12")).toEqual({
+		problem:
+			"v1/r12 is the CLI's address of a version's replay: open its experiment (exp:<n>) and the version there",
+	});
+	expect(go("original/r3")).toEqual({
+		problem:
+			"original/r3 is the CLI's address of a version's replay: open its experiment (exp:<n>) and the version there",
+	});
+});

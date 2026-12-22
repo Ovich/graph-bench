@@ -4,6 +4,9 @@ import type { PageAddress } from "../attention";
 import { isExperimentsAddress } from "../experiment";
 import { EXPERIMENTS_ADDRESS, labOfTyped } from "../lab";
 
+/** The CLI's address of a version's replay: `v1/r12`, `original/r3`. */
+const VERSION_REPLAY = /^(?:v\d+|original)\/r\d+$/;
+
 type AddressReading = { goTo: PageAddress } | { problem: string };
 
 /** What the page holds to tell an address that opens nothing: the shown graph's runs when it has read them all. */
@@ -30,6 +33,11 @@ export function addressFrom(
 	if (lab !== undefined) return { goTo: { lab } };
 	const [graphId, run, call, ...rest] = parts;
 	if (!graphId) return { problem: "type an address: <graph_id>/<run>" };
+	// T127 (V2-24): the CLI's `v1/r12` names a replay without its experiment: said, the page's way to it named
+	if (!graphIds.includes(graphId) && VERSION_REPLAY.test(parts.join("/")))
+		return {
+			problem: `${parts.join("/")} is the CLI's address of a version's replay: open its experiment (exp:<n>) and the version there`,
+		};
 	if (!graphIds.includes(graphId))
 		return {
 			problem: `no graph ${graphId} attached; attached: ${graphIds.join(", ") || "none"}`,

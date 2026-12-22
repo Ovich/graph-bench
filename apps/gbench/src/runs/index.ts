@@ -10,6 +10,7 @@ import { folderRunsOf } from "./folder-runs";
 import { runStoreOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
+export { nestedInOf } from "./run-nesting";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";
 

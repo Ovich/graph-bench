@@ -573,6 +573,7 @@ export interface RunListingRow {
 	graphId: string;
 	name: string;
 	threadId: string;
+	runId: string;
 	status: RunStatus;
 	threadStatus?: string;
 	startedAt: string;
@@ -594,6 +595,7 @@ interface StoredListing {
 	graph_id: string;
 	name: string;
 	thread_id: string;
+	run_id: string;
 	status: RunStatus;
 	thread_status: string | null;
 	started_at: string;
@@ -615,6 +617,7 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 	graphId: row.graph_id,
 	name: row.name,
 	threadId: row.thread_id,
+	runId: row.run_id,
 	status: row.status,
 	...(row.thread_status === null ? {} : { threadStatus: row.thread_status }),
 	startedAt: row.started_at,
@@ -891,9 +894,11 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						StoredListing,
 						[string | null, string | null, number | null, number | null, number]
 					>(
-						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
+						`SELECT r.graph_id, r.name, r.thread_id, r.run_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
 							r.by_bench, r.started_by, r.started_at_node, r.interrupt, r.worktree, r.commit_sha, r.branch,
-							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT COUNT(*) FROM (SELECT id FROM captured_calls WHERE run_id = r.run_id UNION SELECT id FROM captured_calls WHERE entry = r.run_id))
+							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT COUNT(*) FROM (SELECT id FROM captured_calls WHERE run_id = r.run_id UNION SELECT id FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
+								SELECT entry FROM entries WHERE entry = r.run_id UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
+							) SELECT entry FROM below)))
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
 							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT group_concat(node, char(31)) FROM (SELECT node FROM (SELECT * FROM captured_calls WHERE run_id = r.run_id UNION SELECT * FROM captured_calls WHERE entry = r.run_id) WHERE node IS NOT NULL ORDER BY started_at, id)) END AS nodes
 						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)

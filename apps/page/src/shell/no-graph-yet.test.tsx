@@ -13,7 +13,9 @@ test("the empty state shows the project's start command, or, with none found, th
 			}}
 		/>,
 	);
-	expect(found).toContain("langgraph dev --no-browser --port 2024");
+	expect(found.replace(/<[^>]*>/g, "")).toContain(
+		"langgraph dev --no-browser --port 2024",
+	);
 	expect(found).toContain("agent_py");
 
 	const none = renderToStaticMarkup(<NoGraphYet langgraphConfig={null} />);
@@ -45,4 +47,22 @@ test("T126 V2-14: the empty page says the CLI's store capture line, and an app p
 	);
 	expect(app).toContain("app project: no run yet; capture its calls");
 	expect(app).toContain("store capture: off");
+});
+
+test("T127 (V2-22): the start command breaks only between its words, never inside one (--no-reload whole)", () => {
+	const html = renderToStaticMarkup(
+		<NoGraphYet
+			langgraphConfig={{
+				configFile: "/work/demo/langgraph.json",
+				language: "js",
+				graphs: ["agent_js"],
+				startCommand:
+					"npx @langchain/langgraph-cli dev --no-browser --no-reload --port 2024",
+			}}
+		/>,
+	);
+	expect(html).toContain('<span class="cmd-word">--no-reload</span>');
+	expect(html.replace(/<[^>]*>/g, "")).toContain(
+		"npx @langchain/langgraph-cli dev --no-browser --no-reload --port 2024",
+	);
 });

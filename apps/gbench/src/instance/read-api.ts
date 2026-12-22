@@ -36,7 +36,7 @@ import {
 	type RunListingRow,
 	type RunRow,
 } from "../records";
-import { Runs } from "../runs";
+import { nestedInOf, Runs } from "../runs";
 import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -79,6 +79,7 @@ function codeField(
 function runSummaryOf(records: Records, run: RunFacts): RunSummary {
 	return {
 		...codeField(records, run),
+		...nestedField(records, run.runId),
 		graphId: run.graphId,
 		name: run.name,
 		address: `gbench://${records.project.name}/${run.graphId}/${run.name}`,
@@ -376,7 +377,17 @@ const listingOf =
 		startedBy: row.startedBy,
 		calls: row.calls,
 		...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
+		...nestedField(records, row.runId),
 	});
+
+/** T127 (V2-6): where an app or seeded run is nested, the one origin the CLI's show says; none for any other run. */
+function nestedField(
+	records: Records,
+	runId: string,
+): Pick<RunListing, "nestedIn"> {
+	const nestedIn = nestedInOf(records, runId);
+	return nestedIn ? { nestedIn } : {};
+}
 
 function homeField(): Pick<InstanceState, "home" | "hub"> {
 	const home = benchHomeOf();
