@@ -4,7 +4,7 @@ import { processIsAlive } from "../lib/process-alive";
 import { portIsFree } from "./folder-port";
 import { busyWithOf, type InstanceRecord } from "./instance-record";
 
-/** A live instance on its port that did not answer within the bound: busy, the same line run again once it is done. */
+/** A live instance on its port that did not answer within the bound: busy, and the command was not sent (T38). */
 export class InstanceBusy extends Error {
 	constructor(
 		readonly pid: number,
@@ -13,7 +13,7 @@ export class InstanceBusy extends Error {
 		readonly busyWith?: string,
 	) {
 		super(
-			`instance busy (pid ${pid}) on :${port}${busyWith ? `, ${busyWith}` : ""}: not answering yet; the same line runs once it is done`,
+			`instance busy (pid ${pid}) on :${port}${busyWith ? `, ${busyWith}` : ""}: no answer in time; not started: run the same line again`,
 		);
 	}
 }
@@ -43,12 +43,16 @@ export function liveInstancePid(record: InstanceRecord | null): number | null {
 export async function answerOfBusy<Answer>(
 	record: InstanceRecord,
 	pid: number,
-	ask: (record: InstanceRecord) => Promise<Answer | null>,
+	/** Asked again until it answers; `waitMs`, what is left of the bound, is how long one question may take. */
+	ask: (record: InstanceRecord, waitMs: number) => Promise<Answer | null>,
 	limitMs: number,
 ): Promise<Answer | null> {
 	const deadline = performance.now() + limitMs;
 	do {
-		const answer = await ask(record);
+		const answer = await ask(
+			record,
+			Math.max(1, Math.round(deadline - performance.now())),
+		);
 		if (answer !== null) return answer;
 		if (!processIsAlive(pid)) return null;
 		await Bun.sleep(BUSY_RETRY_PAUSE_MS);

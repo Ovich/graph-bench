@@ -45,7 +45,18 @@ export function verbFailureAnswer(
 	typed: string[],
 ): VerbAnswer {
 	const sameLine = gbenchLine(...typed);
-	if (error instanceof InstanceBusy || error instanceof InstanceSending)
+	// T38: nothing was sent: said as not started, never as queued or running
+	if (error instanceof InstanceBusy)
+		return {
+			kind: "not-started",
+			address,
+			text: error.message,
+			data: { notStarted: error.message },
+			truncated: false,
+			next: [sameLine],
+			exit: EXIT.stillRunning,
+		};
+	if (error instanceof InstanceSending)
 		return stillRunning(address, error.message, [sameLine]);
 	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version; the newer CLI runs the line
 	if (error instanceof InstanceTooNew)

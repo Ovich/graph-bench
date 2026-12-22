@@ -5,10 +5,9 @@ export const INSTANCE_PORT_COUNT = 500;
 export const INSTANCE_START_LIMIT_MS = 10_000;
 /** How long one asked to stop has to end its process: past a long synchronous read (30 s seen), inside a verb's 90 s. */
 export const INSTANCE_STOP_LIMIT_MS = 45_000;
-/** How long `gbench` waits for a live instance holding its port to answer before it says it is busy (field-019#D18). */
-export const INSTANCE_BUSY_WAIT_MS = 10_000;
-/** The same for a verb, which is held up to 90 s anyway: a saturated instance is waited out, not given up on. */
-export const INSTANCE_BUSY_WAIT_VERB_MS = 60_000;
+/** How long `gbench` waits for a live instance holding its port to answer before it says it is busy (field-019#D18), the
+ * same for every verb (T38): past it, nothing was sent, and the answer says so. */
+export const INSTANCE_BUSY_WAIT_MS = 30_000;
 /** A start lock this old is left over: a replacement's stop and start both fit in it, with room. */
 export const START_LOCK_STALE_MS =
 	INSTANCE_STOP_LIMIT_MS + INSTANCE_START_LIMIT_MS + 5_000;

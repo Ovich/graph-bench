@@ -50,7 +50,6 @@ import {
 import { Checkouts, type CheckoutUse } from "./checkouts";
 import {
 	INSTANCE_BUSY_WAIT_MS,
-	INSTANCE_BUSY_WAIT_VERB_MS,
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
@@ -96,13 +95,15 @@ async function instanceAnswers(record: InstanceRecord): Promise<boolean> {
 /** The instance's ping when it answers as this folder's, else null; the hub lists projects with it (index#1242 B2). */
 export async function pingOf(
 	record: InstanceRecord,
+	/** A busy instance's lag: a wait for one answers as late as the wait's bound (T38). */
+	timeoutMs = INSTANCE_REQUEST_TIMEOUT_MS,
 ): Promise<InstancePing | null> {
 	try {
 		const response = await fetch(
 			`http://127.0.0.1:${record.port}/_instance/ping`,
 			{
 				headers: { authorization: `Bearer ${record.secret}` },
-				signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
+				signal: AbortSignal.timeout(timeoutMs),
 			},
 		);
 		if (!response.ok) return null;
@@ -476,7 +477,7 @@ async function call(
 ): Promise<VerbAnswer> {
 	const refusal = recordsRefusal(folder, verb);
 	if (refusal) return refusal;
-	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_VERB_MS);
+	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_MS);
 	const { record } = running;
 	const response = await fetch(
 		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,
