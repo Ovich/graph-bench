@@ -554,6 +554,17 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 		"Edit(//c/bench/judges/1a2b/**)",
 	];
 	expect(missing()).toEqual(rules);
+	// T96 #11: a comparison begun in the former judges' folder goes on there: it is named too
+	writeFileSync(join(folder, ".claude", "settings.json"), "{}");
+	expect(
+		permissionsMissing(
+			{ folder, configFolder },
+			{ ...folders, formerJudges: "C:\\bench\\old-judges\\1a2b" },
+		).slice(-2),
+	).toEqual([
+		"Read(//c/bench/old-judges/1a2b/**)",
+		"Edit(//c/bench/old-judges/1a2b/**)",
+	]);
 	// nothing that reaches a remote or rewrites history
 	for (const verb of [
 		"push",

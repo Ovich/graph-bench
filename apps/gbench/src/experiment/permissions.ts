@@ -56,8 +56,13 @@ const folderOpened = (rule: string): string | undefined =>
 export function permissionsMissing(
 	/** The project's folder, and the agent's own configuration folder. */
 	{ folder, configFolder }: { folder: string; configFolder: string },
-	/** `typed`: the work folder as the printed lines name it. */
-	folders: { judges: string; work: string; typed: string },
+	/** `typed`: the work folder as the printed lines name it; `formerJudges`: where a comparison begun before T96 #11 goes on. */
+	folders: {
+		judges: string;
+		work: string;
+		typed: string;
+		formerJudges?: string;
+	},
 	/** The bench as the agent runs it: `gbench`, or `npx -y graph-bench@<version>`. */
 	command = "gbench",
 ): string[] {
@@ -71,10 +76,7 @@ export function permissionsMissing(
 	const allowed = read
 		.flatMap((each) => (Array.isArray(each.allow) ? each.allow : []))
 		.map(String);
-	const [judges, work] = [folders.judges, folders.work].map(ruleOf) as [
-		string,
-		string,
-	];
+	const work = ruleOf(folders.work);
 	const isAllowed = (tool: string, isFor: (rule: string) => boolean) =>
 		allowed.some(
 			(rule) =>
@@ -105,7 +107,12 @@ export function permissionsMissing(
 			.map((line) => `Bash(${line}:*)`),
 		...(isAllowed("Read", opens(folders.work)) ? [] : [`Read(${work}/**)`]),
 		...(isAllowed("Edit", opens(folders.work)) ? [] : [`Edit(${work}/**)`]),
-		...(isAllowed("Read", opens(folders.judges)) ? [] : [`Read(${judges}/**)`]),
-		...(isAllowed("Edit", opens(folders.judges)) ? [] : [`Edit(${judges}/**)`]),
+		...[folders.judges, folders.formerJudges].flatMap((judges) =>
+			judges === undefined
+				? []
+				: ["Read", "Edit"]
+						.filter((tool) => !isAllowed(tool, opens(judges)))
+						.map((tool) => `${tool}(${ruleOf(judges)}/**)`),
+		),
 	];
 }

@@ -219,6 +219,9 @@ function permissionLines(
 		{ folder, configFolder: agentConfig },
 		{
 			judges: Compare.judgesFolder(records.project),
+			...(existsSync(Compare.formerJudgesFolder(records.project))
+				? { formerJudges: Compare.formerJudgesFolder(records.project) }
+				: {}),
 			work,
 			typed: pathFromCaller(context, work),
 		},
