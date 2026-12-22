@@ -218,3 +218,23 @@ test("T124: one seed item, one namespace, is said singular", () => {
 	expect(lines[0]).toBe("seed: 1 namespace, 1 item");
 	expect(lines[1]).toBe('  ["profile","u1"] 1 item');
 });
+
+test("m4: a search the hook marked outside the seed, under a namespace the seed holds (a declared prefix, its item found): a plain read, never said outside nor a miss", () => {
+	const cv = { namespace: ["documents", "u1"], key: "cv-u1", value: 1 };
+	const view = storeViewOf({ namespaces: [["documents"]], items: [cv] }, [
+		{
+			...head,
+			seq: 1,
+			op: "search",
+			namespace: ["documents"],
+			result: [cv],
+			miss: true,
+		},
+	] as StoreLine[]);
+	expect(view.searchedOutside).toBeUndefined();
+	expect(view.misses).toEqual([]);
+	expect(view.ops.map((op) => op.miss)).toEqual([undefined]);
+	expect(storeViewLines(view).join("\n")).not.toContain(
+		"searched outside the seed",
+	);
+});

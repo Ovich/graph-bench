@@ -414,6 +414,47 @@ test("T124 (c1v1-7): a declared scope a run's seed holds nothing under is said b
 	).toContain(said);
 });
 
+test("m1: a run that read under the declared scope is never counted as one it resolved to nothing in", () => {
+	const declared = ["profile", "thread", "{configurable.thread_id}"];
+	const made = folderWith();
+	writeFileSync(
+		join(made.folder, "gbench.json"),
+		JSON.stringify({ store: { seed: [declared] } }),
+	);
+	made.records.recordings.start();
+	const offer = {
+		namespace: ["profile", "thread", "t1"],
+		key: "offer",
+		value: { role: "lead" },
+	};
+	// e1 reads its thread's offer (call 2), its seed holding nothing there; e2 reads nothing under the scope
+	readIn(made, [
+		[
+			...invoked("e1", "u1"),
+			line({
+				type: "store",
+				entry: "e1",
+				node: "read",
+				step: 1,
+				seq: 2,
+				op: "get",
+				namespace: offer.namespace,
+				key: "offer",
+				result: offer,
+			}),
+		],
+		invoked("e2", "u2"),
+	]);
+	expect(
+		seedMissLines(
+			made.records,
+			["e1", "e2"].flatMap((entry) => made.records.entries.get(entry) ?? []),
+		),
+	).toContain(
+		`store.seed ${JSON.stringify(declared)}: resolved to nothing in 1 of 2 runs (they read nothing under it)`,
+	);
+});
+
 test("T124: show --store on a Python graph's run says the store hook is Node's only, never that it ran without the hook", async () => {
 	const made = folderWith();
 	writeFileSync(

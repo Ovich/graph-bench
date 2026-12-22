@@ -61,7 +61,14 @@ export function storeViewOf(
 	from: Pick<StoreView, "seededFrom" | "seedTakenAt"> = {},
 	{ isReplay = false }: { isReplay?: boolean } = {},
 ): StoreView {
-	const isFoundOutside = (line: StoreLine) => isSearchedOutside(line, isReplay);
+	// m4: a search under a namespace the seed holds (a declared prefix) is no read outside it, whatever the hook marked
+	const isCovered = (line: StoreLine) =>
+		line.op === "search" &&
+		seed.namespaces.some((namespace) => isUnder(line.namespace, namespace));
+	const isOutsideRead = (line: StoreLine) =>
+		Boolean(line.miss) && !isCovered(line);
+	const isFoundOutside = (line: StoreLine) =>
+		isOutsideRead(line) && isSearchedOutside(line, isReplay);
 	const before = new Map(
 		seed.items.map(({ namespace, key, value }) => [
 			keyOf({ namespace, key }),
@@ -91,7 +98,7 @@ export function storeViewOf(
 	});
 	const reads = lines.filter(
 		(line): line is StoreRead =>
-			Boolean(line.miss) && (line.op === "get" || line.op === "search"),
+			isOutsideRead(line) && (line.op === "get" || line.op === "search"),
 	);
 	const foundOutside = reads.filter(isFoundOutside);
 	return {
@@ -122,7 +129,9 @@ export function storeViewOf(
 					}
 				: { key: line.key }),
 			...(line.op === "get" ? { found: line.result ? 1 : 0 } : {}),
-			...(line.miss && !isFoundOutside(line) ? { miss: true as const } : {}),
+			...(isOutsideRead(line) && !isFoundOutside(line)
+				? { miss: true as const }
+				: {}),
 		})),
 		...from,
 	};

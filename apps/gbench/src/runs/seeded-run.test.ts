@@ -93,6 +93,34 @@ test("T124: a seed file's empty namespace, a placeholder that names no run id: e
 	);
 });
 
+test("m5: a namespace LangGraph's store refuses (a dotted part, an empty one, the reserved root) and a null value: each refused, its form said", () => {
+	const refusedOf = (item: object) =>
+		(seedOfText(JSON.stringify([item]), "c") as { refused?: string }).refused;
+	expect(refusedOf({ namespace: ["profile.u1"], key: "a", value: {} })).toBe(
+		'--seed item 1: "profile.u1" holds a period, which LangGraph\'s store refuses in a namespace part; give its parts apart, ["profile", "u1"]',
+	);
+	expect(refusedOf({ namespace: ["", "x"], key: "a", value: {} })).toBe(
+		'--seed item 1: its namespace holds an empty part, which LangGraph\'s store refuses; give each part a name, ["documents", "u1"]',
+	);
+	expect(
+		refusedOf({ namespace: ["langgraph", "x"], key: "a", value: {} }),
+	).toBe(
+		'--seed item 1: its namespace starts with "langgraph", the root LangGraph\'s store keeps for itself; give it another, ["documents", "u1"]',
+	);
+	expect(
+		refusedOf({ namespace: ["documents", "u1"], key: "a", value: null }),
+	).toBe(
+		'--seed item 1: its value is null, which LangGraph\'s store takes as a delete; give it a value, or "key": null for a namespace taken empty',
+	);
+	expect(refusedOf({ namespace: ["documents", "u1"], key: "a" })).toBe(
+		'--seed item 1: it has no value; give it one, or "key": null for a namespace taken empty',
+	);
+	// a namespace taken empty needs no value
+	expect(
+		refusedOf({ namespace: ["documents", "u1"], key: null }),
+	).toBeUndefined();
+});
+
 /** A repository whose original is served by the stand-in Agent Server, and a one-item seed. */
 function seededRepo(name: string) {
 	const fixtures = join(

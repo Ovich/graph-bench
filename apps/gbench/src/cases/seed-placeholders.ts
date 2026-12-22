@@ -109,8 +109,11 @@ export function seedMissLines(
 	// T124: a scope these runs' seeds hold nothing under, whatever its placeholders gave: said, never left out silently
 	const emptyLines = declarations.flatMap((declared) => {
 		const literal = literalOf(declared);
+		// m1: a run that read something under it is none, whatever its seed holds
 		const empty = roots.filter(
-			(root) => !touchedUnder(records, root, literal),
+			(root) =>
+				!touchedUnder(records, root, literal) &&
+				!readUnder(records, root, literal),
 		).length;
 		return empty
 			? [
@@ -124,6 +127,23 @@ export function seedMissLines(
 		...emptyLines,
 	];
 }
+
+/** Whether the root call's tree read something under the prefix: a get that found its item, a search that found any. */
+const readUnder = (
+	records: Records,
+	root: EntryRecord,
+	prefix: readonly string[],
+) =>
+	records.entries
+		.treeOf(root)
+		.flatMap((entry) => records.entries.storeOps(entry))
+		.some(
+			(line) =>
+				(line.op === "get"
+					? line.result !== null
+					: line.op === "search" && line.result.length > 0) &&
+				isUnder(line.namespace, prefix),
+		);
 
 /** Whether the root call's seed holds a namespace under the prefix, taken whole or only in part (T94). */
 const touchedUnder = (

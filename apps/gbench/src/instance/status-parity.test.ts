@@ -12,12 +12,16 @@ import type {
 	StoreOp,
 	StoreView,
 } from "@graph-bench/contracts";
+import { Calls } from "../calls";
+import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
 import { storeViewLines, storeViewOf } from "../compare";
 import { Discovery } from "../discovery";
 import { doctor, doctorText } from "../doctor";
 import { Recording } from "../recording";
 import { Records } from "../records";
+import { Runs } from "../runs";
 import { nestedProject } from "../runs/nested-run.fixture";
+import { runStoreOf } from "../runs/run-store";
 import { cliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
 import { labResponse, runsResponse } from "./read-api";
@@ -363,3 +367,104 @@ test("T132 parity: store capture with a gbench record app and with a hooked serv
 		else process.env.GBENCH_HOME = saved;
 	}
 }, 60_000);
+
+test("V2-8 parity: a recorded run's nested calls and its delete, numbered and changed alike in show --store and the Store tool", async () => {
+	const made = folderWith2();
+	const ns = ["profile_writes", "u1"];
+	const at = (fields: object) =>
+		JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
+	const invoked = (entry: string, graph: string, extra: object = {}) =>
+		at({
+			type: "invoke",
+			entry,
+			root_run_id: "e1",
+			graph,
+			input: { userId: "u1" },
+			configurable: {},
+			...extra,
+		});
+	const store = (
+		entry: string,
+		seq: number,
+		op: string,
+		key: string,
+		more: object = {},
+	) =>
+		at({
+			type: "store",
+			entry,
+			node: entry === "e1" ? "intake" : "profile_written",
+			step: seq,
+			seq,
+			op,
+			namespace: ns,
+			key,
+			...more,
+		});
+	const w0 = { field: "duty", text: "Stocked shelves" };
+	writeFileSync(
+		made.file(5),
+		`${[
+			invoked("e1", "intake_js"),
+			at({ type: "item", hash: "h-w0", namespace: ns, key: "w-0", value: w0 }),
+			at({ type: "snapshot", entry: "e1", namespace: ns, items: ["h-w0"] }),
+			store("e1", 1, "get", "w-0", {
+				result: { namespace: ns, key: "w-0", value: w0 },
+			}),
+			store("e1", 2, "put", "w-0", { value: w0 }),
+			invoked("e2", "profile_reading_js", { parentEntry: "e1" }),
+			store("e2", 3, "get", "w-0", {
+				result: { namespace: ns, key: "w-0", value: w0 },
+			}),
+			store("e2", 4, "put", "w-1", { value: { text: "a" } }),
+			store("e2", 5, "put", "w-2", { value: { text: "b" } }),
+			store("e2", 6, "delete", "w-1"),
+			store("e1", 7, "delete", "w-0"),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(made.records, {
+		...made.intake,
+		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
+			Runs.keepAppRun(made.records, made.folder, call, false),
+		keptEntry: (invoked: Parameters<typeof Runs.keepEntry>[2]) =>
+			Runs.keepEntry(made.records, made.folder, invoked),
+	});
+	const root = made.records.entries.get("e1");
+	const row = root && made.records.runs.ofRunId(root.runId);
+	const view = row && runStoreOf(made.records, row)?.view;
+	if (!view) throw new Error("no recorded store");
+	const { opLeadOf, opRowsOf, storeRowsOf } = (await import(
+		pageStoreAt
+	)) as PageStore;
+	const lines = storeViewLines(view);
+	const cliCalls = lines
+		.filter((line) => /^ {2}\d+ \S+@\d+ /.test(line))
+		.map((line) => {
+			const [n, , op] = line.trim().split(" ");
+			return `${n} ${op}`;
+		});
+	// the nested graph's calls among the root's: 1 to 7, the delete last, in both
+	expect(cliCalls).toEqual([
+		"1 get",
+		"2 put",
+		"3 get",
+		"4 put",
+		"5 put",
+		"6 delete",
+		"7 delete",
+	]);
+	const rows = storeRowsOf(view);
+	expect(opRowsOf(view, rows).map((each) => opLeadOf(each.op))).toEqual(
+		cliCalls,
+	);
+	// w-0, written back as it was then deleted: removed, in both
+	expect(lines).toContain(
+		`  remove ${JSON.stringify(ns)} "w-0" (was ${JSON.stringify(w0)})`,
+	);
+	expect(
+		rows.find((each) => (each as { key?: string }).key === "w-0")?.kind,
+	).toBe("removed");
+	expect(
+		rows.find((each) => (each as { key?: string }).key === "w-2")?.kind,
+	).toBe("added");
+});

@@ -42,10 +42,32 @@ const isGivenItem = (each: unknown): each is GivenItem => {
 /** The only placeholders a seed file's namespace may hold: the run's own ids (T82). */
 const RUN_ID_PLACEHOLDER = /^\{configurable\.(thread_id|run_id)\}$/;
 
-/** What makes an item no store item, said with its form (T124); none for a sound one. */
-function itemFaultOf({ namespace }: GivenItem): string | undefined {
+/** What makes an item no store item, said with its form (T124); none for a sound one. LangGraph's store refuses a
+ * namespace part with a period, an empty one and the root "langgraph", and takes a null value as a delete (m5). */
+function itemFaultOf({
+	namespace,
+	key,
+	...item
+}: GivenItem): string | undefined {
 	if (!namespace.length)
 		return 'its namespace is empty; give it at least one part, ["documents", "u1"]';
+	// a placeholder's own period is the run id it names, never a part of the namespace
+	const dotted = namespace.find(
+		(part) => part.includes(".") && !part.includes("{"),
+	);
+	if (dotted !== undefined)
+		return `"${dotted}" holds a period, which LangGraph's store refuses in a namespace part; give its parts apart, [${dotted
+			.split(".")
+			.map((part) => JSON.stringify(part))
+			.join(", ")}]`;
+	if (namespace.includes(""))
+		return 'its namespace holds an empty part, which LangGraph\'s store refuses; give each part a name, ["documents", "u1"]';
+	if (namespace[0] === "langgraph")
+		return 'its namespace starts with "langgraph", the root LangGraph\'s store keeps for itself; give it another, ["documents", "u1"]';
+	if (key !== null && !("value" in item))
+		return 'it has no value; give it one, or "key": null for a namespace taken empty';
+	if (key !== null && item.value === null)
+		return 'its value is null, which LangGraph\'s store takes as a delete; give it a value, or "key": null for a namespace taken empty';
 	const placeholder = namespace.find(
 		(part) => part.includes("{") && !RUN_ID_PLACEHOLDER.test(part),
 	);
