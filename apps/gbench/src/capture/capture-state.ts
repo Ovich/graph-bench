@@ -215,6 +215,25 @@ export function firstLineAtOf(file: string): number | undefined {
 	}
 }
 
+/**
+ * When the file's last `load` line was written: a process given a pid the system had already given appends to that
+ * pid's day file from its own load line on (S1-1). The whole file is read: asked only of a pid the first line disowns.
+ */
+export function lastLoadAtOf(file: string): number | undefined {
+	let text: string;
+	try {
+		text = readFileSync(file, "utf8");
+	} catch {
+		return undefined;
+	}
+	const at = text.lastIndexOf('"phase":"load"');
+	if (at < 0) return undefined;
+	const line = lineOf(
+		text.slice(text.lastIndexOf("\n", at) + 1, text.indexOf("\n", at)),
+	);
+	return typeof line?.t === "number" ? line.t : undefined;
+}
+
 /** What a Node process's hook said it is: its copy's version (null for one older than the field) and why store capture is off. */
 export interface HookLoaded {
 	hook: string | null;

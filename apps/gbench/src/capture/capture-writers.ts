@@ -4,6 +4,7 @@
 // writer belongs to an attached server when it is the process listening on the server's port, or one of its ancestors or
 // descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
+import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
@@ -13,7 +14,7 @@ import {
 	processTable,
 } from "../lib/process-table";
 import type { HookLoaded } from "./capture-state";
-import { firstLineAtOf } from "./capture-state";
+import { firstLineAtOf, lastLoadAtOf } from "./capture-state";
 import { hookLoadsOf, recordOfHookLoad, thisBuildsHook } from "./hook-files";
 
 /** A live capture writer and the attached server it belongs to, or null when it is none of them. */
@@ -38,12 +39,42 @@ export interface ProcessProbe {
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
-/** Each live pid's verdict, probed once: whether it is still the process that began its file (T67b). */
-const writerVerdicts = new Map<number, boolean>();
+/**
+ * Each live pid's verdict on its file: whether it is still the process that writes it (T67b). A writer stays one; a
+ * verdict of none is asked again once the file grows (a later process given the pid appending its load line, S1-1).
+ */
+const writerVerdicts = new Map<
+	number,
+	{ file: string; size: number; writes: boolean }
+>();
+
+const sizeOf = (file: string): number => {
+	try {
+		return statSync(file).size;
+	} catch {
+		return 0;
+	}
+};
+
+/**
+ * Whether the live pid wrote the file: it began it (its first line), or, the system having given the pid again, it
+ * appends to it from its own load line on (S1-1). The system or the file saying nothing keeps it.
+ */
+function writesFile(
+	pid: number,
+	file: string,
+	started: ReadonlyMap<number, number> | undefined,
+): boolean {
+	const wrote = firstLineAtOf(file);
+	if (!started?.has(pid) || wrote === undefined) return true;
+	if (isSameProcess(pid, wrote, started)) return true;
+	const loaded = lastLoadAtOf(file);
+	return loaded !== undefined && isSameProcess(pid, loaded, started);
+}
 
 /**
  * T67b: a capture file's process is gone: not running, or its pid now another program's (the system's start of it
- * after the file's first line). Probed once per live pid; the system or the file saying nothing keeps it.
+ * after the file's first line, and after its last load line: S1-1). Probed once per live pid and file.
  */
 export function captureWriterIsGone(
 	pid: number,
@@ -54,17 +85,13 @@ export function captureWriterIsGone(
 		writerVerdicts.delete(pid);
 		return true;
 	}
-	let same = writerVerdicts.get(pid);
-	if (same === undefined) {
-		const wrote = firstLineAtOf(file);
-		const started = probe.startedAt?.([pid]);
-		same =
-			!started?.has(pid) ||
-			wrote === undefined ||
-			isSameProcess(pid, wrote, started);
-		writerVerdicts.set(pid, same);
-	}
-	return !same;
+	const held = writerVerdicts.get(pid);
+	if (held?.file === file && held.writes) return false;
+	const size = sizeOf(file);
+	if (held?.file === file && held.size === size) return true;
+	const writes = writesFile(pid, file, probe.startedAt?.([pid]));
+	writerVerdicts.set(pid, { file, size, writes });
+	return !writes;
 }
 
 /** One folder however it is written: separators, a trailing one, and on Windows its letters' case (T132). */

@@ -1,10 +1,11 @@
 // A capture writer is named the attached server when it is the process listening on the server's port, or in its tree;
 // any other is named by its command line, never guessed at. The system probe is replaced by a fake process table.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	captureWriterIsGone,
 	hookedPidsIn,
 	livePidsIn,
 	type ProcessProbe,
@@ -98,4 +99,37 @@ test("V1-24: a pid reused by a program started after its hook's file began is no
 	expect(hookedPidsIn(folder, reused)).toEqual([]);
 	// the system says nothing of it: kept, never guessed away
 	expect(hookedPidsIn(folder, probe)).toEqual([own]);
+});
+
+// S1-1: Windows gives a pid back to a later hooked process, whose hook appends to the same day's file after its own load
+// line; a call it holds open across a read (a 5 s first byte) was kept as incomplete, its writer taken for gone.
+const loadLine = (at: number) =>
+	`{"t":${at},"pid":${process.pid},"type":"status","phase":"load","runtime":"node v24"}\n`;
+
+test("S1-1: a pid reused by a later hooked process is the writer of the file's part after its own load line", () => {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-writers-"));
+	const file = join(folder, `${process.pid}.2026-12-22.jsonl`);
+	const now = Date.now();
+	const started = { ...probe, startedAt: () => new Map([[process.pid, now]]) };
+	writeFileSync(file, loadLine(now - 300_000));
+	// probed between the later process's start and its load line: not yet its writer
+	expect(captureWriterIsGone(process.pid, file, started)).toBe(true);
+	appendFileSync(
+		file,
+		`${loadLine(now + 50)}{"t":${now + 60},"type":"start","id":"${process.pid}-1"}\n`,
+	);
+	expect(captureWriterIsGone(process.pid, file, started)).toBe(false);
+});
+
+test("S1-1: a pid reused by a program that loads no hook stays gone", () => {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-writers-"));
+	const file = join(folder, `${process.pid}.2026-12-21.jsonl`);
+	const now = Date.now();
+	const started = { ...probe, startedAt: () => new Map([[process.pid, now]]) };
+	writeFileSync(
+		file,
+		`${loadLine(now - 300_000)}{"t":${now - 299_000},"type":"done","id":"x"}\n`,
+	);
+	expect(captureWriterIsGone(process.pid, file, started)).toBe(true);
+	expect(captureWriterIsGone(process.pid, file, started)).toBe(true);
 });
