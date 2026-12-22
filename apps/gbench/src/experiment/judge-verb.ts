@@ -58,21 +58,19 @@ export const judgeVerbOf =
 			if (Work.isUnderway(records) || waiting.length > given.length)
 				idleSince = now;
 			else {
-				const refusal = Work.refusal(records);
-				// one refused before it began may be an earlier line's: the line it was started beside gets its time
-				if (
-					(refusal && refusal.at >= began) ||
-					now - idleSince >= waits.startMs
-				)
+				const ended = Work.ended(records);
+				// one ended before it began may be an earlier line's: the line it was started beside gets its time
+				if ((ended && ended.at >= began) || now - idleSince >= waits.startMs)
 					return given.length
 						? said(givenUpText(given), ["gbench show"], EXIT.failed)
-						: said(
-								refusal
-									? `nothing to judge: the line was refused: ${refusal.why}`
-									: "nothing left to judge",
-								["gbench show"],
-								EXIT.done,
-							);
+						: ended?.exit === EXIT.done || (!ended && !running)
+							? said("nothing left to judge", ["gbench show"], EXIT.done)
+							: // paused, refused, failed or not begun: the judging agent stays for the line run again (T45)
+								said(
+									`nothing to judge yet${ended ? `: ${ended.why}` : ""}; run ${JUDGE_LINE} again once ${ended?.line ?? "the experiment's line"} runs`,
+									[JUDGE_LINE],
+									EXIT.stillRunning,
+								);
 			}
 			if (now - began >= waits.answerMs)
 				return said(

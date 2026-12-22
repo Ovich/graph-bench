@@ -53,9 +53,12 @@ test("with nothing under way it ends; a refusal before it came is an earlier lin
 	await Bun.sleep(50);
 	await refused.tryIt("nowhere");
 	const began = performance.now();
-	expect((await waiting).text).toBe(
-		"nothing to judge: the line was refused: no experiment is running",
-	);
+	// the line refused is run again: the judging agent stays for it (T45)
+	expect(await waiting).toMatchObject({
+		exit: 3,
+		text: "nothing to judge yet: no experiment is running; run gbench judge again once gbench try nowhere runs",
+		next: ["gbench judge"],
+	});
 	expect(performance.now() - began).toBeLessThan(600);
 });
 

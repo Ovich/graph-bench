@@ -45,7 +45,8 @@ export interface OverviewComparison {
 
 /** How far a version's replays, or its judges' answers, are in while a line is under way. */
 export interface VersionProgress {
-	doing: "replaying" | "judging";
+	/** Replays waiting on the model's rate limit are still replaying, said so (T45). */
+	doing: "replaying" | "waiting on the rate limit" | "judging";
 	done: number;
 	of: number;
 }

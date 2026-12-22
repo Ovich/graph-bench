@@ -11,6 +11,7 @@ import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
 import {
 	Replay,
 	ReplayCrashed,
+	ReplayRateLimited,
 	ReplayRefused,
 	type ReplayTarget,
 	ReplayTooLong,
@@ -19,9 +20,20 @@ import {
 } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
+import {
+	RATE_LIMIT_WAITING,
+	RateLimitRoom,
+	type RateLimitWaits,
+} from "./rate-limit-room";
 
-/** Samples replayed at once. */
-const AT_ONCE = 4;
+/** Replays in flight unless gbench.json's `replay."at once"` says: a whole graph makes many calls, some side by side, and
+ * the account's limit is the organization's, the person's own app's too (T45). */
+const AT_ONCE = { step: 4, wholeGraph: 2 };
+/** Replays in flight at most: gbench.json's `replay."at once"`, else by what a replay is. */
+export const atOnceOf = (folder: string, isWholeGraph: boolean): number =>
+	Versions.placeOf(folder).config.replayAtOnce ??
+	(isWholeGraph ? AT_ONCE.wholeGraph : AT_ONCE.step);
+
 /** So many failures in a row, and no sample: going on would only spend. */
 const FAILURES_MOST = 3;
 /** How many replays a case an experiment asks of a version, unless `try --replays` says more. */
@@ -93,6 +105,8 @@ interface ToReplay {
 	reused?: string;
 	/** Sent again on its version's server as it is now, the first send having met none. */
 	isSentAgain?: boolean;
+	/** The rate limits it met, and when the first was. */
+	limited?: { times: number; sinceMs: number };
 }
 
 /** Why a replay met no server, kept so the next line that meets it again says so instead of trying once more. */
@@ -115,6 +129,9 @@ interface ReplaysAsked {
 	mayPayFor: readonly string[];
 	/** The line that asked, run again to go on. */
 	againLine: string;
+	/** Replays in flight at most (`atOnceOf`). */
+	atOnce: number;
+	rateLimitWaits?: RateLimitWaits;
 }
 
 /** What is missing of the replays asked; a version's are first taken from other experiments, its code the same. */
@@ -127,7 +144,7 @@ export function replaysMissing(
 		replays,
 		through,
 		isFresh = false,
-	}: Omit<ReplaysAsked, "mayPayFor" | "againLine">,
+	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
 ): ToReplay[] {
 	const held = records.experiments.held(n);
 	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
@@ -255,19 +272,41 @@ export async function replayed(
 	let failedInARow = 0;
 	// why a case failed in an earlier line: the same again, and another time would only pay once more
 	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
-	const worker = async () => {
-		for (let each = queue.shift(); each && !stopped; each = queue.shift()) {
-			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
-			say(
-				`${names.join(", ")}: ${done.sent} of ${plural(toSend.length, "replay")} in`,
+	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
+	/** Met the model's rate limit: back in the queue after a wait, or, waited too long, the line pauses. */
+	const limitedAgain = (
+		each: ToReplay,
+		id: string,
+		error: ReplayRateLimited,
+	): typeof SENT_AGAIN => {
+		const times = (each.limited?.times ?? 0) + 1;
+		const sinceMs = each.limited?.sinceMs ?? Date.now();
+		const ms = room.limited(times, Date.now() - sinceMs, error.retryAfterMs);
+		if (ms === undefined)
+			stopped ??= new Stopped(
+				`rate limited: ${id} waited ${Math.round((Date.now() - sinceMs) / 60_000)} min on the model's rate limit; the experiment pauses, nothing failed: ${asked.againLine} goes on`,
+				[asked.againLine],
+				EXIT.stillRunning,
 			);
-			const sample:
-				| Awaited<ReturnType<ReplaySender["replay"]>>
-				| string
-				| typeof SENT_AGAIN
-				| undefined = await sender
-				.replay(targets.get(keyOf(each)) as ReplayTarget, each.found, id)
-				.catch(async (error) => {
+		else
+			void room.waitThen(ms, () =>
+				queue.push({ ...each, limited: { times, sinceMs } }),
+			);
+		return SENT_AGAIN;
+	};
+	/** Sent, and what came of it: a sample, why none counts, or back in the queue. */
+	const sendOne = (each: ToReplay, id: string) =>
+		sender
+			.replay(targets.get(keyOf(each)) as ReplayTarget, each.found, id)
+			.catch(
+				async (
+					error,
+				): Promise<
+					| Awaited<ReturnType<ReplaySender["replay"]>>
+					| string
+					| typeof SENT_AGAIN
+					| undefined
+				> => {
 					if (error instanceof ReplayCrashed) return error.sample;
 					if (error instanceof ReplayUnreachable) {
 						// met mid-stream (V1-5), its calls before the server went are paid all the same
@@ -280,6 +319,8 @@ export async function replayed(
 					if (!(error instanceof ReplayRefused)) throw error;
 					countUnkept(records, "experiments", error.spent);
 					done.cost += error.spent;
+					if (error instanceof ReplayRateLimited)
+						return limitedAgain(each, id, error);
 					if (error instanceof ReplayTooLong)
 						return hungAgain(records, asked, each, id);
 					if (error instanceof ReplayUnsafe) throw error;
@@ -291,47 +332,73 @@ export async function replayed(
 							EXIT.failed,
 						);
 					return error.message;
-				});
-			if (sample === SENT_AGAIN) continue;
-			if (typeof sample === "string" || !sample) {
-				failedInARow++;
-				done.lost.push(sample || `${id} ran past the time limit`);
-				if (failedInARow >= FAILURES_MOST)
-					stopped ??= new Stopped(
-						`${failedInARow} replays in a row failed, not by the version's doing: ${done.lost.at(-1)}`,
-						[asked.againLine],
-						EXIT.stillRunning,
+				},
+			);
+	const worker = async () => {
+		while (!stopped) {
+			if (!queue.length || !room.hasRoom()) {
+				if (!queue.length && !room.waiting) return;
+				if (room.waiting)
+					say(
+						`${names.join(", ")}: ${RATE_LIMIT_WAITING}: ${plural(queue.length + room.waiting, "replay")} queued, ${room.atOnce} at once`,
 					);
+				await room.changed();
 				continue;
 			}
-			records.samples.add(sample);
-			records.experiments.hold(asked.n, {
-				caseName: each.found.name,
-				version: each.version,
-				k: each.k,
-				sampleId: id,
-			});
-			if (asked.isFresh) keptFresh(records, asked.n, id);
-			done.sent++;
-			done.cost += sample.cost;
-			if (sample.failed) done.crashed.push({ id, why: sample.failed });
-			failedInARow = 0;
-			stopped ??=
-				neverRuns(done) ??
-				unagreedModel(sample, asked) ??
-				unpricedModel(records, sample) ??
-				pastCap(records, queue, sender, asked);
+			const each = queue.shift() as ToReplay;
+			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
+			say(
+				`${names.join(", ")}: ${done.sent} of ${plural(toSend.length, "replay")} in`,
+			);
+			room.sent();
+			let isClean = false;
+			try {
+				const sample = await sendOne(each, id);
+				if (sample === SENT_AGAIN) continue;
+				if (typeof sample === "string" || !sample) {
+					failedInARow++;
+					done.lost.push(sample || `${id} ran past the time limit`);
+					if (failedInARow >= FAILURES_MOST)
+						stopped ??= new Stopped(
+							`${failedInARow} replays in a row failed, not by the version's doing: ${done.lost.at(-1)}`,
+							[asked.againLine],
+							EXIT.stillRunning,
+						);
+					continue;
+				}
+				isClean = true;
+				records.samples.add(sample);
+				records.experiments.hold(asked.n, {
+					caseName: each.found.name,
+					version: each.version,
+					k: each.k,
+					sampleId: id,
+				});
+				if (asked.isFresh) keptFresh(records, asked.n, id);
+				done.sent++;
+				done.cost += sample.cost;
+				if (sample.failed) done.crashed.push({ id, why: sample.failed });
+				failedInARow = 0;
+				stopped ??=
+					neverRuns(done) ??
+					unagreedModel(sample, asked) ??
+					unpricedModel(records, sample) ??
+					pastCap(records, queue, sender, asked);
+			} finally {
+				room.back({ isClean });
+			}
 		}
 	};
 	// what breaks one stops the others at their next replay, and ends the line only once nothing is being sent
 	const oneOfThem = () =>
 		worker().catch((error) => {
 			stopped ??= error;
+			room.wake();
 		});
 	const isFirst = new Set(firsts);
 	for (const round of [firsts, toSend.filter((each) => !isFirst.has(each))]) {
 		queue.push(...round);
-		await Promise.all(Array.from({ length: AT_ONCE }, oneOfThem));
+		await Promise.all(Array.from({ length: asked.atOnce }, oneOfThem));
 		if (stopped) break;
 		if (round === firsts) asked.onFirstOfEach?.();
 	}

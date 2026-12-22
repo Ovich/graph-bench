@@ -9,6 +9,7 @@ export type { ReplayTarget } from "./replay-check";
 export {
 	ReplayCrashed,
 	ReplayFailed,
+	ReplayRateLimited,
 	ReplayRefused,
 	ReplayTooLong,
 	ReplayUnreachable,

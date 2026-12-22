@@ -14,6 +14,7 @@ import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
+import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { setupsOf } from "./setups";
 import { Work } from "./work";
 
@@ -75,6 +76,7 @@ function progressOf(
 	const { cases, replays } = experiment.setup;
 	const [named = ""] = Work.doing(records).split(": ");
 	const isNamed = named.split(", ").includes(version);
+	const isWaiting = Work.doing(records).includes(RATE_LIMIT_WAITING);
 	const replaysIn = (
 		set: readonly string[],
 		isFresh = false,
@@ -83,7 +85,11 @@ function progressOf(
 		const done = heldReplays(records, experiment, isFresh).filter(
 			(each) => each.version === version && names.has(each.caseName),
 		).length;
-		return { doing: "replaying", done, of: names.size * replays };
+		return {
+			doing: isWaiting ? "waiting on the rate limit" : "replaying",
+			done,
+			of: names.size * replays,
+		};
 	};
 	const judgesIn = ({ n }: ComparisonRecord): VersionProgress => {
 		const files = Compare.stateOf(records, n)?.files ?? [];

@@ -46,7 +46,7 @@ import {
 import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
 import { type Plan, planLines, planOf, recordAgainLines } from "./plan";
-import { REPLAYS, replaysText } from "./replays";
+import { atOnceOf, REPLAYS, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
 import { setAsideIn } from "./set-aside";
@@ -154,6 +154,23 @@ function costLine(
 	return `  costs about ${moneyText(replayCost * missing)} for the original, then ${moneyText(replayCost * replays)} a version; never more than the budget: ${leftText(records)}`;
 }
 
+/** `42 replays a version, at most 2 at once, about 9 min`: as long as the recorded steps took, side by side as sent. */
+function timeLine(
+	folder: string,
+	{ read, split, replayMs }: Plan,
+	replays: number,
+): string {
+	const atOnce = atOnceOf(folder, !read.workOn.step);
+	const count = split.tuning.length * replays;
+	const minutes = (replayMs * replays) / Math.min(atOnce, count) / 60_000;
+	const about = !replayMs
+		? ""
+		: minutes < 1
+			? ", under a minute"
+			: `, about ${Math.round(minutes)} min`;
+	return `  ${plural(count, "replay")} a version, at most ${atOnce} at once${about}`;
+}
+
 /** What every version costs beside money: the steps that run for real, and the judges. */
 function runsLines({ read, original, split }: Plan, replays: number): string[] {
 	const isRunOn = finalStepOf(read) !== undefined;
@@ -233,6 +250,7 @@ function dryRun(
 		[
 			...planLines(plan, triedIn(held), true),
 			costLine(records, plan, replays, held),
+			timeLine(context.folder, plan, replays),
 			...runsLines(plan, replays),
 			...permissionLines(context, request),
 			...(over ? [`  started now it is refused: ${over.refused}`] : []),

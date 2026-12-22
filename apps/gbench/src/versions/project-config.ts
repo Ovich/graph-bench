@@ -30,6 +30,8 @@ export interface ProjectConfig extends ProjectSettings {
 		copy?: string[];
 	};
 	replay?: Record<string, { requires?: string[] }>;
+	/** `replay."at once"`: replays in flight at most, the account's rate limit being the organization's (T45). */
+	replayAtOnce?: number;
 }
 
 /** The config and the folder it speaks for: what a version serves, relative to the repository's root. */
@@ -286,6 +288,18 @@ function configOf(parsed: unknown, path: string): ProjectConfig {
 		throw new VersionRefused(`${path}: tags is the path of a program`, [
 			`fix ${path}: { "tags": "./case-tags.mjs" }`,
 		]);
+	const { "at once": atOnce, ...replay } = (config.replay ?? {}) as Record<
+		string,
+		unknown
+	>;
+	if (
+		atOnce !== undefined &&
+		!(Number.isInteger(atOnce) && Number(atOnce) >= 1)
+	)
+		throw new VersionRefused(
+			`${path}: replay."at once" is how many replays are sent at once, 1 or more`,
+			[`fix ${path}: { "replay": { "at once": 2 } }`],
+		);
 	return {
 		...(dataVersion === undefined ? {} : { dataVersion }),
 		...(seed === undefined ? {} : { store: { seed: seed as string[][] } }),
@@ -297,6 +311,7 @@ function configOf(parsed: unknown, path: string): ProjectConfig {
 		},
 		...(config.replay === undefined
 			? {}
-			: { replay: config.replay as ProjectConfig["replay"] }),
+			: { replay: replay as ProjectConfig["replay"] }),
+		...(atOnce === undefined ? {} : { replayAtOnce: atOnce as number }),
 	};
 }

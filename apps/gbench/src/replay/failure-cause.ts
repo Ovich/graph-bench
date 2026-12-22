@@ -45,3 +45,23 @@ export function outsideCauseOf(
 		return undefined;
 	return OUTSIDE.find(([said]) => said.test(name) || said.test(text))?.[1];
 }
+
+/** A rate or capacity limit, by any provider: no failure, a wait. */
+const LIMITED =
+	/overload|throttl|exhausted|too many requests|rate.?limit|quota|capacity|concurrent requests|\b(429|529)\b/i;
+
+/** The model's API asked for fewer at once: how long it asked to be left alone, when it said (`retry-after`, seconds). */
+export function rateLimitOf(
+	{ name = "", text }: RunError,
+	captured: readonly CapturedCallRecord[],
+): { retryAfterMs?: number } | undefined {
+	const last = captured.at(-1);
+	const isLimited =
+		last?.status === 429 ||
+		last?.status === 529 ||
+		LIMITED.test(name) ||
+		LIMITED.test(text);
+	if (!isLimited) return undefined;
+	const seconds = Number(last?.responseHeaders?.["retry-after"]);
+	return seconds > 0 ? { retryAfterMs: seconds * 1000 } : {};
+}

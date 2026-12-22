@@ -2,7 +2,7 @@
 // waits its turn, and the same line typed again joins it. Work goes on though its line was cut off; after the bench itself
 // ended, the same line starts it again from the records. Only the judge files handed out are stored: a bench started again
 // never hands one out again before its judge had its time.
-import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import type { VerbAnswer } from "@graph-bench/contracts";
 import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
@@ -14,8 +14,8 @@ interface Underway {
 	last: Promise<unknown>;
 	/** What is being done now, in words. */
 	doing: string;
-	/** The refusal the last line ended with, and when, until another starts. */
-	refusal?: { why: string; at: number };
+	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
+	ended?: { line: string; exit: VerbAnswer["exit"]; why: string; at: number };
 	/** The newest comparison there was when what is under way began: a later one is its own. */
 	before: number;
 	/** When each judge file was handed out: another lead is not given it meanwhile. */
@@ -91,18 +91,19 @@ export const Work = {
 		const same = now.lines.get(line);
 		if (same) return same;
 		const answer = now.last.then(() => {
-			now.refusal = undefined;
+			now.ended = undefined;
 			now.before = records.comparisons.newest(1)[0]?.n ?? 0;
 			return work();
 		});
 		now.lines.set(line, answer);
 		now.last = answer.then(
 			({ exit, text }) => {
-				if (exit === EXIT.refused)
-					now.refusal = {
-						why: text.split("\n")[0] as string,
-						at: performance.now(),
-					};
+				now.ended = {
+					line: line.trim(),
+					exit,
+					why: text.split("\n")[0] as string,
+					at: performance.now(),
+				};
 			},
 			() => {},
 		);
@@ -120,7 +121,6 @@ export const Work = {
 	},
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
-	refusal: (records: Records): Underway["refusal"] =>
-		underwayIn(records).refusal,
+	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	handed: (records: Records) => underwayIn(records).handed,
 };

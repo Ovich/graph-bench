@@ -27,11 +27,12 @@ import type {
 	SampleRecord,
 } from "../records";
 import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
-import { outsideCauseOf } from "./failure-cause";
+import { outsideCauseOf, rateLimitOf } from "./failure-cause";
 import type { ReplayTarget } from "./replay-check";
 import {
 	ReplayCrashed,
 	ReplayFailed,
+	ReplayRateLimited,
 	ReplayRefused,
 	ReplayTooLong,
 	ReplayUnreachable,
@@ -186,6 +187,15 @@ export async function replayOnce(
 	const failed = `${name ? `${name}: ` : ""}${text}`;
 	const cause = outsideCauseOf(fold.error, captured);
 	const next: string[] = [];
+	const limited = cause && rateLimitOf(fold.error, captured);
+	if (limited)
+		throw paid(
+			new ReplayRateLimited(
+				`${id} met the model's rate limit on ${target.version.name}: ${failed}`,
+				limited.retryAfterMs,
+			),
+			cause,
+		);
 	if (cause)
 		throw paid(
 			new ReplayFailed(

@@ -64,6 +64,8 @@ export interface Plan {
 	told: string[];
 	/** What one replay of every case worked on costs. */
 	replayCost: number;
+	/** How long one replay of every case worked on takes, one after another, as recorded. */
+	replayMs: number;
 }
 
 export type Planned = { plan: Plan } | { refused: string; next: string[] };
@@ -177,6 +179,9 @@ export function planOf(
 			next: [RECORD_ON_LINE],
 		};
 	const worked = new Set(split.tuning);
+	const estimates = recorded.cases
+		.filter(({ name }) => worked.has(name))
+		.map((each) => Replay.estimate(records, each, finalStepOf(read)));
 	return {
 		plan: {
 			path,
@@ -196,13 +201,8 @@ export function planOf(
 				...referenceLines(read, recorded, references, places),
 				...tried,
 			],
-			replayCost: recorded.cases
-				.filter(({ name }) => worked.has(name))
-				.reduce(
-					(sum, each) =>
-						sum + Replay.estimate(records, each, finalStepOf(read)).cost,
-					0,
-				),
+			replayCost: estimates.reduce((sum, { cost }) => sum + cost, 0),
+			replayMs: estimates.reduce((sum, { ms }) => sum + ms, 0),
 		},
 	};
 }

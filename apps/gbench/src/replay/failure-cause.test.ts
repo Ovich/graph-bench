@@ -2,7 +2,7 @@
 // connection and a cancelled run do not.
 import { expect, test } from "bun:test";
 import type { CapturedCallRecord } from "../records";
-import { outsideCauseOf, type RunError } from "./failure-cause";
+import { outsideCauseOf, type RunError, rateLimitOf } from "./failure-cause";
 
 const answered = (...statuses: (number | undefined)[]) =>
 	statuses.map((status) => ({ status }) as CapturedCallRecord);
@@ -67,4 +67,27 @@ test("the API's refusals, a broken connection and a cancelled run are not", () =
 	expect(of({ name: "CancelledError", text: "" })).toBe(
 		"the run was cancelled",
 	);
+});
+
+test("a rate or capacity limit, by status or words, is a wait, with what the API asked", () => {
+	const limited = (status: number, headers?: Record<string, string>) =>
+		rateLimitOf({ name: "Error", text: "x" }, [
+			{
+				status,
+				...(headers ? { responseHeaders: headers } : {}),
+			} as CapturedCallRecord,
+		]);
+	expect(limited(429, { "retry-after": "7" })).toEqual({ retryAfterMs: 7000 });
+	expect(limited(529)).toEqual({});
+	expect(
+		rateLimitOf(
+			{
+				name: "RateLimitCapacityError",
+				text: "429 Number of concurrent requests across all models has exceeded your limit",
+			},
+			[],
+		),
+	).toEqual({});
+	expect(limited(500)).toBeUndefined();
+	expect(rateLimitOf({ name: "TypeError", text: "boom" }, [])).toBeUndefined();
 });

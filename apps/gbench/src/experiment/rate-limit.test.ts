@@ -1,0 +1,87 @@
+// T45: a model's API that takes only so many requests at once. Replays met by its rate limit wait and go back in the queue,
+// fewer at once, never counted as failed; past their most waiting the experiment pauses, and the judging agent stays.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { ReplayRateLimited } from "../replay";
+import { judgeVerbOf } from "./judge-verb";
+import { shopWith } from "./shop.fixture";
+
+setDefaultTimeout(20_000);
+
+/** A stand-in model's API: past `most` requests at once, each answers 429. */
+function limitedTo(shop: ReturnType<typeof shopWith>, most: number) {
+	const seen = { most: 0, limited: 0 };
+	let inFlight = 0;
+	const given = shop.ways.sender;
+	shop.ways.rateLimitWaits = { waitsMs: [5, 10, 20], mostMs: 2_000 };
+	shop.ways.sender = (records, reach) => {
+		const sender = given?.(records, reach);
+		if (!sender) throw new Error("the shop has its sender");
+		return {
+			...sender,
+			replay: async (...args) => {
+				inFlight++;
+				try {
+					await Bun.sleep(5);
+					if (inFlight > most) {
+						seen.limited++;
+						throw new ReplayRateLimited(
+							"RateLimitError: 429 Number of concurrent requests across all models has exceeded your limit",
+						);
+					}
+					seen.most = Math.max(seen.most, inFlight);
+					return await sender.replay(...args);
+				} finally {
+					inFlight--;
+				}
+			},
+		};
+	};
+	return seen;
+}
+
+test("an API that takes 2 at once: every replay in, fewer sent at once, none failed", async () => {
+	const shop = shopWith();
+	const seen = limitedTo(shop, 2);
+	const started = await shop.judged(shop.start());
+	expect(started.exit).toBe(0);
+	expect(started.text).toContain("$0.18 for 18 replays");
+	expect(started.text).not.toContain("failed");
+	expect(seen.limited).toBeGreaterThan(0);
+	expect(seen.most).toBeLessThanOrEqual(2);
+	expect(shop.sent).toHaveLength(18);
+});
+
+test('gbench.json\'s replay."at once" is the most sent at once, said by the dry run', async () => {
+	const shop = shopWith();
+	writeFileSync(
+		join(shop.folder, "gbench.json"),
+		JSON.stringify({
+			replay: { "at once": 1, shop: { requires: ["configurable.shop"] } },
+		}),
+	);
+	const seen = limitedTo(shop, 1);
+	expect((await shop.start({ "dry-run": true })).text).toContain(
+		"18 replays a version, at most 1 at once",
+	);
+	expect((await shop.judged(shop.start())).exit).toBe(0);
+	expect(seen).toEqual({ most: 1, limited: 0 });
+});
+
+test("limited past its most waiting: the experiment pauses, nothing failed, the same line goes on; the judging agent stays", async () => {
+	const shop = shopWith();
+	limitedTo(shop, 0);
+	shop.ways.rateLimitWaits = { waitsMs: [5, 10, 20], mostMs: 60 };
+	const paused = await shop.start();
+	expect(paused.exit).toBe(3);
+	expect(paused.text).toStartWith("rate limited: exp:1/");
+	expect(paused.text).toContain("the experiment pauses, nothing failed");
+	expect(paused.next).toEqual([expect.stringMatching(/^gbench start /)]);
+	const judge = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(
+		shop.context,
+	);
+	expect(judge.exit).toBe(3);
+	expect(judge.text).toStartWith("nothing to judge yet: rate limited");
+	expect(judge.next).toEqual(["gbench judge"]);
+});

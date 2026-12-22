@@ -23,6 +23,17 @@ export class ReplayUnsafe extends ReplayRefused {}
 /** A replay that was sent and failed: its spend is real, its answer exit 1. */
 export class ReplayFailed extends ReplayRefused {}
 
+/** A replay the model's API refused for its rate or capacity limit: sent again later, never a failure. */
+export class ReplayRateLimited extends ReplayFailed {
+	constructor(
+		why: string,
+		/** What the API asked to wait, when it said. */
+		readonly retryAfterMs?: number,
+	) {
+		super(why);
+	}
+}
+
 /** A replay stopped at the time limit: no sample, the version's doing or not. */
 export class ReplayTooLong extends ReplayFailed {}
 

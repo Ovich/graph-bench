@@ -15,7 +15,9 @@ import type {
 import { ReplayFailed, ReplayRefused } from "../replay";
 import { VersionRefused, Versions } from "../versions";
 import { finalStepOf } from "./final-step";
+import type { RateLimitWaits } from "./rate-limit-room";
 import {
+	atOnceOf,
 	type ReplayReach,
 	type ReplaySender,
 	type ReplaysDone,
@@ -31,6 +33,7 @@ import { Work } from "./work";
 export interface Ways {
 	sender?: (records: Records, reach: ReplayReach) => ReplaySender;
 	wait?: JudgesWait;
+	rateLimitWaits?: RateLimitWaits;
 }
 
 /** The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same line. */
@@ -99,7 +102,7 @@ export const lackingOf = (
 /** The experiment's replays on these versions, what is missing sent; their servers stopped after. */
 export async function withReplays(
 	context: VerbContext<Records>,
-	{ sender: given }: Ways,
+	{ sender: given, rateLimitWaits }: Ways,
 	{
 		experiment,
 		versions,
@@ -142,6 +145,8 @@ export async function withReplays(
 				isFresh: set === "fresh",
 				mayPayFor: read.mayPayFor,
 				againLine,
+				atOnce: atOnceOf(context.folder, !read.workOn.step),
+				...(rateLimitWaits ? { rateLimitWaits } : {}),
 				...(onFirstOfEach ? { onFirstOfEach } : {}),
 			},
 			sender,
