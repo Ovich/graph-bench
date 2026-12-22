@@ -968,13 +968,36 @@ async function seededRun(
 	if (request.seedText !== undefined)
 		seed = seedOfText(request.seedText, caseName);
 	else {
-		const address = runOfAddress(
-			runs,
-			context,
-			"run",
-			request.flags.seed as string,
-		);
-		if ("exit" in address) return address;
+		const typed = request.flags.seed as string;
+		// T122: the same line, its seed another; a file not there is no run's address
+		const withSeed = (seed: string) =>
+			gbenchLine(
+				"run",
+				...request.args,
+				...Object.entries(request.flags).flatMap(([flag, value]) =>
+					value === true
+						? [`--${flag}`]
+						: [`--${flag}`, flag === "seed" ? seed : String(value)],
+				),
+			);
+		const named = runAddressOf(typed);
+		if (
+			/\.json$/i.test(typed) ||
+			(named.kind !== "run" && named.kind !== "last")
+		)
+			return refused(context, "run", `--seed: no file ${typed}`, [
+				`fill: ${withSeed("<file>")}`,
+			]);
+		const address = runOfAddress(runs, context, "run", typed);
+		if ("exit" in address)
+			return {
+				...address,
+				next: address.next.map((line) =>
+					line.startsWith("gbench run ")
+						? withSeed(line.slice("gbench run ".length))
+						: line,
+				),
+			};
 		const row = context.records.runs.get(address);
 		seed = row
 			? seedOfRun(context.records, row, caseName)
