@@ -13,6 +13,7 @@ import {
 } from "../lib/process-table";
 import type { HookLoaded } from "./capture-state";
 import { firstLineAtOf } from "./capture-state";
+import { thisBuildsHook } from "./hook-files";
 
 /** A live capture writer and the attached server it belongs to, or null when it is none of them. */
 export interface CaptureWriter {
@@ -71,6 +72,19 @@ export function livePidsIn(
 	isAlive: (pid: number) => boolean = processIsAlive,
 ): number[] {
 	return [...Calls.captured.filesByPid(captureFolder).keys()].filter(isAlive);
+}
+
+/** T103: a live process hooked by another build's hook than this bench's (`undefined`: no Node hook said), said with what
+ * to do; none for this build's or the repository's source. */
+export function olderHookLine(
+	pid: number,
+	hook: string | null | undefined,
+): string[] {
+	const ours = thisBuildsHook();
+	if (hook === undefined || hook === ours || hook === "source") return [];
+	return [
+		`pid ${pid} runs the hook of ${hook ?? "an older gbench"}; restart it to load ${ours}'s`,
+	];
 }
 
 /** The live pids still the processes that wrote their files: one reused by a program started after its file's first

@@ -10,7 +10,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import nodeAppFrameSource from "../../capture/node/app-frame.mjs" with {
 	type: "text",
 };
@@ -72,6 +72,10 @@ const hookFolder = (): string =>
 			.digest("hex")
 			.slice(0, 12)}`,
 	);
+
+/** This build's hook, as a hook names itself: its folder's name. */
+export const thisBuildsHook = (): string =>
+	basename(dirname(dirname(captureHookPaths().nodeHook)));
 
 /** Where this build's hooks live, written or not. */
 export function captureHookPaths(): CaptureHookPaths {

@@ -32,6 +32,7 @@ import {
 	type CaptureWriter,
 	captureWriterIsGone,
 	hookedPidsIn,
+	olderHookLine,
 	type ProcessProbe,
 	serversOfPids,
 	shortCommand,
@@ -63,8 +64,8 @@ export {
 export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
 export type { CaptureWriter, ProcessProbe } from "./capture-writers";
-export { writerWords } from "./capture-writers";
-export { captureHookPaths } from "./hook-files";
+export { olderHookLine, writerWords } from "./capture-writers";
+export { captureHookPaths, thisBuildsHook } from "./hook-files";
 export type { RedactionResult } from "./redaction-self-test";
 
 interface CaptureRequest {
@@ -463,18 +464,21 @@ export const Capture = {
 		const captureFolder = captureFolderOf(folder, home);
 		return writersOf(hookedPidsIn(captureFolder, probe), serverUrls, probe).map(
 			(writer) => {
-				const loaded =
-					writer.server === null
-						? undefined
-						: hookLoadedIn(
-								// each day's file starts with the process's status so far
-								Calls.captured
-									.filesByPid(captureFolder)
-									.get(writer.pid)
-									?.at(-1) ?? "",
-							);
+				// each day's file starts with the process's status so far
+				const loaded = hookLoadedIn(
+					Calls.captured.filesByPid(captureFolder).get(writer.pid)?.at(-1) ??
+						"",
+				);
 				return loaded ? { ...writer, loaded } : writer;
 			},
+		);
+	},
+
+	/** T103: each live app of the project hooked by another build's hook than this bench's, said with what to do. */
+	olderHookLines(captureFolder: string): string[] {
+		const files = Calls.captured.filesByPid(captureFolder);
+		return hookedPidsIn(captureFolder).flatMap((pid) =>
+			olderHookLine(pid, hookLoadedIn(files.get(pid)?.at(-1) ?? "")?.hook),
 		);
 	},
 

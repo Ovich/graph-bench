@@ -124,6 +124,7 @@ export function poolLines(records: Records): string[] {
 	const hookErrors = hookErrorsOf(records);
 	return [
 		...(hookErrors ? [hookErrorsText(hookErrors)] : []),
+		...Capture.olderHookLines(records.project.captureFolder),
 		...Calls.captured.unnamedGraphLines(records),
 		"cases kept, by served graph:",
 		...rows.flatMap((row) => {

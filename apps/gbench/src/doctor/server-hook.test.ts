@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Capture, thisBuildsHook } from "../capture";
 import { hookLoadedIn } from "../capture/capture-state";
 import { doctorText } from ".";
 
@@ -109,4 +110,32 @@ test("this bench's own hook with store capture adds no line", () => {
 		],
 	});
 	expect(text).not.toContain("server http://localhost:2024:");
+});
+
+test("T103: a live app on another build's hook is said by doctor and record's pool line: restart it to load this bench's", () => {
+	const ours = thisBuildsHook();
+	const said = `pid ${process.pid} runs the hook of 0.9.0-0123456789ab; restart it to load ${ours}'s`;
+	const text = doctorText({
+		...report,
+		captureWriters: [
+			{
+				pid: process.pid,
+				server: null,
+				loaded: { hook: "0.9.0-0123456789ab" },
+			},
+			// this build's hook, or the source tree's: nothing to say
+			{ pid: 1, server: null, loaded: { hook: ours } },
+			{ pid: 2, server: null, loaded: { hook: "source" } },
+		],
+	});
+	expect(text).toContain(said);
+	expect(text).not.toContain("pid 1 runs");
+	expect(text).not.toContain("pid 2 runs");
+	// the pool line reads the live processes' files: this test's own process, as an app hooked by an older build
+	const captureFolder = mkdtempSync(join(tmpdir(), "gbench-capture-"));
+	writeFileSync(
+		join(captureFolder, `${process.pid}.jsonl`),
+		`${JSON.stringify({ t: Date.now(), pid: process.pid, type: "status", phase: "load", runtime: "node v24.0.0", cwd: "C:/app", hook: "0.9.0-0123456789ab" })}\n`,
+	);
+	expect(Capture.olderHookLines(captureFolder)).toEqual([said]);
 });

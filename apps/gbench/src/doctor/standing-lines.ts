@@ -1,8 +1,7 @@
 // What doctor says of the processes it does not run: the bench's instance as it stands, and the hook each attached
 // server's own process loaded (T12).
-import { basename, dirname } from "node:path";
 import type { CaptureWriter } from "../capture";
-import { captureHookPaths } from "../capture";
+import { olderHookLine, thisBuildsHook } from "../capture";
 import type { InstanceStanding } from "../instance";
 
 /** The instance as it stands: running (and how fast it answered), busy and with what, or not running; a fault it kept. */
@@ -25,10 +24,6 @@ export function instanceLines(instance: InstanceStanding | null): string[] {
 			return [`${at}  not running`];
 	}
 }
-
-/** This build's hook, as a hook names itself (its folder's name). */
-const thisBuildsHook = (): string =>
-	basename(dirname(dirname(captureHookPaths().nodeHook)));
 
 /** The hook a server loaded, said: this build's (or the repository's source), another's, one naming no version. */
 const hookWords = (hook: string | null): string =>
@@ -64,7 +59,9 @@ export function serverHookLines(
 	startCommand: string | undefined,
 ): string[] {
 	const { loaded, server } = writer;
-	if (!loaded || !server) return [];
+	// T103: an app, not the attached server, on another build's hook
+	if (!server) return olderHookLine(writer.pid, loaded?.hook);
+	if (!loaded) return [];
 	const ours = thisBuildsHook();
 	const isOurs = loaded.hook === ours || loaded.hook === "source";
 	if (isOurs && !loaded.storeOff) return [];
