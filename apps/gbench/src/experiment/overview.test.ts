@@ -155,7 +155,8 @@ test("W-16: while a line runs on another version, a judged one keeps where its r
 	expect(idle).toMatchObject({ at: 3, words: "v1 judged" });
 	const kept: unknown[] = [];
 	shop.ways.onReplay = () => {
-		if (versionIn(shop, "v2")?.progress) kept.push(versionIn(shop, "v1")?.stage);
+		if (versionIn(shop, "v2")?.progress)
+			kept.push(versionIn(shop, "v1")?.stage);
 	};
 	await shop.judged(shop.tryIt(shop.worktree("b", COLDER, "a")));
 	expect(kept.length).toBeGreaterThan(0);
