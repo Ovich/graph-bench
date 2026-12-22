@@ -754,4 +754,10 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 		again.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
 	).toBe(true);
 	expect(Compare.notCountedNow(bench, experiment, of)).toBe(0);
+	// the setup, readable beside the hand-outs
+	expect(
+		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
+	).toContain(
+		`# compare-${again.n}: original against v2, tuning cases, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
+	);
 });

@@ -2,8 +2,8 @@
 // on changed, drawn again while no judge answered it, else a new one. What judges already answered on the same outputs, by
 // the same question, is kept: a changed question asks judges about itself alone.
 import { createHash } from "node:crypto";
-import { rmSync } from "node:fs";
-import { dirname } from "node:path";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
@@ -171,6 +171,40 @@ export function scriptsOf(records: Records, experiment: number): Scripts {
 	};
 }
 
+/** Beside the hand-outs, for whoever reads the folder (T55): never handed to a judge, which reads `.txt` files. */
+const SETUP_FILE = "comparison.md";
+
+const isWholeGraph = ({ samples }: Asked) =>
+	[...samples.a, ...samples.b].some(
+		({ store, nodes }) =>
+			store !== undefined || nodes.some(({ isFinalState }) => isFinalState),
+	);
+
+/** What a question's judges read: its check, its reader, or the default reading, a whole graph's or a step's. */
+function readingText(question: RubricCriterion, isWhole: boolean): string {
+	if (question.check) return `the check ${question.check}`;
+	if (question.reader) return `read through the reader ${question.reader}`;
+	return isWhole
+		? "the default reading: the state the run changed, then the store items the pair's runs read, then the store changes"
+		: "the default reading: each node's last AI message, else its output";
+}
+
+/** The comparison's setup in a few lines: the two versions, its cases, each question with what its judges read. */
+const setupText = (
+	n: number,
+	{ a, b, set, criteria, pairs }: ComparisonRecord["setup"],
+	isWhole: boolean,
+): string =>
+	[
+		`# compare-${n}: ${a} against ${b}, ${set ?? "tuning"} cases, ${pairs.length} pairs`,
+		"",
+		...criteria.map(
+			(each) =>
+				`- ${each.name} (${each.grader}, nodes ${each.nodes.join(", ")}): ${readingText(each, isWhole)}`,
+		),
+		"",
+	].join("\n");
+
 function drawnFor({ records }: Context, asked: Asked, n: number) {
 	const { experiment } = asked;
 	const threads = threadsOf(records, asked.samples);
@@ -202,6 +236,11 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 		const text = drawn.texts.get(path);
 		if (text) writeJudgeFile(path, text);
 	}
+	mkdirSync(drawn.setup.folder, { recursive: true });
+	writeFileSync(
+		join(drawn.setup.folder, SETUP_FILE),
+		setupText(n, drawn.setup, isWholeGraph(asked)),
+	);
 	return { ...drawn, setup: { ...drawn.setup, files } };
 }
 
