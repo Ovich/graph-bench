@@ -13,6 +13,7 @@ import type {
 import { denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { useReadJson, useRetriedRead } from "../lib/use-read-json";
 import { RequestContext } from "./lab-context";
 import "./call-lab.css";
@@ -70,7 +71,7 @@ export function LabsList(props: {
 			</div>
 		);
 	return (
-		<table className="lab-tbl" data-component="LabsList">
+		<table className="lab-tbl lab-list" data-component="LabsList">
 			<thead>
 				<tr>
 					<th>Lab</th>
@@ -90,7 +91,7 @@ export function LabsList(props: {
 								className="lab-link"
 								onClick={() => props.onLab(lab.name)}
 							>
-								{lab.name}
+								<UnderscoreBreaks name={lab.name} />
 							</button>
 						</td>
 						<td className="faint">{sourceWords(lab)}</td>

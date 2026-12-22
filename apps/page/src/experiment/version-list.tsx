@@ -7,7 +7,12 @@ import type {
 import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
-import { criterionColumnsOf, namesLeastOf } from "./criterion-column";
+import {
+	type CriterionHeads,
+	criterionColumnsOf,
+	namesLeastOf,
+	numbersLeastOf,
+} from "./criterion-column";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { QuestionGrid } from "./question-grid";
 import { StageTrack } from "./stage";
@@ -70,10 +75,22 @@ const WHAT_LEAST = 140;
 const WHAT_NUMBERED = 100;
 const COMPARISONS = 100;
 
-function columnsOf(
+/** How the criteria's heads stand in the list's own width, never the window's; as named before it is measured. */
+export function criterionHeadsOf(
+	room: number | undefined,
+	isAlone: boolean,
+	questions: OverviewExperiment["questions"],
+): CriterionHeads {
+	if (room === undefined) return "named";
+	const beside = VERSION_LEAST + WHAT_LEAST + (isAlone ? COMPARISONS : 0);
+	if (room >= beside + namesLeastOf(questions)) return "named";
+	return room >= beside + numbersLeastOf(questions) ? "numbered" : "narrow";
+}
+
+export function versionColumnsOf(
 	experiment: OverviewExperiment,
 	isAlone: boolean,
-	isNumbered: boolean,
+	heads: CriterionHeads,
 ): GridColumn<OverviewVersion>[] {
 	return [
 		{
@@ -90,8 +107,8 @@ function columnsOf(
 			head: "What changed",
 			stays: true,
 			fills: true,
-			// beside numbers, what it changed gives way further
-			least: isNumbered ? WHAT_NUMBERED : WHAT_LEAST,
+			// beside numbers, what it changed gives way further; narrow, the numbers go sideways and it keeps its least
+			least: heads === "numbered" ? WHAT_NUMBERED : WHAT_LEAST,
 			most: 560,
 			isTwoLines: true,
 			cell: ({ why, decided, setAside, result, original }) => (
@@ -121,7 +138,7 @@ function columnsOf(
 				);
 				return parent && { version: parent.a, verdicts: parent.verdicts };
 			},
-			isNumbered,
+			heads,
 		),
 		// the panel beside the list says it of the one open
 		...(isAlone
@@ -209,19 +226,13 @@ export function VersionList(props: {
 		watch.observe(box);
 		return () => watch.disconnect();
 	}, []);
-	const isNumbered =
-		room !== undefined &&
-		room <
-			VERSION_LEAST +
-				WHAT_LEAST +
-				(isAlone ? COMPARISONS : 0) +
-				namesLeastOf(experiment.questions);
+	const heads = criterionHeadsOf(room, isAlone, experiment.questions);
 	return (
 		<div ref={place}>
 			<DataGrid
 				component="VersionList"
 				label="versions"
-				columns={columnsOf(experiment, isAlone, isNumbered)}
+				columns={versionColumnsOf(experiment, isAlone, heads)}
 				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {

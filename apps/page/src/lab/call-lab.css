@@ -164,6 +164,12 @@
 	text-align: right;
 	white-space: nowrap;
 }
+/* at a phone's width the list's numbers stay in its card: where a lab came from and when go (D1-7) */
+@media (max-width: 640px) {
+	.lab-list :is(th, td):is(:nth-child(2), :nth-child(6)) {
+		display: none;
+	}
+}
 .lab-empty {
 	display: grid;
 	gap: 4px;

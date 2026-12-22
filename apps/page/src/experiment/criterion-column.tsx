@@ -24,6 +24,14 @@ export const namesLeastOf = (questions: readonly RubricCriterion[]): number =>
 		0,
 	);
 
+/** How the heads stand: by name; by number where there is too little room for names; by number with no room kept for how
+ * far a version is, where even numbers leave too little (a phone's width: those words wrap over them, D1-8). */
+export type CriterionHeads = "named" | "numbered" | "narrow";
+
+/** The least all of them take, numbered, beside the rest. */
+export const numbersLeastOf = (questions: readonly RubricCriterion[]): number =>
+	questions.length * NUMBERED;
+
 export const criterionColumnsOf = <Row,>(
 	questions: readonly RubricCriterion[],
 	verdictsIn: (row: Row) => readonly OverviewVerdict[],
@@ -33,10 +41,13 @@ export const criterionColumnsOf = <Row,>(
 	) =>
 		| { version: string; verdicts: readonly OverviewVerdict[] }
 		| undefined = () => undefined,
-	/** Too little room for their names: their numbers stand at their heads. */
-	isNumbered = false,
+	heads: CriterionHeads = "named",
 ): GridColumn<Row>[] => {
-	const share = Math.ceil(PROGRESS / Math.max(1, questions.length));
+	const isNumbered = heads !== "named";
+	const share =
+		heads === "narrow"
+			? NUMBERED
+			: Math.ceil(PROGRESS / Math.max(1, questions.length));
 	return questions.map((question, at) => ({
 		key: `on ${question.name}`,
 		head: (

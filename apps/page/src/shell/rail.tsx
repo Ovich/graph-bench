@@ -9,14 +9,15 @@ import {
 	type InstanceState,
 	isAppServer,
 } from "@graph-bench/contracts";
-import { Fragment } from "react";
 import { isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
 import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
+import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { RecordBar } from "../recording";
+import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
 import { graphsOnce, graphsShown } from "./graphs-once";
 import {
 	CallLabsIcon,
@@ -29,7 +30,6 @@ import {
 	captureStatusWordsOf,
 } from "./server-status-words";
 import { stateWords } from "./serving-state-words";
-import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
 import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
 /** A server with more graphs than this folds the ones that never ran. */
@@ -241,8 +241,13 @@ export function Rail(props: {
 				data-component="sources-status"
 			>
 				{reading ? (
-					<span className="srvsum" data-testid="rail-reading">
-						Reading the bench…
+					<span
+						className="srvsum"
+						data-testid="rail-reading"
+						title="Reading the bench…"
+					>
+						{/* its own part: the folded rail hides it, never a word per line (D1-8) */}
+						<span>Reading the bench…</span>
 					</span>
 				) : (
 					<ServersSummary
@@ -504,20 +509,9 @@ function Graphs(props: {
 
 /** A graph's name, whole: a long one breaks only after an underscore, never inside a word (T127 round 2, V2-12). */
 function GraphName(props: { name: string }) {
-	const words = props.name.split("_");
 	return (
 		<span className="gname" title={props.name}>
-			{words.map((word, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a name's words are fixed in order
-				<Fragment key={at}>
-					{at > 0 && (
-						<>
-							_<wbr />
-						</>
-					)}
-					{word}
-				</Fragment>
-			))}
+			<UnderscoreBreaks name={props.name} />
 		</span>
 	);
 }
