@@ -10,7 +10,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const DEFAULT_CAP_MB = 6000;
+// A full suite measured on Windows at bdfa801e: `bun test` 2981 MB, tools/e2e.mjs 5511 MB (Chromium and the example servers
+// included); the default leaves about a quarter over the larger.
+const DEFAULT_CAP_MB = 7000;
 
 const argv = process.argv.slice(2);
 let capMB = DEFAULT_CAP_MB;
