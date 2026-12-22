@@ -93,7 +93,11 @@ export function showExperiment(
 	const { against } = request.flags;
 	return typeof against === "string"
 		? againstAnswer(context, tried, version, against)
-		: versionAnswer(context, tried, version);
+		: {
+				...versionAnswer(context, tried, version),
+				// V1-59: the version's own address, not the project's
+				address: `gbench://${context.records.project.name}/${version}`,
+			};
 }
 
 /** `36 replays kept; one is read with gbench show v3/r4`. */

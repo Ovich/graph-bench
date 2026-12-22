@@ -529,9 +529,13 @@ function recordsRefusal(
 
 /**
  * The answer, each line said before it written to stderr as it comes: a paid send's are read before it ends. The
- * answer's first line, said already (`try`'s head), is not printed twice (V1-4).
+ * answer's first line, said already (`try`'s head), is not printed twice where a person sees both streams (V1-4); read
+ * by a script or an agent, the answer stays whole on stdout (V1-59).
  */
-export async function answerIn(response: Response): Promise<VerbAnswer> {
+export async function answerIn(
+	response: Response,
+	isOneScreen = Boolean(process.stdout.isTTY && process.stderr.isTTY),
+): Promise<VerbAnswer> {
 	let held = "";
 	const said = new Set<string>();
 	const decoder = new TextDecoder();
@@ -543,7 +547,7 @@ export async function answerIn(response: Response): Promise<VerbAnswer> {
 			const line = JSON.parse(text) as VerbLine;
 			if ("answer" in line) {
 				const [first = "", ...rest] = line.answer.text.split("\n");
-				return said.has(first)
+				return isOneScreen && said.has(first)
 					? { ...line.answer, text: rest.join("\n") }
 					: line.answer;
 			}

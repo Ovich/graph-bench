@@ -77,12 +77,14 @@ test("building on an older version is a branch in the same folder; a folder alre
 	const first = await shop.judged(shop.tryIt(folder));
 	expect(first.next).toEqual(["gbench try ../shop-shop-work"]);
 	git(folder, "checkout", "-q", "--detach", "main");
-	const { next, text } = showExperiment(shop.context, {
+	const { next, text, address } = showExperiment(shop.context, {
 		verb: "show",
 		args: ["v1"],
 		flags: {},
 		folder: shop.folder,
 	});
+	// V1-59: the version's own address
+	expect(address).toBe(`gbench://${shop.records.project.name}/v1`);
 	const held = shop.records.versions.get("v1")?.commit.slice(0, 7);
 	expect(next).toEqual([
 		`git -C ../shop-shop-work switch -c shop-shop-work-2 ${held}`,

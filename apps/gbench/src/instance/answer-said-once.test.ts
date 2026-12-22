@@ -16,16 +16,29 @@ const answer = (text: string) => ({
 	},
 });
 
-test("try's head, said as it starts, is printed once: not again at the top of its answer", async () => {
+test("try's head, said as it starts, is printed once on a terminal: not again at the top of its answer", async () => {
 	const said = await answerIn(
 		streamed(
 			{ say: "v2 · shorter replies" },
 			answer("v2 · shorter replies\n  6 replays"),
 		),
+		true,
 	);
 	expect(said.text).toBe("  6 replays");
 	const unsaid = await answerIn(
 		streamed({ say: "other" }, answer("v2 · x\n  y")),
+		true,
 	);
 	expect(unsaid.text).toBe("v2 · x\n  y");
+});
+
+test("V1-59: read by a script or an agent (not a terminal), the answer stays whole on stdout, its head included", async () => {
+	const piped = await answerIn(
+		streamed(
+			{ say: "v2 · team size noted" },
+			answer("v2 · team size noted\n  confirmed"),
+		),
+		false,
+	);
+	expect(piped.text).toBe("v2 · team size noted\n  confirmed");
 });
