@@ -48,6 +48,35 @@ export function isSameProcess(
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
+/** Each live pid's verdict, probed once: whether it is still the process that began its file (T67b). */
+const writerVerdicts = new Map<number, boolean>();
+
+/**
+ * T67b: a capture file's process is gone: not running, or its pid now another program's (the system's start of it
+ * after the file's first line). Probed once per live pid; the system or the file saying nothing keeps it.
+ */
+export function captureWriterIsGone(
+	pid: number,
+	file: string,
+	probe: ProcessProbe = systemProbe,
+): boolean {
+	if (!processIsAlive(pid)) {
+		writerVerdicts.delete(pid);
+		return true;
+	}
+	let same = writerVerdicts.get(pid);
+	if (same === undefined) {
+		const wrote = firstLineAtOf(file);
+		const started = probe.startedAt?.([pid]);
+		same =
+			!started?.has(pid) ||
+			wrote === undefined ||
+			isSameProcess(pid, wrote, started);
+		writerVerdicts.set(pid, same);
+	}
+	return !same;
+}
+
 /** The live pids that write a capture file in this folder. */
 export function livePidsIn(
 	captureFolder: string,

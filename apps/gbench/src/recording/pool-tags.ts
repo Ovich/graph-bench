@@ -6,6 +6,7 @@
 // under another of either is re-tagged from its whole seed, said once; an experiment already started keeps its cases.
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import type { RootEnd } from "../calls";
 import { runScript, type ScriptInputAsked } from "../lib/check-scripts";
 import { selfCommand } from "../lib/self-command";
 import type { EntryRecord, Records } from "../records";
@@ -55,8 +56,8 @@ const lastMarks = new WeakMap<Records, string>();
  */
 const filling = new Map<string, Map<string, boolean>>();
 
-/** Per project, whether each root whose hook says its end has ended (T67b), until it settles. */
-const endsSaid = new Map<string, Map<string, boolean>>();
+/** Per project, where each root whose hook says its end stands (T67b), until it settles. */
+const endsSaid = new Map<string, Map<string, RootEnd>>();
 
 /**
  * How long a root's run row may be missing while its run still goes on, for a hook from before T67b, which says no end:
@@ -74,9 +75,9 @@ const RUN_ROW_DUE_MS = 20_000;
 function isOver(
 	records: Records,
 	root: string,
-	ended: boolean | undefined,
+	ended: RootEnd | undefined,
 ): boolean {
-	if (ended !== undefined) return ended;
+	if (ended) return ended !== "running";
 	const entry = records.entries.get(root);
 	const run = entry ? records.runs.ofRunId(entry.runId) : undefined;
 	if (!run)
@@ -95,16 +96,20 @@ const IDLE_PROGRAM_LOOK_MS = 5_000;
 export function tagEntries(
 	records: Records,
 	touched: ReadonlySet<string>,
-	ended: ReadonlyMap<string, boolean> = new Map(),
+	ended: ReadonlyMap<string, RootEnd> = new Map(),
 ): void {
 	const { folder } = records.project;
 	const roots = filling.get(folder) ?? new Map<string, boolean>();
 	filling.set(folder, roots);
-	const said = endsSaid.get(folder) ?? new Map<string, boolean>();
+	const said = endsSaid.get(folder) ?? new Map<string, RootEnd>();
 	endsSaid.set(folder, said);
-	for (const [root, hasEnded] of ended) said.set(root, hasEnded);
+	for (const [root, end] of ended) said.set(root, end);
+	// a root whose process stopped brings no more lines: settled at once, on the seed it had
+	const stopped = [...roots.keys()].filter(
+		(root) => said.get(root) === "stopped",
+	);
 	const settled = [...roots].flatMap(([root, wasOver]) =>
-		wasOver && !touched.has(root) ? [root] : [],
+		(wasOver && !touched.has(root)) || stopped.includes(root) ? [root] : [],
 	);
 	for (const root of settled) {
 		roots.delete(root);
@@ -145,6 +150,12 @@ export function tagEntries(
 		else due.set(tagsHash, [...(due.get(tagsHash) ?? []), entry]);
 	}
 	tagAll(records, program.file, due, by);
+	if (stopped.length)
+		records.activity.add({
+			kind: "event",
+			act: false,
+			text: `${stopped.length} case${stopped.length === 1 ? "" : "s"} tagged on the seed it had: its server stopped before it ended`,
+		});
 	const count = [...retagged.values()].reduce((sum, each) => sum + each, 0);
 	if (count)
 		records.activity.add({

@@ -30,6 +30,7 @@ import {
 } from "./capture-text";
 import {
 	type CaptureWriter,
+	captureWriterIsGone,
 	hookedPidsIn,
 	type ProcessProbe,
 	serversOfPids,
@@ -444,6 +445,9 @@ export const Capture = {
 			captureDirElsewhereOf,
 		);
 	},
+
+	/** The intake's `isGone`: a capture file's process not running, or its pid reused (T67b). */
+	writerIsGone: (pid: number, file: string) => captureWriterIsGone(pid, file),
 
 	/** doctor's capture writers: each live process writing a capture file, and the attached server it belongs to. */
 	writers(

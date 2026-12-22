@@ -39,8 +39,8 @@ interface CaptureIntakeOptions {
 	folder: string;
 	/** The time retention is counted from; now when not given. */
 	clock?: () => Date;
-	/** Whether a pid still runs; the process's own check by default, injected by a test. */
-	isGone?: (pid: number) => boolean;
+	/** Whether a capture file's process is gone; not running by default, its pid reused too for the instance (T67b). */
+	isGone?: (pid: number, file: string) => boolean;
 	/** app-project#1261: the folder is an app project; each call kept is told, so its run is made. */
 	app?: { kept(call: CapturedCallCreation, file: string): void };
 	/** Each call kept, of any project: its run's end moves (store-capture §3, project mode). */
@@ -50,10 +50,10 @@ interface CaptureIntakeOptions {
 	 * name (T71). */
 	keptEntry?(line: InvokeLine, file: string, seeded?: SeededRoot): void;
 	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle;
-	 * `ended`, whether each root a hook that says its end began or ended in this read has ended (T67b). */
+	 * `ended`, where each root of a hook that says its end stands, when this read moved it (T67b). */
 	touchedRoots?(
 		roots: ReadonlySet<string>,
-		ended: ReadonlyMap<string, boolean>,
+		ended: ReadonlyMap<string, RootEnd>,
 	): void;
 	/** Before each tick's read: the hook's settings file kept current. */
 	beforeRead?(): void;
@@ -144,15 +144,27 @@ function seededEntriesIn(folder: string): Set<string> {
 	return seeded;
 }
 
+/** T67b: where a root of a hook that says its end stands: `stopped`, its process gone before its `root_ended` line. */
+export type RootEnd = "running" | "ended" | "stopped";
+
+/** T67b: each file's roots begun and not yet ended, by its path, so its process's end stops them. */
+const openRootsOf = new Map<string, Set<string>>();
+
 /** T67b: a root's invoke from a hook that says its end marks it running, its `root_ended` line ended. */
 function noteRootEnd(
 	line: { type?: unknown },
-	ended: Map<string, boolean>,
+	ended: Map<string, RootEnd>,
+	open: Set<string>,
 ): void {
-	if (line.type === "root_ended")
-		ended.set((line as RootEndedLine).root_run_id, true);
-	else if (line.type === "invoke" && (line as InvokeLine).endSaid)
-		ended.set((line as InvokeLine).root_run_id, false);
+	if (line.type === "root_ended") {
+		const root = (line as RootEndedLine).root_run_id;
+		ended.set(root, "ended");
+		open.delete(root);
+	} else if (line.type === "invoke" && (line as InvokeLine).endSaid) {
+		const root = (line as InvokeLine).root_run_id;
+		ended.set(root, "running");
+		open.add(root);
+	}
 }
 
 /** One store capture line into the records; the root call it is of, when it says; false for a line of no store. */
@@ -228,7 +240,7 @@ function readCaptureFiles(
 	const options = { ...started.get(given.folder), ...given };
 	const files = captureFilesIn(options.folder);
 	const roots = new Set<string>();
-	const ended = new Map<string, boolean>();
+	const ended = new Map<string, RootEnd>();
 	// read when a call is there to keep: most ticks read no new line (T19)
 	let cutoff: string | undefined;
 	const cutoffNow = () => {
@@ -262,6 +274,7 @@ function readCaptureFiles(
 		};
 		// a version server's invocations make no run: replays and its other runs are never kept as runs, but a seeded run
 		const isVersions = name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`);
+		const open = openRootsOf.get(path) ?? new Set<string>();
 		const keptEntryOf = options.keptEntry;
 		const keptEntry =
 			keptEntryOf &&
@@ -274,7 +287,7 @@ function readCaptureFiles(
 			} catch {
 				continue;
 			}
-			if (parsed) noteRootEnd(parsed, ended);
+			if (parsed) noteRootEnd(parsed, ended, open);
 			const type = (parsed as { type?: unknown } | null)?.type;
 			const replay = (parsed as { replay?: unknown }).replay;
 			if (
@@ -299,7 +312,12 @@ function readCaptureFiles(
 			if (complete) keep(complete);
 		}
 		const pid = pidOfCaptureFile(name);
-		const gone = Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid);
+		const gone =
+			Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid, path);
+		if (gone) {
+			for (const root of open) ended.set(root, "stopped");
+			openRootsOf.delete(path);
+		} else if (open.size) openRootsOf.set(path, open);
 		for (const incomplete of fold.endedCalls(gone)) keep(incomplete);
 		const settled = fold.settledBefore(read.endOfCompleteLines);
 		if (settled !== held) records.captured.setFileOffset(name, settled);

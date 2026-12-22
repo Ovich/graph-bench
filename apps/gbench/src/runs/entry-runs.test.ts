@@ -5,7 +5,7 @@ import { expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { Calls, type RootEnd } from "../calls";
 import {
 	callLines,
 	clock,
@@ -436,7 +436,8 @@ export default () => { appendFileSync(${JSON.stringify(counter)}, "x"); return [
 	expect(Bun.file(counter).size).toBe(0);
 });
 
-test("T67b: a root is over when its hook says it ended: its run row 30 s late, it is tagged once, on its whole seed", () => {
+/** T67b: a project whose intake tags as the instance's does, its tags program saying the seed's size; `gone` its process. */
+function taggingProject() {
 	const { records, folder, file, intake } = projectWith([]);
 	const counter = join(folder, "ran.txt");
 	writeFileSync(
@@ -448,28 +449,42 @@ export default ({ seed }) => { appendFileSync(${JSON.stringify(counter)}, "x"); 
 		join(folder, "gbench.json"),
 		JSON.stringify({ tags: "./case-tags.mjs" }),
 	);
+	const writer = { gone: false };
 	const tagging = {
 		...intake,
+		isGone: () => writer.gone,
 		touchedRoots: (
 			roots: ReadonlySet<string>,
-			ended: ReadonlyMap<string, boolean>,
+			ended: ReadonlyMap<string, RootEnd>,
 		) => Recording.tagEntries(records, roots, ended),
 	};
-	const readNow = () => Calls.captured.readNow(records, tagging);
-	const append = (lines: string[]) =>
-		appendFileSync(file(5), `${lines.join("\n")}\n`);
-	append([
-		// written long before the clock: past the 20 s an older hook's root may go without its run row
-		invoke("e1", "intake", { run_id: "srv-1", endSaid: true }),
-		item("a", 1),
-		snapshot("e1", ["a"]),
-	]);
+	return {
+		records,
+		writer,
+		readNow: () => Calls.captured.readNow(records, tagging),
+		append: (lines: string[]) =>
+			appendFileSync(file(5), `${lines.join("\n")}\n`),
+		programRuns: () => Bun.file(counter).size,
+	};
+}
+
+/** A root begun by a hook that says its end, its seed's first namespace taken; long before the clock, past the 20 s
+ * an older hook's root may go without its run row. */
+const rootBegun = [
+	invoke("e1", "intake", { run_id: "srv-1", endSaid: true }),
+	item("a", 1),
+	snapshot("e1", ["a"]),
+];
+
+test("T67b: a root is over when its hook says it ended: its run row 30 s late, it is tagged once, on its whole seed", () => {
+	const { records, readNow, append, programRuns } = taggingProject();
+	append(rootBegun);
 	readNow();
 	// its model call: reads with none of its lines, no run row
 	readNow();
 	readNow();
 	expect(records.runs.ofRunId("srv-1")).toBeUndefined();
-	expect(Bun.file(counter).size).toBe(0);
+	expect(programRuns()).toBe(0);
 	append([
 		item("b", 2),
 		line({
@@ -483,8 +498,31 @@ export default ({ seed }) => { appendFileSync(${JSON.stringify(counter)}, "x"); 
 	readNow();
 	readNow();
 	readNow();
-	expect(Bun.file(counter).size).toBe(1);
+	expect(programRuns()).toBe(1);
 	expect(records.entries.get("e1")?.tags).toEqual(["seed:2"]);
+});
+
+test("T67b: a killed process's root is tagged once at the next read, on the seed it had, said so", () => {
+	const { records, writer, readNow, append, programRuns } = taggingProject();
+	append(rootBegun);
+	readNow();
+	readNow();
+	expect(programRuns()).toBe(0);
+	writer.gone = true;
+	readNow();
+	expect(programRuns()).toBe(1);
+	expect(records.entries.get("e1")?.tags).toEqual(["seed:1"]);
+	readNow();
+	readNow();
+	expect(programRuns()).toBe(1);
+	expect(
+		records.activity
+			.since(0, 100)
+			.filter(({ text }) => text.includes("stopped before it ended"))
+			.map(({ text }) => text),
+	).toEqual([
+		"1 case tagged on the seed it had: its server stopped before it ended",
+	]);
 });
 
 test("T52: tags kept under the old tagging rule are re-tagged once on open, said once; never again on the next open", () => {

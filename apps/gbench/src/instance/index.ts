@@ -14,7 +14,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Calls, type SeededRoot } from "../calls";
+import { Calls, type RootEnd, type SeededRoot } from "../calls";
 import { Capture } from "../capture";
 import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
@@ -855,6 +855,7 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 	return {
 		folder: records.project.captureFolder,
 		clock,
+		isGone: Capture.writerIsGone,
 		...(isApp
 			? {
 					app: {
@@ -881,7 +882,7 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 		},
 		touchedRoots: (
 			roots: ReadonlySet<string>,
-			ended: ReadonlyMap<string, boolean>,
+			ended: ReadonlyMap<string, RootEnd>,
 		) => Recording.tagEntries(records, roots, ended),
 	};
 }

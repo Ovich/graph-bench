@@ -234,7 +234,7 @@ function removalVerdict(
 export function removeCaptureFiles(
 	folder: string,
 	scope: CaptureFilesScope,
-	isGone: (pid: number) => boolean,
+	isGone: (pid: number, file: string) => boolean,
 ): CaptureFilesRemoval {
 	const result: CaptureFilesRemoval = { removed: [], kept: [] };
 	const names = captureFilesIn(folder);
@@ -263,7 +263,7 @@ export function removeCaptureFiles(
 		const pid = pidOfCaptureFile(name);
 		if (
 			!Number.isInteger(pid) ||
-			(!isGone(pid) && isLastOfItsProcess(name, at))
+			(!isGone(pid, join(folder, name)) && isLastOfItsProcess(name, at))
 		) {
 			result.kept.push({
 				name,
