@@ -50,27 +50,43 @@ const isSecretValue = (value, path) =>
 			/key/i.test(/[^.]*$/.exec(path.replace(/(\[\d+\])+$/, ""))[0]),
 		));
 
-/** A value as data: what JSON keeps; a function or a class instance without toJSON is dropped, its path told. */
-export function dataOf(value, path, dropped, seen = new WeakSet()) {
+/** What a dropped value was (T137): a function a replay can't call is a likely blocker, said as one. */
+const droppedKindOf = (value) =>
+	typeof value === "function"
+		? "function"
+		: typeof value === "symbol"
+			? "symbol"
+			: typeof value === "object"
+				? "class instance"
+				: "other";
+
+/** A value as data: what JSON keeps; a function or a class instance without toJSON is dropped, its path told, and its
+ * kind in `kinds` when given (T137). */
+export function dataOf(value, path, dropped, seen = new WeakSet(), kinds) {
+	const drop = (kind) => {
+		dropped.push(path);
+		if (kinds) kinds[path] = kind;
+		return undefined;
+	};
 	if (value === null || ["string", "number", "boolean"].includes(typeof value))
 		return value;
-	if (typeof value !== "object" || seen.has(value)) {
-		if (value !== undefined) dropped.push(path);
-		return undefined;
-	}
+	if (value === undefined) return undefined;
+	if (typeof value !== "object") return drop(droppedKindOf(value));
+	if (seen.has(value)) return drop("other");
 	seen.add(value);
 	if (Array.isArray(value))
-		return value.map((each, i) => dataOf(each, `${path}[${i}]`, dropped, seen));
+		return value.map((each, i) =>
+			dataOf(each, `${path}[${i}]`, dropped, seen, kinds),
+		);
 	const prototype = Object.getPrototypeOf(value);
 	if (prototype !== Object.prototype && prototype !== null) {
 		if (typeof value.toJSON === "function") return value;
-		dropped.push(path);
-		return undefined;
+		return drop("class instance");
 	}
 	return Object.fromEntries(
 		Object.entries(value).map(([key, each]) => [
 			key,
-			dataOf(each, `${path}.${key}`, dropped, seen),
+			dataOf(each, `${path}.${key}`, dropped, seen, kinds),
 		]),
 	);
 }
@@ -100,13 +116,13 @@ function withoutSecrets(value, path, leftOut) {
 
 /** A recorded configurable: run ids, internals (`__pregel_*`, `__gbench_*`) and what the server forwards of the request
  * (auth, headers) removed, the rest as data. */
-export function configurableOf(configurable, dropped, leftOut = []) {
+export function configurableOf(configurable, dropped, leftOut = [], kinds) {
 	const kept = Object.entries(configurable ?? {}).filter(
 		([key]) =>
 			!RUN_IDS.has(key) && !key.startsWith("__") && !SERVER_SECRETS.test(key),
 	);
 	return withoutSecrets(
-		dataOf(Object.fromEntries(kept), "configurable", dropped),
+		dataOf(Object.fromEntries(kept), "configurable", dropped, undefined, kinds),
 		"configurable",
 		leftOut,
 	);

@@ -567,3 +567,28 @@ test("T131 reopened: 132 nested cases of 12 application threads are 12 conversat
 	]);
 	expect(Cases.countedOf(found.cases).threads).toBe(12);
 }, 30_000);
+
+test("T137: a function dropped from the input is said first, a likely blocker: a replay can't call it", () => {
+	const withFunction = (entry: string, userId: string) => {
+		const [invoke, ...rest] = invoked(entry, userId);
+		return [
+			JSON.stringify({
+				...JSON.parse(invoke as string),
+				dropped: ["input.handed.frame.endWith", "input.at"],
+				droppedKinds: {
+					"input.handed.frame.endWith": "function",
+					"input.at": "class instance",
+				},
+			}),
+			...rest,
+		];
+	};
+	const { records } = poolWith([
+		withFunction("e1", "u1"),
+		withFunction("e2", "u2"),
+	]);
+	const { told } = pooledCases(records, "intake", { from: "intake" }, asked);
+	expect(told[0]).toBe(
+		"likely blocker: input.handed.frame.endWith was a function: a replay can't call it; pass data instead (r1, r2)",
+	);
+});

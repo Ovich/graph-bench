@@ -405,7 +405,7 @@ export async function replayed(
 				if (sample.failed) done.crashed.push({ id, why: sample.failed });
 				failedInARow = 0;
 				stopped ??=
-					neverRuns(done) ??
+					neverRuns(done, () => droppedFunctionsOf(records, asked.cases)) ??
 					unagreedModel(sample, asked) ??
 					unpricedCall(records, sample) ??
 					firstTriedStop() ??
@@ -574,14 +574,53 @@ function keptReason(
 		});
 }
 
-const neverRuns = ({ crashed, sent }: ReplaysDone): Stopped | undefined =>
-	sent >= FAILURES_MOST && crashed.length === sent
-		? new Stopped(
-				`its first ${sent} replays all failed: ${crashed.at(-1)?.why}`,
-				[],
-				EXIT.failed,
-			)
+/**
+ * T137: an error that calls what the capture dropped as a function (`frame.endWith is not a function` and a dropped
+ * `input.handed.frame.endWith`), tied to it, with the fix; undefined for any other.
+ */
+export function droppedFunctionWords(
+	why: string,
+	functions: readonly string[],
+): string | undefined {
+	const called = /([\w$.]+) is not a function/.exec(why)?.[1];
+	const name = called?.split(".").at(-1);
+	const path =
+		name &&
+		functions.find(
+			(each) => each.endsWith(`.${called}`) || each.endsWith(`.${name}`),
+		);
+	return path
+		? `the replays call ${path}, a function dropped at capture\nfill: ${path} as data in the input your app gives the graph, then record its runs again`
 		: undefined;
+}
+
+/** The paths of the functions the capture dropped from these cases' inputs (T137). */
+const droppedFunctionsOf = (
+	records: Records,
+	cases: readonly CaseRecord[],
+): string[] => [
+	...new Set(
+		cases.flatMap(({ taskId }) =>
+			Object.entries(records.entries.get(taskId)?.droppedKinds ?? {})
+				.filter(([, kind]) => kind === "function")
+				.map(([path]) => path),
+		),
+	),
+];
+
+const neverRuns = (
+	{ crashed, sent }: ReplaysDone,
+	functionsOf: () => readonly string[],
+): Stopped | undefined => {
+	if (sent < FAILURES_MOST || crashed.length !== sent) return undefined;
+	const why = crashed.at(-1)?.why ?? "";
+	const tied = droppedFunctionWords(why, functionsOf());
+	return new Stopped(
+		`its first ${sent} replays all failed: ${why}${tied ? `\n${tied}` : ""}`,
+		[],
+		EXIT.failed,
+	);
+};
 
 /** A model named by its family is agreed under every date of it. */
 export const isAgreed = (model: string, mayPayFor: readonly string[]) =>

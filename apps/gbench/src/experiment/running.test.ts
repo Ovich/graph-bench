@@ -180,7 +180,7 @@ test("T116b: --wait is 8 minutes unsaid, 90 s with 0, whole minutes else; anythi
 test("T47: the dry run's count is what start sends, and what it did not send is named", async () => {
 	const shop = shopWith();
 	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"18 replays a version",
+		"× 3 replays = 18 a version",
 	);
 	let left = 7;
 	shop.ways.onReplay = () => {

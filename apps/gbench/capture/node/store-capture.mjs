@@ -164,6 +164,7 @@ async function entryBegun(graph, input, options) {
 			known: new Map(),
 		});
 	const dropped = [];
+	const droppedKinds = {};
 	const secretShaped = [];
 	const metadata = { ...outer?.metadata, ...options?.metadata };
 	writeLine({
@@ -176,9 +177,15 @@ async function entryBegun(graph, input, options) {
 		run_id: metadata.run_id ?? options?.configurable?.run_id,
 		thread: options?.configurable?.thread_id ?? outer?.configurable?.thread_id,
 		graph: name,
-		input: dataOf(input, "input", dropped),
-		configurable: configurableOf(options?.configurable, dropped, secretShaped),
-		...(dropped.length ? { dropped } : {}),
+		input: dataOf(input, "input", dropped, undefined, droppedKinds),
+		configurable: configurableOf(
+			options?.configurable,
+			dropped,
+			secretShaped,
+			droppedKinds,
+		),
+		// T137: and what each was, a function a replay can't call told apart
+		...(dropped.length ? { dropped, droppedKinds } : {}),
 		...(secretShaped.length ? { secretShaped } : {}),
 		replay,
 		// a version's server: hook.json's, the bench's choice for it; any other: its own checkout's or none, never the

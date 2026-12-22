@@ -173,7 +173,8 @@ function costLine(
 	return `  costs about ${moneyText(replayCost * missing)} for the original, then ${moneyText(replayCost * replays)} a version; never more than the budget: ${leftText(records)}`;
 }
 
-/** `42 replays a version, at most 2 at once, about 9 min`: as long as the recorded steps took, side by side as sent. */
+/** `14 cases of the 7 worked conversations × 3 replays = 42 a version, the 6 conversations held back apart, at most 2 at
+ * once, about 9 min` (the product said, D): as long as the recorded steps took, side by side as sent. */
 function timeLine(
 	folder: string,
 	{ read, split, replayMs }: Plan,
@@ -187,7 +188,10 @@ function timeLine(
 		: minutes < 1
 			? ", under a minute"
 			: `, about ${Math.round(minutes)} min`;
-	return `  ${plural(count, "replay")} a version, at most ${atOnce} at once${about}`;
+	const held = split.heldBack
+		? `, the ${plural(split.heldBack, "conversation")} held back apart`
+		: "";
+	return `  ${plural(split.tuning.length, "case")} of the ${plural(split.workedOn, "worked conversation")} × ${plural(replays, "replay")} = ${count} a version${held}, at most ${atOnce} at once${about}`;
 }
 
 /** What every version costs beside money: the steps that run for real, and the judges. */

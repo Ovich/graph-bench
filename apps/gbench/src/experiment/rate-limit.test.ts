@@ -66,7 +66,7 @@ test('gbench.json\'s replay."at once" is the most sent at once, said by the dry 
 	);
 	const seen = limitedTo(shop, 1);
 	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"18 replays a version, at most 1 at once",
+		"× 3 replays = 18 a version, the 6 conversations held back apart, at most 1 at once",
 	);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
 	expect(seen).toEqual({ most: 1, limited: 0 });

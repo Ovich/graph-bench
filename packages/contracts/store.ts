@@ -47,6 +47,9 @@ interface CaptureLineHead {
 	pid: number;
 }
 
+/** What a value the capture dropped was (T137). */
+export type DroppedKind = "function" | "class instance" | "symbol" | "other";
+
 /** A served graph's invocation, nested or not: one pool entry and one run row under its own graph, a nested one
  * linked to its parent's run, with or without a model call (store-capture §3, §5; cold read 4). */
 export interface InvokeLine extends CaptureLineHead {
@@ -72,6 +75,8 @@ export interface InvokeLine extends CaptureLineHead {
 	configurable: Record<string, unknown>;
 	/** The paths of the non-data values dropped from `input` or `configurable`. */
 	dropped?: string[];
+	/** What each dropped value was (T137), by its path: a function a replay can't call is a likely blocker. */
+	droppedKinds?: Record<string, DroppedKind>;
 	/** The paths in `configurable` left out as secret-shaped (T113): keys dropped, values `"<redacted>"`; a replay sends
 	 * the configurable without them. */
 	secretShaped?: string[];

@@ -157,6 +157,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "entries", column: "tags_rule", type: "INTEGER" },
 	{ table: "entries", column: "seed_resolved", type: "TEXT" }, // T76: the store.seed declarations as the hook resolved them
 	{ table: "entries", column: "root_seq", type: "INTEGER" }, // T97 #3: a nested entry's root seq at its start
+	{ table: "entries", column: "dropped_kinds", type: "TEXT" }, // T137: what each dropped value was
 	{ table: "entries", column: "secret_shaped", type: "TEXT" }, // T113: the configurable's paths left out as secrets
 	{ table: "snapshots", column: "partial", type: "INTEGER" }, // T94 #1: a snapshot of only what a call read
 	{ table: "entries", column: "output_cut", type: "INTEGER" }, // T134: an output past the hook's cap, its size

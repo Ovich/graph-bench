@@ -407,9 +407,21 @@ function toldOf(
 				"not hermetic: something else wrote the store during the original run, its replay may read otherwise",
 				pooled.case,
 			);
-		if (entry.dropped?.length)
+		// T137: a function the input carried is what a replay can't give back: a likely blocker, said first
+		const functions = Object.entries(entry.droppedKinds ?? {})
+			.filter(([, kind]) => kind === "function")
+			.map(([path]) => path);
+		for (const path of functions)
 			tell(
-				`configurable values that aren't data dropped: ${entry.dropped.join(", ")}`,
+				`${LIKELY_BLOCKER}${path} was a function: a replay can't call it; pass data instead`,
+				pooled.case,
+			);
+		const others = (entry.dropped ?? []).filter(
+			(path) => !functions.includes(path),
+		);
+		if (others.length)
+			tell(
+				`configurable values that aren't data dropped: ${others.join(", ")}`,
 				pooled.case,
 			);
 		if (entry.secretShaped?.length)
@@ -424,17 +436,22 @@ function toldOf(
 		}
 	}
 	found.outside = [...outside];
+	const reasons = [...byReason].map(
+		([why, names]) => `${why} (${[...new Set(names)].join(", ")})`,
+	);
 	found.told = [
+		...reasons.filter((each) => each.startsWith(LIKELY_BLOCKER)),
 		...found.told,
 		...seedMissLines(
 			records,
 			picked.flatMap((pooled) => records.entries.get(pooled.entry) ?? []),
 		),
-		...[...byReason].map(
-			([why, names]) => `${why} (${[...new Set(names)].join(", ")})`,
-		),
+		...reasons.filter((each) => !each.startsWith(LIKELY_BLOCKER)),
 	];
 }
+
+/** What a told line starts with when it likely stops every replay (T137): said before the others. */
+const LIKELY_BLOCKER = "likely blocker: ";
 
 /** Each namespace's item count, by its text. */
 function namespaceSizes(items: readonly StoreItem[]): Map<string, number> {
