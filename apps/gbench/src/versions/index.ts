@@ -7,7 +7,6 @@ import {
 	benchFilesFolderOf,
 	HOOK_SETTINGS_FILE,
 	hookSettingsOf,
-	PROJECT_CONFIG_FILE,
 	projectPlaceOf,
 	servedGraphIdsOf,
 	writeHookSettings,
@@ -20,7 +19,6 @@ import {
 	isBuiltOn,
 	isCheckout,
 	isSameCommit,
-	jsonAt,
 	refNamed,
 } from "./version-git";
 import {

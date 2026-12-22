@@ -24,13 +24,10 @@ test("V3-2: a worktree's example server runs in the venv `capture on` made and h
 			expect(git(main, ...args).isDone).toBe(true);
 
 		// `capture on`'s `uv run python` makes the worktree's venv and writes the hook's .pth into it
-		const { venv, captureAnswer } = exampleVenvAfterCaptureOn(
-			worktree,
-			() => {
-				mkdirSync(venvOf(worktree), { recursive: true });
-				return "capture on";
-			},
-		);
+		const { venv, captureAnswer } = exampleVenvAfterCaptureOn(worktree, () => {
+			mkdirSync(venvOf(worktree), { recursive: true });
+			return "capture on";
+		});
 
 		expect(captureAnswer).toBe("capture on");
 		expect(venv).toBe(venvOf(worktree));

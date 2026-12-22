@@ -44,7 +44,7 @@ import {
 } from "./capture-writers";
 import { askYesNo } from "./confirm";
 import { hookLoadsOf, recordedAppPids } from "./hook-files";
-import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
+import { captureFolderOf, type PinnedHook } from "./hook-location";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
 import {
 	findPythonEnvironment,

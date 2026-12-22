@@ -1,7 +1,6 @@
 // A server's or a graph's state in words (see-graph#D12), as the sidebar and the graph's banner say it.
 import type { GraphServingState } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { localTimeOf } from "../lib/local-time";
 
 export function stateWords(state: GraphServingState, url: string): ReactNode {
 	switch (state) {

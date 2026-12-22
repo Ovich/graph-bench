@@ -497,7 +497,7 @@ test("T92: a home holding only a copy (an upgrade's, a gather's) stays at a star
 
 test("T92: the dropped key's capture marks (offsets, purged calls) taken by the kept records in place of theirs", () => {
 	const { scratch, main, worktree } = scratchRepository();
-	const { homeOf, gather, open, earlier } = scratchHome(scratch);
+	const { gather, open, earlier } = scratchHome(scratch);
 	const two = worktree("two");
 	earlier(main, 1, 0, 1_000_000);
 	earlier(two, 1, 0, 2_000_000);

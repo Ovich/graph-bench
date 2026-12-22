@@ -32,7 +32,7 @@ export function versionNumbersOf(
 		kept: (typed) =>
 			typed.replace(
 				TYPED,
-				(whole, at: string, shown: string) =>
+				(_whole, at: string, shown: string) =>
 					`${at}${keptOf.get(shown) ?? shown}`,
 			),
 	};

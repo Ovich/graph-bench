@@ -143,8 +143,7 @@ export async function examplesServices(
 	);
 	const { venv, captureAnswer: captured } = exampleVenvAfterCaptureOn(
 		repo,
-		() =>
-			gbench("capture", "on", "--ok", "the dev field records its examples"),
+		() => gbench("capture", "on", "--ok", "the dev field records its examples"),
 	);
 	console.log(
 		captured.exitCode === 0

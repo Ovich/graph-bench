@@ -474,6 +474,7 @@ function experimentShown(
 		question: state.question,
 		phase: state.phase,
 		at: [state.opened, state.ended ?? "", ...drawn.map(({ at }) => at)].reduce(
+			// biome-ignore lint/complexity/useMathMinMax: ISO timestamps compared as strings; Math.max would give NaN
 			(last, at) => (at > last ? at : last),
 		),
 		...(ended ? { ended } : {}),

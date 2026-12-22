@@ -1,16 +1,13 @@
 // T141: a pin belongs to its experiment. Once finish ended it, a new start of the same file is measured from the file's
 // `original:`, else HEAD, and the dry run says so; with nothing committed since, SH3-11 holds: the dry run says start refuses.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { git } from "../lib/git-fixture";
 import { shopWith } from "./shop.fixture";
 
 // git runs several times a version
 setDefaultTimeout(60_000);
 
-const headOf = (folder: string) =>
-	execFileSync("git", ["rev-parse", "HEAD"], { cwd: folder, encoding: "utf8" })
-		.trim()
-		.slice(0, 7);
+const headOf = (folder: string) => git(folder, "rev-parse", "HEAD").slice(0, 7);
 
 test("start, finish for free, a commit: the dry run names HEAD, not the ended pin; start measures a new experiment from it", async () => {
 	const shop = shopWith({ conversations: 24 });

@@ -9,7 +9,6 @@ import {
 } from "@graph-bench/contracts";
 import {
 	briefWords,
-	isSame,
 	type PathChange,
 	pathChangesOf,
 	pathWords,

@@ -17,6 +17,7 @@ import { useNow } from "../lib/clock";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { RecordBar } from "../recording";
+import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
 import { graphsOnce, graphsShown } from "./graphs-once";
 import {
 	CallLabsIcon,
@@ -29,7 +30,6 @@ import {
 	captureStatusWordsOf,
 } from "./server-status-words";
 import { stateWords } from "./serving-state-words";
-import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
 import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
 /** A server with more graphs than this folds the ones that never ran. */
