@@ -17,7 +17,7 @@ import {
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { Cases, enclosingOf } from "../cases";
-import { storeViewOf } from "../compare";
+import { caseStoreView } from "../compare";
 import { processIsAlive } from "../lib/process-alive";
 import type {
 	CapturedCallRecord,
@@ -358,8 +358,7 @@ async function wholeGraphOf(
 	const values = await Threads.state(connection, threadId)
 		.then((state) => state.values)
 		.catch(() => undefined);
-	const lines = storeOf?.(id) ?? [];
-	const seed = found.seed ?? { namespaces: [], items: [] };
+	const store = caseStoreView(found, storeOf?.(id));
 	return {
 		...(values === undefined
 			? {}
@@ -370,9 +369,7 @@ async function wholeGraphOf(
 						isFinalState: true as const,
 					},
 				}),
-		...(lines.length || seed.namespaces.length
-			? { store: storeViewOf(seed, lines, { seededFrom: found.name }) }
-			: {}),
+		...(store ? { store } : {}),
 	};
 }
 

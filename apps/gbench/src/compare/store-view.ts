@@ -19,6 +19,21 @@ interface StartedOn {
 const keyOf = ({ namespace, key }: { namespace: string[]; key: string }) =>
 	JSON.stringify([namespace, key]);
 
+/**
+ * A whole graph's case run as its readers and judges get it (T57): against the case's seed, its store lines after; none
+ * where nothing was seeded or written. The dry run reads the recorded run on its seed alone, a replay with its lines.
+ */
+export function caseStoreView(
+	{ name, seed }: { name: string; seed?: StartedOn },
+	lines: readonly StoreLine[] = [],
+): StoreView | undefined {
+	return lines.length || seed?.namespaces.length
+		? storeViewOf(seed ?? { namespaces: [], items: [] }, lines, {
+				seededFrom: name,
+			})
+		: undefined;
+}
+
 export function storeViewOf(
 	seed: StartedOn,
 	lines: readonly StoreLine[],

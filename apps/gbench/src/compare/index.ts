@@ -55,7 +55,7 @@ export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export type { HandedOut } from "./judging";
 export { pairAnswersOf, pairRowsOf } from "./pair-answers";
-export { storeViewLines, storeViewOf } from "./store-view";
+export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 
 /** A sample's texts as the comparison's judges read them, kept at its draw. */
 export const readTextsOf = (

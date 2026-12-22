@@ -14,7 +14,7 @@ import {
 	nodeOutputText,
 	samplesRead,
 } from "./sample-reading";
-import { storeViewOf } from "./store-view";
+import { caseStoreView, storeViewOf } from "./store-view";
 
 test("messages state: the last AI message's text, whichever way the server serialized it", () => {
 	const js = {
@@ -252,4 +252,57 @@ test("T55: a reader receives the run's store, seed, changes and misses; its read
 	const [single = ""] = drawn.texts.values();
 	expect(single).toContain("cv Rust, 5 years; 1 change; 0 misses");
 	expect(single).not.toContain("store read");
+});
+
+test("T57: a store-reading reader's size in the dry run grows with the seed, and the draw hands out the same text", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-store-size-"));
+	mkdirSync(join(home, "readers"));
+	writeFileSync(
+		join(home, "readers", "cv.mjs"),
+		"export default ({ store, nodes }) => store.seed[0].value + '\\n' + nodes.at(-1).output.summary;",
+	);
+	const question: RubricCriterion = {
+		name: "nothing invented",
+		asks: "Only what the CV says?",
+		grader: "yes or no",
+		nodes: ["intake"],
+		reader: "cv",
+	};
+	const seeded = (cv: string, version = "v2"): SampleRecord => {
+		const { store: _, ...sample } = wholeGraphSample({ summary: "s" }, {});
+		const seed = {
+			namespaces: [["cv"]],
+			items: [{ namespace: ["cv"], key: "u1", value: cv }],
+		};
+		const store = caseStoreView({ name: "c1", seed });
+		return {
+			...sample,
+			id: `exp:1/c1/${version}/1`,
+			version,
+			...(store ? { store } : {}),
+		};
+	};
+	const scripts = { recordsFolder: home, self: selfCommand() };
+	expect(readSizeText(question, [seeded("c".repeat(1_000))], scripts)).toBe(
+		'"nothing invented": each output is ~1 kB as recorded',
+	);
+	expect(readSizeText(question, [seeded("c".repeat(9_000))], scripts)).toBe(
+		'"nothing invented": each output is ~9 kB as recorded',
+	);
+	const cv = Array.from({ length: 900 }, (_, at) => `skill ${at}`).join("\n");
+	const drawn = drawComparison({
+		experiment: 1,
+		set: "tuning",
+		a: "original",
+		b: "v2",
+		bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },
+		threads: { c1: "t1" },
+		folder: "judge",
+		scripts,
+		criteria: [question],
+		samples: { a: [seeded(cv, "original")], b: [seeded(cv)] },
+	});
+	const [single = ""] = drawn.texts.values();
+	// as handed out: each line of the output indented under its case
+	expect(single.replaceAll("\n    ", "\n")).toContain(`${cv}\ns`);
 });

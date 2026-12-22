@@ -13,7 +13,7 @@ import {
 	casesAsked,
 	NESTED_TASKS_NOT_KEPT,
 } from "../cases";
-import { Compare } from "../compare";
+import { Compare, caseStoreView } from "../compare";
 import { priceItText } from "../cost";
 import { RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
@@ -535,6 +535,7 @@ function recordedSamples(
 		const isWhole = Cases.isWholeGraph(found);
 		const own = isWhole ? 0 : tasks.findIndex((task) => task.taskId === taskId);
 		if (own < 0 || (isWhole && !run)) return [];
+		const store = caseStoreView(found);
 		const last =
 			final && final.step !== workOn.step
 				? tasks.findIndex(
@@ -569,6 +570,8 @@ function recordedSamples(
 				cache: { read: 0, write: 0 },
 				ms: 0,
 				at: "",
+				// T57: a reader gets the store as in the draw, so the size told is what its judges read
+				...(store ? { store } : {}),
 			},
 		];
 	});
