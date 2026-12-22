@@ -134,3 +134,17 @@ test("V2-26: the header names the run that is open, never the newest when the op
 	expect(header("r1")).not.toContain("<b>r24</b>");
 	expect(header("r24")).toContain("<b>r24</b>");
 });
+
+test("V3-15: while a graph's runs are read the header says it reads them, never a half-address `graph/…`", () => {
+	const reading = renderToStaticMarkup(
+		<RunPicker
+			reading
+			runs={[]}
+			runCount={0}
+			liveSeq={0}
+			onPick={() => {}}
+		/>,
+	);
+	expect(reading).toContain("reading runs…");
+	expect(reading).not.toContain("no run yet");
+});

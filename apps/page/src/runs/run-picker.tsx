@@ -154,7 +154,7 @@ export function RunPicker(props: {
 				data-testid="run-picker"
 				data-component="run-picker"
 			>
-				…
+				reading runs…
 			</span>
 		);
 	if (runs.length === 0)

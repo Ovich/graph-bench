@@ -249,9 +249,10 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await expect(page.getByTestId("call-row")).toHaveCount(1);
 		await expect(page.getByText("older_node")).toBeVisible();
 
-		// A jump to a graph whose runs are not read yet: the top bar's "…", never "no run yet" (v2-F11).
+		// A jump to a graph whose runs are not read yet: the top bar says it reads them, never "no run yet" (v2-F11),
+		// never a half-address `graph/…` (V3-15).
 		await page.getByTestId(`sidebar-graph-${JUMP_GRAPH}`).click();
-		await expect(page.getByTestId("run-picker")).toHaveText("…");
+		await expect(page.getByTestId("run-picker")).toHaveText("reading runs…");
 		await expect(page.getByText("no run yet")).toHaveCount(0);
 		await expect(page.getByTestId("run-picker-button")).toContainText("r1");
 	} finally {
