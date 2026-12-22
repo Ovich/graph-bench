@@ -13,6 +13,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { Client } from "../client";
+import { storeViewLines, storeViewOf } from "../compare";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
@@ -526,9 +527,56 @@ function lensAnswer(
 	const row = context.records.runs.get(run);
 	if (!row) return undefined;
 	if (flags.cost) return Cost.show(context, row);
+	if (flags.store) return storeLensAnswer(context, row);
 	if (!flags.cache) return undefined;
 	const node = typeof flags.node === "string" ? flags.node : undefined;
 	return Cache.show(context, row, node ? { node } : {});
+}
+
+/**
+ * `--store` (CLI decision 11, store-capture §4, §7): the invocation the hook kept of the run, where it came from, the store
+ * it started on, its store calls and changes, what it reached outside, and whether another writer touched its store.
+ */
+function storeLensAnswer(context: InstanceContext, row: RunRow) {
+	const { records } = context;
+	const address = `${row.graphId}/${row.name}`;
+	const entry = records.entries.ofRun(row.runId);
+	if (!entry)
+		return refused(
+			context,
+			"show",
+			`${address} has no store calls kept: recorded without the store hook`,
+			[gbenchLine("show", address)],
+		);
+	const parent = entry.parentEntry && records.entries.get(entry.parentEntry);
+	const parentRun = parent && records.runs.ofRunId(parent.runId);
+	const view = storeViewOf(
+		records.entries.seedOf(entry),
+		records.entries.storeOps(entry.entry),
+		{ seedTakenAt: entry.startedAt },
+	);
+	const outside = records.entries.outsideReads(entry.entry);
+	const meddled = entry.notHermetic;
+	return answerOf(
+		context,
+		"show",
+		[
+			`${address} · store · from the ${entry.origin}${parent ? ` · inside ${parent.graph}${parentRun ? `/${parentRun.name}` : ""}` : ""}`,
+			...storeViewLines(view),
+			...outside.map(
+				(read) =>
+					`outside: ${read.node ?? "?"}@${read.step ?? "?"} ${read.kind} ${read.host}${read.path ?? ""} (replayed against the world as it is now)`,
+			),
+			...(meddled
+				? [
+						`not hermetic: ${meddled.node}@${meddled.step} ${meddled.op} ${JSON.stringify(meddled.namespace)} ${meddled.key} read otherwise than it was taken; another writer touched the store during the run`,
+					]
+				: []),
+		].join("\n"),
+		[gbenchLine("show", address, "--state")],
+		EXIT.done,
+		{ store: view },
+	);
 }
 
 /** `lab:`, `v:`, `--up-to`, `--find`: lab/'s forms (call-labs#D15, #D22, #D23). */

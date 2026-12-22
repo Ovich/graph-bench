@@ -18,13 +18,13 @@ import {
 	type Records,
 	Records as RecordsOf,
 } from "../records";
+import { VERSIONS_CAPTURE_FOLDER } from "../versions";
 import { CaptureCallsFold } from "./capture-calls-fold";
 import {
 	captureFilesIn,
 	pidIsGone,
 	pidOfCaptureFile,
 	removeCaptureFiles,
-	VERSIONS_CAPTURE_FOLDER,
 } from "./capture-files";
 import { retentionDaysOf } from "./capture-retention";
 import {

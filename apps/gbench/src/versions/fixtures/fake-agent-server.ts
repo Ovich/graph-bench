@@ -22,6 +22,15 @@ if (mode === "module-noted") {
 		console.error("fake server: starting");
 	}
 }
+// the store hook's environment as the bench started it (store-capture §5), in its capture folder for the tests to read
+if (process.env.GBENCH_CAPTURE_DIR)
+	await Bun.write(
+		`${process.env.GBENCH_CAPTURE_DIR}/started-with.json`,
+		JSON.stringify({
+			NODE_OPTIONS: process.env.NODE_OPTIONS,
+			GBENCH_STORE_SEEDS: process.env.GBENCH_STORE_SEEDS,
+		}),
+	);
 const startedAt = performance.now();
 const WARMING_MS = 3_000;
 

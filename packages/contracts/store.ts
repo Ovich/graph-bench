@@ -151,7 +151,7 @@ export interface OutsideReadLine extends CaptureLineHead {
 /** The size over which a snapshot's namespace is told as probably shared (store-capture §4, §14 decision 2). */
 export const LARGE_NAMESPACE_ITEMS = 2000;
 
-/** `<records>/store-seeds/<replay id>.json`, written by the bench before a replay: the private store's content, with
+/** `<records>/store-seeds/<replay id, URI-encoded>.json`, written by the bench before a replay: the private store's content, with
  * each item's own times, and what it covers, so a read there finding nothing is not a miss. */
 export interface ReplaySeedFile {
 	/** The case the seed is of. */

@@ -6,7 +6,12 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Compare, judgesOf, labelledOtherwise } from "../compare";
+import {
+	Compare,
+	judgesOf,
+	labelledOtherwise,
+	storeViewLines,
+} from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -73,6 +78,8 @@ export function showExperiment(
 		return refused(context, "show", `${version} was tried in no experiment`, [
 			"gbench show",
 		]);
+	if (name && request.flags.store === true)
+		return storeAnswer(context, tried, version, name, Number(replay));
 	if (name)
 		return caseAnswer(
 			context,
@@ -196,6 +203,52 @@ function versionAnswer(
 		),
 		...(record ? pageOf(context, record) : {}),
 	};
+}
+
+/** `show <version>/<case> --store` (CLI decision 11): the replay's store against its case's seed, beside the original's. */
+function storeAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	version: string,
+	name: string,
+	replay: number,
+): VerbAnswer {
+	const shown = caseOf(
+		context.records,
+		experiment,
+		version,
+		name,
+		Number.isNaN(replay) ? undefined : replay,
+	);
+	const address = `${version}/${name}${shown ? `/${shown.replay}` : ""}`;
+	if (!shown?.sample.store)
+		return refused(
+			context,
+			"show",
+			`${address} has no store: ${shown ? "its case is a step's, its store not seeded" : "no replay of it"}`,
+			[gbenchLine("show", shown ? address : version)],
+		);
+	const original = originalIn(context.records, experiment);
+	const against = shown.against?.store;
+	const taskId = context.records.cases.get(name)?.taskId;
+	const origin = taskId && context.records.entries.get(taskId)?.origin;
+	return answerOf(
+		context,
+		"show",
+		[
+			`${address} · store${origin ? ` · its case from the ${origin}` : ""}`,
+			...storeViewLines(shown.sample.store),
+			...(against
+				? [
+						`${original}'s replay:`,
+						...storeViewLines(against).map((line) => `  ${line}`),
+					]
+				: []),
+		].join("\n"),
+		[gbenchLine("show", address)],
+		EXIT.done,
+		{ store: shown.sample.store },
+	);
 }
 
 function caseAnswer(

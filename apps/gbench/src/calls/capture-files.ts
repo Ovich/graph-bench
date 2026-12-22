@@ -4,9 +4,7 @@
 import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Records } from "../records";
-
-/** Where each version server's hook writes, inside the project's capture folder (store-capture §5). */
-export const VERSIONS_CAPTURE_FOLDER = "versions";
+import { VERSIONS_CAPTURE_FOLDER } from "../versions";
 
 /**
  * A capture folder's files, by their path inside it with `/`: its own `<pid>.jsonl`, and each version server's under

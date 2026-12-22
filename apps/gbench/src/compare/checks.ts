@@ -1,7 +1,8 @@
 // A programmatic criterion's check (node-replay §3 compare): a built-in or a file of the project, run on
 // each sample; pass, fail or a share ("8 of 11 right") with why, or nothing when it has nothing to read (never a pass). A
-// file declares the nodes it reads (`export const nodes = ["n"] | "*"`) and receives `{ nodes, sources, arg, reference }`,
-// the case's reference when the experiment has any; a built-in reads the text of the criterion's nodes.
+// file declares the nodes it reads (`export const nodes = ["n"] | "*"`) and receives `{ nodes, sources, arg, reference, store }`,
+// the case's reference when the experiment has any, a whole graph's run's store (a StoreView, store-capture §5); a
+// built-in reads the text of the criterion's nodes.
 import { existsSync, readFileSync } from "node:fs";
 import { checkParts, wordRange } from "@graph-bench/contracts";
 import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
@@ -221,12 +222,13 @@ export function marksOf(
 		};
 	const ran = runScript(
 		scriptFileOf(scripts, "checks", name),
-		samples.map(({ nodes, sources, caseName }) => ({
+		samples.map(({ nodes, sources, caseName, store }) => ({
 			nodes,
 			sources,
 			arg,
 			wanted,
 			reference: scripts.references?.[caseName],
+			...(store ? { store } : {}),
 		})),
 		scripts.self,
 	);

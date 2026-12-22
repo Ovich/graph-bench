@@ -1,6 +1,7 @@
 // The project's samples in the records (node-replay §3 replay): one case replayed on one version, its nodes' outputs and
 // every model call it made. What a sample means is `replay/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
+import type { StoreView } from "@graph-bench/contracts";
 
 /** A question put to one model call behind a sample, and its answer. */
 interface CallQuestion {
@@ -48,6 +49,8 @@ export interface SampleRecord {
 	ms: number;
 	/** The error the version's own run ended on: a failed sample, its outputs those before it. */
 	failed?: string;
+	/** A whole graph's sample: its run's store against the case's seed (store-capture §5). */
+	store?: StoreView;
 	at: string;
 }
 
@@ -64,6 +67,7 @@ interface SampleRow {
 	cache_write: number;
 	ms: number;
 	failed: string | null;
+	store: string | null;
 	at: string;
 }
 
@@ -153,6 +157,7 @@ export function sampleReadsOf(database: Database) {
 		cache: { read: row.cache_read, write: row.cache_write },
 		ms: row.ms,
 		...(row.failed === null ? {} : { failed: row.failed }),
+		...(row.store === null ? {} : { store: JSON.parse(row.store) }),
 		at: row.at,
 	});
 	return {
@@ -231,8 +236,8 @@ export function sampleWritesOf(database: Database, now: () => string) {
 			add: (sample: Omit<SampleRecord, "at">) => {
 				database.transaction(() => {
 					database.run(
-						`INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, failed, at)
-						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, failed, store, at)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							sample.id,
 							sample.caseName,
@@ -246,6 +251,7 @@ export function sampleWritesOf(database: Database, now: () => string) {
 							sample.cache.write,
 							sample.ms,
 							sample.failed ?? null,
+							sample.store ? JSON.stringify(sample.store) : null,
 							now(),
 						],
 					);

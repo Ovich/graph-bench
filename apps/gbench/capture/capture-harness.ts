@@ -377,7 +377,10 @@ export async function runIntakeApp(
 		writeFileSync(join(captureDir, "hook.json"), JSON.stringify(hookSettings));
 	if (!given && recording) writeFileSync(join(captureDir, "recording"), "on\n");
 	for (const [replay, seed] of Object.entries(seeds))
-		writeFileSync(join(seedsDir, `${replay}.json`), JSON.stringify(seed));
+		writeFileSync(
+			join(seedsDir, `${encodeURIComponent(replay)}.json`),
+			JSON.stringify(seed),
+		);
 	const hookImport = ["--import", pathToFileUrl(nodeHookFile)];
 	const command =
 		runner === "node"

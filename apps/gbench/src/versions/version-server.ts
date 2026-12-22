@@ -4,7 +4,8 @@
 // copied files, started detached on a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree
 // with the port confirmed free.
 // Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
-// never left serving (GUI-3).
+// never left serving (GUI-3). Every one loads the store hook, whatever `capture on` says (store-capture §5): its lines go
+// to the version's own capture folder, and a replay's store is seeded from the bench's seed files.
 import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { connect, createServer } from "node:net";
@@ -21,11 +22,18 @@ import {
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
 	SERVER_STATE_FOLDER,
+	STORE_SEEDS_FOLDER,
 	SWITCH_SAID_S,
+	VERSIONS_CAPTURE_FOLDER,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { installText, packagesOnDisk } from "./packages";
-import { type ProjectConfig, serveCommandOf } from "./project-config";
+import {
+	envFileTextOf,
+	type ProjectConfig,
+	serveCommandOf,
+	writeHookSettings,
+} from "./project-config";
 import { placeCommit, removeUntracked, unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
 
@@ -41,6 +49,15 @@ export interface ServeSetting {
 	logsFolder: string;
 	installLimitMs: number;
 	readyLimitMs: number;
+	hook: VersionHook;
+}
+
+/** The store hook a version server loads (store-capture §5), as capture gives it. */
+export interface VersionHook {
+	/** The Node hook's file. */
+	nodeFile: string;
+	/** `NODE_OPTIONS` for a server whose env file holds `envText`: its own, with the hook's `--import` (none: the process's). */
+	nodeOptionsFor(envText: string | undefined): string;
 }
 
 export interface Served {
@@ -61,6 +78,21 @@ export interface Served {
 
 const urlOf = (port: number) => `http://localhost:${port}`;
 
+/** Where a version server's hook writes (`capture/versions/<version>/`), its own `hook.json` beside its lines. */
+export const versionCaptureFolderOf = (
+	{ project }: Pick<Records, "project">,
+	name: string,
+): string => join(project.captureFolder, VERSIONS_CAPTURE_FOLDER, name);
+
+/** Where a replay's seed file is written, `<id>.json`, for the hook's private store (`GBENCH_STORE_SEEDS`). */
+export const storeSeedsFolderOf = ({ project }: Pick<Records, "project">) =>
+	join(project.recordsFolder, STORE_SEEDS_FOLDER);
+
+/** What a worktree's server was started with: its PID and the hook it loads; reused only with the same. */
+const hookKey = (root: string) => `hooked:${root}`;
+const hookedWith = (pid: number, { nodeFile }: VersionHook) =>
+	`${pid} ${nodeFile}`;
+
 /** A server this instance started: its version's name and port, until it is stopped. */
 export interface StartedServer {
 	name: string;
@@ -72,7 +104,7 @@ export interface StartedServer {
 const startedHere = new Map<number, StartedServer>();
 
 /** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
-const runFolderOf = (
+export const runFolderOf = (
 	{ project }: Pick<Records, "project">,
 	{ original, worktree }: Pick<VersionRecord, "original" | "worktree">,
 ): string =>
@@ -89,7 +121,7 @@ export async function serveVersion(
 	const isAsGiven = () =>
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
 			(each) => !each.isOurs || each.state === "same",
-		);
+		) && records.meta.get(hookKey(root)) === hookedWith(pid ?? 0, setting.hook);
 	if (
 		port &&
 		pid &&
@@ -190,7 +222,9 @@ async function startServed(
 		serveCommand.replaceAll("{port}", String(freePort)),
 		folder,
 		log,
+		hookedEnvironment(records, version.name, folder, setting.hook),
 	);
+	records.meta.set(hookKey(root), hookedWith(started.pid, setting.hook));
 	const serving = { port: freePort, pid: started.pid, copied, log };
 	startedHere.set(started.pid, {
 		name: version.name,
@@ -321,7 +355,12 @@ async function install(
 	}
 	const { command, folder } = needed.install;
 	const log = join(logsFolder, `${name}.install.log`);
-	const started = spawnServed(command, join(root, folder), log);
+	const started = spawnServed(
+		command,
+		join(root, folder),
+		log,
+		serverEnvironment(),
+	);
 	const exitCode = await exitOf(started.child, installLimitMs);
 	if (exitCode === 0) return true;
 	if (exitCode === undefined) await endProcessTree(started.pid);
@@ -336,9 +375,14 @@ const INSTALL_HINT =
 	'another install is named in gbench.json: { "versions": { "install": "<command>" } }';
 
 /** A command of the person's config, in the worktree, detached, its output to `log`; its PID. */
-function spawnServed(command: string, cwd: string, log: string) {
+function spawnServed(
+	command: string,
+	cwd: string,
+	log: string,
+	environment: NodeJS.ProcessEnv,
+) {
 	try {
-		return spawnLogged(command, cwd, log, serverEnvironment());
+		return spawnLogged(command, cwd, log, environment);
 	} catch (error) {
 		throw new VersionRefused((error as Error).message, []);
 	}
@@ -351,6 +395,28 @@ function serverEnvironment(): NodeJS.ProcessEnv {
 			([name]) => !name.startsWith("GBENCH_ANTHROPIC_"),
 		),
 	);
+}
+
+/**
+ * The server's environment with the store hook (store-capture §5): `NODE_OPTIONS` built here from its env file's, as
+ * `langgraph dev` ignores the env file's when the process has one (spike B), the copied file never edited; its lines to
+ * the version's own capture folder, given its own `hook.json`; replays' seeds from the bench's folder.
+ */
+function hookedEnvironment(
+	records: Records,
+	name: string,
+	folder: string,
+	hook: VersionHook,
+): NodeJS.ProcessEnv {
+	const captureFolder = versionCaptureFolderOf(records, name);
+	mkdirSync(captureFolder, { recursive: true });
+	writeHookSettings(captureFolder, folder);
+	return {
+		...serverEnvironment(),
+		NODE_OPTIONS: hook.nodeOptionsFor(envFileTextOf(folder)),
+		GBENCH_CAPTURE_DIR: captureFolder,
+		GBENCH_STORE_SEEDS: storeSeedsFolderOf(records),
+	};
 }
 
 /** Its exit code, or undefined past `limitMs`. */

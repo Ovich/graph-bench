@@ -1041,6 +1041,14 @@ function open(folder: string, options: RecordsOptions) {
 	// store-capture §3: the innermost entry a call ran in; the old rows none
 	if (!capturedColumns.some((column) => column.name === "entry"))
 		database.run("ALTER TABLE captured_calls ADD COLUMN entry TEXT");
+	// store-capture §5: a whole graph's sample keeps its run's store; the old rows none
+	if (
+		!database
+			.query<{ name: string }, []>("PRAGMA table_info(samples)")
+			.all()
+			.some((column) => column.name === "store")
+	)
+		database.run("ALTER TABLE samples ADD COLUMN store TEXT");
 	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
 	const runColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(runs)")

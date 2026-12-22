@@ -1,0 +1,105 @@
+// A run's store as readers, checks and judges see it (store-capture §5, test 11): add, edit, remove against the seed, a key
+// written back as it was not listed, misses and every call kept; the default reader appends the changes.
+import { expect, test } from "bun:test";
+import type { StoreLine } from "@graph-bench/contracts";
+import type { SampleRecord } from "../records";
+import { samplesRead } from "./sample-reading";
+import { storeViewOf } from "./store-view";
+
+const head = {
+	type: "store",
+	t: 1,
+	pid: 1,
+	entry: "e1",
+	node: "n",
+	step: 1,
+} as const;
+const writes = (ns: string[]) =>
+	[
+		{
+			...head,
+			seq: 1,
+			op: "get",
+			namespace: ns,
+			key: "kept",
+			result: { namespace: ns, key: "kept", value: 1 },
+		},
+		{ ...head, seq: 2, op: "put", namespace: ns, key: "new", value: { a: 1 } },
+		{
+			...head,
+			seq: 3,
+			op: "put",
+			namespace: ns,
+			key: "changed",
+			value: "after",
+		},
+		{ ...head, seq: 4, op: "delete", namespace: ns, key: "gone" },
+		{ ...head, seq: 5, op: "put", namespace: ns, key: "kept", value: 1 },
+		{
+			...head,
+			seq: 6,
+			op: "search",
+			namespace: ["elsewhere"],
+			result: [],
+			miss: true,
+		},
+	] as StoreLine[];
+
+test("a run's store: add, edit, remove against its seed; a key left as it was not listed; misses and calls kept", () => {
+	const ns = ["profile", "u1"];
+	const view = storeViewOf(
+		{
+			namespaces: [ns, ["empty"]],
+			items: [
+				{ namespace: ns, key: "kept", value: 1 },
+				{ namespace: ns, key: "changed", value: "before" },
+				{ namespace: ns, key: "gone", value: true },
+			],
+		},
+		writes(ns),
+		{ seededFrom: "r4" },
+	);
+	expect(view.changes).toEqual([
+		{ namespace: ns, key: "new", change: "add", after: { a: 1 } },
+		{
+			namespace: ns,
+			key: "changed",
+			change: "edit",
+			before: "before",
+			after: "after",
+		},
+		{ namespace: ns, key: "gone", change: "remove", before: true },
+	]);
+	expect(view.seedNamespaces).toEqual([
+		{ namespace: ns, size: 3 },
+		{ namespace: ["empty"], size: 0 },
+	]);
+	expect(view.misses.map(({ seq }) => seq)).toEqual([6]);
+	expect(view.ops.map(({ op, found }) => [op, found])).toEqual([
+		["get", 1],
+		["put", undefined],
+		["put", undefined],
+		["delete", undefined],
+		["put", undefined],
+		["search", 0],
+	]);
+	expect(view.seededFrom).toBe("r4");
+});
+
+test("the default reader reads the graph's final state, then its store changes", () => {
+	const ns = ["profile_writes", "u1"];
+	const store = storeViewOf({ namespaces: [ns], items: [] }, writes(ns));
+	const sample = {
+		id: "s1",
+		nodes: [{ node: "intake_js", output: { notes: ["done"] } }],
+		store,
+	} as unknown as SampleRecord;
+	const read = samplesRead([sample], ["intake_js"], {
+		folder: "",
+		self: [],
+	} as never).get("s1");
+	expect(read).toContain('"done"');
+	expect(read).toContain(
+		'### store changes\nadd ["profile_writes","u1"] new: {"a":1}\nadd ["profile_writes","u1"] changed: "after"\nadd ["profile_writes","u1"] kept: 1',
+	);
+});

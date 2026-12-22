@@ -1,11 +1,14 @@
 // Before any spend (node-replay §3 replay `check`): the run holds what the graph's replay requires, the version serves the
-// graph and its node, and the case's fields are in the version's state schema (else: drift, record again on it).
+// graph and its node, and the case's fields are in the version's state schema (else: drift, record again on it). Its
+// server loads the store hook; a whole graph's case with a seed is refused where the hook can't take the store
+// (store-capture §5, CLI decision 12).
 import {
 	AgentServer,
 	type GraphSchemas,
 	type ServerConnection,
 } from "@graph-bench/langgraph";
-import { enclosingOf } from "../cases";
+import { Capture } from "../capture";
+import { Cases, enclosingOf } from "../cases";
 import { valueAtPath } from "../lib/value-at-path";
 import type { CaseRecord, VersionRecord } from "../records";
 import { type Served, Versions, type VersionsAt } from "../versions";
@@ -30,7 +33,13 @@ export async function checkReplay(
 ): Promise<ReplayTarget> {
 	const version = Versions.named(at, versionName);
 	refuseMissingRequires(at, found);
-	const served = await Versions.serve(at, versionName);
+	const served = await Versions.serve(at, versionName, {
+		hook: Capture.versionHook(),
+	});
+	const refusal =
+		found.seed?.namespaces.length &&
+		Capture.storeHookRefusal(Versions.servedFolderOf(at, versionName));
+	if (refusal) throw new ReplayRefused(`${versionName}: ${refusal}`);
 	const connection = { url: served.url, headers: {} };
 	const read = serverReadsOf(at, versionName, served);
 	const assistantId = await read("its graphs", () =>
@@ -113,6 +122,9 @@ async function stepsHolding(
 	const topIds = (await AgentServer.graph(connection, assistantId)).nodes.map(
 		(each) => each.id,
 	);
+	// a whole graph's case runs every node of the graph (store-capture §3)
+	if (Cases.isWholeGraph(found))
+		return topIds.filter((id) => !id.startsWith("__"));
 	const path = [...enclosingOf(found).map(({ node }) => node), found.node];
 	const ids = found.parent
 		? (

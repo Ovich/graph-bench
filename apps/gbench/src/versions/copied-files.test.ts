@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
 import { type VersionRefused, Versions, type VersionsAt } from ".";
+import { STAND_IN_HOOK } from "./fixtures/stand-in-hook";
 
 const fixtures = join(import.meta.dir, "fixtures").replaceAll("\\", "/");
 const bun = process.execPath.replaceAll("\\", "/");
@@ -76,7 +77,7 @@ function asVersion(at: VersionsAt, worktree: string): void {
 }
 
 const serve = (at: VersionsAt) =>
-	Versions.serve(at, "original", { readyLimitS: 30 });
+	Versions.serve(at, "original", { hook: STAND_IN_HOOK, readyLimitS: 30 });
 
 test("a declared file only another checkout holds is never taken: refused, nothing copied, with what is missing and the fix", async () => {
 	const { main, one, two, give, at, original } = project();
@@ -146,7 +147,7 @@ test("a version is given the caller's files too, never its own folder's, and tha
 	const ofOne = at(one);
 	// each case is checked on each version, in turn
 	for (const name of ["original", "v2", "original", "v2"])
-		await Versions.serve(ofOne, name, { readyLimitS: 30 });
+		await Versions.serve(ofOne, name, { hook: STAND_IN_HOOK, readyLimitS: 30 });
 	expect(envOf()).toBe("MARK=one");
 	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=one\n");
 	expect(existsSync(join(replayedIn, CASES, "one.json"))).toBe(true);
@@ -165,7 +166,7 @@ test("a file the version's commit holds is left as committed, and it is said whe
 	git(v2, "add", "--force", ENV);
 	const ofOne = at(one);
 	asVersion(ofOne, v2);
-	await Versions.serve(ofOne, "v2", { readyLimitS: 30 });
+	await Versions.serve(ofOne, "v2", { hook: STAND_IN_HOOK, readyLimitS: 30 });
 	expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=v2-own\n");
 	expect(ofOne.notes).toEqual([
 		`v2 is served with the ${ENV} its commit holds, not this checkout's`,
@@ -184,13 +185,13 @@ test("git-ignored files are cleared at each switch to another commit, and the ca
 	git(work, "commit", "-qam", "again");
 	Versions.ofCommit(ofOne, Versions.committedIn(work));
 	for (const name of ["v2", "v3", "v2"]) {
-		await Versions.serve(ofOne, name, { readyLimitS: 30 });
+		await Versions.serve(ofOne, name, { hook: STAND_IN_HOOK, readyLimitS: 30 });
 		expect(readFileSync(join(replayedIn, ENV), "utf8")).toBe("MARK=one\n");
 		expect(existsSync(join(replayedIn, CASES, "one.json"))).toBe(true);
 		// left there by a run, ignored as they are
 		writeFileSync(join(replayedIn, CASES, "left.json"), "{}");
 	}
-	await Versions.serve(ofOne, "v3", { readyLimitS: 30 });
+	await Versions.serve(ofOne, "v3", { hook: STAND_IN_HOOK, readyLimitS: 30 });
 	expect(existsSync(join(replayedIn, CASES, "left.json"))).toBe(false);
 	await Versions.stop(ofOne, "all");
 }, 60_000);

@@ -1,0 +1,146 @@
+// A run's store as readers, checks, judges and the page see it (store-capture §5): the seed it started on, each key's net
+// change against it (one per key, a key left as it was not listed), the reads the seed did not cover, every store call in
+// order. Keys are paired by namespace and key only: the bench never guesses two keys are one item.
+import {
+	LARGE_NAMESPACE_ITEMS,
+	type StoreChange,
+	type StoreItem,
+	type StoreLine,
+	type StoreRead,
+	type StoreView,
+} from "@graph-bench/contracts";
+
+/** What a run started on: the namespaces taken whole, and their items. */
+interface StartedOn {
+	namespaces: string[][];
+	items: StoreItem[];
+}
+
+const keyOf = ({ namespace, key }: { namespace: string[]; key: string }) =>
+	JSON.stringify([namespace, key]);
+
+export function storeViewOf(
+	seed: StartedOn,
+	lines: readonly StoreLine[],
+	from: Pick<StoreView, "seededFrom" | "seedTakenAt"> = {},
+): StoreView {
+	const before = new Map(
+		seed.items.map(({ namespace, key, value }) => [
+			keyOf({ namespace, key }),
+			{ namespace, key, value },
+		]),
+	);
+	const after = new Map<string, unknown>(
+		[...before].map(([key, item]) => [key, item.value]),
+	);
+	const written = new Map<string, { namespace: string[]; key: string }>();
+	for (const line of lines) {
+		if (line.op !== "put" && line.op !== "delete") continue;
+		const at = keyOf(line);
+		written.set(at, { namespace: line.namespace, key: line.key });
+		if (line.op === "put") after.set(at, line.value);
+		else after.delete(at);
+	}
+	const changes = [...written].flatMap(([at, item]): StoreChange[] => {
+		const was = before.get(at);
+		const isThere = after.has(at);
+		if (!was)
+			return isThere ? [{ ...item, change: "add", after: after.get(at) }] : [];
+		if (!isThere) return [{ ...item, change: "remove", before: was.value }];
+		return Bun.deepEquals(was.value, after.get(at))
+			? []
+			: [{ ...item, change: "edit", before: was.value, after: after.get(at) }];
+	});
+	return {
+		seed: [...before.values()],
+		seedNamespaces: seed.namespaces.map((namespace) => {
+			const size = seed.items.filter((item) =>
+				Bun.deepEquals(item.namespace, namespace),
+			).length;
+			return {
+				namespace,
+				size,
+				...(size > LARGE_NAMESPACE_ITEMS ? { large: size } : {}),
+			};
+		}),
+		changes,
+		misses: lines.filter(
+			(line): line is StoreRead =>
+				Boolean(line.miss) && (line.op === "get" || line.op === "search"),
+		),
+		ops: lines.map((line) => ({
+			step: line.step,
+			node: line.node,
+			seq: line.seq,
+			op: line.op,
+			namespace: line.namespace,
+			...(line.op === "search"
+				? {
+						...(line.query ? { query: line.query } : {}),
+						found: line.result.length,
+					}
+				: { key: line.key }),
+			...(line.op === "get" ? { found: line.result ? 1 : 0 } : {}),
+			...(line.miss ? { miss: true as const } : {}),
+		})),
+		...from,
+	};
+}
+
+const text = (value: unknown) => JSON.stringify(value);
+
+/** `add ["profile_writes","u1"] w-2: {…}`, `edit … : before → after`, `remove … (was …)`. */
+const changeLine = ({ namespace, key, change, before, after }: StoreChange) =>
+	`${change} ${text(namespace)} ${key}${change === "add" ? `: ${text(after)}` : change === "remove" ? ` (was ${text(before)})` : `: ${text(before)} → ${text(after)}`}`;
+
+/** `### store changes`, one line per change, for a reader that reads the run's final state (store-capture §5). */
+export function storeChangesText({
+	changes,
+}: Pick<StoreView, "changes">): string {
+	return ["### store changes", ...changes.map(changeLine)].join("\n");
+}
+
+/** The calls listed by `show … --store` before the rest are counted. */
+const CALLS_SHOWN = 40;
+
+/** The fix a miss or a large namespace is told with (store-capture §4). */
+const SCOPE_FIX = 'gbench.json { "store": { "seed": [[…]] } }';
+
+/** `show … --store` (CLI decision 11): the seed by namespace, every store call, the changes, the misses. */
+export function storeViewLines(view: StoreView): string[] {
+	const section = <T>(
+		name: string,
+		rows: readonly T[],
+		line: (row: T) => string,
+	) =>
+		rows.length
+			? [`${name} (${rows.length}):`, ...rows.map((row) => `  ${line(row)}`)]
+			: [`${name}: none`];
+	const callsLeft = view.ops.length - CALLS_SHOWN;
+	return [
+		`seed: ${view.seedNamespaces.length} namespaces, ${view.seed.length} items${view.seededFrom ? `, ${view.seededFrom}'s` : ""}${view.seedTakenAt ? `, taken ${view.seedTakenAt}` : ""}`,
+		...view.seedNamespaces.map(
+			({ namespace, size, large }) =>
+				`  ${text(namespace)} ${size ? `${size} items` : "empty"}${large ? `: it looks shared; scope it in ${SCOPE_FIX}` : ""}`,
+		),
+		...section("calls", view.ops.slice(0, CALLS_SHOWN), (op) =>
+			[
+				`${op.seq} ${op.node}@${op.step} ${op.op} ${text(op.namespace)}`,
+				op.key,
+				op.query ? `"${op.query}"` : undefined,
+				op.found === undefined ? undefined : `→ ${op.found}`,
+				op.miss ? "miss" : undefined,
+			]
+				.filter(Boolean)
+				.join(" "),
+		),
+		...(callsLeft > 0 ? [`  … ${callsLeft} more calls`] : []),
+		...section("changes", view.changes, changeLine),
+		...section(
+			"misses",
+			view.misses,
+			(read) =>
+				`${read.node}@${read.step} ${read.op} ${text(read.namespace)}${read.op === "get" ? ` ${read.key}` : `${read.query ? ` "${read.query}", a semantic search` : ""}${read.filter ? ` ${text(read.filter)}` : ""}`}: outside the seed; widen it in ${SCOPE_FIX}`,
+		),
+	];
+}

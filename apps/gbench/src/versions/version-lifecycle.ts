@@ -29,10 +29,12 @@ import {
 } from "./version-git";
 import { VersionRefused } from "./version-refused";
 import {
+	runFolderOf,
 	type Served,
 	serveVersion,
 	stopSuperseded,
 	stopVersion,
+	type VersionHook,
 } from "./version-server";
 
 /** The project's records and the folder its instance serves: where every version is read and written. */
@@ -192,11 +194,14 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 	return at.records.versions.get(ORIGINAL_NAME) as VersionRecord;
 }
 
-/** Its server up, reused when it answers; installed and given its copies first. */
+/** Its server up with the store hook, reused when it answers; installed and given its copies first. */
 export async function serve(
 	at: VersionsAt,
 	name: string,
-	{ readyLimitS = READY_LIMIT_DEFAULT_S }: { readyLimitS?: number } = {},
+	{
+		hook,
+		readyLimitS = READY_LIMIT_DEFAULT_S,
+	}: { hook: VersionHook; readyLimitS?: number },
 ): Promise<Served> {
 	const version = versionNamed(at, name);
 	const repoRoot = repoRootOf(at.folder);
@@ -216,7 +221,17 @@ export async function serve(
 		logsFolder: versionLogsOf(at.records),
 		installLimitMs: INSTALL_LIMIT_S * 1000,
 		readyLimitMs: readyLimitS * 1000,
+		hook,
 	});
+}
+
+/** The folder a version's server runs in: the project's place inside the worktree it is served from. */
+export function versionServedFolder(at: VersionsAt, name: string): string {
+	const inRepo = relative(
+		repoRootOf(at.folder),
+		projectPlaceOf(at.folder).folder,
+	);
+	return join(runFolderOf(at.records, versionNamed(at, name)), inRepo);
 }
 
 /** What puts a commit's packages in the bench's copy, as a line says it; or why nothing can. */

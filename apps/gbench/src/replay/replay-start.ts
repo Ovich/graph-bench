@@ -6,8 +6,9 @@
 import type { CaseRecord } from "../records";
 import { ReplayRefused } from "./replay-refused";
 
-/** The run's start on the written thread: no input when the edges reach the node, else a goto to it. */
-export type ReplayStart = { input: null } | { command: { goto: string } };
+/** The run's start on the written thread: no input when the edges reach the node, else a goto to it; a whole graph's
+ * case, its input on a new thread. */
+export type ReplayStart = { input: unknown } | { command: { goto: string } };
 
 /**
  * The start for `found` on a thread whose top-level state was written as its predecessor and now runs `next`; a nested

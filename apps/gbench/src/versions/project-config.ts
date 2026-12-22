@@ -3,7 +3,7 @@
 // repository's root; none at all is the simple case: its lockfile's install, the dev command for its language, the env
 // file `langgraph.json` names copied when the main checkout holds it, nothing required.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import type {
 	CaptureHookSettings,
@@ -43,6 +43,8 @@ export interface ProjectPlace {
 
 export const PROJECT_CONFIG_FILE = "gbench.json";
 const LANGGRAPH_FILE = "langgraph.json";
+/** What the capture hook reads in its folder (store-capture §5). */
+export const HOOK_SETTINGS_FILE = "hook.json";
 
 const EXAMPLE_LINE =
 	'{ "versions": { "install": "<cmd>", "serve": "<cmd with {port}>", "copy": [".env"] } } (every key optional)';
@@ -151,6 +153,46 @@ function servedGraphsOf(folder: string): string[] {
 	return typeof graphs === "object" && graphs !== null
 		? Object.keys(graphs)
 		: [];
+}
+
+/**
+ * The env file `langgraph.json` gives the server of the project at `folder`, as text: its file, or its `env` object's
+ * `NODE_OPTIONS` as a line; none where it gives neither. What a version server's `NODE_OPTIONS` is merged with
+ * (store-capture §5).
+ */
+export function envFileTextOf(folder: string): string | undefined {
+	const served = join(folder, servedFolderOf(folder).path);
+	const env = langGraphFieldsOf(served)?.env;
+	if (typeof env === "string")
+		try {
+			return readFileSync(join(served, env), "utf8");
+		} catch {
+			return undefined;
+		}
+	const options = (env as { NODE_OPTIONS?: unknown } | undefined)?.NODE_OPTIONS;
+	return typeof options === "string" ? `NODE_OPTIONS=${options}` : undefined;
+}
+
+/** `hook.json` in a capture folder, from the project at `projectFolder`, when it is missing or says something old; a
+ * gbench.json refused takes away the one written before, so the hook goes idle as said: why, for the brief to say. */
+export function writeHookSettings(
+	captureFolder: string,
+	projectFolder: string,
+): string | undefined {
+	const file = join(captureFolder, HOOK_SETTINGS_FILE);
+	let settings: string;
+	try {
+		settings = `${JSON.stringify(hookSettingsOf(projectFolder))}\n`;
+	} catch (error) {
+		rmSync(file, { force: true });
+		return `hook.json not written: ${(error as Error).message}`;
+	}
+	if (existsSync(file) && readFileSync(file, "utf8") === settings) return;
+	try {
+		writeFileSync(file, settings);
+	} catch (error) {
+		return `hook.json not written: ${(error as Error).message}`;
+	}
 }
 
 /** What the hook reads in a capture folder (`hook.json`, store-capture §5): a folder's served ids and its gbench.json. */

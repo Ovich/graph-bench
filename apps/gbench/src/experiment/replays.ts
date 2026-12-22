@@ -1,6 +1,10 @@
 // The replays an experiment rests on: each of its cases brought to as many on a version as it asks, what is there already
 // never sent again. Priced and checked before anything is sent; stopped early when going on would only spend: the version
-// fails every time, the service is down, a model nobody agreed to pay for.
+// fails every time, the service is down, a model nobody agreed to pay for. A whole graph's case is given its pinned seed
+// as the replay's seed file first, which its version server's hook fills the replay's private store from (store-capture §5).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { EXIT, type ExitCode } from "@graph-bench/contracts";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { moneyText } from "../lib/money-text";
@@ -15,7 +19,7 @@ import {
 	ReplayUnreachable,
 	ReplayUnsafe,
 } from "../replay";
-import type { VersionsAt } from "../versions";
+import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 
 /** Samples replayed at once. */
@@ -49,16 +53,35 @@ export function replaySender(
 ): ReplaySender {
 	return {
 		check: (found, version) => Replay.check(at, found, version, through),
-		replay: (target, found, id) =>
-			Replay.replayOnce(target, found, {
+		replay: (target, found, id) => {
+			if (found.seed) writeSeedFile(records, id, found.name, found.seed);
+			return Replay.replayOnce(target, found, {
 				id,
 				...(through ? { through } : {}),
 				safe,
 				priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
 				capturedOf: Replay.capturedOf(records),
-			}),
+				storeOf: Replay.storeOf(records),
+			});
+		},
 		estimate: (found) => Replay.estimate(records, found, through),
 	};
+}
+
+/** `<records>/store-seeds/<replay id, URI-encoded>.json`: what the replay's private store starts with. */
+function writeSeedFile(
+	records: Records,
+	replay: string,
+	caseName: string,
+	seed: Omit<ReplaySeedFile, "case">,
+): void {
+	const folder = Versions.storeSeedsFolderOf(records);
+	mkdirSync(folder, { recursive: true });
+	const file: ReplaySeedFile = { case: caseName, ...seed };
+	writeFileSync(
+		join(folder, `${encodeURIComponent(replay)}.json`),
+		JSON.stringify(file),
+	);
 }
 
 /** Why work stopped, what to run next, and how the line ends. */

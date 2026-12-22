@@ -1,7 +1,9 @@
 // How a sample is read by its judges and checks (node-replay §3 compare): the nodes a criterion reads, as text. A reader of
 // the project's (`readers/<name>.mjs`, `export default ({ nodes, sources }) => text`) reads them itself, or leaves the
 // sample out (`{ leftOut: '<why>' }`); without one, the default reader (node-replay#D18): a node whose output holds messages
-// reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`.
+// reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`. A
+// whole graph's sample is also given its store (`store`, a StoreView), and its default reading ends on the store's changes
+// (store-capture §5).
 import { existsSync } from "node:fs";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
 import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
@@ -11,6 +13,7 @@ import {
 	type ScriptPlaces,
 	scriptFileOf,
 } from "../records";
+import { storeChangesText } from "./store-view";
 
 /** What a judge reads of a sample, or why it reads nothing. */
 export type SampleText = string | { leftOut: string };
@@ -82,6 +85,17 @@ function plainText(nodes: SampleRecord["nodes"], wanted: string[]): SampleText {
 		.join("\n\n");
 }
 
+/** The nodes as text, then the store's changes where the sample's run made any. */
+function withStoreChanges(
+	{ nodes, store }: SampleRecord,
+	wanted: string[],
+): SampleText {
+	const read = plainText(nodes, wanted);
+	return typeof read === "string" && store?.changes.length
+		? `${read}\n\n${storeChangesText(store)}`
+		: read;
+}
+
 const readerAnswer = (answer: unknown, name: string): SampleText => {
 	if (typeof answer === "string") return answer;
 	if (answer && typeof answer === "object" && "leftOut" in answer)
@@ -104,11 +118,17 @@ export function samplesRead(
 	const { name } = reader;
 	if (!name)
 		return new Map(
-			samples.map((sample) => [sample.id, plainText(sample.nodes, wanted)]),
+			samples.map((sample) => [sample.id, withStoreChanges(sample, wanted)]),
 		);
 	const ran = runScript(
 		readerFileOf(reader, name),
-		samples.map(({ nodes, sources }) => ({ nodes, sources, arg: "", wanted })),
+		samples.map(({ nodes, sources, store }) => ({
+			nodes,
+			sources,
+			arg: "",
+			wanted,
+			...(store ? { store } : {}),
+		})),
 		reader.self,
 	);
 	return new Map(

@@ -1,0 +1,54 @@
+// The store hook every version server loads (store-capture §5), whatever `capture on` says: this build's Node hook,
+// written, and the `NODE_OPTIONS` a version server starts with, its env file's (else the process's) with the hook's
+// `--import` in place of any of ours. Where it can't take the store, replays would read an empty store: refused.
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { storeCaptureLine } from "../lib/store-capture-state";
+import type { VersionHook } from "../versions";
+import { NODE_OPTIONS_KEY, variableValue } from "./env-file";
+import { fileUrlOf } from "./hook-location";
+import { importFlagFor, withOurFlag } from "./node-options";
+import { writePinnedHook } from "./pinned-hook";
+
+export function versionHook(): VersionHook {
+	const { nodeFile } = writePinnedHook();
+	const flag = importFlagFor(fileUrlOf(nodeFile));
+	return {
+		nodeFile,
+		nodeOptionsFor: (envText) =>
+			withOurFlag(
+				(envText === undefined
+					? undefined
+					: variableValue(envText, NODE_OPTIONS_KEY)) ??
+					process.env.NODE_OPTIONS ??
+					"",
+				flag,
+			),
+	};
+}
+
+/** The LangGraph file the hook patches for invocations (`store-capture.mjs`), as a package installs it. */
+const PREGEL_FILES = ["index.js", "index.cjs"].map((file) =>
+	join("dist", "pregel", file),
+);
+
+/**
+ * Why a server of the project at `folder` can't load the store hook (CLI decision 12): Node before 22.15, or a LangGraph
+ * installed without its own files (bundled), which the hook can't patch; none where it can, or where nothing is
+ * installed yet to tell.
+ */
+export function storeHookRefusal(folder: string): string | undefined {
+	const why =
+		/^store capture: off \((.+?)(; model calls are still captured)?\)$/.exec(
+			storeCaptureLine(),
+		)?.[1];
+	if (why) return `replays would read an empty store: ${why}`;
+	for (let at = folder; ; at = dirname(at)) {
+		const langGraph = join(at, "node_modules", "@langchain", "langgraph");
+		if (existsSync(langGraph))
+			return PREGEL_FILES.some((file) => existsSync(join(langGraph, file)))
+				? undefined
+				: `replays would read an empty store: ${langGraph} holds no ${PREGEL_FILES[0]} (LangGraph bundled), which the store hook patches`;
+		if (dirname(at) === at) return undefined;
+	}
+}

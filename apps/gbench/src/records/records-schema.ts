@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS cases (
 CREATE TABLE IF NOT EXISTS samples (
 	id TEXT PRIMARY KEY, case_name TEXT NOT NULL, version TEXT NOT NULL, commit_sha TEXT NOT NULL, through TEXT,
 	nodes TEXT NOT NULL, sources TEXT NOT NULL, cost REAL NOT NULL, cache_read INTEGER NOT NULL,
-	cache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL, failed TEXT
+	cache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL, failed TEXT, store TEXT
 );
 CREATE TABLE IF NOT EXISTS sample_calls (
 	sample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, step TEXT NOT NULL, label TEXT, model TEXT, effort TEXT,

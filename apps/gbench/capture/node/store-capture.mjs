@@ -163,7 +163,9 @@ function privateStoreOf(replay) {
 		throw new Error(
 			"gbench: a replay's private store needs LangGraph's InMemoryStore, not loaded in this process",
 		);
-	const file = STORE_SEEDS && join(STORE_SEEDS, `${replay}.json`);
+	// the id URI-encoded: a sample id (`exp:3/r4/v2/1`) holds characters no file name may
+	const file =
+		STORE_SEEDS && join(STORE_SEEDS, `${encodeURIComponent(replay)}.json`);
 	const seed =
 		file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 	const seeded = {

@@ -48,6 +48,7 @@ import {
 } from "./python-environment";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
+import { storeHookRefusal, versionHook } from "./version-hook";
 
 export { recordAppAnswer } from "./app-launch";
 export type { CaptureState } from "./capture-state";
@@ -336,6 +337,10 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 	) ?? [];
 
 export const Capture = {
+	/** The store hook a version server loads (store-capture §5): written now, its `NODE_OPTIONS` merged. */
+	versionHook,
+	/** Why a server of the project at a folder can't load the store hook: replays would read an empty store. */
+	storeHookRefusal,
 	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */
 	async answer(
 		request: CaptureRequest,

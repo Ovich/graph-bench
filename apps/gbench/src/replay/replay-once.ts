@@ -1,9 +1,12 @@
 // One sample (node-replay#D5, #D6): a thread on the version's server, the case's state written as the node before it (a
 // nested case: the top graph's first, then each subgraph's under its pending task, down to the node's own), run with no input up to the node, or a
 // node routed by `Command` reached by a goto (NEW-12, replay-start.ts), or `--through` a later one, with the recorded
-// configurable and `gbench: {replay, at}`.
+// configurable and `gbench: {replay, at}`. A whole graph's case (store-capture §3, §5): its input on a new thread, every
+// node run, the thread's final state a node named after the graph, and its store lines, on the private store the hook
+// seeds from the case's pinned seed, the sample's `store`.
 
 import { readFileSync } from "node:fs";
+import type { StoreLine } from "@graph-bench/contracts";
 import {
 	RunStream,
 	ServerRefused,
@@ -13,7 +16,8 @@ import {
 	type ThreadTask,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
-import { enclosingOf } from "../cases";
+import { Cases, enclosingOf } from "../cases";
+import { storeViewOf } from "../compare";
 import { processIsAlive } from "../lib/process-alive";
 import type {
 	CapturedCallRecord,
@@ -41,6 +45,9 @@ import { isUsed } from "./words-used";
 /** The capture hook's calls of one Agent Server run, read now; none when the version's server captures nothing. */
 export type CapturedOfRun = (runId: string) => CapturedCallRecord[];
 
+/** The store lines of one replay, every entry of it, in order, read now; none when its server's hook wrote none. */
+export type StoreOfReplay = (replay: string) => StoreLine[];
+
 /** The graph's own entry: writing `{}` as it first leaves nothing of START to run (run-node#1247's double seed). */
 const ENTRY = "__start__";
 
@@ -53,6 +60,7 @@ export async function replayOnce(
 		safe = [],
 		priceOf,
 		capturedOf,
+		storeOf,
 	}: {
 		id: string;
 		/** The later step it runs on to, stopping before any step not under `safe`. */
@@ -60,14 +68,18 @@ export async function replayOnce(
 		safe?: readonly string[];
 		priceOf: PriceOfCall;
 		capturedOf?: CapturedOfRun;
+		storeOf?: StoreOfReplay;
 	},
 ): Promise<Omit<SampleRecord, "at">> {
 	const { connection, assistantId } = target;
+	const isWhole = Cases.isWholeGraph(found);
 	const own = (found.parent ?? found).node;
 	const unsafe = through
 		? target.steps.filter((step) => step !== own && !safe.includes(step))
 		: [];
-	const { threadId, start } = await threadAtNode(target, found);
+	const { threadId, start } = isWhole
+		? await threadOfInput(target, found)
+		: await threadAtNode(target, found);
 	const fold = new SampleFold(priceOf);
 	const startedMs = performance.now();
 	const signal = AbortSignal.timeout(REPLAY_RUN_LIMIT_S * 1000);
@@ -82,7 +94,7 @@ export async function replayOnce(
 			streamResumable: false,
 			metadata: { gbench_replay: id },
 			// a nested node: its subgraph runs on to its end, the parent stops after it (node-replay#D6)
-			interruptAfter: [through ?? own],
+			...(isWhole ? {} : { interruptAfter: [through ?? own] }),
 			...(unsafe.length ? { interruptBefore: unsafe } : {}),
 			config: {
 				configurable: {
@@ -143,6 +155,9 @@ export async function replayOnce(
 	const calls = captured.length
 		? withSent(folded.calls, captured)
 		: folded.calls;
+	const whole = isWhole
+		? await wholeGraphOf(target, threadId, found, id, storeOf)
+		: undefined;
 	const sample = {
 		id,
 		caseName: found.name,
@@ -161,6 +176,8 @@ export async function replayOnce(
 					),
 				}
 			: {}),
+		...(whole?.final ? { nodes: [...folded.nodes, whole.final] } : {}),
+		...(whole?.store ? { store: whole.store } : {}),
 		calls,
 		ms: Math.round(performance.now() - startedMs),
 	};
@@ -297,6 +314,52 @@ async function isServerGone({ served, connection }: ReplayTarget) {
 	);
 }
 
+/** A new thread for a whole graph's case: its input given at the start (store-capture §3). */
+async function threadOfInput(
+	target: ReplayTarget,
+	found: CaseRecord,
+): Promise<{ threadId: string; start: ReplayStart }> {
+	try {
+		const { thread_id: threadId } = await Threads.create(target.connection, {
+			graph_id: found.graph,
+		});
+		return { threadId, start: { input: found.input } };
+	} catch (error) {
+		if (error instanceof ServerRefused && error.nothingListens)
+			throw new ReplayUnreachable(serverGoneWords(target));
+		throw error;
+	}
+}
+
+/**
+ * A whole graph's run read back (store-capture §3, §5): the thread's final state as a node named after the graph, and its
+ * store against the case's seed, from the lines its server's hook wrote; none read where the hook wrote none.
+ */
+async function wholeGraphOf(
+	{ connection }: ReplayTarget,
+	threadId: string,
+	found: CaseRecord,
+	id: string,
+	storeOf: StoreOfReplay | undefined,
+): Promise<{
+	final?: SampleRecord["nodes"][number];
+	store?: SampleRecord["store"];
+}> {
+	const values = await Threads.state(connection, threadId)
+		.then((state) => state.values)
+		.catch(() => undefined);
+	const lines = storeOf?.(id) ?? [];
+	const seed = found.seed ?? { namespaces: [], items: [] };
+	return {
+		...(values === undefined
+			? {}
+			: { final: { node: found.graph, output: values } }),
+		...(lines.length || seed.namespaces.length
+			? { store: storeViewOf(seed, lines, { seededFrom: found.name }) }
+			: {}),
+	};
+}
+
 /** A version's server gone from its port: where it was, whether its process lives, the last lines of its log. */
 function serverGoneWords({ version, served }: ReplayTarget): string {
 	const process = processIsAlive(served.pid)
@@ -345,6 +408,21 @@ async function settledCaptures(
 		captured = capturedOf(runId);
 	}
 	return captured;
+}
+
+/** The records' store lines of a replay, the capture folders read first: what the version's server's hook just wrote. */
+export function storeOfRecords(records: Records): StoreOfReplay {
+	return (replay) => {
+		try {
+			Calls.captured.readEvery(records);
+		} catch {
+			// a file the hook is writing, read half: what is stored so far is read
+		}
+		return records.entries
+			.ofReplay(replay)
+			.flatMap(({ entry }) => records.entries.storeOps(entry))
+			.sort((one, other) => one.seq - other.seq);
+	};
 }
 
 /** The records' captured calls of a run, the capture folder read first: what the version's server just sent. */
