@@ -10,6 +10,7 @@ import {
 	type StoreView,
 } from "@graph-bench/contracts";
 import { seedResolved, undeclaredSearchHint } from "../cases";
+import { plural } from "../lib/plural";
 import type { CaseSeed } from "../records";
 
 /** What a run started on: the namespaces taken whole, and their items. */
@@ -199,10 +200,10 @@ export function storeViewLines(view: StoreView): string[] {
 			: [`${name}: none`];
 	const callsLeft = view.ops.length - CALLS_SHOWN;
 	return [
-		`seed: ${view.seedNamespaces.length} namespaces, ${view.seed.length} items${view.seededFrom ? `, ${view.seededFrom}'s` : ""}${view.seedTakenAt ? `, taken ${view.seedTakenAt}` : ""}`,
+		`seed: ${plural(view.seedNamespaces.length, "namespace")}, ${plural(view.seed.length, "item")}${view.seededFrom ? `, ${view.seededFrom}'s` : ""}${view.seedTakenAt ? `, taken ${view.seedTakenAt}` : ""}`,
 		...view.seedNamespaces.map(
 			({ namespace, size, large }) =>
-				`  ${text(namespace)} ${size ? `${size} items` : "empty"}${large ? `: it looks shared; scope it in ${SCOPE_FIX}` : ""}`,
+				`  ${text(namespace)} ${size ? plural(size, "item") : "empty"}${large ? `: it looks shared; scope it in ${SCOPE_FIX}` : ""}`,
 		),
 		...section("calls", view.ops.slice(0, CALLS_SHOWN), (op) =>
 			[

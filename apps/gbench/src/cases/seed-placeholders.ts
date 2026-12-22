@@ -106,9 +106,22 @@ export function seedMissLines(
 		);
 		return said && isTouched ? [said] : [];
 	});
+	// T124: a scope these runs' seeds hold nothing under, whatever its placeholders gave: said, never left out silently
+	const emptyLines = declarations.flatMap((declared) => {
+		const literal = literalOf(declared);
+		const empty = roots.filter(
+			(root) => !touchedUnder(records, root, literal),
+		).length;
+		return empty
+			? [
+					`store.seed ${JSON.stringify(declared)}: resolved to nothing in ${empty} of ${roots.length} runs (they read nothing under it)`,
+				]
+			: [];
+	});
 	return [
 		...unlistableLines,
 		...placeholderLines(records, declarations, roots),
+		...emptyLines,
 	];
 }
 

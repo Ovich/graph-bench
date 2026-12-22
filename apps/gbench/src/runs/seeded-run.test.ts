@@ -78,6 +78,19 @@ test("a seed file's items, each namespace taken whole; key null a namespace take
 	).toHaveProperty("refused");
 });
 
+test("T124: a seed file's empty namespace, a placeholder that names no run id: each refused, its form said", () => {
+	const refusedOf = (item: object) =>
+		(seedOfText(JSON.stringify([item]), "c") as { refused?: string }).refused;
+	expect(refusedOf({ namespace: [], key: "a", value: {} })).toBe(
+		'--seed item 1: its namespace is empty; give it at least one part, ["documents", "u1"]',
+	);
+	expect(
+		refusedOf({ namespace: ["t", "{configurable.nope}"], key: "a", value: {} }),
+	).toBe(
+		'--seed item 1: "{configurable.nope}" names no run id; a namespace part may be "{configurable.thread_id}" or "{configurable.run_id}"',
+	);
+});
+
 /** A repository whose original is served by the stand-in Agent Server, and a one-item seed. */
 function seededRepo(name: string) {
 	const fixtures = join(

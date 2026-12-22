@@ -20,6 +20,7 @@ import { hookErrorsText, Records, runOriginOf } from "../records";
 import { storeOfRecords } from "../replay/replay-once";
 import { Versions } from "../versions";
 import { Runs } from ".";
+import { runStoreOf } from "./run-store";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
@@ -952,4 +953,86 @@ test("T116d: the brief's pool, a line per graph with cases kept, its not hermeti
 		"pool intake: 1 kept (1 app) · 1 not hermetic",
 		"pool: none kept for review, coach",
 	]);
+});
+
+test("T124: a run's recorded store view holds its nested graphs' calls too, numbered as the hook numbered them", () => {
+	const op = (entry: string, seq: number, key: string) =>
+		line({
+			type: "store",
+			entry,
+			node: "n",
+			step: 1,
+			seq,
+			op: "put",
+			namespace: ["profile_writes", "u1"],
+			key,
+			value: { key },
+		});
+	const { records } = projectWith([
+		invoke("e1", "intake"),
+		invoke("e2", "profile_reading", { parentEntry: "e1", root_run_id: "e1" }),
+		op("e1", 1, "w-1"),
+		op("e2", 2, "w-nested"),
+		op("e1", 3, "w-3"),
+	]);
+	const root = records.entries.get("e1");
+	const row = root && records.runs.ofRunId(root.runId);
+	const view = row && runStoreOf(records, row)?.view;
+	expect(view?.ops.map((each) => each.seq)).toEqual([1, 2, 3]);
+	expect(view?.changes.map((change) => change.key)).toEqual([
+		"w-1",
+		"w-nested",
+		"w-3",
+	]);
+	// the nested run's own view: its calls alone
+	const nested = records.entries.get("e2");
+	const nestedRow = nested && records.runs.ofRunId(nested.runId);
+	expect(
+		nestedRow &&
+			runStoreOf(records, nestedRow)?.view.ops.map((each) => each.seq),
+	).toEqual([2]);
+});
+
+test("T124: record's pool line names at most 8 namespaces, the rest counted with where to see them; an empty namespace is []", () => {
+	const snapshotOf = (namespace: string[], items: string[] = []) =>
+		line({ type: "snapshot", entry: "e1", namespace, items });
+	const { records, folder } = projectWith([
+		invoke("e1", "intake"),
+		line({
+			type: "item",
+			hash: "h-root",
+			namespace: [],
+			key: "k",
+			value: { a: 1 },
+		}),
+		snapshotOf([], ["h-root"]),
+		...Array.from({ length: 11 }, (_, n) => snapshotOf(["ns", `u${n}`])),
+	]);
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	const said =
+		poolLines(records).find((each) => each.includes(" store ")) ?? "";
+	const named = said.slice(said.indexOf(" store ") + 7).split(" · ");
+	expect(named).toHaveLength(9);
+	expect(named.at(-1)).toBe("… 4 more: gbench show <run> --store");
+	expect(said).not.toContain("·  1");
+	// an empty namespace, alone: named []
+	const alone = projectWith([
+		invoke("e1", "intake"),
+		line({
+			type: "item",
+			hash: "h-root",
+			namespace: [],
+			key: "k",
+			value: { a: 1 },
+		}),
+		snapshotOf([], ["h-root"]),
+	]);
+	writeFileSync(
+		join(alone.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	expect(poolLines(alone.records).join("\n")).toContain("store [] 1");
 });

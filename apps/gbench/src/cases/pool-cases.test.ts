@@ -9,7 +9,7 @@ import { folderWith, NOW } from "../calls/capture-fixture-files";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
-import { pooledCases, proposedMix } from ".";
+import { pooledCases, proposedMix, seedMissLines } from ".";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
@@ -391,4 +391,59 @@ test("T113: the configurable keys left out at capture are named by the dry run a
 		},
 	);
 	expect(shown.text).toContain(said);
+});
+
+test("T124 (c1v1-7): a declared scope a run's seed holds nothing under is said by the dry run and the pool line: in how many runs", () => {
+	const declared = ["profile", "thread", "{configurable.thread_id}"];
+	const made = folderWith();
+	writeFileSync(
+		join(made.folder, "gbench.json"),
+		JSON.stringify({ store: { seed: [declared] } }),
+	);
+	made.records.recordings.start();
+	// two runs, neither reading under ["profile","thread"]: the scope gave their seeds nothing
+	readIn(made, [invoked("e1", "u1"), invoked("e2", "u2")]);
+	const said = `store.seed ${JSON.stringify(declared)}: resolved to nothing in 2 of 2 runs (they read nothing under it)`;
+	const found = pooledCases(made.records, "intake", { from: "intake" }, asked);
+	expect(found.told).toContain(said);
+	expect(
+		seedMissLines(
+			made.records,
+			["e1", "e2"].flatMap((entry) => made.records.entries.get(entry) ?? []),
+		),
+	).toContain(said);
+});
+
+test("T124: show --store on a Python graph's run says the store hook is Node's only, never that it ran without the hook", async () => {
+	const made = folderWith();
+	writeFileSync(
+		join(made.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { agent_py: "./src/agent.py:graph" } }),
+	);
+	made.records.runs.create({
+		graphId: "agent_py",
+		name: "r1",
+		runId: "py-run-1",
+		threadId: "t",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	const shown = await showVerb(
+		{
+			records: made.records,
+			folder: made.folder,
+			clock: () => new Date(),
+		} as never,
+		{
+			verb: "show",
+			args: ["agent_py/r1"],
+			flags: { store: true },
+			folder: made.folder,
+		},
+	);
+	expect(shown.text).toContain(
+		"agent_py/r1 has no store calls kept: the store hook captures Node graphs only, and agent_py is Python",
+	);
 });

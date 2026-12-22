@@ -708,6 +708,29 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
+		"T124 (c1v1-7): a declared scope whose placeholder is in its namespace resolves to the run's thread and is walked whole",
+		async () => {
+			const run = await runIntakeApp(standIn.url, ["thread=T1"], {
+				hookSettings: {
+					servedGraphs: ["intake_js", "profile_reading_js"],
+					seed: [["profile", "thread", "{configurable.thread_id}"]],
+				},
+			});
+			expect(run.output.error).toBeUndefined();
+			expect(linesOf(run, "invoke")[0]?.seedResolved).toEqual([
+				{
+					declared: ["profile", "thread", "{configurable.thread_id}"],
+					namespace: ["profile", "thread", "T1"],
+				},
+			]);
+			expect(snapshotOf(run, ["profile", "thread", "T1"])).toMatchObject({
+				subtree: true,
+			});
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"under tsx as under plain Node",
 		async () => {
 			const run = await runIntakeApp(standIn.url, [], { runner: "tsx" });

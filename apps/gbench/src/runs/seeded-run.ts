@@ -39,6 +39,21 @@ const isGivenItem = (each: unknown): each is GivenItem => {
 	);
 };
 
+/** The only placeholders a seed file's namespace may hold: the run's own ids (T82). */
+const RUN_ID_PLACEHOLDER = /^\{configurable\.(thread_id|run_id)\}$/;
+
+/** What makes an item no store item, said with its form (T124); none for a sound one. */
+function itemFaultOf({ namespace }: GivenItem): string | undefined {
+	if (!namespace.length)
+		return 'its namespace is empty; give it at least one part, ["documents", "u1"]';
+	const placeholder = namespace.find(
+		(part) => part.includes("{") && !RUN_ID_PLACEHOLDER.test(part),
+	);
+	if (placeholder)
+		return `"${placeholder}" names no run id; a namespace part may be "{configurable.thread_id}" or "{configurable.run_id}"`;
+	return undefined;
+}
+
 /** The seed a file gives: a JSON array of items, each namespace in it taken whole; why not, when it is not one. */
 export function seedOfText(
 	text: string,
@@ -54,6 +69,11 @@ export function seedOfText(
 		return {
 			refused:
 				'--seed holds a JSON array of { "namespace": [..], "key": "..", "value": .. }; "key": null for a namespace taken empty',
+		};
+	const fault = given.map(itemFaultOf).findIndex(Boolean);
+	if (fault >= 0)
+		return {
+			refused: `--seed item ${fault + 1}: ${itemFaultOf(given[fault] as GivenItem)}`,
 		};
 	const namespaces = new Set(
 		given.map(({ namespace }) => JSON.stringify(namespace)),

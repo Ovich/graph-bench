@@ -87,15 +87,25 @@ function namespaceSizesOf(records: Records, pool: readonly Pooled[]): string {
 		if (!held) continue;
 		const seed = records.entries.seedOf(held);
 		for (const namespace of seed.namespaces) {
-			const name = namespace.join("/");
+			const name = namespace.length ? namespace.join("/") : "[]";
 			const size = seed.items.filter(
-				(item) => item.namespace.join("/") === name,
+				(item) => JSON.stringify(item.namespace) === JSON.stringify(namespace),
 			).length;
 			sizes.set(name, Math.max(size, sizes.get(name) ?? 0));
 		}
 	}
-	return [...sizes].map(([name, size]) => `${name} ${size}`).join(" · ");
+	const named = [...sizes].map(([name, size]) => `${name} ${size}`);
+	// one line however many: the rest counted, each run's own seed in `show --store` (T124)
+	return [
+		...named.slice(0, NAMESPACES_NAMED),
+		...(named.length > NAMESPACES_NAMED
+			? [`… ${named.length - NAMESPACES_NAMED} more: gbench show <run> --store`]
+			: []),
+	].join(" · ");
 }
+
+/** How many namespaces the pool line names before it counts the rest. */
+const NAMESPACES_NAMED = 8;
 
 /** `at fixes@1a2b3c4 3, main@9f8e7d6 1` (T15b): where the kept cases' code was, every checkout's runs one pool. */
 function codesOf(pool: readonly Pooled[]): string {

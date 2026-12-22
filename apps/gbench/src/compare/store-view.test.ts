@@ -203,4 +203,17 @@ test("T128 (V2-9): in a replay's view, a search outside the seed is said apart, 
 		lines,
 	);
 	expect(recorded?.misses.map((read) => read.seq)).toEqual([1, 2, 3]);
+
+test("T124: one seed item, one namespace, is said singular", () => {
+	const lines = storeViewLines(
+		storeViewOf(
+			{
+				namespaces: [["profile", "u1"]],
+				items: [{ namespace: ["profile", "u1"], key: "note", value: { a: 1 } }],
+			},
+			[],
+		),
+	);
+	expect(lines[0]).toBe("seed: 1 namespace, 1 item");
+	expect(lines[1]).toBe('  ["profile","u1"] 1 item');
 });
