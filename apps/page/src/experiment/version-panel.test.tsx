@@ -653,3 +653,15 @@ test("the graph larger: a dot a case, the highest pile kept in it, whose each si
 	expect(highest).toBeLessThan(96);
 	expect(textOf(many)).toContain("score, their average: +66");
 });
+
+test("V5-4: a question on too few cases reads the CLI's `can't tell · too few cases` once every answer is in, nothing before", () => {
+	const few: CriterionVerdict = {
+		...tone,
+		standing: "too few cases",
+		withinSpread: undefined,
+		guardrail: undefined,
+	};
+	expect(textOf(gridOf([few]))).toContain("can&#x27;t tell · too few cases");
+	const coming = { ...few, answered: { count: 1, of: 8 } };
+	expect(textOf(gridOf([coming]))).not.toContain("too few cases");
+});

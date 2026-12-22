@@ -135,7 +135,15 @@ function columnsOf(
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, detail, choice, onShow }} />
 	);
+	/** SH3-10, V5-4: no result yet, in the CLI's words. */
+	const noResultCell = (verdict: CriterionVerdict) => {
+		const words = noResultWordsOf(verdict);
+		return words && <span className="xp-faint">{words}</span>;
+	};
 	const resultCell = whole((verdict) => {
+		// V5-4: too few cases once every answer is in, never while they come
+		const noResult = noResultCell(verdict);
+		if (noResult) return noResult;
 		const { word, mark, tone } = resultOf(verdict);
 		return (
 			<span
@@ -183,18 +191,13 @@ function columnsOf(
 			// SH3-10, V5-4: one not judged yet, or on too few cases, in the CLI's words; a result read on half its answers
 			// still waits. Its cell holds room for the widest of them from the first replay on, so that nothing beside it
 			// moves as they change
-			cell: (verdict) => {
-				const noResult = noResultWordsOf(verdict);
-				return (
-					<span className="xp-room" data-room={WIDEST_RESULT}>
-						{noResult ? (
-							<span className="xp-faint">{noResult}</span>
-						) : (
-							resultCell(verdict)
-						)}
-					</span>
-				);
-			},
+			cell: (verdict) => (
+				<span className="xp-room" data-room={WIDEST_RESULT}>
+					{verdict.standing === "not judged yet"
+						? noResultCell(verdict)
+						: resultCell(verdict)}
+				</span>
+			),
 		},
 		// as the graph reads: worse on the left
 		{
