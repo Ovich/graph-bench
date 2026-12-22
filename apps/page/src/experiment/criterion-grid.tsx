@@ -114,6 +114,8 @@ const NAME_AROUND = 34;
 const WIDEST_RESULT = "can't tell · not judged yet";
 /** The score's column in the narrow form, the interval's words under it. */
 const SCORE_WITH_INTERVAL = 84;
+/** The widest interval the narrow form says under the score: its cell holds room for it before any is there. */
+const WIDEST_INTERVAL = "−100 to +100";
 /** The small graph of the narrow form: the interval and no difference, read at a glance. */
 const SMALL_GRAPH = 52;
 
@@ -181,7 +183,7 @@ function columnsOf(
 			// SH3-10: one not judged yet in the CLI's words; a result read on half its answers still waits. Its cell holds
 			// room for the widest of them from the first replay on, so that nothing beside it moves as they change
 			cell: (verdict) => (
-				<span className="xp-result" data-room={WIDEST_RESULT}>
+				<span className="xp-room" data-room={WIDEST_RESULT}>
 					{verdict.standing === "not judged yet" ? (
 						<span className="xp-faint">{notJudgedWordsOf(verdict)}</span>
 					) : (
@@ -218,19 +220,24 @@ function columnsOf(
 			holds: "num",
 			// narrow, room for the widest interval, `−100 to +100`, before any is there
 			room: isNarrow ? SCORE_WITH_INTERVAL : 58,
-			cell: whole((verdict) =>
-				isNarrow ? (
-					<span
-						className="xp-score-interval"
-						title={`${scoreToldOf(verdict, a, b)}\nConfidence interval: ${intervalWordsOf(verdict)}`}
-					>
-						<span>{figureOf(verdict)}</span>
-						<small>{intervalWordsOf(verdict)}</small>
-					</span>
-				) : (
-					<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
-				),
-			),
+			cell: isNarrow
+				? (verdict) => (
+						// its room held from the first replay on, whatever the font: nothing beside it moves once it is said
+						<small className="xp-room" data-room={WIDEST_INTERVAL}>
+							{whole(() => (
+								<span
+									className="xp-score-interval"
+									title={`${scoreToldOf(verdict, a, b)}\nConfidence interval: ${intervalWordsOf(verdict)}`}
+								>
+									<span>{figureOf(verdict)}</span>
+									<small>{intervalWordsOf(verdict)}</small>
+								</span>
+							))(verdict)}
+						</small>
+					)
+				: whole((verdict) => (
+						<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
+					)),
 		},
 		{
 			key: "interval",

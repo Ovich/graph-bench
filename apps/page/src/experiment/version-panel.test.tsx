@@ -504,7 +504,7 @@ test("a question that must not worsen and lost nothing reads no loss seen, as th
 });
 
 test("the Result column holds room for its widest words from the first replay on: nothing moves as they change (SH3-10)", () => {
-	const room = /class="xp-result" data-room="([^"]*)"/g;
+	const room = /class="xp-room" data-room="([^"]*)"/g;
 	const roomsIn = (html: string) =>
 		[...html.matchAll(room)].map(([, each]) => each);
 	const waiting = renderToStaticMarkup(<Opened />);
