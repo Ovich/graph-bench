@@ -45,6 +45,7 @@ test("the project's name in the menu at the left breaks after its underscores on
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
+			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
