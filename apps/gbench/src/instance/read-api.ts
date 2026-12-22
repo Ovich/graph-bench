@@ -234,12 +234,14 @@ function captureFieldsOfServer(
 	records: Records,
 	discovery: Pick<AttachedGraphs, "assistantOf">,
 	graphIds: string[],
+	isHookLoaded: boolean,
 ) {
 	return captureFieldsOf(
 		Capture.stateOfGraphs(
 			records,
 			(graphId) => discovery.assistantOf(graphId),
 			graphIds,
+			isHookLoaded,
 		),
 	);
 }
@@ -286,6 +288,10 @@ function serversOf(
 		});
 		servers.set(graph.url, server);
 	}
+	// SH3-13: the hook's load mark, as bare gbench and doctor read it: hooked with no capture file yet is on, not off
+	const hooked = Capture.hooksOfServers(
+		[...servers.values()].filter(({ up }) => up).map(({ url }) => url),
+	);
 	// T51: as doctor, a capture state only for a server that answers: a stopped one's hook says nothing now
 	return [...servers.values()].map((server) => ({
 		...server,
@@ -294,6 +300,7 @@ function serversOf(
 					records,
 					discovery,
 					server.graphs.map((graph) => graph.graph_id),
+					hooked.has(server.url),
 				)
 			: {}),
 	}));

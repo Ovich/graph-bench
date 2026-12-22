@@ -25,7 +25,7 @@ import { runStoreOf } from "../runs/run-store";
 import { Checkouts } from "./checkouts";
 import { cliStatusOf, pageCliStatusOf, polledCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
-import { labResponse, runsResponse } from "./read-api";
+import { labResponse, runsResponse, stateOf } from "./read-api";
 import { startServerWatch } from "./server-watch";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -787,7 +787,7 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	await shop.judged(line);
 }, 60_000);
 
-test("SH3-13 parity: a hooked server with no call since it started, its capture line one in bare gbench, doctor and the page", async () => {
+test("SH3-13 parity: a hooked server with no capture file yet, its capture line one in bare gbench, doctor and the page's header (/api/state)", async () => {
 	const saved = process.env.GBENCH_HOME;
 	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
 	try {
@@ -822,7 +822,14 @@ test("SH3-13 parity: a hooked server with no call since it started, its capture 
 				capture?: string;
 			}) => string | undefined;
 		};
-		const page = serverCaptureWordsOf({ capture: "loaded" });
+		// the page's header reads /api/state's server fields: a hooked server with no capture file yet, as the brief reads it
+		const served = stateOf({
+			records: context.records,
+			discovery: Discovery.open(context.records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		}).servers.find((each) => each.url === server.url);
+		expect(served?.capture).toBe("loaded");
+		const page = serverCaptureWordsOf(served ?? {});
 		const cli = status.servers[server.url]?.capture;
 		expect(cli).toStartWith(page as string);
 		parity(lines, "a hooked server's capture line", cli);
