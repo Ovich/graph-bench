@@ -355,7 +355,10 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 			<div
 				className="srv"
 				data-component="server-row"
-				title={serverFacts(server).join(" · ")}
+				title={serverFacts(
+					server,
+					isAppServer(server) ? undefined : said?.capture,
+				).join(" · ")}
 			>
 				<span className={restart?.dot ?? (server.up ? "dot" : "dot off")} />
 				<span className="srv-url">
@@ -403,11 +406,17 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 }
 
 /** A server in full, as its tooltip says it. */
-const serverFacts = (server: AgentServerState): string[] =>
+const serverFacts = (
+	server: AgentServerState,
+	saidCapture?: string,
+): string[] =>
 	[
 		isAppServer(server) ? "the app" : server.url,
 		server.language,
-		isAppServer(server) ? "" : (captureStatusWordsOf(server) ?? ""),
+		// V2-3: the CLI's words when the bench gives them, as the row says them
+		isAppServer(server)
+			? ""
+			: (saidCapture ?? captureStatusWordsOf(server) ?? ""),
 		isAppServer(server) ? "" : attachSourceWordsOf(server),
 	].filter(Boolean);
 

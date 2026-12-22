@@ -233,3 +233,23 @@ test("T126 V2-17: a graph whose server is down is 'not served now' in the graphs
 	expect(html).toContain("intake: not served now");
 	expect(html).not.toContain("intake: failed");
 });
+
+test("V2-3: the server row's tooltip says the CLI's capture words, the row's own", () => {
+	const url = "http://localhost:2025";
+	const html = railOf(serverOf("off"), {
+		status: {
+			recording: "recording: off",
+			storeCapture: "store capture: on",
+			servers: {
+				[url]: {
+					state: "up",
+					capture: "capture on · no graph call yet · this build",
+				},
+			},
+		},
+	});
+	expect(html).toContain(
+		'title="http://localhost:2025 · python · capture on · no graph call yet · this build',
+	);
+	expect(html).not.toContain("· capture off");
+});

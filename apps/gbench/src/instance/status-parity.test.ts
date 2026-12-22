@@ -22,9 +22,11 @@ import { Records } from "../records";
 import { Runs } from "../runs";
 import { nestedProject } from "../runs/nested-run.fixture";
 import { runStoreOf } from "../runs/run-store";
-import { cliStatusOf } from "./cli-status";
+import { Checkouts } from "./checkouts";
+import { cliStatusOf, pageCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
 import { labResponse, runsResponse } from "./read-api";
+import { startServerWatch } from "./server-watch";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 const stops: (() => unknown)[] = [];
@@ -468,3 +470,52 @@ test("V2-8 parity: a recorded run's nested calls and its delete, numbered and ch
 		rows.find((each) => (each as { key?: string }).key === "w-2")?.kind,
 	).toBe("added");
 });
+test("V2-3 parity: the page's status, read as /api/state reads it through the checkouts, says a hooked server's capture as bare gbench does", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const page = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		const checkouts: Checkouts = new Checkouts(page, (context, isFirst) =>
+			startServerWatch(context, undefined, {
+				attaches: true,
+				defaults: () => !checkouts.several(),
+				isFirst,
+			}),
+		);
+		// left before the records close
+		stops.unshift(() => checkouts.leaveAll());
+		checkouts.resume(page.folder);
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		// this process serves it, on a build's hook: its load mark
+		const loaded = join(
+			process.env.GBENCH_HOME as string,
+			"capture",
+			"0.0.2-0123456789ab",
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		writeFileSync(join(loaded, String(process.pid)), "");
+		const brief = await checkouts.answer(page.folder, "brief", (context) =>
+			verbRoutes.brief(context, {
+				verb: "brief",
+				args: [server.url],
+				flags: {},
+				folder: page.folder,
+			}),
+		);
+		const said = pageCliStatusOf(checkouts).servers[server.url];
+		expect(said?.capture).toStartWith("capture on");
+		parity(
+			brief.text.split("\n"),
+			"a hooked server's capture row",
+			said?.capture,
+		);
+		parity(brief.text.split("\n"), "its state", said?.state);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);

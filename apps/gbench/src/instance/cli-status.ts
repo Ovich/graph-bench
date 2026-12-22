@@ -2,8 +2,14 @@
 // app project, from the functions that print them. `/api/state` serves them as `status`; the page shows them as they are.
 import type { CliStatus } from "@graph-bench/contracts";
 import { Capture } from "../capture";
-import { appProjectLine, type ServerView, serverStatusOf } from "../discovery";
+import {
+	appProjectLine,
+	Discovery,
+	type ServerView,
+	serverStatusOf,
+} from "../discovery";
 import { Recording } from "../recording";
+import type { Checkouts } from "./checkouts";
 import type { InstanceContext } from "./verb-routes";
 
 /** The status as bare `gbench` says it now, for these servers as the watch last saw them. */
@@ -41,4 +47,28 @@ export function polledCliStatusOf(
 	const status = cliStatusOf(context, servers());
 	lastOf.set(context.records, { at: now, status });
 	return status;
+}
+
+/**
+ * The status `/api/state` serves (V2-3): each checkout's own, as its watch and the brief read it, never the page
+ * context's records (no watch, so no assistants: every server's capture off). The checkout used last says the recording
+ * and store capture; every checkout's servers are said.
+ */
+export function pageCliStatusOf(checkouts: Checkouts): CliStatus {
+	const [used, ...others] = checkouts
+		.contexts()
+		.map((context) =>
+			polledCliStatusOf(context, () =>
+				Discovery.open(context.records, context).view(),
+			),
+		);
+	const status = used as CliStatus;
+	return {
+		...status,
+		servers: Object.assign(
+			{},
+			...others.map(({ servers }) => servers),
+			status.servers,
+		),
+	};
 }
