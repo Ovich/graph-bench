@@ -129,6 +129,9 @@ for (const scenario of scenarios) {
 	if (feed.exitCode !== 0) fed++;
 }
 prepared.pages.js = pageIn(gbenchIn(prepared, "js", []).out);
+// the page the py CLI joins, the one holding its records (dev:field's 2190 may front another instance)
+prepared.pages.py =
+	pageIn(gbenchIn(prepared, "py", []).out) || prepared.pages.py;
 
 const fixtures: EnvJson["fixtures"] = { runs: {}, experiments: {}, labs: {} };
 for (const [name, { address }] of Object.entries(readFixtures(out))) {
@@ -147,7 +150,7 @@ const env: EnvJson = {
 		)} bun --no-env-file '${join(repo, "apps", "gbench", "src", "main.ts")}'`,
 	page: prepared.pages.py,
 	ports: {
-		page: DEV_PORT,
+		page: Number(new URL(prepared.pages.py).port),
 		js: JS_STACK_PORTS.js,
 		py: EXAMPLES_PORTS.py,
 		app: 0,

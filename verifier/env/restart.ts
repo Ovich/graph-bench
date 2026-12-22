@@ -7,6 +7,7 @@
 
 import { dirname } from "node:path";
 import { git } from "../../apps/gbench/src/lib/git";
+import { DEV_PORT } from "../../tools/dev-field/config";
 import { startJsStack } from "../../tools/dev-field/js-stack";
 import { killTree, waitForUrl } from "../../tools/dev-field/supervisor";
 import { readEnv, writeEnv } from "./env-json";
@@ -59,7 +60,12 @@ prepared.pages.js = pageIn(gbenchIn(prepared, "js", []).out);
 console.log(
 	`py bench: ${gbenchIn(prepared, "py", ["--stop"]).out.trim().split("\n")[0]}; dev:field starts it again`,
 );
-await waitForUrl(prepared.pages.py, 60_000);
+await waitForUrl(`http://127.0.0.1:${DEV_PORT}/`, 60_000);
+// the page the py CLI joins, the one holding its records
+prepared.pages.py =
+	pageIn(gbenchIn(prepared, "py", []).out) || prepared.pages.py;
+env.page = prepared.pages.py;
+env.ports.page = Number(new URL(prepared.pages.py).port);
 if (hookChanged)
 	console.log(
 		"py server: the hook changed: the Python example keeps the old hook until down and up",
