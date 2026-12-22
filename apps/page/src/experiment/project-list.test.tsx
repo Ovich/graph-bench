@@ -110,3 +110,24 @@ test("when something last came in: now, minutes, hours, yesterday, then the day"
 		"18 Dec",
 	]);
 });
+
+test("SH3-2: a running experiment's stage line in the list goes whole over two lines held in the row's 36 px, never cut, the row never grows", async () => {
+	const sheet = await Bun.file(
+		new URL("./project-list.css", import.meta.url),
+	).text();
+	const ruleOf = (selector: string) =>
+		new RegExp(
+			`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`,
+		).exec(sheet)?.[1] ?? "";
+	const cell = ruleOf(
+		'[data-component="ProjectList"] .dg-row > :has(> .stage)',
+	);
+	expect(cell).toContain("white-space: normal");
+	expect(cell).toContain("overflow: visible");
+	// no padding over or under it: the row keeps its height (nothing-moves)
+	expect(cell).not.toContain("padding-block");
+	const words = /line-height: (\d+)px/.exec(
+		ruleOf('[data-component="ProjectList"] .stage-words'),
+	)?.[1];
+	expect(2 * Number(words)).toBeLessThanOrEqual(36);
+});
