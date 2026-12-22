@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { doctor, doctorText } from "../doctor";
+import { instanceLines } from "../doctor/standing-lines";
 import { answerOfBusy } from "./busy-instance";
 import { Instance, verbFailureAnswer } from "./index";
 import {
@@ -187,3 +188,18 @@ const emptyReport = {
 	anyServerDown: false,
 	next: [],
 };
+
+test("T108b: an instance that stopped itself idle is said so by doctor; one stopped otherwise is not running alone", async () => {
+	const folder = projectFolder();
+	const at = { folder, port: 1, secret: "s", pid: null, startedAt: null };
+	writeInstanceRecord({ ...at, stoppedIdle: true });
+	const idle = await Instance.read(folder);
+	expect(idle).toEqual({ port: 1, state: "not-running", stoppedIdle: true });
+	expect(instanceLines(idle)).toEqual([
+		"instance  port 1  not running (it stops itself 2 min after its servers fall silent, 10 with none attached; any verb starts it)",
+	]);
+	writeInstanceRecord(at);
+	expect(instanceLines(await Instance.read(folder))).toEqual([
+		"instance  port 1  not running",
+	]);
+});

@@ -31,6 +31,8 @@ export interface InstanceRecord {
 	/** Null once stopped: the port stays recorded, so it is the same at the next start. */
 	pid: number | null;
 	startedAt: string | null;
+	/** T108b: it stopped itself, idle (graph-bench-connect#D3); a start writes the record anew, without it. */
+	stoppedIdle?: true;
 }
 
 export function canonicalFolder(folder: string): string {

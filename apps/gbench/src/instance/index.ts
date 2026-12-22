@@ -719,7 +719,7 @@ export type InstanceStanding =
 			fault?: string;
 	  }
 	| { port: number; state: "busy"; pid: number; busyWith?: string }
-	| { port: number; state: "not-running" };
+	| { port: number; state: "not-running"; stoppedIdle?: true };
 
 /** Never starts one: what doctor reports. */
 async function read(folder: string): Promise<InstanceStanding | null> {
@@ -737,7 +737,12 @@ async function read(folder: string): Promise<InstanceStanding | null> {
 			...(ping.fault ? { fault: ping.fault } : {}),
 		};
 	const pid = liveInstancePid(record);
-	if (pid === null) return { port: record.port, state: "not-running" };
+	if (pid === null)
+		return {
+			port: record.port,
+			state: "not-running",
+			...(record.stoppedIdle ? { stoppedIdle: true } : {}),
+		};
 	const busyWith = busyWithOf(record.folder, pid);
 	return {
 		port: record.port,
@@ -850,7 +855,12 @@ function serveStarted(
 			checkouts.leaveAll();
 			const current = readInstanceRecord(canonical);
 			if (current?.secret === record.secret)
-				writeInstanceRecord({ ...current, pid: null, startedAt: null });
+				writeInstanceRecord({
+					...current,
+					pid: null,
+					startedAt: null,
+					stoppedIdle: true,
+				});
 			void stopServing();
 		},
 	});

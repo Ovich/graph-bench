@@ -21,7 +21,10 @@ export function instanceLines(instance: InstanceStanding | null): string[] {
 				`${at}  busy (pid ${instance.pid}${instance.busyWith ? `, ${instance.busyWith}` : ""}): alive on its port, not answering yet`,
 			];
 		case "not-running":
-			return [`${at}  not running`];
+			// T108b: said only where its record says it stopped itself, idle (graph-bench-connect#D3)
+			return [
+				`${at}  not running${instance.stoppedIdle ? " (it stops itself 2 min after its servers fall silent, 10 with none attached; any verb starts it)" : ""}`,
+			];
 	}
 }
 
