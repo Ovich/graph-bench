@@ -16,7 +16,14 @@ interface Underway {
 	doing: string;
 	nextTry?: number;
 	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
-	ended?: { line: string; exit: VerbAnswer["exit"]; why: string; at: number };
+	ended?: {
+		line: string;
+		exit: VerbAnswer["exit"];
+		why: string;
+		at: number;
+		/** The lines its answer offered next: a refusal's are what the judging agent hands on (V5-10b). */
+		next: string[];
+	};
 	/** The newest comparison there was when what is under way began: a later one is its own. */
 	before: number;
 	/** When each judge file was handed out: another lead is not given it meanwhile. */
@@ -72,12 +79,13 @@ export const Work = {
 		});
 		now.lines.set(asked, answer);
 		now.last = answer.then(
-			({ exit, text }) => {
+			({ exit, text, next }) => {
 				now.ended = {
 					line: line.trim(),
 					exit,
 					why: text.split("\n")[0] as string,
 					at: performance.now(),
+					next: next ?? [],
 				};
 			},
 			() => {},

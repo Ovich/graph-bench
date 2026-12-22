@@ -1,5 +1,5 @@
 // `gbench judge`: what the judging agent runs, again and again: it waits for judge files, hands each out once, and ends by
-// itself when nothing is left to judge, or when the line it was started for was refused.
+// itself when nothing is left to judge, or at once when the line it was started for was refused (V5-10b).
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
@@ -35,6 +35,12 @@ const ownEnded = (
 	began: number,
 ): ReturnType<typeof Work.ended> =>
 	ended && ended.exit === EXIT.refused && ended.at < began ? undefined : ended;
+
+/** What a refusal offered next, without the refused line or judge again: `gbench show` when it offered nothing else. */
+const refusalNext = ({ line, next }: { line: string; next: string[] }) => {
+	const handedOn = next.filter((each) => each !== line && each !== JUDGE_LINE);
+	return handedOn.length ? handedOn : ["gbench show"];
+};
 
 interface JudgeWaits {
 	/** How long one answer is waited for: the judging agent asks again. */
@@ -94,8 +100,15 @@ export const judgeVerbOf =
 			) {
 				if (given.length)
 					return said(givenUpText(given), ["gbench show"], EXIT.failed);
+				// V5-10b: the line it waited for was refused: nothing comes from it, so no wait, and its own next, never itself
+				if (ended?.exit === EXIT.refused)
+					return said(
+						`nothing left to judge: ${ended.line} was refused: ${ended.why}`,
+						refusalNext(ended),
+						EXIT.done,
+					);
 				// T116c: nothing left once nothing is pending and no line runs: the last line ended done, or, with none
-				// since the bench started or its judges stop over (V5-1), the records say so (T45); a line paused, refused
+				// since the bench started or its judges stop over (V5-1), the records say so (T45); a line paused
 				// or failed is waited for
 				const isLeft = running !== undefined && isWorkLeft(records, running);
 				const isDone =

@@ -57,14 +57,35 @@ test("with nothing under way it ends; a refusal before it came is an earlier lin
 	const waiting = judge(refused.context);
 	await Bun.sleep(50);
 	await refused.tryIt("nowhere");
-	// the line refused is run again: the judging agent stays for it (T45), to its own bound, never ending early (T116c)
-	expect(await waiting).toMatchObject({
-		exit: 3,
-		text: "nothing to judge yet: no experiment is running; run gbench judge again once gbench try nowhere runs",
-		next: ["gbench try nowhere", "gbench judge"],
-	});
-	expect(performance.now() - judgeBegan).toBeGreaterThanOrEqual(1_900);
+	// V5-10b: the line it waited for was refused: it stops at once, nothing to judge from it, never the refused line as next
+	const stopped = await waiting;
+	expect(stopped.exit).toBe(0);
+	expect(stopped.text).toStartWith(
+		"nothing left to judge: gbench try nowhere was refused: ",
+	);
+	expect(stopped.next).not.toContain("gbench try nowhere");
+	expect(stopped.next).not.toContain("gbench judge");
+	expect(performance.now() - judgeBegan).toBeLessThan(1_500);
 });
+
+test("V5-10b: judge launched beside a start then refused stops at once, exit 0, with the refusal's own next", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	await shop.finish();
+	const judgeBegan = performance.now();
+	const waiting = judgeVerbOf({ answerMs: 5_000, startMs: 3_000 })(
+		shop.context,
+	);
+	await Bun.sleep(30);
+	const refused = await shop.start();
+	expect(refused.exit).toBe(2);
+	const stopped = await waiting;
+	expect(stopped.exit).toBe(0);
+	expect(stopped.text).toContain("was refused: exp:1 ended: finished");
+	expect(stopped.next).toEqual(refused.next);
+	expect(stopped.next).not.toContain(Work.ended(shop.records)?.line);
+	expect(performance.now() - judgeBegan).toBeLessThan(2_500);
+}, 60_000);
 
 test("V5-10: a start refused before the judge came is an earlier line's: nothing left to judge, exit 0, never the refused line as next", async () => {
 	const shop = shopWith({ conversations: 24 });
@@ -172,7 +193,9 @@ test("T47: the line the judging agent waits for is the line as typed, never with
 		{ key: "v2" },
 	);
 	expect(Work.ended(shop.records)?.line).toBe("gbench finish v2");
-	expect((await waiting).text).toContain("once gbench finish v2 runs");
+	expect((await waiting).text).toContain(
+		"gbench finish v2 was refused: refused: v2 is not there",
+	);
 });
 
 test("m3: judge answers within its own bound, never a poll past it", async () => {
