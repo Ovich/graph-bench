@@ -142,7 +142,7 @@ test("an experiment another checkout runs is not ended by a start here: refused,
 			/^once nobody works on it there, end it: gbench finish, run in .*theirs$/,
 		),
 	]);
-	const checked = await shop.start({ check: true });
+	const checked = await shop.start({ "dry-run": true });
 	expect(checked.text).toContain(
 		"started now it is refused: exp:1 runs from another checkout",
 	);

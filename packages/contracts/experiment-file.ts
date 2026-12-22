@@ -23,9 +23,6 @@ export interface CasesFromPool {
 	atMost?: number;
 }
 
-// The whole-graph lines (store-capture §3, §3a): `ExperimentFile` takes these with the parser that accepts them (T7/T8),
-// its `workOn`, `cases` and `safeToReplay` becoming `WorkOn`, `ExperimentCases` and `SafeToReplay`.
-
 /** `work_on: <graph> | <graph>/<step>`: no step, the whole graph. */
 export interface WorkOn {
 	graph: string;
@@ -43,9 +40,9 @@ export interface ExperimentFile {
 	see: string;
 	/** The step whose output they finally see, later in the same graph; none: the step worked on. */
 	final?: StepName;
-	/** The step to improve. */
-	workOn: StepName;
-	cases: { recordings: number[] } | { threads: string[] };
+	/** The step to improve, or the whole graph. */
+	workOn: WorkOn;
+	cases: ExperimentCases;
 	better: RubricCriterion[];
 	mustNotWorsen: RubricCriterion[];
 	/** What is asked at the final step. */
@@ -64,8 +61,8 @@ export interface ExperimentFile {
 	original?: string;
 	/** The models a replay may call. */
 	mayPayFor: string[];
-	/** The steps that write and send nothing for real. */
-	safeToReplay: string[];
+	/** The steps that write and send nothing for real; `all` for a whole graph whose store is private. */
+	safeToReplay: SafeToReplay;
 	/** The cases where it is unclear what is right: results are given with and without them. */
 	disputed: string[];
 	/** Who decided each line, and each question by its name. */

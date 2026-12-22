@@ -14,6 +14,7 @@ import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
+import { setupsOf } from "./setups";
 import { Work } from "./work";
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
@@ -288,12 +289,16 @@ function experimentShown(
 }
 
 export const Overview = {
-	of: (records: Records): ExperimentsOverview => ({
-		experiments: records.experiments
-			.list()
-			.map((each) => experimentShown(records, each))
-			.sort((one, other) => other.n - one.n),
-	}),
+	of: (records: Records): ExperimentsOverview => {
+		const setups = setupsOf(records);
+		return {
+			experiments: records.experiments
+				.list()
+				.map((each) => experimentShown(records, each))
+				.sort((one, other) => other.n - one.n),
+			...(setups.length ? { setups } : {}),
+		};
+	},
 	/** Changes when what it says may have: the records, or what a line is doing. */
 	markOf: (records: Records): string =>
 		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}`,

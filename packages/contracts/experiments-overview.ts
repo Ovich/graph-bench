@@ -128,7 +128,7 @@ export interface BalanceValue {
 }
 
 /**
- * An experiment `start --check` drafted or checked, not started yet: its own line until `start` (store-capture §15). Its
+ * An experiment `start <graph>` drafted or `start <file> --dry-run` checked, not started yet: its own line until `start` (store-capture §15). Its
  * four steps are drafted, questions written, checked, a budget; `done` 4 is ready to start.
  */
 export interface ExperimentSetup {
@@ -137,7 +137,7 @@ export interface ExperimentSetup {
 	graph: string;
 	/** Its `see:`, once written. */
 	goal?: string;
-	/** When `start --check` last read it. */
+	/** When `start <graph>` or `start <file> --dry-run` last read it. */
 	at: string;
 	done: 1 | 2 | 3 | 4;
 	drafted: { at: string; kept: number; models: string[] };

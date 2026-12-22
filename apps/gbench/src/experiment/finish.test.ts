@@ -47,7 +47,7 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(shop.records.comparisons.of(1)).toHaveLength(3);
 	// ended: a new commit there is refused, and is no version yet
 	// the looks taken are counted wherever those conversations are held back again
-	expect((await shop.start({ check: true })).text).toContain(
+	expect((await shop.start({ "dry-run": true })).text).toContain(
 		"8 held back: 3 confirmations, 1 taken: 2 left",
 	);
 	const other = shop.worktree("b", "late");
@@ -106,14 +106,14 @@ test("few conversations, none held back: said first, told before a version is ju
 	const said: string[] = [];
 	shop.context.say = (line) => said.push(line);
 	const first = "6 conversations, none held back: enough for one version";
-	const { text } = await shop.start({ check: true });
+	const { text } = await shop.start({ "dry-run": true });
 	expect(text.split("\n")[0]).toBe(
 		`${first}; a second needs 7, and confirming on the same ones proves less. From 12, a third is held back, and you can try as many versions as you like: record 6 more first`,
 	);
 	await shop.judged(shop.start());
 	await shop.judged(shop.tryIt(shop.worktree("a", "late")));
 	expect(said.join("\n")).not.toContain("any more");
-	const again = await shop.start({ check: true });
+	const again = await shop.start({ "dry-run": true });
 	expect(again.text.split("\n")[0]).toStartWith(`${first}; 1 was tried.`);
 	const worktree = shop.worktree("b", FIRST);
 	const second = await shop.judged(shop.tryIt(worktree));
@@ -190,7 +190,10 @@ test("too few worked on, enough held back: a version is confirmed on those alone
 		name.replace("r", "thread-"),
 	);
 	shop.write(
-		FILE.replace("{ recording: 1 }", `{ threads: [${threads.join(", ")}] }`),
+		FILE.replace(
+			"{ from: recording:1 }",
+			`{ from: [${threads.map((id) => `thread:${id}`).join(", ")}] }`,
+		),
 	);
 	const worktree = shop.worktree("a", FIRST);
 	expect((await shop.judged(shop.start())).exit).toBe(0);

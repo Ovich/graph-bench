@@ -5,6 +5,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -64,9 +65,16 @@ export async function budgetVerb(
 		return refused(
 			context,
 			"budget",
-			"a cap is the person's: --ok '<their words>' quotes them",
-			[`gbench budget ${typed.replace(/^\$/, "")} --ok '<their words>'`],
+			`a cap is the person's: --ok '<their words>' quotes them\nask: gbench budget ${typed.replace(/^\$/, "")} --ok '<their words>'`,
+			[],
 		);
 	setCap(context.records, dollars, ok, new Date().toISOString());
-	return shownAnswer(context);
+	const shown = shownAnswer(context);
+	// store-capture §15 step 4b: what the cap unblocks, the experiment the last dry run held back
+	const [waiting] = context.records.setups
+		.list()
+		.filter(({ done }) => done >= 3);
+	return waiting
+		? { ...shown, next: [gbenchLine("start", waiting.file)] }
+		: shown;
 }

@@ -157,7 +157,7 @@ function readOf(
 	return Compare.asRead(
 		records,
 		sample,
-		[workOn.step],
+		[workOn.step ?? workOn.graph],
 		reader ? { experiment: n, reader } : undefined,
 	);
 }

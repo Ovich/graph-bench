@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import type { ExperimentFile, StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Cases, type RecordedCases, recordedCases } from "../cases";
+import { Cases, type CasesFound, caseSourcesOf, casesAsked } from "../cases";
 import { Compare } from "../compare";
 import { priceItText } from "../cost";
 import { RECORD_ON_LINE } from "../lib/command-lines";
@@ -28,6 +28,12 @@ import { finalStepOf, questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { isAgreed } from "./replays";
 import { CONVERSATIONS_LEAST, type Split, splitOf } from "./split";
+import {
+	emptyStoreRefusal,
+	noCaseLines,
+	storeLines,
+	unservedText,
+} from "./store-plan";
 
 /** The newest runs of a graph its steps are read from, and those its recordings and threads are named from. */
 const RUNS_FOR_STEPS = 50;
@@ -37,7 +43,7 @@ const THREADS_SHOWN = 10;
 export interface Plan {
 	path: string;
 	read: ExperimentFile;
-	recorded: RecordedCases;
+	recorded: CasesFound;
 	split: Split;
 	/** What a good answer holds, by case. */
 	references?: Record<string, unknown>;
@@ -73,24 +79,36 @@ export function planOf(
 		graphId: read.workOn.graph,
 		limit: RUNS_FOR_STEPS,
 	});
-	const tasksOf = (run: RunRow) => records.state.tasksOf(run);
-	const isStepKnown = stepFaults(found, read, runs, records, tasksOf);
-	const broken = questionFaults(found, read, places);
-	const recorded = recordedCases(
-		records,
+	const commit = Versions.refNamed(
 		folder,
-		read.workOn,
-		read.cases,
-		false,
-	);
+		held?.original ?? read.original ?? "HEAD",
+	)?.commit;
+	const tasksOf = (run: RunRow) => records.state.tasksOf(run);
+	const isWorkOnKnown = read.workOn.step
+		? stepFaults(
+				found,
+				{ ...read, workOn: { ...read.workOn, step: read.workOn.step } },
+				runs,
+				records,
+				tasksOf,
+			)
+		: !found.atIf("work_on", unservedText(folder, read.workOn.graph));
+	const broken = questionFaults(found, read, places);
+	const recorded = casesAsked(records, folder, read.workOn, read.cases, {
+		...(commit ? { dataVersion: Versions.dataVersionAt(folder, commit) } : {}),
+		versionName: "the original",
+		isKept: false,
+	});
 	if (held)
 		recorded.cases = Cases.named(records, [
 			...held.cases.tuning,
 			...(held.cases.test ?? []),
 		]);
-	if (isStepKnown) caseFaults(found, read, recorded, records);
+	if (isWorkOnKnown) caseFaults(found, read, recorded, records);
 	if (recorded.cases.length)
 		replayFaults(found, read, recorded, records, tasksOf);
+	const emptyStore = !read.workOn.step && emptyStoreRefusal(recorded);
+	if (emptyStore) found.at("work_on", emptyStore);
 	const references = referencesOf(found, read, recorded, dirname(path));
 	const tried = triedLines(
 		found,
@@ -99,14 +117,18 @@ export function planOf(
 		{ broken, places, ...(references ? { references } : {}) },
 	);
 	const original = originalLine(found, read, records, folder, held?.original);
-	const commit = Versions.refNamed(
-		folder,
-		held?.original ?? read.original ?? "HEAD",
-	)?.commit;
 	const uncommitted =
 		commit && !held && !read.original ? uncommittedLines(folder, path) : [];
 	const packages = packagesLines(found, folder, commit);
-	if (!runs.length && found.faults.length === 1) {
+	if (!read.workOn.step && !recorded.of && !recorded.missing.length)
+		return {
+			refused: [
+				`no kept run of ${read.workOn.graph}`,
+				...noCaseLines(read.workOn.graph),
+			].join("\n"),
+			next: [],
+		};
+	if (read.workOn.step && !runs.length && found.faults.length === 1) {
 		const { refused } = faulty(path, found.faults);
 		const isTrying =
 			read.read ||
@@ -143,6 +165,8 @@ export function planOf(
 				original,
 				...uncommitted,
 				...packages,
+				...storeLines(read, records, folder),
+				...(recorded.told ?? []),
 				...referenceLines(read, recorded, references, places),
 				...tried,
 			],
@@ -230,7 +254,7 @@ function packagesLines(
 /** What the references leave out, told and never refused: the cases they do not cover, and that no check reads them. */
 function referenceLines(
 	read: ExperimentFile,
-	{ cases }: RecordedCases,
+	{ cases }: CasesFound,
 	references: Record<string, unknown> | undefined,
 	places: ScriptPlaces,
 ): string[] {
@@ -276,6 +300,12 @@ class Faults {
 		readonly faults: FileFault[],
 	) {}
 
+	/** A fault at a line when there is one to say; whether there was. */
+	atIf(line: string, why: string | undefined): boolean {
+		if (why) this.at(line, why);
+		return Boolean(why);
+	}
+
 	at(line: string, why: string, ...inside: string[]): void {
 		const { by } = this.read;
 		const keys = [by[inside.at(-1) ?? line] ?? by[line] ?? "agent", line];
@@ -289,7 +319,7 @@ class Faults {
 /** The steps the file names, held against those recorded; whether the one to improve is among them. */
 function stepFaults(
 	found: Faults,
-	{ workOn, final }: ExperimentFile,
+	{ workOn, final }: ExperimentFile & { workOn: StepName },
 	runs: readonly RunRow[],
 	records: Records,
 	tasksOf: (run: RunRow) => TaskIoRecord[],
@@ -459,15 +489,18 @@ function triedLines(
 /** Each case's outputs as recorded, from the step worked on to the final one, as a replay of it would be read. */
 function recordedSamples(
 	{ workOn, final }: ExperimentFile,
-	{ cases }: RecordedCases,
+	{ cases }: CasesFound,
 	records: Records,
 	tasksOf: (run: RunRow) => TaskIoRecord[],
 ): SampleRecord[] {
-	return cases.flatMap(({ name, graph, sourceRun, taskId, input }) => {
+	return cases.flatMap((found) => {
+		const { name, graph, sourceRun, taskId, input } = found;
 		const run = records.runs.get({ graphId: graph, name: sourceRun });
 		const tasks = run ? tasksOf(run) : [];
-		const own = tasks.findIndex((task) => task.taskId === taskId);
-		if (own < 0) return [];
+		// a whole graph: every step's output, and its final state as a node named after it (store-capture §3)
+		const isWhole = Cases.isWholeGraph(found);
+		const own = isWhole ? 0 : tasks.findIndex((task) => task.taskId === taskId);
+		if (own < 0 || (isWhole && !run)) return [];
 		const last =
 			final && final.step !== workOn.step
 				? tasks.findIndex(
@@ -481,10 +514,15 @@ function recordedSamples(
 				caseName: name,
 				version: "",
 				commit: "",
-				nodes: tasks
-					.slice(own, last + 1 || own + 1)
-					.filter(({ result }) => result !== undefined)
-					.map(({ node, result }) => ({ node, output: result })),
+				nodes: [
+					...(isWhole ? tasks : tasks.slice(own, last + 1 || own + 1))
+						.filter(({ result }) => result !== undefined)
+						.map(({ node, result }) => ({ node, output: result })),
+					// an app's invocation keeps no final state: nothing recorded to try a question on
+					...(isWhole && run?.values !== undefined
+						? [{ node: graph, output: run.values }]
+						: []),
+				],
 				sources: input,
 				calls: [],
 				cost: 0,
@@ -499,7 +537,7 @@ function recordedSamples(
 function caseFaults(
 	found: Faults,
 	{ cases, workOn, disputed }: ExperimentFile,
-	{ cases: made, refused, silent, missing }: RecordedCases,
+	{ cases: made, refused, silent, missing, of, lacking }: CasesFound,
 	records: Records,
 ): void {
 	if (missing.length) {
@@ -507,19 +545,33 @@ function caseFaults(
 			graphId: workOn.graph,
 			limit: RUNS_FOR_NAMES,
 		});
-		const there =
-			"recordings" in cases
-				? [...new Set(all.flatMap((run) => run.recording ?? []))]
-						.sort((one, other) => one - other)
-						.map(String)
-				: idsApart([...new Set(all.map((run) => run.threadId))]);
+		const isByRecording = caseSourcesOf(cases.from)?.some(
+			(source) => source.kind === "recording",
+		);
+		const there = isByRecording
+			? [...new Set(all.flatMap((run) => run.recording ?? []))]
+					.sort((one, other) => one - other)
+					.map((n) => `recording:${n}`)
+			: idsApart([...new Set(all.map((run) => run.threadId))]).map(
+					(id) => `thread:${id}`,
+				);
 		found.at(
 			"cases",
-			`${missing.join("; ")}; its ${"recordings" in cases ? "recordings" : "threads"}: ${shortList(there, THREADS_SHOWN) || "none"}`,
+			`${missing.join("; ")}; its ${isByRecording ? "recordings" : "threads"}: ${shortList(there, THREADS_SHOWN) || "none"}`,
+			"from",
 		);
 		return;
 	}
-	if (!made.length)
+	if (!made.length && !workOn.step)
+		found.at(
+			"cases",
+			[
+				`none of the ${plural(of ?? 0, "case")} kept of ${workOn.graph} fits`,
+				...(lacking ?? []),
+				...refused.slice(0, 3).map((each) => `${each.source}: ${each.why}`),
+			].join("; "),
+		);
+	else if (!made.length)
 		found.at(
 			"cases",
 			[
@@ -538,37 +590,69 @@ function caseFaults(
 	if (unknown.length) found.at("disputed", `no case ${unknown.join(", ")}`);
 }
 
-/** What replaying runs for real, and what it pays for. */
-function replayFaults(
+/**
+ * The steps a replay runs for real, each said safe; a whole graph's, every one, `all` (its store is private), with the
+ * outside traffic its kept runs showed named (CLI decision 5).
+ */
+function safeToReplayFaults(
 	found: Faults,
-	read: ExperimentFile,
-	{ cases }: RecordedCases,
-	records: Records,
-	tasksOf: (run: RunRow) => TaskIoRecord[],
+	{ workOn, safeToReplay }: ExperimentFile,
+	steps: ReadonlySet<string>,
+	outside: readonly string[],
 ): void {
-	const { workOn, final, safeToReplay, mayPayFor } = read;
-	const runs = cases.flatMap(
-		({ graph, sourceRun }) =>
-			records.runs.get({ graphId: graph, name: sourceRun }) ?? [],
-	);
-	const steps = new Set([
-		workOn.step,
-		...(final
-			? runs.flatMap(
-					(run) => stepsBetween(tasksOf(run), workOn.step, final.step) ?? [],
-				)
-			: []),
-	]);
+	if (!workOn.step) {
+		if (safeToReplay !== "all")
+			found.at(
+				"safe to replay",
+				`all, once replaying ${workOn.graph} writes and sends nothing for real but to its store, which is private${outside.length ? `; its kept runs reached outside: ${outside.join(", ")}` : ""}`,
+			);
+		return;
+	}
+	if (safeToReplay === "all") {
+		found.at("safe to replay", "all is a whole graph's: list the steps");
+		return;
+	}
 	const unsafe = [...steps].filter((step) => !safeToReplay.includes(step));
 	if (unsafe.length)
 		found.at(
 			"safe to replay",
 			`${unsafe.join(", ")} ${unsafe.length === 1 ? "runs" : "run"} at every replay: list ${unsafe.length === 1 ? "it" : "them"} once ${unsafe.length === 1 ? "it writes and sends" : "they write and send"} nothing for real`,
 		);
+}
+
+/** What replaying runs for real, and what it pays for. */
+function replayFaults(
+	found: Faults,
+	read: ExperimentFile,
+	{ cases, outside }: CasesFound,
+	records: Records,
+	tasksOf: (run: RunRow) => TaskIoRecord[],
+): void {
+	const { workOn, final, mayPayFor } = read;
+	const runs = cases.flatMap(
+		({ graph, sourceRun }) =>
+			records.runs.get({ graphId: graph, name: sourceRun }) ?? [],
+	);
+	const { step } = workOn;
+	const steps = new Set(
+		step
+			? [
+					step,
+					...(final
+						? runs.flatMap(
+								(run) => stepsBetween(tasksOf(run), step, final.step) ?? [],
+							)
+						: []),
+				]
+			: [workOn.graph],
+	);
+	safeToReplayFaults(found, read, steps, outside ?? []);
 	const models = new Set(
 		runs.flatMap((run) =>
 			Calls.read(records, run).flatMap(({ record }) =>
-				record.kind === "model" && record.model && steps.has(record.node)
+				record.kind === "model" &&
+				record.model &&
+				(!step || steps.has(record.node))
 					? [record.model]
 					: [],
 			),
@@ -598,7 +682,7 @@ function replayFaults(
 function referencesOf(
 	found: Faults,
 	{ references }: ExperimentFile,
-	{ cases }: RecordedCases,
+	{ cases }: CasesFound,
 	folder: string,
 ): Record<string, unknown> | undefined {
 	if (!references) return undefined;
@@ -688,16 +772,25 @@ export function planLines(
 	plan: Plan,
 	/** The versions tried already, questions changed on the way counted as more. */
 	tried = 0,
+	/** Every case named, as a dry run pins them. */
+	isEveryName = false,
 ): string[] {
 	const { read, recorded, split, told } = plan;
-	const { cases, silent, refused } = recorded;
+	const { cases, silent, refused, of, lacking = [] } = recorded;
+	const names = cases.map(({ name }) => name);
 	const { count, threads } = Cases.countedOf(cases);
 	const canWin = questionsOf(read).some(({ guardrail }) => !guardrail);
 	return [
 		...fewLines(plan, tried),
 		...plan.facts,
-		`${stepText(read.workOn)} · ${plural(count, "case")}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refused.length} cannot be replayed (${refused[0]?.source}: ${refused[0]?.why})` : ""}`,
-		`  ${shortList(cases.map(({ name }) => name))}`,
+		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} kept`}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refused.length} cannot be replayed (${refused[0]?.source}: ${refused[0]?.why})` : ""}`,
+		`  ${isEveryName ? names.join(", ") : shortList(names)}`,
+		...lacking.map(
+			(each) => `  ${each.startsWith("stale") ? each : `the mix: ${each}`}`,
+		),
+		...(isEveryName && of !== undefined
+			? refused.slice(1).map(({ source, why }) => `  ${source}: ${why}`)
+			: []),
 		...told.map((each) => `  ${each}`),
 		`  ${Compare.settlesText({ ...split, looksTaken: plan.looksTaken, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		...askedLines(read),

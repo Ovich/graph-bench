@@ -5,7 +5,12 @@ import type { ComparisonState, ExperimentFile } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { moneyText } from "../lib/money-text";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { experimentAddress, originalIn, stateOf } from "./experiment-state";
+import {
+	experimentAddress,
+	originalIn,
+	stateOf,
+	stepText,
+} from "./experiment-state";
 import { questionsOf } from "./final-step";
 import { type Finished, worseEverywhere } from "./finished";
 import {
@@ -212,7 +217,7 @@ function reportText(
 		return [
 			`# ${read.see}`,
 			"",
-			`${head.split(":")[0]}, worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${from}\`.`,
+			`${head.split(":")[0]}, worked on ${stepText(read.workOn)}, measured from \`${from}\`.`,
 			"",
 			...lines.map((each) => `- ${each.trim().replace(/ {2,}/, ": ")}`),
 			"",
@@ -228,7 +233,7 @@ function reportText(
 		"",
 		...(finished.toSettle ? [`To settle it: ${finished.toSettle}.`, ""] : []),
 		...(first ? [`**${first}.**`, ""] : []),
-		`Worked on ${read.workOn.graph}/${read.workOn.step}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
+		`Worked on ${stepText(read.workOn)}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
 		row(
 			"question",

@@ -1,0 +1,187 @@
+// A whole graph's cases from its pool (store-capture §3a, §6; spec tests 12, 15, 16): chosen by from, tags, balance and at
+// most, what is missing said, a stale entry kept apart with its line, the chosen pinned with their seed so a purged run
+// leaves them whole.
+import { expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { Calls } from "../calls";
+import { folderWith, NOW } from "../calls/capture-fixture-files";
+import { Runs } from "../runs";
+import { pooledCases, proposedMix } from ".";
+
+const line = (fields: object) =>
+	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
+
+/** One invocation of intake: its input, its dataVersion, the document it read. */
+const invoked = (entry: string, userId: string, dataVersion = "4") => [
+	line({
+		type: "invoke",
+		entry,
+		root_run_id: entry,
+		graph: "intake",
+		input: { userId, documentId: "d1" },
+		configurable: {},
+		dataVersion,
+	}),
+	line({
+		type: "item",
+		hash: `h-${userId}`,
+		namespace: ["documents", userId],
+		key: "d1",
+		value: { text: userId },
+	}),
+	line({
+		type: "snapshot",
+		entry,
+		namespace: ["documents", userId],
+		items: [`h-${userId}`],
+	}),
+	line({
+		type: "store",
+		entry,
+		node: "read",
+		step: 1,
+		seq: 1,
+		op: "get",
+		namespace: ["documents", userId],
+		key: "d1",
+		result: {
+			namespace: ["documents", userId],
+			key: "d1",
+			value: { text: userId },
+		},
+	}),
+];
+
+function poolWith(
+	invocations: string[][],
+	tags: Record<string, string[]> = {},
+) {
+	const made = folderWith();
+	made.records.recordings.start();
+	writeFileSync(made.file(5), `${invocations.flat().join("\n")}\n`);
+	Calls.captured.readNow(made.records, {
+		...made.intake,
+		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
+			Runs.keepAppRun(made.records, made.folder, call, false),
+		keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
+			Runs.keepEntry(made.records, made.folder, invoke),
+	});
+	for (const [entry, held] of Object.entries(tags))
+		made.records.entries.setTags(entry, held, "h");
+	return made;
+}
+
+const asked = { dataVersion: "4", versionName: "the original", isKept: false };
+
+test("15: tags filter, balance keeps the mix even across the values seen, at most caps it; what the mix lacks is said", () => {
+	const { records } = poolWith(
+		["e1", "e2", "e3", "e4", "e5"].map((entry, at) => invoked(entry, `u${at}`)),
+		{
+			e1: ["domain:shop", "stage:early"],
+			e2: ["domain:shop", "stage:early"],
+			e3: ["domain:shop", "stage:early"],
+			e4: ["domain:shop", "stage:full"],
+			e5: ["domain:bank", "stage:full"],
+		},
+	);
+	const found = pooledCases(
+		records,
+		"intake",
+		{ from: "intake", tags: ["domain:shop"], balance: "stage", atMost: 4 },
+		asked,
+	);
+	expect(found.cases.map(({ sourceRun }) => sourceRun)).toEqual([
+		"r1",
+		"r2",
+		"r4",
+	]);
+	expect(found.lacking).toEqual(["1 of 2 with stage:full"]);
+	expect(found.of).toBe(4);
+	expect(found.balance?.values).toEqual([
+		{ value: "early", chosen: 2, wanted: 2, kept: 3 },
+		{ value: "full", chosen: 1, wanted: 2, kept: 1 },
+	]);
+	expect(
+		pooledCases(records, "intake", { from: "recording:9" }, asked).missing,
+	).toEqual(["recording:9 holds no kept run of intake"]);
+	expect(
+		pooledCases(
+			records,
+			"intake",
+			{ from: ["intake/r2", "intake/r5"] },
+			asked,
+		).cases.map(({ sourceRun }) => sourceRun),
+	).toEqual(["r2", "r5"]);
+});
+
+test("15: the same input on the same seed is one entry; a mix with no balance is the oldest first", () => {
+	const { records } = poolWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u1"),
+		invoked("e3", "u3"),
+	]);
+	expect(
+		pooledCases(
+			records,
+			"intake",
+			{ from: "intake", atMost: 5 },
+			asked,
+		).cases.map(({ sourceRun }) => sourceRun),
+	).toEqual(["r1", "r3"]);
+	expect(proposedMix([], { atMost: 2 })).toEqual({
+		chosen: [],
+		missing: ["0 of 2"],
+	});
+});
+
+test("12: an entry kept under another dataVersion than the version's is stale: kept apart, never chosen, refused by its line", () => {
+	const { records } = poolWith(
+		[invoked("e1", "u1", "3"), invoked("e2", "u2", "4")],
+		{
+			e1: ["stage:full"],
+			e2: ["stage:early"],
+		},
+	);
+	const found = pooledCases(
+		records,
+		"intake",
+		{ from: "intake", balance: "stage" },
+		asked,
+	);
+	expect(found.cases.map(({ sourceRun }) => sourceRun)).toEqual(["r2"]);
+	expect(found.refused).toEqual([
+		{
+			source: "r1",
+			why: 'recorded under dataVersion "3", the original declares "4": stale; record it again',
+		},
+	]);
+	expect(found.stale).toBe(1);
+	expect(found.lacking).toEqual([
+		"0 of 1 with stage:full",
+		"stale: 1 with stage:full; the mix lacks stage:full",
+	]);
+});
+
+test("16: a chosen case is pinned with its input and seed: the run purged, the case is whole", () => {
+	const { records } = poolWith([invoked("e1", "u1")]);
+	const [pinned] = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		{ ...asked, isKept: true },
+	).cases;
+	expect(pinned?.seed).toEqual({
+		namespaces: [["documents", "u1"]],
+		items: [
+			{ namespace: ["documents", "u1"], key: "d1", value: { text: "u1" } },
+		],
+	});
+	const recording = records.recordings.current()?.id as number;
+	records.recordings.stop();
+	records.deleteRecordings([recording]);
+	expect(records.runs.get({ graphId: "intake", name: "r1" })).toBeUndefined();
+	expect(records.cases.get(pinned?.name as string)).toMatchObject({
+		input: { userId: "u1", documentId: "d1" },
+		seed: pinned?.seed,
+	});
+});

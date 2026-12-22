@@ -126,7 +126,8 @@ export async function withReplays(
 	const through = finalStepOf(read);
 	const reach: ReplayReach = {
 		...(through ? { through } : {}),
-		safe: read.safeToReplay,
+		// a whole graph replays on a private store: its own steps are T7b's to run (store-capture §3)
+		safe: read.safeToReplay === "all" ? [] : read.safeToReplay,
 	};
 	const sender = given?.(records, reach) ?? replaySender(records, at, reach);
 	try {

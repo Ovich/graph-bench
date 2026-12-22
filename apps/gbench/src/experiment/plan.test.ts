@@ -20,10 +20,10 @@ const check = async (
 ) => {
 	const shop = shopWith(made);
 	shop.write(text);
-	return { shop, answer: await shop.start({ check: true }) };
+	return { shop, answer: await shop.start({ "dry-run": true }) };
 };
 
-test("--check: the cases, the split, what they can settle and what it costs; nothing sent, nothing kept", async () => {
+test("--dry-run: the cases, the split, what they can settle and what it costs; nothing sent, nothing kept", async () => {
 	const { shop, answer } = await check({ conversations: 13, silent: [13] });
 	expect(answer.exit).toBe(0);
 	const { commit = "" } = Versions.refNamed(shop.folder, "main") ?? {};
@@ -93,7 +93,7 @@ test("what installs its packages in the bench's copy is said; packages nothing s
 		git(shop.folder, "commit", "-qm", "more");
 	};
 	committed(files);
-	const lacking = await shop.start({ check: true });
+	const lacking = await shop.start({ "dry-run": true });
 	expect(lacking.exit).toBe(2);
 	expect(lacking.text).toContain(
 		"line 4: work_on: the bench serves each version from a copy of its commit, where package.json's packages are to be installed, and the commit holds no lockfile",
@@ -101,9 +101,9 @@ test("what installs its packages in the bench's copy is said; packages nothing s
 	expect((await shop.start()).exit).toBe(2);
 	// there, and not committed: the copy would not have it
 	writeFileSync(join(shop.folder, "package-lock.json"), "{}");
-	expect((await shop.start({ check: true })).exit).toBe(2);
+	expect((await shop.start({ "dry-run": true })).exit).toBe(2);
 	committed({ "package-lock.json": "{}" });
-	const right = await shop.start({ check: true });
+	const right = await shop.start({ "dry-run": true });
 	expect(right.exit).toBe(0);
 	expect(right.text).toContain(
 		"\n  its packages, in the bench's copy: npm ci (package-lock.json)\n",
@@ -113,7 +113,7 @@ test("what installs its packages in the bench's copy is said; packages nothing s
 test("what it still costs, once started: nothing for an original replayed on to the final step", async () => {
 	const { shop } = await check({});
 	const costs = async () =>
-		(await shop.start({ check: true })).text.match(/costs about \S+/)?.[0];
+		(await shop.start({ "dry-run": true })).text.match(/costs about \S+/)?.[0];
 	expect(await costs()).toBe("costs about $0.018");
 	await shop.judged(shop.start());
 	expect(await costs()).toBe("costs about $0.00");
@@ -122,8 +122,8 @@ test("what it still costs, once started: nothing for an original replayed on to 
 test("how many more to record is true by the split itself: with so many new ones a third is held back, with one fewer none", async () => {
 	type Shop = ReturnType<typeof shopWith>;
 	const checked = async (shop: Shop, cases: string) => {
-		shop.write(FILE.replace("{ recording: 1 }", cases));
-		const { text } = await shop.start({ check: true });
+		shop.write(FILE.replace("{ from: recording:1 }", cases));
+		const { text } = await shop.start({ "dry-run": true });
 		const [, more] = text.match(/record (\d+) more first/) ?? [];
 		const [, held] = text.match(/(\d+) held back: /) ?? [];
 		return { more: more && Number(more), held: held && Number(held) };
@@ -146,7 +146,7 @@ test("how many more to record is true by the split itself: with so many new ones
 		});
 	};
 	const recordingsOf = (shop: Shop) => () =>
-		`{ recording: [${shop.records.recordings.list().map((_, at) => at + 1)}] }`;
+		`{ from: [${shop.records.recordings.list().map((_, at) => `recording:${at + 1}`)}] }`;
 
 	const free = shopWith({ conversations: 9 });
 	await added(free, 3, recordingsOf(free));
@@ -179,7 +179,7 @@ test("how many more to record is true by the split itself: with so many new ones
 			{ length: there - 12 },
 			(_, at) => `thread-${at + 13}`,
 		);
-		return `{ threads: [${[...threads, ...since].join(", ")}] }`;
+		return `{ from: [${[...threads, ...since].map((id) => `thread:${id}`).join(", ")}] }`;
 	});
 });
 
@@ -214,8 +214,8 @@ test("a graph, a recording or a file that is not there says what there is", asyn
 	expect(await why(FILE.replaceAll("shop/", "store/"))).toContain(
 		"line 4: work_on: no recorded run of store; the graphs with recorded runs: shop",
 	);
-	expect(await why(FILE.replace("recording: 1", "recording: 7"))).toContain(
-		"line 6: cases: recording 7 holds no run of shop; its recordings: 1",
+	expect(await why(FILE.replace("recording:1", "recording:7"))).toContain(
+		"line 6: cases › from: recording:7 holds no run of shop; its recordings: recording:1",
 	);
 	expect(await why(FILE.concat("  references: held.yaml\n"))).toContain(
 		"line 14: references: held.yaml: ",
@@ -226,7 +226,7 @@ test("a graph, a recording or a file that is not there says what there is", asyn
 		"r1: [Monday]\nr77: [Friday]\n",
 	);
 	shop.write(FILE.concat("  references: held.yaml\n"));
-	expect((await shop.start({ check: true })).text).toContain(
+	expect((await shop.start({ "dry-run": true })).text).toContain(
 		"held.yaml: no case r77; the cases: r1, ",
 	);
 });
@@ -238,17 +238,17 @@ test("conversations an earlier experiment holds back never change side: told by 
 	expect(heldBack).toHaveLength(8);
 	const threads = (names: readonly string[]) =>
 		FILE.replace(
-			"{ recording: 1 }",
-			`{ threads: [${names.map((name) => name.replace("r", "thread-")).join(", ")}] }`,
+			"{ from: recording:1 }",
+			`{ from: [${names.map((name) => name.replace("r", "thread:thread-")).join(", ")}] }`,
 		);
 	shop.write(threads(heldBack as string[]));
-	const none = await shop.start({ check: true });
+	const none = await shop.start({ "dry-run": true });
 	expect(none.exit).toBe(2);
 	expect(none.text).toBe(
 		"8 cases from 8 conversations, all held back by exp:1: none left to work on. Record new ones: 6 can settle a version",
 	);
 	shop.write(threads([...(heldBack as string[]), ...shop.cases().slice(0, 2)]));
-	const two = await shop.start({ check: true });
+	const two = await shop.start({ "dry-run": true });
 	expect(two.exit).toBe(0);
 	expect(two.text).toStartWith(
 		"2 conversations to work on: on so few no version can read better, nor worse. Good for reading outputs side by side, and for what a check passes or fails. 4 more can settle a version\n",
@@ -256,14 +256,17 @@ test("conversations an earlier experiment holds back never change side: told by 
 	expect(two.text).toContain("2 to work on · 8 held back: 3 confirmations");
 	// six new ones, beside the recording those came from
 	shop.record(6);
-	shop.write(FILE.replace("recording: 1", "recording: [1, 2]"));
-	const both = await shop.start({ check: true });
+	shop.write(FILE.replace("recording:1", "[recording:1, recording:2]"));
+	const both = await shop.start({ "dry-run": true });
 	expect(both.exit).toBe(0);
 	expect(both.text).toContain("shop/write · 30 cases");
-	expect(both.text).toContain("and 10 more");
-	shop.write(FILE.replace("recording: 1", "recording: [1, 2, 9]"));
-	expect((await shop.start({ check: true })).text).toContain(
-		"line 6: cases: recording 9 holds no run of shop; its recordings: 1, 2",
+	// a dry run names every case it would pin
+	expect(both.text).toContain("r29, r30\n");
+	shop.write(
+		FILE.replace("recording:1", "[recording:1, recording:2, recording:9]"),
+	);
+	expect((await shop.start({ "dry-run": true })).text).toContain(
+		"line 6: cases › from: recording:9 holds no run of shop; its recordings: recording:1, recording:2",
 	);
 });
 
@@ -272,9 +275,12 @@ test("a thread the file names and nobody recorded, or that never came to the ste
 	const shop = shopWith({ conversations: 7, threadOf: id });
 	const told = async (...ids: string[]) => {
 		shop.write(
-			FILE.replace("{ recording: 1 }", `{ threads: ["${ids.join('", "')}"] }`),
+			FILE.replace(
+				"{ from: recording:1 }",
+				`{ from: ["${ids.map((id) => `thread:${id}`).join('", "')}"] }`,
+			),
 		);
-		return await shop.start({ check: true });
+		return await shop.start({ "dry-run": true });
 	};
 	const all = [1, 2, 3, 4, 5, 6].map(id);
 	expect((await told(...all)).exit).toBe(0);
@@ -282,7 +288,7 @@ test("a thread the file names and nobody recorded, or that never came to the ste
 	const unknown = await told(...all, "0099-none");
 	expect(unknown.exit).toBe(2);
 	expect(unknown.text).toContain(
-		"line 6: cases: no thread 0099-none; its threads: ",
+		"line 6: cases › from: no thread 0099-none; its threads: thread:",
 	);
 	shop.records.runs.create({
 		graphId: "shop",
@@ -295,7 +301,7 @@ test("a thread the file names and nobody recorded, or that never came to the ste
 		commit: "",
 	});
 	expect((await told(...all, "idle-thread")).text).toContain(
-		"line 6: cases: thread idle-thread holds no input of write",
+		"line 6: cases › from: thread idle-thread holds no input of write",
 	);
 });
 
@@ -307,15 +313,15 @@ test("what versions are measured from is said; no such branch is a fault, and a 
 	const commit = shop.records.versions.get("v2")?.commit.slice(0, 7);
 	const line = (text: string) =>
 		text.split("\n").find((each) => each.includes("the original: "));
-	expect(line((await shop.start({ check: true })).text)).toMatch(
+	expect(line((await shop.start({ "dry-run": true })).text)).toMatch(
 		/^ {2}the original: pinned when it started · [0-9a-f]{7} "the shop"$/,
 	);
 	shop.write(`${FILE}  original: a\n`);
-	expect(line((await shop.start({ check: true })).text)).toBe(
+	expect(line((await shop.start({ "dry-run": true })).text)).toBe(
 		`  the original: a · ${commit} "it says: Monday it comes" · this is v2's own commit: versions would be measured against v2; name another with original: <branch or commit>`,
 	);
 	shop.write(`${FILE}  original: no-such\n`);
-	const wrong = await shop.start({ check: true });
+	const wrong = await shop.start({ "dry-run": true });
 	expect(wrong.exit).toBe(2);
 	expect(wrong.text).toContain(
 		"line 14: original: no branch or commit no-such",
@@ -346,7 +352,7 @@ test("references that leave cases out, or that no check reads, are told and stop
 		shop.write(
 			`${FILE.replace("length: { check: words 2-12 }", "days: { check: days }")}  references: held.yaml\n`,
 		);
-		return shop.start({ check: true });
+		return shop.start({ "dry-run": true });
 	};
 	const told = await reading("{ nodes }");
 	expect(told.exit).toBe(0);
@@ -369,7 +375,7 @@ test("each step has its own reader; each reader and check is tried on what was r
 		'  at the final step: { better: { warm: "Which is warmer?" }, read: last }\n';
 	const checked = async (more = "", file = FILE) => {
 		shop.write(`${file}  read: own\n${more}`);
-		return await shop.start({ check: true });
+		return await shop.start({ "dry-run": true });
 	};
 	script(
 		"readers",
@@ -435,7 +441,7 @@ test("what keeps a question from any result is said first, and the line runs: no
 		"plan never ran after write in what is recorded: what is improved there may never be seen at the end",
 		"nothing is asked under better: a version can be worse here, or lose nothing, never better",
 	];
-	const told = await shop.start({ check: true });
+	const told = await shop.start({ "dry-run": true });
 	expect(told.exit).toBe(0);
 	expect(told.text.split("\n").slice(0, 2)).toEqual(facts);
 	expect(told.text).toContain("\n  must not worsen: kind, length\n");
@@ -450,7 +456,7 @@ test("a check and a reader named by a path are files beside the experiment's, wh
 	shop.write(
 		`${FILE.replace("check: words 2-12", "check: ./checks/short.mjs 60")}  read: ./readers/own.mjs\n`,
 	);
-	const missing = await shop.start({ check: true });
+	const missing = await shop.start({ "dry-run": true });
 	expect(missing.text).toContain("experiment.yaml: 2 faults");
 	expect(missing.text).toContain(
 		`line 11: must not worsen › length: check ./checks/short.mjs: no file ${join(shop.folder, "checks", "short.mjs")}`,
@@ -468,7 +474,7 @@ test("a check and a reader named by a path are files beside the experiment's, wh
 		join(shop.folder, "readers", "own.mjs"),
 		"export default ({ nodes: [{ output }] }) => output.reply;",
 	);
-	const right = await shop.start({ check: true });
+	const right = await shop.start({ "dry-run": true });
 	expect(right.exit).toBe(0);
 	expect(right.text).not.toContain("gives nothing");
 });
@@ -479,7 +485,7 @@ test("nothing recorded yet: every other fault is told all the same, and that the
 	shop.write(
 		`${FILE.replace("words 2-12", "wordz 1")}  read: none-such\n  references: held.yaml\n  original: nowhere\n`,
 	);
-	const wrong = await shop.start({ check: true });
+	const wrong = await shop.start({ "dry-run": true });
 	expect(wrong.text.split("\n")).toEqual([
 		"experiment.yaml: 5 faults",
 		expect.stringContaining("line 4: work_on: no recorded run of shop"),
@@ -491,7 +497,7 @@ test("nothing recorded yet: every other fault is told all the same, and that the
 		expect.stringContaining("line 16: original: no branch or commit nowhere"),
 	]);
 	shop.write(FILE);
-	const right = await shop.start({ check: true });
+	const right = await shop.start({ "dry-run": true });
 	expect(right.exit).toBe(2);
 	expect(right.text).toContain("experiment.yaml: 1 fault\n");
 	expect(right.text).toContain(
@@ -530,7 +536,7 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	const said = startVerbOf()(shop.context, {
 		verb: "start",
 		args: [shop.path],
-		flags: { check: true },
+		flags: { "dry-run": true },
 		folder: shop.folder,
 		agentConfig: configFolder,
 	});
@@ -544,7 +550,7 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	const refused = await startVerbOf()(shop.context, {
 		verb: "start",
 		args: [shop.path],
-		flags: { check: true },
+		flags: { "dry-run": true },
 		folder: shop.folder,
 		agentConfig: configFolder,
 	});
@@ -600,7 +606,7 @@ test("the uncommitted files of the folder are named, the experiment's own aside:
 	writeFileSync(join(shop.folder, "reply.txt"), "not committed");
 	const said: string[] = [];
 	shop.context.say = (each) => said.push(each);
-	const checked = await shop.start({ check: true });
+	const checked = await shop.start({ "dry-run": true });
 	const line =
 		"1 file not committed: reply.txt. The original is the last commit, without it";
 	expect(checked.text).toContain(line);
@@ -611,7 +617,7 @@ test("the uncommitted files of the folder are named, the experiment's own aside:
 test("the steps that run for real are those a replay comes to: the one worked on alone, where it is the final one", async () => {
 	const shop = shopWith();
 	shop.write(FILE.replace("final: shop/send", "final: shop/write"));
-	expect((await shop.start({ check: true })).text).toMatch(
+	expect((await shop.start({ "dry-run": true })).text).toMatch(
 		/\n {2}write runs for real on [0-9a-f]{7}, the original, and on each version\n/,
 	);
 });

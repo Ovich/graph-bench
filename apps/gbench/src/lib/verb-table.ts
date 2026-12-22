@@ -66,9 +66,9 @@ const JSON_RULES = [
 const FILE_FORM = `  person:                        # decided by the person; where a line stands says who decided it
     see: <what they want to see>
     final: <graph>/<step>        # optional: the step whose output they finally see
-    work_on: <graph>/<step>      # the step to improve
+    work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
   agent:
-    cases: { recording: <n> }    # or { recording: [<n>, <n>] } or { threads: [<id>, …] }: gbench record lists the recordings, gbench record <n> its threads
+    cases: { from: recording:<n> }  # from: <graph> (its kept cases), recording:<n>, thread:<id>, <graph>/<run>, or a list; a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
     better:                      # which of two is better; a question that holds a comma or a colon goes in quotes
       says when: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
@@ -84,13 +84,13 @@ const FILE_FORM = `  person:                        # decided by the person; whe
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
     original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
     may pay for: [<model>, …]
-    safe to replay: [<step>, …]  # those that write and send nothing for real
+    safe to replay: [<step>, …]  # those that write and send nothing for real; a whole graph: all
   a check: words <10-45> | numbers-in-sources, the bench's own, or a program of yours, a file beside this one; what follows its path is its arg (check: ./checks/days.mjs 2):
     export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
     sources: what the step was given; reference: the case's own entry in the references
   a reader: a file beside this one too: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
     nodes holds the one step it is named for: work_on's, or final's under "at the final step"; export const nodes = ["<step>", …] gives it others of the replay
-    --check runs each reader and each check on the recorded outputs, free, and says where one gives nothing
+    --dry-run runs each reader and each check on the recorded outputs, free, and says where one gives nothing
   a check or a reader changed is another question, asked again of every version by start
   references: a YAML file, <case>: <anything the check reads>, one entry a case`;
 
@@ -99,12 +99,14 @@ const verbTable: VerbEntry[] = [
 		verb: "start",
 		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench start <file> [--check]   start the experiment a file says: the file checked against what was recorded, every fault at its line; then the original replayed and its judges tried on it. Beside it, the judging agent: gbench judge",
+			"gbench start <file> [--dry-run]   start the experiment a file says: the file checked against what was recorded, every fault at its line; then the original replayed and its judges tried on it. Beside it, the judging agent: gbench judge",
+			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from the cases kept of it, untracked, each value to write a <fill: …>",
 			"  the same line again goes on; after an edit, the questions changed are asked of every version, on the replays kept; other cases, steps or original are another experiment",
-			"  --check   only check: what would leave a question without an answer, the cases, what they can settle, what it costs, what may stop to ask the person",
+			"  --dry-run   only check: the exact cases start pins, what can't be replayed and why, what would leave a question without an answer, what they can settle, what it costs, what may stop to ask the person",
 			FILE_FORM,
 		].join("\n"),
-		flags: { check: "switch" },
+		flags: { "dry-run": "switch", check: "switch" },
+		onNotFinished: "run the next: line",
 		answeredBy: "start",
 	},
 	{

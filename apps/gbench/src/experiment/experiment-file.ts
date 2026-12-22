@@ -4,10 +4,13 @@
 import {
 	ANCHORED_GRADES,
 	type DecidedBy,
+	type ExperimentCases,
 	type ExperimentFile,
 	type RubricCriterion,
 	type StepName,
+	type WorkOn,
 } from "@graph-bench/contracts";
+import { caseSourcesOf, FROM_FORM } from "../cases";
 import { brokenLineOf, type FileLines, linesOf } from "./file-lines";
 
 export interface FileFault {
@@ -54,6 +57,9 @@ const QUESTION_FORM =
 	"a question in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }";
 /** What a comma or a colon does to a question written bare. */
 const QUOTE_IT = "a question that holds a comma or a colon goes in quotes";
+const CASES_FORM =
+	"{ from: <graph>, tags: [<key>:<value>, …], balance: <key>, at most: <n> }, only from needed";
+const TAG = /^[^:\s]+:\S+$/;
 const NAME = /^[\p{L}\p{N}-]+( [\p{L}\p{N}-]+)*$/u;
 
 const isMap = (value: unknown): value is Given =>
@@ -80,8 +86,27 @@ export function readExperimentFile(text: string): FileRead {
 	}
 	const reader = new FileReader(lines);
 	const file = reader.read(given);
-	return { ...(file ? { file } : {}), lines, faults: reader.faults };
+	// a drafted line left as drafted says what to write there, whatever else its line holds
+	const unfilled = text.split(/\r?\n/).flatMap((each, at) =>
+		[...each.matchAll(PLACEHOLDER)].map((found) => ({
+			line: at + 1,
+			why: `fill: ${found[1]}`,
+		})),
+	);
+	const unfilledLines = new Set(unfilled.map(({ line }) => line));
+	return {
+		...(file ? { file } : {}),
+		lines,
+		faults: [
+			...reader.faults.filter(({ line }) => !unfilledLines.has(line)),
+			...unfilled,
+		],
+	};
 }
+
+/** What a drafted file leaves to fill: `<fill: what to write>`. */
+const PLACEHOLDER = /<fill: ([^>]+)>/g;
+export const placeholderOf = (what: string) => `<fill: ${what}>`;
 
 /** What may stand under `at the final step`. */
 const FINAL_FORM = "better, must not worsen and read";
@@ -178,19 +203,23 @@ class FileReader {
 		const see = one("see", "what the person wants to see", text, true);
 		const workOn = one(
 			"work_on",
-			"the step to improve, <graph>/<step>",
-			stepOf,
+			"the graph to improve, <graph>, or one step of it, <graph>/<step>",
+			workOnOf,
 			true,
 		);
 		const final = one("final", "the step finally seen, <graph>/<step>", stepOf);
-		const cases = one(
-			"cases",
-			"{ recording: 3 }, { recording: [3, 4] } or { threads: [<id>, …] }",
-			casesOf,
-			true,
-		);
+		if (final && workOn && !workOn.step)
+			this.fault(
+				[by.final ?? "agent", "final"],
+				"a whole graph's final state is what is judged: no final with it",
+			);
+		const [casesGiven] = held.get("cases") ?? [];
+		if (casesGiven) by.cases = casesGiven.by;
+		else this.fault(["person", "cases"], `missing: ${CASES_FORM}`);
+		const cases =
+			casesGiven && this.casesOf([casesGiven.by, "cases"], casesGiven.value);
 		const questions = (path: readonly string[], map: unknown) =>
-			this.questionsOf(path, map, workOn?.step ?? "*", by);
+			this.questionsOf(path, map, workOn?.step ?? workOn?.graph ?? "*", by);
 		const faultsBefore = this.faults.length;
 		const better = (held.get("better") ?? []).flatMap(({ by: who, value }) =>
 			questions([who, "better"], value),
@@ -225,7 +254,10 @@ class FileReader {
 			),
 		};
 		const mayPayFor = one("may pay for", "[<model>, …]", texts) ?? [];
-		const safeToReplay = one("safe to replay", "[<step>, …]", texts) ?? [];
+		const safeToReplay =
+			one("safe to replay", "all, or [<step>, …]", (value) =>
+				value === "all" ? ("all" as const) : texts(value),
+			) ?? [];
 		const disputed = one("disputed", "[<case>, …]", texts) ?? [];
 		if (!see || !workOn || !cases) return undefined;
 		return {
@@ -311,6 +343,56 @@ class FileReader {
 		return found;
 	}
 
+	/** `cases: { from, tags?, balance?, at most? }`; the spellings `from` absorbed, each refused with its new one. */
+	private casesOf(
+		path: readonly string[],
+		value: unknown,
+	): ExperimentCases | undefined {
+		if (!isMap(value)) return this.fault(path, CASES_FORM);
+		const { recording, threads, from, tags, balance } = value;
+		if (recording !== undefined || threads !== undefined) {
+			const addresses = [
+				...[recording ?? []].flat().map((n) => `recording:${n}`),
+				...[threads ?? []].flat().map((id) => `thread:${id}`),
+			];
+			return this.fault(
+				path,
+				`now { from: ${addresses.length > 1 ? `[${addresses.join(", ")}]` : addresses[0]} }`,
+			);
+		}
+		const strangers = Object.keys(value).filter(
+			(key) => !["from", "tags", "balance", "at most"].includes(key),
+		);
+		if (strangers.length)
+			return this.fault([...path, strangers[0] as string], CASES_FORM);
+		const isFromRead =
+			(isText(from) || (Array.isArray(from) && from.length)) &&
+			caseSourcesOf(from as string | string[]);
+		if (!isFromRead) return this.fault([...path, "from"], FROM_FORM);
+		const tagsRead =
+			tags === undefined
+				? []
+				: [tags].flat().map((each) => String(each).trim());
+		if (tagsRead.some((each) => !TAG.test(each)))
+			return this.fault([...path, "tags"], "[<key>:<value>, …]");
+		if (balance !== undefined && !(isText(balance) && !balance.includes(":")))
+			return this.fault([...path, "balance"], "a tag's key, as stage");
+		const atMost = value["at most"];
+		if (
+			atMost !== undefined &&
+			!(Number.isInteger(atMost) && Number(atMost) > 0)
+		)
+			return this.fault([...path, "at most"], "a count, 1 or more");
+		return {
+			from: Array.isArray(from)
+				? from.map((each) => String(each).trim())
+				: String(from).trim(),
+			...(tagsRead.length ? { tags: tagsRead } : {}),
+			...(balance === undefined ? {} : { balance: String(balance).trim() }),
+			...(atMost === undefined ? {} : { atMost: Number(atMost) }),
+		};
+	}
+
 	/** The questions under `better` or `must not worsen`, each with who asked it. */
 	private questionsOf(
 		path: readonly string[],
@@ -383,15 +465,8 @@ function stepOf(value: unknown): StepName | undefined {
 	return graph && step ? { graph, step } : undefined;
 }
 
-function casesOf(value: unknown): ExperimentFile["cases"] | undefined {
-	if (!isMap(value) || Object.keys(value).length !== 1) return undefined;
-	const { recording, threads } = value;
-	const recordings = [recording].flat();
-	if (recording !== undefined)
-		return recordings.length && recordings.every(Number.isInteger)
-			? { recordings: [...new Set(recordings as number[])] }
-			: undefined;
-	return Array.isArray(threads) && threads.length
-		? { threads: [...new Set(threads.map(String))] }
-		: undefined;
+/** `<graph>`, the whole graph; `<graph>/<step>`, one step of it. */
+function workOnOf(value: unknown): WorkOn | undefined {
+	const typed = String(value ?? "").trim();
+	return /^[^/\s]+$/.test(typed) ? { graph: typed } : stepOf(typed);
 }

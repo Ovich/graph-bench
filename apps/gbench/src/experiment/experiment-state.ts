@@ -3,8 +3,8 @@ import {
 	CONFIDENCE,
 	type ExperimentState,
 	leastCasesAt,
-	type StepName,
 	tuningConfidence,
+	type WorkOn,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type { JudgedExperiment } from "../compare";
@@ -63,7 +63,9 @@ export const experimentOfFile = (
 ): ExperimentRecord | undefined =>
 	records.experiments.list().find(({ setup }) => setup.file.path === path);
 
-export const stepText = ({ graph, step }: StepName) => `${graph}/${step}`;
+/** <graph>/<step>; a whole graph, <graph>. */
+export const stepText = ({ graph, step }: WorkOn) =>
+	step ? `${graph}/${step}` : graph;
 
 /** What its own replays cost, and how many it holds of its own and reused. */
 function spendOf(records: Records, { n }: ExperimentRecord) {

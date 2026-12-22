@@ -21,8 +21,8 @@ afterAll(async () => {
 });
 
 const THREADS = FILE.replace(
-	"{ recording: 1 }",
-	`{ threads: [${[1, 2, 3, 4, 5, 6].map((n) => `thread-${n}`).join(", ")}] }`,
+	"{ from: recording:1 }",
+	`{ from: [${[1, 2, 3, 4, 5, 6].map((n) => `thread:thread-${n}`).join(", ")}] }`,
 );
 const REQUIRES = { shop: { requires: ["configurable.shop"] } };
 
@@ -62,7 +62,7 @@ test("recorded without what its graph needs: refused by its path, and nothing sa
 	recordConversations(shop.records, 6, { config: null });
 	writeFileSync(join(shop.folder, "held.json"), '{ "r1": ["Monday"] }');
 	shop.write(THREADS.concat("  references: held.json\n  disputed: [r1]\n"));
-	const { exit, text } = await shop.start({ check: true });
+	const { exit, text } = await shop.start({ "dry-run": true });
 	expect(exit).toBe(2);
 	expect(text.split("\n").slice(1)).toEqual([
 		expect.stringContaining(
@@ -71,7 +71,7 @@ test("recorded without what its graph needs: refused by its path, and nothing sa
 	]);
 	// a graph that asks for none: a run truly recorded without is a case like any
 	writeFileSync(join(shop.folder, "gbench.json"), "{}");
-	expect((await shop.start({ check: true })).exit).toBe(0);
+	expect((await shop.start({ "dry-run": true })).exit).toBe(0);
 });
 
 test("a run as a list reads it says its config was not read", () => {

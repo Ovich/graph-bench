@@ -1,0 +1,322 @@
+// A whole graph's cases (store-capture §3, §3a, §6): chosen from its pool by `cases: { from, tags, balance, at most }`,
+// each an invocation kept while recording was on, replayed as its input on a new thread on a private store seeded as it
+// started. Stale entries are kept apart and named; what a replay can't reproduce is told per case, never silently.
+import {
+	type CasesFromPool,
+	LARGE_NAMESPACE_ITEMS,
+	type PoolEntry,
+	type StoreItem,
+} from "@graph-bench/contracts";
+import { Calls } from "../calls";
+import type {
+	CaseRecord,
+	CaseSeed,
+	EntryRecord,
+	Records,
+	RunFacts,
+} from "../records";
+import type { CaseRefusal } from "./case-extraction";
+import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
+import { proposedMix, tagValueOf } from "./proposed-mix";
+import type { RecordedCases } from "./recorded-cases";
+
+/** The newest runs of a graph that are looked through. */
+const RUNS_READ = 5_000;
+
+export interface PooledCases extends RecordedCases {
+	/** What a replay of the chosen cases does not reproduce, a line each: told, never refused. */
+	told: string[];
+	/** The pool's entries `from` and `tags` gave, stale ones included. */
+	of: number;
+	stale: number;
+	/** What the mix lacks (`0 of 8 with stage:full`). */
+	lacking: string[];
+	balance?: {
+		key: string;
+		values: { value: string; chosen: number; wanted: number; kept: number }[];
+	};
+	/** The hosts and nodes the chosen cases reached outside the process, `node → host`. */
+	outside: string[];
+	/** Pinning a dry run's list: how many the mix would choose now beside it. */
+	grew?: number;
+}
+
+export interface PoolAsked {
+	/** The `dataVersion` of the version replays run at, and its name (`the original`, `v4`). */
+	dataVersion?: string;
+	versionName: string;
+	/** Kept in the records, the seed pinned; else only told. */
+	isKept: boolean;
+	/** The cases a dry run chose, by run: those pinned, whatever the pool kept since. */
+	only?: readonly string[];
+}
+
+type Pooled = PoolEntry & { entry: string; startedAt: string };
+
+export function pooledCases(
+	records: Records,
+	graph: string,
+	pick: CasesFromPool,
+	asked: PoolAsked,
+): PooledCases {
+	const sources = caseSourcesOf(pick.from) ?? [];
+	const heads = records.runs.heads({ graphId: graph, limit: RUNS_READ });
+	const runOf = new Map(heads.map((run) => [run.name, run]));
+	const missing = sources.flatMap((source) =>
+		source.kind === "graph" && source.graph !== graph
+			? [`${source.graph} is another graph than work_on ${graph}`]
+			: [],
+	);
+	const pool = records
+		.poolOf(graph, asked.dataVersion)
+		.filter((entry) =>
+			sources.some((source) => isFromSource(source, entry, runOf, records)),
+		);
+	for (const source of sources)
+		if (
+			source.kind !== "graph" &&
+			!pool.some((entry) => isFromSource(source, entry, runOf, records))
+		)
+			missing.push(`${sourceText(source)} holds no kept run of ${graph}`);
+	const tagged = pool.filter((entry) =>
+		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
+	);
+	const mix = proposedMix(tagged, pick);
+	const chosen = new Set(asked.only ?? mix.chosen);
+	const picked = tagged.filter((entry) => chosen.has(entry.case));
+	const stale = tagged.filter((entry) => entry.stale);
+	const found: PooledCases = {
+		cases: picked.map((entry) => caseOf(records, graph, entry, asked.isKept)),
+		refused: stale.map((entry) => staleRefusal(entry, asked)),
+		silent: [],
+		runs: [],
+		missing,
+		told: [],
+		of: tagged.length,
+		stale: stale.length,
+		lacking: [
+			...mix.missing,
+			...staleLacking(stale, pick.balance, mix.missing),
+		],
+		...(pick.balance ? { balance: balanceOf(tagged, pick, mix.chosen) } : {}),
+		outside: [],
+		...(asked.only
+			? { grew: mix.chosen.filter((name) => !chosen.has(name)).length }
+			: {}),
+	};
+	toldOf(records, found, picked, runOf);
+	return found;
+}
+
+/** Whether an entry is one an address of `from` names. */
+function isFromSource(
+	source: CaseSource,
+	entry: Pooled,
+	runOf: ReadonlyMap<string, RunFacts>,
+	records: Records,
+): boolean {
+	switch (source.kind) {
+		case "graph":
+			return source.graph === entry.graph;
+		case "recording":
+			return runOf.get(entry.case)?.recording === source.n;
+		case "thread": {
+			const thread =
+				records.entries.get(entry.entry)?.thread ??
+				runOf.get(entry.case)?.threadId;
+			return Boolean(thread?.startsWith(source.id));
+		}
+		case "run":
+			return source.graph === entry.graph && source.run === entry.case;
+	}
+}
+
+/** `r4 recorded under dataVersion "3", the original declares "4": stale; record it again`. */
+const staleRefusal = (
+	entry: PoolEntry,
+	{ dataVersion, versionName }: PoolAsked,
+): CaseRefusal => ({
+	source: entry.case,
+	why: `recorded under ${entry.dataVersion === undefined ? "no dataVersion" : `dataVersion "${entry.dataVersion}"`}, ${versionName} declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}: stale; record it again`,
+});
+
+/** `stale: 6 of 8 with stage:full; the mix lacks stage:full`, for each value stale entries took from the mix. */
+function staleLacking(
+	stale: readonly PoolEntry[],
+	balance: string | undefined,
+	lacking: readonly string[],
+): string[] {
+	if (!stale.length) return [];
+	if (!balance) return [`stale: ${stale.length}, never replayed`];
+	const byValue = Map.groupBy(stale, (entry) =>
+		tagValueOf(entry.tags, balance),
+	);
+	return [...byValue].map(([value, held]) => {
+		const tag = `${balance}:${value}`;
+		return `stale: ${held.length} with ${tag}${lacking.some((each) => each.endsWith(` ${tag}`)) ? `; the mix lacks ${tag}` : ""}`;
+	});
+}
+
+function balanceOf(
+	tagged: readonly PoolEntry[],
+	{ balance = "" }: CasesFromPool,
+	chosen: readonly string[],
+): NonNullable<PooledCases["balance"]> {
+	const values = [
+		...new Set(
+			tagged.map((entry) => tagValueOf(entry.tags, balance)).filter(Boolean),
+		),
+	];
+	const isChosen = new Set(chosen);
+	const wanted = Math.ceil(chosen.length / Math.max(1, values.length));
+	return {
+		key: balance,
+		values: values.map((value) => {
+			const held = tagged.filter(
+				(entry) => tagValueOf(entry.tags, balance) === value,
+			);
+			return {
+				value,
+				chosen: held.filter((entry) => isChosen.has(entry.case)).length,
+				wanted,
+				kept: held.length,
+			};
+		}),
+	};
+}
+
+/** The store as the invocation started on it, and what that covers: each namespace whole, each searched prefix's subtree, each get that found nothing. */
+function seedOf(records: Records, entry: EntryRecord): CaseSeed {
+	const { namespaces, subtrees, items } = records.entries.seedOf(entry);
+	const absent = records.entries
+		.storeOps(entry.entry)
+		.flatMap((op) =>
+			op.op === "get" && op.result === null
+				? [{ namespace: op.namespace, key: op.key }]
+				: [],
+		);
+	return {
+		namespaces,
+		...(subtrees.length ? { subtrees } : {}),
+		...(absent.length ? { absent } : {}),
+		items,
+	};
+}
+/** The case of a pool entry: held already when an experiment pinned it, else drafted, and pinned when kept. */
+function caseOf(
+	records: Records,
+	graph: string,
+	pooled: Pooled,
+	isKept: boolean,
+): CaseRecord {
+	const held = records.cases.ofTask(graph, pooled.case, pooled.entry);
+	if (held) return held;
+	const entry = records.entries.get(pooled.entry) as EntryRecord;
+	const run = records.runs.get({ graphId: graph, name: pooled.case });
+	const draft: Omit<CaseRecord, "added"> = {
+		name: freeNameOf(records, graph, pooled.case),
+		graph,
+		node: graph,
+		namespace: "",
+		sourceRun: pooled.case,
+		...(entry.thread ? { thread: entry.thread } : {}),
+		taskId: entry.entry,
+		step: 0,
+		input: entry.input,
+		asNode: "__start__",
+		configurable: entry.configurable,
+		startedAt: entry.startedAt,
+		calls: run
+			? Calls.read(records, run).filter(({ record }) => record.kind === "model")
+					.length
+			: 0,
+		seed: seedOf(records, entry),
+	};
+	if (isKept) records.cases.add(draft);
+	return { ...draft, added: "" };
+}
+
+/** `r4`; `<graph>-r4` where a step case has the name already. */
+function freeNameOf(records: Records, graph: string, run: string): string {
+	for (let k = 1; ; k++) {
+		const name = [run, `${graph}-${run}`][k - 1] ?? `${graph}-${run}-${k}`;
+		if (!records.cases.get(name)) return name.replace(/[^\w.-]+/g, "-");
+	}
+}
+
+/** What a replay of the chosen cases won't reproduce (§6, §7), each said once with the cases it holds for. */
+function toldOf(
+	records: Records,
+	found: PooledCases,
+	picked: readonly Pooled[],
+	runOf: ReadonlyMap<string, RunFacts>,
+): void {
+	const byReason = new Map<string, string[]>();
+	const tell = (why: string, name: string) =>
+		byReason.set(why, [...(byReason.get(why) ?? []), name]);
+	const outside = new Set<string>();
+	for (const pooled of picked) {
+		const entry = records.entries.get(pooled.entry);
+		if (!entry) continue;
+		const run = runOf.get(pooled.case);
+		const thread = entry.thread ?? run?.threadId;
+		if (
+			thread &&
+			[...runOf.values()].some(
+				(each) =>
+					each.threadId === thread &&
+					each.startedAt < (run?.startedAt ?? entry.startedAt),
+			)
+		)
+			tell(
+				"earlier turns not replayed: replayed as its input on a new thread",
+				pooled.case,
+			);
+		for (const op of records.entries.storeOps(entry.entry))
+			if (op.op === "search" && op.query)
+				tell(
+					`semantic query not reproduced (search ${JSON.stringify(op.namespace)} "${op.query}"): the private store has no vectors`,
+					pooled.case,
+				);
+		for (const [namespace, size] of namespaceSizes(
+			records.entries.seedOf(entry).items,
+		))
+			if (size > LARGE_NAMESPACE_ITEMS)
+				tell(
+					`${namespace} has ${size.toLocaleString("en-US")} items: it looks shared; scope it in gbench.json: { "store": { "seed": [${namespace.replace(/]$/, ', "{userId}"]')}] } }`,
+					pooled.case,
+				);
+		if (entry.notHermetic)
+			tell(
+				"not hermetic: something else wrote the store during the original run, its replay may read otherwise",
+				pooled.case,
+			);
+		if (entry.dropped?.length)
+			tell(
+				`configurable values that aren't data dropped: ${entry.dropped.join(", ")}`,
+				pooled.case,
+			);
+		for (const read of records.entries.outsideReads(entry.entry)) {
+			const at = `${read.node ?? "?"} → ${read.host}${read.path ?? ""}`;
+			outside.add(at);
+			tell(
+				`outside traffic, replayed against the world as it is now: ${at}`,
+				pooled.case,
+			);
+		}
+	}
+	found.outside = [...outside];
+	found.told = [...byReason].map(
+		([why, names]) => `${why} (${[...new Set(names)].join(", ")})`,
+	);
+}
+
+/** Each namespace's item count, by its text. */
+function namespaceSizes(items: readonly StoreItem[]): Map<string, number> {
+	const sizes = new Map<string, number>();
+	for (const { namespace } of items) {
+		const name = JSON.stringify(namespace);
+		sizes.set(name, (sizes.get(name) ?? 0) + 1);
+	}
+	return sizes;
+}

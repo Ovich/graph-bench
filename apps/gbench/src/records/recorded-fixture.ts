@@ -55,7 +55,7 @@ export const setupOf = (
 		read: {
 			see: "warmer?",
 			workOn: { graph: "agent", step: "draft" },
-			cases: { recordings: [1] },
+			cases: { from: "recording:1" },
 			better: criteria,
 			mustNotWorsen: [],
 			disputed: [],

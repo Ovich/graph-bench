@@ -25,7 +25,7 @@ export const FILE = `person:
   final: shop/send
   work_on: shop/write
 agent:
-  cases: { recording: 1 }
+  cases: { from: recording:1 }
   better:
     says when: Which reply tells the customer sooner when the order arrives?
   must not worsen:

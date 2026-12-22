@@ -1,4 +1,4 @@
-// `gbench start <file> [--check]`: the file checked, and what it costs said; then the original replayed and its judges
+// `gbench start <file> [--dry-run]`: the file checked, and what it costs said; then the original replayed and its judges
 // tried on it. Again after an edit: the questions changed are asked again of every version, on the replays there are. A
 // change of the cases, the steps or the original's code is another experiment.
 import { existsSync } from "node:fs";
@@ -11,7 +11,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { recordedCases } from "../cases";
+import { casesAsked } from "../cases";
 import { Compare } from "../compare";
 import { capGate } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
@@ -27,6 +27,7 @@ import type {
 	VersionRecord,
 } from "../records";
 import { Versions } from "../versions";
+import { drafted } from "./draft";
 import {
 	experimentAddress,
 	experimentOfFile,
@@ -47,6 +48,7 @@ import { REPLAYS, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
 import { setAsideIn } from "./set-aside";
+import { setupNoted } from "./setups";
 import { splitOf } from "./split";
 import { leftText, line, parentIn } from "./verdict";
 import { nextVersionOn, workFolderOf } from "./work-folder";
@@ -58,16 +60,30 @@ export const startVerbOf =
 		context: VerbContext<Records>,
 		request: VerbRequest,
 	): Promise<VerbAnswer> => {
-		const [given] = request.args;
+		const [given, ...goal] = request.args;
 		const typed = request.typed ?? given;
 		if (!given || !typed)
-			return refused(context, "start", "start takes the experiment's file", [
-				"gbench start --help",
-			]);
+			return refused(
+				context,
+				"start",
+				"start takes the experiment's file, or a graph to draft one for",
+				["gbench start --help"],
+			);
 		const path = resolve(context.folder, given);
 		const line = gbenchLine("start", typed);
+		// CLI decision 3: one preview spelling; the old one says the new and exits 3, run it
 		if (request.flags.check === true)
-			return checked(context, request, path, line);
+			return answerOf(
+				context,
+				"start",
+				"--check is now --dry-run",
+				[`${line} --dry-run`],
+				EXIT.stillRunning,
+			);
+		if (!existsSync(path))
+			return drafted(context, given, goal.join(" ").trim());
+		if (request.flags["dry-run"] === true)
+			return dryRun(context, request, path, line);
 		return working(context, "start", line, () =>
 			started(context, request, path, line, ways),
 		);
@@ -158,38 +174,43 @@ function permissionLines(
 const triedIn = (held: ExperimentRecord | undefined): number =>
 	held ? held.setup.versions.length - 1 + rubricsOf(held.setup).length - 1 : 0;
 
-function checked(
+function dryRun(
 	context: VerbContext<Records>,
 	request: VerbRequest,
 	path: string,
 	line: string,
 ): VerbAnswer {
 	const { planned, held } = plannedOf(context, path);
-	if ("refused" in planned)
+	const { records } = context;
+	if ("refused" in planned) {
+		if (!held) setupNoted(records, context.folder, path);
 		return refused(
 			context,
 			"start",
 			[planned.refused, ...permissionLines(context, request)].join("\n"),
-			[...planned.next, `${line} --check`],
+			[...planned.next, `${line} --dry-run`],
 		);
+	}
 	const { plan } = planned;
-	const { records } = context;
 	const replays = held?.setup.replays ?? REPLAYS;
 	const elsewhere = runningElsewhere(context, path);
-	const over =
-		elsewhere ??
-		capGate(records, plan.replayCost * replays, "the original's replays");
+	const needed = plan.replayCost * replays;
+	const over = elsewhere ?? capGate(records, needed, "the original's replays");
+	if (!held) setupNoted(records, context.folder, path, { plan, needed });
+	// the person's yes is asked, never run by the agent alone (CLI decision 2)
+	const isAsked = over && !elsewhere && !held;
 	return answerOf(
 		context,
 		"start",
 		[
-			...planLines(plan, triedIn(held)),
+			...planLines(plan, triedIn(held), true),
 			costLine(records, plan, replays, held),
 			...runsLines(plan, replays),
 			...permissionLines(context, request),
 			...(over ? [`  started now it is refused: ${over.refused}`] : []),
+			...(isAsked ? over.next.map((each) => `ask: ${each}`) : []),
 		].join("\n"),
-		over && (elsewhere || !held) ? over.next : [line],
+		isAsked ? [] : over && elsewhere ? over.next : [line],
 		EXIT.done,
 		{
 			cases: plan.recorded.cases.map(({ name }) => name),
@@ -265,8 +286,8 @@ async function started(
 		...permissionLines(context, request),
 	];
 	for (const each of said) context.say?.(each);
-	const { experiment, changes } = held
-		? await takenAgain(context, held, plan)
+	const { experiment, changes, grew } = held
+		? { ...(await takenAgain(context, held, plan)), grew: 0 }
 		: await begun(context, plan, replays);
 	const at = Versions.at(context);
 	const original = originalIn(records, experiment);
@@ -324,6 +345,11 @@ async function started(
 		[
 			`${experimentAddress(experiment.n)} ${held ? "goes on" : "started"}: ${plan.read.see}`,
 			...(context.say ? [] : said),
+			...(grew
+				? [
+						`  the pool grew since the dry run: its list is pinned; ${plural(grew, "case")} more would be chosen now, in another experiment`,
+					]
+				: []),
 			...(askedAgain.length
 				? [
 						`  asked again of every version${setAside.size ? ` but those set aside, ${[...setAside].join(", ")}` : ""}: ${askedAgain.join(", ")}`,
@@ -376,17 +402,24 @@ async function begun(
 	context: VerbContext<Records>,
 	{ path, read }: Plan,
 	replays: number,
-): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
+): Promise<{
+	experiment: ExperimentRecord;
+	changes: RubricChange[];
+	grew?: number;
+}> {
 	const { records, folder } = context;
-	const { cases } = recordedCases(
-		records,
-		folder,
-		read.workOn,
-		read.cases,
-		true,
-	);
-	const { tuning, test } = splitOf(records, cases);
+	// the dry run's list, whatever the pool kept since (CLI decision 3)
+	const only = records.setups.get(path)?.chosen;
 	const original = await measuredFrom(context, read.original ?? "HEAD");
+	const dataVersion = Versions.dataVersionAt(folder, original.commit);
+	const { cases, grew } = casesAsked(records, folder, read.workOn, read.cases, {
+		...(dataVersion === undefined ? {} : { dataVersion }),
+		versionName: "the original",
+		isKept: true,
+		...(only ? { only } : {}),
+	});
+	records.setups.drop(path);
+	const { tuning, test } = splitOf(records, cases);
 	const made = records.experiments.add(read.see, {
 		file: { path, read },
 		replays,
@@ -395,7 +428,7 @@ async function begun(
 		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),
 	});
-	return { experiment: made, changes: [] };
+	return { experiment: made, changes: [], ...(grew ? { grew } : {}) };
 }
 
 /** The original as that commit. The experiment that ran ends first: one that runs is measured from its own original. */

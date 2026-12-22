@@ -365,7 +365,7 @@ test("the budget is the project's: over it nothing is sent, and the line that ra
 	expect(refused.exit).toBe(2);
 	expect(refused.next[0]).toStartWith("gbench budget ");
 	expect(none.sent).toHaveLength(0);
-	const checked = await none.start({ check: true });
+	const checked = await none.start({ "dry-run": true });
 	expect(checked.exit).toBe(0);
 	expect(checked.text).toContain("started now it is refused");
 });
@@ -461,8 +461,8 @@ test("another step or other cases are another experiment: what was replayed is u
 	const held = shop.records.experiments.get(1)?.setup.cases?.test;
 	shop.write(
 		FILE.replace(
-			"{ recording: 1 }",
-			`{ threads: [${Array.from({ length: 12 }, (_, n) => `thread-${n + 1}`).join(", ")}] }`,
+			"{ from: recording:1 }",
+			`{ from: [${Array.from({ length: 12 }, (_, n) => `thread:thread-${n + 1}`).join(", ")}] }`,
 		),
 	);
 	const answer = await shop.judged(shop.start());
@@ -493,7 +493,7 @@ test("an earlier file started again is measured from the commit it was pinned to
 	const sent = shop.sent.length;
 
 	const said = `the original: pinned when it started · ${first.slice(0, 7)} "the shop"`;
-	expect((await shop.start({ check: true })).text).toContain(said);
+	expect((await shop.start({ "dry-run": true })).text).toContain(said);
 	const back = await shop.judged(shop.start());
 	expect(back.text).toStartWith("exp:1 goes on");
 	expect(back.text).toContain(said);

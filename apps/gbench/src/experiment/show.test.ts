@@ -107,8 +107,8 @@ test("a version of an experiment that ended is still shown, by its own questions
 	const shop = await shopWithTwo();
 	shop.write(
 		FILE.replace("work_on: shop/write", "work_on: shop/write").replace(
-			"{ recording: 1 }",
-			`{ threads: [${Array.from({ length: 12 }, (_, n) => `thread-${n + 1}`).join(", ")}] }`,
+			"{ from: recording:1 }",
+			`{ from: [${Array.from({ length: 12 }, (_, n) => `thread:thread-${n + 1}`).join(", ")}] }`,
 		),
 	);
 	await shop.judged(shop.start());

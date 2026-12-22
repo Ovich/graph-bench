@@ -1,6 +1,6 @@
 // The cases an experiment works on: one per recorded input of its step, in one recording or some conversations. A case has
 // its run's name, short enough to say (`r4`); a run where the step called no model gives none, as nothing there can improve.
-import type { ExperimentFile, StepName } from "@graph-bench/contracts";
+import type { StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import type { CaseRecord, Records, RunFacts, RunRow } from "../records";
 import { Versions } from "../versions";
@@ -9,6 +9,7 @@ import {
 	type CaseRefusal,
 	casesOfRun,
 } from "./case-extraction";
+import { type CaseSource, sourceText } from "./case-sources";
 
 /** The newest runs of a graph that are looked through. */
 const RUNS_READ = 5_000;
@@ -57,7 +58,7 @@ export function recordedCases(
 	records: Records,
 	folder: string,
 	{ graph, step }: StepName,
-	from: ExperimentFile["cases"],
+	sources: readonly CaseSource[],
 	/** Kept in the records; else only told. */
 	isKept: boolean,
 ): RecordedCases {
@@ -65,11 +66,12 @@ export function recordedCases(
 		graphId: graph,
 		limit: RUNS_READ,
 	});
-	const named = "threads" in from ? threadsNamed(from.threads, all) : undefined;
+	const ids = sources.flatMap((each) =>
+		each.kind === "thread" ? each.id : [],
+	);
+	const named = threadsNamed(ids, all);
 	const isAsked = (run: RunFacts) =>
-		"recordings" in from
-			? from.recordings.includes(run.recording ?? 0)
-			: named?.threads.has(run.threadId);
+		sources.some((source) => isOfSource(source, run, graph, named.threads));
 	// each read whole: its config is what it is replayed with
 	const runs = all
 		.filter(isAsked)
@@ -81,7 +83,7 @@ export function recordedCases(
 		refused: [],
 		silent: [],
 		runs,
-		missing: named?.missing ?? [],
+		missing: named.missing,
 	};
 	const namesTaken = new Set<string>();
 	for (const run of runs) {
@@ -119,19 +121,37 @@ export function recordedCases(
 	]);
 	const isIdle = (isOf: (run: RunRow) => boolean) =>
 		!runs.some((run) => isOf(run) && giving.has(run.name));
-	if ("recordings" in from)
-		for (const n of from.recordings) {
-			const isOf = (run: RunRow) => run.recording === n;
-			if (!runs.some(isOf))
-				found.missing.push(`recording ${n} holds no run of ${graph}`);
-			else if (isIdle(isOf))
-				found.missing.push(`recording ${n} holds no input of ${step}`);
-		}
-	else
-		for (const id of named?.threads ?? [])
-			if (isIdle((run) => run.threadId === id))
-				found.missing.push(`thread ${id} holds no input of ${step}`);
+	for (const source of sources) {
+		if (source.kind === "thread") continue;
+		const isOf = (run: RunRow) => isOfSource(source, run, graph, named.threads);
+		if (!runs.some(isOf))
+			found.missing.push(`${sourceText(source)} holds no run of ${graph}`);
+		else if (isIdle(isOf))
+			found.missing.push(`${sourceText(source)} holds no input of ${step}`);
+	}
+	for (const id of named.threads)
+		if (isIdle((run) => run.threadId === id))
+			found.missing.push(`thread ${id} holds no input of ${step}`);
 	return found;
+}
+
+/** Whether a run is one an address of `from` names. */
+function isOfSource(
+	source: CaseSource,
+	run: RunFacts,
+	graph: string,
+	threads: ReadonlySet<string>,
+): boolean {
+	switch (source.kind) {
+		case "graph":
+			return source.graph === graph;
+		case "recording":
+			return run.recording === source.n;
+		case "thread":
+			return threads.has(run.threadId);
+		case "run":
+			return source.graph === graph && run.name === source.run;
+	}
 }
 
 /** `r4`; `r4-s2` where the step ran twice in the run; with the step's name when another step has it already. */
