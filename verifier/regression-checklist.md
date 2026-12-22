@@ -46,7 +46,7 @@ Every gbench command runs with the test-home rule: GBENCH_HOME set to a temp fol
 13. Record on/off and purges show live: the switch, 0 runs, a purged experiment gone with a next step.
 14. The Experiments list follows live: setup, replaying with time left, then the result.
 15. The verdict words, grid figures and intervals equal the CLI's. At 1920, the results and the first cases are in view.
-16. The Store view: "searched outside the seed" has its own pill and is never a miss. The numbering and the changes equal the CLI's.
+16. The Store view: "searched outside the seed" has its own pill and is never a miss. The numbering and the changes equal the CLI's. By item, as its prototype (doc 1356, D1-1): what the run wrote (and missed) first, one row each as `namespace › key`, no namespace headings; the reads after them, one "N read in <namespace>" fold each; the filter before the pills.
 17. The restart and disconnected banners. The console stays quiet.
 18. The hub button appears only for this home's own hub, never on a NO_HUB bench.
 19. The projects index on an own-home hub (own port): the split and what goes when.
