@@ -19,6 +19,7 @@ import type { CaseRefusal } from "./case-extraction";
 import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
 import { proposedMix, tagValueOf } from "./proposed-mix";
 import type { RecordedCases } from "./recorded-cases";
+import { seedMissLines } from "./seed-placeholders";
 
 /** The newest runs of a graph that are looked through. */
 const RUNS_READ = 5_000;
@@ -310,9 +311,15 @@ function toldOf(
 		}
 	}
 	found.outside = [...outside];
-	found.told = [...byReason].map(
-		([why, names]) => `${why} (${[...new Set(names)].join(", ")})`,
-	);
+	found.told = [
+		...seedMissLines(
+			records,
+			picked.flatMap((pooled) => records.entries.get(pooled.entry) ?? []),
+		),
+		...[...byReason].map(
+			([why, names]) => `${why} (${[...new Set(names)].join(", ")})`,
+		),
+	];
 }
 
 /** Each namespace's item count, by its text. */

@@ -137,19 +137,25 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
-		"a declaration replaces the default scope for its prefix, its {field} from the input",
+		"a declaration replaces the default scope for its prefix, its {field} from the input; one resolving to nothing takes the default (T76)",
 		async () => {
 			const run = await runIntakeApp(standIn.url, [], {
 				hookSettings: {
 					servedGraphs: ["intake_js", "profile_reading_js"],
-					seed: [["documents", "{userId}"]],
+					seed: [
+						["documents", "{userId}"],
+						["profile", "{owner.person}"],
+					],
 					dataVersion: "3",
 				},
 			});
-			const documents = linesOf(run, "snapshot")
-				.map((line) => line.namespace as string[])
-				.filter((namespace) => namespace[0] === "documents");
-			expect(documents).toEqual([["documents", "u1"]]);
+			const taken = (first: string) =>
+				linesOf(run, "snapshot")
+					.map((line) => line.namespace as string[])
+					.filter((namespace) => namespace[0] === first);
+			expect(taken("documents")).toEqual([["documents", "u1"]]);
+			expect(taken("profile")).toEqual([["profile", "u1"]]);
+			expect(snapshotOf(run, ["profile", "u1"])?.subtree).toBeUndefined();
 			expect(linesOf(run, "invoke")[0]?.dataVersion).toBe("3");
 		},
 		PER_RUN_TIMEOUT_MS,

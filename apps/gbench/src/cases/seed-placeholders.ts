@@ -1,0 +1,92 @@
+// gbench.json's `store.seed` placeholders (T76): `{<path>}` a dotted path into the invocation's input (`{owner.person}`,
+// `{items.0.id}`), `{configurable.<key>}` into its config. The hook's twin is `seedNamespaceOf` in
+// capture/node/store-capture.mjs, both tested on the same cases; one that resolves to nothing takes the default seed, told.
+import type { EntryRecord, Records } from "../records";
+import { Versions } from "../versions";
+
+const PLACEHOLDER = /\{([^{}]+)\}/g;
+
+export interface SeedInvocation {
+	input: unknown;
+	configurable?: unknown;
+}
+
+/** A declaration's namespace for one invocation; else the first placeholder path that resolves to nothing. */
+export function seedNamespaceOf(
+	declared: readonly string[],
+	{ input, configurable }: SeedInvocation,
+): { namespace: string[] } | { missing: string } {
+	let missing: string | undefined;
+	const namespace = declared.map((part) =>
+		part.replace(PLACEHOLDER, (_, path: string) => {
+			const keys = path.split(".");
+			const isConfig = keys[0] === "configurable";
+			const value = (isConfig ? keys.slice(1) : keys).reduce<unknown>(
+				(at, key) => (at as Record<string, unknown> | null | undefined)?.[key],
+				isConfig ? configurable : input,
+			);
+			if (["string", "number", "boolean"].includes(typeof value))
+				return String(value);
+			missing ??= path;
+			return "";
+		}),
+	);
+	return missing === undefined ? { namespace } : { missing };
+}
+
+const literalOf = (declared: readonly string[]) => {
+	const first = declared.findIndex((part) => part.includes("{"));
+	return first < 0 ? declared : declared.slice(0, first);
+};
+const isUnder = (namespace: readonly string[], prefix: readonly string[]) =>
+	prefix.length <= namespace.length &&
+	prefix.every((part, i) => namespace[i] === part);
+
+/**
+ * `store.seed ["documents","{owner.person}"]: owner.person missing in 2 of 5 runs (default seed taken)`, a line per
+ * declaration of the project's gbench.json a placeholder of failed for: counted over the entries whose root call took a
+ * namespace under its prefix, resolved on the root's input and config as the hook did; none where gbench.json is refused.
+ */
+export function seedMissLines(
+	records: Records,
+	entries: readonly EntryRecord[],
+): string[] {
+	let declarations: string[][];
+	try {
+		declarations =
+			Versions.placeOf(records.project.folder).config.store?.seed ?? [];
+	} catch {
+		return [];
+	}
+	const roots = [
+		...new Map(
+			entries.map((entry) => [
+				entry.root,
+				records.entries.get(entry.root) ?? entry,
+			]),
+		).values(),
+	];
+	return declarations.flatMap((declared) => {
+		if (!declared.some((part) => part.includes("{"))) return [];
+		const literal = literalOf(declared);
+		const touching = roots.filter((root) =>
+			records.entries
+				.seedOf(root)
+				.namespaces.some((namespace) => isUnder(namespace, literal)),
+		);
+		const missing = new Map<string, number>();
+		for (const root of touching) {
+			const resolved = seedNamespaceOf(declared, {
+				input: root.input,
+				// the run ids the hook dropped from the record, the thread kept on its own
+				configurable: { ...root.configurable, thread_id: root.thread },
+			});
+			if ("missing" in resolved)
+				missing.set(resolved.missing, (missing.get(resolved.missing) ?? 0) + 1);
+		}
+		return [...missing].map(
+			([path, count]) =>
+				`store.seed ${JSON.stringify(declared)}: ${path} missing in ${count} of ${touching.length} runs (default seed taken)`,
+		);
+	});
+}

@@ -53,7 +53,7 @@ function idleSaid(settings) {
 	);
 }
 
-/** Each root call kept: its settings, input, replay id, store-call counter and the namespaces already taken. */
+/** Each root call kept: its settings, input and configurable, replay id, store-call counter and the namespaces already taken. */
 const rootCalls = new Map();
 /** Each entry running: its root and the graph_id its invoke named, for a nested one to compare. */
 const entries = new Map();
@@ -224,6 +224,7 @@ async function entryBegun(graph, input, options) {
 		rootCalls.set(entry, {
 			settings,
 			input,
+			configurable: options?.configurable,
 			replay,
 			seq: 0,
 			taken: new Set(),
@@ -291,6 +292,30 @@ function patchPregel(Pregel) {
 	};
 }
 
+/**
+ * A `store.seed` declaration's namespace for one invocation, `{<path>}` a dotted path into its input (`{items.0.id}`),
+ * `{configurable.<key>}` into its config; else the first path that resolves to nothing, its default seed taken (T76).
+ * Twin of apps/gbench/src/cases/seed-placeholders.ts, both tested on the same cases.
+ */
+export function seedNamespaceOf(declared, { input, configurable }) {
+	let missing;
+	const namespace = declared.map((part) =>
+		part.replace(/\{([^{}]+)\}/g, (_, path) => {
+			const keys = path.split(".");
+			const isConfig = keys[0] === "configurable";
+			const value = (isConfig ? keys.slice(1) : keys).reduce(
+				(at, key) => at?.[key],
+				isConfig ? configurable : input,
+			);
+			if (["string", "number", "boolean"].includes(typeof value))
+				return String(value);
+			missing ??= path;
+			return "";
+		}),
+	);
+	return missing === undefined ? { namespace } : { missing };
+}
+
 /** Where a declaration narrows a touch, the namespace it names for this input; else the touch's own scope. */
 function scopeOf(op, namespace, root) {
 	for (const declared of root.settings.seed ?? []) {
@@ -298,11 +323,9 @@ function scopeOf(op, namespace, root) {
 		const literal =
 			firstPlaceholder < 0 ? declared : declared.slice(0, firstPlaceholder);
 		if (!isUnder(namespace, literal)) continue;
-		const resolved = declared.map((part) =>
-			part.replace(/\{(\w+)\}/g, (_, field) => root.input?.[field] ?? "\u0000"),
-		);
-		if (!resolved.some((part) => part.includes("\u0000")))
-			return { namespace: resolved, subtree: true };
+		const resolved = seedNamespaceOf(declared, root);
+		if (resolved.namespace)
+			return { namespace: resolved.namespace, subtree: true };
 	}
 	return { namespace, subtree: op === "search" };
 }

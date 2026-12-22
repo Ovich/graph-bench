@@ -4,6 +4,7 @@
 import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
+import { seedMissLines } from "../cases";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 
@@ -104,7 +105,7 @@ export function poolLines(records: Records): string[] {
 	return [
 		...Calls.captured.unnamedGraphLines(records),
 		"cases kept, by served graph:",
-		...rows.map((row) => {
+		...rows.flatMap((row) => {
 			if (!row.kept)
 				return `  ${row.graph}: ${row.unkept ? unkeptWordsOf(row.unkept) : "none kept"}`;
 			const from = [
@@ -125,7 +126,11 @@ export function poolLines(records: Records): string[] {
 			const sizes = namespaceSizesOf(records, pool);
 			// entries whose root call read what another writer changed meanwhile (store-capture §4)
 			const notHermetic = pool.filter((entry) => entry.notHermetic).length;
-			return [
+			const seedMisses = seedMissLines(
+				records,
+				pool.flatMap(({ entry }) => records.entries.get(entry) ?? []),
+			);
+			const line = [
 				`  ${row.graph}: ${row.kept} kept (${from})`,
 				codesOf(pool),
 				row.inside ? `inside ${row.inside}` : "",
@@ -136,6 +141,7 @@ export function poolLines(records: Records): string[] {
 			]
 				.filter(Boolean)
 				.join(" · ");
+			return [line, ...seedMisses.map((miss) => `    ${miss}`)];
 		}),
 	];
 }
