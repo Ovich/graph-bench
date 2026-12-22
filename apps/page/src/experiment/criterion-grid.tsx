@@ -30,7 +30,7 @@ import {
 	besideWordsOf,
 	figureOf,
 	intervalWordsOf,
-	notJudgedWordsOf,
+	noResultWordsOf,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
@@ -180,17 +180,21 @@ function columnsOf(
 			key: "result",
 			head: "Result",
 			room: 116,
-			// SH3-10: one not judged yet in the CLI's words; a result read on half its answers still waits. Its cell holds
-			// room for the widest of them from the first replay on, so that nothing beside it moves as they change
-			cell: (verdict) => (
-				<span className="xp-room" data-room={WIDEST_RESULT}>
-					{verdict.standing === "not judged yet" ? (
-						<span className="xp-faint">{notJudgedWordsOf(verdict)}</span>
-					) : (
-						resultCell(verdict)
-					)}
-				</span>
-			),
+			// SH3-10, V5-4: one not judged yet, or on too few cases, in the CLI's words; a result read on half its answers
+			// still waits. Its cell holds room for the widest of them from the first replay on, so that nothing beside it
+			// moves as they change
+			cell: (verdict) => {
+				const noResult = noResultWordsOf(verdict);
+				return (
+					<span className="xp-room" data-room={WIDEST_RESULT}>
+						{noResult ? (
+							<span className="xp-faint">{noResult}</span>
+						) : (
+							resultCell(verdict)
+						)}
+					</span>
+				);
+			},
 		},
 		// as the graph reads: worse on the left
 		{

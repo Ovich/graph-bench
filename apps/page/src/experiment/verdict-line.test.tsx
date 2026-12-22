@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { resultOf } from "./verdict-figures";
+import { noResultWordsOf, resultOf } from "./verdict-figures";
 import { VerdictLine } from "./verdict-line";
 
 const aim: OverviewVerdict = {
@@ -82,6 +82,8 @@ test("V5-4: a result on too few cases says the CLI's can't tell and its reason, 
 		needed: 7,
 		winRate: { value: 0.5, low: 0.1, high: 0.9 },
 	};
+	expect(noResultWordsOf(few)).toBe("can't tell · too few cases");
+	expect(noResultWordsOf({ ...few, guardrail: "breached" })).toBeUndefined();
 	expect(resultOf(few)).toEqual({
 		word: "can't tell",
 		mark: "~",
