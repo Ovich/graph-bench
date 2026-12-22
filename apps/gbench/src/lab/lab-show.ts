@@ -267,20 +267,25 @@ function tryShown(
 		context,
 		about,
 		lines.join("\n"),
-		// exp-reading-3#1253: a try already asked points to its newest ask; an ask view keeps its own next
-		[
-			address.kind === "try" && asks > 0
-				? gbenchLine(
+		// exp-reading-3#1253: a try already asked points to its newest ask; an ask view keeps its own next. T119: a try
+		// that did not answer has nothing to ask: its variant instead, whose next sends it again
+		address.kind === "try" && asks > 0
+			? [
+					gbenchLine(
 						"show",
 						`${tryAddress(address.variant, address.n)}/ask:${asks}`,
-					)
-				: gbenchLine(
-						"resend",
-						tryAddress(address.variant, address.n),
-						"--ask",
-						"why did you answer this way?",
 					),
-		],
+				]
+			: held.status !== "answered"
+				? [gbenchLine("show", `v:${address.variant}`)]
+				: [
+						gbenchLine(
+							"resend",
+							tryAddress(address.variant, address.n),
+							"--ask",
+							"why did you answer this way?",
+						),
+					],
 		{ try: held },
 	);
 }
