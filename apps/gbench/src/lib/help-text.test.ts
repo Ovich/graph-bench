@@ -34,11 +34,12 @@ test("exit 3 of a run or a resume says to wait, never the same line again", () =
 		const parsed = parseCommand([verb, "--help"]);
 		const text = "entry" in parsed ? verbHelpText(parsed.entry) : "";
 		expect(text).toContain("3 not finished: it runs on; gbench wait");
-		expect(text).not.toContain("3 not finished: the same line again");
+		expect(text).not.toContain("3 not finished: run the next: line");
 	}
+	// CLI decision 6: exit 3 always means its next: line
 	const parsed = parseCommand(["try", "--help"]);
 	expect("entry" in parsed && verbHelpText(parsed.entry)).toContain(
-		"3 not finished: the same line again",
+		"3 not finished: run the next: line",
 	);
 });
 

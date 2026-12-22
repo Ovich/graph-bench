@@ -29,7 +29,8 @@ const EXIT_WORDS: Record<ExitCode, string> = {
 	[EXIT.done]: "done",
 	[EXIT.failed]: "failed",
 	[EXIT.refused]: "refused",
-	[EXIT.stillRunning]: "not finished: the same line again",
+	// CLI decision 6: whatever the verb, exit 3 says to run its next: line
+	[EXIT.stillRunning]: "not finished: run the next: line",
 	[EXIT.noProgress]: "no progress",
 	[EXIT.serverUnreachable]: "unreachable",
 	[EXIT.interrupted]: "interrupted",
@@ -109,7 +110,6 @@ const verbTable: VerbEntry[] = [
 			FILE_FORM,
 		].join("\n"),
 		flags: { "dry-run": "switch", check: "switch" },
-		onNotFinished: "run the next: line",
 		answeredBy: "start",
 	},
 	{
