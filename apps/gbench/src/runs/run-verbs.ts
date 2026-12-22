@@ -53,6 +53,7 @@ import {
 	noLongerServedOf,
 	writeFirstHint,
 } from "./next-lines";
+import { nodeRunStartOf } from "./run-labels";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords, nodesText } from "./run-words";
@@ -734,10 +735,7 @@ async function threadToContinue(
 		);
 	}
 	// run-node#1247: a node run's thread holds our own stop after the node, no wait: a new run on it is allowed
-	const nodeRunThread = runs.records.runs
-		.list({ graphId, limit: RUNS_SCAN_MAX })
-		.some((run) => run.threadId === threadId && run.startedAtNode);
-	if (interrupt && !nodeRunThread)
+	if (interrupt && !nodeRunStartOf(runs.records, graphId, threadId))
 		return refused(
 			context,
 			"run",

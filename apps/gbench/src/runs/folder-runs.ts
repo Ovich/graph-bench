@@ -20,7 +20,12 @@ import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
 import { graphMarkNow, type Records, Records as RecordsOf } from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
-import { commitOf, commitOfSoon, labelsOfThread } from "./run-labels";
+import {
+	commitOf,
+	commitOfSoon,
+	labelsOfThread,
+	nodeRunStartOf,
+} from "./run-labels";
 import { RunStartFailed } from "./run-start-failed";
 
 export { RunStartFailed };
@@ -292,7 +297,11 @@ export class FolderRuns {
 			Threads.get(server, threadId),
 			Threads.state(server, threadId),
 		]);
-		return pendingInterruptOf(thread, state);
+		return pendingInterruptOf(
+			thread,
+			state,
+			nodeRunStartOf(this.records, graphId, threadId),
+		);
 	}
 
 	/** A new run on the thread, with no interrupt_before/after (D21). */

@@ -368,16 +368,22 @@ export type PendingInterrupt =
 /**
  * Read from the thread, never the run, whose status stays `success` (#1128): the thread is `interrupted`;
  * a task holding an interrupt is dynamic, else the next node waits on a static one.
+ * A `Command(goto=Send(node, …))` run on a thread whose state was written asks with no task in the state on LangGraph
+ * Python (the Send is a pending write the state's tasks never read): its interrupt is only the thread's, at `gotoNode`.
  */
 export function pendingInterruptOf(
-	thread: Pick<Thread, "status">,
+	thread: Pick<Thread, "status" | "interrupts">,
 	threadState: Pick<ThreadState, "next" | "tasks">,
+	gotoNode?: string,
 ): PendingInterrupt | undefined {
 	if (thread.status !== "interrupted") return undefined;
 	const asking = threadState.tasks.find((task) => task.interrupts.length > 0);
 	const first = asking?.interrupts[0];
 	if (asking && first)
 		return { kind: "dynamic", node: asking.name, value: first.value };
+	const askedOnThread = Object.values(thread.interrupts ?? {}).flat()[0];
+	if (gotoNode !== undefined && askedOnThread)
+		return { kind: "dynamic", node: gotoNode, value: askedOnThread.value };
 	const node = threadState.next[0];
 	return node === undefined ? undefined : { kind: "static", node };
 }

@@ -172,7 +172,7 @@ export async function runEndingOf(
 		Threads.get(server, run.threadId),
 		Threads.state(server, run.threadId),
 	]);
-	const pending = pendingInterruptOf(thread, threadState);
+	const pending = pendingInterruptOf(thread, threadState, run.startedAtNode);
 	const address = `${run.graphId}/${run.name}`;
 	if (thread.status === "busy")
 		return {

@@ -38,6 +38,23 @@ test("no interrupt in the tasks and a next node is static, resumed by input null
 	expect(interrupt && resumeStartOf(interrupt)).toEqual({ input: null });
 });
 
+test("a goto's Send that asked on a written thread (LangGraph Python: no task in the state) is dynamic at the goto's node", () => {
+	const thread = {
+		status: "interrupted" as const,
+		interrupts: {
+			task: [{ id: "i", value: { question: "Publish this draft?" } }],
+		},
+	};
+	const state = { next: [], tasks: [] };
+	expect(pendingInterruptOf(thread, state, "approve")).toEqual({
+		kind: "dynamic",
+		node: "approve",
+		value: { question: "Publish this draft?" },
+	});
+	// with no goto known, the thread's interrupt names no node: nothing is read as waiting
+	expect(pendingInterruptOf(thread, state)).toBeUndefined();
+});
+
 test("a thread not interrupted waits on nothing, whatever its tasks say", () => {
 	expect(
 		pendingInterruptOf({ status: "idle" }, { next: ["approve"], tasks: [] }),

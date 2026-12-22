@@ -86,3 +86,15 @@ export function configHashOf(config: Record<string, unknown>): string {
 		.digest("hex")
 		.slice(0, 8);
 }
+
+/** run-node#1247: the node a `run --node` on this thread started at, its goto's node (T75); none for a thread no node run made. */
+export function nodeRunStartOf(
+	records: Records,
+	graphId: string,
+	threadId: string,
+): string | undefined {
+	return records.runs
+		.list({ graphId, limit: RUNS_SCAN_MAX })
+		.find((run) => run.threadId === threadId && run.startedAtNode)
+		?.startedAtNode;
+}
