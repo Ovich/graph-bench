@@ -2,6 +2,7 @@
 // even across the balance key's values seen, the oldest first, at most as many as asked; what the mix lacks is said
 // (`0 of 8 with stage:full`). Stale entries are never in it.
 import type { PoolEntry, PoolPick, ProposedMix } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 
 /** The value an entry's tags give a key, `""` for none. */
 export const tagValueOf = (tags: readonly string[], key: string): string =>
@@ -55,7 +56,9 @@ export function proposedMix<Entry extends PoolEntry>(
 					? `balance ${balance}: no case carries a ${balance} tag, picked across conversations`
 					: "picked across conversations",
 				...(atMost && chosen.length < atMost
-					? [`${chosen.length} of ${atMost}`]
+					? [
+							`${plural(chosen.length, "case")} kept, fewer than at most: ${atMost}`,
+						]
 					: []),
 			],
 		};

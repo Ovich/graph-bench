@@ -396,11 +396,10 @@ async function started(
 	);
 	if ("refused" in planned)
 		return refused(context, "start", planned.refused, [...planned.next, again]);
-	// m7: one finish ended on a version's result is never reopened by its file: said, its result read with show; one
-	// another start stopped, or ended with nothing found, goes on, as it did
+	// m7, SH3-11: one finish ended, a version confirmed or nothing, is never reopened by its file: said, what it found read
+	// with show; one another start stopped goes on, as it did
 	const shown =
 		held?.state === "ended" &&
-		records.decisions.of(held.n).length > 0 &&
 		Overview.of(records).experiments.find((each) => each.n === held.n);
 	if (held && shown && shown.ended === "finished") {
 		return refused(

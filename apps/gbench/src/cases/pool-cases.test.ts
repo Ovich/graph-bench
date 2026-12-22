@@ -142,8 +142,26 @@ test("15: the same input on the same seed is one entry, the newest kept; a mix w
 	).toEqual(["r2", "r3"]);
 	expect(proposedMix([], { atMost: 2 })).toEqual({
 		chosen: [],
-		missing: ["picked across conversations", "0 of 2"],
+		missing: [
+			"picked across conversations",
+			"0 cases kept, fewer than at most: 2",
+		],
 	});
+});
+
+test("SH3-15: a mix short of its at most says what each count is: the cases kept, the at most asked", () => {
+	const { records } = poolWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u1"),
+		invoked("e3", "u3"),
+	]);
+	expect(
+		pooledCases(records, "intake", { from: "intake", atMost: 5 }, asked)
+			.lacking,
+	).toEqual([
+		"picked across conversations",
+		"2 cases kept, fewer than at most: 5",
+	]);
 });
 
 test("12: an entry kept under another dataVersion than the version's is stale: kept apart, never chosen, refused by its line", () => {

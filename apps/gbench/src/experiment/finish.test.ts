@@ -432,3 +432,20 @@ test("m7: after finish, start on its file never reopens the ended experiment: it
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	expect(shop.sent).toHaveLength(sent);
 });
+
+test("SH3-11: a bare finish that confirmed nothing ends it too: start on its file never reopens it, nothing sent", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	await shop.judged(shop.finish());
+	expect(shop.records.decisions.of(1)).toEqual([]);
+	const sent = shop.sent.length;
+	const again = await shop.start();
+	expect(again.exit).toBe(2);
+	expect(again.text).toStartWith(
+		"exp:1 ended: finished; its file starts it no more",
+	);
+	expect(again.next[0]).toBe("gbench show");
+	expect(shop.records.experiments.get(1)?.state).toBe("ended");
+	expect(shop.sent).toHaveLength(sent);
+});

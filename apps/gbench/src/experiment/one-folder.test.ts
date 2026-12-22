@@ -155,9 +155,15 @@ test("an experiment another checkout runs is not ended by a start here: refused,
 	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
 	await shop.finish();
 	expect((await shop.judged(shop.start())).text).toContain("exp:2 started");
-	// a checkout that is gone holds nothing
+	// a checkout that is gone holds nothing; exp:2 stopped by exp:1 started again there, its line in the activity (SH3-11)
 	shop.records.experiments.state(2, "ended");
 	shop.records.experiments.state(1, "running");
+	shop.records.activity.add({
+		kind: "verb",
+		act: true,
+		command: "gbench start",
+		text: "",
+	});
 	git(shop.folder, "worktree", "remove", "--force", there);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
 });
