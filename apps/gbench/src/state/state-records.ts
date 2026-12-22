@@ -1,6 +1,6 @@
 // The records as `StateSource` (graph-bench-state#D1, #D17): the tables runs/ and discovery/ write, read only.
 import { Cost } from "../cost";
-import type { Records } from "../records";
+import { type Records, SEEDED_STARTED_BY } from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
 import type {
 	CheckpointState,
@@ -86,6 +86,9 @@ export function stateSourceOf(context: { records: Records }): StateSource {
 							status: run.status,
 							startedAt: run.startedAt,
 							...(run.endedAt ? { endedAt: run.endedAt } : {}),
+							...(run.startedBy === SEEDED_STARTED_BY
+								? { isSeeded: true as const }
+								: {}),
 							input: run.input,
 							calls: cost.calls,
 							tokens: cost.calls ? cost.input + cost.output : null,

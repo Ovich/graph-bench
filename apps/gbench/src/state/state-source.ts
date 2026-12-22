@@ -50,6 +50,8 @@ export interface RunOnThread extends RunRef {
 	tokens: number | null;
 	costUsd: number | null;
 	readShare?: number | null;
+	/** SH3-5: run by `run --seed` on the bench's own server of the original: its thread is not the project's server's */
+	isSeeded?: true;
 }
 
 export interface StateSource {

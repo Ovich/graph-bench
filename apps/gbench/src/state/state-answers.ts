@@ -1022,14 +1022,19 @@ function threadAnswer(
 			next: last
 				? [
 						showLine(runAddress(last), "--state"),
-						gbenchLine(
-							"run",
-							thread.graphId,
-							"--thread",
-							address,
-							"--input",
-							"-",
-						),
+						// SH3-5: a seeded run's thread is on the bench's own server of the original, not the one `run` talks to
+						...(runs.some((run) => run.isSeeded)
+							? []
+							: [
+									gbenchLine(
+										"run",
+										thread.graphId,
+										"--thread",
+										address,
+										"--input",
+										"-",
+									),
+								]),
 					]
 				: [showLine(thread.graphId)],
 		},

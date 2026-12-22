@@ -38,7 +38,7 @@ import {
 import { scratchRepository } from "./lib/git-fixture";
 import { gbenchWordsOf, okRefusalOf, parseCommand } from "./lib/verb-table";
 import { Project as ServedProject } from "./project";
-import { Records } from "./records";
+import { Records, SEEDED_STARTED_BY } from "./records";
 import { asRecordedCall, setupOf } from "./records/recorded-fixture";
 import { runVerb, showVerb } from "./runs";
 import { startedByOf } from "./runs/run-starters";
@@ -883,5 +883,31 @@ test("T87: a JS project not served: the serve line in record form, its port said
 	expect(invokedLine(`cd 'a b'; gbench record -- ${serve}`, "gbench-dev")).toBe(
 		`cd 'a b'; gbench-dev record -- ${serve}`,
 	);
+	context.records.close();
+});
+
+test("SH3-5: a seeded run's thread is the bench's own server's, never the project's: its show offers no run --thread on it", async () => {
+	const context = project();
+	context.records.graphs.upsert({
+		graphId: GRAPH,
+		url: "http://localhost:1",
+		language: "python",
+		state: "up",
+	});
+	context.records.runs.create({
+		...RUN,
+		threadId: "01a29ee2-39b5-77a2-a865-53209f4fb6cd",
+		runId: "run-seeded",
+		startedBy: SEEDED_STARTED_BY,
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	const shown = await showVerb(
+		context,
+		request("show", [`${GRAPH}/thread:01a29ee2-39b5-77a2-a865-53209f4fb6cd`]),
+	);
+	expect(shown.next.join("\n")).not.toContain("--thread");
+	expectRunnable(context, shown);
 	context.records.close();
 });
