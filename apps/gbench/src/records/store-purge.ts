@@ -21,6 +21,8 @@ export interface StorePurge {
 	 * the other graphs' invocations it ran inside, never another graph's to purge. */
 	kept: {
 		entries: number;
+		/** The kept invocations' runs, `<graph_id>/<run>`: what stayed, by its own address (final-walk, v4). */
+		runs: string[];
 		neededBy: string[];
 		nestedIn: { graph: string; invocations: number; ran: string }[];
 	};
@@ -78,6 +80,19 @@ function nestedIn(
 		)
 		.all(ran)
 		.map((row) => ({ ...row, ran }));
+}
+
+/** The runs that hold these roots' invocations, as `<graph_id>/<run>`; a root with no run row names none. */
+function runAddressesOf(database: Database, roots: string[]): string[] {
+	const addressOf = database.query<{ address: string }, [string]>(
+		`SELECT DISTINCT r.graph_id || '/' || r.name AS address FROM entries e
+			JOIN runs r ON r.run_id = e.run_id WHERE e.root = ?`,
+	);
+	return [
+		...new Set(
+			roots.flatMap((root) => addressOf.all(root).map((row) => row.address)),
+		),
+	].sort();
 }
 
 /**
@@ -163,6 +178,7 @@ export function purgeStore(
 			items,
 			kept: {
 				entries: entriesOf(keptRoots).length,
+				runs: runAddressesOf(database, keptRoots),
 				neededBy: [
 					...new Set(
 						keptRoots.flatMap((root) => [...(needed.get(root) ?? [])]),

@@ -173,7 +173,21 @@ test("T95 purge <graph>: its store goes, but a kept case's, said with the case t
 	expect(purged.exit).toBe(EXIT.done);
 	expect(storeHeld(raw)).toEqual(onlyE2);
 	expect(purged.text).toContain(
-		"kept the store of 1 invocation: case kept-one still needs it",
+		"kept the store of 1 invocation (agent/r2): case kept-one still needs it",
+	);
+});
+
+test("final-walk: a thread's purge names the invocation it kept by its run's address, beside the case that needs it", async () => {
+	const { raw, context } = twoRunsWithStore();
+	raw.run(
+		`INSERT INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, configurable, started_at, calls, added)
+			VALUES ('r5', 'agent', 'agent', '', 'r2', 'e2', 0, '{}', 'agent', '{}', ?, 0, ?)`,
+		[clock().toISOString(), clock().toISOString()],
+	);
+	const purged = await purgeVerb(context, purgeRequest(["agent/thread:t2"]));
+	expect(purged.exit).toBe(EXIT.done);
+	expect(purged.text).toContain(
+		"kept the store of 1 invocation (agent/r2): case r5 still needs it",
 	);
 });
 

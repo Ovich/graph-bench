@@ -167,3 +167,16 @@ test("T106b: thread: with an empty or blank id is refused, exit 2, and purges no
 	}
 	expect(records.captured.count()).toBe(before);
 });
+
+test("final-walk: a bare thread: (no graph) is refused as a blank thread id, never as a graph named thread:", async () => {
+	const { records, context } = seededProject();
+	const before = records.captured.count();
+	for (const typed of ["thread:", "thread:  "]) {
+		const refusal = await purgeVerb(context, purgeRequest([typed]));
+		expect(refusal.exit).toBe(2);
+		expect(refusal.text).toContain("thread: needs an id, e.g. thread:<uuid>");
+		expect(refusal.text).not.toContain("no graph");
+		expect(refusal.next.length).toBeGreaterThan(0);
+	}
+	expect(records.captured.count()).toBe(before);
+});

@@ -72,6 +72,9 @@ export const finishVerbOf =
 		);
 	};
 
+/** Ending sends nothing: the experiment's cost line above stays the one figure (final-walk, v4). */
+const ENDED_FREE = "  ended with nothing replayed: finishing sent nothing";
+
 /** It ends with no version confirmed by this line: what each one showed. */
 function ended(context: VerbContext<Records>): VerbAnswer {
 	const { records } = context;
@@ -101,7 +104,7 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 				`exp:${experiment.n} ended: ${experiment.setup.file.read.see}`,
 				`  ${confirmed.version} confirmed on ${result.on}: ${gbenchLine("show", confirmed.version)}`,
 				lineOf("report", path),
-				"  ended with nothing replayed: it cost nothing",
+				ENDED_FREE,
 			].join("\n"),
 			[gbenchLine("show", confirmed.version)],
 			EXIT.done,
@@ -113,7 +116,7 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 		[
 			...learntLines(records, experiment),
 			lineOf("report", path),
-			"  ended with nothing replayed: it cost nothing",
+			ENDED_FREE,
 		].join("\n"),
 		["gbench show"],
 		EXIT.done,

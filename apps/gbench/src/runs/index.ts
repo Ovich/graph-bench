@@ -7,6 +7,7 @@ type InstanceContext = VerbContext<Records>;
 import { addressedRunsOf } from "./addressed-runs";
 import { keepAppRun, keepEntry, keepEntryOutput } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
+import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
 import { runStoreOf, storeGapOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
@@ -42,4 +43,7 @@ export const Runs = {
 	rejoinRunning,
 	/** The runs an address names, for a verb acting on their records: a run, or every run of a thread. */
 	addressed: addressedRunsOf,
+	/** T106b: `thread:` or `<graph_id>/thread:` with no id, refused by every verb with BLANK_THREAD_WHY. */
+	isBlankThread,
+	BLANK_THREAD_WHY,
 };

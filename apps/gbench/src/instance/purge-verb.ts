@@ -47,6 +47,9 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return purgedOlderThan(context, request.args, all, olderThan);
 	if (request.flags.versions === true)
 		return purgedVersions(context, request.args.length > 0 || all);
+	// final-walk: a bare `thread:` names no graph and no thread, never a graph called `thread:`
+	if (Runs.isBlankThread(graphId))
+		return refused(context, "purge", Runs.BLANK_THREAD_WHY, ["gbench show"]);
 	if (graphId !== undefined && all)
 		return refused(
 			context,
@@ -411,7 +414,7 @@ function storeLines(store: StoreFilesPurge): string[] {
 		...(store.kept.entries === 0
 			? []
 			: [
-					`kept the store of ${plural(store.kept.entries, "invocation")}: ${store.kept.neededBy.join(", ")} still ${store.kept.neededBy.length === 1 ? "needs" : "need"} it (a case its seed, an experiment its replays); it goes with them, by gbench purge exp:<n> or purge --all`,
+					`kept the store of ${plural(store.kept.entries, "invocation")}${store.kept.runs.length ? ` (${store.kept.runs.join(", ")})` : ""}: ${store.kept.neededBy.join(", ")} still ${store.kept.neededBy.length === 1 ? "needs" : "need"} it (a case its seed, an experiment its replays); it goes with them, by gbench purge exp:<n> or purge --all`,
 				]),
 		...store.kept.nestedIn.map(
 			({ graph, invocations, ran }) =>

@@ -54,3 +54,11 @@ test("round 2: the budget's split is reached by the keyboard, said on focus", ()
 	expect(html).toContain('tabindex="0"');
 	expect(html).toContain("data-tip=");
 });
+
+test("final-walk: the spend is said kept after purges but --all, which counts it from nothing again", () => {
+	const html = renderToStaticMarkup(<SpendingCapLine spending={spending(0)} />);
+	expect(html).toContain("kept after purges but --all");
+	expect(spendingTitleOf(spending(0))).toContain(
+		"purge --all counts it from nothing again",
+	);
+});

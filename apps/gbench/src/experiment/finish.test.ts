@@ -50,7 +50,10 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(learnt.text).toStartWith(
 		"exp:1 ended: Customers learn when their order arrives\n  v1 confirmed on the 8 conversations held back: gbench show v1",
 	);
-	expect(learnt.text).toContain("ended with nothing replayed: it cost nothing");
+	expect(learnt.text).toContain(
+		"ended with nothing replayed: finishing sent nothing",
+	);
+	expect(learnt.text).not.toContain("cost nothing");
 	expect(learnt.text).not.toContain("better again");
 	expect(shop.sent).toHaveLength(before + 48);
 	expect(shop.records.comparisons.of(1)).toHaveLength(3);
@@ -309,7 +312,12 @@ test("T15: finish with no version ends the experiment free, and says so; its hel
 	const before = shop.sent.length;
 	const ended = await shop.finish();
 	expect(ended.exit).toBe(0);
-	expect(ended.text).toContain("ended with nothing replayed: it cost nothing");
+	expect(ended.text).toContain(
+		"ended with nothing replayed: finishing sent nothing",
+	);
+	// final-walk: one figure for what it cost, the experiment's, never "cost nothing" beside it
+	expect(ended.text).toMatch(/\n {2}cost +\$/);
+	expect(ended.text).not.toContain("cost nothing");
 	expect(shop.sent).toHaveLength(before);
 	const command = parseCommand(["finish"]);
 	if ("refused" in command) throw new Error(command.refused);

@@ -9,7 +9,7 @@ export function spendingTitleOf(spending: ProjectSpending): string {
 	const { spent, cap } = spending;
 	return [
 		`spent ${dollarsOf(spent.total)} of the project's ${budgetOf(cap.dollars)} budget · ${dollarsOf(spending.left)} left`,
-		"spent so far, kept after purges: a purge never gives spend back",
+		"spent so far, kept after purges: a purge never gives spend back, but purge --all counts it from nothing again",
 		`experiments ${dollarsOf(spent.experiments)} · labs ${dollarsOf(spent.labs)} · recordings ${dollarsOf(spent.recordings)}`,
 		`set in the person's words: "${cap.ok}"`,
 	].join("\n");
@@ -44,7 +44,7 @@ export function SpendingCapLine(props: { spending?: ProjectSpending }) {
 			<span className="rail-cap-words">
 				Budget {dollarsOf(spending.spent.total)}{" "}
 				<span className="faint">
-					of {budgetOf(spending.cap.dollars)} · kept after purges
+					of {budgetOf(spending.cap.dollars)} · kept after purges but --all
 				</span>
 			</span>
 			<span className="rail-cap-bar">
