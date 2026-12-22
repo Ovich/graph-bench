@@ -82,7 +82,12 @@
 .stage-steps b,
 .stage-steps span {
 	color: var(--faint);
+	line-height: 1.5;
 	overflow-wrap: break-word;
+}
+/* a step's count, `—` until it starts, wraps in a narrow column: two lines kept from the first frame, nothing moves (T64) */
+.stage-steps span {
+	min-height: 3em;
 }
 .stage-steps b {
 	font-weight: 500;
