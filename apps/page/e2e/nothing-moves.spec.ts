@@ -305,7 +305,9 @@ for (const viewport of SIZES) {
 				const recorded = await names();
 				await page.getByRole("button", { name: "close the version" }).click();
 				await page.getByTestId("version-v2").click();
-				await expect(order.locator("option:checked")).toHaveText("clear-to-trade-recruiter");
+				await expect(order.locator("option:checked")).toHaveText(
+					"clear-to-trade-recruiter",
+				);
 				expect(await names()).not.toEqual(recorded);
 				expect((await names()).toSorted()).toEqual(recorded.toSorted());
 				// a pair opened narrows the panel and its title takes a second line: it stays whole
