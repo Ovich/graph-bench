@@ -124,7 +124,7 @@ const SCENARIOS: Record<string, Scenario> = {
 		{
 			args: ["resend", "dev-lab", "--n", "1"],
 			fixture: "lab",
-			pattern: /dev-lab/,
+			address: "lab:dev-lab",
 		},
 	],
 	// A call that ends `stop_reason: refusal` part-way through its JSON: the stop column, the stop line, the run header.
@@ -161,6 +161,8 @@ const SCENARIOS: Record<string, Scenario> = {
 	notserved: () => [
 		{
 			args: ["attach", "dev_wide_py", `http://127.0.0.1:${EXAMPLES_PORTS.py}`],
+			// already attached there by --examples: refused as a no-op (exit 2)
+			expect: [0, 2],
 		},
 		{
 			before: () => shifty("list"),
