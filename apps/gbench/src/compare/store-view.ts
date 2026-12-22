@@ -100,6 +100,47 @@ export function storeChangesText({
 	return ["### store changes", ...changes.map(changeLine)].join("\n");
 }
 
+const isUnder = (namespace: string[], prefix: string[]) =>
+	prefix.every((part, at) => namespace[at] === part);
+
+/** The seed items a run's reads reached, its sources (T55): a found get's key, a found search's namespace and under. */
+function readItemsOf({ seed, ops }: Pick<StoreView, "seed" | "ops">) {
+	const reads = ops.filter(
+		(op) => (op.op === "get" || op.op === "search") && op.found,
+	);
+	return seed.filter((item) =>
+		reads.some((read) =>
+			read.op === "get"
+				? read.key === item.key &&
+					Bun.deepEquals(read.namespace, item.namespace)
+				: isUnder(item.namespace, read.namespace),
+		),
+	);
+}
+
+/**
+ * `### store read`: the seed items the runs of one pair read, each once (T55), what a judge checks an output against;
+ * undefined when they read none.
+ */
+export function storeReadText(
+	views: readonly (StoreView | undefined)[],
+): string | undefined {
+	const items = new Map(
+		views
+			.flatMap((view) => (view ? readItemsOf(view) : []))
+			.map((item) => [keyOf(item), item]),
+	);
+	return items.size
+		? [
+				"### store read",
+				...[...items.values()].map(
+					({ namespace, key, value }) =>
+						`${text(namespace)} ${key}: ${text(value)}`,
+				),
+			].join("\n")
+		: undefined;
+}
+
 /** The calls listed by `show … --store` before the rest are counted. */
 const CALLS_SHOWN = 40;
 

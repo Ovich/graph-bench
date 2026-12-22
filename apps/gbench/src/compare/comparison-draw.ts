@@ -26,6 +26,7 @@ import {
 	slugOf,
 } from "./judge-files";
 import { isEmptyText, type SampleText, samplesRead } from "./sample-reading";
+import { storeReadText } from "./store-view";
 import type { verdictBarOf } from "./verdict-bar";
 
 /** Pairs a pairwise file holds at most, outputs a single grader's: with the sides by lot, smaller files gain 1 to 2 points. */
@@ -266,6 +267,24 @@ function readablePairs(
 	});
 }
 
+/**
+ * What a pair's runs read of their store, shown once before its outputs (T55): with the default reading only, a reader
+ * reads `store` itself. A judge of "nothing invented" checks an output against it.
+ */
+const storeReadOfPair = (
+	state: DrawState,
+	question: RubricCriterion,
+	{ a, b }: DrawnPair,
+): [string, string][] => {
+	const read =
+		!question.reader &&
+		storeReadText([a, b].map((id) => state.byId.get(id)?.store));
+	return read ? [["store read", read]] : [];
+};
+
+const readBytesOf = (read: readonly [string, string][]) =>
+	read.reduce((sum, [, text]) => sum + shownBytesOf(text), 0);
+
 function drawPairwise(
 	state: DrawState,
 	question: RubricCriterion,
@@ -274,7 +293,8 @@ function drawPairwise(
 	const judged = readablePairs(state, question, pairs).flatMap(
 		({ pair, a, b }) => {
 			if (a === undefined || b === undefined) return [];
-			if (a.trim() !== b.trim()) return [{ pair, a, b }];
+			if (a.trim() !== b.trim())
+				return [{ pair, a, b, read: storeReadOfPair(state, question, pair) }];
 			state.judgements.push({
 				from: "settled",
 				item: pair.id,
@@ -294,7 +314,8 @@ function drawPairwise(
 		);
 	packedBySize(
 		judged.map((each) => [each]),
-		({ a, b }) => shownBytesOf(a) + shownBytesOf(b) + 40,
+		({ a, b, read }) =>
+			shownBytesOf(a) + shownBytesOf(b) + readBytesOf(read) + 40,
 		room,
 		PAIRS_PER_FILE,
 	).forEach((chunk, at) => {
@@ -325,10 +346,7 @@ function drawPairwise(
 							first === "a" ? [each.a, each.b] : [each.b, each.a];
 						return {
 							id,
-							lines: [
-								["output A", shownA],
-								["output B", shownB],
-							],
+							lines: [...each.read, ["output A", shownA], ["output B", shownB]],
 						};
 					}),
 				}),
@@ -355,6 +373,7 @@ function drawSingle(
 		of: DrawnPair;
 		text: string;
 		samples: string[];
+		read: [string, string][];
 	}
 	const outputs = new Map<string, Output>();
 	for (const { pair, a, b } of readablePairs(state, question, pairs))
@@ -364,7 +383,13 @@ function drawSingle(
 		] as const) {
 			if (text === undefined) continue;
 			const id = replyIdOf(question.name, pair.case, text);
-			const held = outputs.get(id) ?? { id, of: pair, text, samples: [] };
+			const held = outputs.get(id) ?? {
+				id,
+				of: pair,
+				text,
+				samples: [],
+				read: storeReadOfPair(state, question, pair),
+			};
 			if (!held.samples.includes(sample)) held.samples.push(sample);
 			outputs.set(id, held);
 		}
@@ -381,7 +406,7 @@ function drawSingle(
 		headBytesOf(question, join(state.asked.folder, `single-${slug}-1.jsonl`));
 	packedBySize(
 		byLot([...outputs.values()]),
-		(each) => shownBytesOf(each.text),
+		(each) => shownBytesOf(each.text) + readBytesOf(each.read),
 		room,
 		OUTPUTS_PER_FILE,
 	).forEach((drawn, at) => {
@@ -397,7 +422,7 @@ function drawSingle(
 					name,
 					replies: held.map((each) => ({
 						id: each.id,
-						lines: [["output", each.text]],
+						lines: [...each.read, ["output", each.text]],
 					})),
 				}),
 			);

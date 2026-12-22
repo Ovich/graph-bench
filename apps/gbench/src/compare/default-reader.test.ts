@@ -1,9 +1,13 @@
 // The default reader (node-replay#D18): a node's output holding messages reads as its last AI message's text, JS and
 // Python serializations alike; a dict state's output as pretty JSON; several nodes each under `### <node>`.
 import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { RubricCriterion, StoreLine } from "@graph-bench/contracts";
+import { selfCommand } from "../lib/self-command";
 import type { SampleRecord } from "../records";
+import { drawComparison } from "./comparison-draw";
 import { readSizeText } from "./question-tries";
 import {
 	changedStateText,
@@ -138,4 +142,114 @@ test("T49: the dry run's size of an output as read, warned over what a judge rea
 	expect(readSizeText(question, [wholeGraphSample(large, {})], SCRIPTS)).toBe(
 		'"reusable facts": each output is ~70 kB as recorded: name a read: for this question',
 	);
+});
+
+/** A whole graph's sample that read its CV from the store (a get) and wrote one fact; `said` is its final state. */
+const cvSample = (version: string, said: string): SampleRecord => ({
+	...wholeGraphSample({ summary: said }, {}),
+	id: `exp:1/c1/${version}/1`,
+	version,
+	store: storeViewOf(
+		{
+			namespaces: [["cv"], ["notes"]],
+			items: [
+				{ namespace: ["cv"], key: "u1", value: { text: "Rust, 5 years" } },
+				{ namespace: ["notes"], key: "n1", value: "never read" },
+			],
+		},
+		[
+			{
+				type: "store",
+				entry: "e1",
+				node: "read",
+				step: 1,
+				seq: 1,
+				op: "get",
+				namespace: ["cv"],
+				key: "u1",
+				result: {
+					namespace: ["cv"],
+					key: "u1",
+					value: { text: "Rust, 5 years" },
+				},
+			} as StoreLine,
+			{
+				type: "store",
+				entry: "e1",
+				node: "write",
+				step: 2,
+				seq: 2,
+				op: "put",
+				namespace: ["notes"],
+				key: "n2",
+				value: said,
+			} as StoreLine,
+		],
+	),
+});
+
+const drawnOn = (criteria: RubricCriterion[], recordsFolder = "none") =>
+	drawComparison({
+		experiment: 1,
+		set: "tuning",
+		a: "original",
+		b: "v2",
+		bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },
+		threads: { c1: "t1" },
+		folder: "judge",
+		scripts: { recordsFolder, self: selfCommand() },
+		criteria,
+		samples: {
+			a: [cvSample("original", "knows Rust")],
+			b: [cvSample("v2", "knows Go")],
+		},
+	});
+
+test("T55: the default reading shows the store items the runs read, once a pair, before each output and its changes", () => {
+	const drawn = drawnOn([
+		{ name: "tone", asks: "Which?", grader: "pairwise", nodes: ["intake"] },
+		{
+			name: "nothing invented",
+			asks: "Only what the CV says?",
+			grader: "yes or no",
+			nodes: ["intake"],
+		},
+	]);
+	const pairwise =
+		[...drawn.texts].find(([path]) => path.includes("pairwise"))?.[1] ?? "";
+	expect(pairwise.match(/### store read/g)).toHaveLength(1);
+	expect(pairwise).toContain('["cv"] u1: {"text":"Rust, 5 years"}');
+	expect(pairwise).not.toContain("never read");
+	expect(pairwise.indexOf("store read")).toBeLessThan(
+		pairwise.indexOf("  output A:"),
+	);
+	const single =
+		[...drawn.texts].find(([path]) => path.includes("single"))?.[1] ?? "";
+	expect(single.indexOf("### store read")).toBeLessThan(
+		single.indexOf("### store changes"),
+	);
+});
+
+test("T55: a reader receives the run's store, seed, changes and misses; its reading shows no store of the bench's", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-store-reader-"));
+	mkdirSync(join(home, "readers"));
+	writeFileSync(
+		join(home, "readers", "cv.mjs"),
+		"export default ({ store }) => ['cv ' + store.seed.find((each) => each.key === 'u1').value.text, store.changes.length + ' change', store.misses.length + ' misses'].join('; ');",
+	);
+	const drawn = drawnOn(
+		[
+			{
+				name: "nothing invented",
+				asks: "Only what the CV says?",
+				grader: "yes or no",
+				nodes: ["intake"],
+				reader: "cv",
+			},
+		],
+		home,
+	);
+	const [single = ""] = drawn.texts.values();
+	expect(single).toContain("cv Rust, 5 years; 1 change; 0 misses");
+	expect(single).not.toContain("store read");
 });

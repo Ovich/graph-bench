@@ -5,6 +5,7 @@
 // beside it changed: a comparison drawn again while its judges answer runs no script again.
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { StoreView } from "@graph-bench/contracts";
 import { askHost, serveHost } from "./script-host";
 
 /** The nodes a script reads: their names, or every node (`"*"`). */
@@ -17,6 +18,8 @@ export interface ScriptInput {
 	arg: string;
 	/** What a good answer holds on this case, when there are references. */
 	reference?: unknown;
+	/** A whole graph's sample: its run's store, seed, changes and misses (store-capture §5, T55). */
+	store?: StoreView;
 }
 
 /** What the host is handed: every node of the sample, and those the caller would read without a declaration. */
