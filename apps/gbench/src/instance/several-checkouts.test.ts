@@ -372,7 +372,15 @@ test("another build never cuts a checkout's command in progress: it waits, then 
 	await older.gbench(one, "attach", holding.url);
 	await older.gbench(one, "record", "on", "--ok", "yes");
 	const { pid } = older.record();
-	const running = older.start(one, "run", "agent", "--input", "{}");
+	const running = older.start(
+		one,
+		"run",
+		"agent",
+		"--input",
+		"{}",
+		"--ok",
+		"a stand-in, nothing paid",
+	);
 	for (let tries = 0; tries < 100 && holding.runCount() === 0; tries++)
 		await Bun.sleep(100);
 	const newer = bench(scratch, "build-b");
