@@ -5,7 +5,6 @@ import type { ExperimentFile } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import type { CasesFound } from "../cases";
-import { storeCaptureLine } from "../lib/store-capture-state";
 import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 import { Versions } from "../versions";
@@ -71,7 +70,7 @@ export function storeLines(
 		.filter(
 			(run) => run.status === "success" && !records.entries.ofRun(run.runId),
 		);
-	const capture = storeCaptureLine();
+	const capture = Capture.storeCaptureLine();
 	return [
 		...(capture === "store capture: on" ? [] : [capture]),
 		...(unhooked.length

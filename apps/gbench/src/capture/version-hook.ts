@@ -3,12 +3,12 @@
 // any of ours. Where it can't take the store, replays would read an empty store: refused.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { storeCaptureLine } from "../lib/store-capture-state";
 import type { VersionHook } from "../versions";
 import { NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
 import { composedNodeOptions, importFlagFor } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
+import { storeCaptureLine } from "./store-capture-state";
 
 export function versionHook(): VersionHook {
 	const { nodeFile } = writePinnedHook();

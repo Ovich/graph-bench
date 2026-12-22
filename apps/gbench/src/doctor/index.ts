@@ -33,7 +33,6 @@ import { Instance, type InstanceStanding } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
-import { storeCaptureLine } from "../lib/store-capture-state";
 import { GBENCH_VERSION } from "../lib/version";
 import { type LangGraphJson, Project } from "../project";
 import { Recording } from "../recording";
@@ -486,7 +485,7 @@ export async function doctor(
 		...(recording ? { recording } : {}),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
 		storeCapture: storeCaptureOf(
-			storeCaptureLine(),
+			Capture.storeCaptureLine(),
 			servers.flatMap(({ finding: { asked }, capture }) =>
 				capture?.kind === "loaded" || capture?.kind === "active"
 					? [

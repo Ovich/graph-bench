@@ -49,6 +49,7 @@ import {
 } from "./python-environment";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
+import { storeCaptureLine } from "./store-capture-state";
 import { storeHookRefusal, versionHook } from "./version-hook";
 
 export {
@@ -349,6 +350,8 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 	) ?? [];
 
 export const Capture = {
+	/** `store capture: on`, or `off (why)`: the brief's, doctor's and `--dry-run`'s line (CLI decision 13). */
+	storeCaptureLine,
 	/** This build's hooks written to the home, as the instance does at its start: their paths. */
 	installHook: writePinnedHook,
 	/** The store hook a version server loads (store-capture §5): written now, its `NODE_OPTIONS` merged. */

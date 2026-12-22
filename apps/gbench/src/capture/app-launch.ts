@@ -13,7 +13,6 @@ import { endsWithItsShell } from "../lib/ends-with-its-shell";
 import { envFileOf } from "../lib/langgraph-configs";
 import { processIsAlive } from "../lib/process-alive";
 import { startsEndWithThisProcess } from "../lib/process-job";
-import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
 import { Project } from "../project";
 import {
 	isSameProcess,
@@ -29,6 +28,7 @@ import {
 	withoutAnyHook,
 } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
+import { nodeVersion, storeCaptureWordsOf } from "./store-capture-state";
 
 /** What the app's processes inherit: the pid of the `gbench record` running them, which the hook writes in its load mark. */
 const RECORD_PID_KEY = "GBENCH_RECORD_PID";
