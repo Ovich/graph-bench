@@ -109,8 +109,11 @@ export function pooledCases(
 	const chosen = new Set(pinned?.chosen ?? mix.chosen);
 	const picked = tagged.filter((entry) => chosen.has(entry.case));
 	const stale = tagged.filter((entry) => entry.stale);
+	const nameOf = freeNamesOf(records, graph, picked);
 	const found: PooledCases = {
-		cases: picked.map((entry) => caseOf(records, graph, entry, asked.isKept)),
+		cases: picked.map((entry) =>
+			caseOf(records, graph, entry, asked.isKept, nameOf),
+		),
 		refused: stale.map((entry) => staleRefusal(entry, asked)),
 		silent: [],
 		runs: [],
@@ -301,6 +304,7 @@ function caseOf(
 	graph: string,
 	pooled: Pooled,
 	isKept: boolean,
+	nameOf: (run: string) => string,
 ): CaseRecord {
 	const held = records.cases.ofTask(graph, pooled.case, pooled.entry);
 	if (held) return held;
@@ -308,7 +312,7 @@ function caseOf(
 	const run = records.runs.get({ graphId: graph, name: pooled.case });
 	const group = tagValueOf(pooled.tags, "group");
 	const draft: Omit<CaseRecord, "added"> = {
-		name: freeNameOf(records, graph, pooled.case),
+		name: nameOf(pooled.case),
 		graph,
 		node: graph,
 		namespace: "",
@@ -334,12 +338,32 @@ function caseOf(
 	return { ...draft, added: "" };
 }
 
-/** `r4`; `<graph>-r4` where a step case has the name already. */
-function freeNameOf(records: Records, graph: string, run: string): string {
-	for (let k = 1; ; k++) {
-		const name = [run, `${graph}-${run}`][k - 1] ?? `${graph}-${run}-${k}`;
-		if (!records.cases.get(name)) return name.replace(/[^\w.-]+/g, "-");
-	}
+/** The names a scheme gives a run: `r4`, then `<graph>-r4`, then `<graph>-r4-<k>`. */
+const namingsOf = (graph: string, run: string) => (k: number) =>
+	([run, `${graph}-${run}`][k - 1] ?? `${graph}-${run}-${k}`).replace(
+		/[^\w.-]+/g,
+		"-",
+	);
+
+/**
+ * V5-m9: the names of one draw's new cases, one scheme for them all: `r4`; `<graph>-r4` for every one where a step case
+ * has one of their names already; past that, each the first free.
+ */
+function freeNamesOf(
+	records: Records,
+	graph: string,
+	picked: readonly Pooled[],
+): (run: string) => string {
+	const isFree = (name: string) => !records.cases.get(name);
+	const fresh = picked
+		.filter(({ case: run, entry }) => !records.cases.ofTask(graph, run, entry))
+		.map(({ case: run }) => namingsOf(graph, run));
+	const scheme = [1, 2].find((k) => fresh.every((named) => isFree(named(k))));
+	return (run) => {
+		const named = namingsOf(graph, run);
+		if (scheme) return named(scheme);
+		for (let k = 1; ; k++) if (isFree(named(k))) return named(k);
+	};
 }
 
 /** What a replay of the chosen cases won't reproduce (§6, §7), each said once with the cases it holds for. */

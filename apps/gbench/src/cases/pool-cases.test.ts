@@ -704,3 +704,29 @@ test("T138: a not-hermetic case names its namespace and the shape: a get after t
 		'not hermetic: store namespace ["profile_changes","u2"]: a get read a value another writer changed during the run; its replay may read otherwise (see the skill\'s replayable-graphs.md) (r2)',
 	);
 });
+
+test("V5-m9: one draw names its cases one way: a run name a step's case holds already prefixes them all with the graph", () => {
+	const { records } = poolWith(
+		["e1", "e2", "e3"].map((entry, at) => invoked(entry, `u${at}`)),
+	);
+	const [drafted] = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		asked,
+	).cases;
+	const { added: _added, ...stepCase } = drafted as NonNullable<typeof drafted>;
+	records.cases.add({
+		...stepCase,
+		name: "r2",
+		node: "read",
+		taskId: "t-read",
+	});
+	const names = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		{ ...asked, isKept: true },
+	).cases.map(({ name }) => name);
+	expect(names).toEqual(["intake-r1", "intake-r2", "intake-r3"]);
+});
