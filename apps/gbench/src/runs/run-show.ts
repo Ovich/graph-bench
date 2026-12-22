@@ -28,6 +28,7 @@ type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
 import { gbenchLine } from "../lib/command-lines";
+import { localTimeText } from "../lib/local-time";
 import type { RunFacts, RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
@@ -53,7 +54,7 @@ import {
 
 function runLine(run: RunFacts, hasSeveralCheckouts: boolean): string {
 	const code = hasSeveralCheckouts ? codeWords(run) : "";
-	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}${code && `  ${code}`}`;
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${localTimeText(run.startedAt)}${code && `  ${code}`}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */

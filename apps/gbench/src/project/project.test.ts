@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Project } from ".";
 
 const scratchFolders: string[] = [];
@@ -136,12 +136,14 @@ test("T15, one project a repository: its root, a subfolder and its server's fold
 	scratchFolders.push(loose);
 	expect(Project.opened(loose, never)).toEqual({
 		folder: loose,
+		why: "this folder",
+	});
+	expect(Project.opened(tmpdir(), never)).toEqual({
+		folder: resolve(tmpdir()),
 		why: "no project here",
 		isOutside: true,
 	});
-	expect(Project.opened(loose, (folder) => folder === loose).isOutside).toBe(
-		undefined,
-	);
+	expect(Project.opened(tmpdir(), () => true).isOutside).toBe(undefined);
 	writeFileSync(join(loose, "langgraph.json"), "{}");
 	mkdirSync(join(loose, "src"));
 	expect(Project.opened(join(loose, "src"), never)).toEqual({

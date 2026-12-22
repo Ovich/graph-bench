@@ -15,6 +15,7 @@ import { casesAsked } from "../cases";
 import { Compare } from "../compare";
 import { capGate } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
+import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { checkoutOf } from "../lib/repository";
@@ -255,9 +256,9 @@ function runningElsewhere(
 	const theirs = existsSync(from) ? checkoutOf(from)?.root : undefined;
 	if (!theirs || theirs === checkoutOf(folder)?.root) return undefined;
 	return {
-		refused: `${experimentAddress(running.n)} runs from another checkout, ${theirs}: "${running.question}"; it last did something at ${new Date(lastDoneAt(records, running)).toLocaleString("sv-SE").slice(0, 16)}. One runs at a time, and starting here would end it`,
+		refused: `${experimentAddress(running.n)} runs from another checkout, ${theirs}: "${running.question}"; it last did something at ${localTimeText(lastDoneAt(records, running))}. One runs at a time, and starting here would end it`,
 		next: [
-			`once nobody works on it there, end it: gbench finish, run in ${theirs}`,
+			`once nobody works on it there, end it, free: gbench finish, run in ${theirs}`,
 		],
 	};
 }

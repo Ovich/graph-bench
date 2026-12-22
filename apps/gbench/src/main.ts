@@ -424,7 +424,7 @@ async function answerOf(
 		return refusalAnswer(
 			"refused",
 			address,
-			`no project here: ${folder} is in no git repository and holds no langgraph.json or gbench.json; run it in your project's folder (gbench projects lists those this home knows)`,
+			`no project here: ${folder} is no repository's and holds no langgraph.json, and nobody keeps a project in the home, the temp folder or a drive's root; run it in your project's folder (gbench projects lists those this home knows)`,
 			["gbench projects"],
 		);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();

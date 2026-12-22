@@ -1,5 +1,6 @@
 // `gbench projects` as text (index slice #1242 §6): the index's rows, one per line, and the app data's path and size.
 import type { ProjectEntry, ProjectsAnswer } from "@graph-bench/contracts";
+import { localTimeText } from "../lib/local-time";
 
 export function sizeWords(bytes: number): string {
 	if (bytes < 1024) return `${bytes} B`;
@@ -18,7 +19,7 @@ function stateWords(entry: ProjectEntry): string {
 
 function row(entry: ProjectEntry): string {
 	const last = entry.lastRun
-		? `last ${entry.lastRun.graph}/${entry.lastRun.run} ${entry.lastRun.startedAt} · ${entry.lastRun.status}`
+		? `last ${entry.lastRun.graph}/${entry.lastRun.run} ${localTimeText(entry.lastRun.startedAt)} · ${entry.lastRun.status}`
 		: "no run";
 	const where = entry.folderGone
 		? (entry.folder ?? "no instance record")

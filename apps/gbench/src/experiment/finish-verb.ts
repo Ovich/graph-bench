@@ -93,7 +93,11 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 	return answerOf(
 		context,
 		"finish",
-		[...learntLines(records, experiment), lineOf("report", path)].join("\n"),
+		[
+			...learntLines(records, experiment),
+			lineOf("report", path),
+			"  ended with nothing replayed: it cost nothing",
+		].join("\n"),
 		["gbench show"],
 		EXIT.done,
 		{ report: path },

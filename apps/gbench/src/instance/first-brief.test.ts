@@ -509,3 +509,14 @@ test("a run waited on while its server answers its liveness late ends as it ends
 	expect(answer.exit).toBe(0);
 	server.busy(false);
 }, 40_000);
+
+test("T15: the brief's first next: is never a paid run: a served graph's first input is shown before any run", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, records } = bench(folder).start();
+	records.recordings.start();
+	const answer = await brief(undefined, [server.url]);
+	expect(answer.next[0]).toBe("gbench show agent --input-example");
+	expect(answer.next.join()).not.toContain("gbench run");
+}, 30_000);

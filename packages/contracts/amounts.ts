@@ -2,6 +2,8 @@
 
 /** Dollars, the same on the page and in the CLI: from $1 two decimals (`$12.30`), below it two figures that count (`$0.012`). */
 export function dollarsText(dollars: number): string {
+	// T15: two significant figures down to a hundredth of a cent, never `$0.00000040`
+	if (dollars > 0 && dollars < 0.0001) return "< $0.0001";
 	const figures =
 		dollars > 0 && dollars < 1 ? 1 - Math.floor(Math.log10(dollars)) : 2;
 	return `$${dollars.toFixed(Math.max(2, figures))}`;

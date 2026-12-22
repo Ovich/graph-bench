@@ -2,6 +2,7 @@
 // folder, the command that serves it, what in it would keep it from serving. Files only: starts nothing (D7),
 // writes nothing (D6), never throws.
 import { existsSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
 import { langGraphConfigsBelow } from "../lib/langgraph-configs";
@@ -156,7 +157,7 @@ function foldersUp(from: string): string[] {
 /**
  * One project a repository (T15), whichever of its folders or checkouts the command runs in: the nearest `gbench.json`,
  * else the one beside the repository's server, else the checkout's root. Outside a repository: the nearest
- * `langgraph.json`'s folder, or one a bench was started in; else none.
+ * `langgraph.json`'s folder, else the folder itself, never one above it; none in the home, the temp folder or a drive's root.
  */
 function opened(
 	from: string,
@@ -175,9 +176,13 @@ function opened(
 	const above = nearestAbove(from);
 	if (above) return { folder: dirname(above), why: "nearest langgraph.json" };
 	const here = resolve(from);
-	return wasStartedIn(here)
-		? { folder: here, why: "a bench started here" }
-		: { folder: here, why: "no project here", isOutside: true };
+	if (wasStartedIn(here)) return { folder: here, why: "a bench started here" };
+	// a folder nobody keeps a project in: the home, the temp folder, a drive's root; any other is one from now on
+	return [homedir(), tmpdir(), dirname(here) === here ? here : ""].some(
+		(each) => each && relative(each, here) === "",
+	)
+		? { folder: here, why: "no project here", isOutside: true }
+		: { folder: here, why: "this folder" };
 }
 
 /** graph-bench-connect#D4: runnable from `from`, as the project serves itself (T12); `cd '<folder>'; ` first when it runs elsewhere. */

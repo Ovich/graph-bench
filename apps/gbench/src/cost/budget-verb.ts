@@ -6,6 +6,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -38,7 +39,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		[
 			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)}`,
 			`  experiments ${moneyText(spent.experiments)}${carried ? ` (${moneyText(carried)} carried from experiments an upgrade dropped)` : ""} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
-			`set ${cap.at}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${cap.since}`}`,
+			`set ${localTimeText(cap.at)}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${localTimeText(cap.since)}`}`,
 		].join("\n"),
 		[],
 		EXIT.done,

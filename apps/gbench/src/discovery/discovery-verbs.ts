@@ -400,17 +400,15 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const recordFirst = context.records.recordings.current()
 		? []
 		: [RECORD_ON_LINE];
+	// T15: the first is never a paid run: the thread read before its resume, a graph's first input before a run
+	const waitingAt =
+		stillWaiting && `${stillWaiting.graphId}/thread:${stillWaiting.threadId}`;
 	const next = fixes
 		? fixes
-		: stillWaiting
-			? [
-					resumeLineOf(
-						`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
-						stillWaiting,
-					),
-				]
+		: stillWaiting && waitingAt
+			? [gbenchLine("show", waitingAt), resumeLineOf(waitingAt, stillWaiting)]
 			: firstGraph
-				? [await firstRunLine(discovery, context.records, firstGraph)]
+				? [gbenchLine("show", firstGraph, "--input-example")]
 				: [];
 	// store-capture §5: every checkout recording has its hook.json, one switched on before an upgrade brought it too
 	Recording.keepHookSettings(context.records);
