@@ -44,6 +44,8 @@ export interface PooledCases extends RecordedCases {
 export interface PoolAsked {
 	/** The `dataVersion` of the version replays run at, and its name (`the original`, `v4`). */
 	dataVersion?: string;
+	/** The dataVersion is the version's committed gbench.json's, not this checkout's: recording again cannot reach it (T69). */
+	isCommitsOwn?: boolean;
 	versionName: string;
 	/** Kept in the records, the seed pinned; else only told. */
 	isKept: boolean;
@@ -131,13 +133,13 @@ function isFromSource(
 	}
 }
 
-/** `r4 recorded under dataVersion "3", the original declares "4": stale; record it again`. */
+/** `r4 recorded under dataVersion "3", the original declares "4": stale; record it again`; never advice that cannot help. */
 const staleRefusal = (
 	entry: PoolEntry,
-	{ dataVersion, versionName }: PoolAsked,
+	{ dataVersion, versionName, isCommitsOwn }: PoolAsked,
 ): CaseRefusal => ({
 	source: entry.case,
-	why: `recorded under ${entry.dataVersion === undefined ? "no dataVersion" : `dataVersion "${entry.dataVersion}"`}, ${versionName} declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}: stale; record it again`,
+	why: `recorded under ${entry.dataVersion === undefined ? "no dataVersion" : `dataVersion "${entry.dataVersion}"`}, ${versionName} declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}: stale; ${isCommitsOwn ? `declare "${dataVersion}" in this checkout's gbench.json and record it again` : "record it again"}`,
 });
 
 /** `stale: 6 of 8 with stage:full; the mix lacks stage:full`, for each value stale entries took from the mix. */

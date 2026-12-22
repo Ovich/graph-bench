@@ -503,9 +503,8 @@ async function begun(
 	// the dry run's list, whatever the pool kept since (CLI decision 3)
 	const only = records.setups.get(path)?.chosen;
 	const original = await measuredFrom(context, read.original ?? "HEAD");
-	const dataVersion = Versions.dataVersionAt(folder, original.commit);
 	const { cases } = casesAsked(records, folder, read.workOn, read.cases, {
-		...(dataVersion === undefined ? {} : { dataVersion }),
+		...Versions.dataVersionAt(folder, original.commit, "the original"),
 		versionName: "the original",
 		isKept: true,
 		...(only ? { only } : {}),

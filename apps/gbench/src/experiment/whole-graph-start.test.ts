@@ -306,6 +306,57 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	});
 });
 
+/** The dry run of a drafted, filled intake.yaml, gbench.json as `changed` left it. */
+async function dryRunAfter(
+	invocations: string[][],
+	changed: (folder: string) => void,
+) {
+	const { folder, start } = projectWith(invocations);
+	changed(folder);
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(path, filled(readFileSync(path, "utf8")));
+	return start("experiments/intake.yaml", { "dry-run": true });
+}
+
+test("T69: gbench.json is read from the working copy: untracked under dataVersion 1, HEAD holding none, its cases fit", async () => {
+	const dry = await dryRunAfter(
+		[invoked("e1", "u1", "1"), invoked("e2", "u2", "1")],
+		(folder) => {
+			git(folder, "rm", "-q", "--cached", "gbench.json");
+			git(folder, "commit", "-qm", "no gbench.json");
+			writeFileSync(
+				join(folder, "gbench.json"),
+				JSON.stringify({ dataVersion: "1" }),
+			);
+		},
+	);
+	expect(dry.text).not.toContain("stale");
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
+});
+
+test("T69: the original's committed gbench.json declaring another dataVersion wins, said; its stale cases are never told to record again as they are", async () => {
+	const dry = await dryRunAfter(
+		[
+			invoked("e1", "u1", "4"),
+			invoked("e2", "u2", "4"),
+			invoked("e3", "u3", "1"),
+		],
+		(folder) =>
+			writeFileSync(
+				join(folder, "gbench.json"),
+				JSON.stringify({ dataVersion: "1" }),
+			),
+	);
+	expect(dry.text).toContain(
+		`\n  r3: recorded under dataVersion "1", the original declares "4": stale; declare "4" in this checkout's gbench.json and record it again\n`,
+	);
+	expect(dry.text).toContain(
+		`dataVersion "4", the original's committed gbench.json, not this checkout's "1"`,
+	);
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
+});
+
 test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted, its goal kept; a mistyped path gets the file or the graph it meant", async () => {
 	const { folder, start } = projectWith([invoked("e1", "u1")]);
 	const near = await start("experiments/intak.yaml");

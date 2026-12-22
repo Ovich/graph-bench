@@ -106,8 +106,11 @@ export function planOf(
 			)
 		: !found.atIf("work_on", unservedText(folder, read.workOn.graph));
 	const broken = questionFaults(found, read, places);
+	const dataVersion = commit
+		? Versions.dataVersionAt(folder, commit, "the original")
+		: undefined;
 	const recorded = casesAsked(records, folder, read.workOn, read.cases, {
-		...(commit ? { dataVersion: Versions.dataVersionAt(folder, commit) } : {}),
+		...dataVersion,
 		versionName: "the original",
 		isKept: false,
 		...(only ? { only } : {}),
@@ -197,6 +200,7 @@ export function planOf(
 				...uncommitted,
 				...packages,
 				...storeLines(read, records),
+				...(dataVersion?.said ? [dataVersion.said] : []),
 				...(recorded.told ?? []),
 				...referenceLines(read, recorded, references, places),
 				...tried,
