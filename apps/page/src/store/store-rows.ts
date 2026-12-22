@@ -75,6 +75,12 @@ export interface StoreRow {
 
 const writes = (op: StoreOp) => op.op === "put" || op.op === "delete";
 
+/** V4-6: a delete of an item the store did not hold, said alike in both views: nothing removed. */
+const NOTHING_THERE: RowWords = {
+	text: "deleted, nothing was there",
+	quiet: true,
+};
+
 function marksOf(ops: readonly StoreOp[]): Map<number, StepMark> {
 	const rank: Record<StepMark, number> = { read: 0, miss: 1, write: 2 };
 	const marks = new Map<number, StepMark>();
@@ -211,7 +217,10 @@ export function rowWordsOf(row: StoreRow): RowWords {
 		case "removed":
 			return { mark: "−", text: "removed", rest: briefWords(row.before) };
 		case "written":
-			return { text: "written, as it was", quiet: true };
+			return !row.had &&
+				row.ops.filter(writes).every((op) => op.op === "delete")
+				? NOTHING_THERE
+				: { text: "written, as it was", quiet: true };
 		case "edited": {
 			const [first, ...more] = changedPathsOf(row);
 			return {
@@ -278,6 +287,18 @@ export interface OpRow {
 	kind: StoreKind;
 }
 
+/** What one operation did to its item, held (`was`) or not just before it: a delete of nothing is no removal (V4-6). */
+function opKindOf(op: StoreOp, was: boolean): StoreKind {
+	switch (op.op) {
+		case "put":
+			return was ? "edited" : "added";
+		case "delete":
+			return was ? "removed" : "written";
+		default:
+			return op.miss ? "missed" : "read";
+	}
+}
+
 /** Every operation in the order it ran, each with the row of its item and what it did there. */
 export function opRowsOf(view: StoreView, rows: readonly StoreRow[]): OpRow[] {
 	const rowOf = new Map(
@@ -294,16 +315,7 @@ export function opRowsOf(view: StoreView, rows: readonly StoreRow[]): OpRow[] {
 			const row = rowOf.get(op.seq);
 			if (!row) return [];
 			const was = there.get(row.open) ?? false;
-			const kind: StoreKind =
-				op.op === "put"
-					? was
-						? "edited"
-						: "added"
-					: op.op === "delete"
-						? "removed"
-						: op.miss
-							? "missed"
-							: "read";
+			const kind = opKindOf(op, was);
 			if (op.op === "put") there.set(row.open, true);
 			if (op.op === "delete") there.set(row.open, false);
 			return [{ open: `op:${op.seq}`, op, row, kind }];
@@ -315,9 +327,10 @@ export const opLeadOf = (op: Pick<StoreOp, "seq" | "op">): string =>
 	`${op.seq} ${op.op}`;
 
 /** An operation's words after its address: `→ 2,000 items`, `→ nothing`, `written`, `deleted`. */
-export function opWordsOf({ op }: OpRow): RowWords {
+export function opWordsOf({ op, kind }: OpRow): RowWords {
 	if (op.op === "put") return { text: "written" };
-	if (op.op === "delete") return { text: "deleted" };
+	if (op.op === "delete")
+		return kind === "removed" ? { text: "deleted" } : NOTHING_THERE;
 	const found = foundWords(op);
 	return { text: `→ ${found}`, quiet: found === "nothing" };
 }
