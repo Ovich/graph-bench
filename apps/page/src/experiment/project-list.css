@@ -71,3 +71,62 @@
 [data-component="ProjectList"] .stage-words {
 	line-height: 17px;
 }
+/* a phone's width: each line a card over its own lines, every word in the list's width, nothing sideways; the band of
+   names goes, each cell saying what it is (D1-10) */
+@media (max-width: 640px) {
+	[data-component="ProjectList"] {
+		display: block;
+	}
+	[data-component="ProjectList"] .dg-head {
+		display: none;
+	}
+	[data-component="ProjectList"] .dg-row:not(.dg-head, .dg-group) {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			"question question at"
+			"question question ended"
+			"best results results";
+		row-gap: 2px;
+		padding-block: 6px;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(1) {
+		grid-area: question;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(2) {
+		grid-area: best;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(3) {
+		grid-area: results;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		white-space: normal;
+	}
+	/* a criterion keeps its mark beside it, the next on the next line where there is no room; a name longer than the
+	   line broken where it must */
+	[data-component="ProjectList"] .pl-result {
+		display: flex;
+		min-width: 0;
+		gap: 4px;
+		margin: 0 12px 0 0;
+	}
+	[data-component="ProjectList"]
+		.pl-result
+		:is(.criterion, .criterion > .term) {
+		min-width: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(4) {
+		grid-area: at;
+		align-self: start;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(5) {
+		grid-area: ended;
+		align-self: start;
+		text-align: right;
+	}
+	[data-component="ProjectList"] .dg-row > :empty {
+		display: none;
+	}
+}

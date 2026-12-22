@@ -106,3 +106,71 @@
 	color: var(--acc);
 	font-size: var(--t2);
 }
+/* a phone's width: each graph a card over its own lines (its name and count; where they came from; its tags; how many
+   stale and when), every word in the list's width, nothing sideways; the band of names goes, each number saying what it
+   counts (D1-10) */
+@media (max-width: 640px) {
+	[data-component="CasePoolGrid"] {
+		display: block;
+	}
+	[data-component="CasePoolGrid"] .dg-head {
+		display: none;
+	}
+	[data-component="CasePoolGrid"] .dg-row:not(.dg-head) {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"graph kept"
+			"from from"
+			"tags tags"
+			"stale last";
+		row-gap: 2px;
+		padding-block: 8px;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(1) {
+		grid-area: graph;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(2) {
+		grid-area: kept;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(2)::after {
+		content: " kept";
+		color: var(--faint);
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(3) {
+		grid-area: from;
+		padding-block: 0;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(4) {
+		grid-area: tags;
+		padding-block: 0;
+	}
+	[data-component="CasePoolGrid"] .pool-key {
+		flex-wrap: wrap;
+		column-gap: 10px;
+		row-gap: 0;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(5) {
+		grid-area: stale;
+		text-align: left;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(5)::after {
+		content: " stale";
+		color: var(--faint);
+	}
+	/* none stale: nothing to say of it */
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(5):has(> .pool-faint) {
+		display: none;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(6) {
+		grid-area: last;
+	}
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(6)::before {
+		content: "last kept ";
+		color: var(--faint);
+	}
+	[data-component="CasePoolGrid"] .dg-row > :empty {
+		display: none;
+	}
+}
