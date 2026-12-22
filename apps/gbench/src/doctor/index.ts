@@ -100,11 +100,11 @@ export function keylessLinesOf(
 
 /** Each attached graph's newest run, when it failed. */
 function newestFailuresOf(
-	records: Records,
+	runs: Pick<Records["runs"], "list">,
 	graphs: GraphRow[],
 ): NewestFailure[] {
 	return graphs.flatMap(({ graphId, url }) => {
-		const [newest] = records.runs.list({ graphId, limit: 1 });
+		const [newest] = runs.list({ graphId, limit: 1 });
 		return newest?.status === "error" && newest.error
 			? [{ graphId, url, error: newest.error }]
 			: [];
@@ -266,7 +266,7 @@ export async function doctor(
 			servers: records.servers.list(),
 			graphs: records.graphs.list(),
 			elsewhere: records.servers.elsewhere(),
-			failures: newestFailuresOf(records, records.graphs.list()),
+			failures: newestFailuresOf(records.runs, records.graphs.list()),
 			// T101: the capture hooks' errors beside it, never only in a capture file
 			recording: `${Recording.onSinceOf(records) ?? "recording: off"}${Recording.hookErrorsSaid(records)}`,
 		})) ?? nothingKnown;

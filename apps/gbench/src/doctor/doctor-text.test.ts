@@ -88,11 +88,9 @@ test("C3 #10: a graph whose newest run failed on its server's missing key is nam
 		"  agent: its newest run failed: the graph's server has no ANTHROPIC_API_KEY: the person puts it in the project's .env (or that server's environment) and restarts the server; the agent never handles a key",
 	]);
 	const report = reportWith(undefined);
-	const [server] = report.servers;
-	expect(
-		doctorText({
-			...report,
-			servers: [{ ...(server as never), keyless: lines }],
-		}),
-	).toContain(lines[0]);
+	const servers = report.servers.map((server) => ({
+		...server,
+		keyless: lines,
+	}));
+	expect(doctorText({ ...report, servers })).toContain(lines[0] as string);
 });
