@@ -16,7 +16,7 @@ const SAID_ONCE_FILE = "said-once.txt";
 const ACTIVITY_INBOX_FILE = "said-once-activity.txt";
 
 /** One line said once, as its Activity row keeps it: when it was said. */
-export interface SaidForActivity {
+interface SaidForActivity {
 	at: string;
 	text: string;
 }
