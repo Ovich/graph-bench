@@ -167,12 +167,14 @@ const itemKeyOf = ({ namespace, key }: Pick<StoreItem, "namespace" | "key">) =>
 	JSON.stringify([namespace, key]);
 
 export function entryReadsOf(database: Database) {
-	const get = (entry: string): EntryRecord | undefined => {
-		const row = database
-			.query<EntryRow, [string]>("SELECT * FROM entries WHERE entry = ?")
-			.get(entry);
-		return row ? entryOf(row) : undefined;
-	};
+	/** The entries a `WHERE` clause (its order and limit too) gives. */
+	const entriesWhere = (where: string, ...values: string[]): EntryRecord[] =>
+		database
+			.query<EntryRow, string[]>(`SELECT * FROM entries WHERE ${where}`)
+			.all(...values)
+			.map(entryOf);
+	const get = (entry: string): EntryRecord | undefined =>
+		entriesWhere("entry = ?", entry)[0];
 	/**
 	 * The store as the entry started on it (store-capture §4): its root call's snapshots, each namespace as first
 	 * touched; a nested entry also the writes its call tree made before it started, by `seq`.
@@ -290,11 +292,7 @@ export function entryReadsOf(database: Database) {
 					.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM items")
 					.get()?.count ?? 0,
 			/** The entries of a root call: what a new line of it may change. */
-			ofRoot: (root: string): EntryRecord[] =>
-				database
-					.query<EntryRow, [string]>("SELECT * FROM entries WHERE root = ?")
-					.all(root)
-					.map(entryOf),
+			ofRoot: (root: string): EntryRecord[] => entriesWhere("root = ?", root),
 			/** The tags an entry was given under this hash and rule, when one was: a duplicate takes them, the program not run. */
 			tagsUnder: (tagsHash: string, rule: number): string[] | undefined => {
 				const row = database
@@ -306,27 +304,16 @@ export function entryReadsOf(database: Database) {
 			},
 			/** Every entry kept with a run, none of a replay. */
 			kept: (): EntryRecord[] =>
-				database
-					.query<EntryRow, []>(
-						"SELECT * FROM entries WHERE replay IS NULL ORDER BY started_at",
-					)
-					.all()
-					.map(entryOf),
+				entriesWhere("replay IS NULL ORDER BY started_at"),
 			/** A replay's entries: its store lines become the sample's store. */
 			ofReplay: (replay: string): EntryRecord[] =>
-				database
-					.query<EntryRow, [string]>("SELECT * FROM entries WHERE replay = ?")
-					.all(replay)
-					.map(entryOf),
+				entriesWhere("replay = ?", replay),
 			/** The entry a run row is: its own, or the server run's root entry. */
-			ofRun: (runId: string): EntryRecord | undefined => {
-				const row = database
-					.query<EntryRow, [string]>(
-						"SELECT * FROM entries WHERE run_id = ? ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1",
-					)
-					.get(runId);
-				return row ? entryOf(row) : undefined;
-			},
+			ofRun: (runId: string): EntryRecord | undefined =>
+				entriesWhere(
+					"run_id = ? ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1",
+					runId,
+				)[0],
 			/** Its store calls, in order, as the hook wrote them. */
 			storeOps: (entry: string): StoreLine[] =>
 				database

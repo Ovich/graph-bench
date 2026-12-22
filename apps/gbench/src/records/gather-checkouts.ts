@@ -36,11 +36,6 @@ export type GatheredCheckouts =
 	/** Nothing moved: a bench of an earlier build still runs on these records, gathered at the first start once it ends. */
 	| { waitingOn: { folder: string; pid: number }[] };
 
-/** The records of a project, opened to count what it spent; `close` when done. */
-interface Opened {
-	close(): void;
-}
-
 const RECORDS_FILES = [
 	"records.sqlite",
 	"records.sqlite-wal",
@@ -69,7 +64,7 @@ function earlierOf(key: string, benchHome: string): string[] {
 	const started = existsSync(instances) ? readdirSync(instances) : [];
 	return started.flatMap((name) => {
 		const folder = name.endsWith(".json")
-			? recordedFolderOf(join(instances, name))
+			? instanceRecordOf(join(instances, name))?.folder
 			: undefined;
 		const checkout = folder && folder !== key ? checkoutOf(folder) : undefined;
 		if (!folder || checkout?.common !== own.common) return [];
@@ -78,10 +73,12 @@ function earlierOf(key: string, benchHome: string): string[] {
 	});
 }
 
-function recordedFolderOf(file: string): string | undefined {
+/** An instance record as an earlier build wrote it; none where it does not parse. */
+function instanceRecordOf(
+	file: string,
+): { folder?: string; pid?: number | null } | undefined {
 	try {
-		return (JSON.parse(readFileSync(file, "utf8")) as { folder?: string })
-			.folder;
+		return JSON.parse(readFileSync(file, "utf8"));
 	} catch {
 		return undefined;
 	}
@@ -93,25 +90,20 @@ const lastUsedOf = (benchHome: string, folder: string): number =>
 	statSync(join(homeOf(benchHome, folder), "records.sqlite")).mtimeMs;
 
 /** The benches an earlier build still runs on records this key gathers: the instance replaces them first (T15b). */
-export const earlierBenchesOf = (
-	key: string,
-	benchHome: string,
-): { folder: string; pid: number }[] =>
-	earlierOf(key, benchHome).flatMap((folder) => {
+export const earlierBenchesOf = (key: string, benchHome: string) =>
+	benchesOn(earlierOf(key, benchHome), benchHome);
+
+/** The benches of an earlier build still running on these folders' records, by pid. */
+const benchesOn = (folders: string[], benchHome: string) =>
+	folders.flatMap((folder) => {
 		const pid = servingPidOf(benchHome, folder);
 		return pid === undefined ? [] : [{ folder, pid }];
 	});
 
 /** The pid of a bench of an earlier build still running on its records; none when it ended. */
 function servingPidOf(benchHome: string, folder: string): number | undefined {
-	try {
-		const { pid } = JSON.parse(
-			readFileSync(instanceFileOf(benchHome, folder), "utf8"),
-		) as { pid: number | null };
-		return pid !== null && processIsAlive(pid) ? pid : undefined;
-	} catch {
-		return undefined;
-	}
+	const pid = instanceRecordOf(instanceFileOf(benchHome, folder))?.pid;
+	return pid != null && processIsAlive(pid) ? pid : undefined;
 }
 
 /**
@@ -120,7 +112,7 @@ function servingPidOf(benchHome: string, folder: string): number | undefined {
  * the switch out of each one's own capture folder, left where it is (T15b). What it did is kept in the
  * key's home, said once by whoever reads next (`takeSaidOnce`), never only by the start that did it (T56).
  */
-export function gatherCheckouts<R extends Opened>(
+export function gatherCheckouts<R extends { close(): void }>(
 	key: string,
 	benchHome: string,
 	open: (folder: string) => R,
@@ -139,10 +131,10 @@ export function gatherCheckouts<R extends Opened>(
 	});
 	if (held.length === 0 || (held.length === 1 && held[0] === key))
 		return undefined;
-	const waitingOn = held.flatMap((folder) => {
-		const pid = folder === key ? undefined : servingPidOf(benchHome, folder);
-		return pid === undefined ? [] : [{ folder, pid }];
-	});
+	const waitingOn = benchesOn(
+		held.filter((folder) => folder !== key),
+		benchHome,
+	);
 	if (waitingOn.length) return { waitingOn };
 	// read before the copies, which open them
 	const [kept, ...dropped] = held.sort(
