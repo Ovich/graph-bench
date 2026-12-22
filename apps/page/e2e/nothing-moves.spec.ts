@@ -333,14 +333,19 @@ for (const viewport of SIZES) {
 				await page.setViewportSize({ width: 1200, height: 730 });
 				await page.waitForTimeout(400);
 				const title = panel.locator("h2");
-				const high = () => title.evaluate((each) => each.clientHeight);
-				const before = await high();
+				// whether it takes that second line is the fonts' (Windows' wrap, a Linux runner's may not, T91): it is never clipped
+				const clipped = () =>
+					title.evaluate(
+						(each) =>
+							each.scrollHeight > each.clientHeight ||
+							each.scrollWidth > each.clientWidth,
+					);
 				// the row opened stays in sight (T50: the stage over the cases puts it under the fold at 730 high)
 				const row = panel.locator("[data-pair]").nth(1);
 				await row.click();
 				await expect(page.getByTestId("panel-case")).toBeVisible();
 				await page.waitForTimeout(400);
-				expect(await high()).toBeGreaterThan(before);
+				expect(await clipped()).toBe(false);
 				await expect(row).toBeInViewport();
 			}
 		} finally {
