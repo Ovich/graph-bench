@@ -11,7 +11,7 @@ import { SetupGoal, SetupProgress, SetupSteps } from "./setup-steps";
 import { lastWordsOf } from "./verdict-figures";
 import "./project-list.css";
 
-export interface ListedProject {
+interface ListedProject {
 	key: string;
 	/** A heading over its experiments; none where the page is the project's own. */
 	name?: ReactNode;

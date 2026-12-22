@@ -24,7 +24,7 @@ export async function readJson<T>(
 }
 
 /** A read the bench did not answer at all, as a failed read says it. */
-export const NO_ANSWER = "no answer from the bench";
+const NO_ANSWER = "no answer from the bench";
 
 export interface RepeatedRead {
 	again(): void;

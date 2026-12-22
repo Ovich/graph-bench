@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { agoWords, sizeWords } from "./index-words";
 
 /** One repository and the project homes that are its checkouts or its folders; the main checkout's first. */
-export interface RepositoryRow {
+interface RepositoryRow {
 	repository: string;
 	name: string;
 	entries: ProjectEntry[];
@@ -20,7 +20,7 @@ export const isAtWork = (entry: ProjectEntry) =>
 	entry.state === "running" && isOpenable(entry);
 
 /** Opening it starts its bench when it is stopped. */
-export const openPathOf = ({ key }: ProjectEntry) =>
+const openPathOf = ({ key }: ProjectEntry) =>
 	`/open/${encodeURIComponent(key)}`;
 
 /** The projects by repository, at work first, then by their newest run; a project with no record is its own row. */

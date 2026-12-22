@@ -3,7 +3,7 @@
 import { useRef } from "react";
 
 /** The start times seen: the first, and the newest when it is another. */
-export interface StartsSeen {
+interface StartsSeen {
 	first?: string;
 	again?: string;
 }
