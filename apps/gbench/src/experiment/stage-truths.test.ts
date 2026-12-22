@@ -126,3 +126,89 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 	expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
 	expect(said.at(-1)).toBe("v2 judged");
 }, 60_000);
+
+/** The running experiment's stage words, as the page reads them, said alike by bare gbench's brief. */
+function stageWordsBoth(shop: ReturnType<typeof shopWith>): string {
+	const words = Overview.of(shop.records).experiments[0]?.stage?.words ?? "";
+	expect(Overview.briefLines(shop.records).join("\n")).toContain(words);
+	return words;
+}
+
+test("W-3: replays none back for far longer than they took say stalled, what they wait on and the line that helps; slow is not stalled", async () => {
+	const { setSystemTime } = await import("bun:test");
+	const shop = shopWith({ conversations: 6 });
+	await shop.judged(shop.start());
+	const gates: (() => void)[] = [];
+	const made = shop.ways.sender;
+	shop.ways.sender = (records, reach) => {
+		const sender = made?.(records, reach) as NonNullable<
+			ReturnType<NonNullable<typeof made>>
+		>;
+		return {
+			...sender,
+			replay: async (...args: Parameters<typeof sender.replay>) => {
+				await new Promise<void>((pass) => gates.push(pass));
+				return sender.replay(...args);
+			},
+		};
+	};
+	const inFlightOf = async (count: number) => {
+		for (let i = 0; i < 300 && gates.length < count; i++) await Bun.sleep(10);
+		expect(gates.length).toBe(count);
+	};
+	const t0 = Date.now();
+	setSystemTime(new Date(t0));
+	const line = shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	try {
+		// the first took 2 min: stalled is past three times that, 6 min with none back
+		await inFlightOf(1);
+		setSystemTime(new Date(t0 + 2 * 60_000));
+		gates.shift()?.();
+		await inFlightOf(4);
+		setSystemTime(new Date(t0 + 7 * 60_000));
+		expect(stageWordsBoth(shop)).toBe(
+			"replaying v1 · 1 of 18 replays · 4 in flight for 5 min",
+		);
+		setSystemTime(new Date(t0 + 9 * 60_000));
+		expect(stageWordsBoth(shop)).toBe(
+			"replaying v1 · 1 of 18 replays · stalled 7 min on v1's server: gbench doctor",
+		);
+	} finally {
+		setSystemTime();
+		for (;;) {
+			for (const pass of gates.splice(0)) pass();
+			const settled = await Promise.race([
+				line.then(() => true),
+				Bun.sleep(20).then(() => false),
+			]);
+			if (settled) break;
+		}
+	}
+}, 60_000);
+
+test("W-3: judging with no judgment in for minutes says stalled, waiting on the judging agent, and its line", async () => {
+	const { setSystemTime } = await import("bun:test");
+	const shop = shopWith({ conversations: 6 });
+	await shop.judged(shop.start());
+	const line = shop.tryIt(shop.worktree("a", FIRST));
+	for (let i = 0; i < 300; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
+	}
+	// the count first seen now: stalled is as of its last move
+	const t0 = Date.now();
+	setSystemTime(new Date(t0));
+	try {
+		expect(stageWordsBoth(shop)).toMatch(/^judging v1 · 0 of \d+ judgments$/);
+		setSystemTime(new Date(t0 + 4 * 60_000));
+		expect(stageWordsBoth(shop)).toMatch(/^judging v1 · 0 of \d+ judgments$/);
+		setSystemTime(new Date(t0 + 6 * 60_000));
+		expect(stageWordsBoth(shop)).toMatch(
+			/^judging v1 · 0 of \d+ judgments · stalled 6 min on the judging agent: gbench judge$/,
+		);
+	} finally {
+		setSystemTime();
+	}
+	await shop.judged(line);
+}, 60_000);

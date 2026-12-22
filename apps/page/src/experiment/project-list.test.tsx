@@ -168,10 +168,10 @@ test("W-6: at its least, the Results column holds a running stage's widest words
 			html,
 		)?.[1],
 	);
-	// judging under way, its pace's widest room (T144) and how long since its count moved
+	// a count under way at its widest: replays stalled on a version's server, named with the line that helps (W-3)
 	const widest =
-		"judging v12 · 18 of 24 pairs, ~999/min, about 99 min left · last progress 999 s ago";
-	// Inter at 12 px: 5.6 px a character (459.7 px for these 83, measured in Chromium); a line breaks at a word, so 15 %
+		"replaying v12 · 23 of 57 replays · stalled 99 min on v12's server: gbench doctor";
+	// Inter at 12 px: 5.6 px a character (459.7 px for 83, measured in Chromium); a line breaks at a word, so 15 %
 	// more; the track's five 16 px segments, their gaps and the gap after it (97 px), the cell's padding (20 px)
 	const words = least - 97 - 20;
 	expect(2 * words).toBeGreaterThanOrEqual(widest.length * 5.6 * 1.15);

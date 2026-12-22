@@ -1,0 +1,32 @@
+// When a stage under way has stalled (W-3): none of its replays back, or no judgment in, for far longer than they took,
+// never under a floor. Said in the stage's words, bare gbench and the page alike, with what it waits on and the line that
+// helps: slow is told from stuck.
+import type { ReplaysInFlight } from "./work";
+
+/** Never stalled sooner: a whole graph's replay, or a judging agent's first files, can take minutes. */
+const FLOOR_MS = 5 * 60_000;
+/** Stalled past so many times what each replay back took. */
+const TIMES_THE_PACE = 3;
+
+const minutesOf = (ms: number) => Math.floor(ms / 60_000);
+
+/** ` · stalled 16 min on v7's server: gbench doctor`: none back for three times what each took, and never under 5 min. */
+export function replaysStalledWords(
+	{ count, sinceMs, startedMs, back }: ReplaysInFlight,
+	server: string,
+	now = Date.now(),
+): string | undefined {
+	const eachMs = back ? (sinceMs - startedMs) / back : 0;
+	const standingMs = now - sinceMs;
+	return count && standingMs >= Math.max(FLOOR_MS, TIMES_THE_PACE * eachMs)
+		? ` · stalled ${minutesOf(standingMs)} min on ${server}'s server: gbench doctor`
+		: undefined;
+}
+
+/** ` · stalled 6 min on the judging agent: gbench judge`, as of the count's last move. */
+export function judgingStalledWords(since: string, now = Date.now()): string {
+	const standingMs = now - Date.parse(since);
+	return standingMs < FLOOR_MS
+		? ""
+		: ` · stalled ${minutesOf(standingMs)} min on the judging agent: gbench judge`;
+}
