@@ -54,3 +54,29 @@ test("no link route is left", async () => {
 	const minted = await fetch(`${origin}/_instance/link`, { method: "POST" });
 	expect(minted.status).toBe(404);
 });
+
+test("a simple cross-site POST (no-cors, text/plain) to Record is refused (415) and changes nothing; the page's own JSON passes (T98)", async () => {
+	const recordingNow = async () =>
+		(
+			(await (await fetch(`${origin}/api/state`)).json()) as {
+				recording: unknown;
+			}
+		).recording;
+	const before = await recordingNow();
+	for (const path of ["/api/record/on", "/api/record/off", "/_instance/stop"]) {
+		const refused = await fetch(`${origin}${path}`, {
+			method: "POST",
+			headers: { "content-type": "text/plain;charset=UTF-8" },
+			body: "{}",
+		});
+		expect([path, refused.status]).toEqual([path, 415]);
+		expect(refused.headers.get("access-control-allow-origin")).toBeNull();
+	}
+	expect(await recordingNow()).toEqual(before);
+	const recorded = await fetch(`${origin}/api/record/on`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+	});
+	expect(recorded.status).toBe(200);
+	expect(await recordingNow()).not.toEqual(before);
+});

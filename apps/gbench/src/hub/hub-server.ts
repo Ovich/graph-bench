@@ -1,9 +1,11 @@
 // The hub's server (index slice #1242 §6): the index page and its routes, the ping and the stop. It lists, starts and
-// relays; it never forwards a page, holds a key, writes a project's records or watches a server (§10).
+// relays; it never forwards a page, holds a key, writes a project's records or watches a server (§10). No GET changes
+// anything, and every POST takes only JSON (T98).
 import type { HubPing, OpeningProject } from "@graph-bench/contracts";
 import indexHtml from "@graph-bench/page/src/hub/index.html";
 import openingHtml from "@graph-bench/page/src/hub/opening.html";
 import { INSTANCE_REACH_LIMIT_MS } from "../instance";
+import { jsonPostOnly } from "../lib/json-post-only";
 import { serveLoopback } from "../lib/loopback-serve";
 import { GBENCH_VERSION } from "../lib/version";
 import { projectsExperiments } from "./experiments";
@@ -13,6 +15,7 @@ import {
 	openProject,
 	openState,
 	purgeOlder,
+	startOpening,
 } from "./hub-actions";
 import { homeMarkOf } from "./hub-record";
 import { listProjects } from "./projects";
@@ -67,8 +70,15 @@ export function serveHubPage(options: HubServerOptions) {
 		routes: {
 			"/": indexHtml,
 			[OPENING_PAGE]: openingHtml,
-			"/api/open/:key": (request: Bun.BunRequest<string>) =>
-				Response.json(openState(request.params.key ?? "")),
+			"/api/open/:key": {
+				GET: (request: Bun.BunRequest<string>) =>
+					Response.json(openState(request.params.key ?? "")),
+				POST: jsonPostOnly((request: Bun.BunRequest<string>) =>
+					Response.json(
+						startOpening(benchHome, request.params.key ?? "", deps),
+					),
+				),
+			},
 			"/api/projects": async () =>
 				Response.json(await listProjects(benchHome, deps)),
 			"/api/experiments": () => Response.json(projectsExperiments(benchHome)),
@@ -87,10 +97,10 @@ export function serveHubPage(options: HubServerOptions) {
 				if ("redirect" in outcome)
 					return Response.redirect(outcome.redirect, 302);
 				if ("notFound" in outcome) return text(outcome.notFound, 404);
-				return openingPage(outcome.starting);
+				return openingPage(outcome.opening);
 			},
 			"/api/purge": {
-				POST: async (request) => {
+				POST: jsonPostOnly(async (request: Request) => {
 					const body = await bodyOf(request);
 					const answer = await purgeOlder(
 						benchHome,
@@ -101,10 +111,10 @@ export function serveHubPage(options: HubServerOptions) {
 					return "refused" in answer
 						? text(answer.refused, 400)
 						: Response.json(answer);
-				},
+				}),
 			},
 			"/api/delete-home": {
-				POST: async (request) => {
+				POST: jsonPostOnly(async (request: Request) => {
 					const body = await bodyOf(request);
 					const outcome = await deleteHome(
 						benchHome,
@@ -114,7 +124,7 @@ export function serveHubPage(options: HubServerOptions) {
 					return "error" in outcome
 						? text(outcome.error, 409)
 						: Response.json(outcome);
-				},
+				}),
 			},
 			"/_hub/ping": () => {
 				const ping: HubPing = {
@@ -128,10 +138,10 @@ export function serveHubPage(options: HubServerOptions) {
 				return Response.json(ping);
 			},
 			"/_hub/stop": {
-				POST: () => {
+				POST: jsonPostOnly(() => {
 					setTimeout(options.onStopAsked, 50);
 					return Response.json({ stopping: true });
-				},
+				}),
 			},
 		},
 		fetch() {

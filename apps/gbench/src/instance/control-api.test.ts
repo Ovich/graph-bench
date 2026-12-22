@@ -42,7 +42,10 @@ test("a verb of a later sprint's form answers not yet, exit 2, and writes its Ac
 	};
 	const response = await fetch(`http://127.0.0.1:${port}/_instance/verb/show`, {
 		method: "POST",
-		headers: { authorization: `Bearer ${secret}` },
+		headers: {
+			authorization: `Bearer ${secret}`,
+			"content-type": "application/json",
+		},
 		body: JSON.stringify(request),
 	});
 	const answer = (await response.json()) as VerbAnswer;

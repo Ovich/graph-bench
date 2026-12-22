@@ -78,6 +78,7 @@ export async function hubState(
 async function stopAt(port: number): Promise<boolean> {
 	await fetch(`http://127.0.0.1:${port}/_hub/stop`, {
 		method: "POST",
+		headers: { "content-type": "application/json" },
 		signal: AbortSignal.timeout(PING_TIMEOUT_MS),
 	}).catch(() => undefined);
 	return until(async () => (await hubPingAt(port)) === null, STOP_LIMIT_MS);

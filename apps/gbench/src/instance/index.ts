@@ -615,7 +615,10 @@ async function endedWhenAsked(
 	do {
 		answer = await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
 			method: "POST",
-			headers: { authorization: `Bearer ${record.secret}` },
+			headers: {
+				authorization: `Bearer ${record.secret}`,
+				"content-type": "application/json",
+			},
 			body: JSON.stringify(asked),
 			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
 		})

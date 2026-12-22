@@ -1,10 +1,15 @@
 // Opening a project from the index (index slice #1242 §4.2, prototype index-opening): running redirects; stopped answers
-// its opening page at once while its bench starts, one start for every tab; gone goes back to the index with a note,
+// its opening page at once, its bench started by that page's POST (no GET starts anything, T98), one start for every tab; gone goes back to the index with a note,
 // unknown is 404, a bench that cannot start says why and what to do.
 import { expect, test } from "bun:test";
 import { InstanceBusy, InstanceSending } from "../instance";
 import { RecordsTooNew } from "../records";
-import { type ActionDeps, openProject, openState } from "./hub-actions";
+import {
+	type ActionDeps,
+	openProject,
+	openState,
+	startOpening,
+} from "./hub-actions";
 import { openUrlOf, placeUrlOf } from "./hub-record";
 import { serveHubPage } from "./hub-server";
 import { forgetSizes } from "./projects";
@@ -19,7 +24,7 @@ const deps = (over: Partial<ActionDeps> = {}): ActionDeps => ({
 	...over,
 });
 
-test("running → its page; stopped → its start begun, the page told when it answers; gone → index note; unknown → 404", async () => {
+test("running → its page; stopped → its opening page, its start begun by the page's POST, told when it answers; gone → index note; unknown → 404", async () => {
 	forgetSizes();
 	const home = testHome();
 	const running = home.project("alpha", { pid: 111, port: 47_201 });
@@ -40,12 +45,18 @@ test("running → its page; stopped → its start begun, the page told when it a
 	});
 	const opened = await openProject(home.benchHome, stopped.key, d);
 	expect(opened).toMatchObject({
-		starting: { key: stopped.key, folder: stopped.folder },
+		opening: { key: stopped.key, folder: stopped.folder },
 	});
-	const since = "starting" in opened ? opened.starting.since : "";
+	expect(started).toEqual([]);
+	const begun = startOpening(home.benchHome, stopped.key, d);
+	expect(begun).toMatchObject({ starting: true });
+	const since = "since" in begun ? begun.since : "";
 	expect(openState(stopped.key)).toEqual({ starting: true, since });
-	// a second tab joins the start under way
-	expect(await openProject(home.benchHome, stopped.key, d)).toEqual(opened);
+	// a second tab's page shows the start under way, and joins it
+	expect(await openProject(home.benchHome, stopped.key, d)).toMatchObject({
+		opening: { since },
+	});
+	expect(startOpening(home.benchHome, stopped.key, d)).toEqual(begun);
 	expect(started).toEqual([stopped.folder]);
 	answer("http://localhost:47202/");
 	await Bun.sleep(0);
@@ -56,6 +67,12 @@ test("running → its page; stopped → its start begun, the page told when it a
 	expect(await openProject(home.benchHome, "nope", d)).toEqual({
 		notFound: "no project nope",
 	});
+	expect(startOpening(home.benchHome, "nope", d)).toEqual({
+		notFound: "no project nope to start",
+	});
+	expect(startOpening(home.benchHome, gone.key, d)).toMatchObject({
+		notFound: expect.any(String),
+	});
 });
 
 test("a bench that cannot start says why, and what to do by why: none where nothing helps", async () => {
@@ -65,7 +82,7 @@ test("a bench that cannot start says why, and what to do by why: none where noth
 		const stopped = home.project(`p${Math.random()}`.slice(0, 8), {
 			pid: null,
 		});
-		await openProject(
+		startOpening(
 			home.benchHome,
 			stopped.key,
 			deps({ start: () => Promise.reject(error) }),
@@ -132,7 +149,7 @@ test("a place's link wakes a stopped bench and keeps its place; another home's i
 	const opened = await fetch(link.replace("localhost", "127.0.0.1"), {
 		redirect: "manual",
 	});
-	// the page at once, the project written in; its start begun and not waited for
+	// the page at once, the project written in; nothing started by the GET
 	expect(opened.status).toBe(200);
 	expect(performance.now() - askedAt).toBeLessThan(2_000);
 	const page = await opened.text();
@@ -143,7 +160,19 @@ test("a place's link wakes a stopped bench and keeps its place; another home's i
 	);
 	expect(written).toMatchObject({ key: project.key, folder: project.folder });
 	expect(written.limitMs).toBeGreaterThan(20_000);
+	expect(started).toEqual([]);
+	// the opening page's POST begins it
+	const begun = await fetch(
+		`http://127.0.0.1:${index.port}/api/open/${project.key}`,
+		{
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: "{}",
+		},
+	);
+	expect(begun.status).toBe(200);
 	expect(started).toEqual([project.folder]);
+	await Bun.sleep(0);
 	const state = await fetch(
 		`http://127.0.0.1:${index.port}/api/open/${project.key}`,
 	);

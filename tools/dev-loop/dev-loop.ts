@@ -192,6 +192,7 @@ async function hubReplaced(benchHome: string, main: string, build: string) {
 	const ping = (route: string, method = "GET") =>
 		fetch(`http://127.0.0.1:${port}${route}`, {
 			method,
+			headers: { "content-type": "application/json" },
 			signal: AbortSignal.timeout(2_000),
 		})
 			.then((answer) => answer.json())

@@ -1,6 +1,6 @@
 // The instance's server (grounding#D9, #D12): the embedded page at a plain `http://localhost:<port>/` and every deep path,
 // the read API and its live feed (see-graph#D25), and the CLI's own routes behind the instance's secret. 127.0.0.1 only;
-// no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool).
+// no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool); every POST takes only JSON (T98).
 import {
 	type InstancePing,
 	VERB_LINES,
@@ -13,6 +13,7 @@ import {
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
 import { Experiment } from "../experiment";
+import { jsonPostOnly } from "../lib/json-post-only";
 import { serveLoopback } from "../lib/loopback-serve";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
@@ -136,8 +137,6 @@ export function servePage(options: PageServerOptions) {
 		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
 		(request: R) =>
 			answer(request);
-	/** The page's writes (recording#D1): plain POSTs, no CORS. */
-	const forPageWrite = forPage;
 	/** What the page reads of experiment `n`, its versions read and written in its own numbering (T16). */
 	const ownNumbers = async (
 		n: string | number | undefined,
@@ -274,13 +273,13 @@ export function servePage(options: PageServerOptions) {
 			"/api/recordings": forPage(() => recordingsResponse(records)),
 			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
 			"/api/record/on": {
-				POST: forPageWrite(() => {
+				POST: jsonPostOnly(() => {
 					checkouts.record(true);
 					return Response.json(checkouts.recording());
 				}),
 			},
 			"/api/record/off": {
-				POST: forPageWrite(() => {
+				POST: jsonPostOnly(() => {
 					checkouts.record(false);
 					return Response.json(checkouts.recording());
 				}),
@@ -320,7 +319,7 @@ export function servePage(options: PageServerOptions) {
 				GET: forPage(({ params }: Bun.BunRequest<string>) =>
 					ownNumbers(params.n, () => calibrationResponse(records, params.n)),
 				),
-				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+				POST: jsonPostOnly((request: Bun.BunRequest<string>) =>
 					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
@@ -368,43 +367,45 @@ export function servePage(options: PageServerOptions) {
 				return Response.json(ping);
 			},
 			"/_instance/verb/:verb": {
-				POST: async (
-					request: Bun.BunRequest<string>,
-					server: Bun.Server<undefined>,
-				) => {
-					if (!fromSecretHolder(request))
-						return new Response(null, { status: 401 });
-					const verb = request.params.verb as VerbName;
-					if (!VERB_NAMES.includes(verb))
-						return new Response(`no verb ${verb}`, { status: 404 });
-					// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
-					server.timeout(request, 0);
-					// graph-bench-connect#D20: every verb, one-shot or held, is in progress until it answers
-					options.lifetime?.verbStarted();
-					const answered = async (say?: (line: string) => void) => {
-						try {
-							const verbRequest = (await request.json()) as VerbRequest;
-							return await checkouts.answer(
-								verbRequest.folder,
-								verb,
-								(context) =>
-									answerVerb(
-										say ? { ...context, say } : context,
-										verb,
-										verbRequest,
-									),
-							);
-						} finally {
-							options.lifetime?.verbEnded();
-						}
-					};
-					return request.headers.get("accept") === VERB_LINES
-						? new Response(verbLines(answered))
-						: Response.json(await answered());
-				},
+				POST: jsonPostOnly(
+					async (
+						request: Bun.BunRequest<string>,
+						server: Bun.Server<undefined>,
+					) => {
+						if (!fromSecretHolder(request))
+							return new Response(null, { status: 401 });
+						const verb = request.params.verb as VerbName;
+						if (!VERB_NAMES.includes(verb))
+							return new Response(`no verb ${verb}`, { status: 404 });
+						// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
+						server.timeout(request, 0);
+						// graph-bench-connect#D20: every verb, one-shot or held, is in progress until it answers
+						options.lifetime?.verbStarted();
+						const answered = async (say?: (line: string) => void) => {
+							try {
+								const verbRequest = (await request.json()) as VerbRequest;
+								return await checkouts.answer(
+									verbRequest.folder,
+									verb,
+									(context) =>
+										answerVerb(
+											say ? { ...context, say } : context,
+											verb,
+											verbRequest,
+										),
+								);
+							} finally {
+								options.lifetime?.verbEnded();
+							}
+						};
+						return request.headers.get("accept") === VERB_LINES
+							? new Response(verbLines(answered))
+							: Response.json(await answered());
+					},
+				),
 			},
 			"/_instance/stop": {
-				POST: async (request) => {
+				POST: jsonPostOnly(async (request: Request) => {
 					if (!fromSecretHolder(request))
 						return new Response(null, { status: 401 });
 					const asked = (await request.json().catch(() => ({}))) as StopAsked;
@@ -420,7 +421,7 @@ export function servePage(options: PageServerOptions) {
 					if (!asked.isReplacing) checkouts.leaveAll();
 					setTimeout(options.onStopAsked, 50);
 					return Response.json({ stopping: true });
-				},
+				}),
 			},
 		},
 		fetch() {

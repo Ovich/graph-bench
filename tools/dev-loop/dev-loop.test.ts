@@ -154,9 +154,10 @@ test("an index of an older build is replaced on its port: it opens an ended proj
 		expect(await restartedOn(home, main, "new000000000")).toEqual([]);
 	} finally {
 		delete process.env.GBENCH_HOME;
-		await fetch(`http://127.0.0.1:${port}/_hub/stop`, { method: "POST" }).catch(
-			() => undefined,
-		);
+		await fetch(`http://127.0.0.1:${port}/_hub/stop`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+		}).catch(() => undefined);
 	}
 }, 60_000);
 

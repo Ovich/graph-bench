@@ -222,7 +222,7 @@ export interface OpeningProject {
 	limitMs: number;
 }
 
-/** `GET /api/open/:key`: how the start of a project's bench goes, read from that start alone. */
+/** `GET /api/open/:key`: how the start of a project's bench goes, read from that start alone; `POST` begins it (T98). */
 export type OpenState =
 	| { starting: true; since: string }
 	| { url: string }

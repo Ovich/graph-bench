@@ -1,5 +1,5 @@
 // What the index answers at once for a project whose bench is stopped (prototype index-opening): its name and folder at
-// the first paint, while its bench starts; then on to the bench's page, the link's place kept; or why it could not.
+// the first paint, while its bench starts (begun by this page's POST: no GET starts anything, T98); then on to the bench's page, the link's place kept; or why it could not.
 import type { OpeningProject, OpenState } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { Pulse } from "../lib/pulse";
@@ -52,25 +52,37 @@ export function OpeningPage(props: { project: OpeningProject }) {
 	useEffect(() => {
 		if (!isStarting) return;
 		let answered = Date.now();
-		const timer = setInterval(async () => {
+		// the first ask begins the start (or joins the one under way); the next ones only read how it goes
+		let isBegun = false;
+		const ask = async () => {
 			setNow(Date.now());
 			const asked = Date.now();
 			const state = await fetch(
 				`/api/open/${encodeURIComponent(project.key)}`,
 				{
 					signal: AbortSignal.timeout(UNREACHABLE_MS),
+					...(!isBegun && {
+						method: "POST",
+						headers: { "content-type": "application/json" },
+						body: "{}",
+					}),
 				},
 			)
 				.then((answer) => answer.json() as Promise<OpenState>)
 				.catch(() => undefined);
-			if (state) answered = asked;
+			if (state) {
+				answered = asked;
+				isBegun = true;
+			}
 			const isOver =
 				asked - answered > UNREACHABLE_MS ||
 				asked - Date.parse(project.since) > project.limitMs;
 			const next = state ? shownOf(state) : undefined;
 			if (next && !("starting" in next)) setShown(next);
 			else if (isOver) setShown(LOST);
-		}, ASK_MS);
+		};
+		void ask();
+		const timer = setInterval(ask, ASK_MS);
 		return () => clearInterval(timer);
 	}, [isStarting, project]);
 	useEffect(() => {

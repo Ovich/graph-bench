@@ -22,7 +22,10 @@ export function RecordBar(props: {
 		const next = !on;
 		setAsked(next);
 		try {
-			await fetch(`/api/record/${next ? "on" : "off"}`, { method: "POST" });
+			await fetch(`/api/record/${next ? "on" : "off"}`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+			});
 		} catch {
 			setAsked(undefined);
 		}

@@ -1,5 +1,5 @@
-// What the index does besides listing (index slice #1242 §4.2, §4.3, §4.5): open a project (start its bench when
-// stopped), relay a purge to each project's own bench, delete a dead home. Only benches write records; the hub only
+// What the index does besides listing (index slice #1242 §4.2, §4.3, §4.5): open a project (its opening page, then its
+// bench started by the page's POST, T98), relay a purge to each project's own bench, delete a dead home. Only benches write records; the hub only
 // removes a home no bench can ever run in.
 import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -37,7 +37,7 @@ export interface ActionDeps extends ListingDeps {
 type OpenOutcome =
 	| { redirect: string }
 	| { notFound: string }
-	| { starting: Omit<OpeningProject, "limitMs"> };
+	| { opening: Omit<OpeningProject, "limitMs"> };
 
 /** One start of a project's bench at a time, by its key: a second tab joins it; what it came to is kept for the page. */
 const openings = new Map<
@@ -83,7 +83,7 @@ function startOnce(key: string, folder: string, deps: ActionDeps): string {
 	return opening.since;
 }
 
-/** A running bench: its page; a stopped one: its start begun, and what the opening page shows at once. */
+/** A running bench: its page; a stopped one: what the opening page shows at once, its start left to the page's POST (T98). */
 export async function openProject(
 	benchHome: string,
 	key: string,
@@ -98,14 +98,33 @@ export async function openProject(
 	const answers =
 		record.pid !== null && (await deps.answers(record).catch(() => false));
 	if (answers) return { redirect: `http://localhost:${record.port}/` };
+	const underWay = openings.get(key);
 	return {
-		starting: {
+		opening: {
 			key,
 			name: Records.displayName(record.folder, record.repository),
 			folder: record.folder,
-			since: startOnce(key, record.folder, deps),
+			since:
+				underWay && !underWay.outcome
+					? underWay.since
+					: new Date().toISOString(),
 		},
 	};
+}
+
+/** `POST /api/open/:key`, the opening page's: the project's start begun, or the one under way joined; how it goes. */
+export function startOpening(
+	benchHome: string,
+	key: string,
+	deps: ActionDeps,
+): OpenState {
+	const record = projectKeys(benchHome).includes(key)
+		? readListedRecord(benchHome, key)
+		: null;
+	if (record === null || isGone(record))
+		return { notFound: `no project ${key} to start` };
+	startOnce(key, record.folder, deps);
+	return openState(key);
 }
 
 /** How the project's start goes, from that start alone: no instance is asked (AGENTS.md rule 0f). */
