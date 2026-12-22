@@ -25,7 +25,7 @@ import {
 	type StopOutcome,
 	serveInstance,
 } from "./instance";
-import { SCRIPT_VERB, serveScripts } from "./lib/check-scripts";
+import { serveScripts } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { gbenchLine, typedCommandLine } from "./lib/command-lines";
 import {
@@ -34,6 +34,7 @@ import {
 	UnreadableGivenFile,
 } from "./lib/given-text";
 import { LOGGED_VERB, runLoggedCommand } from "./lib/logged-command";
+import { SCRIPT_HOST_VERB } from "./lib/script-host";
 import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
@@ -530,7 +531,7 @@ if (typed[0] === SERVE_VERB) {
 	serveHub(Number(typed[1]));
 } else if (typed[0] === LOGGED_VERB) {
 	runLoggedCommand(typed[1] ?? "", typed[2] ?? "");
-} else if (typed[0] === SCRIPT_VERB) {
+} else if (typed[0] === SCRIPT_HOST_VERB) {
 	await serveScripts(resolve(typed[1] ?? ""), Number(typed[2]));
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));

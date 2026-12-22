@@ -30,7 +30,7 @@ const HOST_IDLE_MS = 15_000;
 const ANSWER_POLL_MS = 2;
 
 /** One call's answer: what the script said, or why it could not. */
-export type HostAnswer = { said: unknown } | { failed: string };
+type HostAnswer = { said: unknown } | { failed: string };
 
 interface Host {
 	process: Subprocess<"ignore", "ignore", "ignore">;

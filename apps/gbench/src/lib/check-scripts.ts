@@ -7,8 +7,6 @@ import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { askHost, serveHost } from "./script-host";
 
-export { SCRIPT_HOST_VERB as SCRIPT_VERB } from "./script-host";
-
 /** The nodes a script reads: their names, or every node (`"*"`). */
 export type NodesWanted = string[] | "*";
 
