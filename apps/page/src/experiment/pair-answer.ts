@@ -8,7 +8,7 @@ import { answerWords } from "./answer-words";
 import { identifierOf } from "./criterion-name";
 
 export interface PairAnswer {
-	/** `v7`, `original`, `tie`; `5 · 4`; `✓ · ✕`. */
+	/** `v7`, `original`, `tie`; the first version's then the second's: `4 → 5`, `✓ → ✕`. */
 	words: string;
 	/** The side it leans to: the second version's, the first's, neither, not answered. */
 	lean: "b" | "a" | "t" | "none";
@@ -86,7 +86,7 @@ export function pairAnswerOf(
 	}
 	const [before, now] = [gradeWords(on.a, grader), gradeWords(on.b, grader)];
 	return {
-		words: `${before} · ${now}`,
+		words: `${before} → ${now}`,
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,

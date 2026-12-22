@@ -38,6 +38,8 @@ function comparisonShown(
 						reading,
 						grader,
 						standing: each.standing,
+						n: each.n,
+						moved: each.moved,
 						...(each.winRate ? { winRate: each.winRate } : {}),
 						...(each.difference ? { difference: each.difference } : {}),
 						...(each.guardrail ? { guardrail: each.guardrail } : {}),

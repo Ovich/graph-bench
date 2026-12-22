@@ -17,9 +17,10 @@ import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { Progress } from "./progress";
-import { questionsOf } from "./questions";
+import { isWhole, questionsOf, verdictsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
+import { VerdictLine } from "./verdict-line";
 import { Tag } from "./verdict-parts";
 import { DecidedTag, placeOf } from "./version-list";
 
@@ -285,6 +286,12 @@ export function VersionPanel(props: {
 				</div>
 				<Standing comparison={comparison} version={readable[at]} />
 			</div>
+			<VerdictLine
+				className="xp-verdict-head"
+				verdicts={verdictsOf(detail).map((each) =>
+					isWhole(each) ? each : { ...each, standing: "not judged yet" },
+				)}
+			/>
 			{isCodeOpen && version && (
 				<VersionCode
 					experiment={experiment.n}

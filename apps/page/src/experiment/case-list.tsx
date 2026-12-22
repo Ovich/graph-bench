@@ -16,7 +16,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { headLeast } from "../lib/data-grid/fitted";
+import { countOf } from "../lib/amount-words";
 import {
 	AS_RECORDED,
 	type CaseFilter,
@@ -30,7 +30,11 @@ import {
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid } from "./case-grid";
-import { CriterionName, identifierOf } from "./criterion-name";
+import {
+	CriterionName,
+	identifierOf,
+	identifierWidthOf,
+} from "./criterion-name";
 import { casesWordsOf } from "./verdict-figures";
 
 /** One of several, each in its words. */
@@ -260,8 +264,12 @@ const ANSWER_CHARACTER = 6.7;
 const LEAD_CHARACTER = 6.5;
 /** The lead's room around it: the names' inset on its left, its cell's on its right. */
 const LEAD_AROUND = 14;
+/** Under the lead, which side each answer is: `original → v21`, as the cells write it. */
+const sidesWordsOf = (a: string, b: string) => `${a} → ${b}`;
 /** The column the lead stands over, read whole in its own type: it is no case's name, a mono one's width is not its. */
-const LEAD_WIDTH = Math.ceil(LEAD.length * LEAD_CHARACTER) + LEAD_AROUND;
+const leadWidthOf = (a: string, b: string): number =>
+	Math.ceil(Math.max(LEAD.length, sidesWordsOf(a, b).length) * LEAD_CHARACTER) +
+	LEAD_AROUND;
 /** The column of the cases' names: as wide as the longest, its room around it with it, in these bounds. */
 const NAME = { least: 72, most: 190, around: 30 };
 const nameWidthOf = (names: readonly string[]): number =>
@@ -284,7 +292,7 @@ const widestAnswerOf = (
 			)
 		: grader === "single"
 			? "4.5 · 4.5"
-			: "88 % · 88 %";
+			: "88 % → 88 %";
 /** A cell's room around its answer, a head's around its name. */
 const ANSWER_AROUND = 12;
 const NAME_AROUND = 8;
@@ -302,27 +310,29 @@ const answersLeastOf = (
 				ANSWER_AROUND,
 		),
 	);
-/** The narrowest every criterion's name is read whole in, in three lines at most: under it the band says their numbers. */
-const namesLeastOf = (readings: readonly PairReadingSummary[]): number =>
-	Math.max(
-		0,
-		...readings.map(
-			({ reading }) =>
-				Math.ceil(
-					headLeast(
-						identifierOf(reading),
-						(words) => words.length * CHARACTER,
-						3,
-					),
-				) + NAME_AROUND,
-		),
+/** The narrowest each criterion's column is: its widest answer, and its name whole on one line where it is named. */
+const leastsOf = (
+	readings: readonly PairReadingSummary[],
+	answers: number,
+	isNumbered: boolean,
+): number[] =>
+	readings.map(({ reading }) =>
+		isNumbered
+			? answers
+			: Math.max(answers, identifierWidthOf(reading) + NAME_AROUND),
 	);
+/** `3 replays each`, or `17 replays` where the cases have not as many each. */
+const replaysWordsOf = (pairs: number, cases: number): string =>
+	cases && pairs % cases === 0
+		? `${countOf(pairs / cases, "replay")} each`
+		: countOf(pairs, "replay");
+
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 64;
 const GAP = 6;
 /** How wide the cases are with each criterion at its least. */
-const casesWide = (first: number, of: number, least: number) =>
-	first + of * (least + GAP) + DELTA + GAP;
+const casesWide = (first: number, leasts: readonly number[]) =>
+	leasts.reduce((sum, least) => sum + least + GAP, first) + DELTA + GAP;
 
 export function CaseList(props: {
 	pairs: readonly PairRow[];
@@ -368,14 +378,13 @@ export function CaseList(props: {
 	const readings = pairs[0]?.readings ?? [];
 	const first = Math.max(
 		nameWidthOf(cases.map((each) => each.case)),
-		LEAD_WIDTH,
+		leadWidthOf(a, b),
 	);
-	const namesLeast = Math.max(
-		answersLeastOf(readings, a, b),
-		namesLeastOf(readings),
-	);
+	const answersLeast = answersLeastOf(readings, a, b);
 	const isNumbered =
-		room !== undefined && room < casesWide(first, readings.length, namesLeast);
+		room !== undefined &&
+		room < casesWide(first, leastsOf(readings, answersLeast, false));
+	const leasts = leastsOf(readings, answersLeast, isNumbered);
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
@@ -392,9 +401,11 @@ export function CaseList(props: {
 			data-component="NodeCases"
 			style={
 				{
-					"--of": readings.length,
+					"--tracks": leasts
+						.map((least) => `minmax(${least}px, 1fr)`)
+						.join(" "),
+					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
-					"--least": `${isNumbered ? answersLeastOf(readings, a, b) : namesLeast}px`,
 					"--delta": `${DELTA}px`,
 					"--rows": Math.ceil(pairs.length / Math.max(1, caseCount)),
 				} as CSSProperties
@@ -404,10 +415,10 @@ export function CaseList(props: {
 				<h3>Cases</h3>
 				<span
 					className="xp-faint"
-					title="Each conversation counts once in a result, however many cases and pairs it has."
+					title="A pair is one replay of a case on each version. Each conversation counts once in a result, however many cases and pairs it has."
 				>
-					{pairs.length} {pairs.length === 1 ? "pair" : "pairs"} ·{" "}
-					{casesWordsOf(caseCount, props.threads)}
+					{casesWordsOf(caseCount, props.threads)} ·{" "}
+					{replaysWordsOf(pairs.length, caseCount)}
 				</span>
 				<span className="picks">
 					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
@@ -506,7 +517,12 @@ function CasesBand(props: {
 		<div className="xp-band" ref={box} data-component="CasesBand">
 			<div className="xp-band-track" ref={track}>
 				<div className="xp-band-grid">
-					<span className="pid">{LEAD}</span>
+					<span className="pid">
+						{LEAD}
+						<small title="Each answer: the first version's, then the second's">
+							{sidesWordsOf(props.a, props.b)}
+						</small>
+					</span>
 					{props.readings.map((reading, at) => (
 						<span key={reading}>
 							<CriterionName

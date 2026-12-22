@@ -256,9 +256,13 @@ for (const viewport of SIZES) {
 			const pane = width === 1920 ? "case" : "versions";
 			const isBeside = width > 900;
 			if (isBeside) {
-				await expect(beside.getByTestId(`panel-${pane}`)).toContainText(
-					"clear-to-trade-recruiter",
-				);
+				// by its name, or its number where the name has no room whole
+				await expect(
+					beside
+						.getByTestId(`panel-${pane}`)
+						.locator('[data-criterion="clear-to-trade-recruiter"]')
+						.first(),
+				).toBeAttached();
 				await beside.waitForTimeout(600);
 				await beside.evaluate(watch, `[data-pane="${pane}"]`);
 			}
@@ -587,11 +591,11 @@ for (const [width, height] of [
 			for (const colorScheme of ["light", "dark"] as const) {
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
-				// the pair closed, the criteria's names; open, at 1536 their numbers (the person's decision)
+				// names this long are never broken (T27) and do not stand whole beside four columns: their numbers
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: 0,
+					numbers: 4,
 					head: 26,
 				});
 				await panel.locator("[data-pair]").nth(1).click();
@@ -600,7 +604,7 @@ for (const [width, height] of [
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: width === 1536 ? 4 : 0,
+					numbers: 4,
 				});
 				await page.getByRole("button", { name: "close the case" }).click();
 				await page.waitForTimeout(300);
@@ -626,7 +630,7 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 	page,
 }) => {
 	test.setTimeout(120_000);
-	await page.setViewportSize({ width: 1536, height: 730 });
+	await page.setViewportSize({ width: 1920, height: 950 });
 	const shop = await shopServed(false);
 	try {
 		await page.goto(`${shop.address}#exp:1`);
@@ -650,12 +654,17 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 					each.textContent,
 				]),
 			);
-		// with room, their identifiers
-		const named = await headsNow();
-		expect(named.every(([, text]) => !/^\d+$/.test(text ?? ""))).toBe(true);
+		// as the list opens, names this long have no room whole on one line (T27): their numbers
+		const opened = await headsNow();
 		const grip = page.locator(".xp-grip");
 		await grip.focus();
-		for (let at = 0; at < 30; at++) await page.keyboard.press("ArrowLeft");
+		// widened, their identifiers, whole
+		for (let at = 0; at < 40; at++) await page.keyboard.press("ArrowRight");
+		await page.waitForTimeout(300);
+		const named = await headsNow();
+		expect(named.every(([, text]) => !/^\d+$/.test(text ?? ""))).toBe(true);
+		await grip.focus();
+		for (let at = 0; at < 70; at++) await page.keyboard.press("ArrowLeft");
 		await page.waitForTimeout(300);
 		const numbered = await headsNow();
 		const inPanel = await page
@@ -678,7 +687,7 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 		// as wide again, the same heads again
 		await grip.dblclick();
 		await page.waitForTimeout(300);
-		expect(await headsNow()).toEqual(named);
+		expect(await headsNow()).toEqual(opened);
 		// V2-7: Esc back up to the experiments' list puts the keyboard on the experiment's row again
 		for (let at = 0; at < 3; at++) {
 			if (await page.getByTestId("experiment-line-1").isVisible()) break;
@@ -742,3 +751,92 @@ test("a version set aside stays in its place in the list, greyed, its marks kept
 		shop.stop();
 	}
 });
+
+for (const [width, height] of [
+	[1920, 950],
+	[1536, 730],
+] as const)
+	test(`a version's verdict is read without pointing, light and dark, at ${width} wide`, async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width, height });
+		const shop = await shopServed(true);
+		try {
+			await page.goto(`${shop.address}#exp:1`);
+			shop.go();
+			shop.go();
+			await shop.isDone();
+			await page.getByTestId("version-v2").click();
+			const panel = page.getByTestId("panel-version");
+			await expect(panel.locator("[data-pair]")).toHaveCount(18);
+			const read = () =>
+				page.evaluate(() => {
+					const textOf = (selector: string) =>
+						document.querySelector(selector)?.textContent ?? "";
+					const lightness = (cell: Element | null) => {
+						const [r = 0, g = 0, b = 0] = (cell
+							? getComputedStyle(cell).backgroundColor
+							: ""
+						)
+							.match(/\d+/g)
+							?.map(Number) ?? [0, 0, 0];
+						return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+					};
+					return {
+						inList: textOf(
+							'[data-testid="version-v2"] [data-component="VerdictLine"]',
+						),
+						atHead: textOf(
+							'[data-testid="panel-version"] [data-component="VerdictLine"]',
+						),
+						cases: [
+							textOf('[data-pane="versions"] .xp-sub'),
+							textOf('[data-testid="panel-version"] .cases-h'),
+						],
+						results: textOf(
+							'[data-testid="panel-version"] [data-component="CriterionGrid"]',
+						),
+						// an identifier on more than one line is broken
+						broken: [
+							...document.querySelectorAll('[data-component="CriterionName"]'),
+						]
+							.filter((name) => name.getClientRects().length > 1)
+							.map((name) => name.textContent),
+						sides: textOf('[data-component="CasesBand"] .pid'),
+						graded: [...document.querySelectorAll(".ab")]
+							.map((cell) => cell.textContent ?? "")
+							.filter((words) => words.includes("→")).length,
+						// better, then same: told apart by lightness, not hue alone
+						fills: [
+							lightness(document.querySelector(".ab.b")),
+							lightness(document.querySelector(".ab.t")),
+						],
+					};
+				});
+			for (const colorScheme of ["light", "dark"] as const) {
+				await page.emulateMedia({ colorScheme });
+				await page.waitForTimeout(200);
+				const seen = await read();
+				const verdict =
+					/^. \d+ of \d+ cases (better|worse) on [a-z-]+, (sure|not yet sure) \([+−]?\d+ to [+−]?\d+\) · /;
+				expect(seen.inList).toMatch(verdict);
+				expect(
+					seen.inList.startsWith(seen.atHead.split("must not")[0] ?? "-"),
+				).toBe(true);
+				expect(seen.cases[0]).toMatch(/\d+ cases \(\+\d+ held back\)/);
+				expect(seen.cases[1]).toMatch(/\d+ cases · \d+ replays? each/);
+				expect(seen.results).toContain("To improve");
+				expect(seen.results).toContain("Must not get worse");
+				expect(seen.results).not.toContain("%");
+				expect(seen.broken).toEqual([]);
+				expect(seen.sides).toContain("original → v2");
+				expect(seen.graded).toBeGreaterThan(0);
+				// in light, where the two were alike; dark tells them apart by hue, as before
+				const [better = 0, same = 0] = seen.fills;
+				if (colorScheme === "light") expect(same - better).toBeGreaterThan(12);
+			}
+		} finally {
+			shop.stop();
+		}
+	});

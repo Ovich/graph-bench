@@ -147,7 +147,7 @@ test("a question's answers in one line, as the cases list has them: who was pick
 			isSplit,
 		]),
 	).toEqual([
-		["facts", "5 · 2", "a", false],
+		["facts", "5 → 2", "a", false],
 		["says when", "v4", "b", false],
 		["kind", "original", "a", true],
 	]);
@@ -171,7 +171,7 @@ test("a question's answers in one line, as the cases list has them: who was pick
 	expect(html).toContain('class="xp-err xp-split"');
 	// in the order of the results, a reason said twice said once
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
-		"Criterion Picked Why kind original original is warmer facts 5 · 5 fine",
+		"Criterion Picked Why kind original original is warmer facts 5 → 5 fine",
 	);
 });
 

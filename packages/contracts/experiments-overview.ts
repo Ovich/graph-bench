@@ -24,6 +24,9 @@ export interface OverviewVerdict {
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
 	guardrail?: GuardrailState;
+	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */
+	n?: number;
+	moved?: { up: number; down: number };
 }
 
 /** Two versions compared; a version's own comparisons are those it is `b` of. */

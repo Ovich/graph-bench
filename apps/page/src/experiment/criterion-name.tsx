@@ -1,5 +1,5 @@
-// A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, broken at them
-// where a band is narrow. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
+// A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, never broken
+// over two lines; where a band has no room for it, its number stands instead. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
 // the name as the experiment's file has it.
 import {
 	type CriterionAsked,
@@ -7,7 +7,6 @@ import {
 	programOf,
 	questionWordsOf,
 } from "@graph-bench/contracts";
-import { Fragment } from "react";
 import { Explained } from "../lib/explained";
 import "./criterion-name.css";
 
@@ -15,9 +14,12 @@ import "./criterion-name.css";
 export const identifierOf = (name: string): string =>
 	name.trim().replace(/\s+/g, "-");
 
-/** An identifier's parts, each ending where a line may. */
-export const partsOf = (name: string): string[] =>
-	identifierOf(name).split(/(?<=-)/);
+/** A character of an identifier's type (12 px mono), in pixels. */
+const CHARACTER = 7.3;
+
+/** How wide an identifier stands on its one line. */
+export const identifierWidthOf = (name: string): number =>
+	Math.ceil(identifierOf(name).length * CHARACTER);
 
 const ANSWERED: Record<CriterionGrader, string> = {
 	pairwise: "Judges pick one of the two",
@@ -57,13 +59,7 @@ export function CriterionName(props: {
 				{n !== undefined && numberIs === "before" && (
 					<span className="criterion-n">{n}</span>
 				)}
-				{partsOf(name).map((part, at) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: a name's parts keep their order
-					<Fragment key={at}>
-						{at > 0 && <wbr />}
-						{part}
-					</Fragment>
-				))}
+				{identifierOf(name)}
 			</>
 		);
 	const asks = asked && questionWordsOf(asked);

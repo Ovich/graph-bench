@@ -12,6 +12,7 @@ import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { Progress } from "./progress";
 import { QuestionGrid } from "./question-grid";
 import { stepOf } from "./steps";
+import { VerdictLine } from "./verdict-line";
 import { Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
@@ -57,6 +58,12 @@ export function placeOf(
 	return unjudged ? { experiment, version: name } : undefined;
 }
 
+/** What a version's result says, question by question; none before it has one. */
+const resultVerdictsOf = (
+	{ comparisons }: OverviewExperiment,
+	result: OverviewVersion["result"],
+) => comparisons.find(({ n }) => n === result)?.verdicts ?? [];
+
 /** The least the columns beside the criteria take: the version's name, what it changed, how many comparisons. */
 const VERSION_LEAST = 80;
 const WHAT_LEAST = 140;
@@ -87,9 +94,14 @@ function columnsOf(
 			least: isNumbered ? WHAT_NUMBERED : WHAT_LEAST,
 			most: 560,
 			isTwoLines: true,
-			cell: ({ why, decided, setAside }) => (
+			cell: ({ why, decided, setAside, result, original }) => (
 				<span className="xp-what">
-					<span className="dg-words">{why}</span>
+					<span className="xp-what-lines">
+						<span className="dg-words">{why}</span>
+						{!original && (
+							<VerdictLine verdicts={resultVerdictsOf(experiment, result)} />
+						)}
+					</span>
 					<DecidedTag decided={decided} />
 					{setAside && <SetAsideTag {...setAside} />}
 				</span>
@@ -97,8 +109,7 @@ function columnsOf(
 		},
 		...criterionColumnsOf<OverviewVersion>(
 			experiment.questions,
-			({ result }) =>
-				experiment.comparisons.find(({ n }) => n === result)?.verdicts ?? [],
+			({ result }) => resultVerdictsOf(experiment, result),
 			({ name, original }) => {
 				if (original) return undefined;
 				const first = experiment.versions.find((each) => each.original)?.name;
@@ -244,6 +255,12 @@ export function VersionList(props: {
 	);
 }
 
+/** `6 cases (+6 held back)`: those worked on, the count every result of the panel reads them by. */
+const heldBackWordsOf = ({ cases, heldBack }: OverviewExperiment): string =>
+	heldBack
+		? `${countOf(cases - heldBack, "case")} (+${heldBack} held back)`
+		: countOf(cases, "case");
+
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {
 	experiment: OverviewExperiment;
@@ -283,7 +300,7 @@ export function VersionsPanel(props: {
 					}
 					onClick={() => onAddress(setupAddressOf(experiment.n))}
 				>
-					{countOf(experiment.cases, "case")}
+					{heldBackWordsOf(experiment)}
 				</button>
 				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 && (

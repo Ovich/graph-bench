@@ -48,8 +48,8 @@ export const isWhole = ({ answered, standing }: CriterionVerdict): boolean =>
 	standing !== "not judged yet" && answered.count >= answered.of;
 
 /**
- * Questions in their groups: what must not get worse apart, always; the others by step where they are asked at two, what one
- * finally sees first; those first asked last. A lone group that is none of these needs no name.
+ * Questions in their groups, each named: what must not get worse apart, always; the others, to improve, by step where they
+ * are asked at two, what one finally sees first; those first asked last. Questions all to improve need no group's name.
  */
 export function groupsOf<
 	Row extends { nodes: string[]; guardrail?: string | boolean | undefined },
@@ -75,14 +75,17 @@ export function groupsOf<
 						rows: toWin.filter((each) => !seen.includes(each)),
 					},
 				]
-			: [{ rows: toWin }]),
+			: [{ name: "To improve", rows: toWin }]),
 		{
 			name: "Must not get worse",
 			rows: inForce.filter(({ guardrail }) => guardrail),
 		},
 		{ name: "As first asked", rows: questions.filter(isFirst) },
 	];
-	return groups.filter(({ rows }) => rows.length);
+	const held = groups.filter(({ rows }) => rows.length);
+	return held.length === 1 && held[0]?.rows === toWin
+		? [{ rows: toWin }]
+		: held;
 }
 
 /** Each criterion's number, its place in the questions in force, from 1; one first asked has the number of its name now. */

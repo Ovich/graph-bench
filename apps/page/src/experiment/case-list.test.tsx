@@ -151,7 +151,7 @@ const orderIn = (html: string) =>
 
 test("each case is a grid: its name and its paired difference on its head line, its pairs under it, the criteria named once over all; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
-	expect(html).toContain("4 pairs · 4 cases from 1 conversation");
+	expect(html).toContain("4 cases from 1 conversation · 1 replay each");
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");

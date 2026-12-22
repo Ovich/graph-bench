@@ -1,32 +1,26 @@
-// A criterion's column wherever results stand in marks: its name at the head, a mark a row. Its width is the name's and how
-// many there are, never what the rows hold: nothing moves as results come in.
+// A criterion's column wherever results stand in marks: its name whole at the head, or its number, a mark a row. Its width
+// is the name's and how many there are, never what the rows hold: nothing moves as results come in.
 import type { OverviewVerdict, RubricCriterion } from "@graph-bench/contracts";
 import type { GridColumn } from "../lib/data-grid";
-import { headLeast } from "../lib/data-grid/fitted";
-import { CriterionName, identifierOf } from "./criterion-name";
+import { CriterionName, identifierWidthOf } from "./criterion-name";
 import { besideWordsOf, resultOf } from "./verdict-figures";
 import { ResultMark } from "./verdict-parts";
 
-/** How wide one is, and what all of them leave at least for how far a version is, said over them. */
-const WIDE = 76;
-const PROGRESS = 180;
+/** What all of them leave at least for how far a version is, said over them. */
+const PROGRESS = 240;
 
-/** A character of the names' type, and a head's room around its words, in pixels. */
-const CHARACTER = 7.3;
+/** A head's room around its name, in pixels. */
 const AROUND = 12;
 /** A number alone at the head. */
 const NUMBERED = 40;
 
-/** The least the identifiers of these take as heads, each over three lines at most: under it, numbers stand instead. */
+/** How wide a head is with its name whole on one line. */
+const namedWidthOf = (name: string): number => identifierWidthOf(name) + AROUND;
+
+/** The least the identifiers of these take as heads, each whole on one line: under it, numbers stand instead. */
 export const namesLeastOf = (questions: readonly RubricCriterion[]): number =>
 	questions.reduce(
-		(sum, { name }) =>
-			sum +
-			Math.max(
-				NUMBERED,
-				headLeast(identifierOf(name), (words) => words.length * CHARACTER, 3) +
-					AROUND,
-			),
+		(sum, { name }) => sum + Math.max(NUMBERED, namedWidthOf(name)),
 		0,
 	);
 
@@ -54,9 +48,9 @@ export const criterionColumnsOf = <Row,>(
 			/>
 		),
 		holds: "mark",
-		width: isNumbered ? Math.max(NUMBERED, share) : Math.max(WIDE, share),
-		givesWay: 1,
-		least: Math.max(isNumbered ? 32 : 40, share),
+		// a name is never broken: its column is never narrower than it
+		width: Math.max(isNumbered ? NUMBERED : namedWidthOf(question.name), share),
+		...(isNumbered ? { givesWay: 1, least: Math.max(32, share) } : {}),
 		cell: (row) => {
 			const on = ({ reading }: OverviewVerdict) => reading === question.name;
 			const verdict = verdictsIn(row).find(on);

@@ -1,5 +1,6 @@
 // A result in words and figures: its one word, its mark, its figure, its interval; and the days and times beside them.
 import {
+	type CriterionGrader,
 	type CriterionVerdict,
 	type OverviewVerdict,
 	type StandingWord,
@@ -8,9 +9,6 @@ import {
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { identifierOf } from "./criterion-name";
-
-/** Decimals a difference is written with: less would read as none. */
-const DIGITS = 2;
 
 export type ResultTone = "ok" | "err" | "plain";
 
@@ -51,22 +49,65 @@ export const casesWordsOf = (cases: number, conversations: number): string =>
 /** A real minus sign, never a hyphen (GP1 GUI-7). */
 const withMinus = (text: string) => text.replace(/^-/, "−");
 
-/** `57 %` for a win rate, `+0.25` for a difference in grade or pass rate; "" before it is judged. */
-export function figureOf(verdict: OverviewVerdict): string {
-	if (verdict.winRate) return `${Math.round(verdict.winRate.value * 100)} %`;
-	if (!verdict.difference) return "";
-	const { value } = verdict.difference;
-	return `${value > 0 ? "+" : ""}${withMinus(value.toFixed(DIGITS))}`;
+/** The most a score moves either way: a change from −100 to +100, none at 0. */
+const SCORE_REACH = 100;
+
+/**
+ * A score in its one unit, whatever answered it (T27, the person's pick): a change from −100 to +100, 0 none. A pick's win
+ * rate as how much more often it won than lost (74 % → +48); a grade or a pass rate as its difference over how far it can
+ * move. Beyond the reach, as an interval on few cases can be, it is held at the end.
+ */
+function scoreOf(
+	{ winRate, grader }: Pick<OverviewVerdict, "winRate" | "grader">,
+	value: number,
+): number {
+	if (!Number.isFinite(value)) return value;
+	const change = winRate ? 2 * value - 1 : value / valueReachOf(grader);
+	return Math.max(-1, Math.min(1, change)) * SCORE_REACH;
 }
 
-/** `89 to 100 %`, `−0.65 to 0.05`; "" before it is judged. */
+/** `+48`, `−10`; a small change never written as none: `+0.4`. */
+const signed = (score: number): string => {
+	const shown = Math.round(score) || Number(score.toPrecision(1));
+	return shown > 0 ? `+${shown}` : withMinus(String(shown));
+};
+
+/** `+48`, `−10`, `0`; "" before it is judged. */
+export function figureOf(verdict: OverviewVerdict): string {
+	const interval = verdict.winRate ?? verdict.difference;
+	return interval ? signed(scoreOf(verdict, interval.value)) : "";
+}
+
+/** `−10 to +100`; "" before it is judged. */
 export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
 	if (!interval) return "";
-	const [scale, digits] = verdict.winRate ? [100, 0] : [1, DIGITS];
 	const bound = (value: number) =>
-		Number.isFinite(value) ? withMinus((value * scale).toFixed(digits)) : "?";
-	return `${bound(interval.low)} to ${bound(interval.high)}${verdict.winRate ? " %" : ""}`;
+		Number.isFinite(value) ? signed(scoreOf(verdict, value)) : "?";
+	return `${bound(interval.low)} to ${bound(interval.high)}`;
+}
+
+/** What a score comes from, in one sentence: `v2 preferred in 74 % of comparisons.`, `Passed: 75 % in original, 90 % in v2.` */
+export function scoreToldOf(
+	{
+		winRate,
+		grader,
+		sides,
+	}: Pick<CriterionVerdict, "winRate" | "grader" | "sides">,
+	a: string,
+	b: string,
+): string {
+	const share = (value: number) => `${Math.round(value * 100)} %`;
+	if (winRate)
+		return `${b} preferred in ${share(winRate.value)} of comparisons.`;
+	if (!sides) return "";
+	const SIDES: Record<CriterionGrader, string> = {
+		pairwise: "",
+		programmatic: `Passed: ${share(sides.a)} in ${a}, ${share(sides.b)} in ${b}.`,
+		"yes or no": `Yes: ${share(sides.a)} in ${a}, ${share(sides.b)} in ${b}.`,
+		single: `Graded ${sides.a.toFixed(1)} of 5 in ${a}, ${sides.b.toFixed(1)} in ${b}.`,
+	};
+	return SIDES[grader];
 }
 
 /** The standing as it is told in words. */

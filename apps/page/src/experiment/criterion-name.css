@@ -3,7 +3,7 @@
 	font: inherit;
 	font-family: var(--mono);
 	font-size: var(--t2);
-	overflow-wrap: anywhere;
+	white-space: nowrap;
 }
 /* in every cell of every grid: told by the pointer, not by a line under it */
 .criterion > .term {

@@ -67,6 +67,9 @@
 	--err-bg: #f9e9e7;
 	--ok: #276b4d;
 	--ok-bg: #e4f2eb;
+	/* a case's answer that got better or worse: a fill told from --plain by its lightness too */
+	--better-fill: #c8e7d5;
+	--worse-fill: #f4d3ce;
 	--wait: #835608;
 	--wait-bg: #f9eed8;
 	color-scheme: light;
@@ -99,6 +102,8 @@
 	--err-bg: #331e1d;
 	--ok: #63b18f;
 	--ok-bg: #172a22;
+	--better-fill: #1b3a2c;
+	--worse-fill: #43231f;
 	--wait: #d3a251;
 	--wait-bg: #2f2513;
 	color-scheme: dark;

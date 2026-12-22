@@ -23,7 +23,12 @@ import {
 	verdictsOf,
 } from "./questions";
 import { resultDetailsOf } from "./result-details";
-import { besideWordsOf, figureOf, resultOf } from "./verdict-figures";
+import {
+	besideWordsOf,
+	figureOf,
+	resultOf,
+	scoreToldOf,
+} from "./verdict-figures";
 
 /** `3/3` as people read it: `3 of 3 replays`. */
 const ofWords = (told: string) =>
@@ -116,8 +121,7 @@ function columnsOf({
 			head: "Criterion",
 			isKey: true,
 			stays: true,
-			givesWay: 2,
-			least: 96,
+			// never cut: a name is read whole on its line
 			cell: ({ reading }) => (
 				<CriterionName
 					name={reading}
@@ -172,10 +176,12 @@ function columnsOf({
 			key: "score",
 			head: "Score",
 			title:
-				"How often judges prefer this version, or its average difference in grade or pass rate",
+				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
 			room: 58,
-			cell: whole(figureOf),
+			cell: whole((verdict) => (
+				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
+			)),
 		},
 		{
 			key: "interval",
