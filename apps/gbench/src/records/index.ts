@@ -66,6 +66,7 @@ import {
 	dropEmptyHomes,
 	earlierBenchesOf,
 	gatherCheckouts,
+	gatherOrPaused,
 	tellSharedRootHome,
 } from "./gather-checkouts";
 import { hermeticFromSeedsOnce } from "./hermetic-from-seeds";
@@ -148,6 +149,7 @@ export type {
 	HeldSample,
 } from "./experiments-records";
 export type { GatheredCheckouts } from "./gather-checkouts";
+export { GatherPaused } from "./gather-checkouts";
 export { graphMarkNow } from "./graph-mark";
 export { type HookErrors, hookErrorsText } from "./hook-statuses";
 export type {
@@ -1476,12 +1478,14 @@ export const Records = {
 		retireCaptureFolder: (folder: string) => void,
 		dropVersionsFolder: (folder: string) => number,
 	) =>
-		gatherCheckouts(
-			key,
-			benchHomeOf(options.home),
-			(folder) => open(folder, options),
-			{ carrySpend, retireCaptureFolder, dropVersionsFolder },
-			options.clock(),
+		gatherOrPaused(() =>
+			gatherCheckouts(
+				key,
+				benchHomeOf(options.home),
+				(folder) => open(folder, options),
+				{ carrySpend, retireCaptureFolder, dropVersionsFolder },
+				options.clock(),
+			),
 		),
 	tellSharedRootHome: (
 		key: string,

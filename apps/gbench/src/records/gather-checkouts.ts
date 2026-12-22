@@ -128,6 +128,29 @@ type GatheredRecords = {
 	transaction<T>(work: () => T): T;
 };
 
+/** The codes of a file another program holds open (Windows): the gather stops there, and goes on at the next start. */
+const IN_USE = new Set(["EBUSY", "EPERM", "EACCES"]);
+
+/** T119: a gather stopped by a file in use; its journal makes the next start go on from where it stopped (T92). */
+export class GatherPaused extends Error {
+	constructor(path: string) {
+		super(
+			`records gather paused (${path} is in use by another program); run the same line again once it's free`,
+		);
+	}
+}
+
+/** The gather, a file in use said as `GatherPaused`, never as a broken bench. */
+export function gatherOrPaused<T>(gather: () => T): T {
+	try {
+		return gather();
+	} catch (error) {
+		const { code, path } = error as NodeJS.ErrnoException;
+		if (code && IN_USE.has(code)) throw new GatherPaused(path ?? "a file");
+		throw error;
+	}
+}
+
 /**
  * Gathers into the key's records every earlier project of its repository and folder; undefined when there is none.
  * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`; `retireCaptureFolder` takes

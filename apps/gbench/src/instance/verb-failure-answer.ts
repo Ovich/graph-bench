@@ -4,7 +4,7 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { gbenchLine } from "../lib/command-lines";
 import { goesOn } from "../lib/verb-table";
-import { RecordsNotCopied } from "../records";
+import { GatherPaused, RecordsNotCopied } from "../records";
 import { InstanceBusy, InstanceSending } from "./busy-instance";
 import { InstanceTooNew } from "./instance-version";
 
@@ -63,6 +63,9 @@ export function verbFailureAnswer(
 		return refusalAnswer("instance", address, error.message, [
 			`npx -y graph-bench@${error.instanceVersion}${sameLine.slice("gbench".length)}`,
 		]);
+	// T119: a gather stopped by a file in use goes on at the next start, its journal says where
+	if (error instanceof GatherPaused)
+		return stillRunning(address, error.message, [sameLine]);
 	if (error instanceof RecordsNotCopied)
 		return refusalAnswer("instance", address, error.message, ["gbench"]);
 	// T47: a line that goes on is joined again by the same line; `@interrupted` is for a run's interrupted threads
