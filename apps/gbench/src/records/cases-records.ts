@@ -42,6 +42,8 @@ export interface CaseRecord {
 	seed?: CaseSeed;
 	/** T14: its pool entry's `group:` tag (a person, a source): the cases of one group count once, and are held back whole. */
 	group?: string;
+	/** T139: its recorded run's recursion limit, every replay of it runs under; none when the run gave none. */
+	recursionLimit?: number;
 }
 
 /** A whole-graph case's seed: what its replay's private store holds, and what it covers. */
@@ -65,6 +67,7 @@ interface Row {
 	added: string;
 	seed: string | null;
 	group_tag: string | null;
+	recursion_limit: number | null;
 }
 
 const caseOf = (row: Row): CaseRecord => ({
@@ -86,6 +89,9 @@ const caseOf = (row: Row): CaseRecord => ({
 	calls: row.calls,
 	added: row.added,
 	...(row.seed === null ? {} : { seed: JSON.parse(row.seed) as CaseSeed }),
+	...(row.recursion_limit === null || row.recursion_limit === undefined
+		? {}
+		: { recursionLimit: row.recursion_limit }),
 	...(row.group_tag ? { group: row.group_tag } : {}),
 });
 
@@ -129,7 +135,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 			add: (made: Omit<CaseRecord, "added">) => {
 				database.run(
 					`INSERT INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
-					 configurable, started_at, calls, added, thread_id, seed, group_tag) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					 configurable, started_at, calls, added, thread_id, seed, group_tag, recursion_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						made.name,
 						made.graph,
@@ -148,6 +154,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 						made.thread ?? null,
 						made.seed ? JSON.stringify(made.seed) : null,
 						made.group ?? null,
+						made.recursionLimit ?? null,
 					],
 				);
 			},

@@ -101,8 +101,8 @@ export type RunStart = {
 	metadata: Record<string, unknown>;
 	interruptBefore?: string[];
 	interruptAfter?: string[];
-	/** run-config#1254: the run's config, its `configurable` as the case gives it. */
-	config?: { configurable: Record<string, unknown> };
+	/** run-config#1254: the run's config, its `configurable` as the case gives it; T139: its recursion limit as recorded. */
+	config?: { configurable: Record<string, unknown>; recursion_limit?: number };
 	/** Ends the stream's read; the run itself goes on (`on_disconnect: continue`). */
 	signal?: AbortSignal;
 } & (

@@ -16,6 +16,10 @@ export declare function configurableOf(
 	dropped: string[],
 	leftOut?: string[],
 ): Record<string, unknown>;
+/** The invoke's own recursion limit (T139), imported by its test; none when it gave none. */
+export declare function recursionLimitOf(
+	options: { recursionLimit?: unknown; recursion_limit?: unknown } | undefined,
+): number | undefined;
 /** A declared prefix's items, at most 2,000, one past read to say the cut (T113); imported by its test. */
 export declare function itemsUnder(
 	store: {

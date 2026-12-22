@@ -38,6 +38,8 @@ export interface EntryRecord {
 	dropped?: string[];
 	/** What each dropped value was (T137), by path; none from older hooks. */
 	droppedKinds?: Record<string, DroppedKind>;
+	/** The invoke's recursion limit (T139); none when it gave none, or from older hooks. */
+	recursionLimit?: number;
 	/** T113: the configurable's paths left out at capture as secret-shaped. */
 	secretShaped?: string[];
 	replay?: string;
@@ -85,6 +87,7 @@ interface EntryRow {
 	configurable: string;
 	dropped: string | null;
 	dropped_kinds: string | null;
+	recursion_limit: number | null;
 	secret_shaped: string | null;
 	replay: string | null;
 	data_version: string | null;
@@ -101,7 +104,7 @@ export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
 	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
-	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER, secret_shaped TEXT, dropped_kinds TEXT
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER, secret_shaped TEXT, dropped_kinds TEXT, recursion_limit INTEGER
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
@@ -156,6 +159,9 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 	configurable: JSON.parse(row.configurable),
 	...(row.dropped ? { dropped: JSON.parse(row.dropped) } : {}),
 	...(row.dropped_kinds ? { droppedKinds: JSON.parse(row.dropped_kinds) } : {}),
+	...(row.recursion_limit !== null && row.recursion_limit !== undefined
+		? { recursionLimit: row.recursion_limit }
+		: {}),
 	...(row.secret_shaped ? { secretShaped: JSON.parse(row.secret_shaped) } : {}),
 	...(row.replay ? { replay: row.replay } : {}),
 	...(row.data_version ? { dataVersion: row.data_version } : {}),
@@ -574,7 +580,7 @@ export function entryWritesOf(database: Database) {
 				return (
 					database.run(
 						`INSERT OR IGNORE INTO entries (entry, root, parent_entry, run_id, thread_id, graph_id, origin, input,
-						configurable, dropped, replay, data_version, started_at, seed_resolved, root_seq, secret_shaped, dropped_kinds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						configurable, dropped, replay, data_version, started_at, seed_resolved, root_seq, secret_shaped, dropped_kinds, recursion_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							line.entry,
 							line.root_run_id,
@@ -595,6 +601,7 @@ export function entryWritesOf(database: Database) {
 								? JSON.stringify(line.secretShaped)
 								: null,
 							line.droppedKinds ? JSON.stringify(line.droppedKinds) : null,
+							line.recursionLimit ?? null,
 						],
 					).changes > 0
 				);

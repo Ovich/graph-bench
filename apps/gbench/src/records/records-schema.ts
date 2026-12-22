@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS cases (
 	name TEXT PRIMARY KEY, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,
 	source_run TEXT NOT NULL, task_id TEXT NOT NULL, step INTEGER NOT NULL, input TEXT NOT NULL, as_node TEXT NOT NULL,
 	parent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL,
-	added TEXT NOT NULL, thread_id TEXT, seed TEXT, group_tag TEXT, UNIQUE (graph_id, source_run, task_id)
+	added TEXT NOT NULL, thread_id TEXT, seed TEXT, group_tag TEXT, recursion_limit INTEGER, UNIQUE (graph_id, source_run, task_id)
 );
 CREATE TABLE IF NOT EXISTS samples (
 	id TEXT PRIMARY KEY, case_name TEXT NOT NULL, version TEXT NOT NULL, commit_sha TEXT NOT NULL, through TEXT,
@@ -144,6 +144,7 @@ const ADDED_COLUMNS: readonly {
 }[] = [
 	{ table: "cases", column: "seed", type: "TEXT" }, // store-capture §3a: a whole-graph case's pinned seed
 	{ table: "cases", column: "group_tag", type: "TEXT" }, // T14: a pool case's group
+	{ table: "cases", column: "recursion_limit", type: "INTEGER" }, // T139: its recorded run's recursion limit
 	{ table: "activity", column: "mark", type: "TEXT" }, // schema 1, same sprint
 	{ table: "activity", column: "command", type: "TEXT" },
 	{ table: "activity", column: "lab", type: "TEXT" }, // a lab's act names its lab apart from any graph (call-labs#D15)
@@ -158,6 +159,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "entries", column: "seed_resolved", type: "TEXT" }, // T76: the store.seed declarations as the hook resolved them
 	{ table: "entries", column: "root_seq", type: "INTEGER" }, // T97 #3: a nested entry's root seq at its start
 	{ table: "entries", column: "dropped_kinds", type: "TEXT" }, // T137: what each dropped value was
+	{ table: "entries", column: "recursion_limit", type: "INTEGER" }, // T139: the invoke's recursion limit
 	{ table: "entries", column: "secret_shaped", type: "TEXT" }, // T113: the configurable's paths left out as secrets
 	{ table: "snapshots", column: "partial", type: "INTEGER" }, // T94 #1: a snapshot of only what a call read
 	{ table: "entries", column: "output_cut", type: "INTEGER" }, // T134: an output past the hook's cap, its size

@@ -116,6 +116,12 @@ function graphNameOf(graph, options, parent) {
 	return named && named !== parent?.named ? named : graph.name;
 }
 
+/** The invoke's own recursion limit (T139), top-level config: `recursionLimit`, or as a server run's config gives it. */
+export function recursionLimitOf(options) {
+	const limit = options?.recursionLimit ?? options?.recursion_limit;
+	return Number.isInteger(limit) && limit > 0 ? limit : undefined;
+}
+
 /** An invocation of a served graph, kept: its entry and the options it runs with; else undefined, run as it is. */
 async function entryBegun(graph, input, options) {
 	const outer = io.nodeConfig();
@@ -186,6 +192,10 @@ async function entryBegun(graph, input, options) {
 		),
 		// T137: and what each was, a function a replay can't call told apart
 		...(dropped.length ? { dropped, droppedKinds } : {}),
+		// T139: the invoke's own recursion limit, a replay's to run under
+		...(recursionLimitOf(options)
+			? { recursionLimit: recursionLimitOf(options) }
+			: {}),
 		...(secretShaped.length ? { secretShaped } : {}),
 		replay,
 		// a version's server: hook.json's, the bench's choice for it; any other: its own checkout's or none, never the

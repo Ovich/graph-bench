@@ -592,3 +592,32 @@ test("T137: a function dropped from the input is said first, a likely blocker: a
 		"likely blocker: input.handed.frame.endWith was a function: a replay can't call it; pass data instead (r1, r2)",
 	);
 });
+
+test("T139: a case pinned from a run that gave a recursion limit carries it, kept with the case", () => {
+	const [invoke, ...rest] = invoked("e1", "u1");
+	const { records } = poolWith([
+		[
+			JSON.stringify({
+				...JSON.parse(invoke as string),
+				recursionLimit: 60,
+			}),
+			...rest,
+		],
+		invoked("e2", "u2"),
+	]);
+	const { cases } = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		{ ...asked, isKept: true },
+	);
+	const limits = Object.fromEntries(
+		cases.map((each) => [
+			each.input && (each.input as { userId: string }).userId,
+			each.recursionLimit,
+		]),
+	);
+	expect(limits).toEqual({ u1: 60, u2: undefined });
+	const pinned = cases.find((each) => each.recursionLimit === 60);
+	expect(records.cases.get(pinned?.name as string)?.recursionLimit).toBe(60);
+});

@@ -77,6 +77,8 @@ export interface InvokeLine extends CaptureLineHead {
 	dropped?: string[];
 	/** What each dropped value was (T137), by its path: a function a replay can't call is a likely blocker. */
 	droppedKinds?: Record<string, DroppedKind>;
+	/** The invoke's own `recursionLimit` (top-level config, T139): a replay of it runs under the same. */
+	recursionLimit?: number;
 	/** The paths in `configurable` left out as secret-shaped (T113): keys dropped, values `"<redacted>"`; a replay sends
 	 * the configurable without them. */
 	secretShaped?: string[];

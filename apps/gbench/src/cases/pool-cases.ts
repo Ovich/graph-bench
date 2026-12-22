@@ -327,6 +327,7 @@ function caseOf(
 			: 0,
 		seed: seedOf(records, entry),
 		...(group ? { group } : {}),
+		...(entry.recursionLimit ? { recursionLimit: entry.recursionLimit } : {}),
 	};
 	if (isKept) records.cases.add(draft);
 	return { ...draft, added: "" };
@@ -402,11 +403,7 @@ function toldOf(
 				`store namespace ${JSON.stringify(namespace)} is keyed by the run's own id: seeded through its placeholder, each replay reading its own`,
 				pooled.case,
 			);
-		if (entry.notHermetic)
-			tell(
-				"not hermetic: something else wrote the store during the original run, its replay may read otherwise",
-				pooled.case,
-			);
+		if (entry.notHermetic) tell(notHermeticWords(records, entry), pooled.case);
 		// T137: a function the input carried is what a replay can't give back: a likely blocker, said first
 		const functions = Object.entries(entry.droppedKinds ?? {})
 			.filter(([, kind]) => kind === "function")

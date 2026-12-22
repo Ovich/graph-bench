@@ -144,7 +144,13 @@ export async function startSeededRun(
 	{
 		hook = Capture.versionHook(),
 		threadId: given,
-	}: { hook?: VersionHook; threadId?: string } = {},
+		recursionLimit,
+	}: {
+		hook?: VersionHook;
+		threadId?: string;
+		/** T139: the kept run's own limit, when it is seeded from one that gave it. */
+		recursionLimit?: number;
+	} = {},
 ): Promise<{ id: string; threadId: string; ended: Promise<SeededRunEnd> }> {
 	const served = await Versions.serve(at, "original", { hook });
 	const connection = { url: served.url, headers: {} };
@@ -170,6 +176,9 @@ export async function startSeededRun(
 		streamSubgraphs: false,
 		streamResumable: false,
 		metadata: { gbench_replay: id },
+		...(recursionLimit
+			? { config: { configurable: {}, recursion_limit: recursionLimit } }
+			: {}),
 	});
 	const ended = (async (): Promise<SeededRunEnd> => {
 		let serverRunId: string | undefined;

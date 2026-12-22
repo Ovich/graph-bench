@@ -965,6 +965,8 @@ async function seededRun(
 	const caseName =
 		("caseName" in named && named.caseName) || `${graphId}-seeded`;
 	let seed: ReturnType<typeof seedOfText>;
+	/** T139: the limit of the kept run it is seeded from, when that run gave one. */
+	let recursionLimit: number | undefined;
 	if (request.seedText !== undefined)
 		seed = seedOfText(request.seedText, caseName);
 	else {
@@ -1006,6 +1008,9 @@ async function seededRun(
 				),
 			};
 		const row = context.records.runs.get(address);
+		recursionLimit = row
+			? context.records.entries.ofRun(row.runId)?.recursionLimit
+			: undefined;
 		seed = row
 			? seedOfRun(context.records, row, caseName)
 			: { refused: `no run ${address.graphId}/${address.name}` };
@@ -1034,7 +1039,7 @@ async function seededRun(
 			graphId,
 			input,
 			typeof label === "string" ? { ...seed, label } : seed,
-			{ threadId: thread },
+			{ threadId: thread, recursionLimit },
 		);
 		// T93: held until the intake names the run its server ran, then until its cost is in
 		hold.toRun(

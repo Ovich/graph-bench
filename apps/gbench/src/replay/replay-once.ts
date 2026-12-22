@@ -95,6 +95,10 @@ export async function replayOnce(
 					...found.configurable,
 					gbench: { replay: true, at: found.startedAt },
 				},
+				// T139: under the recursion limit its run was recorded with
+				...(found.recursionLimit
+					? { recursion_limit: found.recursionLimit }
+					: {}),
 			},
 			signal,
 		},
@@ -194,6 +198,8 @@ export async function replayOnce(
 		.join("");
 	const cause = outsideCauseOf(fold.error, captured);
 	const next: string[] = [];
+	// T139: a replay that reached the recursion limit says so, the limit used named
+	const recursion = recursionWords(failed, found.recursionLimit);
 	const limited = cause && rateLimitOf(fold.error, captured);
 	if (limited)
 		throw paid(
@@ -214,9 +220,25 @@ export async function replayOnce(
 		);
 	throw new ReplayEnded(
 		{ kind: "crashed", sample: { ...sample, failed } },
-		`${id} failed on ${target.version.name}: ${failed}${said}`,
+		`${id} failed on ${target.version.name}: ${failed}${recursion ? `\n${recursion}` : ""}${said}`,
 		next,
 	);
+}
+
+/** LangGraph's limit when the invoke gives none. */
+const DEFAULT_RECURSION_LIMIT = 25;
+
+/** T139: a GraphRecursionError said for what it is: the limit the replay ran under, and the line that raises it. */
+export function recursionWords(
+	failed: string,
+	recursionLimit: number | undefined,
+): string | undefined {
+	if (!/GraphRecursionError|Recursion limit of \d+ reached/.test(failed))
+		return undefined;
+	const used = recursionLimit
+		? `${recursionLimit}, the recorded run's`
+		: `LangGraph's default ${DEFAULT_RECURSION_LIMIT}: the recorded run gave none`;
+	return `the replay reached its recursion limit, ${used}\nfill: recursionLimit in the config your app invokes the graph with, then record its runs again`;
 }
 
 const isAt =
