@@ -94,6 +94,46 @@ test("the attach refusal's next: lines, followed in order, end with the graph at
 	}
 });
 
+test("CI-1: attach 127.0.0.1:<port> of a server the start probe recorded as localhost:<port> says it attached, exit 0, no detach next", async () => {
+	const served = serveGraphs(0, ["probed_js"]);
+	const { records, context } = attachedFolder();
+	try {
+		const byName = `http://localhost:${served.port}`;
+		records.servers.upsert({
+			url: byName,
+			language: "js",
+			state: "up",
+			attachedBy: "probe",
+		});
+		records.graphs.upsert({
+			graphId: "probed_js",
+			url: byName,
+			language: "js",
+			state: "up",
+		});
+		const literal = `http://127.0.0.1:${served.port}`;
+		for (const args of [[literal], ["probed_js", literal]]) {
+			const answer = await attachVerb(context, {
+				verb: "attach",
+				args,
+				flags: {},
+				folder: context.folder,
+			});
+			expect({ args, exit: answer.exit, text: answer.text }).toEqual({
+				args,
+				exit: 0,
+				text: expect.not.stringContaining("not attached"),
+			});
+			expect(answer.next.filter((line) => line.includes("detach"))).toEqual([]);
+		}
+		expect(
+			records.graphs.list().find((row) => row.graphId === "probed_js")?.url,
+		).toBe(byName);
+	} finally {
+		served.stop(true);
+	}
+});
+
 function serveGraphs(port: number, graphIds: string[]) {
 	return Bun.serve({
 		hostname: "127.0.0.1",
