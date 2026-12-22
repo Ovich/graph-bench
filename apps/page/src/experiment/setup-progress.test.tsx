@@ -194,7 +194,7 @@ test("V2-17: stale cases are never offered for a draft: said stale, with how to 
 	const said = textOf(shown({ pool: allStale }));
 	expect(said).not.toContain("It drafts one");
 	expect(said).toContain(
-		"The 3 cases kept of intake are stale, recorded under an older dataVersion: run the graph again while recording to keep cases it can replay.",
+		"The 3 cases kept of intake are stale, recorded before the graph's data changed shape: run the graph again while recording to keep cases it can replay.",
 	);
 	const [intake, ...rest] = poolAt(3);
 	const some = textOf(

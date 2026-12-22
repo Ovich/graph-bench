@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ExperimentsOverview } from "@graph-bench/contracts";
@@ -35,9 +35,12 @@ test("the cases kept and a checked experiment's setup, at 1920 and 1536, light a
 	page,
 }) => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-setup-progress-"));
+	// a project folder below the scratch home: the home itself is no project (T15)
+	const project = join(home, "project");
+	mkdirSync(project);
 	const gbench = (...args: string[]) =>
 		spawnSync("bun", [entry, ...args], {
-			cwd: home,
+			cwd: project,
 			windowsHide: true,
 			env: {
 				...process.env,

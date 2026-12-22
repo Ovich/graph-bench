@@ -149,7 +149,7 @@ function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
 				{most && replayableOf(most) > 0
 					? ` It drafts one from the ${countOf(replayableOf(most), "case")} kept of ${most.graph}.`
 					: staleMost?.stale
-						? ` The ${countOf(staleMost.stale, "case")} kept of ${staleMost.graph} ${staleMost.stale === 1 ? "is" : "are"} stale, recorded under an older dataVersion: run the graph again while recording to keep cases it can replay.`
+						? ` The ${countOf(staleMost.stale, "case")} kept of ${staleMost.graph} ${staleMost.stale === 1 ? "is" : "are"} stale, recorded before the graph's data changed shape: run the graph again while recording to keep cases it can replay.`
 						: props.pool &&
 							" An experiment chooses its cases from the runs kept below."}
 			</span>

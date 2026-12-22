@@ -147,7 +147,7 @@ const columns = (
 	{
 		key: "stale",
 		head: "Stale",
-		title: "Recorded under an older dataVersion: never replayed",
+		title: "Recorded before the graph's data changed shape: never replayed",
 		holds: "num",
 		givesWay: 2,
 		least: 48,
