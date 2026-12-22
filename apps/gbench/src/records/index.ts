@@ -57,7 +57,7 @@ import {
 	poolOf,
 } from "./entries-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
-import { gatherCheckouts } from "./gather-checkouts";
+import { earlierBenchesOf, gatherCheckouts } from "./gather-checkouts";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { folderInRepository, projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
@@ -1429,6 +1429,8 @@ export const Records = {
 	folderInRepository,
 	/** The folder naming the records of the project `folder` belongs to: the same folder in the main checkout (T15b). */
 	keyOf: mainFolderOf,
+	earlierBenchesOf: (key: string, options: { home?: string } = {}) =>
+		earlierBenchesOf(key, benchHomeOf(options.home)),
 	gatherCheckouts: (
 		key: string,
 		options: RecordsOptions,

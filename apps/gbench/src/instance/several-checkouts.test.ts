@@ -510,10 +510,10 @@ test("the command that upgrades older records says where they are kept; one that
 	await gbench(here, "--stop");
 }, 60_000);
 
-test("T15b: the checkouts' earlier records gathered into the project at its first start, said once, read from any checkout", async () => {
+test("T15b: the checkouts' earlier records gathered into the project at its first start, an earlier build's bench on them replaced first, said once, read from any checkout", async () => {
 	const { scratch, main, folders } = checkouts("one", "two");
 	const [one, two] = folders as [string, string];
-	const { gbench } = bench(scratch);
+	const { gbench, start } = bench(scratch);
 	const leave = (folder: string, schema: number) => {
 		const benchHome = join(scratch, "bench-home");
 		// opened as a build before this one did, under the folder's own name, then moved beside this home's instances
@@ -556,7 +556,44 @@ test("T15b: the checkouts' earlier records gathered into the project at its firs
 	const graph = join(main, "packages", "graph");
 	leave(one, 9);
 	leave(graph, 8);
+	// a bench of an earlier build serving the worktree's own records, as the client's still runs at the landing
+	const earlier = join(
+		scratch,
+		"bench-home",
+		"instances",
+		`${folderHash(one)}.json`,
+	);
+	const port = 47_861;
+	writeFileSync(
+		earlier,
+		JSON.stringify({ folder: one, port, secret: "s", pid: null }),
+	);
+	const served = start(one, "__serve-instance", one, one);
+	ends.push(() => {
+		if (processIsAlive(served.pid)) process.kill(served.pid);
+	});
+	writeFileSync(
+		earlier,
+		JSON.stringify({
+			folder: one,
+			port,
+			secret: "s",
+			pid: served.pid,
+			startedAt: new Date().toISOString(),
+		}),
+	);
+	const up = Date.now() + 15_000;
+	while (
+		!(await fetch(`http://127.0.0.1:${port}/`).then(
+			() => true,
+			() => false,
+		))
+	) {
+		if (Date.now() > up) throw new Error("the earlier bench never answered");
+		await Bun.sleep(200);
+	}
 	const brief = await gbench(two);
+	expect(processIsAlive(served.pid)).toBe(false);
 	expect(brief.text).toContain(
 		"records of every checkout gathered into this project",
 	);

@@ -301,7 +301,13 @@ async function startHoldingLock(
 	const preferredPort =
 		recorded?.port ?? hashedPort(canonical, benchHomeFolder());
 	const port = freePortFrom(preferredPort);
-	// T15b: the records earlier builds kept per checkout gathered into the project's first, copied whole before any moves
+	// T15b: a bench an earlier build runs on one of this project's checkouts' records is replaced, as an older one here is
+	for (const { folder: earlier, pid } of Records.earlierBenchesOf(canonical)) {
+		const replaced = readInstanceRecord(earlier);
+		if (replaced?.pid === pid)
+			await stopRecorded(replaced, earlier, { isReplacing: true });
+	}
+	// the records earlier builds kept per checkout gathered into the project's first, copied whole before any moves
 	const gathered = Records.gatherCheckouts(
 		canonical,
 		{ clock: () => new Date() },
@@ -378,7 +384,7 @@ function upgradeLines({ upgradeCopy, gathered }: RunningInstance): string[] {
 /** T15b: one project for every checkout, said once, where the copies are; or the earlier benches it waits on. */
 const gatheredLine = (gathered: GatheredCheckouts): string =>
 	"waitingOn" in gathered
-		? `records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: stop those benches, then start this one again`
+		? `records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: busy sending, they were left running; start this one again once they are done`
 		: `records of every checkout gathered into this project: ${gathered.kept}'s kept${gathered.dropped.length ? `, ${gathered.dropped.join(", ")} dropped, their spend carried` : ""}; the backup of each: ${gathered.copies}`;
 
 function upgradeCopyLines(upgradeCopy: UpgradeCopy | undefined): string[] {
@@ -575,6 +581,18 @@ async function stop(
 	const canonical = projectFolderOf(folder);
 	const record = readInstanceRecord(canonical);
 	if (!record) return { kind: "none" };
+	return stopRecorded(record, canonical, {
+		...options,
+		checkout: canonicalFolder(folder),
+	});
+}
+
+/** The instance `record` names stopped: asked, or its own recorded process ended when it lives on its port silent. */
+async function stopRecorded(
+	record: InstanceRecord,
+	canonical: string,
+	options: { isReplacing?: boolean; checkout?: string },
+): Promise<StopOutcome> {
 	if (
 		(options.isReplacing && liveInstancePid(record) !== null) ||
 		(await instanceAnswers(record)) ||
@@ -582,9 +600,9 @@ async function stop(
 	) {
 		const { ended, answer } = await endedWhenAsked(
 			record,
-			options.isReplacing
+			options.isReplacing || !options.checkout
 				? { isReplacing: true }
-				: { checkout: canonicalFolder(folder) },
+				: { checkout: options.checkout },
 		);
 		if (answer?.usedBy?.length) return { kind: "in-use", by: answer.usedBy };
 		if (!ended && answer?.sending?.length)

@@ -84,6 +84,16 @@ function recordedFolderOf(file: string): string | undefined {
 const lastUsedOf = (benchHome: string, folder: string): number =>
 	statSync(join(homeOf(benchHome, folder), "records.sqlite")).mtimeMs;
 
+/** The benches an earlier build still runs on records this key gathers: the instance replaces them first (T15b). */
+export const earlierBenchesOf = (
+	key: string,
+	benchHome: string,
+): { folder: string; pid: number }[] =>
+	earlierOf(key, benchHome).flatMap((folder) => {
+		const pid = servingPidOf(benchHome, folder);
+		return pid === undefined ? [] : [{ folder, pid }];
+	});
+
 /** The pid of a bench of an earlier build still running on its records; none when it ended. */
 function servingPidOf(benchHome: string, folder: string): number | undefined {
 	try {
