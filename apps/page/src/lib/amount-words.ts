@@ -1,6 +1,6 @@
 // Money, tokens and shares as the page writes them (cost-cache#D18, #D32): "—" where a value is missing.
 
-import { dollarsText, shareText } from "@graph-bench/contracts";
+import { DOLLARS_FLOOR, dollarsText, shareText } from "@graph-bench/contracts";
 
 export const MISSING = "—";
 
@@ -28,9 +28,6 @@ export function percentOf(share: number | null | undefined): string {
 	return shareText(share);
 }
 
-/** The smallest amount a dense place (a table row, the strip) writes as digits; below it "< $0.0001" (experience-fixes#D16). */
-const DENSE_FLOOR_DOLLARS = 0.0001;
-
 /** Dollars in a dense place: under $0.0001 "< $0.0001", the exact amount kept for its tooltip; heads and budget lines keep `dollarsOf` (G4-D18). */
 export function denseDollarsOf(dollars: number | null | undefined): {
 	shown: string;
@@ -38,8 +35,8 @@ export function denseDollarsOf(dollars: number | null | undefined): {
 } {
 	if (dollars === null || dollars === undefined || dollars === 0)
 		return { shown: dollarsOf(dollars) };
-	if (dollars < DENSE_FLOOR_DOLLARS)
-		return { shown: `< $${DENSE_FLOOR_DOLLARS}`, exact: dollarsOf(dollars) };
+	if (dollars < DOLLARS_FLOOR)
+		return { shown: dollarsText(dollars), exact: dollarsOf(dollars) };
 	return { shown: dollarsOf(dollars), exact: dollarsOf(dollars) };
 }
 
