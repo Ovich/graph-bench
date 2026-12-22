@@ -233,9 +233,10 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	// C3 #12: recording off, the person's yes to record is what is asked
 	const off = projectWith([]);
 	off.records.recordings.stop();
-	expect((await off.start("intake")).text.split("\n")[1]).toBe(
-		"ask: gbench record --ok '<their words>' <your app's start command>",
-	);
+	expect((await off.start("intake")).text.split("\n").slice(1, 3)).toEqual([
+		"ask: gbench record on --ok '<their words>'",
+		"fill: gbench record -- <your app's start command>",
+	]);
 	// T85: all kept stale: how many and why, never "no kept run"; one dataVersion they share is a way back
 	const stale = await projectWith([
 		invoked("e1", "u1", "3"),

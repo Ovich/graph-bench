@@ -184,7 +184,7 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 			answer(
 				"gbench record on --ok '<their words>'",
 				"gbench run intake --input-file <input.json> --seed <file|run>",
-				"ask: gbench record --ok '<their words>' <your app's start command>",
+				"fill: gbench record -- <your app's start command>",
 				"fill: its questions, under better and must not worsen",
 				"if your server moved: the same with its new URL",
 				"gbench show intake",
@@ -193,12 +193,10 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 		),
 	).toEqual({
 		hint: ["if your server moved: the same with its new URL"],
-		ask: [
-			"gbench record on --ok '<their words>'",
-			"gbench record --ok '<their words>' <your app's start command>",
-		],
+		ask: ["gbench record on --ok '<their words>'"],
 		fill: [
 			"gbench run intake --input-file <input.json> --seed <file|run>",
+			"gbench record -- <your app's start command>",
 			"its questions, under better and must not worsen",
 		],
 		next: ["gbench show intake"],
