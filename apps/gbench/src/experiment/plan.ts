@@ -33,7 +33,7 @@ import { stepText } from "./experiment-state";
 import type { FileLines } from "./file-lines";
 import { finalStepOf, questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
-import { isAgreed } from "./replays";
+import { FIRST_TRIED, isAgreed } from "./replays";
 import { CONVERSATIONS_LEAST, type Split, splitOf } from "./split";
 import {
 	emptyStoreRefusal,
@@ -510,10 +510,13 @@ function triedLines(
 				: `${nodes}'s output`;
 		const gives = check || reader ? "gives nothing" : "holds nothing to judge";
 		// a whole graph's recorded run may lack what its replays give (an app's keeps no final state): told, never refused
+		const isFinalUnkept =
+			!read.workOn.step &&
+			!own.some(({ nodes: there }) => there.some((each) => each.isFinalState));
 		if (without.length < own.length || !read.workOn.step)
 			return [
 				...size,
-				`${what} ${gives} on ${without.length} of ${own.length} as recorded: ${shortList(without.map((each) => each.case))} (${first.why})`,
+				`${what} ${gives} on ${without.length} of ${own.length} as recorded: ${shortList(without.map((each) => each.case))} (${first.why})${isFinalUnkept ? `; the recorded runs keep no final state: it can only be checked on the original's first ${FIRST_TRIED} replays, start stopping there if it gives nothing on them` : ""}`,
 			];
 		const inside = isAtFinal.has(name) ? ["at the final step"] : [];
 		const under = guardrail ? "must not worsen" : "better";
@@ -526,6 +529,34 @@ function triedLines(
 		);
 		return [];
 	});
+}
+
+/**
+ * T70b: what stops `start` once the original's first replays are held: a whole graph's reader or check that gives nothing on
+ * any of them, as the dry run could only warn of it. A step's was refused by the dry run already.
+ */
+export function firstTriedFault(
+	records: Records,
+	{ path, read, references }: Plan,
+): ((samples: readonly SampleRecord[]) => string | undefined) | undefined {
+	if (read.workOn.step) return undefined;
+	const places = scriptPlacesOf(records, path);
+	return (samples) => {
+		for (const question of questionsOf(read)) {
+			const { check, reader } = question;
+			if (!check && !reader) continue;
+			const own =
+				check && Compare.readsReferences(places, check)
+					? samples.filter(
+							({ caseName }) => references && caseName in references,
+						)
+					: samples;
+			const without = Compare.givesOn(places, question, own, references);
+			if (own.length && without.length === own.length)
+				return `${check ? `check ${check}` : `reader ${reader}`} gives nothing on the original's first ${plural(own.length, "replay")}: fix it; nothing more sent`;
+		}
+		return undefined;
+	};
 }
 
 /** Each case's outputs as recorded, from the step worked on to the final one, as a replay of it would be read. */

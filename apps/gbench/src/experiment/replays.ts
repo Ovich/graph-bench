@@ -27,6 +27,8 @@ export const atOnceOf = (folder: string, isWholeGraph: boolean): number =>
 
 /** So many failures in a row, and no sample: going on would only spend. */
 const FAILURES_MOST = 3;
+/** The replays a whole graph's readers and checks are first tried on, sent one after another, before any other (T70b). */
+export const FIRST_TRIED = 2;
 /** How many replays a case an experiment asks of a version, unless `try --replays` says more. */
 export const REPLAYS = 3;
 
@@ -111,7 +113,7 @@ const SERVER_GONE = "its version's server was gone";
 /** A replay put back in the queue, to be sent again: no sample, and no failure. */
 const SENT_AGAIN = Symbol("sent again");
 
-interface ReplaysAsked {
+export interface ReplaysAsked {
 	n: number;
 	cases: readonly CaseRecord[];
 	versions: readonly string[];
@@ -123,6 +125,8 @@ interface ReplaysAsked {
 	isFresh?: boolean;
 	/** Told once every case has its first replay, before any other is sent. */
 	onFirstOfEach?: () => void;
+	/** What stops the line once the first `FIRST_TRIED` samples are held, a reader that gives nothing on them (T70b). */
+	faultOnFirstTried?: (samples: readonly SampleRecord[]) => string | undefined;
 	mayPayFor: readonly string[];
 	/** The line that asked, run again to go on. */
 	againLine: string;
@@ -141,7 +145,10 @@ export function replaysMissing(
 		replays,
 		through,
 		isFresh = false,
-	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
+	}: Omit<
+		ReplaysAsked,
+		"mayPayFor" | "againLine" | "atOnce" | "faultOnFirstTried"
+	>,
 ): ToReplay[] {
 	const held = records.experiments.held(n);
 	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
@@ -257,6 +264,17 @@ export async function replayed(
 		asked.onFirstOfEach?.();
 		return done;
 	}
+	// T70b: judged once, when the first tried are held; an earlier line's already, before anything is sent
+	let isFirstTriedJudged = !asked.faultOnFirstTried;
+	const firstTriedStop = (): Stopped | undefined => {
+		const first = isFirstTriedJudged ? [] : firstTriedOf(records, asked);
+		if (first.length < FIRST_TRIED) return undefined;
+		isFirstTriedJudged = true;
+		const fault = asked.faultOnFirstTried?.(first);
+		return fault ? new Stopped(fault, [asked.againLine]) : undefined;
+	};
+	const stoppedBefore = firstTriedStop();
+	if (stoppedBefore) throw stoppedBefore;
 	refuseOverCap(records, toSend, sender);
 	const names = [...new Set(toSend.map((each) => each.version))];
 	say(`${names.join(", ")}: starting its server`);
@@ -405,6 +423,7 @@ export async function replayed(
 					neverRuns(done) ??
 					unagreedModel(sample, asked) ??
 					unpricedCall(records, sample) ??
+					firstTriedStop() ??
 					pastCap(records, queue, sender, asked);
 			} finally {
 				room.back({ isClean });
@@ -417,14 +436,15 @@ export async function replayed(
 			stopped ??= error;
 			room.wake();
 		});
-	// the very first alone: what its calls say of models and prices stops the line before any other is sent (T48)
-	const first = firsts[0] ?? toSend[0];
-	const otherFirsts = firsts.filter((each) => each !== first);
-	const isFirst = new Set([first, ...firsts]);
+	// the very first alone: what its calls say of models and prices stops the line before any other is sent (T48); a whole
+	// graph's first tried each alone, so a reader giving nothing on them stops it before any other is sent (T70b)
+	const ordered = [...new Set([...firsts, ...toSend])];
+	const alone = ordered.slice(0, asked.faultOnFirstTried ? FIRST_TRIED : 1);
+	const otherFirsts = firsts.filter((each) => !alone.includes(each));
 	const rounds = [
-		first ? [first] : [],
+		...alone.map((each) => [each]),
 		otherFirsts,
-		toSend.filter((each) => !isFirst.has(each)),
+		ordered.filter((each) => !alone.includes(each) && !firsts.includes(each)),
 	];
 	for (const round of rounds) {
 		queue.push(...round);
@@ -435,6 +455,18 @@ export async function replayed(
 	if (stopped) throw stopped;
 	return done;
 }
+
+/** The first samples held of the versions asked that did not fail: what a whole graph's readers are first tried on. */
+const firstTriedOf = (
+	records: Records,
+	{ n, versions }: Pick<ReplaysAsked, "n" | "versions">,
+): SampleRecord[] =>
+	records.experiments
+		.held(n)
+		.filter((each) => versions.includes(each.version))
+		.flatMap(({ sampleId }) => records.samples.get(sampleId) ?? [])
+		.filter((sample) => !sample.failed)
+		.slice(0, FIRST_TRIED);
 
 /** A replay made to confirm a version: no verdict of a `try` reads it. */
 /** No replay of the case, on any version this line sends to, has failed in the experiment yet. */

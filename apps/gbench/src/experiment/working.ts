@@ -21,6 +21,7 @@ import {
 	atOnceOf,
 	type ReplayReach,
 	type ReplaySender,
+	type ReplaysAsked,
 	type ReplaysDone,
 	replayed,
 	replaySender,
@@ -157,6 +158,7 @@ export async function withReplays(
 		replays = experiment.setup.replays,
 		set = "tuning",
 		onFirstOfEach,
+		faultOnFirstTried,
 	}: {
 		experiment: ExperimentRecord;
 		versions: readonly string[];
@@ -167,6 +169,7 @@ export async function withReplays(
 		/** Which cases, and whether on replays no comparison has read. */
 		set?: CaseSet;
 		onFirstOfEach?: () => void;
+		faultOnFirstTried?: ReplaysAsked["faultOnFirstTried"];
 	},
 ): Promise<ReplaysDone> {
 	const { records } = context;
@@ -194,6 +197,7 @@ export async function withReplays(
 				atOnce: atOnceOf(context.folder, !read.workOn.step),
 				...(rateLimitWaits ? { rateLimitWaits } : {}),
 				...(onFirstOfEach ? { onFirstOfEach } : {}),
+				...(faultOnFirstTried ? { faultOnFirstTried } : {}),
 			},
 			sender,
 			(doing, nextTry) => Work.says(records, doing, nextTry),

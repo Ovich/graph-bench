@@ -45,7 +45,13 @@ import {
 } from "./final-step";
 import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
-import { type Plan, planLines, planOf, recordAgainLines } from "./plan";
+import {
+	firstTriedFault,
+	type Plan,
+	planLines,
+	planOf,
+	recordAgainLines,
+} from "./plan";
 import { atOnceOf, REPLAYS, replaysText } from "./replays";
 import { rubricChangesOf, rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
@@ -394,10 +400,12 @@ async function started(
 		const use = finalUseOf(records, experiment);
 		return use ? [line("final step", finalUseLine(use))] : [];
 	};
+	const faultOnFirstTried = firstTriedFault(records, plan);
 	const done = await withReplays(context, ways, {
 		experiment,
 		versions: [original],
 		againLine: again,
+		...(faultOnFirstTried ? { faultOnFirstTried } : {}),
 		...(finalStepOf(plan.read)
 			? {
 					onFirstOfEach: () => {
