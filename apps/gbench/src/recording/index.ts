@@ -28,7 +28,7 @@ import {
 	type Records,
 	Records as RecordsOf,
 } from "../records";
-import { removeHookSettings, writeHookSettings } from "./hook-settings";
+import { Versions } from "../versions";
 import { poolGraphsOf, poolLines } from "./pool-status";
 import { tagEntries } from "./pool-tags";
 
@@ -64,7 +64,7 @@ function syncFlag(records: Records): string | undefined {
 				...(process.platform === "win32" ? {} : { mode: 0o700 }),
 			});
 			if (!existsSync(flag)) writeFileSync(flag, "on\n");
-			return writeHookSettings(
+			return Versions.writeHookSettings(
 				records.project.captureFolder,
 				checkoutsOnDisk(records),
 			);
@@ -82,6 +82,10 @@ function syncFlag(records: Records): string | undefined {
 			: undefined;
 	}
 }
+
+/** Recording off, or a capture folder retired: its `hook.json` goes with the flag. */
+const removeHookSettings = (captureFolder: string): void =>
+	rmSync(join(captureFolder, Versions.HOOK_SETTINGS_FILE), { force: true });
 
 /** The project's checkouts still on disk, the one these records are read for first: what `hook.json` says they serve. */
 const checkoutsOnDisk = (records: Records): [string, ...string[]] => [
@@ -412,7 +416,6 @@ export const Recording = {
 	onWordsOf,
 	keepHookSettings,
 	retireCaptureFolder,
-	writeHookSettings,
 	tagEntries,
 	poolGraphsOf,
 	summaries,

@@ -7,6 +7,8 @@ import { Capture } from "../capture";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 
+type Pooled = ReturnType<Records["poolOf"]>[number];
+
 /** The working tree's served graph ids and `dataVersion`; the graphs alone where gbench.json is refused (V1-23). */
 function servedOf(records: Records): {
 	graphs: string[];
@@ -68,9 +70,9 @@ function unkeptWhyOf(records: Records, graph: string): string {
 }
 
 /** `documents 12 · profile_writes 0`: each namespace the graph's seeds hold, at its largest. */
-function namespaceSizesOf(records: Records, graph: string): string {
+function namespaceSizesOf(records: Records, pool: readonly Pooled[]): string {
 	const sizes = new Map<string, number>();
-	for (const { entry } of records.poolOf(graph)) {
+	for (const { entry } of pool) {
 		const held = records.entries.get(entry);
 		if (!held) continue;
 		const seed = records.entries.seedOf(held);
@@ -85,19 +87,10 @@ function namespaceSizesOf(records: Records, graph: string): string {
 	return [...sizes].map(([name, size]) => `${name} ${size}`).join(" · ");
 }
 
-/** `2 not hermetic`: entries whose root call read what another writer changed meanwhile (store-capture §4). */
-function notHermeticOf(records: Records, graph: string): string {
-	const count = records
-		.poolOf(graph)
-		.filter((entry) => entry.notHermetic).length;
-	return count ? `${count} not hermetic` : "";
-}
-
 /** `at fixes@1a2b3c4 3, main@9f8e7d6 1` (T15b): where the kept cases' code was, every checkout's runs one pool. */
-function codesOf(records: Records, graph: string): string {
+function codesOf(pool: readonly Pooled[]): string {
 	const counts = new Map<string, number>();
-	for (const { code } of records.poolOf(graph))
-		counts.set(code, (counts.get(code) ?? 0) + 1);
+	for (const { code } of pool) counts.set(code, (counts.get(code) ?? 0) + 1);
 	const known = [...counts].filter(([code]) => code);
 	return known.length
 		? `at ${known.map(([code, count]) => `${code} ${count}`).join(", ")}`
@@ -128,13 +121,16 @@ export function poolLines(records: Records): string[] {
 							.join(", ")}`,
 				)
 				.join("; ");
-			const sizes = namespaceSizesOf(records, row.graph);
+			const pool = records.poolOf(row.graph);
+			const sizes = namespaceSizesOf(records, pool);
+			// entries whose root call read what another writer changed meanwhile (store-capture §4)
+			const notHermetic = pool.filter((entry) => entry.notHermetic).length;
 			return [
 				`  ${row.graph}: ${row.kept} kept (${from})`,
-				codesOf(records, row.graph),
+				codesOf(pool),
 				row.inside ? `inside ${row.inside}` : "",
 				row.stale ? `${row.stale} stale` : "",
-				notHermeticOf(records, row.graph),
+				notHermetic ? `${notHermetic} not hermetic` : "",
 				tags ? `tags ${tags}` : "",
 				sizes ? `store ${sizes}` : "",
 			]
