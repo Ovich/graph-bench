@@ -96,23 +96,25 @@ for (const example of [js, py]) {
 		},
 		FLOW_TEST_LIMIT_MS,
 	);
-	// the Python server (langgraph 1.2.25, api 0.19.3) keeps no checkpoint for an interrupt() raised in a goto's task: JS only
-	test.skipIf(skipped !== undefined || example.lang === "py")(
-		`run-node review_${example.lang}: a node that asks (interrupt()) waits as any run, its resume offered`,
-		async () => {
-			const approve = await session.gbench(
-				"run",
-				`review_${example.lang}`,
-				"--node",
-				"approve",
-				"--input",
-				'{"topic":"t","draft":"d"}',
-			);
-			expect(approve.code).toBe(6);
-			expect(approve.out).toContain("gbench resume");
-		},
-		FLOW_TEST_LIMIT_MS,
-	);
+	// the Python server (langgraph 1.2.25, api 0.19.3) keeps no checkpoint for an interrupt() raised in a goto's task: JS only,
+	// never declared for Python (a skip that can never run fails every flow step, T64)
+	if (example.lang === "js")
+		test.skipIf(skipped !== undefined)(
+			`run-node review_${example.lang}: a node that asks (interrupt()) waits as any run, its resume offered`,
+			async () => {
+				const approve = await session.gbench(
+					"run",
+					`review_${example.lang}`,
+					"--node",
+					"approve",
+					"--input",
+					'{"topic":"t","draft":"d"}',
+				);
+				expect(approve.code).toBe(6);
+				expect(approve.out).toContain("gbench resume");
+			},
+			FLOW_TEST_LIMIT_MS,
+		);
 	test.skipIf(skipped !== undefined)(
 		`run-node agent_${example.lang}: a ReAct router is the seed when the seed ends it, refused when it routes to tools`,
 		async () => {
