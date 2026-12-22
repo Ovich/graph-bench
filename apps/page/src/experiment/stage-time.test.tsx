@@ -1,0 +1,126 @@
+// T149, T150 on the page (stage-timers prototype): each stage box's second quiet line, its tip, the time left said with
+// how it is computed, the finished track's total; all from the instance's `times`, the page computes no rate.
+import { expect, test } from "bun:test";
+import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { localTimeOf } from "../lib/local-time";
+import { StageLine, StageSteps } from "./stage";
+
+const MINUTE = 60_000;
+const now = Date.now();
+const iso = (minutesAgo: number) =>
+	new Date(now - minutesAgo * MINUTE).toISOString();
+const hhmm = (at: string) => localTimeOf(at, "minutes");
+const LEFT = {
+	words: "about 15 min left",
+	how: "19 replays to go at 1.3 a minute (the last 5 min)",
+};
+
+const times: StageTimes[] = [
+	{
+		at: 1,
+		name: "original replays",
+		done: 57,
+		of: 57,
+		startedAt: iso(37),
+		endedAt: iso(33),
+	},
+	{
+		at: 2,
+		name: "v3 replays",
+		done: 38,
+		of: 57,
+		startedAt: iso(21),
+		left: LEFT,
+	},
+];
+const running: ExperimentStage = {
+	at: 2,
+	words: "replaying v3 · 38 of 57 replays, about 15 min left",
+	done: 38,
+	of: 57,
+	unit: "replays",
+	times,
+};
+
+test("T149: a done box says how long it took and from when to when; the running one its time so far and since when; one to come nothing", () => {
+	const html = renderToStaticMarkup(
+		<StageSteps stage={running} version="v3" />,
+	);
+	const [done, now] = times as [StageTimes, StageTimes];
+	expect(html).toContain(
+		`4 min · ${hhmm(done.startedAt as string)}–${hhmm(done.endedAt as string)}`,
+	);
+	expect(html).toContain(
+		`21 min so far · since ${hhmm(now.startedAt as string)}`,
+	);
+	// the short form a narrow box shows
+	expect(html).toContain(`21 min · since ${hhmm(now.startedAt as string)}`);
+	expect(html.match(/data-component="StageTime"/g)).toHaveLength(2);
+});
+
+test("T149, T150: each box has its tip: a done one its start, end and how long; the running one its time left and how it is computed; one to come when it starts", () => {
+	const html = renderToStaticMarkup(
+		<StageSteps stage={running} version="v3" />,
+	);
+	expect(html.match(/data-component="StageTip"/g)).toHaveLength(5);
+	expect(html).toContain("took</dt><dd>4 min");
+	expect(html).toContain("so far</dt><dd>21 min");
+	expect(html).toContain(`${LEFT.words}: ${LEFT.how}`);
+	expect(html).toContain("starts</dt><dd>when v3&#x27;s replays are done");
+	expect(html).toContain("judging · not started");
+	// reached by Tab, told to whoever does not see the tip
+	expect(html).toMatch(
+		/<div class="now" tabindex="0" aria-describedby="[^"]+"/,
+	);
+});
+
+test("T150: the line's time left is a word to point at: its tip says how it is computed, the same sentence as the box's", () => {
+	const html = renderToStaticMarkup(<StageLine stage={running} />);
+	expect(html).toContain('data-component="TimeLeft"');
+	expect(html).toContain(`>${LEFT.words}<`);
+	expect(html).toContain(`${LEFT.words}: ${LEFT.how}`);
+	expect(html).toContain("replaying v3 · 38 of 57 replays, ");
+});
+
+test("T149: the finished track stays, every box done with its time, and the line says its total", () => {
+	const all: StageTimes[] = [
+		{ ...(times[0] as StageTimes) },
+		{
+			at: 2,
+			name: "v3 replays",
+			done: 57,
+			of: 57,
+			startedAt: iso(33),
+			endedAt: iso(10),
+		},
+	];
+	const finished: ExperimentStage = {
+		at: 2,
+		words: "v3 replayed",
+		done: 57,
+		of: 57,
+		unit: "replays",
+		times: all,
+	};
+	const html = renderToStaticMarkup(
+		<StageSteps stage={finished} version="v3" />,
+	);
+	expect(html.match(/data-component="StageTime"/g)).toHaveLength(2);
+	expect(renderToStaticMarkup(<StageLine stage={finished} />)).toContain(
+		`27 min in all, since ${hhmm(all[0]?.startedAt as string)}`,
+	);
+});
+
+test("T149: a stage its records never timed says no time, never a guess", () => {
+	const html = renderToStaticMarkup(
+		<StageSteps
+			stage={{
+				...running,
+				times: [{ at: 1, name: "original replays", done: 57, of: 57 }],
+			}}
+			version="v3"
+		/>,
+	);
+	expect(html).not.toContain('data-component="StageTime"');
+});
