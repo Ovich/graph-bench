@@ -56,6 +56,7 @@ export function AppShell() {
 	const { lastState, disconnected, silentMs, answeredAt, pollNow } =
 		useBenchConnection(liveSeq);
 	const restartedAt = useRestartSeen(lastState?.instance.startedAt);
+	const content = useRef<HTMLElement>(null);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = graphsShown(lastState);
 	const landingGraph =
@@ -199,6 +200,15 @@ export function AppShell() {
 	};
 	return (
 		<div className={rail.folded ? "app folded" : "app"} data-testid="app-shell">
+			{/* V2-9: the first Tab stop leads past the menu and its graphs, straight to what is shown */}
+			<button
+				type="button"
+				className="skip"
+				data-testid="skip-to-content"
+				onClick={() => content.current?.focus()}
+			>
+				Skip to the content
+			</button>
 			<CellOverflow />
 			{opened.place === "graphs" && (
 				<GraphSwitcher
@@ -255,7 +265,11 @@ export function AppShell() {
 					}
 				/>
 			)}
-			<main className={disconnected ? "main stale" : "main"}>
+			<main
+				className={disconnected ? "main stale" : "main"}
+				ref={content}
+				tabIndex={-1}
+			>
 				{/* a lab's sends are kept, recording or not */}
 				{lastState &&
 					!lastState.recording.on &&

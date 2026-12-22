@@ -630,6 +630,12 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 	const shop = await shopServed(false);
 	try {
 		await page.goto(`${shop.address}#exp:1`);
+		// V2-9: the first Tab stop skips the menu and its graphs, straight to the content
+		await expect(page.getByTestId("skip-to-content")).toBeAttached();
+		await page.keyboard.press("Tab");
+		await expect(page.getByTestId("skip-to-content")).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page.locator("main.main")).toBeFocused();
 		shop.go();
 		shop.go();
 		await shop.isDone();

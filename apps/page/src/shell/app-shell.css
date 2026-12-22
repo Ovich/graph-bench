@@ -976,3 +976,23 @@ button.cl:hover {
 .main.stale > :not(.banner) {
 	opacity: 0.55;
 }
+/* V2-9: out of sight until the keyboard reaches it, first of all */
+.skip {
+	position: fixed;
+	top: 6px;
+	left: 6px;
+	z-index: 100;
+	padding: 6px 12px;
+	border: 1px solid var(--acc);
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--acc);
+	font: var(--t3) var(--sans);
+	transform: translateY(-200%);
+}
+.skip:focus-visible {
+	transform: none;
+}
+.main:focus {
+	outline: none;
+}
