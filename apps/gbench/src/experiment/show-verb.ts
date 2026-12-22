@@ -6,6 +6,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Cases } from "../cases";
 import {
 	Compare,
 	judgesOf,
@@ -128,10 +129,12 @@ function heldBackLines(
 		...samplesOf(records, n, version, true),
 	];
 	const names = [...new Set(held.map(({ caseName }) => caseName))];
+	// T123: counted in conversations, as finish and the dry run count those held back
+	const { threads } = Cases.countedOf(Cases.named(records, names));
 	const [first] = names;
 	return first
 		? [
-				`  ${test.size ? "held back" : "none held back"}: ${plural(held.length, test.size ? "replay" : "new replay")} of ${plural(names.length, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
+				`  ${test.size ? "held back" : "none held back"}: ${plural(held.length, test.size ? "replay" : "new replay")} of ${plural(threads, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
 			]
 		: [];
 }
@@ -156,7 +159,7 @@ function standsAnswer(
 		"show",
 		[
 			`${address} ${phase}: ${question}`,
-			`  works on ${state.workOn}, ${plural(cases.tuning.count, "case")}${cases.test ? `, ${cases.test.count} held back` : ""}`,
+			`  works on ${state.workOn}, ${plural(cases.tuning.count, "case")}${cases.test ? `, ${plural(cases.test.threads, "conversation")} held back` : ""}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
 				: [

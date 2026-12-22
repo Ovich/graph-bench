@@ -132,31 +132,48 @@ async function started(
 		bodyHash: hashOf(request.body),
 		...(estimate === null ? {} : { cost: estimate, estimated: true }),
 	});
-	return AnthropicClient.send(request.body, {
-		...benchAnthropicEndpoint(context.send),
-		version: request.version,
-		...(request.betas.length ? { betas: request.betas } : {}),
-		...(onFirstContent ? { onFirstContent } : {}),
-		onLimited: roomOf(context.records).closedFor,
-	})
-		.catch(
-			// rule 5: a send that rejects still ends its try, failed, so none stays `sending`
-			(error: unknown): Answer => ({
-				status: 0,
-				error: {
-					type: "connection_error",
-					message: error instanceof Error ? error.message : String(error),
-				},
-				timing: {
-					sent: sentMs,
-					firstContent: null,
-					ended: context.clock().getTime(),
-				},
-			}),
-		)
-		.then((answer) =>
-			recorded(context, request, round, n, answer, estimate, costOf),
-		);
+	return (
+		AnthropicClient.send(request.body, {
+			...benchAnthropicEndpoint(context.send),
+			version: request.version,
+			...(request.betas.length ? { betas: request.betas } : {}),
+			...(onFirstContent ? { onFirstContent } : {}),
+			onLimited: (waitMs, why) => {
+				// T123: each wait said once, as it begins
+				if (roomOf(context.records).closedFor(waitMs))
+					context.say?.(
+						`rate-limited: waiting ${(waitMs / 1000).toFixed(1)} s (${why})`,
+					);
+			},
+		})
+			.catch(
+				// rule 5: a send that rejects still ends its try, failed, so none stays `sending`
+				(error: unknown): Answer => ({
+					status: 0,
+					error: {
+						type: "connection_error",
+						message: error instanceof Error ? error.message : String(error),
+					},
+					timing: {
+						sent: sentMs,
+						firstContent: null,
+						ended: context.clock().getTime(),
+					},
+				}),
+			)
+			// T123: a try is timed from its first send, its waits on the API's limit included, as show times it
+			.then((answer) =>
+				recorded(
+					context,
+					request,
+					round,
+					n,
+					{ ...answer, timing: { ...answer.timing, sent: sentMs } },
+					estimate,
+					costOf,
+				),
+			)
+	);
 }
 
 /**

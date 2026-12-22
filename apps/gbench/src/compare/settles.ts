@@ -8,6 +8,7 @@ import {
 	scoreOf,
 	tuningConfidence,
 } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import { tAt, winRateOf } from "./intervals";
 
 /** The fewest of `n` conversations a version must win, losing the rest, to read better. */
@@ -36,7 +37,7 @@ function looksText(heldBack: number, taken: number): string {
 	return `${all}, ${looks === 1 ? "taken" : `${Math.min(looks, taken)} taken`}: ${left || "none"} left`;
 }
 
-/** `12 to work on: only a version that wins on 10 of them can read better · 6 held back: one confirmation`. */
+/** `12 to work on: only a version that wins on 10 of them can read better · 6 conversations held back: one confirmation`. */
 export function settlesText({
 	workedOn,
 	heldBack,
@@ -56,7 +57,9 @@ export function settlesText({
 	return [
 		`${workedOn} to work on${wins ? `: only a version that wins on ${wins === workedOn ? `all ${wins}` : `${wins} of them`} can read better` : ""}`,
 		...(heldBack
-			? [`${heldBack} held back: ${looksText(heldBack, looksTaken)}`]
+			? [
+					`${plural(heldBack, "conversation")} held back: ${looksText(heldBack, looksTaken)}`,
+				]
 			: []),
 	].join(" · ");
 }

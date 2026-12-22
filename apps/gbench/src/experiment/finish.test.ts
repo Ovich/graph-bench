@@ -62,7 +62,7 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	// ended: a new commit there is refused, and is no version yet
 	// the looks taken are counted wherever those conversations are held back again
 	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"8 held back: 3 confirmations, 1 taken: 2 left",
+		"8 conversations held back: 3 confirmations, 1 taken: 2 left",
 	);
 	const other = shop.worktree("b", "late");
 	expect((await shop.finish(other)).text).toContain("no experiment is running");
@@ -374,5 +374,32 @@ test("T72: a check asked otherwise since has one right row, under the name in fo
 	expect(answer.text).not.toContain("(first)");
 	expect(answer.text).toContain(
 		"how sure      the first look at these conversations: a result counts only when it is 95 % sure",
+	);
+});
+
+test("T123 (c1v1-4): those held back are one count, in conversations, in the dry run, show and finish, where a conversation holds two cases", async () => {
+	// 36 cases, two to a conversation: 18 conversations, a third of them held back
+	const shop = shopWith({
+		conversations: 36,
+		threadOf: (n) => `thread-${Math.floor(n / 2)}`,
+	});
+	const show = (args: string[] = []) =>
+		showExperiment(shop.context, {
+			verb: "show",
+			args,
+			flags: {},
+			folder: shop.folder,
+		}).text;
+	expect((await shop.start({ "dry-run": true })).text).toContain(
+		"6 conversations held back",
+	);
+	await shop.judged(shop.start());
+	expect(show()).toContain(", 6 conversations held back");
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	const finished = await shop.judged(shop.finish(worktree));
+	expect(finished.text).toContain("the 6 conversations held back");
+	expect(show(["v1"])).toMatch(
+		/\n {2}held back: \d+ replays of 6 conversations, made by finish: /,
 	);
 });

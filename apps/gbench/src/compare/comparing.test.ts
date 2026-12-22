@@ -467,10 +467,16 @@ test("the looks at what is held back: how many there are, how many are taken and
 			looksTaken,
 			canWin: false,
 		}).split(" · ")[1];
-	expect(said(6, 0)).toBe("6 held back: one confirmation");
-	expect(said(6, 1)).toBe("6 held back: one confirmation, taken: none left");
-	expect(said(8, 1)).toBe("8 held back: 3 confirmations, 1 taken: 2 left");
-	expect(said(8, 4)).toBe("8 held back: 3 confirmations, 3 taken: none left");
+	expect(said(6, 0)).toBe("6 conversations held back: one confirmation");
+	expect(said(6, 1)).toBe(
+		"6 conversations held back: one confirmation, taken: none left",
+	);
+	expect(said(8, 1)).toBe(
+		"8 conversations held back: 3 confirmations, 1 taken: 2 left",
+	);
+	expect(said(8, 4)).toBe(
+		"8 conversations held back: 3 confirmations, 3 taken: none left",
+	);
 });
 
 test("how many versions a few conversations are enough for, and what the next one needs", () => {

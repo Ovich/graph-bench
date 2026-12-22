@@ -244,7 +244,8 @@ const triedIn = (held: ExperimentRecord | undefined): number =>
 
 /**
  * T49: what the file changes of a held experiment's questions, asked again on the replays it keeps: each change, the
- * judgments it asks (two a pair of the newest comparison of each two versions; a check's none) and the replays still lacking.
+ * judgments it asks (two a pair of the newest comparison of each two versions on the cases worked on, as start asks them
+ * again, T123; a check's none) and the replays still lacking.
  * The judgments asked before are kept, not counted.
  */
 function askedAgainLines(
@@ -264,6 +265,7 @@ function askedAgainLines(
 		...new Map(
 			records.comparisons
 				.of(held.n)
+				.filter(({ setup }) => !setup.set)
 				.map(({ setup }) => [
 					[setup.a, setup.b, setup.set].join("\n"),
 					setup.pairs.length,

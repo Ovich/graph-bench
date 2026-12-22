@@ -787,3 +787,35 @@ test("T54: failing again, it counts on its own side only, never as the project's
 	);
 	expect(answer.exit).toBe(0);
 });
+
+test("T123: after a reader changed, held-back comparisons too, the dry run's judgments asked again are those start asks again, one number", async () => {
+	const shop = shopWith();
+	mkdirSync(join(shop.folder, "readers"), { recursive: true });
+	const reader = (text: string) =>
+		writeFileSync(
+			join(shop.folder, "readers", "own.mjs"),
+			`export default ({ nodes: [{ output }] }) => ${text};`,
+		);
+	reader("output.reply ?? output");
+	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	// the version confirmed on those held back: comparisons on that set too
+	await shop.judged(shop.finish(worktree));
+	reader('"says: " + (output.reply ?? output)');
+	const dry = await shop.start({ "dry-run": true });
+	const asked = Number(
+		/reader changed: (\d+) judgments asked again/.exec(dry.text)?.[1],
+	);
+	shop.context.notes = [];
+	await shop.judged(shop.start());
+	const again = Number(
+		/asked again on the kept replays: (\d+), 0 replays/.exec(
+			shop.context.notes.join("\n"),
+		)?.[1],
+	);
+	delete shop.context.notes;
+	expect(asked).toBeGreaterThan(0);
+	expect(again).toBe(asked);
+});

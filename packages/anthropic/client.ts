@@ -15,8 +15,9 @@ export type SendOptions = {
 	betas?: string[];
 	/** Called once, when the answer's first content arrives. */
 	onFirstContent?: () => void;
-	/** Called when the API asks to slow down (429, 529) and the send waits to go again, this long. */
-	onLimited?: (waitMs: number) => void;
+	/** Called when the API asks to slow down (429, 529) and the send waits to go again, this long: its `retry-after`, or the
+	 * client's own backoff where it gave none. */
+	onLimited?: (waitMs: number, why: "retry-after" | "backoff") => void;
 	/** No byte for this long ends the send; `STREAM_IDLE_LIMIT_MS` when not given. */
 	idleLimitMs?: number;
 };
@@ -227,16 +228,26 @@ const RETRY_WAIT_MOST_MS = 60_000;
 const retried = (answer: Answer) =>
 	answer.status === 429 || answer.status === 529;
 
-/** `POST <base>/v1/messages`, streamed; a rate-limited send waits its `retry-after` (else 2, 4, 8 s) and goes again. */
+/** Sends limited together never go again together (T123): each waits up to a quarter more, at least this much more. */
+const JITTER_LEAST_MS = 250;
+
+/** `POST <base>/v1/messages`, streamed; a rate-limited send waits its `retry-after` (else 2, 4, 8 s), jittered, and goes
+ * again. */
 async function send(body: string, options: SendOptions): Promise<Answer> {
 	for (let attempt = 0; ; attempt++) {
 		const answer = await sentOnce(body, options);
 		if (!retried(answer) || attempt === RETRIES) return answer;
-		const waitMs = Math.min(
-			answer.retryAfterMs ?? 2_000 * 2 ** attempt,
-			RETRY_WAIT_MOST_MS,
+		const asked = answer.retryAfterMs ?? 2_000 * 2 ** attempt;
+		const waitMs = Math.round(
+			Math.min(
+				asked + Math.random() * Math.max(JITTER_LEAST_MS, asked / 4),
+				RETRY_WAIT_MOST_MS,
+			),
 		);
-		options.onLimited?.(waitMs);
+		options.onLimited?.(
+			waitMs,
+			answer.retryAfterMs === undefined ? "backoff" : "retry-after",
+		);
 		await new Promise((resolve) => setTimeout(resolve, waitMs));
 	}
 }

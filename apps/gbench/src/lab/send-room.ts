@@ -83,9 +83,12 @@ function roomMade() {
 				over: () => ended(held.open),
 			};
 		},
-		/** The API asks to slow down: no lab enters during the wait. */
-		closedFor: (ms: number) => {
+		/** The API asks to slow down: no lab enters during the wait. Whether it begins a wait, the room open till now (T123:
+		 * each wait said once). */
+		closedFor: (ms: number): boolean => {
+			const isNew = closedUntil <= Date.now();
 			closedUntil = Math.max(closedUntil, Date.now() + ms);
+			return isNew;
 		},
 		/** A variant's tries not ended, those not sent yet included. */
 		inFlight: (variant: string): number =>

@@ -32,7 +32,7 @@ test("--dry-run: the cases, the split, what they can settle and what it costs; n
 		"shop/write · 12 cases · 1 run left out, no model called there",
 		"  r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12",
 		`  the original: this checkout's HEAD, branch main · ${commit.slice(0, 7)} "the shop"`,
-		"  6 to work on: only a version that wins on all 6 can read better · 6 held back: one confirmation",
+		"  6 to work on: only a version that wins on all 6 can read better · 6 conversations held back: one confirmation",
 		"  with 6 conversations, only a change of ±43 or more can read better or worse",
 		"  better: says when · must not worsen: kind, length",
 		"  costs about $0.018 for the original, then $0.018 a version; never more than the budget: left $50.00",
@@ -55,7 +55,7 @@ test("the split counts conversations, not turns: a third held back and at least 
 		return [
 			answer.exit,
 			answer.text.match(/(\d+) to work on/)?.[1],
-			answer.text.match(/(\d+) held back/)?.[1],
+			answer.text.match(/(\d+) conversations held back/)?.[1],
 		];
 	};
 	expect(await split(30)).toEqual([0, "20", "10"]);
@@ -128,7 +128,7 @@ test("how many more to record is true by the split itself: with so many new ones
 		shop.write(FILE.replace("{ from: recording:1 }", cases));
 		const { text } = await shop.start({ "dry-run": true });
 		const [, more] = text.match(/record (\d+) more first/) ?? [];
-		const [, held] = text.match(/(\d+) held back: /) ?? [];
+		const [, held] = text.match(/(\d+) conversations held back: /) ?? [];
 		return { more: more && Number(more), held: held && Number(held) };
 	};
 	const added = async (
@@ -272,7 +272,9 @@ test("conversations an earlier experiment holds back never change side: told by 
 	expect(two.text).toStartWith(
 		"2 conversations to work on: on so few no version can read better, nor worse. Good for reading outputs side by side, and for what a check passes or fails. 4 more can settle a version\n",
 	);
-	expect(two.text).toContain("2 to work on · 8 held back: 3 confirmations");
+	expect(two.text).toContain(
+		"2 to work on · 8 conversations held back: 3 confirmations",
+	);
 	// six new ones, beside the recording those came from
 	shop.record(6);
 	shop.write(FILE.replace("recording:1", "[recording:1, recording:2]"));

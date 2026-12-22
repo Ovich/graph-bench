@@ -175,3 +175,25 @@ test("a rate-limited send goes again after its retry-after, at most 3 times", as
 	expect(refused.error?.type).toBe("rate_limit_error");
 	expect(received.length - sentBefore).toBe(3 + 4);
 });
+
+test("T123: retries after a 429 are jittered, never all at once: each waits its retry-after and up to a quarter more (250 ms at least)", async () => {
+	busyLeft = 6;
+	const body = '{"model":"busy","max_tokens":5,"messages":[]}';
+	const waits: { ms: number; why: string }[] = [];
+	await Promise.all(
+		[1, 2, 3].map(() =>
+			AnthropicClient.send(body, {
+				...toServer(),
+				version: "2023-06-01",
+				onLimited: (ms, why) => waits.push({ ms, why }),
+			}),
+		),
+	);
+	expect(waits.length).toBeGreaterThanOrEqual(3);
+	for (const { ms, why } of waits) {
+		expect(ms).toBeGreaterThanOrEqual(0);
+		expect(ms).toBeLessThanOrEqual(250);
+		expect(why).toBe("retry-after");
+	}
+	expect(new Set(waits.map(({ ms }) => ms)).size).toBeGreaterThan(1);
+});
