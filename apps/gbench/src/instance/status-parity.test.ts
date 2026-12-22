@@ -592,3 +592,12 @@ test("m8: bare gbench with judge files waiting has the judging agent's line firs
 	expect(brief.next[0]).toBe("gbench judge");
 	await shop.judged(line);
 }, 60_000);
+
+test("round 2 e2e: an app project with a server attached is said as bare gbench says it: no app project line", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(folderWith());
+	const { lines, status } = await both(context, [server.url]);
+	expect(lines.some((line) => line.startsWith("app project:"))).toBe(false);
+	expect(status.appProject).toBeUndefined();
+});

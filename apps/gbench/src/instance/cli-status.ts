@@ -19,7 +19,8 @@ export function cliStatusOf(
 ): CliStatus {
 	const hooked = Capture.hooksOfServers(servers.map((server) => server.url));
 	const { words, isHooked } = serverStatusOf(context, servers, hooked);
-	const appProject = appProjectLine(context);
+	// the brief says it only while nothing is attached: a server attached by URL answers for the project
+	const appProject = servers.length ? undefined : appProjectLine(context);
 	return {
 		recording: Recording.briefLine(context.records),
 		storeCapture: Capture.storeCaptureHereOf(

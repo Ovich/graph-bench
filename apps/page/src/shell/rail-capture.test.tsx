@@ -261,3 +261,16 @@ test("round 2: a server row's facts are reached by the keyboard, said on focus",
 	);
 	expect(html).toMatch(/data-component="server-row"[^>]*tabindex="0"/);
 });
+
+test("round 2 e2e: the footer says the app project line only while no server of its own is shown", () => {
+	const html = railOf(serverOf("active"), {
+		langgraphConfig: null,
+		status: {
+			recording: "recording: off",
+			storeCapture: "store capture: on",
+			servers: {},
+			appProject: "app project: no run yet; capture its calls",
+		},
+	});
+	expect(html).not.toContain("app project: no run yet");
+});

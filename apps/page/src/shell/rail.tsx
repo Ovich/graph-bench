@@ -600,7 +600,10 @@ function ServersSummary(props: {
 		(server) => (server.state ?? (server.up ? "up" : "cant-reach")) !== "up",
 	).length;
 	// T126: an app project says the CLI's own lines: its runs and whether the store is captured
-	const appSaid = props.status?.appProject;
+	// only while no server of the project's own is shown (as the brief: with one attached, it says the server)
+	const appSaid = props.servers.every(isAppServer)
+		? props.status?.appProject
+		: undefined;
 	if (appSaid && props.status)
 		return (
 			<span
