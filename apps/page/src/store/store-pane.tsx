@@ -4,10 +4,12 @@ import type { CallRow, StoreOp } from "@graph-bench/contracts";
 import { CallNumbers } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
+import { OutsideRemark } from "./address-cell";
 import {
 	foundWords,
 	itemAddressOf,
 	namespaceWords,
+	SEARCHED_OUTSIDE_WORDS,
 	type StoreRow,
 } from "./store-rows";
 import { isSame } from "./value-change";
@@ -30,6 +32,11 @@ export function StorePane(props: {
 			data-testid="store-item"
 			data-component="store-item"
 		>
+			{row.outside.size > 0 && (
+				<p className="store-outside" data-testid="store-outside">
+					<OutsideRemark /> searched outside the seed: {SEARCHED_OUTSIDE_WORDS}
+				</p>
+			)}
 			{row.search && (
 				<section>
 					<h4>
@@ -116,6 +123,7 @@ function Operations(props: {
 						<code>{op.op}</code>
 						<span className={op.miss ? "found miss" : "found"}>
 							{op.miss && <em className="remark warn">miss</em>}
+							{props.row.outside.has(op.seq) && <OutsideRemark />}
 							{op.op === "get" || op.op === "search" ? foundWords(op) : ""}
 						</span>
 						<code className="store-node">{op.node}</code>

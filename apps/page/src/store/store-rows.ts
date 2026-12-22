@@ -31,6 +31,10 @@ const namespaceKeyOf = (namespace: string[]) => JSON.stringify(namespace);
 export const namespaceWords = (namespace: string[]): string =>
 	namespace.join(" › ");
 
+/** What the CLI says of a search outside the seed that found items (T105): never a miss, its own words. */
+export const SEARCHED_OUTSIDE_WORDS =
+	"a version may find items the original never read; declare it under store.seed";
+
 /** A step's mark on a row's strip: a write wins over a read at the same step, a miss over a read. */
 export type StepMark = "write" | "miss" | "read";
 
@@ -50,6 +54,8 @@ export interface StoreRow {
 	has: boolean;
 	after?: unknown;
 	ops: StoreOp[];
+	/** Its ops that searched outside the seed and found items (T105, T112): told apart from a miss. */
+	outside: ReadonlySet<number>;
 	marks: ReadonlyMap<number, StepMark>;
 	writers: string[];
 	readers: string[];
@@ -86,6 +92,9 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 			change,
 		]),
 	);
+	const searchedOutside = new Set(
+		view.searchedOutside?.map((read) => read.seq),
+	);
 	const held = new Map<string, StoreOp[]>();
 	for (const op of [...view.ops].sort((one, other) => one.seq - other.seq)) {
 		const open =
@@ -100,6 +109,9 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 		const writers = nodesOf(ops.filter(writes));
 		const readers = nodesOf(ops.filter((op) => !writes(op)));
 		const missed = ops.some((op) => op.miss);
+		const outside = new Set(
+			ops.map((op) => op.seq).filter((seq) => searchedOutside.has(seq)),
+		);
 		if (first.op === "search" || first.key === undefined)
 			return {
 				open,
@@ -112,6 +124,7 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 				had: false,
 				has: false,
 				ops,
+				outside,
 				marks,
 				writers,
 				readers,
@@ -140,6 +153,7 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 			has,
 			...(has ? { after } : {}),
 			ops,
+			outside,
 			marks,
 			writers,
 			readers,
@@ -147,8 +161,9 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 	});
 }
 
-/** A row the run wrote, or a read the seed did not cover: listed first, the reads under them. */
-export const isFirst = (row: StoreRow): boolean => row.kind !== "read";
+/** A row the run wrote, or a read the seed did not cover (a miss, a search outside it, T112): listed first, the reads under them. */
+export const isFirst = (row: StoreRow): boolean =>
+	row.kind !== "read" || row.outside.size > 0;
 
 /** What a read found, as said: `found`, `nothing`, `2,000 items`. */
 export function foundWords(op: Pick<StoreOp, "op" | "found">): string {
@@ -285,7 +300,7 @@ export function opWordsOf({ op }: OpRow): RowWords {
 	return { text: `→ ${found}`, quiet: found === "nothing" };
 }
 
-/** What the lead facts count: the items written of those touched, the operations, the misses. */
+/** What the lead facts count: the items written of those touched, the operations, the misses, the searches outside the seed. */
 export function storeCountsOf(view: StoreView, rows: readonly StoreRow[]) {
 	const items = rows.filter((row) => row.key !== undefined);
 	return {
@@ -293,6 +308,7 @@ export function storeCountsOf(view: StoreView, rows: readonly StoreRow[]) {
 		written: items.filter((row) => row.writers.length > 0).length,
 		operations: view.ops.length,
 		misses: view.ops.filter((op) => op.miss).length,
+		searchedOutside: view.searchedOutside?.length ?? 0,
 	};
 }
 

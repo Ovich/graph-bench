@@ -36,6 +36,7 @@ import {
 	opWordsOf,
 	type RowWords,
 	rowWordsOf,
+	SEARCHED_OUTSIDE_WORDS,
 	type StepMark,
 	type StoreKind,
 	type StoreRow,
@@ -295,6 +296,14 @@ function StoreFacts(props: {
 					title="read outside the seed: on replay, nothing is there to find"
 				/>
 			)}
+			{counts.searchedOutside > 0 && (
+				<Fact
+					value={counts.searchedOutside}
+					label="searched outside the seed"
+					title={SEARCHED_OUTSIDE_WORDS}
+					testId="store-searched-outside"
+				/>
+			)}
 			{view.seededFrom && (
 				<span className="fact" title={seed}>
 					seeded from <b>{view.seededFrom}</b>
@@ -518,6 +527,7 @@ function ItemLine(props: {
 				/>
 			}
 			words={words}
+			outside={row.outside.size > 0}
 			steps={props.steps}
 			marks={row.marks}
 		/>
@@ -577,6 +587,7 @@ function OpList(props: {
 						}
 						words={opWordsOf(each)}
 						miss={each.op.miss}
+						outside={each.row.outside.has(each.op.seq)}
 						op={each.op}
 						steps={steps}
 						marks={
@@ -611,6 +622,8 @@ function StoreLine(props: {
 	name: ReactNode;
 	words: RowWords;
 	miss?: boolean;
+	/** A search outside the seed that found items (T112). */
+	outside?: boolean;
 	/** One operation's line: its node, not the item's. */
 	op?: StoreOp;
 	steps: number[];
@@ -638,6 +651,7 @@ function StoreLine(props: {
 			<MarkedWords
 				words={props.words}
 				miss={props.miss ?? props.kind === "missed"}
+				outside={props.outside}
 			/>
 			<StepStrip steps={props.steps} marks={props.marks} />
 			<ByCell row={row} {...(props.op ? { op: props.op } : {})} />

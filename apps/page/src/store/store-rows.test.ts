@@ -1,7 +1,7 @@
 // The Store tool's rows (store-capture §5): one per item touched, what the run did to it against the seed, its steps, its
 // node; written and missed first, the reads folded; one per operation in order; the lead facts.
 import { expect, test } from "bun:test";
-import type { StoreView } from "@graph-bench/contracts";
+import type { StoreRead, StoreView } from "@graph-bench/contracts";
 import { MANY_READS, RUN_STORE, RUN_TASK_STEPS } from "./store.fixture";
 import {
 	itemAddressOf,
@@ -33,6 +33,7 @@ test("the lead facts: 3 written of 4 items, 6 operations, 1 miss", () => {
 		written: 3,
 		operations: 6,
 		misses: 1,
+		searchedOutside: 0,
 	});
 });
 
@@ -194,4 +195,29 @@ test("the namespace segments every row shares, past the first: dropped on a narr
 		]),
 	).toEqual(new Set());
 	expect(sharedSegmentsOf([["a", "x"]])).toEqual(new Set([1]));
+});
+
+/** The run with its documents search found outside the seed (T105): no longer a miss. */
+const SEARCHED_OUTSIDE: StoreView = {
+	...RUN_STORE,
+	searchedOutside: [RUN_STORE.ops[1] as unknown as StoreRead],
+};
+
+test("T112: a search outside the seed that found items is counted and marked apart; the misses stay misses", () => {
+	const outsideRows = storeRowsOf(SEARCHED_OUTSIDE);
+	expect(storeCountsOf(SEARCHED_OUTSIDE, outsideRows)).toMatchObject({
+		misses: 1,
+		searchedOutside: 1,
+	});
+	expect(
+		outsideRows.map((row) => [row.key ?? "search", [...row.outside]]),
+	).toEqual([
+		["bio", []],
+		["search", [2]],
+		["tier", []],
+		["theme", []],
+		["last_seen", []],
+	]);
+	// still a read, never a miss
+	expect(outsideRows[1]?.kind).toBe("read");
 });

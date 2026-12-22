@@ -134,3 +134,22 @@ test("while the version is not replayed: what the original changed against the s
 	expect(count(markup, 'data-testid="pair-store-row"')).toBe(4);
 	expect(markup).not.toContain("both left alike");
 });
+
+test("T112: the searches outside the seed said in the CLI's words, their ops marked apart from a miss", () => {
+	const markup = toolOf({
+		...RUN_STORE,
+		searchedOutside: [
+			RUN_STORE.ops[1] as unknown as NonNullable<
+				StoreView["searchedOutside"]
+			>[number],
+		],
+	});
+	expect(markup).toContain(
+		'title="a version may find items the original never read; declare it under store.seed"',
+	);
+	expect(markup).toContain("searched outside the seed");
+	expect(count(markup, 'class="remark outside"')).toBe(1);
+	// the miss count is the misses alone
+	expect(count(markup, 'class="remark warn"')).toBe(1);
+	expect(toolOf(RUN_STORE)).not.toContain("searched outside the seed");
+});

@@ -242,3 +242,21 @@ button.store-reads.more {
 .store-op .store-node {
 	color: var(--mute);
 }
+
+/* T112: a search outside the seed that found items: outlined, never the miss's fill */
+.remark.outside {
+	padding: 0 7px;
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	color: var(--mute);
+	font-weight: 500;
+	line-height: 16px;
+}
+.store-outside {
+	margin: 0 0 10px;
+	color: var(--mute);
+}
+.store-pane .store-outside .remark {
+	margin-right: 6px;
+	font-style: normal;
+}
