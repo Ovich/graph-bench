@@ -54,6 +54,7 @@ import {
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
+	INSTANCE_WAITS_LIMIT_MS,
 	KEEP_HOOK_SETTINGS_EVERY_MS,
 	START_LOCK_STALE_MS,
 	VERB_BOUND_DEFAULT_S,
@@ -190,26 +191,36 @@ const REPLACING_RETRY_MS = 250;
 /** Before 0.1.1 the ping carried no version: such an instance is older than any CLI that reads it. */
 const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
 
+/** How long a busy instance is waited for now: its bound, within what is left until `waitsEndAt`. */
+const busyWaitLeft = (waitsEndAt: number) =>
+	Math.max(1, Math.min(INSTANCE_BUSY_WAIT_MS, waitsEndAt - performance.now()));
+
 /**
  * The folder's instance, of this CLI's version (graph-bench-connect#D9, #D21): equal joins; an older instance is
  * stopped as `--stop` does and this CLI's started; a newer one throws `InstanceTooNew`. One that lives and does not
- * answer is busy, not absent: waited for up to `busyWaitMs`, with no start lock taken, then judged as any other.
+ * answer is busy, not absent: waited for, with no start lock taken, then judged as any other. Every wait ends by
+ * `waitsEndAt`, the one deadline of the command (T38).
  */
 async function runningInstance(
 	folder: string,
-	busyWaitMs: number,
-	giveUpAt = performance.now() + busyWaitMs + INSTANCE_STOP_LIMIT_MS,
+	waitsEndAt = performance.now() + INSTANCE_WAITS_LIMIT_MS,
 ): Promise<RunningInstance> {
 	const canonical = projectFolderOf(folder);
 	const record = readInstanceRecord(canonical);
-	if (record === null || record.pid === null) return runningOrStarted(folder);
+	if (record === null || record.pid === null)
+		return runningOrStarted(folder, waitsEndAt);
 	let ping = await pingOf(record);
 	if (ping === null) {
 		const livePid = liveInstancePid(record);
-		if (livePid === null) return runningOrStarted(folder);
-		ping = await answerOfBusy(record, livePid, pingOf, busyWaitMs);
+		if (livePid === null) return runningOrStarted(folder, waitsEndAt);
+		ping = await answerOfBusy(
+			record,
+			livePid,
+			pingOf,
+			busyWaitLeft(waitsEndAt),
+		);
 		// its process ended meanwhile: what runs now is read afresh
-		if (ping === null) return runningInstance(folder, busyWaitMs, giveUpAt);
+		if (ping === null) return runningInstance(folder, waitsEndAt);
 	}
 	const instanceVersion = ping.version ?? VERSION_BEFORE_PING_CARRIED_IT;
 	const order = compareVersions(GBENCH_VERSION, instanceVersion);
@@ -219,14 +230,14 @@ async function runningInstance(
 		return { record, started: false };
 	// one command replaces it; the others, and one that comes to it late, read afresh what runs
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
-		if (performance.now() > giveUpAt)
+		if (performance.now() > waitsEndAt)
 			throw new InstanceBusy(
 				record.pid,
 				record.port,
 				busyWithOf(canonical, record.pid),
 			);
 		await Bun.sleep(REPLACING_RETRY_MS);
-		return runningInstance(folder, busyWaitMs, giveUpAt);
+		return runningInstance(folder, waitsEndAt);
 	}
 	try {
 		if (readInstanceRecord(canonical)?.pid === record.pid) {
@@ -234,7 +245,7 @@ async function runningInstance(
 			if (stopped.kind === "sending") throw new InstanceSending(stopped.for);
 			if (stopped.kind === "not-ended") throw new Error(notEndedWords(stopped));
 			return {
-				...(await startHoldingLock(canonical, folder)),
+				...(await startHoldingLock(canonical, folder, waitsEndAt)),
 				replacedVersion:
 					order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion,
 			};
@@ -242,7 +253,7 @@ async function runningInstance(
 	} finally {
 		releaseStartLock(canonical);
 	}
-	return runningInstance(folder, busyWaitMs, giveUpAt);
+	return runningInstance(folder, waitsEndAt);
 }
 
 /** A recorded instance that was stopped (pid null) is not pinged: a foreign program on its port may hold the ping to its timeout (v3-F10). */
@@ -254,7 +265,10 @@ async function recordedRunning(
 }
 
 /** The folder's instance, started when none answers (grounding#D26). */
-async function runningOrStarted(folder: string): Promise<RunningInstance> {
+async function runningOrStarted(
+	folder: string,
+	waitsEndAt: number,
+): Promise<RunningInstance> {
 	const canonical = projectFolderOf(folder);
 	const running = await recordedRunning(readInstanceRecord(canonical));
 	if (running) return { record: running, started: false };
@@ -274,7 +288,7 @@ async function runningOrStarted(folder: string): Promise<RunningInstance> {
 		};
 	}
 	try {
-		return await startHoldingLock(canonical, folder);
+		return await startHoldingLock(canonical, folder, waitsEndAt);
 	} finally {
 		releaseStartLock(canonical);
 	}
@@ -284,6 +298,7 @@ async function runningOrStarted(folder: string): Promise<RunningInstance> {
 async function startHoldingLock(
 	canonical: string,
 	folder: string,
+	waitsEndAt: number,
 ): Promise<RunningInstance> {
 	const recorded = readInstanceRecord(canonical);
 	const running = await recordedRunning(recorded);
@@ -292,7 +307,7 @@ async function startHoldingLock(
 	if (
 		recorded &&
 		livePid !== null &&
-		(await answerOfBusy(recorded, livePid, pingOf, INSTANCE_BUSY_WAIT_MS))
+		(await answerOfBusy(recorded, livePid, pingOf, busyWaitLeft(waitsEndAt)))
 	)
 		return { record: recorded, started: false };
 	// records of a newer gbench refuse the start now, by their class, never after the start's wait (V2-15)
@@ -420,7 +435,7 @@ async function startOrJoin(folder: string): Promise<{
 	/** Says an upgrade that dropped rows, and where they are kept; empty for none. */
 	upgraded: string[];
 }> {
-	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_MS);
+	const running = await runningInstance(folder);
 	return {
 		port: running.record.port,
 		url: pageUrlOf(running.record),
@@ -507,7 +522,7 @@ async function call(
 ): Promise<VerbAnswer> {
 	const refusal = recordsRefusal(folder, verb);
 	if (refusal) return refusal;
-	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_MS);
+	const running = await runningInstance(folder);
 	const { record } = running;
 	const response = await fetch(
 		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,

@@ -8,6 +8,13 @@ export const INSTANCE_STOP_LIMIT_MS = 45_000;
 /** How long `gbench` waits for a live instance holding its port to answer before it says it is busy (field-019#D18), the
  * same for every verb (T38): past it, nothing was sent, and the answer says so. */
 export const INSTANCE_BUSY_WAIT_MS = 30_000;
+/** How long a command waits, all told, on a busy instance and on another command's replacement of it: one deadline set
+ * by `call()`, each wait taking what is left (T38). */
+export const INSTANCE_WAITS_LIMIT_MS =
+	INSTANCE_BUSY_WAIT_MS + INSTANCE_STOP_LIMIT_MS;
+/** The longest a command takes to reach its instance: its waits, then a replacement of its own (a stop, a start). */
+export const INSTANCE_REACH_LIMIT_MS =
+	INSTANCE_WAITS_LIMIT_MS + INSTANCE_STOP_LIMIT_MS + INSTANCE_START_LIMIT_MS;
 /** A start lock this old is left over: a replacement's stop and start both fit in it, with room. */
 export const START_LOCK_STALE_MS =
 	INSTANCE_STOP_LIMIT_MS + INSTANCE_START_LIMIT_MS + 5_000;

@@ -3,10 +3,7 @@
 import type { HubPing, OpeningProject } from "@graph-bench/contracts";
 import indexHtml from "@graph-bench/page/src/hub/index.html";
 import openingHtml from "@graph-bench/page/src/hub/opening.html";
-import {
-	INSTANCE_BUSY_WAIT_MS,
-	INSTANCE_START_LIMIT_MS,
-} from "../instance/consts";
+import { INSTANCE_REACH_LIMIT_MS } from "../instance/consts";
 import { serveLoopback } from "../lib/loopback-serve";
 import { GBENCH_VERSION } from "../lib/version";
 import { projectsExperiments } from "./experiments";
@@ -41,9 +38,8 @@ const text = (body: string, status: number) =>
 		headers: { "content-type": "text/plain; charset=utf-8" },
 	});
 
-/** How long the opening page waits on a start: the bench's own start and busy waits, and a margin. */
-const OPENING_LIMIT_MS =
-	INSTANCE_START_LIMIT_MS + INSTANCE_BUSY_WAIT_MS + 10_000;
+/** How long the opening page waits on a start: as long as a command takes to reach its instance, and a margin. */
+const OPENING_LIMIT_MS = INSTANCE_REACH_LIMIT_MS + 10_000;
 /** Where the opening page's bundle is served, read once to write a project into it. */
 const OPENING_PAGE = "/_hub/opening";
 
