@@ -134,7 +134,7 @@ test("checked and budget given: the count and the next step on the line", () => 
 		"setup 3 of 4 next: the person's yes to a budget 2 min",
 	);
 	expect(textOf(shown({ setups: [setupAt(4)] }))).toContain(
-		"setup 4 of 4 ready: next, start it",
+		"setup 4 of 4 ready",
 	);
 });
 
@@ -195,4 +195,14 @@ test("V2-17: stale cases are never offered for a draft: said stale, with how to 
 		shown({ pool: [{ ...(intake as PoolGraph), stale: 3 }, ...rest] }),
 	);
 	expect(some).toContain("It drafts one from the 2 cases kept of application.");
+});
+
+test("T123 (V2-21): results, not sentences: a setup ready says 'ready', the CLI's next line in its tooltip; Cases kept a short label", () => {
+	const html = shown({ setups: [setupAt(4)] });
+	expect(textOf(html)).toContain("setup 4 of 4 ready ");
+	expect(textOf(html)).not.toContain("next, start it");
+	expect(html).toContain('title="next: gbench start experiments/intake.yaml"');
+	const pool = renderToStaticMarkup(<CasePool pool={poolAt(3)} now={NOW} />);
+	expect(textOf(pool)).toContain("Cases kept by graph");
+	expect(pool).not.toContain("an experiment chooses from them");
 });

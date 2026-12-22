@@ -13,14 +13,20 @@ const NEXT: Record<ExperimentSetup["done"], string> = {
 	1: "next: write its questions",
 	2: "next: check it",
 	3: "next: the person's yes to a budget",
-	4: "ready: next, start it",
+	4: "ready",
 };
 
-/** On the experiment's line: `setup 3 of 4`, then what comes next. */
+/** On the experiment's line: `setup 3 of 4`, then what comes next; ready, the stage word alone, the CLI's next line in its
+ * tooltip (T123 V2-21: results, not sentences). */
 export const SetupProgress = ({ setup }: { setup: ExperimentSetup }) => (
 	<span data-component="SetupProgress">
 		<Progress doing="setup" done={setup.done} of={STEPS.length} />
-		<span className="sp-next">{NEXT[setup.done]}</span>
+		<span
+			className="sp-next"
+			title={setup.done === 4 ? `next: gbench start ${setup.file}` : undefined}
+		>
+			{NEXT[setup.done]}
+		</span>
 	</span>
 );
 

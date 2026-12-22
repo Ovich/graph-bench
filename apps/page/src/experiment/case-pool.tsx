@@ -231,11 +231,7 @@ export function CasePool(props: {
 	return (
 		<section className="pool" data-component="CasePool" data-testid="case-pool">
 			<h2 className="xp-section">
-				Cases kept{" "}
-				<small>
-					by graph · runs kept while recording, from your app or a graph server;
-					an experiment chooses from them
-				</small>
+				Cases kept <small>by graph</small>
 			</h2>
 			{props.pool.some(({ kept }) => kept > 0) ? (
 				<DataGrid
