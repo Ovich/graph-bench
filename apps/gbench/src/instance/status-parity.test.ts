@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
 	type CliStatus,
+	columnDecimalsOf,
+	columnDollarsText,
 	type ExperimentLine,
 	type LabDetail,
 	labMatchLineOf,
@@ -22,6 +24,7 @@ import {
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
 import { storeViewLines, storeViewOf } from "../compare";
+import { callCostText, costText } from "../cost";
 import { setCap } from "../cost/spending-cap";
 import { Discovery } from "../discovery";
 import { doctor, doctorText } from "../doctor";
@@ -1467,6 +1470,16 @@ test("V4-5 parity: the seed's counts, an item taken under a subtree among them, 
 	expect(listed).toContain('  ["profile","thread","conv-2"] 1 item');
 	expect(view.seedNamespaces.reduce((sum, { size }) => sum + size, 0)).toBe(
 		view.seed.length,
+test("V3-10 parity: a run's and a call's cost said alike by show --cost and the page's columns (Calls, Cost, Cache): `< $0.0001` under a hundredth of a cent, two figures above", () => {
+	for (const amount of [0.000005, 0.000014, 0.00003, 0.0001, 0.00015]) {
+		const page = columnDollarsText(amount, columnDecimalsOf([amount]));
+		expect(page).toBe(costText(amount));
+		expect(page).toBe(
+			callCostText({ cost: amount } as Parameters<typeof callCostText>[0]),
+		);
+	}
+	expect(columnDollarsText(0.000014, columnDecimalsOf([0.000014, 0.00003]))).toBe(
+		costText(0.000014),
 	);
 });
 
