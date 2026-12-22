@@ -197,7 +197,7 @@ test("V1-51: a seeded run that found no key says how the bench's servers get the
 	// the log's line (the fixture's `Error: Anthropic API key not found`) is the stream's error already: not said twice
 	expect(answer.text).not.toContain("its server's log says:");
 	expect(answer.text).toContain(
-		"hint: the bench's servers run with the environment of the shell its instance started from (less GBENCH_ANTHROPIC_*) and the env file their langgraph.json names",
+		"hint: ANTHROPIC_API_KEY is not in the bench's server's environment",
 	);
 }, 120_000);
 

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	BENCH_SERVERS_ENVIRONMENT,
+	benchServersEnvironmentHint,
 	serverFailureLines,
 } from "./server-failure";
 
@@ -20,8 +20,6 @@ function logOf(name: string, text: string): string {
 	return log;
 }
 
-const hint = `hint: ${BENCH_SERVERS_ENVIRONMENT}`;
-
 test("a JS server's missing key: its line, coloured or not, and the rule", async () => {
 	const log = logOf(
 		"js.log",
@@ -29,7 +27,7 @@ test("a JS server's missing key: its line, coloured or not, and the rule", async
 	);
 	expect(await serverFailureLines(log, "run failed")).toEqual([
 		"  its server's log says: error: Error: Anthropic API key not found",
-		hint,
+		benchServersEnvironmentHint("ANTHROPIC_API_KEY"),
 	]);
 });
 
@@ -40,7 +38,7 @@ test("a Python server's KeyError of a variable, after an earlier unrelated error
 	);
 	expect(await serverFailureLines(log, "KeyError")).toEqual([
 		"  its server's log says: KeyError: 'OPENAI_API_KEY'",
-		hint,
+		benchServersEnvironmentHint("OPENAI_API_KEY"),
 	]);
 });
 
@@ -63,6 +61,25 @@ test("the stream's own words of a missing key give the rule without a log", asyn
 			undefined,
 			"Error: The OPENAI_API_KEY environment variable is missing or empty",
 		),
-	).toEqual([hint]);
+	).toEqual([benchServersEnvironmentHint("OPENAI_API_KEY")]);
 	expect(await serverFailureLines(join(root, "none.log"), "boom")).toEqual([]);
+});
+
+test("the session's words: the variable named and the three ways to give it, the key said in words named by its provider", async () => {
+	const [line] = await serverFailureLines(
+		undefined,
+		"GraphValueError: Anthropic API key not found",
+	);
+	expect(line).toStartWith(
+		"hint: ANTHROPIC_API_KEY is not in the bench's server's environment",
+	);
+	for (const way of [
+		"in that env file",
+		'{"versions": {"copy": [".env"]}}',
+		"in the shell gbench runs in",
+	])
+		expect(line).toContain(way);
+	expect(
+		await serverFailureLines(undefined, "Error: credentials missing"),
+	).toEqual([benchServersEnvironmentHint("the key it lacked")]);
 });
