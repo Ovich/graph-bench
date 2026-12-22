@@ -114,18 +114,9 @@ test("T15, one project a repository: its root, a subfolder and its server's fold
 	const never = () => false;
 	expect(Project.opened(repo, never)).toEqual({
 		folder: repo,
-		why: "nearest gbench.json",
+		why: "its repository",
 	});
 	expect(Project.opened(sub, never).folder).toBe(repo);
-	// a gbench.json beside the server, run from the repository's root
-	const beside = scratchRepo({
-		"apps/graph/langgraph.json": "{}",
-		"apps/graph/gbench.json": "{}",
-	});
-	expect(Project.opened(beside, never)).toEqual({
-		folder: join(beside, "apps", "graph"),
-		why: "its server's gbench.json",
-	});
 	const bare = scratchRepo({ "apps/graph/langgraph.json": "{}" });
 	for (const from of [bare, join(bare, "apps", "graph"), join(bare, "apps")])
 		expect(Project.opened(from, never)).toEqual({
@@ -141,6 +132,11 @@ test("T15, one project a repository: its root, a subfolder and its server's fold
 		folder: join(two, "apps", "b"),
 		why: "its server, one of the repository's",
 	});
+	// T68: a gbench.json at the root of a repository of two servers splits nothing into one
+	writeFileSync(join(two, "gbench.json"), "{}");
+	expect(Project.opened(join(two, "apps", "a"), never).folder).toBe(
+		join(two, "apps", "a"),
+	);
 	const loose = mkdtempSync(join(tmpdir(), "gbench-loose-"));
 	scratchFolders.push(loose);
 	expect(Project.opened(loose, never)).toEqual({
@@ -159,4 +155,24 @@ test("T15, one project a repository: its root, a subfolder and its server's fold
 		folder: loose,
 		why: "nearest langgraph.json",
 	});
+});
+
+test("T68, the client's shape: a gbench.json added beside the one server, then above it, never moves the project off the repository's root", () => {
+	const repo = scratchRepo({
+		"packages/graph-server/langgraph.json": JSON.stringify({
+			graphs: { soft_skills: "./src/graph.ts:graph" },
+		}),
+	});
+	const server = join(repo, "packages", "graph-server");
+	const never = () => false;
+	const before = [repo, server].map((from) => Project.opened(from, never));
+	writeFileSync(join(server, "gbench.json"), '{ "dataVersion": "1" }');
+	for (const from of [repo, server])
+		expect(Project.opened(from, never)).toEqual({
+			folder: repo,
+			why: "its repository",
+		});
+	expect(before.map(({ folder }) => folder)).toEqual([repo, repo]);
+	writeFileSync(join(repo, "packages", "gbench.json"), "{}");
+	expect(Project.opened(server, never).folder).toBe(repo);
 });

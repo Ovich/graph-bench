@@ -8,7 +8,6 @@ import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
 import { langGraphConfigsBelow } from "../lib/langgraph-configs";
 import {
 	graphFileOf,
-	langGraphDevCommand,
 	languageOfGraphFile,
 	languageOfLangGraphJson,
 	needsLangGraphCli,
@@ -39,8 +38,6 @@ export interface LangGraphJson {
 }
 
 const CONFIG_FILE = "langgraph.json";
-/** The bench's own config, `versions/`'s to read (node-replay#D1): here only where it is. */
-const PROJECT_CONFIG_FILE = "gbench.json";
 
 /** graph-bench-connect#D4: the person's own dev server's port. */
 export const START_PORT = 2024;
@@ -138,7 +135,7 @@ const isApp = (folder: string): boolean =>
 /** The project a folder opens (node-replay T14): why it was chosen, for the one line said when it is not the folder. */
 export interface OpenedProject {
 	folder: string;
-	/** Why: `nearest gbench.json`, `its server's gbench.json`, `its server, one of the repository's`, `its repository`, `nearest langgraph.json`, `a bench started here`. */
+	/** Why: `its server, one of the repository's`, `its repository`, `nearest langgraph.json`, `a bench started here`. */
 	why: string;
 	/** In no repository and no project: nothing to open. */
 	isOutside?: true;
@@ -156,23 +153,17 @@ function foldersUp(from: string): string[] {
 }
 
 /**
- * One project a repository (T15), whichever of its folders or checkouts the command runs in: the nearest `gbench.json`,
- * else the one beside the repository's server, else the checkout's root. Outside a repository: the nearest
- * `langgraph.json`'s folder, else the folder itself, never one above it; none in the home, the temp folder or a drive's root.
+ * One project a repository (T15), whichever of its folders or checkouts the command runs in: its checkout's root, else,
+ * in a repository of several servers, the served one's folder. Where a `gbench.json` sits never changes it (T68): the
+ * file is read walking up from the server's folder. Outside a repository: the nearest `langgraph.json`'s folder, else
+ * the folder itself, never one above it; none in the home, the temp folder or a drive's root.
  */
 function opened(
 	from: string,
 	wasStartedIn: (folder: string) => boolean,
 ): OpenedProject {
-	const up = foldersUp(from);
-	const configured = up.find((folder) =>
-		existsSync(join(folder, PROJECT_CONFIG_FILE)),
-	);
-	if (configured) return { folder: configured, why: "nearest gbench.json" };
 	const root = checkoutOf(from)?.root;
 	const served = root ? find(root, { from })?.folder : undefined;
-	if (served && existsSync(join(served, PROJECT_CONFIG_FILE)))
-		return { folder: served, why: "its server's gbench.json" };
 	// a repository of several servers: each its own project, never one of them chosen for another
 	if (root && served && langGraphConfigsBelow(root).length > 1)
 		return { folder: served, why: "its server, one of the repository's" };

@@ -66,9 +66,20 @@ function nearestHolding(from: string, file: string): string | undefined {
 	}
 }
 
+/**
+ * The folder holding the project's gbench.json (T68): the nearest from its server's folder (`langgraph.json` there or
+ * above, else the only one below) up to the repository's root; none when it has none.
+ */
+function configFolderOf(projectFolder: string): string | undefined {
+	const server =
+		nearestHolding(projectFolder, LANGGRAPH_FILE) ??
+		join(resolve(projectFolder), servedFolderOf(projectFolder).path);
+	return nearestHolding(server, PROJECT_CONFIG_FILE);
+}
+
 /** The project's place: its gbench.json read, or the defaults where it has none. */
 export function projectPlaceOf(projectFolder: string): ProjectPlace {
-	const configFolder = nearestHolding(projectFolder, PROJECT_CONFIG_FILE);
+	const configFolder = configFolderOf(projectFolder);
 	if (!configFolder)
 		return {
 			config: { versions: {} },
@@ -146,7 +157,7 @@ export function servedFolderOf(folder: string): {
 /** The graph ids served from the project's place, its gbench.json left unread: said even where that file is refused. */
 export const servedGraphIdsOf = (projectFolder: string): string[] =>
 	servedGraphsOf(
-		nearestHolding(projectFolder, PROJECT_CONFIG_FILE) ??
+		configFolderOf(projectFolder) ??
 			nearestHolding(projectFolder, LANGGRAPH_FILE) ??
 			resolve(projectFolder),
 	);

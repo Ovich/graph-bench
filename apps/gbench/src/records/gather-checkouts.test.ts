@@ -15,6 +15,7 @@ import { setCap } from "../cost/spending-cap";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { localTimeText } from "../lib/local-time";
+import { Project } from "../project";
 import { Recording } from "../recording";
 import { Versions } from "../versions";
 import { Records, SPENT_ON_DROPPED_KEY } from ".";
@@ -349,4 +350,44 @@ test("T66: an empty home with no instance record is named by the folder its reco
 	).toEqual([`named (${named})`, folderHash(unnamed)].sort());
 	expect(existsSync(homeOf(named))).toBe(false);
 	expect(Records.takeSaidOnce(homeOf(main))).toContain(`named (${named})`);
+});
+
+test("T68, the round-from-zero fork: a gbench.json added beside the server keeps the repository's project, and the home an earlier build forked for it folds back, spend carried, one instance", () => {
+	const { scratch, main } = scratchRepository();
+	const { benchHome, homeOf, gather, open, earlier } = scratchHome(scratch);
+	const server = join(main, "packages", "graph");
+	writeFileSync(
+		join(server, "langgraph.json"),
+		JSON.stringify({ graphs: { soft_skills: "./src/graph.ts:graph" } }),
+	);
+	const keyFrom = (from: string) =>
+		Records.keyOf(Project.opened(from, () => false).folder);
+	// budget 3 set with the person's words, on the repository's project
+	expect(keyFrom(server)).toBe(main);
+	const before = open(main);
+	setCap(before, 3, "30$", "2026-11-01T00:00:00.000Z");
+	before.close();
+	writeFileSync(join(server, "gbench.json"), '{ "dataVersion": "1" }');
+	for (const from of [main, server]) expect(keyFrom(from)).toBe(main);
+	const same = open(main);
+	expect(spendingOf(same)?.cap.dollars).toBe(3);
+	same.close();
+	// the gbench.json is read from the server's folder, the project's root unchanged
+	expect(Versions.placeOf(main)).toMatchObject({
+		folder: server,
+		config: { dataVersion: "1" },
+	});
+	// what an earlier build forked: the server's own home, its instance recorded, the cap set again and spent on
+	earlier(main, 0, 0, 1_000_000);
+	earlier(server, 2, 0.54, 2_000_000);
+	expect(gather(main)).toMatchObject({ kept: server, dropped: [main] });
+	const folded = open(main);
+	expect(folded.runs.countOf("agent")).toBe(2);
+	expect(spendingOf(folded)?.spent.total).toBeCloseTo(0.54, 12);
+	folded.close();
+	expect(readdirSync(join(benchHome, "instances"))).toEqual([
+		`${folderHash(main)}.json`,
+	]);
+	expect(readdirSync(join(homeOf(server), "capture"))).toEqual([]);
+	expect(gather(main)).toBeUndefined();
 });
