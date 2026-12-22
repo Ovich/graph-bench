@@ -82,10 +82,6 @@ export function storeLines(
 						.join(", ")})`,
 				]
 			: []),
-		...Calls.captured.unnamedGraphLines(
-			records,
-			Versions.servedGraphIdsOf(records.project.folder),
-			graph,
-		),
+		...Calls.captured.unnamedGraphLines(records),
 	];
 }

@@ -289,14 +289,14 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 		'semantic query not reproduced (search ["documents","u2"] "skills"): the private store has no vectors (r2)',
 	);
 	expect(dry.text).toContain(
-		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "intake" })',
+		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
 	);
 	expect(dry.text).toContain(
-		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "intake" })',
+		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
 	);
 	expect(dry.text).toContain("\n  intake runs for real on ");
 	expect(poolLines(records)).toContain(
-		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its id>" })',
+		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
 	);
 	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
 	expect(Overview.of(records).setups?.[0]).toMatchObject({

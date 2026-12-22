@@ -81,7 +81,7 @@ export function poolLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];
 	return [
-		...Calls.captured.unnamedGraphLines(records, servedOf(records).graphs),
+		...Calls.captured.unnamedGraphLines(records),
 		"cases kept, by served graph:",
 		...rows.map((row) => {
 			if (!row.kept) return `  ${row.graph}: none kept`;

@@ -1,10 +1,16 @@
 // The capture hook's raw files (`<pid>.jsonl`, request and response bodies as base64): removed by retention and by
 // `gbench purge`, so what the bench says it deleted is gone from the disk too (capture-hook#D14, D34d). A file a
 // running process still writes is left, and named.
-import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+} from "node:fs";
 import { basename, join } from "node:path";
-import { Records } from "../records";
-import { VERSIONS_CAPTURE_FOLDER } from "../versions";
+import { type RecordingRecord, Records } from "../records";
+import { VERSIONS_CAPTURE_FOLDER, Versions } from "../versions";
 
 /**
  * A capture folder's files, by their path inside it with `/`: its own `<pid>.jsonl`, and each version server's under
@@ -37,15 +43,21 @@ export function captureFilesIn(folder: string): string[] {
 /** A hook's `unserved_graph` status line (FORMAT.md), whole. */
 const UNSERVED_LINE = /^\{.*"phase":"unserved_graph".*$/gm;
 
-/** The names the app's hooks invoked that no served graph has; version servers' aside. */
-function unservedGraphsIn(folder: string): string[] {
+/** The names the app's hooks invoked that no served graph has, written in the window; version servers' aside. */
+function unservedGraphsIn(
+	folder: string,
+	within: (epochMs: number) => boolean,
+): string[] {
 	return captureFilesIn(folder)
 		.filter((name) => !name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`))
 		.flatMap((name) => {
 			try {
 				return [
 					...readFileSync(join(folder, name), "utf8").matchAll(UNSERVED_LINE),
-				].map(([text]) => String(JSON.parse(text).graph));
+				]
+					.map(([text]) => JSON.parse(text) as { t: number; graph: unknown })
+					.filter((line) => within(line.t))
+					.map((line) => String(line.graph));
 			} catch {
 				// a file gone meanwhile, or a last line cut short
 				return [];
@@ -53,28 +65,51 @@ function unservedGraphsIn(folder: string): string[] {
 		});
 }
 
+/** The checkout's open recording, else its last one; none before it ever recorded. */
+function recordingOf(records: Records): RecordingRecord | undefined {
+	return (
+		records.recordings.current() ??
+		records.recordings
+			.list()
+			.find((each) => each.checkout === records.project.folder && !each.before)
+	);
+}
+
 /**
- * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name a recorded run, or the
- * hook in any checkout of the project, gave that no served graph has; said until retention or purge takes its file.
+ * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name run during this
+ * checkout's recording (a recorded run, or the hook in any checkout of the project) that no checkout's langgraph.json
+ * serves. Never a served id as the fix: a graph served elsewhere or gone is not said (T39).
  */
-export function unnamedGraphLines(
-	records: Records,
-	served: readonly string[],
-	graph = served.length === 1 ? served[0] : "<its id>",
-): string[] {
-	if (!served.length) return [];
+export function unnamedGraphLines(records: Records): string[] {
+	const recording = recordingOf(records);
+	if (!recording) return [];
+	const checkouts = [
+		records,
+		...Records.everyCheckout(records).filter(
+			(each) => each.project.folder !== records.project.folder,
+		),
+	];
+	const served = new Set(
+		checkouts
+			.map((each) => each.project.folder)
+			.filter((folder) => existsSync(folder))
+			.flatMap((folder) => Versions.servedGraphIdsOf(folder)),
+	);
+	const from = Date.parse(recording.startedAt);
+	const to = recording.endedAt ? Date.parse(recording.endedAt) : Infinity;
+	const within = (epochMs: number) => epochMs >= from && epochMs <= to;
 	return [
 		...new Set([
-			...records.runs.graphsRecorded(),
-			...Records.everyCheckout(records).flatMap((each) =>
-				unservedGraphsIn(each.project.captureFolder),
+			...recording.graphs,
+			...checkouts.flatMap((each) =>
+				unservedGraphsIn(each.project.captureFolder, within),
 			),
 		]),
 	]
-		.filter((each) => !served.includes(each))
+		.filter((each) => !served.has(each))
 		.map(
 			(each) =>
-				`a run of graph "${each}" (not in langgraph.json): name it, compile({ name: "${graph}" })`,
+				`a run of graph "${each}" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })`,
 		);
 }
 

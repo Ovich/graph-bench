@@ -3,6 +3,7 @@
 import { Database } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
 import {
+	appendFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -330,29 +331,59 @@ test("Activity says recording in the page's words: the checkout by its folder's 
 	expect(`${started} ${stopped}`).not.toMatch(/\brec \d/);
 });
 
-test("T24b V1-15: an unnamed graph the app's hook met in main is said by the record of a worktree's bench", () => {
+test("T39: the unnamed-graph advice only for a graph run during this recording that no checkout serves, never a served id", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-unnamed-"));
 	const [main, linked] = [join(home, "main"), join(home, "linked")];
-	for (const folder of [main, linked]) {
+	const old = ["cv_phase", "cv_a", "cv_b", "cv_c", "cv_d", "cv_e", "cv_f"];
+	const serving = (folder: string, graphs: string[]) => {
 		mkdirSync(folder);
 		writeFileSync(
 			join(folder, "langgraph.json"),
-			JSON.stringify({ graphs: { intake: "./intake.ts:graph" } }),
+			JSON.stringify({
+				graphs: Object.fromEntries(graphs.map((id) => [id, `./${id}.ts:g`])),
+			}),
 		);
-	}
-	const project = Records.open(main, { home, clock: () => new Date() });
-	// the app ran in main: its hook wrote there, and kept nothing of the graph it could not name
-	mkdirSync(project.project.captureFolder, { recursive: true });
-	writeFileSync(
-		join(project.project.captureFolder, "7.jsonl"),
-		`${JSON.stringify({ t: Date.now(), pid: 7, type: "status", phase: "unserved_graph", graph: "LangGraph" })}\n`,
-	);
+	};
+	serving(main, ["intake", ...old]);
+	serving(linked, ["intake"]);
+	let now = Date.parse("2026-12-20T10:00:00Z");
+	const project = Records.open(main, { home, clock: () => new Date(now) });
+	const run = (graphId: string, worktree: string) =>
+		project.runs.create({
+			graphId,
+			name: graphId,
+			threadId: `t-${graphId}`,
+			runId: `r-${graphId}`,
+			startedBy: "app",
+			byBench: false,
+			worktree,
+			commit: "",
+		});
+	const unserved = (graph: string) =>
+		appendFileSync(
+			join(project.project.captureFolder, "7.jsonl"),
+			`${JSON.stringify({ t: now, pid: 7, type: "status", phase: "unserved_graph", graph })}\n`,
+		);
+	// earlier: main served and ran its 7 graphs; the worktree recorded a graph since gone, and its hook an unnamed one
+	project.recordings.start();
+	for (const graph of old) run(graph, main);
+	project.recordings.stop();
 	const worktree = Records.at(project, linked);
-	expect(worktree.project.captureFolder).not.toBe(
-		project.project.captureFolder,
+	worktree.recordings.start();
+	run("gone_graph", linked);
+	mkdirSync(project.project.captureFolder, { recursive: true });
+	unserved("OldUnnamed");
+	worktree.recordings.stop();
+	// this recording: the app's hook, in main, met one graph no checkout serves
+	now += 60_000;
+	worktree.recordings.start();
+	now += 1000;
+	unserved("LangGraph");
+	const advice = poolLines(worktree).filter((each) =>
+		each.startsWith("a run of graph"),
 	);
-	expect(poolLines(worktree)[0]).toBe(
-		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "intake" })',
-	);
+	expect(advice).toEqual([
+		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+	]);
 	project.close();
 });
