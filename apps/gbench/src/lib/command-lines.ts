@@ -60,6 +60,21 @@ const TO_FILL = /(^|[\s/:])['"]?<[^<>\n]+>['"]?(?=[\s/:\]]|$)|(^|\s)…(\s|$)/;
 export const runsAsPrinted = (line: string): boolean =>
 	PROGRAMS.test(line) && !TO_FILL.test(line);
 
+/** How a line of an answer's is printed (CLI decision 2). */
+export type LineKind = "next" | "ask" | "fill" | "hint";
+
+/**
+ * `next:` runs as printed; `ask:` waits on the person's yes, in their words; `fill:` is a command with a value the
+ * agent writes in; any other line a `hint:`. A line its verb already said `ask: …` or `fill: …` stays so.
+ */
+export function lineKindOf(line: string): { kind: LineKind; line: string } {
+	const said = /^(ask|fill): (.*)$/s.exec(line);
+	if (said) return { kind: said[1] as LineKind, line: said[2] ?? "" };
+	if (runsAsPrinted(line)) return { kind: "next", line };
+	if (!PROGRAMS.test(line)) return { kind: "hint", line };
+	return { kind: line.includes("'<their words>'") ? "ask" : "fill", line };
+}
+
 /** A value that holds JSON: given from a file, never printed inline (G2-D15). */
 const holdsJson = (value: string): boolean => /[{["]/.test(value);
 

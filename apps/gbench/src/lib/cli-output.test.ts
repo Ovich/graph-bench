@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { envelopeText, nextLinesBeyond, plainMarks } from "./cli-output";
+import {
+	envelopeText,
+	linesByKind,
+	nextLinesBeyond,
+	plainMarks,
+} from "./cli-output";
 import { runsAsPrinted } from "./command-lines";
 
 test("GBENCH_ASCII=1: the answers' marks become ASCII, other text is kept", () => {
@@ -161,4 +166,51 @@ test("the typed line again is kept while it still runs; once it failed another c
 	]);
 	expect(next(EXIT.failed, "gbench show")).toEqual(["gbench show"]);
 	expect(next(EXIT.refused)).toEqual(["gbench try ../v7"]);
+});
+
+test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a value to write a fill:, the rest a hint:", () => {
+	const answer = (...next: string[]): VerbAnswer => ({
+		kind: "k",
+		address: "a",
+		data: {},
+		truncated: false,
+		next,
+		text: "",
+		exit: EXIT.refused,
+	});
+	expect(
+		linesByKind(
+			answer(
+				"gbench record on --ok '<their words>'",
+				"gbench run intake --input-file <input.json> --seed <file|run>",
+				"ask: gbench record --ok '<their words>' <your app's start command>",
+				"fill: its questions, under better and must not worsen",
+				"if your server moved: the same with its new URL",
+				"gbench show intake",
+			),
+			["run", "intake"],
+		),
+	).toEqual({
+		hint: ["if your server moved: the same with its new URL"],
+		ask: [
+			"gbench record on --ok '<their words>'",
+			"gbench record --ok '<their words>' <your app's start command>",
+		],
+		fill: [
+			"gbench run intake --input-file <input.json> --seed <file|run>",
+			"its questions, under better and must not worsen",
+		],
+		next: ["gbench show intake"],
+	});
+	const envelope = JSON.parse(
+		envelopeText(answer(), ["gbench show intake"], false, {
+			ask: ["gbench record on --ok '<their words>'"],
+			fill: [],
+		}),
+	);
+	expect(envelope).toMatchObject({
+		ask: ["gbench record on --ok '<their words>'"],
+		next: ["gbench show intake"],
+	});
+	expect(envelope).not.toHaveProperty("fill");
 });

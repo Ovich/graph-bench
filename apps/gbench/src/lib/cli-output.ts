@@ -1,10 +1,11 @@
-// PD42's output rules: `next:` lines runnable as printed in sh and PowerShell, any other line to follow a `hint:`;
-// `--json` prints one envelope.
+// PD42's output rules: `next:` lines runnable as printed in sh and PowerShell; the person's yes an `ask:`, a value to
+// write a `fill:`, any other line a `hint:` (CLI decision 2); `--json` prints one envelope.
 import { EXIT, isStateAnswer, type VerbAnswer } from "@graph-bench/contracts";
 import {
+	type LineKind,
+	lineKindOf,
 	oneLine,
 	printableText,
-	runsAsPrinted,
 	sendLineAfterDry,
 } from "./command-lines";
 
@@ -117,9 +118,12 @@ export function envelopeText(
 	answer: VerbAnswer,
 	next: string[],
 	pretty: boolean,
-	hint: string[] = [],
+	told: Partial<Record<Exclude<LineKind, "next">, string[]>> = {},
 ): string {
-	const hints = hint.length ? { hint } : {};
+	// each kind of line beside `next`, only where the answer has one
+	const hints = Object.fromEntries(
+		Object.entries(told).filter(([, lines]) => lines.length),
+	);
 	// graph-bench-state#D7 (V1-4): a state answer is its own envelope, flat, never nested in `data`
 	const envelope = isStateAnswer(answer.data)
 		? { ...answer.data, ...hints, next }
@@ -162,24 +166,38 @@ export function plainMarks(text: string): string {
 	return plain;
 }
 
-/** Prints the answer's text, its `hint:` lines, then its `next:` lines, each run as printed; or the envelope with `--json`, and exits with its code. */
+/** The answer's lines by how each is printed: `hint:`, `ask:`, `fill:`, then `next:`, each of these runs as printed. */
+export function linesByKind(
+	answer: VerbAnswer,
+	typed: string[],
+): Record<LineKind, string[]> {
+	const byKind: Record<LineKind, string[]> = {
+		hint: [],
+		ask: [],
+		fill: [],
+		next: [],
+	};
+	// SECURITY.md: whatever a server or a model put in a line, only the answer's own `next:` lines start one
+	for (const each of nextLinesBeyond(answer, ["gbench", ...typed].join(" "))) {
+		const { kind, line } = lineKindOf(oneLine(each));
+		byKind[kind].push(line);
+	}
+	return byKind;
+}
+
+/** Prints the answer's text, then its lines by kind (`linesByKind`); or the envelope with `--json`, and exits with its code. */
 export function printAnswer(given: VerbAnswer, typed: string[]): never {
 	const answer = afterDry(given, typed);
-	// SECURITY.md: whatever a server or a model put in a line, only the answer's own `next:` lines start one
-	const lines = nextLinesBeyond(answer, ["gbench", ...typed].join(" ")).map(
-		oneLine,
-	);
-	const next = lines.filter(runsAsPrinted);
-	const hint = lines.filter((line) => !runsAsPrinted(line));
+	const { next, ...told } = linesByKind(answer, typed);
 	if (typed.includes("--json")) {
 		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
-		console.log(envelopeText(answer, next, pretty, hint));
+		console.log(envelopeText(answer, next, pretty, told));
 	} else {
 		const shown =
 			process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
 		console.log(shown(printableText(answer.text)));
-		for (const line of hint) console.log(shown(`hint: ${line}`));
-		for (const line of next) console.log(shown(`next: ${line}`));
+		for (const [kind, lines] of Object.entries({ ...told, next }))
+			for (const line of lines) console.log(shown(`${kind}: ${line}`));
 	}
 	process.exit(answer.exit);
 }
