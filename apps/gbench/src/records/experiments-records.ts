@@ -174,7 +174,7 @@ export function experimentWritesOf(database: Database, now: () => string) {
 }
 
 /** What `purge exp:<n>` deleted of the experiment (T59b): its samples no other experiment holds, its comparisons. */
-export interface DeletedExperiment {
+interface DeletedExperiment {
 	samples: number;
 	comparisons: number;
 }

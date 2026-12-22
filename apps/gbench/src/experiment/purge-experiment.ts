@@ -9,7 +9,7 @@ import { Versions } from "../versions";
 import { ownPrefix } from "./experiment-state";
 import { reportPathOf } from "./report";
 
-export interface PurgedExperiment {
+interface PurgedExperiment {
 	samples: number;
 	comparisons: number;
 	/** The files and folders removed. */
