@@ -61,6 +61,20 @@ export function ExperimentsScreen(props: ScreenProps) {
 	);
 }
 
+/** The overview's answers counted: one more at each new value it is read as, none at a live seq alone. */
+export interface OverviewAnswer<Overview> {
+	overview: Overview;
+	at: number;
+}
+
+export const overviewAnswerOf = <Overview,>(
+	counted: OverviewAnswer<Overview> | undefined,
+	overview: Overview,
+): OverviewAnswer<Overview> =>
+	counted?.overview === overview
+		? counted
+		: { overview, at: (counted?.at ?? 0) + 1 };
+
 /** Every experiment, or the one opened: both read from the one overview, so one opens at once. */
 function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const { place, onLab } = props;
@@ -70,6 +84,11 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 		"/api/experiments",
 		props.liveSeq,
 	);
+	/** The open experiment reads at the overview's answers, never beside them: after a purge the answer closes it
+	 * before it asks for a comparison the purge removed (a 404 in the console, sv1 #39138). */
+	const answered = useRef<OverviewAnswer<ExperimentsOverview>>(undefined);
+	if (reading && "value" in reading)
+		answered.current = overviewAnswerOf(answered.current, reading.value);
 	if (!reading)
 		return (
 			<p className="xp xp-note" data-testid="overview-loading">
@@ -97,7 +116,7 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 			key={experiment.n}
 			experiment={experiment}
 			place={place}
-			liveSeq={props.liveSeq}
+			liveSeq={answered.current?.at ?? 0}
 			onAddress={onLab}
 		/>
 	) : (
