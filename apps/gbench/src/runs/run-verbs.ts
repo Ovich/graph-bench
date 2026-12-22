@@ -999,6 +999,15 @@ export function runOfAddress(
 		return { graphId: address.graphId, name: address.run };
 	const names = runs.namesOf(address.graphId);
 	const guess = closestName(address.run, names);
+	// a graph neither attached nor recorded: its own show would be refused, so the line is one that is not (V1-38)
+	const graph = names.length
+		? undefined
+		: knownGraph(runs, context, kind, address.graphId);
+	if (graph && "exit" in graph)
+		return {
+			...graph,
+			text: `no run ${address.graphId}/${address.run}: ${graph.text}`,
+		};
 	return refused(
 		context,
 		kind,

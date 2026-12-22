@@ -2,7 +2,7 @@
 // request does; then the replayed samples whose node, by name or output, holds it. `--node` keeps that node's only.
 import { type Block, EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { Records, RunFacts } from "../records";
@@ -145,6 +145,10 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 				`--in takes a recording number or <graph_id>/<run>, not ${scope}`,
 				[gbenchLine("record")],
 			);
+		if (scope !== undefined && !context.records.recordings.get(recording))
+			return refused(context, "find", `no recording ${recording}`, [
+				gbenchLine("record"),
+			]);
 		runs = context.records.runs
 			.heads({ recording, limit: RUNS_SEARCHED })
 			.reverse();
@@ -172,7 +176,11 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 					? [`  … and ${hits.length - HITS_SHOWN} more`]
 					: []),
 			]
-		: [`no call in ${scopeName} holds "${typed}"`];
+		: [
+				recordingNumber === 0
+					? "no recording yet: no call was kept to search"
+					: `no call in ${scopeName} holds "${typed}"`,
+			];
 	if (nodeHits.length)
 		lines.push(
 			`${nodeHits.length} sample node${nodeHits.length === 1 ? "" : "s"} hold${nodeHits.length === 1 ? "s" : ""} "${typed}"`,
@@ -201,11 +209,16 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 								"--full",
 							),
 				]
-			: [
-					gbenchLine(
-						"record",
-						...(recordingNumber === undefined ? [] : [String(recordingNumber)]),
-					),
+			: // with no recording, the line that makes one: the person's yes (V1-34)
+				[
+					recordingNumber === 0
+						? RECORD_ON_LINE
+						: gbenchLine(
+								"record",
+								...(recordingNumber === undefined
+									? []
+									: [String(recordingNumber)]),
+							),
 				],
 		EXIT.done,
 		{ text: typed, scope: searched, where, hits, nodes: nodeHits },
