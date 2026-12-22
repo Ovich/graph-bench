@@ -208,6 +208,18 @@ test("every fault against what was recorded, at once and at its line", async () 
 	]);
 });
 
+test("two faults at one place in the file: one line, both reasons in it", async () => {
+	const { answer } = await check(
+		undefined,
+		FILE.replace("[write, send]", '"<fill: the steps safe to run again>"'),
+	);
+	const at13 = answer.text
+		.split("\n")
+		.filter((line) => line.includes("line 13:"));
+	expect(at13).toHaveLength(1);
+	expect(at13[0]).toContain("fill: the steps safe to run again; ");
+});
+
 test("a graph, a recording or a file that is not there says what there is", async () => {
 	const why = async (text: string) =>
 		(await check(undefined, text)).answer.text;

@@ -174,7 +174,8 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		"line 3: fill: what the person wants to see, in their words",
 	);
 	expect(dry.text).toContain(
-		"line 10: fill: which of two is better, a question in plain words",
+		// the name and the question at one place: one line, both said
+		"line 10: fill: a name; fill: which of two is better, a question in plain words",
 	);
 	expect((await start("intake")).next).toEqual([
 		"gbench start experiments/intake.yaml --dry-run",

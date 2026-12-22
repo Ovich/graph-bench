@@ -289,9 +289,13 @@ function faulty(path: string, faults: readonly FileFault[]) {
 	return {
 		refused: [
 			`${basename(path)}: ${plural(faults.length, "fault")}`,
-			...[...faults]
-				.sort((one, other) => one.line - other.line)
-				.map(({ line, why }) => `  line ${line}: ${why}`),
+			// one line a place in the file, each of its reasons in it
+			...[...Map.groupBy(faults, ({ line }) => line)]
+				.sort(([one], [other]) => one - other)
+				.map(
+					([line, here]) =>
+						`  line ${line}: ${here.map(({ why }) => why).join("; ")}`,
+				),
 		].join("\n"),
 		// the same line again, once it is fixed
 		next: [],
