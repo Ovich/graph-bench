@@ -100,12 +100,12 @@ function keepSeededRun(
 	}
 }
 
-/** One store capture line into the records; the root call it is of, when it says. */
+/** One store capture line into the records; the root call it is of, when it says; false for a line of no store. */
 function keepStoreLine(
 	records: Records,
 	line: { type?: unknown; entry?: unknown },
 	keptEntry: ((line: InvokeLine) => void) | undefined,
-): string | undefined {
+): string | undefined | false {
 	switch (line.type) {
 		case "invoke": {
 			const invoke = line as InvokeLine;
@@ -129,21 +129,12 @@ function keepStoreLine(
 			records.entries.setNotHermetic(line as NotHermeticLine);
 			break;
 		default:
-			return undefined;
+			return false;
 	}
 	return typeof line.entry === "string"
 		? records.entries.get(line.entry)?.root
 		: undefined;
 }
-
-const STORE_LINES = new Set([
-	"invoke",
-	"store",
-	"snapshot",
-	"item",
-	"outside_read",
-	"not_hermetic",
-]);
 
 /** The options the instance's intake started with, per capture folder: a verb's one read keys and tells calls the same way. */
 const started = new Map<string, CaptureIntakeOptions>();
@@ -234,12 +225,12 @@ function readCaptureFiles(
 				keepSeededRun(records, parsed as InvokeLine, keptEntry);
 				continue;
 			}
-			if (typeof type === "string" && STORE_LINES.has(type)) {
-				const root = keepStoreLine(
-					records,
-					parsed as { type: string },
-					isVersions ? undefined : keptEntry,
-				);
+			const root = keepStoreLine(
+				records,
+				parsed as { type?: unknown },
+				isVersions ? undefined : keptEntry,
+			);
+			if (root !== false) {
 				if (root) roots.add(root);
 				continue;
 			}

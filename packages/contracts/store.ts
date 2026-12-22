@@ -96,7 +96,9 @@ export type StoreRead = StoreLine & { op: "get" | "search" };
  * (store-capture §4, as spike A settled it): the seed is the store before the root call wrote. A nested entry's seed
  * is the root's plus the call tree's writes made before that entry started, ordered by `seq`: computed by the bench from
  * the lines. */
-export interface Snapshot {
+export interface SnapshotLine extends CaptureLineHead {
+	type: "snapshot";
+	entry: string;
 	namespace: string[];
 	/** Item hashes, each written once as an item line. */
 	items: string[];
@@ -104,11 +106,6 @@ export interface Snapshot {
 	large?: number;
 	/** Taken with every namespace under it (a search's prefix, a declaration): a replayed search under it is covered. */
 	subtree?: true;
-}
-
-export interface SnapshotLine extends CaptureLineHead, Snapshot {
-	type: "snapshot";
-	entry: string;
 }
 
 /** An item, written once per hash; no `entry` (store-capture §5). */
@@ -217,11 +214,6 @@ export interface ProposedMix {
 	chosen: string[];
 	missing: string[];
 }
-
-// The pool's reads, declared here, written behind the records (`apps/gbench/src/records/`, with the schema bump, T6):
-//   poolOf(records: Records, graph: string): PoolEntry[]        deduped by input and snapshot hash; stale kept apart
-//   proposedMix(pool: PoolEntry[], pick: PoolPick): ProposedMix
-//   seedOf(records: Records, caseName: string): StoreItem[]     the case's snapshot's items
 
 // ---------- what readers, checks, judges and the page get of a run's store (store-capture §5) ----------
 
