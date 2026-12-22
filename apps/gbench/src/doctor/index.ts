@@ -20,11 +20,13 @@ import {
 	AUTH_ENV,
 	DEFAULT_SERVERS,
 	discoveryOff,
+	runningServers,
 	startPort,
 	unreachableWords,
 } from "../discovery";
 import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
+import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
 import { storeCaptureLine } from "../lib/store-capture-state";
 import { Project, type ProjectConfig } from "../project";
@@ -69,6 +71,8 @@ interface DoctorServer {
 	moved?: { recorded: string; answering: string; graphIds: string[] };
 	/** Every graph the records attach from this server is gone: nothing to move or attach, only to detach (field-019#D20). */
 	goneOnly?: boolean;
+	/** T29: served with reload on, its process tree says; an agent's server runs with `--no-reload`. */
+	reloads?: true;
 	/** How and when the bench first attached this server, as its record says (field-019#D7); absent before 0.1.9. */
 	attachedAt?: string;
 	attachedBy?: "argument" | "probe" | "attach";
@@ -217,11 +221,8 @@ function otherSchemeOf(url: string): string {
 
 /** graph-bench-connect V1-4: the project's own start command when a readable `langgraph.json` is found, else the generic hint. */
 function startLineOf(project: DoctorProject | null): string {
-	return project?.startCommand ?? GENERIC_START_LINE;
+	return project?.startCommand ?? START_SERVER_HINT;
 }
-
-const GENERIC_START_LINE =
-	"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)";
 
 function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 	const { finding } = server;
@@ -269,6 +270,19 @@ const nothingKnown: {
 	elsewhere: string[];
 } = { servers: [], graphs: [], elsewhere: [] };
 
+const portOf = (address: string): string =>
+	/:(\d+)\/?$/.exec(address)?.[1] ?? "";
+
+/** The ports of the dev servers running with reload on, as the process list tells; none where it is not read. */
+async function reloadingPortsOf(isLookedFor: boolean): Promise<Set<string>> {
+	const running = isLookedFor ? await runningServers().catch(() => []) : [];
+	return new Set(
+		running
+			.filter((server) => server.reloads)
+			.flatMap((server) => server.urls.map(portOf)),
+	);
+}
+
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
 	folder: string,
@@ -299,10 +313,11 @@ export async function doctor(
 				: isLookedFor
 					? [...DEFAULT_SERVERS]
 					: [];
-	const [findings, instance, newerVersion] = await Promise.all([
+	const [findings, instance, newerVersion, reloadingPorts] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
 		newerVersionOf({ benchHome: Instance.home(), current: GBENCH_VERSION }),
+		reloadingPortsOf(isLookedFor),
 	]);
 	const ownGraphIdsOf = (url: string) =>
 		recordedGraphs
@@ -350,6 +365,7 @@ export async function doctor(
 				.map((row) => row.graphId),
 			...(differs ? { instanceSays: recorded.state } : {}),
 			...(movedFindings[index] ? { moved: movedFindings[index] } : {}),
+			...(reloadingPorts.has(portOf(finding.asked)) ? { reloads: true } : {}),
 			...(recorded?.attachedAt ? { attachedAt: recorded.attachedAt } : {}),
 			...(recorded?.attachedBy ? { attachedBy: recorded.attachedBy } : {}),
 			...(finding.kind === "up" && projectConfig
@@ -483,8 +499,10 @@ function projectLines(
 	];
 }
 
-const startHint =
-	"\n  start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)";
+const RELOAD_ADVICE =
+	"  serves with reload on: for an agent, restart it with --no-reload (its file watcher costs memory and startup, and restarts it on file writes)";
+
+const startHint = `\n  ${START_SERVER_HINT}`;
 
 function graphsLine(graphs: Graph[]): string {
 	if (graphs.length === 0)
@@ -558,6 +576,7 @@ function serverLines(server: DoctorServer): string {
 				`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
 		),
 		...(server.capture ? [`  ${captureStateText(server.capture)}`] : []),
+		...(server.reloads ? [RELOAD_ADVICE] : []),
 	].join("\n");
 }
 

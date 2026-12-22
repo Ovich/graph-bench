@@ -31,19 +31,31 @@ test("a dev server's command line says its port and folder, as each CLI and syst
 		serverOf(
 			`"C:\\node.exe" ${entry} 7 "${settings("C:\\my app\\graph").replaceAll('"', '\\"')}"`,
 		),
-	).toEqual({ port: 2034, folder: "C:\\my app\\graph" });
+	).toEqual({ port: 2034, folder: "C:\\my app\\graph", reloads: false });
 	expect(serverOf(`node ${entry} 7 ${settings("/home/a b/graph")}`)).toEqual({
 		port: 2034,
 		folder: "/home/a b/graph",
+		reloads: false,
 	});
+	// T29: JS's watcher, `tsx watch` over the same entrypoint and settings, says the server reloads
+	expect(
+		serverOf(
+			`node /p/tsx/dist/cli.mjs watch --clear-screen=false --import x ${entry} 7 ${settings("/g")}`,
+		)?.reloads,
+	).toBe(true);
 	expect(
 		serverOf(
 			`C:\\app\\python.exe "C:\\app\\langgraph.exe" dev --debug-port 5678 --port 2031 --config "C:\\my app\\langgraph.json" --no-browser`,
 		),
-	).toEqual({ port: 2031, config: "C:\\my app\\langgraph.json" });
+	).toEqual({
+		port: 2031,
+		config: "C:\\my app\\langgraph.json",
+		reloads: true,
+	});
 	expect(serverOf("python3 -m langgraph_cli dev --no-reload")).toEqual({
 		port: Number.NaN,
 		config: "langgraph.json",
+		reloads: false,
 	});
 	expect(serverOf("bun main.ts --serve /home/langgraph-app")).toBeUndefined();
 	expect(serverOf("node langgraph-api/build.mjs")).toBeUndefined();

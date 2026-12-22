@@ -10,6 +10,7 @@ import {
 import { Capture, captureStateText } from "../capture";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
+import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -106,9 +107,7 @@ function attachAnswer(
 				// v3-F4: nothing or no Agent Server answered: the start hint alone, never doctor, which points back here
 				outcome.why === "unhealthy" || outcome.why === "scheme-mismatch"
 					? [gbenchLine("doctor", "--url", address)]
-					: [
-							"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
-						],
+					: [START_SERVER_HINT],
 				EXIT.serverUnreachable,
 				outcome,
 			);

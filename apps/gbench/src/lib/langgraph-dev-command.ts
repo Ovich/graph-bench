@@ -75,6 +75,10 @@ const devCommandBy = (port: number | string) => {
 	} satisfies Record<DevToolchain, string>;
 };
 
+/** What starts a server when no project says which: either CLI, without its file watcher. */
+export const START_SERVER_HINT =
+	"start your server in its project: langgraph dev --no-reload (Python), npx @langchain/langgraph-cli dev --no-reload (JS)";
+
 /** The dev command run in `folder`, on `port` (a number, or `{port}` for a template). */
 export function langGraphDevCommand(
 	language: ProjectLanguage,

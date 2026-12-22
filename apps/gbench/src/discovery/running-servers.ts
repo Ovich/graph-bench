@@ -11,6 +11,8 @@ export interface RunningServer {
 	urls: string[];
 	/** Its `langgraph.json`'s folder; none when its process does not tell: Python's on Windows, unless by `--config`. */
 	folder?: string | undefined;
+	/** Served with reload on (T29): a file watcher beside it, which an agent never needs. */
+	reloads?: boolean;
 }
 
 interface Listener {
@@ -107,10 +109,9 @@ export async function startPort(
 	return port;
 }
 
-/** The command lines that hold `named`, by pid. */
+/** The command lines that hold `named`, by pid, of every process: a server's watcher listens on nothing. */
 async function commandLinesWith(
 	named: string,
-	pids: Set<number>,
 ): Promise<[pid: number, command: string][]> {
 	const said = isWindows
 		? await outputOf(
@@ -120,12 +121,10 @@ async function commandLinesWith(
 				"-Command",
 				`[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%${named}%'" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine -replace '\\s+',' ')" }`,
 			)
-		: await outputOf("ps", "-ww", "-o", "pid=,args=", "-p", [...pids].join());
+		: await outputOf("ps", "-ww", "-o", "pid=,args=", "-A");
 	return said.split("\n").flatMap((line) => {
 		const [, pid, command = ""] = /^\s*(\d+) (.*?)\s*$/.exec(line) ?? [];
-		return command.includes(named) && pids.has(Number(pid))
-			? [[Number(pid), command]]
-			: [];
+		return command.includes(named) ? [[Number(pid), command]] : [];
 	});
 }
 
@@ -135,15 +134,45 @@ const PYTHON_SERVER = /langgraph(?:_cli|\.exe)?["']?\s+dev\b/;
 const PYTHON_CONFIG = /\s(?:--config|-c)[= ]"?(.+?)"?(?=\s-|\s*$)/;
 const NAMED_PORT = /(?<!debug-)port(?:\\?":|[= ])(\d+)/;
 
+/** JS's CLI runs its server under `tsx watch` (or `node --watch`) unless told `--no-reload`. */
+const JS_WATCHER = /\s(?:--)?watch\s/;
+
 /** What a dev server's command line says of it; undefined for any other program. */
 export function serverOf(
 	command: string,
-): { port: number; folder?: string; config?: string } | undefined {
+):
+	| { port: number; folder?: string; config?: string; reloads: boolean }
+	| undefined {
 	const port = Number(NAMED_PORT.exec(command)?.[1]);
 	const js = JS_SERVER.exec(command)?.[1];
-	if (js) return { port, folder: JSON.parse(`"${js}"`) as string };
+	if (js)
+		return {
+			port,
+			folder: JSON.parse(`"${js}"`) as string,
+			reloads: JS_WATCHER.test(command),
+		};
 	if (!PYTHON_SERVER.test(command)) return undefined;
-	return { port, config: PYTHON_CONFIG.exec(command)?.[1] ?? "langgraph.json" };
+	return {
+		port,
+		config: PYTHON_CONFIG.exec(command)?.[1] ?? "langgraph.json",
+		reloads: !command.includes("--no-reload"),
+	};
+}
+
+/** A JS server reloads when a watcher process runs it: its command line names the same port and folder, and `watch`. */
+function reloadsUnder(
+	server: NonNullable<ReturnType<typeof serverOf>>,
+	all: (ReturnType<typeof serverOf> | undefined)[],
+): boolean {
+	return (
+		server.reloads ||
+		all.some(
+			(other) =>
+				other?.reloads === true &&
+				other.port === server.port &&
+				other.folder === server.folder,
+		)
+	);
 }
 
 /** The folder of a config named from where its process was started, which Windows tells no one. */
@@ -171,10 +200,12 @@ export async function runningServers(
 	const key = JSON.stringify([named, all]);
 	if (last?.key === key) return last.servers;
 	const pids = new Set(all.map((each) => each.pid));
+	const lines = await commandLinesWith(named);
+	const said = lines.map(([, command]) => serverOf(command));
 	const servers: RunningServer[] = [];
-	for (const [pid, command] of await commandLinesWith(named, pids)) {
-		const server = serverOf(command);
-		if (!server) continue;
+	for (const [index, [pid]] of lines.entries()) {
+		const server = said[index];
+		if (!server || !pids.has(pid)) continue;
 		const own = all.filter((each) => each.pid === pid);
 		// the port it was told, else the free one it took instead; never a debugger's beside it
 		const socket = own.find(({ port }) => port === server.port) ?? own[0];
@@ -184,6 +215,7 @@ export async function runningServers(
 		servers.push({
 			urls: [...new Set([byLocalhost(urls[0] ?? "", all), ...urls])],
 			folder: server.folder ?? (await folderOf(pid, server.config ?? "")),
+			reloads: reloadsUnder(server, said),
 		});
 	}
 	last = { key, servers };
