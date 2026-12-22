@@ -8,6 +8,7 @@ import {
 	placeOf,
 } from "../attention";
 import { countOf } from "../lib/amount-words";
+import { LineWithLinks } from "../lib/line-with-links";
 import { localTimeOf } from "../lib/local-time";
 import { isPageKey } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
@@ -61,7 +62,7 @@ const lookByKind: Record<
 	{
 		who: string;
 		whoClass: string;
-		line: (row: ActivityRow) => string;
+		line: (row: ActivityRow) => ReactNode;
 		result: (row: ActivityRow) => string;
 	}
 > = {
@@ -75,7 +76,8 @@ const lookByKind: Record<
 	event: {
 		who: "bench",
 		whoClass: "ag bench",
-		line: (row) => row.text,
+		// T151b: what the bench said once (a gather's index address among it) stays here, its addresses links
+		line: (row) => <LineWithLinks line={row.text} />,
 		result: () => "",
 	},
 };

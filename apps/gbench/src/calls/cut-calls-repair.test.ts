@@ -62,6 +62,11 @@ test("T151: a call an earlier intake cut, its response in the kept file, is comp
 	expect(saidOf(made.records)).toBe(
 		"completed 1 call an earlier intake had cut (V3-17)",
 	);
+	// T151b: an Activity row too, the page's for good
+	made.records.activity.addSaidOnce();
+	expect(made.records.activity.tail(10).map((row) => row.text)).toContain(
+		"completed 1 call an earlier intake had cut (V3-17)",
+	);
 
 	// a second start changes nothing and says nothing
 	startOnce(made, (each) => kept.push(each));

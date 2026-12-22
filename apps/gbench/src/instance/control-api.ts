@@ -169,6 +169,8 @@ export async function answerVerb(
 		request,
 	).catch((error) => failedAnswer(context, verb, error, command));
 	try {
+		// T151b: what the bench said once, in the Activity before the verb that may say it
+		context.records.activity.addSaidOnce();
 		Halts.note(context.records, verb, command, answer);
 		context.records.activity.add({
 			kind: "verb",

@@ -94,7 +94,12 @@ import {
 	RECORDS_INDEXES,
 	RECORDS_TABLES,
 } from "./records-schema";
-import { sayOnce, takeSaidOnce } from "./said-once";
+import {
+	sayInActivity,
+	sayOnce,
+	takeSaidForActivity,
+	takeSaidOnce,
+} from "./said-once";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { seedsFromReadsOnce } from "./seeds-from-reads";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
@@ -1258,6 +1263,14 @@ function open(folder: string, options: RecordsOptions) {
 						],
 					).lastInsertRowid,
 				),
+			/** T151b: each line said once that no row holds yet made a row, at when it was said: the page's for good. */
+			addSaidOnce: () => {
+				for (const said of takeSaidForActivity(dirname(path)))
+					database.run(
+						"INSERT INTO activity (at, kind, act, text) VALUES (?, 'event', 0, ?)",
+						[said.at, said.text],
+					);
+			},
 		},
 		calls: callWritesOf(database),
 		state: stateWritesOf(database, now),
@@ -1443,15 +1456,20 @@ function readFor<T>(
 	}
 }
 
+/** The project's records folder, for a caller with no records open (a CLI saying what its start did, T151b). */
+function recordsFolderOf(
+	folder: string,
+	options: { home?: string } = {},
+): string {
+	return dirname(recordsPath(mainFolderOf(folder), options.home));
+}
+
 /** The folder the hook is told as `GBENCH_CAPTURE_DIR`, for a caller with no records open (capture-hook#D5): the project's. */
 function captureFolder(
 	folder: string,
 	options: { home?: string } = {},
 ): string {
-	return join(
-		dirname(recordsPath(mainFolderOf(folder), options.home)),
-		"capture",
-	);
+	return join(recordsFolderOf(folder, options), "capture");
 }
 
 export const Records = {
@@ -1463,6 +1481,7 @@ export const Records = {
 	read,
 	readHome,
 	readFor,
+	recordsFolderOf,
 	captureFolder,
 	copyBeforeUpgrade: copyBeforeUpgradeOf,
 	/** The upgrade the project's records' next open makes, as words (`10 → 11`); undefined when they are current. */
@@ -1512,9 +1531,10 @@ export const Records = {
 		options: { home?: string },
 		dropVersionsFolder: (folder: string) => number,
 	) => dropEmptyHomes(key, benchHomeOf(options.home), dropVersionsFolder),
-	/** T56, T59a: what a start did on its own, said by the first brief, doctor or page to read it; undefined after. */
+	/** T56, T59a, T151b: what the bench did on its own, said by the first bare gbench or doctor; undefined after. */
 	takeSaidOnce,
 	sayOnce,
+	sayInActivity,
 	checkoutCopiesOf,
 	labsBeforeBlocksOf,
 	/** T63: the copies the bench keeps of the records, a gather's and an upgrade's, and when each goes. */
