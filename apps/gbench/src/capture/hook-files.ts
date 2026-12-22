@@ -11,6 +11,9 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import nodeAppFrameSource from "../../capture/node/app-frame.mjs" with {
+	type: "text",
+};
 import nodeHookSource from "../../capture/node/capture.mjs" with {
 	type: "text",
 };
@@ -32,6 +35,8 @@ const NODE_HOOK_RELATIVE_PATH = join("node", "capture.mjs");
 const NODE_STORE_CAPTURE_RELATIVE_PATH = join("node", "store-capture.mjs");
 /** The replay store, imported by the store capture from beside it. */
 const NODE_REPLAY_STORE_RELATIVE_PATH = join("node", "replay-store.mjs");
+/** The app's frame finder, imported by the store capture from beside it (T102). */
+const NODE_APP_FRAME_RELATIVE_PATH = join("node", "app-frame.mjs");
 const PYTHON_HOOK_FOLDER_RELATIVE_PATH = "python";
 const PYTHON_HOOK_RELATIVE_PATH = join(
 	PYTHON_HOOK_FOLDER_RELATIVE_PATH,
@@ -50,6 +55,7 @@ interface CaptureHookPaths {
 const LOADED_RELATIVE_PATH = "loaded";
 
 const hookSources: [string, string][] = [
+	[NODE_APP_FRAME_RELATIVE_PATH, nodeAppFrameSource],
 	[NODE_REPLAY_STORE_RELATIVE_PATH, nodeReplayStoreSource],
 	[NODE_STORE_CAPTURE_RELATIVE_PATH, nodeStoreCaptureSource],
 	[NODE_HOOK_RELATIVE_PATH, nodeHookSource],

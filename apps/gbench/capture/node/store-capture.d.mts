@@ -6,11 +6,6 @@ export declare function seedNamespaceOf(
 	declared: readonly string[],
 	invocation: { input: unknown; configurable?: unknown },
 ): { namespace: string[] } | { missing: string };
-/** The app's frame that invoked a graph, `file:line`, as the unserved_graph line says it (T102); imported by its test. */
-export declare function firstAppFrameOf(
-	stack: string | undefined,
-	hookFolder?: string,
-): string | undefined;
 /** The dataVersion of the checkout a folder is in, as the hook stamps it (T97b); imported by its test. */
 export declare function checkoutDataVersionOf(
 	folder: string,

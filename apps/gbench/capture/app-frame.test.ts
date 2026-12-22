@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { firstAppFrameOf } from "./node/store-capture.mjs";
+import { firstAppFrameOf } from "./node/app-frame.mjs";
 
 const HOOK = resolve("/home/p/.graph-bench/projects/x/capture/hook/node");
 const APP_MODULE = resolve("/app/src/run.mjs");

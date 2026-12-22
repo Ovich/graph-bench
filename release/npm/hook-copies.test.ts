@@ -14,7 +14,7 @@ import {
 test("each hook is copied into the package byte for byte", () => {
 	const packageFolder = mkdtempSync(join(tmpdir(), "gbench-pack-"));
 	copyHookSources(packageFolder);
-	expect(HOOK_SOURCES.length).toBe(3);
+	expect(HOOK_SOURCES.length).toBe(4);
 	for (const source of HOOK_SOURCES) {
 		const copy = readFileSync(join(packageFolder, source));
 		const original = readFileSync(join(HOOK_SOURCE_FOLDER, source));

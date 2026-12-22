@@ -36,8 +36,8 @@ test("writes the hooks as the repository holds them, under the version and their
 	expect(readFileSync(paths.nodeHook, "utf8")).toBe(
 		readFileSync(join(sourcesFolder, "node/capture.mjs"), "utf8"),
 	);
-	// the store capture it imports, and the replay store that imports, beside it
-	for (const file of ["store-capture.mjs", "replay-store.mjs"])
+	// the store capture it imports, and the replay store and app frame finder that imports, beside it
+	for (const file of ["store-capture.mjs", "replay-store.mjs", "app-frame.mjs"])
 		expect(readFileSync(join(dirname(paths.nodeHook), file), "utf8")).toBe(
 			readFileSync(join(sourcesFolder, "node", file), "utf8"),
 		);
