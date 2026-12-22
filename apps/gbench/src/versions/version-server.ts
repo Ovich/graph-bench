@@ -7,9 +7,17 @@
 // never left serving (GUI-3). Every one loads the store hook, whatever `capture on` says (store-capture §5): its lines go
 // to the version's own capture folder, and a replay's store is seeded from the bench's seed files.
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { connect, createServer } from "node:net";
 import { basename, join } from "node:path";
+import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
 import { oneLine } from "../lib/command-lines";
 import { spawnLogged } from "../lib/logged-command";
@@ -94,6 +102,20 @@ export const versionCaptureFolderOf = (
 /** Where a replay's seed file is written, `<id>.json`, for the hook's private store (`GBENCH_STORE_SEEDS`). */
 export const storeSeedsFolderOf = ({ project }: Pick<Records, "project">) =>
 	join(project.recordsFolder, STORE_SEEDS_FOLDER);
+
+/** `<records>/store-seeds/<replay id, URI-encoded>.json`: what the replay's private store starts with. */
+export function writeSeedFile(
+	records: Pick<Records, "project">,
+	replay: string,
+	seed: ReplaySeedFile,
+): void {
+	const folder = storeSeedsFolderOf(records);
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(
+		join(folder, `${encodeURIComponent(replay)}.json`),
+		JSON.stringify(seed),
+	);
+}
 
 /** What a worktree's server was started with: its PID and the hook it loads; reused only with the same. */
 const hookKey = (root: string) => `hooked:${root}`;

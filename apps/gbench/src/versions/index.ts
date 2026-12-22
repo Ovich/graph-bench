@@ -36,7 +36,11 @@ import {
 	versionServedFolder,
 	versionsAt,
 } from "./version-lifecycle";
-import { storeSeedsFolderOf, versionCaptureFolderOf } from "./version-server";
+import {
+	storeSeedsFolderOf,
+	versionCaptureFolderOf,
+	writeSeedFile,
+} from "./version-server";
 
 export { VERSIONS_CAPTURE_FOLDER } from "./consts";
 export type { ProjectConfig } from "./project-config";
@@ -87,6 +91,7 @@ export const Versions = {
 	captureFolderOf: versionCaptureFolderOf,
 	/** Where replays' seed files go, `<replay id, URI-encoded>.json`: the version servers' `GBENCH_STORE_SEEDS`. */
 	storeSeedsFolderOf,
+	writeSeedFile,
 	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
 	/** What a commit's gbench.json declares its stored data's shape (store-capture §5): a case kept under another is stale. */
