@@ -83,12 +83,15 @@ test("V5-8: the word as typed and each flag's value are read in the experiment's
 			exit: 0,
 		};
 	});
-	await verb({ records } as Parameters<typeof verb>[0], {
-		verb: "finish",
-		args: ["/project/v1"],
-		typed: "v1",
-		flags: { against: "v2", wait: "3", json: true },
-	} as never);
+	await verb(
+		{ records } as Parameters<typeof verb>[0],
+		{
+			verb: "finish",
+			args: ["/project/v1"],
+			typed: "v1",
+			flags: { against: "v2", wait: "3", json: true },
+		} as never,
+	);
 	expect(asked.typed).toBe("v3");
 	expect(asked.flags).toEqual({ against: "v4", wait: "3", json: true });
 });
