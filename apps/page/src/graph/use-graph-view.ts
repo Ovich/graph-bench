@@ -32,6 +32,32 @@ async function readJson<T>(path: string): Promise<T | { problem: string }> {
 const isProblem = (value: unknown): value is { problem: string } =>
 	typeof value === "object" && value !== null && "problem" in value;
 
+/** The pause before the one quiet retry of a structure its server did not give (D1-6). */
+export const STRUCTURE_RETRY_PAUSE_MS = 500;
+
+/**
+ * A graph's structure; a 502 (its server did not answer the bench this once) is asked again once, quietly, before
+ * the page says it can't be read (D1-6: ~5 of 80 loads on a busy instance).
+ */
+export async function readStructure(
+	graphId: string,
+	xray: GraphXray,
+	pauseMs = STRUCTURE_RETRY_PAUSE_MS,
+): Promise<ServedGraph | { problem: string }> {
+	const path = `/api/graphs/${encodeURIComponent(graphId)}/structure?xray=${xray}`;
+	for (let attempt = 0; ; attempt++) {
+		try {
+			const response = await fetch(path);
+			if (response.ok) return (await response.json()) as ServedGraph;
+			if (response.status !== 502 || attempt > 0)
+				return { problem: await response.text() };
+		} catch (error) {
+			return { problem: String(error) };
+		}
+		await new Promise((resolve) => setTimeout(resolve, pauseMs));
+	}
+}
+
 /** `structureKey` changes when the graph's server comes back or the graph is re-pointed, so its structure is read again. */
 export function useGraphView(
 	graphId: string | undefined,
@@ -54,9 +80,7 @@ export function useGraphView(
 		let current = true;
 		// The structure is read again; the run and its runs stay shown meanwhile (V4-24: a cleared run emptied the pane).
 		setView((held) => (held.served ? { ...held, served: null } : held));
-		readJson<ServedGraph>(
-			`/api/graphs/${encodeURIComponent(graphId)}/structure?xray=${xray}`,
-		).then((served) => {
+		readStructure(graphId, xray).then((served) => {
 			if (!current) return;
 			setView((held) =>
 				isProblem(served)

@@ -3,6 +3,7 @@ import {
 	ASSISTANTS_PAGE_SIZE,
 	ASSISTANTS_PAGES_MAX,
 	CONNECT_TIMEOUT_MS,
+	DRAWING_READ_LIMIT_MS,
 	REQUEST_TIMEOUT_MS,
 	RETRY_PAUSE_MS,
 	SCHEMAS_READ_LIMIT_MS,
@@ -430,7 +431,7 @@ export function seedCandidatesOf(drawing: GraphDrawing): {
 	return { nodes, candidates: [...sinks, ...ending] };
 }
 
-/** `/assistants/{id}/graph`, read live, never kept. */
+/** `/assistants/{id}/graph`, read live, never kept; bounded by `DRAWING_READ_LIMIT_MS` unless the caller names one. */
 async function graph(
 	connection: ServerConnection,
 	assistantId: string,
@@ -438,7 +439,10 @@ async function graph(
 ): Promise<GraphDrawing> {
 	const query = opts.xray ? "?xray=1" : "";
 	return (await readJson(
-		connection,
+		{
+			...connection,
+			readLimitMs: connection.readLimitMs ?? DRAWING_READ_LIMIT_MS,
+		},
 		`/assistants/${encodeURIComponent(assistantId)}/graph${query}`,
 	)) as GraphDrawing;
 }
