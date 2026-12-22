@@ -643,6 +643,32 @@ test("T109: kept and key both holding a judges' folder: the gather completes, th
 	expect(gather(main)).toBeUndefined();
 });
 
+test("V4-12: a dropped checkout's judges' folder is set aside in its copy, as T109 sets the key's aside; none left under its old hash", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { benchHome, homeOf, gather, earlier } = scratchHome(scratch);
+	const two = worktree("two");
+	const three = worktree("three");
+	earlier(main, 1, 1, 3_000_000);
+	earlier(two, 3, 2, 2_000_000);
+	earlier(three, 2, 1, 1_000_000);
+	const judgesOf = (folder: string) =>
+		join(benchHome, "judges", folderHash(folder));
+	mkdirSync(judgesOf(three), { recursive: true });
+	writeFileSync(join(judgesOf(three), "judge.json"), "three");
+	expect(gather(main)).toMatchObject({ kept: main });
+	expect(existsSync(judgesOf(three))).toBe(false);
+	const copies = join(homeOf(main), "checkout-copies");
+	expect(
+		readdirSync(copies).filter(
+			(name) =>
+				existsSync(join(copies, name, "judges", "judge.json")) &&
+				readFileSync(join(copies, name, "judges", "judge.json"), "utf8") ===
+					"three",
+		),
+	).toEqual([`three-${folderHash(three).slice(0, 8)}`]);
+	expect(gather(main)).toBeUndefined();
+});
+
 test("T114 L4: a gather renames the bench's own path columns only: a captured value naming the old home keeps it", () => {
 	const { scratch, main, worktree } = scratchRepository();
 	const { homeOf, gather, open, earlier } = scratchHome(scratch);
