@@ -59,3 +59,37 @@ test("T122: run --seed with a run not there offers the same line with the run me
 		"fill: gbench run shop --seed '<file>' --input-file in.json",
 	]);
 });
+
+test("c1v1-1: run --seed's did-you-mean keeps every word of the line as the CLI hands it (--input-file read, --input, --thread), the seed alone changed", async () => {
+	const { records, context } = shopWith();
+	opened.push(records);
+	const url = "http://127.0.0.1:47818";
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
+	const [first] = records.runs.list({ graphId: "shop", limit: 1 });
+	const thread = "1b4e28ba-2fa1-11d2-883f-0016d3cca427";
+	const typed = `shop/${first?.name}9`;
+	// as main.ts hands it: --input-file read into inputText and taken out of the flags, the line as typed kept
+	const fromFile = await runVerb(context, {
+		verb: "run",
+		args: ["shop"],
+		flags: { seed: typed, thread },
+		folder: context.folder,
+		inputText: "{}",
+		inputFile: "in.json",
+		command: `gbench run shop --input-file C:/work/in.json --seed ${typed} --thread ${thread}`,
+	});
+	expect(fromFile.next).toEqual([
+		`gbench run shop --input-file C:/work/in.json --seed shop/${first?.name} --thread ${thread}`,
+	]);
+	const inline = await runVerb(context, {
+		verb: "run",
+		args: ["shop"],
+		flags: { seed: typed, input: '{"topic":"x"}' },
+		folder: context.folder,
+		command: `gbench run shop --input '{"topic":"x"}' --seed ${typed}`,
+	});
+	expect(inline.next).toEqual([
+		`gbench run shop --input '{"topic":"x"}' --seed shop/${first?.name}`,
+	]);
+});

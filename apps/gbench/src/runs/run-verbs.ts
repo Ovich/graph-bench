@@ -970,16 +970,23 @@ async function seededRun(
 	else {
 		const typed = request.flags.seed as string;
 		// T122: the same line, its seed another; a file not there is no run's address
+		// c1v1-1: the line as typed (--input-file and every flag kept), its seed alone changed; else rebuilt
+		const wordOf = (value: string) =>
+			gbenchLine("x", value).slice("gbench x ".length);
+		const typedSeed = ` --seed ${wordOf(typed)}`;
 		const withSeed = (seed: string) =>
-			gbenchLine(
-				"run",
-				...request.args,
-				...Object.entries(request.flags).flatMap(([flag, value]) =>
-					value === true
-						? [`--${flag}`]
-						: [`--${flag}`, flag === "seed" ? seed : String(value)],
-				),
-			);
+			request.command?.includes(typedSeed)
+				? request.command.replace(typedSeed, ` --seed ${wordOf(seed)}`)
+				: gbenchLine(
+						"run",
+						...request.args,
+						...(request.inputFile ? ["--input-file", request.inputFile] : []),
+						...Object.entries(request.flags).flatMap(([flag, value]) =>
+							value === true
+								? [`--${flag}`]
+								: [`--${flag}`, flag === "seed" ? seed : String(value)],
+						),
+					);
 		const named = runAddressOf(typed);
 		if (
 			/\.json$/i.test(typed) ||
