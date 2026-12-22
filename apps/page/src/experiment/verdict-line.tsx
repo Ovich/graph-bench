@@ -7,6 +7,7 @@
 import { type OverviewVerdict, SAME_BAND } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
 import {
+	figureOf,
 	intervalWordsOf,
 	resultOf,
 	spreadWordsOf,
@@ -27,11 +28,12 @@ function countWordsOf({
 		: `${moved.up} of ${n} ${unit} better`;
 }
 
-/** How sure the result is: settled one way, or not yet. */
+/** How sure the result is: settled one way, or not yet, in the CLI's one word for it (W-8). */
 const SURE: Record<string, string> = {
 	better: "sure",
 	worse: "sure",
 };
+const UNSURE = "can't tell";
 
 const isJudged = (verdict: OverviewVerdict) =>
 	resultOf(verdict).word !== "judging";
@@ -52,12 +54,11 @@ function aimWordsOf(
 	const interval = !isBrief && intervalWordsOf(verdict);
 	if (word === "same")
 		return `same ${on}: within ±${SAME_BAND} of no change${interval ? ` (${interval})` : ""}`;
-	// T51: inside the original's own spread nothing is settled yet: the spread is what to read
-	const doubt =
-		verdict.withinSpread && !isBrief
-			? `the original alone varies ${spreadWordsOf(verdict)}`
-			: interval;
-	return `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? "not yet sure"}${doubt ? ` (${doubt})` : ""}`;
+	const sure = `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? UNSURE}`;
+	// T51: inside the original's own spread nothing is settled yet: its figure said inside that spread, plainly (W-9)
+	if (verdict.withinSpread && !isBrief)
+		return `${sure}: ${figureOf(verdict)} is inside the ${spreadWordsOf(verdict)} the original scores against itself`;
+	return `${sure}${interval ? ` (${interval})` : ""}`;
 }
 
 /** V5-4: why each open one on too few cases can't tell, as show says it: `facts: can't tell, 0 of 6 cases up, 0 down; a
