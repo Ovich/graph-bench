@@ -586,7 +586,7 @@ const verbTable: VerbEntry[] = [
 		verb: "projects",
 		exits: [EXIT.done],
 		usage: [
-			"gbench projects [--forget <key> [--ok '<their words>']]   every project home on this machine, as the index at http://localhost:4174 lists it: name, bench state, runs, size, last run, page or folder; the app data's path and size; needs no bench",
+			"gbench projects [--forget <key> [--ok '<their words>']]   every project home on this machine, as this home's index lists it: name, bench state, runs, size, last run, page or folder; the app data's path and size; needs no bench",
 			"  --forget <key>   remove a home whose folder is gone, as the index's delete does; one holding records only on the person's words",
 		].join("\n"),
 		flags: { forget: "text", ok: "text" },
@@ -595,7 +595,7 @@ const verbTable: VerbEntry[] = [
 		verb: "hub",
 		exits: [EXIT.done, EXIT.refused],
 		usage:
-			"gbench hub stop   stop the index at http://localhost:4174 (GBENCH_PORT moves it); any verb starts it again",
+			"gbench hub stop   stop this home's index (its address: gbench doctor; GBENCH_PORT moves it); any verb starts it again",
 		flags: {},
 	},
 ];

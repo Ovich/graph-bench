@@ -18,8 +18,8 @@ import { Calls, type RootEnd, type SeededRoot } from "../calls";
 import { Capture } from "../capture";
 import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
-import { hubPort, hubUrlOf } from "../lib/bench-home";
 import { waitUntil } from "../lib/bounded-wait";
+import { homeHubUrlOf } from "../lib/home-hub";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
@@ -365,7 +365,12 @@ async function startHoldingLock(
 	}
 	const sharedRoot = Project.sharedRootOf(canonical);
 	if (sharedRoot)
-		Records.tellSharedRootHome(canonical, {}, sharedRoot, hubUrlOf(hubPort()));
+		Records.tellSharedRootHome(
+			canonical,
+			{},
+			sharedRoot,
+			homeHubUrlOf(benchHomeFolder()),
+		);
 	// the records earlier builds kept per checkout gathered into the project's first, copied whole before any moves; at
 	// the root of several servers (the index opening its earlier shared home) none: each server is a project (T68c)
 	const gathered =

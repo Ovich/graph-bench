@@ -439,6 +439,23 @@ test("T68b: a repository of several servers whose root gbench.json shared one ho
 			tell(server);
 			expect(said(server)).toBeUndefined();
 		}
+		// T121: no index of this home running, the line names the records alone, never another home's link
+		const third = join(main, "packages", "third");
+		mkdirSync(third, { recursive: true });
+		writeFileSync(
+			join(third, "langgraph.json"),
+			JSON.stringify({ graphs: { third: "./src/graph.ts:graph" } }),
+		);
+		Records.tellSharedRootHome(
+			third,
+			{ home },
+			Project.sharedRootOf(third) as string,
+			undefined,
+		);
+		Records.open(third, { home, clock: () => new Date() }).close();
+		expect(said(third)).toBe(
+			`earlier records of this repository are in ${shared}`,
+		);
 		// the root's own project is told nothing, and its home is kept as it is
 		tell(main);
 		expect(said(main)).toBeUndefined();

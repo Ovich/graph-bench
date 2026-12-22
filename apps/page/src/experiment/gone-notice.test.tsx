@@ -51,5 +51,13 @@ test("not dropped (newer than what the records hold, or no upgrade): the checkou
 	expect(why).not.toContain("agent");
 	expect(
 		goneWhyOf(1, [], { ...instance, experiments: { count: 0 } }),
-	).toContain("its records hold no experiment yet");
+	).toContain("its records hold no experiment now");
+});
+
+test("T121: after a purge, the empty records say what was done and the next step, never a bare 'yet'", () => {
+	const why = goneWhyOf(1, [], { ...instance, experiments: { count: 0 } });
+	expect(why).toContain("a purge removes them, their spend kept");
+	expect(why).toContain("To begin one: gbench start <graph>");
+	expect(why).not.toContain("yet");
+	expect(goneWhyOf(9, [4, 5], instance)).not.toContain("gbench start");
 });

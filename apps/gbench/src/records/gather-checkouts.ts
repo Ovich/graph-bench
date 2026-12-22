@@ -337,13 +337,14 @@ function writeMeta(path: string, sql: string, ...args: string[]): void {
 
 /**
  * T68b: a new project of a repository whose servers all shared its root `sharedRoot`'s home before (T68), told once by
- * its first reader, CLI or page, where those records are and the index's link to them; the root's home kept as it is.
+ * its first reader, CLI or page, where those records are and the index's link to them, when this home's index runs
+ * (T121: never another home's); the root's home kept as it is.
  */
 export function tellSharedRootHome(
 	key: string,
 	benchHome: string,
 	sharedRoot: string,
-	hubUrl: string,
+	hubUrl: string | undefined,
 ): void {
 	const [home, shared] = [
 		homeOf(benchHome, key),
@@ -358,7 +359,7 @@ export function tellSharedRootHome(
 	mkdirSync(home, { recursive: true });
 	sayOnce(
 		home,
-		`earlier records of this repository are in ${shared}: open ${openUrlAt(hubUrl, folderHash(sharedRoot))}`,
+		`earlier records of this repository are in ${shared}${hubUrl ? `: open ${openUrlAt(hubUrl, folderHash(sharedRoot))}` : ""}`,
 	);
 }
 

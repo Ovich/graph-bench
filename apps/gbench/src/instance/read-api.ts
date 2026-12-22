@@ -25,6 +25,7 @@ import { Overview } from "../experiment";
 import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { codeWords } from "../lib/code-words";
+import { homeHubUrlOf } from "../lib/home-hub";
 import { checkoutNameOf } from "../lib/repository";
 import { Project } from "../project";
 import { Recording } from "../recording";
@@ -377,9 +378,10 @@ const listingOf =
 		...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
 	});
 
-function homeField(): Pick<InstanceState, "home"> {
+function homeField(): Pick<InstanceState, "home" | "hub"> {
 	const home = benchHomeOf();
-	return isOwnHome(home) ? {} : { home };
+	const hub = homeHubUrlOf(home);
+	return { ...(isOwnHome(home) ? {} : { home }), ...(hub ? { hub } : {}) };
 }
 
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */

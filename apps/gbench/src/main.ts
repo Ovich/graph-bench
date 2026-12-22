@@ -221,9 +221,11 @@ function stopText(outcome: StopOutcome): string {
 }
 
 const hubWords = (hub: HubState): string =>
-	hub.running
-		? `index ${hub.url} (running, ${hub.version})`
-		: `index ${hub.url}: not running${hub.heldBy === null ? "; any verb starts it" : ` (port held by pid ${hub.heldBy})`}`;
+	"otherHome" in hub
+		? `index: none for this home; port ${hub.port} serves the index of ${hub.otherHome}`
+		: hub.running
+			? `index ${hub.url} (running, ${hub.version})`
+			: `index ${hub.url}: not running${hub.heldBy === null ? "; any verb starts it" : ` (port held by pid ${hub.heldBy})`}`;
 
 async function doctorAnswer(
 	folder: string,

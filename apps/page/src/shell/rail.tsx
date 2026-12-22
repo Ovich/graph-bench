@@ -121,15 +121,18 @@ export function Rail(props: {
 						</span>
 					)}
 				</b>
-				<a
-					className="rail-icon all-projects"
-					href="http://localhost:4174/"
-					title={`opens the hub: all projects on this machine${props.state ? ` · this bench is on port ${props.state.instance.port}` : ""}`}
-					aria-label="all projects"
-					data-component="all-projects-link"
-				>
-					<ProjectsIcon />
-				</a>
+				{/* T121: this home's own index alone, never a default port another home's may hold; none, no button */}
+				{props.state?.hub && (
+					<a
+						className="rail-icon all-projects"
+						href={props.state.hub}
+						title={`opens the hub: all projects on this machine · this bench is on port ${props.state.instance.port}`}
+						aria-label="all projects"
+						data-component="all-projects-link"
+					>
+						<ProjectsIcon />
+					</a>
+				)}
 			</div>
 			{/* the project's own, so under its name: never beside one screen's entry */}
 			{reading ? (

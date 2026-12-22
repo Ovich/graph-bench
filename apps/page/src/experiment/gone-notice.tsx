@@ -17,13 +17,17 @@ export function goneWhyOf(
 		instance?.experiments?.dropped;
 	const holds = held.length
 		? `its records hold ${held.length === 1 ? "experiment" : "experiments"} ${held.join(", ")}`
-		: "its records hold no experiment yet";
+		: "its records hold no experiment now (a purge removes them, their spend kept)";
 	if (dropped && (!held.length || n < Math.min(...held)))
 		return `The bench's records were upgraded at ${localTimeOf(dropped.at, "minutes")} (format ${dropped.fromSchema} → ${dropped.toSchema}): the ${countOf(dropped.count, "experiment")} made before it ${dropped.count === 1 ? "was dropped, its" : "were dropped, their"} spend still counted.${dropped.copy ? ` A copy of the records as they were: ${dropped.copy}` : ""}`;
 	const started = instance?.instance
 		? `The bench started at ${localTimeOf(instance.instance.startedAt, "minutes")}. `
 		: "";
-	return `${started}This bench serves ${instance?.project?.folder ?? "this checkout"}, and ${holds}; an experiment made in another checkout shows on that checkout's bench, its line on the index.`;
+	// T121: what to do next, never a bare "yet"
+	const next = held.length
+		? ""
+		: " To begin one: gbench start <graph> drafts its file from the cases kept.";
+	return `${started}This bench serves ${instance?.project?.folder ?? "this checkout"}, and ${holds}; an experiment made in another checkout shows on that checkout's bench, its line on the index.${next}`;
 }
 
 export function GoneNotice(props: {

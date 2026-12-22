@@ -291,6 +291,8 @@ export interface InstanceState {
 	};
 	/** The bench's home, when it is not the person's own `~/.graph-bench`. */
 	home?: string;
+	/** This home's own index while it runs (T121); absent with none, under `GBENCH_NO_HUB`: the page links to no other. */
+	hub?: string;
 	/** The newest runs, newest first: the selector's fields only, read from stored rows, nothing computed per run (recording#D7). */
 	runs: RunListing[];
 	/** The newest Activity rows, oldest first. */

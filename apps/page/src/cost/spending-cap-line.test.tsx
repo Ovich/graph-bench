@@ -36,3 +36,13 @@ test("no cap: said so; a cap: spent of it, its bar, the split and the person's w
 		renderToStaticMarkup(<SpendingCapLine spending={spending(0, 0)} />),
 	).toContain("rail-cap full");
 });
+
+test("T121: the spend beside the budget says it is kept after purges", () => {
+	const html = renderToStaticMarkup(
+		<SpendingCapLine spending={spending(1.25)} />,
+	);
+	expect(html).toContain("kept after purges");
+	expect(spendingTitleOf(spending(1.25))).toContain(
+		"spent so far, kept after purges",
+	);
+});

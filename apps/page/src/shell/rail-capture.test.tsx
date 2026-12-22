@@ -66,3 +66,12 @@ test("the server row's tooltip says its attach source", () => {
 	});
 	expect(html).toContain("attached 09:58 by the start probe");
 });
+
+test("T121: the hub button links to this home's own index alone; with none (GBENCH_NO_HUB, not running) no button", () => {
+	const server = serverOf("active");
+	expect(railOf(server)).not.toContain("all-projects-link");
+	expect(railOf(server)).not.toContain("4174");
+	const linked = railOf(server, { hub: "http://localhost:47861/" });
+	expect(linked).toContain('href="http://localhost:47861/"');
+	expect(linked).toContain('data-component="all-projects-link"');
+});

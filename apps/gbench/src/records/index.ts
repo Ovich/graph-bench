@@ -1491,7 +1491,7 @@ export const Records = {
 		key: string,
 		options: { home?: string },
 		sharedRoot: string,
-		hubUrl: string,
+		hubUrl: string | undefined,
 	) => tellSharedRootHome(key, benchHomeOf(options.home), sharedRoot, hubUrl),
 	/** T63: the other homes that hold nothing, removed at a start, said once in the key's. */
 	dropEmptyHomes: (
