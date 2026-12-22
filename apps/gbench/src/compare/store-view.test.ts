@@ -256,3 +256,27 @@ test("SH3-14: the changes are counted by kind, new items apart from those edited
 		"changes (3): 1 added, 1 edited, 1 removed",
 	);
 });
+
+test("V4-5: an item taken under a subtree, its namespace never named alone, is counted and listed by its own namespace: the list adds up to the count", () => {
+	const lines = storeViewLines(
+		storeViewOf(
+			{
+				namespaces: [["profile", "u1"]],
+				items: [
+					{ namespace: ["profile", "u1"], key: "note", value: 1 },
+					{
+						namespace: ["profile", "thread", "conv-2"],
+						key: "offer",
+						value: { role: "Warehouse lead" },
+					},
+				],
+			},
+			[],
+		),
+	);
+	expect(lines.slice(0, 3)).toEqual([
+		"seed: 2 namespaces, 2 items",
+		'  ["profile","u1"] 1 item',
+		'  ["profile","thread","conv-2"] 1 item',
+	]);
+});
