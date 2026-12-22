@@ -3,6 +3,13 @@ export const CONNECT_TIMEOUT_MS = 5_000;
 /** One request's own bound, under the connect's. */
 export const REQUEST_TIMEOUT_MS = 1_500;
 /**
+ * How often a request's bound looks at the clock (V4-3b): only up to this much of each look counts against the bound,
+ * so time the bench's own loop was held up by its other work is never charged to the server.
+ */
+export const REQUEST_BOUND_TICK_MS = 100;
+/** A request's bound in time by the clock, however held up the bench is: a server that never answers is still found. */
+export const REQUEST_WALL_LIMIT_FACTOR = 4;
+/**
  * A schemas read's own bound: a JS server infers an Annotation graph's schemas in a worker on the first read, up to its
  * `LANGGRAPH_SCHEMA_RESOLVE_TIMEOUT_MS` (30 s by default).
  */

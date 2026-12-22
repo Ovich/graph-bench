@@ -4,7 +4,9 @@ import {
 	ASSISTANTS_PAGES_MAX,
 	CONNECT_TIMEOUT_MS,
 	DRAWING_READ_LIMIT_MS,
+	REQUEST_BOUND_TICK_MS,
 	REQUEST_TIMEOUT_MS,
+	REQUEST_WALL_LIMIT_FACTOR,
 	RETRY_PAUSE_MS,
 	SCHEMAS_READ_LIMIT_MS,
 } from "./consts";
@@ -121,6 +123,30 @@ type Fetched =
 	| { kind: "answered"; response: Response }
 	| { kind: "failed"; why: "refused" | "timeout" };
 
+/**
+ * A request's bound counted in the server's time, not the bench's (V4-3b): of each look at the clock, only the tick it
+ * was due after counts, so a bench too busy to take an answer in time never reads it as the server's silence. Bounded
+ * by the clock too, at `REQUEST_WALL_LIMIT_FACTOR` times the limit. Aborts as `AbortSignal.timeout` does.
+ */
+function serverTimeLimit(limitMs: number): AbortSignal {
+	const bound = new AbortController();
+	const startedAt = performance.now();
+	let lookedAt = startedAt;
+	let serverTimeMs = 0;
+	const look = setInterval(() => {
+		const now = performance.now();
+		serverTimeMs += Math.min(now - lookedAt, REQUEST_BOUND_TICK_MS);
+		lookedAt = now;
+		const overClock = now - startedAt >= limitMs * REQUEST_WALL_LIMIT_FACTOR;
+		if (serverTimeMs < limitMs && !overClock) return;
+		clearInterval(look);
+		bound.abort(new DOMException("no answer in time", "TimeoutError"));
+	}, REQUEST_BOUND_TICK_MS);
+	// a bound never keeps a verb's process alive, as `AbortSignal.timeout` does not
+	look.unref();
+	return bound.signal;
+}
+
 async function fetchBounded(
 	url: string,
 	headers: Record<string, string>,
@@ -131,7 +157,7 @@ async function fetchBounded(
 		const response = await fetch(url, {
 			...init,
 			headers: { ...headers, ...(init.headers as Record<string, string>) },
-			signal: AbortSignal.timeout(limitMs),
+			signal: serverTimeLimit(limitMs),
 		});
 		return { kind: "answered", response };
 	} catch (error) {
