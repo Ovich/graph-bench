@@ -156,3 +156,14 @@ test("V1-60: a seeded run whose calls a purge took says no captured call is kept
 	expect(said()).toContain("seeded · no captured call kept");
 	expect(said()).not.toContain("captured exactly");
 });
+
+test("T106b: thread: with an empty or blank id is refused, exit 2, and purges nothing", async () => {
+	const { records, context } = seededProject();
+	const before = records.captured.count();
+	for (const typed of ["soft_skills/thread:", "soft_skills/thread:  "]) {
+		const refusal = await purgeVerb(context, purgeRequest([typed]));
+		expect(refusal.exit).toBe(2);
+		expect(refusal.text).toContain("thread: needs an id, e.g. thread:<uuid>");
+	}
+	expect(records.captured.count()).toBe(before);
+});

@@ -27,6 +27,11 @@ export function addressedRunsOf(
 	const runs = folderRunsOf(context);
 	const named = runAddressOf(typed);
 	if (named.kind === "thread") {
+		// T106b: an empty id would name every run with no thread, all of them purged
+		if (named.threadId.trim() === "")
+			return refused(context, kind, "thread: needs an id, e.g. thread:<uuid>", [
+				gbenchLine("show", named.graphId),
+			]);
 		const address = `${named.graphId}/thread:${named.threadId}`;
 		const onThread = runs.records.runs
 			.list({ graphId: named.graphId, limit: RUNS_SCAN_MAX })
