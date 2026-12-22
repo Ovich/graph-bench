@@ -9,6 +9,16 @@ interface Settings {
 	permissions?: { allow?: unknown; defaultMode?: unknown };
 }
 
+/** The git verbs making a version needs in the work folder; none reaches a remote or rewrites history (T72b). */
+const VERSION_MAKING_GIT = [
+	"add",
+	"commit",
+	"diff",
+	"status",
+	"log",
+	"rev-parse",
+];
+
 /** The modes that never ask. */
 const ASKS_NOTHING = ["bypassPermissions", "auto"];
 
@@ -39,7 +49,8 @@ const folderOpened = (rule: string): string | undefined =>
 
 /**
  * The rules missing for an agent on its own: the bench's command, the git lines it is given for the folder its versions are
- * written in (making it, while it is not there, and git in it; never git at large, T72), that folder, the judges' files; in
+ * written in (making it, while it is not there, and in it only what making a version needs, each its own rule: nothing
+ * reaching a remote or rewriting history, T72b), that folder, the judges' files; in
  * the words of the settings file, none when nothing would ask. Launching the judges asks for nothing.
  */
 export function permissionsMissing(
@@ -85,7 +96,7 @@ export function permissionsMissing(
 		);
 	const gitLines = [
 		...(existsSync(folders.work) ? [] : ["git worktree add"]),
-		`git -C ${folders.typed}`,
+		...VERSION_MAKING_GIT.map((verb) => `git -C ${folders.typed} ${verb}`),
 	];
 	return [
 		...(isAllowed("Bash", begins(command)) ? [] : [`Bash(${command}:*)`]),
