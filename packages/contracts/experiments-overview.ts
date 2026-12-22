@@ -271,3 +271,7 @@ export interface SetupView {
 	/** How many recorded runs its cases come from. */
 	recordings: number;
 }
+
+/** The query a project's page is opened with from the index while an experiment is under way (`?at=exp:3`): where it
+ * lands when the link names no place of its own after its `#` (W-11). */
+export const OPEN_AT_PARAM = "at";

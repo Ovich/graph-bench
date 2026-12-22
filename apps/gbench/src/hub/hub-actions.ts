@@ -11,10 +11,12 @@ import type {
 	PurgeOlderResult,
 	VerbAnswer,
 } from "@graph-bench/contracts";
+import { OPEN_AT_PARAM } from "@graph-bench/contracts";
 import { InstanceBusy, InstanceSending, InstanceTooNew } from "../instance";
 import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
 import { Records, RecordsTooNew } from "../records";
+import { runningExperimentOf } from "./experiments";
 import {
 	forgetSizes,
 	instancesFolder,
@@ -32,6 +34,8 @@ export interface ActionDeps extends ListingDeps {
 	start: (folder: string) => Promise<string>;
 	/** The folder's `gbench purge --older-than <dur>`, through its own bench (started when needed). */
 	purge: (folder: string, olderThan: string) => Promise<VerbAnswer>;
+	/** The experiment under way in a project, by its key; the records' own where not given. */
+	runningExperiment?: (key: string) => number | undefined;
 }
 
 type OpenOutcome =
@@ -97,7 +101,18 @@ export async function openProject(
 		return { redirect: `/?note=folder-gone:${encodeURIComponent(key)}` };
 	const answers =
 		record.pid !== null && (await deps.answers(record).catch(() => false));
-	if (answers) return { redirect: `http://localhost:${record.port}/` };
+	if (answers) {
+		// W-11: an experiment under way is where it lands; the page reads it only where the link has no place of its own
+		const running = (
+			deps.runningExperiment ??
+			((each: string) => runningExperimentOf(benchHome, each))
+		)(key);
+		const at =
+			running === undefined
+				? ""
+				: `?${OPEN_AT_PARAM}=${encodeURIComponent(`exp:${running}`)}`;
+		return { redirect: `http://localhost:${record.port}/${at}` };
+	}
 	const underWay = openings.get(key);
 	return {
 		opening: {

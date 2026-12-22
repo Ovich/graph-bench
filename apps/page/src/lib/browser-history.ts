@@ -1,10 +1,14 @@
 // The browser's Back and Forward over the page's own places: a place the page is moved to is a new entry; Back, Forward
 // and an address typed over another hand the place back, read from the URL's hash as at load. Names no product concept.
+import { OPEN_AT_PARAM } from "@graph-bench/contracts";
 import { useEffect, useRef } from "react";
 
-/** The key the URL's hash carries (as the page loads, or after Back, Forward or a typed address), `undefined` with none. */
+/** The key the URL's hash carries (as the page loads, or after Back, Forward or a typed address); with none, the place the
+ * index opened it at (`?at=exp:3`, an experiment under way, W-11); `undefined` with neither. */
 export function keyInAddress(): string | undefined {
-	const hash = location.hash.slice(1);
+	const hash =
+		location.hash.slice(1) ||
+		(new URLSearchParams(location.search).get(OPEN_AT_PARAM) ?? "");
 	if (!hash) return undefined;
 	try {
 		return decodeURIComponent(hash);
