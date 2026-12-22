@@ -9,6 +9,27 @@ import {
 import type { SampleCallRecord, SampleRecord } from "../records";
 import type { RunError } from "./failure-cause";
 
+/** Characters a token holds, leaning high on what is paid. */
+const CHARACTERS_A_TOKEN = 4;
+
+/** What a call answered without counts was likely billed: its request and its answer, a token each four characters. */
+function estimatedUsageOf(request: unknown, answer: unknown): Usage {
+	const tokens = (what: unknown) =>
+		Math.ceil((JSON.stringify(what ?? "")?.length ?? 0) / CHARACTERS_A_TOKEN);
+	const input = tokens(request);
+	return {
+		input,
+		plain: input,
+		read: 0,
+		written: 0,
+		output: tokens(answer),
+		split: "not reported",
+		inferenceGeo: null,
+		reported: "whole",
+		outputFrom: "usage",
+	};
+}
+
 /** A model call's dollars, null when its model has no price. */
 export type PriceOfCall = (model: string | null, usage: Usage) => number | null;
 
@@ -78,8 +99,14 @@ export class SampleFold {
 		if (event?.kind === "chat-model-end") {
 			const call = this.callByLcRun.get(event.lcRunId);
 			if (!call) return;
-			const usage = ChatUsage.of(event.usage, event.responseUsage);
-			call.usage = usage;
+			const reported = ChatUsage.of(event.usage, event.responseUsage);
+			// answered without its counts (T48): priced from an estimate of them, and marked so
+			const usage =
+				reported.reported === "none"
+					? estimatedUsageOf(call.request, event.output)
+					: reported;
+			call.usage =
+				reported.reported === "none" ? { ...usage, estimated: true } : usage;
 			call.cost = this.priceOf(call.model ?? null, usage);
 			call.cache = { read: usage.read, write: usage.written };
 			call.response = event.output;

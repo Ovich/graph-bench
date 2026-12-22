@@ -268,7 +268,9 @@ function caseAnswer(
 		Number.isNaN(replay) ? undefined : replay,
 	);
 	if (!shown) {
-		const there = samplesOf(records, experiment.n, version);
+		const there = [false, true].flatMap((isFresh) =>
+			samplesOf(records, experiment.n, version, isFresh),
+		);
 		return refused(
 			context,
 			"show",

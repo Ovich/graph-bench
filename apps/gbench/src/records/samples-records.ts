@@ -211,6 +211,40 @@ export function sampleReadsOf(database: Database) {
 						"SELECT TOTAL(cost) AS dollars FROM sample_questions WHERE at >= ?",
 					)
 					.get(since)?.dollars ?? 0,
+			/** Calls answered with their counts but kept with no cost (T48): their model was priced after, or not then. */
+			unpricedCalls: (): {
+				sampleId: string;
+				n: number;
+				model: string | null;
+				usage: unknown;
+			}[] =>
+				database
+					.query<
+						{
+							sample_id: string;
+							n: number;
+							model: string | null;
+							usage: string;
+						},
+						[]
+					>(
+						"SELECT sample_id, n, model, usage FROM sample_calls WHERE cost IS NULL AND usage IS NOT NULL AND usage != 'null'",
+					)
+					.all()
+					.map((row) => ({
+						sampleId: row.sample_id,
+						n: row.n,
+						model: row.model,
+						usage: JSON.parse(row.usage),
+					})),
+			/** Of those, the dollars of calls answered without counts, priced from an estimate of them (T48). */
+			estimatedSince: (since: string): number =>
+				database
+					.query<{ dollars: number }, [string]>(
+						`SELECT TOTAL(c.cost) AS dollars FROM sample_calls c JOIN samples s ON s.id = c.sample_id
+						 WHERE s.at >= ? AND c.usage LIKE '%"estimated":true%'`,
+					)
+					.get(since)?.dollars ?? 0,
 			/** Dollars the samples made at or after `since` cost. */
 			spentSince: (since: string): number =>
 				database
@@ -227,6 +261,20 @@ export function sampleWritesOf(database: Database, now: () => string) {
 	return {
 		samples: {
 			...reads.samples,
+			/** A call's cost found after it was kept: on it and on its sample's whole, at once (T48). */
+			reprice: (id: string, call: number, cost: number): void => {
+				database.transaction(() => {
+					const { changes } = database.run(
+						"UPDATE sample_calls SET cost = ? WHERE sample_id = ? AND n = ? AND cost IS NULL",
+						[cost, id, call],
+					);
+					if (changes)
+						database.run("UPDATE samples SET cost = cost + ? WHERE id = ?", [
+							cost,
+							id,
+						]);
+				})();
+			},
 			addQuestion: (id: string, call: number, asked: CallQuestion): void => {
 				database.run(
 					"INSERT INTO sample_questions (sample_id, call_n, question, answer, cost, at) VALUES (?, ?, ?, ?, ?, ?)",

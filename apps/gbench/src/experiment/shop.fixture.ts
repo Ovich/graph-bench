@@ -406,6 +406,19 @@ function senderOf(
 						cache: { read: 0, write: 0 },
 						response: { content: reply },
 					},
+					// T48: a call the API refused (429) before the one that answered: no usage, not billed
+					...(model.endsWith("-refused")
+						? [
+								{
+									node: "write",
+									step: "write",
+									model: MODEL,
+									usage: null,
+									cost: null,
+									cache: { read: 0, write: 0 },
+								},
+							]
+						: []),
 				],
 				cost: PRICE,
 				cache: { read: 0, write: 0 },

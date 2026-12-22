@@ -1,7 +1,7 @@
 // What is paid with nothing of it kept: a replay that failed by no version's doing, a run with recording off. Each counts on
 // the budget, and the same failure a second time ends the line for good.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { spendingOf } from "../cost";
+import { budgetVerb, spendingOf } from "../cost";
 import { purgeVerb } from "../instance/purge-verb";
 import { ReplayFailed, type ReplayTarget } from "../replay";
 import { replayOnce } from "../replay/replay-once";
@@ -115,7 +115,8 @@ test("a replay's cost counts though it failed; the same failure in the next line
 	);
 	expect(again.next).toEqual(["gbench show"]);
 	expect(spent() - before).toBeCloseTo(paid());
-	expect(shop.sent.length - cameBack).toBeLessThan(15);
+	// the first replay of a line goes alone (T48): one more may be sent before the others stop
+	expect(shop.sent.length - cameBack).toBeLessThanOrEqual(15);
 	// solved: the same line goes on
 	shop.ways.onReplay = undefined as never;
 	expect((await shop.judged(shop.tryIt(tried))).exit).toBe(0);
@@ -166,4 +167,63 @@ test("recordings purged for their age still count on the budget; everything purg
 	expect(spent()).toEqual(before);
 	expect((await purge({ all: true, ok: "delete it all" })).exit).toBe(0);
 	expect(spent()?.total).toBe(0);
+});
+
+test("T48: a kept call answered with its counts but no cost is priced from the table when the budget is read; one estimated is said so", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const spent = () => spendingOf(shop.records)?.spent.experiments ?? 0;
+	const before = spent();
+	const usage = (estimated: boolean) => ({
+		input: 1_000_000,
+		plain: 1_000_000,
+		read: 0,
+		written: 0,
+		output: 0,
+		split: "not reported",
+		inferenceGeo: null,
+		reported: "whole",
+		outputFrom: "usage",
+		...(estimated ? { estimated: true } : {}),
+	});
+	const [name = ""] = shop.cases();
+	for (const [id, cost, estimated] of [
+		["exp:1/kept-unpriced/original/1", null, false],
+		["exp:1/kept-estimated/original/1", 0.5, true],
+	] as const)
+		shop.records.samples.add({
+			id,
+			caseName: name,
+			version: "original",
+			commit: "",
+			nodes: [],
+			sources: {},
+			calls: [
+				{
+					node: "write",
+					step: "write",
+					model: MODEL,
+					usage: usage(estimated),
+					cost,
+					cache: { read: 0, write: 0 },
+				},
+			],
+			cost: cost ?? 0,
+			cache: { read: 0, write: 0 },
+			ms: 1,
+		});
+	// the estimated one's $0.50, and the unpriced one's million input tokens at the table's price: counted once only
+	const repriced = spent() - before;
+	expect(repriced).toBeGreaterThan(0.5);
+	expect(spent() - before).toBeCloseTo(repriced);
+	expect(
+		shop.records.samples.get("exp:1/kept-unpriced/original/1")?.calls[0]?.cost,
+	).not.toBeNull();
+	const budget = await budgetVerb(shop.context, {
+		verb: "budget",
+		args: [],
+	} as never);
+	expect(budget.text).toContain(
+		"($0.50 estimated: calls answered without token counts)",
+	);
 });

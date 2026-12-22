@@ -65,10 +65,13 @@ export function caseOf(
 	name: string,
 	replay?: number,
 ): CaseShown | undefined {
+	// every replay of the case: those worked on, then those `finish` made on the conversations held back (T48)
 	const on = (of: string) =>
-		samplesOf(records, experiment.n, of)
-			.filter((each) => each.caseName === name)
-			.sort((one, other) => numberOf(one) - numberOf(other));
+		[false, true].flatMap((isFresh) =>
+			samplesOf(records, experiment.n, of, isFresh)
+				.filter((each) => each.caseName === name)
+				.sort((one, other) => numberOf(one) - numberOf(other)),
+		);
 	const samples = on(version);
 	if (!samples.length) return undefined;
 	const original = originalIn(records, experiment);
@@ -217,14 +220,33 @@ function rawAnswer(response: unknown): string {
 		.join("\n");
 }
 
+/** `in 3461 (3400 from cache, 12 written) out 519 · $0.00029`, its price checkable by hand (T48); a call that never answered
+ * was not billed; one answered without counts, priced from an estimate of them. */
+function tokensText(call: SampleCallRecord): string {
+	const usage = call.usage as {
+		input?: number | null;
+		output?: number | null;
+		read?: number;
+		written?: number;
+		estimated?: true;
+	} | null;
+	if (usage === null)
+		return "never answered (refused by the API, or the run cut): not billed, $0";
+	const cache = [
+		usage.read ? `${usage.read} from cache` : "",
+		usage.written ? `${usage.written} written to it` : "",
+	].filter(Boolean);
+	const cost = call.cost === null ? "no price" : moneyText(call.cost);
+	return `in ${usage.input ?? "?"}${cache.length ? ` (${cache.join(", ")})` : ""} out ${usage.output ?? "?"} · ${cost}${usage.estimated ? " estimated: answered without token counts" : ""}`;
+}
+
 function callLines(call: SampleCallRecord, at: number): string[] {
-	const usage = call.usage as { input?: number; output?: number } | null;
 	const response = call.response as
 		| { stopReason?: unknown; stop_reason?: unknown }
 		| undefined;
 	const stopped = response?.stopReason ?? response?.stop_reason;
 	return [
-		`  call ${at + 1} ${call.label ?? call.node} · ${call.model ?? "model unknown"}${call.effort ? ` · effort ${call.effort}` : ""} · in ${usage?.input ?? "?"} out ${usage?.output ?? "?"} · ${call.cost === null ? "no price" : moneyText(call.cost)}${stopped ? ` · stopped: ${String(stopped)}` : ""}`,
+		`  call ${at + 1} ${call.label ?? call.node} · ${call.model ?? "model unknown"}${call.effort ? ` · effort ${call.effort}` : ""} · ${tokensText(call)}${stopped ? ` · stopped: ${String(stopped)}` : ""}`,
 		...(response
 			? block(rawAnswer(response))
 			: ["    its raw answer was not recorded"]),

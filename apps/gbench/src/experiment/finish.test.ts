@@ -8,6 +8,7 @@ import { parseCommand, verbHelpText } from "../lib/verb-table";
 import type { Finished } from "./finished";
 import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 
 // git runs several times a version
 setDefaultTimeout(20_000);
@@ -277,5 +278,30 @@ test("T15: finish with no version ends the experiment free, and says so; its hel
 	if ("refused" in command) throw new Error(command.refused);
 	expect(verbHelpText(command.entry)).toContain(
 		"with no version   the experiment ends with what was learnt: nothing is replayed, it costs nothing",
+	);
+});
+
+test("T48: finish goes on past a call the API refused; its held-back replays are shown by case, the refused call said not billed", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", `${FIRST} by claude-haiku-5-5-refused`);
+	await shop.judged(shop.tryIt(worktree));
+	const before = shop.sent.length;
+	const answer = await shop.judged(shop.finish(worktree));
+	expect(answer.exit).toBe(0);
+	expect(answer.text).not.toContain("with no price");
+	expect(shop.sent).toHaveLength(before + 48);
+	const held = shop.sent.slice(before).find((id) => id.includes("/v2/"));
+	const [, name] = held?.split("/") ?? [];
+	expect(shop.cases()).not.toContain(name);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: [`v2/${name}`],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.exit).toBe(0);
+	expect(shown.text).toContain(
+		"never answered (refused by the API, or the run cut): not billed, $0",
 	);
 });

@@ -220,6 +220,8 @@ export interface ReplaysDone {
 	crashed: { id: string; why: string }[];
 	/** Those that count for nothing: the service, the connection, the time limit. */
 	lost: string[];
+	/** Model calls that never answered (refused by the API, the run cut): not billed, counted $0 (T48). */
+	unanswered: number;
 }
 
 export async function replayed(
@@ -241,6 +243,7 @@ export async function replayed(
 		reused: 0,
 		crashed: [],
 		lost: [],
+		unanswered: 0,
 	};
 	for (const { found, version, k, reused } of missing)
 		if (reused) {
@@ -385,12 +388,13 @@ export async function replayed(
 				if (asked.isFresh) keptFresh(records, asked.n, id);
 				done.sent++;
 				done.cost += sample.cost;
+				done.unanswered += unansweredOf(sample);
 				if (sample.failed) done.crashed.push({ id, why: sample.failed });
 				failedInARow = 0;
 				stopped ??=
 					neverRuns(done) ??
 					unagreedModel(sample, asked) ??
-					unpricedModel(records, sample) ??
+					unpricedCall(records, sample) ??
 					pastCap(records, queue, sender, asked);
 			} finally {
 				room.back({ isClean });
@@ -403,12 +407,20 @@ export async function replayed(
 			stopped ??= error;
 			room.wake();
 		});
-	const isFirst = new Set(firsts);
-	for (const round of [firsts, toSend.filter((each) => !isFirst.has(each))]) {
+	// the very first alone: what its calls say of models and prices stops the line before any other is sent (T48)
+	const first = firsts[0] ?? toSend[0];
+	const otherFirsts = firsts.filter((each) => each !== first);
+	const isFirst = new Set([first, ...firsts]);
+	const rounds = [
+		first ? [first] : [],
+		otherFirsts,
+		toSend.filter((each) => !isFirst.has(each)),
+	];
+	for (const round of rounds) {
 		queue.push(...round);
 		await Promise.all(Array.from({ length: asked.atOnce }, oneOfThem));
 		if (stopped) break;
-		if (round === firsts) asked.onFirstOfEach?.();
+		if (round === otherFirsts) asked.onFirstOfEach?.();
 	}
 	if (stopped) throw stopped;
 	return done;
@@ -547,19 +559,29 @@ function unagreedModel(
 		: undefined;
 }
 
-/** A call with no price would pass the budget as $0. */
-function unpricedModel(
+/** A call priced at nothing would pass the budget as $0 (T48): only a model with no price in the bench's table nor the
+ * project's stops the line, the price asked for. A call that never answered (refused by the API, or the run cut) was not
+ * billed: it stops nothing and the line says how many; one answered without counts is priced from an estimate of them. */
+function unpricedCall(
 	records: Records,
 	{ calls, version }: Omit<SampleRecord, "at">,
 ): Stopped | undefined {
-	const model = calls.find(({ cost }) => cost === null)?.model;
-	return model
+	const priced = Cost.table({ records });
+	const unknown = calls.find(
+		({ cost, usage, model }) =>
+			model && cost === null && usage !== null && !priced.rowOf(model),
+	)?.model;
+	return unknown
 		? new Stopped(
-				`${version} calls ${model}, with no price: it would pass the budget as $0; nothing more is sent. ${priceItText(records, model)}`,
+				`${version} calls ${unknown}, with no price: it would pass the budget as $0; nothing more is sent. ${priceItText(records, unknown)}`,
 				[],
 			)
 		: undefined;
 }
+
+/** Calls of a sample that never answered: kept, counted at $0, said in the line. */
+const unansweredOf = ({ calls }: Omit<SampleRecord, "at">): number =>
+	calls.filter(({ usage }) => usage === null).length;
 
 function refuseOverCap(
 	records: Records,
@@ -624,6 +646,7 @@ export const replaysText = ({
 	before,
 	reused,
 	lost,
+	unanswered,
 }: ReplaysDone): string => {
 	const unsent = [
 		...(reused ? [`${reused} reused from other experiments`] : []),
@@ -632,5 +655,5 @@ export const replaysText = ({
 			? [`${lost.length} lost, not by the version's doing: ${lost[0]}`]
 			: []),
 	];
-	return `${moneyText(cost)} for ${of > sent ? `${sent} of ${plural(of, "replay")}` : plural(sent, "replay")}${unsent.length ? `: ${unsent.join(", ")}` : ""}`;
+	return `${moneyText(cost)} for ${of > sent ? `${sent} of ${plural(of, "replay")}` : plural(sent, "replay")}${unsent.length ? `: ${unsent.join(", ")}` : ""}${unanswered ? `; ${plural(unanswered, "model call")} never answered (refused by the API, or the run cut): not billed, $0` : ""}`;
 };

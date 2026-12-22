@@ -162,3 +162,41 @@ test("node shapes (node-replay#D18): a node with no call, one calling a tool, tw
 	]);
 	expect(sample.cost).toBeCloseTo(0.1);
 });
+
+test("T48: a call answered without counts is priced from an estimate of them, marked so; one that never answered is kept with no usage, its cost none", () => {
+	const fold = new SampleFold((model, usage) =>
+		model ? (usage.input ?? 0) + usage.output : null,
+	);
+	const noCounts: StreamPart = {
+		event: "events",
+		namespace: [],
+		data: {
+			event: "on_chat_model_end",
+			run_id: "a",
+			metadata: {},
+			data: { output: { content: "a whole answer" } },
+		},
+	};
+	for (const part of [
+		start("a", "map", "map:key:raw"),
+		noCounts,
+		start("b", "map", "map:key:raw"),
+		start("c", "map", "map:key:raw"),
+		end("c", { input: 10, output: 2, read: 0, write: 0 }),
+	])
+		fold.part(part);
+	const [estimated, refused, answered] = fold.sample().calls;
+	expect(estimated?.usage).toMatchObject({
+		reported: "whole",
+		estimated: true,
+	});
+	const { input, output } = estimated?.usage as {
+		input: number;
+		output: number;
+	};
+	expect(input).toBeGreaterThan(0);
+	expect(output).toBeGreaterThan(0);
+	expect(estimated?.cost).toBe(input + output);
+	expect(refused).toMatchObject({ usage: null, cost: null });
+	expect(answered?.cost).toBe(12);
+});

@@ -4,6 +4,7 @@
 import { join } from "node:path";
 import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
+import type { Usage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { moneyText } from "../lib/money-text";
 import {
@@ -15,7 +16,7 @@ import {
 	SPENT_UNKEPT_KEY,
 	UNKEPT_RUN_KEY,
 } from "../records";
-import { runCostOf } from "./call-pricing";
+import { runCostOf, usageCostOf } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
 import { priceTableOf } from "./price-table";
 
@@ -110,7 +111,20 @@ export function countUnkeptRun(
 }
 
 /** What was spent since `since`, by where it went. */
+/** T25, money never lost (T48): a kept call answered with its counts but no cost is priced from the table as it is now,
+ * on the call and its sample, before anything is counted. */
+function repriceSamples(records: Records): void {
+	const unpriced = records.samples.unpricedCalls();
+	if (!unpriced.length) return;
+	const table = priceTableOf(records.project.folder);
+	for (const { sampleId, n, model, usage } of unpriced) {
+		const { cost } = usageCostOf(table, model, usage as Usage);
+		if (cost !== null) records.samples.reprice(sampleId, n, cost);
+	}
+}
+
 function spentSince(records: Records, since: string): ProjectSpending["spent"] {
+	repriceSamples(records);
 	const unkept = unkeptOf(records);
 	const experiments =
 		(unkept.experiments ?? 0) +

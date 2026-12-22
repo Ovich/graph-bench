@@ -408,11 +408,29 @@ test("what stops a version, each told to the agent with the line to go on with",
 		"is not a git checkout": join(shop.folder, "..", "nowhere"),
 	};
 	for (const [why, worktree] of Object.entries(refusals)) {
+		const sentBefore = shop.sent.length;
 		const answer = await shop.tryIt(worktree);
 		expect(answer.exit).toBe(2);
 		expect(answer.text).toContain(why);
 		expect(answer.next).toHaveLength(1);
+		// T48: what a replay's calls say of models and prices stops the line at its first replay, sent alone
+		expect(shop.sent.length - sentBefore).toBeLessThanOrEqual(1);
 	}
+});
+
+test("T48: a call the API refused stops nothing: not billed, $0, the line says so; the price advice only for a model no table prices", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const refused = shop.worktree(
+		"refused",
+		"Monday it comes, thank you by claude-haiku-5-5-refused",
+	);
+	const answer = await shop.tryIt(refused, { until: "replays" });
+	expect(answer.text).not.toContain("with no price");
+	expect(answer.text).not.toContain("prices.json");
+	expect(answer.text).toContain(
+		"never answered (refused by the API, or the run cut): not billed, $0",
+	);
 });
 
 test("the budget is the project's: over it nothing is sent, and the line that raises it is next; none set, the same", async () => {
