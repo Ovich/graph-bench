@@ -129,3 +129,40 @@ test("T143: a reader change that alters one version's outputs alone re-asks thos
 		progress,
 	}).toEqual({ started: [asked, of], progress: asked });
 }, 60_000);
+
+test("V5-m15: two versions re-asked in one start: the progress counts every judgment asked, never the last version's alone", async () => {
+	const shop = shopWith();
+	mkdirSync(join(shop.folder, "readers"), { recursive: true });
+	const reader = (body: string) =>
+		writeFileSync(
+			join(shop.folder, "readers", "own.mjs"),
+			`export default ({ nodes: [{ output }] }) => ${body};`,
+		);
+	reader("output.reply ?? output");
+	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
+	await shop.judged(
+		shop.tryIt(shop.worktree("b", "Monday it comes, thank you")),
+	);
+	reader('"says: " + (output.reply ?? output)');
+	const said =
+		/reader changed: re-asking (\d+) of \d+ judgments on the kept replays(?: \(the rest unchanged\))?, 0 replays/;
+	shop.context.notes = [];
+	const line = shop.start();
+	let stage = Overview.of(shop.records).experiments[0]?.stage;
+	for (let i = 0; i < 300; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (running && Compare.filesToJudge(shop.records, running.n).length) {
+			stage = Overview.of(shop.records).experiments[0]?.stage;
+			break;
+		}
+	}
+	await shop.judged(line);
+	const asked = Number(said.exec(shop.context.notes.join("\n"))?.[1]);
+	delete shop.context.notes;
+	expect(asked).toBeGreaterThan(0);
+	expect(stage?.of).toBe(asked);
+	expect(stage?.words).toContain(`of ${asked} judgments`);
+}, 60_000);
