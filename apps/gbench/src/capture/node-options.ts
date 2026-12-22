@@ -85,6 +85,14 @@ export function withoutOurFlag(value: string): string {
 export const hasOurFlag = (value: string): boolean =>
 	ourFlagRange(value) !== undefined;
 
+/** The hook file our flag in the value imports, as written (a path or a file URL); undefined without our flag. */
+export function ourHookFileIn(value: string): string | undefined {
+	const range = ourFlagRange(value);
+	if (!range) return undefined;
+	const flag = withoutQuotes(value.slice(range.start, range.end));
+	return flag.replace(/^--import[= ]\s*/, "");
+}
+
 /** A `NODE_OPTIONS` value without any gbench hook's flag, of this version or an older one. */
 export function withoutAnyHook(value: string): string {
 	let left = value;

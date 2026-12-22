@@ -240,14 +240,14 @@ function captureFieldsOfServer(
 	records: Records,
 	discovery: Pick<AttachedGraphs, "assistantOf">,
 	graphIds: string[],
-	isHookLoaded: boolean,
+	loadMark: string | null | undefined,
 ) {
 	return captureFieldsOf(
 		Capture.stateOfGraphs(
 			records,
 			(graphId) => discovery.assistantOf(graphId),
 			graphIds,
-			isHookLoaded,
+			loadMark,
 		),
 	);
 }
@@ -307,7 +307,7 @@ function serversOf(
 					records,
 					discovery,
 					server.graphs.map((graph) => graph.graph_id),
-					hooked.has(server.url),
+					hooked.get(server.url),
 				)
 			: {}),
 	}));

@@ -1144,3 +1144,68 @@ test("V4-1 parity: a Python graph's store gap said alike by show --store, the pa
 	const home = dirname(dirname(dirname(records.project.recordsFolder)));
 	expect(doctorText(await doctor(context.folder, { home }))).toContain(gap);
 }, 30_000);
+
+test("V3-2c parity: a server set for capture on this build's hook whose process never loaded it, said alike in bare gbench, doctor and the page's header (/api/state), never 'capture on'", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const folder = folderWith(
+			'{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}',
+		);
+		const context = contextAt(folder);
+		// the env file names a marking build's hook; this process serves the server and left no load mark
+		const hookFile = join(
+			process.env.GBENCH_HOME as string,
+			"capture",
+			"0.0.2-0123456789ab",
+			"node",
+			"capture.mjs",
+		).replaceAll("\\", "/");
+		writeFileSync(
+			join(folder, ".env"),
+			`NODE_OPTIONS=--import "file:///${hookFile}"\nGBENCH_CAPTURE_DIR=${context.records.project.captureFolder}\n`,
+		);
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		const { lines, status } = await both(context, [server.url]);
+		const { serverCaptureWordsOf } = (await import(
+			join(
+				import.meta.dir,
+				"..",
+				"..",
+				"..",
+				"page",
+				"src",
+				"shell",
+				"server-capture-words.ts",
+			)
+		)) as {
+			serverCaptureWordsOf: (server: {
+				capture?: string;
+			}) => string | undefined;
+		};
+		const served = stateOf({
+			records: context.records,
+			discovery: Discovery.open(context.records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		}).servers.find((each) => each.url === server.url);
+		expect(served?.capture).toBe("not-loaded");
+		const page = serverCaptureWordsOf(served ?? {});
+		const cli = status.servers[server.url]?.capture;
+		expect(cli).toStartWith(page as string);
+		parity(lines, "a server that never loaded the hook", cli);
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		const told = doctorText(await doctor(context.folder, { home }));
+		expect(told).toContain(page as string);
+		expect(page).toBe(
+			"capture set, but this server never loaded the hook: restart it with the hook's variables set",
+		);
+		for (const said of [cli, told, page])
+			expect(said).not.toContain("capture on · no graph call");
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);

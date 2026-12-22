@@ -454,8 +454,18 @@ export type ReachabilityState =
  */
 export type GraphServingState = ReachabilityState | "gone" | "not-attached";
 
-/** The capture hook's state in one server (capture-hook#D29), the words `doctor` prints: `active`, `loaded` (no model call yet), `bypass`, `off`. */
-export type ServerCaptureState = "active" | "loaded" | "bypass" | "off";
+/**
+ * The capture hook's state in one server (capture-hook#D29), the words `doctor` prints: `active`, `loaded` (no model call
+ * yet), `bypass`, `off`; V3-2c: `not-loaded` (capture set, and the server's process left no load mark of a build that
+ * marks them at load), `cant-tell` (its reason says why).
+ */
+export type ServerCaptureState =
+	| "active"
+	| "loaded"
+	| "bypass"
+	| "off"
+	| "not-loaded"
+	| "cant-tell";
 
 /** SH3-13: a hook loaded in a server with no graph call in its process: true whatever runs were recorded before it. */
 export const NO_CALL_SINCE_START = "no graph call since it started";
@@ -477,6 +487,10 @@ export function captureWordsOf(
 			return `capture bypass: ${reason ?? "reason unknown"}`;
 		case "off":
 			return "capture off";
+		case "not-loaded":
+			return "capture set, but this server never loaded the hook: restart it with the hook's variables set";
+		case "cant-tell":
+			return `capture can't tell: ${reason ?? "reason unknown"}`;
 	}
 }
 
@@ -492,7 +506,7 @@ export interface AgentServerState {
 	state?: ReachabilityState;
 	/** The hook's state in this server (field-017#D8); always sent by the instance. */
 	capture?: ServerCaptureState;
-	/** The bypass the hook reported, with `capture` `bypass` or `active` beside a bypass; null otherwise. */
+	/** The bypass the hook reported, with `capture` `bypass` or `active` beside a bypass; why, with `cant-tell`; null otherwise. */
 	captureReason?: string | null;
 	/** When this server was first attached (ISO); absent for rows from before 0.1.9 (field-019#D7). */
 	attachedAt?: string;

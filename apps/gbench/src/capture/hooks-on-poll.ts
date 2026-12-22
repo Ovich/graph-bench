@@ -4,8 +4,9 @@
 // reading and reads again in the background, without blocking, as the poll's CLI status reuses its own (cli-status.ts).
 import { listenersSoon, processTableSoon } from "../lib/process-table";
 import {
+	localListenersOf,
 	type ProcessProbe,
-	serversOfPids,
+	pidInTreeOf,
 	systemProbe,
 } from "./capture-writers";
 import { hookLoadsOf } from "./hook-files";
@@ -17,25 +18,34 @@ const READINGS_KEPT = 32;
 
 interface Reading {
 	at: number;
-	hooked: Map<string, string>;
+	hooked: ServerHooks;
 	isRereading: boolean;
 }
 
 const readings = new Map<string, Reading>();
 
-/** The hook of each server among `serverUrls` whose process tree holds a process that loaded it. */
+/**
+ * Each server among `serverUrls` whose process is seen (a local listener), by URL: the hook a process of its tree loaded
+ * (its load mark's folder), or null when none did (V3-2c); a server whose process can't be seen is absent.
+ */
+export type ServerHooks = Map<string, string | null>;
+
 export function hooksOfLoads(
 	loads: Map<number, string>,
 	serverUrls: string[],
 	probe: ProcessProbe = systemProbe,
-): Map<string, string> {
+): ServerHooks {
+	const listeners = localListenersOf(serverUrls, probe);
+	const parents =
+		loads.size > 0 && listeners.length > 0
+			? probe.parents()
+			: new Map<number, number>();
+	const loaders = [...loads.keys()];
 	return new Map(
-		serversOfPids([...loads.keys()], serverUrls, probe).flatMap(
-			({ pid, server }) => {
-				const hook = loads.get(pid);
-				return server && hook ? [[server, hook] as const] : [];
-			},
-		),
+		listeners.map(({ url, pid }) => {
+			const loader = pidInTreeOf(pid, loaders, parents);
+			return [url, loader === undefined ? null : (loads.get(loader) ?? null)];
+		}),
 	);
 }
 
@@ -75,9 +85,10 @@ export function hooksOfServersOnPoll(
 		probeSoon = systemProbeSoon,
 		clock = Date.now,
 	}: PollProbes = {},
-): Map<string, string> {
+): ServerHooks {
+	// V3-2c: read with no hook loads too: a server seen with none never loaded the hook
+	if (serverUrls.length === 0) return new Map();
 	const loads = hookLoadsOf();
-	if (loads.size === 0) return new Map();
 	const key = JSON.stringify([
 		[...serverUrls].sort(),
 		[...loads].sort(([one], [other]) => one - other),

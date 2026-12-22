@@ -24,6 +24,10 @@ export type CaptureState =
 		| { kind: "loaded" }
 		| { kind: "bypass"; reason: string }
 		| { kind: "off" }
+		/** V3-2c: capture set, and the server's process left no load mark of a hook that marks at load (Node's). */
+		| { kind: "not-loaded" }
+		/** V3-2c: capture set, no graph call yet, and whether the server loaded the hook can't be told: `reason` why. */
+		| { kind: "cant-tell"; reason: string }
 	) & {
 		/** Why the hook keeps no invocation of a served graph (store-capture §5): `no hook.json in <folder>`. */
 		storeIdle?: string;
@@ -58,8 +62,11 @@ export function captureFieldsOf(state: CaptureState): {
 			return { capture: "active", captureReason: state.bypass ?? null };
 		case "bypass":
 			return { capture: "bypass", captureReason: state.reason };
+		case "cant-tell":
+			return { capture: "cant-tell", captureReason: state.reason };
 		case "loaded":
 		case "off":
+		case "not-loaded":
 			return { capture: state.kind, captureReason: null };
 	}
 }

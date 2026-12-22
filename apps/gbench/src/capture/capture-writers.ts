@@ -166,7 +166,22 @@ export function serversOfPids(
 	probe: ProcessProbe = systemProbe,
 ): { pid: number; server: string | null }[] {
 	if (pids.length === 0) return [];
-	const listeners = serverUrls.flatMap((url) => {
+	const listeners = localListenersOf(serverUrls, probe);
+	const parents = listeners.length > 0 ? probe.parents() : new Map();
+	return pids.map((pid) => ({
+		pid,
+		server:
+			listeners.find((listener) => sameTree(pid, listener.pid, parents))?.url ??
+			null,
+	}));
+}
+
+/** Each attached server on this machine whose port a process listens on, with that process; the others can't be seen. */
+export function localListenersOf(
+	serverUrls: string[],
+	probe: ProcessProbe = systemProbe,
+): { url: string; pid: number }[] {
+	return serverUrls.flatMap((url) => {
 		const parsed = new URL(url);
 		if (!LOOPBACK.has(parsed.hostname)) return [];
 		const port = Number(
@@ -175,13 +190,15 @@ export function serversOfPids(
 		const pid = probe.listeningPid(port);
 		return pid === null ? [] : [{ url, pid }];
 	});
-	const parents = listeners.length > 0 ? probe.parents() : new Map();
-	return pids.map((pid) => ({
-		pid,
-		server:
-			listeners.find((listener) => sameTree(pid, listener.pid, parents))?.url ??
-			null,
-	}));
+}
+
+/** The first of `pids` in the process tree of `listener` (itself, an ancestor or a descendant). */
+export function pidInTreeOf(
+	listener: number,
+	pids: number[],
+	parents: Map<number, number>,
+): number | undefined {
+	return pids.find((pid) => sameTree(pid, listener, parents));
 }
 
 /** Each writer with the attached local server it belongs to, and the command line of one that is none of them. */

@@ -323,7 +323,7 @@ export async function doctor(
 							projectConfig,
 							finding.graphs,
 							undefined,
-							hooks.has(addressOf(finding)),
+							hooks.get(addressOf(finding)),
 						),
 					}
 				: {}),

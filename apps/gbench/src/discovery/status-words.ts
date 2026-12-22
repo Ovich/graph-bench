@@ -6,6 +6,7 @@ import {
 	type CaptureState,
 	captureStateText,
 	hookBuildWords,
+	type ServerHooks,
 } from "../capture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Project } from "../project";
@@ -39,7 +40,7 @@ export function stateWords(server: ServerView): string {
 export function serverStatusOf(
 	context: InstanceContext,
 	servers: ServerView[],
-	hooked: Map<string, string>,
+	hooked: ServerHooks,
 ): {
 	words: Record<string, ServerStatusWords>;
 	captures: Map<string, CaptureState>;
@@ -79,14 +80,14 @@ export function serverStatusOf(
 function captureOf(
 	context: InstanceContext,
 	server: ServerView,
-	hooked: Map<string, string>,
+	hooked: ServerHooks,
 ): CaptureState {
 	const discovery = openDiscovery(context.records, context);
 	return Capture.stateOfGraphs(
 		context.records,
 		(graphId) => discovery.assistantOf(graphId),
 		server.graphs.map((graph) => graph.graphId),
-		hooked.has(server.url),
+		hooked.get(server.url),
 	);
 }
 

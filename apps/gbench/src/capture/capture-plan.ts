@@ -1,6 +1,6 @@
 // What `capture on` and `capture off` change in the human's project, worked out before anything is written, so
 // the y/n shows the very lines (capture-hook#D10, D20, D21, D31, D32).
-import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { envFileOf } from "../lib/langgraph-configs";
 import type { LangGraphJson } from "../project";
@@ -15,7 +15,11 @@ import {
 	withVariable,
 } from "./env-file";
 import { fileUrlOf, type PinnedHook } from "./hook-location";
-import type { PythonEnvironment } from "./python-environment";
+import { ourHookFileIn } from "./node-options";
+import {
+	environmentInFolder,
+	type PythonEnvironment,
+} from "./python-environment";
 
 /** The `.pth` file capture adds to a Python environment, named for what it is. */
 export const PTH_FILE_NAME = "graph_bench_capture.pth";
@@ -200,6 +204,53 @@ export function isCaptureNamed(config: LangGraphJson): boolean {
 	const text = envFileOf(config).text ?? "";
 	const named = variableValue(text, CAPTURE_DIR_KEY) !== undefined;
 	return config.language === "js" ? named && hasNodeImport(text) : named;
+}
+
+/**
+ * V3-2c: the build of the hook the project's server is set to load: `marks-loads` for a hook folder keyed by version and
+ * content (T19 on, each load leaves `loaded/<pid>`), `older` for one keyed by version alone (0.2.x: no mark), `unknown`
+ * when no hook is found (Python: no `.pth` in `.venv`, `venv` or `VIRTUAL_ENV`; `uv` is not asked, a status reads this).
+ */
+export function namedHookBuild(
+	config: LangGraphJson,
+	variables: NodeJS.ProcessEnv = process.env,
+): "marks-loads" | "older" | "unknown" {
+	const hookFile =
+		config.language === "js"
+			? ourHookFileIn(
+					variableValue(envFileOf(config).text ?? "", NODE_OPTIONS_KEY) ?? "",
+				)
+			: pthHookFolderOf(config.folder, variables);
+	if (hookFile === undefined) return "unknown";
+	// `…/capture/<build>/node/capture.mjs` or `…/capture/<build>/python`
+	const build = hookFile
+		.replaceAll("\\", "/")
+		.match(/\/capture\/([^/]+)\/(?:node\/capture\.mjs|python)\/?$/)?.[1];
+	if (build === undefined) return "unknown";
+	return /-[0-9a-f]{12}$/.test(build) && !build.includes("-dev-")
+		? "marks-loads"
+		: "older";
+}
+
+/** The hook folder the `.pth` of the project's environment adds to `sys.path`: its first line. */
+function pthHookFolderOf(
+	folder: string,
+	variables: NodeJS.ProcessEnv,
+): string | undefined {
+	const environment =
+		environmentInFolder(join(folder, ".venv"), ".venv") ??
+		environmentInFolder(join(folder, "venv"), "venv") ??
+		(variables.VIRTUAL_ENV
+			? environmentInFolder(variables.VIRTUAL_ENV, "VIRTUAL_ENV")
+			: undefined);
+	if (!environment) return undefined;
+	try {
+		return readFileSync(join(environment.sitePackages, PTH_FILE_NAME), "utf8")
+			.split(/\r?\n/)[0]
+			?.trim();
+	} catch {
+		return undefined;
+	}
 }
 
 /** Whether capture is switched on here: the lines in the env file and, for Python, the `.pth` in its environment. */

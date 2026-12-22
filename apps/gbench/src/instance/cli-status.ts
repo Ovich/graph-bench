@@ -1,7 +1,7 @@
 // The CLI's own status (T126): the lines bare `gbench` prints of the recording, the store capture, each server and an
 // app project, from the functions that print them. `/api/state` serves them as `status`; the page shows them as they are.
 import type { CliStatus } from "@graph-bench/contracts";
-import { Capture } from "../capture";
+import { Capture, type ServerHooks } from "../capture";
 import {
 	appProjectLine,
 	Discovery,
@@ -16,9 +16,7 @@ import type { InstanceContext } from "./verb-routes";
 export function cliStatusOf(
 	context: InstanceContext,
 	servers: ServerView[],
-	hooksOf: (
-		serverUrls: string[],
-	) => Map<string, string> = Capture.hooksOfServers,
+	hooksOf: (serverUrls: string[]) => ServerHooks = Capture.hooksOfServers,
 ): CliStatus {
 	const hooked = hooksOf(servers.map((server) => server.url));
 	const { words, isHooked } = serverStatusOf(context, servers, hooked);
