@@ -327,6 +327,19 @@ span.rail-flag.waiting {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* a long name is cut in its middle: its end, where ids that share a start differ, stays (V2-2) */
+.rail .g .gname:has(.gtail) {
+	display: flex;
+	text-overflow: clip;
+}
+.rail .g .ghead {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.rail .g .gtail {
+	flex: none;
+}
 .rail button.g.dim .gname,
 .rail .g .gstate {
 	color: var(--faint);

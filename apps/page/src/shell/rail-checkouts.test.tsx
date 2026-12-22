@@ -149,3 +149,13 @@ test("graphs with recorded runs and no server attached are listed and marked; wi
 	expect(railOf([])).toContain("no graph attached yet");
 	expect(railOf([])).not.toContain("not attached<");
 });
+
+test("V2-2: a long graph id is cut in its middle, its distinguishing end in sight, its whole name in its title; a short one whole", () => {
+	const long = "intake_01_customer_profile_reading_x";
+	const html = railOf([server(2024, undefined, [graph(long), graph("agent")])]);
+	expect(html).toContain(`title="${long}"`);
+	expect(html).toContain(
+		'<span class="gtail">reading_x</span>'.replace("reading_x", long.slice(-8)),
+	);
+	expect(html).toContain('<span class="gname" title="agent">agent</span>');
+});

@@ -390,6 +390,25 @@ function Graphs(props: {
 	);
 }
 
+/** How many of a long name's last characters stay in sight: where ids that share a start differ (V2-2). */
+const NAME_END = 8;
+
+/** A graph's name, cut in its middle when it must be, its end kept; whole in its title. */
+function GraphName({ name }: { name: string }) {
+	return (
+		<span className="gname" title={name}>
+			{name.length > 2 * NAME_END ? (
+				<>
+					<span className="ghead">{name.slice(0, -NAME_END)}</span>
+					<span className="gtail">{name.slice(-NAME_END)}</span>
+				</>
+			) : (
+				name
+			)}
+		</span>
+	);
+}
+
 function GraphRow(props: {
 	graph: GraphState;
 	rail: RailProps;
@@ -418,7 +437,7 @@ function GraphRow(props: {
 				data-testid={mark ? `mark-${graph.graph_id}` : undefined}
 				title={mark}
 			/>
-			<span className="gname">{graph.name}</span>
+			<GraphName name={graph.name} />
 			{agentHere && (
 				<Pulse beat={rail.beat} off={rail.disconnected} title={AGENT_HERE} />
 			)}

@@ -19,6 +19,19 @@ export const serverOf = (
 	graphId: string,
 ): AgentServerState | undefined => serverOfGraph(state?.servers ?? [], graphId);
 
+/**
+ * Whether the graph's structure is asked of its server: only once the server is known (an app graph has none, a deep link
+ * loads before the state) and up. A server down is not asked (V2-5: a failed request on every load); the graph's banner
+ * says it, and its coming back changes the structure's key.
+ */
+export const isStructureAsked = (
+	server: AgentServerState | undefined,
+	shownGraph: Pick<GraphState, "state"> | undefined,
+): boolean =>
+	server !== undefined &&
+	!isAppServer(server) &&
+	(shownGraph?.state ?? "up") === "up";
+
 export function useShownGraph(options: {
 	place: GraphPlace | undefined;
 	graphs: GraphState[];
@@ -44,8 +57,7 @@ export function useShownGraph(options: {
 		liveSeq,
 		// The structure is read again when the graph's server comes back, moves (a re-point) or changes state (v2-F6).
 		`${shownGraph?.state ?? ""}|${shownGraph?.since ?? ""}|${serverUrl}`,
-		// Read only once the graph's server is known: an app graph has no structure, and a deep link loads before the state.
-		server !== undefined && !isAppServer(server),
+		isStructureAsked(server, shownGraph),
 	);
 	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
 	const shownRun = view.run?.graphId === graphId ? view.run : undefined;
