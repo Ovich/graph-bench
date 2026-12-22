@@ -212,7 +212,7 @@ function serverInWorktree(before = "") {
 	mkdirSync(join(main, "apps", "api", "dev"), { recursive: true });
 	writeFileSync(
 		join(main, LOADER),
-		'import { writeFileSync } from "node:fs";\nwriteFileSync(`${process.env.GBENCH_CAPTURE_DIR}/loader-ran`, "");\n',
+		'import { writeFileSync } from "node:fs";\nwriteFileSync(process.env.GBENCH_CAPTURE_DIR + "/loader-ran", "");\n',
 	);
 	writeFileSync(join(main, ".gitignore"), ".env\n");
 	git(main, "add", ".");
