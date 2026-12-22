@@ -4,10 +4,10 @@
 // writer belongs to an attached server when it is the process listening on the server's port, or one of its ancestors or
 // descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
-import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { processIsAlive } from "../lib/process-alive";
+import { listenersNow, processTable } from "../lib/process-table";
 import type { HookLoaded } from "./capture-state";
 import { firstLineAtOf } from "./capture-state";
 
@@ -202,78 +202,13 @@ export function writerWords(writer: CaptureWriter): string {
 	return `pid ${writer.pid}: ${writerRole(writer)}`;
 }
 
-function run(command: string, args: string[]): string {
-	const result = spawnSync(command, args, {
-		encoding: "utf8",
-		windowsHide: true,
-		timeout: 15_000,
-	});
-	return result.status === 0 ? result.stdout : "";
-}
-
-function powershell(script: string): string {
-	return run("powershell.exe", [
-		"-NoProfile",
-		"-NonInteractive",
-		"-Command",
-		script,
-	]);
-}
-
+/** The system's own answers, from its process table. */
 export const systemProbe: ProcessProbe = {
-	listeningPid(port) {
-		const out =
-			process.platform === "win32"
-				? powershell(
-						`(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`,
-					)
-				: run("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]);
-		const pid = Number.parseInt(out.trim().split(/\s+/)[0] ?? "", 10);
-		return Number.isInteger(pid) ? pid : null;
-	},
-	parents() {
-		const out =
-			process.platform === "win32"
-				? powershell(
-						'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }',
-					)
-				: run("ps", ["-A", "-o", "pid=,ppid="]);
-		const parents = new Map<number, number>();
-		for (const line of out.split(/\r?\n/)) {
-			const [pid, ppid] = line.trim().split(/\s+/).map(Number);
-			if (Number.isInteger(pid) && Number.isInteger(ppid))
-				parents.set(pid as number, ppid as number);
-		}
-		return parents;
-	},
-	startedAt(pids) {
-		const out =
-			process.platform === "win32"
-				? powershell(
-						`Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $(([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds())" }`,
-					)
-				: run("ps", ["-o", "pid=,lstart=", "-p", pids.join(",")]);
-		const started = new Map<number, number>();
-		for (const line of out.split(/\r?\n/)) {
-			const match = line.trim().match(/^(\d+)\s+(.*)$/);
-			const at = Number(match?.[2]) || Date.parse(match?.[2] ?? "");
-			if (match?.[1] && Number.isFinite(at)) started.set(Number(match[1]), at);
-		}
-		return started;
-	},
-	commandLines(pids) {
-		const lines = new Map<number, string>();
-		if (pids.length === 0) return lines;
-		const out =
-			process.platform === "win32"
-				? powershell(
-						`Get-CimInstance Win32_Process -Filter "${pids.map((pid) => `ProcessId=${pid}`).join(" OR ")}" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`,
-					)
-				: run("ps", ["-o", "pid=,args=", "-p", pids.join(",")]);
-		for (const line of out.split(/\r?\n/)) {
-			const match = line.trim().match(/^(\d+)\s+(.*)$/);
-			if (match?.[1] && match[2]) lines.set(Number(match[1]), match[2]);
-		}
-		return lines;
-	},
+	listeningPid: (port) =>
+		listenersNow().find((listener) => listener.port === port)?.pid ?? null,
+	parents: () => new Map(processTable().map(({ pid, ppid }) => [pid, ppid])),
+	startedAt: (pids) =>
+		new Map(processTable(pids).map(({ pid, startedMs }) => [pid, startedMs])),
+	commandLines: (pids) =>
+		new Map(processTable(pids).map(({ pid, command }) => [pid, command])),
 };

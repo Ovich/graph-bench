@@ -10,9 +10,21 @@ import {
 	repositoryState,
 } from "./test-leftovers.mjs";
 
+/** A process table as `pid ppid startedMs command` lines. */
+const tableOf = (lines: string[]) =>
+	lines.map((line) => {
+		const [pid, ppid, startedMs, ...command] = line.split(" ");
+		return {
+			pid: Number(pid),
+			ppid: Number(ppid),
+			startedMs: Number(startedMs),
+			command: command.join(" "),
+		};
+	});
+
 const since = 10_000;
 const run = 100;
-const listing = [
+const listing = tableOf([
 	"1 0 0 shell",
 	`${run} 1 ${since} node tools/test-leftovers.mjs bun test`,
 	// the run's own child, then a detached one whose parent is gone
@@ -24,7 +36,7 @@ const listing = [
 	`104 2 ${since + 9} bun C:/wt/sc-orch/apps/gbench/src/main.ts doctor`,
 	// started before the run
 	`105 1 ${since - 5000} node C:/wt/sc-orch/tools/e2e.mjs`,
-].join("\n");
+]);
 
 test("a leftover names the checkout as a whole path, started since the run, from the run or with its line lost", () => {
 	expect(
@@ -33,12 +45,12 @@ test("a leftover names the checkout as a whole path, started since the run, from
 });
 
 test("the run's own ancestors are never leftovers, though started just before it and naming the checkout (T43)", () => {
-	const driver = [
+	const driver = tableOf([
 		`7 1 ${since - 500} pwsh C:/wt/sc-orch/tools/capped-run.ps1`,
 		`8 7 ${since - 200} bash C:/wt/sc-orch/drive.sh`,
 		`${run} 8 ${since} node C:/wt/sc-orch/tools/e2e.mjs`,
 		`101 ${run} ${since + 5} bun C:/wt/sc-orch/apps/gbench/src/main.ts __serve`,
-	].join("\n");
+	]);
 	expect(
 		leftoversIn(driver, since, "C:\\wt\\sc-orch", run).map(({ pid }) => pid),
 	).toEqual([101]);

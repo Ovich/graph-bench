@@ -8,54 +8,25 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git, gitEnvironment } from "./git.mjs";
+import { processTable } from "./process-table.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const flat = (text) => text.replaceAll(/\\+/g, "/").toLowerCase();
 const escaped = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Every process as `pid parent startMs command`, one a line. */
-function processList() {
-	if (process.platform === "win32")
-		return spawnSync(
-			"powershell.exe",
-			[
-				"-NoProfile",
-				"-NonInteractive",
-				"-Command",
-				"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $([DateTimeOffset]::new($_.CreationDate).ToUnixTimeMilliseconds()) $($_.CommandLine -replace '\\s+',' ')\" }",
-			],
-			{ encoding: "utf8", windowsHide: true, maxBuffer: 1e8 },
-		).stdout;
-	return spawnSync("ps", ["-A", "-ww", "-o", "pid=,ppid=,etimes=,args="], {
-		encoding: "utf8",
-	}).stdout.replace(
-		/^\s*(\d+)\s+(\d+)\s+(\d+)/gm,
-		(_, pid, parent, seconds) =>
-			`${pid} ${parent} ${Date.now() - Number(seconds) * 1000}`,
-	);
-}
-
 /**
- * The processes of `listing` started at or after `sinceMs` whose command line names `checkout` as a whole path, and that
+ * The processes of `table` (tools/process-table.mjs's rows) started at or after `sinceMs` whose command line names `checkout` as a whole path, and that
  * descend from `runPid` where the list still tells it: a parent alive since before the run that is not the run's is
  * someone else's. `runPid`'s own ancestors are never one (T43: a driver shell started just before the run, the capped
  * run whose job holds it).
  */
-export function leftoversIn(listing, sinceMs, checkout, runPid) {
+export function leftoversIn(table, sinceMs, checkout, runPid) {
 	const named = new RegExp(`${escaped(flat(checkout))}(?=[/"'\\s]|$)`);
 	const all = new Map(
-		listing.split("\n").flatMap((line) => {
-			const [, pid, parent, startMs, command = ""] =
-				/^\s*(\d+) (\d+) (\d+) (.*?)\s*$/.exec(line) ?? [];
-			return pid
-				? [
-						[
-							Number(pid),
-							{ parent: Number(parent), startMs: Number(startMs), command },
-						],
-					]
-				: [];
-		}),
+		table.map(({ pid, ppid, startedMs, command }) => [
+			pid,
+			{ parent: ppid, startMs: startedMs, command },
+		]),
 	);
 	const ancestors = new Set();
 	for (let at = runPid; all.has(at) && !ancestors.has(at); ) {
@@ -121,7 +92,7 @@ export function repositoryChanges(before, after) {
 }
 
 const leftoversSince = (sinceMs, checkout = root) =>
-	leftoversIn(processList() ?? "", sinceMs, checkout, process.pid);
+	leftoversIn(processTable(), sinceMs, checkout, process.pid);
 
 /** Prints and stops each leftover by its PID (its tree on Windows); how many there were. */
 export function stopLeftovers(sinceMs, checkout = root) {

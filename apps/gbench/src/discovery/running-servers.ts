@@ -2,6 +2,12 @@
 // server's own command line, beside the port its process listens on. No port is asked.
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
+import {
+	type Listener,
+	listenersSoon,
+	processTableSoon,
+	workingFolderSoon,
+} from "../lib/process-table";
 import { checkoutOf } from "../lib/repository";
 import { Project, START_PORT } from "../project";
 import { discoveryOff, PROCESS_LIST_LIMIT_MS } from "./consts";
@@ -15,53 +21,9 @@ export interface RunningServer {
 	reloads?: boolean;
 }
 
-interface Listener {
-	pid: number;
-	url: string;
-	port: number;
-}
-
-/** A command's output, whatever it exits with; refused past the limit, so a slow answer is never read as "none". */
-async function outputOf(...command: [string, ...string[]]): Promise<string> {
-	if (!Bun.which(command[0])) return "";
-	const child = Bun.spawn(command, { stderr: "ignore", windowsHide: true });
-	let isLate = false;
-	const limit = setTimeout(() => {
-		isLate = true;
-		child.kill();
-	}, PROCESS_LIST_LIMIT_MS);
-	const text = await new Response(child.stdout).text();
-	clearTimeout(limit);
-	if (isLate) throw new Error(`${command[0]}: no answer in time`);
-	return text;
-}
-
-const isWindows = process.platform === "win32";
-
-/** `netstat`'s line, its state word in the system's language: what listens has no far end. */
-const NETSTAT_LINE =
-	/^\s*TCP\s+(\S+):(\d+)\s+(?:0\.0\.0\.0|\[::\]):0\s.*?(\d+)\s*$/;
-const LOOPBACK_OF: Record<string, string> = {
-	"0.0.0.0": "127.0.0.1",
-	"*": "127.0.0.1",
-	"[::]": "[::1]",
-};
-
 /** What listens on this machine now: each socket's address and its process. */
-export async function listeners(): Promise<Listener[]> {
-	const said = isWindows
-		? await outputOf("netstat", "-ano")
-		: await outputOf("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn");
-	// `lsof` says a process once, `p<pid>`, then `n<host>:<port>` for each of its sockets
-	let holder = "";
-	return said.split("\n").flatMap((line) => {
-		if (line.startsWith("p")) holder = line.slice(1);
-		const [, host = "", port, pid = holder] =
-			(isWindows ? NETSTAT_LINE : /^n(.+):(\d+)$/).exec(line) ?? [];
-		const url = `http://${LOOPBACK_OF[host] ?? host}:${port}`;
-		return port ? [{ pid: Number(pid), url, port: Number(port) }] : [];
-	});
-}
+export const listeners = (): Promise<Listener[]> =>
+	listenersSoon(PROCESS_LIST_LIMIT_MS);
 
 const ON_LOOPBACK = /^(?:http:\/\/)?(?:127\.0\.0\.1|\[::1\]):(\d+)$/;
 
@@ -113,19 +75,9 @@ export async function startPort(
 async function commandLinesWith(
 	named: string,
 ): Promise<[pid: number, command: string][]> {
-	const said = isWindows
-		? await outputOf(
-				"powershell.exe",
-				"-NoProfile",
-				"-NonInteractive",
-				"-Command",
-				`[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%${named}%'" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine -replace '\\s+',' ')" }`,
-			)
-		: await outputOf("ps", "-ww", "-o", "pid=,args=", "-A");
-	return said.split("\n").flatMap((line) => {
-		const [, pid, command = ""] = /^\s*(\d+) (.*?)\s*$/.exec(line) ?? [];
-		return command.includes(named) ? [[Number(pid), command]] : [];
-	});
+	return (await processTableSoon(PROCESS_LIST_LIMIT_MS)).flatMap(
+		({ pid, command }) => (command.includes(named) ? [[pid, command]] : []),
+	);
 }
 
 /** JS: the settings its CLI starts the server with, as JSON in the command line, its quotes escaped on Windows. */
@@ -181,10 +133,7 @@ async function folderOf(
 	config: string,
 ): Promise<string | undefined> {
 	if (isAbsolute(config)) return dirname(config);
-	const said = isWindows
-		? ""
-		: await outputOf("lsof", "-a", "-p", `${pid}`, "-d", "cwd", "-Fn");
-	const from = /^n(.+)$/m.exec(said)?.[1];
+	const from = await workingFolderSoon(pid, PROCESS_LIST_LIMIT_MS);
 	return from && dirname(resolve(from, config));
 }
 
