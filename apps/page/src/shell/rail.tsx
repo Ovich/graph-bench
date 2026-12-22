@@ -117,7 +117,7 @@ export function Rail(props: {
 					title={props.disconnected ? "disconnected" : "the bench answers"}
 				/>
 				<b data-testid="project-name" title={props.state?.project.folder}>
-					{props.state?.project.name ?? ""}
+					<UnderscoreBreaks name={props.state?.project.name ?? ""} />
 					{props.state?.home && (
 						<span className="rail-home" title={props.state.home}>
 							{props.state.home.split(/[\\/]/).at(-1)}
