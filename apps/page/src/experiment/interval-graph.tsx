@@ -50,7 +50,7 @@ export function readingOf(verdict: CriterionVerdict): {
 			? `${n} ${n === 1 ? unit.slice(0, -1) : unit}, a result needs ${needed}`
 			: word === "worse" && isTouching
 				? `${moved.down} ${unit} got worse and ${moved.up} better, too many to be chance`
-				: word === "no loss"
+				: word === "no loss seen"
 					? `None of the ${n} ${unit} got worse`
 					: isTouching
 						? "The interval includes no difference"
