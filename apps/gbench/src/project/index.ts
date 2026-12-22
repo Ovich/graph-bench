@@ -239,6 +239,41 @@ function installLine(config: LangGraphJson): string | undefined {
 		: undefined;
 }
 
+/** `src.dev.agent`: a Python graph named by its module, as LangGraph Python imports it, never a path (c1v1-5). */
+const PYTHON_MODULE = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/;
+const isPythonModule = (config: LangGraphJson, spec: string): boolean =>
+	config.language === "python" && PYTHON_MODULE.test(spec);
+
+/**
+ * The file a graph's spec names: a path from the config's folder; a Python module (c1v1-5) as its import finds it,
+ * `<module path>.py` or its package's `__init__.py`, under the config's folder or one of its local "dependencies".
+ */
+function graphSourceOf(
+	config: LangGraphJson,
+	spec: string,
+): string | undefined {
+	if (!isPythonModule(config, spec)) {
+		const file = join(config.folder, spec);
+		return existsSync(file) ? file : undefined;
+	}
+	const dependencies = Array.isArray(config.dependencies)
+		? config.dependencies.filter(
+				(each): each is string => typeof each === "string",
+			)
+		: [];
+	const roots = [
+		config.folder,
+		...dependencies.map((each) => resolve(config.folder, each)),
+	];
+	const parts = spec.split(".");
+	return roots
+		.flatMap((root) => [
+			`${join(root, ...parts)}.py`,
+			join(root, ...parts, "__init__.py"),
+		])
+		.find((candidate) => existsSync(candidate));
+}
+
 /** graph-bench-connect#D5: each problem and what to change. */
 function problems(config: LangGraphJson): string[] {
 	if (config.unreadable)
@@ -253,10 +288,12 @@ function problems(config: LangGraphJson): string[] {
 			found.push(
 				`graph id "${graph.id}" holds a character gbench can't carry: rename it with letters, digits, _ . - only`,
 			);
-		const file = join(config.folder, graph.file);
-		if (!existsSync(file)) {
+		const file = graphSourceOf(config, graph.file);
+		if (!file) {
 			found.push(
-				`${graph.id}: ${graph.file} not found from ${config.folder}: fix its path in ${CONFIG_FILE}`,
+				isPythonModule(config, graph.file)
+					? `${graph.id}: module ${graph.file} not found under ${config.folder} nor its "dependencies": fix its module path in ${CONFIG_FILE}`
+					: `${graph.id}: ${graph.file} not found from ${config.folder}: fix its path in ${CONFIG_FILE}`,
 			);
 			continue;
 		}

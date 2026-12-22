@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { CaptureState } from "../capture";
-import { type DoctorReport, doctorText } from ".";
+import { type DoctorReport, doctorText, oncePerNews } from ".";
 import { CALLS_CAPTURED_LINE, CALLS_NOT_SEEN_LINE } from "./consts";
 
 const reportWith = (capture: CaptureState | undefined): DoctorReport => ({
@@ -41,4 +41,30 @@ test("an active hook says its calls are captured, and no hook tells the stream's
 	expect(doctorText(reportWith({ kind: "off" }))).toContain(
 		CALLS_NOT_SEEN_LINE,
 	);
+});
+
+test("T125: 2024 checked on both loopbacks, each meeting nothing at the same three addresses, is said once; another finding stays", () => {
+	const unreachable = (asked: string, tried: string[]) => ({
+		finding: { kind: "unreachable", asked, tried, why: "refused" } as never,
+		alsoServes: [],
+		gone: [],
+	});
+	const both = [
+		unreachable("http://127.0.0.1:2024", [
+			"http://127.0.0.1:2024",
+			"http://localhost:2024",
+			"http://[::1]:2024",
+		]),
+		unreachable("http://[::1]:2024", [
+			"http://[::1]:2024",
+			"http://localhost:2024",
+			"http://127.0.0.1:2024",
+		]),
+		unreachable("http://127.0.0.1:2025", ["http://127.0.0.1:2025"]),
+	];
+	expect(
+		oncePerNews(both).map(
+			({ finding }) => (finding as { asked: string }).asked,
+		),
+	).toEqual(["http://127.0.0.1:2024", "http://127.0.0.1:2025"]);
 });

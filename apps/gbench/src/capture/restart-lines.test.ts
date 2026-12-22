@@ -54,6 +54,19 @@ describe("capture on: the restart, one line per shell", () => {
 		);
 	});
 
+	test("T125: a Python server's restart names --config <full path>, quoted per shell, so a Windows server tells its folder", () => {
+		const [, powershell, cmd, bash] = restartLines(
+			configOf("python", "C:/py app"),
+			sources,
+		);
+		expect(powershell).toEndWith(" --config 'C:/py app/langgraph.json'");
+		expect(cmd).toEndWith(' --config "C:/py app/langgraph.json"');
+		expect(bash).toEndWith(" --config 'C:/py app/langgraph.json'");
+		// a Node server tells its folder by itself: no --config
+		const [, js] = restartLines(configOf("js", "C:/app"), sources);
+		expect(js).not.toContain("--config");
+	});
+
 	test("NODE_OPTIONS keeps the project's own flags, from its env file and from the shell, in every shell's line", () => {
 		const folder = mkdtempSync(join(tmpdir(), "gbench-restart-"));
 		writeFileSync(

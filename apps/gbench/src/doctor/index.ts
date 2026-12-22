@@ -69,7 +69,7 @@ export type ServerFinding =
 			why: Unreachable["why"];
 	  };
 
-interface DoctorServer {
+export interface DoctorServer {
 	finding: ServerFinding;
 	/** The running instance's own state of this server when it differs from doctor's (only it can say reloading). */
 	instanceSays?: string;
@@ -239,6 +239,24 @@ function otherSchemeOf(url: string): string {
 		: `https:${url.slice("http:".length)}`;
 }
 
+/** T125: the checks, an unreachable one dropped where an earlier one tried the same addresses and met the same. */
+export function oncePerNews(checked: DoctorServer[]): DoctorServer[] {
+	return checked.filter((server, index) => {
+		const met = sameUnreachable(server);
+		return (
+			met === undefined ||
+			checked.findIndex((other) => sameUnreachable(other) === met) === index
+		);
+	});
+}
+
+/** What an unreachable check met, by the addresses it tried and why: none for one that answered. */
+function sameUnreachable({ finding }: DoctorServer): string | undefined {
+	return finding.kind === "unreachable"
+		? `${finding.why} ${[...finding.tried].sort().join(" ")}`
+		: undefined;
+}
+
 /** graph-bench-connect V1-4: the project's own start command when a readable `langgraph.json` is found, else the generic hint. */
 function startLineOf(project: DoctorProject | null): string {
 	return project?.startCommand ?? START_SERVER_HINT;
@@ -374,7 +392,7 @@ export async function doctor(
 	});
 	// what was asked may be a bare address (`127.0.0.1:2024`): the hooks are read by the address tried, whole (T84)
 	const hooks = Capture.hooksOfServers(findings.map(addressOf));
-	const servers = findings.map((finding, index): DoctorServer => {
+	const checked = findings.map((finding, index): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
 		);
@@ -419,6 +437,8 @@ export async function doctor(
 				: {}),
 		};
 	});
+	// T125: two addresses that tried the same ones and met the same nothing (2024 on both loopbacks) are said once
+	const servers = oncePerNews(checked);
 	// D40 (1): the exit speaks of the recorded servers, or of the one --url names (R10)
 	// graph-bench-connect#D22, V1-1: with nothing recorded, exit 5 when none of the default addresses answered
 	const judged = opts.url !== undefined || recordedServers.length > 0;
@@ -556,7 +576,13 @@ function projectOf(
 		...(servedAt ? { servedAt } : {}),
 		...(config.unreadable
 			? {}
-			: { startCommand: Project.startCommand(config, folder, port) }),
+			: {
+					// T125: the brief's one line, in record form where the store capture can work
+					startCommand: Capture.servedRecordedLine(
+						config.language,
+						Project.startCommand(config, folder, port),
+					),
+				}),
 		problems: Project.problems(config),
 	};
 }

@@ -11,6 +11,9 @@ import { composedNodeOptions, importFlagFor } from "./node-options";
 
 const powershellQuoted = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const bashQuoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+const cmdQuoted = (value: string) => `"${value}"`;
+/** Python's LangGraph CLI serving: `langgraph dev`, as uv or a venv runs it. */
+const PYTHON_DEV = /\blanggraph(?:\.exe)?\s+dev\b/;
 
 /** A process that holds an attached server's port: the restart has to wait for it to go. */
 export interface PortHolder {
@@ -91,11 +94,18 @@ export function restartLines(
 	const bash = variables
 		.map(([key, value]) => `${key}=${bashQuoted(value)} `)
 		.join("");
+	// T125: a Python server tells its folder by `--config <full path>` alone on Windows (README): the line gives it
+	const configOf = (quoted: (value: string) => string) =>
+		config.language === "python" &&
+		PYTHON_DEV.test(server) &&
+		!/\s(?:--config|-c)[= ]/.test(server)
+			? ` --config ${quoted(config.configFile)}`
+			: "";
 	return [
 		...heldLines(context.holders ?? []),
 		"restart your server with the hook's variables set, one line per shell (keep your own flags, e.g. --host, in place of the default command):",
-		`  PowerShell: ${powershell}${server}`,
-		`  cmd:        ${cmd}${server}`,
-		`  bash:       ${bash}${server}`,
+		`  PowerShell: ${powershell}${server}${configOf(powershellQuoted)}`,
+		`  cmd:        ${cmd}${server}${configOf(cmdQuoted)}`,
+		`  bash:       ${bash}${server}${configOf(bashQuoted)}`,
 	];
 }

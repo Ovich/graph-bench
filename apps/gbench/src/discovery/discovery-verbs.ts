@@ -600,8 +600,8 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		lines.join("\n"),
 		[
 			...(context.records.recordings.current() ? [] : [RECORD_ON_LINE]),
-			servedRecordedLine(
-				config,
+			Capture.servedRecordedLine(
+				config.language,
 				Project.startCommand(config, context.folder, port),
 			),
 			...(problems.length > 0 ? ["gbench doctor"] : []),
@@ -609,22 +609,6 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		EXIT.done,
 		{ servers: [], langgraphConfig: config },
 	);
-}
-
-/**
- * T87: the serve line in record form where the store capture can work (a JS server, a Node that loads the hook): only a
- * server `gbench record` starts loads it. `cd '<folder>'; ` stays first.
- */
-function servedRecordedLine(
-	config: NonNullable<ReturnType<typeof Project.find>>,
-	serve: string,
-): string {
-	const isStoreCaptured =
-		config.language === "js" &&
-		Capture.storeCaptureLine() === "store capture: on";
-	return isStoreCaptured
-		? serve.replace(/^((?:cd (?:'[^']*'|\S+); )?)/, "$1gbench record -- ")
-		: serve;
 }
 
 /** Any thread the records know as waiting on a resume, the newest run's first (D23). */

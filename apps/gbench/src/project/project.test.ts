@@ -105,6 +105,26 @@ test("problems: each one names what to change; a clean config has none", () => {
 	);
 });
 
+test("c1v1-5: a Python graph named by its module is found as LangGraph Python imports it, a module or a package; one nowhere is said a module", () => {
+	const repo = scratchRepo({
+		"langgraph.json": JSON.stringify({
+			dependencies: ["."],
+			graphs: {
+				dev_agent_py: "src.dev.agent:graph",
+				packaged_py: "src.dev:graph",
+				lost_py: "src.dev.lost:graph",
+			},
+		}),
+		"src/dev/agent.py": "graph = 1",
+		"src/dev/__init__.py": "graph = 2",
+	});
+	const config = Project.find(repo);
+	if (!config) throw new Error("no config");
+	expect(Project.problems(config)).toEqual([
+		`lost_py: module src.dev.lost not found under ${repo} nor its "dependencies": fix its module path in langgraph.json`,
+	]);
+});
+
 test("T15, one project a repository: its root, a subfolder and its server's folder open the same one; outside any, none", () => {
 	const repo = scratchRepo({
 		"gbench.json": "{}",

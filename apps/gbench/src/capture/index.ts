@@ -351,6 +351,16 @@ function serverCaptureState(
 	};
 }
 
+/**
+ * T87: a server's serve line in record form where the store capture can work (a JS server, a Node that loads the hook):
+ * only a server `gbench record` starts loads it. `cd '<folder>'; ` stays first. The brief's and doctor's one line (T125).
+ */
+function servedRecordedLine(language: string, serve: string): string {
+	return language === "js" && storeCaptureLine() === "store capture: on"
+		? serve.replace(/^((?:cd (?:'[^']*'|\S+); )?)/, "$1gbench record -- ")
+		: serve;
+}
+
 const servedGraphIds = (folder: string, home?: string): string[] =>
 	Records.readFor(folder, { home }, ({ graphs }) =>
 		graphs.list().map((graph) => graph.graphId),
@@ -359,6 +369,7 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 export const Capture = {
 	/** `store capture: on`, or `off (why)`: the brief's, doctor's and `--dry-run`'s line (CLI decision 13). */
 	storeCaptureLine,
+	servedRecordedLine,
 	/** The brief's and doctor's: off while no server here loads the hook, whatever Node can (V1-39). */
 	storeCaptureHereOf,
 	/** This build's hooks written to the home, as the instance does at its start: their paths. */

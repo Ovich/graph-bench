@@ -1,0 +1,49 @@
+// T125: doctor's line to serve the project is the brief's, in record form where the store capture can work.
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Capture } from "../capture";
+import { Project } from "../project";
+import { doctor } from ".";
+
+const saved = {
+	GBENCH_HOME: process.env.GBENCH_HOME,
+	GBENCH_NO_HUB: process.env.GBENCH_NO_HUB,
+	GBENCH_NO_DISCOVER: process.env.GBENCH_NO_DISCOVER,
+};
+beforeAll(() => {
+	process.env.GBENCH_HOME = mkdtempSync(
+		join(tmpdir(), "gbench-doctor-next-home-"),
+	);
+	process.env.GBENCH_NO_HUB = "1";
+	process.env.GBENCH_NO_DISCOVER = "1";
+});
+afterAll(() => {
+	for (const [name, value] of Object.entries(saved))
+		if (value === undefined) delete process.env[name];
+		else process.env[name] = value;
+});
+
+test("T125: a JS project's serve line in doctor is the brief's: `gbench record -- …` where the store capture works", async () => {
+	const folder = join(
+		mkdtempSync(join(tmpdir(), "gbench-doctor-next-")),
+		"app",
+	);
+	mkdirSync(folder);
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ node_version: "20", graphs: { agent: "./g.ts:graph" } }),
+	);
+	writeFileSync(join(folder, "g.ts"), "export const graph = 1;");
+	const report = await doctor(folder, { home: process.env.GBENCH_HOME });
+	const config = Project.find(folder);
+	if (!config) throw new Error("no config");
+	const brief = Capture.servedRecordedLine(
+		"js",
+		Project.startCommand(config, folder, 2024),
+	);
+	expect(report.langgraphConfig?.startCommand).toBe(brief);
+	if (Capture.storeCaptureLine() === "store capture: on")
+		expect(brief).toStartWith("gbench record -- ");
+});
