@@ -1,6 +1,6 @@
 # Parity: what the page shows, what the CLI gives
 
-The page and the CLI read the same records, so an agent reads everything a human sees (one-design#D6, #D16). One row per component of the page named in kebab case (90 names; the prototype's own `prototype-bar` and `components-legend` are not built); the Experiments screens, named as the node-replay prototype names them, have their own table below. **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
+The page and the CLI read the same records, so an agent reads everything a human sees (one-design#D6, #D16). One row per component of the page named in kebab case (95 names; the prototype's own `prototype-bar` and `components-legend` are not built); the Experiments screens, named as the node-replay prototype names them, have their own table below. **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
 
 Reading a row: the command prints the data as text; with `--json` it prints one envelope `{kind, address, data, truncated, next, text, exit}`, and the last column is the path into it. `gbench show --help` lists every form.
 
@@ -100,6 +100,11 @@ Checking a row on a copy of real records: run with `GBENCH_HOME` set to a test h
 | `calls-facts`        | the run's calls: count, time, tokens, cost, failures                                          | `gbench show <graph_id>/<run>`                       | `data.calls`                                              |
 | `cost-facts`         | the run's cost, tokens and cache read share                                                   | `gbench show <graph_id>/<run> --cost`                | `data`                                                    |
 | `cache-facts`        | read share, saved, on writes, missed                                                          | `gbench show <graph_id>/<run> --cache`               | `data.share`, `data.saved`, `data.onWrites`, `data.calls` |
+| `store-items`        | each item the run touched, by namespace: what it did against the seed, its steps, its node    | `gbench show <graph_id>/<run> --store`               | `data.store.ops`, `data.store.changes`                    |
+| `store-ops`          | every store call of the run, in order, with what a read found                                 | `gbench show <graph_id>/<run> --store`               | `data.store.ops`                                          |
+| `store-item`         | an item opened: its value at the end, every call on it                                        | `gbench show <graph_id>/<run> --store`               | `data.store.seed`, `data.store.changes`                   |
+| `store-change`       | what the run changed of an item, against the seed                                             | `gbench show <graph_id>/<run> --store`               | `data.store.changes`                                      |
+| `store-item-ops`     | every call on an item: its step, what it did or found, its node                               | `gbench show <graph_id>/<run> --store`               | `data.store.ops`                                          |
 
 ## The Experiments screens (node-replay)
 
@@ -113,6 +118,7 @@ Named as the prototype names them (`data-component` in PascalCase); `parity.test
 | `CodeDiff`                                                                                  | the version's code against the original                                                                   | `gbench show <version>`                            | `data.verdict`                    |
 | `NodeCases`, `CaseFilters`, `CaseOrder`, `CasePick`, `CaseGrid`                             | a version's cases and pairs, from its first replay on                                                     | `gbench show compare:<n>`                          | `data.cases`                      |
 | `CaseHead`, `AtlasPair`, `PairSide`, `JudgesWords`, `ContextDiff`                           | one pair: both outputs, the judges' answers and reasons, what each call was sent                          | `gbench show <version>/<case>`                     | `data`                            |
+| `PairStore`, `PairStoreGrid`, `PairStoreItem`                                               | a whole graph's pair: the seed, what each side left in the store, one against the other                   | `gbench show <version>/<case> --store`             | `data.store`                      |
 | `ExperimentSetup`, `SetupCases`, `SetupCaseGrid`                                            | the cases worked on and held back, those disputed                                                         | `gbench start <file> --check`                      | `data.cases`, `data.heldBack`     |
 | `SetupQuestions`                                                                            | the questions as each set of them had them                                                                | `gbench show exp:<n>`                              | `data.experiment.rubrics`         |
 | `RunPage`, `RunNodes`, `RunCalls`                                                           | one sample's run: its nodes and calls                                                                     | `gbench show <version>/<case>/<k>`                 | `data.sample`                     |
