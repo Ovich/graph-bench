@@ -1,6 +1,6 @@
 // The pool's tags (store-capture §3a, CLI decision 8): gbench.json's `"tags": "./case-tags.mjs"`, a project program given
-// `({ input, seed })` that returns a few `key:value` tags. Run once per entry, in its own process, once a read brings no
-// more lines of its root (its seed whole); kept with the entry under a hash of the program, the input and the seed, which
+// `({ input, seed })` that returns a few `key:value` tags. Run once per entry, in its own process, once its root's run is
+// over and a read brings no more lines of it (its seed whole); kept with the entry under a hash of the program, the input and the seed, which
 // a duplicate shares and takes the tags of, so only a changed program runs it again. The bench infers nothing of its own.
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -40,14 +40,25 @@ const tagsHashOf = (
 
 /** The program's last mark per project, to see it change between ticks. */
 const lastMarks = new Map<string, string>();
-/** The roots the last read touched, per project: still filling their seed, tagged once a read touches them no more. */
-const filling = new Map<string, ReadonlySet<string>>();
+/**
+ * The roots still filling their seed, per project, and whether their run was over at the last read. A root is tagged by a
+ * read that brings none of its lines after one that saw its run over: a pause inside a run (a model call) settles nothing,
+ * nor does a verb's read right after the intake's (T47 item 4).
+ */
+const filling = new Map<string, Map<string, boolean>>();
+
+/** Whether the root's run is over: a server run once its server says it ended; one with no run row, at once. */
+function isOver(records: Records, root: string): boolean {
+	const runId = records.entries.get(root)?.runId;
+	const status = runId ? records.runs.ofRunId(runId)?.status : undefined;
+	return status !== "pending" && status !== "running";
+}
 /** When each project's program was last looked at by a read that brought nothing to tag: a change is seen within this. */
 const idleLookedAt = new Map<string, number>();
 const IDLE_PROGRAM_LOOK_MS = 5_000;
 
 /**
- * Tags the entries of the roots the last read touched and this one did not, and every kept entry when the program
+ * Tags the entries of the roots that settled (above), and every kept entry when the program
  * changed since the last call: those whose hash moved, in one run of the program; an entry whose hash another was
  * tagged under takes its tags (a duplicate). A throw or an answer that is no list of tags keeps no tag, said by none.
  */
@@ -56,10 +67,14 @@ export function tagEntries(
 	touched: ReadonlySet<string>,
 ): void {
 	const { folder } = records.project;
-	const settled = [...(filling.get(folder) ?? [])].filter(
-		(root) => !touched.has(root),
+	const roots = filling.get(folder) ?? new Map<string, boolean>();
+	filling.set(folder, roots);
+	const settled = [...roots].flatMap(([root, wasOver]) =>
+		wasOver && !touched.has(root) ? [root] : [],
 	);
-	filling.set(folder, touched);
+	for (const root of settled) roots.delete(root);
+	for (const root of new Set([...touched, ...roots.keys()]))
+		roots.set(root, isOver(records, root));
 	// a read with nothing to tag looks for a changed program once in a few seconds, not each second (T19)
 	if (!touched.size && !settled.length) {
 		const now = performance.now();
@@ -72,7 +87,7 @@ export function tagEntries(
 	const changed = lastMarks.get(folder) !== program.mark;
 	lastMarks.set(folder, program.mark);
 	const entries: EntryRecord[] = changed
-		? records.entries.kept().filter((entry) => !touched.has(entry.root))
+		? records.entries.kept().filter((entry) => !roots.has(entry.root))
 		: settled.flatMap((root) =>
 				records.entries.ofRoot(root).filter((entry) => !entry.replay),
 			);

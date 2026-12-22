@@ -361,3 +361,36 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 	]);
 	expect(Bun.file(counter).size).toBe(2);
 });
+
+test("T47: a root is tagged once its run is over and a read after brings none of its lines; a pause inside the run settles nothing", () => {
+	const { records, folder } = projectWith([
+		invoke("e1", "intake"),
+		item("a", 1),
+		snapshot("e1", ["a"]),
+	]);
+	const counter = join(folder, "ran.txt");
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		`import { appendFileSync } from "node:fs";
+export default () => { appendFileSync(${JSON.stringify(counter)}, "x"); return ["user:u1"]; };`,
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	const run = records.runs.ofRunId(
+		records.entries.get("e1")?.runId ?? "",
+	) as NonNullable<ReturnType<typeof records.runs.ofRunId>>;
+	records.runs.update(run, { status: "running" });
+	Recording.tagEntries(records, new Set(["e1"]));
+	// its model call: reads with none of its lines while it runs
+	Recording.tagEntries(records, new Set());
+	Recording.tagEntries(records, new Set());
+	expect(Bun.file(counter).size).toBe(0);
+	records.runs.update(run, { status: "success" });
+	// the read that sees it over may have missed its last lines: the next one tags
+	Recording.tagEntries(records, new Set());
+	expect(Bun.file(counter).size).toBe(0);
+	Recording.tagEntries(records, new Set());
+	expect(Bun.file(counter).size).toBe(1);
+});
