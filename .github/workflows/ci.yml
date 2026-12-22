@@ -282,7 +282,7 @@ jobs:
   # pnpm 12, uv 0.11.3, Python 3.13.5); the flows on the examples' stand-in for Anthropic, no key. Logs as an artifact.
   macos:
     if: inputs.jobs == 'macos'
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       GBENCH_NO_HUB: "1"
