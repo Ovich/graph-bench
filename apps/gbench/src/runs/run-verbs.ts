@@ -1019,6 +1019,7 @@ export async function seededRunAnswer(
 			[
 				`${graphId}/thread:${started.threadId}  failed on the original's server: ${end.error}`,
 				...(end.log ? [`  its server's log: ${end.log}`] : []),
+				...(await Versions.failureLinesOf(end.log, end.error)),
 			].join("\n"),
 			next,
 			EXIT.failed,

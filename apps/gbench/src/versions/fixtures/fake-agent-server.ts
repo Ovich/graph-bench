@@ -89,6 +89,8 @@ const answering = async (path: string, request: Request) => {
 	const runId = crypto.randomUUID();
 	const values = { ...input, reply, sent: reply };
 	if (!input?.fail) lastRunOf.set(threadId, { runId, values });
+	// as a dev server logs a run that threw (V1-51)
+	else console.error(`Error: ${input.fail}\n    at graph (src/graph.ts:1:1)`);
 	const events = [
 		["metadata", { run_id: runId }],
 		...(input?.fail

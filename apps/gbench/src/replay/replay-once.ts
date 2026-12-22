@@ -26,6 +26,7 @@ import type {
 	Records,
 	SampleRecord,
 } from "../records";
+import { Versions } from "../versions";
 import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
 import { outsideCauseOf, rateLimitOf } from "./failure-cause";
 import type { ReplayTarget } from "./replay-check";
@@ -182,6 +183,10 @@ export async function replayOnce(
 	if (!fold.error) return sample;
 	const { name, text } = fold.error;
 	const failed = `${name ? `${name}: ` : ""}${text}`;
+	// V1-51: the server's own words, and how it gets its environment where a key or variable was missing
+	const said = (await Versions.failureLinesOf(target.served.log, failed))
+		.map((line) => `\n${line}`)
+		.join("");
 	const cause = outsideCauseOf(fold.error, captured);
 	const next: string[] = [];
 	const limited = cause && rateLimitOf(fold.error, captured);
@@ -197,14 +202,14 @@ export async function replayOnce(
 		throw paid(
 			new ReplayEnded(
 				{ kind: "failed" },
-				`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}`,
+				`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}${said}`,
 				next,
 			),
 			cause,
 		);
 	throw new ReplayEnded(
 		{ kind: "crashed", sample: { ...sample, failed } },
-		`${id} failed on ${target.version.name}: ${failed}`,
+		`${id} failed on ${target.version.name}: ${failed}${said}`,
 		next,
 	);
 }

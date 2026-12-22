@@ -174,6 +174,32 @@ test("T83: a seeded run that throws is failed, with its error and its server's l
 	expect(answer.next).toEqual([`gbench show shop/${run?.name}`]);
 }, 120_000);
 
+test("V1-51: a seeded run that found no key says how the bench's servers get their environment", async () => {
+	const { records, repo, seed } = seededRepo("no-key");
+	const input = { topic: "x", fail: "Anthropic API key not found" };
+	const started = await startSeededRun(
+		{ records, folder: repo },
+		"shop",
+		input,
+		seed,
+		{ hook: STAND_IN_HOOK },
+	);
+	seededRootKept(records, repo, started.threadId, input);
+	const answer = await seededRunAnswer(
+		answerContext(records, repo),
+		"shop",
+		seed,
+		started,
+		false,
+	);
+	expect(answer.exit).toBe(EXIT.failed);
+	// the log's line (the fixture's `Error: Anthropic API key not found`) is the stream's error already: not said twice
+	expect(answer.text).not.toContain("its server's log says:");
+	expect(answer.text).toContain(
+		"hint: the bench's servers run with the environment of the shell its instance started from (less GBENCH_ANTHROPIC_*) and the env file their langgraph.json names",
+	);
+}, 120_000);
+
 test("T83: a seeded run keeps its input, its final state and its output, and is said seeded, never the app's", async () => {
 	const { records, repo, seed } = seededRepo("keeps");
 	const input = { topic: "x" };
