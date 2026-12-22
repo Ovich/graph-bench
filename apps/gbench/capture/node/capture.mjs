@@ -1,7 +1,7 @@
 // graph-bench capture hook for Node, loaded with NODE_OPTIONS=--import "file:///<path>/capture.mjs".
 // It records each model call this process makes inside a LangGraph run (request and response bytes, tags from the run
-// context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.<UTC day>.jsonl, one file per day; the lines are described in FORMAT.md next to this file's
-// folder. NODE_OPTIONS reaches every Node process of the shell, so a call outside any graph run is let through untouched
+// context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.<UTC day>.jsonl, a file per day; the lines are described in
+// FORMAT.md next to this file's folder. NODE_OPTIONS reaches every Node process of the shell, so a call outside any graph run is let through untouched
 // and the file is made at the first graph call: a process that never makes one (a dev server, a watcher) writes nothing.
 // It makes no network call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on
 // any error of its own lets the call through untouched (capture-hook#D1-D5, D25).
@@ -246,7 +246,7 @@ class CallRecord {
 			firstCallAnnounced = true;
 			writeStatus("first_call", { layer });
 		}
-		writeLine({
+		this.write({
 			type: "start",
 			id: this.id,
 			layer,
@@ -256,43 +256,47 @@ class CallRecord {
 			request_headers: requestHeaders,
 			retry: Number(requestHeaders["x-stainless-retry-count"]) || 0,
 			...tags,
-		}, this.file);
+		});
+	}
+	/** A line of this call, to the file it began in. */
+	write(line) {
+		writeLine(line, this.file);
 	}
 	requestBody(bytes) {
 		this.bodyParts = undefined;
-		writeLine({
+		this.write({
 			type: "request_body",
 			id: this.id,
 			b64: bytes.toString("base64"),
-		}, this.file);
+		});
 	}
 	response(status, headerPairs) {
-		writeLine({
+		this.write({
 			type: "response",
 			id: this.id,
 			status,
 			response_headers: allowlisted(headerPairs, KEPT_RESPONSE_HEADER),
-		}, this.file);
+		});
 	}
 	chunk(bytes) {
-		writeLine({
+		this.write({
 			type: "chunk",
 			id: this.id,
 			b64: Buffer.from(bytes).toString("base64"),
-		}, this.file);
+		});
 	}
 	done(error) {
 		if (this.finished) return;
 		this.finished = true;
 		if (this.bodyParts) this.requestBody(Buffer.concat(this.bodyParts));
 		callsCaptured++;
-		writeLine({
+		this.write({
 			type: "done",
 			id: this.id,
 			...(error
 				? { error: String(error?.message ?? error).slice(0, 500) }
 				: {}),
-		}, this.file);
+		});
 	}
 }
 

@@ -1,6 +1,7 @@
-// The capture hook's raw files (`<pid>.jsonl`, request and response bodies as base64): removed by retention and by
-// `gbench purge`, so what the bench says it deleted is gone from the disk too (capture-hook#D14, D34d). A file a
-// running process still writes is left, and named.
+// The capture hook's raw files (`<pid>.<UTC day>.jsonl`, one per process and day, T59b; `<pid>.jsonl` from an older
+// hook; request and response bodies as base64): removed by retention and by `gbench purge`, so what the bench says it
+// deleted is gone from the disk too (capture-hook#D14, D34d). A running process's file of today is left, and named;
+// its past days go whole.
 import {
 	closeSync,
 	existsSync,
@@ -18,14 +19,15 @@ import type { RecordingRecord, Records } from "../records";
 import { VERSIONS_CAPTURE_FOLDER, Versions } from "../versions";
 
 /**
- * A capture folder's files, by their path inside it with `/`: its own `<pid>.jsonl`, and each version server's under
- * `versions/<version>/` (store-capture §5).
+ * A capture folder's files, by their path inside it with `/`: its own, and each version server's under
+ * `versions/<version>/` (store-capture §5); each process's days in order.
  */
 export function captureFilesIn(folder: string): string[] {
 	const jsonl = (inside: string) => {
 		try {
 			return readdirSync(join(folder, inside))
 				.filter((name) => name.endsWith(".jsonl"))
+				.sort()
 				.map((name) => (inside ? `${inside}/${name}` : name));
 		} catch {
 			return [];
@@ -47,6 +49,26 @@ export function captureFilesIn(folder: string): string[] {
 
 /** A hook's `unserved_graph` status line (FORMAT.md), whole. */
 const UNSERVED_LINE = /^\{.*"phase":"unserved_graph".*$/gm;
+
+/** A hook's file name: its pid, then its UTC day (none from a hook before T59b). */
+const CAPTURE_FILE_NAME = /^(\d+)(?:\.\d{4}-\d{2}-\d{2})?\.jsonl$/;
+
+/** The folder's own hook files (the versions' aside) by pid, each pid's paths oldest day first. */
+export function captureFilesByPid(folder: string): Map<number, string[]> {
+	const byPid = new Map<number, string[]>();
+	let names: string[] = [];
+	try {
+		names = readdirSync(folder).sort();
+	} catch {
+		// no hook wrote here yet
+	}
+	for (const name of names) {
+		const pid = Number(CAPTURE_FILE_NAME.exec(name)?.[1]);
+		if (Number.isInteger(pid))
+			byPid.set(pid, [...(byPid.get(pid) ?? []), join(folder, name)]);
+	}
+	return byPid;
+}
 
 /** The names the app's hooks invoked that no served graph has, written in the window; version servers' aside. */
 function unservedGraphsIn(
@@ -205,14 +227,27 @@ function removalVerdict(
 	}
 }
 
-/** Removes the folder's capture files the scope takes, those whose process is gone; the rest are named when a purge asked. */
+/**
+ * Removes the folder's capture files the scope takes, but a running process's last (today's: the one it appends to);
+ * the rest are named when a purge asked.
+ */
 export function removeCaptureFiles(
 	folder: string,
 	scope: CaptureFilesScope,
 	isGone: (pid: number) => boolean,
 ): CaptureFilesRemoval {
 	const result: CaptureFilesRemoval = { removed: [], kept: [] };
-	for (const name of captureFilesIn(folder)) {
+	const names = captureFilesIn(folder);
+	// names are sorted, so a process's last day is its last name in its folder
+	const isLastOfItsProcess = (name: string, at: number) => {
+		const next = names[at + 1];
+		return (
+			next === undefined ||
+			dirname(next) !== dirname(name) ||
+			pidOfCaptureFile(next) !== pidOfCaptureFile(name)
+		);
+	};
+	for (const [at, name] of names.entries()) {
 		const path = join(folder, name);
 		let verdict: ReturnType<typeof removalVerdict>;
 		try {
@@ -226,7 +261,10 @@ export function removeCaptureFiles(
 			continue;
 		}
 		const pid = pidOfCaptureFile(name);
-		if (!Number.isInteger(pid) || !isGone(pid)) {
+		if (
+			!Number.isInteger(pid) ||
+			(!isGone(pid) && isLastOfItsProcess(name, at))
+		) {
 			result.kept.push({
 				name,
 				why: `process ${pid} still writes it`,

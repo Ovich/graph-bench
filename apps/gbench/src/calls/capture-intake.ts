@@ -1,4 +1,4 @@
-// The capture hook's files into the records (capture-hook#D6, #D14, #D24): the instance reads each `<pid>.jsonl` of its
+// The capture hook's files into the records (capture-hook#D6, #D14, #D24): the instance reads each `<pid>.<day>.jsonl` of its
 // folder's capture folder, and each version server's under `versions/` (store-capture §5), from where it stopped, keeps
 // each complete call and the store capture's lines (invocations, store calls, snapshots, items, outside reads), drops
 // what is older than the retention.

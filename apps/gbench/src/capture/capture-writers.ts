@@ -4,8 +4,8 @@
 // writer belongs to an attached server when it is the process listening on the server's port, or one of its ancestors or
 // descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
-import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
 import { listenersNow, processTable } from "../lib/process-table";
 import type { HookLoaded } from "./capture-state";
@@ -54,15 +54,7 @@ export function livePidsIn(
 	captureFolder: string,
 	isAlive: (pid: number) => boolean = processIsAlive,
 ): number[] {
-	let names: string[];
-	try {
-		names = readdirSync(captureFolder);
-	} catch {
-		return [];
-	}
-	return names
-		.map((name) => Number(name.match(/^(\d+)\.jsonl$/)?.[1]))
-		.filter((pid) => Number.isInteger(pid) && isAlive(pid));
+	return [...Calls.captured.filesByPid(captureFolder).keys()].filter(isAlive);
 }
 
 /** The live pids still the processes that wrote their files: one reused by a program started after its file's first
@@ -72,9 +64,11 @@ export function hookedPidsIn(
 	probe: ProcessProbe = systemProbe,
 ): number[] {
 	const pids = livePidsIn(captureFolder);
+	const files = Calls.captured.filesByPid(captureFolder);
 	const started = pids.length ? probe.startedAt?.(pids) : undefined;
 	return pids.filter((pid) => {
-		const wrote = firstLineAtOf(join(captureFolder, `${pid}.jsonl`));
+		// its first day's first line: a later day's carries the time of its own
+		const wrote = firstLineAtOf(files.get(pid)?.[0] ?? "");
 		// the system or the file saying nothing of it: kept, never guessed away
 		return (
 			!started?.has(pid) ||

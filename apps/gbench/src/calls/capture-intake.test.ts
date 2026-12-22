@@ -273,3 +273,32 @@ test("retention at the start also deletes the capture files wholly past it, thos
 	expect(existsSync(file(32))).toBe(true);
 	expect(records.captured.count()).toBe(1);
 });
+
+test("T59b: a live hook past midnight: retention deletes its past days whole, today's file stays and is still read", () => {
+	const { records, intake } = folderWith();
+	const dayFile = (day: number) =>
+		join(
+			intake.folder,
+			`33.${new Date(NOW - day * 86_400_000).toISOString().slice(0, 10)}.jsonl`,
+		);
+	const load = `${JSON.stringify({ t: NOW, pid: 33, type: "status", phase: "load", cwd: "/p" })}\n`;
+	const old = new Date(NOW - 9 * 86_400_000);
+	writeFileSync(
+		dayFile(9),
+		`${load}${callLines(33, 1, old.getTime(), tagsOf("think")).join("\n")}\n`,
+	);
+	utimesSync(dayFile(9), old, old);
+	writeFileSync(dayFile(0), load);
+	// the process still runs: its past day goes, the file it appends to never
+	Calls.captured
+		.startIntake(records, { ...intake, isGone: () => false })
+		.stop();
+	expect(existsSync(dayFile(9))).toBe(false);
+	expect(existsSync(dayFile(0))).toBe(true);
+	appendFileSync(
+		dayFile(0),
+		`${callLines(33, 2, NOW - 500, tagsOf("think")).join("\n")}\n`,
+	);
+	expect(Calls.captured.readNow(records, intake)).toBe(1);
+	expect(records.captured.count()).toBe(1);
+});

@@ -452,7 +452,13 @@ export const Capture = {
 				const loaded =
 					writer.server === null
 						? undefined
-						: hookLoadedIn(join(captureFolder, `${writer.pid}.jsonl`));
+						: hookLoadedIn(
+								// each day's file starts with the process's status so far
+								Calls.captured
+									.filesByPid(captureFolder)
+									.get(writer.pid)
+									?.at(-1) ?? "",
+							);
 				return loaded ? { ...writer, loaded } : writer;
 			},
 		);

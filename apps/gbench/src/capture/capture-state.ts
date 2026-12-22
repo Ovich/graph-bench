@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { ServerCaptureState } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
 
 export type CaptureState =
@@ -100,7 +101,8 @@ function lineOf(text: string): Record<string, unknown> | undefined {
 	}
 }
 
-function hookProcessOf(pid: number, file: string): HookProcess | undefined {
+/** A hook's process from its files, its days in order: its last word wins. */
+function hookProcessOf(pid: number, files: string[]): HookProcess | undefined {
 	let cwd: string | undefined;
 	const hook: HookProcess = {
 		pid,
@@ -108,7 +110,8 @@ function hookProcessOf(pid: number, file: string): HookProcess | undefined {
 		exited: false,
 		assistantsCalled: new Set(),
 	};
-	for (const text of readFileSync(file, "utf8").split("\n")) {
+	const texts = files.flatMap((file) => readFileSync(file, "utf8").split("\n"));
+	for (const text of texts) {
 		const line = lineOf(text);
 		if (!line) continue;
 		if (line.type === "start" && typeof line.assistant_id === "string")
@@ -150,12 +153,10 @@ export function captureStateOf(
 	isAlive: (pid: number) => boolean = processIsAlive,
 ): CaptureState {
 	if (!existsSync(captureFolder)) return { kind: "off" };
-	const hooked = readdirSync(captureFolder)
-		.flatMap((name) => {
-			const pid = Number(name.match(/^(\d+)\.jsonl$/)?.[1]);
-			if (!Number.isInteger(pid) || !isAlive(pid)) return [];
-			return [hookProcessOf(pid, join(captureFolder, name))];
-		})
+	const hooked = [...Calls.captured.filesByPid(captureFolder)]
+		.flatMap(([pid, files]) =>
+			isAlive(pid) ? [hookProcessOf(pid, files)] : [],
+		)
 		.filter(
 			(hook): hook is HookProcess =>
 				hook !== undefined &&
@@ -264,16 +265,10 @@ export function captureDirElsewhereOf(
 		return undefined;
 	}
 	for (const folder of others) {
-		let names: string[];
-		try {
-			names = readdirSync(folder);
-		} catch {
-			continue;
-		}
-		for (const name of names) {
-			const pid = Number(name.match(/^(\d+)\.jsonl$/)?.[1]);
-			if (!Number.isInteger(pid) || !isAlive(pid)) continue;
-			const cwd = loadCwdOf(join(folder, name));
+		for (const [pid, files] of Calls.captured.filesByPid(folder)) {
+			if (!isAlive(pid)) continue;
+			// each day's file starts with the process's load line
+			const cwd = loadCwdOf(files.at(-1) as string);
 			if (cwd !== undefined && sameFolder(cwd, projectFolder))
 				return { captureDir: folder, ownDir: captureFolder };
 		}

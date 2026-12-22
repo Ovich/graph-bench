@@ -1,11 +1,12 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Records } from "../records";
 import { dropCallsFromCaptureFile } from "./capture-file-lines";
 import {
 	type CaptureFilesRemoval,
 	type CaptureFilesScope,
+	captureFilesByPid,
 	pidIsGone,
 	removeCaptureFiles,
 } from "./capture-files";
@@ -69,23 +70,28 @@ export function purgeCapturedOfRuns(
 ): CapturedRunsPurge {
 	const held = records.captured.identifiersOfRuns(runIds);
 	const calls = records.captured.removeOf({ assistantIds: [], runIds });
+	const folder = records.project.captureFolder;
+	const filesOfPid = captureFilesByPid(folder);
 	const lineIdsByFile = new Map<string, Set<string>>();
-	for (const { id, pid } of held) {
-		const file = `${pid}.jsonl`;
-		const lineIds = lineIdsByFile.get(file) ?? new Set<string>();
-		// a record's id is `<line id>@<sent at ms>`, the hook's own id on each of its lines
-		lineIds.add(id.slice(0, id.lastIndexOf("@")));
-		lineIdsByFile.set(file, lineIds);
-	}
+	// a process's call is in one of its days' files: each is rewritten without the lines it holds
+	for (const { id, pid } of held)
+		for (const path of filesOfPid.get(pid) ?? []) {
+			const file = basename(path);
+			const lineIds = lineIdsByFile.get(file) ?? new Set<string>();
+			// a record's id is `<line id>@<sent at ms>`, the hook's own id on each of its lines
+			lineIds.add(id.slice(0, id.lastIndexOf("@")));
+			lineIdsByFile.set(file, lineIds);
+		}
 	const rewritten: string[] = [];
 	for (const [file, lineIds] of lineIdsByFile) {
-		const path = join(records.project.captureFolder, file);
+		const path = join(folder, file);
 		if (!existsSync(path)) continue;
 		const settled = dropCallsFromCaptureFile(
 			path,
 			lineIds,
 			records.captured.fileOffset(file),
 		);
+		if (settled === undefined) continue;
 		records.captured.setFileOffset(file, settled);
 		rewritten.push(file);
 	}

@@ -26,7 +26,11 @@ import {
 	requestOf,
 	rowsOf,
 } from "./call-views";
-import { checkoutOfCaptureFile, unnamedGraphLines } from "./capture-files";
+import {
+	captureFilesByPid,
+	checkoutOfCaptureFile,
+	unnamedGraphLines,
+} from "./capture-files";
 import { CaptureIntake } from "./capture-intake";
 import {
 	purgeCapturedAll,
@@ -150,6 +154,8 @@ export const Calls = {
 		purgeOfRuns: purgeCapturedOfRuns,
 		unnamedGraphLines,
 		checkoutOf: checkoutOfCaptureFile,
+		/** The hook files of a capture folder by pid, each pid's days in order (T59b). */
+		filesByPid: captureFilesByPid,
 		/** The days a capture folder keeps its calls, and `gbench capture --retention`'s write of them. */
 		retentionDaysOf,
 		writeRetentionDays,

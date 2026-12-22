@@ -281,6 +281,8 @@ class CallRecord:
     def __init__(self, layer, request, tags):
         _counts["seen"] += 1
         self.id = f"{os.getpid()}-{_counts['seen']}"
+        with _write_lock:
+            self.file = _todays_file()  # its lines all go to the file it began in
         self.finished = False
         request_headers = _allowlisted(request.headers.items(), KEPT_REQUEST_HEADER)
         if not _counts["first_call_announced"]:
@@ -301,10 +303,11 @@ class CallRecord:
                 "request_headers": request_headers,
                 "retry": retry,
                 **tags,
-            }
+            },
+            self.file,
         )
         try:
-            _write_line({"type": "request_body", "id": self.id, "b64": _b64(request.content)})
+            _write_line({"type": "request_body", "id": self.id, "b64": _b64(request.content)}, self.file)
         except Exception:
             pass  # a streamed request body that was not read: not recorded
 
@@ -316,12 +319,13 @@ class CallRecord:
                 "id": self.id,
                 "status": response.status_code,
                 "response_headers": _allowlisted(headers, KEPT_RESPONSE_HEADER),
-            }
+            },
+            self.file,
         )
 
     def chunk(self, data):
         try:
-            _write_line({"type": "chunk", "id": self.id, "b64": _b64(bytes(data))})
+            _write_line({"type": "chunk", "id": self.id, "b64": _b64(bytes(data))}, self.file)
         except Exception:
             pass
 
@@ -330,7 +334,7 @@ class CallRecord:
             return
         self.finished = True
         _counts["captured"] += 1
-        _write_line({"type": "done", "id": self.id, **({"error": repr(error)[:500]} if error is not None else {})})
+        _write_line({"type": "done", "id": self.id, **({"error": repr(error)[:500]} if error is not None else {})}, self.file)
 
 
 def _tee_stream(httpx, record, stream, is_async):

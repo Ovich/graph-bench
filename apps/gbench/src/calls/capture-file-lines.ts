@@ -16,13 +16,13 @@ function lineIdOf(line: Buffer): string | undefined {
 
 /**
  * Rewrites the file without the lines of the calls `lineIds` names. The intake's settled byte moves back by the bytes
- * removed before it; the new one is returned. Nothing is written when no line goes.
+ * removed before it; the new one is returned. Nothing is written, and none returned, when no line goes.
  */
 export function dropCallsFromCaptureFile(
 	path: string,
 	lineIds: Set<string>,
 	settledOffset: number,
-): number {
+): number | undefined {
 	const bytes = readFileSync(path);
 	const kept: Buffer[] = [];
 	let removedAny = false;
@@ -39,7 +39,7 @@ export function dropCallsFromCaptureFile(
 		} else kept.push(line);
 		lineStart = end;
 	}
-	if (!removedAny) return settledOffset;
+	if (!removedAny) return undefined;
 	writeFileSync(path, Buffer.concat(kept));
 	return Math.max(0, settledOffset - removedBeforeSettled);
 }

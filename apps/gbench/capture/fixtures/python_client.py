@@ -1,6 +1,6 @@
 """A model-call client for the Python hook's tests: python python_client.py <url> <mode> <count>
 
-mode: sequential | parallel | tagged | labelled (a langchain_anthropic model, its label in its own tags and metadata) | urllib | dir-removed | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
+mode: sequential | parallel | tagged | labelled (a langchain_anthropic model, its label in its own tags and metadata) | urllib | dir-removed | next-day (a call, the clock a day on, a call: T59b) | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
 run's context, as a graph's node does (langgraph.config answers its config); no-graph calls outside any. Prints one JSON
 line: the response bytes' lengths, or the failing call.
 """
@@ -100,6 +100,14 @@ elif mode == "dir-removed":
     count = 1
     received = sequential_calls()  # the first call starts the capture
     shutil.rmtree(os.environ["GBENCH_CAPTURE_DIR"], ignore_errors=True)
+    received += sequential_calls()
+elif mode == "next-day":
+    import time
+
+    count = 1
+    received = sequential_calls()
+    now = time.time
+    time.time = lambda: now() + 86400
     received += sequential_calls()
 else:
     received = sequential_calls()

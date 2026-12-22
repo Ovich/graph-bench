@@ -2,7 +2,7 @@
 // a request and its response recorded exactly, the fake key in no byte written, the tags, CI off, fail-safe, bypass.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { git } from "../src/lib/git-fixture";
@@ -203,6 +203,31 @@ describe.each(hooks)("the %s hook", (hook) => {
 				phase: "bypass",
 			});
 			expect(lines.some((line) => line.type === "start")).toBe(false);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T59b: writes one file per UTC day, each starting with the process's load line and holding its calls whole",
+		async () => {
+			const run = await runClient(hook, standIn.url, "next-day", 1);
+			expect(run.exitCode).toBe(0);
+			const days = captureFiles(run.captureDir).sort();
+			expect(days).toHaveLength(2);
+			const [first, second] = days.map((name) => name.split(".")[1] ?? "");
+			expect(Date.parse(second ?? "") - Date.parse(first ?? "")).toBe(
+				86_400_000,
+			);
+			for (const name of days) {
+				const file = readFileSync(join(run.captureDir, name), "utf8")
+					.split("\n")
+					.filter(Boolean)
+					.map((line) => JSON.parse(line));
+				expect(file[0]).toMatchObject({ type: "status", phase: "load" });
+				const calls = assembleCalls(file);
+				expect(calls).toHaveLength(1);
+				expect(calls[0]?.done).toBeDefined();
+			}
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
