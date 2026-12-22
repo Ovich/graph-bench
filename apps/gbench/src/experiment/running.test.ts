@@ -529,6 +529,11 @@ test("a check and a reader edited ask another question: told, then asked again o
 	expect(saysOf(await shop.judged(shop.tryIt(worktree))).length).toBe("worse");
 	reader('"says: " + (output.reply ?? output)');
 	expect((await shop.tryIt(worktree)).exit).toBe(2);
+	// T49: the dry run says what the changed reader asks again, on the replays kept
+	const dry = await shop.start({ "dry-run": true });
+	expect(dry.text).toMatch(
+		/\n {2}reader changed: [1-9]\d* judgments asked again, 0 replays \(says when/,
+	);
 	const [read, files] = await Promise.all([shop.start(), shop.judging()]);
 	expect(read.text).toContain("says when");
 	expect(files.length).toBeGreaterThan(0);

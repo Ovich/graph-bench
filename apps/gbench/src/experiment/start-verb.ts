@@ -47,7 +47,7 @@ import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
 import { type Plan, planLines, planOf, recordAgainLines } from "./plan";
 import { atOnceOf, REPLAYS, replaysText } from "./replays";
-import { rubricsOf } from "./rubric-history";
+import { rubricChangesOf, rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
 import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
@@ -213,6 +213,45 @@ function permissionLines(
 const triedIn = (held: ExperimentRecord | undefined): number =>
 	held ? held.setup.versions.length - 1 + rubricsOf(held.setup).length - 1 : 0;
 
+/**
+ * T49: what the file changes of a held experiment's questions, asked again on the replays it keeps: each change, the
+ * judgments it asks (two a pair of the newest comparison of each two versions; a check's none) and the replays still lacking.
+ * The judgments asked before are kept, not counted.
+ */
+function askedAgainLines(
+	context: VerbContext<Records>,
+	held: ExperimentRecord | undefined,
+	{ read }: Plan,
+	replays: number,
+): string[] {
+	if (!held) return [];
+	const { records } = context;
+	const now = rubricOfFile(read, context.clock());
+	const changes = rubricChangesOf(held.setup.rubric, now).filter(
+		({ what }) => what !== "dropped",
+	);
+	if (!changes.length) return [];
+	const pairs = [
+		...new Map(
+			records.comparisons
+				.of(held.n)
+				.map(({ setup }) => [
+					[setup.a, setup.b, setup.set].join("\n"),
+					setup.pairs.length,
+				]),
+		).values(),
+	].reduce((sum, each) => sum + each, 0);
+	const lacking = lackingOf(records, held, held.setup.versions, replays);
+	return [...Map.groupBy(changes, ({ what }) => what)].map(([what, alike]) => {
+		const judged = alike.filter(
+			({ name }) =>
+				now.criteria.find((each) => each.name === name)?.grader !==
+				"programmatic",
+		).length;
+		return `  ${what}: ${plural(2 * pairs * judged, "judgment")} asked again, ${plural(lacking, "replay")} (${alike.map(({ name }) => name).join(", ")})`;
+	});
+}
+
 function dryRun(
 	context: VerbContext<Records>,
 	request: VerbRequest,
@@ -243,6 +282,7 @@ function dryRun(
 		"start",
 		[
 			...planLines(plan, triedIn(held), true),
+			...askedAgainLines(context, held, plan, replays),
 			costLine(records, plan, replays, held),
 			timeLine(context.folder, plan, replays),
 			...runsLines(plan, replays),
