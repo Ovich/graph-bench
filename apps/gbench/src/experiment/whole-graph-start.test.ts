@@ -193,10 +193,33 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	]);
 });
 
-test("19, the draft: none kept of the graph asked, the graph with the most; none kept at all, the lines that keep a first one", async () => {
-	expect(
-		(await projectWith([invoked("e1", "u1")]).start("application")).text,
-	).toContain("graph intake (1 kept), as application has none kept");
+test("19, the draft: only the graph named is drafted, none kept of it refused with the one that has some; none kept at all, the lines that keep a first one", async () => {
+	// T85: never another graph than the one named; bare start proposes the one with the most kept as a line
+	const {
+		folder: one,
+		start: startOne,
+		context,
+	} = projectWith([invoked("e1", "u1")]);
+	const application = await startOne("application");
+	expect(application.exit).toBe(EXIT.refused);
+	expect(application.text.split("\n")).toEqual([
+		"no kept run of application: nothing to draft from",
+		"ask: gbench record --ok '<their words>' <your app's start command>",
+		"fill: gbench run application --input-file <input.json> --seed <file|run>, for a state the app hasn't reached",
+		"or another graph: intake has 1 kept, gbench start intake drafts it",
+	]);
+	expect(existsSync(join(one, "experiments"))).toBe(false);
+	const bare = await startVerbOf()(context, {
+		verb: "start",
+		args: [],
+		flags: {},
+		folder: one,
+	} as never);
+	expect([bare.text, bare.next]).toEqual([
+		"start takes the experiment's file, or a graph to draft one for; intake has the most kept, 1",
+		["gbench start intake", "gbench start --help"],
+	]);
+	expect(existsSync(join(one, "experiments"))).toBe(false);
 	const none = await projectWith([]).start("intake");
 	expect(none.text).toBe(
 		[

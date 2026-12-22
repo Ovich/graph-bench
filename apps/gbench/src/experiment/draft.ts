@@ -123,6 +123,30 @@ function staleText(
 	];
 }
 
+/** What the pool keeps of each served graph, against the working tree's dataVersion. */
+function keptByGraph({ records, folder }: VerbContext<Records>) {
+	const { dataVersion } = Versions.placeOf(folder).config;
+	return new Map(
+		Versions.servedGraphIdsOf(folder).map((graph) => [
+			graph,
+			keptOf(records, graph, dataVersion),
+		]),
+	);
+}
+
+/** The served graph with the most kept runs; none when none is kept. */
+function mostKeptOf(
+	kept: ReturnType<typeof keptByGraph>,
+): { graph: string; count: number } | undefined {
+	const [graph, most] =
+		[...kept].sort(([, one], [, other]) => other.count - one.count)[0] ?? [];
+	return graph && most?.count ? { graph, count: most.count } : undefined;
+}
+
+/** Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted. */
+export const mostKeptGraphOf = (context: VerbContext<Records>) =>
+	mostKeptOf(keptByGraph(context));
+
 /** `typed` as the shell gave it; `resolved`, where it points: the shell hands a bare graph name over as a path too. */
 export function drafted(
 	context: VerbContext<Records>,
@@ -135,9 +159,7 @@ export function drafted(
 	const served = Versions.servedGraphIdsOf(folder);
 	// the working tree's dataVersion: an entry kept under another is stale, no case to draft from
 	const { dataVersion } = Versions.placeOf(folder).config;
-	const kept = new Map(
-		served.map((graph) => [graph, keptOf(records, graph, dataVersion)]),
-	);
+	const kept = keptByGraph(context);
 	if (!served.includes(typed)) {
 		const guess = nearGraphOf(typed, served);
 		return refused(
@@ -154,33 +176,27 @@ export function drafted(
 			],
 		);
 	}
-	const most = [...kept].sort(
-		([, one], [, other]) => other.count - one.count,
-	)[0];
-	// T85: a graph whose kept entries are all stale is answered for itself, never drafted as another
-	const stale = kept.get(typed)?.count
-		? undefined
-		: staleText(records, typed, dataVersion);
-	const graph = kept.get(typed)?.count
-		? typed
-		: !stale && most?.[1].count
-			? (most[0] as string)
-			: undefined;
-	if (!graph)
+	// T85: only the graph named is ever drafted; none kept of it, why, and the graph that has some as another way
+	const graph = typed;
+	if (!kept.get(graph)?.count) {
+		const most = mostKeptOf(kept);
 		return refused(
 			context,
 			"start",
 			[
-				...(stale ?? [`no kept run of ${typed}: nothing to draft from`]),
-				...noCaseLines(typed),
-				...(stale && most?.[1].count
+				...(staleText(records, graph, dataVersion) ?? [
+					`no kept run of ${graph}: nothing to draft from`,
+				]),
+				...noCaseLines(graph),
+				...(most
 					? [
-							`or another graph: ${most[0]} has ${most[1].count} kept, ${gbenchLine("start", most[0] as string)} drafts it`,
+							`or another graph: ${most.graph} has ${most.count} kept, ${gbenchLine("start", most.graph)} drafts it`,
 						]
 					: []),
 			].join("\n"),
 			[],
 		);
+	}
 	const path = join(draftsFolderOf(folder), `${graph}.yaml`);
 	const file = relative(folder, path).replaceAll("\\", "/");
 	const shown = pathFromCaller(context, path);
@@ -214,7 +230,7 @@ export function drafted(
 		context,
 		"start",
 		[
-			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} kept${others.length ? `; also kept: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${graph === typed ? "" : `, as ${typed} has none kept`}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
+			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} kept${others.length ? `; also kept: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
 			"fill: its questions, under better and must not worsen",
 			goal
 				? "see: your goal stands under agent:, a proposal, until the person says it in their words under person:"

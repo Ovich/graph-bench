@@ -29,7 +29,7 @@ import type {
 } from "../records";
 import { ReplayEnded } from "../replay";
 import { VersionRefused, Versions } from "../versions";
-import { drafted } from "./draft";
+import { drafted, mostKeptGraphOf } from "./draft";
 import {
 	experimentAddress,
 	experimentOfFile,
@@ -71,13 +71,25 @@ export const startVerbOf =
 	): Promise<VerbAnswer> => {
 		const [given, ...goal] = request.args;
 		const asTyped = request.typed ?? given;
-		if (!given || !asTyped)
+		if (!given || !asTyped) {
+			// T85: the graph with the most kept runs proposed as a line, never drafted unnamed
+			const most = (() => {
+				try {
+					return mostKeptGraphOf(context);
+				} catch {
+					return undefined;
+				}
+			})();
 			return refused(
 				context,
 				"start",
-				"start takes the experiment's file, or a graph to draft one for",
-				["gbench start --help"],
+				`start takes the experiment's file, or a graph to draft one for${most ? `; ${most.graph} has the most kept, ${most.count}` : ""}`,
+				[
+					...(most ? [gbenchLine("start", most.graph)] : []),
+					"gbench start --help",
+				],
 			);
+		}
 		// T39: a file not there from the caller's folder, but from the project root, is taken from there, and said
 		const fromRoot = resolve(context.folder, asTyped);
 		const isTakenFromRoot =
