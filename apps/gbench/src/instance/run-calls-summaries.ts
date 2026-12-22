@@ -4,7 +4,7 @@
 import type { RunSummary } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
-import type { Records, RunRow } from "../records";
+import { type Records, Records as RecordsOf, type RunRow } from "../records";
 
 type RunCallsSummary = Pick<
 	RunSummary,
@@ -28,8 +28,6 @@ interface Kept {
 	cost?: RunCostSummary;
 }
 
-const keptByRecords = new WeakMap<Records, Map<string, Kept>>();
-
 /** Everything the summaries are read from: the run's row, its calls and captured calls, and the price file. */
 function keyOf(records: Records, run: RunRow): string {
 	return [
@@ -45,11 +43,11 @@ function keyOf(records: Records, run: RunRow): string {
 
 /** The run's kept reading, new when its key moved; the oldest kept goes first past the limit. */
 function keptOf(records: Records, run: RunRow): Kept {
-	let all = keptByRecords.get(records);
-	if (!all) {
-		all = new Map();
-		keptByRecords.set(records, all);
-	}
+	const all = RecordsOf.memoryOf(
+		records,
+		`run summaries ${records.project.folder}`,
+		() => new Map<string, Kept>(),
+	);
 	const name = `${run.graphId}/${run.name}`;
 	const key = keyOf(records, run);
 	const held = all.get(name);

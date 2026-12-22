@@ -16,6 +16,7 @@ test("a bench restarted after handing out a judge file hands it out to nobody el
 	expect(
 		Compare.handOut(["judge-1.txt"], Work.handed(records), Date.now()),
 	).toEqual(["judge-1.txt"]);
+	Work.keepHanded(records);
 	records.close();
 	// the bench started again: a fresh process, nothing in its memory
 	const script = `

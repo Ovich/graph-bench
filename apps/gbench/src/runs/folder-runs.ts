@@ -582,14 +582,8 @@ export class FolderRuns {
 }
 
 /** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */
-const givenNamesByProject = new WeakMap<Records, Map<string, Set<string>>>();
-
-function givenNamesOf(records: Records): Map<string, Set<string>> {
-	const project = RecordsOf.ofProject(records);
-	const held = givenNamesByProject.get(project) ?? new Map();
-	givenNamesByProject.set(project, held);
-	return held;
-}
+const givenNamesOf = (records: Records): Map<string, Set<string>> =>
+	RecordsOf.memoryOf(records, "given names", () => new Map());
 
 const folderRunsByRecords = new WeakMap<Records, FolderRuns>();
 

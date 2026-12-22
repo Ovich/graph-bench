@@ -240,13 +240,8 @@ interface Batch {
 }
 
 /** In memory: the batches that run, and those that ended until an answer has said each variant's row. */
-const memory = new WeakMap<Records, Set<Batch>>();
-function batchesOf(records: Records): Set<Batch> {
-	const project = RecordsOf.ofProject(records);
-	const held = memory.get(project) ?? new Set();
-	memory.set(project, held);
-	return held;
-}
+const batchesOf = (records: Records): Set<Batch> =>
+	RecordsOf.memoryOf(records, "lab batches", () => new Set<Batch>());
 const isFor = ({ labs }: Batch, variants: ReadonlySet<string>): boolean =>
 	[...labs.values()].some(
 		({ planned, told }) => !told && variants.has(planned),

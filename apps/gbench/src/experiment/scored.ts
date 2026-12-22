@@ -66,7 +66,9 @@ export async function judged(
 	const name = drawn.at(-1)?.setup.b;
 	const handed = Work.handed(records);
 	// given up in an earlier line that said so: this one asks anew
-	for (const [path, { isSaid }] of handed) if (isSaid) handed.delete(path);
+	const saidBefore = [...handed].filter(([, { isSaid }]) => isSaid);
+	for (const [path] of saidBefore) handed.delete(path);
+	if (saidBefore.length) Work.keepHanded(records);
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
 	// a judging agent is there while it asks for files or its answers come in
@@ -85,6 +87,7 @@ export async function judged(
 					...(handed.get(path) ?? { at: 0, times: 0 }),
 					isSaid: true,
 				});
+			Work.keepHanded(records);
 			throw new Stopped(
 				`${givenUpText(given.map(({ path }) => path))}. The other answers are kept; ${againLine} hands them to three more`,
 				["gbench show"],

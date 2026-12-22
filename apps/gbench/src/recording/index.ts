@@ -24,7 +24,11 @@ import { folderHash } from "../lib/folder-hash";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import type { RecordingRecord, Records } from "../records";
+import {
+	type RecordingRecord,
+	type Records,
+	Records as RecordsOf,
+} from "../records";
 import { removeHookSettings, writeHookSettings } from "./hook-settings";
 import { poolGraphsOf, poolLines } from "./pool-status";
 import { tagEntries } from "./pool-tags";
@@ -41,9 +45,6 @@ function localTimeOf(iso: string): string {
 export const RECORDING_FLAG_FILE = "recording";
 
 export { RECORD_ON_LINE };
-
-/** The bytes of a closed recording never change; an open one's are read each time. */
-const bytesKept = new WeakMap<Records, Map<number, number>>();
 
 function switchOf(records: Records): RecordingSwitch {
 	const open = records.recordings.current();
@@ -114,12 +115,13 @@ const onWordsOf = (project: { name: string }): string =>
 const nameOf = (recording: RecordingRecord) =>
 	recording.before ? "before recordings" : `rec ${recording.id}`;
 
+/** The bytes of a closed recording never change; an open one's are read each time. */
 function bytesOf(records: Records, recording: RecordingRecord): number {
-	let all = bytesKept.get(records);
-	if (!all) {
-		all = new Map();
-		bytesKept.set(records, all);
-	}
+	const all = RecordsOf.memoryOf(
+		records,
+		"closed recordings' bytes",
+		() => new Map<number, number>(),
+	);
 	const bytes =
 		all.get(recording.id) ?? records.recordings.bytesOf(recording.id);
 	if (recording.endedAt !== undefined) all.set(recording.id, bytes);

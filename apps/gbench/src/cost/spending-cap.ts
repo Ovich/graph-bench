@@ -10,6 +10,7 @@ import { moneyText } from "../lib/money-text";
 import {
 	type CallRecord,
 	type Records,
+	Records as RecordsOf,
 	type RunRow,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
@@ -43,7 +44,12 @@ export function setCap(
 }
 
 /** An ended run's dollars do not change once its captured calls are in: read once per instance after that. */
-const endedRunDollars = new WeakMap<object, Map<string, number>>();
+const endedRunDollarsOf = (records: Records): Map<string, number> =>
+	RecordsOf.memoryOf(
+		records,
+		`ended run dollars ${records.project.folder}`,
+		() => new Map(),
+	);
 
 /**
  * How long after a run's end its captured calls may still come in (the hook writes, the instance reads them): its
@@ -59,8 +65,7 @@ const isSettled = (run: RunRow): boolean =>
 	Date.now() - Date.parse(run.endedAt) > CAPTURES_SETTLED_MS;
 
 function runDollars(records: Records, run: RunRow): number {
-	const kept = endedRunDollars.get(records) ?? new Map<string, number>();
-	endedRunDollars.set(records, kept);
+	const kept = endedRunDollarsOf(records);
 	const key = `${run.graphId}/${run.name}`;
 	const known = kept.get(key);
 	if (known !== undefined) return known;

@@ -52,6 +52,7 @@ export const judgeVerbOf =
 			const waiting = running ? Compare.filesToJudge(records, running.n) : [];
 			const handed = Work.handed(records);
 			const files = Compare.handOut(waiting, handed, Date.now());
+			if (files.length) Work.keepHanded(records);
 			const given = waiting.filter((path) =>
 				Compare.isGivenUp(path, handed, Date.now()),
 			);

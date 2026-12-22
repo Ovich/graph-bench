@@ -63,6 +63,7 @@ import {
 	takeGatheredLine,
 } from "./gather-checkouts";
 import { labReadsOf, labWritesOf } from "./labs-records";
+import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
@@ -1318,6 +1319,8 @@ export const Records = {
 	open,
 	at,
 	ofProject,
+	memoryOf,
+	forgetMemory,
 	read,
 	readHome,
 	readFor,

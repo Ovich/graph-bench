@@ -5,7 +5,7 @@
 import type { VerbAnswer } from "@graph-bench/contracts";
 import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import { type Records, Records as RecordsOf } from "../records";
 
 interface Underway {
 	/** What each line under way or waiting asks, by the line. */
@@ -26,50 +26,22 @@ interface Underway {
 }
 
 /** By project: each checkout has a records object of its own. */
-const projects = new Map<string, Underway>();
+const UNDERWAY = "experiment work";
 
 function underwayIn(records: Records): Underway {
-	const { project } = records;
-	const held = projects.get(project.recordsFolder);
-	if (held) {
-		held.records = records;
-		return held;
-	}
-	const made: Underway = {
+	const underway = RecordsOf.memoryOf<Underway>(records, UNDERWAY, () => ({
 		lines: new Map(),
 		last: Promise.resolve(),
 		doing: "",
 		before: 0,
-		handed: keptHandOuts(records, () => made.records),
+		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
 		records,
-	};
-	projects.set(project.recordsFolder, made);
-	return made;
+	}));
+	underway.records = records;
+	return underway;
 }
 
 const HANDED_OUT_KEY = "judge_files_handed_out";
-
-/** The hand-outs, read from the records' meta and written back at each change, to the records open then. */
-function keptHandOuts(records: Records, openNow: () => Records): HandedOut {
-	const handed: HandedOut = new Map(
-		JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]"),
-	);
-	const keep = () =>
-		openNow().meta.set(HANDED_OUT_KEY, JSON.stringify([...handed]));
-	const set = handed.set.bind(handed);
-	const remove = handed.delete.bind(handed);
-	handed.set = (path, handedOut) => {
-		set(path, handedOut);
-		keep();
-		return handed;
-	};
-	handed.delete = (path) => {
-		const had = remove(path);
-		keep();
-		return had;
-	};
-	return handed;
-}
 
 /** When a judging agent last asked for files (`gbench judge`), epoch ms: kept in the records, every checkout's lines read it. */
 const JUDGE_ASKED_KEY = "judge_asked_at";
@@ -130,8 +102,12 @@ export const Work = {
 	doing: (records: Records): string => underwayIn(records).doing,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	/** As a bench started anew finds the project: nothing under way, no line ended. */
-	forget: (records: Records): void => {
-		projects.delete(records.project.recordsFolder);
-	},
+	forget: (records: Records): void => RecordsOf.forgetMemory(records, UNDERWAY),
+	/** When each judge file was handed out; changed, it is kept with `keepHanded`. */
 	handed: (records: Records) => underwayIn(records).handed,
+	/** The hand-outs written to the records open now: a bench started again never hands one out again before its judge had its time. */
+	keepHanded: (records: Records): void => {
+		const { handed, records: openNow } = underwayIn(records);
+		openNow.meta.set(HANDED_OUT_KEY, JSON.stringify([...handed]));
+	},
 };

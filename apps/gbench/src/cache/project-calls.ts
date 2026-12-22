@@ -9,6 +9,7 @@ import {
 	APP_STARTED_BY,
 	type CallRecord,
 	type Records,
+	Records as RecordsOf,
 	type RunRow,
 } from "../records";
 import { PREFIX_LIFETIME_MS, PROJECT_RUNS_MAX } from "./consts";
@@ -89,10 +90,14 @@ function projectCallOf(
 }
 
 /** The project's calls as last read, kept until the project's calls or runs change (one parse per change, not per answer). */
-const keptByRecords = new WeakMap<
-	Records,
-	{ stamp: string; usageOf: (call: CallRecord) => Usage; calls: ProjectCall[] }
->();
+type KeptCalls = {
+	stamp: string;
+	usageOf: (call: CallRecord) => Usage;
+	calls: ProjectCall[];
+};
+/** By checkout: each sees its own runs. */
+const keptCallsOf = (records: Records): Map<string, KeptCalls> =>
+	RecordsOf.memoryOf(records, "project calls", () => new Map());
 
 /** Every model call of the project, from any run of any graph, ordered by send (unsent last). */
 export function projectCallsOf(
@@ -100,7 +105,7 @@ export function projectCallsOf(
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall[] {
 	const stamp = records.calls.changeStampOfProject();
-	const kept = keptByRecords.get(records);
+	const kept = keptCallsOf(records).get(records.project.folder);
 	if (kept && kept.stamp === stamp && kept.usageOf === usageOf)
 		return kept.calls;
 	const calls = records.runs
@@ -116,7 +121,7 @@ export function projectCallsOf(
 				(a.sentAt ?? Number.POSITIVE_INFINITY) -
 				(b.sentAt ?? Number.POSITIVE_INFINITY),
 		);
-	keptByRecords.set(records, { stamp, usageOf, calls });
+	keptCallsOf(records).set(records.project.folder, { stamp, usageOf, calls });
 	return calls;
 }
 

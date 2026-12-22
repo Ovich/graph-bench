@@ -98,11 +98,5 @@ function roomMade() {
 	};
 }
 
-const rooms = new WeakMap<Records, ReturnType<typeof roomMade>>();
-
-export function roomOf(records: Records) {
-	const project = RecordsOf.ofProject(records);
-	const held = rooms.get(project) ?? roomMade();
-	rooms.set(project, held);
-	return held;
-}
+export const roomOf = (records: Records) =>
+	RecordsOf.memoryOf(records, "send room", roomMade);
