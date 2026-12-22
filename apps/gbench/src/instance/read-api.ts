@@ -32,7 +32,7 @@ import { Project } from "../project";
 import { Recording } from "../recording";
 import {
 	EXPERIMENTS_DROPPED_KEY,
-	type Records,
+	Records,
 	type RunFacts,
 	type RunListingRow,
 	type RunRow,
@@ -438,7 +438,14 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		recording: options.recording ?? Recording.switchOf(records),
 		...spendingField(records),
 		...experimentsField(records),
+		...gatheredField(records),
 	};
+}
+
+/** T56, T151b: the banner's notices of the last day, every poll's: the CLI's line is never taken here. */
+function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
+	const gathered = Records.recentSaidOnce(records.project.recordsFolder);
+	return gathered.length ? { gathered } : {};
 }
 
 /** The rail's count of experiments, the list's lines; absent while there is none. */

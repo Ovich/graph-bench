@@ -95,6 +95,7 @@ import {
 	RECORDS_TABLES,
 } from "./records-schema";
 import {
+	recentSaidOnce,
 	sayInActivity,
 	sayOnce,
 	takeSaidForActivity,
@@ -1535,6 +1536,8 @@ export const Records = {
 	takeSaidOnce,
 	sayOnce,
 	sayInActivity,
+	/** T151b: the page banner's notices of the last day, never taken. */
+	recentSaidOnce,
 	checkoutCopiesOf,
 	labsBeforeBlocksOf,
 	/** T63: the copies the bench keeps of the records, a gather's and an upgrade's, and when each goes. */

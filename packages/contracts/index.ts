@@ -328,6 +328,15 @@ export interface InstanceState {
 	/** How many experiments the project holds, those drafted and not started with them (the list's lines): the rail's count; and the last upgrade that dropped older ones, said where
 	 * one of them was open. */
 	experiments?: { count: number; dropped?: ExperimentsDropped };
+	/** T56, T59a, T151b: what the bench did on its own (the checkouts it gathered, the disk it freed), said in the last day: every
+	 * poll's, never taking the CLI's line; the page closes it for itself. */
+	gathered?: SaidOnceNotice[];
+}
+
+/** A line the bench said once, and when (T151b). */
+export interface SaidOnceNotice {
+	at: string;
+	text: string;
 }
 
 /** An upgrade of the records that dropped the experiments made before it (store-capture §3a): when, from which format to
