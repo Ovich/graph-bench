@@ -679,7 +679,11 @@ function unknownFlag(
 	const known = Object.keys({ ...entry.flags, ...FLAGS_OF_EVERY_VERB });
 	const guess = closestName(typed.replace(/^-+/, ""), known);
 	const verbPart = entry.verb ? `${entry.verb} ` : "";
-	const correctedWords = typedWords.with(at, `--${guess}`);
+	// T122: --ok takes the person's words: the correction is their ask, the words theirs to give
+	const correctedWords =
+		guess === "ok"
+			? typedWords.toSpliced(at, 1, "--ok", "<their words>")
+			: typedWords.with(at, `--${guess}`);
 	const corrected = guess ? runnableLine(correctedWords) : undefined;
 	// a correction that needs the person's yes is their ask, never a next: into its refusal (V1-45)
 	const parsed = guess ? parseCommand(correctedWords) : undefined;
@@ -689,7 +693,10 @@ function unknownFlag(
 			: undefined;
 	return {
 		refused: `unknown option ${typed}${owner ? ` of gbench${entry.verb ? ` ${entry.verb}` : ""}: it is gbench ${owner.verb}'s` : ""}${guess ? `: did you mean --${guess}?` : ""}${withoutOk ? " it needs the person's yes, in their words" : ""}`,
-		instead: withoutOk?.next[0] ?? corrected ?? `gbench ${verbPart}--help`,
+		instead:
+			withoutOk?.next[0] ??
+			(guess === "ok" && corrected ? `ask: ${corrected}` : corrected) ??
+			`gbench ${verbPart}--help`,
 	};
 }
 

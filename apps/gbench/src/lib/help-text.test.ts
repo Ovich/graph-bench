@@ -119,3 +119,13 @@ test('V1-54: try\'s help names versions.install and "none"', () => {
 		'"none" installs nothing',
 	);
 });
+
+test("T122: a typo for --ok is corrected as the person's ask, their words to fill, never a next: into a refusal", () => {
+	expect(parseCommand(["record", "--of"])).toEqual({
+		refused: "unknown option --of: did you mean --ok?",
+		instead: "ask: gbench record --ok '<their words>'",
+	});
+	expect(parseCommand(["record", "--of", "npm", "run", "dev"])).toMatchObject({
+		instead: "ask: gbench record --ok '<their words>' npm run dev",
+	});
+});
