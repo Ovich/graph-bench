@@ -77,7 +77,7 @@ test("building on an older version is a branch in the same folder; a folder alre
 	const first = await shop.judged(shop.tryIt(folder));
 	expect(first.next).toEqual(["gbench try ../shop-shop-work"]);
 	git(folder, "checkout", "-q", "--detach", "main");
-	const { next } = showExperiment(shop.context, {
+	const { next, text } = showExperiment(shop.context, {
 		verb: "show",
 		args: ["v1"],
 		flags: {},
@@ -85,8 +85,12 @@ test("building on an older version is a branch in the same folder; a folder alre
 	});
 	const held = shop.records.versions.get("v1")?.commit.slice(0, 7);
 	expect(next).toEqual([
-		`git -C ../shop-shop-work checkout -b shop-shop-work-2 ${held}`,
+		`git -C ../shop-shop-work switch -c shop-shop-work-2 ${held}`,
 	]);
+	// not in the experiment's permissions, so said: the person is asked once
+	expect(text).toContain(
+		"(this asks the person once: it isn't in the experiment's permissions)",
+	);
 });
 
 test("the folder offered is one this checkout tried from: never another checkout's, nor one a person works in", async () => {

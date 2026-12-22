@@ -13,7 +13,12 @@ interface NextVersion {
 	line: string;
 	/** What to do, in words. */
 	how: string;
+	/** Said when the line is not in the experiment's permissions: the person is asked once. */
+	asks?: string;
 }
+
+const ASKS_ONCE =
+	"(this asks the person once: it isn't in the experiment's permissions)";
 
 /** A git line, its words quoted as a shell needs. */
 const gitLine = (...words: string[]) =>
@@ -86,7 +91,9 @@ export function nextVersionOn(
 				how: `the next version: change ${path}, commit, then the same line`,
 			}
 		: {
-				line: gitLine("-C", path, "checkout", "-b", branch, short),
-				how: `the next version, built on ${isOriginal ? "the original" : from}: in ${path} on a branch of its own, change it, commit, then ${tryLine}`,
+				// switch never touches paths; the permissions hold no checkout (T72b)
+				line: gitLine("-C", path, "switch", "-c", branch, short),
+				how: `the next version, built on ${isOriginal ? "the original" : from}: in ${path} on a branch of its own, change it, commit, then ${tryLine} ${ASKS_ONCE}`,
+				asks: ASKS_ONCE,
 			};
 }

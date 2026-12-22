@@ -484,7 +484,7 @@ export const pageOf = (
 export function nextOfVerdict(
 	context: VerbContext<Records>,
 	{ version, lost }: VersionVerdict,
-): { line: string; how?: string } {
+): { line: string; how?: string; asks?: string } {
 	const [first] = lost;
 	return first
 		? { line: `gbench show ${version}/${first.case}` }

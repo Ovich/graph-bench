@@ -211,6 +211,7 @@ function versionAnswer(
 		? judgedOnOf(records, experiment, version)
 		: undefined;
 	const [head = "", ...rest] = verdictLines(records, verdict);
+	const next = isWaiting ? { line: tryLine } : nextOfVerdict(context, verdict);
 	return {
 		...answerOf(
 			context,
@@ -228,8 +229,9 @@ function versionAnswer(
 							`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: "${each.why}"` : ""}`,
 					),
 				]),
+				...("asks" in next && next.asks ? [`  ${next.asks}`] : []),
 			].join("\n"),
-			[isWaiting ? tryLine : nextOfVerdict(context, verdict).line],
+			[next.line],
 			EXIT.done,
 			{ verdict },
 		),
@@ -331,6 +333,10 @@ function caseAnswer(
 					[gbenchLine("show", address)],
 				);
 	}
+	const next =
+		experiment.state === "running"
+			? nextVersionOn(context, version)
+			: undefined;
 	return {
 		...answerOf(
 			context,
@@ -342,13 +348,9 @@ function caseAnswer(
 					experiment,
 					originalIn(records, experiment),
 				),
+				...(next?.asks ? [`  ${next.asks}`] : []),
 			].join("\n"),
-			[
-				...(experiment.state === "running"
-					? [nextVersionOn(context, version).line]
-					: []),
-				`gbench show ${version}`,
-			],
+			[...(next ? [next.line] : []), `gbench show ${version}`],
 			EXIT.done,
 			{
 				sample: shown.sample,
