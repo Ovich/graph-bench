@@ -34,3 +34,29 @@ test("T94b: shop and userId kept; apiKey, access_token, a nested auth.token and 
 	});
 	expect(dropped).toEqual([]);
 });
+
+test("T94c: author, session_id and sessionId kept; auth, authToken and session_token dropped; an id's secret-shaped value redacted", () => {
+	expect(
+		configurableOf(
+			{
+				author: "Ada",
+				Author: "Ada",
+				session_id: "s1",
+				sessionId: "s2",
+				tokenId: JWT,
+				auth: "a",
+				authToken: "t",
+				session_token: "st",
+				oauth_state: "o",
+			},
+			[],
+		),
+	).toEqual({
+		author: "Ada",
+		Author: "Ada",
+		session_id: "s1",
+		sessionId: "s2",
+		tokenId: "<redacted>",
+		oauth_state: "o",
+	});
+});

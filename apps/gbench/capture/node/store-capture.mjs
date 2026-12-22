@@ -45,12 +45,13 @@ const RUN_IDS = new Set(
 /** What the server puts in `configurable` and a capture file must never keep (T94 #3), as headers are redacted: its
  * auth objects (`langgraph_auth_user`, …) and the request headers it forwards (`x-*`, `authorization`, cookies). */
 const SERVER_SECRETS = /^(langgraph_|x-|authorization$|cookie$|set-cookie$)/i;
-/** A configurable key never kept, at any depth (T94b). */
-const SECRET_KEY =
-	/token|secret|passw|auth|cookie|session|api.?key|credential|bearer/i;
+/** A configurable key never kept, at any depth (T94b): `auth` only as a word (T94c); an id's key (`…_id`, `…Id`) never. */
+const SECRET_KEY = /token|secret|passw|cookie|api.?key|credential|bearer/i;
+const AUTH = /(?<![a-z])(auth|Auth|AUTH)(orization)?(?![a-z])/;
+const isSecretKey = (key) =>
+	!/(_id|Id)$/.test(key) && (SECRET_KEY.test(key) || AUTH.test(key));
 /** A configurable string kept as "<redacted>", at any depth (T94b): a JWT, a bearer, a long opaque base64 or hex key. */
-const SECRET_VALUE =
-	/^(eyJ[\w-]+\.[\w-]+\.[\w-]*|bearer\s+\S+|[a-z0-9+/]{32,}={0,2})$/i;
+const SECRET_VALUE = /^(eyJ[\w-]+(\.[\w-]*){2}|bearer \S+|[a-z\d+/=]{32,})$/i;
 
 /** hook.json: the served graph ids, the seed declarations, the dataVersion; none: no invocation is an entry. */
 function hookSettings() {
@@ -154,11 +155,10 @@ function withoutSecrets(value) {
 	if (typeof value === "string")
 		return SECRET_VALUE.test(value) ? "<redacted>" : value;
 	if (Array.isArray(value)) return value.map(withoutSecrets);
-	if (value === null || Object.getPrototypeOf(value) !== Object.prototype)
-		return value;
+	if (Object.getPrototypeOf(value ?? 0) !== Object.prototype) return value;
 	return Object.fromEntries(
 		Object.entries(value)
-			.filter(([key]) => !SECRET_KEY.test(key))
+			.filter(([key]) => !isSecretKey(key))
 			.map(([key, each]) => [key, withoutSecrets(each)]),
 	);
 }
