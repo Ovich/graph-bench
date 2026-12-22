@@ -25,11 +25,13 @@ import {
 	DECODED_LOSSES,
 	LAB_FROM_STATE,
 	LAB_FROM_STREAM,
+	MISSING_IN_NEW_LAB,
 	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
 	MISSING_IN_STREAM,
 	NEW_LAB_MAX_TOKENS,
 	NEW_LAB_MODEL,
+	NEW_LAB_USER_FILE,
 	newLabDefaultsLine,
 } from "./consts";
 import {
@@ -187,9 +189,19 @@ export function fillHint(files: WrittenBody["files"]): string | undefined {
 				]
 			: []),
 	];
+	if (Object.values(files).some((text) => text.includes(MISSING_IN_NEW_LAB)))
+		return newLabHint(files, parts);
 	return parts.length
 		? `hint: fill from the project's code: ${parts.join(", ")}`
 		: undefined;
+}
+
+/** A lab written new's hint (V5-m7): its user turn until written, then the parts only a call that needs them fills. */
+function newLabHint(files: WrittenBody["files"], parts: string[]): string {
+	const userTurn = files[NEW_LAB_USER_FILE]?.trim()
+		? ""
+		: ` needs its user turn: write ${NEW_LAB_USER_FILE};`;
+	return `hint: a lab written new${userTurn || ":"} ${parts.join(", ")} only if the call needs them`;
 }
 
 export function nameRefusal(
@@ -395,7 +407,8 @@ function newBody(model: unknown, maxTokens: unknown): WrittenBody {
 		},
 	];
 	const spanned = { body: Buffer.from(body, "utf8"), spans };
-	return { ...spanned, files: filesOfBody(spanned) };
+	// V5-m7: no stream to miss parts from: what it has none of is written as optional
+	return { ...spanned, files: filesOfBody(spanned, MISSING_IN_NEW_LAB) };
 }
 
 function created(

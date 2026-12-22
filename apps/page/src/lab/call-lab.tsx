@@ -9,6 +9,7 @@ import {
 	type LabList,
 	type LabRound,
 	type LabTry,
+	labMatchLineOf,
 	tryCostWordsOf,
 } from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
@@ -137,10 +138,11 @@ function RecordedAnswer(props: { lab: LabDetail }) {
 		.flatMap((round) => round.tries)
 		.find((each) => each.reply);
 	const text = recorded || answered?.reply;
+	// V5-m7: a lab with no recorded call (written new, from a request) recorded no answer: its first resend's is shown
 	return (
 		<section className="lab-sec">
 			<h3>
-				Recorded answer
+				{path ? "Recorded answer" : "First answer"}
 				{!recorded && answered ? (
 					<span>{variantOf(answered)}'s first resend</span>
 				) : null}
@@ -148,7 +150,13 @@ function RecordedAnswer(props: { lab: LabDetail }) {
 			{text ? (
 				<pre className="lab-answer">{text}</pre>
 			) : (
-				<p className="faint lab-line">No answer recorded.</p>
+				<p className="faint lab-line">
+					{path
+						? "No answer recorded."
+						: props.lab.rounds.length
+							? "No answer yet."
+							: "Not sent yet."}
+				</p>
 			)}
 		</section>
 	);
@@ -331,6 +339,9 @@ export function LabView(props: { lab: LabDetail }) {
 				<ScratchTag />
 			</div>
 			{lab.note && <p className="faint lab-line">{pageNoteOf(lab.note)}</p>}
+			<p className="faint lab-line" data-testid="lab-match">
+				{labMatchLineOf(lab)}
+			</p>
 			<RecordedAnswer lab={lab} />
 			<Resends lab={lab} />
 			<AskWhy lab={lab} />
