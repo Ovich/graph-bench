@@ -3,7 +3,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
-import { dirname, parse } from "node:path";
+import { dirname, parse, resolve } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
@@ -880,7 +880,10 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 			Runs.keepEntry(
 				checkout.records,
 				checkout.at,
-				{ ...line, ...dataVersionIn(checkout.at) },
+				{
+					...line,
+					...entryDataVersionOf(line, checkout.at, records.project.folder),
+				},
 				seeded,
 			);
 		},
@@ -891,7 +894,22 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 	};
 }
 
-/** The dataVersion the checkout's gbench.json declares now (T15b): an entry's, whichever checkout's hook.json said one. */
+/**
+ * An entry's dataVersion: the one its hook line carried, read at the invoke (T97), where `hook.json` takes it from, the
+ * project's folder; else (another checkout, T15b, or an older line) its checkout's gbench.json's now.
+ */
+function entryDataVersionOf(
+	line: InvokeLine,
+	checkout: string,
+	projectFolder: string,
+): { dataVersion?: string } {
+	return line.dataVersion !== undefined &&
+		resolve(checkout) === resolve(projectFolder)
+		? {}
+		: dataVersionIn(checkout);
+}
+
+/** The dataVersion the checkout's gbench.json declares now (T15b). */
 function dataVersionIn(checkout: string): { dataVersion?: string } {
 	try {
 		const { dataVersion } = Versions.placeOf(checkout).config;

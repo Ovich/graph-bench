@@ -24,20 +24,17 @@ const keyOf = ({ namespace, key }: { namespace: string[]; key: string }) =>
 /**
  * A whole graph's case run as its readers and judges get it (T57): against the case's seed, its store lines after; none
  * where nothing was seeded or written. The dry run reads the recorded run with its own lines, a replay with its own; the
- * seed's `{configurable.thread_id}` as the thread the run ran on (T82).
+ * seed's `{configurable.thread_id}` and `{configurable.run_id}` as the thread and run it ran on (T82, T97).
  */
 export function caseStoreView(
 	{ name, seed }: { name: string; seed?: CaseSeed },
 	lines: readonly StoreLine[] = [],
-	thread?: string,
+	ran: { thread_id?: string; run_id?: string } = {},
 ): StoreView | undefined {
 	return lines.length || seed?.namespaces.length
 		? storeViewOf(
 				seed
-					? seedResolved(seed, {
-							input: {},
-							configurable: { thread_id: thread },
-						})
+					? seedResolved(seed, { input: {}, configurable: ran })
 					: { namespaces: [], items: [] },
 				lines,
 				{ seededFrom: name },

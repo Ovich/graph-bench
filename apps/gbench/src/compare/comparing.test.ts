@@ -11,7 +11,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ComparisonState, RubricCriterion } from "@graph-bench/contracts";
+import type {
+	ComparisonState,
+	RubricCriterion,
+	StoreLine,
+} from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
 import { type ComparisonRecord, Records, type SampleRecord } from "../records";
 import { marksOf } from "./checks";
@@ -22,6 +26,7 @@ import { Compare, readTextsOf, shareOf } from "./index";
 import { JUDGE_FILE_MOST_BYTES, judgeFilePartsOn } from "./judge-files";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
+import { storeViewOf } from "./store-view";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
 
@@ -679,6 +684,55 @@ test("T49: an answer read partly is not counted; its item is handed out again in
 	).toContain(
 		"1 answer read partly: handed out again smaller; only whole reads are counted",
 	);
+});
+
+test("T97 #6: a smaller hand-out keeps the pair's store read before its outputs", () => {
+	const bench = benchWith([pairwise], ["c1"]);
+	const read = {
+		type: "store",
+		entry: "e1",
+		node: "draft",
+		step: 1,
+		seq: 1,
+		op: "get",
+		namespace: ["cv"],
+		key: "u1",
+		result: { namespace: ["cv"], key: "u1", value: { text: "Rust" } },
+	} as StoreLine;
+	const store = storeViewOf(
+		{
+			namespaces: [["cv"]],
+			items: [{ namespace: ["cv"], key: "u1", value: { text: "Rust" } }],
+		},
+		[read],
+	);
+	for (const [version, draft] of [
+		["original", "plain"],
+		["v2", "warm"],
+	])
+		bench.add({
+			...sampleOf(`exp:1/c1/${version}/1`, { draft }),
+			store,
+		});
+	const drawn = bench.draw();
+	const [file] = drawn.setup.files;
+	writeFileSync(
+		file?.answers ?? "",
+		JSON.stringify({
+			pair: file?.items[0]?.id,
+			read: "partial",
+			why: "stub",
+			pick: "A",
+		}),
+	);
+	Compare.readJudgesNow(bench.records);
+	const moved = bench.records.comparisons
+		.get(drawn.n)
+		?.setup.files.find((each) => each.smaller === 1);
+	const text = readFileSync(moved?.path ?? "", "utf8");
+	expect(text.match(/### store read/g)).toHaveLength(1);
+	expect(text).toContain('["cv"] "u1": {"text":"Rust"}');
+	expect(text.indexOf("store read")).toBeLessThan(text.indexOf("output A:"));
 });
 
 test("T49: an item still read partly after the last smaller hand-out is never counted, and said with the read: to name", () => {

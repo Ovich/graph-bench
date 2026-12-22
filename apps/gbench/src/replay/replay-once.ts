@@ -154,7 +154,7 @@ export async function replayOnce(
 		? withSent(folded.calls, captured)
 		: folded.calls;
 	const whole = isWhole
-		? await wholeGraphOf(target, threadId, found, id, storeOf)
+		? await wholeGraphOf(target, threadId, fold.runId, found, id, storeOf)
 		: undefined;
 	const sample = {
 		id,
@@ -347,6 +347,7 @@ async function threadOfInput(
 async function wholeGraphOf(
 	{ connection }: ReplayTarget,
 	threadId: string,
+	runId: string | undefined,
 	found: CaseRecord,
 	id: string,
 	storeOf: StoreOfReplay | undefined,
@@ -357,7 +358,10 @@ async function wholeGraphOf(
 	const values = await Threads.state(connection, threadId)
 		.then((state) => state.values)
 		.catch(() => undefined);
-	const store = caseStoreView(found, storeOf?.(id), threadId);
+	const store = caseStoreView(found, storeOf?.(id), {
+		thread_id: threadId,
+		run_id: runId,
+	});
 	return {
 		...(values === undefined
 			? {}

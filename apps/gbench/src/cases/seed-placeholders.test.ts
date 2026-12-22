@@ -194,7 +194,39 @@ test("T82: an offer's seed, taken under its thread, names it by its placeholder;
 				value: 2,
 			},
 		],
-		"T2",
+		{ thread_id: "T2" },
+	);
+	expect(replayed?.changes).toEqual([
+		expect.objectContaining({ change: "edit", before: 1, after: 2 }),
+	]);
+});
+
+test("T97: the store view fills the seed's {configurable.run_id} with the run's own id, as the hook does", () => {
+	const templated = ["scratch", "{configurable.run_id}"];
+	const replayed = caseStoreView(
+		{
+			name: "r1",
+			seed: {
+				namespaces: [templated],
+				items: [{ namespace: templated, key: "draft", value: 1 }],
+			},
+		},
+		[
+			{
+				type: "store",
+				t: 0,
+				pid: 0,
+				entry: "r",
+				node: "n",
+				step: 1,
+				seq: 1,
+				op: "put",
+				namespace: ["scratch", "R2"],
+				key: "draft",
+				value: 2,
+			},
+		],
+		{ thread_id: "T2", run_id: "R2" },
 	);
 	expect(replayed?.changes).toEqual([
 		expect.objectContaining({ change: "edit", before: 1, after: 2 }),

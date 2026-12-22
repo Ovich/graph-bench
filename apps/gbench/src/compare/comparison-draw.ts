@@ -147,6 +147,8 @@ interface DrawState {
 	texts: Map<string, string>;
 	/** Each sample's texts as read, the readings that read each (GUI-2: the page shows what the judges read). */
 	readTexts: Map<string, Map<string, string[]>>;
+	/** Each pair's store read as shown, by pair id. */
+	storeReads: Map<string, string>;
 	judgements: JudgementRecord[];
 	leftOut: ComparisonSetup["leftOut"];
 	checksFailed: string[];
@@ -274,11 +276,12 @@ function readablePairs(
 const storeReadOfPair = (
 	state: DrawState,
 	question: RubricCriterion,
-	{ a, b }: DrawnPair,
+	{ id, a, b }: DrawnPair,
 ): [string, string][] => {
 	const read =
 		!question.reader &&
-		storeReadText([a, b].map((id) => state.byId.get(id)?.store));
+		storeReadText([a, b].map((each) => state.byId.get(each)?.store));
+	if (read) state.storeReads.set(id, read);
 	return read ? [["store read", read]] : [];
 };
 
@@ -508,6 +511,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 		files: [],
 		texts: new Map(),
 		readTexts: new Map(),
+		storeReads: new Map(),
 		judgements: [],
 		leftOut: [],
 		checksFailed: [],
@@ -543,6 +547,14 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
 				[...byText].map(([text, readings]) => ({ sample, readings, text })),
 			),
+			...(state.storeReads.size
+				? {
+						storeReads: [...state.storeReads].map(([pair, text]) => ({
+							pair,
+							text,
+						})),
+					}
+				: {}),
 		},
 		judgements: state.judgements,
 		texts: state.texts,

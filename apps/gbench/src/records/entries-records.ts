@@ -26,6 +26,8 @@ export interface EntryRecord {
 	/** The root call's entry: first touches, and so the seed, are counted per root call. */
 	root: string;
 	parentEntry?: string;
+	/** A nested entry's root seq at its start (T97 #3): its seed takes the root's writes up to it; none from older hooks. */
+	rootSeq?: number;
 	runId: string;
 	thread?: string;
 	graph: string;
@@ -69,6 +71,7 @@ interface EntryRow {
 	entry: string;
 	root: string;
 	parent_entry: string | null;
+	root_seq: number | null;
 	run_id: string;
 	thread_id: string | null;
 	graph_id: string;
@@ -91,7 +94,7 @@ export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
 	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
-	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
@@ -137,6 +140,7 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 	entry: row.entry,
 	root: row.root,
 	...(row.parent_entry ? { parentEntry: row.parent_entry } : {}),
+	...(row.root_seq !== null ? { rootSeq: row.root_seq } : {}),
 	runId: row.run_id,
 	...(row.thread_id ? { thread: row.thread_id } : {}),
 	graph: row.graph_id,
@@ -249,12 +253,13 @@ export function entryReadsOf(database: Database) {
 						call: string;
 						at: string;
 					},
-					[string, string]
+					[string, string | number]
 				>(
 					`SELECT o.op, o.namespace, o.key, o.call, o.at FROM store_ops o JOIN entries e ON e.entry = o.entry
-					WHERE e.root = ? AND o.at < ? AND o.op IN ('put', 'delete') ORDER BY o.seq`,
+					WHERE e.root = ? AND ${entry.rootSeq === undefined ? "o.at < ?" : "o.seq <= ?"} AND o.op IN ('put', 'delete') ORDER BY o.seq`,
 				)
-				.all(entry.root, entry.startedAt)) {
+				// by seq (T97 #3): a put in the nested invoke's own millisecond is before it; by time from older hooks
+				.all(entry.root, entry.rootSeq ?? entry.startedAt)) {
 				const written = {
 					namespace: JSON.parse(write.namespace) as string[],
 					key: write.key,
@@ -507,7 +512,7 @@ export function entryWritesOf(database: Database) {
 				return (
 					database.run(
 						`INSERT OR IGNORE INTO entries (entry, root, parent_entry, run_id, thread_id, graph_id, origin, input,
-						configurable, dropped, replay, data_version, started_at, seed_resolved) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						configurable, dropped, replay, data_version, started_at, seed_resolved, root_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							line.entry,
 							line.root_run_id,
@@ -523,6 +528,7 @@ export function entryWritesOf(database: Database) {
 							line.dataVersion ?? null,
 							isoOf(line.t),
 							line.seedResolved ? JSON.stringify(line.seedResolved) : null,
+							line.parentEntry ? (line.seq ?? null) : null,
 						],
 					).changes > 0
 				);

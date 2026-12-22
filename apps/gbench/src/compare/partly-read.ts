@@ -23,6 +23,7 @@ type Shown = CaseShown["replies"][number];
 /** Each moved item's reply as shown, with its case; undefined when the draw kept no text for it. */
 function shownOf(
 	setup: ComparisonRecord["setup"],
+	question: RubricCriterion,
 	file: JudgeFileRecord,
 	id: string,
 ):
@@ -37,6 +38,13 @@ function shownOf(
 		setup.readTexts.find(
 			(each) => each.sample === sample && each.readings.includes(file.reading),
 		)?.text;
+	// the pair's store read goes with it, as at the draw (T97 #6)
+	const readOf = (pair: string): [string, string][] => {
+		const read =
+			!question.reader &&
+			setup.storeReads?.find((each) => each.pair === pair)?.text;
+		return read ? [["store read", read]] : [];
+	};
 	if (file.grader === "pairwise") {
 		const item = file.items.find((each) => each.id === id);
 		const pair = setup.pairs.find((each) => each.id === item?.pair);
@@ -50,10 +58,7 @@ function shownOf(
 			item: fresh,
 			shown: {
 				id: fresh.id,
-				lines: [
-					["output A", first],
-					["output B", second],
-				],
+				lines: [...readOf(pair.id), ["output A", first], ["output B", second]],
 			},
 		};
 	}
@@ -68,7 +73,7 @@ function shownOf(
 		was: id,
 		case: pair.case,
 		item,
-		shown: { id, lines: [["output", text]] },
+		shown: { id, lines: [...readOf(pair.id), ["output", text]] },
 	};
 }
 
@@ -153,7 +158,9 @@ export function handOutSmaller(
 					});
 			return [kept];
 		}
-		const moved = [...partly].flatMap((id) => shownOf(setup, file, id) ?? []);
+		const moved = [...partly].flatMap(
+			(id) => shownOf(setup, question, file, id) ?? [],
+		);
 		return [kept, smallerFile(question, file, moved, round)];
 	});
 	if (movedCount) {

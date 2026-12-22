@@ -180,6 +180,39 @@ test("17d: a nested invocation is its own run under its own graph, its parent li
 	]);
 });
 
+test("T97 #3: a nested entry's seed takes the root's writes up to its seq, a put in its own millisecond included", () => {
+	const put = (seq: number, key: string) =>
+		line({
+			type: "store",
+			entry: "e1",
+			node: "write",
+			step: 1,
+			seq,
+			op: "put",
+			namespace: ["documents", "u1"],
+			key,
+			value: { key },
+		});
+	const { records } = projectWith([
+		invoke("e1", "application"),
+		item("a", { name: "cv" }),
+		snapshot("e1", ["a"]),
+		put(1, "before"),
+		// same t as the put: by time alone it would be after
+		invoke("e2", "profile_reading", {
+			root_run_id: "e1",
+			parentEntry: "e1",
+			seq: 1,
+		}),
+		put(2, "after"),
+	]);
+	const nested = records.entries.get("e2");
+	expect(nested?.rootSeq).toBe(1);
+	expect(
+		records.entries.seedOf(nested as never).items.map(({ key }) => key),
+	).toEqual(["a", "before"]);
+});
+
 test("the join rule: a root entry of a server run is that run, never a second; a nested one in it gets its own row", () => {
 	const { records, folder } = projectWith([]);
 	records.runs.create({

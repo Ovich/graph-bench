@@ -393,6 +393,38 @@ test("T15b: what any checkout's hook writes is kept by the one intake, each entr
 			data_version: "7",
 		},
 	]);
+	// T97: a line of the checkout hook.json is written from (the instance's) keeps the dataVersion it carried, its
+	// gbench.json bumped since
+	writeFileSync(join(two, "gbench.json"), JSON.stringify({ dataVersion: "8" }));
+	const entries = () =>
+		asked<{ n: number }>("SELECT COUNT(*) AS n FROM entries")[0]?.n;
+	const entriesBefore = entries();
+	writeFileSync(
+		join(captureFolder, "999999993.jsonl"),
+		`${[
+			{ type: "status", phase: "load", cwd: two },
+			{
+				type: "invoke",
+				entry: "e-t97",
+				root_run_id: "e-t97",
+				graph: "agent",
+				input: {},
+				configurable: {},
+				dataVersion: "6",
+			},
+		]
+			.map((each) =>
+				JSON.stringify({ t: Date.now(), pid: 999_999_993, ...each }),
+			)
+			.join("\n")}\n`,
+	);
+	const read = Date.now() + 10_000;
+	while (entries() === entriesBefore && Date.now() < read) await Bun.sleep(200);
+	expect(
+		asked<{ data_version: string }>(
+			"SELECT data_version FROM entries WHERE entry = 'e-t97'",
+		),
+	).toEqual([{ data_version: "6" }]);
 	expect((await gbench(two, "record")).text).toMatch(/rec 1 .*\(recording\)/);
 	await gbench(two, "--stop");
 }, 60_000);

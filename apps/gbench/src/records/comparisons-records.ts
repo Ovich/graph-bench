@@ -102,6 +102,8 @@ export interface ComparisonSetup {
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
 	readTexts: { sample: string; readings: string[]; text: string }[];
+	/** Each pair's `### store read` as shown before its outputs (T55), kept for a smaller hand-out to show it too (T97 #6). */
+	storeReads?: { pair: string; text: string }[];
 }
 
 export interface ComparisonRecord {

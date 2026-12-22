@@ -212,6 +212,15 @@ test("T14: a result inside the original's own spread reads not yet sure (T51), n
 	expect(standingWordOf(inside as NonNullable<typeof inside>)).toBe(
 		"no loss seen",
 	);
+	// T97 #5: a breached guardrail inside the spread can't tell, even when the interval is near none
+	expect(
+		standingWordOf({
+			...plain,
+			guardrail: "breached",
+			grader: "yes or no",
+			difference: { value: 0, low: 0, high: 0 },
+		} as never),
+	).toBe("can't tell");
 	const [outside] = heldToSpread(
 		[better as NonNullable<typeof better>],
 		[aa(-0.2, 0.2) as NonNullable<typeof better>],

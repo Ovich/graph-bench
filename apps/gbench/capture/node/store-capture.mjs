@@ -259,7 +259,8 @@ async function entryBegun(graph, input, options) {
 		type: "invoke",
 		entry,
 		root_run_id: rootId,
-		...(parent ? { parentEntry } : {}),
+		// a nested entry's seed takes the root's writes up to this seq (T97 #3): a same-millisecond put is not lost
+		...(parent ? { parentEntry, seq: rootCalls.get(rootId)?.seq ?? 0 } : {}),
 		// a server run's root invoke has its id in configurable alone; metadata takes it only further down
 		run_id: metadata.run_id ?? options?.configurable?.run_id,
 		thread: options?.configurable?.thread_id ?? outer?.configurable?.thread_id,

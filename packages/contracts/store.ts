@@ -58,6 +58,8 @@ export interface InvokeLine extends CaptureLineHead {
 	root_run_id: string;
 	/** The innermost served-graph invocation this one ran inside: its run is the parent run. */
 	parentEntry?: string;
+	/** A nested entry's: its root's last store-call `seq` when it began (T97 #3); its seed takes the writes up to it. */
+	seq?: number;
 	/** On a server run, from its metadata. Only an entry with no parent joins the server's run on it (one run, never
 	 * two); a nested entry inherits the outer run's and gets its own run row. */
 	run_id?: string;

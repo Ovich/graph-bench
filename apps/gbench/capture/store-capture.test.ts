@@ -424,4 +424,16 @@ describe("the node hook's store capture", () => {
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
+
+	test(
+		"T97 #3: a nested invoke line carries the root's seq at its start, a root's none",
+		async () => {
+			const run = await runIntakeApp(standIn.url, []);
+			const [intake, reading] = linesOf(run, "invoke");
+			expect(intake?.seq).toBeUndefined();
+			// the root's search and get came before it
+			expect(reading?.seq).toBe(2);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
 });

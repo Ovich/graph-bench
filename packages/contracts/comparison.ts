@@ -108,7 +108,9 @@ export function standingWordOf(
 	if (!withinSpread && (standing === "worse" || guardrail === "breached"))
 		return "worse";
 	if (!withinSpread && standing === "better") return "better";
-	if (standing !== "no clear difference") return "can't tell";
+	// a breached guard inside the A/A spread is never "same" (T97 #5)
+	if (standing !== "no clear difference" || guardrail === "breached")
+		return "can't tell";
 	if (guardrail === "no drop seen") return "no loss seen";
 	return isNearNone(verdict) ? "same" : "can't tell";
 }
