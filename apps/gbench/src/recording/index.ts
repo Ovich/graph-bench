@@ -162,11 +162,13 @@ function summaries(records: Records): RecordingSummary[] {
 	}));
 }
 
-/** Turns recording on: a new recording opens, unless one is open. */
-function start(context: InstanceContext): RecordingRecord {
+/** Turns recording on: a new recording opens, unless one is open. `"the page"`: its Record switch, stamped so in the on
+ * line (V4-7b) unless words already turned it on. */
+function start(context: InstanceContext, by?: "the page"): RecordingRecord {
 	const { records } = context;
 	const already = records.recordings.current();
 	const opened = already ?? records.recordings.start();
+	if (by && !already) records.meta.set(BY_PAGE_KEY, "1");
 	syncFlag(records);
 	if (!already)
 		records.activity.add({
@@ -183,6 +185,9 @@ type CutRunning = (context: InstanceContext, recording: number) => number;
 /** T116a: the person's words that turned recording on, kept with the switch until `record off` withdraws them. */
 const CONSENT_KEY = "recording:ok";
 
+/** V4-7b: set while the recording open was turned on by the page's Record switch, with no words of the person's. */
+const BY_PAGE_KEY = "recording:by-page";
+
 /**
  * `recording on for <project> (all its checkouts) (rec 3, since 12:01:05, by '<their words>')`, and `(no hooked app
  * running)` while no hooked process writes its capture folder, never taken for a capture under way (T116a); off: undefined.
@@ -198,7 +203,12 @@ function onSinceOf(records: {
 	const idle = Capture.hookedAppRunning(records.project.captureFolder)
 		? ""
 		: " (no hooked app running)";
-	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${words ? `, by '${words}'` : ""})${idle}`;
+	const by = words
+		? `, by '${words}'`
+		: records.meta.get(BY_PAGE_KEY)
+			? ", by the page"
+			: "";
+	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${by})${idle}`;
 }
 
 /** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */
@@ -208,6 +218,7 @@ function stop(
 ): { recording: RecordingRecord; cut: number } | undefined {
 	const { records } = context;
 	records.meta.set(CONSENT_KEY, "");
+	records.meta.set(BY_PAGE_KEY, "");
 	const open = records.recordings.current();
 	if (!open) {
 		syncFlag(records);
@@ -228,12 +239,30 @@ function stop(
 const storeIdleOf = (records: Records): string | undefined =>
 	records.recordings.current() ? syncFlag(records) : undefined;
 
-/** The brief's line (recording#D1): on since when, and why the hook keeps no store when it cannot; or off with what to do. */
-function briefLine(records: Records, idle = storeIdleOf(records)): string {
+/** `recording: off · rec 3 kept 2 runs · nothing new is kept` (V4-7): the last recording and what it kept, none: no rec. */
+function offLine(records: Records): string {
+	const last = records.recordings.list()[0];
+	const kept = last
+		? ` · ${nameOf(last)} kept ${last.runCount} run${last.runCount === 1 ? "" : "s"}`
+		: "";
+	return `recording: off${kept} · nothing new is kept`;
+}
+
+/** The recording's status line, the brief's first and the page's under its switch (T126, V4-7): on since when, and why
+ * the hook keeps no store when it cannot; or off with the recording kept last. */
+function statusLine(records: Records, idle = storeIdleOf(records)): string {
 	const on = onSinceOf(records);
 	return on
 		? `${on}${idle ? ` · store capture idle: ${idle}` : ""}`
-		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
+		: offLine(records);
+}
+
+/** The brief's line (recording#D1): the status line, and while off what the agent does about it. */
+function briefLine(records: Records, idle = storeIdleOf(records)): string {
+	const status = statusLine(records, idle);
+	return records.recordings.current()
+		? status
+		: `${status}\nask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
 }
 
 /** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */
@@ -473,6 +502,7 @@ export const Recording = {
 	stop,
 	syncFlag,
 	briefLine,
+	statusLine,
 	storeIdleOf,
 	hookErrorsOf,
 	hookErrorsSaid,

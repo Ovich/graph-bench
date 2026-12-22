@@ -40,14 +40,19 @@ test("T126 V2-1: on, the CLI's own recording line under the switch: rec, since, 
 	);
 	expect(html).toContain('data-testid="recording-line"');
 	expect(html).toContain("by &#x27;yes, record&#x27;) (no hooked app running)");
-	// off: the switch says record, the CLI's off line is the Activity's and the banner's
-	expect(
-		renderToStaticMarkup(
-			<RecordBar
-				recording={{ on: false }}
-				said="recording: off"
-				disconnected={false}
-			/>,
-		),
-	).not.toContain("recording-line");
+});
+
+test("V4-7, V4-7b: off, the CLI's own off line under the switch, and the switch says what turning it on does", () => {
+	const html = renderToStaticMarkup(
+		<RecordBar
+			recording={{ on: false }}
+			said="recording: off · rec 3 kept 2 runs · nothing new is kept"
+			disconnected={false}
+		/>,
+	);
+	expect(html).toContain('data-testid="recording-line"');
+	expect(html).toContain("recording: off · rec 3 kept 2 runs · nothing new is kept");
+	expect(html).toContain(
+		'title="record: every run of these graphs is kept until you press it again, by the page"',
+	);
 });

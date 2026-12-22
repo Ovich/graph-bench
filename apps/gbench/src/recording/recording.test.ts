@@ -91,6 +91,37 @@ test("T116a: the words that turned recording on stay with it, in its answer and 
 	expect(Recording.briefLine(records)).toContain("by 'again'");
 });
 
+test("V4-7: off, the line says the last recording and the runs it kept, the one line the brief and the page say", async () => {
+	const { records, context } = freshProject();
+	expect(Recording.statusLine(records)).toBe(
+		"recording: off · nothing new is kept",
+	);
+	await recordVerb(context, request(["on"]));
+	await recordVerb(context, request(["off"]));
+	const id = records.recordings.list()[0]?.id;
+	expect(Recording.statusLine(records)).toBe(
+		`recording: off · rec ${id} kept 0 runs · nothing new is kept`,
+	);
+	expect(Recording.briefLine(records).split("\n")[0]).toBe(
+		Recording.statusLine(records),
+	);
+	expect(Recording.briefLine(records)).toContain(
+		"ask the human to press Record on the page",
+	);
+});
+
+test("V4-7b: the page's Record switch stamps its recording by the page; the CLI's words win when given first", async () => {
+	const { records, context } = freshProject();
+	Recording.start(context, "the page");
+	expect(Recording.onSinceOf(records)).toMatch(/, by the page\)/);
+	await recordVerb(context, request(["off"]));
+	expect(Recording.onSinceOf(records)).toBeUndefined();
+	await recordVerb(context, request(["on"]));
+	Recording.start(context, "the page");
+	expect(Recording.onSinceOf(records)).toContain("by 'yes, record'");
+	expect(Recording.onSinceOf(records)).not.toContain("by the page");
+});
+
 test("T116a: on with no hooked app running says so, never taken for a capture under way; a hooked process writing here drops it", async () => {
 	const { records, context } = freshProject();
 	await recordVerb(context, request(["on"]));
