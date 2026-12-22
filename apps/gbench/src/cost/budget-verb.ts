@@ -9,7 +9,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import { type Records, SPENT_ON_DROPPED_KEY } from "../records";
 import { CAP_LINE, setCap, spendingOf } from "./spending-cap";
 
 /** `5`, `$5`, `2.50`: dollars, 0 or more; undefined for anything else. */
@@ -31,12 +31,13 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 			{ cap: null },
 		);
 	const { cap, spent, left } = spending;
+	const carried = Number(context.records.meta.get(SPENT_ON_DROPPED_KEY) ?? 0);
 	return answerOf(
 		context,
 		"budget",
 		[
 			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)}`,
-			`  experiments ${moneyText(spent.experiments)} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
+			`  experiments ${moneyText(spent.experiments)}${carried ? ` (${moneyText(carried)} carried from experiments an upgrade dropped)` : ""} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
 			`set ${cap.at}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${cap.since}`}`,
 		].join("\n"),
 		[],

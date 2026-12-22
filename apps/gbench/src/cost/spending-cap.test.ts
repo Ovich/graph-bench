@@ -1,5 +1,6 @@
 // The project's spending cap (node-replay#D17): set in the person's words, standing until raised, counting from the
 // first cap; a $0 send always goes, a paid one needs a cap and room under it.
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,6 +11,7 @@ import { budgetVerb } from "./budget-verb";
 import {
 	CAP_LINE,
 	capGate,
+	countUnkept,
 	runEstimateOf,
 	spendingOf,
 	unpricedModelsOf,
@@ -185,4 +187,57 @@ test("FIX10 NEW-11: a run's cost counts on the cap once its calls come in, even 
 	expect(capGate(records, estimate.dollars, "a run of g")?.refused).toContain(
 		"over the project's cap",
 	);
+});
+
+test("T25: money spent is never forgotten: a schema drop carries the experiments' spend, and so does every later one", async () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-cap-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const openAt = () => Records.open(folder, { home, clock: () => new Date() });
+	let records = openAt();
+	const path = join(records.project.recordsFolder, "records.sqlite");
+	await budgetVerb(
+		{ folder, clock: () => new Date(), authHeader: undefined, records },
+		{ verb: "budget", args: ["10"], flags: { ok: "ten" }, folder },
+	);
+	const spend = (dollars: number, question = 0) => {
+		const raw = new Database(path);
+		const at = new Date().toISOString();
+		raw.run(
+			"INSERT INTO samples (id, case_name, version, commit_sha, nodes, sources, cost, cache_read, cache_write, ms, at) VALUES (?, 'c', 'v', 's', '[]', '[]', ?, 0, 0, 1, ?)",
+			[`s${dollars}`, dollars, at],
+		);
+		raw.run(
+			"INSERT INTO sample_questions (sample_id, call_n, question, answer, cost, at) VALUES (?, 0, 'q', 'a', ?, ?)",
+			[`s${dollars}`, question, at],
+		);
+		raw.close();
+	};
+	// the records as schema 10 left them: an earlier drop carried, replays and a question paid, a failed replay unkept
+	records.meta.set("spent_on_dropped", "0.84");
+	countUnkept(records, "experiments", 0.13);
+	spend(1.25, 0.5);
+	const upgrade = () => {
+		records.close();
+		const raw = new Database(path);
+		raw.run("UPDATE schema_version SET version = 10");
+		raw.close();
+		records = openAt();
+		return spendingOf(records);
+	};
+	const before = spendingOf(records);
+	const after = upgrade();
+	expect(after?.spent.experiments).toBeCloseTo(2.72, 2);
+	expect(after?.left).toBeCloseTo(before?.left ?? 0, 2);
+	expect(records.samples.spentSince("2000")).toBe(0);
+	const shown = await budgetVerb(
+		{ folder, clock: () => new Date(), authHeader: undefined, records },
+		{ verb: "budget", args: [], flags: {}, folder },
+	);
+	expect(shown.text).toContain(
+		"experiments $2.72 ($2.59 carried from experiments an upgrade dropped)",
+	);
+	// a later drop keeps it too: the ledger is the project's, not the experiments' tables
+	spend(0.4);
+	expect(upgrade()?.spent.total).toBeCloseTo(3.12, 2);
 });

@@ -315,11 +315,11 @@ function keepWhatWasSpent(database: Database): void {
 					.get(cap.since)?.dollars ?? 0),
 			0,
 		);
-	// an upgrade cut off after the drop runs again, and finds none of them
-	database.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", [
-		SPENT_ON_DROPPED_KEY,
-		String(dollars),
-	]);
+	// added to what earlier drops carried (T25); one transaction with the drop, so a rerun finds none of them
+	database.run(
+		"INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = CAST(value AS REAL) + excluded.value",
+		[SPENT_ON_DROPPED_KEY, String(dollars)],
+	);
 }
 
 /**
