@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
-import { Capture, realCaptureServices } from "./capture";
+import { Capture, realCaptureServices, recordAppAnswer } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import {
 	HUB_SERVE_VERB,
@@ -42,7 +42,6 @@ import {
 	verbHelpText,
 } from "./lib/verb-table";
 import { Project } from "./project";
-import { recordAppAnswer } from "./recording";
 import { Records } from "./records";
 import { GBENCH_VERSION } from "./version";
 

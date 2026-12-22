@@ -3,10 +3,22 @@
 // the app being the agent's own process, never the instance's.
 import { spawn } from "node:child_process";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
-import { Capture } from "../capture";
 import { refusalAnswer } from "../lib/cli-output";
 import { runnableLine } from "../lib/command-lines";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
+import { captureFolderOf, fileUrlOf } from "./hook-location";
+import { importFlagFor, withOurFlag } from "./node-options";
+import { writePinnedHook } from "./pinned-hook";
+
+/** What the app runs with: the hook loaded, writing into this checkout's capture folder. */
+const appEnvironmentOf = (folder: string): NodeJS.ProcessEnv => ({
+	...process.env,
+	NODE_OPTIONS: withOurFlag(
+		process.env.NODE_OPTIONS ?? "",
+		importFlagFor(fileUrlOf(writePinnedHook().nodeFile)),
+	),
+	GBENCH_CAPTURE_DIR: captureFolderOf(folder),
+});
 
 /** The instance's `record` verb, as the CLI asks it. */
 type AskRecord = (
@@ -15,7 +27,7 @@ type AskRecord = (
 ) => Promise<VerbAnswer>;
 
 /** The line that asks the person: their yes first, then the app's command, whose own flags follow untouched. */
-export const recordAppLineOf = (command: readonly string[]): string =>
+const recordAppLineOf = (command: readonly string[]): string =>
 	`gbench record --ok '<their words>' ${runnableLine([...command])?.replace(/^gbench /, "") ?? "<your app's start command>"}`;
 
 /** A word as cmd.exe passes it on whole, for the app's command run through the shell on Windows. */
@@ -89,13 +101,10 @@ export async function recordAppAnswer(
 	const store = recording?.storeIdle
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
-	const ended = await runApp(
-		command,
-		Capture.appEnvironment(request.folder),
-		(pid) =>
-			say(
-				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}`,
-			),
+	const ended = await runApp(command, appEnvironmentOf(request.folder), (pid) =>
+		say(
+			`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}`,
+		),
 	);
 	if (!wasOn) await askRecord(["off"], {});
 	const how =

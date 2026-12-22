@@ -48,6 +48,7 @@ import {
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
 
+export { recordAppAnswer } from "./app-launch";
 export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
 export type { CaptureWriter, ProcessProbe } from "./capture-writers";
@@ -470,16 +471,6 @@ export const Capture = {
 				: [];
 		});
 		return serverCaptureState(records.project.captureFolder, config, served);
-	},
-
-	/** What an app `gbench record <cmd>` starts runs with: the hook loaded, writing into this checkout's capture folder. */
-	appEnvironment(folder: string): NodeJS.ProcessEnv {
-		const flag = importFlagFor(fileUrlOf(writePinnedHook().nodeFile));
-		return {
-			...process.env,
-			NODE_OPTIONS: withOurFlag(process.env.NODE_OPTIONS ?? "", flag),
-			GBENCH_CAPTURE_DIR: captureFolderOf(folder),
-		};
 	},
 
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */
