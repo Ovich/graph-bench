@@ -22,3 +22,6 @@
 	font: 13px / 19px var(--sans);
 	pointer-events: none;
 }
+.tip-lines {
+	white-space: pre-line;
+}

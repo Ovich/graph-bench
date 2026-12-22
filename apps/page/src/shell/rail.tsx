@@ -14,6 +14,7 @@ import { isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
 import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
+import { useKeyboardTip } from "../lib/explained";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
@@ -341,20 +342,19 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 		: isAppServer(server) || server.capture === "active"
 			? undefined
 			: captureStatusWordsOf(server);
+	const facts = serverFacts(
+		server,
+		isAppServer(server) ? undefined : said?.capture,
+	).join(" · ");
+	// the server's facts reached by the keyboard too, in the tip the criteria's names have (D1-3)
+	const { reached, tip } = useKeyboardTip(facts);
 	return (
 		<section data-testid="sidebar-server">
-			{/* round 2: the server's facts reached by the keyboard too, said on focus */}
 			<div
-				className="srv kbd-tip"
+				className="srv"
 				data-component="server-row"
-				title={serverFacts(
-					server,
-					isAppServer(server) ? undefined : said?.capture,
-				).join(" · ")}
-				data-tip={serverFacts(
-					server,
-					isAppServer(server) ? undefined : said?.capture,
-				).join(" · ")}
+				title={facts}
+				{...reached}
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: a row whose detail the keyboard reaches
 				tabIndex={0}
 			>
@@ -370,6 +370,7 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 				>
 					{restart?.words ?? server.language}
 				</span>
+				{tip}
 			</div>
 			{capture && (
 				<div

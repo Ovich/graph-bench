@@ -2,6 +2,7 @@
 import type { GraphMark, GraphState } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
+import { useKeyboardTip } from "../lib/explained";
 import { graphMarkWordsOf } from "./graph-mark-words";
 import { addressFrom, type HeldPlaces } from "./page-address";
 
@@ -90,6 +91,8 @@ export function AddressBar(props: {
 	problem?: string;
 	onOpen: () => void;
 }) {
+	const says = `gbench://${props.address}: the address your agent takes; click to go to another`;
+	const { reached, tip } = useKeyboardTip(says);
 	return (
 		<>
 			{props.problem && (
@@ -100,13 +103,15 @@ export function AddressBar(props: {
 			<button
 				type="button"
 				className="addr"
-				title={`gbench://${props.address}: the address your agent takes; click to go to another`}
+				title={says}
+				{...reached}
 				data-testid="address-bar"
 				data-component="address-bar"
 				onClick={props.onOpen}
 			>
 				<span className="f">gbench://</span>
 				<b>{props.address}</b>
+				{tip}
 			</button>
 		</>
 	);
