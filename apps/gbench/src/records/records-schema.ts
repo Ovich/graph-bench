@@ -1,3 +1,5 @@
+import type { Database } from "bun:sqlite";
+
 // The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241); schema 9 drops the experiments' tables of before node replay (node-replay#D11); schema 10 every experiment made before it, its cases, versions and replays included, and the grades; schema 11 the store capture's tables (entries-records.ts) and captured_calls.entry, dropping the experiments again.
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
@@ -132,6 +134,53 @@ CREATE TABLE IF NOT EXISTS decisions (
 	reason TEXT NOT NULL, comparison INTEGER, at TEXT NOT NULL
 );
 `;
+
+/** Columns a table gained after it was first made: the tables above hold them, an older database gains them in place at
+ * open (`addMissingColumns`), its old rows none. */
+const ADDED_COLUMNS: readonly {
+	table: string;
+	column: string;
+	type: string;
+}[] = [
+	{ table: "cases", column: "seed", type: "TEXT" }, // store-capture §3a: a whole-graph case's pinned seed
+	{ table: "cases", column: "group_tag", type: "TEXT" }, // T14: a pool case's group
+	{ table: "activity", column: "mark", type: "TEXT" }, // schema 1, same sprint
+	{ table: "activity", column: "command", type: "TEXT" },
+	{ table: "activity", column: "lab", type: "TEXT" }, // a lab's act names its lab apart from any graph (call-labs#D15)
+	{ table: "activity", column: "said_by_verb", type: "INTEGER" }, // experience-fixes#D16
+	{ table: "calls", column: "raw_input", type: "TEXT" }, // a v2 database (call-labs#D13, #D34)
+	{ table: "servers", column: "attached_at", type: "TEXT" }, // a server's attach source (field-019#D7)
+	{ table: "servers", column: "attached_by", type: "TEXT" },
+	{ table: "captured_calls", column: "labels_json", type: "TEXT" }, // from-runs labels: run name, tags
+	{ table: "captured_calls", column: "entry", type: "TEXT" }, // store-capture §3: the innermost entry a call ran in
+	{ table: "entries", column: "tags_program", type: "TEXT" }, // T52: what gave an entry its tags, re-tagged on open
+	{ table: "entries", column: "tags_rule", type: "INTEGER" },
+	{ table: "samples", column: "store", type: "TEXT" }, // store-capture §5: a whole graph's sample keeps its run's store
+	{ table: "runs", column: "recording", type: "INTEGER" }, // a v6 database (recording#D2, #D6)
+	{ table: "runs", column: "started_at_node", type: "TEXT" }, // run-node#1247
+	{ table: "runs", column: "case_name", type: "TEXT" },
+	{ table: "runs", column: "config", type: "TEXT" },
+	{ table: "runs", column: "branch", type: "TEXT" }, // a schema 9 database may lack it
+	{ table: "recordings", column: "checkout", type: "TEXT" }, // filled with the project's folder by the caller
+	{ table: "variants", column: "request", type: "TEXT" }, // recording-storage#1241
+	{ table: "labs", column: "tags", type: "TEXT" }, // lab-tags#1256
+	{ table: "tries", column: "cost_estimated", type: "INTEGER" },
+];
+
+/** Adds each of `ADDED_COLUMNS` the database lacks; gives back the ones added, as `table.column`. */
+export function addMissingColumns(database: Database): Set<string> {
+	const added = new Set<string>();
+	for (const { table, column, type } of ADDED_COLUMNS) {
+		const present = database
+			.query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+			.all()
+			.some((existing) => existing.name === column);
+		if (present) continue;
+		database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+		added.add(`${table}.${column}`);
+	}
+	return added;
+}
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */
 export const RECORDS_INDEXES = `

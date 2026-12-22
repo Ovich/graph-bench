@@ -70,7 +70,11 @@ import {
 	recordingReadsOf,
 	recordingWritesOf,
 } from "./recordings-records";
-import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
+import {
+	addMissingColumns,
+	RECORDS_INDEXES,
+	RECORDS_TABLES,
+} from "./records-schema";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
@@ -996,111 +1000,11 @@ function open(folder: string, options: RecordsOptions) {
 	database.run(RECORDS_TABLES);
 	database.run(ENTRIES_TABLES);
 	database.run(SETUPS_TABLE);
-	// store-capture §3a: a whole-graph case's pinned seed; the old rows none
-	const caseColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(cases)")
-		.all();
-	if (!caseColumns.some((column) => column.name === "seed"))
-		database.run("ALTER TABLE cases ADD COLUMN seed TEXT");
-	// T14: a pool case's group; the old rows none
-	if (!caseColumns.some((column) => column.name === "group_tag"))
-		database.run("ALTER TABLE cases ADD COLUMN group_tag TEXT");
-	// Records written before the activity's mark (same sprint, schema 1): the column added.
-	const activityColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(activity)")
-		.all();
-	if (!activityColumns.some((column) => column.name === "mark"))
-		database.run("ALTER TABLE activity ADD COLUMN mark TEXT");
-	if (!activityColumns.some((column) => column.name === "command"))
-		database.run("ALTER TABLE activity ADD COLUMN command TEXT");
-	// A lab's act names its lab apart from any graph (call-labs#D15, c1-F3): the column added in place.
-	if (!activityColumns.some((column) => column.name === "lab"))
-		database.run("ALTER TABLE activity ADD COLUMN lab TEXT");
-	// A v2 database: the calls' raw input added in place (call-labs#D13, #D34); its rows have none.
-	const callColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(calls)")
-		.all();
-	if (!callColumns.some((column) => column.name === "raw_input"))
-		database.run("ALTER TABLE calls ADD COLUMN raw_input TEXT");
-	// A server's attach source (field-019#D7): the columns added in place; the old rows have none.
-	const serverColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(servers)")
-		.all();
-	if (!serverColumns.some((column) => column.name === "attached_at"))
-		database.run("ALTER TABLE servers ADD COLUMN attached_at TEXT");
-	if (!serverColumns.some((column) => column.name === "attached_by"))
-		database.run("ALTER TABLE servers ADD COLUMN attached_by TEXT");
-	// An event the verb that follows says (experience-fixes#D16): the column added in place; the old rows none.
-	if (!activityColumns.some((column) => column.name === "said_by_verb"))
-		database.run("ALTER TABLE activity ADD COLUMN said_by_verb INTEGER");
-	// from-runs labels: a captured call's own labels (run name, tags); the old rows none.
-	const capturedColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(captured_calls)")
-		.all();
-	if (!capturedColumns.some((column) => column.name === "labels_json"))
-		database.run("ALTER TABLE captured_calls ADD COLUMN labels_json TEXT");
-	// T52: what gave an entry its tags; the old rows none, re-tagged on open
-	const entryColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(entries)")
-		.all();
-	if (!entryColumns.some((column) => column.name === "tags_rule")) {
-		database.run("ALTER TABLE entries ADD COLUMN tags_program TEXT");
-		database.run("ALTER TABLE entries ADD COLUMN tags_rule INTEGER");
-	}
-	// store-capture §3: the innermost entry a call ran in; the old rows none
-	if (!capturedColumns.some((column) => column.name === "entry"))
-		database.run("ALTER TABLE captured_calls ADD COLUMN entry TEXT");
-	// store-capture §5: a whole graph's sample keeps its run's store; the old rows none
-	if (
-		!database
-			.query<{ name: string }, []>("PRAGMA table_info(samples)")
-			.all()
-			.some((column) => column.name === "store")
-	)
-		database.run("ALTER TABLE samples ADD COLUMN store TEXT");
-	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
-	const runColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(runs)")
-		.all();
-	if (!runColumns.some((column) => column.name === "recording"))
-		database.run("ALTER TABLE runs ADD COLUMN recording INTEGER");
-	// run-node#1247: the node a `run --node` started at; the old rows none.
-	if (!runColumns.some((column) => column.name === "started_at_node"))
-		database.run("ALTER TABLE runs ADD COLUMN started_at_node TEXT");
-	// The case a run ran; the old rows none.
-	if (!runColumns.some((column) => column.name === "case_name"))
-		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
-	if (!runColumns.some((column) => column.name === "config"))
-		database.run("ALTER TABLE runs ADD COLUMN config TEXT");
-	// A run's branch and a recording's checkout, in place too: a schema 9 database may lack them.
-	if (!runColumns.some((column) => column.name === "branch"))
-		database.run("ALTER TABLE runs ADD COLUMN branch TEXT");
-	const recordingColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(recordings)")
-		.all();
-	if (!recordingColumns.some((column) => column.name === "checkout")) {
-		database.run("ALTER TABLE recordings ADD COLUMN checkout TEXT");
+	const added = addMissingColumns(database);
+	// a recording made before its checkout was named is the project folder's
+	if (added.has("recordings.checkout"))
 		database.run("UPDATE recordings SET checkout = ?", [folder]);
-	}
 	makeCheckoutTables(database, folder);
-	// A variant's sent request, kept as a frame over blocks (recording-storage#1241): the column added in place.
-	const variantColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(variants)")
-		.all();
-	if (!variantColumns.some((column) => column.name === "request"))
-		database.run("ALTER TABLE variants ADD COLUMN request TEXT");
-	// lab-tags#1256: a lab's tags, added in place; the old rows none.
-	const labColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(labs)")
-		.all();
-	if (!labColumns.some((column) => column.name === "tags"))
-		database.run("ALTER TABLE labs ADD COLUMN tags TEXT");
-	// A try's estimated cost, added in place; the old rows none.
-	const tryColumns = database
-		.query<{ name: string }, []>("PRAGMA table_info(tries)")
-		.all();
-	if (!tryColumns.some((column) => column.name === "cost_estimated"))
-		database.run("ALTER TABLE tries ADD COLUMN cost_estimated INTEGER");
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
