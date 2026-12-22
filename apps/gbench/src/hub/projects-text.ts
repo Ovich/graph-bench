@@ -1,13 +1,7 @@
 // `gbench projects` as text (index slice #1242 §6): the index's rows, one per line, and the app data's path and size.
 import type { ProjectEntry, ProjectsAnswer } from "@graph-bench/contracts";
 import { localTimeText } from "../lib/local-time";
-
-export function sizeWords(bytes: number): string {
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-	if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-	return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-}
+import { sizeWords } from "../lib/size-words";
 
 function stateWords(entry: ProjectEntry): string {
 	if (entry.newer) return "from a newer gbench";
