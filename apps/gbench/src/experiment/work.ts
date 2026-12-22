@@ -9,8 +9,19 @@ import { type Records, Records as RecordsOf } from "../records";
 
 export interface ReplaysInFlight {
 	count: number;
+	/** When one last came back, or the first went out, epoch ms. */
 	sinceMs: number;
+	/** When the line's first went out, epoch ms, and how many came back since: how long each took (W-3). */
+	startedMs: number;
+	back: number;
 }
+
+const NONE_IN_FLIGHT: ReplaysInFlight = {
+	count: 0,
+	sinceMs: 0,
+	startedMs: 0,
+	back: 0,
+};
 
 interface Underway {
 	/** What each line under way or waiting asks, by the line. */
@@ -47,7 +58,7 @@ function underwayIn(records: Records): Underway {
 		lines: new Map(),
 		last: Promise.resolve(),
 		doing: "",
-		replays: { count: 0, sinceMs: 0 },
+		replays: NONE_IN_FLIGHT,
 		before: 0,
 		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
 		records,
@@ -102,7 +113,7 @@ export const Work = {
 			now.lines.delete(asked);
 			if (!now.lines.size) {
 				now.doing = "";
-				now.replays = { count: 0, sinceMs: 0 };
+				now.replays = NONE_IN_FLIGHT;
 			}
 		});
 		holdFor?.(ended);
@@ -118,10 +129,13 @@ export const Work = {
 	/** How many replays are in flight now: one back, or the first out, restarts how long they have stood. */
 	replaysInFlight: (records: Records, count: number) => {
 		const now = underwayIn(records);
-		const isMoved = count < now.replays.count || !now.replays.count;
+		const was = now.replays;
+		const isMoved = count < was.count || !was.count;
 		now.replays = {
 			count,
-			sinceMs: isMoved ? Date.now() : now.replays.sinceMs,
+			sinceMs: isMoved ? Date.now() : was.sinceMs,
+			startedMs: was.startedMs || Date.now(),
+			back: was.back + Math.max(0, was.count - count),
 		};
 	},
 	inFlight: (records: Records): ReplaysInFlight => underwayIn(records).replays,

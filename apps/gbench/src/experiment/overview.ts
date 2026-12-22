@@ -29,6 +29,7 @@ import {
 	judgingPaceWords,
 	replaysLeftWords,
 } from "./stage-pace";
+import { judgingStalledWords, replaysStalledWords } from "./stage-stall";
 import { Work } from "./work";
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
@@ -194,6 +195,29 @@ function sinceOf(key: string, done: number): string {
 	return at;
 }
 
+/**
+ * How the count under way goes, after it: T47, T51 the replays' time left, T144 judging's rate and time left; W-3b the
+ * replays in flight a minute with none back; W-3 stalled in their place, far past the pace, with what it waits on.
+ */
+function paceWordsOf(
+	records: Records,
+	key: string,
+	standing: Standing,
+	version: string,
+): string {
+	if (standing.at === 3)
+		return (
+			judgingStalledWords(sinceOf(key, standing.done)) ||
+			judgingPaceWords(key, standing)
+		);
+	const inFlight = Work.inFlight(records);
+	const server = standing.at === 1 ? "the original" : version;
+	return (
+		replaysStalledWords(inFlight, server) ??
+		replaysLeftWords(key, standing) + inFlightWords(inFlight)
+	);
+}
+
 function stageOf(
 	records: Records,
 	n: number,
@@ -212,14 +236,7 @@ function stageOf(
 			standing,
 			version,
 			isUnderway,
-			// T47, T51: replays say the time left, as those in so far took; T144: judging its rate and time left; W-3b:
-			// replays in flight a minute with none back, beside the count of those in
-			isUnderway
-				? standing.at === 3
-					? judgingPaceWords(key, standing)
-					: replaysLeftWords(key, standing) +
-						inFlightWords(Work.inFlight(records))
-				: undefined,
+			isUnderway ? paceWordsOf(records, key, standing, version) : undefined,
 		),
 		...(isUnderway ? { since: sinceOf(key, standing.done) } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
@@ -568,9 +585,9 @@ export const Overview = {
 				: []),
 		];
 	},
-	/** Changes when what it says may have: the records, what a line is doing, or its replays in flight standing a minute more. */
+	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it (in flight, stalled). */
 	markOf: (records: Records): string =>
-		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}${inFlightWords(Work.inFlight(records))}`,
+		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`,
 	/** An experiment in its line alone. */
 	lineOf: ({
 		n,

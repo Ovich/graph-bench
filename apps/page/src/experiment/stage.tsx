@@ -6,8 +6,6 @@ import { useNow } from "../lib/clock";
 import "./stage.css";
 
 const STAGES = 5;
-/** From this long without a count moving, the line says when it last did. */
-const STALLED_MS = 30_000;
 
 const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
 	of ? (100 * done) / of : 0;
@@ -45,23 +43,16 @@ const toneOf = (stage: ExperimentStage) =>
 /** A halt's cause before its first `: `, the rest at the version's head. */
 const shortCauseOf = (cause: string) => cause.split(": ")[0] ?? cause;
 
-/** What is late on it: judge files waiting for the judging agent (V2-29, the brief's words), a rate limit's next try, or
- * how long its count has not moved. */
+/** What is late on it: judge files waiting for the judging agent (V2-29, the brief's words), or a rate limit's next try.
+ * A count that stands still is said in the stage's own words, as the CLI says it (W-3b, W-3). */
 function lateWords(stage: ExperimentStage, now: number): string | undefined {
 	if (stage.waiting) return stage.waiting;
-	if (stage.nextTry) {
-		const seconds = Math.max(
-			0,
-			Math.round((Date.parse(stage.nextTry) - now) / 1000),
-		);
-		return `next try in ${seconds} s`;
-	}
-	// a stage all in is late on nothing
-	const since =
-		stage.since && !isAllIn(stage) ? now - Date.parse(stage.since) : 0;
-	return since > STALLED_MS
-		? `last progress ${Math.round(since / 1000)} s ago`
-		: undefined;
+	if (!stage.nextTry) return undefined;
+	const seconds = Math.max(
+		0,
+		Math.round((Date.parse(stage.nextTry) - now) / 1000),
+	);
+	return `next try in ${seconds} s`;
 }
 
 const Track = ({ stage }: { stage: ExperimentStage }) => (
