@@ -84,6 +84,33 @@ function resultOf(
 /** How far a version is, in a stage: its replays, then its judges, then the same on what confirms it. */
 type Standing = VersionProgress & { at: 1 | 2 | 3 | 4 };
 
+const isLeft = ({ done, of }: Pick<VersionProgress, "done" | "of">) =>
+	done < of;
+
+/** The judgments of comparisons drawn after `before` (the line's own), or still left: one count. */
+function judgingIn(
+	records: Records,
+	comparisons: readonly ComparisonRecord[],
+	before: number,
+): Standing {
+	const counted = comparisons
+		.map(({ n }) => {
+			const files = Compare.stateOf(records, n)?.files ?? [];
+			return {
+				done: files.reduce((sum, file) => sum + file.answered, 0),
+				of: files.reduce((sum, file) => sum + file.items, 0),
+				isNew: n > before,
+			};
+		})
+		.filter((each) => each.isNew || isLeft(each));
+	return {
+		at: 3,
+		doing: "judging",
+		done: counted.reduce((sum, { done }) => sum + done, 0),
+		of: counted.reduce((sum, { of }) => sum + of, 0),
+	};
+}
+
 /**
  * Where a version stands: how far the line under way is on it, else what its records hold (`isNamed` undefined: no line
  * under way). Its replays, then its judges, then the same on what confirms it.
@@ -116,29 +143,15 @@ function standingOf(
 			of: names.size * replays,
 		};
 	};
-	const judgesIn = ({ n }: ComparisonRecord) => {
-		const files = Compare.stateOf(records, n)?.files ?? [];
-		return {
-			done: files.reduce((sum, file) => sum + file.answered, 0),
-			of: files.reduce((sum, file) => sum + file.items, 0),
-		};
-	};
-	const isLeft = ({ done, of }: Pick<VersionProgress, "done" | "of">) =>
-		done < of;
 	const worked = replaysIn(cases.tuning, isOriginal ? 1 : 2);
 	// all in, they stand until its judges are asked
 	if (isNamed !== false && (isLeft(worked) || !its.length)) return worked;
 	// those it is judged in are drawn together, against the original and the version it was made from: one count
-	const before = isNamed === undefined ? 0 : Work.before(records);
-	const all = its
-		.map((each) => ({ ...judgesIn(each), isNew: each.n > before }))
-		.filter((each) => each.isNew || isLeft(each));
-	const judging: Standing = {
-		at: 3,
-		doing: "judging",
-		done: all.reduce((sum, { done }) => sum + done, 0),
-		of: all.reduce((sum, { of }) => sum + of, 0),
-	};
+	const judging = judgingIn(
+		records,
+		its,
+		isNamed === undefined ? 0 : Work.before(records),
+	);
 	if (isLeft(judging)) return judging;
 	if (isNamed === false) return undefined;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
@@ -360,6 +373,31 @@ function endedStage(
 	};
 }
 
+/**
+ * V5-m15: one line judging several versions at once (start re-asking on a changed question): the stage counts every
+ * judgment it asked, the original against itself once, under the names of all it judges; none for one version alone.
+ */
+function lineJudgingStage(
+	records: Records,
+	n: number,
+	drawn: readonly ComparisonRecord[],
+	selfChecks: readonly ComparisonRecord[],
+	judged: readonly OverviewVersion[],
+): ExperimentStage | undefined {
+	const names = judged
+		.filter(({ progress }) => progress && progress.doing === "judging")
+		.map(({ name }) => name);
+	if (names.length < 2) return undefined;
+	const judging = judgingIn(
+		records,
+		[...drawn.filter(({ setup }) => names.includes(setup.b)), ...selfChecks],
+		Work.before(records),
+	);
+	return isLeft(judging)
+		? stageOf(records, n, judging, names.join(", "), true)
+		: undefined;
+}
+
 function experimentShown(
 	records: Records,
 	record: ExperimentRecord,
@@ -447,6 +485,9 @@ function experimentShown(
 		},
 	);
 	const atWork = shown.findLast((each) => each.progress);
+	const judgingNow = isUnderway
+		? lineJudgingStage(records, state.n, drawn, selfChecks, shown)
+		: undefined;
 	const versions = shown.map((each) =>
 		halt && each.name === haltedName && each.stage
 			? { ...each, stage: { ...each.stage, halt } }
@@ -489,6 +530,7 @@ function experimentShown(
 			: {}),
 		stage: {
 			...(endedStage(state, ended) ??
+				judgingNow ??
 				versions.findLast((each) => each.progress)?.stage ??
 				versions.findLast((each) => each.stage)?.stage ?? {
 					at: 1,
