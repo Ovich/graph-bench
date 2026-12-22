@@ -87,7 +87,8 @@ export function pooledCases(
 		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
 	);
 	const mix = proposedMix(tagged, pick);
-	const chosen = new Set(asked.only ?? mix.chosen);
+	const pinned = asked.only && caseNow(records, graph, tagged, asked.only);
+	const chosen = new Set(pinned?.chosen ?? mix.chosen);
 	const picked = tagged.filter((entry) => chosen.has(entry.case));
 	const stale = tagged.filter((entry) => entry.stale);
 	const found: PooledCases = {
@@ -96,7 +97,7 @@ export function pooledCases(
 		silent: [],
 		runs: [],
 		missing,
-		told: [],
+		told: pinned?.told ?? [],
 		of: tagged.length,
 		stale: stale.length,
 		lacking: [
@@ -111,6 +112,36 @@ export function pooledCases(
 	};
 	toldOf(records, found, picked, runOf);
 	return found;
+}
+
+/**
+ * A dry run's list as the pool counts it now: a case it named that is another's history since (T89: the same case on
+ * another thread) taken as that one, told; never lost.
+ */
+function caseNow(
+	records: Records,
+	graph: string,
+	pool: readonly Pooled[],
+	names: readonly string[],
+): { chosen: string[]; told: string[] } {
+	const told: string[] = [];
+	const chosen = names.map((name) => {
+		if (pool.some((entry) => entry.case === name)) return name;
+		const run = records.runs.get({ graphId: graph, name });
+		const entry = run && records.entries.ofRun(run.runId);
+		if (!entry) return name;
+		const { inputHash, snapshotHash } = records.entries.hashesOf(entry);
+		const same = pool.find(
+			(each) =>
+				each.inputHash === inputHash && each.snapshotHash === snapshotHash,
+		);
+		if (!same) return name;
+		told.push(
+			`${name} is now the same case as ${same.case} (another thread): ${same.case} taken`,
+		);
+		return same.case;
+	});
+	return { chosen, told };
 }
 
 /** Whether an entry is one an address of `from` names. */
@@ -342,6 +373,7 @@ function toldOf(
 	}
 	found.outside = [...outside];
 	found.told = [
+		...found.told,
 		...seedMissLines(
 			records,
 			picked.flatMap((pooled) => records.entries.get(pooled.entry) ?? []),

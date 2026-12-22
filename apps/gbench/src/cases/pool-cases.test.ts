@@ -257,3 +257,22 @@ test("T89: the same input and seed on two threads is one case, the newest; an ol
 	]);
 	expect(records.cases.get(pinned?.name as string)?.sourceRun).toBe("r1");
 });
+
+test("T89: a dry run's list naming a case now another's history takes that one at start, told; never lost", () => {
+	const made = poolWith([onThread("e1", "T1", NOW - 3000)]);
+	const { records } = made;
+	const dryRun = pooledCases(records, "intake", { from: "intake" }, asked);
+	expect(dryRun.cases.map(({ sourceRun }) => sourceRun)).toEqual(["r1"]);
+	readIn(made, [onThread("e2", "T2", NOW - 2000)], 6);
+	const started = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		{ ...asked, isKept: true, only: ["r1"] },
+	);
+	expect(started.cases.map(({ sourceRun }) => sourceRun)).toEqual(["r2"]);
+	expect(started.told).toContain(
+		"r1 is now the same case as r2 (another thread): r2 taken",
+	);
+	expect(started.grew).toBe(0);
+});
