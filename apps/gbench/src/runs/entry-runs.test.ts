@@ -320,3 +320,44 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 	]);
 	expect(Bun.file(counter).size).toBe(2);
 });
+
+test("V1-27: a server run's root entry whose run no checkout recorded is kept as a run once a watch had its time; a recorded one is joined", () => {
+	const { records, folder } = projectWith([
+		invoke("e1", "intake", { run_id: "srv-1", thread: "t1" }),
+		invoke("e2", "intake", { run_id: "srv-2", input: { userId: "u2" } }),
+		...callLines(7, 1, NOW - 900, {
+			run_id: "srv-1",
+			entry: "e1",
+			node: "read",
+		}),
+	]);
+	records.runs.create({
+		graphId: "intake",
+		name: "r1",
+		threadId: "t2",
+		runId: "srv-2",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: folder,
+		commit: "",
+		status: "success",
+	});
+	Runs.keepUnjoinedEntries(records, folder, new Date(NOW));
+	expect(records.runs.ofRunId("srv-1")).toBeUndefined();
+	Runs.keepUnjoinedEntries(records, folder, new Date(NOW + 31_000));
+	const kept = records.runs.ofRunId("srv-1");
+	expect(kept).toMatchObject({
+		graphId: "intake",
+		threadId: "t1",
+		status: "success",
+	});
+	expect(kept?.endedAt && kept.endedAt > (kept.startedAt ?? "")).toBe(true);
+	expect(
+		records
+			.poolOf("intake")
+			.map(({ entry, origin }) => `${entry} ${origin}`)
+			.sort(),
+	).toEqual(["e1 server", "e2 server"]);
+	Runs.keepUnjoinedEntries(records, folder, new Date(NOW + 62_000));
+	expect(records.runs.list({ graphId: "intake", limit: 10 })).toHaveLength(2);
+});

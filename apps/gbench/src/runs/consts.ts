@@ -19,6 +19,8 @@ export const BENCH_STREAM_MODES = [
 export const OUTSIDE_THREADS_PER_TICK = 20;
 /** `show`'s run list and `@interrupted`'s length. */
 export const SHOW_RUNS_MAX = 20;
+/** How long a server run's root entry waits for a watch to record its run before it is made from the entry (V1-27). */
+export const UNJOINED_RUN_WAIT_MS = 30_000;
 /** The most runs scanned to name or find a run. */
 export const RUNS_SCAN_MAX = 10_000;
 /** A rough token: four characters, for `--max` (D22). */
