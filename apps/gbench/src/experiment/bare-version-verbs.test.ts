@@ -79,3 +79,20 @@ test("show v1 and show --against v1 in a running exp:2 read its own v1, never ex
 	const against = await show(["v1"], { against: "v1" });
 	expect(against.text).not.toContain(FIRST);
 });
+
+test("V5-m2: bare show v2 in a running exp:2 that holds v1 only is refused in its own numbering, never another's v2", async () => {
+	const { shop } = await secondRunning();
+	const answer = await showAnyVerb(shop.context, {
+		verb: "show",
+		args: ["v2"],
+		flags: {},
+		folder: shop.folder,
+	} as VerbRequest);
+	expect(answer.exit).toBe(2);
+	expect(answer.text).toStartWith(
+		"exp:2 has no v2: its versions: original, v1",
+	);
+	expect(answer.text).not.toContain(OWN);
+	expect(answer.text).not.toContain(FIRST);
+	expect(answer.next).toEqual(["gbench show v1"]);
+});
