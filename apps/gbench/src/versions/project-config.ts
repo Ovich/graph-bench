@@ -10,7 +10,11 @@ import type {
 	ProjectSettings,
 } from "@graph-bench/contracts";
 import { jsonFaultLine } from "../lib/json-fault-line";
-import { langGraphConfigsBelow } from "../lib/langgraph-configs";
+import {
+	envFileOf,
+	langGraphConfigsBelow,
+	type ServerEnvFile,
+} from "../lib/langgraph-configs";
 import {
 	langGraphDevCommand,
 	languageOfLangGraphJson,
@@ -157,36 +161,10 @@ function servedGraphsOf(folder: string): string[] {
 		: [];
 }
 
-/**
- * The env file `langgraph.json` gives the server of the project at `folder`, as text: its file, or its `env` object's
- * `NODE_OPTIONS` as a line; none where it gives neither. What a version server's `NODE_OPTIONS` is merged with
- * (store-capture §5).
- */
-export function envFileOf(folder: string): ServedEnvFile | undefined {
+/** The env file the served `langgraph.json` of the project at `folder` gives its server (store-capture §5). */
+export function servedEnvFileOf(folder: string): ServerEnvFile {
 	const served = join(folder, servedFolderOf(folder).path);
-	const env = langGraphFieldsOf(served)?.env;
-	if (typeof env === "string")
-		try {
-			const file = join(served, env);
-			return { text: readFileSync(file, "utf8"), file, folder: served };
-		} catch {
-			return undefined;
-		}
-	const options = (env as { NODE_OPTIONS?: unknown } | undefined)?.NODE_OPTIONS;
-	return typeof options === "string"
-		? {
-				text: `NODE_OPTIONS=${options}`,
-				file: join(served, LANGGRAPH_FILE),
-				folder: served,
-			}
-		: undefined;
-}
-
-/** A server's env file: its text, where it is (langgraph.json for its `env` object), and the langgraph.json folder. */
-interface ServedEnvFile {
-	text: string;
-	file: string;
-	folder: string;
+	return envFileOf({ folder: served, env: langGraphFieldsOf(served)?.env });
 }
 
 /** `hook.json` in a capture folder, from the project in these checkouts, when it is missing or says something old: the

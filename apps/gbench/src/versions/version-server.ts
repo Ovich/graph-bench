@@ -38,9 +38,9 @@ import {
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { installText, packagesOnDisk } from "./packages";
 import {
-	envFileOf,
 	type GbenchJson,
 	serveCommandOf,
+	servedEnvFileOf,
 	writeHookSettings,
 } from "./project-config";
 import {
@@ -474,14 +474,14 @@ function hookedEnvironment(
 	const captureFolder = versionCaptureFolderOf(records, name);
 	mkdirSync(captureFolder, { recursive: true });
 	writeHookSettings(captureFolder, [folder]);
-	const env = envFileOf(folder);
+	const env = servedEnvFileOf(folder);
 	let nodeOptions: string;
 	try {
-		nodeOptions = hook.nodeOptionsFor(env?.text, env?.folder ?? folder);
+		nodeOptions = hook.nodeOptionsFor(env.text, env.folder);
 	} catch (error) {
 		// T44: a loader the env file names that is not there refuses before any server starts, never an install's hint
 		throw new VersionRefused(
-			`${name} not ready: NODE_OPTIONS in ${env?.file}: ${(error as Error).message}`,
+			`${name} not ready: NODE_OPTIONS in ${env.file}: ${(error as Error).message}`,
 			[],
 		);
 	}

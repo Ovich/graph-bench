@@ -2,17 +2,19 @@
 // lives. Its output, input and signals pass through; its exit code is said, gbench exiting with its own. Run by the CLI,
 // the app being the agent's own process, never the instance's.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { runnableLine } from "../lib/command-lines";
 import { endsWithItsShell } from "../lib/ends-with-its-shell";
+import { envFileOf } from "../lib/langgraph-configs";
 import { processIsAlive } from "../lib/process-alive";
 import { startsEndWithThisProcess } from "../lib/process-job";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
+import { Project } from "../project";
 import {
 	isSameProcess,
 	type ProcessProbe,
@@ -106,19 +108,6 @@ function holdsLifelineForAppServers(): Promise<string | null> {
 	});
 }
 
-/** The env file the command's folder serves with: its `langgraph.json`'s `env`, else `.env` there. */
-function envFileIn(folder: string): string {
-	try {
-		const { env } = JSON.parse(
-			readFileSync(join(folder, "langgraph.json"), "utf8"),
-		) as { env?: unknown };
-		if (typeof env === "string") return resolve(folder, env);
-	} catch {
-		// no langgraph.json here, or none that reads: the folder's own `.env`
-	}
-	return join(folder, ".env");
-}
-
 /**
  * What the app runs with: the env file's `NODE_OPTIONS` (a server started with one in its shell ignores the file's),
  * then the shell's, each without an older hook, then ours; writing into this checkout's capture folder. The loaders
@@ -128,17 +117,17 @@ function appEnvironmentOf(folder: string): {
 	env: NodeJS.ProcessEnv;
 	kept: string;
 } {
-	const file = envFileIn(process.cwd());
+	const {
+		text,
+		file,
+		folder: loadersFrom,
+	} = envFileOf(Project.find(process.cwd()) ?? { folder: process.cwd() });
 	let fromFile = "";
 	try {
-		fromFile = existsSync(file)
-			? withLoadersFrom(
-					withoutAnyHook(
-						variableValue(readFileSync(file, "utf8"), NODE_OPTIONS_KEY) ?? "",
-					),
-					process.cwd(),
-				)
-			: "";
+		fromFile = withLoadersFrom(
+			withoutAnyHook((text && variableValue(text, NODE_OPTIONS_KEY)) ?? ""),
+			loadersFrom,
+		);
 	} catch (error) {
 		// T44: what the app would fail to load, said before it starts
 		throw new Error(`NODE_OPTIONS in ${file}: ${(error as Error).message}`);

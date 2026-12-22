@@ -1,7 +1,8 @@
 // What `capture on` and `capture off` change in the human's project, worked out before anything is written, so
 // the y/n shows the very lines (capture-hook#D10, D20, D21, D31, D32).
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { envFileOf } from "../lib/langgraph-configs";
 import type { LangGraphJson } from "../project";
 import {
 	CAPTURE_DIR_KEY,
@@ -42,25 +43,9 @@ export interface PlanSources {
 	environmentOf: (projectFolder: string) => PythonEnvironment | undefined;
 }
 
-type ServerEnv = { file: string } | { inline: true };
-
-/** The server's env file, when it is a file (the restart lines read its `NODE_OPTIONS`); undefined for `env` as an object. */
-export function serverEnvFileOf(config: LangGraphJson): string | undefined {
-	const target = serverEnvOf(config);
-	return "file" in target ? target.file : undefined;
-}
-
-/** The server's env file: `langgraph.json`'s `env`, or `.env` beside it; `env` as an object holds the variables itself. */
-function serverEnvOf(config: LangGraphJson): ServerEnv {
-	if (typeof config.env === "string")
-		return { file: resolve(config.folder, config.env) };
-	if (typeof config.env === "object" && config.env !== null)
-		return { inline: true };
-	return { file: join(config.folder, ".env") };
-}
-
-const textOf = (file: string): string =>
-	existsSync(file) ? readFileSync(file, "utf8") : "";
+/** `env` given in langgraph.json as an object: nothing to write, the lines placed there by hand. */
+const isEnvInline = (config: LangGraphJson): boolean =>
+	typeof config.env === "object" && config.env !== null;
 
 const linesSetting = (text: string, keys: string[]): string[] =>
 	text
@@ -103,9 +88,9 @@ export function planOn(
 	config: LangGraphJson,
 	sources: PlanSources,
 ): CapturePlan {
-	const target = serverEnvOf(config);
+	const target = envFileOf(config);
 	const dirLine = `${CAPTURE_DIR_KEY}=${sources.captureFolder}`;
-	if ("inline" in target)
+	if (isEnvInline(config))
 		return {
 			changes: [],
 			notes: [],
@@ -120,7 +105,7 @@ export function planOn(
 						: [`${CAPTURE_DIR_KEY}: ${sources.captureFolder}`],
 			},
 		};
-	const current = existsSync(target.file) ? textOf(target.file) : undefined;
+	const current = target.text;
 	if (config.language === "js") {
 		const next = withVariable(
 			withNodeImport(current, fileUrlOf(sources.hook.nodeFile)),
@@ -167,10 +152,10 @@ export function planOff(
 	config: LangGraphJson,
 	sources: PlanSources,
 ): CapturePlan {
-	const target = serverEnvOf(config);
+	const target = envFileOf(config);
 	const changes: PlannedChange[] = [];
 	const notes: string[] = [];
-	if ("inline" in target)
+	if (isEnvInline(config))
 		return {
 			changes,
 			notes,
@@ -179,7 +164,7 @@ export function planOff(
 				lines: [],
 			},
 		};
-	const current = textOf(target.file);
+	const current = target.text ?? "";
 	const after = withoutVariable(withoutNodeImport(current), CAPTURE_DIR_KEY);
 	if (after !== current)
 		changes.push({
@@ -211,9 +196,8 @@ export function planOff(
  * process started, so a server's state can say capture is on before its first graph call writes a file.
  */
 export function isCaptureNamed(config: LangGraphJson): boolean {
-	const target = serverEnvOf(config);
-	if ("inline" in target) return false;
-	const text = textOf(target.file);
+	if (isEnvInline(config)) return false;
+	const text = envFileOf(config).text ?? "";
 	const named = variableValue(text, CAPTURE_DIR_KEY) !== undefined;
 	return config.language === "js" ? named && hasNodeImport(text) : named;
 }
@@ -223,9 +207,8 @@ export function isCaptureOn(
 	config: LangGraphJson,
 	sources: PlanSources,
 ): boolean {
-	const target = serverEnvOf(config);
-	if ("inline" in target) return false;
-	const text = textOf(target.file);
+	if (isEnvInline(config)) return false;
+	const text = envFileOf(config).text ?? "";
 	// an env file copied from another checkout names that one's folder: not on here
 	const named = variableValue(text, CAPTURE_DIR_KEY) === sources.captureFolder;
 	if (config.language === "js") return named && hasNodeImport(text);

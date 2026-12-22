@@ -1,7 +1,7 @@
 // Every `langgraph.json` below a folder: in a monorepo the bench is run at the root and the graphs are served from a
 // package. Only inside a git checkout, and only so far: a home folder is never searched.
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { checkoutOf } from "./repository";
 
 const CONFIG_FILE = "langgraph.json";
@@ -49,3 +49,38 @@ function searched(root: string): string[] {
 
 const entriesOf = (folder: string) =>
 	readdirSync(folder, { withFileTypes: true });
+
+/** A LangGraph server's env file: its text (none where no file is yet), where it is, and the `langgraph.json` folder. */
+export interface ServerEnvFile {
+	text: string | undefined;
+	file: string;
+	folder: string;
+}
+
+/**
+ * The env file the server of `langgraph.json` in `folder` starts with: its `env` file, else `.env` beside it; `env` given
+ * as an object is its variables, as lines, `langgraph.json` the file that holds them.
+ */
+export function envFileOf(config: {
+	folder: string;
+	env?: unknown;
+}): ServerEnvFile {
+	const { folder, env } = config;
+	if (typeof env === "object" && env !== null)
+		return {
+			text: Object.entries(env)
+				.filter(([, value]) => typeof value === "string")
+				.map(([key, value]) => `${key}=${value}`)
+				.join("\n"),
+			file: join(folder, CONFIG_FILE),
+			folder,
+		};
+	const file = resolve(folder, typeof env === "string" ? env : ".env");
+	let text: string | undefined;
+	try {
+		text = readFileSync(file, "utf8");
+	} catch {
+		// no such file yet: `capture on` makes it
+	}
+	return { text, file, folder };
+}

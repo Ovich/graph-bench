@@ -2,9 +2,9 @@
 // the shell that starts the server rather than by hand: a Node server reads NODE_OPTIONS at its own start. The
 // NODE_OPTIONS a line sets is the project's own value with our flag merged in (capture-hook#D32): what its env file sets
 // and what the shell already carries, never replaced. A port still held by an earlier server is named, never stopped.
-import { existsSync, readFileSync } from "node:fs";
+import { envFileOf } from "../lib/langgraph-configs";
 import { type LangGraphJson, Project } from "../project";
-import { type PlanSources, serverEnvFileOf } from "./capture-plan";
+import type { PlanSources } from "./capture-plan";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
 import { importFlagFor, withOurFlag, withoutOurFlag } from "./node-options";
@@ -41,11 +41,8 @@ function mergedNodeOptions(
 	flag: string,
 	nodeOptionsNow = "",
 ): string {
-	const file = serverEnvFileOf(config);
-	const fromFile =
-		file && existsSync(file)
-			? (variableValue(readFileSync(file, "utf8"), NODE_OPTIONS_KEY) ?? "")
-			: "";
+	const { text } = envFileOf(config);
+	const fromFile = (text && variableValue(text, NODE_OPTIONS_KEY)) ?? "";
 	return withOurFlag(
 		joined(withoutOurFlag(fromFile), withoutOurFlag(nodeOptionsNow)),
 		flag,
