@@ -9,7 +9,7 @@
 import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { waitUntil } from "../lib/bounded-wait";
 import { oneLine } from "../lib/command-lines";
 import { spawnLogged } from "../lib/logged-command";
@@ -34,7 +34,12 @@ import {
 	serveCommandOf,
 	writeHookSettings,
 } from "./project-config";
-import { placeCommit, removeUntracked, unlinkLinksIn } from "./version-git";
+import {
+	installServes,
+	placeCommit,
+	removeUntracked,
+	unlinkLinksIn,
+} from "./version-git";
 import { VersionRefused } from "./version-refused";
 
 export interface ServeSetting {
@@ -182,15 +187,25 @@ async function placed(
 	{ repoRoot, inRepo, config }: ServeSetting,
 ): Promise<boolean> {
 	const key = readyKey(root);
-	const leaves = packagesOnDisk(config, root, inRepo).install?.leaves ?? [];
-	const isReady =
-		records.meta.get(key) === commit &&
+	const done = records.meta.get(key);
+	const install = packagesOnDisk(config, root, inRepo).install;
+	const leaves = install?.leaves ?? [];
+	const isInstalled =
+		Boolean(done) &&
 		existsSync(root) &&
 		leaves.every((each) => existsSync(join(root, each)));
+	// T19 (option B): a lockfile's install made for another commit serves this one when nothing it reads changed
+	const isKept =
+		isInstalled &&
+		done !== commit &&
+		install?.from !== "gbench.json" &&
+		installServes(repoRoot, done as string, commit);
+	const isReady = isInstalled && done === commit;
 	if (!isReady) records.meta.set(key, "");
 	await placeCommit(repoRoot, root, commit);
-	if (!isReady) removeUntracked(root);
-	return isReady;
+	if (!isReady)
+		removeUntracked(root, isKept ? leaves.map((leaf) => basename(leaf)) : []);
+	return isReady || isKept;
 }
 
 async function startServed(

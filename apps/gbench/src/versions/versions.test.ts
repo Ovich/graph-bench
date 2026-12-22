@@ -414,6 +414,74 @@ describe("a version's server", () => {
 		await Versions.stop(at, "all");
 	}, 60_000);
 
+	test("T19: a switch that changes no lockfile, manifest or self-building package keeps the lockfile's install; one that changes such a package installs again", async () => {
+		const { repo, worktree, at } = project("kept");
+		// the project's own config: its lockfile installs, no command of its own
+		const config = JSON.parse(readFileSync(join(repo, "gbench.json"), "utf8"));
+		delete config.versions.install;
+		writeFileSync(join(repo, "gbench.json"), JSON.stringify(config));
+		commit(
+			worktree,
+			{
+				"gbench.json": JSON.stringify(config),
+				"package.json": JSON.stringify({
+					name: "kept",
+					dependencies: { local: "file:./local" },
+				}),
+				"prompt.txt": "kind",
+				".gitignore": ".env\nfixtures/\nnode_modules/\n",
+			},
+			"packaged",
+		);
+		mkdirSync(join(worktree, "local"));
+		mkdirSync(join(worktree, "client"));
+		commit(
+			worktree,
+			{
+				"local/package.json": JSON.stringify({
+					name: "local",
+					version: "1.0.0",
+				}),
+				"client/package.json": JSON.stringify({
+					name: "client",
+					scripts: { postinstall: "echo built" },
+				}),
+				"client/schema.txt": "one",
+			},
+			"packages",
+		);
+		spawnSync(bun, ["install"], { cwd: worktree, windowsHide: true });
+		commit(worktree, {}, "locked");
+		added(at, worktree);
+		const copy = replayedIn(at);
+		const served = async (name: string) => {
+			const started = performance.now();
+			const { installed } = await Versions.serve(at, name, {
+				hook: STAND_IN_HOOK,
+				readyLimitS: 30,
+			});
+			await Versions.stop(at, "all");
+			return { installed, ms: Math.round(performance.now() - started) };
+		};
+		const first = await served("v2");
+		expect(first.installed).toBe(true);
+		writeFileSync(join(copy, "notes.txt"), "");
+		commit(worktree, { "prompt.txt": "short" }, "prompt only");
+		added(at, worktree);
+		const promptOnly = await served("v3");
+		expect(promptOnly.installed).toBe(false);
+		expect(existsSync(join(copy, "node_modules", "local"))).toBe(true);
+		// what the one before wrote goes all the same
+		expect(existsSync(join(copy, "notes.txt"))).toBe(false);
+		expect(readFileSync(join(copy, "prompt.txt"), "utf8")).toBe("short");
+		commit(worktree, { "client/schema.txt": "two" }, "schema");
+		added(at, worktree);
+		expect((await served("v4")).installed).toBe(true);
+		console.log(
+			`T19 switch: installed ${first.ms} ms, prompt only kept ${promptOnly.ms} ms`,
+		);
+	}, 120_000);
+
 	test("a link a version's run left is unlinked at the switch, never followed; an install cut off is run again", async () => {
 		const { repo, worktree, at } = project("cut");
 		added(at, worktree);

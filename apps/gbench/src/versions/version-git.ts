@@ -9,7 +9,7 @@ import {
 	rmSync,
 	unlinkSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
 import { gitEnvironment } from "../lib/git-environment";
 import { VersionRefused } from "./version-refused";
@@ -151,16 +151,55 @@ export async function placeCommit(
 	);
 }
 
-/** Everything git does not track in a worktree removed, what it ignores too: what is left is the commit. */
-export function removeUntracked(worktree: string): void {
+/** Everything git does not track in a worktree removed, what it ignores too, but folders named as one of `kept` (`node_modules`, wherever a workspace has one): what is left is the commit. */
+export function removeUntracked(
+	worktree: string,
+	kept: readonly string[] = [],
+): void {
 	const untracked =
 		git(worktree, "ls-files", "-z", "--others", "--directory", "--", ":/") ??
 		"";
 	for (const path of untracked.split("\0").filter(Boolean)) {
+		if (kept.includes(basename(path.replace(/\/$/, "")))) continue;
 		const full = join(worktree, path);
 		unlinkLinksIn(full.replace(/[\\/]$/, ""));
 		rmSync(full, { recursive: true, force: true, maxRetries: 10 });
 	}
+}
+
+/** What an install reads besides packages' own source: a lockfile, a manifest, a package manager's or Python's settings. */
+const INSTALL_INPUT =
+	/(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|\.npmrc|\.yarnrc(\.yml)?|pyproject\.toml|uv\.lock|poetry\.lock|requirements[^/]*\.txt)$/;
+/** The scripts a package manager runs at an install: a package with one may build itself from the source beside it. */
+const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare"];
+
+/**
+ * Whether an install made at `from` serves `to` (T19, option B): no install input changed between them, and no changed
+ * file is in the folder of a package that builds itself at its install (847d828d: a database client built from the
+ * project's source). A git that cannot say is no.
+ */
+export function installServes(
+	repoRoot: string,
+	from: string,
+	to: string,
+): boolean {
+	const changed = git(repoRoot, "diff", "--name-only", from, to);
+	if (changed === undefined) return false;
+	const paths = changed.split("\n").filter(Boolean);
+	if (paths.some((path) => INSTALL_INPUT.test(path))) return false;
+	const builders = (git(repoRoot, "ls-tree", "-r", "--name-only", to) ?? "")
+		.split("\n")
+		.filter((path) => /(^|\/)package\.json$/.test(path))
+		.filter((manifest) => {
+			const { scripts } = (jsonAt(repoRoot, to, manifest) ?? {}) as {
+				scripts?: Record<string, unknown>;
+			};
+			return INSTALL_SCRIPTS.some((name) => scripts?.[name] !== undefined);
+		})
+		.map((manifest) => manifest.replace(/(^|\/)package\.json$/, ""));
+	return !paths.some((path) =>
+		builders.some((folder) => !folder || path.startsWith(`${folder}/`)),
+	);
 }
 
 /** The commit held from git's clean-up under a name of the bench's own, whatever becomes of its branch. */
