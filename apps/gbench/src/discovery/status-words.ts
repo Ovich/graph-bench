@@ -4,10 +4,9 @@ import type { ServerStatusWords } from "@graph-bench/contracts";
 import {
 	Capture,
 	type CaptureState,
-	captureStateText,
 	capturesTheStore,
-	hookBuildWords,
 	type ServerHooks,
+	serverCaptureText,
 } from "../capture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Project } from "../project";
@@ -63,7 +62,7 @@ export function serverStatusOf(
 					state: stateWords(server),
 					...(capture
 						? {
-								capture: `${captureStateText(capture)}${hook ? ` · ${hookBuildWords(hook)}` : ""}`,
+								capture: serverCaptureText(capture, hook),
 							}
 						: {}),
 					...(notServed ? { notServed } : {}),

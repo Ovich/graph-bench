@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Capture } from "../capture";
 import { Project } from "../project";
-import { doctor } from ".";
+import { Records } from "../records";
+import { doctor, refusedAddressNextOf } from ".";
 
 const saved = {
 	GBENCH_HOME: process.env.GBENCH_HOME,
@@ -46,4 +47,24 @@ test("T125: a JS project's serve line in doctor is the brief's: `gbench record -
 	expect(report.langgraphConfig?.startCommand).toBe(brief);
 	if (Capture.storeCaptureLine() === "store capture: on")
 		expect(brief).toStartWith("gbench record -- ");
+});
+
+test("V3-12: an address refused by `doctor --url` offers each attached server's doctor line, never a default port", async () => {
+	const folder = join(
+		mkdtempSync(join(tmpdir(), "gbench-doctor-next-")),
+		"app",
+	);
+	mkdirSync(folder);
+	const home = process.env.GBENCH_HOME as string;
+	expect(refusedAddressNextOf(folder, home)).toEqual(["gbench doctor"]);
+	const records = Records.open(folder, { home, clock: () => new Date() });
+	records.servers.upsert({
+		url: "http://127.0.0.1:2193",
+		language: "python",
+		state: "up",
+	});
+	records.close();
+	expect(refusedAddressNextOf(folder, home)).toEqual([
+		"gbench doctor --url http://127.0.0.1:2193",
+	]);
 });

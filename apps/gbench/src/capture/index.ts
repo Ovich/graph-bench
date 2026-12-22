@@ -62,7 +62,11 @@ import {
 } from "./python-environment";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
-import { storeCaptureHereOf, storeCaptureLine } from "./store-capture-state";
+import {
+	storeCaptureHereOf,
+	storeCaptureLine,
+	withPythonStoreGap,
+} from "./store-capture-state";
 import { storeHookRefusal, versionHook } from "./version-hook";
 
 export {
@@ -76,6 +80,7 @@ export {
 	captureFieldsOf,
 	captureStateText,
 	capturesTheStore,
+	serverCaptureText,
 } from "./capture-state";
 export type { CaptureWriter, ProcessProbe } from "./capture-writers";
 export { olderHookLine, writerWords } from "./capture-writers";
@@ -445,6 +450,7 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 export const Capture = {
 	/** `store capture: on`, or `off (why)`: the brief's, doctor's and `--dry-run`'s line (CLI decision 13). */
 	storeCaptureLine,
+	withPythonStoreGap,
 	servedRecordedLine,
 	/** The one store capture line of the brief, doctor and the page (T126): on where a server here loads the hook, or an
 	 * app a `gbench record` runs writes this capture folder, on any build's hook (T132); off otherwise (V1-39). */

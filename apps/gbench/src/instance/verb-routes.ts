@@ -1,7 +1,7 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbAnswer, VerbName } from "@graph-bench/contracts";
-import { Capture, type CaptureState, capturesTheStore } from "../capture";
+import { type CaptureState, capturesTheStore } from "../capture";
 import { budgetBriefLine, budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
@@ -23,6 +23,7 @@ import { GBENCH_VERSION } from "../lib/version";
 import { Recording, recordVerbWith } from "../recording";
 import { Records } from "../records";
 import { findVerb, Runs, resumeVerb, runVerb, waitVerb } from "../runs";
+import { storeCaptureStatusOf } from "./cli-status";
 import { purgeVerb } from "./purge-verb";
 import { showAnyVerb } from "./verb-forms";
 
@@ -43,7 +44,7 @@ const briefStatusLines = (records: Records): string[] => [
 	budgetBriefLine(records),
 ];
 
-/** The brief, its first line gbench's version and whether the store capture works here (CLI decision 13). */
+/** The brief, its first line graph-bench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
 	// T56, T59a: what a start did that no reader has said yet is this brief's, whichever command started the bench
@@ -61,7 +62,8 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 				}
 			: {}),
 		text: [
-			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureHereOf(isHookedHere(answer), context.records.project.captureFolder)}`,
+			// V3-7: the name, then the version: a line starting `gbench ` would be printed as the command gbench was run with
+			`graph-bench ${GBENCH_VERSION} · ${storeCaptureStatusOf(context, isHookedHere(answer))}`,
 			...(saidOnce ? [saidOnce] : []),
 			answer.text,
 			...briefStatusLines(context.records),

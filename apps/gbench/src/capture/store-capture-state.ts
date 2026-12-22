@@ -2,6 +2,7 @@
 // `module.registerHooks`, in Node 22.15+ or 23.5+. Read from the `node` the project's processes start with; on an older
 // one the store capture is off, and said, while model calls are still captured.
 import { spawnSync } from "node:child_process";
+import { pythonStoreGapOf } from "@graph-bench/contracts";
 
 /** The Node releases `module.registerHooks` came in, by major: 22.15, 23.5; every later major has it. */
 const FIRST_MINOR: Record<number, number> = { 22: 15, 23: 5 };
@@ -44,3 +45,17 @@ export const storeCaptureHereOf = (isHooked: boolean): string => {
 		? line
 		: "store capture: off (no server here loads the hook: gbench capture on, or gbench record <your app's command>)";
 };
+
+/**
+ * V4-1, V3-6: the store capture line with why a Python graph's store is never captured, where the project declares one:
+ * doctor's, bare `gbench`'s header and the page's one wording.
+ */
+export function withPythonStoreGap(
+	line: string,
+	graphs: readonly { id: string; language: string }[],
+): string {
+	const python = graphs
+		.filter((graph) => graph.language === "python")
+		.map((graph) => graph.id);
+	return python.length ? `${line} · ${pythonStoreGapOf(python)}` : line;
+}

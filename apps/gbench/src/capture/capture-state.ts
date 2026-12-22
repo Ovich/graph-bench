@@ -16,7 +16,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
-import { isAnotherBuildsHook } from "./hook-files";
+import { hookBuildWords, isAnotherBuildsHook } from "./hook-files";
 
 export type CaptureState =
 	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
@@ -61,6 +61,16 @@ export function captureStateText(state: CaptureState): string {
 			: []),
 	].join("; ");
 }
+
+/**
+ * A served server's capture line with the build of the hook its process loaded (T116d): bare `gbench`'s, the page's
+ * and doctor's one wording (V3-4); `hook` none when its process can't be seen or loaded none.
+ */
+export const serverCaptureText = (
+	state: CaptureState,
+	hook: string | null | undefined,
+): string =>
+	`${captureStateText(state)}${hook ? ` · ${hookBuildWords(hook)}` : ""}`;
 
 function kindText(state: CaptureState): string {
 	const { capture, captureReason } = captureFieldsOf(state);

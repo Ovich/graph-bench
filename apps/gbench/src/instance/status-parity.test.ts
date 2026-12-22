@@ -23,6 +23,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
+import { captureHookPaths } from "../capture";
 import { storeViewLines, storeViewOf } from "../compare";
 import { callCostText, costText } from "../cost";
 import { setCap } from "../cost/spending-cap";
@@ -1537,3 +1538,76 @@ test("T144, V5-m6 parity: judging's count, rate and time left, over its last min
 	for (const file of files.slice(-1)) answerJudgeFile(file);
 	await line;
 }, 60_000);
+
+test("V3-4 parity: a hooked server's capture line names its hook's build alike in bare gbench, the page's status and doctor", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const context = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		// the server is this process's: it carries this build's hook load mark, as a hooked server's does
+		const loaded = join(
+			dirname(dirname(captureHookPaths().nodeHook)),
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		writeFileSync(join(loaded, String(process.pid)), "");
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		const { lines, status } = await both(context, [server.url]);
+		const cli = status.servers[server.url]?.capture;
+		expect(cli).toEndWith(" · this build");
+		parity(lines, "a hooked server's capture", cli);
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		const told = doctorText(await doctor(context.folder, { home }));
+		expect(told.split("\n").map((line) => line.trim())).toContain(cli);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);
+
+test("V3-6 parity: a Python project's store capture line says the store hook's gap alike in bare gbench's header, the page's status and doctor", async () => {
+	const context = contextAt(
+		folderWith(
+			'{"python_version":"3.11","graphs":{"agent_py":"./agent.py:graph"}}',
+		),
+	);
+	const gap = pythonStoreGapOf(["agent_py"]);
+	const { lines, status } = await both(context);
+	expect(lines[0]).toEndWith(` · ${gap}`);
+	expect(lines[0]).toEndWith(status.storeCapture);
+	const home = dirname(dirname(dirname(context.records.project.recordsFolder)));
+	const told = doctorText(await doctor(context.folder, { home }));
+	expect(told.split("\n")).toContain(status.storeCapture);
+}, 30_000);
+
+test("F-status: bare gbench exits 5 while an attached server can't be reached, as doctor does, and offers doctor, never a re-attach of it", async () => {
+	const server = serveAgent("agent");
+	const folder = folderWith(
+		'{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}',
+	);
+	const first = contextAt(folder);
+	const home = dirname(dirname(dirname(first.records.project.recordsFolder)));
+	const brief = (context: InstanceContext, args: string[] = []) =>
+		verbRoutes.brief(context, {
+			verb: "brief",
+			args,
+			flags: {},
+			folder,
+		});
+	expect((await brief(first, [server.url])).exit).toBe(0);
+	server.stop();
+	first.records.close();
+	// a bench started since: no answer of it remembered, so it is said can't reach, not reloading
+	const records = Records.open(folder, { home, clock: () => new Date() });
+	stops.push(() => records.close());
+	const down = await brief({ ...first, records });
+	expect(down.exit).toBe(5);
+	expect(down.next).not.toContain(`gbench attach ${server.url}`);
+	expect(down.next).toContain(`gbench doctor --url ${server.url}`);
+	expect((await doctor(folder, { home })).anyServerDown).toBe(true);
+}, 30_000);

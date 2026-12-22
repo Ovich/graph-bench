@@ -4,7 +4,12 @@ import { join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices, recordAppAnswer } from "./capture";
 import { discoveryOff, runningServers, serverFolderServing } from "./discovery";
-import { doctor, doctorText, MalformedServerAddress } from "./doctor";
+import {
+	doctor,
+	doctorText,
+	MalformedServerAddress,
+	refusedAddressNextOf,
+} from "./doctor";
 import {
 	HUB_SERVE_VERB,
 	Hub,
@@ -208,9 +213,12 @@ async function doctorAnswer(
 		},
 	);
 	if (report instanceof MalformedServerAddress)
-		return refusalAnswer("doctor", address, report.message, [
-			"gbench doctor --url http://localhost:2024",
-		]);
+		return refusalAnswer(
+			"doctor",
+			address,
+			report.message,
+			refusedAddressNextOf(folder),
+		);
 	const hub = hubSkipped() ? null : await Hub.state();
 	// T56, T59a: what a start did that no brief or page said yet is this doctor's
 	const saidOnce = Records.readFor(folder, {}, (records) =>
