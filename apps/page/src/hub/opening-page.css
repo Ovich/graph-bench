@@ -1,0 +1,46 @@
+/* The opening page (prototype index-opening): the index's frame, a project's name and its bench's start. */
+.opening {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 560px;
+	padding: 48px 0;
+}
+.opening .name {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: var(--t4);
+	font-weight: 600;
+}
+.opening .mark {
+	display: flex;
+	flex: none;
+	justify-content: center;
+	width: 7px;
+}
+.opening .dot.err {
+	background: var(--err);
+}
+.opening .line,
+.opening .folder,
+.opening .next {
+	padding-left: 17px;
+}
+.opening .line {
+	color: var(--mute);
+}
+.opening .line.err {
+	color: var(--err);
+}
+.opening .secs {
+	color: var(--faint);
+}
+.opening .folder {
+	color: var(--faint);
+	font: var(--t2) var(--mono);
+}
+.opening .next {
+	margin-top: 10px;
+	color: var(--mute);
+}

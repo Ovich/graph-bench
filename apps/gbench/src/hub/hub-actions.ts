@@ -4,13 +4,17 @@
 import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type {
+	OpeningProject,
+	OpenState,
 	PurgeOlderAnswer,
 	PurgeOlderData,
 	PurgeOlderResult,
 	VerbAnswer,
 } from "@graph-bench/contracts";
+import { InstanceBusy, InstanceSending, InstanceTooNew } from "../instance";
 import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
+import { Records, RecordsTooNew } from "../records";
 import {
 	forgetSizes,
 	instancesFolder,
@@ -33,8 +37,50 @@ export interface ActionDeps extends ListingDeps {
 type OpenOutcome =
 	| { redirect: string }
 	| { notFound: string }
-	| { failed: string };
+	| { starting: Omit<OpeningProject, "limitMs"> };
 
+/** One start of a project's bench at a time, by its key: a second tab joins it; what it came to is kept for the page. */
+const openings = new Map<
+	string,
+	{
+		since: string;
+		outcome?: { url: string } | { failed: string; next?: string };
+	}
+>();
+
+/** What the person does about a bench that could not start, by why; none where nothing they do helps. */
+function failureOf(error: unknown): { failed: string; next?: string } {
+	const failed = error instanceof Error ? error.message : String(error);
+	if (error instanceof InstanceBusy || error instanceof InstanceTooNew)
+		return {
+			failed,
+			next: "ask the agent working there to stop its bench, then open it again",
+		};
+	if (error instanceof RecordsTooNew)
+		return { failed, next: "update gbench, then open it again" };
+	if (error instanceof InstanceSending)
+		return { failed, next: "open it again once it is done" };
+	return { failed };
+}
+
+/** The bench's start, begun now or joined; never waited for here. */
+function startOnce(key: string, folder: string, deps: ActionDeps): string {
+	const held = openings.get(key);
+	if (held && !held.outcome) return held.since;
+	const opening: NonNullable<typeof held> = { since: new Date().toISOString() };
+	openings.set(key, opening);
+	deps.start(folder).then(
+		(url) => {
+			opening.outcome = { url };
+		},
+		(error: unknown) => {
+			opening.outcome = failureOf(error);
+		},
+	);
+	return opening.since;
+}
+
+/** A running bench: its page; a stopped one: its start begun, and what the opening page shows at once. */
 export async function openProject(
 	benchHome: string,
 	key: string,
@@ -49,11 +95,22 @@ export async function openProject(
 	const answers =
 		record.pid !== null && (await deps.answers(record).catch(() => false));
 	if (answers) return { redirect: `http://localhost:${record.port}/` };
-	try {
-		return { redirect: await deps.start(record.folder) };
-	} catch (error) {
-		return { failed: error instanceof Error ? error.message : String(error) };
-	}
+	return {
+		starting: {
+			key,
+			name: Records.displayName(record.folder, record.repository),
+			folder: record.folder,
+			since: startOnce(key, record.folder, deps),
+		},
+	};
+}
+
+/** How the project's start goes, from that start alone: no instance is asked (AGENTS.md rule 0f). */
+export function openState(key: string): OpenState {
+	const opening = openings.get(key);
+	if (!opening)
+		return { notFound: `no start of ${key}: open it from the index` };
+	return opening.outcome ?? { starting: true, since: opening.since };
 }
 
 const firstLine = (text: string) => text.split("\n")[0] ?? text;

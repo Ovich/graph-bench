@@ -168,6 +168,25 @@ export interface HubPing {
 	build?: string;
 }
 
+/** A stopped project the index opens: what its page shows at once, written into it by the hub. */
+export interface OpeningProject {
+	key: string;
+	/** As the index names it: its repository's, else its folder's. */
+	name: string;
+	folder: string;
+	/** When the hub started its bench. */
+	since: string;
+	/** How long its start may take before the page says the index stopped answering. */
+	limitMs: number;
+}
+
+/** `GET /api/open/:key`: how the start of a project's bench goes, read from that start alone. */
+export type OpenState =
+	| { starting: true; since: string }
+	| { url: string }
+	| { failed: string; next?: string }
+	| { notFound: string };
+
 export interface VerbAnswer {
 	kind: string;
 	address: string;

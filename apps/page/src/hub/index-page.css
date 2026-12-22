@@ -198,3 +198,10 @@ body:has(.hubidx) {
 	color: #fff;
 	border-color: var(--err);
 }
+.hubhome {
+	color: inherit;
+	text-decoration: none;
+}
+.hubhome:hover {
+	text-decoration: underline;
+}

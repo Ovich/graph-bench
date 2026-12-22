@@ -1,13 +1,19 @@
 // The hub's server (index slice #1242 §6): the index page and its routes, the ping and the stop. It lists, starts and
 // relays; it never forwards a page, holds a key, writes a project's records or watches a server (§10).
-import type { HubPing } from "@graph-bench/contracts";
+import type { HubPing, OpeningProject } from "@graph-bench/contracts";
 import indexHtml from "@graph-bench/page/src/hub/index.html";
+import openingHtml from "@graph-bench/page/src/hub/opening.html";
+import {
+	INSTANCE_BUSY_WAIT_MS,
+	INSTANCE_START_LIMIT_MS,
+} from "../instance/consts";
 import { GBENCH_VERSION } from "../version";
 import { projectsExperiments } from "./experiments";
 import {
 	type ActionDeps,
 	deleteHome,
 	openProject,
+	openState,
 	purgeOlder,
 } from "./hub-actions";
 import { homeMarkOf } from "./hub-record";
@@ -34,14 +40,39 @@ const text = (body: string, status: number) =>
 		headers: { "content-type": "text/plain; charset=utf-8" },
 	});
 
+/** How long the opening page waits on a start: the bench's own start and busy waits, and a margin. */
+const OPENING_LIMIT_MS =
+	INSTANCE_START_LIMIT_MS + INSTANCE_BUSY_WAIT_MS + 10_000;
+/** Where the opening page's bundle is served, read once to write a project into it. */
+const OPENING_PAGE = "/_hub/opening";
+
 export function serveHubPage(options: HubServerOptions) {
 	const { benchHome, deps } = options;
+	let opening: string | undefined;
+	/** The opening page with the project written in, so that its first paint names it. */
+	const openingPage = async (
+		origin: string,
+		project: Omit<OpeningProject, "limitMs">,
+	) => {
+		opening ??= await (await fetch(`${origin}${OPENING_PAGE}`)).text();
+		const data = JSON.stringify({ ...project, limitMs: OPENING_LIMIT_MS });
+		return new Response(
+			opening.replace(
+				"</head>",
+				`<script id="opening" type="application/json">${data.replaceAll("<", "\\u003c")}</script></head>`,
+			),
+			{ headers: { "content-type": "text/html; charset=utf-8" } },
+		);
+	};
 	return Bun.serve({
 		hostname: "127.0.0.1",
 		port: options.port,
 		development: false,
 		routes: {
 			"/": indexHtml,
+			[OPENING_PAGE]: openingHtml,
+			"/api/open/:key": (request: Bun.BunRequest<string>) =>
+				Response.json(openState(request.params.key ?? "")),
 			"/api/projects": async () =>
 				Response.json(await listProjects(benchHome, deps)),
 			"/api/experiments": () => Response.json(projectsExperiments(benchHome)),
@@ -60,7 +91,7 @@ export function serveHubPage(options: HubServerOptions) {
 				if ("redirect" in outcome)
 					return Response.redirect(outcome.redirect, 302);
 				if ("notFound" in outcome) return text(outcome.notFound, 404);
-				return text(`could not open it: ${outcome.failed}`, 503);
+				return openingPage(new URL(request.url).origin, outcome.starting);
 			},
 			"/api/purge": {
 				POST: async (request) => {

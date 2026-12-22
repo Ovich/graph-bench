@@ -8,7 +8,7 @@ export function IndexHead(props: { linksHome?: boolean }) {
 		<header className="hubh" data-component="hub-header">
 			<b>
 				{props.linksHome ? (
-					<a href="/" title="every project on this machine">
+					<a className="hubhome" href="/" title="every project on this machine">
 						graph-bench
 					</a>
 				) : (
