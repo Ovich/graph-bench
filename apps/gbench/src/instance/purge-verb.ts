@@ -10,7 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
-import { countPurged, spendingOf } from "../cost";
+import { countPurged, forgetEndedRunDollars, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { Lab } from "../lab";
@@ -69,7 +69,10 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 	if (graphId !== undefined && isRunOrThreadAddress(graphId))
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
+		// T93: what the purged calls cost still counts, taken before they go
+		const spent = spendingOf(records)?.spent;
 		const purge = withWriters(records, Calls.captured.purgeAll(records));
+		countPurged(records, spent);
 		records.reclaimSpace();
 		return answerOf(
 			context,
@@ -95,6 +98,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		records.runs.countOf(graphId) > 0;
 	if (!known)
 		return refused(context, "purge", `no graph ${graphId} here`, ["gbench"]);
+	const spent = spendingOf(records)?.spent;
 	const purge = withWriters(
 		records,
 		Calls.captured.purgeOfGraph(records, {
@@ -102,6 +106,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			assistantIds: assistantIdsOf(context, graphId),
 		}),
 	);
+	countPurged(records, spent);
 	records.reclaimSpace();
 	return answerOf(
 		context,
@@ -157,6 +162,8 @@ function purgedOlderThan(
 		new Date(context.clock().getTime() - ms),
 	);
 	const notRemoved: PurgeOlderData["notRemoved"] = [];
+	// T93: the budget's count before anything goes, its captured calls included
+	const spent = spendingOf(records)?.spent;
 	let liveFiles: string[] = [];
 	if (selected.runs.length > 0)
 		try {
@@ -181,7 +188,6 @@ function purgedOlderThan(
 				why: error instanceof Error ? error.message : String(error),
 			});
 		}
-	const spent = spendingOf(records)?.spent;
 	const deleted = records.deleteRecordings(selected.recordingIds);
 	countPurged(records, spent);
 	Lab.forgetGone(records);
@@ -305,7 +311,9 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	const addressed = Runs.addressed(context, "purge", typed);
 	if ("exit" in addressed) return addressed;
 	const { address, runIds } = addressed;
+	const spent = spendingOf(context.records)?.spent;
 	const purge = Calls.captured.purgeOfRuns(context.records, runIds);
+	countPurged(context.records, spent);
 	context.records.reclaimSpace();
 	return answerOf(
 		context,
@@ -380,6 +388,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
 	records.purgeEverything();
+	forgetEndedRunDollars(records);
 	Lab.forgetGone(records);
 	return answerOf(
 		context,

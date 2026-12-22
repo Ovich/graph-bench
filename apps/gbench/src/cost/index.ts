@@ -38,6 +38,7 @@ export {
 	countPurged,
 	countUnkept,
 	countUnkeptRun,
+	forgetEndedRunDollars,
 	priceItText,
 	recountSeededRuns,
 	runEstimateOf,

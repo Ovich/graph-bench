@@ -44,13 +44,17 @@ export function setCap(
 	return cap;
 }
 
-/** An ended run's dollars do not change once its captured calls are in: read once per instance after that. */
+const ENDED_RUN_DOLLARS = (records: Pick<Records, "project">) =>
+	`ended run dollars ${records.project.folder}`;
+
+/** An ended run's dollars, by its runId, do not change once its captured calls are in: read once per instance after
+ * that, until a purge deletes some (T93). */
 const endedRunDollarsOf = (records: Records): Map<string, number> =>
-	RecordsOf.memoryOf(
-		records,
-		`ended run dollars ${records.project.folder}`,
-		() => new Map(),
-	);
+	RecordsOf.memoryOf(records, ENDED_RUN_DOLLARS(records), () => new Map());
+
+/** A purge deleted captured calls or runs: every ended run's dollars read again from what is left (T93). */
+export const forgetEndedRunDollars = (records: Pick<Records, "project">) =>
+	RecordsOf.forgetMemory(records, ENDED_RUN_DOLLARS(records));
 
 /**
  * How long after a run's end its captured calls may still come in (the hook writes, the instance reads them): its
@@ -67,13 +71,12 @@ const isSettled = (run: RunRow): boolean =>
 
 function runDollars(records: Records, run: RunRow): number {
 	const kept = endedRunDollarsOf(records);
-	const key = `${run.graphId}/${run.name}`;
-	const known = kept.get(key);
+	const known = kept.get(run.runId);
 	if (known !== undefined) return known;
 	const calls = Calls.read(records, run).map((read) => read.record);
 	const dollars =
 		runCostOf(priceTableOf(records.project.folder), calls).cost ?? 0;
-	if (isSettled(run)) kept.set(key, dollars);
+	if (isSettled(run)) kept.set(run.runId, dollars);
 	return dollars;
 }
 
@@ -97,8 +100,9 @@ export function countUnkept(
 	);
 }
 
-/** Records deleted, what they cost still counted: `before`, the budget's count until then. */
+/** Records deleted, what they cost still counted: `before`, the budget's count taken before any delete. */
 export function countPurged(records: Records, before: Spent | undefined): void {
+	forgetEndedRunDollars(records);
 	const left = spendingOf(records)?.spent;
 	if (!before || !left) return;
 	for (const where of ["experiments", "labs", "recordings"] as const)
