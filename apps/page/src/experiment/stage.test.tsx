@@ -17,7 +17,9 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 	const steps = renderToStaticMarkup(
 		<StageSteps stage={judged} version="v1" />,
 	);
-	expect(steps).toContain('<div class="done"><b>judging</b><span>done</span>');
+	expect(steps).toMatch(
+		/<div class="done"[^>]*><b>judging<\/b><span class="count">done<\/span>/,
+	);
 	expect(steps).not.toContain('class="now"');
 	const track = renderToStaticMarkup(<StageTrack stage={judged} />);
 	expect(track).not.toContain('class="now"');
@@ -29,7 +31,7 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 			version="v1"
 		/>,
 	);
-	expect(under).toContain('<div class="now"><b>judging</b>');
+	expect(under).toMatch(/<div class="now"[^>]*><b>judging<\/b>/);
 });
 
 test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
