@@ -2,6 +2,7 @@
 // kept name stays the project's (`v16`, a commit tried in two experiments keeps one), and each experiment shows and reads
 // the n-th version it tried as `v<n>`, at its verbs' edges and in what the page reads of it. Addresses stay unique through
 // `exp:<n>/`.
+import { versionMissOf } from "@graph-bench/contracts";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 
@@ -36,6 +37,32 @@ export function versionNumbersOf(
 					`${at}${keptOf.get(shown) ?? shown}`,
 			),
 	};
+}
+
+const BARE = /^(v\d+)(?:\/|$)/;
+
+/**
+ * V5-m2: `exp:4 has no v2: its versions: original, v1` when a bare version heads the words and the experiment they are
+ * read in has no version of that name in its own numbering (the kept name it would otherwise reach is another's), and
+ * the line that reads its newest version, else where it stands.
+ */
+export function bareVersionMissOf(
+	records: Records,
+	words: readonly string[],
+): { miss: string; next: string } | undefined {
+	const [, typed] = BARE.exec(words[0] ?? "") ?? [];
+	const experiment = typed && experimentOfWords(records, words);
+	if (!experiment) return undefined;
+	const { shown } = versionNumbersOf(records, experiment);
+	const versions = experiment.setup.versions.map((name) => ({
+		name: shown(name),
+		original: records.versions.get(name)?.original === true,
+	}));
+	const miss = versionMissOf({ n: experiment.n, versions }, typed);
+	const newest = versions.filter(({ original }) => !original).at(-1);
+	return (
+		miss && { miss, next: `gbench show${newest ? ` ${newest.name}` : ""}` }
+	);
 }
 
 /** The experiment a verb's words are read in: the one an `exp:<n>` or a `compare:<n>` names, else the running one, else the newest. */

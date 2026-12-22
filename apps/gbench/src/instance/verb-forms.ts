@@ -2,10 +2,12 @@
 // `compare:<n>`, and the addresses the page shows of them; every other address stays runs/'s.
 import { isComparisonAddress, showComparisonAnswer } from "../compare";
 import {
+	bareVersionMissOf,
 	inOwnNumbers,
 	isExperimentAddress,
 	showExperiment,
 } from "../experiment";
+import { refused } from "../lib/verb-answers";
 import { showVerb } from "../runs";
 import { shownAs } from "./page-address";
 import type { VerbHandler } from "./verb-routes";
@@ -29,7 +31,11 @@ const isNumberedShow = (typed: string | undefined) =>
 	/^(?:gbench:\/\/[^/]+\/)?(?:exp:|compare:|v\d+(?:\/|$))/.test(typed);
 
 /** `show`, an experiment's versions read and written in its own numbering (T16) before the address is told apart. */
-export const showAnyVerb: VerbHandler = (context, request) =>
-	isNumberedShow(request.args[0])
-		? inOwnNumbers(showAddressed)(context, request)
-		: showAddressed(context, request);
+export const showAnyVerb: VerbHandler = async (context, request) => {
+	if (!isNumberedShow(request.args[0])) return showAddressed(context, request);
+	// V5-m2: a bare version the experiment never numbered is refused, never read as another's kept name
+	const bare = bareVersionMissOf(context.records, request.args);
+	return bare
+		? refused(context, "show", bare.miss, [bare.next])
+		: inOwnNumbers(showAddressed)(context, request);
+};
