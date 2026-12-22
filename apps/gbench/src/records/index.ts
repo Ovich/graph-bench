@@ -66,6 +66,7 @@ import {
 } from "./recordings-records";
 import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
+import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { heldAt, summaryAt } from "./summary-at";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
@@ -82,6 +83,7 @@ export type {
 export type {
 	CaseParent,
 	CaseRecord,
+	CaseSeed,
 } from "./cases-records";
 export type { AttachSource, GraphRow, ServerRow } from "./checkout-records";
 export type {
@@ -920,6 +922,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		...caseReadsOf(database),
 		...sampleReadsOf(database),
 		...experimentReadsOf(database),
+		...setupReadsOf(database),
 		...comparisonReadsOf(database),
 		...calibrationReadsOf(database),
 		...decisionReadsOf(database),
@@ -959,6 +962,13 @@ function open(folder: string, options: RecordsOptions) {
 		database.transaction(() => dropOlderExperiments(database))();
 	database.run(RECORDS_TABLES);
 	database.run(ENTRIES_TABLES);
+	database.run(SETUPS_TABLE);
+	// store-capture §3a: a whole-graph case's pinned seed; the old rows none
+	const caseColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(cases)")
+		.all();
+	if (!caseColumns.some((column) => column.name === "seed"))
+		database.run("ALTER TABLE cases ADD COLUMN seed TEXT");
 	// Records written before the activity's mark (same sprint, schema 1): the column added.
 	const activityColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(activity)")
@@ -1208,6 +1218,7 @@ function open(folder: string, options: RecordsOptions) {
 		...caseWritesOf(database, now),
 		...sampleWritesOf(database, now),
 		...experimentWritesOf(database, now),
+		...setupWritesOf(database),
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
 		...decisionWritesOf(database, now),

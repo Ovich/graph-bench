@@ -1,6 +1,7 @@
 // The project's cases in the records (node-replay#D4): one recorded node input each. What a case is for is `cases/`'s;
 // this is only its rows. JSON kept as text, read back whole.
 import type { Database } from "bun:sqlite";
+import type { ReplaySeedFile } from "@graph-bench/contracts";
 
 /**
  * A nested case's enclosing graph: its state before the subgraph's node, written first (node-replay#D6); the outermost
@@ -37,7 +38,12 @@ export interface CaseRecord {
 	/** The model calls the node made in the recorded run. */
 	calls: number;
 	added: string;
+	/** A whole-graph case's store as its invocation started on it, pinned (store-capture §3a): it outlives its run. */
+	seed?: CaseSeed;
 }
+
+/** A whole-graph case's seed: what its replay's private store holds, and what it covers. */
+export type CaseSeed = Omit<ReplaySeedFile, "case">;
 
 interface Row {
 	name: string;
@@ -55,6 +61,7 @@ interface Row {
 	started_at: string;
 	calls: number;
 	added: string;
+	seed: string | null;
 }
 
 const caseOf = (row: Row): CaseRecord => ({
@@ -75,6 +82,7 @@ const caseOf = (row: Row): CaseRecord => ({
 	startedAt: row.started_at,
 	calls: row.calls,
 	added: row.added,
+	...(row.seed === null ? {} : { seed: JSON.parse(row.seed) as CaseSeed }),
 });
 
 export function caseReadsOf(database: Database) {
@@ -117,7 +125,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 			add: (made: Omit<CaseRecord, "added">) => {
 				database.run(
 					`INSERT INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
-					 configurable, started_at, calls, added, thread_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					 configurable, started_at, calls, added, thread_id, seed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						made.name,
 						made.graph,
@@ -134,6 +142,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 						made.calls,
 						now(),
 						made.thread ?? null,
+						made.seed ? JSON.stringify(made.seed) : null,
 					],
 				);
 			},

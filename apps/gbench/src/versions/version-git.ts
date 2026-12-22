@@ -31,6 +31,16 @@ function git(folder: string, ...args: string[]): string | undefined {
 	return isDone ? said : undefined;
 }
 
+/** A JSON file of `folder` as `commit` holds it; none when it holds none, or no JSON. */
+export function jsonAt(folder: string, commit: string, file: string): unknown {
+	const held = git(folder, "show", `${commit}:./${file}`);
+	try {
+		return held === undefined ? undefined : JSON.parse(held);
+	} catch {
+		return undefined;
+	}
+}
+
 /** The root of the git checkout holding `folder`. */
 export function repoRootOf(folder: string): string {
 	const root = git(folder, "rev-parse", "--show-toplevel");

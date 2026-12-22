@@ -1,7 +1,11 @@
 // versions (node-replay §3): a version is code at a commit, served by an Agent Server from a worktree of the bench's own.
 // Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
-import { hookSettingsOf, projectPlaceOf } from "./project-config";
+import {
+	hookSettingsOf,
+	PROJECT_CONFIG_FILE,
+	projectPlaceOf,
+} from "./project-config";
 import {
 	changesBetween,
 	diffBetween,
@@ -9,6 +13,7 @@ import {
 	isBuiltOn,
 	isCheckout,
 	isSameCommit,
+	jsonAt,
 	refNamed,
 } from "./version-git";
 import {
@@ -68,4 +73,15 @@ export const Versions = {
 	hookSettingsOf,
 	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
+	/** What a commit's gbench.json declares its stored data's shape (store-capture §5): a case kept under another is stale. */
+	dataVersionAt: (folder: string, commit: string): string | undefined => {
+		const held = jsonAt(
+			projectPlaceOf(folder).folder,
+			commit,
+			PROJECT_CONFIG_FILE,
+		);
+		const declared = (held as { dataVersion?: unknown } | undefined)
+			?.dataVersion;
+		return typeof declared === "string" ? declared : undefined;
+	},
 };
