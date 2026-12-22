@@ -46,7 +46,7 @@ test("what a file's questions, checks, readers and references look like is in st
 	const parsed = parseCommand(["start", "--help"]);
 	const text = "entry" in parsed ? verbHelpText(parsed.entry) : "";
 	for (const said of [
-		'says when: "Which reply',
+		'tells arrival sooner: "Which reply',
 		"gbench record lists the recordings",
 		"check: ./checks/day-first.mjs",
 		"read: ./readers/reply.mjs",

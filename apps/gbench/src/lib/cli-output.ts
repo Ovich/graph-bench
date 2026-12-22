@@ -2,6 +2,7 @@
 // write a `fill:`, any other line a `hint:` (CLI decision 2); `--json` prints one envelope.
 import { EXIT, isStateAnswer, type VerbAnswer } from "@graph-bench/contracts";
 import {
+	invokedLine,
 	type LineKind,
 	lineKindOf,
 	oneLine,
@@ -191,13 +192,33 @@ export function printAnswer(given: VerbAnswer, typed: string[]): never {
 	const { next, ...told } = linesByKind(answer, typed);
 	if (typed.includes("--json")) {
 		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
-		console.log(envelopeText(answer, next, pretty, told));
+		console.log(
+			envelopeText(
+				answer,
+				next.map((each) => invokedLine(each)),
+				pretty,
+				Object.fromEntries(
+					Object.entries(told).map(([kind, lines]) => [
+						kind,
+						lines.map((each) => invokedLine(each)),
+					]),
+				),
+			),
+		);
 	} else {
 		const shown =
 			process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
-		console.log(shown(printableText(answer.text)));
+		// T15: every command printed in the form gbench was invoked with
+		const invoked = (text: string) =>
+			shown(
+				text
+					.split("\n")
+					.map((each) => invokedLine(each))
+					.join("\n"),
+			);
+		console.log(invoked(printableText(answer.text)));
 		for (const [kind, lines] of Object.entries({ ...told, next }))
-			for (const line of lines) console.log(shown(`${kind}: ${line}`));
+			for (const line of lines) console.log(invoked(`${kind}: ${line}`));
 	}
 	process.exit(answer.exit);
 }

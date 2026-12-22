@@ -422,10 +422,10 @@ test("the command that upgrades older records says where they are kept; one that
 	const { scratch, main, folders } = checkouts("one");
 	const [one] = folders as [string];
 	const { gbench } = bench(scratch);
-	const graph = join(main, "packages", "graph");
-	const key = folderHash(graph);
+	// T15: one project a repository, whichever of its folders the command runs in: its records are the main checkout's
+	const key = folderHash(main);
 	const held = join(scratch, "bench-home", "projects", key);
-	const records = Records.open(graph, {
+	const records = Records.open(main, {
 		home: scratch,
 		clock: () => new Date(),
 	});

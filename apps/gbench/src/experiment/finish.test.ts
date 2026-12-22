@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setCap } from "../cost/spending-cap";
+import { parseCommand, verbHelpText } from "../lib/verb-table";
 import type { Finished } from "./finished";
 import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
@@ -262,4 +263,19 @@ test("not confirmed on the conversations held back: what is next is another vers
 	expect(finished.isConfirmed).toBe(false);
 	expect(finished.held?.lost.length).toBeGreaterThan(0);
 	expect(answer.next).toEqual(["gbench try ../a"]);
+});
+
+test("T15: finish with no version ends the experiment free, and says so; its help says so too", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const before = shop.sent.length;
+	const ended = await shop.finish();
+	expect(ended.exit).toBe(0);
+	expect(ended.text).toContain("ended with nothing replayed: it cost nothing");
+	expect(shop.sent).toHaveLength(before);
+	const command = parseCommand(["finish"]);
+	if ("refused" in command) throw new Error(command.refused);
+	expect(verbHelpText(command.entry)).toContain(
+		"with no version   the experiment ends with what was learnt: nothing is replayed, it costs nothing",
+	);
 });

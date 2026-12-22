@@ -25,7 +25,11 @@ import {
 } from "./instance";
 import { serveScripts } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
-import { gbenchLine, typedCommandLine } from "./lib/command-lines";
+import {
+	gbenchLine,
+	invokedCommand,
+	typedCommandLine,
+} from "./lib/command-lines";
 import {
 	filesNamed,
 	readGivenText,
@@ -42,7 +46,7 @@ import {
 	verbHelpText,
 } from "./lib/verb-table";
 import { GBENCH_VERSION } from "./lib/version";
-import { Project } from "./project";
+import { type OpenedProject, Project } from "./project";
 import { Records } from "./records";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
@@ -377,8 +381,7 @@ async function instanceAnswer(
 		if (verb === "start" && process.env.CLAUDECODE) {
 			request.agentConfig =
 				process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
-			if (process.env.npm_command === "exec")
-				request.agentCommand = `npx -y graph-bench@${GBENCH_VERSION}`;
+			request.agentCommand = invokedCommand();
 		}
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
@@ -398,7 +401,13 @@ async function instanceAnswer(
 /** The project a command is run for, by the name its page says. */
 const addressOf = (folder: string) => `gbench://${Records.displayName(folder)}`;
 
-async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
+/** The verbs that make a project of a folder in no repository: attaching a server to it, recording there. */
+const MAKES_PROJECT = new Set(["attach", "record"]);
+
+async function answerOf(
+	typed: string[],
+	{ folder, isOutside }: OpenedProject,
+): Promise<VerbAnswer> {
 	const address = addressOf(folder);
 	const command = parseCommand(typed);
 	if ("refused" in command)
@@ -410,6 +419,14 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 	if (flags.version === true) return versionAnswer(address);
 	if (entry.verb === "projects") return projectsAnswer(address);
 	if (entry.verb === "hub") return hubAnswer(address, command.args);
+	// T15: never a stray project where a command was run by mistake (a temp folder, the home)
+	if (isOutside && !MAKES_PROJECT.has(entry.verb))
+		return refusalAnswer(
+			"refused",
+			address,
+			`no project here: ${folder} is no repository's and holds no langgraph.json, and nobody keeps a project in the home, the temp folder or a drive's root; run it in your project's folder (gbench projects lists those this home knows)`,
+			["gbench projects"],
+		);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
 	if (command.command)
 		return recordAppAnswer(
@@ -495,7 +512,7 @@ if (typed[0] === SERVE_VERB) {
 	const project = Project.opened(process.cwd(), Instance.wasStartedIn);
 	if (project.folder !== resolve(process.cwd()))
 		process.stderr.write(`project ${project.folder} (${project.why})\n`);
-	const answer = await answerOf(typed, project.folder).catch((error) =>
+	const answer = await answerOf(typed, project).catch((error) =>
 		verbFailureAnswer(error, addressOf(project.folder), typed),
 	);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)

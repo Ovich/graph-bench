@@ -139,7 +139,7 @@ test("an experiment another checkout runs is not ended by a start here: refused,
 	);
 	expect(refused.next).toEqual([
 		expect.stringMatching(
-			/^once nobody works on it there, end it: gbench finish, run in .*theirs$/,
+			/^once nobody works on it there, end it, free: gbench finish, run in .*theirs$/,
 		),
 	]);
 	const checked = await shop.start({ "dry-run": true });

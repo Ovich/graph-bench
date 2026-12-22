@@ -24,7 +24,6 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
    | cost, the project's spending cap                                     | `cost/`            | `cost/`          |
    | cache                                                                | `cache/`           | `cache/`         |
    | a graph's state, as it changed                                       | `state/`           | `state/`         |
-   | the store a run read and wrote, against its seed                     | —                  | `store/`         |
    | the call lab: a scratch pad                                          | `lab/`             | `lab/`           |
    | the experiment                                                       | `experiment/`      | `experiment/`    |
    | versions compared, judged blind                                      | `compare/`         | `experiment/`    |

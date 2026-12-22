@@ -2,6 +2,7 @@
 // folder, the command that serves it, what in it would keep it from serving. Files only: starts nothing (D7),
 // writes nothing (D6), never throws.
 import { existsSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
 import { langGraphConfigsBelow } from "../lib/langgraph-configs";
@@ -13,6 +14,7 @@ import {
 	needsLangGraphCli,
 	type ProjectLanguage,
 } from "../lib/langgraph-dev-command";
+import { checkoutOf } from "../lib/repository";
 import { projectServeCommand } from "./serve-command";
 
 interface ProjectGraph {
@@ -135,8 +137,10 @@ const isApp = (folder: string): boolean =>
 /** The project a folder opens (node-replay T14): why it was chosen, for the one line said when it is not the folder. */
 export interface OpenedProject {
 	folder: string;
-	/** Why: `nearest gbench.json`, `a bench started there`, or `this folder`. */
+	/** Why: `nearest gbench.json`, `its server's gbench.json`, `its server, one of the repository's`, `its repository`, `nearest langgraph.json`, `a bench started here`. */
 	why: string;
+	/** In no repository and no project: nothing to open. */
+	isOutside?: true;
 }
 
 /** The folders from `from` up to its git root (or the drive's root), nearest first. */
@@ -151,9 +155,9 @@ function foldersUp(from: string): string[] {
 }
 
 /**
- * The project the working folder opens, never depending on which of its folders the command runs in: the nearest
- * `gbench.json` up to the git root, else the nearest folder a bench was started in (its attached server's project),
- * else the folder itself.
+ * One project a repository (T15), whichever of its folders or checkouts the command runs in: the nearest `gbench.json`,
+ * else the one beside the repository's server, else the checkout's root. Outside a repository: the nearest
+ * `langgraph.json`'s folder, else the folder itself, never one above it; none in the home, the temp folder or a drive's root.
  */
 function opened(
 	from: string,
@@ -164,9 +168,24 @@ function opened(
 		existsSync(join(folder, PROJECT_CONFIG_FILE)),
 	);
 	if (configured) return { folder: configured, why: "nearest gbench.json" };
-	const started = up.find(wasStartedIn);
-	if (started) return { folder: started, why: "a bench started there" };
-	return { folder: resolve(from), why: "this folder" };
+	const root = checkoutOf(from)?.root;
+	const served = root ? find(root, { from })?.folder : undefined;
+	if (served && existsSync(join(served, PROJECT_CONFIG_FILE)))
+		return { folder: served, why: "its server's gbench.json" };
+	// a repository of several servers: each its own project, never one of them chosen for another
+	if (root && served && langGraphConfigsBelow(root).length > 1)
+		return { folder: served, why: "its server, one of the repository's" };
+	if (root) return { folder: root, why: "its repository" };
+	const above = nearestAbove(from);
+	if (above) return { folder: dirname(above), why: "nearest langgraph.json" };
+	const here = resolve(from);
+	if (wasStartedIn(here)) return { folder: here, why: "a bench started here" };
+	// a folder nobody keeps a project in: the home, the temp folder, a drive's root; any other is one from now on
+	return [homedir(), tmpdir(), dirname(here) === here ? here : ""].some(
+		(each) => each && relative(each, here) === "",
+	)
+		? { folder: here, why: "no project here", isOutside: true }
+		: { folder: here, why: "this folder" };
 }
 
 /** graph-bench-connect#D4: runnable from `from`, as the project serves itself (T12); `cd '<folder>'; ` first when it runs elsewhere. */

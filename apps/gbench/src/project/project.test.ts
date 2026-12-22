@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Project } from ".";
 
 const scratchFolders: string[] = [];
@@ -105,7 +105,7 @@ test("problems: each one names what to change; a clean config has none", () => {
 	);
 });
 
-test("the project opened: the repo root and a subfolder open the same one (nearest gbench.json, else where a bench was started)", () => {
+test("T15, one project a repository: its root, a subfolder and its server's folder open the same one; outside any, none", () => {
 	const repo = scratchRepo({
 		"gbench.json": "{}",
 		"apps/graph/langgraph.json": "{}",
@@ -117,15 +117,46 @@ test("the project opened: the repo root and a subfolder open the same one (neare
 		why: "nearest gbench.json",
 	});
 	expect(Project.opened(sub, never).folder).toBe(repo);
-	const bare = scratchRepo({ "apps/graph/langgraph.json": "{}" });
-	const bareSub = join(bare, "apps", "graph");
-	const startedAtRoot = (folder: string) => folder === bare;
-	expect(Project.opened(bareSub, startedAtRoot)).toEqual({
-		folder: bare,
-		why: "a bench started there",
+	// a gbench.json beside the server, run from the repository's root
+	const beside = scratchRepo({
+		"apps/graph/langgraph.json": "{}",
+		"apps/graph/gbench.json": "{}",
 	});
-	expect(Project.opened(bareSub, never)).toEqual({
-		folder: bareSub,
+	expect(Project.opened(beside, never)).toEqual({
+		folder: join(beside, "apps", "graph"),
+		why: "its server's gbench.json",
+	});
+	const bare = scratchRepo({ "apps/graph/langgraph.json": "{}" });
+	for (const from of [bare, join(bare, "apps", "graph"), join(bare, "apps")])
+		expect(Project.opened(from, never)).toEqual({
+			folder: bare,
+			why: "its repository",
+		});
+	// two servers in one repository: each its own project, from its own folder
+	const two = scratchRepo({
+		"apps/a/langgraph.json": "{}",
+		"apps/b/langgraph.json": "{}",
+	});
+	expect(Project.opened(join(two, "apps", "b"), never)).toEqual({
+		folder: join(two, "apps", "b"),
+		why: "its server, one of the repository's",
+	});
+	const loose = mkdtempSync(join(tmpdir(), "gbench-loose-"));
+	scratchFolders.push(loose);
+	expect(Project.opened(loose, never)).toEqual({
+		folder: loose,
 		why: "this folder",
+	});
+	expect(Project.opened(tmpdir(), never)).toEqual({
+		folder: resolve(tmpdir()),
+		why: "no project here",
+		isOutside: true,
+	});
+	expect(Project.opened(tmpdir(), () => true).isOutside).toBe(undefined);
+	writeFileSync(join(loose, "langgraph.json"), "{}");
+	mkdirSync(join(loose, "src"));
+	expect(Project.opened(join(loose, "src"), never)).toEqual({
+		folder: loose,
+		why: "nearest langgraph.json",
 	});
 });

@@ -21,7 +21,6 @@ import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { NotRecordingBanner } from "../recording";
 import { RunPicker } from "../runs";
-import { useRunStore } from "../store";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
@@ -38,7 +37,7 @@ import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingGraphOf } from "./landing-graph";
 import { NoGraphYet } from "./no-graph-yet";
 import { addressFrom } from "./page-address";
-import { type PageTool, usePageTool } from "./page-tools";
+import { usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RunHeader } from "./run-header";
 import { useBenchConnection } from "./use-bench-connection";
@@ -76,12 +75,7 @@ export function AppShell() {
 	const labPlace = labPlaceShown(page.shown);
 	const graphPlace =
 		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
-	// Store's tab and key only for a run with store calls
-	const storeOffered = useRef(false);
-	const [tool, setTool] = usePageTool(
-		placeAtLoad?.tool,
-		(each) => each !== "store" || storeOffered.current,
-	);
+	const [tool, setTool] = usePageTool(placeAtLoad?.tool);
 	const shown = useShownGraph({
 		place: graphPlace,
 		graphs,
@@ -181,15 +175,6 @@ export function AppShell() {
 		graphPlace ? shown.shownRun?.name : undefined,
 		liveSeq,
 	);
-	const runStore = useRunStore(
-		graphPlace?.graphId ?? "",
-		graphPlace ? shown.shownRun?.name : undefined,
-		liveSeq,
-	);
-	storeOffered.current = runStore.isShown;
-	/** A tool's tab is shown: Store's for a run with store calls, or while it is the one chosen. */
-	const isOffered = (each: PageTool) =>
-		each !== "store" || runStore.isShown || tool === "store";
 	/** The run shown, without the Client row State was opened from. */
 	const runPlace = () => ({
 		graphId: graphPlace?.graphId ?? "",
@@ -261,7 +246,6 @@ export function AppShell() {
 					onOpenCall={goToCall}
 					liveSeq={liveSeq}
 					tool={tool}
-					isOffered={isOffered}
 					onGraphs={opened.openGraphs}
 					onTool={(next) => {
 						// leaving State and Client drops the Client row State was opened from
@@ -343,7 +327,6 @@ export function AppShell() {
 						shown={shown}
 						liveSeq={liveSeq}
 						tool={tool}
-						store={runStore}
 						onOpenLab={openLab}
 						onGoToCall={goToCall}
 						onGoToNode={goToNode}

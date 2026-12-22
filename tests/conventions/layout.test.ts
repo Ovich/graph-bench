@@ -221,7 +221,6 @@ forbiddenImports.push(
 		"cost",
 		"client",
 		"state",
-		"store",
 		"graph",
 		"experiment",
 		"lab",
@@ -294,20 +293,16 @@ const opensCallsEntry = (tool: string) =>
 const pageCallsEntry = ["apps/page/src/calls", "apps/page/src/calls/index"];
 const pageLabEntry = ["apps/page/src/lab", "apps/page/src/lab/index"];
 const opensLabEntry = (tool: string) => tool.endsWith("experiment");
-// store-capture §5: the pair page shows the store each side left, through the page store/'s entry.
-const pageStoreEntry = ["apps/page/src/store", "apps/page/src/store/index"];
-const opensStoreEntry = (tool: string) => tool.endsWith("experiment");
 
 for (const [tool, allowed] of Object.entries(pageToolImportsAllowed)) {
-	test(`${tool}/ imports only ${allowed.join(", ")}${opensCallsEntry(tool) ? " and the page calls/' entry" : ""}${opensLabEntry(tool) ? " and the page lab/' entry" : ""}${opensStoreEntry(tool) ? " and the page store/' entry" : ""} (cost-cache §3, call-labs §3, experiments §3)`, () => {
+	test(`${tool}/ imports only ${allowed.join(", ")}${opensCallsEntry(tool) ? " and the page calls/' entry" : ""}${opensLabEntry(tool) ? " and the page lab/' entry" : ""} (cost-cache §3, call-labs §3, experiments §3)`, () => {
 		const offenders = workspaceImports.filter(
 			(edge) =>
 				edge.from.startsWith(`${tool}/`) &&
 				!lands(edge, tool) &&
 				!allowed.some((prefix) => lands(edge, prefix)) &&
 				!(opensCallsEntry(tool) && pageCallsEntry.includes(edge.to)) &&
-				!(opensLabEntry(tool) && pageLabEntry.includes(edge.to)) &&
-				!(opensStoreEntry(tool) && pageStoreEntry.includes(edge.to)),
+				!(opensLabEntry(tool) && pageLabEntry.includes(edge.to)),
 		);
 		expect(describeEdges(offenders)).toEqual([]);
 	});

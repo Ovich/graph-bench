@@ -6,6 +6,8 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
+import { leftText } from "../experiment/verdict";
+import { moneyText } from "../lib/money-text";
 import { Records } from "../records";
 import { budgetVerb } from "./budget-verb";
 import {
@@ -240,4 +242,15 @@ test("T25: money spent is never forgotten: a schema drop carries the experiments
 	// a later drop keeps it too: the ledger is the project's, not the experiments' tables
 	spend(0.4);
 	expect(upgrade()?.spent.total).toBeCloseTo(3.12, 2);
+});
+
+test("T15: one left figure: show and --dry-run (leftText), budget and the page (spendingOf) say the same, carried spend counted", async () => {
+	const { records, budget } = bench();
+	await budget(["30"], "thirty");
+	records.meta.set("spent_on_dropped", "4.13");
+	countUnkept(records, "experiments", 0.07);
+	const left = `left ${moneyText(spendingOf(records)?.left ?? -1)}`;
+	expect(left).toBe("left $25.80");
+	expect(leftText(records)).toBe(left);
+	expect((await budget([])).text).toContain(`· ${left}`);
 });

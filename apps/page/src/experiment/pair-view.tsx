@@ -1,6 +1,5 @@
-// One pair whole, the case panel: what was asked, both versions' outputs, a whole graph's store each left, the judges' words
-// a line a question; under them, on demand, what the judges read, the model calls, what each call was sent on one side and
-// the other, the case's input.
+// One pair whole, the case panel: what was asked, both versions' outputs, the judges' words a line a question; under them,
+// on demand, what the judges read, the model calls, what each call was sent on one side and the other, the case's input.
 import {
 	type PairDetail,
 	type PairJudgement,
@@ -14,7 +13,6 @@ import {
 import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { PairStore } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName } from "./criterion-name";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
@@ -662,13 +660,6 @@ export function PairView(props: {
 					/>
 				))}
 			</div>
-			{pair.a?.store && (
-				<PairStore
-					a={pair.a.store}
-					{...(pair.b?.store ? { b: pair.b.store } : {})}
-					labels={[a, b]}
-				/>
-			)}
 			{readings.length > 0 && (
 				<JudgesWords
 					answers={answersOf(readings, pair.judgements, a, b, props.questions)}

@@ -8,6 +8,7 @@ import type {
 	RubricCriterion,
 } from "@graph-bench/contracts";
 import { changesTextOf } from "@graph-bench/contracts";
+import { localTimeText } from "../lib/local-time";
 import type { ExperimentSetup } from "../records";
 
 /** A question in one line: what it asks, who answers it, what its grades mean. */
@@ -70,5 +71,5 @@ export const rubricsOf = ({
 export const rubricLines = ({ rubrics }: ExperimentState): string[] =>
 	rubrics.map(
 		({ n, at, changes, criteria }) =>
-			`questions ${n} · ${new Date(at).toLocaleString("sv-SE").slice(0, 16)} · ${changesTextOf(changes) || criteria.map(({ name }) => name).join(", ")}`,
+			`questions ${n} · ${localTimeText(at)} · ${changesTextOf(changes) || criteria.map(({ name }) => name).join(", ")}`,
 	);

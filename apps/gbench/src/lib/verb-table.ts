@@ -72,13 +72,13 @@ const FILE_FORM = `  person:                        # decided by the person; whe
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
   agent:
     cases: { from: recording:<n> }  # from: <graph> (its kept cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
-    better:                      # which of two is better; a question that holds a comma or a colon goes in quotes
-      says when: "Which reply tells the customer sooner when the order arrives?"
+    better:                      # which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
+      tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
-      facts: { yes or no: "Does it promise only what the shop can keep?" }
-      kind: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
-      length: { check: words 10-45 }
-      day first: { check: ./checks/day-first.mjs }
+      promises only keepable: { yes or no: "Does it promise only what the shop can keep?" }
+      kind to customer: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
+      reply length fits: { check: words 10-45 }
+      delivery day first: { check: ./checks/day-first.mjs }
     read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough
     at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own questions and its own reader
     references: ./references.yaml  # optional: what a good answer holds; read by checks alone
@@ -134,7 +134,7 @@ const verbTable: VerbEntry[] = [
 			"gbench finish [<folder> | <version>]   the version confirmed on the conversations held back from the start, and at the final step; the report written beside the experiment's file. With a version it costs money: the version and the original are replayed there, and a version confirmed ends the experiment. With none it ends the experiment for free, with what was learnt. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, and once done says the same; each further look at them raises the bar, whatever the version or the questions",
 			"  none held back: new replays of the cases worked on stand in, which proves less",
-			"  with no version   the experiment ends with what was learnt",
+			"  with no version   the experiment ends with what was learnt: nothing is replayed, it costs nothing",
 		].join("\n"),
 		flags: {},
 		answeredBy: "finish",
