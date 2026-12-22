@@ -7,7 +7,7 @@ type InstanceContext = VerbContext<Records>;
 import { addressedRunsOf } from "./addressed-runs";
 import { keepAppRun, keepEntry, keepEntryOutput } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
-import { runStoreOf } from "./run-store";
+import { runStoreOf, storeGapOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
 export { nestedInOf } from "./run-nesting";
@@ -27,6 +27,8 @@ function rejoinRunning(context: InstanceContext): void {
 export const Runs = {
 	/** A run's store as the hook kept it: its entry and StoreView; none recorded without the hook. */
 	storeOf: runStoreOf,
+	/** V4-1: why a Python graph's runs keep no store calls; undefined for a Node graph. */
+	storeGapOf,
 	/** A recording's stop (recording#D4): its runs still running cut; how many. */
 	cutRecording: (context: InstanceContext, recording: number): number =>
 		folderRunsOf(context).followed.cutRecording(recording),

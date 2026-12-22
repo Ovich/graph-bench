@@ -24,7 +24,6 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
-import { Project } from "../project";
 import type { Records } from "../records";
 import { State, VALUE_CHARS } from "../state";
 
@@ -47,7 +46,7 @@ import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
 import { configHashOf } from "./run-labels";
 import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
-import { runStoreOf } from "./run-store";
+import { runStoreOf, storeGapOf } from "./run-store";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
 	interruptWords,
@@ -573,12 +572,6 @@ function outputCutLine(records: Records, row: RunRow): string[] {
 	return cut ? [`output too large to keep (${cut} bytes)`] : [];
 }
 
-/** Whether the project's langgraph.json serves the graph from a Python file: its hook keeps no store calls (T124). */
-const isPythonGraph = (folder: string, graphId: string): boolean =>
-	Project.find(folder, { served: [graphId] })?.graphs.find(
-		(graph) => graph.id === graphId,
-	)?.language === "python";
-
 /**
  * `--store` (CLI decision 11, store-capture §4, §7): the invocation the hook kept of the run, where it came from, the store
  * it started on, its store calls and changes, what it reached outside, and whether another writer touched its store.
@@ -591,7 +584,7 @@ function storeLensAnswer(context: InstanceContext, row: RunRow) {
 		return refused(
 			context,
 			"show",
-			`${address} has no store calls kept: ${isPythonGraph(records.project.folder, row.graphId) ? `the store hook captures Node graphs only, and ${row.graphId} is Python` : "recorded without the store hook"}`,
+			`${address} has no store calls kept: ${storeGapOf(records.project.folder, row.graphId) ?? "recorded without the store hook"}`,
 			[gbenchLine("show", address)],
 		);
 	const { entry, view } = kept;

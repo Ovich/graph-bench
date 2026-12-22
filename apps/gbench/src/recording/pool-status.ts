@@ -6,6 +6,7 @@ import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { seedMissLines } from "../cases";
 import { type HookErrors, hookErrorsText, type Records } from "../records";
+import { Runs } from "../runs";
 import { Versions } from "../versions";
 
 type Pooled = ReturnType<Records["poolOf"]>[number];
@@ -65,13 +66,16 @@ export function poolGraphsOf(records: Records): PoolGraph[] {
 	});
 }
 
-/** T51: why a graph's runs left no case: they all failed (T105), else what its server's hook says, as doctor reads it. */
+/** T51: why a graph's runs left no case: they all failed (T105), its graph is Python (V4-1), else what its server's hook
+ * says, as doctor reads it. */
 function unkeptWhyOf(records: Records, graph: string, runs: number): string {
 	const failed = records.runs
 		.list({ graphId: graph, limit: runs })
 		.filter((run) => run.status === "error").length;
 	if (failed === runs)
 		return `${runs === 1 ? "its run" : `all ${runs} of its runs`} failed: a failed run is never a case`;
+	const gap = Runs.storeGapOf(records.project.folder, graph);
+	if (gap) return gap;
 	const capture = Capture.stateOfGraphs(records, (id) => id, [graph]);
 	if (capture.storeIdle) return `store capture idle: ${capture.storeIdle}`;
 	return capture.kind === "off"

@@ -47,6 +47,7 @@ import {
 	instanceLines,
 	serverHookLines,
 	storeCaptureOf,
+	withPythonStoreGap,
 } from "./standing-lines";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
@@ -413,28 +414,33 @@ export async function doctor(
 		outlivedApps: appsOutlivingTheirRecord(),
 		...(recording ? { recording } : {}),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
-		storeCapture: storeCaptureOf(
-			Capture.storeCaptureHereOf(
-				servers.some(
-					({ capture }) =>
-						capture?.kind === "loaded" || capture?.kind === "active",
+		storeCapture: withPythonStoreGap(
+			storeCaptureOf(
+				Capture.storeCaptureHereOf(
+					servers.some(
+						({ capture }) =>
+							capture?.kind === "loaded" || capture?.kind === "active",
+					),
+					Records.captureFolder(folder, { home: opts.home }),
 				),
-				Records.captureFolder(folder, { home: opts.home }),
+				servers.flatMap(({ finding: { asked }, capture }) =>
+					capture?.kind === "loaded" || capture?.kind === "active"
+						? [
+								{
+									server: asked,
+									hook:
+										hooks.get(asked) ??
+										captureWriters.find((writer) => writer.server === asked)
+											?.loaded?.hook,
+									called: capture.kind === "active",
+								},
+							]
+						: [],
+				),
 			),
-			servers.flatMap(({ finding: { asked }, capture }) =>
-				capture?.kind === "loaded" || capture?.kind === "active"
-					? [
-							{
-								server: asked,
-								hook:
-									hooks.get(asked) ??
-									captureWriters.find((writer) => writer.server === asked)
-										?.loaded?.hook,
-								called: capture.kind === "active",
-							},
-						]
-					: [],
-			),
+			(projectConfig?.graphs ?? [])
+				.filter((graph) => graph.language === "python")
+				.map((graph) => graph.id),
 		),
 		...(sharedFolders.length ? { sharedFolders } : {}),
 		...(listenersUnread ? { listenersUnread } : {}),

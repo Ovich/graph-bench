@@ -130,7 +130,8 @@ export function costResponse(records: Records, params: CallsParams): Response {
 }
 
 /** `GET /api/runs/:graphId/:run/store`: the run's `StoreView`, as `show <run> --store` reads it (store-capture §5); a run
- * recorded without the store hook answers an empty view, so the page's read never fails (T65); 404 for no such run. */
+ * recorded without the store hook answers an empty view, so the page's read never fails (T65), with why where its graph is
+ * Python (V4-1); 404 for no such run. */
 export function storeResponse(records: Records, params: CallsParams): Response {
 	const run = records.runs.get({
 		graphId: params.graphId ?? "",
@@ -140,7 +141,12 @@ export function storeResponse(records: Records, params: CallsParams): Response {
 		return new Response(`no run ${params.graphId}/${params.run}`, {
 			status: 404,
 		});
-	return Response.json(Runs.storeOf(records, run)?.view ?? noStoreCalls);
+	const kept = Runs.storeOf(records, run)?.view;
+	if (kept) return Response.json(kept);
+	const uncaptured = Runs.storeGapOf(records.project.folder, run.graphId);
+	return Response.json(
+		uncaptured ? { ...noStoreCalls, uncaptured } : noStoreCalls,
+	);
 }
 
 const noStoreCalls: StoreView = {

@@ -344,4 +344,11 @@ export interface StoreView {
 	seededFrom?: string;
 	/** An app or server run: when its first namespace was taken, ISO. */
 	seedTakenAt?: string;
+	/** A run whose store calls no hook could capture (V4-1): why, said in place of an empty view. */
+	uncaptured?: string;
 }
+
+/** V4-1: why a Python graph's runs have no store calls kept, one wording for show --store, the page's Store tool,
+ * record's pool line and doctor. */
+export const pythonStoreGapOf = (graphIds: readonly string[]): string =>
+	`the store hook captures Node graphs only, and ${graphIds.join(", ")} ${graphIds.length === 1 ? "is" : "are"} Python`;

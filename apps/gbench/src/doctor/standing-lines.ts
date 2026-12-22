@@ -1,6 +1,6 @@
 // What doctor says of the processes it does not run: the bench's instance as it stands, and the hook each attached
 // server's own process loaded (T12).
-import { NO_CALL_SINCE_START } from "@graph-bench/contracts";
+import { NO_CALL_SINCE_START, pythonStoreGapOf } from "@graph-bench/contracts";
 import type { CaptureWriter } from "../capture";
 import { hookBuildWords, olderHookLine, thisBuildsHook } from "../capture";
 import type { InstanceStanding } from "../instance";
@@ -45,6 +45,13 @@ export function storeCaptureOf(
 		)
 		.join("; ")}`;
 }
+
+/** V4-1: the store capture line, with why a Python graph's store is never captured where the project serves one. */
+export const withPythonStoreGap = (
+	line: string,
+	pythonGraphs: readonly string[],
+): string =>
+	pythonGraphs.length ? `${line} · ${pythonStoreGapOf(pythonGraphs)}` : line;
 
 /**
  * What an attached server's own process loaded, when it is not this bench's hook with store capture: the bench's own

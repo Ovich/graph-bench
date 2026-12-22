@@ -67,6 +67,14 @@ test("while the store is read, it says so; an instance with no store read for ru
 	);
 });
 
+test("V4-1: a run whose store no hook could capture says why, never the empty view", () => {
+	const gap =
+		"the store hook captures Node graphs only, and agent_py is Python";
+	const markup = toolOf({ ...RUN_STORE, ops: [], uncaptured: gap });
+	expect(markup).toContain(`No store calls kept: ${gap}.`);
+	expect(markup).not.toContain("No store call in this run.");
+});
+
 test('its facts (SH3-14): its changes by kind, never "of" a count read as the store\'s, its operations, its miss, the case it was seeded from', () => {
 	const markup = toolOf(RUN_STORE);
 	expect(markup).toContain(

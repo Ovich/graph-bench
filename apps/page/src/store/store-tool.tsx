@@ -94,6 +94,13 @@ export function StoreTool(props: StoreToolProps) {
 				the store could not be read ({reading.problem})
 			</div>
 		);
+	// V4-1: a run no hook could capture says why, in the instance's own words, never the empty view
+	if ("value" in reading && reading.value.uncaptured)
+		return (
+			<div className="empty" data-testid="store-uncaptured">
+				No store calls kept: {reading.value.uncaptured}.
+			</div>
+		);
 	if ("problem" in reading || reading.value.ops.length === 0)
 		return (
 			<div className="empty" data-testid="store-none">

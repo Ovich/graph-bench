@@ -4,13 +4,14 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type {
-	CliStatus,
-	LabDetail,
-	RunListing,
-	StoreLine,
-	StoreOp,
-	StoreView,
+import {
+	type CliStatus,
+	type LabDetail,
+	pythonStoreGapOf,
+	type RunListing,
+	type StoreLine,
+	type StoreOp,
+	type StoreView,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
@@ -25,7 +26,7 @@ import { runStoreOf } from "../runs/run-store";
 import { Checkouts } from "./checkouts";
 import { cliStatusOf, pageCliStatusOf, polledCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
-import { labResponse, runsResponse, stateOf } from "./read-api";
+import { labResponse, runsResponse, stateOf, storeResponse } from "./read-api";
 import { startServerWatch } from "./server-watch";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -819,7 +820,16 @@ test("V3-1 parity: a graph up whose last run failed, its mark said 'last run fai
 		.at(-1)?.mark;
 	expect(mark).toBe("down");
 	const { graphMarkWordsOf, notServedGraphsOf } = (await import(
-		join(import.meta.dir, "..", "..", "..", "page", "src", "shell", "graph-mark-words.ts")
+		join(
+			import.meta.dir,
+			"..",
+			"..",
+			"..",
+			"page",
+			"src",
+			"shell",
+			"graph-mark-words.ts",
+		)
 	)) as {
 		graphMarkWordsOf: (
 			mark: string,
@@ -1043,4 +1053,42 @@ test("V3-3 parity: a server that flapped, a check answered after another marked 
 		.filter((row) => row.graphId === "agent" && row.mark !== undefined)
 		.at(-1)?.mark;
 	expect(mark).not.toBe("down");
+
+test("V4-1 parity: a Python graph's store gap said alike by show --store, the page's store read, record's pool line and doctor", async () => {
+	const context = contextAt(
+		folderWith(
+			'{"python_version":"3.11","graphs":{"agent_py":"./agent.py:graph"}}',
+		),
+	);
+	const { records } = context;
+	records.runs.create({
+		graphId: "agent_py",
+		name: "r1",
+		runId: "py-run-1",
+		threadId: "t",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	const gap = pythonStoreGapOf(["agent_py"]);
+	const shown = await verbRoutes.show(context, {
+		verb: "show",
+		args: ["agent_py/r1"],
+		flags: { store: true },
+		folder: context.folder,
+	});
+	expect(shown.text).toContain(gap);
+	// the page's Store tool says the view's `uncaptured`, never "No store call in this run."
+	const view = (await storeResponse(records, {
+		graphId: "agent_py",
+		run: "r1",
+	}).json()) as StoreView;
+	expect(view.uncaptured).toBe(gap);
+	const pooled = Recording.poolGraphsOf(records).find(
+		(row) => row.graph === "agent_py",
+	);
+	expect(pooled?.unkept?.why).toBe(gap);
+	const home = dirname(dirname(dirname(records.project.recordsFolder)));
+	expect(doctorText(await doctor(context.folder, { home }))).toContain(gap);
 }, 30_000);
