@@ -9,6 +9,7 @@ import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import { localTimeOf } from "../lib/local-time";
+import { runOriginOf } from "./run-origin";
 
 /** Only a run still going says "so far" (redesign#D18); one that ended with no end time recorded has no time to say. */
 const isGoing = (run: RunDetail) =>
@@ -87,11 +88,7 @@ export function SummaryStrip(props: {
 			</span>
 			<span>
 				<i>started by</i>
-				<b data-testid="started-by">
-					{run.byBench && run.startedBy !== "seeded"
-						? "graph-bench"
-						: run.startedBy}
-				</b>
+				<b data-testid="started-by">{runOriginOf(run)}</b>
 			</span>
 			<span>
 				<i>calls</i>
