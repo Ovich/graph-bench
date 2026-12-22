@@ -1,6 +1,6 @@
 // The C1 regression checklist's CLI steps as flow tests (T135): gbench from source in a scratch folder with its own home
 // (the test-home rule: GBENCH_HOME a temp folder, no hub, no key), each verb exactly as typed, recording left to the step.
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -65,6 +65,22 @@ export function regressionSession(folder?: string) {
 		home: env.GBENCH_HOME as string,
 		env,
 		gbench: (...args: string[]) => gbenchWith({}, args),
+		/** agent_js's input, a user's message, written in the folder: its path for `--input-file`. */
+		agentInput: () => {
+			const path = join(cwd, "agent-input.json");
+			writeFileSync(
+				path,
+				JSON.stringify({
+					messages: [
+						{
+							role: "user",
+							content: "Count the words of: the quick brown fox",
+						},
+					],
+				}),
+			);
+			return path;
+		},
 		/** One verb with more variables in its environment (a key, as a shell may carry one). */
 		gbenchWith,
 		stop: async () => {

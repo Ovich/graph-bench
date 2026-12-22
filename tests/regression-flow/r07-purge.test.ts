@@ -45,16 +45,21 @@ test.skipIf(skipped !== undefined)(
 		expect((await gbench("record", "on", "--ok", "yes, record it")).code).toBe(
 			0,
 		);
+		// a graph's second paid run goes within a cap (CLI decision 2): the stand-in's, $0
+		expect(
+			(await gbench("budget", "1", "--ok", "yes, up to $1 on the stand-in"))
+				.code,
+		).toBe(0);
 		const run = async () => {
 			const ran = await gbench(
 				"run",
 				"agent_js",
-				"--input",
-				"@example",
+				"--input-file",
+				session.agentInput(),
 				"--ok",
 				"the stand-in, nothing paid",
 			);
-			expect(ran.code).toBe(0);
+			expect(ran.code, ran.out).toBe(0);
 			return /^agent_js\/(r\d+)/m.exec(ran.out)?.[1] as string;
 		};
 		const first = await run();
@@ -76,7 +81,7 @@ test.skipIf(skipped !== undefined)(
 		const all = await gbench("purge", "--all", "--ok", "yes, purge it all");
 		expect(all.code).toBe(0);
 		expect(storeRows()).toBe(0);
-		expect((await gbench("record")).out).toMatch(/recording: on/);
+		expect((await gbench("record")).out).toMatch(/^recording on /m);
 		expect((await gbench("--stop")).code).toBe(0);
 		expect((await fetch(`${url}/ok`)).ok).toBe(true);
 	},

@@ -31,8 +31,8 @@ test.skipIf(skipped !== undefined)(
 			await gbench(
 				"run",
 				"agent_js",
-				"--input",
-				"@example",
+				"--input-file",
+				session.agentInput(),
 				"--ok",
 				"the stand-in, nothing paid",
 			),

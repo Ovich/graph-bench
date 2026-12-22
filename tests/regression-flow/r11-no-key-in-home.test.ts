@@ -38,18 +38,15 @@ test.skipIf(skipped !== undefined)(
 		const verb = (...args: string[]) => session.gbenchWith(keyed, args);
 		expect((await verb("attach", url as string)).code).toBe(0);
 		expect((await verb("record", "on", "--ok", "yes")).code).toBe(0);
-		expect(
-			(
-				await verb(
-					"run",
-					"agent_js",
-					"--input",
-					"@example",
-					"--ok",
-					"the stand-in, nothing paid",
-				)
-			).code,
-		).toBe(0);
+		const ran = await verb(
+			"run",
+			"agent_js",
+			"--input-file",
+			session.agentInput(),
+			"--ok",
+			"the stand-in, nothing paid",
+		);
+		expect(ran.code, ran.out).toBe(0);
 		await verb("show", "agent_js/@last");
 		await verb("doctor");
 		await verb();

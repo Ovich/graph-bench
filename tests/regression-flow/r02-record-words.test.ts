@@ -116,7 +116,7 @@ test.skipIf(skipped !== undefined)(
 		stopTree(first);
 		await until("the app ended", async () => !(await answers()));
 		const after = await gbench("record");
-		expect(after.out).toMatch(/recording: on/);
+		expect(after.out).toMatch(/^recording on /m);
 		expect(after.out).toContain(WORDS);
 		expect(after.out).toContain("(no hooked app running)");
 		// a restart: no new yes asked
@@ -129,7 +129,7 @@ test.skipIf(skipped !== undefined)(
 		await until("the app ended again", async () => !(await answers()));
 		expect((await gbench("record", "off")).code).toBe(0);
 		const off = await gbench("record");
-		expect(off.out).toMatch(/recording: off/);
+		expect(off.out).toMatch(/^recording: off/m);
 		expect(off.out).not.toContain(WORDS);
 	},
 	STEP_LIMIT_MS,
