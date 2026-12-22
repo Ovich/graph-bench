@@ -5,7 +5,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import type { ExperimentFile, StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Cases, type CasesFound, caseSourcesOf, casesAsked } from "../cases";
+import {
+	type CaseRefusal,
+	Cases,
+	type CasesFound,
+	caseSourcesOf,
+	casesAsked,
+	NESTED_TASKS_NOT_KEPT,
+} from "../cases";
 import { Compare } from "../compare";
 import { priceItText } from "../cost";
 import { RECORD_ON_LINE } from "../lib/command-lines";
@@ -147,7 +154,11 @@ export function planOf(
 			next: [RECORD_ON_LINE],
 		};
 	}
-	if (found.faults.length) return faulty(path, found.faults);
+	if (found.faults.length)
+		return {
+			...faulty(path, found.faults),
+			next: recordAgainLines(recorded.refused),
+		};
 	if (questionsOf(read).every(({ guardrail }) => guardrail))
 		found.facts.push(
 			"nothing is asked under better: a version can be worse here, or lose nothing, never better",
@@ -817,6 +828,38 @@ function fewLines({ split }: Plan, tried: number): string[] {
 	return [Compare.fewText({ conversations: workedOn, more, tried })];
 }
 
+/** The recording line, where a case was recorded before nested tasks were kept (T16). */
+export const recordAgainLines = (refused: readonly CaseRefusal[]) =>
+	refused.some(({ why }) => why === NESTED_TASKS_NOT_KEPT)
+		? [RECORD_ON_LINE]
+		: [];
+
+/** `100 step calls in 16 cases`: what cannot be replayed, a step's in its calls, a whole graph's in its cases. */
+const refusedText = (refused: readonly CaseRefusal[], step?: string) =>
+	step
+		? `${plural(
+				refused.reduce((sum, { calls = 1 }) => sum + calls, 0),
+				"step call",
+			)} in ${plural(new Set(refused.map(({ source }) => source)).size, "case")}`
+		: plural(refused.length, "case");
+
+/** Each case that cannot be replayed and why, with its step calls when more than one; every one when all are named. */
+function refusedLines(
+	refused: readonly CaseRefusal[],
+	isEveryName: boolean,
+): string[] {
+	const shown = isEveryName ? refused : refused.slice(0, NAMES_SHOWN);
+	return [
+		...shown.map(
+			({ source, why, calls = 1 }) =>
+				`  ${source}${calls > 1 ? ` (${calls} step calls)` : ""}: ${why}`,
+		),
+		...(refused.length > shown.length
+			? [`  and ${refused.length - shown.length} more`]
+			: []),
+	];
+}
+
 /** What the conversations can settle, where they are few; what was recorded and left out, and what it is measured from. */
 export function planLines(
 	plan: Plan,
@@ -833,14 +876,12 @@ export function planLines(
 	return [
 		...fewLines(plan, tried),
 		...plan.facts,
-		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} kept`}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refused.length} cannot be replayed (${refused[0]?.source}: ${refused[0]?.why})` : ""}`,
+		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} kept`}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refusedText(refused, read.workOn.step)} cannot be replayed` : ""}`,
 		`  ${isEveryName ? names.join(", ") : shortList(names)}`,
 		...lacking.map(
 			(each) => `  ${each.startsWith("stale") ? each : `the mix: ${each}`}`,
 		),
-		...(isEveryName && of !== undefined
-			? refused.slice(1).map(({ source, why }) => `  ${source}: ${why}`)
-			: []),
+		...refusedLines(refused, isEveryName),
 		...told.map((each) => `  ${each}`),
 		`  ${Compare.settlesText({ ...split, looksTaken: plan.looksTaken, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		...[

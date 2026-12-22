@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { RECORD_ON_LINE } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import { Versions } from "../versions";
 import { permissionsMissing } from "./permissions";
@@ -643,4 +644,36 @@ test("questions at the step worked on and at the final step: a line for each, th
 	expect(answer.text).toContain(
 		"\n  at write: better: says when · must not worsen: kind, length\n  at the final step: sent short\n",
 	);
+});
+
+test("a recording from before nested tasks were kept: its step calls and cases counted, said per case, the recording line next (T16)", async () => {
+	const shop = shopWith({ conversations: 13 });
+	const r1 = { graphId: "shop", name: "r1" };
+	for (const section of [2, 3]) {
+		// the step's own task and state kept three levels down, the levels above it not
+		shop.records.state.addCheckpoint(r1, {
+			namespace: `chapter:1|section:${section}`,
+			checkpointId: `deep-c${section}`,
+			step: 0,
+			next: ["write"],
+			values: {},
+			createdAt: "2026-12-19T10:00:00Z",
+		});
+		shop.records.state.addTaskInput(r1, {
+			taskId: `deep-${section}`,
+			namespace: `chapter:1|section:${section}`,
+			node: "write",
+			step: 1,
+			input: {},
+		});
+	}
+	shop.write(FILE);
+	const answer = await shop.start({ "dry-run": true });
+	expect(answer.text).toContain(
+		"shop/write · 13 cases · 2 step calls in 1 case cannot be replayed\n",
+	);
+	expect(answer.text).toContain(
+		"\n  r1 (2 step calls): recorded before nested tasks were kept: record again\n",
+	);
+	expect(answer.next[0]).toBe(RECORD_ON_LINE);
 });

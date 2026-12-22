@@ -1,6 +1,7 @@
 // One recorded run's cases of a node (node-replay#D4, #D6): per task of the node, the state values of the checkpoint it
 // ran from, the node that wrote that checkpoint, the run's configurable and start, the calls the node made; a nested
-// node also each enclosing graph's state before its subgraph, at any depth. What cannot be replayed is refused, one line each.
+// node also each enclosing graph's state before its subgraph, at any depth. What cannot be replayed is refused, a line
+// per run and reason.
 import { valueAtPath } from "../lib/value-at-path";
 import type {
 	CallRecord,
@@ -17,7 +18,13 @@ export type CaseDraft = Omit<CaseRecord, "added" | "name">;
 export interface CaseRefusal {
 	source: string;
 	why: string;
+	/** The step calls it stands for: a run's tasks of the node refused for one reason (one when not said). */
+	calls?: number;
 }
+
+/** A level above the step no task was kept of: a recording from before nested tasks were (T16). */
+export const NESTED_TASKS_NOT_KEPT =
+	"recorded before nested tasks were kept: record again";
 
 export interface RunOfCases {
 	run: RunRow;
@@ -45,10 +52,11 @@ export function casesOfRun(
 		if (task.node !== asked.node) continue;
 		const calls = callsOfTask(recorded.calls, task);
 		const made = caseOfTask(recorded, asked, task, calls.length);
-		// a fan-out's tasks share one reason: said once for the case (V1-10)
+		// the tasks refused for one reason (a fan-out's, an old recording's) are said once for the case, with their count
+		const same = "why" in made && refused.find(({ why }) => why === made.why);
 		if (!("why" in made)) cases.push(made);
-		else if (!refused.some(({ why }) => why === made.why))
-			refused.push({ source: recorded.run.name, ...made });
+		else if (same) same.calls = (same.calls ?? 1) + 1;
+		else refused.push({ source: recorded.run.name, ...made, calls: 1 });
 	}
 	return { cases, refused };
 }
@@ -192,10 +200,7 @@ function parentOf(
 		const outer = levels.slice(0, depth).join("|");
 		const node = level.split(":")[0] ?? level;
 		const task = levelTaskOf(recorded.tasks, outer, level);
-		if (!task)
-			return {
-				why: `no one recorded task of the subgraph ${node} in ${outer ? `the subgraph ${outer.split(":")[0]}` : "the parent graph"}`,
-			};
+		if (!task) return { why: NESTED_TASKS_NOT_KEPT };
 		// the subgraph run once per Send: writing the state before it sends them all again
 		const runs = recorded.tasks.filter(
 			(each) =>

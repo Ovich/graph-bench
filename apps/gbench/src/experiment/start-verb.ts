@@ -43,7 +43,7 @@ import {
 } from "./final-step";
 import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
-import { type Plan, planLines, planOf } from "./plan";
+import { type Plan, planLines, planOf, recordAgainLines } from "./plan";
 import { REPLAYS, replaysText } from "./replays";
 import { rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
@@ -217,7 +217,11 @@ function dryRun(
 			...(over ? [`  started now it is refused: ${over.refused}`] : []),
 			...(isAsked ? over.next.map((each) => `ask: ${each}`) : []),
 		].join("\n"),
-		isAsked ? [] : over && elsewhere ? over.next : [line],
+		isAsked
+			? []
+			: over && elsewhere
+				? over.next
+				: [...recordAgainLines(plan.recorded.refused), line],
 		EXIT.done,
 		{
 			cases: plan.recorded.cases.map(({ name }) => name),

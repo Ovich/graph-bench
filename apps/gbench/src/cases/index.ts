@@ -6,9 +6,11 @@ import { createHash } from "node:crypto";
 import type { CaseRecord, Records } from "../records";
 
 export {
+	type CaseRefusal,
 	callsOfTask,
 	casesOfRun,
 	enclosingOf,
+	NESTED_TASKS_NOT_KEPT,
 	parentTaskOf,
 } from "./case-extraction";
 export {

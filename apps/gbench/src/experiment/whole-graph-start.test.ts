@@ -274,9 +274,11 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.text).toContain(
-		'intake · 2 cases chosen of 3 kept · 1 cannot be replayed (r3: recorded under dataVersion "3", the original declares "4": stale; record it again)',
+		"intake · 2 cases chosen of 3 kept · 1 case cannot be replayed\n  r1, r2\n",
 	);
-	expect(dry.text).toContain("\n  r1, r2\n");
+	expect(dry.text).toContain(
+		'\n  r3: recorded under dataVersion "3", the original declares "4": stale; record it again\n',
+	);
 	expect(dry.text).toContain(
 		"outside traffic, replayed against the world as it is now: read → db.internal:5432 (r1)",
 	);

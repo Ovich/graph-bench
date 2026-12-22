@@ -192,7 +192,7 @@ test("a node two subgraph levels down (a JS server's namespaces): each enclosing
 	});
 });
 
-test("refused, one line each: a missing requires key, a level not recorded, a fan-out, no state", () => {
+test("refused, a line per run and reason with its step calls: a missing requires key, a recording before nested tasks were kept, a fan-out, no state", () => {
 	const missing = casesOfRun(
 		{ ...flat, run: { ...run, config: {} } },
 		{ node: "draft", requires: ["configurable.user_id"] },
@@ -201,6 +201,7 @@ test("refused, one line each: a missing requires key, a level not recorded, a fa
 		{
 			source: "r4",
 			why: "recorded without configurable.user_id, which app needs",
+			calls: 1,
 		},
 	]);
 	const deep = casesOfRun(
@@ -212,7 +213,7 @@ test("refused, one line each: a missing requires key, a level not recorded, a fa
 		},
 		{ node: "inner", requires: [] },
 	).refused[0]?.why;
-	expect(deep).toBe("no one recorded task of the subgraph b in the subgraph a");
+	expect(deep).toBe("recorded before nested tasks were kept: record again");
 	const fanOut = casesOfRun(
 		{
 			run,
@@ -222,8 +223,8 @@ test("refused, one line each: a missing requires key, a level not recorded, a fa
 		},
 		{ node: "draft", requires: [] },
 	).refused;
-	expect(fanOut.map(({ why }) => why)).toEqual([
-		"draft ran 2 times in one step (a Send fan-out): not replayed",
+	expect(fanOut.map(({ why, calls }) => [why, calls])).toEqual([
+		["draft ran 2 times in one step (a Send fan-out): not replayed", 2],
 	]);
 	const noState = casesOfRun(
 		{ run, checkpoints: [], tasks: [task("", "draft", 2, "a")], calls: [] },
