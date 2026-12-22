@@ -160,17 +160,31 @@ function servedGraphsOf(folder: string): string[] {
  * `NODE_OPTIONS` as a line; none where it gives neither. What a version server's `NODE_OPTIONS` is merged with
  * (store-capture §5).
  */
-export function envFileTextOf(folder: string): string | undefined {
+export function envFileOf(folder: string): ServedEnvFile | undefined {
 	const served = join(folder, servedFolderOf(folder).path);
 	const env = langGraphFieldsOf(served)?.env;
 	if (typeof env === "string")
 		try {
-			return readFileSync(join(served, env), "utf8");
+			const file = join(served, env);
+			return { text: readFileSync(file, "utf8"), file, folder: served };
 		} catch {
 			return undefined;
 		}
 	const options = (env as { NODE_OPTIONS?: unknown } | undefined)?.NODE_OPTIONS;
-	return typeof options === "string" ? `NODE_OPTIONS=${options}` : undefined;
+	return typeof options === "string"
+		? {
+				text: `NODE_OPTIONS=${options}`,
+				file: join(served, LANGGRAPH_FILE),
+				folder: served,
+			}
+		: undefined;
+}
+
+/** A server's env file: its text, where it is (langgraph.json for its `env` object), and the langgraph.json folder. */
+export interface ServedEnvFile {
+	text: string;
+	file: string;
+	folder: string;
 }
 
 /** `hook.json` in a capture folder, from the project at `projectFolder`, when it is missing or says something old; a

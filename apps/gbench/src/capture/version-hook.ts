@@ -7,7 +7,12 @@ import { storeCaptureLine } from "../lib/store-capture-state";
 import type { VersionHook } from "../versions";
 import { NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
-import { importFlagFor, withOurFlag, withoutAnyHook } from "./node-options";
+import {
+	importFlagFor,
+	withLoadersFrom,
+	withOurFlag,
+	withoutAnyHook,
+} from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
 
 export function versionHook(): VersionHook {
@@ -16,10 +21,13 @@ export function versionHook(): VersionHook {
 	return {
 		nodeFile,
 		// T40: never the instance's own NODE_OPTIONS, and no older hook of ours left beside this one
-		nodeOptionsFor: (envText) =>
+		nodeOptionsFor: (envText, loadersFrom) =>
 			withOurFlag(
-				withoutAnyHook(
-					(envText && variableValue(envText, NODE_OPTIONS_KEY)) ?? "",
+				withLoadersFrom(
+					withoutAnyHook(
+						(envText && variableValue(envText, NODE_OPTIONS_KEY)) ?? "",
+					),
+					loadersFrom,
 				),
 				flag,
 			),

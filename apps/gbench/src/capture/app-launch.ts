@@ -11,7 +11,12 @@ import { endsWithThisProcess } from "../lib/process-job";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
-import { importFlagFor, withOurFlag, withoutAnyHook } from "./node-options";
+import {
+	importFlagFor,
+	withLoadersFrom,
+	withOurFlag,
+	withoutAnyHook,
+} from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
 
 /** The env file the command's folder serves with: its `langgraph.json`'s `env`, else `.env` there. */
@@ -37,11 +42,20 @@ function appEnvironmentOf(folder: string): {
 	kept: string;
 } {
 	const file = envFileIn(process.cwd());
-	const fromFile = existsSync(file)
-		? withoutAnyHook(
-				variableValue(readFileSync(file, "utf8"), NODE_OPTIONS_KEY) ?? "",
-			)
-		: "";
+	let fromFile = "";
+	try {
+		fromFile = existsSync(file)
+			? withLoadersFrom(
+					withoutAnyHook(
+						variableValue(readFileSync(file, "utf8"), NODE_OPTIONS_KEY) ?? "",
+					),
+					process.cwd(),
+				)
+			: "";
+	} catch (error) {
+		// T44: what the app would fail to load, said before it starts
+		throw new Error(`NODE_OPTIONS in ${file}: ${(error as Error).message}`);
+	}
 	const fromShell = withoutAnyHook(process.env.NODE_OPTIONS ?? "");
 	const kept = [...new Set([fromFile, fromShell])].filter(Boolean).join(" ");
 	return {
@@ -129,6 +143,14 @@ export async function recordAppAnswer(
 			"NODE_ENV is production: the bench records a development run of the app, never a production one",
 			["unset NODE_ENV in this shell, then the same command"],
 		);
+	let launch: ReturnType<typeof appEnvironmentOf>;
+	try {
+		launch = appEnvironmentOf(request.folder);
+	} catch (error) {
+		return refusalAnswer("record", address, (error as Error).message, [
+			"fix the path in that file, then the same command",
+		]);
+	}
 	const before = await askRecord([], {});
 	const wasOn =
 		(before.data as { recording?: { on?: boolean } }).recording?.on === true;
@@ -152,7 +174,7 @@ export async function recordAppAnswer(
 	const store = recording?.storeIdle
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
-	const { env, kept } = appEnvironmentOf(request.folder);
+	const { env, kept } = launch;
 	const ended = await runApp(command, env, (pid) =>
 		say(
 			`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}`,

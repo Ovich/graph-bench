@@ -38,7 +38,7 @@ import {
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { installText, packagesOnDisk } from "./packages";
 import {
-	envFileTextOf,
+	envFileOf,
 	type ProjectConfig,
 	serveCommandOf,
 	writeHookSettings,
@@ -70,8 +70,9 @@ export interface ServeSetting {
 export interface VersionHook {
 	/** The Node hook's file. */
 	nodeFile: string;
-	/** `NODE_OPTIONS` for a server whose env file holds `envText`: its own, with the hook's `--import` (none: the process's). */
-	nodeOptionsFor(envText: string | undefined): string;
+	/** `NODE_OPTIONS` for a server whose env file holds `envText`: its own, its loaders found from `loadersFrom` (its
+	 * langgraph.json folder), with the hook's `--import`. Throws for a loader not found there. */
+	nodeOptionsFor(envText: string | undefined, loadersFrom: string): string;
 	/** Why a server in `folder` can't load it (replays would read an empty store); none where it can. */
 	refusalIn(folder: string): string | undefined;
 }
@@ -259,12 +260,22 @@ async function startServed(
 	const lacked = (setting.config.versions.copy ?? []).find(
 		(path) => !existsSync(join(folder, path)),
 	);
-	if (lacked) {
-		await stopVersion(records, { ...version, copied });
-		throw new VersionRefused(
-			`${version.name} not ready: ${lacked} (versions.copy) not found in ${setting.source.from}`,
-			[],
+	let environment: NodeJS.ProcessEnv;
+	try {
+		if (lacked)
+			throw new VersionRefused(
+				`${version.name} not ready: ${lacked} (versions.copy) not found in ${setting.source.from}`,
+				[],
+			);
+		environment = hookedEnvironment(
+			records,
+			version.name,
+			folder,
+			setting.hook,
 		);
+	} catch (error) {
+		await stopVersion(records, { ...version, copied });
+		throw error;
 	}
 	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
@@ -274,7 +285,7 @@ async function startServed(
 		serveCommand.replaceAll("{port}", String(freePort)),
 		folder,
 		log,
-		hookedEnvironment(records, version.name, folder, setting.hook),
+		environment,
 	);
 	records.meta.set(hookKey(root), hookedWith(started.pid, setting.hook));
 	const serving = { port: freePort, pid: started.pid, copied, log };
@@ -463,9 +474,20 @@ function hookedEnvironment(
 	const captureFolder = versionCaptureFolderOf(records, name);
 	mkdirSync(captureFolder, { recursive: true });
 	writeHookSettings(captureFolder, folder);
+	const env = envFileOf(folder);
+	let nodeOptions: string;
+	try {
+		nodeOptions = hook.nodeOptionsFor(env?.text, env?.folder ?? folder);
+	} catch (error) {
+		// T44: a loader the env file names that is not there refuses before any server starts, never an install's hint
+		throw new VersionRefused(
+			`${name} not ready: NODE_OPTIONS in ${env?.file}: ${(error as Error).message}`,
+			[],
+		);
+	}
 	return {
 		...serverEnvironment(),
-		NODE_OPTIONS: hook.nodeOptionsFor(envFileTextOf(folder)),
+		NODE_OPTIONS: nodeOptions,
 		GBENCH_CAPTURE_DIR: captureFolder,
 		GBENCH_STORE_SEEDS: storeSeedsFolderOf(records),
 	};

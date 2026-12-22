@@ -10,6 +10,7 @@ test("NODE_OPTIONS: the env file's kept, the hook's --import added, an older hoo
 	const hook = versionHook();
 	const options = hook.nodeOptionsFor(
 		'NODE_OPTIONS=--max-old-space-size=512 --import "file:///C:/h/capture/0.1.0/node/capture.mjs"\n',
+		tmpdir(),
 	);
 	expect(options.startsWith("--max-old-space-size=512 --import ")).toBe(true);
 	expect(options).toContain(hook.nodeFile.replaceAll("\\", "/"));
@@ -21,16 +22,17 @@ test("NODE_OPTIONS (T40): every older hook of ours dropped, and with no env file
 	const older = (version: string) =>
 		`--import "file:///C:/h/capture/${version}/node/capture.mjs"`;
 	const options = hook.nodeOptionsFor(
-		`NODE_OPTIONS=${older("0.1.0")} --import ./text-import.mjs ${older("0.2.0")}\n`,
+		`NODE_OPTIONS=${older("0.1.0")} --max-old-space-size=512 ${older("0.2.0")}\n`,
+		tmpdir(),
 	);
-	expect(options.startsWith("--import ./text-import.mjs --import ")).toBe(true);
+	expect(options.startsWith("--max-old-space-size=512 --import ")).toBe(true);
 	expect(options).not.toContain("0.1.0");
 	expect(options).not.toContain("0.2.0");
 	const instance = process.env.NODE_OPTIONS;
 	process.env.NODE_OPTIONS = "--max-old-space-size=99";
 	try {
-		expect(hook.nodeOptionsFor(undefined)).not.toContain("99");
-		expect(hook.nodeOptionsFor("OTHER=1\n")).not.toContain("99");
+		expect(hook.nodeOptionsFor(undefined, tmpdir())).not.toContain("99");
+		expect(hook.nodeOptionsFor("OTHER=1\n", tmpdir())).not.toContain("99");
 	} finally {
 		if (instance === undefined) delete process.env.NODE_OPTIONS;
 		else process.env.NODE_OPTIONS = instance;

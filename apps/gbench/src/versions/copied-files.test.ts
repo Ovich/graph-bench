@@ -3,6 +3,8 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { versionHook } from "../capture/version-hook";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
 import { type VersionRefused, Versions, type VersionsAt } from ".";
@@ -197,14 +199,20 @@ test("git-ignored files are cleared at each switch to another commit, and the ca
 }, 60_000);
 
 /** T40, the client's shape: the server in packages/graph-server naming its .env, gbench.json and the untracked .env only
- * in a worktree, the records an earlier worktree's. */
-function serverInWorktree() {
+ * in a worktree, the records an earlier worktree's; the .env's loader in apps/api/dev, named from the server's folder
+ * (T44), marking that it ran; the server started from the copy's root, through `before` first. */
+function serverInWorktree(before = "") {
 	const { scratch, main, worktree } = scratchRepository();
 	const server = join(main, "packages", "graph-server");
 	mkdirSync(server, { recursive: true });
 	writeFileSync(
 		join(server, "langgraph.json"),
 		JSON.stringify({ graphs: { a: "./graph.ts:a" }, env: ".env" }),
+	);
+	mkdirSync(join(main, "apps", "api", "dev"), { recursive: true });
+	writeFileSync(
+		join(main, LOADER),
+		'import { writeFileSync } from "node:fs";\nwriteFileSync(`${process.env.GBENCH_CAPTURE_DIR}/loader-ran`, "");\n',
 	);
 	writeFileSync(join(main, ".gitignore"), ".env\n");
 	git(main, "add", ".");
@@ -215,14 +223,14 @@ function serverInWorktree() {
 		join(work, "gbench.json"),
 		JSON.stringify({
 			versions: {
-				serve: `"${bun}" "${fixtures}/fake-agent-server.ts" {port}`,
+				serve: `${before}"${bun}" "${fixtures}/fake-agent-server.ts" {port}`,
 				copy: [SERVER_ENV],
 			},
 		}),
 	);
 	writeFileSync(
 		join(work, SERVER_ENV),
-		"NODE_OPTIONS=--import ./text-import.mjs\n",
+		"NODE_OPTIONS=--import=../../apps/api/dev/text-import.mjs\n",
 	);
 	const records = Records.open(earlier, {
 		home: join(scratch, "home"),
@@ -236,14 +244,9 @@ function serverInWorktree() {
 	return { work, at };
 }
 const SERVER_ENV = "packages/graph-server/.env";
-
-test("T40: the original is served with its copied .env's NODE_OPTIONS, its copy's langgraph.json read once its commit is there", async () => {
-	const { at } = serverInWorktree();
-	await Versions.pinOriginal(at, "main");
-	await serve(at);
-	const original = Versions.named(at, "original");
-	expect(original.copied).toEqual([SERVER_ENV]);
-	const startedWith = JSON.parse(
+const LOADER = "apps/api/dev/text-import.mjs";
+const startedWithOf = (at: VersionsAt) =>
+	JSON.parse(
 		readFileSync(
 			join(
 				Versions.captureFolderOf(at.records, "original"),
@@ -252,9 +255,46 @@ test("T40: the original is served with its copied .env's NODE_OPTIONS, its copy'
 			"utf8",
 		),
 	);
-	expect(startedWith.NODE_OPTIONS).toBe(
-		"--import ./text-import.mjs --import stand-in",
+
+test("T40: the original is served with its copied .env's NODE_OPTIONS, its copy's langgraph.json read once its commit is there", async () => {
+	const { at } = serverInWorktree();
+	await Versions.pinOriginal(at, "main");
+	await serve(at);
+	const original = Versions.named(at, "original");
+	expect(original.copied).toEqual([SERVER_ENV]);
+	expect(startedWithOf(at).NODE_OPTIONS).toBe(
+		`--import "${pathToFileURL(join(original.worktree, LOADER)).href}" --import stand-in`,
 	);
+}, 60_000);
+
+test("T44: the .env's relative loader is found from its langgraph.json folder, so a node process at the copy's root (pnpm) loads it", async () => {
+	const { at } = serverInWorktree("pnpm --version && ");
+	await Versions.pinOriginal(at, "main");
+	await Versions.serve(at, "original", {
+		hook: versionHook(),
+		readyLimitS: 60,
+	});
+	const captureFolder = Versions.captureFolderOf(at.records, "original");
+	expect(existsSync(join(captureFolder, "loader-ran"))).toBe(true);
+}, 90_000);
+
+test("T44: a loader the .env names that is not there refuses before any server starts, naming it, the file and the folder", async () => {
+	const { work, at } = serverInWorktree();
+	writeFileSync(join(work, SERVER_ENV), "NODE_OPTIONS=--import=./gone.mjs\n");
+	await Versions.pinOriginal(at, "main");
+	const refused = (await serve(at).catch(
+		(error: VersionRefused) => error,
+	)) as VersionRefused;
+	const served = join(
+		Versions.named(at, "original").worktree,
+		"packages",
+		"graph-server",
+	);
+	expect(refused.message).toBe(
+		`original not ready: NODE_OPTIONS in ${join(served, ".env")}: --import ./gone.mjs not found from ${served}`,
+	);
+	expect(refused.next).toEqual([]);
+	expect(Versions.named(at, "original").pid).toBeUndefined();
 }, 60_000);
 
 test("T40: a versions.copy file the copy lacks after the copy step refuses the version, naming the file and its source, no server started", async () => {
