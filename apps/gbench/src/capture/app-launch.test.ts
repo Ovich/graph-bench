@@ -116,7 +116,7 @@ test.skipIf(process.platform === "win32")(
 				"-e",
 				"process.on('SIGTERM', () => { console.log('app got SIGTERM'); process.exit(0) }); console.log('ready'); setInterval(() => {}, 1000)",
 			],
-			{ cwd: project, env, stdout: "pipe" },
+			{ cwd: project, env, stdout: "pipe", windowsHide: true },
 		);
 		const reader = ran.stdout.getReader();
 		let out = "";

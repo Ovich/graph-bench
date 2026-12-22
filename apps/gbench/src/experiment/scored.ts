@@ -10,7 +10,7 @@ import { Work } from "./work";
 
 export interface JudgesWait {
 	pollMs: number;
-	/** Nobody took a file for so long: no judging agent is there. */
+	/** No `gbench judge` asked for so long while files wait untaken: no judging agent is there (CLI decision 7). */
 	takenMs: number;
 	/** No answer came for so long. */
 	answerMs: number;
@@ -18,7 +18,7 @@ export interface JudgesWait {
 
 const JUDGES_WAIT: JudgesWait = {
 	pollMs: 1_000,
-	takenMs: 5 * 60_000,
+	takenMs: 60_000,
 	answerMs: 25 * 60_000,
 };
 
@@ -56,6 +56,7 @@ export async function judged(
 	for (const [path, { isSaid }] of handed) if (isSaid) handed.delete(path);
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
+	const waitedFrom = Date.now();
 	for (;;) {
 		const files = drawn.flatMap((record) =>
 			Compare.waitingFiles(records, record),
@@ -83,12 +84,20 @@ export async function judged(
 		}
 		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
 		const isTaken = files.some(({ path }) => handed.has(path));
-		const quiet = performance.now() - movedAt;
-		if (quiet > (isTaken ? wait.answerMs : wait.takenMs))
+		const absent =
+			Date.now() - Math.max(waitedFrom, Work.judgeAskedAt(records));
+		if (!isTaken && absent > wait.takenMs)
 			throw new Stopped(
-				isTaken
-					? `${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes; start the judging agent again, and the same line`
-					: `${plural(files.length, "file")} to judge and nobody took them in ${Math.round(wait.takenMs / 60_000)} minutes: start the judging agent (gbench judge) beside the same line`,
+				`${plural(files.length, "file")} to judge and no judging agent asked for them in ${Math.round(wait.takenMs / 1000)} s`,
+				[
+					againLine,
+					"start the judging agent beside the same line, in a shell of its own: gbench judge",
+				],
+				EXIT.noProgress,
+			);
+		if (isTaken && performance.now() - movedAt > wait.answerMs)
+			throw new Stopped(
+				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes; start the judging agent again, and the same line`,
 				[againLine],
 				EXIT.stillRunning,
 			);

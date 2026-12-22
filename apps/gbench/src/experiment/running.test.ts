@@ -370,13 +370,14 @@ test("the budget is the project's: over it nothing is sent, and the line that ra
 	expect(checked.text).toContain("started now it is refused");
 });
 
-test("nobody judging is said, with the same line to go on; it goes on", async () => {
+test("CLI decision 7: no judging agent asking is exit 4, the same line to go on and the agent's line named; it goes on", async () => {
 	const shop = shopWith();
 	shop.ways.wait = { pollMs: 5, takenMs: 40, answerMs: 4_000 };
 	const alone = await shop.start();
-	expect(alone.exit).toBe(3);
-	expect(alone.text).toContain("nobody took them");
+	expect(alone.exit).toBe(4);
+	expect(alone.text).toContain("no judging agent asked for them");
 	expect(alone.next[0]).toStartWith("gbench start ");
+	expect(alone.next[1]).toEndWith(": gbench judge");
 	expect((await shop.judged(shop.start())).exit).toBe(0);
 	expect(shop.sent).toHaveLength(18);
 });

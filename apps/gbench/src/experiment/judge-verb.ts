@@ -29,6 +29,7 @@ export const judgeVerbOf =
 		const began = performance.now();
 		let idleSince = began;
 		for (;;) {
+			Work.judgeAsked(records);
 			const running = records.experiments.running();
 			const waiting = running ? Compare.filesToJudge(records, running.n) : [];
 			const handed = Work.handed(records);

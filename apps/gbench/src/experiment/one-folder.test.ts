@@ -52,7 +52,7 @@ test("the same line after another commit, while the first is measured: each is a
 	// what stopped v2 names it: the folder holds another by then
 	shop.ways.wait = { pollMs: 5, takenMs: 40, answerMs: 4_000 };
 	const alone = await shop.tryIt(folder, { replays: "4" });
-	expect(alone.exit).toBe(3);
+	expect(alone.exit).toBe(4);
 	expect(alone.next).toEqual(["gbench try v3 --replays 4"]);
 });
 

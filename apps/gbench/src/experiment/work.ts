@@ -64,7 +64,17 @@ function keptHandOuts(records: Records): HandedOut {
 	return handed;
 }
 
+/** When a judging agent last asked for files (`gbench judge`), epoch ms: kept in the records, every checkout's lines read it. */
+const JUDGE_ASKED_KEY = "judge_asked_at";
+
 export const Work = {
+	/** A judging agent is there: `gbench judge` asked now, or still waits. */
+	judgeAsked(records: Records): void {
+		records.meta.set(JUDGE_ASKED_KEY, String(Date.now()));
+	},
+	/** When a judging agent last asked, epoch ms; 0 when none ever did. */
+	judgeAskedAt: (records: Records): number =>
+		Number(records.meta.get(JUDGE_ASKED_KEY) ?? 0),
 	/** `work` done after what is under way, its answer given to every line that asks the same. */
 	done(
 		{ records, holdFor }: Pick<VerbContext<Records>, "records" | "holdFor">,

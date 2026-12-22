@@ -93,7 +93,7 @@ function runApp(
 	const app = spawn(
 		command[0] ?? "",
 		isWindows ? command.slice(1).map(cmdWord) : command.slice(1),
-		{ stdio: "inherit", env, shell: isWindows },
+		{ stdio: "inherit", env, shell: isWindows, windowsHide: true },
 	);
 	started(app.pid);
 	// Ctrl+C reaches the app through the console on Windows; elsewhere, and a SIGTERM anywhere, it is passed on
