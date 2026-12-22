@@ -104,9 +104,8 @@ export function projectServeCommand(
 		const [name, body] = script;
 		const args = [
 			...(/--no-reload\b/.test(body) ? [] : ["--no-reload"]),
-			...(new RegExp(`--port[ =]${port}\\b`).test(body)
-				? []
-				: [`--port ${port}`]),
+			// T87: said even where the script names it (a hard-coded 2024): the line shows its port, the last one taking it
+			`--port ${port}`,
 		];
 		return { folder: serveFolder, command: runScript(manager, name, args) };
 	}

@@ -16,6 +16,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Capture } from "./capture";
 import { attachVerb, Discovery, inputSkeletonOf } from "./discovery";
 import { hasMessagesField, placeholderPathOf } from "./discovery/graph-input";
 import { type InstanceContext, verbRoutes } from "./instance/verb-routes";
@@ -23,9 +24,11 @@ import { Lab, labVerb, resendVerb } from "./lab";
 import { sendCheckOf } from "./lab/lab-sending";
 import {
 	gbenchLine,
+	invokedLine,
 	lineKindOf,
 	oneLine,
 	printableText,
+	RECORD_ON_LINE,
 	sendLineAfterDry,
 } from "./lib/command-lines";
 import { scratchRepository } from "./lib/git-fixture";
@@ -816,5 +819,36 @@ test("T86: purge --versions while an experiment runs ends on lines that run: gbe
 	if ("refused" in parsed) throw new Error(parsed.refused);
 	const purged = await routed(context, "purge", parsed.args, parsed.flags);
 	expect(purged.exit).toBe(EXIT.done);
+	context.records.close();
+});
+
+test("T87: a JS project not served: the serve line in record form, its port said, after the person's yes to record", async () => {
+	const context = emptyProject();
+	writeFileSync(
+		join(context.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./src/intake.ts:graph" } }),
+	);
+	writeFileSync(
+		join(context.folder, "package.json"),
+		JSON.stringify({ scripts: { serve: "langgraphjs dev --port 2024" } }),
+	);
+	mkdirSync(join(context.folder, "src"));
+	writeFileSync(
+		join(context.folder, "src", "intake.ts"),
+		"export const graph = {};",
+	);
+	const brief = await routed(context, "brief", []);
+	const serve = "npm run serve -- --no-reload --port 2024";
+	expect(brief.next).toEqual([
+		RECORD_ON_LINE,
+		Capture.storeCaptureLine() === "store capture: on"
+			? `gbench record -- ${serve}`
+			: serve,
+	]);
+	expect(await refusedNextLines(context, brief)).toEqual([]);
+	// its cd first, the gbench after it as the agent invoked it
+	expect(invokedLine(`cd 'a b'; gbench record -- ${serve}`, "gbench-dev")).toBe(
+		`cd 'a b'; gbench-dev record -- ${serve}`,
+	);
 	context.records.close();
 });

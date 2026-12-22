@@ -192,3 +192,22 @@ export function ownServers(
 		);
 	});
 }
+
+/**
+ * T87: servers running on one folder: they share its `.langgraph_api/`, each rewriting the state files there (the
+ * person's dev state among them). One line per such folder.
+ */
+export function sharedFolderLines(running: RunningServer[]): string[] {
+	const said = new Set<RunningServer>();
+	return running.flatMap((server) => {
+		if (!server.folder || said.has(server)) return [];
+		const together = running.filter((other) =>
+			isSame(other.folder, server.folder),
+		);
+		if (together.length < 2) return [];
+		for (const each of together) said.add(each);
+		return [
+			`${together.map(({ urls }) => urls[0]).join(" and ")} serve the same folder ${server.folder}: they share its .langgraph_api/, each rewriting its state files; stop all but one`,
+		];
+	});
+}

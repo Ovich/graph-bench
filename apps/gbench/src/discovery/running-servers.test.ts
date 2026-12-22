@@ -11,6 +11,7 @@ import {
 	ownServers,
 	runningServers,
 	serverOf,
+	sharedFolderLines,
 	startPort,
 } from "./running-servers";
 
@@ -141,3 +142,22 @@ test("a start command's port: the checkout's own, else the usual one; never anot
 		if (discover !== undefined) process.env.GBENCH_NO_DISCOVER = discover;
 	}
 }, 30_000);
+
+test("T87: two servers on one folder are said once, as sharing its .langgraph_api/; servers on their own folders say nothing", () => {
+	const at = (port: number, folder?: string) => ({
+		urls: [`http://localhost:${port}`],
+		...(folder ? { folder } : {}),
+	});
+	const shared = join("repo", "graph-server");
+	expect(
+		sharedFolderLines([
+			at(2024, shared),
+			at(2030, join("repo", "other")),
+			at(2025, shared),
+			at(2040),
+		]),
+	).toEqual([
+		`http://localhost:2024 and http://localhost:2025 serve the same folder ${shared}: they share its .langgraph_api/, each rewriting its state files; stop all but one`,
+	]);
+	expect(sharedFolderLines([at(2024, shared), at(2040), at(2041)])).toEqual([]);
+});

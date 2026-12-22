@@ -54,8 +54,9 @@ test("else the package's own serve script, with the package manager its lockfile
 			},
 		}),
 	});
+	// T87: the port said even where the script hard-codes it
 	expect(projectServeCommand(served, "js", 2024).command).toBe(
-		"pnpm run serve --no-reload",
+		"pnpm run serve --no-reload --port 2024",
 	);
 	expect(projectServeCommand(served, "js", 2030).command).toBe(
 		"pnpm run serve --no-reload --port 2030",

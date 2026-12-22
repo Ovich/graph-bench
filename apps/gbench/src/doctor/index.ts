@@ -25,6 +25,7 @@ import {
 	DEFAULT_SERVERS,
 	discoveryOff,
 	runningServers,
+	sharedFolderLines,
 	startPort,
 	unreachableWords,
 } from "../discovery";
@@ -112,6 +113,8 @@ export interface DoctorReport {
 	storeCapture?: string;
 	/** T15b: `recording on for <project> (all its checkouts)`, or off; absent with no records yet. */
 	recording?: string;
+	/** T87: servers running on one folder, sharing its `.langgraph_api/`. */
+	sharedFolders?: string[];
 	/** T78: macOS without `lsof`, whose servers can't be found by port. */
 	listenersUnread?: string;
 	/** True when any server is not up: exit 5 (D40 (1)). */
@@ -290,15 +293,15 @@ const nothingKnown: {
 const portOf = (address: string): string =>
 	/:(\d+)\/?$/.exec(address)?.[1] ?? "";
 
-/** The ports of the dev servers running with reload on, as the process list tells; none where it is not read. */
-async function reloadingPortsOf(isLookedFor: boolean): Promise<Set<string>> {
-	const running = isLookedFor ? await runningServers().catch(() => []) : [];
-	return new Set(
+/** The ports of the dev servers running with reload on, as `running` tells. */
+const reloadingPortsOf = (
+	running: Awaited<ReturnType<typeof runningServers>>,
+): Set<string> =>
+	new Set(
 		running
 			.filter((server) => server.reloads)
 			.flatMap((server) => server.urls.map(portOf)),
 	);
-}
 
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
@@ -334,12 +337,14 @@ export async function doctor(
 				: isLookedFor
 					? [...DEFAULT_SERVERS]
 					: [];
-	const [findings, instance, newerVersion, reloadingPorts] = await Promise.all([
+	const [findings, instance, newerVersion, running] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
 		newerVersionOf({ benchHome: Instance.home(), current: GBENCH_VERSION }),
-		reloadingPortsOf(isLookedFor),
+		// the dev servers running, as the process list tells; none where it is not read
+		isLookedFor ? runningServers().catch(() => []) : [],
 	]);
+	const reloadingPorts = reloadingPortsOf(running);
 	const ownGraphIdsOf = (url: string) =>
 		recordedGraphs
 			.filter((row) => row.url === url && row.state !== "gone")
@@ -461,6 +466,7 @@ export async function doctor(
 			? ["gbench --stop", "gbench"]
 			: undefined;
 	const listenersUnread = isLookedFor ? listenersUnreadLine() : undefined;
+	const sharedFolders = sharedFolderLines(running);
 	const captureWriters = Capture.writers(
 		folder,
 		[
@@ -509,6 +515,7 @@ export async function doctor(
 					: [],
 			),
 		),
+		...(sharedFolders.length ? { sharedFolders } : {}),
 		...(listenersUnread ? { listenersUnread } : {}),
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
@@ -673,6 +680,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.servers.length
 			? callsLineOf(report.servers)
 			: ["no server attached, and none looked for"]),
+		...(report.sharedFolders ?? []),
 		...(report.listenersUnread ? [report.listenersUnread] : []),
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,

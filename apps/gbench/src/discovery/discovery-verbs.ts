@@ -48,7 +48,7 @@ import {
 	LAST_BRIEF_SEQ,
 } from "./consts";
 import { firstRunLine } from "./graph-input";
-import { startPort } from "./running-servers";
+import { sharedFolderLines, startPort } from "./running-servers";
 import { unreachableWords } from "./unreachable-words";
 
 /** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
@@ -480,6 +480,7 @@ async function notAttachedAnswer(
 					({ urls, folder = "" }) =>
 						`${urls[0]}  ${pathFromCaller(context, folder)}`,
 				),
+				...sharedFolderLines(own),
 			].join("\n"),
 			own.length > 1 ? own.map(attach) : ["gbench"],
 			EXIT.done,
@@ -586,12 +587,31 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		lines.join("\n"),
 		[
 			...(context.records.recordings.current() ? [] : [RECORD_ON_LINE]),
-			Project.startCommand(config, context.folder, port),
+			servedRecordedLine(
+				config,
+				Project.startCommand(config, context.folder, port),
+			),
 			...(problems.length > 0 ? ["gbench doctor"] : []),
 		],
 		EXIT.done,
 		{ servers: [], langgraphConfig: config },
 	);
+}
+
+/**
+ * T87: the serve line in record form where the store capture can work (a JS server, a Node that loads the hook): only a
+ * server `gbench record` starts loads it. `cd '<folder>'; ` stays first.
+ */
+function servedRecordedLine(
+	config: NonNullable<ReturnType<typeof Project.find>>,
+	serve: string,
+): string {
+	const isStoreCaptured =
+		config.language === "js" &&
+		Capture.storeCaptureLine() === "store capture: on";
+	return isStoreCaptured
+		? serve.replace(/^((?:cd (?:'[^']*'|\S+); )?)/, "$1gbench record -- ")
+		: serve;
 }
 
 /** Any thread the records know as waiting on a resume, the newest run's first (D23). */

@@ -25,7 +25,11 @@ export {
 } from "./consts";
 export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
-export { runningServers, startPort } from "./running-servers";
+export {
+	runningServers,
+	sharedFolderLines,
+	startPort,
+} from "./running-servers";
 export { unreachableWords } from "./unreachable-words";
 
 /** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
