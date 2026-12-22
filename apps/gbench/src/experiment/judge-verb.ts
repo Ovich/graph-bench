@@ -37,19 +37,22 @@ export const judgeVerbOf =
 				Compare.isGivenUp(path, handed, Date.now()),
 			);
 			if (files.length)
-				return answerOf(
-					context,
-					"judge",
-					[
-						`${plural(files.length, "file")} to judge, each by a fresh judge, all at once. Tell each only: Read <file>, whole, and do exactly what it says.`,
-						...files.map((file) => `  ${file}`),
-						"one that answers with its lines could not write them: save them beside its file, .jsonl for .txt",
-						"when they are back, the next line",
-					].join("\n"),
-					[JUDGE_LINE],
-					EXIT.done,
-					{ files },
-				);
+				return {
+					...answerOf(
+						context,
+						"judge",
+						[
+							`${plural(files.length, "file")} to judge, each by a fresh judge, all at once. Tell each only: Read <file>, whole, and do exactly what it says.`,
+							...files.map((file) => `  ${file}`),
+							"one that answers with its lines could not write them: save them beside its file, .jsonl for .txt",
+							"when they are back, the next line",
+						].join("\n"),
+						[JUDGE_LINE],
+						EXIT.done,
+						{ files },
+					),
+					said: `${plural(files.length, "set")} of answers handed to the judges`,
+				};
 			const now = performance.now();
 			if (Work.isUnderway(records) || waiting.length > given.length)
 				idleSince = now;

@@ -171,6 +171,7 @@ export async function answerVerb(
 			...addressedPlace(answer.address),
 			command,
 			text:
+				answer.said ??
 				sentWordsOf(context, request, answer) ??
 				activitySummaryOf(verb, answer),
 		});

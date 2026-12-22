@@ -300,3 +300,14 @@ test("store-capture §5: a gbench.json refused leaves no hook.json, and the brie
 		true,
 	);
 });
+
+test("Activity says recording in the page's words: the checkout by its folder's name, never a recording's number", async () => {
+	const { records, context } = freshProject();
+	await recordVerb(context, request(["on"]));
+	const started = records.activity.tail(1)[0]?.text ?? "";
+	expect(started).toBe("recording started in project: its runs are kept");
+	await recordVerb(context, request(["off"]));
+	const stopped = records.activity.tail(1)[0]?.text ?? "";
+	expect(stopped).toStartWith("recording stopped in project: 0 runs kept");
+	expect(`${started} ${stopped}`).not.toMatch(/\brec \d/);
+});

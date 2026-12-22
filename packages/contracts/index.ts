@@ -193,8 +193,11 @@ export interface VerbAnswer {
 	data: unknown;
 	truncated: boolean;
 	next: string[];
-	/** The output lines, rendered by the instance; Activity stores the first. */
+	/** The output lines, rendered by the instance; Activity stores the first, unless `said` is given. */
 	text: string;
+	/** What the person's Activity says of it, in what the page shows (versions, cases, results), when its first line is the
+	 * agent's own instructions (a prompt, a list of files). */
+	said?: string;
 	exit: ExitCode;
 	/** What it speaks of on the person's page: an address they can open, its place after the `#`. */
 	page?: string;

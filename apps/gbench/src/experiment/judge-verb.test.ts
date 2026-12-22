@@ -18,6 +18,10 @@ test("waits for files, is given each once, and ends when nothing is left", async
 	expect(given.text).toContain("each by a fresh judge");
 	expect(given.next).toEqual(["gbench judge"]);
 	const { files } = given.data as { files: string[] };
+	// the person's Activity says what is judged, never the judges' instructions nor their files
+	expect(given.said).toBe(
+		`${files.length} ${files.length === 1 ? "set" : "sets"} of answers handed to the judges`,
+	);
 	// those are out: another judging agent is given none of them
 	const other = await judgeVerbOf({ answerMs: 50, startMs: 100 })(shop.context);
 	expect(other.exit).toBe(3);

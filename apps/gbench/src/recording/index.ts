@@ -9,7 +9,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
 	EXIT,
 	type RecordingSummary,
@@ -94,6 +94,10 @@ function keepHookSettings(records: Records): void {
 		if (each.recordings.current()) syncFlag(each);
 }
 
+/** The checkout as the person knows it on the page: its folder's name. */
+const checkoutWordsOf = (records: Records): string =>
+	basename(records.project.folder);
+
 const nameOf = (recording: RecordingRecord) =>
 	recording.before ? "before recordings" : `rec ${recording.id}`;
 
@@ -143,7 +147,7 @@ function start(context: InstanceContext): RecordingRecord {
 		records.activity.add({
 			kind: "event",
 			act: true,
-			text: `recording ${nameOf(opened)} started: runs of this checkout are kept`,
+			text: `recording started in ${checkoutWordsOf(records)}: its runs are kept`,
 		});
 	return opened;
 }
@@ -164,7 +168,7 @@ function stop(
 	records.activity.add({
 		kind: "event",
 		act: true,
-		text: `recording ${nameOf(closed)} stopped: ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
+		text: `recording stopped in ${checkoutWordsOf(records)}: ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
 	});
 	return { recording: closed, cut };
 }
