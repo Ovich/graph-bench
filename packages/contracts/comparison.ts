@@ -39,6 +39,27 @@ export function tooFewText(
 		: undefined;
 }
 
+/** V5-4: why a result on too few cases can't tell, as show and the page both say it: `0 of 6 cases up, 0 down; a result
+ * needs 7`, `6 conversations; a result needs 7` before any interval, `nothing to read on any case`. `unit` as counted. */
+export function tooFewReasonOf(
+	verdict: {
+		n: number;
+		moved: { up: number; down: number };
+		needed: number;
+		winRate?: unknown;
+		difference?: unknown;
+	},
+	unit: string,
+): string {
+	const { n, moved, needed } = verdict;
+	if (!n) return "nothing to read on any case";
+	const counted =
+		verdict.winRate || verdict.difference
+			? `${moved.up} of ${n} ${unit} up, ${moved.down} down`
+			: `${n} ${unit}`;
+	return `${counted}; a result needs ${needed}`;
+}
+
 /** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
 export type CriterionStanding =
 	| "better"

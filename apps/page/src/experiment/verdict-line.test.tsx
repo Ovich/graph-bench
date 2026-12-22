@@ -69,3 +69,31 @@ test("V2-30: a result that can't tell says the CLI's word, never another", () =>
 	const word = resultOf({ standing: "no clear difference" }).word;
 	expect(word).toBe("can't tell");
 });
+
+test("V5-4: a result on too few cases says the CLI's can't tell and its reason, in the list row and the grid", () => {
+	const few: OverviewVerdict = {
+		reading: "keeps-the-facts",
+		grader: "pairwise",
+		standing: "too few cases",
+		guardrail: "not checked",
+		n: 6,
+		cases: 6,
+		moved: { up: 0, down: 0 },
+		needed: 7,
+		winRate: { value: 0.5, low: 0.1, high: 0.9 },
+	};
+	expect(resultOf(few)).toEqual({
+		word: "can't tell",
+		mark: "~",
+		tone: "plain",
+	});
+	const row = renderToStaticMarkup(<VerdictLine isBrief verdicts={[few]} />);
+	expect(row).toContain(">must not get worse: 0 held, 1 can&#x27;t tell<");
+	expect(row).toContain(
+		"keeps-the-facts: can&#x27;t tell, 0 of 6 cases up, 0 down; a result needs 7",
+	);
+	const aim = { ...few, guardrail: undefined };
+	expect(renderToStaticMarkup(<VerdictLine verdicts={[aim]} />)).toContain(
+		"can&#x27;t tell on keeps-the-facts: 0 of 6 cases up, 0 down; a result needs 7",
+	);
+});

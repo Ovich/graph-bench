@@ -391,7 +391,8 @@ test("the results: one word a question in colour once settled, its score, its in
 		}),
 	).toEqual([
 		"can't tell plain",
-		"too few plain",
+		// V5-4: too few can't tell, as show says it
+		"can't tell plain",
 		"judging plain",
 		"same plain",
 		"better ok",
@@ -622,7 +623,7 @@ test("the interval is read as the record says, never from the bar alone", () => 
 		}),
 	).toBe("6 cases got worse and 0 better, too many to be chance: worse");
 	expect(told({ standing: "too few cases", n: 2 })).toBe(
-		"2 conversations, a result needs 6: too few",
+		"5 of 2 conversations up, 1 down; a result needs 6: can't tell",
 	);
 	expect(toldOf(tone)).toBe(
 		"tone: better. Score +66, confidence interval +8 to +100.",
