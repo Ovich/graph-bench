@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { ExperimentStage } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StageLine, StageSteps, StageTrack } from "./stage";
+import { HaltWords, StageLine, StageSteps, StageTrack } from "./stage";
 
 const judged: ExperimentStage = {
 	at: 3,
@@ -47,4 +47,20 @@ test("V2-29: judge files waiting are said on the track, the brief's words, never
 	expect(track).not.toContain("last progress");
 	const line = renderToStaticMarkup(<StageLine stage={waiting} />);
 	expect(line).toContain("3 judge files waiting: gbench judge");
+});
+
+test("V5-m3: what stopped a line says who acts next in a plain sentence", () => {
+	const textOf = (who: "agent" | "person") =>
+		renderToStaticMarkup(
+			<HaltWords
+				halt={{ cause: "no key", command: "gbench try v1", who, at: "" }}
+			/>,
+		)
+			.replace(/<[^>]*>/g, " ")
+			.replaceAll(/\s+/g, " ")
+			.trim();
+	expect(textOf("agent")).toBe(
+		"no key Next: your agent fixes this, then runs the line again.",
+	);
+	expect(textOf("person")).toBe("no key Next: your agent waits for your yes.");
 });

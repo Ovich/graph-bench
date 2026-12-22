@@ -125,9 +125,10 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 	);
 }
 
+// V5-m3: who acts next, said as a sentence
 const WHO = {
-	agent: { who: "your agent", next: "solves it, then runs its line again" },
-	person: { who: "you", next: "your yes, given to your agent" },
+	agent: "your agent fixes this, then runs the line again.",
+	person: "your agent waits for your yes.",
 } as const;
 
 /** What stopped it, its cause whole and who acts next; at a version's head and a pair's. */
@@ -139,7 +140,7 @@ export const HaltWords = ({
 	<span data-component="HaltWords">
 		<span className="stage-cause">{halt.cause}</span>
 		<br />
-		<b className="stage-who">{WHO[halt.who].who}:</b> {WHO[halt.who].next}
+		<b className="stage-who">Next:</b> {WHO[halt.who]}
 	</span>
 );
 

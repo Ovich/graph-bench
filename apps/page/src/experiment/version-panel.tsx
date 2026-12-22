@@ -106,6 +106,12 @@ function VersionCode(props: {
 	);
 }
 
+/** Every judge file answered whole. */
+const isJudgedWhole = ({
+	files,
+}: NonNullable<ComparisonDetail["comparison"]>) =>
+	files.every(({ answered, items }) => answered >= items);
+
 /** When it was judged, always in the same room; how far it is, the stage under the head says. */
 function Standing({
 	comparison,
@@ -116,7 +122,9 @@ function Standing({
 		<span className="xp-standing xp-faint">
 			{comparison ? (
 				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
-					judged {sinceOf(comparison.at, Date.now())}
+					{/* V5-m3: judges still at work were asked then; judged once every file is answered */}
+					{isJudgedWhole(comparison) ? "judged" : "judges asked"}{" "}
+					{sinceOf(comparison.at, Date.now())}
 				</span>
 			) : (
 				"not judged"
