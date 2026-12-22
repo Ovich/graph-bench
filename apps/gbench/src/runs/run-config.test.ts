@@ -81,10 +81,12 @@ function attached(at = clock) {
 
 const runCreates = () =>
 	bodies.filter((each) => each.path.endsWith("/runs/stream"));
+/** The person's yes a graph's first run needs with no cap set (CLI decision 2): the server here is a stand-in. */
+const STAND_IN_OK = "a stand-in server, nothing paid";
 const request = (over: Partial<VerbRequest>): VerbRequest => ({
 	verb: "run",
 	args: ["g"],
-	flags: { background: true },
+	flags: { background: true, ok: STAND_IN_OK },
 	folder: "",
 	...over,
 });
@@ -154,6 +156,24 @@ test("--node: the goto run carries the config, the seed's state writes none", as
 	});
 });
 
+test("CLI decision 2: a graph's first run with no cap set is unpriced: refused with the ask line, then it goes on --ok", async () => {
+	const { context } = attached();
+	const sent = runCreates().length;
+	const asked = await runVerb(
+		context,
+		request({ flags: { background: true }, inputText: "{}" }),
+	);
+	expect(asked.exit).toBe(EXIT.refused);
+	expect(asked.text).toContain("a first run of g has no price yet");
+	expect(asked.next[0]).toBe(
+		"gbench run g <the same input> --ok '<their words>'",
+	);
+	expect(runCreates()).toHaveLength(sent);
+	const ran = await runVerb(context, request({ inputText: "{}" }));
+	expect(ran.exit).toBe(EXIT.stillRunning);
+	expect(runCreates()).toHaveLength(sent + 1);
+});
+
 test("@last reuses that run's config; --config-file wins; a last run with none gives none", async () => {
 	const { context } = attached();
 	await runVerb(
@@ -215,7 +235,7 @@ test("a run given by --input-file counts on the cap as any other, and the next o
 				request({ inputText: '{"q":1}', inputFile: "in/arrival.json" }),
 			);
 		if (cap) await budget([cap], "so much");
-		// none of its graph priced yet: it goes
+		// none of its graph priced yet: it goes, on the person's yes where no cap is set
 		expect((await run()).exit).toBe(EXIT.stillRunning);
 		const [first] = records.runs.list({ limit: 1 });
 		expect(first?.caseName).toBe("arrival");

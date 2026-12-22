@@ -71,7 +71,12 @@ export function gbenchSession(send: Record<string, string> = {}) {
 			recording = true;
 			await verbOf(["record", "on", "--ok", "yes"], false);
 		}
-		const verb = Bun.spawn(["bun", "--no-env-file", mainScript, ...args], {
+		// CLI decision 2: a graph's first run with no cap set goes on the person's yes; these runs are the stand-in's, $0
+		const typed =
+			args[0] === "run" && !args.includes("--ok")
+				? [...args, "--ok", "the stand-in, nothing paid"]
+				: args;
+		const verb = Bun.spawn(["bun", "--no-env-file", mainScript, ...typed], {
 			cwd: folder,
 			windowsHide: true,
 			env: withSend ? { ...env, ...send } : env,

@@ -401,7 +401,8 @@ test("run refuses an input still holding a skeleton's placeholder: exit 2, its p
 		request(
 			"run",
 			[GRAPH],
-			{},
+			// CLI decision 2: a first run with no cap set goes on the person's yes
+			{ ok: "a stand-in, nothing paid" },
 			'{"messages":[{"role":"user","content":"<write the message>"}]}',
 		),
 	);

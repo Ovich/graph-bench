@@ -84,7 +84,18 @@ const runGraph = (
 	gbench: ReturnType<typeof bench>["gbench"],
 	folder: string,
 	...more: string[]
-) => gbench(folder, "run", "agent", "--input", "{}", ...more);
+) =>
+	gbench(
+		folder,
+		"run",
+		"agent",
+		"--input",
+		"{}",
+		// CLI decision 2: a first run with no cap set goes on the person's yes; the servers here are stand-ins
+		"--ok",
+		"a stand-in, nothing paid",
+		...more,
+	);
 
 test("two checkouts with two servers, interleaved: attach, run, @last, record off and --stop stay each one's own", async () => {
 	const { scratch, main, folders, servers } = checkouts("one", "two");

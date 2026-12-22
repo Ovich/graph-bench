@@ -104,6 +104,9 @@ function served() {
 	};
 }
 
+/** The person's yes a graph's first run needs with no cap set (CLI decision 2): these servers are stand-ins, $0. */
+const STAND_IN_OK = "a stand-in server, nothing paid";
+
 const stateOf = (records: Records, url: string) =>
 	records.servers.list().find((server) => server.url === url)?.state;
 
@@ -307,7 +310,7 @@ test("a run whose server has just stopped says it can't be reached, not that it 
 		runVerb(context, {
 			verb: "run",
 			args: ["agent"],
-			flags: {},
+			flags: { ok: STAND_IN_OK },
 			inputText: "{}",
 			folder,
 		}),
@@ -392,7 +395,7 @@ test("a run asked while the watch's last check said its server is down asks it a
 		runVerb(context, {
 			verb: "run",
 			args: ["agent"],
-			flags: {},
+			flags: { ok: STAND_IN_OK },
 			inputText: "{}",
 			folder,
 		}),
@@ -414,7 +417,7 @@ test("a run whose stream is read is waited on, never said unreachable by the wat
 			(verb === "run" ? runVerb : waitVerb)(context, {
 				verb,
 				args,
-				flags,
+				flags: verb === "run" ? { ok: STAND_IN_OK, ...flags } : flags,
 				inputText: "{}",
 				folder,
 			}),
@@ -447,7 +450,7 @@ test("CLI decision 6: run --label X while X runs waits on X, never starting it a
 			runVerb(context, {
 				verb: "run",
 				args: ["agent"],
-				flags,
+				flags: { ok: STAND_IN_OK, ...flags },
 				inputText: "{}",
 				folder,
 			}),
@@ -494,7 +497,7 @@ test("a run whose stream breaks before its first part, its server answering, say
 		runVerb(context, {
 			verb: "run",
 			args: ["agent"],
-			flags: {},
+			flags: { ok: STAND_IN_OK },
 			inputText: "{}",
 			folder,
 		}),
@@ -521,7 +524,7 @@ test("a run waited on while its server answers its liveness late ends as it ends
 			(verb === "run" ? runVerb : waitVerb)(context, {
 				verb,
 				args,
-				flags,
+				flags: verb === "run" ? { ok: STAND_IN_OK, ...flags } : flags,
 				inputText: "{}",
 				folder,
 			}),
