@@ -29,9 +29,9 @@ export function bareVersionMissOf(
 	}));
 	const miss = versionMissOf({ n: experiment.n, versions }, typed);
 	const newest = versions.filter(({ original }) => !original).at(-1);
-	return (
-		miss && { miss, next: `gbench show${newest ? ` ${newest.name}` : ""}` }
-	);
+	return miss === undefined
+		? undefined
+		: { miss, next: `gbench show${newest ? ` ${newest.name}` : ""}` };
 }
 
 /** The experiment a verb's words are read in: the one an `exp:<n>` or a `compare:<n>` names, else the running one, else the newest. */
