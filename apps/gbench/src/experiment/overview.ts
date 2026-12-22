@@ -18,6 +18,7 @@ import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { timeLeftWords } from "./replays-text";
+import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { versionNumbersOf } from "./version-numbers";
 import { Work } from "./work";
@@ -325,10 +326,6 @@ function bestOf(
 }
 
 /** What stopped its line last, while it runs and nothing is under way: `try` or `finish` refused, stopped or failed. */
-/** A stop on judge files no agent asked for or answered: over once none waits (SH3-3), whoever answered them. */
-const JUDGES_STOP =
-	/files? (to judge and no judging agent asked|taken and not answered)/;
-
 function haltOn(
 	records: Records,
 	{ n, phase, opened }: ExperimentState,
@@ -338,7 +335,7 @@ function haltOn(
 	if (!halt || halt.verb === "start" || phase !== "running" || isUnderway)
 		return undefined;
 	if (halt.at < opened) return undefined;
-	if (JUDGES_STOP.test(halt.cause) && !Compare.filesToJudge(records, n).length)
+	if (isJudgesStop(halt.cause) && !Compare.filesToJudge(records, n).length)
 		return undefined;
 	return {
 		cause: halt.cause,

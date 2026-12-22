@@ -137,6 +137,12 @@ export async function judged(
 	}
 }
 
+/** A line's stop on judge files no agent asked for or answered (the two `judged` throws): over once none waits (SH3-3, V5-1). */
+export const isJudgesStop = (cause: string): boolean =>
+	/files? (to judge and no judging agent asked|taken and not answered)/.test(
+		cause,
+	);
+
 /** The judge files nobody answered, by name. */
 export const givenUpText = (paths: readonly string[]): string =>
 	`${plural(paths.length, "judge file")} given up, each handed to three judges with no answer that can be read: ${paths.join(", ")}`;
