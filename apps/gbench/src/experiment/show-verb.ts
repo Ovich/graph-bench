@@ -244,6 +244,8 @@ function standsAnswer(
 	);
 	const original = originalIn(records, experiment);
 	const stage = phase === "running" ? Overview.stageNow(records) : undefined;
+	// T149: where it stands, its stages timed by its records, as the page's stage carries it
+	const stood = Overview.stageIn(records, experiment);
 	const newest = versions.at(-1);
 	return answerOf(
 		context,
@@ -264,9 +266,7 @@ function standsAnswer(
 			...heldBackLines(records, experiment, original),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
 			// T149, T150: each stage begun, timed by its records; the one under way its time left and how it was told
-			...(Overview.stageIn(records, experiment).times ?? []).map(
-				(each) => `  ${stageTimeLine(each)}`,
-			),
+			...(stood.times ?? []).map((each) => `  ${stageTimeLine(each)}`),
 			...(stage && Work.isUnderway(records) ? [`  now: ${stage.words}`] : []),
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 			// V5-m1: the judge files waiting, in the stage's words the brief and the page say
@@ -281,7 +281,7 @@ function standsAnswer(
 					: "gbench start --help",
 		],
 		EXIT.done,
-		{ experiment: state },
+		{ experiment: state, stage: stood },
 	);
 }
 

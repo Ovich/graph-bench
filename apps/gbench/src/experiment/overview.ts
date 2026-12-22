@@ -258,10 +258,16 @@ function paceWordsOf(
 	key: string,
 	standing: Standing,
 	version: string,
-	leftWords: string,
+	{
+		paceWords: leftWords,
+		perMinute,
+	}: { paceWords: string; perMinute?: number },
 ): string {
 	if (standing.at === 3)
-		return judgingStalledWords(sinceOf(key, standing.done)) || leftWords;
+		return (
+			judgingStalledWords(sinceOf(key, standing.done), Date.now(), perMinute) ||
+			leftWords
+		);
 	const inFlight = Work.inFlight(records);
 	const server = standing.at === 1 ? "the original" : version;
 	return (
@@ -316,7 +322,7 @@ function stageOf(
 						key,
 						standing,
 						version,
-						timed.at(-1)?.paceWords ?? "",
+						timed.at(-1) ?? { paceWords: "" },
 					)
 				: undefined,
 		),

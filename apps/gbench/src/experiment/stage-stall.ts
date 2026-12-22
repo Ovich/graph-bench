@@ -23,10 +23,18 @@ export function replaysStalledWords(
 		: undefined;
 }
 
-/** ` · stalled 6 min on the judging agent: gbench judge`, as of the count's last move. */
-export function judgingStalledWords(since: string, now = Date.now()): string {
+/**
+ * ` · stalled 6 min on the judging agent: gbench judge`, as of the count's last move: none in for three times what each
+ * judgment took at its recent rate (T150's `perMinute`), and never under 5 min.
+ */
+export function judgingStalledWords(
+	since: string,
+	now = Date.now(),
+	perMinute?: number,
+): string {
+	const eachMs = perMinute ? 60_000 / perMinute : 0;
 	const standingMs = now - Date.parse(since);
-	return standingMs < FLOOR_MS
+	return standingMs < Math.max(FLOOR_MS, TIMES_THE_PACE * eachMs)
 		? ""
 		: ` · stalled ${minutesOf(standingMs)} min on the judging agent: gbench judge`;
 }

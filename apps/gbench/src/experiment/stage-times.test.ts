@@ -49,6 +49,17 @@ test("T149: each stage done carries its start and how long it took, in show and 
 	expect(showOf(shop)).toContain(
 		`  original replays · done · ${durationWords(Date.parse(original.endedAt) - Date.parse(original.startedAt))} · from ${clockOf(original.startedAt)}`,
 	);
+	// show's --json carries them alike: data.stage.times
+	const shownData = showExperiment(shop.context, {
+		verb: "show",
+		args: ["exp:1"],
+		flags: {},
+		folder: shop.folder,
+	}).data as { stage?: { times?: StageTimes[] } };
+	expect(shownData.stage?.times).toEqual(
+		(Overview.of(shop.records).experiments[0] as OverviewExperiment).stage
+			?.times,
+	);
 	// the page's API carries them alike
 	const api = (await experimentsOverviewResponse(shop.records).json()) as {
 		experiments: OverviewExperiment[];

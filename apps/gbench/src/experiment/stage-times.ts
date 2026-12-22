@@ -73,7 +73,7 @@ export function stageTimesOf(
 		timed,
 	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & { timed: StageTimed },
 	isUnderway: boolean,
-): { times: StageTimes; paceWords: string } {
+): { times: StageTimes; paceWords: string; perMinute?: number } {
 	const isAllIn = of > 0 && done >= of;
 	const lastAt = timed.doneAt.at(-1);
 	const unit = at === 3 ? "judgment" : "replay";
@@ -99,6 +99,7 @@ export function stageTimesOf(
 			...(left ? { left: { words: left.words, how: left.how } } : {}),
 		},
 		paceWords: left ? paceWordsOf(left, unit) : "",
+		...(left?.perMinute ? { perMinute: left.perMinute } : {}),
 	};
 }
 
