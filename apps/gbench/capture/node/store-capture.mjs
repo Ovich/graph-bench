@@ -42,6 +42,24 @@ function hookSettings() {
 	}
 }
 
+/** Whether the hook keeps nothing for want of hook.json: said once when it starts, and once when it ends. */
+let isIdle = false;
+function idleSaid(settings) {
+	if (!settings === isIdle) return;
+	isIdle = !settings;
+	const file = join(io.captureDir, "hook.json");
+	writeStatus(
+		isIdle ? "store_idle" : "store_ready",
+		isIdle
+			? {
+					reason: existsSync(file)
+						? `${file} does not parse`
+						: `no hook.json in ${io.captureDir}`,
+				}
+			: {},
+	);
+}
+
 /** Each root call kept: its settings, input, replay id, store-call counter and the namespaces already taken. */
 const rootCalls = new Map();
 /** Each entry running: its root and the graph_id its invoke named, for a nested one to compare. */
@@ -191,6 +209,7 @@ async function entryBegun(graph, input, options) {
 	const replay = parent ? root?.replay : options?.metadata?.gbench_replay;
 	if (!parent && !replay && !recording()) return undefined;
 	const settings = root?.settings ?? hookSettings();
+	idleSaid(settings);
 	if (!settings) return undefined;
 	const name = graphNameOf(graph, options, parent);
 	if (!settings.servedGraphs?.includes(name)) {

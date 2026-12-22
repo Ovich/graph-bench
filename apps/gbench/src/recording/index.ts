@@ -22,7 +22,11 @@ import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import type { RecordingRecord, Records } from "../records";
+import {
+	type RecordingRecord,
+	type Records,
+	Records as RecordsOf,
+} from "../records";
 import { folderRunsOf } from "../runs/folder-runs";
 import { codeWords } from "../runs/run-words";
 import { removeHookSettings, writeHookSettings } from "./hook-settings";
@@ -52,8 +56,9 @@ function switchOf(records: Records): RecordingSwitch {
 		: { on: false };
 }
 
-/** The flag file follows the records' switch: written while on, removed while off (recording#D5). */
-function syncFlag(records: Records): void {
+/** The flag file and `hook.json` follow the records' switch: written while on, removed while off (recording#D5); while
+ * on, why the hook cannot keep the store, when it cannot. */
+function syncFlag(records: Records): string | undefined {
 	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
 	try {
 		if (records.recordings.current()) {
@@ -63,7 +68,10 @@ function syncFlag(records: Records): void {
 				...(process.platform === "win32" ? {} : { mode: 0o700 }),
 			});
 			if (!existsSync(flag)) writeFileSync(flag, "on\n");
-			writeHookSettings(records.project.captureFolder, records.project.folder);
+			return writeHookSettings(
+				records.project.captureFolder,
+				records.project.folder,
+			);
 		} else {
 			rmSync(flag, { force: true });
 			removeHookSettings(records.project.captureFolder);
@@ -71,9 +79,19 @@ function syncFlag(records: Records): void {
 			rmdirSync(records.project.captureFolder);
 			rmdirSync(dirname(records.project.captureFolder));
 		}
-	} catch {
+	} catch (error) {
 		// the capture folder unwritable: the hook keeps what it kept before; the records' switch still holds
+		return records.recordings.current()
+			? `${records.project.captureFolder} not writable: ${(error as Error).message}`
+			: undefined;
 	}
+}
+
+/** Every checkout recording has its flag and a `hook.json` saying what its files say now: one recording since before
+ * an upgrade that brought `hook.json` gets it without being switched again. */
+function keepHookSettings(records: Records): void {
+	for (const each of RecordsOf.everyCheckout(records))
+		if (each.recordings.current()) syncFlag(each);
 }
 
 const nameOf = (recording: RecordingRecord) =>
@@ -151,11 +169,12 @@ function stop(
 	return { recording: closed, cut };
 }
 
-/** The brief's line (recording#D1): on since when, or off with what to do. */
+/** The brief's line (recording#D1): on since when, and why the hook keeps no store when it cannot; or off with what to do. */
 function briefLine(records: Records): string {
 	const open = records.recordings.current();
+	const idle = open ? syncFlag(records) : undefined;
 	return open
-		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})`
+		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})${idle ? ` · store capture idle: ${idle}` : ""}`
 		: `recording: off · nothing new is kept · ask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
 }
 
@@ -367,11 +386,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 
 export const Recording = {
 	switchOf,
-	/** `hook.json` written again when the project's files say something new, while recording is on. */
-	keepHookSettings: (records: Records) => {
-		if (records.recordings.current())
-			writeHookSettings(records.project.captureFolder, records.project.folder);
-	},
+	keepHookSettings,
 	writeHookSettings,
 	tagEntries,
 	poolGraphsOf,

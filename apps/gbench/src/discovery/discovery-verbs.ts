@@ -414,6 +414,8 @@ export const briefVerb: VerbHandler = async (context, request) => {
 			: firstGraph
 				? [await firstRunLine(discovery, context.records, firstGraph)]
 				: [];
+	// store-capture §5: every checkout recording has its hook.json, one switched on before an upgrade brought it too
+	Recording.keepHookSettings(context.records);
 	const text = [
 		...(attachedText ? [attachedText] : []),
 		briefText(servers, (server) => captureWordsOf(context, server)),

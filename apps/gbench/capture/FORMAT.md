@@ -80,6 +80,8 @@ Capture retention drops only the raw capture files and the captured calls attach
 | `hook_error`     | `error`                                                | the hook's own error; the call it concerned went through untouched                                                                                                                                  |
 | `unserved_graph` | `graph`                                                | an invocation whose name is no served graph id (`hook.json`): kept as no entry; written once per name                                                                                               |
 | `store_inactive` | `reason`                                               | the process's Node has no `module.registerHooks` (before 22.15, or 23.x before 23.5): store calls are not captured, model calls are                                                                 |
+| `store_idle`     | `reason`                                               | a recorded or replayed invocation found no readable `hook.json` (`no hook.json in <dir>`, or that it does not parse): nothing is kept as an entry; written once, until it is there                  |
+| `store_ready`    |                                                        | `hook.json` read again after `store_idle`: invocations are kept again                                                                                                                               |
 | `exit`           | `calls`                                                | the process ends; the number of calls completed                                                                                                                                                     |
 
 ## Example

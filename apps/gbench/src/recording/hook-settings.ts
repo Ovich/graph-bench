@@ -8,21 +8,25 @@ import { Versions } from "../versions";
 
 const HOOK_SETTINGS_FILE = "hook.json";
 
-/** Writes the folder's `hook.json` from the project at `projectFolder`, when it says something new; a gbench.json that
- * does not parse leaves the one written before (the verbs that read it say why). */
+/** Writes the folder's `hook.json` from the project at `projectFolder`, when it is missing or says something old; a
+ * gbench.json refused leaves the one written before: why, said back, for the brief to say. */
 export function writeHookSettings(
 	captureFolder: string,
 	projectFolder: string,
-): void {
+): string | undefined {
 	let settings: string;
 	try {
 		settings = `${JSON.stringify(Versions.hookSettingsOf(projectFolder))}\n`;
-	} catch {
-		return;
+	} catch (error) {
+		return `hook.json not written: ${(error as Error).message}`;
 	}
 	const file = join(captureFolder, HOOK_SETTINGS_FILE);
 	if (existsSync(file) && readFileSync(file, "utf8") === settings) return;
-	if (existsSync(captureFolder)) writeFileSync(file, settings);
+	try {
+		writeFileSync(file, settings);
+	} catch (error) {
+		return `hook.json not written: ${(error as Error).message}`;
+	}
 }
 
 /** Recording off: the file goes with the folder the switch made. */

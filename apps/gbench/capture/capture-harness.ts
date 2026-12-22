@@ -361,7 +361,8 @@ export type IntakeAppRun = {
 
 /**
  * Runs the JS example's in-process app (`scripts/intake-app.ts`) under the Node hook, against the stand-in: `hook.json`
- * as given, the Record switch on unless `recording` is false, a replay's seeds in their own folder.
+ * as given (none for null), the Record switch on unless `recording` is false, a replay's seeds in their own folder; into
+ * a capture folder of its own unless given one, whose hook.json and switch are then left as they are.
  */
 export async function runIntakeApp(
 	baseUrl: string,
@@ -371,21 +372,24 @@ export async function runIntakeApp(
 		hookSettings = { servedGraphs: ["intake_js", "profile_reading_js"] },
 		seeds = {},
 		runner = "node",
+		captureDir: given,
 	}: {
 		recording?: boolean;
-		hookSettings?: object;
+		hookSettings?: object | null;
 		seeds?: Record<string, object>;
 		runner?: "node" | "tsx";
+		captureDir?: string;
 	} = {},
 ): Promise<IntakeAppRun> {
 	jsExampleInstalled();
 	const folder = mkdtempSync(join(tmpdir(), "gbench-store-"));
-	const captureDir = join(folder, "capture");
+	const captureDir = given ?? join(folder, "capture");
 	const seedsDir = join(folder, "store-seeds");
 	mkdirSync(captureDir, { recursive: true });
 	mkdirSync(seedsDir);
-	writeFileSync(join(captureDir, "hook.json"), JSON.stringify(hookSettings));
-	if (recording) writeFileSync(join(captureDir, "recording"), "on\n");
+	if (!given && hookSettings)
+		writeFileSync(join(captureDir, "hook.json"), JSON.stringify(hookSettings));
+	if (!given && recording) writeFileSync(join(captureDir, "recording"), "on\n");
 	for (const [replay, seed] of Object.entries(seeds))
 		writeFileSync(join(seedsDir, `${replay}.json`), JSON.stringify(seed));
 	const hookImport = ["--import", pathToFileUrl(nodeHookFile)];

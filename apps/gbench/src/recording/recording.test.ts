@@ -276,3 +276,25 @@ test("store-capture §5: record on writes hook.json (served ids, seed declaratio
 	await recordVerb(context, request(["off"]));
 	expect(existsSync(file)).toBe(false);
 });
+
+test("store-capture §5: a gbench.json refused leaves no hook.json, and the brief's recording line says why, never silent", async () => {
+	const { records, context, folder } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	writeFileSync(join(folder, "gbench.json"), JSON.stringify({ version: {} }));
+	await recordVerb(context, request(["on"]));
+	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
+		false,
+	);
+	expect(Recording.briefLine(records)).toContain(
+		"store capture idle: hook.json not written: ",
+	);
+	expect(Recording.briefLine(records)).toContain('names "version"');
+	writeFileSync(join(folder, "gbench.json"), "{}");
+	expect(Recording.briefLine(records)).not.toContain("idle");
+	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
+		true,
+	);
+});

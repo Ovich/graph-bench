@@ -1,19 +1,45 @@
 // What `doctor` says of capture for one server (capture-hook#D12, D29), read from the status lines the hooks leave in
 // the capture folder (FORMAT.md): no database, no mapping of the server's pid to the hook's.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import {
+	closeSync,
+	existsSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	readSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import type { ServerCaptureState } from "@graph-bench/contracts";
 import { processIsAlive } from "../lib/process-alive";
 
 export type CaptureState =
 	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
-	| { kind: "active"; bypass?: string }
-	/** The hook is on for this server and no graph call of its graphs is recorded yet (a file starts at the first). */
-	| { kind: "loaded" }
-	| { kind: "bypass"; reason: string }
-	| { kind: "off" };
+	(
+		| { kind: "active"; bypass?: string }
+		/** The hook is on for this server and no graph call of its graphs is recorded yet (a file starts at the first). */
+		| { kind: "loaded" }
+		| { kind: "bypass"; reason: string }
+		| { kind: "off" }
+	) & {
+		/** Why the hook keeps no invocation of a served graph (store-capture §5): `no hook.json in <folder>`. */
+		storeIdle?: string;
+		/** The folder a hook started in this checkout writes to, when it is not this checkout's own. */
+		elsewhere?: { captureDir: string; ownDir: string };
+	};
 
 export function captureStateText(state: CaptureState): string {
+	return [
+		kindText(state),
+		...(state.storeIdle ? [`store capture idle: ${state.storeIdle}`] : []),
+		...(state.elsewhere
+			? [
+					`GBENCH_CAPTURE_DIR is ${state.elsewhere.captureDir}, not this checkout's ${state.elsewhere.ownDir}: start the server with GBENCH_CAPTURE_DIR=${state.elsewhere.ownDir}`,
+				]
+			: []),
+	].join("; ");
+}
+
+function kindText(state: CaptureState): string {
 	switch (state.kind) {
 		case "active":
 			return state.bypass
@@ -51,6 +77,7 @@ interface HookProcess {
 	exited: boolean;
 	assistantsCalled: Set<string>;
 	bypassReason?: string;
+	storeIdle?: string;
 }
 
 const sameFolder = (left: string, right: string): boolean => {
@@ -97,6 +124,13 @@ function hookProcessOf(pid: number, file: string): HookProcess | undefined {
 				hook.bypassReason =
 					typeof line.reason === "string" ? line.reason : "unknown";
 				break;
+			case "store_idle":
+				hook.storeIdle =
+					typeof line.reason === "string" ? line.reason : "unknown";
+				break;
+			case "store_ready":
+				hook.storeIdle = undefined;
+				break;
 			case "exit":
 				hook.exited = true;
 				break;
@@ -131,12 +165,80 @@ export function captureStateOf(
 	const bypass = hooked.find(
 		(hook) => hook.bypassReason !== undefined,
 	)?.bypassReason;
+	const storeIdle = hooked.find((hook) => hook.storeIdle)?.storeIdle;
+	const told = storeIdle ? { storeIdle } : {};
 	if (
 		hooked.some((hook) =>
 			assistantIds.some((id) => hook.assistantsCalled.has(id)),
 		)
 	)
-		return { kind: "active", ...(bypass === undefined ? {} : { bypass }) };
-	if (bypass !== undefined) return { kind: "bypass", reason: bypass };
-	return hooked.length > 0 ? { kind: "loaded" } : { kind: "off" };
+		return {
+			kind: "active",
+			...(bypass === undefined ? {} : { bypass }),
+			...told,
+		};
+	if (bypass !== undefined) return { kind: "bypass", reason: bypass, ...told };
+	return hooked.length > 0 ? { kind: "loaded", ...told } : { kind: "off" };
+}
+
+/** Enough of a hook's file to hold its first line, the load status (the status lines go first, FORMAT.md). */
+const HEAD_BYTES = 16_384;
+
+function loadCwdOf(file: string): string | undefined {
+	let head = "";
+	try {
+		const descriptor = openSync(file, "r");
+		try {
+			const bytes = Buffer.alloc(HEAD_BYTES);
+			head = bytes.toString("utf8", 0, readSync(descriptor, bytes));
+		} finally {
+			closeSync(descriptor);
+		}
+	} catch {
+		return undefined;
+	}
+	for (const text of head.split("\n")) {
+		const line = lineOf(text);
+		if (line?.type === "status" && line.phase === "load")
+			return typeof line.cwd === "string" && typeof line.inactive !== "string"
+				? line.cwd
+				: undefined;
+	}
+	return undefined;
+}
+
+/**
+ * A live hook started in `projectFolder` that writes into another checkout's capture folder (its GBENCH_CAPTURE_DIR
+ * names that one): the folder it writes to; none when every hook of this checkout writes into its own.
+ */
+export function captureDirElsewhereOf(
+	captureFolder: string,
+	projectFolder: string,
+	isAlive: (pid: number) => boolean = processIsAlive,
+): CaptureState["elsewhere"] {
+	const projects = dirname(dirname(captureFolder));
+	let others: string[];
+	try {
+		others = readdirSync(projects)
+			.map((name) => join(projects, name, "capture"))
+			.filter((folder) => !sameFolder(folder, captureFolder));
+	} catch {
+		return undefined;
+	}
+	for (const folder of others) {
+		let names: string[];
+		try {
+			names = readdirSync(folder);
+		} catch {
+			continue;
+		}
+		for (const name of names) {
+			const pid = Number(name.match(/^(\d+)\.jsonl$/)?.[1]);
+			if (!Number.isInteger(pid) || !isAlive(pid)) continue;
+			const cwd = loadCwdOf(join(folder, name));
+			if (cwd !== undefined && sameFolder(cwd, projectFolder))
+				return { captureDir: folder, ownDir: captureFolder };
+		}
+	}
+	return undefined;
 }

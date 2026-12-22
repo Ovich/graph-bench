@@ -15,7 +15,11 @@ import {
 	planOn,
 } from "./capture-plan";
 import { readRetentionDays, writeRetentionDays } from "./capture-retention";
-import { type CaptureState, captureStateOf } from "./capture-state";
+import {
+	type CaptureState,
+	captureDirElsewhereOf,
+	captureStateOf,
+} from "./capture-state";
 import {
 	CAPTURE_ON_LINE,
 	isOkGiven,
@@ -313,10 +317,14 @@ function serverCaptureState(
 		project.folder,
 		own.map((graph) => graph.assistant_id),
 	);
+	const elsewhere = captureDirElsewhereOf(captureFolder, project.folder);
 	// the hook writes its file at a server's first graph call: before it, the env file says whether capture is on
-	return state.kind === "off" && isCaptureNamed(project)
-		? { kind: "loaded" }
-		: state;
+	return {
+		...(state.kind === "off" && isCaptureNamed(project)
+			? { kind: "loaded" }
+			: state),
+		...(elsewhere ? { elsewhere } : {}),
+	};
 }
 
 const servedGraphIds = (folder: string, home?: string): string[] =>

@@ -1,9 +1,13 @@
 // capture-hook#D12, D29: doctor's capture state from fixture status lines in a capture folder.
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { captureStateOf, captureStateText } from "./capture-state";
+import {
+	captureDirElsewhereOf,
+	captureStateOf,
+	captureStateText,
+} from "./capture-state";
 
 const PROJECT = join(tmpdir(), "a project");
 const ASSISTANT = "assistant-1";
@@ -147,4 +151,47 @@ test("another process's call in a file of this folder counts with its own pid", 
 		],
 	});
 	expect(stateOf(folder)).toEqual({ kind: "active" });
+});
+
+test("store-capture §5: a hook idle for want of hook.json says so beside its state, until it reads one again", () => {
+	const idle = line({
+		pid: 20,
+		type: "status",
+		phase: "store_idle",
+		reason: "no hook.json in /c",
+	});
+	const folder = captureFolderWith({ 20: [loaded(20), idle] });
+	expect(stateOf(folder)).toEqual({
+		kind: "loaded",
+		storeIdle: "no hook.json in /c",
+	});
+	expect(captureStateText(stateOf(folder))).toBe(
+		"capture on · no graph call yet; store capture idle: no hook.json in /c",
+	);
+	const ready = line({ pid: 21, type: "status", phase: "store_ready" });
+	const again = captureFolderWith({ 21: [loaded(21), idle, ready] });
+	expect(stateOf(again)).toEqual({ kind: "loaded" });
+});
+
+test("a live hook started in this checkout that writes into another checkout's capture folder: that folder named, and its own", () => {
+	const projects = mkdtempSync(join(tmpdir(), "gbench-projects-"));
+	const [own, other] = ["own", "other"].map((name) => {
+		const folder = join(projects, name, "capture");
+		mkdirSync(folder, { recursive: true });
+		return folder;
+	}) as [string, string];
+	writeFileSync(
+		join(other, "30.jsonl"),
+		`${loaded(30, join(tmpdir(), "elsewhere"))}\n`,
+	);
+	expect(captureDirElsewhereOf(own, PROJECT, everyoneAlive)).toBeUndefined();
+	writeFileSync(join(other, "31.jsonl"), `${loaded(31)}\n`);
+	const elsewhere = captureDirElsewhereOf(own, PROJECT, everyoneAlive);
+	expect(elsewhere).toEqual({ captureDir: other, ownDir: own });
+	expect(captureDirElsewhereOf(own, PROJECT, () => false)).toBeUndefined();
+	expect(
+		captureStateText({ kind: "off", ...(elsewhere ? { elsewhere } : {}) }),
+	).toBe(
+		`capture off; GBENCH_CAPTURE_DIR is ${other}, not this checkout's ${own}: start the server with GBENCH_CAPTURE_DIR=${own}`,
+	);
 });
