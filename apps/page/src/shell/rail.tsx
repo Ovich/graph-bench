@@ -29,6 +29,7 @@ import {
 	captureStatusWordsOf,
 } from "./server-status-words";
 import { stateWords } from "./serving-state-words";
+import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
 import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
 /** A server with more graphs than this folds the ones that never ran. */
@@ -46,24 +47,6 @@ const graphStateShort: Record<GraphServingState, string> = {
 	gone: "gone",
 	"not-attached": "not attached",
 };
-
-const GRAPH_MARK_WORDS: Record<GraphMark, string> = {
-	down: "failed",
-	interrupted: "waiting",
-	running: "running",
-	new: "new",
-};
-
-/** The graphs the CLI says its servers do not serve now, from each server's `not served now: a, b (<url>)` line. */
-function notServedGraphsOf(state: InstanceState | null): Set<string> {
-	return new Set(
-		Object.values(state?.status?.servers ?? {}).flatMap(
-			({ notServed }) =>
-				/^not served now: (.*) \(/.exec(notServed ?? "")?.[1]?.split(", ") ??
-				[],
-		),
-	);
-}
 
 export function Rail(props: {
 	state: InstanceState | null;
@@ -97,9 +80,9 @@ export function Rail(props: {
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
 	const graphMarks = graphsShown(props.state).flatMap((graph) => {
 		const mark = props.marks[graph.graph_id];
-		return mark && mark !== "new" ? [{ name: graph.name, mark }] : [];
+		return mark && mark !== "new" ? [{ graph, mark }] : [];
 	});
-	// T126 V2-17: a graph its server does not serve now is said so, in the CLI's words, never "failed"
+	// T126 V2-17, V3-1: a graph its server does not serve now is said so, in the CLI's words; one served, its mark's cause
 	const notServed = notServedGraphsOf(props.state);
 	// several checkouts: the graphs are the project's, listed once, and each server is a checkout's
 	const isShared = servers.some((server) => server.checkout);
@@ -198,7 +181,7 @@ export function Rail(props: {
 						"graphs (g)",
 						...graphMarks.map(
 							(each) =>
-								`${each.name}: ${notServed.has(each.name) ? "not served now" : GRAPH_MARK_WORDS[each.mark]}`,
+								`${each.graph.name}: ${graphMarkWordsOf(each.mark, each.graph, notServed)}`,
 						),
 					].join("\n")}
 					onClick={props.onGraphs}
@@ -548,6 +531,8 @@ function GraphRow(props: {
 	// a graph that never ran is in no need of a mark
 	const held = rail.marks[graph.graph_id];
 	const mark = held === "new" && !graph.runCount ? undefined : held;
+	const markWords =
+		mark && graphMarkWordsOf(mark, graph, notServedGraphsOf(rail.state));
 	const agentHere =
 		rail.agentAt &&
 		!isLabPlace(rail.agentAt) &&
@@ -565,7 +550,7 @@ function GraphRow(props: {
 			<span
 				className={mark ? `gmark ${mark}` : "gmark"}
 				data-testid={mark ? `mark-${graph.graph_id}` : undefined}
-				title={mark}
+				title={markWords}
 			/>
 			<GraphName name={graph.name} />
 			{agentHere && (

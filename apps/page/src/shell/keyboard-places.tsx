@@ -2,11 +2,14 @@
 import type { GraphMark, GraphState } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
+import { graphMarkWordsOf } from "./graph-mark-words";
 import { addressFrom, type HeldPlaces } from "./page-address";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
 	marks: Record<string, GraphMark>;
+	/** The graphs the CLI says no server serves now: their mark says so (V3-1). */
+	notServed: Set<string>;
 	onGo: (graphId: string) => void;
 	onClose: () => void;
 }) {
@@ -59,7 +62,11 @@ export function GraphSwitcher(props: {
 						{props.marks[graph.graph_id] && (
 							<span
 								className={`gmark ${props.marks[graph.graph_id]}`}
-								title={props.marks[graph.graph_id]}
+								title={graphMarkWordsOf(
+									props.marks[graph.graph_id] as GraphMark,
+									graph,
+									props.notServed,
+								)}
 							/>
 						)}
 					</button>

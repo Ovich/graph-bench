@@ -28,6 +28,7 @@ import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
 import { GatheredBanner } from "./gathered-banner";
 import { GraphScreen } from "./graph-screen";
+import { notServedGraphsOf } from "./graph-mark-words";
 import { graphsShown } from "./graphs-once";
 import {
 	type HistoryPlace,
@@ -237,6 +238,7 @@ export function AppShell() {
 				<GraphSwitcher
 					graphs={graphs}
 					marks={page.marks}
+					notServed={notServedGraphsOf(lastState)}
 					onGo={(graphId) => show({ graphId })}
 					onClose={opened.close}
 				/>

@@ -783,3 +783,79 @@ test("SH3-13 parity: a hooked server with no capture file yet, its capture line 
 		else process.env.GBENCH_HOME = saved;
 	}
 }, 60_000);
+
+test("V3-1 parity: a graph up whose last run failed, its mark said 'last run failed' on the page, its server up as the CLI's show says", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	// attached by bare gbench, as the walk did
+	await both(context, [server.url]);
+	// its last run ended in error: the mark its end leaves (see-graph#D28)
+	records.runs.create({
+		graphId: "agent",
+		name: "r1",
+		threadId: "t1",
+		runId: "r1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "error",
+		startedAt: new Date().toISOString(),
+	});
+	records.activity.add({
+		kind: "event",
+		act: false,
+		graphId: "agent",
+		text: "run agent/r1 failed: RuntimeError",
+		mark: "down",
+	});
+	const mark = records.activity
+		.tail(50)
+		.filter((row) => row.graphId === "agent" && row.mark !== undefined)
+		.at(-1)?.mark;
+	expect(mark).toBe("down");
+	const { graphMarkWordsOf, notServedGraphsOf } = (await import(
+		join(import.meta.dir, "..", "..", "..", "page", "src", "shell", "graph-mark-words.ts")
+	)) as {
+		graphMarkWordsOf: (
+			mark: string,
+			graph: { name: string; state?: string },
+			notServed: Set<string>,
+		) => string;
+		notServedGraphsOf: (state: unknown) => Set<string>;
+	};
+	const { lines, status } = await both(context);
+	const state = {
+		...stateOf({
+			records,
+			discovery: Discovery.open(records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		}),
+		status,
+	};
+	const graph = state.servers
+		.flatMap((each) => each.graphs)
+		.find((each) => each.graph_id === "agent");
+	expect(graph?.state).toBe("up");
+	const page = graphMarkWordsOf(
+		mark as string,
+		graph ?? { name: "agent" },
+		notServedGraphsOf(state),
+	);
+	expect(page).toBe("last run failed");
+	expect(page).not.toContain("down");
+	parity(lines, "its server up", status.servers[server.url]?.state);
+	const shown = (
+		await verbRoutes.show(context, {
+			verb: "show",
+			args: ["agent"],
+			flags: {},
+			folder: context.folder,
+		})
+	).text;
+	expect(shown.split("\n")[0]).toMatch(/\bup$/);
+}, 30_000);
