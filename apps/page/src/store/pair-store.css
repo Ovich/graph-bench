@@ -19,6 +19,7 @@
 	gap: 12px;
 	align-items: start;
 }
+/* the grid's columns are sized in pair-store.tsx from these: PANE_LEAST, PANE_SHARE, SPLIT_GAP */
 .pst-split.beside {
 	grid-template-columns: minmax(0, 1fr) minmax(360px, 42%);
 }

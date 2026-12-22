@@ -23,7 +23,7 @@ function scratchBench(prefix: string) {
 	const home = mkdtempSync(join(tmpdir(), prefix));
 	const project = join(home, "project");
 	mkdirSync(project);
-	return (...args: string[]) =>
+	const gbench = (...args: string[]) =>
 		spawnSync("bun", [entry, ...args], {
 			cwd: project,
 			windowsHide: true,
@@ -36,6 +36,7 @@ function scratchBench(prefix: string) {
 			encoding: "utf8",
 			timeout: 45_000,
 		});
+	return { gbench, home, project };
 }
 const recordsEntry = resolve(import.meta.dirname, "../../gbench/src/records");
 const GRAPH = "switch_graph";
@@ -204,7 +205,7 @@ async function standInForTheReadApi(page: Page, activity: ActivityRow[] = []) {
 test("a run switch shows a skeleton, never the previous run's numbers", async ({
 	page,
 }) => {
-	const gbench = scratchBench("gbench-e2e-switch-");
+	const { gbench } = scratchBench("gbench-e2e-switch-");
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
@@ -262,7 +263,7 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 
 // Every read of the run refused at some live seqs: what is shown stays, and is read again when the bench answers.
 test("reads that fail keep the run on screen", async ({ page }) => {
-	const gbench = scratchBench("gbench-e2e-kept-");
+	const { gbench } = scratchBench("gbench-e2e-kept-");
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
@@ -299,7 +300,7 @@ test("reads that fail keep the run on screen", async ({ page }) => {
 
 // A reload lands where the hash says, its tool too, held as it was; never on the newest act (experience-fixes#D16, v2-F14).
 test("a reload keeps the place and tool the hash names", async ({ page }) => {
-	const gbench = scratchBench("gbench-e2e-reload-");
+	const { gbench } = scratchBench("gbench-e2e-reload-");
 	// The newest act is the jump graph's run: a page that follows lands there.
 	const newestAct: ActivityRow = {
 		seq: 1,
@@ -362,20 +363,7 @@ const labAct: ActivityRow = {
 test("a fresh page lands on the newest act, a lab's, however late Activity answers; its line opens it again", async ({
 	page,
 }) => {
-	const home = mkdtempSync(join(tmpdir(), "gbench-landing-"));
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: home,
-			windowsHide: true,
-			env: {
-				...process.env,
-				HOME: home,
-				USERPROFILE: home,
-				GBENCH_NO_HUB: "1",
-			},
-			encoding: "utf8",
-			timeout: 45_000,
-		});
+	const { gbench } = scratchBench("gbench-landing-");
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
@@ -408,20 +396,7 @@ test("a fresh page lands on the newest act, a lab's, however late Activity answe
 test("an experiment's address holds no tool; an address typed over another is read as at load, with Back after each", async ({
 	page,
 }) => {
-	const home = mkdtempSync(join(tmpdir(), "gbench-typed-"));
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: home,
-			windowsHide: true,
-			env: {
-				...process.env,
-				HOME: home,
-				USERPROFILE: home,
-				GBENCH_NO_HUB: "1",
-			},
-			encoding: "utf8",
-			timeout: 45_000,
-		});
+	const { gbench, home, project } = scratchBench("gbench-typed-");
 	const hashPlace = () =>
 		page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
 	const type = (key: string) =>
@@ -444,7 +419,7 @@ const records = Records.open(process.cwd(), { ${process.env.GBENCH_HOME ? "" : `
 records.experiments.add("Which plan is shorter?", {});
 records.close();`,
 			],
-			{ cwd: home, encoding: "utf8", windowsHide: true },
+			{ cwd: project, encoding: "utf8", windowsHide: true },
 		);
 		expect(seeded.status, seeded.stderr).toBe(0);
 		const opened = JSON.parse(gbench("--json").stdout) as {
@@ -488,20 +463,7 @@ records.close();`,
 test("a tool's row has nothing to open: no pointer, no hover, a click opens nothing; the arrows pass it", async ({
 	page,
 }) => {
-	const home = mkdtempSync(join(tmpdir(), "gbench-toolrow-"));
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: home,
-			windowsHide: true,
-			env: {
-				...process.env,
-				HOME: home,
-				USERPROFILE: home,
-				GBENCH_NO_HUB: "1",
-			},
-			encoding: "utf8",
-			timeout: 45_000,
-		});
+	const { gbench } = scratchBench("gbench-toolrow-");
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };

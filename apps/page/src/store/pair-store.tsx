@@ -30,6 +30,10 @@ const ROWS_AT_ONCE = 50;
 const ITEM_LEAST = 110;
 const VALUE_LEAST = 96;
 const MONO = 7.25;
+/** The opened item beside the grid, as pair-store.css's `.pst-split.beside` sets it: its share, its least, the gap. */
+const PANE_SHARE = 0.42;
+const PANE_LEAST = 360;
+const SPLIT_GAP = 12;
 
 type Fold = "same" | "unchanged";
 
@@ -80,7 +84,10 @@ export function PairStore(props: {
 		[rows],
 	);
 	// as wide whatever comes in: the three sides alike, the item the rest, its whole address where there is room
-	const room = (isWide && row ? width * 0.58 : width) - 2;
+	const room =
+		(isWide && row
+			? width - SPLIT_GAP - Math.max(PANE_LEAST, width * PANE_SHARE)
+			: width) - 2;
 	const address = Math.max(
 		...rows.map(
 			(each) =>

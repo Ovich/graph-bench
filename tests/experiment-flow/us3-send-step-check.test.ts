@@ -46,8 +46,8 @@ test.skipIf(skipped !== undefined)(
 		const server: ServerConnection = { url: js.url ?? "", headers: {} };
 		const fanOut = await thinkCases(server, 2);
 		expect(fanOut.cases).toEqual([]);
+		// a fan-out's reason said once a run (T23, V1-10)
 		expect(fanOut.refused.map(({ why }) => why)).toEqual([
-			"it runs inside research, which ran 2 times in one step (a Send fan-out): not replayed",
 			"it runs inside research, which ran 2 times in one step (a Send fan-out): not replayed",
 		]);
 

@@ -33,6 +33,8 @@ const SIZES = [
 	{ width: 1920, height: 950 },
 	{ width: 1536, height: 730 },
 ] as const;
+/** The pair page's store: its own sideways checks are of it. */
+const PAIR_STORE = '[data-testid="pair-store"]';
 const THEMES = ["light", "dark"] as const;
 
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
@@ -213,21 +215,26 @@ const marksIn = (page: Page, within: string) =>
 		};
 	}, within);
 
-/** Nothing scrolls sideways: not the page, not a list, not a panel; the scrollbars take their room. */
-const sideways = (page: Page) =>
-	page.evaluate(() =>
-		[
-			document.scrollingElement,
-			...document.querySelectorAll(
-				".dt-pane, .split-side, .xp-panel, .pst, .dg",
-			),
-		]
-			.filter((each): each is Element => each !== null)
-			.filter((each) => each.scrollWidth > each.clientWidth + 1)
-			.map(
-				(each) =>
-					`${each.className || each.tagName}: ${each.scrollWidth} > ${each.clientWidth}`,
-			),
+/** Nothing scrolls sideways: not the page, not a list, not a panel; the scrollbars take their room. Within a part, the
+ * page and that part only: another grid's own sideways box is its own spec's (the results table's, nothing-moves'). */
+const sideways = (page: Page, within?: string) =>
+	page.evaluate(
+		(part) =>
+			[
+				document.scrollingElement,
+				...document.querySelectorAll(
+					part
+						? `${part}, ${part} .dg`
+						: ".dt-pane, .split-side, .xp-panel, .pst, .dg",
+				),
+			]
+				.filter((each): each is Element => each !== null)
+				.filter((each) => each.scrollWidth > each.clientWidth + 1)
+				.map(
+					(each) =>
+						`${each.className || each.tagName}: ${each.scrollWidth} > ${each.clientWidth}`,
+				),
+		within,
 	);
 
 async function bench(scratch: string) {
@@ -493,7 +500,7 @@ test("the pair page's store: under the outputs, by item, the alike folded; a row
 					"false",
 				);
 				await expect(page.getByTestId("pair-store-item")).toHaveCount(0);
-				expect(await sideways(page), at).toEqual([]);
+				expect(await sideways(page, PAIR_STORE), at).toEqual([]);
 				expect(
 					await marksIn(page, '[data-testid="pair-store"]'),
 					at,
@@ -511,7 +518,7 @@ test("the pair page's store: under the outputs, by item, the alike folded; a row
 				await expect(item).toContainText("Seed");
 				await expect(item).toContainText("against the seed");
 				await expect(item).toContainText("v2 against");
-				expect(await sideways(page), `${at}, opened`).toEqual([]);
+				expect(await sideways(page, PAIR_STORE), `${at}, opened`).toEqual([]);
 				await page.screenshot({
 					path: info.outputPath(
 						`pair-${viewport.width}-${colorScheme}-open.png`,
@@ -533,7 +540,9 @@ test("the pair page's store: under the outputs, by item, the alike folded; a row
 					page.getByTestId("pair-store").getByText("not replayed yet"),
 				).toHaveCount(4);
 				await expect(page.getByTestId("pair-store-same")).toHaveCount(0);
-				expect(await sideways(page), `${at}, not replayed`).toEqual([]);
+				expect(await sideways(page, PAIR_STORE), `${at}, not replayed`).toEqual(
+					[],
+				);
 			}
 	} finally {
 		await page.unrouteAll({ behavior: "ignoreErrors" });

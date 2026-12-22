@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { showGraph } from "./example-graph";
 
 // The components gate (one-design#D17, #D21): every name the redesigned page builds, and `PLACES` lists, is found by `[data-component="…"]` on the page, in the tool or
 // the variant that shows it. The page is the instance's, on the examples: the stand-in (STUB_PORT) and `examples/js-graph`
@@ -308,15 +309,6 @@ async function goTo(page: Page, address: string) {
 			timeout: 2_000,
 		});
 	}).toPass({ timeout: 30_000 });
-}
-
-/** Shows a graph from its rail row; a row folded under "<n> graphs with no run" (a server with many graphs) is unfolded first. */
-async function showGraph(page: Page, graphId: string) {
-	const row = page.getByTestId(`sidebar-graph-${graphId}`);
-	const folded = page.locator("details.never:not([open])", { has: row });
-	if (await folded.count()) await folded.locator("> summary").click();
-	await row.scrollIntoViewIfNeeded();
-	await row.click();
 }
 
 test.beforeAll(async () => {

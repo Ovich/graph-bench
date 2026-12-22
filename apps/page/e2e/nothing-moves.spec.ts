@@ -821,8 +821,9 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
+				// T14: the shop's result lies inside the original's own spread, so it reads as the same
 				const verdict =
-					/^. \d+ of \d+ cases (better|worse) on [a-z-]+, (sure|not yet sure) \([+−]?\d+ to [+−]?\d+\) · /;
+					/^= same on [a-z-]+: within the original's own spread \([+−]?\d+ to [+−]?\d+\) · /;
 				expect(seen.inList).toMatch(verdict);
 				expect(
 					seen.inList.startsWith(seen.atHead.split("must not")[0] ?? "-"),
