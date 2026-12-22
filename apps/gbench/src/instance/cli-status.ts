@@ -23,7 +23,7 @@ export function cliStatusOf(
 	// the brief says it only while nothing is attached: a server attached by URL answers for the project
 	const appProject = servers.length ? undefined : appProjectLine(context);
 	return {
-		recording: Recording.briefLine(context.records),
+		recording: Recording.statusLine(context.records),
 		storeCapture: Capture.storeCaptureHereOf(
 			isHooked,
 			context.records.project.captureFolder,

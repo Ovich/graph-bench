@@ -8,7 +8,7 @@ import { sinceWords } from "../lib/local-time";
 
 export function RecordBar(props: {
 	recording: RecordingSwitch | undefined;
-	/** The CLI's own recording line (T126): said under the switch while on. */
+	/** The CLI's own recording line (T126): said under the switch, on or off (V4-7). */
 	said?: string;
 	disconnected: boolean;
 }) {
@@ -45,7 +45,7 @@ export function RecordBar(props: {
 				title={
 					on
 						? "recording runs of these graphs: press to stop"
-						: "record runs of these graphs"
+						: "record: every run of these graphs is kept until you press it again, by the page"
 				}
 				disabled={props.disconnected || asked !== undefined}
 				onClick={press}
@@ -64,8 +64,8 @@ export function RecordBar(props: {
 					)}
 				</span>
 			</button>
-			{/* T121: the CLI's own line, the app gone said as gone (no hooked app running) */}
-			{on && props.said && (
+			{/* T121: the CLI's own line, the app gone said as gone (no hooked app running); off, the rec kept last (V4-7) */}
+			{props.said && (
 				<div className="recline f" data-testid="recording-line">
 					{props.said}
 				</div>

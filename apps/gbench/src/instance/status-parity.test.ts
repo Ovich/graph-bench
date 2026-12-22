@@ -119,6 +119,29 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 	);
 }, 30_000);
 
+test("V4-7 parity: off after a recording, the page's line under the switch is the brief's, the recording kept named", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	await verbRoutes.record(context, {
+		verb: "record",
+		args: ["on"],
+		flags: { ok: "yes, record" },
+		folder: context.folder,
+	});
+	await verbRoutes.record(context, {
+		verb: "record",
+		args: ["off"],
+		folder: context.folder,
+		flags: {},
+	});
+	const off = await both(context, [server.url]);
+	expect(off.status.recording).toMatch(/^recording: off · rec \d+ kept 0 runs/);
+	parity(off.lines, "recording off, rec kept", off.status.recording);
+});
+
 test("T126 parity: an app project with no run says the brief's app project line", async () => {
 	const context = contextAt(folderWith());
 	const { lines, status } = await both(context);
