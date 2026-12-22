@@ -110,3 +110,34 @@ test("when something last came in: now, minutes, hours, yesterday, then the day"
 		"18 Dec",
 	]);
 });
+
+test("SH3-2: a running experiment's stage line in the list wraps whole, its waiting judge files in view, never cut", () => {
+	const html = renderToStaticMarkup(
+		<ProjectList
+			projects={[
+				{
+					key: "",
+					experiments: [
+						{
+							...experiment,
+							phase: "running",
+							doing: { on: "v1" } as never,
+							stage: {
+								...(experiment.stage ?? {}),
+								step: "judging",
+								words:
+									"stopped · 1 file to judge and no judging agent asked for them in 6 min · 1 judge file waiting: gbench judge",
+							} as never,
+						},
+					],
+				},
+			]}
+			rowOf={() => ({})}
+		/>,
+	);
+	const cell =
+		/<span class="([^"]*)"[^>]*><span class="stage[^"]*"[^>]*data-component="StageTrack"/.exec(
+			html,
+		)?.[1];
+	expect(cell).toContain("dg-read");
+});
