@@ -19,11 +19,9 @@ You are the quality owner of graph-bench's page, and of this skill. Its consumer
 
 ## Run it
 
-Through `run-graph-bench`: the binary, the test home (`GBENCH_HOME=~/.graph-bench-test`, `GBENCH_NO_HUB=1`), never the person's `~/.graph-bench`. Your own Chromium and profile; never CDP 9222 or 9333, nor a Playwright MCP browser. Open what `gbench` prints; any deep address opens. **Never follow a link that leaves your own bench's port** (the hub's 4174, an Agent Server's port, another home's): the page offering one is a finding; stop there and report it.
+Read `verifier/README.md` (roles, never-touch, the environment) and pick flows in `verifier/FLOWS.md`, the walk steps' one owner. The setup seat prepares the environment and gives `env.json` (the page's address, the fixtures); you never set up. **One verifier walks a flow whole**, its CLI and its page: there is no CLI/GUI pair. Read the page through its accessibility snapshot; take screenshots only for what is visual (layout, contrast, cuts). The page-design pass of a full walk (sizes, themes, keyboard, prototype fidelity) runs this skill alone, with no CLI.
 
-**A second bench on a copied home takes over the first one's port**, its record (`<home>/instances/*.json`) being copied with it: delete those files from the copy before it is first served.
-
-Data: the runs of the paired walk; the examples on the stand-in (no key); the large run, `bun tests/large-records/write-large-records.ts --folder <project> --home <scratch home>` (200 calls), served with `GBENCH_HOME=<scratch home>/.graph-bench`.
+Your own Chromium and profile; never CDP 9222 or 9333, nor a Playwright MCP browser. Any deep address opens. **Never follow a link that leaves your own bench's port** (the hub's 4174, an Agent Server's port, another home's): the page offering one is a finding; stop there and report it.
 
 ## Look
 
@@ -71,7 +69,3 @@ Each part on three counts: **done as specified, usable, finished**.
 **Weights**. *Blocker*: a story stopped, data lost, a wrong or missing figure, an acting control, a key or personal data shown or written, an error on the page. *Major*: the page showing what did not happen, a figure that differs from the CLI's, something cut or scrolling sideways at the two sizes, a layout that is not the prototype's, a freeze, an act of the agent closing what was open. *Minor*: the rest.
 
 **Verdict**: `ready` with no blocker or major standing, else `not ready`. The report goes to whoever asked: the inputs, the verdict, one table `# · weight · where · what · expected (source) · seen by`, the minors in a line each, then the questions the sources leave open.
-
-## The paired walk
-
-With `verify-graph-bench-cli`, that one drives and you watch: never run a verb or start a server, open the link it posts, hold that page, answer each step seen or not seen with a picture. Alone, run the commands yourself, bounded.

@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const scannedFolders = ["apps", "packages", "tests", "release"];
+const scannedFolders = ["apps", "packages", "tests", "release", "verifier"];
 /** The dev tooling spawns git in the same repository: it is held to T35 too. */
 const gitScannedFolders = [...scannedFolders, "tools"];
 const skippedFolders = new Set(["node_modules", "examples", "dist"]);

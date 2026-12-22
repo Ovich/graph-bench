@@ -12,6 +12,10 @@ export interface FreshInstall {
 	candidate: string[];
 	/** The line a newcomer runs in `project` to install the candidate. */
 	install: string;
+	/** The version the candidate packs. */
+	candidateVersion: string;
+	/** The version the skill's guide pins (`npx -y graph-bench@<pin>`), if any: a pin not the candidate fetches the registry's. */
+	skillPin: string | null;
 }
 
 export interface EnvJson {
@@ -40,6 +44,7 @@ export const NEVER_TOUCH = [
 	"~/.graph-bench",
 	"4174",
 	"2024",
+	"2025",
 	"C:\\JOBAPP*",
 	"ANTHROPIC_API_KEY",
 ];
