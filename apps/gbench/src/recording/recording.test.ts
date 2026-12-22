@@ -328,3 +328,23 @@ test("Activity says recording in the page's words: the checkout by its folder's 
 	expect(stopped).toStartWith("recording stopped in project: 0 runs kept");
 	expect(`${started} ${stopped}`).not.toMatch(/\brec \d/);
 });
+
+test("V1-28: another checkout recording whose store capture is idle is said in this one's brief and record, by its name", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-idle-elsewhere-"));
+	const [main, linked] = [join(home, "main"), join(home, "linked")];
+	for (const folder of [main, linked]) mkdirSync(folder);
+	writeFileSync(
+		join(main, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	writeFileSync(join(main, "gbench.json"), JSON.stringify({ dataVersion: 7 }));
+	const project = Records.open(main, { home, clock: () => new Date() });
+	const [ofMain, ofLinked] = [main, linked].map((folder) =>
+		Records.at(project, folder),
+	) as [Records, Records];
+	ofMain.recordings.start();
+	const line = Recording.briefLine(ofLinked);
+	expect(line).toStartWith("recording: off");
+	expect(line).toContain("store capture idle: in main: ");
+	expect(line).toContain("dataVersion is a string");
+});
