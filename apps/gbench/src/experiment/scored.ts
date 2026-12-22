@@ -24,6 +24,13 @@ function judgingAgentLine(): string {
 export const judgingAgentBeside = (): string =>
 	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
 
+/**
+ * C3-2-10: judge files asked for and never answered: the likeliest why, said by the line and `gbench judge` alike (and
+ * so by the page's halt words, which show the line's cause), with the judging agent's prompt for the main session.
+ */
+export const judgesUnheardWhy = (folder: string): string =>
+	`a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${folder}: ${judgingAgentLine()}`;
+
 export interface JudgesWait {
 	pollMs: number;
 	/** No `gbench judge` asked for so long while files wait untaken: no judging agent is there (CLI decision 7). */
@@ -159,7 +166,7 @@ export async function judged(
 			);
 		if (isTaken && performance.now() - movedAt > wait.answerMs)
 			throw new Stopped(
-				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes; start the judging agent again, and the same line`,
+				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes: ${judgesUnheardWhy(records.project.folder)}; then the same line`,
 				[againLine],
 				EXIT.stillRunning,
 			);
