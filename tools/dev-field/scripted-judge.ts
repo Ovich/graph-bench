@@ -39,10 +39,7 @@ const qualityOf = (text: string | undefined): number | undefined => {
 };
 
 /** The pick between a pair's two outputs by their stand-in qualities; none when either carries none. */
-function standInPick(
-	shownA: string,
-	shownB: string,
-): "A" | "B" | undefined {
+function standInPick(shownA: string, shownB: string): "A" | "B" | undefined {
 	const [a, b] = [qualityOf(shownA), qualityOf(shownB)];
 	if (a === undefined || b === undefined) return undefined;
 	return Math.abs(a - b) < NEAR_TIE || a > b ? "A" : "B";
