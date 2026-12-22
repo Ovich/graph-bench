@@ -1478,9 +1478,9 @@ test("V3-10 parity: a run's and a call's cost said alike by show --cost and the 
 			callCostText({ cost: amount } as Parameters<typeof callCostText>[0]),
 		);
 	}
-	expect(columnDollarsText(0.000014, columnDecimalsOf([0.000014, 0.00003]))).toBe(
-		costText(0.000014),
-	);
+	expect(
+		columnDollarsText(0.000014, columnDecimalsOf([0.000014, 0.00003])),
+	).toBe(costText(0.000014));
 });
 
 test("T144, V5-m6 parity: judging's count, rate and time left, over its last minutes of answers, said alike by the brief (try's progress the same stage words) and the page's stage (/api/experiments), read at other moments", async () => {

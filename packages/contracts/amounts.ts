@@ -18,7 +18,9 @@ const COLUMN_DECIMALS_MIN = 2;
 const COLUMN_DECIMALS_MAX = 5;
 
 /** A column's decimals, so its points line up: three digits of its largest amount, at least four under a dollar. */
-export function columnDecimalsOf(amounts: (number | null | undefined)[]): number {
+export function columnDecimalsOf(
+	amounts: (number | null | undefined)[],
+): number {
 	const largest = Math.max(0, ...amounts.map((amount) => amount ?? 0));
 	if (largest === 0 || largest >= 10) return COLUMN_DECIMALS_MIN;
 	if (largest >= 1) return 3;
