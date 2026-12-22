@@ -21,6 +21,7 @@ import {
 	answersIn,
 	holdsAnswers,
 	isByJudge,
+	judgeFilePartsOn,
 	judgesFolderOf,
 	writeJudgeFile,
 } from "./judge-files";
@@ -251,7 +252,9 @@ export function comparisonFor(
 	if (standing) return standing;
 	const open = newestOf(records, asked);
 	if (open && !isAnswered(records, open)) {
-		for (const file of open.setup.files) rmSync(file.path, { force: true });
+		for (const file of open.setup.files)
+			for (const part of judgeFilePartsOn(file.path))
+				rmSync(part, { force: true });
 		const { setup, judgements } = drawnFor(context, asked, open.n);
 		records.comparisons.redraw(open.n, setup);
 		records.comparisons.judged(open.n, judgements);

@@ -6,18 +6,21 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { RubricCriterion } from "@graph-bench/contracts";
+import { basename, dirname, join } from "node:path";
+import type { ComparisonState, RubricCriterion } from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
 import { type ComparisonRecord, Records, type SampleRecord } from "../records";
 import { marksOf } from "./checks";
 import type { JudgedExperiment } from "./comparison-for";
 import { showComparisonAnswer } from "./comparison-show";
+import { comparisonLines } from "./comparison-state";
 import { Compare, readTextsOf, shareOf } from "./index";
+import { JUDGE_FILE_MOST_BYTES } from "./judge-files";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
 
@@ -98,12 +101,14 @@ function answerEvery(
 			file.grader === "pairwise"
 				? [...text.matchAll(/^(p-[0-9a-f]{8})$/gm)].map(([, pair = ""]) => ({
 						pair,
+						read: "whole",
 						why: "stub",
 						pick: pick(firstOf.get(pair) as "a" | "b"),
 					}))
 				: [...text.matchAll(/^(r-[0-9a-f]{8})\n {2}output:\n {4}(.*)$/gm)].map(
 						([, reply, shown = ""]) => ({
 							reply,
+							read: "whole",
 							why: "stub",
 							grade: grade(shown),
 							answer: says(shown, file.path),
@@ -522,4 +527,134 @@ test("references change what checks answer, never what a judge reads", () => {
 	expect(readFileSync(drawn.setup.files[0]?.path ?? "", "utf8")).not.toContain(
 		"reference",
 	);
+});
+
+/** A text of about `bytes`, in lines a judge's reader keeps whole. */
+const textOf = (word: string, bytes: number) =>
+	Array.from({ length: Math.ceil(bytes / 100) }, (_, at) =>
+		`${word} ${at} `.padEnd(99, "x"),
+	).join("\n");
+
+/** Every file of a comparison as written: each part, by path. */
+const writtenParts = ({ setup }: ComparisonRecord) =>
+	setup.files.flatMap((file) =>
+		[file.path, ...partsBeside(file.path)].map((path) => ({
+			path,
+			text: readFileSync(path, "utf8"),
+		})),
+	);
+const partsBeside = (path: string) => {
+	const stem = basename(path).replace(/\.txt$/, ".part-");
+	return readdirSync(dirname(path))
+		.filter((name) => name.startsWith(stem))
+		.map((name) => join(dirname(path), name));
+};
+
+test("T49: a 3 MB set of outputs is handed out in files a judge reads whole, as many pairs as fit, every pair in one", () => {
+	const cases = Array.from({ length: 125 }, (_, at) => `c${at}`);
+	const bench = benchWith([pairwise], cases);
+	for (const name of cases) {
+		bench.add(
+			sampleOf(`exp:1/${name}/original/1`, {
+				draft: textOf(`plain-${name}`, 12_000),
+			}),
+		);
+		bench.add(
+			sampleOf(`exp:1/${name}/v2/1`, { draft: textOf(`warm-${name}`, 12_000) }),
+		);
+	}
+	const drawn = bench.draw();
+	const written = writtenParts(drawn);
+	expect(
+		written.reduce((sum, { text }) => sum + text.length, 0),
+	).toBeGreaterThan(3_000_000);
+	for (const { text } of written)
+		expect(Buffer.byteLength(text)).toBeLessThanOrEqual(JUDGE_FILE_MOST_BYTES);
+	expect(written.some(({ path }) => path.includes(".part-"))).toBe(false);
+	const perFile = drawn.setup.files.map((file) => file.items.length);
+	expect(Math.max(...perFile)).toBe(3);
+	expect(Math.min(...perFile)).toBeGreaterThanOrEqual(1);
+	expect(perFile.reduce((sum, n) => sum + n, 0)).toBe(2 * cases.length);
+	expect(written[0]?.text.split("\n")[0]).toContain('"read":"whole"');
+});
+
+test("T49: a 200 kB pair is split into numbered parts, all named in the first, each read whole", () => {
+	const bench = benchWith([pairwise], ["c1"]);
+	bench.add(
+		sampleOf("exp:1/c1/original/1", { draft: textOf("plain", 100_000) }),
+	);
+	bench.add(sampleOf("exp:1/c1/v2/1", { draft: textOf("warm", 100_000) }));
+	const drawn = bench.draw();
+	const [file] = drawn.setup.files;
+	const parts = [file?.path ?? "", ...partsBeside(file?.path ?? "")];
+	expect(parts.length).toBe(3);
+	const texts = parts.map((path) => readFileSync(path, "utf8"));
+	for (const text of texts)
+		expect(Buffer.byteLength(text)).toBeLessThanOrEqual(JUDGE_FILE_MOST_BYTES);
+	expect(texts[0]).toContain("This file comes in 3 parts");
+	for (const path of parts) expect(texts[0]).toContain(path);
+	expect(texts[2]).toContain("part 3 of 3");
+	const whole = texts.join("\n");
+	expect(whole).toContain("plain 999 ");
+	expect(whole).toContain("warm 999 ");
+	expect(whole).toContain(file?.items[0]?.id ?? "?");
+});
+
+test("T49: an answer read partly is not counted; its item is handed out again in a smaller file, counted once read whole", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const drawn = bench.draw();
+	const [file] = drawn.setup.files;
+	if (file?.grader !== "pairwise") throw new Error("no pairwise file");
+	const [partly, ...rest] = file.items;
+	writeFileSync(
+		file.answers,
+		[
+			{ pair: partly?.id, read: "partial", why: "stub", pick: "A" },
+			...rest.map(({ id }) => ({
+				pair: id,
+				read: "whole",
+				why: "stub",
+				pick: "A",
+			})),
+		]
+			.map((each) => JSON.stringify(each))
+			.join("\n"),
+	);
+	Compare.readJudgesNow(bench.records);
+	const state = Compare.stateOf(bench.records, drawn.n);
+	expect(state?.handedSmaller).toBe(1);
+	const smaller = state?.files.find((each) => each.path.includes("-smaller-1"));
+	expect(smaller).toMatchObject({ items: 1, answered: 0 });
+	expect(state?.files.find((each) => each.path === file.path)).toMatchObject({
+		items: rest.length,
+		answered: rest.length,
+	});
+	const record = bench.records.comparisons.get(drawn.n);
+	const moved = record?.setup.files.find((each) => each.path === smaller?.path);
+	if (moved?.grader !== "pairwise") throw new Error("no smaller file");
+	expect(moved.items[0]).toMatchObject({
+		pair: partly?.pair,
+		first: partly?.first,
+	});
+	const text = readFileSync(moved.path, "utf8");
+	expect(text).toContain(moved.items[0]?.id ?? "?");
+	expect(text.match(/^p-[0-9a-f]{8}$/gm)).toHaveLength(1);
+	writeFileSync(
+		moved.answers,
+		JSON.stringify({
+			pair: moved.items[0]?.id,
+			read: "whole",
+			why: "stub",
+			pick: "B",
+		}),
+	);
+	const [tone] = bench.verdicts(drawn);
+	// the first order's file whole: its five, and the one moved
+	expect(tone?.answered.count).toBe(file.items.length);
+	expect(
+		comparisonLines(
+			Compare.stateOf(bench.records, drawn.n) as ComparisonState,
+		).join("\n"),
+	).toContain("1 answer read partly: not counted, handed out again smaller");
 });

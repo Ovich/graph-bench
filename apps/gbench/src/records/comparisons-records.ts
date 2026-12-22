@@ -23,6 +23,8 @@ export type JudgeFileRecord =
 			reading: string;
 			/** Blind ids, each a pair shown with `first` as reply A. */
 			items: { id: string; pair: string; first: JudgedSide }[];
+			/** Items read partly in another file, handed out again smaller: the how-manyeth time (T49). */
+			smaller?: number;
 	  }
 	| {
 			grader: "single";
@@ -35,6 +37,8 @@ export type JudgeFileRecord =
 			again?: true;
 			/** Reply ids, each the same text of one case, read once for every sample that gave it. */
 			items: { id: string; samples: string[] }[];
+			/** Items read partly in another file, handed out again smaller: the how-manyeth time (T49). */
+			smaller?: number;
 	  };
 
 export interface ComparisonSetup {
@@ -229,6 +233,15 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 						[n],
 					);
 				})(),
+			/** Its judge files as they are now: items read partly moved into smaller files (T49); no judgement is touched. */
+			refiled: (n: number, files: readonly JudgeFileRecord[]) => {
+				const record = reads.comparisons.get(n);
+				if (!record) return;
+				database.run("UPDATE comparisons SET setup = ? WHERE n = ?", [
+					JSON.stringify({ ...record.setup, files }),
+					n,
+				]);
+			},
 			/** The answers read; one already recorded for the same file, item and reading stays as it was. */
 			judged: (n: number, judgements: readonly JudgementRecord[]): number =>
 				database.transaction(() => {

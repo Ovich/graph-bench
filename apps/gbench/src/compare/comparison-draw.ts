@@ -19,7 +19,9 @@ import { drawnPairs } from "./drawn-pairs";
 import {
 	answersPathOf,
 	type CaseShown,
+	JUDGE_FILE_MOST_BYTES,
 	pairwiseFileOf,
+	shownBytesOf,
 	singleFileOf,
 	slugOf,
 } from "./judge-files";
@@ -62,21 +64,53 @@ export interface Drawn {
 	texts: Map<string, string>;
 }
 
-/** Groups kept whole, as many a file as `size` holds; one larger than that has a file of its own. */
-function packed<T>(groups: readonly T[][], size: number): T[][] {
-	const files: T[][] = [];
+/**
+ * Groups kept whole, as many a file as `most` items and `room` bytes hold (T49); a group no file holds is spread over files
+ * of its own, one item at least each (a single item over `room` is split into parts when written).
+ */
+export function packedBySize<T>(
+	groups: readonly T[][],
+	bytesOf: (item: T) => number,
+	room: number,
+	most: number,
+): T[][] {
+	const files: { items: T[]; bytes: number }[] = [];
+	const fits = (
+		file: { items: T[]; bytes: number } | undefined,
+		items: T[],
+		bytes: number,
+	) =>
+		file !== undefined &&
+		file.items.length + items.length <= most &&
+		file.bytes + bytes <= room;
 	for (const group of groups) {
+		const bytes = group.reduce((sum, item) => sum + bytesOf(item), 0);
 		const last = files.at(-1);
-		if (last && last.length + group.length <= size) last.push(...group);
-		else files.push([...group]);
+		if (fits(last, group, bytes) && last) {
+			last.items.push(...group);
+			last.bytes += bytes;
+		} else if (fits({ items: [], bytes: 0 }, group, bytes))
+			files.push({ items: [...group], bytes });
+		else
+			for (const item of group) {
+				const open = files.at(-1);
+				const itemBytes = bytesOf(item);
+				if (fits(open, [item], itemBytes) && open) {
+					open.items.push(item);
+					open.bytes += itemBytes;
+				} else files.push({ items: [item], bytes: itemBytes });
+			}
 	}
-	return files;
+	return files.map((file) => file.items);
 }
 
-const chunks = <T>(items: readonly T[], size: number): T[][] =>
-	Array.from({ length: Math.ceil(items.length / size) }, (_, at) =>
-		items.slice(at * size, at * size + size),
-	);
+/** The bytes a file of `question` takes before its outputs. */
+const headBytesOf = (question: RubricCriterion, answers: string): number =>
+	Buffer.byteLength(
+		question.grader === "pairwise"
+			? pairwiseFileOf(question, [], answers)
+			: singleFileOf(question, [], answers),
+	) + 200;
 
 const filesFor = (grader: RubricCriterion["grader"], pairs: number): number => {
 	switch (grader) {
@@ -252,7 +286,18 @@ function drawPairwise(
 		},
 	);
 	const slug = slugOf(question.name);
-	chunks(judged, PAIRS_PER_FILE).forEach((chunk, at) => {
+	const room =
+		JUDGE_FILE_MOST_BYTES -
+		headBytesOf(
+			question,
+			join(state.asked.folder, `pairwise-${slug}-1-1.jsonl`),
+		);
+	packedBySize(
+		judged.map((each) => [each]),
+		({ a, b }) => shownBytesOf(a) + shownBytesOf(b) + 40,
+		room,
+		PAIRS_PER_FILE,
+	).forEach((chunk, at) => {
 		const lots = chunk.map(sideByLot);
 		const turned = lots.map((side) => (side === "a" ? "b" : "a"));
 		for (const [order, firsts] of [
@@ -331,39 +376,45 @@ function drawSingle(
 			(each) => shuffled(each),
 		);
 	// a case's outputs with one judge: a harsher one is as harsh on both versions
-	packed(byLot([...outputs.values()]), OUTPUTS_PER_FILE).forEach(
-		(drawn, at) => {
-			for (const isAgain of rounds) {
-				const chunk = isAgain ? byLot(drawn).flat() : drawn;
-				const path = join(
-					state.asked.folder,
-					`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
-				);
-				const answers = answersPathOf(path);
-				const cases = [...Map.groupBy(chunk, (each) => each.of.case)].map(
-					([name, held]): CaseShown => ({
-						name,
-						replies: held.map((each) => ({
-							id: each.id,
-							lines: [["output", each.text]],
-						})),
-					}),
-				);
-				state.files.push({
-					grader: "single",
-					path,
-					answers,
-					reading: question.name,
-					...(question.grader === "yes or no"
-						? { isYesOrNo: true as const }
-						: {}),
-					...(isAgain ? { again: true as const } : {}),
-					items: chunk.map(({ id, samples }) => ({ id, samples })),
-				});
-				state.texts.set(path, singleFileOf(question, cases, answers));
-			}
-		},
-	);
+	const room =
+		JUDGE_FILE_MOST_BYTES -
+		headBytesOf(question, join(state.asked.folder, `single-${slug}-1.jsonl`));
+	packedBySize(
+		byLot([...outputs.values()]),
+		(each) => shownBytesOf(each.text),
+		room,
+		OUTPUTS_PER_FILE,
+	).forEach((drawn, at) => {
+		for (const isAgain of rounds) {
+			const chunk = isAgain ? byLot(drawn).flat() : drawn;
+			const path = join(
+				state.asked.folder,
+				`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
+			);
+			const answers = answersPathOf(path);
+			const cases = [...Map.groupBy(chunk, (each) => each.of.case)].map(
+				([name, held]): CaseShown => ({
+					name,
+					replies: held.map((each) => ({
+						id: each.id,
+						lines: [["output", each.text]],
+					})),
+				}),
+			);
+			state.files.push({
+				grader: "single",
+				path,
+				answers,
+				reading: question.name,
+				...(question.grader === "yes or no"
+					? { isYesOrNo: true as const }
+					: {}),
+				...(isAgain ? { again: true as const } : {}),
+				items: chunk.map(({ id, samples }) => ({ id, samples })),
+			});
+			state.texts.set(path, singleFileOf(question, cases, answers));
+		}
+	});
 }
 
 function drawChecks(

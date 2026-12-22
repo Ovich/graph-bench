@@ -51,7 +51,12 @@ function answerMixed(file: string) {
 					const isNewFirst = first.includes("Monday it comes");
 					const pick =
 						turn === 2 ? "tie" : isNewFirst === (turn === 0) ? "A" : "B";
-					return JSON.stringify({ pair, why: "by its case", pick });
+					return JSON.stringify({
+						pair,
+						read: "whole",
+						why: "by its case",
+						pick,
+					});
 				},
 			);
 		});

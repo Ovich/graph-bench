@@ -64,6 +64,7 @@ export function answerJudgeFile(path: string): void {
 		const apart = likes(a) - likes(b);
 		return {
 			pair,
+			read: "whole",
 			why: "by rule",
 			pick: apart ? (apart > 0 ? "A" : "B") : "tie",
 		};
@@ -72,6 +73,7 @@ export function answerJudgeFile(path: string): void {
 		...text.matchAll(/^(r-[0-9a-f]{8})\n {2}output:\n {4}(.*)$/gm),
 	].map(([, reply, shown = ""]) => ({
 		reply,
+		read: "whole",
 		why: "by rule",
 		answer: likes(shown) ? "yes" : "no",
 		grade: likes(shown) ? 5 : 2,

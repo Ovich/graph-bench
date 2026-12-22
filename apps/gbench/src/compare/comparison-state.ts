@@ -16,19 +16,30 @@ import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
+import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
 import { heldToSpread, verdictsOf } from "./verdicts";
 
-/** The answers its judges wrote since the last read, recorded; how many were new. */
+/**
+ * The answers its judges wrote since the last read, recorded, those read partly handed out again smaller (T49); how many
+ * were new or moved.
+ */
 export function judgesRead(
 	records: Pick<Records, "comparisons">,
 	comparison: ComparisonRecord,
 ): number {
-	return records.comparisons.judged(
+	const added = records.comparisons.judged(
 		comparison.n,
 		comparison.setup.files.flatMap(answersIn),
 	);
+	return added + handOutSmaller(records, comparison);
 }
+
+/** The items handed out again smaller, each counted once however often (T49). */
+const handedSmallerOf = ({ files }: ComparisonRecord["setup"]): number =>
+	files
+		.filter((file) => file.smaller === 1)
+		.reduce((sum, file) => sum + file.items.length, 0);
 
 type ReadForState = Pick<Records, "comparisons" | "experiments" | "versions">;
 
@@ -183,6 +194,7 @@ export function comparisonState(
 	const answered = new Set(
 		judgements.map((each) => `${each.from}\n${each.item}`),
 	);
+	const handedSmaller = handedSmallerOf(setup);
 	return {
 		n,
 		address: `compare:${n}`,
@@ -217,6 +229,7 @@ export function comparisonState(
 		...(missing.length ? { missing } : {}),
 		...(setup.tooLong ? { tooLong: setup.tooLong } : {}),
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
+		...(handedSmaller ? { handedSmaller } : {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
 	};
@@ -426,6 +439,11 @@ export function comparisonLines(
 		),
 		...triedLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
+		...(state.handedSmaller
+			? [
+					`  ${plural(state.handedSmaller, "answer")} read partly: not counted, handed out again smaller; only whole reads are counted`,
+				]
+			: []),
 		...(state.leftOut.length
 			? [
 					`  left out: ${state.leftOut.length} (${[...new Set(state.leftOut.map((each) => each.why))].slice(0, 3).join("; ")})`,

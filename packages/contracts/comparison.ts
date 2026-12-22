@@ -232,6 +232,8 @@ export interface ComparisonState {
 	tooLong?: { version: string; replays: number }[];
 	/** A version's samples that failed, of those compared, and each reason: they count as the worst there is. */
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
+	/** Answers a judge gave without reading its file whole: not counted, their items handed out again smaller (T49). */
+	handedSmaller?: number;
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
 }
