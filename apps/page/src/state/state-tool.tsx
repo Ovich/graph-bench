@@ -8,7 +8,7 @@ import type {
 	RunStateView,
 	StateSnapshot,
 } from "@graph-bench/contracts";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FromClient } from "../attention";
 import { callsOfStep, linkCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
@@ -35,6 +35,7 @@ import {
 } from "./state-rows";
 import { statePathOf } from "./state-text";
 import { NodeLink, type StateLinks, StepTasks } from "./step-tasks";
+import { isNamed, tickEvery } from "./step-ticks";
 import "./state-tool.css";
 
 /** A run of this few channels opens its first one: the page is never one line on an empty sheet. */
@@ -320,8 +321,21 @@ function ChannelTable(props: {
 		[groups],
 	);
 	const column = useNameColumn(names, [], width, [], true);
-	// one label in every few when there are many, the picked one always
-	const every = Math.ceil(steps.length / 14);
+	// as many numbers as fit the steps' room, the picked one always
+	const [stepsWidth, setStepsWidth] = useState(0);
+	const stepsHead = useRef<HTMLSpanElement>(null);
+	useEffect(() => {
+		const head = stepsHead.current;
+		if (!head) return;
+		const watch = new ResizeObserver(() => setStepsWidth(head.clientWidth));
+		watch.observe(head);
+		return () => watch.disconnect();
+	}, []);
+	const every = tickEvery(
+		steps.length,
+		stepsWidth,
+		steps.at(-1)?.step.step ?? 0,
+	);
 	// the steps are one stop for Tab: the arrows go along them
 	const stop = stepAt ?? steps.length - 1;
 	return (
@@ -343,6 +357,7 @@ function ChannelTable(props: {
 				</span>
 				{/* biome-ignore lint/a11y/useSemanticElements: the steps stand in a column's head, over the marks they name */}
 				<span
+					ref={stepsHead}
 					className="steps"
 					role="group"
 					aria-label="the run's steps"
@@ -366,7 +381,7 @@ function ChannelTable(props: {
 							title={`step ${step.step}: ${stepWords(step)}`}
 							onClick={() => props.onStep(index)}
 						>
-							<b>{index % every === 0 || index === stepAt ? step.step : ""}</b>
+							<b>{isNamed(index, every, stepAt) ? step.step : ""}</b>
 						</button>
 					))}
 				</span>
