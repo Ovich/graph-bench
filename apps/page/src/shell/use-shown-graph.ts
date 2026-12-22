@@ -38,10 +38,14 @@ export function isRunReading(read: {
 	runsRead: boolean;
 	listed: readonly string[];
 	askedRun: string | undefined;
+	/** The run name the last read asked (V2-27): a run named since is still read, never "no run yet". */
+	runReadFor: string | undefined;
 }): boolean {
 	return (
 		!read.isShown &&
-		(!read.runsRead || read.listed.some((name) => name === read.askedRun))
+		(!read.runsRead ||
+			read.runReadFor !== read.askedRun ||
+			read.listed.some((name) => name === read.askedRun))
 	);
 }
 
@@ -119,6 +123,7 @@ export function useShownGraph(options: {
 		runsRead: view.runsRead,
 		listed: view.runs.map((run) => run.name),
 		askedRun,
+		runReadFor: view.runReadFor,
 	});
 	// The run is shown but its rows are not read yet: the table's header, no rows (experience-fixes#D13).
 	const callsReading = shownRun !== undefined && !calls.rowsRead;

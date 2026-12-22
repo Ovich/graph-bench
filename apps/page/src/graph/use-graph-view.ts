@@ -15,6 +15,8 @@ interface GraphView {
 	/** The graph whose runs `runs` lists; another graph's list is never handed on (experience-fixes#D13). */
 	runsGraphId?: string;
 	run?: RunDetail;
+	/** The run name the last read asked, answered or not (V2-27): another name asked since is still being read. */
+	runReadFor?: string;
 	resumedFrom?: RunDetail["interrupt"];
 }
 
@@ -127,7 +129,12 @@ export function useGraphView(
 			asked.current.runName === runName;
 		if (!isStillAsked) return;
 		setView((held) => {
-			const listed = { ...held, runs: list, runsGraphId: graphId };
+			const listed = {
+				...held,
+				runs: list,
+				runsGraphId: graphId,
+				runReadFor: runName,
+			};
 			// the run shown is still listed and its read failed: it stays
 			if (
 				!shown &&

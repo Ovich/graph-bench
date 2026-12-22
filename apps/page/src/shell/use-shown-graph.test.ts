@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AgentServerState } from "@graph-bench/contracts";
-import { isStructureAsked } from "./use-shown-graph";
+import { isRunReading, isStructureAsked } from "./use-shown-graph";
 
 const server = {
 	url: "http://localhost:2024",
@@ -12,4 +12,28 @@ test("V2-5: a graph's structure is asked of its server only while it is up: neve
 	expect(isStructureAsked(server, { state: "cant-reach" })).toBe(false);
 	expect(isStructureAsked(server, { state: "not-attached" })).toBe(false);
 	expect(isStructureAsked(undefined, { state: "up" })).toBe(false);
+});
+
+test("V2-27: a run named that the newest list does not hold is read, never 'no run yet', until its own read answers", () => {
+	const newest = Array.from({ length: 20 }, (_, at) => `r${24 - at}`);
+	// the list read for r24, r2 asked since: its own read not answered yet
+	expect(
+		isRunReading({
+			isShown: false,
+			runsRead: true,
+			listed: newest,
+			askedRun: "r2",
+			runReadFor: "r24",
+		}),
+	).toBe(true);
+	// its read answered with nothing: no run
+	expect(
+		isRunReading({
+			isShown: false,
+			runsRead: true,
+			listed: newest,
+			askedRun: "r2",
+			runReadFor: "r2",
+		}),
+	).toBe(false);
 });
