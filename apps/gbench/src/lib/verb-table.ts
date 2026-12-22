@@ -839,7 +839,13 @@ export const goesOn = (verb: string | undefined): boolean =>
 export function usageText(): string {
 	return [
 		"usage: gbench <verb> …   (gbench <verb> --help for its forms and flags; gbench show --help for addresses)",
-		...verbTable.map((entry) => `  ${entry.usage.split("\n")[0]}`),
+		// T122: every form of a verb, not its first alone (record <app command>, purge --older-than)
+		...verbTable.flatMap((entry) =>
+			entry.usage
+				.split("\n")
+				.filter((line, at) => at === 0 || line.startsWith("gbench "))
+				.map((line) => `  ${line}`),
+		),
 		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
 		"  gbench --version   the bench's version",
 		"environment: GBENCH_ANTHROPIC_API_KEY  the key resend and why send with, from the shell that runs it, never a file · GBENCH_HOME  the bench's home, default ~/.graph-bench · GBENCH_PORT  the index's port, default 4174 · GBENCH_ASCII=1  the marks (· Δ − –) as ASCII, for a shell that reads a pipe in a codepage",

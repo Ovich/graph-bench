@@ -2,9 +2,14 @@
 import { expect, test } from "bun:test";
 import { parseCommand, usageText, verbHelpText } from "./verb-table";
 
-const verbs = [...usageText().matchAll(/^ {2}gbench ([a-z-]+)/gm)].map(
-	([, verb = ""]) => verb,
-);
+// each verb once: the help names every form of it (T122)
+const verbs = [
+	...new Set(
+		[...usageText().matchAll(/^ {2}gbench ([a-z-]+)/gm)].map(
+			([, verb = ""]) => verb,
+		),
+	),
+];
 
 test("the experiment's verbs come before what reads and records runs", () => {
 	expect(verbs.slice(0, 7)).toEqual([
@@ -128,4 +133,13 @@ test("T122: a typo for --ok is corrected as the person's ask, their words to fil
 	expect(parseCommand(["record", "--of", "npm", "run", "dev"])).toMatchObject({
 		instead: "ask: gbench record --ok '<their words>' npm run dev",
 	});
+});
+
+test("T122: the global help names every form of every verb: record <app command>, purge --older-than and --versions", () => {
+	const help = usageText();
+	expect(help).toContain(
+		"  gbench record [--ok '<their words>'] [--] <your app's start command…>",
+	);
+	expect(help).toContain("  gbench purge --older-than <n>m|h|d|w");
+	expect(help).toContain("  gbench purge --versions");
 });
