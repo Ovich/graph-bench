@@ -1,17 +1,17 @@
 // `gbench doctor` (plan D24, D40, D32): one line per server the records know, checked live by doctor itself, the
 // instance's own state beside it when they differ, the auth line, and the instance. Starts nothing.
-import type { LabSendsWord } from "@graph-bench/contracts";
+import { isAppServer, type LabSendsWord } from "@graph-bench/contracts";
 import type { Graph, ServerInfo } from "@graph-bench/langgraph";
 import {
 	appsOutlivingTheirRecord,
 	Capture,
 	type CaptureState,
 	type CaptureWriter,
-	captureStateText,
 	capturesTheStore,
+	type RedactionResult,
+	serverCaptureText,
 	type OutlivedApp,
 	outlivedAppLine,
-	type RedactionResult,
 } from "../capture";
 import { Cost } from "../cost";
 import {
@@ -49,7 +49,6 @@ import {
 	instanceLines,
 	serverHookLines,
 	storeCaptureOf,
-	withPythonStoreGap,
 } from "./standing-lines";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
@@ -65,6 +64,8 @@ interface DoctorServer {
 	gone: string[];
 	/** capture-hook#D12, D29: what the capture hooks report for this server, when it is up. */
 	capture?: CaptureState;
+	/** The hook its process loaded (`Capture.hooksOfServers`), said beside its capture as bare `gbench` says it (V3-4). */
+	loadedHook?: string | null;
 	/** The recorded URL is silent and another loopback host answers it (field-019#D15, US9). */
 	moved?: MovedServer;
 	/** Every graph the records attach from this server is gone: nothing to move or attach, only to detach (field-019#D20). */
@@ -253,6 +254,23 @@ const reloadingPortsOf = (
 			.flatMap((server) => server.urls.map(portOf)),
 	);
 
+/**
+ * V3-12: the lines after an address `doctor --url` refused (`0`, `99999`): each attached server's own doctor line, or the
+ * plain doctor that finds the servers, never a default port the project may not use.
+ */
+export function refusedAddressNextOf(folder: string, home?: string): string[] {
+	const attached =
+		Records.readFor(folder, { home }, (records) =>
+			records.servers
+				.list()
+				.filter((server) => !isAppServer(server))
+				.map((server) => server.url),
+		) ?? [];
+	return attached.length
+		? attached.map((url) => gbenchLine("doctor", "--url", url))
+		: ["gbench doctor"];
+}
+
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
 	folder: string,
@@ -369,6 +387,7 @@ export async function doctor(
 							hooks.get(addressOf(finding)),
 							finding.asked,
 						),
+						loadedHook: hooks.get(addressOf(finding)),
 					}
 				: {}),
 		};
@@ -458,7 +477,7 @@ export async function doctor(
 		outlivedApps: appsOutlivingTheirRecord(),
 		...(recording ? { recording } : {}),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
-		storeCapture: withPythonStoreGap(
+		storeCapture: Capture.withPythonStoreGap(
 			storeCaptureOf(
 				Capture.storeCaptureHereOf(
 					servers.some(({ capture }) => capturesTheStore(capture)),
@@ -479,9 +498,7 @@ export async function doctor(
 						: [],
 				),
 			),
-			(projectConfig?.graphs ?? [])
-				.filter((graph) => graph.language === "python")
-				.map((graph) => graph.id),
+			projectConfig?.graphs ?? [],
 		),
 		...(sharedFolders.length ? { sharedFolders } : {}),
 		...(listenersUnread ? { listenersUnread } : {}),
@@ -618,7 +635,9 @@ function serverLines(server: DoctorServer): string {
 		...server.alsoServes.map(
 			(graph) => `  ${alsoServesLine(graph, server.finding.asked)}`,
 		),
-		...(server.capture ? [`  ${captureStateText(server.capture)}`] : []),
+		...(server.capture
+			? [`  ${serverCaptureText(server.capture, server.loadedHook)}`]
+			: []),
 		...(server.keyless ?? []),
 		...(server.reloads ? [RELOAD_ADVICE] : []),
 	].join("\n");

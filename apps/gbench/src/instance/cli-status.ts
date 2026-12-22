@@ -8,6 +8,7 @@ import {
 	type ServerView,
 	serverStatusOf,
 } from "../discovery";
+import { Project } from "../project";
 import { Recording } from "../recording";
 import type { Checkouts } from "./checkouts";
 import type { InstanceContext } from "./verb-routes";
@@ -24,13 +25,27 @@ export function cliStatusOf(
 	const appProject = servers.length ? undefined : appProjectLine(context);
 	return {
 		recording: Recording.statusLine(context.records),
-		storeCapture: Capture.storeCaptureHereOf(
-			isHooked,
-			context.records.project.captureFolder,
-		),
+		storeCapture: storeCaptureStatusOf(context, isHooked),
 		servers: words,
 		...(appProject ? { appProject } : {}),
 	};
+}
+
+/**
+ * The store capture line bare `gbench`'s header and the page's status say (T126): on where a server here loads the hook,
+ * with the gap of the project's Python graphs as doctor says it (V3-6).
+ */
+export function storeCaptureStatusOf(
+	context: Pick<InstanceContext, "folder" | "records">,
+	isHooked: boolean,
+): string {
+	const config = Project.find(context.folder, {
+		served: context.records.graphs.list().map((graph) => graph.graphId),
+	});
+	return Capture.withPythonStoreGap(
+		Capture.storeCaptureHereOf(isHooked, context.records.project.captureFolder),
+		config?.graphs ?? [],
+	);
 }
 
 /** How long the poll reuses the status: its process probe and hook settings are not read at every poll. */

@@ -12,6 +12,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import { closestName } from "../lib/verb-table";
 import {
@@ -427,7 +428,7 @@ function changeWords(
 			: change.change === "items changed"
 				? itemsChangedWords(change.old, change.new)
 				: change.change;
-	return [`${at}  ${how} (${change.size} chars)${by}${keyed}`];
+	return [`${at}  ${how} (${plural(change.size, "char")})${by}${keyed}`];
 }
 
 /** LangGraph's own entry and exit tasks, never a narrower command's node. */

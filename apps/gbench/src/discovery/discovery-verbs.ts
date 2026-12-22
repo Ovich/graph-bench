@@ -292,12 +292,12 @@ function fixesOf(server: ServerView): string[] {
 		case "needs-credentials":
 			return credentialsNext;
 		case "cant-reach":
-			// D12, D15: the re-attach as a runnable line, the moved server as a hint (R7); by URL, its graphs being
-			// folded and never named by a `next:` (field-fixes#D1)
+			// D12, D15: by URL, its graphs being folded and never named by a `next:` (field-fixes#D1); F-status: it is
+			// attached already, so doctor's read of it, and a moved server's re-attach as a hint (R7)
 			return server.graphs[0]
 				? [
-						gbenchLine("attach", server.url),
-						"if your server moved: the same with its new URL",
+						gbenchLine("doctor", "--url", server.url),
+						"if your server moved: gbench attach with its new URL",
 					]
 				: [gbenchLine("doctor", "--url", server.url)];
 		case "unhealthy":
@@ -407,19 +407,30 @@ export const briefVerb: VerbHandler = async (context, request) => {
 				? []
 				: ["nothing new since the last brief"]),
 	].join("\n");
-	return answerOf(context, "brief", text, [...recordFirst, ...next], 0, {
-		servers: withServedFlags(servers).map((server) => ({
-			...server,
-			...(captures.has(server.url)
-				? { capture: captures.get(server.url) }
-				: {}),
-		})),
-		notices,
-		recording: {
-			...Recording.switchOf(context.records),
-			...(storeIdle ? { storeIdle } : {}),
+	// F-status: exit 0 when every attached server is up, 5 when any is not, as doctor's
+	const isAnyServerDown = servers.some(
+		(server) => server.reachability.kind !== "up",
+	);
+	return answerOf(
+		context,
+		"brief",
+		text,
+		[...recordFirst, ...next],
+		isAnyServerDown ? EXIT.serverUnreachable : EXIT.done,
+		{
+			servers: withServedFlags(servers).map((server) => ({
+				...server,
+				...(captures.has(server.url)
+					? { capture: captures.get(server.url) }
+					: {}),
+			})),
+			notices,
+			recording: {
+				...Recording.switchOf(context.records),
+				...(storeIdle ? { storeIdle } : {}),
+			},
 		},
-	});
+	);
 };
 
 /** The blocks upgrade's clear (recording-storage#1241), said by the first brief after it and never again. */

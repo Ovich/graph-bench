@@ -537,3 +537,17 @@ describe("diff shapes (graph-bench-large-state#D2)", () => {
 		});
 	});
 });
+
+test("V3-16: a change one character long is said `(1 char)`, never `(1 chars)`", () => {
+	const digits = {
+		...nested,
+		checkpoints: () =>
+			nested.checkpoints(r1).map((checkpoint, index) => ({
+				...checkpoint,
+				values: { ...checkpoint.values, stage: index % 10 },
+			})),
+	};
+	const shown = StateAnswers.steps(context, digits, r1, { steps: true });
+	expect(shown.text).toContain("(1 char)");
+	expect(shown.text).not.toContain("(1 chars)");
+});

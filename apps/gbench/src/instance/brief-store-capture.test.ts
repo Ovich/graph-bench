@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RECORD_ON_LINE } from "../lib/command-lines";
+import { invokedLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
 import { verbRoutes } from "./verb-routes";
@@ -35,8 +35,13 @@ test("no server running: the version and store-capture line first, then record o
 	);
 	expect(answer.text.split("\n")[0]).toMatch(
 		new RegExp(
-			`^gbench ${GBENCH_VERSION.replaceAll(".", "\\.")} · store capture: (on|off \\(.+\\))$`,
+			`^graph-bench ${GBENCH_VERSION.replaceAll(".", "\\.")} · store capture: (on|off \\(.+\\))$`,
 		),
+	);
+	// V3-7: the name once, then the version: never rewritten as the command gbench was invoked with
+	const header = answer.text.split("\n")[0] as string;
+	expect(invokedLine(header, `npx -y graph-bench@${GBENCH_VERSION}`)).toBe(
+		header,
 	);
 	// the person's Activity says what was read, never the version line (V2-18)
 	expect(answer.said).toBe("read the bench's brief");

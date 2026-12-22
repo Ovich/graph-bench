@@ -515,7 +515,13 @@ function runAnswer(
 				? [gbenchLine("wait", address)]
 				: [];
 	const next = [...wholeValueNexts, ...runNext, ...calls.next];
-	if (next.length === 0) next.push(gbenchLine("show", run.graphId));
+	// V3-16: a run with no call to follow whose state was recorded is read by its state, else by its graph
+	if (next.length === 0)
+		next.push(
+			runs.records.checkpoints.list(run).length
+				? gbenchLine("show", address, "--state")
+				: gbenchLine("show", run.graphId),
+		);
 	return aboutAddress(
 		context,
 		answerOf(context, "run", text, next, 0, {
