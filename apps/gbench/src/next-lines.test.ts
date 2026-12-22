@@ -404,7 +404,22 @@ test("V4-2: a line echoing inline JSON (Windows PowerShell 5.1 strips its inner 
 		kind: "ask",
 		line: "gbench resume shop/r1 --value-file '<path>' --ok '<their words>'",
 	});
+	// resend's --set has no file form: its key kept, its JSON a placeholder to fill
+	expect(
+		lineKindOf(
+			`gbench resend warm --set 'params.json:stop_sequences=["a"]' --n 2`,
+		),
+	).toEqual({
+		kind: "fill",
+		line: "gbench resend warm --set 'params.json:stop_sequences=<json>' --n 2",
+	});
 	// no inner double quote, nothing PowerShell 5.1 breaks: kept
+	expect(
+		lineKindOf("gbench resend warm --set 'params.json:stop_sequences=a,b'"),
+	).toEqual({
+		kind: "next",
+		line: "gbench resend warm --set 'params.json:stop_sequences=a,b'",
+	});
 	for (const line of [
 		"gbench run shop --input '@example'",
 		"gbench run shop --input '[1,2]'",

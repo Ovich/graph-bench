@@ -89,29 +89,37 @@ export function runnableLine(words: string[]): string | undefined {
 const PROGRAMS =
 	/^(gbench|git|npx|npm|pnpm|yarn|bun|uv|poetry|langgraph|cd|\.venv\S*)(\s|$)/;
 /** A word still to be filled in (`<dollars>`, `'<their words>'`), or one no quoting carries. */
-const TO_FILL = /(^|[\s/:])['"]?<[^<>\n]+>['"]?(?=[\s/:\]]|$)|(^|\s)…(\s|$)/;
+const TO_FILL = /(^|[\s/:=])['"]?<[^<>\n]+>['"]?(?=[\s/:\]]|$)|(^|\s)…(\s|$)/;
 
 /** Whether a line runs as printed: a program, with nothing left to fill in. Any other is told as a `hint:`. */
 export const runsAsPrinted = (line: string): boolean =>
 	PROGRAMS.test(line) && !TO_FILL.test(line);
 
-/** The flags a line may echo inline JSON after, and the file flag that gives it instead (D15). */
-const FILE_FLAG_OF: Record<string, string> = {
-	"--input": "--input-file",
-	"--value": "--value-file",
-};
-/** `--input <word>` or `--value <word>` in a printed line, its word bare, '…' or "…" as `quotedWord` writes it. */
-const INLINE_VALUE = /(?<=^|\s)(--input|--value) ('[^']*'|"[^"]*"|\S+)/g;
+/** A printed word's value, its outer single quotes taken off. */
+const unquoted = (word: string): string =>
+	word.startsWith("'") ? word.slice(1, -1) : word;
 
 /**
- * V4-2: a line that echoes an inline value holding a double quote (JSON) gives it from a file instead: Windows
- * PowerShell 5.1 strips the inner quotes, so the line as typed is not JSON there. Every printed line passes here.
+ * The flags a line may echo inline JSON after, and what it prints instead (D15): the file flag that gives it, or, for
+ * resend's `--set <path>=<json>`, which has none, its path kept and its JSON a placeholder.
+ */
+const JSON_OUT_OF: Record<string, (value: string) => string> = {
+	"--input": () => "--input-file '<path>'",
+	"--value": () => "--value-file '<path>'",
+	"--set": (value) => `--set '${unquoted(value).split("=")[0]}=<json>'`,
+};
+/** `--input`, `--value` or `--set <word>` in a printed line, its word bare, '…' or "…" as `quotedWord` writes it. */
+const INLINE_VALUE = /(?<=^|\s)(--input|--value|--set) ('[^']*'|"[^"]*"|\S+)/g;
+
+/**
+ * V4-2: a line that echoes an inline value holding a double quote (JSON) gives it otherwise: Windows PowerShell 5.1
+ * strips the inner quotes, so the line as typed is not JSON there. Every printed line passes here.
  */
 function withJsonFromFile(line: string): string {
 	return line.replace(INLINE_VALUE, (word, flag: string, value: string) =>
 		// a "…" word holds no inner double quote; a '…' or bare one may
 		!value.startsWith('"') && value.includes('"')
-			? `${FILE_FLAG_OF[flag]} '<path>'`
+			? (JSON_OUT_OF[flag]?.(value) ?? word)
 			: word,
 	);
 }
