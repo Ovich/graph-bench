@@ -194,7 +194,7 @@ export function drafted(
 				...(staleText(records, graph, dataVersion) ?? [
 					`no kept run of ${graph}: nothing to draft from`,
 				]),
-				...noCaseLines(graph),
+				...noCaseLines(records, graph),
 				...(most
 					? [
 							`or another graph: ${most.graph} has ${most.count} kept, ${gbenchLine("start", most.graph)} drafts it`,

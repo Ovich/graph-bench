@@ -204,8 +204,9 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	expect(application.exit).toBe(EXIT.refused);
 	expect(application.text.split("\n")).toEqual([
 		"no kept run of application: nothing to draft from",
-		"ask: gbench record --ok '<their words>' <your app's start command>",
-		"fill: gbench run application --input-file <input.json> --seed <file|run>, for a state the app hasn't reached",
+		// C3 #12: recording is on (the fixture's): said, never asked again; the input form the graph takes first
+		"recording is on: use the app to make some, or run one: gbench show application --input-example",
+		"fill: gbench run application --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached",
 		"or another graph: intake has 1 kept, gbench start intake drafts it",
 	]);
 	expect(existsSync(join(one, "experiments"))).toBe(false);
@@ -224,11 +225,17 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	expect(none.text).toBe(
 		[
 			"no kept run of intake: nothing to draft from",
-			"ask: gbench record --ok '<their words>' <your app's start command>",
-			"fill: gbench run intake --input-file <input.json> --seed <file|run>, for a state the app hasn't reached",
+			"recording is on: use the app to make some, or run one: gbench show intake --input-example",
+			"fill: gbench run intake --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached",
 		].join("\n"),
 	);
 	expect(none.next).toEqual([]);
+	// C3 #12: recording off, the person's yes to record is what is asked
+	const off = projectWith([]);
+	off.records.recordings.stop();
+	expect((await off.start("intake")).text.split("\n")[1]).toBe(
+		"ask: gbench record --ok '<their words>' <your app's start command>",
+	);
 	// T85: all kept stale: how many and why, never "no kept run"; one dataVersion they share is a way back
 	const stale = await projectWith([
 		invoked("e1", "u1", "3"),
@@ -237,7 +244,7 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	expect(stale.text.split("\n").slice(0, 3)).toEqual([
 		'2 kept of intake, all stale: kept under dataVersion "3", gbench.json declares "4"; a store kept under another is never replayed',
 		'fill: "dataVersion": "3" in gbench.json, if the store holds what it held then; else record them again',
-		"ask: gbench record --ok '<their words>' <your app's start command>",
+		"recording is on: use the app to make some, or run one: gbench show intake --input-example",
 	]);
 	const beforeAny = await projectWith([
 		[(invoked("e1", "u1")[0] as string).replace(',"dataVersion":"4"', "")],

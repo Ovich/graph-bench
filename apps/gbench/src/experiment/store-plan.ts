@@ -5,6 +5,7 @@ import type { ExperimentFile } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import type { CasesFound } from "../cases";
+import { Discovery } from "../discovery";
 import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 import { Versions } from "../versions";
@@ -12,10 +13,15 @@ import { Versions } from "../versions";
 /** The newest runs looked through for those recorded without the hook. */
 const RUNS_LOOKED = 50;
 
-/** The lines that keep a first case of a graph, one the person's yes, one the agent's to fill. */
-export const noCaseLines = (graph: string): string[] => [
-	"ask: gbench record --ok '<their words>' <your app's start command>",
-	`fill: gbench run ${graph} --input-file <input.json> --seed <file|run>, for a state the app hasn't reached`,
+/**
+ * The lines that keep a first case of a graph: recording on, said so with the run the graph's input takes first
+ * (C3 #12); off, the person's yes to record; then the seeded run, for a graph that reads its store.
+ */
+export const noCaseLines = (records: Records, graph: string): string[] => [
+	records.recordings.current()
+		? `recording is on: use the app to make some, or run one: ${Discovery.knownFirstRunLine(records, graph)}`
+		: "ask: gbench record --ok '<their words>' <your app's start command>",
+	`fill: gbench run ${graph} --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached`,
 ];
 
 /** A whole graph is replayed as its served graph: one langgraph.json doesn't serve is a fault. */

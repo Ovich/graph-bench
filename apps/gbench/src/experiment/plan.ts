@@ -156,7 +156,7 @@ export function planOf(
 		return {
 			refused: [
 				`no kept run of ${read.workOn.graph}`,
-				...noCaseLines(read.workOn.graph),
+				...noCaseLines(records, read.workOn.graph),
 			].join("\n"),
 			next: [],
 		};
