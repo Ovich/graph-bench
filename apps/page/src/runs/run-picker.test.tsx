@@ -7,6 +7,7 @@ import {
 	GraphRunRow,
 	OtherGraphsByRecording,
 	RecordingRuns,
+	RunPicker,
 	runCountWordsOf,
 } from "./run-picker";
 
@@ -112,4 +113,24 @@ test("the other graphs' runs, by recording, say who started each in the picker's
 	].map((match) => match[1]);
 	// the listing comes newest first; a thread reads oldest first
 	expect(origins).toEqual(["graph-bench", "seeded", "app"]);
+});
+
+test("V2-26: the header names the run that is open, never the newest when the open one is older than the list holds", () => {
+	const newest = Array.from({ length: 20 }, (_, at) =>
+		runOf(`r${24 - at}`, { byBench: true, startedBy: "graph-bench" }),
+	);
+	const header = (picked: string) =>
+		renderToStaticMarkup(
+			<RunPicker
+				reading={false}
+				runs={newest}
+				runCount={24}
+				picked={picked}
+				liveSeq={0}
+				onPick={() => {}}
+			/>,
+		);
+	expect(header("r1")).toContain("<b>r1</b>");
+	expect(header("r1")).not.toContain("<b>r24</b>");
+	expect(header("r24")).toContain("<b>r24</b>");
 });

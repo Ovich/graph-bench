@@ -284,6 +284,7 @@ export function AppShell() {
 							runCount={shownRunCount}
 							thread={runState}
 							picked={shown.runName}
+							open={shown.shownRun}
 							liveSeq={liveSeq}
 							onPick={(graphId, run) => show({ graphId, run })}
 						/>

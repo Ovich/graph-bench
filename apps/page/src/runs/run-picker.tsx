@@ -98,6 +98,8 @@ export function RunPicker(props: {
 	/** How many runs the graph has, as the sidebar says; the list holds the newest of them (T51). */
 	runCount?: number;
 	picked?: string;
+	/** The run open, read whole: listed too when it is older than the newest the list holds (V2-26). */
+	open?: RunSummary;
 	/** The state view of the run shown: it lists its thread's runs, each with the channels it changed. */
 	thread?: RunStateView;
 	liveSeq: number;
@@ -109,8 +111,14 @@ export function RunPicker(props: {
 	const [menuAt, setMenuAt] = useState({ top: 0, left: 0 });
 	const pickerRef = useRef<HTMLDivElement>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
+	// V2-26: the run open, never the newest in its stead
+	const runs =
+		props.open && !props.runs.some((run) => run.name === props.open?.name)
+			? [...props.runs, props.open]
+			: props.runs;
 	const shown =
-		props.runs.find((run) => run.name === props.picked) ?? props.runs[0];
+		runs.find((run) => run.name === props.picked) ??
+		(props.picked === undefined ? runs[0] : undefined);
 	const [chosenRecording, setChosenRecording] = useState<number>();
 	const listed = useRecordings(
 		open,
@@ -139,7 +147,7 @@ export function RunPicker(props: {
 		setOpen(false);
 		setChosenRecording(undefined);
 	}, [props.picked]);
-	if (props.runs.length === 0 && props.reading)
+	if (runs.length === 0 && props.reading)
 		return (
 			<span
 				className="run-picker none"
@@ -149,7 +157,7 @@ export function RunPicker(props: {
 				…
 			</span>
 		);
-	if (props.runs.length === 0)
+	if (runs.length === 0)
 		return (
 			<span
 				className="run-picker none"
@@ -169,7 +177,7 @@ export function RunPicker(props: {
 		// Focus goes back to the page, so g and f work at once (v4-F10).
 		buttonRef.current?.blur();
 	};
-	const hasCode = props.runs.some((run) => run.code);
+	const hasCode = runs.some((run) => run.code);
 	const recordings = listed.recordings;
 	return (
 		<div
@@ -200,7 +208,7 @@ export function RunPicker(props: {
 					}
 				}}
 			>
-				<b>{shown?.name}</b>{" "}
+				<b>{shown?.name ?? props.picked}</b>{" "}
 				{shown && <span className="f">{timeOf(shown.startedAt)}</span>}{" "}
 				<span aria-hidden="true">▾</span>
 			</button>
@@ -233,7 +241,7 @@ export function RunPicker(props: {
 							<span>{props.thread ? "channels changed" : ""}</span>
 							<span />
 						</div>
-						{threadsOf(props.runs, shown?.threadId).map(([thread, runs]) => (
+						{threadsOf(runs, shown?.threadId).map(([thread, runs]) => (
 							<div key={thread} className="rrthread" data-testid="graph-thread">
 								{runs.length > 1 && (
 									<div className="rrth f">
