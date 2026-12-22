@@ -9,7 +9,7 @@ import { git } from "../lib/git-fixture";
 import { Versions } from "../versions";
 import { permissionsMissing } from "./permissions";
 import { planOf } from "./plan";
-import { FILE, shopWith } from "./shop.fixture";
+import { FILE, MODEL, shopWith } from "./shop.fixture";
 import { startVerbOf } from "./start-verb";
 
 // each check of a file runs its readers and its checks, each in a process of its own
@@ -711,4 +711,15 @@ test("a recording from before nested tasks were kept: its step calls and cases c
 		"\n  r1 (2 step calls): recorded before nested tasks were kept: record again\n",
 	);
 	expect(answer.next[0]).toBe(RECORD_ON_LINE);
+});
+
+test("V5-m8: the count heading a file's faults is the lines listed under it, two faults on one line said as such", async () => {
+	const shop = shopWith();
+	shop.write(
+		FILE.replace(`may pay for: [${MODEL}]`, "may pay for: [<fill: models>]"),
+	);
+	const lines = (await shop.start({ "dry-run": true })).text.split("\n");
+	const listed = lines.filter((line) => /^ {2}line \d+:/.test(line));
+	expect(listed).toHaveLength(1);
+	expect(lines[0]).toBe("experiment.yaml: 2 faults on 1 line");
 });

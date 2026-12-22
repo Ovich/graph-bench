@@ -314,11 +314,17 @@ export const shortList = (names: readonly string[], most = NAMES_SHOWN) =>
 		: names.join(", ");
 
 function faulty(path: string, faults: readonly FileFault[]) {
+	const byLine = [...Map.groupBy(faults, ({ line }) => line)];
+	// V5-m8: the count heads the lines listed, faults sharing one said as such
+	const counted =
+		byLine.length === faults.length
+			? plural(faults.length, "fault")
+			: `${plural(faults.length, "fault")} on ${plural(byLine.length, "line")}`;
 	return {
 		refused: [
-			`${basename(path)}: ${plural(faults.length, "fault")}`,
+			`${basename(path)}: ${counted}`,
 			// one line a place in the file, each of its reasons in it
-			...[...Map.groupBy(faults, ({ line }) => line)]
+			...byLine
 				.sort(([one], [other]) => one - other)
 				.map(
 					([line, here]) =>
