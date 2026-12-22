@@ -195,12 +195,6 @@ jobs:
             sleep 2
           done
           cat "$RUNNER_TEMP/server.log"; echo "::error::${{ matrix.example }}'s langgraph dev did not answer /ok within 180 s"; exit 1
-      # T91 diagnostic, removed once read: what discovery sees of the served example on a Linux runner (reload on)
-      - name: what discovery sees of ${{ matrix.example }}'s server
-        continue-on-error: true
-        run: |
-          ps -ww -eo pid,ppid,args | grep -E 'langgraph|tsx' | grep -v grep | cut -c1-400 || true
-          timeout 30 bun -e 'import { listeners, runningServers } from "./apps/gbench/src/discovery/running-servers"; const all = await listeners(); console.log(JSON.stringify(all.filter(({ port }) => port === ${{ matrix.port }}))); console.log(JSON.stringify(await runningServers(), null, 1));'
       # T68c: at the repository's root (several servers) gbench opens no project: it runs from the example's folder
       - name: gbench doctor finds agent_${{ matrix.lang }}, research_${{ matrix.lang }} and review_${{ matrix.lang }}
         working-directory: examples/${{ matrix.example }}
