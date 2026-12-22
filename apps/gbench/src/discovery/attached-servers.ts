@@ -132,35 +132,38 @@ type DetachOutcome =
 	| { kind: "detached"; what: string; graphIds: string[] }
 	| { kind: "unknown-target"; attached: string[] };
 
-/** A typed server address against a recorded URL: either as written, or the same host and port under any scheme-less form. */
-function sameServerUrl(recorded: string, typed: string): boolean {
-	const bare = (url: string) =>
-		url
-			.trim()
-			.replace(/^https?:\/\//, "")
-			.replace(/\/+$/, "");
-	return (
-		bare(recorded) === bare(typed) || recorded.endsWith(`:${typed.trim()}`)
-	);
+/** A server address's host and port, with or without its scheme; undefined for one that is not an address. */
+function hostAndPort(
+	address: string,
+): { host: string; port: string } | undefined {
+	const bare = address
+		.trim()
+		.replace(/^https?:\/\//, "")
+		.replace(/\/+$/, "");
+	try {
+		const { hostname, port } = new URL(`http://${bare}`);
+		return { host: hostname, port };
+	} catch {
+		return undefined;
+	}
 }
 
-/** `localhost` names whichever loopback answers, so a typed `localhost:<port>` is the server already recorded at 127.0.0.1 or [::1] on that port. */
-function localhostAlias(a: string, b: string): boolean {
-	const parts = (url: string) => {
-		try {
-			const { hostname, port } = new URL(url);
-			return { host: hostname, port };
-		} catch {
-			return undefined;
-		}
-	};
-	const x = parts(a);
-	const y = parts(b);
-	if (!x || !y || x.port !== y.port || x.host === y.host) return false;
-	const loopback = ["127.0.0.1", "[::1]"];
+const LOOPBACK_LITERALS = ["127.0.0.1", "[::1]"];
+
+/**
+ * The one comparison of server addresses (CI-1): a typed or found address against a recorded URL, the same server when
+ * written alike under any scheme, typed as its bare port, or on the same port with `localhost` on one side and a loopback
+ * literal on the other, `localhost` naming whichever loopback answers. Two literals stay two servers (T91, field-019#D17).
+ */
+export function isSameAgentServer(recorded: string, typed: string): boolean {
+	if (recorded.endsWith(`:${typed.trim()}`)) return true;
+	const left = hostAndPort(recorded);
+	const right = hostAndPort(typed);
+	if (!left || !right || left.port !== right.port) return false;
+	if (left.host === right.host) return true;
 	return (
-		(x.host === "localhost" && loopback.includes(y.host)) ||
-		(y.host === "localhost" && loopback.includes(x.host))
+		(left.host === "localhost" && LOOPBACK_LITERALS.includes(right.host)) ||
+		(right.host === "localhost" && LOOPBACK_LITERALS.includes(left.host))
 	);
 }
 
@@ -367,6 +370,14 @@ export class AttachedServers {
 		};
 	}
 
+	/** A server that answered, under the URL it is already recorded at when that is the same server (CI-1). */
+	private asRecorded(found: ServerInfo): ServerInfo {
+		const recorded = this.recordedServerUrls().find((url) =>
+			isSameAgentServer(url, found.url),
+		);
+		return recorded ? { ...found, url: recorded } : found;
+	}
+
 	/** The attached graph an assistant belongs to, as its server last listed it. */
 	graphOfAssistant(assistantId: string): string | undefined {
 		for (const [graphId, assistant] of this.assistantByGraph)
@@ -392,11 +403,9 @@ export class AttachedServers {
 		});
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
-		const alias = this.recordedServerUrls().find((url) =>
-			localhostAlias(url, found.info.url),
-		);
-		const server = alias ? { ...found.info, url: alias } : found.info;
 		const read = await readGraphs(found.connection);
+		// named after the read: the watch may have renamed this server's row (by `localhost`) while it waited (CI-1)
+		const server = this.asRecorded(found.info);
 		this.reachabilityByUrl.set(server.url, {
 			kind: "up",
 			answeredAt: this.now(),
@@ -534,8 +543,8 @@ export class AttachedServers {
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
-		const server = found.info;
 		const read = await readGraphs(found.connection);
+		const server = this.asRecorded(found.info);
 		if (read.kind === "needs-credentials")
 			return { kind: "needs-credentials", server };
 		if (read.kind === "failed")
@@ -639,7 +648,7 @@ export class AttachedServers {
 			};
 		}
 		const url = this.recordedServerUrls().find((known) =>
-			sameServerUrl(known, target),
+			isSameAgentServer(known, target),
 		);
 		if (url === undefined)
 			return { kind: "unknown-target", attached: this.recordedServerUrls() };
@@ -956,7 +965,7 @@ export class AttachedServers {
 					...this.defaultServers,
 				]);
 		const free = named.filter(
-			(address) => !others.some((url) => sameServerUrl(url, address)),
+			(address) => !others.some((url) => isSameAgentServer(url, address)),
 		);
 		const addresses = own.length
 			? own.flatMap(({ urls }) => urls.slice(0, 1))
