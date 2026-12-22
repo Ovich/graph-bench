@@ -256,10 +256,11 @@ test("V2-3: the server row's tooltip says the CLI's capture words, the row's own
 	expect(html).not.toContain("· capture off");
 });
 
-test("round 2: a server row's facts are reached by the keyboard, said on focus", () => {
+// its tip on focus is the page's to show: components-gate.spec.ts (D1-3)
+test("round 2: a server row's facts are reached by the keyboard, its words the pointer's too", () => {
 	const html = railOf(serverOf("active"));
 	expect(html).toMatch(
-		/data-component="server-row"[^>]*data-tip="http:\/\/localhost:2025 · python/,
+		/data-component="server-row"[^>]*title="http:\/\/localhost:2025 · python/,
 	);
 	expect(html).toMatch(/data-component="server-row"[^>]*tabindex="0"/);
 });

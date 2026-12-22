@@ -47,10 +47,11 @@ test("T121: the spend beside the budget says it is kept after purges", () => {
 	);
 });
 
-test("round 2: the budget's split is reached by the keyboard, said on focus", () => {
+// its tip on focus is the page's to show: components-gate.spec.ts (D1-3)
+test("round 2: the budget's split is reached by the keyboard, its words the pointer's too", () => {
 	const html = renderToStaticMarkup(
 		<SpendingCapLine spending={spending(1.25)} />,
 	);
 	expect(html).toContain('tabindex="0"');
-	expect(html).toContain("data-tip=");
+	expect(html).toContain('title="spent $1.25 of');
 });
