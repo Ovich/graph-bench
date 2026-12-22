@@ -33,6 +33,7 @@ import {
 	purgeCapturedOfGraph,
 	purgeCapturedOfRuns,
 } from "./capture-purge";
+import { retentionDaysOf, writeRetentionDays } from "./capture-retention";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import { apiErrorOf, readCallsOf } from "./read-calls";
@@ -149,6 +150,9 @@ export const Calls = {
 		purgeOfRuns: purgeCapturedOfRuns,
 		unnamedGraphLines,
 		checkoutOf: checkoutOfCaptureFile,
+		/** The days a capture folder keeps its calls, and `gbench capture --retention`'s write of them. */
+		retentionDaysOf,
+		writeRetentionDays,
 	},
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,

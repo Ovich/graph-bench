@@ -10,10 +10,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { RECORD_ON_LINE } from "../lib/command-lines";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { PTH_FILE_NAME } from "./capture-plan";
-import { readRetentionDays } from "./capture-retention";
 import { isOkGiven, NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY } from "./env-file";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
@@ -172,7 +172,10 @@ export async function appCaptureAnswer(
 		// the one file written outside the bench's home: shown first, and asked for, as for a server
 		const told = [
 			project,
-			...whatCaptureDoes(captureFolder, readRetentionDays(captureFolder)),
+			...whatCaptureDoes(
+				captureFolder,
+				Calls.captured.retentionDaysOf(captureFolder),
+			),
 			"",
 			`writes ${pth}:`,
 			...pthLines(services.hookPaths()).map((line) => `  ${line}`),

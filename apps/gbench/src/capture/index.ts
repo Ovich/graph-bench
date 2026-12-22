@@ -3,6 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { type LangGraphJson, Project } from "../project";
 import { Records } from "../records";
@@ -15,7 +16,6 @@ import {
 	planOff,
 	planOn,
 } from "./capture-plan";
-import { readRetentionDays, writeRetentionDays } from "./capture-retention";
 import {
 	type CaptureState,
 	captureDirElsewhereOf,
@@ -193,7 +193,7 @@ function retentionLines(
 	dryRun: boolean,
 ): string[] {
 	if (days === undefined || dryRun) return [];
-	writeRetentionDays(captureFolder, days);
+	Calls.captured.writeRetentionDays(captureFolder, days);
 	return [`retention: ${days} days, applied when the bench starts`];
 }
 
@@ -222,7 +222,7 @@ async function onAnswer(
 	const told = [
 		...whatCaptureDoes(
 			sources.captureFolder,
-			readRetentionDays(sources.captureFolder),
+			Calls.captured.retentionDaysOf(sources.captureFolder),
 		),
 		"",
 		...planLines(plan, "writes"),
@@ -403,7 +403,7 @@ export const Capture = {
 				[
 					`capture: ${on ? "on" : "off"} (${config.language}, ${config.configFile})`,
 					`records: ${sources.captureFolder}`,
-					`retention: ${readRetentionDays(sources.captureFolder)} days`,
+					`retention: ${Calls.captured.retentionDaysOf(sources.captureFolder)} days`,
 					...retention,
 				].join("\n"),
 				{ on, captureFolder: sources.captureFolder },

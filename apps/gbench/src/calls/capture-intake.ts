@@ -29,10 +29,7 @@ import {
 	removeCaptureFiles,
 } from "./capture-files";
 import { retentionDaysOf } from "./capture-retention";
-import {
-	CAPTURE_INTAKE_EVERY_MS,
-	CAPTURE_RETENTION_DAYS_DEFAULT,
-} from "./consts";
+import { CAPTURE_INTAKE_EVERY_MS } from "./consts";
 
 const NEWLINE = 0x0a;
 
@@ -186,8 +183,7 @@ function readCaptureFiles(
 	const cutoffNow = () => {
 		cutoff ??= new Date(
 			(options.clock ?? (() => new Date()))().getTime() -
-				retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT) *
-					86_400_000,
+				retentionDaysOf(options.folder) * 86_400_000,
 		).toISOString();
 		return cutoff;
 	};
@@ -259,7 +255,7 @@ function applyRetention(
 	records: Records,
 	options: CaptureIntakeOptions,
 ): number {
-	const days = retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT);
+	const days = retentionDaysOf(options.folder);
 	const cutoff = new Date(
 		(options.clock ?? (() => new Date()))().getTime() - days * 86_400_000,
 	);
