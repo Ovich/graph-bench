@@ -218,34 +218,6 @@ export interface ProposedMix {
 	missing: string[];
 }
 
-/** A pool entry as the records keep it (`entries`): one served-graph invocation kept while recording was on. Replayed as
- * its input on a new thread: a source thread with earlier turns is told at `--dry-run` ("earlier turns not replayed"); no
- * prior state is seeded in slice 1. */
-export interface PoolEntryRecord extends PoolEntry {
-	/** The hook's id for the invocation (`InvokeLine.entry`). */
-	entry: string;
-	parentEntry?: string;
-	/** The run it was kept with: purged with it unless an experiment pinned it. */
-	sourceRun: string;
-	commitSha: string;
-	input: unknown;
-	configurable: Record<string, unknown>;
-	/** The invocation's start, ISO: given back on replay as `configurable.gbench.at`. */
-	startedAt: string;
-	/** The tag program's hash the tags were computed with: recomputed when it changes. */
-	tagsHash?: string;
-}
-
-/** An item as the records keep it (`items`): once per hash of its namespace, key and value. */
-export interface PoolItemRecord extends StoreItem {
-	hash: string;
-}
-
-/** One namespace of an entry's snapshot as the records keep it (`snapshots`). */
-export interface EntrySnapshotRecord extends Snapshot {
-	entry: string;
-}
-
 // The pool's reads, declared here, written behind the records (`apps/gbench/src/records/`, with the schema bump, T6):
 //   poolOf(records: Records, graph: string): PoolEntry[]        deduped by input and snapshot hash; stale kept apart
 //   proposedMix(pool: PoolEntry[], pick: PoolPick): ProposedMix
