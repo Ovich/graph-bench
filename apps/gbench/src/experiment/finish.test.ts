@@ -92,7 +92,7 @@ test("none held back: new replays of the same cases, said to prove less, and kep
 	const shop = shopWith({ conversations: 8 });
 	await shop.judged(shop.start());
 	const worktree = shop.worktree("a", FIRST);
-	const tried = await shop.judged(shop.tryIt(worktree));
+	await shop.judged(shop.tryIt(worktree));
 	const before = shop.sent.length;
 	const answer = await shop.judged(shop.finish(worktree));
 	expect(answer.text).toContain(
