@@ -19,10 +19,10 @@ interface PurgedExperiment {
 export function purgeExperiment(records: Records, n: number): PurgedExperiment {
 	const record = records.experiments.get(n);
 	if (!record) return { samples: 0, comparisons: 0, files: [] };
-	const report = reportPathOf(record);
+	const report = reportPathOf(records, record);
 	const reportShared = records.experiments
 		.list()
-		.some((other) => other.n !== n && reportPathOf(other) === report);
+		.some((other) => other.n !== n && reportPathOf(records, other) === report);
 	const seeds = Versions.storeSeedsFolderOf(records);
 	let seedNames: string[] = [];
 	try {

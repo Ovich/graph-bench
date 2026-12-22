@@ -1,6 +1,7 @@
 // What an experiment came to, told: in the answer of `finish`, and as a page beside the experiment's file, for the person and
 // for whoever finds the branch later. What the agent decided is told by where the file's lines stand.
 import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { ComparisonState, ExperimentFile } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { moneyText } from "../lib/money-text";
@@ -24,9 +25,15 @@ import {
 	versionLine,
 } from "./verdict";
 
-/** Beside the file: `experiment.yaml` → `experiment.report.md`. */
-export const reportPathOf = ({ setup }: ExperimentRecord): string =>
-	setup.file.path.replace(/\.[^.\\/]+$/, "").concat(".report.md");
+/** Beside the file: `experiment.yaml` → `experiment.report.md`; a file kept relative is the project's, never the
+ * working folder's (a seeded experiment's). */
+export const reportPathOf = (
+	{ project }: Pick<Records, "project">,
+	{ setup }: ExperimentRecord,
+): string =>
+	resolve(project.folder, setup.file.path)
+		.replace(/\.[^.\\/]+$/, "")
+		.concat(".report.md");
 
 /** `the person: see, work_on · the agent: cases, says when`. */
 function decidedText({ by }: ExperimentFile): string {
@@ -277,7 +284,7 @@ export function writeReport(
 	experiment: ExperimentRecord,
 	finished: Finished | undefined,
 ): string {
-	const path = reportPathOf(experiment);
+	const path = reportPathOf(records, experiment);
 	writeFileSync(path, reportText(records, experiment, finished));
 	return path;
 }
