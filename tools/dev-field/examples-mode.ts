@@ -112,6 +112,8 @@ export async function examplesServices(
 		Bun.spawnSync(
 			[
 				process.execPath,
+				// `capture on` writes the example's .env: gbench never reads it (it refuses to run once it has)
+				"--no-env-file",
 				join(repo, "apps", "gbench", "src", "main.ts"),
 				...args,
 			],
@@ -145,6 +147,7 @@ export async function examplesServices(
 		Bun.spawn(
 			[
 				process.execPath,
+				"--no-env-file",
 				join(repo, "apps", "gbench", "src", "main.ts"),
 				"attach",
 				`http://127.0.0.1:${py}`,

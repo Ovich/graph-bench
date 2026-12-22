@@ -276,7 +276,8 @@ export async function runFeed(
 	}
 	const py: FeedPlace = {
 		cwd: join(repo, "examples", "py-graph"),
-		gbench: [process.execPath, join(repo, "apps", "gbench", "src", "main.ts")],
+		// `capture on` writes the example's .env: gbench never reads it (it refuses to run once it has)
+		gbench: gbenchLine(repo),
 		env: { ...process.env, ...devHomeEnv(devHome), ...sendEnv() },
 		appEnv: {},
 	};
