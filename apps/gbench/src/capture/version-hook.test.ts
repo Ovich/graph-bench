@@ -31,8 +31,12 @@ test("NODE_OPTIONS (T40): every older hook of ours dropped, ours in the first on
 	const instance = process.env.NODE_OPTIONS;
 	process.env.NODE_OPTIONS = "--max-old-space-size=99";
 	try {
-		expect(hook.nodeOptionsFor(undefined, tmpdir())).not.toContain("99");
-		expect(hook.nodeOptionsFor("OTHER=1\n", tmpdir())).not.toContain("99");
+		expect(hook.nodeOptionsFor(undefined, tmpdir())).not.toContain(
+			"--max-old-space-size",
+		);
+		expect(hook.nodeOptionsFor("OTHER=1\n", tmpdir())).not.toContain(
+			"--max-old-space-size",
+		);
 	} finally {
 		if (instance === undefined) delete process.env.NODE_OPTIONS;
 		else process.env.NODE_OPTIONS = instance;
