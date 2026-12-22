@@ -4,13 +4,12 @@
 // starts. Prints the tree's peak at the end; when the cap kills the run it says `killed at the <n> MB cap: <command>`
 // and exits 137. `--memory-mb 0` measures without a cap. The default cap is a full suite's measured peak with headroom.
 // - Windows: a Job Object (tools/capped-run.ps1); also lists and stops any process the command left running.
-// - Linux: a systemd user scope with MemoryMax. Without systemd-run (a container, macOS), or with one whose scope has no
-//   memory controller (a GitHub runner, T91): a watchdog that sums the RSS of the command's process group and descendants
-//   every 200 ms, kills them all at the cap, and lists and stops what the command left running in its group.
+// - Linux and macOS: a watchdog that sums the RSS of the command's process group and descendants every 200 ms, kills them
+//   all at the cap, and lists and stops what the command left running in its group. Never a systemd scope (T91): at its
+//   cap the OOM kill took the scope's own reader too, so the kill went unsaid, and it listed nothing left running.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 // A full suite measured on Windows at bdfa801e: `bun test` 2981 MB, tools/e2e.mjs 5511 MB (Chromium and the example servers
 // included); the default leaves about a quarter over the larger.
@@ -49,60 +48,6 @@ function runInJobObject() {
 		},
 	);
 	return ran.status ?? 1;
-}
-
-/** The scope's cgroup, read from inside it: its memory.peak is there only where the user's manager has the memory controller. */
-const readsScopeMemory =
-	'cat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | tail -1)/memory.peak"';
-
-async function runInMemoryScope() {
-	const scopeProbe = spawnSync(
-		"systemd-run",
-		["--user", "--scope", "--quiet", "--", "sh", "-c", readsScopeMemory],
-		{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-	);
-	if (scopeProbe.status !== 0 && scopeProbe.error === undefined)
-		// T91: a GitHub runner has systemd-run but delegates no memory controller to the user: no cap, no peak there
-		console.error(
-			"capped-run: systemd-run's scope has no memory controller here: the watchdog caps the run",
-		);
-	if (scopeProbe.status !== 0) return await runUnderRssWatchdog();
-	const scratch = mkdtempSync(join(tmpdir(), "capped-run-"));
-	const outcome = join(scratch, "outcome");
-	const limits =
-		capMB > 0 ? ["-p", `MemoryMax=${capMB}M`, "-p", "MemorySwapMax=0"] : [];
-	// The shell stays in the scope after the command ends, so the scope's cgroup can still be read.
-	const readCgroupAfter =
-		'cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | tail -1); out=$1; shift; "$@"; rc=$?; ' +
-		'echo "$(cat $cg/memory.peak 2>/dev/null || echo 0) $(grep oom_kill $cg/memory.events | cut -d" " -f2) $rc" > "$out"; exit $rc';
-	const ran = spawnSync(
-		"systemd-run",
-		[
-			"--user",
-			"--scope",
-			"--quiet",
-			...limits,
-			"--",
-			"sh",
-			"-c",
-			readCgroupAfter,
-			"sh",
-			outcome,
-			...argv,
-		],
-		{ stdio: "inherit" },
-	);
-	let [peakBytes, oomKills] = [0, 0];
-	try {
-		[peakBytes, oomKills] = readFileSync(outcome, "utf8")
-			.trim()
-			.split(" ")
-			.map(Number);
-	} catch {}
-	rmSync(scratch, { recursive: true, force: true });
-	const killedAtCap = capMB > 0 && oomKills > 0;
-	report(Math.round(peakBytes / 2 ** 20), killedAtCap);
-	return killedAtCap ? 137 : (ran.status ?? 1);
 }
 
 let pageBytes;
@@ -268,5 +213,5 @@ function report(peakMB, killedAtCap, measured = "used by the tree") {
 
 // last, so every declaration above is in place before the run starts
 const exitCode =
-	process.platform === "win32" ? runInJobObject() : await runInMemoryScope();
+	process.platform === "win32" ? runInJobObject() : await runUnderRssWatchdog();
 process.exit(exitCode);
