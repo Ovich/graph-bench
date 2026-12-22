@@ -613,6 +613,13 @@ span.rail-flag.waiting {
 	text-underline-offset: 3px;
 	cursor: pointer;
 }
+/* V2-29: an address a banner says is followed, never copied */
+.banner a {
+	color: inherit;
+	font-weight: 600;
+	text-underline-offset: 3px;
+	overflow-wrap: anywhere;
+}
 /* T51: a banner that asks nothing closes on a press */
 .banner .banner-close {
 	float: right;

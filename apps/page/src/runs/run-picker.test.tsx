@@ -1,7 +1,13 @@
 // The code column of the run list: only for runs of several checkouts, its commit never cut.
 import { expect, test } from "bun:test";
+import type { RunSummary } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CodeOf, runCountWordsOf } from "./run-picker";
+import {
+	CodeOf,
+	GraphRunRow,
+	OtherGraphsByRecording,
+	runCountWordsOf,
+} from "./run-picker";
 
 const shown = (at: string) =>
 	renderToStaticMarkup(<CodeOf code={{ at, checkout: "C:/wt/fixes" }} />);
@@ -21,4 +27,68 @@ test("T51: the graph's runs counted as the sidebar counts them, the list's newes
 	expect(runCountWordsOf(30, 20)).toBe("30 runs, the newest 20 here");
 	expect(runCountWordsOf(3, 3)).toBe("3 runs");
 	expect(runCountWordsOf(undefined, 1)).toBe("1 run");
+});
+
+const runOf = (
+	name: string,
+	origin: Pick<RunSummary, "byBench" | "startedBy">,
+	status: RunSummary["status"] = "success",
+) =>
+	({
+		graphId: "intake_js",
+		name,
+		address: `intake_js/${name}`,
+		threadId: "t-1",
+		runId: `id-${name}`,
+		status,
+		startedAt: "2026-12-22T09:00:00Z",
+		endedAt: "2026-12-22T09:00:05Z",
+		calls: 2,
+		...origin,
+	}) as RunSummary;
+
+const originOf = (run: RunSummary) =>
+	/data-testid="graph-run-origin">([^<]*)</.exec(
+		renderToStaticMarkup(
+			<GraphRunRow
+				run={run}
+				current={false}
+				hasCode={false}
+				onPick={() => {}}
+			/>,
+		),
+	)?.[1];
+
+test("V2-28: every row of the graph's runs says who started it, the failed seeded run too", () => {
+	expect(originOf(runOf("r1", { byBench: false, startedBy: "app" }))).toBe(
+		"app",
+	);
+	expect(originOf(runOf("r3", { byBench: true, startedBy: "seeded" }))).toBe(
+		"seeded",
+	);
+	expect(
+		originOf(runOf("r6", { byBench: true, startedBy: "seeded" }, "error")),
+	).toBe("seeded");
+	expect(
+		originOf(runOf("r7", { byBench: true, startedBy: "graph-bench" })),
+	).toBe("graph-bench");
+});
+
+const otherGraphs = (recordings?: []) =>
+	renderToStaticMarkup(
+		<OtherGraphsByRecording
+			recordings={recordings}
+			onChoose={() => {}}
+			onPick={() => {}}
+		/>,
+	);
+
+test("V2-31: a project with no recording says so once read, never a wait with no end", () => {
+	const empty = otherGraphs([]);
+	expect(empty).toContain("no recording yet");
+	expect(empty).not.toContain("…");
+	expect(empty).not.toContain("runs in");
+	const reading = otherGraphs(undefined);
+	expect(reading).toContain("…");
+	expect(reading).not.toContain("no recording yet");
 });

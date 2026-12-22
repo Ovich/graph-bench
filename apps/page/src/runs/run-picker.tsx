@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { countOf, dollarsOf, percentOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { localTimeOf } from "../lib/local-time";
+import { runOriginOf } from "./run-origin";
 
 const timeOf = (iso: string) => localTimeOf(iso);
 const endOf = (
@@ -170,7 +171,6 @@ export function RunPicker(props: {
 	};
 	const hasCode = props.runs.some((run) => run.code);
 	const recordings = listed.recordings;
-	const recording = recordings?.find((each) => each.id === pickedRecording);
 	return (
 		<div
 			className="run-picker"
@@ -224,6 +224,7 @@ export function RunPicker(props: {
 							<i />
 							<span>run</span>
 							<span>started</span>
+							<span>by</span>
 							{hasCode && <span>code</span>}
 							<span className="r">time</span>
 							<span className="r">calls</span>
@@ -240,161 +241,224 @@ export function RunPicker(props: {
 										{runs.length} runs, the first on top
 									</div>
 								)}
-								{runs.map((run) => {
-									const current = run.name === shown?.name;
-									const changed = props.thread?.runs
-										.find((each) => each.run === run.name)
-										?.changes.map((change) => change.channel);
-									return (
-										<button
-											type="button"
-											role="menuitem"
-											key={run.name}
-											className={current ? "rrr on" : "rrr"}
-											aria-current={current}
-											data-testid="graph-run"
-											// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
-											autoFocus={current}
-											onClick={() => pick(run.graphId, run.name)}
-										>
-											<i className="rrcheck">{current ? "✓" : ""}</i>
-											<b title={run.name}>{run.name}</b>
-											<span className="f">{timeOf(run.startedAt)}</span>
-											{hasCode && <CodeOf code={run.code} />}
-											<span className="r">
-												{run.endedAt
-													? clockWords(
-															Date.parse(run.endedAt) -
-																Date.parse(run.startedAt),
-														)
-													: ""}
-											</span>
-											<span className="r">{run.calls}</span>
-											<span className="r">
-												{run.cost == null ? "" : dollarsOf(run.cost)}
-											</span>
-											<span className="r">
-												{run.readShare == null ? "" : percentOf(run.readShare)}
-											</span>
-											<span className="rrch" title={changed?.join(", ")}>
-												{changed && (
-													<>
-														<b>{changed.length}</b> {changed.join(", ")}
-													</>
-												)}
-											</span>
-											<span
-												className={endOf(run) === "success" ? "f" : "rrend"}
-											>
-												{endOf(run)}
-											</span>
-										</button>
-									);
-								})}
+								{runs.map((run) => (
+									<GraphRunRow
+										key={run.name}
+										run={run}
+										current={run.name === shown?.name}
+										hasCode={hasCode}
+										changed={props.thread?.runs
+											.find((each) => each.run === run.name)
+											?.changes.map((change) => change.channel)}
+										onPick={() => pick(run.graphId, run.name)}
+									/>
+								))}
 							</div>
 						))}
 					</div>
-					<div
-						className="recsel"
-						data-component="recording-selector"
-						data-testid="recording-selector"
+					<OtherGraphsByRecording
+						recordings={recordings}
+						picked={pickedRecording}
+						runs={listed.runs}
+						shownGraphId={shown?.graphId}
+						onChoose={setChosenRecording}
+						onPick={pick}
+					/>
+				</div>
+			)}
+		</div>
+	);
+}
+
+/** One run of the graph shown, in columns; who started it said on every row (T83, V2-28). */
+export function GraphRunRow(props: {
+	run: RunSummary;
+	current: boolean;
+	hasCode: boolean;
+	/** The channels it changed, when the state view of its thread is read. */
+	changed?: string[];
+	onPick: () => void;
+}) {
+	const { run, current, changed } = props;
+	return (
+		<button
+			type="button"
+			role="menuitem"
+			className={current ? "rrr on" : "rrr"}
+			aria-current={current}
+			data-testid="graph-run"
+			// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
+			autoFocus={current}
+			onClick={props.onPick}
+		>
+			<i className="rrcheck">{current ? "✓" : ""}</i>
+			<b title={run.name}>{run.name}</b>
+			<span className="f">{timeOf(run.startedAt)}</span>
+			<span className="f" data-testid="graph-run-origin">
+				{runOriginOf(run)}
+			</span>
+			{props.hasCode && <CodeOf code={run.code} />}
+			<span className="r">
+				{run.endedAt
+					? clockWords(Date.parse(run.endedAt) - Date.parse(run.startedAt))
+					: ""}
+			</span>
+			<span className="r">{run.calls}</span>
+			<span className="r">{run.cost == null ? "" : dollarsOf(run.cost)}</span>
+			<span className="r">
+				{run.readShare == null ? "" : percentOf(run.readShare)}
+			</span>
+			<span className="rrch" title={changed?.join(", ")}>
+				{changed && (
+					<>
+						<b>{changed.length}</b> {changed.join(", ")}
+					</>
+				)}
+			</span>
+			<span className={endOf(run) === "success" ? "f" : "rrend"}>
+				{endOf(run)}
+			</span>
+		</button>
+	);
+}
+
+/**
+ * The other graphs' runs, by recording: the recordings, then the picked one's runs. A project with no recording says so
+ * once the read answers, never a wait with no end (V2-31).
+ */
+export function OtherGraphsByRecording(props: {
+	/** Not read yet while undefined. */
+	recordings?: RecordingSummary[];
+	picked?: number;
+	/** The picked recording's runs; not read yet while undefined. */
+	runs?: RunListing[];
+	shownGraphId?: string;
+	onChoose: (recording: number) => void;
+	onPick: (graphId: string, run: string) => void;
+}) {
+	const { recordings, picked } = props;
+	const recording = recordings?.find((each) => each.id === picked);
+	return (
+		<>
+			<div
+				className="recsel"
+				data-component="recording-selector"
+				data-testid="recording-selector"
+			>
+				<div className="recst">Other graphs, by recording</div>
+				{recordings === undefined && <div className="f rrempty">…</div>}
+				{recordings?.length === 0 && (
+					<div className="f rrempty" data-testid="no-recording">
+						no recording yet
+					</div>
+				)}
+				{recordings?.map((each) => (
+					<button
+						type="button"
+						role="menuitem"
+						key={each.id}
+						className={each.id === picked ? "recrow on" : "recrow"}
+						data-testid="recording-row"
+						onClick={() => props.onChoose(each.id)}
 					>
-						<div className="recst">Other graphs, by recording</div>
-						{recordings === undefined && <div className="f rrempty">…</div>}
-						{recordings?.map((each) => (
-							<button
-								type="button"
-								role="menuitem"
-								key={each.id}
-								className={each.id === pickedRecording ? "recrow on" : "recrow"}
-								data-testid="recording-row"
-								onClick={() => setChosenRecording(each.id)}
+						<span className={each.live ? "sonar on sm" : "sonar sm"}>
+							<i />
+						</span>
+						<b>{each.name}</b>{" "}
+						<span className="f">
+							{timeOf(each.startedAt)} · {durationOf(each)} · {each.runCount}{" "}
+							run{each.runCount === 1 ? "" : "s"} ·{" "}
+							{each.graphs.join(", ") || "no graph yet"} · {sizeOf(each.bytes)}
+							{each.cut ? ` · ${each.cut} cut by stop` : ""}
+						</span>
+					</button>
+				))}
+			</div>
+			{recordings?.length !== 0 && (
+				<RecordingRuns
+					name={recording?.name}
+					runs={props.runs}
+					shownGraphId={props.shownGraphId}
+					onPick={props.onPick}
+				/>
+			)}
+		</>
+	);
+}
+
+/** The picked recording's runs of the other graphs, by graph, then thread. */
+function RecordingRuns(props: {
+	name?: string;
+	runs?: RunListing[];
+	shownGraphId?: string;
+	onPick: (graphId: string, run: string) => void;
+}) {
+	return (
+		<div
+			className="recruns"
+			data-component="recording-runs"
+			data-testid="recording-runs"
+		>
+			<div className="recst">runs in {props.name ?? "…"}</div>
+			{props.runs === undefined ? (
+				<div className="f rrempty">…</div>
+			) : props.runs.length === 0 ? (
+				<div className="f rrempty">no run in this recording</div>
+			) : (
+				graphsOf(
+					props.runs.filter((run) => run.graphId !== props.shownGraphId),
+				).map(([graphId, threads]) => (
+					<div className="rrg" key={graphId}>
+						<div className="rrgh">{graphId}</div>
+						{threads.map((thread) => (
+							<div
+								className="rrt"
+								key={thread[0]?.threadId}
+								data-testid="run-thread"
 							>
-								<span className={each.live ? "sonar on sm" : "sonar sm"}>
-									<i />
-								</span>
-								<b>{each.name}</b>{" "}
-								<span className="f">
-									{timeOf(each.startedAt)} · {durationOf(each)} ·{" "}
-									{each.runCount} run{each.runCount === 1 ? "" : "s"} ·{" "}
-									{each.graphs.join(", ") || "no graph yet"} ·{" "}
-									{sizeOf(each.bytes)}
-									{each.cut ? ` · ${each.cut} cut by stop` : ""}
-								</span>
-							</button>
+								<div className="rrth f">
+									thread {thread[0]?.threadId.slice(0, 8)} · {thread.length} run
+									{thread.length === 1 ? "" : "s"}
+								</div>
+								{thread.map((run, turn) => (
+									<button
+										type="button"
+										role="menuitem"
+										key={run.name}
+										className="rrr"
+										onClick={() => props.onPick(run.graphId, run.name)}
+									>
+										{timeOf(run.startedAt)} <b>{run.name}</b>{" "}
+										<span className="f">
+											{run.startedAtNode
+												? "node run"
+												: turn === 0
+													? "input"
+													: "resume"}{" "}
+											· {callsOf(run)} · {endOf(run)}
+											{run.code && (
+												<span title={run.code.checkout}> · {run.code.at}</span>
+											)}
+											{run.startedBy === "seeded"
+												? " · seeded"
+												: run.byBench
+													? ""
+													: ` · started by ${run.startedBy}`}
+										</span>
+										{run.startedAtNode && (
+											<span
+												className="pill atnode"
+												data-component="run-started-at"
+											>
+												started at {run.startedAtNode}
+											</span>
+										)}
+									</button>
+								))}
+							</div>
 						))}
 					</div>
-					<div
-						className="recruns"
-						data-component="recording-runs"
-						data-testid="recording-runs"
-					>
-						<div className="recst">runs in {recording?.name ?? "…"}</div>
-						{listed.runs === undefined ? (
-							<div className="f rrempty">…</div>
-						) : listed.runs.length === 0 ? (
-							<div className="f rrempty">no run in this recording</div>
-						) : (
-							graphsOf(
-								listed.runs.filter((run) => run.graphId !== shown?.graphId),
-							).map(([graphId, threads]) => (
-								<div className="rrg" key={graphId}>
-									<div className="rrgh">{graphId}</div>
-									{threads.map((thread) => (
-										<div
-											className="rrt"
-											key={thread[0]?.threadId}
-											data-testid="run-thread"
-										>
-											<div className="rrth f">
-												thread {thread[0]?.threadId.slice(0, 8)} ·{" "}
-												{thread.length} run{thread.length === 1 ? "" : "s"}
-											</div>
-											{thread.map((run, turn) => (
-												<button
-													type="button"
-													role="menuitem"
-													key={run.name}
-													className="rrr"
-													onClick={() => pick(run.graphId, run.name)}
-												>
-													{timeOf(run.startedAt)} <b>{run.name}</b>{" "}
-													<span className="f">
-														{run.startedAtNode
-															? "node run"
-															: turn === 0
-																? "input"
-																: "resume"}{" "}
-														· {callsOf(run)} · {endOf(run)}
-														{run.code && (
-															<span title={run.code.checkout}>
-																{" "}
-																· {run.code.at}
-															</span>
-														)}
-														{run.startedBy === "seeded"
-															? " · seeded"
-															: run.byBench
-																? ""
-																: ` · started by ${run.startedBy}`}
-													</span>
-													{run.startedAtNode && (
-														<span
-															className="pill atnode"
-															data-component="run-started-at"
-														>
-															started at {run.startedAtNode}
-														</span>
-													)}
-												</button>
-											))}
-										</div>
-									))}
-								</div>
-							))
-						)}
-					</div>
-				</div>
+				))
 			)}
 		</div>
 	);

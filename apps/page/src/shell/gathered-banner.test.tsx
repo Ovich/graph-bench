@@ -24,3 +24,12 @@ test("T66: each line a start said is its own line in the banner", () => {
 		`<div>${escaped(removed)}</div><div>${escaped(freed)}</div>`,
 	);
 });
+
+test("V2-29: the index's address in the earlier-records line is a link, its words around it kept", () => {
+	const line =
+		"earlier records of this repository are in C:/home/shared: open http://localhost:47861/open/ab12cd";
+	const html = renderToStaticMarkup(<GatheredBanner polled={line} />);
+	expect(html).toContain(
+		'<div>earlier records of this repository are in C:/home/shared: open <a href="http://localhost:47861/open/ab12cd">http://localhost:47861/open/ab12cd</a></div>',
+	);
+});
