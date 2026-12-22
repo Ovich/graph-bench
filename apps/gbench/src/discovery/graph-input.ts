@@ -92,14 +92,18 @@ function exampleValueOf(
 }
 
 /** An input built from the input schema: each property's default, else its first example, nested objects built alike; undefined when a required one has none (D16, D40 (8)). */
-function exampleFromSchema(schema: unknown): unknown {
+export function exampleFromSchema(schema: unknown): unknown {
 	const root = schema as JsonSchema | undefined;
 	if (!root || typeof root !== "object") return undefined;
 	const full = resolved(root, root, 0);
 	if (!full.properties) return full.required?.length ? undefined : {};
 	const { default: _default, examples: _examples, ...shape } = full;
 	const built = exampleValueOf(shape, root, 0);
-	return built.found ? built.value : undefined;
+	// T85: fields none of which gives a value (a JS Annotation state) build no example: `{}` runs nothing; the skeleton names them
+	const isEmpty =
+		Object.keys(full.properties).length > 0 &&
+		Object.keys(built.value ?? {}).length === 0;
+	return built.found && !isEmpty ? built.value : undefined;
 }
 
 /** What the agent writes into a messages state's first message (fixes#D7). */

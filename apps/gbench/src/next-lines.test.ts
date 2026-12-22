@@ -18,7 +18,11 @@ import {
 } from "@graph-bench/contracts";
 import { Capture } from "./capture";
 import { attachVerb, Discovery, inputSkeletonOf } from "./discovery";
-import { hasMessagesField, placeholderPathOf } from "./discovery/graph-input";
+import {
+	exampleFromSchema,
+	hasMessagesField,
+	placeholderPathOf,
+} from "./discovery/graph-input";
 import { type InstanceContext, verbRoutes } from "./instance/verb-routes";
 import { Lab, labVerb, resendVerb } from "./lab";
 import { sendCheckOf } from "./lab/lab-sending";
@@ -561,6 +565,21 @@ test("T71: show --input-example of a store graph: a seeded run's kept input, els
 			properties: { owner: { type: "object" }, documentId: { type: "string" } },
 		}).skeleton,
 	).toEqual({ owner: {}, documentId: "<documentId>" });
+	// T85: a JS Annotation state's input schema, as its server gives it: fields, none required, no default; no `{}` example
+	const annotation = {
+		type: "object",
+		properties: {
+			userId: { type: "string" },
+			notes: { type: "array", items: { type: "string" } },
+		},
+		$schema: "http://json-schema.org/draft-07/schema#",
+	};
+	expect(exampleFromSchema(annotation)).toBeUndefined();
+	expect(inputSkeletonOf(annotation).skeleton).toEqual({
+		userId: "<userId>",
+		notes: [],
+	});
+	expect(exampleFromSchema({ type: "object", properties: {} })).toEqual({});
 	// a seeded run's row keeps no input: its invocation does
 	context.records.entries.add({
 		type: "invoke",
