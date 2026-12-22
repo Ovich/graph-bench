@@ -1,7 +1,7 @@
 // One case of a version, whole: both outputs as the judges read them, what they chose and why, and each model call's raw
 // answer. Where no replay is named it is the one that lost on the most questions.
 import {
-	orderWordsOf,
+	disagreedWordsOf,
 	type PairJudgement,
 	reasonInNames,
 } from "@graph-bench/contracts";
@@ -216,11 +216,9 @@ function answerLines({ answers, version }: CaseShown, original: string) {
 					value === 1 ? original : value === 0 ? version : "neither",
 				);
 				const why = whyOf(picks);
-				// T146: who was picked in each order the outputs were shown in, where the order changed it
-				const shown = ordersOf(picks);
-				const orders =
-					shown.ordersDisagree && orderWordsOf(shown, original, version);
-				return `  ${reading}: ${[...new Set(chosen)].join(", then ")}${orders ? ` · order: ${orders}` : ""}${why ? ` · ${why}` : ""}`;
+				// T146: the two picks where the pair's two judgments disagreed
+				const disagreed = disagreedWordsOf(ordersOf(picks), original, version);
+				return `  ${reading}: ${[...new Set(chosen)].join(", then ")}${disagreed ? ` · ${disagreed}` : ""}${why ? ` · ${why}` : ""}`;
 			}
 			const sides = (["a", "b"] as const).map((side) => {
 				const own = its.filter(

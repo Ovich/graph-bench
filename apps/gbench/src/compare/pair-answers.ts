@@ -136,7 +136,7 @@ function summaryOf(
 }
 
 /** The second version's share of the picks with it shown first and shown second, where both were asked (T146); the two
- * not saying the same: the order changed the answer. */
+ * not saying the same: the pair's two judgments disagreed. */
 export function ordersOf(
 	picks: PairJudgement[],
 ): Pick<PairReadingSummary, "orders" | "ordersDisagree"> {

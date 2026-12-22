@@ -3,11 +3,11 @@
 import {
 	type ComparisonState,
 	type CriterionVerdict,
+	disagreedCountOf,
+	disagreedCountWords,
 	identicalOutputsWordsOf,
 	judgeText,
 	missingText,
-	orderChangedOf,
-	orderChangedWords,
 	partlyReadTexts,
 	reasonInNames,
 	SAME_BAND,
@@ -297,11 +297,11 @@ export function verdictOf(
 			return {
 				name: verdict.reading,
 				says,
-				// T146: beside the A/A line, how often the order the outputs were shown in changed the judges' pick
+				// T146: beside the A/A line, how often a pair's two judgments disagreed
 				text: [
 					questionText(verdict, state),
 					Compare.spreadText(verdict),
-					orderChangedWords(orderChangedOf(pairs, verdict.reading)),
+					disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
 				]
 					.filter(Boolean)
 					.join(" · "),

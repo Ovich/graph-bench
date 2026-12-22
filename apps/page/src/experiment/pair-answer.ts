@@ -2,7 +2,7 @@
 // check; which side it leans to; what stands behind it.
 import {
 	type CriterionGrader,
-	orderPicksOf,
+	disagreedWordsOf,
 	type PairReadingSummary,
 	valueReachOf,
 } from "@graph-bench/contracts";
@@ -17,7 +17,7 @@ export interface PairAnswer {
 	short: string;
 	/** The side it leans to: the second version's, the first's, neither, not answered. */
 	lean: "b" | "a" | "t" | "none";
-	/** The judges picked differently with the outputs shown one way round and the other. */
+	/** The pair's two judgments disagreed. */
 	isSplit: boolean;
 	title: string;
 }
@@ -43,29 +43,23 @@ function changeWords(
 
 const leanBy = (apart: number) => (apart > 0 ? "b" : apart < 0 ? "a" : "t");
 
-/** What judges picked in the two orders the outputs were shown in, as a reader says it; split, each order named as the
- * CLI names it (T146), so a reader sees whether the judge favours the first slot or the second. */
+/** What judges picked in the pair's two judgments, as a reader says it; where they disagreed, the two picks in the words
+ * the CLI says (T146). */
 function picksTold(
-	b: number,
+	summary: Pick<PairReadingSummary, "bShare" | "ordersDisagree" | "orders">,
 	a: string,
 	bName: string,
-	isSplit: boolean,
-	orders: PairReadingSummary["orders"],
 ): string {
+	const disagreed = disagreedWordsOf(summary, a, bName);
+	if (disagreed) return `${disagreed}. Not reliable.`;
+	const b = summary.bShare ?? 0.5;
 	const named = (share: number) =>
 		share > 0.5 ? bName : share < 0.5 ? a : "a tie";
-	if (!isSplit)
-		return b === 1 || b === 0
-			? `Judges preferred ${named(b)} in both orders.`
-			: b === 0.5
-				? "Judges called it a tie in both orders."
-				: `Judges preferred ${named(b)} more often than ${b > 0.5 ? a : bName}.`;
-	const picks = orderPicksOf({ orders }, a, bName);
-	if (picks)
-		return `Order changed the pick: ${bName} shown first: ${picks.bFirst} · ${bName} shown second: ${picks.bSecond}. Not reliable.`;
-	const [one, other] =
-		b === 0.5 ? [bName, a] : b > 0.5 ? [bName, "a tie"] : [a, "a tie"];
-	return `Judges changed their pick when the two outputs were swapped: ${one} in one order, ${other} in the other. Not reliable.`;
+	return b === 1 || b === 0
+		? `Judges preferred ${named(b)} in both judgments.`
+		: b === 0.5
+			? "Judges called it a tie in both judgments."
+			: `Judges preferred ${named(b)} more often than ${b > 0.5 ? a : bName}.`;
 }
 
 /** Each side's answer in a sentence: `85 % passed in original, 86 % in v6.`, `Judges graded original 3 of 5, v6 4 of 5.` */
@@ -108,7 +102,7 @@ export function pairAnswerOf(
 			short: PICK_MARKS[lean],
 			lean,
 			isSplit,
-			title: `${identifierOf(reading)}: ${picksTold(bShare, a, b, isSplit, on.orders)}`,
+			title: `${identifierOf(reading)}: ${picksTold({ bShare, ...on }, a, b)}`,
 		};
 	}
 	const [before, now] = [gradeWords(on.a, grader), gradeWords(on.b, grader)];

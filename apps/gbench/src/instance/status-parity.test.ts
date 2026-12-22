@@ -9,15 +9,14 @@ import {
 	type ComparisonDetail,
 	columnDecimalsOf,
 	columnDollarsText,
+	disagreedCountOf,
+	disagreedCountWords,
+	disagreedWordsOf,
 	type ExperimentLine,
 	identicalOutputsWordsOf,
 	type LabDetail,
 	labMatchLineOf,
 	type OverviewVerdict,
-	orderChangedOf,
-	orderChangedWords,
-	orderPicksOf,
-	orderWordsOf,
 	type PairReadingSummary,
 	type ProjectSpending,
 	pythonStoreGapOf,
@@ -1942,11 +1941,11 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 	}
 }, 60_000);
 
-test("T146 parity: where the order the outputs were shown in changed the judges' pick, show v1 counts it per question as the page's pairs (/api/comparisons) do, and show <case> names each order's pick as the page's split cell does", async () => {
+test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per question as the page's pairs (/api/comparisons) do, and show <case> names the two picks as the page's split cell does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { comparisonDetailResponse } = await import("./comparison-route");
-	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its order decides
+	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its two judgments disagree
 	const shop = shopWith({ conversations: 12, firstOnTie: true });
 	await shop.judged(shop.start());
 	await shop.judged(
@@ -1966,24 +1965,24 @@ test("T146 parity: where the order the outputs were shown in changed the judges'
 		shop.records,
 		String(comparison?.n),
 	).json()) as ComparisonDetail;
-	const kind = orderChangedOf(detail.pairs, "kind");
-	expect(kind.changed).toBeGreaterThan(0);
+	const kind = disagreedCountOf(detail.pairs, "kind");
+	expect(kind.disagreed).toBeGreaterThan(0);
 	const versionLine = show("v1").find((each) => each.includes(" kind: "));
 	parity(
 		[versionLine ?? ""],
-		"kind's order count",
-		orderChangedWords(kind) ?? "",
+		"kind's disagreed count",
+		disagreedCountWords(kind) ?? "",
 	);
-	// a question the order changed nothing of says nothing of it, on either side
-	expect(orderChangedWords(orderChangedOf(detail.pairs, "says when"))).toBe(
+	// a question whose judgments never disagreed says nothing of it, on either side
+	expect(disagreedCountWords(disagreedCountOf(detail.pairs, "says when"))).toBe(
 		undefined,
 	);
-	expect(show("v1").join("\n")).not.toContain("says when: order changed");
+	expect(show("v1").join("\n")).not.toMatch(/says when: [^\n]*disagreed/);
 	const split = detail.pairs.find((row) =>
 		row.readings.some((each) => each.reading === "kind" && each.ordersDisagree),
 	);
 	const reading = split?.readings.find((each) => each.reading === "kind");
-	if (!split || !reading) throw new Error("no pair the order changed");
+	if (!split || !reading) throw new Error("no pair whose judgments disagreed");
 	const { pairAnswerOf } = (await import(
 		pageExperimentAt("pair-answer.ts")
 	)) as {
@@ -1993,14 +1992,14 @@ test("T146 parity: where the order the outputs were shown in changed the judges'
 			b: string,
 		) => { title: string };
 	};
-	const picks = orderPicksOf(reading, detail.a, detail.b);
+	const disagreed = disagreedWordsOf(reading, detail.a, detail.b);
+	expect(disagreed).toBeDefined();
 	expect(pairAnswerOf(reading, detail.a, detail.b).title).toContain(
-		`${detail.b} shown first: ${picks?.bFirst} · ${detail.b} shown second: ${picks?.bSecond}`,
+		`${disagreed}`,
 	);
-	// the picks themselves come in the order the judges answered; each order's is what both say
 	expect(
 		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
-	).toContain(` · order: ${orderWordsOf(reading, detail.a, detail.b)}`);
+	).toContain(` · ${disagreed}`);
 }, 60_000);
 
 test("W-8, W-9 parity: a result inside the original's own spread, said by show and the version's line on the page in one set of words", async () => {
