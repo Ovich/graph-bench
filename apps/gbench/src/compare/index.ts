@@ -26,7 +26,12 @@ import {
 	judgesRead,
 	spreadText,
 } from "./comparison-state";
-import { isByJudge, judgesFolderOf, judgesHomeOf } from "./judge-files";
+import {
+	formerJudgesHomeOf,
+	isByJudge,
+	judgesFolderOf,
+	judgesHomeOf,
+} from "./judge-files";
 import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
@@ -142,6 +147,8 @@ export const Compare = {
 	isGivenUp,
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
+	/** Where they stood before T96 #11, kept for what was judged there. */
+	formerJudgesFolder: formerJudgesHomeOf,
 	/** One comparison's hand-outs and answers. */
 	comparisonFolder: judgesFolderOf,
 	settlesText,

@@ -1,7 +1,8 @@
 // The judges' files (node-replay §3 compare, protocol of the tag's compare spec §3): what a judge is told, the replies it
 // reads, and the answers it writes beside its file. A pairwise judge picks A, B or tie on one criterion, each pair shown
 // in both orders in two files; a single grader grades each reply alone, 1 to 5 by the criterion's anchors. Files stand
-// under the bench home's `judges/<project>/compare-<n>/`; an answer file is never removed.
+// under the project's own folder, `projects/<project>/judges/compare-<n>/` (T96 #11; a comparison begun before stays in
+// the home's `judges/<project>/compare-<n>/`); an answer file is never removed.
 import {
 	existsSync,
 	mkdirSync,
@@ -33,18 +34,27 @@ export const JUDGE_FILE_MOST_BYTES = 80_000;
 /** The first line of every hand-out (T49): an answer read partly is not counted, and its item comes back smaller. */
 const READ_WORDS = `First: each answer line says "read":"whole" only if you read every line of this file, each of its parts included; else "read":"partial": such an answer is not counted, and its item is handed out again, smaller.`;
 
-/** The project's folder under the home's one folder for judges, which holds nothing else. */
-export const judgesHomeOf = (project: {
+/** The project's folder for judges, under its own folder like all its data, which holds nothing else (T96 #11). */
+export const judgesHomeOf = (project: { recordsFolder: string }): string =>
+	join(project.recordsFolder, "judges");
+
+/** Where its judge files stood before T96 #11: the home's one folder for judges, the project's under it. */
+export const formerJudgesHomeOf = (project: {
 	id: string;
 	recordsFolder: string;
 }): string =>
 	join(dirname(dirname(project.recordsFolder)), "judges", project.id);
 
-/** The folder of a comparison's files. */
-export const judgesFolderOf = (
+/** The folder of a comparison's files: where it was begun, the former place for a comparison begun there. */
+export function judgesFolderOf(
 	project: { id: string; recordsFolder: string },
 	comparison: number,
-): string => join(judgesHomeOf(project), `compare-${comparison}`);
+): string {
+	const former = join(formerJudgesHomeOf(project), `compare-${comparison}`);
+	return existsSync(former)
+		? former
+		: join(judgesHomeOf(project), `compare-${comparison}`);
+}
 
 /** Answers stand beside their file: `pairwise-tone-1.txt`, `pairwise-tone-1.jsonl`. */
 export const answersPathOf = (file: string): string =>

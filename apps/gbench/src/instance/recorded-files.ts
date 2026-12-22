@@ -48,6 +48,10 @@ export function removeRecordedFiles(records: Records): RecordedFilesRemoval {
 			path: Compare.judgesFolder(records.project),
 			what: "what the judges read and wrote",
 		},
+		{
+			path: Compare.formerJudgesFolder(records.project),
+			what: "what the judges read and wrote, where it stood before",
+		},
 		{ path: Versions.logsOf(records), what: "the versions' logs" },
 		{
 			path: Versions.storeSeedsFolderOf(records),
