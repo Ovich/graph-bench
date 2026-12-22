@@ -58,7 +58,16 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(
 		(shown.data as { verdict: { comparison: number } }).verdict.comparison,
 	).toBe(last?.n as number);
-	expect(shown.next).toEqual(["gbench show exp:1"]);
+	// m10: never a circle: the experiment points at the version, the version on into one of its cases
+	const stands = showExperiment(shop.context, {
+		verb: "show",
+		args: ["exp:1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(stands.next).toContain("gbench show v1");
+	expect(shown.next).toHaveLength(1);
+	expect(shown.next[0]).toMatch(/^gbench show v1\/r\d+$/);
 	// ended: a new commit there is refused, and is no version yet
 	// the looks taken are counted wherever those conversations are held back again
 	expect((await shop.start({ "dry-run": true })).text).toContain(

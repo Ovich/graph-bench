@@ -194,3 +194,18 @@ test("T122: show <version>/<a case not there> says the case meant, its line the 
 	expect(shown.text).toContain(`did you mean ${name}?`);
 	expect(shown.next).toEqual([`gbench show v1/${name}`]);
 });
+
+test("m9: a case typed with another prefix is still the one meant: its last part names it", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
+	const [name = ""] = shop.cases();
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: [`v1/intake-${name}`],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.text).toContain(`did you mean ${name}?`);
+	expect(shown.next).toEqual([`gbench show v1/${name}`]);
+});

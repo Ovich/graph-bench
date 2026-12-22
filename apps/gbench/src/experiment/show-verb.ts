@@ -196,8 +196,13 @@ function versionAnswer(
 	const at: VersionsAt = Versions.at(context);
 	// T122: an ended experiment takes no try: its show is the next line, its version read at its last comparison
 	const isEnded = experiment.state === "ended";
+	// m10: an ended experiment's version goes on into one of its cases, never back at the experiment's show
+	const [firstCase] = samplesOf(records, experiment.n, version);
 	const tryLine = isEnded
-		? gbenchLine("show", `exp:${experiment.n}`)
+		? gbenchLine(
+				"show",
+				firstCase ? `${version}/${firstCase.caseName}` : `exp:${experiment.n}`,
+			)
 		: gbenchLine("try", version);
 	if (version === originalIn(records, experiment))
 		return standsAnswer(context, experiment);
@@ -328,7 +333,14 @@ function caseAnswer(
 		);
 		const cases = [...new Set(there.map(({ caseName }) => caseName))];
 		// T122: a case not there: the one meant, its line the next
-		const guess = cases.includes(name) ? undefined : closestName(name, cases);
+		// m9: within two edits, else the case its last part names (`intake-u3` for `u3`)
+		const lastPart = name.split(/[-_/]/).at(-1) ?? name;
+		const guess = cases.includes(name)
+			? undefined
+			: (closestName(name, cases) ??
+				cases.find(
+					(each) => each === lastPart || each.endsWith(`-${lastPart}`),
+				));
 		return refused(
 			context,
 			"show",
