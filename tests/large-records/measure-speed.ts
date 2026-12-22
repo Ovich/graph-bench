@@ -61,6 +61,7 @@ const verb =
 		const done = spawnSync(gbench[0] as string, [...gbench.slice(1), ...args], {
 			cwd: folder,
 			encoding: "utf8",
+			windowsHide: true,
 		});
 		if (done.status !== 0) throw new Error(`${args.join(" ")}: ${done.stderr}`);
 	};
@@ -75,7 +76,7 @@ const cpuSeconds = (pid: number): number =>
 						"-Command",
 						`[int](Get-Process -Id ${pid}).TotalProcessorTime.TotalMilliseconds`,
 					],
-					{ encoding: "utf8" },
+					{ encoding: "utf8", windowsHide: true },
 				).stdout,
 			) / 1000
 		: Number(readFileSync(`/proc/${pid}/stat`, "utf8").split(" ")[13] ?? 0) /
@@ -90,7 +91,9 @@ const open = await median(async () => {
 	});
 	if (!("redirect" in outcome)) throw new Error(JSON.stringify(outcome));
 	// as a browser does: `localhost`, ::1 tried first (curl, as Bun's own fetch falls back at once)
-	spawnSync("curl", ["-s", "-o", devNull, outcome.redirect]);
+	spawnSync("curl", ["-s", "-o", devNull, outcome.redirect], {
+		windowsHide: true,
+	});
 });
 const state = await median(async () => {
 	await (await fetch(`${page}/api/state`)).text();
