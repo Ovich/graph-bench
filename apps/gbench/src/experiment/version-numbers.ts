@@ -63,10 +63,23 @@ export const inOwnNumbers =
 		// read again each time: a version tried joins the experiment, a start makes one
 		const numbers = () =>
 			versionNumbersOf(records, experimentOfWords(records, request.args));
-		const typed = numbers();
+		const { kept } = numbers();
+		// V5-8: every word a version can be typed in: the words, the word as typed (start, try and finish get a path
+		// resolved from it, `main.ts`), each flag's value (`--against v1`)
+		const flags = Object.fromEntries(
+			Object.entries(request.flags).map(([name, value]) => [
+				name,
+				typeof value === "string" ? kept(value) : value,
+			]),
+		);
 		const answer = await handler(
 			say ? { ...context, say: (line) => say(numbers().shown(line)) } : context,
-			{ ...request, args: request.args.map(typed.kept) },
+			{
+				...request,
+				args: request.args.map(kept),
+				...(request.typed === undefined ? {} : { typed: kept(request.typed) }),
+				flags,
+			},
 		);
 		const { shown } = numbers();
 		return {

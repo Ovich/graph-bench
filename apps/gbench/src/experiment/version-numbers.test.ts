@@ -66,3 +66,29 @@ test("a verb's words and answer go through its experiment's numbering: the runni
 	expect(asked[1]).toEqual(["exp:1/v2"]);
 	expect(older.text).toBe("exp:1/v2 better than v1");
 });
+
+test("V5-8: the word as typed and each flag's value are read in the experiment's numbering too", async () => {
+	let asked: { typed?: string; flags: Record<string, string | boolean> } = {
+		flags: {},
+	};
+	const verb = inOwnNumbers(async (_context, request) => {
+		asked = request;
+		return {
+			kind: "finish",
+			address: "",
+			text: "",
+			data: null,
+			truncated: false,
+			next: [],
+			exit: 0,
+		};
+	});
+	await verb({ records } as Parameters<typeof verb>[0], {
+		verb: "finish",
+		args: ["/project/v1"],
+		typed: "v1",
+		flags: { against: "v2", wait: "3", json: true },
+	} as never);
+	expect(asked.typed).toBe("v3");
+	expect(asked.flags).toEqual({ against: "v4", wait: "3", json: true });
+});
