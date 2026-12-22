@@ -83,6 +83,19 @@
 	padding: 24px 20px;
 	color: var(--faint);
 }
+/* GoneNotice (T26): what the address names is no longer in the records, and why, in place */
+.xp-gone {
+	max-width: 760px;
+	margin: 24px 20px;
+	padding: 10px 14px;
+	border-left: 3px solid var(--wait);
+	border-radius: 0 var(--r) var(--r) 0;
+	background: var(--wait-bg);
+	overflow-wrap: anywhere;
+}
+.xp-gone p {
+	margin: 4px 0 0;
+}
 .xp-empty {
 	display: grid;
 	gap: 4px;

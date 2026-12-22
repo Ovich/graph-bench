@@ -15,6 +15,8 @@ import {
 	experimentsPlaceOf,
 } from "./experiment-places";
 import { ExperimentSetupScreen } from "./experiment-setup";
+import { GoneNotice, goneWhyOf } from "./gone-notice";
+import { useExperimentsInstance } from "./instance-context";
 import { ProjectList } from "./project-list";
 import "./experiment-page.css";
 
@@ -61,6 +63,7 @@ export function ExperimentsScreen(props: ScreenProps) {
 /** Every experiment, or the one opened: both read from the one overview, so one opens at once. */
 function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const { place, onLab } = props;
+	const instance = useExperimentsInstance();
 	const { reading, retry } = useRetriedRead<ExperimentsOverview>(
 		"/api/experiments",
 		props.liveSeq,
@@ -96,18 +99,27 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 			onAddress={onLab}
 		/>
 	) : (
-		<p className="xp xp-note" data-testid="experiment-missing">
-			No experiment {place.experiment}.
-		</p>
+		<GoneNotice
+			n={place.experiment}
+			held={experiments.map(({ n }) => n)}
+			instance={instance}
+			onBack={() => onLab("")}
+		/>
 	);
 }
 
 /** No experiment yet: what to do next, naming the draft's command once cases are kept. */
 function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
 	const most = [...(props.pool ?? [])].sort((a, b) => b.kept - a.kept)[0];
+	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
 		<div className="xp xp-empty" data-testid="overview-empty">
 			<b>No experiments yet</b>
+			{dropped && (
+				<span data-testid="experiments-dropped">
+					{goneWhyOf(0, [], { experiments: { count: 0, dropped } })}
+				</span>
+			)}
 			<span className="xp-faint">
 				Tell your agent what you want to see get better.
 				{most?.kept
