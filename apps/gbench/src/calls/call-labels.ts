@@ -14,11 +14,17 @@ const labelOf = (node: string) =>
 export const LABELS_HINT =
 	"give the calls labels: name the run with the label (runName, or the model's toJSON id), or record through gbench run";
 
+/** LangChain's own name for a runnable it made (`<runnable_lambda>`): never a label the person gave (V3-5). */
+const isRunnableOwnName = (label: string) => /^<[^>]*>$/.test(label);
+
 /** A call's own labels (run name, tags), kept in its params when the stream or the hook saw them. */
 export const labelsOfCall = (params: unknown): string[] => {
 	const labels = (params as { labels?: unknown } | null | undefined)?.labels;
 	return Array.isArray(labels)
-		? labels.filter((each): each is string => typeof each === "string")
+		? labels.filter(
+				(each): each is string =>
+					typeof each === "string" && !isRunnableOwnName(each),
+			)
 		: [];
 };
 
