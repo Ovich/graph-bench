@@ -16,6 +16,7 @@ import { judgesFor } from "./comparison-draw";
 import {
 	askedOf,
 	comparisonFor,
+	newestOf,
 	scriptsOf,
 	standingOf,
 } from "./comparison-for";
@@ -25,7 +26,7 @@ import {
 	judgesRead,
 	spreadText,
 } from "./comparison-state";
-import { judgesHomeOf } from "./judge-files";
+import { isByJudge, judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
@@ -76,6 +77,18 @@ export const Compare = {
 		of: Parameters<typeof askedOf>[2],
 	): ComparisonRecord =>
 		comparisonFor(context, askedOf(context, experiment, of)),
+	/** T49: the judges' answers of the comparison of the two, drawn before whole reads, that drawing it now asks again. */
+	askedBeforeWholeReads: (
+		context: { records: Records },
+		experiment: Parameters<typeof askedOf>[1],
+		of: Parameters<typeof askedOf>[2],
+	): number => {
+		const newest = newestOf(context.records, askedOf(context, experiment, of));
+		return newest && !newest.setup.wholeReads
+			? context.records.comparisons.judgements(newest.n).filter(isByJudge)
+					.length
+			: 0;
+	},
 	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
 	standing: (
 		context: { records: Records },

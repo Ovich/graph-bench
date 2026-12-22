@@ -210,6 +210,8 @@ function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 	const { a, b, samples, experiment } = asked;
 	const { references } = experiment;
 	return (
+		// T49: judged before whole reads, it is asked again
+		(setup.wholeReads === true || !setup.files.length) &&
 		setup.rubric === experiment.rubric &&
 		setup.references === (references && shaOf(references)) &&
 		Bun.deepEquals(
@@ -225,7 +227,7 @@ const isAnswered = (records: Records, { n, setup }: ComparisonRecord) =>
 	setup.files.some((file) => holdsAnswers(file.answers)) ||
 	records.comparisons.judgements(n).some(isByJudge);
 
-const newestOf = (records: Records, { experiment, a, b, set }: Asked) =>
+export const newestOf = (records: Records, { experiment, a, b, set }: Asked) =>
 	records.comparisons
 		.of(experiment.n)
 		.findLast(

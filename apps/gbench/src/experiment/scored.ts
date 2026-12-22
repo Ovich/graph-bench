@@ -30,15 +30,29 @@ export interface Compared {
 
 /** The comparisons asked, drawn as the samples are now and judged whole. */
 export async function scored(
-	{ records, say }: Pick<VerbContext<Records>, "records" | "say">,
+	{
+		records,
+		say,
+		notes,
+	}: Pick<VerbContext<Records>, "records" | "say" | "notes">,
 	experiment: JudgedExperiment,
 	asked: readonly Compared[],
 	againLine: string,
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
+	const before = asked.reduce(
+		(sum, each) =>
+			sum + Compare.askedBeforeWholeReads({ records }, experiment, each),
+		0,
+	);
 	const drawn = asked.map((each) =>
 		Compare.drawn({ records }, experiment, each),
 	);
+	// T49: said once, by the line that draws them again
+	if (before)
+		notes?.push(
+			`judgments made before whole reads asked again on the kept replays: ${before}, 0 replays`,
+		);
 	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
 	return await judged(records, drawn, againLine, wait);
 }

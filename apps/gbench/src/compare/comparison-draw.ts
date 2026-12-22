@@ -513,6 +513,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			...(asked.missing?.length ? { missing: asked.missing } : {}),
 			...(asked.tooLong?.length ? { tooLong: asked.tooLong } : {}),
 			leftOut: state.leftOut,
+			wholeReads: true,
 			checksFailed: state.checksFailed,
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
 				[...byText].map(([text, readings]) => ({ sample, readings, text })),

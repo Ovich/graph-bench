@@ -698,3 +698,36 @@ test("T49: an item still read partly after the last smaller hand-out is never co
 		`1 item couldn't be read whole: not counted (tone: ${state?.unreadWhole?.[0]?.case}); name a read: for "tone"`,
 	);
 });
+
+test("T49 item 5: a comparison judged before whole reads is drawn again on its samples, no earlier judging of them; its answers kept", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	bench.verdicts(first);
+	const judged = bench.records.comparisons
+		.judgements(first.n)
+		.filter((each) => each.from.endsWith(".jsonl")).length;
+	expect(judged).toBe(12);
+	// as drawn before T49
+	const { wholeReads: _, ...before } = first.setup;
+	bench.records.comparisons.refiled(first.n, before);
+	expect(
+		Compare.askedBeforeWholeReads(bench, bench.experiment, {
+			a: "original",
+			b: "v2",
+		}),
+	).toBe(12);
+	const again = bench.draw();
+	expect(again.n).toBe(first.n + 1);
+	expect(again.setup.wholeReads).toBe(true);
+	expect(again.setup.judging).toBeUndefined();
+	expect(bench.records.comparisons.judgements(first.n)).toHaveLength(judged);
+	expect(
+		Compare.askedBeforeWholeReads(bench, bench.experiment, {
+			a: "original",
+			b: "v2",
+		}),
+	).toBe(0);
+	expect(bench.draw().n).toBe(again.n);
+});

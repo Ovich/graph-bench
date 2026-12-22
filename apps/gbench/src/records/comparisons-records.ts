@@ -92,6 +92,11 @@ export interface ComparisonSetup {
 	/** How many replays of a version ran past the time limit until then: not counted, whether sent again or not. */
 	tooLong?: { version: string; replays: number }[];
 	leftOut: { sample: string; reading: string; why: string }[];
+	/**
+	 * Drawn under whole reads (T49): files a judge reads whole, only answers read whole counted. One drawn before is drawn
+	 * again on its samples, and is no earlier judging of them.
+	 */
+	wholeReads?: true;
 	/** Items still read partly after every smaller hand-out: never counted (T49). */
 	unreadWhole?: { reading: string; case: string; item: string }[];
 	checksFailed: string[];

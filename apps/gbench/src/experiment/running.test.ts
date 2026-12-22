@@ -611,3 +611,27 @@ test("disputed cases: the result with and without them", async () => {
 		/says when: 6 of 6 cases up, 0 down · the original against itself -43 to \+43 · without the disputed cases: can't tell/,
 	);
 });
+
+test("T49 item 5: judgments made before whole reads are asked again on the kept replays, said once, nothing replayed", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	// as drawn before T49
+	for (const { n, setup } of shop.records.comparisons.of(1)) {
+		const { wholeReads: _, ...before } = setup;
+		shop.records.comparisons.refiled(n, before);
+	}
+	const sent = shop.sent.length;
+	shop.context.notes = [];
+	await shop.judged(shop.tryIt(worktree));
+	expect(shop.context.notes).toContainEqual(
+		expect.stringMatching(
+			/^judgments made before whole reads asked again on the kept replays: [1-9]\d*, 0 replays$/,
+		),
+	);
+	expect(shop.sent).toHaveLength(sent);
+	shop.context.notes = [];
+	await shop.judged(shop.tryIt(worktree));
+	expect(shop.context.notes).toEqual([]);
+});

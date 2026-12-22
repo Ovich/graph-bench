@@ -62,6 +62,8 @@ function judgingsBefore(
 	return of.filter(
 		({ n, setup }) =>
 			!setup.set &&
+			// T49: one judged before whole reads, asked again, gave them no chance that counts
+			setup.wholeReads === true &&
 			setup.rubric === experiment.rubric &&
 			setup.criteria.some((each) => byJudges.includes(each.name)) &&
 			setup.pairs.some((pair) => read.has(pair.b)) &&
