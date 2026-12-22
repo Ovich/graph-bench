@@ -3,7 +3,7 @@
 // for node. Each OS's lines are read here alone: a load fix lands once (field-019, T22b, T55).
 import { spawnSync } from "node:child_process";
 
-export interface ProcessRow {
+interface ProcessRow {
 	pid: number;
 	/** Its parent's pid, as the system says it: that process may be gone, its pid reused. */
 	ppid: number;
@@ -23,7 +23,7 @@ type Command = [string, ...string[]];
 
 const isWindows = process.platform === "win32";
 /** How long one reading may take: past it, the reading is refused, never read as "none" (it was 2.5 s for discovery). */
-export const PROCESS_TABLE_LIMIT_MS = 15_000;
+const PROCESS_TABLE_LIMIT_MS = 15_000;
 
 /** Every process, or those `pids`: one line each, `pid ppid startMs command`. */
 function tableCommand(pids?: readonly number[]): Command {
