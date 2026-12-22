@@ -28,6 +28,7 @@ export type { Reachability } from "./reachability";
 export {
 	recordServedServers,
 	runningServers,
+	serverFolderServing,
 	sharedFolderLines,
 	startPort,
 } from "./running-servers";

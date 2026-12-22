@@ -237,3 +237,32 @@ export function sharedFolderLines(running: RunningServer[]): string[] {
 		];
 	});
 }
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * T99: at a folder of several servers (T68c), the one of them that `url` reaches, by the folder its running server
+ * serves: `url` on this machine, its port that server's. None when no running server of them listens there.
+ */
+export function serverFolderServing(
+	url: string,
+	folder: string,
+	running: RunningServer[],
+): string | undefined {
+	const asked = URL.canParse(url) ? new URL(url) : undefined;
+	if (!asked || !LOOPBACK_HOSTS.has(asked.hostname)) return undefined;
+	const servers = Project.several(folder).map((server) =>
+		resolve(folder, server),
+	);
+	const serving = running.find(
+		(server) =>
+			server.folder !== undefined &&
+			server.urls.some((each) => portOf(each) === Number(asked.port)),
+	)?.folder;
+	if (!serving || !existsSync(serving)) return undefined;
+	const served = realpathSync.native(serving);
+	return servers.find(
+		(server) =>
+			existsSync(server) && isSame(realpathSync.native(server), served),
+	);
+}

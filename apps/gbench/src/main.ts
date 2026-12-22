@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices, recordAppAnswer } from "./capture";
+import { discoveryOff, runningServers, serverFolderServing } from "./discovery";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import {
 	HUB_SERVE_VERB,
@@ -433,6 +434,16 @@ const addressOf = (folder: string) => `gbench://${Records.displayName(folder)}`;
 /** The verbs that make a project of a folder in no repository: attaching a server to it, recording there. */
 const MAKES_PROJECT = new Set(["attach", "record"]);
 
+/** T99: the server folder below `folder` that `url` reaches, by the running servers; none with discovery off. */
+async function servingFolderOf(
+	url: string,
+	folder: string,
+): Promise<string | undefined> {
+	if (discoveryOff()) return undefined;
+	const running = await runningServers().catch(() => []);
+	return serverFolderServing(url, folder, running);
+}
+
 async function answerOf(
 	typed: string[],
 	{ folder, isOutside }: OpenedProject,
@@ -464,13 +475,21 @@ async function answerOf(
 			typedCommandLine(typed, process.cwd()) ?? notRunnableLine(typed[0]),
 		),
 	);
-	if (fromServers)
+	if (fromServers) {
+		// T99: `doctor --url` asks of one server: run where it serves, when its running server tells which folder that is
+		const asked =
+			entry.verb === "doctor" && typeof flags.url === "string"
+				? flags.url
+				: undefined;
+		const served = asked && (await servingFolderOf(asked, folder));
+		if (asked && served) return doctorAnswer(served, addressOf(served), asked);
 		return refusalAnswer(
 			"refused",
 			address,
 			fromServers.refused,
 			fromServers.next,
 		);
+	}
 	// T73: a line lacking the person's yes is refused from the line alone: no instance started to refuse it
 	const withoutOk = okRefusalOf(entry.verb, command.args, flags);
 	if (withoutOk)

@@ -1,10 +1,11 @@
 // A flag typed as a verb is pointed to its flag (v3-F8).
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // RELEASING.md: a release bumps only the root package.json's version
 import rootPackage from "../../../package.json" with { type: "json" };
+import { devServer } from "./instance/fixtures/dev-server-process";
 import { scratchRepository } from "./lib/git-fixture";
 
 const ONE_SERVER = join(
@@ -132,3 +133,53 @@ test("T73: a line lacking the person's yes is refused before any instance starts
 	}
 	expect(existsSync(join(home, "instances"))).toBe(false);
 });
+
+test("T99: doctor --url at a root of several servers runs in the folder that url's running server serves; else one cd line per server", async () => {
+	const { main } = scratchRepository();
+	for (const server of ["packages/graph", "packages/review"]) {
+		mkdirSync(join(main, server), { recursive: true });
+		writeFileSync(
+			join(main, server, "langgraph.json"),
+			JSON.stringify({ graphs: { agent: "./graph.ts:graph" } }),
+		);
+	}
+	const server = await devServer(join(main, "packages/review"));
+	const doctorAtRoot = (env: Record<string, string>) =>
+		Bun.spawnSync(
+			[
+				"bun",
+				`${import.meta.dir}/main.ts`,
+				"doctor",
+				"--url",
+				server.url,
+				"--json",
+			],
+			{
+				cwd: main,
+				windowsHide: true,
+				env: {
+					...process.env,
+					GBENCH_HOME: mkdtempSync(join(tmpdir(), "gbench-doctor-")),
+					GBENCH_NO_HUB: "1",
+					...env,
+				},
+			},
+		);
+	try {
+		const served = JSON.parse(doctorAtRoot({}).stdout.toString());
+		expect(served.kind).toBe("doctor");
+		// the review server's own langgraph.json, which serves at that url
+		expect(served.data.langgraphConfig).toMatchObject({
+			configFile: join(main, "packages", "review", "langgraph.json"),
+			servedAt: server.url,
+		});
+		const unknown = doctorAtRoot({ GBENCH_NO_DISCOVER: "1" });
+		expect(unknown.exitCode).toBe(2);
+		expect(JSON.parse(unknown.stdout.toString()).next).toEqual([
+			`cd packages/graph; gbench doctor --url ${server.url} --json`,
+			`cd packages/review; gbench doctor --url ${server.url} --json`,
+		]);
+	} finally {
+		await server.stop();
+	}
+}, 60_000);

@@ -1,7 +1,7 @@
 // Whose a dev server is: its process's command line says the folder it serves, the caller's checkout takes its own and no
 // other's. Only the processes this file starts are read: their command lines hold the scratch folder's name.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { devServer } from "../instance/fixtures/dev-server-process";
 import { git, scratchRepository } from "../lib/git-fixture";
@@ -10,6 +10,7 @@ import {
 	namedByLocalhost,
 	ownServers,
 	runningServers,
+	serverFolderServing,
 	serverOf,
 	sharedFolderLines,
 	startPort,
@@ -160,4 +161,42 @@ test("T87: two servers on one folder are said once, as sharing its .langgraph_ap
 		`http://localhost:2024 and http://localhost:2025 serve the same folder ${shared}: they share its .langgraph_api/, each rewriting its state files; stop all but one`,
 	]);
 	expect(sharedFolderLines([at(2024, shared), at(2040), at(2041)])).toEqual([]);
+});
+
+test("T99: at a root of several servers, the url's running server tells which of them it is; none where no running one of them listens there", () => {
+	const { scratch, main } = scratchRepository();
+	try {
+		for (const server of ["packages/graph", "packages/review"]) {
+			mkdirSync(join(main, server), { recursive: true });
+			writeFileSync(join(main, server, "langgraph.json"), "{}");
+		}
+		const elsewhere = join(scratch, "other");
+		mkdirSync(elsewhere);
+		const running = [
+			{ urls: ["http://localhost:2024"], folder: join(main, "packages/graph") },
+			{
+				urls: ["http://127.0.0.1:2025"],
+				folder: join(main, "packages/review"),
+			},
+			{ urls: ["http://localhost:2030"], folder: elsewhere },
+			{ urls: ["http://localhost:2031"] },
+		];
+		expect(serverFolderServing("http://localhost:2025", main, running)).toBe(
+			join(main, "packages/review"),
+		);
+		expect(serverFolderServing("http://127.0.0.1:2024/", main, running)).toBe(
+			join(main, "packages/graph"),
+		);
+		// another folder's server, one whose folder its process does not tell, nothing on the port, another machine
+		for (const url of [
+			"http://localhost:2030",
+			"http://localhost:2031",
+			"http://localhost:2099",
+			"http://example.com:2024",
+			"not a url",
+		])
+			expect(serverFolderServing(url, main, running)).toBeUndefined();
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
 });
