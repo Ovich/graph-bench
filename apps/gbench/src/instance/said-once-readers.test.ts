@@ -1,6 +1,6 @@
 // T151b: a line said once is the first CLI read's (a bare `gbench`, `doctor`), never the page's: its polls take nothing.
-// Each such line is also an Activity row, so the page shows it for good.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+// Each such line is also an Activity row, so the page shows it for good, and the page's banner's for a day.
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { folderWith } from "../calls/capture-fixture-files";
 import { Records } from "../records";
 import { answerVerb } from "./control-api";
@@ -58,21 +58,43 @@ for (const line of NOTICES)
 		Records.sayOnce(records.project.recordsFolder, line);
 		for (let polls = 0; polls < 3; polls++) {
 			const state = poll();
-			expect(JSON.stringify(state)).not.toContain('"gathered"');
+			// the banner's, each poll, independently of the CLI's line and the Activity row
+			expect(state.gathered?.map((notice) => notice.text)).toEqual([line]);
 			expect(state.activity.map((row) => row.text)).toContain(line);
 		}
 		expect(await bareGbench()).toContain(line);
 		expect(await bareGbench()).not.toContain(line);
-		poll();
+		// the CLI's line taken, the banner's still there
+		expect(poll().gathered?.map((notice) => notice.text)).toEqual([line]);
 		expect(rowsSaying(line)).toHaveLength(1);
 		expect(rowsSaying(line)[0]?.kind).toBe("event");
 	});
+
+test("T151b: the banner's notices are the last day's: an older one is no poll's", () => {
+	const { records, poll } = instanceOver();
+	const now = Date.now();
+	setSystemTime(new Date(now - 25 * 60 * 60 * 1000));
+	Records.sayOnce(
+		records.project.recordsFolder,
+		"freed 1 KB at the bench's start",
+	);
+	setSystemTime(new Date(now - 60 * 60 * 1000));
+	Records.sayOnce(
+		records.project.recordsFolder,
+		"freed 2 KB at the bench's start",
+	);
+	setSystemTime();
+	expect(poll().gathered?.map((notice) => notice.text)).toEqual([
+		"freed 2 KB at the bench's start",
+	]);
+});
 
 test("T151b: a line its command already said (a restart, an upgrade's copy) is an Activity row only, never said again", async () => {
 	const { records, poll, bareGbench, rowsSaying } = instanceOver();
 	const line = "restarted this folder's instance (was 0.2.2)";
 	Records.sayInActivity(records.project.recordsFolder, line);
 	expect(await bareGbench()).not.toContain(line);
-	poll();
+	// said by its command, never a banner's
+	expect(poll().gathered).toBeUndefined();
 	expect(rowsSaying(line)).toHaveLength(1);
 });

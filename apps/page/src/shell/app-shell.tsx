@@ -26,6 +26,7 @@ import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
+import { GatheredBanner } from "./gathered-banner";
 import { notServedGraphsOf } from "./graph-mark-words";
 import { GraphScreen } from "./graph-screen";
 import { graphsShown } from "./graphs-once";
@@ -332,6 +333,7 @@ export function AppShell() {
 				{!disconnected && restartedAt && (
 					<RestartedBanner at={restartedAt} newBuild={restart.newBuild} />
 				)}
+				<GatheredBanner polled={lastState?.gathered} />
 				{labPlace && (
 					<ExperimentsPane
 						address={labPlace.lab}
