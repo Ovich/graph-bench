@@ -60,8 +60,11 @@
 	box-shadow: inset 2px 0 0 var(--acc);
 }
 /* a running experiment's stage line, its waiting judge files and what to run: whole, over two lines held in the row's own
-   36 px, no padding over or under it, so the row stays as it stood at rest (SH3-2, nothing-moves) */
+   36 px, no padding over or under it, so the row stays as it stood at rest; the track at the middle on one line as on two,
+   its bars never moving (SH3-2, nothing-moves) */
 [data-component="ProjectList"] .dg-row > :has(> .stage) {
+	display: flex;
+	align-items: center;
 	overflow: visible;
 	white-space: normal;
 }
