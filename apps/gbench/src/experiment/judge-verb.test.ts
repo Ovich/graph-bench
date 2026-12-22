@@ -3,6 +3,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { judgeVerbOf } from "./judge-verb";
+import { judgingAgentBeside } from "./scored";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
 import { Work } from "./work";
 import { working } from "./working";
@@ -52,17 +53,50 @@ test("with nothing under way it ends; a refusal before it came is an earlier lin
 	expect((await beside).data).toHaveProperty("files");
 	await line;
 	const refused = shopWith();
+	const judgeBegan = performance.now();
 	const waiting = judge(refused.context);
 	await Bun.sleep(50);
 	await refused.tryIt("nowhere");
-	const began = performance.now();
-	// the line refused is run again: the judging agent stays for it (T45)
+	// the line refused is run again: the judging agent stays for it (T45), to its own bound, never ending early (T116c)
 	expect(await waiting).toMatchObject({
 		exit: 3,
 		text: "nothing to judge yet: no experiment is running; run gbench judge again once gbench try nowhere runs",
 		next: ["gbench try nowhere", "gbench judge"],
 	});
-	expect(performance.now() - began).toBeLessThan(600);
+	expect(performance.now() - judgeBegan).toBeGreaterThanOrEqual(1_900);
+});
+
+test("T116c: a judge started before its line has files waits for them, then judges; nothing pending and no line running, nothing left", async () => {
+	const shop = shopWith();
+	const judge = judgeVerbOf({ answerMs: 5_000, startMs: 50, pollMs: 20 });
+	// the line begins and its judge right beside it, long before its first file: it waits past its start grace
+	const line = shop.start();
+	const early = judge(shop.context);
+	expect((await early).data).toHaveProperty("files");
+	for (const file of ((await early).data as { files: string[] }).files)
+		answerJudgeFile(file);
+	expect((await shop.judged(line)).exit).toBe(0);
+	expect(await judge(shop.context)).toMatchObject({
+		exit: 0,
+		text: "nothing left to judge",
+	});
+});
+
+test("T116c: every line that judges says the judging agent's line once at its start, the same line again too", async () => {
+	const shop = shopWith();
+	const said: string[] = [];
+	shop.context.say = (line) => said.push(line);
+	const beside = judgingAgentBeside();
+	const count = () => said.filter((line) => line === beside).length;
+	await shop.judged(shop.start());
+	expect(count()).toBe(1);
+	await shop.judged(shop.start());
+	expect(count()).toBe(2);
+	const worktree = shop.worktree("a", "Monday");
+	await shop.judged(shop.tryIt(worktree));
+	expect(count()).toBe(3);
+	await shop.judged(shop.finish(worktree));
+	expect(count()).toBe(4);
 });
 
 test("files no judge answers are handed out three times, ten minutes apart, then given up by name: the line ends, exit 1, and so does the judging agent", async () => {

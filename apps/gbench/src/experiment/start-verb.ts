@@ -55,7 +55,7 @@ import {
 import { atOnceOf, REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { rubricChangesOf, rubricsOf } from "./rubric-history";
-import { judgingAgentLine, scored, unreadTexts } from "./scored";
+import { judgingAgentBeside, scored, unreadTexts } from "./scored";
 import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
@@ -402,7 +402,7 @@ async function started(
 		...runsLines(plan, replays),
 		...permissionLines(context, request, plan.read.workOn.graph),
 		// T85: said at once, as the judging agent is launched beside the line: a line past its bound says nothing after
-		`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`,
+		judgingAgentBeside(),
 		...(plan.recorded.grew
 			? [
 					`  the pool grew since the dry run: its list is pinned; ${plural(plan.recorded.grew, "case")} more would be chosen now, in another experiment`,

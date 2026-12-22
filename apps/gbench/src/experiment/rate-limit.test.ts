@@ -98,7 +98,7 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 	);
 	expect(afterRestart).toMatchObject({
 		exit: 3,
-		text: "nothing to judge yet; run gbench judge again once the experiment's line runs",
+		text: "nothing to judge yet: no line is running; run gbench judge again once the experiment's line runs",
 	});
 });
 

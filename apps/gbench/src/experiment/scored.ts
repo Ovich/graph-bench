@@ -19,6 +19,10 @@ export function judgingAgentLine(): string {
 	return `${invokedCommand()} judge${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
 }
 
+/** T85, T116c: said once at the start of every line that judges (start, try, finish), as the agent launches it beside. */
+export const judgingAgentBeside = (): string =>
+	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
+
 export interface JudgesWait {
 	pollMs: number;
 	/** No `gbench judge` asked for so long while files wait untaken: no judging agent is there (CLI decision 7). */

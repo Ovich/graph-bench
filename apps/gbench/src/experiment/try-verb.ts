@@ -19,6 +19,7 @@ import { Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
 import { REPLAYS, Stopped } from "./replays";
 import { replaysText } from "./replays-text";
+import { judgingAgentBeside } from "./scored";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
 import { crashedText } from "./start-verb";
@@ -172,6 +173,8 @@ async function tried(
 	const experiment = joined(records, running, name, only);
 	const beside = besideIt(version, typed);
 	for (const each of [...beside, headOf(version)]) context.say?.(each);
+	// T116c: the judging agent's line, once, wherever this line judges
+	if (!only && !asked.isReplaysOnly) context.say?.(judgingAgentBeside());
 	const replays = Math.max(asked.replays ?? 0, running.setup.replays);
 	if (!only) tellTooFew(context, experiment, name, replays);
 	return withBeside(

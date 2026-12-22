@@ -74,37 +74,37 @@ export const judgeVerbOf =
 					said: `${plural(files.length, "set")} of answers handed to the judges`,
 				};
 			const now = performance.now();
+			const ended = Work.ended(records);
 			if (Work.isUnderway(records) || waiting.length > given.length)
 				idleSince = now;
-			else {
-				const ended = Work.ended(records);
-				// one ended before it began may be an earlier line's: the line it was started beside gets its time
-				if ((ended && ended.at >= began) || now - idleSince >= waits.startMs) {
-					if (given.length)
-						return said(givenUpText(given), ["gbench show"], EXIT.failed);
-					// this bench's last line says; with none run since it started, the records (T45)
-					const isDone = ended
-						? ended.exit === EXIT.done
-						: !running || !isWorkLeft(records, running);
-					return isDone
-						? said("nothing left to judge", ["gbench show"], EXIT.done)
-						: // paused, refused, failed or not begun: the judging agent stays for the line run again
-							// V1-58: the experiment's line first, the one that reads the answers in; then this one again
-							said(
-								`nothing to judge yet${ended ? `: ${ended.why}` : ""}; run ${JUDGE_LINE} again once ${ended?.line ?? "the experiment's line"} runs`,
-								ended ? [ended.line, JUDGE_LINE] : [JUDGE_LINE],
-								EXIT.stillRunning,
-							);
-				}
+			// one ended before it began may be an earlier line's: the line it was started beside gets its time
+			else if (
+				(ended && ended.at >= began) ||
+				now - idleSince >= waits.startMs
+			) {
+				if (given.length)
+					return said(givenUpText(given), ["gbench show"], EXIT.failed);
+				// T116c: nothing left once nothing is pending and no line runs: the last line ended done, or, with none
+				// since the bench started, the records say so (T45); a line paused, refused or failed is waited for
+				const isLeft = running !== undefined && isWorkLeft(records, running);
+				const isDone = ended ? ended.exit === EXIT.done : !isLeft;
+				if (isDone)
+					return said("nothing left to judge", ["gbench show"], EXIT.done);
 			}
-			if (now - began >= waits.answerMs)
+			// T116c: a judge started before its line's files waits for them, ending only at its own bound
+			if (now - began >= waits.answerMs) {
+				const stopped = ended && ended.exit !== EXIT.done ? ended : undefined;
+				// V1-58: the experiment's line first, the one that reads the answers in; then this one again
 				return said(
 					waiting.length
 						? `${plural(waiting.length, "file")} still with the judges`
-						: `nothing to judge yet: ${Work.doing(records) || "a line is under way"}`,
-					[JUDGE_LINE],
+						: `nothing to judge yet: ${stopped?.why ?? (Work.doing(records) || "no line is running")}; run ${JUDGE_LINE} again once ${stopped?.line ?? "the experiment's line"} runs`,
+					stopped && !waiting.length
+						? [stopped.line, JUDGE_LINE]
+						: [JUDGE_LINE],
 					EXIT.stillRunning,
 				);
+			}
 			await Bun.sleep(Math.min(waits.pollMs ?? 500, waits.answerMs));
 		}
 	};

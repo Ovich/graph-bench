@@ -26,7 +26,7 @@ import { changedSince } from "./first-asked";
 import { Stopped } from "./replays";
 import { replaysText } from "./replays-text";
 import { finishedLines, learntLines, writeReport } from "./report";
-import { judged, scored } from "./scored";
+import { judged, judgingAgentBeside, scored } from "./scored";
 import { CONVERSATIONS_LEAST } from "./split";
 import {
 	besideIt,
@@ -146,7 +146,8 @@ async function finished(
 	const line = gbenchLine("finish", name);
 	const experiment = joined(records, running, name);
 	const beside = besideIt(version, asked);
-	for (const each of [...beside, headOf(version)]) context.say?.(each);
+	for (const each of [...beside, headOf(version), judgingAgentBeside()])
+		context.say?.(each);
 	// what `try` does of it first, where it was not done
 	const replays = { experiment, againLine: line };
 	await versionReplayed(context, ways, version, replays);
