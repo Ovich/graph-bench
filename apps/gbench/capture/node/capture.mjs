@@ -496,7 +496,11 @@ if (CAPTURE_FILE) {
 		if (/\/capture\/[^/]+\/$/.test(hookFolder.pathname)) {
 			const loaded = new URL("loaded/", hookFolder);
 			mkdirSync(loaded, { recursive: true });
-			writeFileSync(new URL(String(process.pid), loaded), "");
+			// the pid of the `gbench record` running this app, if one does: doctor names an app that outlived it (T43)
+			writeFileSync(
+				new URL(String(process.pid), loaded),
+				process.env.GBENCH_RECORD_PID ?? "",
+			);
 		}
 	} catch {}
 	try {

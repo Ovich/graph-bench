@@ -52,7 +52,12 @@ import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
 import { storeHookRefusal, versionHook } from "./version-hook";
 
-export { recordAppAnswer } from "./app-launch";
+export {
+	appsOutlivingTheirRecord,
+	type OutlivedApp,
+	outlivedAppLine,
+	recordAppAnswer,
+} from "./app-launch";
 export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
 export type { CaptureWriter, ProcessProbe } from "./capture-writers";

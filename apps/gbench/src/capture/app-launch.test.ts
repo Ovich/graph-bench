@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { processIsAlive } from "../lib/process-alive";
+import { appsOutlivingTheirRecord, outlivedAppLine } from "./app-launch";
 
 const entry = join(import.meta.dir, "..", "main.ts");
 const home = mkdtempSync(join(tmpdir(), "gbench-record-app-"));
@@ -167,32 +168,89 @@ test("the env file's loaders are kept, found from its folder (T44), its older ho
 	}
 }, 120_000);
 
-test("gbench killed: the app's whole tree ends with it (a kill-on-close job on Windows, its process group elsewhere)", async () => {
+test("gbench killed (taskkill /F on Windows): the app's whole tree ends with it, a grandchild holding a port through two shells and a Node between (T43)", async () => {
+	// what `pnpm serve` makes: a shell, Node (whose libuv job lets its children break away), a shell, the server
+	writeFileSync(
+		join(project, "grandchild.cjs"),
+		"require('node:http').createServer().listen(0, '127.0.0.1', function () { console.log('grandchild', process.pid, this.address().port) })",
+	);
+	writeFileSync(
+		join(project, "app.cjs"),
+		"require('node:child_process').spawn('node grandchild.cjs', { shell: true, stdio: 'inherit', windowsHide: true }); setInterval(() => {}, 1000)",
+	);
 	const ran = Bun.spawn(
-		[
-			"bun",
-			"--no-env-file",
-			entry,
-			"record",
-			"--ok",
-			"yes",
-			"bun",
-			"-e",
-			"const inner = Bun.spawn(['bun', '-e', 'setInterval(() => {}, 1000)'], { windowsHide: true }); console.log('grandchild', inner.pid); setInterval(() => {}, 1000)",
-		],
+		["bun", "--no-env-file", entry, "record", "--ok", "yes", "node", "app.cjs"],
 		{ cwd: project, env, stdout: "pipe", windowsHide: true },
 	);
 	const reader = ran.stdout.getReader();
 	let out = "";
 	const until = Date.now() + 30_000;
-	while (!/grandchild \d+/.test(out) && Date.now() < until)
+	while (!/grandchild \d+ \d+/.test(out) && Date.now() < until)
 		out += new TextDecoder().decode((await reader.read()).value);
-	const grandchild = Number(/grandchild (\d+)/.exec(out)?.[1]);
-	expect(processIsAlive(grandchild)).toBe(true);
-	ran.kill();
+	expect(out.split("\n")[0]).not.toContain("outlives a killed record");
+	const [, grandchild, port] = (/grandchild (\d+) (\d+)/.exec(out) ?? []).map(
+		Number,
+	);
+	expect(processIsAlive(grandchild as number)).toBe(true);
+	if (process.platform === "win32")
+		spawnSync("taskkill", ["/F", "/PID", String(ran.pid)]);
+	else ran.kill();
 	await ran.exited;
 	const gone = Date.now() + 10_000;
-	while (processIsAlive(grandchild) && Date.now() < gone) await Bun.sleep(100);
-	expect(processIsAlive(grandchild)).toBe(false);
+	while (processIsAlive(grandchild as number) && Date.now() < gone)
+		await Bun.sleep(100);
+	expect(processIsAlive(grandchild as number)).toBe(false);
+	expect(
+		await fetch(`http://127.0.0.1:${port}/`).then(
+			() => "answered",
+			() => "refused",
+		),
+	).toBe("refused");
 	reader.releaseLock();
 }, 60_000);
+
+test("doctor names the top of an app tree whose gbench record is gone, with the line that stops it (T43)", () => {
+	const before = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = join(home, "orphans-home");
+	try {
+		const loaded = join(
+			process.env.GBENCH_HOME,
+			"capture",
+			"0.0.0-abc",
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		// 11 → 12 → 13 the app of record 99, gone; 14 the app of record 98, alive; 15 a server no record started
+		for (const [pid, record] of [
+			[11, "99"],
+			[12, "99"],
+			[13, "99"],
+			[14, "98"],
+			[15, ""],
+		] as const)
+			writeFileSync(join(loaded, String(pid)), record);
+		const parents = new Map([
+			[12, 11],
+			[13, 12],
+			[11, 4],
+		]);
+		const outlived = appsOutlivingTheirRecord(
+			{
+				listeningPid: () => null,
+				parents: () => parents,
+				commandLines: () => new Map(),
+			},
+			(pid) => [4, 11, 12, 13, 14, 15, 98].includes(pid),
+		);
+		expect(outlived).toEqual([{ pid: 11, record: 99 }]);
+		expect(outlivedAppLine({ pid: 11, record: 99 }, true)).toBe(
+			"app pid 11 outlived its gbench record (pid 99): stop it with taskkill /PID 11 /T /F",
+		);
+		expect(outlivedAppLine({ pid: 11, record: 99 }, false)).toEndWith(
+			"kill -- -11",
+		);
+	} finally {
+		if (before === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = before;
+	}
+});

@@ -1,24 +1,30 @@
-// A child's whole tree ends with this process, however it ends (T7c: a killed wrapper left the app's server orphaned):
-// on Windows a Job Object that kills on close, its handle held by this process alone, closed by the system when this
-// process ends. Elsewhere the child leads its own process group, and signals are passed to the group.
+// Every process this one starts from now ends with it, however it ends (T7c, T43: a killed wrapper left the app's server
+// orphaned). On Windows this process joins a Job Object that kills on close, its handle held by this process alone and
+// closed by the system when it ends: joined before the child is spawned, the child and all it starts are in it from
+// creation, with no window before an assignment. The job allows no breakaway, so a child's own job (libuv's, which
+// lets its children break away silently) stops their breakaway at this one. Elsewhere the child leads its own process
+// group, and signals are passed to the group.
 import { dlopen, FFIType, ptr } from "bun:ffi";
 
-/** JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE. */
+/** JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, and neither BREAKAWAY_OK nor SILENT_BREAKAWAY_OK. */
 const KILL_ON_JOB_CLOSE = 0x2000;
 /** JobObjectExtendedLimitInformation. */
 const EXTENDED_LIMITS = 9;
 /** JOBOBJECT_EXTENDED_LIMIT_INFORMATION's size on x64; its BasicLimitInformation.LimitFlags at 16. */
 const LIMITS_SIZE = 144;
 const LIMIT_FLAGS_AT = 16;
-/** PROCESS_SET_QUOTA | PROCESS_TERMINATE: what assigning a process to a job needs. */
-const ASSIGN_ACCESS = 0x0100 | 0x0001;
+/** GetCurrentProcess()'s pseudo-handle. */
+const THIS_PROCESS = -1;
 
-/** The jobs this process holds open, so none is closed before it ends. */
-const jobs: unknown[] = [];
+/** The job this process holds open, so it is closed only when this process ends. */
+let heldJob: unknown = null;
 
-/** Puts the process `pid` (and all it starts from now) in a job that ends with this process; whether it is. */
-export function endsWithThisProcess(pid: number): boolean {
-	if (process.platform !== "win32") return false;
+/**
+ * Puts this process in a job that kills, when it ends, all it starts from now; on Windows, why it could not, else null.
+ * Never call it before starting a process meant to outlive this one (the instance, the hub): it would end with it.
+ */
+export function startsEndWithThisProcess(): string | null {
+	if (process.platform !== "win32" || heldJob) return null;
 	try {
 		const { symbols: kernel } = dlopen("kernel32.dll", {
 			CreateJobObjectW: {
@@ -29,35 +35,34 @@ export function endsWithThisProcess(pid: number): boolean {
 				args: [FFIType.ptr, FFIType.i32, FFIType.ptr, FFIType.u32],
 				returns: FFIType.i32,
 			},
-			OpenProcess: {
-				args: [FFIType.u32, FFIType.i32, FFIType.u32],
-				returns: FFIType.ptr,
-			},
 			AssignProcessToJobObject: {
-				args: [FFIType.ptr, FFIType.ptr],
+				args: [FFIType.ptr, FFIType.i64],
 				returns: FFIType.i32,
 			},
+			GetLastError: { args: [], returns: FFIType.u32 },
 		});
 		const job = kernel.CreateJobObjectW(null, null);
+		if (!job) return `CreateJobObject failed (error ${kernel.GetLastError()})`;
 		const limits = new Uint8Array(LIMITS_SIZE);
 		new DataView(limits.buffer).setUint32(
 			LIMIT_FLAGS_AT,
 			KILL_ON_JOB_CLOSE,
 			true,
 		);
-		const child = kernel.OpenProcess(ASSIGN_ACCESS, 0, pid);
-		if (!job || !child) return false;
-		jobs.push(job);
-		return (
-			kernel.SetInformationJobObject(
+		if (
+			!kernel.SetInformationJobObject(
 				job,
 				EXTENDED_LIMITS,
 				ptr(limits),
 				LIMITS_SIZE,
-			) !== 0 && kernel.AssignProcessToJobObject(job, child) !== 0
-		);
-	} catch {
-		// no job: the child still runs, its tree outliving a killed parent as before
-		return false;
+			)
+		)
+			return `SetInformationJobObject failed (error ${kernel.GetLastError()})`;
+		if (!kernel.AssignProcessToJobObject(job, BigInt(THIS_PROCESS)))
+			return `AssignProcessToJobObject failed (error ${kernel.GetLastError()})`;
+		heldJob = job;
+		return null;
+	} catch (error) {
+		return `no Job Object here: ${(error as Error).message}`;
 	}
 }

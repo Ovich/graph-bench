@@ -37,7 +37,8 @@ function processList() {
 /**
  * The processes of `listing` started at or after `sinceMs` whose command line names `checkout` as a whole path, and that
  * descend from `runPid` where the list still tells it: a parent alive since before the run that is not the run's is
- * someone else's.
+ * someone else's. `runPid`'s own ancestors are never one (T43: a driver shell started just before the run, the capped
+ * run whose job holds it).
  */
 export function leftoversIn(listing, sinceMs, checkout, runPid) {
 	const named = new RegExp(`${escaped(flat(checkout))}(?=[/"'\\s]|$)`);
@@ -55,6 +56,11 @@ export function leftoversIn(listing, sinceMs, checkout, runPid) {
 				: [];
 		}),
 	);
+	const ancestors = new Set();
+	for (let at = runPid; all.has(at) && !ancestors.has(at); ) {
+		ancestors.add(at);
+		at = all.get(at).parent;
+	}
 	const isOthers = (pid) => {
 		for (let at = all.get(pid)?.parent, seen = 0; seen < 64; seen++) {
 			if (at === runPid) return false;
@@ -67,7 +73,7 @@ export function leftoversIn(listing, sinceMs, checkout, runPid) {
 		return false;
 	};
 	return [...all].flatMap(([pid, { startMs, command }]) =>
-		pid !== runPid &&
+		!ancestors.has(pid) &&
 		startMs >= sinceMs - 1000 &&
 		named.test(flat(command)) &&
 		!isOthers(pid)

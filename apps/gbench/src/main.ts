@@ -432,7 +432,9 @@ async function answerOf(
 			["gbench projects"],
 		);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
-	if (command.command)
+	if (command.command) {
+		// the app's tree ends with this process (T43): the hub, started beside the verb, is up before it, never in it
+		await hubOnce.catch(() => null);
 		return recordAppAnswer(
 			{
 				folder,
@@ -450,6 +452,7 @@ async function answerOf(
 			// the first line at once, before the app's own; out of a `--json` envelope's way
 			flags.json ? console.error : console.log,
 		);
+	}
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "capture")
 		return Capture.answer(

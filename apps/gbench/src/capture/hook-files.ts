@@ -107,6 +107,21 @@ export function hookLoadsOf(
 	return loads;
 }
 
+/** The `gbench record` whose app loaded the hook as `pid`, as its load mark says (T43); null for a server started otherwise. */
+export function recordOfHookLoad(pid: number, folder: string): number | null {
+	try {
+		const record = Number(
+			readFileSync(
+				join(dirname(hookFolder()), folder, LOADED_RELATIVE_PATH, String(pid)),
+				"utf8",
+			),
+		);
+		return record > 0 ? record : null;
+	} catch {
+		return null;
+	}
+}
+
 /** Every other build's hook folder that no live server loaded, removed: the current one and those in use stay. */
 export function pruneUnusedHookFolders(
 	isAlive: (pid: number) => boolean = processIsAlive,

@@ -7,9 +7,12 @@ import { join, resolve } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { runnableLine } from "../lib/command-lines";
-import { endsWithThisProcess } from "../lib/process-job";
+import { processIsAlive } from "../lib/process-alive";
+import { startsEndWithThisProcess } from "../lib/process-job";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
+import { type ProcessProbe, systemProbe } from "./capture-writers";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
+import { hookLoadsOf, recordOfHookLoad } from "./hook-files";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
 import {
 	importFlagFor,
@@ -18,6 +21,42 @@ import {
 	withoutAnyHook,
 } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
+
+/** What the app's processes inherit: the pid of the `gbench record` running them, which the hook writes in its load mark. */
+const RECORD_PID_KEY = "GBENCH_RECORD_PID";
+
+/** A hooked process left running after its `gbench record` ended: the top of what is left of the app's tree. */
+export interface OutlivedApp {
+	pid: number;
+	record: number;
+}
+
+/** Each app tree whose `gbench record` is gone, by its top hooked process (T43); the process tree read only when one is. */
+export function appsOutlivingTheirRecord(
+	probe: ProcessProbe = systemProbe,
+	isAlive: (pid: number) => boolean = processIsAlive,
+): OutlivedApp[] {
+	const orphans = new Map(
+		[...hookLoadsOf(isAlive)].flatMap(([pid, folder]) => {
+			const record = recordOfHookLoad(pid, folder);
+			return record !== null && !isAlive(record)
+				? [[pid, record] as const]
+				: [];
+		}),
+	);
+	if (orphans.size === 0) return [];
+	const parents = probe.parents();
+	return [...orphans]
+		.filter(([pid, record]) => orphans.get(parents.get(pid) ?? 0) !== record)
+		.map(([pid, record]) => ({ pid, record }));
+}
+
+/** Doctor's line for it, with the line that stops its tree: off Windows the app leads its own process group. */
+export const outlivedAppLine = (
+	{ pid, record }: OutlivedApp,
+	isWindows = process.platform === "win32",
+): string =>
+	`app pid ${pid} outlived its gbench record (pid ${record}): stop it with ${isWindows ? `taskkill /PID ${pid} /T /F` : `kill -- -${pid}`}`;
 
 /** The env file the command's folder serves with: its `langgraph.json`'s `env`, else `.env` there. */
 function envFileIn(folder: string): string {
@@ -66,6 +105,8 @@ function appEnvironmentOf(folder: string): {
 				importFlagFor(fileUrlOf(writePinnedHook().nodeFile)),
 			),
 			[CAPTURE_DIR_KEY]: captureFolderOf(folder),
+			// the hook marks its load with it: doctor names an app that outlived its record (T43)
+			[RECORD_PID_KEY]: String(process.pid),
 		},
 		kept,
 	};
@@ -89,11 +130,12 @@ const cmdWord = (word: string): string =>
 function runApp(
 	command: readonly string[],
 	env: NodeJS.ProcessEnv,
-	started: (pid: number | undefined) => void,
+	started: (pid: number | undefined, unbound: string | null) => void,
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
 	const isWindows = process.platform === "win32";
+	// its whole tree ends with gbench: a kill-on-close job gbench joins first on Windows, its own process group elsewhere
+	const unbound = startsEndWithThisProcess();
 	// a `.cmd` or `.ps1` (npm, pnpm) starts only through the shell on Windows
-	// its whole tree ends with gbench: a kill-on-close job on Windows, its own process group elsewhere
 	const app = spawn(
 		command[0] ?? "",
 		isWindows ? command.slice(1).map(cmdWord) : command.slice(1),
@@ -105,8 +147,7 @@ function runApp(
 			detached: !isWindows,
 		},
 	);
-	if (app.pid !== undefined) endsWithThisProcess(app.pid);
-	started(app.pid);
+	started(app.pid, unbound);
 	// Ctrl+C reaches the app through the console on Windows; elsewhere, and a SIGTERM anywhere, it is passed to its tree
 	const passOn = (signal: NodeJS.Signals) => {
 		if (isWindows) {
@@ -175,9 +216,9 @@ export async function recordAppAnswer(
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
 	const { env, kept } = launch;
-	const ended = await runApp(command, env, (pid) =>
+	const ended = await runApp(command, env, (pid, unbound) =>
 		say(
-			`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}`,
+			`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
 		),
 	);
 	if (!wasOn) await askRecord(["off"], {});

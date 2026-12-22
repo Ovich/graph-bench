@@ -31,6 +31,18 @@ test("a leftover names the checkout as a whole path, started since the run, from
 	).toEqual([101, 102]);
 });
 
+test("the run's own ancestors are never leftovers, though started just before it and naming the checkout (T43)", () => {
+	const driver = [
+		`7 1 ${since - 500} pwsh C:/wt/sc-orch/tools/capped-run.ps1`,
+		`8 7 ${since - 200} bash C:/wt/sc-orch/drive.sh`,
+		`${run} 8 ${since} node C:/wt/sc-orch/tools/e2e.mjs`,
+		`101 ${run} ${since + 5} bun C:/wt/sc-orch/apps/gbench/src/main.ts __serve`,
+	].join("\n");
+	expect(
+		leftoversIn(driver, since, "C:\\wt\\sc-orch", run).map(({ pid }) => pid),
+	).toEqual([101]);
+});
+
 test("the guard names a shared repository made bare and a main checkout moved, as a git init under an inherited GIT_DIR does (T35)", () => {
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-guard-"));
 	const main = join(scratch, "main");

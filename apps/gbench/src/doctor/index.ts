@@ -9,11 +9,14 @@ import {
 	type Unreachable,
 } from "@graph-bench/langgraph";
 import {
+	appsOutlivingTheirRecord,
 	Capture,
 	type CaptureState,
 	type CaptureWriter,
 	captureHookPaths,
 	captureStateText,
+	type OutlivedApp,
+	outlivedAppLine,
 	type RedactionResult,
 } from "../capture";
 import { Cost } from "../cost";
@@ -103,6 +106,8 @@ export interface DoctorReport {
 	keyRedacted?: RedactionResult;
 	/** Each live process writing a capture file, and the attached server it belongs to (null: another program, named by its command). */
 	captureWriters: CaptureWriter[];
+	/** T43: each app still running whose `gbench record` is gone. */
+	outlivedApps?: OutlivedApp[];
 	/** store-capture §5: `store capture: on`, or off with why (Node older than 22.15 / 23.5). */
 	storeCapture?: string;
 	/** True when any server is not up: exit 5 (D40 (1)). */
@@ -469,6 +474,7 @@ export async function doctor(
 			? await Capture.redactionOf(projectConfig)
 			: undefined,
 		captureWriters,
+		outlivedApps: appsOutlivingTheirRecord(),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
 		storeCapture: storeCaptureOf(
 			storeCaptureLine(),
@@ -662,6 +668,7 @@ export function doctorText(report: DoctorReport): string {
 		...report.captureWriters.flatMap((writer) =>
 			serverHookLines(writer, report.langgraphConfig?.startCommand),
 		),
+		...(report.outlivedApps ?? []).map((app) => outlivedAppLine(app)),
 		...(report.storeCapture ? [report.storeCapture] : []),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
