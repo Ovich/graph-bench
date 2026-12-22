@@ -403,7 +403,11 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 				)
 			)}
 			{said?.notServed && (
-				<div className="sst" data-testid="server-not-served">
+				<div
+					className="sst"
+					data-testid="server-not-served"
+					data-component="server-not-served"
+				>
 					{said.notServed}
 				</div>
 			)}

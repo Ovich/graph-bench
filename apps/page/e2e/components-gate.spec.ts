@@ -141,7 +141,7 @@ const PLACES = {
 	runFailed: ["run-failed-banner"],
 	interrupted: ["interrupt-pill"],
 	notServed: ["not-served-banner"],
-	serverDown: ["server-restart"],
+	serverDown: ["server-not-served"],
 } as const;
 
 type Place = keyof typeof PLACES;
@@ -596,10 +596,15 @@ test("a server that stops is said in its menu row as bare gbench says it, no ban
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
 	stopStarted();
-	// T126: the row says what bare gbench says of the server, never words of its own
-	await expect(page.getByTestId("server-state")).toContainText(
-		/does not answer now|can't reach/,
-		{ timeout: 30_000 },
+	// T126: the row says what bare gbench says of the server, never words of its own: its graphs not served now, calmly
+	// in the row (a plain line, no error look), no banner over the screen
+	const notServed = page.locator('[data-component="server-not-served"]');
+	await expect(notServed).toContainText("not served now: agent_js", {
+		timeout: 30_000,
+	});
+	await expect(notServed).not.toHaveClass(/warn|err/);
+	await expect(page.locator('[data-component="server-restart"]')).toHaveCount(
+		0,
 	);
 	await expect(page.getByTestId("graph-state-banner")).toHaveCount(0);
 	await seen(page, "serverDown");
