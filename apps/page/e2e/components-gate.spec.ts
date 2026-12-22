@@ -140,7 +140,7 @@ const PLACES = {
 	runFailed: ["run-failed-banner"],
 	interrupted: ["interrupt-pill"],
 	notServed: ["not-served-banner"],
-	serverDown: ["server-down-banner"],
+	serverDown: ["server-restart"],
 } as const;
 
 type Place = keyof typeof PLACES;
@@ -591,15 +591,18 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 	await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("a server that stops is said by its banner", async ({ page }) => {
+test("a server that stops is said calmly in its menu row, no banner over the screen (T50)", async ({
+	page,
+}) => {
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
 	stopStarted();
-	await expect(
-		page.locator('[data-component="server-down-banner"]'),
-	).toBeVisible({
-		timeout: 30_000,
-	});
+	await expect(page.locator('[data-component="server-restart"]')).toHaveText(
+		"restarting…",
+		{ timeout: 30_000 },
+	);
+	await expect(page.getByTestId("graph-state-banner")).toHaveCount(0);
+	await expect(page.getByTestId("server-state")).toHaveCount(0);
 	await seen(page, "serverDown");
 });
 

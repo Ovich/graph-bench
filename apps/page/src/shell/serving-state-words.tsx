@@ -38,18 +38,6 @@ export function graphBannerOf(graph: {
 	since?: string;
 }): { words: ReactNode; isError: boolean } {
 	switch (graph.state) {
-		case "cant-reach":
-			return {
-				isError: true,
-				words: (
-					<>
-						{graph.url} can't be reached
-						{graph.since ? ` since ${localTimeOf(graph.since)}` : ""} · what you
-						see is the history the bench stored · when it is back on another
-						URL, ask your agent to attach it there
-					</>
-				),
-			};
 		case "gone":
 			return {
 				isError: false,

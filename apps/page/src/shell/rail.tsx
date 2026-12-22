@@ -11,6 +11,7 @@ import {
 import { isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
 import { countOf } from "../lib/amount-words";
+import { useNow } from "../lib/clock";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { RecordBar } from "../recording";
@@ -286,8 +287,27 @@ function GraphsReading() {
 	);
 }
 
+/** How long a server not answering on its own URL is said to be restarting, before "not back". */
+const RESTART_MS = 60_000;
+
+/**
+ * A server not answering on its own URL, said calmly where its language stands (T50): "restarting…", then "not back";
+ * any other state on a line of its own.
+ */
+function restartOf(server: AgentServerState, now: number) {
+	if (server.state !== "reloading" && server.state !== "cant-reach")
+		return undefined;
+	const since = Math.min(
+		...server.graphs.flatMap(({ since }) => (since ? [Date.parse(since)] : [])),
+	);
+	return Number.isFinite(since) && now - since < RESTART_MS
+		? { words: "restarting…", dot: "dot restarting" }
+		: { words: "not back", dot: "dot some-down" };
+}
+
 function Server(props: { server: AgentServerState; rail: RailProps }) {
 	const { server, rail } = props;
+	const restart = restartOf(server, useNow(5_000));
 	const capture = isAppServer(server)
 		? undefined
 		: captureStatusWordsOf(server);
@@ -298,13 +318,18 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 				data-component="server-row"
 				title={serverFacts(server).join(" · ")}
 			>
-				<span className={server.up ? "dot" : "dot off"} />
+				<span className={restart?.dot ?? (server.up ? "dot" : "dot off")} />
 				<span className="srv-url">
 					{isAppServer(server)
 						? "the app"
 						: server.url.replace(/^https?:\/\//, "")}
 				</span>
-				<span className="srv-lang">{server.language}</span>
+				<span
+					className={restart ? "srv-lang srv-restart" : "srv-lang"}
+					{...(restart ? { "data-component": "server-restart" } : {})}
+				>
+					{restart?.words ?? server.language}
+				</span>
 			</div>
 			{capture && server.capture !== "active" && (
 				<div
@@ -315,7 +340,7 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 					{capture}
 				</div>
 			)}
-			{server.state && server.state !== "up" && (
+			{server.state && server.state !== "up" && !restart && (
 				<div className="sst warn" data-testid="server-state">
 					{stateWords(server.state, server.url)}
 				</div>

@@ -54,7 +54,7 @@ export function GraphScreen(props: {
 	});
 	return (
 		<>
-			{shownGraph?.state !== undefined && shownGraph.state !== "up" && (
+			{shownGraph?.state !== undefined && isBannered(shownGraph.state) && (
 				<div
 					className={banner.isError ? "banner err" : "banner"}
 					data-testid="graph-state-banner"
@@ -199,6 +199,10 @@ export function GraphScreen(props: {
 		</>
 	);
 }
+
+/** A server restarting on its own URL is said in the menu's server row alone (T50): no banner over the screen. */
+const isBannered = (state: GraphServingState) =>
+	state !== "up" && state !== "reloading" && state !== "cant-reach";
 
 /** A graph state's banner by its prototype name: the server the graph is on is down, or the server no longer serves the graph. */
 function bannerNameOf(state: GraphServingState): string | undefined {

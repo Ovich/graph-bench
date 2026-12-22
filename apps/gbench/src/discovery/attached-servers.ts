@@ -908,10 +908,11 @@ function changeText(
 			return previous.kind === "needs-credentials"
 				? `${url} answers with credentials`
 				: `${url} back`;
+		// said calmly, as the page's menu says it (T50): a server most often comes back on its own URL
 		case "reloading":
-			return `${url} reloading`;
+			return `${url} restarting…`;
 		case "cant-reach":
-			return `can't reach ${url}`;
+			return `${url} not back · if it does not come back on its own, ask your agent to start it again`;
 		case "unhealthy":
 			return `${url} unhealthy: restart it in its project; the bench sees it come back`;
 		case "needs-credentials":

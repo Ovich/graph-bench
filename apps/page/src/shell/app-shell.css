@@ -41,6 +41,25 @@ body:has(.app) {
 .dot.down {
 	background: var(--err);
 }
+/* a server coming back on its own URL: the wait colour, breathing, never under 0.7 (3:1) */
+.dot.restarting {
+	background: var(--wait);
+	animation: dot-breathe 1.6s ease-in-out infinite;
+}
+@keyframes dot-breathe {
+	50% {
+		opacity: 0.7;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.dot.restarting {
+		animation: none;
+	}
+}
+.srv-restart {
+	color: var(--wait);
+	white-space: nowrap;
+}
 /* the checkouts' servers, under the graphs */
 .rail-checkouts {
 	flex: none;
