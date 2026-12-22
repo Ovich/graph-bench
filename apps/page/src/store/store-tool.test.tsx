@@ -124,7 +124,7 @@ test("T50: the pair's store is one diff, the version against the original, at pa
 	);
 	expect(markup).toContain("&quot;silver&quot;");
 	expect(markup).toContain("2 items both left alike ▸");
-	expect(markup).toContain("1 items neither changed ▸");
+	expect(markup).toContain("1 item neither changed ▸");
 	expect(count(markup, 'aria-expanded="false"')).toBe(2);
 });
 

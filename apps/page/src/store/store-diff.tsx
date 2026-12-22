@@ -3,6 +3,7 @@
 // While the version is not replayed, what the original changed against the seed.
 import type { StoreView } from "@graph-bench/contracts";
 import { useState } from "react";
+import { countOf } from "../lib/amount-words";
 import { type PairRow, type PairSide, pairRowsOf } from "./pair-rows";
 import { type PathChange, pathChangesOf } from "./value-change";
 import "./store-diff.css";
@@ -50,7 +51,8 @@ function Item({ row, changes }: { row: PairRow; changes: PathChange[] }) {
 }
 
 /** Items held back in a fold: their names once opened. */
-function Folded(props: { rows: PairRow[]; words: string; testId: string }) {
+/** The items folded under what became of them: `1 item neither changed`. */
+function Folded(props: { rows: PairRow[]; became: string; testId: string }) {
 	const [isOpen, setOpen] = useState(false);
 	if (!props.rows.length) return null;
 	return (
@@ -61,7 +63,7 @@ function Folded(props: { rows: PairRow[]; words: string; testId: string }) {
 				data-testid={props.testId}
 				onClick={() => setOpen(!isOpen)}
 			>
-				{props.rows.length} {props.words} {isOpen ? "▾" : "▸"}
+				{countOf(props.rows.length, "item")} {props.became} {isOpen ? "▾" : "▸"}
 			</button>
 			{isOpen && (
 				<p className="sd-names">
@@ -96,7 +98,7 @@ export function StoreDiff(props: {
 					{b
 						? `${labels[1]} against ${labels[0]}`
 						: `${labels[0]} against the seed · ${labels[1]} not replayed yet`}{" "}
-					· {changed.length} {changed.length === 1 ? "item" : "items"} changed
+					· {countOf(changed.length, "item")} changed
 				</span>
 			</h4>
 			<div className="sd-body">
@@ -107,12 +109,12 @@ export function StoreDiff(props: {
 					<>
 						<Folded
 							rows={rows.filter((row) => row.group === "same")}
-							words="items both left alike"
+							became="both left alike"
 							testId="pair-store-same"
 						/>
 						<Folded
 							rows={rows.filter((row) => row.group === "unchanged")}
-							words="items neither changed"
+							became="neither changed"
 							testId="pair-store-unchanged"
 						/>
 					</>
