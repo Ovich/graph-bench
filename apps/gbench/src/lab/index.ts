@@ -126,9 +126,7 @@ export const resendVerb: VerbHandler<Records> = whyMeasured(
 			// a resend is always a send act: no key from the shell is an empty send, refused in its words
 			send: request.send ?? {},
 			...(request.command ? { command: request.command } : {}),
-			...(text(request.flags.ok)
-				? { unpricedOk: text(request.flags.ok) }
-				: {}),
+			...(text(request.flags.ok) ? { unpricedOk: text(request.flags.ok) } : {}),
 		};
 		const typed = request.args[0];
 		const tag = text(request.flags.tag);
