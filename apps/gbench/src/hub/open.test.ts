@@ -176,3 +176,30 @@ test("an open never sizes the home: a running bench's page at once, however larg
 	});
 	expect(sized).toEqual([]);
 });
+
+test("the opening page is read from the hub's own address, never from the request's Host (a rebinding page's HTML never served)", async () => {
+	forgetSizes();
+	const home = testHome();
+	const project = home.project("theta", { pid: null });
+	const decoy = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: () => new Response("<html><head></head><body>REBOUND</body></html>"),
+	});
+	const index = serveHubPage({
+		benchHome: home.benchHome,
+		port: 0,
+		deps: deps({ start: async () => "http://localhost:47203/" }),
+		onStopAsked: () => {},
+	});
+	const opened = await fetch(
+		`http://127.0.0.1:${index.port}/open/${project.key}`,
+		{ redirect: "manual", headers: { host: `127.0.0.1:${decoy.port}` } },
+	);
+	const page = await opened.text();
+	expect(opened.status).toBe(200);
+	expect(page).not.toContain("REBOUND");
+	expect(page).toContain('<script id="opening"');
+	await index.stop(true);
+	await decoy.stop(true);
+});

@@ -47,11 +47,11 @@ export function serveHubPage(options: HubServerOptions) {
 	const { benchHome, deps } = options;
 	let opening: string | undefined;
 	/** The opening page with the project written in, so that its first paint names it. */
-	const openingPage = async (
-		origin: string,
-		project: Omit<OpeningProject, "limitMs">,
-	) => {
-		opening ??= await (await fetch(`${origin}${OPENING_PAGE}`)).text();
+	// Read from the hub's own address, never the request's Host: a DNS-rebinding page would get its HTML cached (T96 #5).
+	const openingPage = async (project: Omit<OpeningProject, "limitMs">) => {
+		opening ??= await (
+			await fetch(`http://127.0.0.1:${server.port}${OPENING_PAGE}`)
+		).text();
 		const data = JSON.stringify({ ...project, limitMs: OPENING_LIMIT_MS });
 		return new Response(
 			opening.replace(
@@ -61,7 +61,7 @@ export function serveHubPage(options: HubServerOptions) {
 			{ headers: { "content-type": "text/html; charset=utf-8" } },
 		);
 	};
-	return serveLoopback({
+	const server: Bun.Server<undefined> = serveLoopback({
 		port: options.port,
 		development: false,
 		routes: {
@@ -87,7 +87,7 @@ export function serveHubPage(options: HubServerOptions) {
 				if ("redirect" in outcome)
 					return Response.redirect(outcome.redirect, 302);
 				if ("notFound" in outcome) return text(outcome.notFound, 404);
-				return openingPage(new URL(request.url).origin, outcome.starting);
+				return openingPage(outcome.starting);
 			},
 			"/api/purge": {
 				POST: async (request) => {
@@ -138,4 +138,5 @@ export function serveHubPage(options: HubServerOptions) {
 			return text("not found", 404);
 		},
 	});
+	return server;
 }
