@@ -9,7 +9,7 @@ import type {
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useState } from "react";
 import { type ListedProject, ProjectList } from "../experiment";
-import { useThemeToggle } from "../theme";
+import { IndexHead } from "./index-head";
 import { agoWords, projectWords, purgeWords, sizeWords } from "./index-words";
 import { type Confirming, PurgeConfirm } from "./purge-confirm";
 import { PurgeControl } from "./purge-control";
@@ -35,7 +35,6 @@ function goneNote(): string | null {
 }
 
 export function IndexPage() {
-	const { theme, toggleTheme } = useThemeToggle();
 	const [listing, setListing] = useState<ProjectsAnswer | null>(null);
 	const [experiments, setExperiments] = useState<ProjectsExperiments>({});
 	const [failed, setFailed] = useState<string | null>(null);
@@ -138,19 +137,7 @@ export function IndexPage() {
 	const gone = projects.filter((entry) => entry.folderGone).length;
 	return (
 		<div className="hubidx" data-component="hub-index">
-			<header className="hubh" data-component="hub-header">
-				<b>graph-bench</b>
-				<span className="f">localhost:4174</span>
-				<span className="hubsp" />
-				<button
-					type="button"
-					className="theme"
-					title="theme"
-					onClick={toggleTheme}
-				>
-					{theme === "dark" ? "☀" : "☾"}
-				</button>
-			</header>
+			<IndexHead />
 			{note && <div className="hubnote">{note}</div>}
 			{failed && (
 				<div className="hubnote">the index could not list: {failed}</div>
