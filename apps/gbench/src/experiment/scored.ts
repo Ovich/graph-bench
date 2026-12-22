@@ -14,7 +14,7 @@ import { Work } from "./work";
  * T72: the judging agent's line in the environment this bench runs in: the bench as the agent invoked it (`gbench-dev`,
  * `npx -y graph-bench@…`), and its home where it is not the person's, which a fresh agent's shell would not have.
  */
-export function judgingAgentLine(): string {
+function judgingAgentLine(): string {
 	const home = benchHomeOf();
 	return `${invokedCommand()} judge${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
 }
