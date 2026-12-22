@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { leftoversIn } from "./test-leftovers.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	leftoversIn,
+	repositoryChanges,
+	repositoryState,
+} from "./test-leftovers.mjs";
 
 const since = 10_000;
 const run = 100;
@@ -21,4 +29,50 @@ test("a leftover names the checkout as a whole path, started since the run, from
 	expect(
 		leftoversIn(listing, since, "C:\\wt\\sc-orch", run).map(({ pid }) => pid),
 	).toEqual([101, 102]);
+});
+
+test("the guard names a shared repository made bare and a main checkout moved, as a git init under an inherited GIT_DIR does (T35)", () => {
+	const scratch = mkdtempSync(join(tmpdir(), "gbench-guard-"));
+	const main = join(scratch, "main");
+	const git = (cwd: string, env: NodeJS.ProcessEnv, ...words: string[]) =>
+		spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...words], {
+			cwd,
+			env,
+			encoding: "utf8",
+			windowsHide: true,
+		});
+	const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, ...env } = process.env;
+	mkdirSync(main);
+	git(main, env, "init", "-q", "-b", "main");
+	git(main, env, "commit", "-q", "--allow-empty", "-m", "one");
+	git(main, env, "worktree", "add", "-q", "-b", "seat", join(scratch, "seat"));
+	const seat = join(scratch, "seat");
+	const before = repositoryState(seat);
+	expect(before.bare).toBe("false");
+	expect(repositoryChanges(before, repositoryState(seat))).toEqual([]);
+	// what git bisect run hands a test: the seat's GIT_DIR, and a test's git init in a folder of its own
+	const gitDir = git(
+		seat,
+		env,
+		"rev-parse",
+		"--absolute-git-dir",
+	).stdout.trim();
+	const own = join(scratch, "own");
+	mkdirSync(own);
+	git(own, { ...env, GIT_DIR: gitDir }, "init", "-q");
+	git(
+		main,
+		env,
+		"--git-dir",
+		join(main, ".git"),
+		"symbolic-ref",
+		"HEAD",
+		"refs/heads/seat",
+	);
+	const changed = repositoryChanges(before, repositoryState(seat));
+	expect(changed[0]).toContain("core.bare");
+	expect(changed[0]).toContain("false → true");
+	expect(changed[1]).toBe(
+		'the main checkout\'s HEAD went "ref: refs/heads/main" → "ref: refs/heads/seat"',
+	);
 });

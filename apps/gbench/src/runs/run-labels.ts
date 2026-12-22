@@ -1,4 +1,5 @@
 // A run's labels (grades#1252): the graph's version it ran and the case it ran, for rates per case and version.
+import { gitEnvironment } from "../lib/git-environment";
 import type { Records } from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
 import { NOT_A_GIT_REPOSITORY } from "./run-words";
@@ -6,6 +7,7 @@ import { NOT_A_GIT_REPOSITORY } from "./run-words";
 const gitOut = (folder: string, args: string[]) => {
 	const git = Bun.spawnSync(["git", ...args], {
 		cwd: folder,
+		env: gitEnvironment(),
 		windowsHide: true,
 		stderr: "ignore",
 	});

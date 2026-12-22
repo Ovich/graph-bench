@@ -1,6 +1,7 @@
 // From kept invocations to a whole graph's experiment (store-capture §6, §15; spec tests 18 and the draft part of 19):
 // `start <graph>` drafts the file, its placeholders refused by line, `--dry-run` names the exact cases and every reason a
 // replay won't reproduce, `start` pins that list; `--check` says its new spelling; a missing path is never drafted.
+
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -16,6 +17,7 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
 import { setCap } from "../cost/spending-cap";
+import { gitEnvironment } from "../lib/git-environment";
 import type { VerbContext } from "../lib/verb-handler";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
@@ -85,6 +87,7 @@ function projectWith(invocations: string[][]) {
 	const git = (...args: string[]) =>
 		spawnSync("git", ["-C", folder, ...args], {
 			encoding: "utf8",
+			env: gitEnvironment(),
 			windowsHide: true,
 		});
 	git("init", "-q", "-b", "main");

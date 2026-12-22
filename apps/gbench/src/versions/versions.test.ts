@@ -1,6 +1,7 @@
 // A version's life with a stand-in server (node-replay §3): gbench.json read, the singular key refused, installed once,
 // copies put in then deleted, ready waited on and timed out, stopped with its port free; every version replayed from one
 // worktree of the bench's, whatever becomes of the folder and the branch it was committed in.
+
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -15,6 +16,7 @@ import {
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gitEnvironment } from "../lib/git-environment";
 import { Records } from "../records";
 import { VersionRefused, Versions, type VersionsAt } from ".";
 import { STAND_IN_HOOK } from "./fixtures/stand-in-hook";
@@ -37,7 +39,7 @@ function git(folder: string, ...args: string[]) {
 	const result = spawnSync(
 		"git",
 		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...args],
-		{ encoding: "utf8", windowsHide: true },
+		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
 	);
 	if (result.status !== 0) throw new Error(result.stderr);
 	return result.stdout.trim();

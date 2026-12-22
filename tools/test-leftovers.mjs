@@ -1,9 +1,12 @@
 // node tools/test-leftovers.mjs <command…>   e.g. node tools/test-leftovers.mjs bun test
 // Runs the command, then lists the processes it left behind: started since it began, their command line naming this
 // checkout (a server, stand-in or instance the tests spawned from it). Each is printed, then stopped by its PID; exits 1
-// when any was left, else with the command's own exit. tools/e2e.mjs runs the same check after its stacks.
+// when any was left, else with the command's own exit. tools/e2e.mjs runs the same check after its stacks. And the
+// shared repository must be as the run found it (T35): `core.bare` and what the main checkout's HEAD points at, else
+// the run fails naming what changed. The command runs without an inherited GIT_DIR (`git bisect run` sets one).
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const flat = (text) => text.replaceAll(/\\+/g, "/").toLowerCase();
@@ -73,6 +76,55 @@ export function leftoversIn(listing, sinceMs, checkout, runPid) {
 	);
 }
 
+/** What pins git to one repository: an inherited one points every test's git at it, whatever folder it names. */
+const PINNING = new Set([
+	"GIT_DIR",
+	"GIT_WORK_TREE",
+	"GIT_INDEX_FILE",
+	"GIT_COMMON_DIR",
+	"GIT_OBJECT_DIRECTORY",
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+	"GIT_NAMESPACE",
+	"GIT_PREFIX",
+]);
+const unpinned = () =>
+	Object.fromEntries(
+		Object.entries(process.env).filter(([name]) => !PINNING.has(name)),
+	);
+
+/** The shared repository of `folder` as a run must leave it: its `core.bare`, and its main checkout's HEAD file. */
+export function repositoryState(folder = root) {
+	const common = spawnSync(
+		"git",
+		["-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+		{ encoding: "utf8", windowsHide: true, env: unpinned() },
+	).stdout.trim();
+	const bare = spawnSync(
+		"git",
+		["config", "--file", join(common, "config"), "--get", "core.bare"],
+		{ encoding: "utf8", windowsHide: true, env: unpinned() },
+	).stdout.trim();
+	let head = "";
+	try {
+		head = readFileSync(join(common, "HEAD"), "utf8").trim();
+	} catch {}
+	return { common, bare: bare || "unset", head };
+}
+
+/** What a run changed of the shared repository, one line each; none when it is as it was. */
+export function repositoryChanges(before, after) {
+	return [
+		...(before.bare === after.bare
+			? []
+			: [
+					`core.bare of ${before.common} went ${before.bare} → ${after.bare}: the main checkout is no work tree any more; set it back: git config --file "${join(before.common, "config")}" core.bare false`,
+				]),
+		...(before.head === after.head
+			? []
+			: [`the main checkout's HEAD went "${before.head}" → "${after.head}"`]),
+	];
+}
+
 const leftoversSince = (sinceMs, checkout = root) =>
 	leftoversIn(processList() ?? "", sinceMs, checkout, process.pid);
 
@@ -99,14 +151,19 @@ if (resolve(process.argv[1] ?? "") === resolve(import.meta.filename)) {
 	const [command, ...args] = process.argv.slice(2);
 	if (!command) throw new Error("node tools/test-leftovers.mjs <command…>");
 	const sinceMs = Date.now();
+	const repository = repositoryState();
 	const ran = spawnSync(command, args, {
 		cwd: root,
 		stdio: "inherit",
 		shell: process.platform === "win32",
+		env: unpinned(),
 	});
 	const left = stopLeftovers(sinceMs);
+	const changed = repositoryChanges(repository, repositoryState());
+	for (const line of changed)
+		console.error(`the run changed the shared repository: ${line}`);
 	console.log(
-		`leftovers: ${left} process(es) left by ${command} ${args.join(" ")}`,
+		`leftovers: ${left} process(es) left by ${command} ${args.join(" ")}; shared repository ${changed.length ? "CHANGED" : "as found"}`,
 	);
-	process.exit(left ? 1 : (ran.status ?? 1));
+	process.exit(left || changed.length ? 1 : (ran.status ?? 1));
 }

@@ -1,12 +1,14 @@
 // A made-up shop for the tests of an experiment: a git repository whose one step writes a reply, its recorded
 // conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
 // server, no model, $0.
+
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { setCap } from "../cost/spending-cap";
+import { gitEnvironment } from "../lib/git-environment";
 import type { VerbContext } from "../lib/verb-handler";
 import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { ReplayCrashed } from "../replay/replay-refused";
@@ -39,7 +41,7 @@ const git = (folder: string, ...words: string[]) => {
 	const ran = spawnSync(
 		"git",
 		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...words],
-		{ encoding: "utf8", windowsHide: true },
+		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
 	);
 	if (ran.status !== 0) throw new Error(ran.stderr);
 	return ran.stdout.trim();

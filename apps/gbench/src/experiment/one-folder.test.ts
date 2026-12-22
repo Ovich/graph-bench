@@ -1,9 +1,11 @@
 // An agent works in one folder: each of its commits is a version, the next one committed while the one before is measured;
 // the bench needs the commit alone, so a version is finished with after its folder and its branch are gone.
+
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { gitEnvironment } from "../lib/git-environment";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { startVerbOf } from "./start-verb";
@@ -16,6 +18,7 @@ const FIRST = "Monday it comes, thank you";
 const git = (folder: string, ...words: string[]) => {
 	const ran = spawnSync("git", ["-C", folder, ...words], {
 		encoding: "utf8",
+		env: gitEnvironment(),
 		windowsHide: true,
 	});
 	if (ran.status !== 0) throw new Error(ran.stderr);

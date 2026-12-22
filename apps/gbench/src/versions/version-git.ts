@@ -1,5 +1,6 @@
 // What a version is in git: its commit, held by a ref of the bench's own, the worktree of the bench it is replayed from, its
 // files against the original's.
+
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -10,6 +11,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
+import { gitEnvironment } from "../lib/git-environment";
 import { VersionRefused } from "./version-refused";
 
 const GIT_LIMIT_MS = 60_000;
@@ -17,6 +19,7 @@ const GIT_LIMIT_MS = 60_000;
 function ran(folder: string, ...args: string[]) {
 	const { status, stdout, stderr } = spawnSync("git", ["-C", folder, ...args], {
 		encoding: "utf8",
+		env: gitEnvironment(),
 		windowsHide: true,
 		timeout: GIT_LIMIT_MS,
 	});

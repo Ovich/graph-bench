@@ -1,5 +1,7 @@
 // The spawn convention's guard (experience-fixes#D24): on Windows, a console child of a process with no console of its
-// own opens a visible window; every spawn in the repository passes `windowsHide: true` so none does.
+// own opens a visible window; every spawn in the repository passes `windowsHide: true` so none does. And every git it
+// spawns runs without an inherited GIT_DIR (T35): `git bisect run` sets one, and a test's `git init` then reinitialised
+// the shared repository as bare.
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
@@ -44,21 +46,41 @@ function lineOf(source: string, offset: number): number {
 	return source.slice(0, offset).split("\n").length;
 }
 
-function spawnsWithoutWindowsHide(path: string): string[] {
-	const source = readFileSync(path, "utf8");
-	const where = relative(repoRoot, path).split(sep).join("/");
-	return [...source.matchAll(spawnCallPattern)].flatMap((call) => {
-		const openParen = call.index + call[0].length - 1;
-		return callTextFrom(source, openParen).includes("windowsHide")
-			? []
-			: [`${where}:${lineOf(source, call.index)}`];
-	});
-}
+/** The spawn calls of a file that `isFaulty` says break the convention, as `path:line`. */
+const spawnsWhere =
+	(isFaulty: (call: string) => boolean) =>
+	(path: string): string[] => {
+		const source = readFileSync(path, "utf8");
+		const where = relative(repoRoot, path).split(sep).join("/");
+		return [...source.matchAll(spawnCallPattern)].flatMap((call) => {
+			const openParen = call.index + call[0].length - 1;
+			return isFaulty(callTextFrom(source, openParen))
+				? [`${where}:${lineOf(source, call.index)}`]
+				: [];
+		});
+	};
+
+const spawnsWithoutWindowsHide = spawnsWhere(
+	(call) => !call.includes("windowsHide"),
+);
+
+/** A git spawned with the caller's environment whole: none given, or one that keeps GIT_DIR. */
+const gitWithInheritedDir = spawnsWhere(
+	(call) => /^\(\s*\[?\s*"git"/.test(call) && !/\benv: gitEnv/.test(call),
+);
 
 test("every spawn in the repository hides its window (D24)", () => {
 	const offenders = scannedFolders
 		.flatMap((folder) => scannedFilesUnder(join(repoRoot, folder)))
 		.filter((path) => resolve(path) !== thisGuard)
 		.flatMap(spawnsWithoutWindowsHide);
+	expect(offenders).toEqual([]);
+});
+
+test("every git the repository spawns runs without an inherited GIT_DIR (T35)", () => {
+	const offenders = scannedFolders
+		.flatMap((folder) => scannedFilesUnder(join(repoRoot, folder)))
+		.filter((path) => resolve(path) !== thisGuard)
+		.flatMap(gitWithInheritedDir);
 	expect(offenders).toEqual([]);
 });

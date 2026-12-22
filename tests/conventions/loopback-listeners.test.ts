@@ -1,10 +1,12 @@
 // Every listener binds loopback only (node-replay FIX11): a server or probe on every interface makes Windows ask the
 // person to allow public network access. `Bun.serve` and `Bun.listen` name a loopback `hostname`; a `.listen(…)` names
 // a loopback host. A justified exception carries `loopback-guard: <why>` on the line before it.
+
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { gitEnvironment } from "../../apps/gbench/src/lib/git-environment";
 
 const repoRoot = resolve(import.meta.dir, "../..");
 const LOOPBACK = /["'`](127\.0\.0\.1|localhost|::1)["'`]|LOOPBACK/;
@@ -17,7 +19,7 @@ function sourceFiles(): string[] {
 	const listed = spawnSync(
 		"git",
 		["-C", repoRoot, "ls-files", "*.ts", "*.tsx", "*.mjs", "*.js", "*.cjs"],
-		{ encoding: "utf8", windowsHide: true },
+		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
 	);
 	return listed.stdout
 		.split("\n")

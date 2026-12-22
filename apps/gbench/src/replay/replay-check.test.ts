@@ -1,10 +1,12 @@
 // SH-MJ1: a replay on a stopped version starts its server and waits for it, its graphs included (a JS server answers
 // `/ok` before its first graph read does); a server that fails to start is refused with its cause and its log.
+
 import { afterAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gitEnvironment } from "../lib/git-environment";
 import { type CaseRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import { checkReplay, isDrawn } from "./replay-check";
@@ -29,7 +31,7 @@ function git(folder: string, ...args: string[]) {
 	const result = spawnSync(
 		"git",
 		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...args],
-		{ encoding: "utf8", windowsHide: true },
+		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
 	);
 	if (result.status !== 0) throw new Error(result.stderr);
 }

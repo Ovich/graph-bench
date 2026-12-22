@@ -1,11 +1,13 @@
 // Experiments an older build made are none of this one's: its upgrade drops them, with all that hangs on them, after a copy.
 // What was recorded stays, its cases are made anew, and an experiment starts there from 1, beside what git and the disk still hold of theirs.
+
 import { Database } from "bun:sqlite";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { spendingOf } from "../cost";
+import { gitEnvironment } from "../lib/git-environment";
 import { CONFIG, shopWith } from "./shop.fixture";
 
 // git runs several times a version
@@ -53,7 +55,7 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 				"--format=%(refname) %(objectname)",
 				"refs/gbench",
 			],
-			{ encoding: "utf8", windowsHide: true },
+			{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
 		)
 			.stdout.trim()
 			.split("\n");

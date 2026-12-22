@@ -1,8 +1,10 @@
 // Scratch repositories for the tests of one project per repository: a main checkout with one commit, and its worktrees.
+
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gitEnvironment } from "./git-environment";
 
 export function git(folder: string, ...args: string[]): string {
 	const ran = spawnSync(
@@ -16,7 +18,7 @@ export function git(folder: string, ...args: string[]): string {
 			"user.email=test@example.com",
 			...args,
 		],
-		{ encoding: "utf8", windowsHide: true },
+		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
 	);
 	if (ran.status !== 0) throw new Error(`git ${args.join(" ")}: ${ran.stderr}`);
 	return ran.stdout.trim();

@@ -1,5 +1,6 @@
 // What the page reads of a version before any judge was asked: its replays beside the original's, case by case, and one
 // of them whole; then the same version by its comparison, the same outputs with what was said of them.
+
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -12,6 +13,7 @@ import {
 } from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
 import { verdictOf } from "../experiment/verdict";
+import { gitEnvironment } from "../lib/git-environment";
 import { type ExperimentRecord, scriptFileOf } from "../records";
 import { Versions } from "../versions";
 import {
@@ -236,6 +238,7 @@ test("an ended experiment's code is read against its own original: its diff, its
 	// the person takes v2, and the next experiment is measured from there
 	const v2 = records.versions.get("v2")?.commit as string;
 	spawnSync("git", ["-C", shop.folder, "merge", "-q", "--ff-only", v2], {
+		env: gitEnvironment(),
 		windowsHide: true,
 	});
 	const other = join(shop.folder, "other.yaml");

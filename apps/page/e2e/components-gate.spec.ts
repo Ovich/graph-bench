@@ -224,7 +224,9 @@ const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels
 const { Compare } = await import(${JSON.stringify(compareEntry)});
 const { readFileSync, writeFileSync } = await import("node:fs");
 const { spawnSync } = await import("node:child_process");
-const git = (...words) => spawnSync("git", ["-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words], { encoding: "utf8", windowsHide: true }).stdout.trim();
+// no inherited GIT_DIR (git bisect run, a hook): it would point these at the repository the test runs from (T35)
+const { GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, ...gitEnv } = process.env;
+const git = (...words) => spawnSync("git", ["-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words], { encoding: "utf8", windowsHide: true, env: gitEnv }).stdout.trim();
 const committed = (said) => {
 	writeFileSync("prompt.txt", said + "\\n");
 	git("add", "prompt.txt");
