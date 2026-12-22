@@ -331,7 +331,8 @@ jobs:
         timeout-minutes: 20
         run: |
           export GBENCH_HOME="$(mktemp -d "$RUNNER_TEMP/gbench-home-flows.XXXX")" TMPDIR="$RUNNER_TEMP/tmp"
-          node tools/e2e.mjs 47760 tests/calls-flow tests/lab-flow tests/cost-cache-flow tests/experiment-flow packages/langgraph/runs 2>&1 | tee "$RUNNER_TEMP/logs/flows.log"
+          # capture refuses under CI and the hook goes idle (w4, T91): the flows run as off CI, as the examples job does
+          env -u CI GBENCH_NO_UPDATE_CHECK=1 node tools/e2e.mjs 47760 tests/calls-flow tests/lab-flow tests/cost-cache-flow tests/experiment-flow packages/langgraph/runs 2>&1 | tee "$RUNNER_TEMP/logs/flows.log"
           exit "${PIPESTATUS[0]}"
         shell: bash
       - name: what is still running after the suites
