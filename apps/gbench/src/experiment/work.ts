@@ -20,6 +20,8 @@ interface Underway {
 	before: number;
 	/** When each judge file was handed out: another lead is not given it meanwhile. */
 	handed: HandedOut;
+	/** The project's records as last asked through: one closed and opened again (an upgrade) is written through the new. */
+	records: Records;
 }
 
 /** By project: each checkout has a records object of its own. */
@@ -28,13 +30,17 @@ const projects = new Map<string, Underway>();
 function underwayIn(records: Records): Underway {
 	const { project } = records;
 	const held = projects.get(project.recordsFolder);
-	if (held) return held;
+	if (held) {
+		held.records = records;
+		return held;
+	}
 	const made: Underway = {
 		lines: new Map(),
 		last: Promise.resolve(),
 		doing: "",
 		before: 0,
-		handed: keptHandOuts(records),
+		handed: keptHandOuts(records, () => made.records),
+		records,
 	};
 	projects.set(project.recordsFolder, made);
 	return made;
@@ -42,13 +48,13 @@ function underwayIn(records: Records): Underway {
 
 const HANDED_OUT_KEY = "judge_files_handed_out";
 
-/** The hand-outs, read from the records' meta and written back at each change. */
-function keptHandOuts(records: Records): HandedOut {
+/** The hand-outs, read from the records' meta and written back at each change, to the records open then. */
+function keptHandOuts(records: Records, openNow: () => Records): HandedOut {
 	const handed: HandedOut = new Map(
 		JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]"),
 	);
 	const keep = () =>
-		records.meta.set(HANDED_OUT_KEY, JSON.stringify([...handed]));
+		openNow().meta.set(HANDED_OUT_KEY, JSON.stringify([...handed]));
 	const set = handed.set.bind(handed);
 	const remove = handed.delete.bind(handed);
 	handed.set = (path, handedOut) => {
