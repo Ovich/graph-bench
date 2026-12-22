@@ -40,7 +40,11 @@ import {
 	DOCTOR_CONNECT_TIMEOUT_MS,
 } from "./consts";
 import { newerVersionLine, newerVersionOf } from "./newer-version";
-import { instanceLines, serverHookLines } from "./standing-lines";
+import {
+	instanceLines,
+	serverHookLines,
+	storeCaptureOf,
+} from "./standing-lines";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
 
@@ -341,6 +345,7 @@ export async function doctor(
 		...(opts.from ? { from: opts.from } : {}),
 		served: recordedGraphs.map((graph) => graph.graphId),
 	});
+	const hooks = Capture.hooksOfServers(findings.map((each) => each.asked));
 	const servers = findings.map((finding, index): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
@@ -374,7 +379,15 @@ export async function doctor(
 			...(recorded?.attachedAt ? { attachedAt: recorded.attachedAt } : {}),
 			...(recorded?.attachedBy ? { attachedBy: recorded.attachedBy } : {}),
 			...(finding.kind === "up" && projectConfig
-				? { capture: Capture.stateOf(folder, projectConfig, finding.graphs) }
+				? {
+						capture: Capture.stateOf(
+							folder,
+							projectConfig,
+							finding.graphs,
+							undefined,
+							hooks.has(finding.asked),
+						),
+					}
 				: {}),
 		};
 	});
@@ -443,9 +456,6 @@ export async function doctor(
 		],
 		opts.home,
 	);
-	// the bench's own Node can hold the store hook; whether a server does is its own process's line
-	const hooked = captureWriters.some((writer) => writer.loaded);
-	const storeCapture = storeCaptureLine();
 	return {
 		servers,
 		auth,
@@ -459,10 +469,24 @@ export async function doctor(
 			? await Capture.redactionOf(projectConfig)
 			: undefined,
 		captureWriters,
-		storeCapture:
-			storeCapture.endsWith(": on") && !hooked
-				? `${storeCapture} (no hooked server running)`
-				: storeCapture,
+		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
+		storeCapture: storeCaptureOf(
+			storeCaptureLine(),
+			servers.flatMap(({ finding: { asked }, capture }) =>
+				capture?.kind === "loaded" || capture?.kind === "active"
+					? [
+							{
+								server: asked,
+								hook:
+									hooks.get(asked) ??
+									captureWriters.find((writer) => writer.server === asked)
+										?.loaded?.hook,
+								called: capture.kind === "active",
+							},
+						]
+					: [],
+			),
+		),
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};

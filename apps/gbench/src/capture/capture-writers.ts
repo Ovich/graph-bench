@@ -86,12 +86,12 @@ function sameTree(a: number, b: number, parents: Map<number, number>): boolean {
 	return isAncestor(a, b) || isAncestor(b, a);
 }
 
-/** Each writer with the attached local server it belongs to; servers off this machine are never matched. */
-export function writersOf(
+/** Each pid with the attached local server whose process tree holds it; servers off this machine are never matched. */
+export function serversOfPids(
 	pids: number[],
 	serverUrls: string[],
 	probe: ProcessProbe = systemProbe,
-): CaptureWriter[] {
+): { pid: number; server: string | null }[] {
 	if (pids.length === 0) return [];
 	const listeners = serverUrls.flatMap((url) => {
 		const parsed = new URL(url);
@@ -103,12 +103,21 @@ export function writersOf(
 		return pid === null ? [] : [{ url, pid }];
 	});
 	const parents = listeners.length > 0 ? probe.parents() : new Map();
-	const writers = pids.map((pid) => ({
+	return pids.map((pid) => ({
 		pid,
 		server:
 			listeners.find((listener) => sameTree(pid, listener.pid, parents))?.url ??
 			null,
 	}));
+}
+
+/** Each writer with the attached local server it belongs to, and the command line of one that is none of them. */
+export function writersOf(
+	pids: number[],
+	serverUrls: string[],
+	probe: ProcessProbe = systemProbe,
+): CaptureWriter[] {
+	const writers = serversOfPids(pids, serverUrls, probe);
 	const others = writers.filter((writer) => writer.server === null);
 	const commands =
 		others.length > 0

@@ -82,6 +82,31 @@ function writeReadOnlyUnlessSame(path: string, source: string): void {
 	chmodSync(path, READ_ONLY_MODE);
 }
 
+/** Each live process that loaded one of this home's hooks (its `loaded/<pid>`), by pid: that hook folder's name. */
+export function hookLoadsOf(
+	isAlive: (pid: number) => boolean = processIsAlive,
+): Map<number, string> {
+	const home = dirname(hookFolder());
+	const loads = new Map<number, string>();
+	let folders: string[] = [];
+	try {
+		folders = readdirSync(home);
+	} catch {
+		// no hook written in this home yet
+	}
+	for (const folder of folders) {
+		let pids: string[] = [];
+		try {
+			pids = readdirSync(join(home, folder, LOADED_RELATIVE_PATH));
+		} catch {
+			// none loaded it since loads were marked
+		}
+		for (const pid of pids.map(Number))
+			if (Number.isInteger(pid) && isAlive(pid)) loads.set(pid, folder);
+	}
+	return loads;
+}
+
 /** Every other build's hook folder that no live server loaded, removed: the current one and those in use stay. */
 export function pruneUnusedHookFolders(
 	isAlive: (pid: number) => boolean = processIsAlive,

@@ -32,6 +32,7 @@ import {
 	type CaptureWriter,
 	hookedPidsIn,
 	type ProcessProbe,
+	serversOfPids,
 	shortCommand,
 	systemProbe,
 	writerRole,
@@ -39,6 +40,7 @@ import {
 	writerWords,
 } from "./capture-writers";
 import { askYesNo } from "./confirm";
+import { hookLoadsOf } from "./hook-files";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
 import { importFlagFor, withOurFlag } from "./node-options";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
@@ -312,6 +314,7 @@ function serverCaptureState(
 	captureFolder: string,
 	project: ProjectConfig,
 	served: Array<{ graph_id: string; assistant_id: string }>,
+	hookLoaded = false,
 ): CaptureState {
 	const own = served.filter((graph) =>
 		project.graphs.some((declared) => declared.id === graph.graph_id),
@@ -323,9 +326,9 @@ function serverCaptureState(
 		own.map((graph) => graph.assistant_id),
 	);
 	const elsewhere = captureDirElsewhereOf(captureFolder, project.folder);
-	// the hook writes its file at a server's first graph call: before it, the env file says whether capture is on
+	// the hook writes its file at a server's first graph call: before it, its load mark or the env file says it is on
 	return {
-		...(state.kind === "off" && isCaptureNamed(project)
+		...(state.kind === "off" && (hookLoaded || isCaptureNamed(project))
 			? { kind: "loaded" }
 			: state),
 		...(elsewhere ? { elsewhere } : {}),
@@ -414,8 +417,14 @@ export const Capture = {
 		project: ProjectConfig,
 		served: Array<{ graph_id: string; assistant_id: string }>,
 		home?: string,
+		hookLoaded?: boolean,
 	): CaptureState {
-		return serverCaptureState(captureFolderOf(folder, home), project, served);
+		return serverCaptureState(
+			captureFolderOf(folder, home),
+			project,
+			served,
+			hookLoaded,
+		);
 	},
 
 	/** The same state, read from the capture folder an instance's records name (the page's server list). */
@@ -437,6 +446,25 @@ export const Capture = {
 						: hookLoadedIn(join(captureFolder, `${writer.pid}.jsonl`));
 				return loaded ? { ...writer, loaded } : writer;
 			},
+		);
+	},
+
+	/**
+	 * The hook each attached server's process loaded, by the server's URL: the hook folder's name, from the mark a hook
+	 * leaves as it loads, before any graph call (T39); a server with none is absent.
+	 */
+	hooksOfServers(
+		serverUrls: string[],
+		probe?: ProcessProbe,
+	): Map<string, string> {
+		const loads = hookLoadsOf();
+		return new Map(
+			serversOfPids([...loads.keys()], serverUrls, probe).flatMap(
+				({ pid, server }) => {
+					const hook = loads.get(pid);
+					return server && hook ? [[server, hook] as const] : [];
+				},
+			),
 		);
 	},
 

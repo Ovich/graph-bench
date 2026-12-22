@@ -26,6 +26,36 @@ export function instanceLines(instance: InstanceStanding | null): string[] {
 	}
 }
 
+/** This build's hook, as a hook names itself (its folder's name). */
+const thisBuildsHook = (): string =>
+	basename(dirname(dirname(captureHookPaths().nodeHook)));
+
+/** The hook a server loaded, said: this build's (or the repository's source), another's, one naming no version. */
+const hookWords = (hook: string | null): string =>
+	hook === thisBuildsHook() || hook === "source"
+		? "this build"
+		: hook === null
+			? "hook of an older gbench"
+			: `hook ${hook}`;
+
+/**
+ * `store capture: on · http://localhost:2024 hooked (this build), no graph call yet` (T39): from each attached server's
+ * own capture state, the one its line above says; `(no hooked server running)` only where no server is hooked.
+ */
+export function storeCaptureOf(
+	line: string,
+	hooked: { server: string; hook?: string | null; called: boolean }[],
+): string {
+	if (!line.endsWith(": on")) return line;
+	if (!hooked.length) return `${line} (no hooked server running)`;
+	return `${line} · ${hooked
+		.map(
+			({ server, hook, called }) =>
+				`${server} hooked${hook === undefined ? "" : ` (${hookWords(hook)})`}${called ? "" : ", no graph call yet"}`,
+		)
+		.join("; ")}`;
+}
+
 /**
  * What an attached server's own process loaded, when it is not this bench's hook with store capture: the bench's own
  * `store capture: on` says nothing of a server started with an older hook (its env file's NODE_OPTIONS).
@@ -36,7 +66,7 @@ export function serverHookLines(
 ): string[] {
 	const { loaded, server } = writer;
 	if (!loaded || !server) return [];
-	const ours = basename(dirname(dirname(captureHookPaths().nodeHook)));
+	const ours = thisBuildsHook();
 	const isOurs = loaded.hook === ours || loaded.hook === "source";
 	if (isOurs && !loaded.storeOff) return [];
 	const hook =
