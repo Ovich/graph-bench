@@ -247,6 +247,14 @@ export function sampleReadsOf(database: Database) {
 						 WHERE s.at >= ? AND c.usage LIKE '%"estimated":true%'`,
 					)
 					.get(since)?.dollars ?? 0,
+			/** How many calls of the samples made at or after `since` never answered (refused by the API, the run cut): not billed (T53). */
+			unansweredSince: (since: string): number =>
+				database
+					.query<{ calls: number }, [string]>(
+						`SELECT COUNT(*) AS calls FROM sample_calls c JOIN samples s ON s.id = c.sample_id
+						 WHERE s.at >= ? AND (c.usage IS NULL OR c.usage = 'null')`,
+					)
+					.get(since)?.calls ?? 0,
 			/** Dollars the samples made at or after `since` cost. */
 			spentSince: (since: string): number =>
 				database

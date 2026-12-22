@@ -12,6 +12,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installStoreCapture } from "./store-capture.mjs";
@@ -488,6 +490,38 @@ function install() {
 	});
 }
 
+/**
+ * A server of an app `gbench record` runs ends with it, however the record ended (T53: a tree kill left one holding its
+ * port). The record listens on a pipe named by its pid before it starts the app (app-launch.ts, recordLifelinePath); a
+ * process that starts serving on a port holds a connection to it and exits when it closes. No such pipe, its pid reused
+ * included, is a record gone. Nothing when no record runs this process.
+ */
+function endsWithItsRecord() {
+	const record = process.env.GBENCH_RECORD_PID;
+	if (!record) return;
+	const listens = diagnosticsChannel.tracingChannel("net.server.listen");
+	const onListened = ({ server }) => {
+		// a pipe (tsx's own) is no port
+		if (typeof server?.address?.() !== "object") return;
+		listens.unsubscribe(handlers);
+		const lifeline = connect(
+			process.platform === "win32"
+				? `\\\\.\\pipe\\gbench-record-${record}`
+				: join(tmpdir(), `gbench-record-${record}.sock`),
+		);
+		lifeline.unref();
+		lifeline.on("error", () => {});
+		lifeline.on("close", () => {
+			console.error(
+				`gbench record (pid ${record}) ended: this server stops with it`,
+			);
+			process.exit(0);
+		});
+	};
+	const handlers = { asyncEnd: onListened };
+	listens.subscribe(handlers);
+}
+
 if (CAPTURE_FILE) {
 	// this hook's folder is in use while this process lives: the bench never prunes it (T19). Only a hook folder the
 	// bench wrote (`<home>/capture/<build>/`) is marked: one loaded from the source tree leaves it as it is (T42)
@@ -502,6 +536,9 @@ if (CAPTURE_FILE) {
 				process.env.GBENCH_RECORD_PID ?? "",
 			);
 		}
+	} catch {}
+	try {
+		endsWithItsRecord();
 	} catch {}
 	try {
 		if (process.env.CI)

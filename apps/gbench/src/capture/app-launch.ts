@@ -2,7 +2,9 @@
 // lives. Its output, input and signals pass through; its exit code is said, gbench exiting with its own. Run by the CLI,
 // the app being the agent's own process, never the instance's.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
@@ -57,6 +59,32 @@ export const outlivedAppLine = (
 	isWindows = process.platform === "win32",
 ): string =>
 	`app pid ${pid} outlived its gbench record (pid ${record}): stop it with ${isWindows ? `taskkill /PID ${pid} /T /F` : `kill -- -${pid}`}`;
+
+/** The pipe a `gbench record` of this pid listens on while it lives; the hook (capture.mjs, endsWithItsRecord) names it alike. */
+export const recordLifelinePath = (pid: number): string =>
+	process.platform === "win32"
+		? `\\\\.\\pipe\\gbench-record-${pid}`
+		: join(tmpdir(), `gbench-record-${pid}.sock`);
+
+/**
+ * Listens on this record's pipe, held open until this process ends: a server of the app connects to it and exits when it
+ * closes, however this process ended (T53), a second line beside the job. Why it could not, else null.
+ */
+function holdsLifelineForAppServers(): Promise<string | null> {
+	const path = recordLifelinePath(process.pid);
+	// a socket file left by an earlier record of this pid
+	if (process.platform !== "win32") rmSync(path, { force: true });
+	return new Promise((settle) => {
+		const lifeline = createServer((server) => server.on("error", () => {}));
+		lifeline.on("error", (error) =>
+			settle(`no lifeline pipe: ${error.message}`),
+		);
+		lifeline.listen(path, () => {
+			lifeline.unref();
+			settle(null);
+		});
+	});
+}
 
 /** The env file the command's folder serves with: its `langgraph.json`'s `env`, else `.env` there. */
 function envFileIn(folder: string): string {
@@ -127,7 +155,7 @@ const cmdWord = (word: string): string =>
 	/[\s"&|<>^]/.test(word) ? `"${word.replaceAll('"', '""')}"` : word;
 
 /** Runs the app to its end; what it ended with. */
-function runApp(
+async function runApp(
 	command: readonly string[],
 	env: NodeJS.ProcessEnv,
 	started: (pid: number | undefined, unbound: string | null) => void,
@@ -135,6 +163,7 @@ function runApp(
 	const isWindows = process.platform === "win32";
 	// its whole tree ends with gbench: a kill-on-close job gbench joins first on Windows, its own process group elsewhere
 	const unbound = startsEndWithThisProcess();
+	const lifeless = await holdsLifelineForAppServers();
 	// a `.cmd` or `.ps1` (npm, pnpm) starts only through the shell on Windows
 	const app = spawn(
 		command[0] ?? "",
@@ -147,7 +176,7 @@ function runApp(
 			detached: !isWindows,
 		},
 	);
-	started(app.pid, unbound);
+	started(app.pid, [unbound, lifeless].filter(Boolean).join("; ") || null);
 	// Ctrl+C reaches the app through the console on Windows; elsewhere, and a SIGTERM anywhere, it is passed to its tree
 	const passOn = (signal: NodeJS.Signals) => {
 		if (isWindows) {

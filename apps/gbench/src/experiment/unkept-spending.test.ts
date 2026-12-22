@@ -226,4 +226,44 @@ test("T48: a kept call answered with its counts but no cost is priced from the t
 	expect(budget.text).toContain(
 		"($0.50 estimated: calls answered without token counts)",
 	);
+	expect(budget.text).not.toContain("never answered");
+});
+
+test("T53: a call the API refused (no usage) is said once in the budget: not billed, $0", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const before = spendingOf(shop.records)?.spent.experiments ?? 0;
+	const [name = ""] = shop.cases();
+	shop.records.samples.add({
+		id: "exp:1/refused/original/1",
+		caseName: name,
+		version: "original",
+		commit: "",
+		nodes: [],
+		sources: {},
+		calls: [
+			{
+				node: "write",
+				step: "write",
+				model: MODEL,
+				usage: null,
+				cost: 0,
+				cache: { read: 0, write: 0 },
+			},
+		],
+		cost: 0,
+		cache: { read: 0, write: 0 },
+		ms: 1,
+	} as never);
+	expect(spendingOf(shop.records)?.spent.experiments).toBe(before);
+	const budget = await budgetVerb(shop.context, {
+		verb: "budget",
+		args: [],
+	} as never);
+	expect(
+		budget.text.split(
+			"1 call never answered, refused by the API or the run cut: not billed",
+		),
+	).toHaveLength(2);
+	expect(budget.text).not.toContain("estimated");
 });
