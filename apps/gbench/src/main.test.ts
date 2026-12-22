@@ -166,7 +166,10 @@ test("T99: doctor --url at a root of several servers runs in the folder that url
 			},
 		);
 	try {
-		const served = JSON.parse(doctorAtRoot({}).stdout.toString());
+		const served = JSON.parse(
+			// discovery on, whatever the suite was started with (CI sets GBENCH_NO_DISCOVER)
+			doctorAtRoot({ GBENCH_NO_DISCOVER: "" }).stdout.toString(),
+		);
 		expect(served.kind).toBe("doctor");
 		// the review server's own langgraph.json, which serves at that url
 		expect(served.data.langgraphConfig).toMatchObject({
