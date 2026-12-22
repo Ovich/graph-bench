@@ -201,8 +201,12 @@ function readCaptureFiles(
 		}
 		// every read starts from the file's settled byte, so a call still open is folded again from its `start`
 		const fold = new CaptureCallsFold(Boolean(options.app));
+		// read when a call completes: the calls a purge took while this file's process still wrote it (T60)
+		let purged: Set<string> | undefined;
 		const keep = (call: CapturedCallCreation) => {
-			if (call.startedAt < cutoffNow() || !records.captured.add(call)) return;
+			if (call.startedAt < cutoffNow()) return;
+			purged ??= records.captured.purgedOfFile(name);
+			if (purged.has(call.id) || !records.captured.add(call)) return;
 			kept++;
 			options.app?.kept(call, path);
 			options.keptCall?.(call, path);

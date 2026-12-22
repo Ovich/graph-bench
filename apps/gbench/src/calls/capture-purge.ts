@@ -1,13 +1,17 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
 import { existsSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import type { Records } from "../records";
-import { dropCallsFromCaptureFile } from "./capture-file-lines";
+import {
+	callsHeldInCaptureFile,
+	dropCallsFromCaptureFile,
+} from "./capture-file-lines";
 import {
 	type CaptureFilesRemoval,
 	type CaptureFilesScope,
 	captureFilesByPid,
 	pidIsGone,
+	pidOfCaptureFile,
 	removeCaptureFiles,
 } from "./capture-files";
 
@@ -57,35 +61,48 @@ export interface CapturedRunsPurge {
 	calls: number;
 	/** The capture files rewritten without those calls' lines. */
 	rewritten: string[];
+	/** A running process's file of today, never rewritten (T60): the path, and how many purged calls' lines stay in it. */
+	leftLive: { path: string; calls: number }[];
 }
 
+/** A record's id is `<line id>@<sent at ms>`, the hook's own id on each of its lines. */
+const lineIdOfRecord = (recordId: string) =>
+	recordId.slice(0, recordId.lastIndexOf("@"));
+
 /**
- * The captured calls of some runs (field-017#D3, #D10): their rows, and their lines in the raw capture files, each
- * file rewritten in place without them and never deleted, so a file a process still writes stays valid. Synchronous
- * from the read of the rows to the rewrite: the instance's intake cannot run between.
+ * The captured calls of some runs (field-017#D3, #D10): their rows, and their lines in the raw capture files. A file a
+ * process has ended writing is rewritten without them; a running process's last file is never rewritten (T60, which
+ * supersedes field-017#D10 for live files: the rewrite raced the hook's append), its purged calls kept out of the
+ * records by the intake until the file goes. Synchronous from the read of the rows on: the instance's intake cannot
+ * run between.
  */
 export function purgeCapturedOfRuns(
 	records: Records,
 	runIds: string[],
+	isGone: (pid: number) => boolean = pidIsGone,
 ): CapturedRunsPurge {
 	const held = records.captured.identifiersOfRuns(runIds);
 	const calls = records.captured.removeOf({ assistantIds: [], runIds });
-	const folder = records.project.captureFolder;
-	const filesOfPid = captureFilesByPid(folder);
-	const lineIdsByFile = new Map<string, Set<string>>();
-	// a process's call is in one of its days' files: each is rewritten without the lines it holds
+	const filesOfPid = captureFilesByPid(records.project.captureFolder);
+	const recordIdsByPath = new Map<string, string[]>();
+	// a process's call is in one of its days' files: each is looked through for it
 	for (const { id, pid } of held)
-		for (const path of filesOfPid.get(pid) ?? []) {
-			const file = basename(path);
-			const lineIds = lineIdsByFile.get(file) ?? new Set<string>();
-			// a record's id is `<line id>@<sent at ms>`, the hook's own id on each of its lines
-			lineIds.add(id.slice(0, id.lastIndexOf("@")));
-			lineIdsByFile.set(file, lineIds);
-		}
-	const rewritten: string[] = [];
-	for (const [file, lineIds] of lineIdsByFile) {
-		const path = join(folder, file);
+		for (const path of filesOfPid.get(pid) ?? [])
+			recordIdsByPath.set(path, [...(recordIdsByPath.get(path) ?? []), id]);
+	const result: CapturedRunsPurge = { calls, rewritten: [], leftLive: [] };
+	for (const [path, recordIds] of recordIdsByPath) {
 		if (!existsSync(path)) continue;
+		const file = basename(path);
+		const pid = pidOfCaptureFile(path);
+		const lineIds = new Set(recordIds.map(lineIdOfRecord));
+		if (!isGone(pid) && filesOfPid.get(pid)?.at(-1) === path) {
+			const inFile = callsHeldInCaptureFile(path, lineIds);
+			const keptOut = recordIds.filter((id) => inFile.has(lineIdOfRecord(id)));
+			if (keptOut.length === 0) continue;
+			records.captured.keepOutOfFile(file, keptOut);
+			result.leftLive.push({ path, calls: keptOut.length });
+			continue;
+		}
 		const settled = dropCallsFromCaptureFile(
 			path,
 			lineIds,
@@ -93,9 +110,9 @@ export function purgeCapturedOfRuns(
 		);
 		if (settled === undefined) continue;
 		records.captured.setFileOffset(file, settled);
-		rewritten.push(file);
+		result.rewritten.push(file);
 	}
-	return { calls, rewritten };
+	return result;
 }
 
 /** Every captured call of the folder. */

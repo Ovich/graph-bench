@@ -103,6 +103,8 @@ const capturedOf = (row: CapturedRow): CapturedCallRecord => ({
 
 /** Capture files are read up to this byte; kept per file so a restart never reads a record twice (and a purged one never returns). */
 const fileOffsetKey = (file: string) => `capture_offset:${file}`;
+/** The record ids purged while a running process's file still held their lines (T60): the intake skips them until the file goes. */
+const filePurgedKey = (file: string) => `capture_purged:${file}`;
 
 export function capturedCallReadsOf(database: Database) {
 	const rowsWhere = (where: string, ...parameters: (string | number)[]) =>
@@ -158,6 +160,15 @@ export function capturedCallReadsOf(database: Database) {
 				.get(fileOffsetKey(file))?.value;
 			return stored === undefined ? 0 : Number(stored);
 		},
+		/** The calls purged from the records whose lines the file still holds: never read in again. */
+		purgedOfFile: (file: string): Set<string> => {
+			const stored = database
+				.query<{ value: string }, [string]>(
+					"SELECT value FROM meta WHERE key = ?",
+				)
+				.get(filePurgedKey(file))?.value;
+			return new Set(stored === undefined ? [] : JSON.parse(stored));
+		},
 	};
 }
 
@@ -178,8 +189,9 @@ export function capturedCallWritesOf(database: Database) {
 			WHERE run_id IS ? AND checkpoint_ns IS ? AND node IS ?`,
 			[call.runId ?? null, call.checkpointNs ?? null, call.node ?? null],
 		);
+	const reads = capturedCallReadsOf(database);
 	return {
-		...capturedCallReadsOf(database),
+		...reads,
 		/** False when this call is already held (its file was read again). */
 		add: (call: CapturedCallCreation): boolean => {
 			const added =
@@ -217,9 +229,18 @@ export function capturedCallWritesOf(database: Database) {
 			if (added) renumber(call);
 			return added;
 		},
-		/** A capture file was deleted: its offset goes with it, so a file of the same name (a reused pid) is read from its start. */
+		/** A capture file was deleted: its offset and purged ids go with it, so a file of the same name (a reused pid) is read from its start. */
 		forgetFile: (file: string) => {
-			database.run("DELETE FROM meta WHERE key = ?", [fileOffsetKey(file)]);
+			database.run("DELETE FROM meta WHERE key IN (?, ?)", [
+				fileOffsetKey(file),
+				filePurgedKey(file),
+			]);
+		},
+		/** Purged calls whose lines stay in the file (T60): kept out of the records until the file is forgotten. */
+		keepOutOfFile: (file: string, recordIds: string[]) => {
+			const purged = reads.purgedOfFile(file);
+			for (const id of recordIds) purged.add(id);
+			meta(filePurgedKey(file), JSON.stringify([...purged]));
 		},
 		setFileOffset: (file: string, offset: number) =>
 			meta(fileOffsetKey(file), String(offset)),

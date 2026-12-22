@@ -4,7 +4,7 @@
 
 import { existsSync, rmSync } from "node:fs";
 import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
-import { Calls, type CapturedPurge } from "../calls";
+import { Calls, type CapturedPurge, type CapturedRunsPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { countPurged, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
@@ -140,11 +140,14 @@ function purgedOlderThan(
 		new Date(context.clock().getTime() - ms),
 	);
 	const notRemoved: PurgeOlderData["notRemoved"] = [];
+	let liveFiles: string[] = [];
 	if (selected.runs.length > 0)
 		try {
-			Calls.captured.purgeOfRuns(
-				records,
-				selected.runs.map((run) => run.runId),
+			liveFiles = liveFileLines(
+				Calls.captured.purgeOfRuns(
+					records,
+					selected.runs.map((run) => run.runId),
+				),
 			);
 		} catch (error) {
 			notRemoved.push({
@@ -183,6 +186,7 @@ function purgedOlderThan(
 				: `removed ${plural(deleted.recordings, "recording")} (${plural(deleted.runs, "run")}, ${plural(deleted.labs, "lab")}) older than ${olderThan} · freed ${megabytes(freed)}`,
 			"the files go first, best-effort, then the rows: a file that could not go is named below",
 			...notRemoved.map((file) => `left ${file.name}: ${file.why}`),
+			...liveFiles,
 		].join("\n"),
 		["gbench"],
 		EXIT.done,
@@ -244,13 +248,29 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 			? `nothing captured for ${address}`
 			: [
 					`purged ${plural(purge.calls, "captured call")} of ${address}`,
-					`rewrote ${plural(purge.rewritten.length, "capture file")} without their lines`,
+					...(purge.rewritten.length > 0
+						? [
+								`rewrote ${plural(purge.rewritten.length, "capture file")} without their lines`,
+							]
+						: []),
+					...liveFileLines(purge),
 				].join("\n"),
 		["gbench"],
 		EXIT.done,
-		{ removed: purge.calls, address, files: { rewritten: purge.rewritten } },
+		{
+			removed: purge.calls,
+			address,
+			files: { rewritten: purge.rewritten, leftLive: purge.leftLive },
+		},
 	);
 }
+
+/** A running server's file of today keeps the purged calls' lines (T60): said, with why they stay gone. */
+const liveFileLines = (purge: CapturedRunsPurge) =>
+	purge.leftLive.map(
+		({ path, calls }) =>
+			`${calls} ${calls === 1 ? "call's" : "calls'"} raw lines stay in a running server's file of today (${path}) until retention removes it tomorrow; they're out of the records now and won't come back`,
+	);
 
 /** A purge of some records reaches none of what an upgrade or a gather copied: said with its size, so nobody takes it for gone. */
 function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {

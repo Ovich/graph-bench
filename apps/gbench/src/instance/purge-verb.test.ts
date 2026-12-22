@@ -2,7 +2,13 @@
 // does not come back from the files.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -14,6 +20,7 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "../calls/capture-fixture-files";
+import { CaptureIntake } from "../calls/capture-intake";
 import { Compare } from "../compare";
 import { Lab } from "../lab";
 import type { ComparisonSetup } from "../records";
@@ -186,23 +193,81 @@ function threadsWithCaptures() {
 	return { ...folderOf, context, first, pid };
 }
 
-test("purge <graph>/<run> deletes that run's captured calls and its lines in the capture file, the process's file kept", async () => {
-	const { records, intake, file, context, pid } = threadsWithCaptures();
-	expect(records.captured.count()).toBe(3);
+test("purge <graph>/<run> deletes that run's captured calls and its lines in an ended process's file", async () => {
+	const { records, intake, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	writeFileSync(
+		file(DEAD_PID),
+		`${[
+			`{"t":1,"pid":${DEAD_PID},"type":"status","phase":"load","cwd":"x"}`,
+			...callLines(DEAD_PID, 1, NOW - 300, tagsOf("think")),
+			...callLines(
+				DEAD_PID,
+				2,
+				NOW - 200,
+				tagsOf("think", { run_id: "lg-other" }),
+			),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
 	const purged = await purgeVerb(context, purgeRequest(["agent/r1"]));
 	expect(purged.exit).toBe(EXIT.done);
-	expect(purged.text).toContain("purged 1 captured call of agent/r1");
-	expect(records.captured.count()).toBe(2);
-	const kept = readFileSync(file(pid), "utf8");
-	expect(kept).not.toContain(`"id":"${pid}-1"`);
-	expect(kept).toContain(`"id":"${pid}-2"`);
+	expect(purged.text).toBe(
+		"purged 1 captured call of agent/r1\nrewrote 1 capture file without their lines",
+	);
+	const kept = readFileSync(file(DEAD_PID), "utf8");
+	expect(kept).not.toContain(`"id":"${DEAD_PID}-1"`);
+	expect(kept).toContain(`"id":"${DEAD_PID}-2"`);
 	expect(kept).toContain('"phase":"load"');
-	// read again, the purged call does not come back, and the others are not doubled
+	// read again, the purged call does not come back, and the other is not doubled
 	expect(Calls.captured.readNow(records, intake)).toBe(0);
-	expect(records.captured.count()).toBe(2);
+	expect(records.captured.count()).toBe(1);
 	const again = await purgeVerb(context, purgeRequest(["agent/r1"]));
-	expect(again.exit).toBe(EXIT.done);
 	expect(again.text).toBe("nothing captured for agent/r1");
+});
+
+test("T60: purge <graph>/<run> never rewrites a running server's file of today; its purged calls never come back, the tombstone goes with the file", async () => {
+	const { records, intake, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	const pid = process.pid;
+	const name = `${pid}.jsonl`;
+	// another run's call still open when the purge comes: every read folds again from its start, past r1's call
+	const open = callLines(
+		pid,
+		2,
+		NOW - 400,
+		tagsOf("think", { run_id: "lg-other" }),
+	);
+	const before = `${[...open.slice(0, -1), ...callLines(pid, 1, NOW - 300, tagsOf("think"))].join("\n")}\n`;
+	writeFileSync(file(pid), before);
+	Calls.captured.readNow(records, intake);
+	expect(records.captured.count()).toBe(1);
+	const purged = await purgeVerb(context, purgeRequest(["agent/r1"]));
+	expect(purged.text).toBe(
+		[
+			"purged 1 captured call of agent/r1",
+			`1 call's raw lines stay in a running server's file of today (${file(pid)}) until retention removes it tomorrow; they're out of the records now and won't come back`,
+		].join("\n"),
+	);
+	expect(readFileSync(file(pid), "utf8")).toBe(before);
+	expect(records.captured.count()).toBe(0);
+	// the hook appends on: the open call ends, kept; r1's call stays gone, read from the settled byte or from 0
+	appendFileSync(file(pid), `${open.at(-1)}\n`);
+	expect(Calls.captured.readNow(records, intake)).toBe(1);
+	expect(records.captured.get(`${pid}-1@${NOW - 300}`)).toBeUndefined();
+	records.captured.setFileOffset(name, 0);
+	expect(Calls.captured.readNow(records, intake)).toBe(0);
+	expect(records.captured.count()).toBe(1);
+	// the process gone and its day past, retention removes the file: its tombstone goes with it
+	CaptureIntake.applyRetention(records, {
+		...intake,
+		clock: () => new Date(Date.now() + 30 * 86_400_000),
+		isGone: () => true,
+	});
+	expect(existsSync(file(pid))).toBe(false);
+	expect(records.captured.purgedOfFile(name).size).toBe(0);
 });
 
 test("purge <graph>/thread:<id> deletes the captured calls of every run of the thread; @last names the graph's newest run", async () => {
@@ -296,7 +361,11 @@ test("purge --older-than 1d: the files first (captured calls, lab folders), then
 		"the files go first, best-effort, then the rows",
 	);
 	expect(records.captured.count()).toBe(0);
-	expect(readFileSync(file(pid), "utf8")).not.toContain('"type":"request"');
+	// this process still writes its file: left as it is (T60), said, its call never read in again
+	expect(readFileSync(file(pid), "utf8")).toContain('"type":"request_body"');
+	expect(purged.text).toContain(
+		`1 call's raw lines stay in a running server's file of today (${file(pid)})`,
+	);
 	expect(existsSync(labFolder)).toBe(false);
 	const left = raw.query("SELECT COUNT(*) AS n FROM runs").get() as {
 		n: number;
