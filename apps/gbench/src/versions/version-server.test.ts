@@ -28,12 +28,10 @@ const version = {
 } satisfies Omit<VersionRecord, "pid">;
 /** A program that names the port on its command line, as any program may. */
 const squatter = () =>
-	Bun.spawn([
-		process.execPath,
-		"-e",
-		"setInterval(() => {}, 1000)",
-		String(PORT),
-	]).pid;
+	Bun.spawn(
+		[process.execPath, "-e", "setInterval(() => {}, 1000)", String(PORT)],
+		{ windowsHide: true },
+	).pid;
 const recordStarted = (pid: number, since: number) =>
 	records.meta.set(
 		`started:${runFolderOf(records, version)}`,
