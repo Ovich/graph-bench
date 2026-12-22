@@ -46,16 +46,16 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   1. Read only `fresh.plugin`'s skill (its SKILL.md and what it links), as an agent that never saw graph-bench.
   2. In `fresh.project`, run `fresh.install`, then each command the skill gives, in its order, as printed: serve the graph, bare `gbench`, `doctor`, record, a first run on the stand-in.
   3. Open the page address bare `gbench` printed. Follow its first `next:` lines until a run shows with its calls.
-- **Judge:** the newcomer reaches a recorded run with no step outside the skill and the outputs. Every `next:` runs as printed. Nothing is written into the project but what the skill says (`git status` before and after). The skill's pin and the candidate's version agree, or the env said they differ (`fresh.skillPin`). Init is the product here, so the verifier runs it: the one exception to "never set up".
+- **Judge:** the newcomer reaches a recorded run with no step outside the skill and the outputs. Every `next:` runs as printed. Nothing is written into the project but what the skill says (`git status` before and after). The skill's npx lines run the candidate (the env rewrote them in the plugin's copy: `fresh.skillOnCandidate`); every line the bench prints back runs the candidate too, never `graph-bench@<version>` from the registry. Init is the product here, so the verifier runs it: the one exception to "never set up".
 - **Surfaces:** `apps/gbench/src/main.ts`, `apps/gbench/src/capture/**`, `apps/gbench/src/project/**`, `apps/gbench/src/discovery/**`, `apps/gbench/src/doctor/**`, `apps/gbench/src/instance/cli-status.ts`, `apps/gbench/src/lib/bench-home.ts`, `apps/gbench/capture/**`, `release/npm/**`, `apps/page/src/shell/no-graph-yet.tsx`, `verifier/env/fresh.ts`
 - **Scripted:** none.
 
 ## F-upgrade: a home made by the previous release
 
-- **Covers:** the candidate on a home graph-bench@0.2.3 made: the records upgrade, the restart line, an app hooked by the old build, the gather.
-- **Env:** upgrade (to build: a home made by graph-bench@0.2.3, with records and an app hooked by that build still running) · **Fixtures:** the old home's runs and experiments, as its env.json lists them.
+- **Covers:** the candidate on a home the previous release made: the records upgrade, the restart line, an app hooked by the old build, the gather.
+- **Env:** upgrade (`fresh.ts --from <previous release>`: a home made by that release, its runs recorded and the app it hooked still running) · **Fixtures:** old-run-1, old-run-2, old-run-3.
 - **Steps:**
-  1. Before: `npx -y graph-bench@0.2.3 projects` and the counts of runs, calls, experiments and labs.
+  1. Before: `upgrade.oldGbench` with `projects`, `show agent_js` and `record`: the counts of runs and calls.
   2. The candidate's bare `gbench`, then `doctor`, then the page.
   3. The counts again with the candidate; restart the old app as its line says.
 - **Judge:** the records are upgraded and nothing is lost (the counts before and after are equal). The restart line after an upgrade is in the product's words (T103). The old build's hooked app is named with its restart line in bare `gbench`, `doctor` and the page (T132). The gather runs once, never again on the next verb.

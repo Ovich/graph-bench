@@ -4,13 +4,13 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git } from "../apps/gbench/src/lib/git";
 
-export interface CatalogueFlow {
+interface CatalogueFlow {
 	id: string;
 	title: string;
 	surfaces: string[];
 }
 
-export interface TouchedFlow {
+interface TouchedFlow {
 	flow: CatalogueFlow;
 	changedFiles: string[];
 }

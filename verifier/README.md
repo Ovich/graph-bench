@@ -2,18 +2,18 @@
 
 How graph-bench is verified: a prepared environment, a catalogue of flows, and roles that keep setting up apart from judging (design: `%USERPROFILE%\charrette_appdata\docs\graph-bench\2026-12-22-verifier-kit.module.md`). Dev tooling only, never in the npm package.
 
-| Path                                               | What it holds                                                                                             |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [FLOWS.md](FLOWS.md)                               | The flows: what each walk covers, its env and fixtures, its steps, how it is judged, the source it covers |
-| [checks.md](checks.md)                             | The per-verb detail checks some flows point at                                                            |
-| [regression-checklist.md](regression-checklist.md) | The C1 regression checklist, the "C1 n" of FLOWS.md                                                       |
-| `env/up.ts`                                        | `--out <dir> [--fixtures all\|<names>]`: the prepared environment, then `env.json`                        |
-| `env/fresh.ts`                                     | `--out <dir> [--packed <dist/npm>] [--skill <checkout>]`: the fresh-install environment, then `env.json`  |
-| `env/restart.ts`                                   | `--env <env.json> --code`: restarts only what serves the code                                             |
-| `env/health.ts`                                    | `--env <env.json>`: every port answers and the fixtures are in the records; prints ok or what is missing  |
-| `env/down.ts`                                      | `--env <env.json>`: stops what it started, by PID                                                         |
-| `env/env-json.ts`                                  | `env.json`'s shape                                                                                        |
-| `select.ts`                                        | `<base>..<head>`: the flows whose surfaces a change touched                                               |
+| Path                                               | What it holds                                                                                                                                            |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [FLOWS.md](FLOWS.md)                               | The flows: what each walk covers, its env and fixtures, its steps, how it is judged, the source it covers                                                |
+| [checks.md](checks.md)                             | The per-verb detail checks some flows point at                                                                                                           |
+| [regression-checklist.md](regression-checklist.md) | The C1 regression checklist, the "C1 n" of FLOWS.md                                                                                                      |
+| `env/up.ts`                                        | `--out <dir> [--fixtures all\|<names>]`: the prepared environment, then `env.json`                                                                       |
+| `env/fresh.ts`                                     | `--out <dir> [--from <version>] [--packed <dist/npm>] [--skill <checkout>]`: the fresh-install (or, with `--from`, upgrade) environment, then `env.json` |
+| `env/restart.ts`                                   | `--env <env.json> --code`: restarts only what serves the code                                                                                            |
+| `env/health.ts`                                    | `--env <env.json>`: every port answers and the fixtures are in the records; prints ok or what is missing                                                 |
+| `env/down.ts`                                      | `--env <env.json>`: stops what it started, by PID                                                                                                        |
+| `env/env-json.ts`                                  | `env.json`'s shape                                                                                                                                       |
+| `select.ts`                                        | `<base>..<head>`: the flows whose surfaces a change touched                                                                                              |
 
 ## Roles
 
@@ -43,8 +43,9 @@ The verifier never runs these: the setup seat does, and posts `env.json`'s path.
   - `home/`: an empty bench home;
   - `plugin/`: the skill checkout's tracked files (default `C:/GBENCH/wt/skill-lean`, read only);
   - `shell-head.sh`, `shell-head.ps1`: the lines that put a shell in this env (its home, no hub, no key);
-  - `env.json` with `kind: "fresh"` and `fresh.install`, the line a newcomer runs in `project/`. When the skill pins another version than the candidate's, `fresh.skillPin` says so: the skill's `npx -y graph-bench@<pin>` line would fetch the registry's build.
-- **upgrade** (F-upgrade): not built yet. A home made by the previous release, its records and a hooked app of that build running.
+  - `plugin/`'s skill points at the candidate: every `graph-bench@<pin>` of its npx lines is rewritten, in the copy only, to `--package '<main.tgz>' --package '<binary.tgz>' gbench`, so the newcomer's agent runs the candidate, never the registry's build. `fresh.skillPin` keeps the pin it had, `fresh.skillOnCandidate` the files rewritten;
+  - `env.json` with `kind: "fresh"`; `gbench` is the same npx line on the candidate's tarballs (no install needed), `fresh.install` the line that installs them in `project/` instead.
+- **upgrade**: `bun verifier/env/fresh.ts --out <dir> --from <version>` (F-upgrade). The fresh env, then the home made by graph-bench@`<version>` from npm (`previous-release/`): the stand-in started, `project/` served by `langgraph dev` with that release's capture hook, attached, recording on, three `agent_js` runs recorded (`fixtures.runs.old-run-<n>`), its instance stopped. The stand-in and the hooked app stay running (`pids`, `ports.js`, `ports.stub`). `kind: "upgrade"`; `gbench` runs the candidate, `upgrade.oldGbench` the previous release. The previous release must be on npm: 0.2.2 is the newest there today.
 
 Packing compiles the page and a binary: run it only with 8 GB free.
 
