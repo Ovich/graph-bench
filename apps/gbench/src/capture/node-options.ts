@@ -80,3 +80,10 @@ export function withoutOurFlag(value: string): string {
 
 export const hasOurFlag = (value: string): boolean =>
 	ourFlagRange(value) !== undefined;
+
+/** A `NODE_OPTIONS` value without any gbench hook's flag, of this version or an older one. */
+export function withoutAnyHook(value: string): string {
+	let left = value;
+	while (hasOurFlag(left)) left = withoutOurFlag(left);
+	return left.trim();
+}

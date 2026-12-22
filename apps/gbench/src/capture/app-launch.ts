@@ -11,12 +11,7 @@ import { endsWithThisProcess } from "../lib/process-job";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
-import {
-	hasOurFlag,
-	importFlagFor,
-	withOurFlag,
-	withoutOurFlag,
-} from "./node-options";
+import { importFlagFor, withOurFlag, withoutAnyHook } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
 
 /** The env file the command's folder serves with: its `langgraph.json`'s `env`, else `.env` there. */
@@ -30,13 +25,6 @@ function envFileIn(folder: string): string {
 		// no langgraph.json here, or none that reads: the folder's own `.env`
 	}
 	return join(folder, ".env");
-}
-
-/** A `NODE_OPTIONS` value without any gbench hook's flag, of this version or an older one. */
-function withoutAnyHook(value: string): string {
-	let left = value;
-	while (hasOurFlag(left)) left = withoutOurFlag(left);
-	return left.trim();
 }
 
 /**
