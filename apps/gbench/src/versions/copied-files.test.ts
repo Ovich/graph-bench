@@ -270,8 +270,9 @@ test("T40: the original is served with its copied .env's NODE_OPTIONS, its copy'
 	);
 }, 90_000);
 
-test("T44: the .env's relative loader is found from its langgraph.json folder, so a node process at the copy's root (pnpm) loads it", async () => {
-	const { at } = serverInWorktree("pnpm --version && ");
+test("T44: the .env's relative loader is found from its langgraph.json folder, so a node process at the copy's root (as pnpm starts one) loads it", async () => {
+	// node itself, not pnpm: pnpm 12 is a single executable that reads no NODE_OPTIONS, only the node it starts does
+	const { at } = serverInWorktree('node -e "" && ');
 	await Versions.pinOriginal(at, "main");
 	await serveHooked(at);
 	const captureFolder = Versions.captureFolderOf(at.records, "original");
