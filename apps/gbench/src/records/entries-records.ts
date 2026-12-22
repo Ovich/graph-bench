@@ -42,7 +42,7 @@ export interface EntryRecord {
 }
 
 /** The tags program's mark and the tagging rule's version an entry's tags were computed under (T52). */
-export interface TaggedBy {
+interface TaggedBy {
 	program: string;
 	rule: number;
 }
