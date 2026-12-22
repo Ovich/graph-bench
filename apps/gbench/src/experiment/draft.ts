@@ -97,6 +97,32 @@ function missingFile(
 	);
 }
 
+/**
+ * Every entry kept of the graph stale (T85): how many and why, and, where they share a dataVersion, that declaring it
+ * takes them back; none when nothing at all is kept.
+ */
+function staleText(
+	records: Records,
+	graph: string,
+	dataVersion: string | undefined,
+): string[] | undefined {
+	const stale = records.poolOf(graph, dataVersion);
+	if (!stale.length) return undefined;
+	const kept = new Set(stale.map((entry) => entry.dataVersion));
+	const [only] = kept;
+	const under = (version: string | undefined) =>
+		version === undefined ? "no dataVersion" : `dataVersion "${version}"`;
+	const declared = `gbench.json declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}`;
+	return [
+		`${stale.length} kept of ${graph}, all stale: ${kept.size === 1 ? `kept under ${under(only)}` : `kept under ${[...kept].map(under).join(", ")}`}, ${declared}; a store kept under another is never replayed`,
+		...(kept.size === 1 && only !== undefined
+			? [
+					`fill: "dataVersion": "${only}" in gbench.json, if the store holds what it held then; else record them again`,
+				]
+			: []),
+	];
+}
+
 /** `typed` as the shell gave it; `resolved`, where it points: the shell hands a bare graph name over as a path too. */
 export function drafted(
 	context: VerbContext<Records>,
@@ -141,7 +167,9 @@ export function drafted(
 			context,
 			"start",
 			[
-				`no kept run of ${typed}: nothing to draft from`,
+				...(staleText(records, typed, dataVersion) ?? [
+					`no kept run of ${typed}: nothing to draft from`,
+				]),
 				...noCaseLines(typed),
 			].join("\n"),
 			[],

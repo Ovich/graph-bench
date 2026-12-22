@@ -206,6 +206,23 @@ test("19, the draft: none kept of the graph asked, the graph with the most; none
 		].join("\n"),
 	);
 	expect(none.next).toEqual([]);
+	// T85: all kept stale: how many and why, never "no kept run"; one dataVersion they share is a way back
+	const stale = await projectWith([
+		invoked("e1", "u1", "3"),
+		invoked("e2", "u2", "3"),
+	]).start("intake");
+	expect(stale.text.split("\n").slice(0, 3)).toEqual([
+		'2 kept of intake, all stale: kept under dataVersion "3", gbench.json declares "4"; a store kept under another is never replayed',
+		'fill: "dataVersion": "3" in gbench.json, if the store holds what it held then; else record them again',
+		"ask: gbench record --ok '<their words>' <your app's start command>",
+	]);
+	const beforeAny = await projectWith([
+		[(invoked("e1", "u1")[0] as string).replace(',"dataVersion":"4"', "")],
+	]).start("intake");
+	expect(beforeAny.text.split("\n")[0]).toBe(
+		'1 kept of intake, all stale: kept under no dataVersion, gbench.json declares "4"; a store kept under another is never replayed',
+	);
+	expect(beforeAny.text).not.toContain('fill: "dataVersion"');
 });
 
 test("18: --dry-run names the exact cases it would pin and each reason: stale, outside traffic (a TCP connection too), a semantic query, an unnamed graph; the page shows its setup", async () => {
