@@ -59,7 +59,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   2. The candidate's bare `gbench`, then `doctor`, then the page.
   3. The counts again with the candidate; restart the old app as its line says.
 - **Judge:** the records are upgraded and nothing is lost (the counts before and after are equal). The restart line after an upgrade is in the product's words (T103). The old build's hooked app is named with its restart line in bare `gbench`, `doctor` and the page (T132). The gather runs once, never again on the next verb.
-- **Surfaces:** `apps/gbench/src/records/records-schema.ts`, `apps/gbench/src/records/copy-before-upgrade.ts`, `apps/gbench/src/records/gather-checkouts.ts`, `apps/gbench/src/capture/version-hook.ts`, `apps/gbench/src/capture/pinned-hook.ts`, `apps/gbench/src/capture/restart-lines.ts`, `apps/gbench/src/instance/instance-version.ts`, `apps/gbench/src/doctor/newer-version.ts`, `apps/gbench/src/versions/data-version.ts`, `apps/page/src/shell/gathered-banner.tsx`
+- **Surfaces:** `apps/gbench/src/records/records-schema.ts`, `apps/gbench/src/records/copy-before-upgrade.ts`, `apps/gbench/src/records/gather-checkouts.ts`, `apps/gbench/src/capture/version-hook.ts`, `apps/gbench/src/capture/pinned-hook.ts`, `apps/gbench/src/capture/restart-lines.ts`, `apps/gbench/src/instance/instance-version.ts`, `apps/gbench/src/doctor/newer-version.ts`, `apps/gbench/src/versions/data-version.ts`, `apps/page/src/shell/activity-panel.tsx`, `apps/page/src/lib/line-with-links.tsx`
 - **Scripted:** none.
 
 ## F-status: bare gbench and doctor
@@ -254,7 +254,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   1. `gbench projects` on the two-checkout home; gather.
   2. Interrupt the gather after its move; run it again.
 - **Judge:** C1 8: the spend is summed exactly; the judges' folders are placed right; interrupted after the move it pauses (exit 3), then resumes to the exact sum.
-- **Surfaces:** `apps/gbench/src/records/gather-checkouts.ts`, `apps/gbench/src/records/checkout-records.ts`, `apps/gbench/src/instance/checkouts.ts`, `apps/gbench/src/hub/projects*.ts`, `apps/page/src/shell/gathered-banner.tsx`
+- **Surfaces:** `apps/gbench/src/records/gather-checkouts.ts`, `apps/gbench/src/records/checkout-records.ts`, `apps/gbench/src/instance/checkouts.ts`, `apps/gbench/src/hub/projects*.ts`, `apps/page/src/shell/activity-panel.tsx`, `apps/page/src/lib/line-with-links.tsx`
 - **Scripted:** none.
 
 ## F-hub-index: the projects index on an own-home hub
