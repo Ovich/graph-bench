@@ -13,8 +13,21 @@ export function keyInAddress(): string | undefined {
 	}
 }
 
+/** Whether the person has pressed or typed anything on the page since it loaded: before, the page moves on its own. */
+let isAsked = false;
+if (typeof window !== "undefined")
+	for (const kind of ["pointerdown", "keydown"])
+		window.addEventListener(
+			kind,
+			() => {
+				isAsked = true;
+			},
+			{ capture: true, once: true },
+		);
+
 /**
- * `place` is written to the URL's hash whenever its key changes: pushed after the first, so Back returns. Changes made in
+ * `place` is written to the URL's hash whenever its key changes: pushed once the person has moved the page, so Back
+ * returns; where the page moves on its own before (its landing), the entry is replaced, so Back leaves it (V2-16). Changes made in
  * one tick are one entry. The URL keeps its path and query. A hash that changes by itself (Back, Forward, an address
  * typed over another) is read by `placeOfKey` and given to `onRestore`; one it cannot read is left as it is. Where
  */
@@ -48,7 +61,8 @@ export function useBrowserHistory<Place>(
 			const nowKey = now.keyOf(now.place);
 			if (nowKey === written.current) return;
 			const url = `${location.pathname}${location.search}#${encodeURIComponent(nowKey)}`;
-			if (written.current === null) history.replaceState(null, "", url);
+			if (written.current === null || !isAsked)
+				history.replaceState(null, "", url);
 			else history.pushState(null, "", url);
 			written.current = nowKey;
 		}, 0);

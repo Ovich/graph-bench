@@ -36,11 +36,11 @@ process.stdout.write(JSON.stringify({ key, main }));`;
 // one bench start at a time: two at once would race for the same first free port
 test.describe.configure({ mode: "serial" });
 
-for (const [viewport, colorScheme] of [
-	[{ width: 1920, height: 950 }, "light"],
-	[{ width: 1536, height: 730 }, "dark"],
+for (const [viewport, colorScheme, place] of [
+	[{ width: 1920, height: 950 }, "light", "#exp:2"],
+	[{ width: 1536, height: 730 }, "dark", ""],
 ] as const)
-	test(`a stopped project opens at once, then on to its bench with its place; Back is the index (${viewport.width}, ${colorScheme})`, async ({
+	test(`a stopped project opens at once, then on to its bench with its place; Back is the index (${viewport.width}, ${colorScheme}, ${place || "no place"})`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -87,7 +87,7 @@ for (const [viewport, colorScheme] of [
 				.toBe(true);
 			await page.goto(`${hub}/`);
 			const askedAt = Date.now();
-			const opened = page.goto(`${hub}/open/${key}#exp:2`);
+			const opened = page.goto(`${hub}/open/${key}${place}`);
 			const state = page.locator('[data-component="OpeningState"]');
 			// the first paint names the project, its bench starting
 			await expect(state).toContainText("starting its bench", {
@@ -95,15 +95,24 @@ for (const [viewport, colorScheme] of [
 			});
 			expect(Date.now() - askedAt).toBeLessThan(3_000);
 			await expect(state).toContainText(main);
+			// the head says where the index really is
+			await expect(page.locator('[data-component="hub-header"]')).toContainText(
+				`127.0.0.1:${port}`,
+			);
 			await opened;
 			const sideways = await page.evaluate(
 				() => document.documentElement.scrollWidth > innerWidth,
 			);
 			expect(sideways).toBe(false);
-			// on to the bench's own page, the link's place kept (the bench writes it back encoded)
-			await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/#exp(:|%3A)2$/, {
-				timeout: 40_000,
-			});
+			// on to the bench's own page, the link's place kept (the bench writes it back encoded); with none, where it
+			// lands on its own replaces the entry, never adds one
+			await expect(page).toHaveURL(
+				place
+					? /^http:\/\/localhost:\d+\/#exp(:|%3A)2$/
+					: /^http:\/\/localhost:\d+\//,
+				{ timeout: 20_000 },
+			);
+			await page.waitForTimeout(1_500);
 			await page.goBack();
 			await expect(page).toHaveURL(`${hub}/`);
 		} finally {

@@ -1,4 +1,5 @@
 // The instance's record, `~/.graph-bench/instances/<hash(realpath)>.json`, readable by the user alone (grounding §5, #D19).
+
 import {
 	closeSync,
 	existsSync,
@@ -14,6 +15,7 @@ import { join } from "node:path";
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
+import { processIsAlive } from "../lib/process-alive";
 import { Records } from "../records";
 
 export interface InstanceRecord {
@@ -83,14 +85,50 @@ export function writeBusyWith(canonical: string, what: string | null): void {
 		);
 }
 
-/** What the instance with this pid said it is busy with; undefined when it said nothing, or another process did. */
+/** What the instance with this pid said it is busy with; undefined when it said nothing, or another process did. One a
+ * process that has ended wrote is cleared. */
 export function busyWithOf(canonical: string, pid: number): string | undefined {
 	try {
 		const said = JSON.parse(readFileSync(busyPath(canonical), "utf8")) as {
 			pid: number;
 			what: string;
 		};
+		if (!processIsAlive(said.pid)) {
+			rmSync(busyPath(canonical), { force: true });
+			return undefined;
+		}
 		return said.pid === pid ? said.what : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Why an instance could not start, written by it as it ends, read once by whoever started it. */
+const faultPath = (canonical: string) =>
+	recordPath(canonical).replace(/\.json$/, ".fault.json");
+
+export function writeStartFault(canonical: string, error: unknown): void {
+	writeFileSync(
+		faultPath(canonical),
+		JSON.stringify({
+			pid: process.pid,
+			why: error instanceof Error ? error.message : String(error),
+		}),
+	);
+}
+
+/** `: <why>` of the instance with this pid, read and cleared; undefined when it said nothing. */
+export function startFaultOf(
+	canonical: string,
+	pid: number,
+): string | undefined {
+	try {
+		const said = JSON.parse(readFileSync(faultPath(canonical), "utf8")) as {
+			pid: number;
+			why: string;
+		};
+		rmSync(faultPath(canonical), { force: true });
+		return said.pid === pid ? `: ${said.why}` : undefined;
 	} catch {
 		return undefined;
 	}

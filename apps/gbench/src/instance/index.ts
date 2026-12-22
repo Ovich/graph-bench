@@ -70,9 +70,11 @@ import {
 	projectFolderOf,
 	readInstanceRecord,
 	releaseStartLock,
+	startFaultOf,
 	takeStartLock,
 	writeBusyWith,
 	writeInstanceRecord,
+	writeStartFault,
 } from "./instance-record";
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { startJudgeWatch } from "./judge-watch";
@@ -288,6 +290,8 @@ async function startHoldingLock(
 		(await answerOfBusy(recorded, livePid, pingOf, INSTANCE_BUSY_WAIT_MS))
 	)
 		return { record: recorded, started: false };
+	// records of a newer gbench refuse the start now, by their class, never after the start's wait (V2-15)
+	Records.readFor(canonical, {}, () => {});
 	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
 	const preferredPort =
 		recorded?.port ?? hashedPort(canonical, benchHomeFolder());
@@ -311,8 +315,17 @@ async function startHoldingLock(
 	record.pid = spawnDetached(canonical, checkout);
 	record.startedAt = new Date().toISOString();
 	writeInstanceRecord(record);
+	const started = record.pid;
 	await waitUntil(
-		() => instanceAnswers(record),
+		async () => {
+			if (await instanceAnswers(record)) return true;
+			// it ended before it answered: said with its last words, never after the whole wait
+			if (!processIsAlive(started))
+				throw new Error(
+					`the instance ended as it started${startFaultOf(canonical, started) ?? ""}`,
+				);
+			return false;
+		},
 		INSTANCE_START_LIMIT_MS,
 		`the instance on port ${port}`,
 	);
@@ -671,6 +684,23 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 		canonical,
 		upgrade ? `migrating records ${upgrade}` : "starting: reading its records",
 	);
+	// what it was busy with never outlives it
+	process.on("exit", () => writeBusyWith(canonical, null));
+	try {
+		serveStarted(canonical, startedFrom, record);
+	} catch (error) {
+		// a start it could not make is said to whoever waits on it (V2-15)
+		writeStartFault(canonical, error);
+		process.exit(1);
+	}
+}
+
+/** The instance's start past its busy line: its records opened, its watches and its page served. */
+function serveStarted(
+	canonical: string,
+	startedFrom: string,
+	record: InstanceRecord,
+): void {
 	Capture.installHook();
 	const clock = () => new Date();
 	const verbContext: InstanceContext = {

@@ -15,7 +15,7 @@ export function IndexHead(props: { linksHome?: boolean }) {
 					"graph-bench"
 				)}
 			</b>
-			<span className="f">localhost:4174</span>
+			<span className="f">{location.host}</span>
 			<span className="hubsp" />
 			<button
 				type="button"
