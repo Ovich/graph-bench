@@ -30,14 +30,32 @@ interface GivenItem {
 	value?: unknown;
 }
 
-const isGivenItem = (each: unknown): each is GivenItem => {
-	const { namespace, key } = (each ?? {}) as GivenItem;
-	return (
-		Array.isArray(namespace) &&
-		namespace.every((part) => typeof part === "string") &&
-		(typeof key === "string" || key === null)
-	);
-};
+/** `a string`, `an array`, `null`: what a JSON value is, as a refusal says it. */
+const kindWordsOf = (value: unknown): string =>
+	value === null
+		? "null"
+		: Array.isArray(value)
+			? "an array"
+			: typeof value === "object"
+				? "an object"
+				: `a ${typeof value}`;
+
+/** What makes an item no `{ namespace, key, value }` at all, said with its form (V4-8); none for one of that shape. */
+function shapeFaultOf(each: unknown): string | undefined {
+	if (each === null || typeof each !== "object" || Array.isArray(each))
+		return `it is ${kindWordsOf(each)}, not { "namespace": [..], "key": "..", "value": .. }`;
+	const { namespace, key } = each as Record<string, unknown>;
+	if (!Array.isArray(namespace))
+		return `its namespace is ${kindWordsOf(namespace)}; give its parts as an array, ["documents", "u1"]`;
+	const part = namespace.findIndex((each) => typeof each !== "string");
+	if (part >= 0)
+		return `its namespace part ${part + 1} is ${kindWordsOf(namespace[part])}; each part is a string`;
+	if (!("key" in each))
+		return 'it has no key; give it one, or "key": null for a namespace taken empty';
+	if (typeof key !== "string" && key !== null)
+		return `its key is ${kindWordsOf(key)}; give it a string, or "key": null for a namespace taken empty`;
+	return undefined;
+}
 
 /** The only placeholders a seed file's namespace may hold: the run's own ids (T82). */
 const RUN_ID_PLACEHOLDER = /^\{configurable\.(thread_id|run_id)\}$/;
@@ -87,23 +105,25 @@ export function seedOfText(
 	} catch (error) {
 		return { refused: `--seed is not JSON: ${(error as Error).message}` };
 	}
-	if (!Array.isArray(given) || !given.every(isGivenItem))
+	if (!Array.isArray(given))
 		return {
 			refused:
 				'--seed holds a JSON array of { "namespace": [..], "key": "..", "value": .. }; "key": null for a namespace taken empty',
 		};
-	const fault = given.map(itemFaultOf).findIndex(Boolean);
+	const faults = given.map(
+		(each) => shapeFaultOf(each) ?? itemFaultOf(each as GivenItem),
+	);
+	const fault = faults.findIndex(Boolean);
 	if (fault >= 0)
-		return {
-			refused: `--seed item ${fault + 1}: ${itemFaultOf(given[fault] as GivenItem)}`,
-		};
+		return { refused: `--seed item ${fault + 1}: ${faults[fault]}` };
+	const items = given as GivenItem[];
 	const namespaces = new Set(
-		given.map(({ namespace }) => JSON.stringify(namespace)),
+		items.map(({ namespace }) => JSON.stringify(namespace)),
 	);
 	return {
 		case: caseName,
 		namespaces: [...namespaces].map((each) => JSON.parse(each) as string[]),
-		items: given.flatMap(({ key, value, ...item }) =>
+		items: items.flatMap(({ key, value, ...item }) =>
 			key === null ? [] : [{ ...item, key, value }],
 		),
 	};
