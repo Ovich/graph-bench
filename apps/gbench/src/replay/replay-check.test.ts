@@ -72,7 +72,13 @@ async function projectServing(name: string, mode: string) {
 	});
 	const at = { records, folder: repo } as VersionsAt;
 	const check = () =>
-		checkReplay(at, records.cases.get("c1") as CaseRecord, "original");
+		checkReplay(at, records.cases.get("c1") as CaseRecord, "original", {
+			hook: {
+				nodeFile: "",
+				nodeOptionsFor: () => "",
+				refusalIn: () => undefined,
+			},
+		});
 	return { records, check };
 }
 

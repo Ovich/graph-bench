@@ -3,10 +3,10 @@
 // the store is not seeded. Each line said once, with its fix.
 import type { ExperimentFile } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { Capture } from "../capture";
 import type { CasesFound } from "../cases";
 import { storeCaptureLine } from "../lib/store-capture-state";
 import type { Records } from "../records";
-import { Replay } from "../replay";
 import { Versions } from "../versions";
 
 /** The newest runs looked through for those recorded without the hook. */
@@ -47,7 +47,7 @@ export function emptyStoreRefusal(
 	folder: string,
 ): string | undefined {
 	return found.cases.some((each) => each.seed?.namespaces.length)
-		? Replay.hookRefusal(folder)
+		? Capture.storeHookRefusal(folder)
 		: undefined;
 }
 

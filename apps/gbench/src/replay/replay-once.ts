@@ -46,7 +46,7 @@ import { isUsed } from "./words-used";
 export type CapturedOfRun = (runId: string) => CapturedCallRecord[];
 
 /** The store lines of one replay, every entry of it, in order, read now; none when its server's hook wrote none. */
-export type StoreOfReplay = (replay: string) => StoreLine[];
+type StoreOfReplay = (replay: string) => StoreLine[];
 
 /** The graph's own entry: writing `{}` as it first leaves nothing of START to run (run-node#1247's double seed). */
 const ENTRY = "__start__";

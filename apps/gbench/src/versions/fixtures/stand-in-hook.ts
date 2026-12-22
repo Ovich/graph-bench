@@ -8,4 +8,5 @@ export const STAND_IN_HOOK: VersionHook = {
 		[/^NODE_OPTIONS=(.*)$/m.exec(envText ?? "")?.[1], "--import stand-in"]
 			.filter(Boolean)
 			.join(" "),
+	refusalIn: () => undefined,
 };

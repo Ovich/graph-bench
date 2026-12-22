@@ -24,6 +24,7 @@ export function versionHook(): VersionHook {
 					"",
 				flag,
 			),
+		refusalIn: storeHookRefusal,
 	};
 }
 

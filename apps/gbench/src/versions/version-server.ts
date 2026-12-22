@@ -58,6 +58,8 @@ export interface VersionHook {
 	nodeFile: string;
 	/** `NODE_OPTIONS` for a server whose env file holds `envText`: its own, with the hook's `--import` (none: the process's). */
 	nodeOptionsFor(envText: string | undefined): string;
+	/** Why a server in `folder` can't load it (replays would read an empty store); none where it can. */
+	refusalIn(folder: string): string | undefined;
 }
 
 export interface Served {

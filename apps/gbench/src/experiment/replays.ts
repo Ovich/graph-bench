@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { EXIT, type ExitCode } from "@graph-bench/contracts";
+import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -52,7 +53,11 @@ export function replaySender(
 	{ through, safe }: ReplayReach,
 ): ReplaySender {
 	return {
-		check: (found, version) => Replay.check(at, found, version, through),
+		check: (found, version) =>
+			Replay.check(at, found, version, {
+				hook: Capture.versionHook(),
+				...(through ? { through } : {}),
+			}),
 		replay: (target, found, id) => {
 			if (found.seed) writeSeedFile(records, id, found.name, found.seed);
 			return Replay.replayOnce(target, found, {

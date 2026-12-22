@@ -7,11 +7,15 @@ import {
 	type GraphSchemas,
 	type ServerConnection,
 } from "@graph-bench/langgraph";
-import { Capture } from "../capture";
 import { Cases, enclosingOf } from "../cases";
 import { valueAtPath } from "../lib/value-at-path";
 import type { CaseRecord, VersionRecord } from "../records";
-import { type Served, Versions, type VersionsAt } from "../versions";
+import {
+	type Served,
+	type VersionHook,
+	Versions,
+	type VersionsAt,
+} from "../versions";
 import { WARMING_PAUSE_MS } from "./consts";
 import { ReplayRefused } from "./replay-refused";
 
@@ -29,16 +33,14 @@ export async function checkReplay(
 	at: VersionsAt,
 	found: CaseRecord,
 	versionName: string,
-	through?: string,
+	{ hook, through }: { hook: VersionHook; through?: string },
 ): Promise<ReplayTarget> {
 	const version = Versions.named(at, versionName);
 	refuseMissingRequires(at, found);
-	const served = await Versions.serve(at, versionName, {
-		hook: Capture.versionHook(),
-	});
+	const served = await Versions.serve(at, versionName, { hook });
 	const refusal =
 		found.seed?.namespaces.length &&
-		Capture.storeHookRefusal(Versions.servedFolderOf(at, versionName));
+		hook.refusalIn(Versions.servedFolderOf(at, versionName));
 	if (refusal) throw new ReplayRefused(`${versionName}: ${refusal}`);
 	const connection = { url: served.url, headers: {} };
 	const read = serverReadsOf(at, versionName, served);
