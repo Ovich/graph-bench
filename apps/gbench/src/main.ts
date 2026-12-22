@@ -40,6 +40,7 @@ import {
 	UnreadableGivenFile,
 } from "./lib/given-text";
 import { LOGGED_VERB, runLoggedCommand } from "./lib/logged-command";
+import { forgetOuterNpxCall } from "./lib/outer-npx-call";
 import { SCRIPT_HOST_VERB } from "./lib/script-host";
 import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
@@ -563,6 +564,8 @@ function withPage(
 	};
 }
 
+// every process this one starts, whatever the verb, runs without the npm exec call that started gbench (V3-8)
+forgetOuterNpxCall();
 const typed = process.argv.slice(2);
 if (typed[0] === SERVE_VERB) {
 	const project = resolve(typed[1] ?? process.cwd());
