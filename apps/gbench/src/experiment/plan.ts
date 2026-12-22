@@ -981,7 +981,14 @@ export function planLines(
 	return [
 		...fewLines(plan, tried),
 		...plan.facts,
-		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} kept`}${threads < count ? ` from ${plural(threads, "conversation")}` : ""}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refusedText(refused, read.workOn.step)} cannot be replayed` : ""}`,
+		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} kept`}${
+			// T131 reopened: a whole graph's cases named by what they were grouped by
+			!read.workOn.step
+				? ` from ${plural(threads, "conversation")}, by the application thread`
+				: threads < count
+					? ` from ${plural(threads, "conversation")}`
+					: ""
+		}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refusedText(refused, read.workOn.step)} cannot be replayed` : ""}`,
 		`  ${isEveryName ? names.join(", ") : shortList(names)}`,
 		...lacking.map(
 			(each) => `  ${each.startsWith("stale") ? each : `the mix: ${each}`}`,

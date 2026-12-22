@@ -95,13 +95,13 @@ export function pooledCases(
 	const tagged = pool.filter((entry) =>
 		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
 	);
-	// T131: a conversation is its group, else its thread, else the case alone, as Cases.threadsOf counts them
+	// T131: a conversation is its group, else its root application entry's thread, as Cases.threadsOf counts them
 	const mix = proposedMix(
 		tagged,
 		pick,
 		(entry) =>
 			tagValueOf(entry.tags, "group") ||
-			records.entries.get(entry.entry)?.thread ||
+			conversationOf(records, records.entries.get(entry.entry)) ||
 			entry.entry,
 	);
 	const pinned = asked.only && caseNow(records, graph, tagged, asked.only);
@@ -283,6 +283,18 @@ function seedOf(records: Records, entry: EntryRecord): CaseSeed {
 	);
 }
 /** The case of a pool entry: held already when an experiment pinned it, else drafted, and pinned when kept. */
+/** T131: an entry's conversation is its root application entry's thread, else that root's run id; never the nested
+ * call's own config or anything of its input. */
+function conversationOf(
+	records: Records,
+	entry: EntryRecord | undefined,
+): string | undefined {
+	if (!entry) return undefined;
+	const root =
+		entry.root === entry.entry ? entry : records.entries.get(entry.root);
+	return root?.thread ?? root?.runId ?? entry.thread;
+}
+
 function caseOf(
 	records: Records,
 	graph: string,
@@ -300,7 +312,9 @@ function caseOf(
 		node: graph,
 		namespace: "",
 		sourceRun: pooled.case,
-		...(entry.thread ? { thread: entry.thread } : {}),
+		...(conversationOf(records, entry)
+			? { thread: conversationOf(records, entry) }
+			: {}),
 		taskId: entry.entry,
 		step: 0,
 		input: entry.input,

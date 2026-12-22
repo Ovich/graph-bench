@@ -9,7 +9,7 @@ import { folderWith, NOW } from "../calls/capture-fixture-files";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
-import { pooledCases, proposedMix, seedMissLines } from ".";
+import { Cases, pooledCases, proposedMix, seedMissLines } from ".";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
@@ -488,3 +488,82 @@ test("T124: show --store on a Python graph's run says the store hook is Node's o
 		"agent_py/r1 has no store calls kept: the store hook captures Node graphs only, and agent_py is Python",
 	);
 });
+
+/** The client's shape (T131 reopened): application roots on 12 threads, each calling profile_reading 11 times from a
+ * node; the nested line carries its own thread, an empty configurable, root_run_id and parentEntry; 4 domains, a CV each
+ * domain read alike. */
+function appRecorded() {
+	const lines: string[][] = [];
+	const tags: Record<string, string[]> = {};
+	for (let app = 0; app < 12; app++) {
+		const root = `a${app}`;
+		const thread = `thread-${app}`;
+		const domain = ["hotel", "nurse", "it", "warehouse"][app % 4] as string;
+		lines.push([
+			line({
+				type: "invoke",
+				entry: root,
+				root_run_id: root,
+				thread,
+				graph: "application",
+				input: { applicationId: app },
+				configurable: {},
+				dataVersion: "4",
+			}),
+		]);
+		for (let call = 0; call < 11; call++) {
+			const entry = `p${app}-${call}`;
+			tags[entry] = [`domain:${domain}`];
+			lines.push([
+				line({
+					type: "invoke",
+					entry,
+					root_run_id: root,
+					parentEntry: root,
+					thread,
+					graph: "profile_reading",
+					input: { domain, section: call, applicant: app },
+					configurable: {},
+					dataVersion: "4",
+				}),
+				line({
+					type: "item",
+					hash: `h-${domain}`,
+					namespace: ["cv", domain],
+					key: "cv",
+					value: { text: domain },
+				}),
+				line({
+					type: "snapshot",
+					entry,
+					namespace: ["cv", domain],
+					items: [`h-${domain}`],
+				}),
+			]);
+		}
+	}
+	return poolWith(lines, tags);
+}
+
+test("T131 reopened: 132 nested cases of 12 application threads are 12 conversations; at most 36 with balance domain spreads over all 12 and the 4 domains, said by the application thread", () => {
+	const { records } = appRecorded();
+	const found = pooledCases(
+		records,
+		"profile_reading",
+		{ from: "profile_reading", balance: "domain", atMost: 36 },
+		asked,
+	);
+	const threadOf = (name: string) =>
+		records.entries.get(
+			records.runs.get({ graphId: "profile_reading", name })?.runId ?? "",
+		)?.thread;
+	const threads = new Set(
+		found.cases.map(({ sourceRun }) => threadOf(sourceRun)),
+	);
+	expect(found.cases).toHaveLength(36);
+	expect(threads.size).toBe(12);
+	expect(found.balance?.values.map(({ chosen }) => chosen)).toEqual([
+		9, 9, 9, 9,
+	]);
+	expect(Cases.countedOf(found.cases).threads).toBe(12);
+}, 30_000);

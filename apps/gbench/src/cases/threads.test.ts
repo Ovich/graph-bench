@@ -96,12 +96,12 @@ test("T131: a whole graph's cases are joined by input only on the same seed: 12 
 		});
 	});
 	expect(threadsIn(cases)).toBe(12);
-	// one input on one seed, recorded twice on two threads: one case, one conversation
+	// one input on one seed, recorded on two threads: two conversations, each its root's thread (T131 reopened)
 	const seed = { namespaces: [["a"]], items: [] };
 	expect(
 		threadsIn([
 			caseOf(1, { thread: "t1", input: { a: 1 }, seed }),
 			caseOf(2, { thread: "t2", input: { a: 1 }, seed }),
 		]),
-	).toBe(1);
+	).toBe(2);
 });

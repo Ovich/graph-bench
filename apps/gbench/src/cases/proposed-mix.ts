@@ -60,11 +60,14 @@ export function proposedMix<Entry extends PoolEntry>(
 			],
 		};
 	}
+	// within a value, one of each conversation in turn before a second of any (T131 reopened): never the first in order
 	const byValue = new Map(
-		values.map((value) => [
-			value,
-			fit.filter((entry) => tagValueOf(entry.tags, balance) === value),
-		]),
+		values.map((value) => {
+			const held = fit.filter(
+				(entry) => tagValueOf(entry.tags, balance) === value,
+			);
+			return [value, acrossConversations(held, held.length, conversationOf)];
+		}),
 	);
 	const most = Math.max(0, ...[...byValue.values()].map((each) => each.length));
 	const wanted = atMost ? Math.ceil(atMost / Math.max(1, values.length)) : most;

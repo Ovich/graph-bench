@@ -68,7 +68,11 @@ function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
 			group ? `group:${group}` : (thread ?? `${graph}/${sourceRun}`),
 		]),
 	);
-	for (const same of Map.groupBy(cases, inputOf).values()) {
+	// a whole graph's case is its conversation alone, its root's thread (T131 reopened): never joined by its input
+	for (const same of Map.groupBy(
+		cases.filter((each) => !each.seed),
+		inputOf,
+	).values()) {
 		const joined = new Set(same.map(({ name }) => keys.get(name)));
 		const [kept = ""] = joined;
 		if (joined.size > 1)

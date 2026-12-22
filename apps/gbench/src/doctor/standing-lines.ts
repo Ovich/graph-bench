@@ -36,7 +36,7 @@ export function storeCaptureOf(
 	line: string,
 	hooked: { server: string; hook?: string | null; called: boolean }[],
 ): string {
-	if (!line.endsWith(": on")) return line;
+	if (!line.endsWith(": on") || !hooked.length) return line;
 	return `${line} · ${hooked
 		.map(
 			({ server, hook, called }) =>

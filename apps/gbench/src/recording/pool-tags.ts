@@ -137,6 +137,7 @@ export function tagEntries(
 				...untaggedOf(records, roots),
 			];
 	const retagged = taggedNow(records, program, entries);
+	retaggedUnsaid(records, retagged.get(PROGRAM_CHANGED) ?? 0);
 	if (stopped.length)
 		records.activity.add({
 			kind: "event",
@@ -173,7 +174,7 @@ function taggedNow(
 		if (entry.tagsHash === tagsHash && !ruleFixed) continue;
 		const why = ruleFixed
 			? "tagging rule fixed"
-			: entry.taggedBy?.program !== program.mark && "tags program changed";
+			: entry.taggedBy?.program !== program.mark && PROGRAM_CHANGED;
 		if (entry.tags && why) retagged.set(why, (retagged.get(why) ?? 0) + 1);
 		const known = records.entries.tagsUnder(tagsHash, TAGGING_RULE);
 		if (known) records.entries.setTags(entry.entry, known, tagsHash, by);
@@ -189,15 +190,31 @@ function taggedNow(
  */
 export function retaggedNow(records: Records): number {
 	const program = tagsProgramOf(records.project.folder);
-	if (!program) return 0;
-	const stale = records.entries
-		.kept()
-		.filter((entry) => entry.tags && entry.taggedBy?.program !== program.mark);
-	if (!stale.length) return 0;
-	return [...taggedNow(records, program, stale).values()].reduce(
-		(sum, each) => sum + each,
-		0,
-	);
+	const stale = program
+		? records.entries
+				.kept()
+				.filter(
+					(entry) => entry.tags && entry.taggedBy?.program !== program.mark,
+				)
+		: [];
+	const now =
+		program && stale.length
+			? (taggedNow(records, program, stale).get(PROGRAM_CHANGED) ?? 0)
+			: 0;
+	// T131 reopened: those the bench's own reads re-tagged since the last dry run, said by this one, once
+	const before = Number(records.meta.get(RETAGGED_UNSAID_KEY) ?? 0);
+	if (before) records.meta.set(RETAGGED_UNSAID_KEY, "0");
+	return before + now;
+}
+
+const PROGRAM_CHANGED = "tags program changed";
+/** The cases re-tagged for a changed program that no dry run has said yet (T131 reopened). */
+const RETAGGED_UNSAID_KEY = "retagged-unsaid";
+
+function retaggedUnsaid(records: Records, count: number): void {
+	if (!count) return;
+	const before = Number(records.meta.get(RETAGGED_UNSAID_KEY) ?? 0);
+	records.meta.set(RETAGGED_UNSAID_KEY, String(before + count));
 }
 
 /**

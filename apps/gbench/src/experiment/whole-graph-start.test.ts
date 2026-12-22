@@ -328,7 +328,7 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.text).toContain(
-		"intake · 2 cases chosen of 3 kept · 1 case cannot be replayed\n  r1, r2\n",
+		"intake · 2 cases chosen of 3 kept from 2 conversations, by the application thread · 1 case cannot be replayed\n  r1, r2\n",
 	);
 	expect(dry.text).toContain(
 		'\n  r3: recorded under dataVersion "3", the original declares "4": stale; record it again\n',
@@ -565,7 +565,7 @@ test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; e
 	const said: string[] = [];
 	context.say = (each) => said.push(each);
 	const started = await start("experiments/intake.yaml");
-	expect(said).toContain("intake · 3 cases chosen of 4 kept");
+	expect(said).toContain("intake · 3 cases chosen of 4 kept from 3 conversations, by the application thread");
 	expect(said).toContain("  r1, r2, r3");
 	expect(said).toContain(
 		"  the pool grew since the dry run: its list is pinned; 1 case more would be chosen now, in another experiment",
@@ -797,6 +797,10 @@ test("T131: with no balance tag, at most picks across conversations before a sec
 		new Set(["t1", "t2", "t3"]),
 	);
 	expect(across).toContain("picked across conversations");
+	// T131 reopened: the key the cases were grouped by is named
+	expect(across).toContain(
+		"intake · 3 cases chosen of 6 kept from 3 conversations, by the application thread",
+	);
 	// a balance key no case carries: picked across conversations, said, never refused
 	const unusable = await dryWith(
 		"cases: { from: intake, balance: domain, at most: 3 }",
@@ -805,3 +809,34 @@ test("T131: with no balance tag, at most picks across conversations before a sec
 		"balance domain: no case carries a domain tag, picked across conversations",
 	);
 });
+
+test("T131 reopened: a re-tag the bench's own read made before the dry run is still said by it, once", async () => {
+	const { folder, records, start } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+	]);
+	const tagsWith = (body: string) =>
+		writeFileSync(join(folder, "case-tags.mjs"), `export default ${body};`);
+	tagsWith('() => ["lang:en"]');
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set());
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(path, filled(readFileSync(path, "utf8")));
+	tagsWith('() => ["lang:fr"]');
+	// the instance's own tick saw the script change first
+	await Bun.sleep(5_100);
+	Recording.tagEntries(records, new Set());
+	expect(records.entries.kept().map((each) => each.tags)).toEqual([
+		["lang:fr"],
+		["lang:fr"],
+	]);
+	const dry = () => start("experiments/intake.yaml", { "dry-run": true });
+	expect((await dry()).text).toContain(
+		"\n  re-tagged 2 cases (case-tags changed)",
+	);
+	expect((await dry()).text).not.toContain("re-tagged");
+}, 30_000);
