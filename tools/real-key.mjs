@@ -3,10 +3,7 @@
 // both variables before it starts anything, unless GBENCH_ALLOW_REAL_KEY=1 asks otherwise. Stand-in keys a tool sets on a
 // child of its own are set after, so they stay.
 
-export const REAL_KEY_VARIABLES = [
-	"GBENCH_ANTHROPIC_API_KEY",
-	"ANTHROPIC_API_KEY",
-];
+const REAL_KEY_VARIABLES = ["GBENCH_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"];
 export const REAL_KEY_REMOVED_LINE =
 	"real key in the environment: removed for this run";
 

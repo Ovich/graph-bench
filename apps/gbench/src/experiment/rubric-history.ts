@@ -36,7 +36,7 @@ export function whatChanged(
 }
 
 /** What one set changes against the one before it, by the questions' names. */
-export function rubricChangesOf(
+function rubricChangesOf(
 	before: Rubric | undefined,
 	now: Rubric,
 ): RubricChange[] {

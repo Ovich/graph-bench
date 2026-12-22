@@ -197,7 +197,7 @@ function sameTree(a: number, b: number, parents: Map<number, number>): boolean {
 }
 
 /** Each pid with the attached local server whose process tree holds it; servers off this machine are never matched. */
-export function serversOfPids(
+function serversOfPids(
 	pids: number[],
 	serverUrls: string[],
 	probe: ProcessProbe = systemProbe,

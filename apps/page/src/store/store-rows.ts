@@ -251,7 +251,7 @@ export function storeStepsOf(
 }
 
 /** A namespace's reads, folded under the rows listed first. */
-export interface ReadFold {
+interface ReadFold {
 	namespace: string[];
 	reads: StoreRow[];
 }

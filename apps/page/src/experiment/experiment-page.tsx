@@ -513,7 +513,7 @@ export function ExperimentPage(props: {
 }
 
 /** V5-2: the not-found state of a version the experiment doesn't hold: the words `show` says, a way back. */
-export function MissingVersion(props: {
+function MissingVersion(props: {
 	name: string;
 	miss: string;
 	onClose: () => void;

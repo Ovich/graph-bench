@@ -33,7 +33,7 @@ const isProblem = (value: unknown): value is { problem: string } =>
 	typeof value === "object" && value !== null && "problem" in value;
 
 /** The pause before the one quiet retry of a structure its server did not give (D1-6). */
-export const STRUCTURE_RETRY_PAUSE_MS = 500;
+const STRUCTURE_RETRY_PAUSE_MS = 500;
 
 /**
  * A graph's structure; a 502 (its server did not answer the bench this once) is asked again once, quietly, before

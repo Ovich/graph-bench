@@ -15,7 +15,7 @@ const SERVE_LIMIT_MS = 180_000;
 export const STAND_IN_KEY = "stub-not-a-key";
 
 /** A process the env started that did not come up: what was started is stopped before it is said. */
-export class EnvProcessFailed extends Error {}
+class EnvProcessFailed extends Error {}
 
 /** A process that outlives the setup script: its own group, nothing inherited on its stdio. */
 export function startDetached(
