@@ -19,21 +19,12 @@ export const noCaseLines = (graph: string): string[] => [
 	`fill: gbench run ${graph} --input-file <input.json> --seed <file|run>, for a state the app hasn't reached`,
 ];
 
-/** The graphs the project's langgraph.json serves; none where it can't be read. */
-export function servedGraphsOf(folder: string): string[] {
-	try {
-		return Versions.hookSettingsOf(folder).servedGraphs;
-	} catch {
-		return [];
-	}
-}
-
 /** A whole graph is replayed as its served graph: one langgraph.json doesn't serve is a fault. */
 export function unservedText(
 	folder: string,
 	graph: string,
 ): string | undefined {
-	const served = servedGraphsOf(folder);
+	const served = Versions.servedGraphIdsOf(folder);
 	const near = nearGraphOf(graph, served);
 	return served.includes(graph)
 		? undefined
@@ -93,7 +84,7 @@ export function storeLines(
 			: []),
 		...Calls.captured.unnamedGraphLines(
 			records,
-			servedGraphsOf(records.project.folder),
+			Versions.servedGraphIdsOf(records.project.folder),
 			graph,
 		),
 	];

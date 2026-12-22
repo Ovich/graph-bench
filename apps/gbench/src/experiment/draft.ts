@@ -12,7 +12,7 @@ import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 import { placeholderOf } from "./experiment-file";
-import { nearGraphOf, noCaseLines, servedGraphsOf } from "./store-plan";
+import { nearGraphOf, noCaseLines } from "./store-plan";
 
 /** Where drafts are written, in the checkout. */
 const DRAFTS = "experiments";
@@ -76,7 +76,7 @@ function missingFile(
 		files,
 	);
 	const stem = basename(path, extname(path));
-	const served = servedGraphsOf(context.folder);
+	const served = Versions.servedGraphIdsOf(context.folder);
 	// a file it may have meant first; else the served graph its name is near
 	const graph = served.includes(stem)
 		? stem
@@ -103,7 +103,7 @@ export function drafted(
 ): VerbAnswer {
 	if (isPathLike(typed)) return missingFile(context, typed, resolved);
 	const { records, folder } = context;
-	const served = servedGraphsOf(folder);
+	const served = Versions.servedGraphIdsOf(folder);
 	// the working tree's dataVersion: an entry kept under another is stale, no case to draft from
 	const { dataVersion } = Versions.placeOf(folder).config;
 	const kept = new Map(
