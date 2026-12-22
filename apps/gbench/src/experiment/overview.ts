@@ -43,6 +43,8 @@ function comparisonShown(
 						...(each.winRate ? { winRate: each.winRate } : {}),
 						...(each.difference ? { difference: each.difference } : {}),
 						...(each.guardrail ? { guardrail: each.guardrail } : {}),
+						...(each.spread ? { spread: each.spread } : {}),
+						...(each.withinSpread ? { withinSpread: each.withinSpread } : {}),
 					},
 		),
 	};

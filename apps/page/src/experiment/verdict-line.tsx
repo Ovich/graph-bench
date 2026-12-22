@@ -3,7 +3,7 @@
 // Its line is there, empty, before any judge has said something: nothing moves when it is said.
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
-import { intervalWordsOf, resultOf } from "./verdict-figures";
+import { intervalWordsOf, resultOf, spreadWordsOf } from "./verdict-figures";
 
 /** `5 of 6 cases better`, the way most of them went; none where the counts are not there. */
 function countWordsOf({ n, moved }: OverviewVerdict): string | undefined {
@@ -31,6 +31,8 @@ function aimWordsOf(verdict: OverviewVerdict): string | undefined {
 	const { word } = resultOf(verdict);
 	const on = `on ${identifierOf(verdict.reading)}`;
 	if (word === "too few") return `too few cases for a result ${on}`;
+	if (verdict.withinSpread)
+		return `same ${on}: within the original's own spread (${spreadWordsOf(verdict)})`;
 	if (word === "same") return `same ${on}: the outputs were identical`;
 	const interval = intervalWordsOf(verdict);
 	return [

@@ -27,6 +27,9 @@ export interface OverviewVerdict {
 	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */
 	n?: number;
 	moved?: { up: number; down: number };
+	/** T14: the original against itself on it, and whether its result lies inside that (CriterionVerdict's). */
+	spread?: { low: number; high: number };
+	withinSpread?: true;
 }
 
 /** Two versions compared; a version's own comparisons are those it is `b` of. */

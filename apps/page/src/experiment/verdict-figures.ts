@@ -4,6 +4,7 @@ import {
 	type CriterionVerdict,
 	type OverviewVerdict,
 	type StandingWord,
+	scoreOf,
 	standingWordOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
@@ -31,7 +32,7 @@ const TOO_FEW: Result = { word: "too few", mark: "~", tone: "plain" };
 
 /** A result in one word and a mark, in colour once it is settled; one not judged yet, or on too few, says so. */
 export function resultOf(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
 ): Result {
 	const { standing } = verdict;
 	if (standing === "not judged yet")
@@ -49,22 +50,11 @@ export const casesWordsOf = (cases: number, conversations: number): string =>
 /** A real minus sign, never a hyphen (GP1 GUI-7). */
 const withMinus = (text: string) => text.replace(/^-/, "−");
 
-/** The most a score moves either way: a change from −100 to +100, none at 0. */
-const SCORE_REACH = 100;
-
-/**
- * A score in its one unit, whatever answered it (T27, the person's pick): a change from −100 to +100, 0 none. A pick's win
- * rate as how much more often it won than lost (74 % → +48); a grade or a pass rate as its difference over how far it can
- * move. Beyond the reach, as an interval on few cases can be, it is held at the end.
- */
-function scoreOf(
+/** A value of the verdict's interval in the one score unit (contracts' `scoreOf`). */
+const scoreIn = (
 	{ winRate, grader }: Pick<OverviewVerdict, "winRate" | "grader">,
 	value: number,
-): number {
-	if (!Number.isFinite(value)) return value;
-	const change = winRate ? 2 * value - 1 : value / valueReachOf(grader);
-	return Math.max(-1, Math.min(1, change)) * SCORE_REACH;
-}
+): number => scoreOf(grader, Boolean(winRate), value);
 
 /** `+48`, `−10`; a small change never written as none: `+0.4`. */
 const signed = (score: number): string => {
@@ -75,7 +65,7 @@ const signed = (score: number): string => {
 /** `+48`, `−10`, `0`; "" before it is judged. */
 export function figureOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
-	return interval ? signed(scoreOf(verdict, interval.value)) : "";
+	return interval ? signed(scoreIn(verdict, interval.value)) : "";
 }
 
 /** `−10 to +100`; "" before it is judged. */
@@ -83,8 +73,16 @@ export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
 	if (!interval) return "";
 	const bound = (value: number) =>
-		Number.isFinite(value) ? signed(scoreOf(verdict, value)) : "?";
+		Number.isFinite(value) ? signed(scoreIn(verdict, value)) : "?";
 	return `${bound(interval.low)} to ${bound(interval.high)}`;
+}
+
+/** T14: `−12 to +15`, the original against itself; "" before it is read. */
+export function spreadWordsOf(verdict: OverviewVerdict): string {
+	const { spread } = verdict;
+	return spread
+		? `${signed(scoreIn(verdict, spread.low))} to ${signed(scoreIn(verdict, spread.high))}`
+		: "";
 }
 
 /** What a score comes from, in one sentence: `v2 preferred in 74 % of comparisons.`, `Passed: 75 % in original, 90 % in v2.` */
