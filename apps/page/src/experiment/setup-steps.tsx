@@ -30,14 +30,28 @@ export const SetupProgress = ({ setup }: { setup: ExperimentSetup }) => (
 	</span>
 );
 
+/** V5-m4: a setup of an ended experiment's file is a new experiment from it, its start line beside: never read as that one. */
+const AfterEnded = ({ setup }: { setup: ExperimentSetup }) =>
+	setup.after === undefined ? null : (
+		<span className="sp-faint">
+			{" "}
+			· a new experiment from <code>{setup.file}</code> (exp:{setup.after}{" "}
+			ended) · <code>gbench start {setup.file}</code>
+		</span>
+	);
+
 /** Its goal once written, else its file and that the goal is not. */
 export const SetupGoal = ({ setup }: { setup: ExperimentSetup }) =>
 	setup.goal ? (
-		<span className="dg-words">{setup.goal}</span>
+		<span className="dg-words">
+			{setup.goal}
+			<AfterEnded setup={setup} />
+		</span>
 	) : (
 		<span className="dg-words">
 			<code>{setup.file}</code>{" "}
 			<span className="sp-faint">· goal not written</span>
+			<AfterEnded setup={setup} />
 		</span>
 	);
 
