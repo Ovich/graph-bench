@@ -115,8 +115,8 @@ function watch(selector: string) {
 				}
 			}
 		});
-		// the bar alone while it is drawn: what it says changes
-		root.querySelectorAll(".progress i").forEach((bar, at) => {
+		// the track's segments while they are drawn: what they say changes
+		root.querySelectorAll(".stage-track i, .stage-steps i").forEach((bar, at) => {
 			put(`bar ${at}`, bar);
 		});
 		root.querySelectorAll(".xp-fold").forEach((fold, at) => {
@@ -132,16 +132,21 @@ function watch(selector: string) {
 			if (result && counted.reduce((sum, n) => sum + n, 0) < 6)
 				watched.halves.push(`${name}: ${result}`);
 		}
-		const standing = root.querySelector(".xp-standing");
+		// T50: how far it is, in the stage's words under the version's head
+		const standing = root.querySelector('[data-component="StageLine"]');
 		if (standing) add(watched.said, standing.textContent ?? "");
 		const cell = root.querySelector('[data-pair="p1"] .ab');
-		if (cell) add(watched.cell, cell.textContent ? "answer" : cell.className);
+		if (cell)
+			add(
+				watched.cell,
+				cell.classList.contains("to-come") ? cell.className : "answer",
+			);
 		const line = root.querySelector(
 			'[data-component="ProjectList"] [data-line]',
 		);
 		if (line) {
 			const [, best, results] = line.children;
-			const bar = results?.querySelector('[data-component="Progress"]');
+			const bar = results?.querySelector('[data-component="StageTrack"]');
 			const isAlone = bar && bar.textContent === results?.textContent;
 			add(
 				watched.line,
@@ -233,8 +238,14 @@ for (const viewport of SIZES) {
 			await page.waitForTimeout(400);
 			// how far it is, under the version's name and in its row of the list, where that is in sight
 			await expect(
-				page.locator('[data-component="Progress"]:visible'),
-			).toHaveText(Array(width > 900 ? 2 : 1).fill("replaying 0 of 18"));
+				page.locator('[data-component="StageLine"]:visible'),
+			).toHaveText("replaying v2 · 0 of 18 replays");
+			// in its row of the list and at the experiment's head, where they are in sight: the same words
+			await expect(
+				page.locator('[data-component="StageTrack"]:visible'),
+			).toHaveText(
+				Array(width > 900 ? 2 : 0).fill("replaying v2 · 0 of 18 replays"),
+			);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
 				// a pair opened while it is replayed, and the cases moved to
@@ -275,13 +286,19 @@ for (const viewport of SIZES) {
 			if (isBeside) expectStill(await watchedIn(beside));
 			expect(watched.halves).toEqual([]);
 			// each state in its turn, never one twice
-			const states = watched.said.map((each) => each.split(" ")[0]);
+			const states = watched.said.map(
+				(each) => /^replaying|^judging|judged$/.exec(each)?.[0] ?? each,
+			);
 			expect(states.filter((each, at) => each !== states[at - 1])).toEqual([
 				"replaying",
 				"judging",
 				"judged",
 			]);
-			expect(watched.cell).toEqual(["ab out", "ab", "answer"]);
+			expect(watched.cell).toEqual([
+				"ab out to-come",
+				"ab to-come",
+				"answer",
+			]);
 			expect(await panel.evaluate((each) => each.scrollTop)).toBe(scrolled);
 			await expect(order.locator("option:checked")).toHaveText(
 				width === 820 ? "name" : "recorded",

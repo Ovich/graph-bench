@@ -365,7 +365,7 @@ function experimentShown(
 					of: standing.of,
 				};
 			const stage =
-				standing && (standing.done || original) && !setAside
+				standing && (standing.done || original || progress) && !setAside
 					? stageOf(records, state.n, standing, name, isUnderway)
 					: undefined;
 			return {
