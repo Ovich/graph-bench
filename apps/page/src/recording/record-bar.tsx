@@ -8,6 +8,8 @@ import { sinceWords } from "../lib/local-time";
 
 export function RecordBar(props: {
 	recording: RecordingSwitch | undefined;
+	/** The CLI's own recording line (T126): said under the switch while on. */
+	said?: string;
 	disconnected: boolean;
 }) {
 	// the minute, for the recording's duration in the bar
@@ -63,9 +65,9 @@ export function RecordBar(props: {
 				</span>
 			</button>
 			{/* T121: the CLI's own line, the app gone said as gone (no hooked app running) */}
-			{on && props.recording?.words && (
+			{on && props.said && (
 				<div className="recline f" data-testid="recording-line">
-					{props.recording.words}
+					{props.said}
 				</div>
 			)}
 			{props.recording?.hookErrors && (

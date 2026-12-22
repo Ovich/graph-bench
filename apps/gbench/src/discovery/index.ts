@@ -23,7 +23,13 @@ export {
 	discoveryOff,
 	SERVER_WATCH_EVERY_MS,
 } from "./consts";
-export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
+export {
+	appProjectLine,
+	attachVerb,
+	briefVerb,
+	detachVerb,
+	serverStatusOf,
+} from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export {
 	recordServedServers,

@@ -1,0 +1,41 @@
+// The CLI's own status (T126): the lines bare `gbench` prints of the recording, the store capture, each server and an
+// app project, from the functions that print them. `/api/state` serves them as `status`; the page shows them as they are.
+import type { CliStatus } from "@graph-bench/contracts";
+import { Capture } from "../capture";
+import { appProjectLine, type ServerView, serverStatusOf } from "../discovery";
+import { Recording } from "../recording";
+import type { InstanceContext } from "./verb-routes";
+
+/** The status as bare `gbench` says it now, for these servers as the watch last saw them. */
+export function cliStatusOf(
+	context: InstanceContext,
+	servers: ServerView[],
+): CliStatus {
+	const hooked = Capture.hooksOfServers(servers.map((server) => server.url));
+	const { words, isHooked } = serverStatusOf(context, servers, hooked);
+	const appProject = appProjectLine(context);
+	return {
+		recording: Recording.briefLine(context.records),
+		storeCapture: Capture.storeCaptureHereOf(isHooked),
+		servers: words,
+		...(appProject ? { appProject } : {}),
+	};
+}
+
+/** How long the poll reuses the status: its process probe and hook settings are not read at every poll. */
+const POLL_REUSE_MS = 2_000;
+
+const lastOf = new WeakMap<object, { at: number; status: CliStatus }>();
+
+/** The poll's status: read again at most every two seconds per project. */
+export function polledCliStatusOf(
+	context: InstanceContext,
+	servers: () => ServerView[],
+	now = Date.now(),
+): CliStatus {
+	const last = lastOf.get(context.records);
+	if (last && now - last.at < POLL_REUSE_MS) return last.status;
+	const status = cliStatusOf(context, servers());
+	lastOf.set(context.records, { at: now, status });
+	return status;
+}

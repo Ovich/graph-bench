@@ -2,6 +2,7 @@
 // servers. Below 1024 px it narrows to its icons; nothing in it goes away (the graphs open with `g`).
 import {
 	type AgentServerState,
+	type CliStatus,
 	type GraphMark,
 	type GraphServingState,
 	type GraphState,
@@ -52,6 +53,17 @@ const GRAPH_MARK_WORDS: Record<GraphMark, string> = {
 	new: "new",
 };
 
+/** The graphs the CLI says its servers do not serve now, from each server's `not served now: a, b (<url>)` line. */
+function notServedGraphsOf(state: InstanceState | null): Set<string> {
+	return new Set(
+		Object.values(state?.status?.servers ?? {}).flatMap(
+			({ notServed }) =>
+				/^not served now: (.*) \(/.exec(notServed ?? "")?.[1]?.split(", ") ??
+				[],
+		),
+	);
+}
+
 export function Rail(props: {
 	state: InstanceState | null;
 	disconnected: boolean;
@@ -86,6 +98,8 @@ export function Rail(props: {
 		const mark = props.marks[graph.graph_id];
 		return mark && mark !== "new" ? [{ name: graph.name, mark }] : [];
 	});
+	// T126 V2-17: a graph its server does not serve now is said so, in the CLI's words, never "failed"
+	const notServed = notServedGraphsOf(props.state);
 	// several checkouts: the graphs are the project's, listed once, and each server is a checkout's
 	const isShared = servers.some((server) => server.checkout);
 	const strongest = (["down", "interrupted", "running"] as const).find((mark) =>
@@ -182,7 +196,8 @@ export function Rail(props: {
 					title={[
 						"graphs (g)",
 						...graphMarks.map(
-							(each) => `${each.name}: ${GRAPH_MARK_WORDS[each.mark]}`,
+							(each) =>
+								`${each.name}: ${notServed.has(each.name) ? "not served now" : GRAPH_MARK_WORDS[each.mark]}`,
 						),
 					].join("\n")}
 					onClick={props.onGraphs}
@@ -194,6 +209,7 @@ export function Rail(props: {
 				{!reading && (
 					<RecordBar
 						recording={props.state?.recording}
+						said={props.state?.status?.recording}
 						disconnected={props.disconnected}
 					/>
 				)}
@@ -248,6 +264,7 @@ export function Rail(props: {
 					<ServersSummary
 						servers={servers}
 						app={props.state?.langgraphConfig === null}
+						status={props.state?.status}
 					/>
 				)}
 				<button
@@ -290,6 +307,9 @@ function GraphsReading() {
 	);
 }
 
+/** The recording line's end while no hooked app runs (T116a): the app's row says it. */
+const NO_HOOKED_APP = " (no hooked app running)";
+
 /** How long a server not answering on its own URL is said to be restarting, before "not back". */
 const RESTART_MS = 60_000;
 
@@ -300,8 +320,6 @@ const RESTART_MS = 60_000;
 function restartOf(server: AgentServerState, now: number) {
 	if (server.state !== "reloading" && server.state !== "cant-reach")
 		return undefined;
-	// T121: an app that ended is gone, never restarting: recording stays on, said by the record line
-	if (isAppServer(server)) return { words: "not served now", dot: "dot off" };
 	const since = Math.min(
 		...server.graphs.flatMap(({ since }) => (since ? [Date.parse(since)] : [])),
 	);
@@ -312,10 +330,25 @@ function restartOf(server: AgentServerState, now: number) {
 
 function Server(props: { server: AgentServerState; rail: RailProps }) {
 	const { server, rail } = props;
-	const restart = restartOf(server, useNow(5_000));
-	const capture = isAppServer(server)
-		? undefined
-		: captureStatusWordsOf(server);
+	// T126: the CLI's own words of this server, when the bench gives them: the page words none of its own
+	const status = rail.state?.status;
+	// the app is no server: gone, it is what the recording line says of it, never restarting (T126 V2-2)
+	const said = isAppServer(server)
+		? status && {
+				state: status.recording.endsWith(NO_HOOKED_APP)
+					? NO_HOOKED_APP.slice(2, -1)
+					: "up",
+			}
+		: status?.servers[server.url];
+	const ownRestart = restartOf(server, useNow(5_000));
+	const restart = said ? undefined : ownRestart;
+	const capture = said
+		? said.capture?.startsWith("capture active")
+			? undefined
+			: said.capture
+		: isAppServer(server) || server.capture === "active"
+			? undefined
+			: captureStatusWordsOf(server);
 	return (
 		<section data-testid="sidebar-server">
 			<div
@@ -336,7 +369,7 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 					{restart?.words ?? server.language}
 				</span>
 			</div>
-			{capture && server.capture !== "active" && (
+			{capture && (
 				<div
 					className="sst"
 					data-testid="server-capture"
@@ -345,9 +378,22 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 					{capture}
 				</div>
 			)}
-			{server.state && server.state !== "up" && !restart && (
+			{said && said.state !== "up" ? (
 				<div className="sst warn" data-testid="server-state">
-					{stateWords(server.state, server.url)}
+					{said.state}
+				</div>
+			) : (
+				server.state &&
+				server.state !== "up" &&
+				!restart && (
+					<div className="sst warn" data-testid="server-state">
+						{stateWords(server.state, server.url)}
+					</div>
+				)
+			)}
+			{said?.notServed && (
+				<div className="sst" data-testid="server-not-served">
+					{said.notServed}
 				</div>
 			)}
 			<Graphs graphs={server.graphs} rail={rail} />
@@ -571,11 +617,36 @@ function GraphRow(props: {
 }
 
 /** All up, or how many are not. */
-function ServersSummary(props: { servers: AgentServerState[]; app?: boolean }) {
+function ServersSummary(props: {
+	servers: AgentServerState[];
+	app?: boolean;
+	status?: CliStatus;
+}) {
 	const total = props.servers.length;
 	const notUp = props.servers.filter(
 		(server) => (server.state ?? (server.up ? "up" : "cant-reach")) !== "up",
 	).length;
+	// T126: an app project says the CLI's own lines: its runs and whether the store is captured
+	const appSaid = props.status?.appProject;
+	if (appSaid && props.status)
+		return (
+			<span
+				className="srvsum"
+				title={`${appSaid}\n${props.status.storeCapture}`}
+				data-testid="app-project-status"
+			>
+				<i
+					className={
+						props.status.storeCapture.startsWith("store capture: on")
+							? "dot"
+							: "dot off"
+					}
+				/>
+				<span>
+					{appSaid} · {props.status.storeCapture}
+				</span>
+			</span>
+		);
 	if (props.servers.every(isAppServer) && (total > 0 || props.app))
 		return (
 			<span

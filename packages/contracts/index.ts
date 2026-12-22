@@ -272,6 +272,28 @@ export type LabSendsWord = "set" | "not set";
 
 // ---------- the read API (the page's, behind the page session; see-graph#D25) ----------
 
+/** An attached server as bare `gbench` says it (T126): its state, its capture while served, what it does not serve now. */
+export interface ServerStatusWords {
+	state: string;
+	capture?: string;
+	notServed?: string;
+}
+
+/**
+ * The CLI's own status (T126): the lines bare `gbench` and doctor print, from the one function that prints them. The
+ * page shows these strings as they are and never words a status of its own.
+ */
+export interface CliStatus {
+	/** The recording line: on with its recording, since when, by whose words, `(no hooked app running)`; or off and what to do. */
+	recording: string;
+	/** `store capture: on`, or off and why. */
+	storeCapture: string;
+	/** By attached server URL. */
+	servers: Record<string, ServerStatusWords>;
+	/** An app project (no langgraph.json): `app project: …`. */
+	appProject?: string;
+}
+
 /** What the instance serves at `GET /api/state` and the page's frame reads (grounding#D30, #D20). */
 export interface InstanceState {
 	/** The project folder the instance was started in. */
@@ -291,6 +313,8 @@ export interface InstanceState {
 	};
 	/** The bench's home, when it is not the person's own `~/.graph-bench`. */
 	home?: string;
+	/** The CLI's own status lines (T126): the page's one source for what bare `gbench` also says. */
+	status?: CliStatus;
 	/** This home's own index while it runs (T121); absent with none, under `GBENCH_NO_HUB`: the page links to no other. */
 	hub?: string;
 	/** The newest runs, newest first: the selector's fields only, read from stored rows, nothing computed per run (recording#D7). */
@@ -345,8 +369,6 @@ export interface RecordingSwitch {
 	/** The open recording's id and start; absent when off. */
 	id?: number;
 	since?: string;
-	/** While on, the CLI's own line (T116a, T121): since when, by whose words, `(no hooked app running)` when none runs. */
-	words?: string;
 	/** T101: the capture hooks' errors since the recording began (all kept, when off): how many, the first one's words. */
 	hookErrors?: { count: number; first: string };
 }

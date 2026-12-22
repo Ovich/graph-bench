@@ -23,6 +23,7 @@ import {
 	calibrationResponse,
 } from "./calibration-route";
 import { Checkouts, type CheckoutUse } from "./checkouts";
+import { polledCliStatusOf } from "./cli-status";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -171,8 +172,9 @@ export function servePage(options: PageServerOptions) {
 			"/api/state": forPage(async () => {
 				await checkouts.checked();
 				const { servers } = checkouts.page.records;
-				return Response.json(
-					stateOf({
+				const { page } = checkouts;
+				return Response.json({
+					...stateOf({
 						records,
 						instance,
 						attached: checkouts.contexts().map((each) => ({
@@ -184,7 +186,11 @@ export function servePage(options: PageServerOptions) {
 							startPort: await startPort(servers),
 						}),
 					}),
-				);
+					// T126: the page's one status source, the CLI's own lines
+					status: polledCliStatusOf(page, () =>
+						Discovery.open(page.records, page).view(),
+					),
+				});
 			}),
 			"/api/runs": forPage((request) =>
 				runsResponse(records, new URL(request.url)),

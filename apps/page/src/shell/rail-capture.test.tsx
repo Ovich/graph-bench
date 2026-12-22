@@ -76,17 +76,160 @@ test("T121: the hub button links to this home's own index alone; with none (GBEN
 	expect(linked).toContain('data-component="all-projects-link"');
 });
 
-test("T121, T126 V2-2: the app gone is not served now, never restarting…; a graph server down a moment still restarts", () => {
+test("T126 V2-2: a server down says the CLI's state words, never restarting…", () => {
 	const since = new Date().toISOString();
-	const down = (url: string): AgentServerState => ({
+	const url = "http://localhost:2025";
+	const down: AgentServerState = {
 		...serverOf(undefined),
 		url,
 		up: false,
 		state: "cant-reach",
 		graphs: [{ graph_id: "intake", assistant_id: "a", name: "intake", since }],
+	};
+	const said = `can't reach ${url}: stopped, moved, or (JS) one graph failed to import; see its console`;
+	const html = railOf(down, {
+		status: {
+			recording: "recording: off",
+			storeCapture: "store capture: on",
+			servers: {
+				[url]: { state: said, notServed: `not served now: intake (${url})` },
+			},
+		},
 	});
-	const app = railOf(down("app:"));
-	expect(app).toContain("not served now");
-	expect(app).not.toContain("restarting…");
-	expect(railOf(down("http://localhost:2025"))).toContain("restarting…");
+	expect(html).toContain("can&#x27;t reach");
+	expect(html).toContain("not served now: intake");
+	expect(html).not.toContain("restarting…");
+});
+
+test("T126 V2-3: a server's capture is the CLI's words, never the page's own off", () => {
+	const url = "http://localhost:2025";
+	const html = railOf(serverOf("off"), {
+		status: {
+			recording: "recording: off",
+			storeCapture: "store capture: on",
+			servers: {
+				[url]: {
+					state: "up",
+					capture: "capture on · no graph call yet · this build",
+				},
+			},
+		},
+	});
+	expect(html).toContain(">capture on · no graph call yet · this build<");
+	expect(html).not.toContain(">capture off<");
+});
+
+test("T126 V2-4: an app project's footer says the CLI's store capture and app project lines, no green 'calls captured'", () => {
+	const html = renderToStaticMarkup(
+		<Rail
+			state={
+				{
+					servers: [],
+					notAttached: [],
+					instance: {},
+					project: { folder: "demo" },
+					langgraphConfig: null,
+					status: {
+						recording: "recording: off",
+						storeCapture:
+							"store capture: off (no server here loads the hook: gbench capture on, or gbench record <your app's command>)",
+						servers: {},
+						appProject:
+							"app project: no run yet; capture its calls, or bring recorded requests in from a folder",
+					},
+				} as never
+			}
+			disconnected={false}
+			theme="light"
+			onToggleTheme={() => {}}
+			folded={false}
+			onFold={() => {}}
+			onLabs={false}
+			onExperiments={() => {}}
+			onCallLabsShown={false}
+			onCallLabs={() => {}}
+			marks={{}}
+			onShow={() => {}}
+			onGraphs={() => {}}
+			beat={0}
+		/>,
+	);
+	expect(html).toContain("app project: no run yet");
+	expect(html).toContain("store capture: off");
+	expect(html).not.toContain("calls captured");
+});
+
+test("T126 V2-2: the app gone says the recording line's 'no hooked app running', never restarting…", () => {
+	const app: AgentServerState = {
+		...serverOf(undefined),
+		url: "app:",
+		up: false,
+		state: "cant-reach",
+		graphs: [
+			{
+				graph_id: "intake",
+				assistant_id: "a",
+				name: "intake",
+				since: new Date().toISOString(),
+			},
+		],
+	};
+	const html = railOf(app, {
+		status: {
+			recording:
+				"recording on for app (all its checkouts) (rec 2, since 13:05, by 'yes') (no hooked app running)",
+			storeCapture: "store capture: on",
+			servers: {},
+		},
+	});
+	expect(html).toContain(">no hooked app running<");
+	expect(html).not.toContain("restarting…");
+});
+
+test("T126 V2-17: a graph whose server is down is 'not served now' in the graphs tooltip, as the CLI says, never 'failed'", () => {
+	const url = "http://localhost:2025";
+	const down: AgentServerState = {
+		...serverOf(undefined),
+		url,
+		up: false,
+		state: "cant-reach",
+		graphs: [{ graph_id: "intake", assistant_id: "a", name: "intake" }],
+	};
+	const html = renderToStaticMarkup(
+		<Rail
+			state={
+				{
+					servers: [down],
+					notAttached: [],
+					instance: {},
+					project: { folder: "demo" },
+					status: {
+						recording: "recording: off",
+						storeCapture: "store capture: on",
+						servers: {
+							[url]: {
+								state: `can't reach ${url}`,
+								notServed: `not served now: intake (${url})`,
+							},
+						},
+					},
+				} as never
+			}
+			disconnected={false}
+			theme="light"
+			onToggleTheme={() => {}}
+			folded={false}
+			onFold={() => {}}
+			onLabs={false}
+			onExperiments={() => {}}
+			onCallLabsShown={false}
+			onCallLabs={() => {}}
+			marks={{ intake: "down" }}
+			onShow={() => {}}
+			onGraphs={() => {}}
+			beat={0}
+		/>,
+	);
+	expect(html).toContain("intake: not served now");
+	expect(html).not.toContain("intake: failed");
 });

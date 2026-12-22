@@ -1,9 +1,19 @@
 // The page's empty state while nothing is attached (graph-bench-connect#D15, #D24): the project's start command
 // from the read API's `langgraphConfig`; none found is an app project, whose runs come from its captured calls (app-project#1261).
-import type { LanggraphConfigState } from "@graph-bench/contracts";
+import type { CliStatus, LanggraphConfigState } from "@graph-bench/contracts";
+
+/** T126 V2-14: the CLI's own store capture line, under the empty state. */
+function StoreCaptureSaid(props: { status?: CliStatus }) {
+	return props.status ? (
+		<p className="f" data-testid="empty-store-capture">
+			{props.status.storeCapture}
+		</p>
+	) : null;
+}
 
 export function NoGraphYet(props: {
 	langgraphConfig: LanggraphConfigState | null | undefined;
+	status?: CliStatus;
 }) {
 	const config = props.langgraphConfig;
 	// app-project#1261: no langgraph.json in the folder or above it is an app project: nothing to attach
@@ -14,7 +24,8 @@ export function NoGraphYet(props: {
 				data-testid="empty-state"
 				data-component="no-graph-yet"
 			>
-				App project: no run yet.
+				{props.status?.appProject ?? "App project: no run yet."}
+				<StoreCaptureSaid status={props.status} />
 			</div>
 		);
 	return (
@@ -45,6 +56,7 @@ export function NoGraphYet(props: {
 			)}
 			<br />
 			<br />A server elsewhere is attached by your agent, with its URL.
+			<StoreCaptureSaid status={props.status} />
 		</div>
 	);
 }

@@ -20,3 +20,29 @@ test("the empty state shows the project's start command, or, with none found, th
 	expect(none).toContain("App project: no run yet.");
 	expect(none).not.toContain("localhost:2024");
 });
+
+test("T126 V2-14: the empty page says the CLI's store capture line, and an app project its own line", () => {
+	const status = {
+		recording: "recording: off",
+		storeCapture:
+			"store capture: off (no server here loads the hook: gbench capture on, or gbench record <your app's command>)",
+		servers: {},
+	};
+	expect(
+		renderToStaticMarkup(
+			<NoGraphYet langgraphConfig={undefined} status={status} />,
+		),
+	).toContain("store capture: off (no server here loads the hook");
+	const app = renderToStaticMarkup(
+		<NoGraphYet
+			langgraphConfig={null}
+			status={{
+				...status,
+				appProject:
+					"app project: no run yet; capture its calls, or bring recorded requests in from a folder",
+			}}
+		/>,
+	);
+	expect(app).toContain("app project: no run yet; capture its calls");
+	expect(app).toContain("store capture: off");
+});

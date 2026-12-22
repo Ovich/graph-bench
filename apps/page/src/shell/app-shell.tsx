@@ -375,7 +375,10 @@ export function AppShell() {
 				)}
 				{!page.shown &&
 					(lastState ? (
-						<NoGraphYet langgraphConfig={lastState.langgraphConfig} />
+						<NoGraphYet
+							langgraphConfig={lastState.langgraphConfig}
+							status={lastState.status}
+						/>
 					) : (
 						<p className="empty f" data-testid="bench-reading" role="status">
 							Reading the bench…

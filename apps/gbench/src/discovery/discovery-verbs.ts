@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
 	EXIT,
 	resumeLineOf,
+	type ServerStatusWords,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -330,29 +331,72 @@ function fixesOf(server: ServerView): string[] {
 /** field-fixes#D1: served servers first, as before; what each server does not serve now folded into one line after its graphs (field-fixes-2#D1). */
 function briefText(
 	servers: ServerView[],
-	captureWordsOf: (server: ServerView) => string,
+	words: Record<string, ServerStatusWords>,
 ): string {
 	const servedFirst = [
 		...servers.filter(isServedNow),
 		...servers.filter((server) => !isServedNow(server)),
 	];
 	const serverLines = servedFirst.flatMap((server) => {
-		const folded = notServedLine(server);
+		const said = words[server.url];
 		return [
-			`${server.url}  ${server.language}  ${stateWords(server)}`,
+			`${server.url}  ${server.language}  ${said?.state ?? ""}`,
 			...server.graphs
 				.filter((graph) => isGraphServedNow(server, graph))
 				.map((graph) => `  ${graph.graphId}`),
-			...(isServedNow(server) ? [`  ${captureWordsOf(server)}`] : []),
+			...(said?.capture ? [`  ${said.capture}`] : []),
 			...(isServedNow(server)
 				? server.alsoServes.map(
 						(graph) => `  ${alsoServesLine(graph, server.url)}`,
 					)
 				: []),
-			...(folded ? [`  ${folded}`] : []),
+			...(said?.notServed ? [`  ${said.notServed}`] : []),
 		];
 	});
 	return serverLines.join("\n");
+}
+
+/**
+ * Each attached server in the CLI's words (T126): its state, its capture while served with its hook's build (T116d), what
+ * it does not serve now. The brief prints them; the page's status is the same strings.
+ */
+export function serverStatusOf(
+	context: InstanceContext,
+	servers: ServerView[],
+	hooked: Map<string, string>,
+): {
+	words: Record<string, ServerStatusWords>;
+	captures: Map<string, CaptureState>;
+	isHooked: boolean;
+} {
+	const captures = new Map(
+		servers
+			.filter(isServedNow)
+			.map((server) => [server.url, captureOf(context, server, hooked)]),
+	);
+	const words = Object.fromEntries(
+		servers.map((server): [string, ServerStatusWords] => {
+			const capture = captures.get(server.url);
+			const hook = hooked.get(server.url);
+			const notServed = notServedLine(server);
+			return [
+				server.url,
+				{
+					state: stateWords(server),
+					...(capture
+						? {
+								capture: `${captureStateText(capture)}${hook ? ` · ${hookBuildWords(hook)}` : ""}`,
+							}
+						: {}),
+					...(notServed ? { notServed } : {}),
+				},
+			];
+		}),
+	);
+	const isHooked = [...captures.values()].some(
+		({ kind }) => kind === "loaded" || kind === "active",
+	);
+	return { words, captures, isHooked };
 }
 
 /** The hook's state in a server, as `doctor` reads it (field-019#D5): from the capture folder, graphs the project declares. */
@@ -423,20 +467,15 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	// store-capture §5: every checkout recording has its hook.json, one switched on before an upgrade brought it too
 	Recording.keepHookSettings(context.records);
 	// V1-22: what the text says of capture, the envelope carries too, per server served, as doctor --json does
-	const served = servers.filter(isServedNow);
 	// T84: a server whose process loaded the hook is hooked before its first graph call, as doctor says
-	const hooked = Capture.hooksOfServers(served.map((server) => server.url));
-	const captures = new Map(
-		served.map((server) => [server.url, captureOf(context, server, hooked)]),
+	const hooked = Capture.hooksOfServers(
+		servers.filter(isServedNow).map((server) => server.url),
 	);
+	const { words, captures } = serverStatusOf(context, servers, hooked);
 	const storeIdle = Recording.storeIdleOf(context.records);
 	const text = [
 		...(attachedText ? [attachedText] : []),
-		// T116d: a hooked server's build, as doctor says it
-		briefText(servers, (server) => {
-			const hook = hooked.get(server.url);
-			return `${captureStateText(captures.get(server.url) ?? { kind: "off" })}${hook ? ` · ${hookBuildWords(hook)}` : ""}`;
-		}),
+		briefText(servers, words),
 		Recording.briefLine(context.records, storeIdle),
 		...clearedOnceLine(context.records),
 		// a first brief says what is there, above, with no last one to compare to (V1-40)
@@ -521,6 +560,21 @@ async function notAttachedAnswer(
 	};
 }
 
+/**
+ * An app project's line (app-project#1261, T126): no langgraph.json and not several servers' root; none for a served
+ * project. The brief prints it; the page's status is the same string.
+ */
+export function appProjectLine(
+	context: Pick<InstanceContext, "folder" | "records">,
+): string | undefined {
+	if (Project.find(context.folder) || Project.several(context.folder).length)
+		return undefined;
+	const latest = context.records.runs.list({ limit: 1 })[0];
+	return latest
+		? `app project: latest run ${latest.graphId}/${latest.name}`
+		: "app project: no run yet; capture its calls, or bring recorded requests in from a folder";
+}
+
 const NOTHING_FOUND =
 	"nothing attached; no Agent Server found for this checkout";
 
@@ -540,6 +594,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	if (!config) {
 		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
 		const latest = context.records.runs.list({ limit: 1 })[0];
+		const appLine = appProjectLine(context) as string;
 		// a folder of recorded requests beside the app is what it is here for
 		const requests = readdirSync(context.folder, { withFileTypes: true }).find(
 			(each) =>
@@ -550,11 +605,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		return answerOf(
 			context,
 			"brief",
-			[
-				latest
-					? `app project: latest run ${latest.graphId}/${latest.name}`
-					: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
-			].join("\n"),
+			[latest ? appLine : `${appLine}\nsee: ${CONNECT_GUIDE_URL}`].join("\n"),
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
 				: [

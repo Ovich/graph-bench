@@ -28,16 +28,26 @@ test("T101: the capture hooks' errors are counted beside the switch, the first o
 	expect(shown({ on: false })).not.toContain("hook-errors");
 });
 
-test("T121, T126 V2-1: on, the CLI's own line under the switch: rec, since, by whose words, no hooked app running", () => {
-	const words =
+test("T126 V2-1: on, the CLI's own recording line under the switch: rec, since, by whose words, no hooked app running", () => {
+	const said =
 		"recording on for app (all its checkouts) (rec 2, since 13:05, by 'yes, record') (no hooked app running)";
-	const html = shown({
-		on: true,
-		id: 2,
-		since: new Date().toISOString(),
-		words,
-	});
+	const html = renderToStaticMarkup(
+		<RecordBar
+			recording={{ on: true, id: 2, since: new Date().toISOString() }}
+			said={said}
+			disconnected={false}
+		/>,
+	);
 	expect(html).toContain('data-testid="recording-line"');
 	expect(html).toContain("by &#x27;yes, record&#x27;) (no hooked app running)");
-	expect(shown({ on: false, words } as never)).not.toContain("recording-line");
+	// off: the switch says record, the CLI's off line is the Activity's and the banner's
+	expect(
+		renderToStaticMarkup(
+			<RecordBar
+				recording={{ on: false }}
+				said="recording: off"
+				disconnected={false}
+			/>,
+		),
+	).not.toContain("recording-line");
 });
