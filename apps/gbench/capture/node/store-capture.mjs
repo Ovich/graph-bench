@@ -118,6 +118,8 @@ const rootCalls = new Map();
 const entries = new Map();
 const itemsWritten = new Set();
 const unservedTold = new Set();
+/** The declarations whose prefix a store could not list, said once each. */
+const unlistableTold = new Set();
 
 const rootOfEntry = (entry) => rootCalls.get(entries.get(entry)?.root);
 
@@ -311,7 +313,7 @@ function patchPregel(Pregel) {
 	};
 }
 
-/** The namespace a `store.seed` declaration names for a touch under its prefix, for this input; else none. */
+/** The `store.seed` declaration a touch is under, and the namespace it names for this input; else none. */
 function declaredScopeOf(namespace, root) {
 	for (const declared of root.settings.seed ?? []) {
 		const firstPlaceholder = declared.findIndex((part) => part.includes("{"));
@@ -319,7 +321,7 @@ function declaredScopeOf(namespace, root) {
 			firstPlaceholder < 0 ? declared : declared.slice(0, firstPlaceholder);
 		if (!isUnder(namespace, literal)) continue;
 		const resolved = seedNamespaceOf(declared, root);
-		if (resolved.namespace) return resolved.namespace;
+		if (resolved.namespace) return { declared, prefix: resolved.namespace };
 	}
 	return undefined;
 }
@@ -346,11 +348,28 @@ const isCovered = (root, namespace) =>
 
 /** A declared prefix at its first touch in the root call, before the call runs: walked with everything under it, up to
  * SEED_WALK_CAP items; past that its lines are partial and the cut is said. */
-async function declaredWalked(store, call, prefix) {
+async function declaredWalked(store, call, { declared, prefix }) {
 	const { root } = call;
 	const key = namespaceKey(prefix);
 	if (isCovered(root, prefix) || root.cutPrefixes.has(key)) return;
-	const { items, cut } = await itemsUnder(store, prefix);
+	let walked;
+	try {
+		walked = await itemsUnder(store, prefix);
+	} catch (error) {
+		// a store with no search (an app's own, get and put only, T101): only the keys its calls touch are seeded
+		root.cutPrefixes.add(key);
+		const said = JSON.stringify(declared);
+		if (!unlistableTold.has(said)) {
+			unlistableTold.add(said);
+			writeStatus("seed_unlistable", {
+				namespace: prefix,
+				reason: `store.seed ${said}: this store can't list, so only touched keys are seeded`,
+				error: String(error),
+			});
+		}
+		return;
+	}
+	const { items, cut } = walked;
 	if (cut) {
 		root.cutPrefixes.add(key);
 		writeStatus("seed_cut", {

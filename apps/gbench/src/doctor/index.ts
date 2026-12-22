@@ -318,9 +318,8 @@ export async function doctor(
 			servers: records.servers.list(),
 			graphs: records.graphs.list(),
 			elsewhere: records.servers.elsewhere(),
-			recording: records.recordings.current()
-				? Recording.onWordsOf(records.project)
-				: "recording: off",
+			// T101: the capture hooks' errors beside it, never only in a capture file
+			recording: `${records.recordings.current() ? Recording.onWordsOf(records.project) : "recording: off"}${Recording.hookErrorsSaid(records)}`,
 		})) ?? nothingKnown;
 	const {
 		servers: recordedServers,

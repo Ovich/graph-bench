@@ -5,7 +5,7 @@ import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { seedMissLines } from "../cases";
-import type { Records } from "../records";
+import { type HookErrors, hookErrorsText, type Records } from "../records";
 import { Versions } from "../versions";
 
 type Pooled = ReturnType<Records["poolOf"]>[number];
@@ -100,11 +100,30 @@ function codesOf(pool: readonly Pooled[]): string {
 		: "";
 }
 
+/** The capture hooks' errors since the open recording began, every one kept when none is open (T101): never only in a
+ * capture file. */
+export function hookErrorsOf(records: {
+	hookStatuses: Records["hookStatuses"];
+	recordings: Pick<Records["recordings"], "current">;
+}): HookErrors | undefined {
+	return records.hookStatuses.errorsSince(
+		records.recordings.current()?.startedAt,
+	);
+}
+
+/** ` · hook error ×N: <first>` after doctor's recording line; nothing without one. */
+export function hookErrorsSaid(records: Parameters<typeof hookErrorsOf>[0]) {
+	const errors = hookErrorsOf(records);
+	return errors ? ` · ${hookErrorsText(errors)}` : "";
+}
+
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];
+	const hookErrors = hookErrorsOf(records);
 	return [
+		...(hookErrors ? [hookErrorsText(hookErrors)] : []),
 		...Calls.captured.unnamedGraphLines(records),
 		"cases kept, by served graph:",
 		...rows.flatMap((row) => {

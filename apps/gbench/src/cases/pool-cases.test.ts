@@ -3,6 +3,7 @@
 // leaves them whole.
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
 import { Records } from "../records";
@@ -336,4 +337,29 @@ test("T94 #1: partial snapshots of one namespace union their items, never listed
 	expect(found.told).toContain(
 		`a version's search on ["profiles"] may need items the original never read: declare it under store.seed (${found.cases[0]?.name})`,
 	);
+});
+
+test("T101: a declared prefix the store could not list is said by the dry run: only touched keys are seeded", () => {
+	const unlistable = `store.seed ["documents","{userId}"]: this store can't list, so only touched keys are seeded`;
+	const made = folderWith();
+	writeFileSync(
+		join(made.folder, "gbench.json"),
+		JSON.stringify({ store: { seed: [["documents", "{userId}"]] } }),
+	);
+	made.records.recordings.start();
+	readIn(made, [
+		invoked("e1", "u1"),
+		[
+			line({
+				type: "status",
+				phase: "seed_unlistable",
+				namespace: ["documents", "u1"],
+				reason: unlistable,
+				error:
+					"Error: the store serves no search on the namespace documents/u1",
+			}),
+		],
+	]);
+	const found = pooledCases(made.records, "intake", { from: "intake" }, asked);
+	expect(found.told).toContain(unlistable);
 });

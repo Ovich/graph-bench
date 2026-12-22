@@ -14,7 +14,8 @@ import {
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import { Recording } from "../recording";
-import { Records, runOriginOf } from "../records";
+import { poolLines } from "../recording/pool-status";
+import { hookErrorsText, Records, runOriginOf } from "../records";
 import { Versions } from "../versions";
 import { Runs } from ".";
 
@@ -616,4 +617,117 @@ test("T51: an entry is kept when its run ends, never when its invocation started
 	const [kept] = records.poolOf("intake");
 	expect(kept?.keptAt).toBe(ended);
 	expect(kept && kept.startedAt < ended).toBe(true);
+});
+
+/** The client's capture (T101): an app store with get and put only, so no snapshot, no item; a nested graph reading. */
+const clientShape = () => {
+	const store = (
+		entry: string,
+		seq: number,
+		op: "get" | "put",
+		namespace: string[],
+		key: string,
+		result?: unknown,
+	) =>
+		line({
+			type: "store",
+			entry,
+			node: "n",
+			step: 1,
+			seq,
+			op,
+			namespace,
+			key,
+			...(op === "get" ? { result: result ?? null } : { value: { v: 2 } }),
+		});
+	const cv = {
+		namespace: ["documents", "person", "p1"],
+		key: "cv",
+		value: { text: "cv" },
+	};
+	return [
+		invoke("e1", "application"),
+		invoke("e2", "profile_reading", { parentEntry: "e1", root_run_id: "e1" }),
+		store("e1", 1, "get", cv.namespace, "cv", cv),
+		// written before any read: absent, as far as the call tree knew
+		store("e1", 2, "put", ["offers", "p1"], "o1"),
+		store("e1", 3, "get", ["offers", "p1"], "o1", {
+			namespace: ["offers", "p1"],
+			key: "o1",
+			value: { v: 2 },
+		}),
+		store("e2", 4, "get", ["profile", "p1"], "note", {
+			namespace: ["profile", "p1"],
+			key: "note",
+			value: { text: "n" },
+		}),
+		store("e2", 5, "get", ["profile", "p1"], "gone"),
+		line({
+			type: "status",
+			phase: "hook_error",
+			error: "the store serves no search on the namespace documents/person/p1",
+		}),
+		line({
+			type: "status",
+			t: NOW - 900,
+			phase: "hook_error",
+			error: "the store serves no search on the namespace profile/p1",
+		}),
+	];
+};
+
+test("T101: cases kept with no seed are seeded once from their recorded reads, a key written first absent; the tags see the seed", () => {
+	const { records, folder } = projectWith(clientShape());
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		"export default ({ seed }) => ['seed:' + seed.map((item) => item.key).sort().join(',')];",
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	const root = records.entries.get("e1");
+	expect(root && records.entries.seedOf(root).items).toEqual([]);
+	records.saySeedsFromReadsOnce();
+	const seeded = (entry: string) => {
+		const held = records.entries.get(entry);
+		return held ? records.entries.seedOf(held) : undefined;
+	};
+	expect(
+		seeded("e1")
+			?.items.map(({ key }) => key)
+			.sort(),
+	).toEqual(["cv", "note"]);
+	// never listed as covered: what was read, only
+	expect(seeded("e1")?.namespaces).toEqual([]);
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
+		"1 app case seeded from their recorded reads",
+	);
+	Recording.tagEntries(records, new Set());
+	expect(records.entries.get("e1")?.tags).toEqual(["seed:cv,note"]);
+	// once: a second call seeds nothing again
+	records.saySeedsFromReadsOnce();
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
+});
+
+test("T101: the hooks' errors are never silent: counted with the first one's words in record's pool line, doctor's and the page's state", () => {
+	const { records, folder } = projectWith(clientShape());
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { application: "./a.ts:graph" } }),
+	);
+	const said =
+		"hook error ×2: the store serves no search on the namespace documents/person/p1";
+	expect(poolLines(records)[0]).toBe(said);
+	const errors = Recording.hookErrorsOf(records);
+	expect(errors && hookErrorsText(errors)).toBe(said);
+	// doctor's recording line
+	expect(Recording.hookErrorsSaid(records)).toBe(` · ${said}`);
+	// read again, the same lines are counted once
+	Calls.captured.readNow(records, {
+		folder: records.project.captureFolder,
+		clock,
+		isGone: () => false,
+	});
+	expect(Recording.hookErrorsOf(records)?.count).toBe(2);
 });

@@ -73,7 +73,7 @@ export const isUnder = (
  * `store.seed ["documents","{owner.person}"]: owner.person missing in 2 of 5 runs (default seed taken)`, a line per
  * declaration of the project's gbench.json a placeholder of failed for: counted over the entries whose root call took a
  * namespace under its prefix, as the hook resolved it on the root's invoke line (else on its recorded input and config);
- * none where gbench.json is refused.
+ * first, each declaration whose prefix the store could not list (T101); none where gbench.json is refused.
  */
 export function seedMissLines(
 	records: Records,
@@ -94,13 +94,47 @@ export function seedMissLines(
 			]),
 		).values(),
 	];
+	// T101: a declared prefix the store could not list, said where these entries touched under it
+	const unlistable = records.hookStatuses.unlistable();
+	const unlistableLines = declarations.flatMap((declared) => {
+		const said = unlistable.find((text) =>
+			text.startsWith(`store.seed ${JSON.stringify(declared)}:`),
+		);
+		const literal = literalOf(declared);
+		const isTouched = roots.some((root) =>
+			touchedUnder(records, root, literal),
+		);
+		return said && isTouched ? [said] : [];
+	});
+	return [
+		...unlistableLines,
+		...placeholderLines(records, declarations, roots),
+	];
+}
+
+/** Whether the root call's seed holds a namespace under the prefix, taken whole or only in part (T94). */
+const touchedUnder = (
+	records: Records,
+	root: EntryRecord,
+	prefix: readonly string[],
+) => {
+	const seed = records.entries.seedOf(root);
+	return [...seed.namespaces, ...seed.items.map((item) => item.namespace)].some(
+		(namespace) => isUnder(namespace, prefix),
+	);
+};
+
+/** The declarations a placeholder of failed for, each with how many of the roots touching its prefix it failed in. */
+function placeholderLines(
+	records: Records,
+	declarations: string[][],
+	roots: EntryRecord[],
+): string[] {
 	return declarations.flatMap((declared) => {
 		if (!declared.some((part) => part.includes("{"))) return [];
 		const literal = literalOf(declared);
 		const touching = roots.filter((root) =>
-			records.entries
-				.seedOf(root)
-				.namespaces.some((namespace) => isUnder(namespace, literal)),
+			touchedUnder(records, root, literal),
 		);
 		const missing = new Map<string, number>();
 		for (const root of touching) {

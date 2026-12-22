@@ -207,6 +207,10 @@ function keepStoreLine(
 		case "not_hermetic":
 			records.entries.setNotHermetic(line as NotHermeticLine);
 			break;
+		case "status":
+			// a hook error or a seed it could not take is kept to be said (T101); the line goes on to the calls' fold
+			records.hookStatuses.add(line as Record<string, unknown>);
+			return false;
 		default:
 			return false;
 	}

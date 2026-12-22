@@ -252,3 +252,7 @@
 		transition: none;
 	}
 }
+/* T101: the capture hooks' errors, beside the switch */
+.rechookerr {
+	color: #e5484d;
+}

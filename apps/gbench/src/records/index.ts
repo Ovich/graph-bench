@@ -68,6 +68,7 @@ import {
 	gatherCheckouts,
 	tellSharedRootHome,
 } from "./gather-checkouts";
+import { HOOK_STATUSES_TABLE, hookStatusesOf } from "./hook-statuses";
 import {
 	checkoutCopiesOf,
 	copiesKeptUntil,
@@ -92,6 +93,7 @@ import {
 } from "./records-schema";
 import { sayOnce, takeSaidOnce } from "./said-once";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
+import { seedsFromReadsOnce } from "./seeds-from-reads";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { purgeStore, type StorePurgeScope } from "./store-purge";
@@ -146,6 +148,7 @@ export type {
 } from "./experiments-records";
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { graphMarkNow } from "./graph-mark";
+export { type HookErrors, hookErrorsText } from "./hook-statuses";
 export type {
 	LabRecord,
 	ReadRecord,
@@ -1021,6 +1024,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
 		...entryReads,
+		/** What the capture hooks said went wrong or fell short (T101). */
+		hookStatuses: hookStatusesOf(database),
 		/** A graph's pool, stale against `dataVersion` (store-capture §3a). */
 		poolOf: (graph: string, dataVersion?: string) =>
 			poolOf(database, entryReads, graph, dataVersion),
@@ -1079,6 +1084,7 @@ function open(folder: string, options: RecordsOptions) {
 	}
 	database.run(RECORDS_TABLES);
 	database.run(ENTRIES_TABLES);
+	database.run(HOOK_STATUSES_TABLE);
 	database.run(SETUPS_TABLE);
 	const added = addMissingColumns(database);
 	// a recording made before its checkout was named is the project folder's
@@ -1294,6 +1300,16 @@ function open(folder: string, options: RecordsOptions) {
 				sayOnce(
 					dirname(path),
 					`${folded} recorded run${folded === 1 ? " was" : "s were"} the same case on another thread: counted once`,
+				);
+		},
+		/** T101, at the instance's start: the cases kept with no seed seeded once from their recorded reads, said once; the
+		 * tags then run again on them, their seed's hash changed (T52's path). */
+		saySeedsFromReadsOnce: () => {
+			const seeded = seedsFromReadsOnce(database);
+			if (seeded)
+				sayOnce(
+					dirname(path),
+					`${seeded} app case${seeded === 1 ? "" : "s"} seeded from their recorded reads`,
 				);
 		},
 		/** The freed space given back to the disk after a purge; false when a reader held the file. */

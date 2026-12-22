@@ -1,6 +1,7 @@
 // Runs `safety_js` in-process under the hook, one scenario of what the store capture may take and how a replay's store
 // behaves (T94): one JSON line printed, each invocation's notes and the order the app's store received its ops. Arguments:
-//   scenario=reads|order|resend|sorted|conversation   what the node does (below)
+//   scenario=reads|order|resend|sorted|conversation|nosearch   what the node does (below); nosearch on a store with
+//                                                       get and put only, a nested graph reading too (T101)
 //   profiles=<n>                                       other people's profiles in the store (default 5)
 //   replay=<id>                                        invokes it with metadata.gbench_replay=<id>
 //   thread=<id>                                        runs on that thread_id
@@ -18,12 +19,22 @@ class OrderedStore extends InMemoryStore {
     return super.batch(operations);
   }
 }
-const store = new OrderedStore();
+/** An app's own store that serves get and put but no search, as the client's (T101). */
+class NoSearchStore extends OrderedStore {
+  async batch(operations: Parameters<InMemoryStore["batch"]>[0]) {
+    const search = operations.find((op) => "namespacePrefix" in op);
+    if (search && "namespacePrefix" in search)
+      throw new Error(`the store serves no search on the namespace ${search.namespacePrefix.join("/")}`);
+    return super.batch(operations);
+  }
+}
+const store = asked.scenario === "nosearch" ? new NoSearchStore() : new OrderedStore();
 for (let n = 0; n < Number(asked.profiles ?? 5); n += 1)
   await store.put(["profiles", `p${n}`], "cv", { person: `p${n}`, text: `cv of p${n}` });
 await store.put(["profile", "u1"], "note", { text: "likes logistics" });
 await store.put(["profile", "u1"], "other", { text: "speaks French" });
 await store.put(["counter"], "n", { value: 7 });
+await store.put(["documents", "person", "u1"], "cv", { text: "Warehouse lead" });
 store.received = [];
 
 const SafetyState = Annotation.Root({
@@ -70,6 +81,23 @@ const SCENARIOS: Record<string, (thread: string | undefined, crash?: boolean) =>
     const found = await storeOf().get(["conversations"], thread ?? "");
     return [found ? "conversation found" : "conversation nothing"];
   },
+};
+/** A served graph a node invokes, reading the profile note. */
+const inner = new StateGraph(SafetyState)
+  .addNode("read_note", async () => {
+    const note = await storeOf().get(["profile", "u1"], "note");
+    return { notes: [note ? "note found" : "note nothing"] };
+  })
+  .addEdge(START, "read_note")
+  .addEdge("read_note", END)
+  .compile({ name: "inner_js" });
+/** The client's shape: gets and puts only, a nested served graph reading too. */
+SCENARIOS.nosearch = async () => {
+  const store = storeOf();
+  const cv = await store.get(["documents", "person", "u1"], "cv");
+  await store.put(["documents", "person", "u1"], "summary", { text: "summed up" });
+  const read = await inner.invoke({});
+  return [cv ? "cv found" : "cv nothing", ...read.notes];
 };
 const scenario = SCENARIOS[asked.scenario ?? "reads"];
 

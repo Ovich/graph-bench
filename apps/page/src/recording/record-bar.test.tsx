@@ -15,3 +15,15 @@ test("the switch shows on with its time, or off", () => {
 		"&lt;1 min",
 	);
 });
+
+test("T101: the capture hooks' errors are counted beside the switch, the first one's words on hover; none, nothing", () => {
+	const html = shown({
+		on: true,
+		id: 1,
+		since: new Date().toISOString(),
+		hookErrors: { count: 3, first: "the store serves no search" },
+	});
+	expect(html).toContain("hook error ×3");
+	expect(html).toContain('title="the store serves no search"');
+	expect(shown({ on: false })).not.toContain("hook-errors");
+});

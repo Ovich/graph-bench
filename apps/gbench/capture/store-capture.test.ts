@@ -646,6 +646,47 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
+		"T101: an app store with get and put only, a nested graph reading too: seeds from what the calls returned, the declared prefix it can't list said once, no hook error",
+		async () => {
+			const run = await safetyApp(["scenario=nosearch"], {
+				hookSettings: {
+					servedGraphs: ["safety_js", "inner_js"],
+					seed: [["documents", "person", "{configurable.user_id}"]],
+				},
+			});
+			expect(run.output.error).toBeUndefined();
+			expect(run.output.notes).toEqual([["cv found", "note found"]]);
+			expect(run.lines.filter((line) => line.phase === "hook_error")).toEqual(
+				[],
+			);
+			expect(
+				run.lines.filter((line) => line.phase === "seed_unlistable"),
+			).toEqual([
+				expect.objectContaining({
+					namespace: ["documents", "person", "u1"],
+					reason: `store.seed ["documents","person","{configurable.user_id}"]: this store can't list, so only touched keys are seeded`,
+					error: expect.stringContaining("the store serves no search"),
+				}),
+			]);
+			const [outer, nested] = linesOf(run, "invoke");
+			expect(nested?.parentEntry).toBe(outer?.entry);
+			expect(
+				linesOf(run, "snapshot").map((line) => [
+					String(line.namespace),
+					itemKeysOf(run, line.items),
+					line.entry === nested?.entry,
+					line.partial,
+				]),
+			).toEqual([
+				["documents,person,u1", ["cv"], false, true],
+				["documents,person,u1", [], false, true],
+				["profile,u1", ["note"], true, true],
+			]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"under tsx as under plain Node",
 		async () => {
 			const run = await runIntakeApp(standIn.url, [], { runner: "tsx" });

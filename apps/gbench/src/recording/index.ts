@@ -33,7 +33,12 @@ import {
 	SEEDED_STARTED_BY,
 } from "../records";
 import { Versions } from "../versions";
-import { poolGraphsOf, poolLines } from "./pool-status";
+import {
+	hookErrorsOf,
+	hookErrorsSaid,
+	poolGraphsOf,
+	poolLines,
+} from "./pool-status";
 import { tagEntries } from "./pool-tags";
 
 type InstanceContext = VerbContext<Records>;
@@ -51,9 +56,13 @@ export { RECORD_ON_LINE };
 
 function switchOf(records: Records): RecordingSwitch {
 	const open = records.recordings.current();
-	return open
-		? { on: true, id: open.id, since: open.startedAt }
-		: { on: false };
+	const hookErrors = hookErrorsOf(records);
+	return {
+		...(open
+			? { on: true, id: open.id, since: open.startedAt }
+			: { on: false }),
+		...(hookErrors ? { hookErrors } : {}),
+	};
 }
 
 /** The flag file and `hook.json` follow the records' switch: written while on, removed while off (recording#D5); while
@@ -452,5 +461,7 @@ export const Recording = {
 	syncFlag,
 	briefLine,
 	storeIdleOf,
+	hookErrorsOf,
+	hookErrorsSaid,
 	notRecordedAnswer,
 };
