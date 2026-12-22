@@ -134,3 +134,23 @@ test("SH3-2: a running experiment's stage line in the list goes whole over two l
 	)?.[1];
 	expect(2 * Number(words)).toBeLessThanOrEqual(36);
 });
+
+test("V5-9: one whose start gave up on its judge files still says them waiting, as bare gbench and its page say it", () => {
+	const { best: _, ...underway } = experiment;
+	const stage = {
+		at: 1,
+		words: "original replayed",
+		waiting: "2 judge files waiting: gbench judge",
+	} as const;
+	const html = renderToStaticMarkup(
+		<ProjectList
+			projects={[{ key: "", experiments: [{ ...underway, stage }] }]}
+			rowOf={() => ({})}
+		/>,
+	);
+	expect(html).toContain('data-component="StageTrack"');
+	expect(textOf(html)).toContain(
+		"original replayed · 2 judge files waiting: gbench judge",
+	);
+	expect(html).not.toContain("nothing better yet");
+});

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
 	type CliStatus,
+	type ExperimentLine,
 	type LabDetail,
 	type OverviewVerdict,
 	type ProjectSpending,
@@ -1291,4 +1292,37 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		}).toEqual({ reading: verdict.reading, ...cliOf(verdict.reading) });
 		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
 	}
+}, 60_000);
+
+test("V5-9 parity: a start that gave up on its judge files, no judging agent: the list row says them waiting as bare gbench and the experiment page do", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 24 });
+	// no judging agent: start stops after the shop's wait, its files left to judge
+	await shop.start();
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: (ExperimentLine & { versions: unknown[] })[];
+	};
+	const [line] = page.experiments;
+	if (!line) throw new Error("no experiment");
+	const { listedStageOf } = (await import(
+		pageExperimentAt("project-list.tsx")
+	)) as {
+		listedStageOf: (line: ExperimentLine) => ExperimentLine["stage"];
+	};
+	// nothing under way and no halt: the waiting files alone keep the stage in the row
+	expect({ doing: line.doing, halt: line.stage?.halt }).toEqual({
+		doing: undefined,
+		halt: undefined,
+	});
+	const listed = listedStageOf(line);
+	expect(listed?.waiting).toMatch(/^\d+ judge files? waiting: gbench judge$/);
+	// the experiment page reads the same experiment's stage
+	expect(listed).toEqual(line.stage);
+	parity(
+		Overview.briefLines(shop.records),
+		"the stage and its judge files waiting, after start gave up",
+		`${listed?.words} · ${listed?.waiting}`,
+	);
 }, 60_000);
