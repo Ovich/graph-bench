@@ -137,10 +137,10 @@ test("T49: the dry run's size of an output as read, warned over what a judge rea
 	const small = { summary: "s" };
 	const large = { summary: "y".repeat(70_000) };
 	expect(readSizeText(question, [wholeGraphSample(small, {})], SCRIPTS)).toBe(
-		'"reusable facts": each output is ~1 kB as recorded',
+		'"reusable facts": each output is ~1 kB as recorded, small enough for a judge to read a pair whole',
 	);
 	expect(readSizeText(question, [wholeGraphSample(large, {})], SCRIPTS)).toBe(
-		'"reusable facts": each output is ~70 kB as recorded: name a read: for this question',
+		'"reusable facts": each output is ~70 kB as recorded, too large for a judge to read a pair whole: name a read: for this question',
 	);
 });
 
@@ -284,10 +284,10 @@ test("T57: a store-reading reader's size in the dry run grows with the seed, and
 	};
 	const scripts = { recordsFolder: home, self: selfCommand() };
 	expect(readSizeText(question, [seeded("c".repeat(1_000))], scripts)).toBe(
-		'"nothing invented": each output is ~1 kB as recorded',
+		'"nothing invented": each output is ~1 kB as recorded, small enough for a judge to read a pair whole',
 	);
 	expect(readSizeText(question, [seeded("c".repeat(9_000))], scripts)).toBe(
-		'"nothing invented": each output is ~9 kB as recorded',
+		'"nothing invented": each output is ~9 kB as recorded, small enough for a judge to read a pair whole',
 	);
 	const cv = Array.from({ length: 900 }, (_, at) => `skill ${at}`).join("\n");
 	const drawn = drawComparison({
