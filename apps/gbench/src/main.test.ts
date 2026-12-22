@@ -7,6 +7,7 @@ import { join } from "node:path";
 import rootPackage from "../../../package.json" with { type: "json" };
 import { devServer } from "./instance/fixtures/dev-server-process";
 import { scratchRepository } from "./lib/git-fixture";
+import { NO_ENV_FILE } from "./lib/self-command";
 
 const ONE_SERVER = join(
 	import.meta.dir,
@@ -49,6 +50,8 @@ test("run-config#1254: stdin is read once; two - sources in one command are refu
 	const run = Bun.spawnSync(
 		[
 			"bun",
+			// a developer's own examples/js-graph/.env would be refused, read by bun (T104)
+			NO_ENV_FILE,
 			`${import.meta.dir}/main.ts`,
 			"run",
 			"g",
@@ -73,6 +76,8 @@ test("from-request#1255: --from-request - counts as a stdin reader", () => {
 	const run = Bun.spawnSync(
 		[
 			"bun",
+			// a developer's own examples/js-graph/.env would be refused, read by bun (T104)
+			NO_ENV_FILE,
 			`${import.meta.dir}/main.ts`,
 			"lab",
 			"-",

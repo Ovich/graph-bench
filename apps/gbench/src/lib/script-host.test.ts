@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { probeScript, runScript, type ScriptInputAsked } from "./check-scripts";
+import { processIsAlive } from "./process-alive";
 import { askHost, hostsStarted } from "./script-host";
 import { selfCommand } from "./self-command";
 
@@ -50,4 +51,28 @@ test("a script past its time ends the host, said; the next call starts another",
 	writeFileSync(fine, "export default () => 7;");
 	expect(runScript(fine, [input("1")], self)).toEqual({ answers: [7] });
 	expect(hostsStarted() - before).toBe(1);
+}, 30_000);
+
+test("T104 M2: the host ends with the bench that started it, at once, never left running past it", async () => {
+	// the host's script says its own pid; the bench, a process of its own, asks it once and ends
+	const pidScript = join(folder, "pid.mjs");
+	writeFileSync(pidScript, "export default () => process.pid;");
+	const bench = join(folder, "bench.ts");
+	writeFileSync(
+		bench,
+		`import { runScript } from ${JSON.stringify(join(import.meta.dir, "check-scripts.ts"))};
+import { selfCommand } from ${JSON.stringify(join(import.meta.dir, "self-command.ts"))};
+const ran = runScript(${JSON.stringify(pidScript)}, [${JSON.stringify(input("1"))}], selfCommand());
+console.log(JSON.stringify(ran));`,
+	);
+	const run = Bun.spawnSync([process.execPath, "--no-env-file", bench]);
+	const { answers } = JSON.parse(run.stdout.toString()) as {
+		answers: number[];
+	};
+	const hostPid = answers[0] as number;
+	expect(hostPid).toBeGreaterThan(0);
+	// the polls looked at the bench's pid only every second or more: on macOS the host outlived the tests
+	const deadline = Date.now() + 500;
+	while (processIsAlive(hostPid) && Date.now() < deadline) await Bun.sleep(20);
+	expect(processIsAlive(hostPid)).toBe(false);
 }, 30_000);

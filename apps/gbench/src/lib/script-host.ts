@@ -34,7 +34,7 @@ const ANSWER_POLL_MS = 2;
 type HostAnswer = { said: unknown } | { failed: string };
 
 interface Host {
-	process: Subprocess<"ignore", "ignore", "ignore">;
+	process: Subprocess<"pipe", "ignore", "ignore">;
 	folder: string;
 	out: number;
 	read: number;
@@ -55,7 +55,8 @@ function startHost(self: readonly string[]): Host {
 	writeFileSync(outPath, "");
 	const child = spawn({
 		cmd: [...self, SCRIPT_HOST_VERB, folder, String(process.pid)],
-		stdin: "ignore",
+		// never written: the bench's end closes it on every system, and the host ends with it (T104 M2)
+		stdin: "pipe",
 		stdout: Bun.file(outPath),
 		stderr: Bun.file(join(folder, "errors.log")),
 		windowsHide: true,
@@ -169,6 +170,15 @@ export async function serveHost(
 	bench: number,
 	answer: (script: unknown, given: unknown) => Promise<unknown>,
 ): Promise<void> {
+	// the bench's end closes its pipe at once (T104 M2): on macOS the polls below, a pid looked at every second or more,
+	// left the host running past the bench's tests
+	const ended = () => {
+		rmSync(folder, { recursive: true, force: true });
+		process.exit(0);
+	};
+	process.stdin.on("end", ended);
+	process.stdin.on("close", ended);
+	process.stdin.resume();
 	for (let id = 1; ; id++) {
 		const path = join(folder, `${id}.json`);
 		for (let looks = 1; !existsSync(path); looks++) {

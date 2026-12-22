@@ -29,7 +29,6 @@ import {
 import { serveScripts } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import {
-	gbenchLine,
 	invokedCommand,
 	invokedLine,
 	notRunnableLine,

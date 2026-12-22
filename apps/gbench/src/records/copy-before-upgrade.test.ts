@@ -82,8 +82,8 @@ function scratchProject() {
 	return { home, folder };
 }
 
-const countIn = (path: string, table: string) => {
-	const database = new Database(path, { readonly: true });
+const countIn = (path: string, table: string, readonly = true) => {
+	const database = new Database(path, { readonly });
 	const count = (
 		database.query(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }
 	).n;
@@ -121,11 +121,15 @@ test("rows that are only in the WAL are in the copy", () => {
 	const { path, recordsFolder } = olderRecords(folder, home, { inWal: true });
 	const alone = join(home, "main-file-alone.sqlite");
 	copyFileSync(path, alone);
-	expect(countIn(alone, "experiments")).toBe(0);
+	// read-write, a scratch file: macOS's SQLite opens no WAL-mode file read-only without its -shm (T104 M1)
+	expect(countIn(alone, "experiments", false)).toBe(0);
 	Records.open(folder, { home, clock }).close();
-	expect(
-		countIn(join(recordsFolder, "records-schema8.sqlite"), "experiments"),
-	).toBe(2);
+	const copy = join(recordsFolder, "records-schema8.sqlite");
+	expect(countIn(copy, "experiments")).toBe(2);
+	// the copy is one file on its own, in rollback mode: no -wal or -shm to need, read-only on any system
+	const header = readFileSync(copy);
+	expect([header[18], header[19]]).toEqual([1, 1]);
+	expect(existsSync(`${copy}-wal`)).toBe(false);
 });
 
 test("a copy that cannot be made: refused, the records byte for byte as they were, the next open works", () => {
