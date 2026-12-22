@@ -4,17 +4,14 @@
 import { spawnSync } from "node:child_process";
 
 /** The Node releases `module.registerHooks` came in, by major: 22.15, 23.5; every later major has it. */
-const FIRST_MINOR = new Map([
-	[22, 15],
-	[23, 5],
-]);
+const FIRST_MINOR: Record<number, number> = { 22: 15, 23: 5 };
 
 /** `on`, or `off (why)`, for a `node --version` (`v22.12.0`); none known: off, said. */
 export function storeCaptureWordsOf(nodeVersion: string | undefined): string {
 	const match = /^v?(\d+)\.(\d+)/.exec(nodeVersion ?? "");
 	if (!match) return "off (no node found on PATH: the store hook runs in Node)";
 	const [major, minor] = [Number(match[1]), Number(match[2])];
-	const least = FIRST_MINOR.get(major);
+	const least = FIRST_MINOR[major];
 	const isNew = major > 23 || (least !== undefined && minor >= least);
 	return isNew
 		? "on"
