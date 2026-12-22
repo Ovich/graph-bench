@@ -28,11 +28,10 @@ export function repositoriesOf(
 	projects: readonly ProjectEntry[],
 ): RepositoryRow[] {
 	const newest = (entries: readonly ProjectEntry[]) =>
-		entries.reduce(
-			(last, { lastRun }) =>
-				(lastRun?.startedAt ?? "") > last ? (lastRun?.startedAt ?? "") : last,
-			"",
-		);
+		entries
+			.map(({ lastRun }) => lastRun?.startedAt ?? "")
+			.sort()
+			.at(-1) ?? "";
 	return [...Map.groupBy(projects, (each) => each.repository ?? each.key)]
 		.map(([repository, entries]) => ({
 			repository,
@@ -104,15 +103,13 @@ export function RepositoryList(props: {
 	actionsOf: (entry: ProjectEntry) => ReactNode;
 }) {
 	return (
-		<div className="hubrepos" role="table" data-component="ProjectList">
-			<div className="hubrow hubhead" role="row">
-				<span role="columnheader">Project</span>
-				<span role="columnheader">Budget</span>
-				<span role="columnheader">Last run</span>
-				<span role="columnheader">Experiments</span>
-				<span role="columnheader" className="n">
-					On disk
-				</span>
+		<div className="hubrepos" data-component="ProjectList">
+			<div className="hubrow hubhead">
+				<span>Project</span>
+				<span>Budget</span>
+				<span>Last run</span>
+				<span>Experiments</span>
+				<span className="n">On disk</span>
 			</div>
 			{props.rows.map((row) => {
 				const running = row.entries.filter(isAtWork);
@@ -129,11 +126,10 @@ export function RepositoryList(props: {
 					<div
 						key={row.repository}
 						className="hubrepo"
-						role="rowgroup"
 						data-testid="repository-row"
 					>
-						<div className="hubrow" role="row">
-							<span className="hubname" role="cell">
+						<div className="hubrow">
+							<span className="hubname">
 								<i
 									className={running.length ? "dot" : "dot off"}
 									title={
@@ -154,14 +150,12 @@ export function RepositoryList(props: {
 									</span>
 								)}
 							</span>
-							<span role="cell">
+							<span>
 								<Budget budget={budget} />
 							</span>
-							<span role="cell">{last ? agoWords(last) : ""}</span>
-							<span role="cell">
-								{experimentsWords(props.experiments, row.entries)}
-							</span>
-							<span role="cell" className="n">
+							<span>{last ? agoWords(last) : ""}</span>
+							<span>{experimentsWords(props.experiments, row.entries)}</span>
+							<span className="n">
 								{isOne && props.actionsOf(row.entries[0] as ProjectEntry)}
 								{sizeWords(
 									row.entries.reduce((sum, { bytes }) => sum + bytes, 0),
@@ -173,10 +167,9 @@ export function RepositoryList(props: {
 								<div
 									key={entry.key}
 									className="hubrow hubsub"
-									role="row"
 									data-testid="checkout-line"
 								>
-									<span className="hubname" role="cell">
+									<span className="hubname">
 										<i
 											className={isAtWork(entry) ? "dot" : "dot off"}
 											title={stateWords(entry)}
@@ -192,14 +185,12 @@ export function RepositoryList(props: {
 										)}
 										<span className="hubstate">{stateWords(entry)}</span>
 									</span>
-									<span role="cell" />
-									<span role="cell">
+									<span />
+									<span>
 										{entry.lastRun ? agoWords(entry.lastRun.startedAt) : ""}
 									</span>
-									<span role="cell">
-										{experimentsWords(props.experiments, [entry])}
-									</span>
-									<span role="cell" className="n">
+									<span>{experimentsWords(props.experiments, [entry])}</span>
+									<span className="n">
 										{props.actionsOf(entry)}
 										{sizeWords(entry.bytes)}
 									</span>

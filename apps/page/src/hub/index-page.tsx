@@ -241,18 +241,16 @@ function ProjectActions(props: {
 				</span>
 			)}
 			{entry.folderGone && !entry.newer && (
-				<>
-					<button
-						type="button"
-						className="btn"
-						data-component="home-delete"
-						title="removes what the bench kept of it: no bench can run there"
-						disabled={props.busy}
-						onClick={props.onDelete}
-					>
-						Delete
-					</button>
-				</>
+				<button
+					type="button"
+					className="btn"
+					data-component="home-delete"
+					title="removes what the bench kept of it: no bench can run there"
+					disabled={props.busy}
+					onClick={props.onDelete}
+				>
+					Delete
+				</button>
 			)}
 		</>
 	);
