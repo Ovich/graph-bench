@@ -33,12 +33,12 @@ export function SpendingCapLine(props: { spending?: ProjectSpending }) {
 			: 1;
 	return (
 		// round 2: its split reached by the keyboard too, said on focus
-		// biome-ignore lint/a11y/noNoninteractiveTabindex: a figure whose detail the keyboard reaches
 		<div
 			className={`rail-cap${spending.left <= 0 ? " full" : ""} kbd-tip`}
 			data-component="SpendingCap"
 			title={spendingTitleOf(spending)}
 			data-tip={spendingTitleOf(spending)}
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: a figure whose detail the keyboard reaches
 			tabIndex={0}
 		>
 			<span className="rail-cap-words">

@@ -353,7 +353,6 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 	return (
 		<section data-testid="sidebar-server">
 			{/* round 2: the server's facts reached by the keyboard too, said on focus */}
-			{/* biome-ignore lint/a11y/noNoninteractiveTabindex: a row whose detail the keyboard reaches */}
 			<div
 				className="srv kbd-tip"
 				data-component="server-row"
@@ -365,6 +364,7 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 					server,
 					isAppServer(server) ? undefined : said?.capture,
 				).join(" · ")}
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: a row whose detail the keyboard reaches
 				tabIndex={0}
 			>
 				<span className={restart?.dot ?? (server.up ? "dot" : "dot off")} />
