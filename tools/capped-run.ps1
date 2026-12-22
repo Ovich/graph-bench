@@ -53,7 +53,6 @@ public static class CappedJob {
 
 	public static bool KilledAtCap;
 	public static ulong PeakBytes;
-	public static List<int> LeftRunning = new List<int>();
 	static IntPtr job;
 
 	public static int Run(string commandLine, long capBytes) {
@@ -87,11 +86,10 @@ public static class CappedJob {
 		var after = new ExtendedLimit();
 		QueryInformationJobObject(job, 9, ref after, Marshal.SizeOf(after), IntPtr.Zero);
 		PeakBytes = after.PeakJobMemoryUsed.ToUInt64();
-		LeftRunning = ProcessesInJob();
 		return KilledAtCap ? 137 : (int)code;
 	}
 
-	static List<int> ProcessesInJob() {
+	public static List<int> ProcessesInJob() {
 		const int slots = 4096;
 		var buf = Marshal.AllocHGlobal(8 + slots * IntPtr.Size);
 		try {
@@ -127,13 +125,15 @@ $shown = $Command -join ' '
 $capNote = if ($MemoryMB -gt 0) { "cap $MemoryMB MB" } else { 'no cap' }
 [Console]::Error.WriteLine("capped-run: peak $peakMB MB committed by the tree ($capNote): $shown")
 if ([CappedJob]::KilledAtCap) { [Console]::Error.WriteLine("killed at the $MemoryMB MB cap: $shown") }
-$left = [CappedJob]::LeftRunning
+# a 1 s grace, so the stops the command sent as it ended have landed; one already gone is not listed
+Start-Sleep -Seconds 1
+$left = @(foreach ($leftPid in [CappedJob]::ProcessesInJob()) {
+	$found = Get-CimInstance Win32_Process -Filter "ProcessId=$leftPid" -ErrorAction SilentlyContinue
+	if ($found) { "  $leftPid $($found.CommandLine)" }
+})
 if ($left.Count -gt 0) {
 	[Console]::Error.WriteLine("capped-run: $($left.Count) process(es) left running by the command, now stopped:")
-	foreach ($leftPid in $left) {
-		$found = Get-CimInstance Win32_Process -Filter "ProcessId=$leftPid" -ErrorAction SilentlyContinue
-		[Console]::Error.WriteLine("  $leftPid $(if ($found) { $found.CommandLine } else { '(gone)' })")
-	}
-	[CappedJob]::StopLeftRunning()
+	foreach ($leftLine in $left) { [Console]::Error.WriteLine($leftLine) }
 }
+[CappedJob]::StopLeftRunning()
 exit $code

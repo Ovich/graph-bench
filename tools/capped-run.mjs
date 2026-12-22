@@ -113,21 +113,26 @@ function processTable() {
 					parent: Number(fields[1]),
 					group: Number(fields[2]),
 					residentBytes: Number(fields[21]) * pageBytes,
+					isEnding: fields[0] === "Z",
 				});
 			} catch {}
 		}
 		return table;
 	}
-	const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid=,pgid=,rss="], {
+	const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid=,pgid=,rss=,stat="], {
 		encoding: "utf8",
 	}).stdout;
 	for (const line of listed.split("\n")) {
-		const [pid, parent, group, residentKB] = line
+		const [pid, parent, group, residentKB, state = ""] = line
 			.trim()
-			.split(/\s+/)
-			.map(Number);
-		if (pid)
-			table.set(pid, { parent, group, residentBytes: residentKB * 1024 });
+			.split(/\s+/);
+		if (Number(pid))
+			table.set(Number(pid), {
+				parent: Number(parent),
+				group: Number(group),
+				residentBytes: Number(residentKB) * 1024,
+				isEnding: state.startsWith("Z"),
+			});
 	}
 	return table;
 }
@@ -160,6 +165,33 @@ function stopAll(pids, rootPid) {
 		try {
 			process.kill(pid, "SIGKILL");
 		} catch {}
+}
+
+/** A process's command line, empty when it has none left (ending) or is gone; `ps` where there is no /proc. */
+function commandLineOf(pid) {
+	try {
+		return readFileSync(`/proc/${pid}/cmdline`, "utf8")
+			.replaceAll("\0", " ")
+			.trim();
+	} catch {}
+	if (process.platform === "linux") return "";
+	return spawnSync("ps", ["-o", "args=", "-p", String(pid)], {
+		encoding: "utf8",
+	}).stdout.trim();
+}
+
+/**
+ * What the command really left running: looked at after a 1 s grace, so the stops it sent as it ended have landed, and
+ * without the processes already ending (a zombie, or no command line left).
+ */
+async function leftRunning(rootPid, seen) {
+	await new Promise((resume) => setTimeout(resume, 1000));
+	return processesOfRun(processTable(), rootPid, seen).flatMap(
+		([pid, { isEnding }]) => {
+			const command = pid === rootPid || isEnding ? "" : commandLineOf(pid);
+			return command ? [{ pid, command }] : [];
+		},
+	);
 }
 
 async function runUnderRssWatchdog() {
@@ -196,9 +228,7 @@ async function runUnderRssWatchdog() {
 		child.on("exit", (code, signal) => settle(code ?? (signal ? 128 + 9 : 1)));
 	});
 	clearInterval(watching);
-	const left = processesOfRun(processTable(), child.pid, seen).filter(
-		([pid]) => pid !== child.pid,
-	);
+	const left = await leftRunning(child.pid, seen);
 	report(
 		Math.round(peakBytes / 2 ** 20),
 		killedAtCap,
@@ -208,17 +238,9 @@ async function runUnderRssWatchdog() {
 		console.error(
 			`capped-run: ${left.length} process(es) left running by the command, now stopped:`,
 		);
-		for (const [pid] of left) {
-			let command = "(gone)";
-			try {
-				command = readFileSync(`/proc/${pid}/cmdline`, "utf8")
-					.replaceAll("\0", " ")
-					.trim();
-			} catch {}
-			console.error(`  ${pid} ${command}`);
-		}
+		for (const { pid, command } of left) console.error(`  ${pid} ${command}`);
 		stopAll(
-			left.map(([pid]) => pid),
+			left.map(({ pid }) => pid),
 			child.pid,
 		);
 	}

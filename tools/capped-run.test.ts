@@ -54,3 +54,16 @@ test(
 	},
 	{ timeout: 60_000 },
 );
+
+// A process still ending as the command exits (a stop it sent, not yet landed) is no leftover.
+const endingJustAfter = `require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 400)"], { detached: true, stdio: "ignore" }).unref(); setTimeout(() => process.exit(0), 100)`;
+
+test(
+	"a process that ends within the 1 s grace after the command is not listed as left running",
+	() => {
+		const { status, said } = runCapped(2000, endingJustAfter);
+		expect(said).not.toContain("left running by the command");
+		expect(status).toBe(0);
+	},
+	{ timeout: 60_000 },
+);
