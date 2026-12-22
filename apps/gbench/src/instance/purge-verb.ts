@@ -27,6 +27,9 @@ import { Versions } from "../versions";
 import { removeRecordedFiles } from "./recorded-files";
 import type { VerbHandler } from "./verb-routes";
 
+/** T119: a purge deletes: its age is the agent's to write, never one picked for it. */
+const olderThanFill = () => `fill: ${gbenchLine("purge", "--older-than")} <n>d`;
+
 export const purgeVerb: VerbHandler = async (context, request) => {
 	const { records } = context;
 	const waits = Lab.sendWaitLines(records);
@@ -147,13 +150,16 @@ function purgedOlderThan(
 			context,
 			"purge",
 			"--older-than takes no target and no --all: it purges this project's recordings older than the age",
-			[gbenchLine("purge", "--older-than", "1d")],
+			[olderThanFill()],
 		);
 	const ms = typeof olderThan === "string" ? parseOlderThan(olderThan) : null;
 	if (ms === null || typeof olderThan !== "string")
-		return refused(context, "purge", "--older-than takes <n>m|h|d|w", [
-			gbenchLine("purge", "--older-than", "1d"),
-		]);
+		return refused(
+			context,
+			"purge",
+			"--older-than takes <n>m|h|d|w: minutes, hours, days or weeks, n above 0",
+			[olderThanFill()],
+		);
 	Calls.captured.readProject(records, context.clock);
 	sayUpgradeCopies(context);
 	const home = records.project.recordsFolder;

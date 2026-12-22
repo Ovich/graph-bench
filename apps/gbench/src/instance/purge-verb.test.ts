@@ -449,7 +449,11 @@ test("purge --older-than refuses a bad age, a target and --all, with exit 2; not
 			purgeRequest([], { "older-than": age }),
 		);
 		expect(refused.exit).toBe(EXIT.refused);
-		expect(refused.text).toContain("--older-than takes <n>m|h|d|w");
+		expect(refused.text).toContain(
+			"--older-than takes <n>m|h|d|w: minutes, hours, days or weeks",
+		);
+		// T119: the age is the agent's to write, never picked for it
+		expect(refused.next).toEqual(["fill: gbench purge --older-than <n>d"]);
 	}
 	for (const [args, flags] of [
 		[["agent"], { "older-than": "1d" }],
