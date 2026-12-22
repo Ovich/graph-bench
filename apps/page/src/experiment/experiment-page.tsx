@@ -1,10 +1,11 @@
 // An experiment in panels: its versions, the version chosen, the case chosen. The address says which are open; the window
 // says how many stand side by side. Read-only (node-replay#D14).
-import type {
-	ComparisonDetail,
-	OverviewExperiment,
-	PairDetail,
-	PairRow,
+import {
+	type ComparisonDetail,
+	type OverviewExperiment,
+	type PairDetail,
+	type PairRow,
+	versionMissOf,
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
@@ -205,8 +206,15 @@ export function ExperimentPage(props: {
 	const opened = openedIn(version);
 	/** What is open, whatever it is read from: a version stays itself once its judges are asked. */
 	const of = `${opened}`;
+	/** V5-2: a version the experiment doesn't hold is said so, as `show exp:<n>/<version>` says it, never read. */
+	const versionMiss =
+		version.version === undefined
+			? undefined
+			: versionMissOf(experiment, version.version);
 	const path =
-		opened === undefined ? undefined : pathOf(placeRead(experiment, version));
+		opened === undefined || versionMiss
+			? undefined
+			: pathOf(placeRead(experiment, version));
 	const { reading, retry } = useRetriedRead<ComparisonDetail>(
 		path,
 		props.liveSeq,
@@ -307,7 +315,13 @@ export function ExperimentPage(props: {
 	const onPair = useCallback((id: string) => pairPressed.current(id), []);
 
 	const versionPanel = () =>
-		detail ? (
+		versionMiss ? (
+			<MissingVersion
+				name={version.version ?? ""}
+				miss={versionMiss}
+				onClose={() => goTo({ experiment: experiment.n })}
+			/>
+		) : detail ? (
 			<VersionPanel
 				experiment={experiment}
 				detail={detail}
@@ -491,6 +505,27 @@ export function ExperimentPage(props: {
 				})}
 			</div>
 		</div>
+	);
+}
+
+/** V5-2: the not-found state of a version the experiment doesn't hold: the words `show` says, a way back. */
+export function MissingVersion(props: {
+	name: string;
+	miss: string;
+	onClose: () => void;
+}) {
+	return (
+		<>
+			<header className="xp-top" tabIndex={-1}>
+				<code>{props.name}</code>
+				<span className="xp-steps">
+					<CloseButton what="version" onClose={props.onClose} />
+				</span>
+			</header>
+			<p className="xp-faint" role="status" data-testid="version-missing">
+				{props.miss}.
+			</p>
+		</>
 	);
 }
 

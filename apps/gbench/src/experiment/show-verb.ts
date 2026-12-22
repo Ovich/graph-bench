@@ -5,6 +5,7 @@ import {
 	standingWordOf,
 	type VerbAnswer,
 	type VerbRequest,
+	versionMissOf,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import {
@@ -80,7 +81,8 @@ export function isExperimentAddress(
 	records: Records,
 	typed: string | undefined,
 ): boolean {
-	if (!typed || EXPERIMENT.test(typed)) return true;
+	if (!typed || EXPERIMENT.test(typed) || IN_EXPERIMENT.test(typed))
+		return true;
 	const version = versionIn(typed);
 	return (
 		experimentOfVersion(records, version) !== undefined ||
@@ -116,6 +118,10 @@ export function showExperiment(
 		return refused(context, "show", `${version} was tried in no experiment`, [
 			"gbench show",
 		]);
+	if (inOne && !samplesOf(records, tried.n, version).length) {
+		const miss = versionMissOf(stateOf(records, tried), version);
+		if (miss) return missingVersion(context, tried, miss);
+	}
 	// SH3-12: a replay read through `exp:<n>/` is headed by the address as typed, its prefix kept
 	const mine = (answer: VerbAnswer) =>
 		inItsExperiment(
@@ -147,6 +153,30 @@ export function showExperiment(
 					// V1-59: the version's own address, not the project's
 					address: `gbench://${context.records.project.name}/${version}`,
 				},
+	);
+}
+
+/** V5-2: `exp:2 has no v1: …`, exit 2: its newest version to read, else the try line while it runs, else itself. */
+function missingVersion(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	miss: string,
+): VerbAnswer {
+	const { records } = context;
+	const original = originalIn(records, experiment);
+	const newest = experiment.setup.versions
+		.filter((name) => name !== original)
+		.at(-1);
+	return inItsExperiment(
+		records,
+		experiment,
+		refused(context, "show", miss, [
+			newest
+				? gbenchLine("show", `exp:${experiment.n}/${newest}`)
+				: experiment.state === "running"
+					? nextVersionOn(context, original).line
+					: gbenchLine("show", `exp:${experiment.n}`),
+		]),
 	);
 }
 

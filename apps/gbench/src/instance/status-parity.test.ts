@@ -887,3 +887,39 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	expect(brief).toContain("experiment exp:1 stopped: ");
 	expect(brief).toContain(`stopped: ${experiment?.stage?.halt?.cause}`);
 }, 60_000);
+
+test("V5-2 parity: a version address its experiment doesn't hold, said alike by show and the page's version place (/api/experiments)", async () => {
+	const { shopWith, FILE } = await import("../experiment/shop.fixture");
+	const { showAnyVerb } = await import("./verb-forms");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { versionMissOf } = await import("@graph-bench/contracts");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const other = join(shop.folder, "other.yaml");
+	writeFileSync(other, FILE);
+	await shop.judged(shop.start({}, other));
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: Parameters<typeof versionMissOf>[0][];
+	};
+	for (const [n, typed] of [
+		[2, "v1"],
+		[1, "v7"],
+	] as const) {
+		const shown = page.experiments.find((each) => each.n === n);
+		if (!shown) throw new Error(`no exp:${n} on the page`);
+		const said = await showAnyVerb(shop.context, {
+			verb: "show",
+			args: [`exp:${n}/${typed}`],
+			flags: {},
+			folder: shop.folder,
+		});
+		parity(
+			[said.text.split("\n")[0] ?? ""],
+			`exp:${n}/${typed} not held`,
+			versionMissOf(shown, typed),
+		);
+	}
+}, 60_000);

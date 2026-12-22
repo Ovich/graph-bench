@@ -168,6 +168,27 @@ export interface PoolGraph {
 export const unkeptWordsOf = ({ runs, why }: { runs: number; why: string }) =>
 	`${runs} run${runs === 1 ? "" : "s"}, none kept as a case (${why})`;
 
+/**
+ * V5-2: `exp:2 has no v1: its versions: original`, when the experiment holds no version of that name (its original read
+ * as `original` too); none when it holds it. One resolver for `show exp:<n>/<version>` and the page's version place.
+ */
+export function versionMissOf(
+	experiment: {
+		n: number;
+		versions: readonly Pick<OverviewVersion, "name" | "original">[];
+	},
+	typed: string,
+): string | undefined {
+	const { n, versions } = experiment;
+	const holds = versions.some(
+		({ name, original }) =>
+			name === typed || (original && typed === "original"),
+	);
+	return holds
+		? undefined
+		: `exp:${n} has no ${typed}: its versions: ${versions.map(({ name }) => name).join(", ")}`;
+}
+
 /** One value of the key an experiment balances its cases on: chosen of those wanted, and how many the pool keeps. */
 export interface BalanceValue {
 	value: string;
