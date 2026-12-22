@@ -136,8 +136,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # not 2024: an instance's start probe attaches what answers there, and US7 serves its own copy (T91)
           - example: js-graph
-            port: 2024
+            port: 2034
             lang: js
           - example: py-graph
             port: 2025
