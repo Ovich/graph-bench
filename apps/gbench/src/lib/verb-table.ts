@@ -109,7 +109,7 @@ const verbTable: VerbEntry[] = [
 			"  --dry-run   only check: the exact cases start pins, what can't be replayed and why, what would leave a question without an answer, what they can settle, what it costs, what may stop to ask the person",
 			FILE_FORM,
 		].join("\n"),
-		flags: { "dry-run": "switch", check: "switch" },
+		flags: { "dry-run": "switch" },
 		answeredBy: "start",
 	},
 	{
@@ -523,8 +523,23 @@ const FLAGS_OF_EVERY_VERB: Record<string, FlagKind> = {
 	help: "switch",
 };
 
-/** The person's yes as it was spelled before `--ok` (CLI decision 2). */
-const OLD_CONSENTS = new Set(["yes", "unpriced-ok"]);
+/**
+ * Flags no longer spelled so, each refused with the line that types `now` instead; `takesValue`, it took the next word.
+ * Every verb's (the person's yes before `--ok`, CLI decision 2) is refused here and named in no help or document
+ * (tests/conventions/retired-flags.test.ts); one verb's (`start --check` before `--dry-run`, CLI decision 3) is handed
+ * to that verb, which answers it.
+ */
+export const RETIRED_FLAGS: readonly {
+	name: string;
+	takesValue: boolean;
+	now: string;
+	verb?: string;
+}[] = [
+	{ name: "yes", takesValue: false, now: "ok" },
+	{ name: "unpriced-ok", takesValue: true, now: "ok" },
+	{ name: "agreed", takesValue: true, now: "ok" },
+	{ name: "check", takesValue: false, now: "dry-run", verb: "start" },
+];
 
 export interface ParsedCommand {
 	entry: VerbEntry;
@@ -656,14 +671,20 @@ export function parseCommand(
 			continue;
 		}
 		const name = word.slice(2);
-		// CLI decision 2: one spelling of the person's yes; the old ones refused with the line that says it
-		if (OLD_CONSENTS.has(name)) {
-			// --unpriced-ok took the words as its value; before an app's command (record) the next word is the app's (V1-34)
-			const hasValue = name !== "yes" && !entry.startsCommand;
+		const retired = RETIRED_FLAGS.find(
+			(flag) => flag.name === name && (flag.verb ?? verb) === verb,
+		);
+		if (retired?.verb) {
+			flags[name] = true;
+			continue;
+		}
+		if (retired) {
+			// before an app's command (record) the next word is the app's, never the old flag's value (V1-34)
+			const hasValue = retired.takesValue && !entry.startsCommand;
 			const after = rest.slice(at + (hasValue ? 2 : 1));
 			return {
-				refused: `--${name} is now --ok '<their words>': the person's yes, in their words`,
-				instead: `${runnableLine([...(verb ? [verb] : []), ...rest.slice(0, at), "--ok"]) ?? `gbench ${verb} --ok`} '<their words>'${after.length ? ` ${runnableLine(after)?.replace(/^gbench /, "") ?? "…"}` : ""}`,
+				refused: `--${name} is now --${retired.now} '<their words>': the person's yes, in their words`,
+				instead: `${runnableLine([...(verb ? [verb] : []), ...rest.slice(0, at), `--${retired.now}`]) ?? `gbench ${verb} --${retired.now}`} '<their words>'${after.length ? ` ${runnableLine(after)?.replace(/^gbench /, "") ?? "…"}` : ""}`,
 			};
 		}
 		const kind = kinds[name];
