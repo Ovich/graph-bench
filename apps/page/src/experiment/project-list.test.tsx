@@ -124,6 +124,9 @@ test("SH3-2: a running experiment's stage line in the list goes whole over two l
 	);
 	expect(cell).toContain("white-space: normal");
 	expect(cell).toContain("overflow: visible");
+	// the track stands at the row's middle on one line as on two: its bars never move (nothing-moves, CI 51168301673)
+	expect(cell).toContain("display: flex");
+	expect(cell).toContain("align-items: center");
 	// no padding over or under it: the row keeps its height (nothing-moves)
 	expect(cell).not.toContain("padding-block");
 	const words = /line-height: (\d+)px/.exec(
