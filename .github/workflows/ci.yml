@@ -183,25 +183,30 @@ jobs:
           LANGSMITH_TRACING: "false"
         run: |
           if [ -f package.json ]; then
-            nohup npx --yes @langchain/langgraph-cli@1.9.0 dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
+            # bound to `localhost` langgraphjs takes ::1 on Linux, where gbench reaches 127.0.0.1 (T77)
+            nohup npx --yes @langchain/langgraph-cli@1.9.0 dev --port ${{ matrix.port }} --host 127.0.0.1 --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
           else
             nohup uv run --with "langgraph-cli[inmem]==0.4.45" langgraph dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
           fi
           for _ in $(seq 1 90); do
-            curl -sf "http://localhost:${{ matrix.port }}/ok" > /dev/null && exit 0
+            curl -sf "http://127.0.0.1:${{ matrix.port }}/ok" > /dev/null && exit 0
             sleep 2
           done
           cat "$RUNNER_TEMP/server.log"; echo "::error::${{ matrix.example }}'s langgraph dev did not answer /ok within 180 s"; exit 1
+      # T68c: at the repository's root (several servers) gbench opens no project: it runs from the example's folder
       - name: gbench doctor finds agent_${{ matrix.lang }}, research_${{ matrix.lang }} and review_${{ matrix.lang }}
+        working-directory: examples/${{ matrix.example }}
         run: |
-          timeout 60 "$RUNNER_TEMP/gbench" doctor --url http://localhost:${{ matrix.port }} | tee doctor.out
+          timeout 60 "$RUNNER_TEMP/gbench" doctor --url http://127.0.0.1:${{ matrix.port }} | tee "$RUNNER_TEMP/doctor.out"
+          # it reads the graphs from langgraph.json too: only its exit says the server answered
+          [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "::error::doctor did not reach ${{ matrix.example }}'s server"; cat "$RUNNER_TEMP/server.log"; exit 1; }
           for graph in agent_${{ matrix.lang }} research_${{ matrix.lang }} review_${{ matrix.lang }}; do
-            grep -qw "$graph" doctor.out || { echo "::error::doctor did not report graph_id $graph on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
+            grep -qw "$graph" "$RUNNER_TEMP/doctor.out" || { echo "::error::doctor did not report graph_id $graph on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
           done
       - name: the runs client against review_${{ matrix.lang }} (run, interrupt, resume; no key)
         run: |
           # see-graph#D36: the gated tests read the served example's URL; the other one stays unset and skips.
-          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
           timeout 120 bun test packages/langgraph/runs 2>&1 | tee runs-test.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
           # only the other example's test skips: this one ran
@@ -211,7 +216,7 @@ jobs:
         timeout-minutes: 6
         env:
           G: review_${{ matrix.lang }}
-          B: http://${{ matrix.lang == 'js' && 'localhost' || '127.0.0.1' }}:${{ matrix.port }}
+          B: http://127.0.0.1:${{ matrix.port }}
         run: |
           mkdir -p "$RUNNER_TEMP/flow" && cd "$RUNNER_TEMP/flow"
           gb() { echo "\$ gbench $*"; set +e; timeout 120 "$RUNNER_TEMP/gbench" "$@" > out.txt 2>&1; code=$?; set -e; cat out.txt; echo "exit $code"; }
@@ -250,7 +255,7 @@ jobs:
           GBENCH_NO_HUB: "1"
         run: |
           export GBENCH_HOME="$RUNNER_TEMP/gbench-home"
-          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
           timeout 840 bun test tests/calls-flow tests/lab-flow tests/experiment-flow tests/cost-cache-flow 2>&1 | tee flows.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
           # this language's stories ran: some pass, none fail
@@ -261,13 +266,13 @@ jobs:
         if: matrix.lang == 'js'
         timeout-minutes: 6
         run: |
-          export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}
+          export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}
           bunx playwright test calls-tool --reporter=list
       # see-graph#D36, US3: the page's Graph tool on a review run stopped at approve.
       - name: the page's Graph tool e2e on review_${{ matrix.lang }}
         timeout-minutes: 6
         run: |
-          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
           bunx playwright test graph-tool-review --reporter=list
 
   # T90: the unit suite and the flows on macOS, t1's Linux validation toolchain (bun 1.4.5, node 26, yarn 1.22.22,
