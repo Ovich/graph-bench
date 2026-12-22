@@ -30,6 +30,7 @@ import {
 	besideWordsOf,
 	figureOf,
 	intervalWordsOf,
+	notJudgedWordsOf,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
@@ -130,6 +131,22 @@ function columnsOf(
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, detail, choice, onShow }} />
 	);
+	const resultCell = whole((verdict) => {
+		const { word, mark, tone } = resultOf(verdict);
+		return (
+			<span
+				className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
+				title={resultDetailsOf(
+					verdict,
+					judges?.[verdict.reading],
+					comparison?.beside,
+					detail.couldHide?.[verdict.reading],
+				).join("\n")}
+			>
+				{`${mark} ${word}`}
+			</span>
+		);
+	});
 	return [
 		{
 			key: "criterion",
@@ -159,22 +176,13 @@ function columnsOf(
 			key: "result",
 			head: "Result",
 			room: 116,
-			cell: whole((verdict) => {
-				const { word, mark, tone } = resultOf(verdict);
-				return (
-					<span
-						className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
-						title={resultDetailsOf(
-							verdict,
-							judges?.[verdict.reading],
-							comparison?.beside,
-							detail.couldHide?.[verdict.reading],
-						).join("\n")}
-					>
-						{verdict.standing === "not judged yet" ? word : `${mark} ${word}`}
-					</span>
-				);
-			}),
+			// SH3-10: one not judged yet in the CLI's words; a result read on half its answers still waits
+			cell: (verdict) =>
+				verdict.standing === "not judged yet" ? (
+					<span className="xp-faint">{notJudgedWordsOf(verdict)}</span>
+				) : (
+					resultCell(verdict)
+				),
 		},
 		// as the graph reads: worse on the left
 		{
