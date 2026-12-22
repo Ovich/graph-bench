@@ -167,6 +167,8 @@ export function VersionPanel(props: {
 	onPair: (pair: string) => void;
 	onClose: () => void;
 	onAddress: (address: string) => void;
+	/** Beside a case: the panel folded to a strip, the case given its width. */
+	onFold?: () => void;
 }) {
 	const { experiment, detail, onAddress } = props;
 	const { comparison, a, b: name } = detail;
@@ -193,6 +195,17 @@ export function VersionPanel(props: {
 				{version?.why && <h2>{version.why}</h2>}
 				<DecidedTag decided={readable[at]?.decided} />
 				<StateTags {...detail} />
+				{props.onFold && (
+					<button
+						type="button"
+						className="xp-link xp-fold-button"
+						data-testid="version-fold"
+						title="Fold this panel: the case takes its width"
+						onClick={props.onFold}
+					>
+						◂ fold
+					</button>
+				)}
 				<Steps
 					at={at}
 					of={readable.length}
