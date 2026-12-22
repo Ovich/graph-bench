@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { runnableLine } from "../lib/command-lines";
+import { endsWithThisProcess } from "../lib/process-job";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
@@ -90,15 +91,25 @@ function runApp(
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
 	const isWindows = process.platform === "win32";
 	// a `.cmd` or `.ps1` (npm, pnpm) starts only through the shell on Windows
+	// its whole tree ends with gbench: a kill-on-close job on Windows, its own process group elsewhere
 	const app = spawn(
 		command[0] ?? "",
 		isWindows ? command.slice(1).map(cmdWord) : command.slice(1),
-		{ stdio: "inherit", env, shell: isWindows, windowsHide: true },
+		{
+			stdio: "inherit",
+			env,
+			shell: isWindows,
+			windowsHide: true,
+			detached: !isWindows,
+		},
 	);
+	if (app.pid !== undefined) endsWithThisProcess(app.pid);
 	started(app.pid);
-	// Ctrl+C reaches the app through the console on Windows; elsewhere, and a SIGTERM anywhere, it is passed on
+	// Ctrl+C reaches the app through the console on Windows; elsewhere, and a SIGTERM anywhere, it is passed to its tree
 	const passOn = (signal: NodeJS.Signals) => {
-		if (!(isWindows && signal === "SIGINT")) app.kill(signal);
+		if (isWindows) {
+			if (signal !== "SIGINT") app.kill(signal);
+		} else if (app.pid !== undefined) process.kill(-app.pid, signal);
 	};
 	for (const signal of ["SIGINT", "SIGTERM"] as const)
 		process.on(signal, passOn);

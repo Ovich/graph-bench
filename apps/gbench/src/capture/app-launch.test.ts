@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { processIsAlive } from "../lib/process-alive";
 
 const entry = join(import.meta.dir, "..", "main.ts");
 const home = mkdtempSync(join(tmpdir(), "gbench-record-app-"));
@@ -162,3 +163,33 @@ test("the env file's loaders are kept, its older hook dropped, ours once; the fi
 		rmSync(envFile);
 	}
 }, 120_000);
+
+test("gbench killed: the app's whole tree ends with it (a kill-on-close job on Windows, its process group elsewhere)", async () => {
+	const ran = Bun.spawn(
+		[
+			"bun",
+			"--no-env-file",
+			entry,
+			"record",
+			"--ok",
+			"yes",
+			"bun",
+			"-e",
+			"const inner = Bun.spawn(['bun', '-e', 'setInterval(() => {}, 1000)'], { windowsHide: true }); console.log('grandchild', inner.pid); setInterval(() => {}, 1000)",
+		],
+		{ cwd: project, env, stdout: "pipe", windowsHide: true },
+	);
+	const reader = ran.stdout.getReader();
+	let out = "";
+	const until = Date.now() + 30_000;
+	while (!/grandchild \d+/.test(out) && Date.now() < until)
+		out += new TextDecoder().decode((await reader.read()).value);
+	const grandchild = Number(/grandchild (\d+)/.exec(out)?.[1]);
+	expect(processIsAlive(grandchild)).toBe(true);
+	ran.kill();
+	await ran.exited;
+	const gone = Date.now() + 10_000;
+	while (processIsAlive(grandchild) && Date.now() < gone) await Bun.sleep(100);
+	expect(processIsAlive(grandchild)).toBe(false);
+	reader.releaseLock();
+}, 60_000);
