@@ -24,7 +24,8 @@ import { oneLine } from "../lib/command-lines";
 import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
-import { commandLineOf, endProcessTree } from "../lib/process-tree";
+import { isSameProcess, processTable } from "../lib/process-table";
+import { endProcessTree } from "../lib/process-tree";
 import type { Records, VersionRecord } from "../records";
 import {
 	FORBIDDEN_PORT,
@@ -153,11 +154,16 @@ const hookKey = (root: string) => `hooked:${root}`;
 const hookedWith = (pid: number, { nodeFile }: VersionHook) =>
 	`${pid} ${nodeFile}`;
 
-/** A server this instance started: its version's name and port, until it is stopped. */
+/** A worktree's server as started: its PID and when, epoch ms; what tells it from a later program given that PID. */
+const startedKey = (root: string) => `started:${root}`;
+
+/** A server this instance started: its version's name and port, and when it started, until it is stopped. */
 export interface StartedServer {
 	name: string;
 	pid: number;
 	port: number;
+	/** Epoch ms, taken once it was spawned; none for a server recorded before it was kept. */
+	since?: number;
 }
 
 /** Every server this instance started and has not stopped, by PID: the current ones and any superseded (GUI-3). */
@@ -325,11 +331,14 @@ async function startServed(
 		environment,
 	);
 	records.meta.set(hookKey(root), hookedWith(started.pid, setting.hook));
+	const since = Date.now();
+	records.meta.set(startedKey(root), `${started.pid} ${since}`);
 	const serving = { port: freePort, pid: started.pid, copied, log };
 	startedHere.set(started.pid, {
 		name: version.name,
 		pid: started.pid,
 		port: freePort,
+		since,
 	});
 	records.versions.serving(version.name, serving);
 	try {
@@ -391,9 +400,18 @@ export async function stopVersion(
 	version: VersionRecord,
 ): Promise<void> {
 	const { pid, port } = version;
-	if (pid && port) await endServer({ name: version.name, pid, port });
-	else if (port) await waitPortFree(port, version.name);
 	const root = runFolderOf(records, version);
+	const [startedPid, since] = (records.meta.get(startedKey(root)) ?? "")
+		.split(" ")
+		.map(Number);
+	if (pid && port)
+		await endServer({
+			name: version.name,
+			pid,
+			port,
+			...(startedPid === pid ? { since } : {}),
+		});
+	else if (port) await waitPortFree(port, version.name);
 	for (const path of version.copied) {
 		// a copy holding a link is unlinked first: never followed
 		unlinkLinksIn(join(root, path));
@@ -419,11 +437,17 @@ export async function stopSuperseded(
 	return superseded;
 }
 
-/** The server ended by its PID tree, only while that PID still runs the command started on its port; the port then free. */
+/** The server ended by its PID tree, only while that PID is still the process started then; the port then free. */
 async function endServer(server: StartedServer): Promise<void> {
-	const { pid, port } = server;
-	// AGENTS rule 6: a recorded PID ended only while it still runs the command started on that port
-	if (processIsAlive(pid) && isServerOf(pid, port)) await endProcessTree(pid);
+	const { pid, port, since } = server;
+	// AGENTS rule 6, T96 #9: a recorded PID ended only while the system says it started by then, never by a command
+	// line naming the port (any program can name it)
+	if (
+		since !== undefined &&
+		processIsAlive(pid) &&
+		isSameProcess(pid, since, startTimesOf(pid))
+	)
+		await endProcessTree(pid);
 	startedHere.delete(pid);
 	await waitPortFree(port, server.name);
 }
@@ -436,10 +460,8 @@ function waitPortFree(port: number, name: string): Promise<void> {
 	);
 }
 
-function isServerOf(pid: number, port: number): boolean {
-	const line = commandLineOf(pid);
-	return line?.includes(String(port)) ?? false;
-}
+const startTimesOf = (pid: number) =>
+	new Map(processTable([pid]).map((row) => [row.pid, row.startedMs]));
 
 /** The version's packages installed; false where it needs none. */
 async function install(

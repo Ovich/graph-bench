@@ -1,0 +1,67 @@
+// T96 #9: a version's server is stopped by its PID only while the system says that PID started when the server did;
+// a program given the PID since is never ended, even when its command line names the server's port.
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { processIsAlive } from "../lib/process-alive";
+import { endProcessTree } from "../lib/process-tree";
+import { Records, type VersionRecord } from "../records";
+import { runFolderOf, stopVersion } from "./version-server";
+
+const root = mkdtempSync(join(tmpdir(), "gbench-version-stop-"));
+const records = Records.open(join(root, "repo"), {
+	home: join(root, "home"),
+	clock: () => new Date(),
+});
+/** A port in this suite's range that nothing serves: the stop waits on it free at once. */
+const PORT = 47_817;
+const version = {
+	name: "v1",
+	ref: "v1",
+	commit: "0".repeat(40),
+	worktree: join(root, "wt"),
+	original: false,
+	port: PORT,
+	copied: [],
+	added: new Date().toISOString(),
+} satisfies Omit<VersionRecord, "pid">;
+/** A program that names the port on its command line, as any program may. */
+const squatter = () =>
+	Bun.spawn([
+		process.execPath,
+		"-e",
+		"setInterval(() => {}, 1000)",
+		String(PORT),
+	]).pid;
+const recordStarted = (pid: number, since: number) =>
+	records.meta.set(
+		`started:${runFolderOf(records, version)}`,
+		`${pid} ${since}`,
+	);
+
+afterAll(() => {
+	records.close();
+	rmSync(root, { recursive: true, force: true });
+});
+
+test("a PID the system says started after the server did is a later program's: never ended, its command line naming the port or not", async () => {
+	const pid = squatter();
+	await Bun.sleep(300);
+	recordStarted(pid, Date.now() - 10 * 60_000);
+	await stopVersion(records, { ...version, pid });
+	expect(processIsAlive(pid)).toBe(true);
+	// a server recorded with no start kept: not ended either
+	records.meta.set(`started:${runFolderOf(records, version)}`, "");
+	await stopVersion(records, { ...version, pid });
+	expect(processIsAlive(pid)).toBe(true);
+	await endProcessTree(pid);
+});
+
+test("the server's own PID, started when it was recorded, is ended", async () => {
+	const pid = squatter();
+	await Bun.sleep(300);
+	recordStarted(pid, Date.now());
+	await stopVersion(records, { ...version, pid });
+	expect(processIsAlive(pid)).toBe(false);
+});
