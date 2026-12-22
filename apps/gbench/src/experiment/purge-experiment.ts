@@ -1,4 +1,4 @@
-// `gbench purge exp:<n>` (T59b): experiments are the person's work, never purged by age; only this removes one. Its
+// `gbench purge exp:<n>` (T59b): experiments are the person's work, never purged by age; only this or `purge --all` removes one. Its
 // rows (records/experiments-records.ts deleteExperiment), then the files of its own: its comparisons' hand-outs, the
 // seeds its replays left, and its report when no other experiment kept writes beside the same file.
 import { existsSync, readdirSync, rmSync } from "node:fs";

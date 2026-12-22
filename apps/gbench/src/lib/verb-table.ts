@@ -466,10 +466,10 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>|exp:<n>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
 			"  <graph_id>   only that graph's captured calls; a file that holds other graphs' calls too is rewritten without them, but a running server's file of today (below)",
-			"  exp:<n>   one ended experiment: its replays, comparisons, what its judges wrote, its report; its cases and versions stay. Experiments are the person's work: nothing else removes one, never by age",
+			"  exp:<n>   one ended experiment: its replays, comparisons, what its judges wrote, its report; its cases and versions stay. Experiments are the person's work: only purge exp:<n> or purge --all removes one, never by age",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them, but a running server's file of today, which keeps their lines until retention removes it (they never come back)",
 			`  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade or a gather kept (each goes on its own at a start, a gather's ${COPIES_KEPT_DAYS.gather} days after it, an upgrade's ${COPIES_KEPT_DAYS.upgrade}), the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target`,
-			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays, and every experiment (only purge exp:<n> removes one), and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
+			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays, and every experiment (only purge exp:<n> or purge --all removes one), and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
 		].join("\n"),
 		flags: { all: "switch", ok: "text", "older-than": "text" },
 		answeredBy: "purge",
@@ -478,7 +478,7 @@ const verbTable: VerbEntry[] = [
 		verb: "record",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench record [on --ok '<their words>'|off|<n>]   this checkout's recording switch (the page's Record button: every checkout's in use): on keeps every run started from now, off keeps nothing new",
+			"gbench record [on --ok '<their words>'|off|<n>]   the project's recording switch, every checkout's (the page's Record button): on keeps every run started from now, off keeps nothing new",
 			"gbench record [--ok '<their words>'] [--] <your app's start command…>   runs your app with the capture hook, recording on while it runs (the person's yes when it was off); its output, exit code and Ctrl+C pass through, its own flags untouched after its first word; refused with NODE_ENV=production",
 			"  on --ok '<their words>'   opens a recording, the person's yes in their words: the runs of every graph of this project, their calls, states and exact calls, and the store capture's invocations (with the capture hook) are kept",
 			"  off   closes it; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
