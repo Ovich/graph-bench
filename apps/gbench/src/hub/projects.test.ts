@@ -3,13 +3,20 @@
 
 import { Database } from "bun:sqlite";
 import { expect, spyOn, test } from "bun:test";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	renameSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import { folderSize } from "../lib/folder-size";
 import { scratchRepository } from "../lib/git-fixture";
 import { checkoutOf } from "../lib/repository";
 import { sizeWords } from "../lib/size-words";
 import { Records } from "../records";
+import { hubPort, hubUrlOf } from "./hub-record";
 import {
 	byProjectName,
 	forgetSizes,
@@ -294,9 +301,15 @@ test("T59a: each project's size split by what grows it, measured file by file: t
 		writeFileSync(join(projectHome, path), "x".repeat(bytes));
 	};
 	put("capture/12.jsonl", 100);
-	put("versions/replayed/index.js", 200);
+	put("versions/replayed/index.js", 196);
+	put("versions/replayed/.git", 4);
 	put("checkout-copies/app-1234.sqlite", 300);
 	put("records-schema9.sqlite", 50);
+	const madeAt = (path: string, iso: string) =>
+		utimesSync(join(projectHome, path), new Date(iso), new Date(iso));
+	madeAt("versions/replayed", "2026-12-20T12:00:00Z");
+	madeAt("checkout-copies/app-1234.sqlite", "2026-12-01T12:00:00Z");
+	madeAt("records-schema9.sqlite", "2026-12-10T12:00:00Z");
 	put("labs/lab-1/request.json", 70);
 	put("store-seeds/exp%3A1.json", 5);
 	const [theta] = (
@@ -319,6 +332,34 @@ test("T59a: each project's size split by what grows it, measured file by file: t
 			projects: theta ? [theta] : [],
 		}),
 	).toContain(
-		`(records ${sizeWords(records)}, captures 100 B, versions 200 B, copies 350 B, other 75 B)`,
+		`(records ${sizeWords(records)}; captures 100 B; versions 200 B: 1 worktree, 1 goes after 14 days unused, from 2027-01-03; copies 350 B: gather copies kept until 2026-12-31, upgrade copies kept until 2027-03-10; other 75 B)`,
+	);
+	// T63: the same in --json
+	expect(theta?.goes).toEqual({
+		worktrees: 1,
+		unneeded: 1,
+		unusedDays: 14,
+		firstAt: "2027-01-03T12:00:00.000Z",
+		copiesUntil: {
+			gather: "2026-12-31T12:00:00.000Z",
+			upgrade: "2027-03-10T12:00:00.000Z",
+		},
+	});
+});
+
+test("T63: a home whose folder is gone but holds data stays listed, with where to delete it", async () => {
+	forgetSizes();
+	const home = testHome();
+	home.project("gamma", {
+		pid: null,
+		gone: true,
+		runs: [{ graph: "agent", run: "r1", startedAt: "2026-12-01T00:01:00Z" }],
+	});
+	const listing = await listProjects(home.benchHome, {
+		answers: async () => false,
+	});
+	expect(projectsText(listing)).toContain("folder gone · 1 run");
+	expect(projectsText(listing)).toContain(
+		`· delete it on the index: ${hubUrlOf(hubPort())}`,
 	);
 });

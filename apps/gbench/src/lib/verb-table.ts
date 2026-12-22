@@ -1,6 +1,11 @@
 // The verbs of the product design §3.10 (#1109, PD103: no `env`), and `purge` (capture-hook#D14).
 // A verb is parsed by its row (see-graph#D39): the seat that builds a verb edits only that verb's row.
-import { EXIT, type ExitCode, type VerbName } from "@graph-bench/contracts";
+import {
+	COPIES_KEPT_DAYS,
+	EXIT,
+	type ExitCode,
+	type VerbName,
+} from "@graph-bench/contracts";
 import { gbenchLine, runnableLine } from "./command-lines";
 
 /** `switch` takes no value; `text` takes the next argument. */
@@ -463,7 +468,7 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id>   only that graph's captured calls; a file that holds other graphs' calls too is rewritten without them, but a running server's file of today (below)",
 			"  exp:<n>   one ended experiment: its replays, comparisons, what its judges wrote, its report; its cases and versions stay. Experiments are the person's work: nothing else removes one, never by age",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them, but a running server's file of today, which keeps their lines until retention removes it (they never come back)",
-			"  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade or a gather kept, the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target",
+			`  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade or a gather kept (each goes on its own at a start, a gather's ${COPIES_KEPT_DAYS.gather} days after it, an upgrade's ${COPIES_KEPT_DAYS.upgrade}), the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target`,
 			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays, and every experiment (only purge exp:<n> removes one), and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
 		].join("\n"),
 		flags: { all: "switch", ok: "text", "older-than": "text" },

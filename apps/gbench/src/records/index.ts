@@ -62,11 +62,18 @@ import {
 	experimentWritesOf,
 } from "./experiments-records";
 import {
-	checkoutCopiesOf,
-	dropOldCheckoutCopies,
+	dropEmptyHomes,
 	earlierBenchesOf,
 	gatherCheckouts,
 } from "./gather-checkouts";
+import {
+	checkoutCopiesOf,
+	copiesKeptUntil,
+	copyFoldersIn,
+	dropExpiredCopies,
+	dropRegenerableInCopies,
+	labsBeforeBlocksOf,
+} from "./kept-copies";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
@@ -85,7 +92,7 @@ import { sayOnce, takeSaidOnce } from "./said-once";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
-import { heldAt, summaryAt } from "./summary-at";
+import { heldAt, summaryAt, worktreeUsesAt } from "./summary-at";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
 export type {
@@ -1348,6 +1355,7 @@ export const Records = {
 	},
 	upgradeCopiesIn,
 	summaryAt,
+	worktreeUsesAt,
 	/** The project's name, as its own records say it. */
 	displayName: projectDisplayName,
 	folderInRepository,
@@ -1360,17 +1368,29 @@ export const Records = {
 		options: RecordsOptions,
 		carrySpend: (from: Records, into: Records) => void,
 		retireCaptureFolder: (folder: string) => void,
+		dropVersionsFolder: (folder: string) => number,
 	) =>
 		gatherCheckouts(
 			key,
 			benchHomeOf(options.home),
 			(folder) => open(folder, options),
-			{ carrySpend, retireCaptureFolder },
+			{ carrySpend, retireCaptureFolder, dropVersionsFolder },
 			options.clock(),
 		),
+	/** T63: the other homes that hold nothing, removed at a start, said once in the key's. */
+	dropEmptyHomes: (
+		key: string,
+		options: { home?: string },
+		dropVersionsFolder: (folder: string) => number,
+	) => dropEmptyHomes(key, benchHomeOf(options.home), dropVersionsFolder),
 	/** T56, T59a: what a start did on its own, said by the first brief, doctor or page to read it; undefined after. */
 	takeSaidOnce,
 	sayOnce,
 	checkoutCopiesOf,
-	dropOldCheckoutCopies,
+	labsBeforeBlocksOf,
+	/** T63: the copies the bench keeps of the records, a gather's and an upgrade's, and when each goes. */
+	copyFoldersIn,
+	copiesKeptUntil,
+	dropExpiredCopies,
+	dropRegenerableInCopies,
 };

@@ -13,11 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { Records } from "../records";
-import {
-	labsBeforeBlocksOf,
-	moveLabsAside,
-	removeRecordedFiles,
-} from "./recorded-files";
+import { moveLabsAside, removeRecordedFiles } from "./recorded-files";
 
 function freshProject() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-reclaim-"));
@@ -73,7 +69,7 @@ test("the blocks upgrade's clear gives the freed space back, its rows copied and
 	expect(fileSize(path)).toBeLessThan(before / 4);
 	expect(existsSync(labs)).toBe(false);
 	const { recordsFolder, captureFolder } = upgraded.project;
-	const aside = labsBeforeBlocksOf(recordsFolder);
+	const aside = Records.labsBeforeBlocksOf(recordsFolder);
 	expect(existsSync(join(aside, "old-lab", "system.txt"))).toBe(true);
 	expect(existsSync(join(captureFolder, "999999999.jsonl"))).toBe(true);
 	const copy = join(recordsFolder, "records-schema7.sqlite");

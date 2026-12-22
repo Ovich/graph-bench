@@ -82,7 +82,7 @@ import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { startJudgeWatch } from "./judge-watch";
 import { type InstanceLifetime, Lifetime } from "./lifetime";
 import { type StopAnswer, type StopAsked, servePage } from "./page-server";
-import { labsBeforeBlocksOf, moveLabsAside } from "./recorded-files";
+import { moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
 import { dropUnusedOnDisk } from "./unused-on-disk";
 import type { InstanceContext } from "./verb-routes";
@@ -329,7 +329,10 @@ async function startHoldingLock(
 		{ clock: () => new Date() },
 		carrySpend,
 		Recording.retireCaptureFolder,
+		Versions.dropVersionsFolder,
 	);
+	// T63: the homes a person loses nothing with go, said once by whoever reads this one next
+	Records.dropEmptyHomes(canonical, {}, Versions.dropVersionsFolder);
 	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it
 	const upgradeCopy = Records.copyBeforeUpgrade(canonical);
 	const checkout = canonicalFolder(folder);
@@ -409,7 +412,7 @@ const gatheredLine = (gathered: GatheredCheckouts): string[] =>
 function upgradeCopyLines(upgradeCopy: UpgradeCopy | undefined): string[] {
 	if (!upgradeCopy) return [];
 	const { fromSchema, path, lost } = upgradeCopy;
-	const labs = labsBeforeBlocksOf(dirname(path));
+	const labs = Records.labsBeforeBlocksOf(dirname(path));
 	const gone = LOST_WORDS.flatMap(([table, word]) =>
 		lost[table] ? [plural(lost[table], word)] : [],
 	);
@@ -731,6 +734,7 @@ export {
 export { INSTANCE_REACH_LIMIT_MS } from "./consts";
 export { projectFolderOf } from "./instance-record";
 export { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
+export { goesAt } from "./unused-on-disk";
 export { verbFailureAnswer } from "./verb-failure-answer";
 
 /** The detached child's body: serve the project's page on its recorded port until stopped, for the checkout that starts it first. */

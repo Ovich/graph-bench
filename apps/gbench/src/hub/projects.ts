@@ -8,6 +8,7 @@ import type {
 	ProjectSizeSplit,
 	ProjectsAnswer,
 } from "@graph-bench/contracts";
+import { goesAt } from "../instance";
 import { folderSizeOf } from "../lib/folder-size";
 import { Project } from "../project";
 import { Records } from "../records";
@@ -64,11 +65,9 @@ function partOf(home: string, name: string): keyof ProjectSizeSplit {
 	if (name === "capture") return "captures";
 	if (name === "versions") return "versions";
 	if (name.startsWith("records.sqlite")) return "records";
-	const copies = [
-		Records.checkoutCopiesOf(home),
-		...Records.upgradeCopiesIn(home),
-	];
-	return copies.includes(join(home, name)) ? "copies" : "other";
+	return Records.copyFoldersIn(home).includes(join(home, name))
+		? "copies"
+		: "other";
 }
 
 /** T59a: a home's bytes by what grows them, each entry measured whole (`sizeOf` a folder's), so the parts sum exactly. */
@@ -201,6 +200,7 @@ export async function projectEntry(
 					};
 				})
 			: { bytes: 0 }),
+		...(hasHome && !newer ? { goes: goesAt(home) } : {}),
 		// a server is attached by langgraph.json or by URL; app only when neither (the verify's m6)
 		kind: folderGone
 			? null

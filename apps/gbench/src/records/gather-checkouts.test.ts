@@ -15,6 +15,7 @@ import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { localTimeText } from "../lib/local-time";
 import { Recording } from "../recording";
+import { Versions } from "../versions";
 import { Records, SPENT_ON_DROPPED_KEY } from ".";
 
 const clock = () => new Date("2026-12-01T00:00:00Z");
@@ -34,6 +35,7 @@ function scratchHome(scratch: string) {
 				{ home, clock },
 				carrySpend,
 				Recording.retireCaptureFolder,
+				Versions.dropVersionsFolder,
 			),
 		open: (folder: string) => Records.open(folder, { home, clock }),
 		/**
@@ -198,4 +200,77 @@ test("one checkout with records moves whole; a repository with two servers stays
 	const other = open(b);
 	expect(other.runs.countOf("agent")).toBe(1);
 	other.close();
+});
+
+test("T63: a gather copies a dropped checkout's records, never its versions' worktrees and installs", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { homeOf, gather, earlier } = scratchHome(scratch);
+	const two = worktree("two");
+	earlier(main, 1, 1, 1_000_000);
+	earlier(two, 1, 1, 2_000_000);
+	mkdirSync(join(homeOf(main), "versions", "replayed", "node_modules"), {
+		recursive: true,
+	});
+	writeFileSync(
+		join(homeOf(main), "versions", "replayed", "node_modules", "big.js"),
+		"x",
+	);
+	mkdirSync(join(homeOf(main), "labs", "lab"), { recursive: true });
+	expect(gather(main)).toMatchObject({ kept: two, dropped: [main] });
+	const copies = join(homeOf(main), "checkout-copies");
+	const copy = readdirSync(copies).find((name) => !name.endsWith(".sqlite"));
+	expect(copy).toBeDefined();
+	expect(existsSync(join(copies, copy ?? "", "labs"))).toBe(true);
+	expect(existsSync(join(copies, copy ?? "", "versions"))).toBe(false);
+	expect(existsSync(join(homeOf(main), "versions", "replayed"))).toBe(false);
+});
+
+test("T63: the homes a person loses nothing with go at a start, said once; one with a run, spend, a capture or a live bench stays", () => {
+	const { scratch, main } = scratchRepository();
+	const { benchHome, homeOf, earlier } = scratchHome(scratch);
+	const home = join(scratch, "home");
+	const folders = ["empty", "ran", "spent", "captured", "live", "bare"].map(
+		(name) => join(scratch, name),
+	) as [string, string, string, string, string, string];
+	const [empty, ran, spent, captured, live, bare] = folders;
+	for (const folder of folders) mkdirSync(folder);
+	const instance = (folder: string, pid: number | null) =>
+		writeFileSync(
+			join(benchHome, "instances", `${folderHash(folder)}.json`),
+			JSON.stringify({ folder, port: 1, secret: "s", pid }),
+		);
+	for (const folder of [empty, captured, live]) {
+		Records.open(folder, { home, clock }).close();
+		instance(folder, folder === live ? process.pid : null);
+	}
+	earlier(ran, 1, 0, 1_000_000);
+	const spending = Records.open(spent, { home, clock });
+	setCap(spending, 5, "ok", "2026-11-01T00:00:00.000Z");
+	spending.close();
+	instance(spent, null);
+	mkdirSync(join(homeOf(captured), "capture"), { recursive: true });
+	writeFileSync(join(homeOf(captured), "capture", "12.2026-12-01.jsonl"), "{}");
+	// an instance record whose home was never made
+	instance(bare, null);
+	const removed = Records.dropEmptyHomes(
+		main,
+		{ home },
+		Versions.dropVersionsFolder,
+	);
+	expect(removed.sort()).toEqual([`bare (${bare})`, `empty (${empty})`]);
+	for (const folder of [empty, bare]) {
+		expect(existsSync(homeOf(folder))).toBe(false);
+		expect(
+			existsSync(join(benchHome, "instances", `${folderHash(folder)}.json`)),
+		).toBe(false);
+	}
+	for (const folder of [ran, spent, captured, live])
+		expect(existsSync(homeOf(folder))).toBe(true);
+	expect(Records.takeSaidOnce(homeOf(main))).toMatch(
+		/^removed 2 empty project homes at the bench's start \(no run, experiment, lab, spend or capture\): /,
+	);
+	expect(
+		Records.dropEmptyHomes(main, { home }, Versions.dropVersionsFolder),
+	).toEqual([]);
+	expect(Records.takeSaidOnce(homeOf(main))).toBeUndefined();
 });

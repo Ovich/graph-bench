@@ -13,15 +13,16 @@ import {
 } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { folderHash } from "../lib/folder-hash";
-import { sizeOnDisk } from "../lib/folder-size";
 import { git } from "../lib/git";
 import { localTimeText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { checkoutOf } from "../lib/repository";
 import { RECORDS_SCHEMA_VERSION } from "./consts";
 import { copyWhole } from "./copy-before-upgrade";
+import { CHECKOUT_COPIES, checkoutCopiesOf } from "./kept-copies";
+import { projectDisplayName } from "./project-name";
 import { sayOnce } from "./said-once";
-import { heldAt } from "./summary-at";
+import { heldAt, holdsNothingAt } from "./summary-at";
 
 /** What a start gathered, or the benches of an earlier build it waits on: said in one line. */
 export type GatheredCheckouts =
@@ -41,12 +42,6 @@ const RECORDS_FILES = [
 	"records.sqlite-wal",
 	"records.sqlite-shm",
 ];
-/** Where a gather copies every project it gathers, in the key's home. */
-const CHECKOUT_COPIES = "checkout-copies";
-/** T59a: how long a gather's copies are kept after it. */
-const CHECKOUT_COPIES_KEPT_DAYS = 30;
-const DAY_MS = 86_400_000;
-
 /** Left where they are: a checkout's capture folder; the copies made here. */
 const NEVER_MOVED = ["capture", CHECKOUT_COPIES];
 
@@ -76,7 +71,7 @@ function earlierOf(key: string, benchHome: string): string[] {
 /** An instance record as an earlier build wrote it; none where it does not parse. */
 function instanceRecordOf(
 	file: string,
-): { folder?: string; pid?: number | null } | undefined {
+): { folder?: string; repository?: string; pid?: number | null } | undefined {
 	try {
 		return JSON.parse(readFileSync(file, "utf8"));
 	} catch {
@@ -109,7 +104,8 @@ function servingPidOf(benchHome: string, folder: string): number | undefined {
 /**
  * Gathers into the key's records every earlier project of its repository and folder; undefined when there is none.
  * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`; `retireCaptureFolder` takes
- * the switch out of each one's own capture folder, left where it is (T15b). What it did is kept in the
+ * the switch out of each one's own capture folder, left where it is (T15b); `dropVersionsFolder` removes a dropped one's
+ * versions' worktrees and installs, never copied: git makes them again (T63). What it did is kept in the
  * key's home, said once by whoever reads next (`takeSaidOnce`), never only by the start that did it (T56).
  */
 export function gatherCheckouts<R extends { close(): void }>(
@@ -119,9 +115,11 @@ export function gatherCheckouts<R extends { close(): void }>(
 	{
 		carrySpend,
 		retireCaptureFolder,
+		dropVersionsFolder,
 	}: {
 		carrySpend: (from: R, into: R) => void;
 		retireCaptureFolder: (folder: string) => void;
+		dropVersionsFolder: (folder: string) => number;
 	},
 	now: Date,
 ): GatheredCheckouts | undefined {
@@ -159,6 +157,7 @@ export function gatherCheckouts<R extends { close(): void }>(
 		into.close();
 	}
 	for (const folder of dropped) {
+		dropVersionsFolder(join(homeOf(benchHome, folder), "versions"));
 		moveEntries(homeOf(benchHome, folder), copyOf(folder));
 		removeRecords(benchHome, folder, key);
 	}
@@ -177,27 +176,56 @@ export function gatherCheckouts<R extends { close(): void }>(
 	return { kept, dropped, copies };
 }
 
-/** The copies gathers made into the project whose records are in `recordsFolder`. */
-export const checkoutCopiesOf = (recordsFolder: string): string =>
-	join(recordsFolder, CHECKOUT_COPIES);
-
-/** T59a: the copies a gather made 30 days or more before `now`, removed; the bytes they held. */
-export function dropOldCheckoutCopies(
-	recordsFolder: string,
-	now: Date,
-): number {
-	const copies = checkoutCopiesOf(recordsFolder);
-	const before = now.getTime() - CHECKOUT_COPIES_KEPT_DAYS * DAY_MS;
-	let freed = 0;
-	for (const name of existsSync(copies) ? readdirSync(copies) : []) {
-		const copy = join(copies, name);
-		if (statSync(copy).mtimeMs > before) continue;
-		freed += sizeOnDisk(copy);
-		rmSync(copy, { recursive: true, force: true });
+/**
+ * T63: every other project home holding nothing (`holdsNothingAt`), or instance record with no home, with no bench running
+ * on it, removed with its instance record, its versions' worktrees by `dropVersionsFolder`; said once in the key's home. The names of those removed.
+ */
+export function dropEmptyHomes(
+	key: string,
+	benchHome: string,
+	dropVersionsFolder: (folder: string) => number,
+): string[] {
+	const [projects, instances] = ["projects", "instances"].map((each) =>
+		join(benchHome, each),
+	) as [string, string];
+	const listed = (folder: string) =>
+		existsSync(folder) ? readdirSync(folder) : [];
+	const keys = new Set([
+		...listed(projects),
+		...listed(instances)
+			.filter((name) => name.endsWith(".json"))
+			.map((name) => name.slice(0, -".json".length)),
+	]);
+	const own = folderHash(key);
+	const removed = [...keys].flatMap((name) => {
+		const home = join(projects, name);
+		const instanceFile = join(instances, `${name}.json`);
+		const record = instanceRecordOf(instanceFile);
+		if (
+			name === own ||
+			name.endsWith(".deleting") ||
+			(existsSync(home) && !statSync(home).isDirectory()) ||
+			(record?.pid != null && processIsAlive(record.pid)) ||
+			!holdsNothingAt(home)
+		)
+			return [];
+		dropVersionsFolder(join(home, "versions"));
+		rmSync(home, { recursive: true, force: true });
+		rmSync(instanceFile, { force: true });
+		return [
+			record?.folder
+				? `${projectDisplayName(record.folder, record.repository)} (${record.folder})`
+				: name,
+		];
+	});
+	if (removed.length) {
+		mkdirSync(homeOf(benchHome, key), { recursive: true });
+		sayOnce(
+			homeOf(benchHome, key),
+			`removed ${removed.length} empty project home${removed.length === 1 ? "" : "s"} at the bench's start (no run, experiment, lab, spend or capture): ${removed.join(", ")}`,
+		);
 	}
-	if (existsSync(copies) && readdirSync(copies).length === 0)
-		rmSync(copies, { recursive: true });
-	return freed;
+	return removed;
 }
 
 /** Everything of a project's home but its capture folder and the copies, into `to`; the database files too. */

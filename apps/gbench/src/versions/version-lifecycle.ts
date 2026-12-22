@@ -376,6 +376,14 @@ export function dropUnusedFolders(
 	});
 }
 
+/** T63: a `versions` folder no bench serves from (a gather's copy, a home dropped), gone whole with its worktrees and
+ * their installs, git making them again; its links unlinked, never followed. The bytes it held. */
+export function dropVersionsFolder(folder: string): number {
+	const bytes = sizeOnDisk(folder);
+	if (existsSync(folder)) removeBenchWorktree(undefined, folder);
+	return bytes;
+}
+
 /** `purge --all`: every worktree of the bench's own removed, their servers stopped first. */
 export async function removeFolders(at: VersionsAt): Promise<DroppedFolder[]> {
 	await stop(at, "all");

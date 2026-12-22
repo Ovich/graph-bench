@@ -2,8 +2,12 @@
 // record of the folder; the answer says what was removed. It reads the capture files first, so nothing the hook just
 // wrote comes back after.
 
-import { existsSync, rmSync } from "node:fs";
-import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
+import { rmSync } from "node:fs";
+import {
+	COPIES_KEPT_DAYS,
+	EXIT,
+	type PurgeOlderData,
+} from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { countPurged, spendingOf } from "../cost";
@@ -291,17 +295,16 @@ const liveFileLines = (purge: Pick<CapturedPurge, "leftLive">) =>
 			`${calls} ${calls === 1 ? "call's" : "calls'"} raw lines stay in a running server's file of today (${path}) until retention removes it tomorrow; they're out of the records now and won't come back`,
 	);
 
-/** A purge of some records reaches none of what an upgrade or a gather copied: said with its size, so nobody takes it for gone. */
+/** A purge of some records reaches none of what an upgrade or a gather copied: said with its size and when it goes, so
+ * nobody takes it for gone. */
 function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {
 	const { recordsFolder } = records.project;
-	for (const path of Records.upgradeCopiesIn(recordsFolder))
-		notes?.push(
-			`not purged: ${path} (${sizeWords(sizeOnDisk(path))}), the records as an upgrade found them; only gbench purge --all removes it`,
-		);
 	const gathered = Records.checkoutCopiesOf(recordsFolder);
-	if (existsSync(gathered))
+	for (const path of Records.copyFoldersIn(recordsFolder))
 		notes?.push(
-			`not purged: ${gathered} (${sizeWords(sizeOnDisk(gathered))}), the records of each checkout as a gather found them; removed 30 days after it, or by gbench purge --all`,
+			path === gathered
+				? `not purged: ${path} (${sizeWords(sizeOnDisk(path))}), the records of each checkout as a gather found them; removed ${COPIES_KEPT_DAYS.gather} days after it, or by gbench purge --all`
+				: `not purged: ${path} (${sizeWords(sizeOnDisk(path))}), the records as an upgrade found them; removed ${COPIES_KEPT_DAYS.upgrade} days after it, or by gbench purge --all`,
 		);
 }
 

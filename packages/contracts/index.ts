@@ -143,6 +143,8 @@ export interface ProjectEntry {
 	bytes: number;
 	/** T59a: the same bytes by what grows them; absent with no home. */
 	split?: ProjectSizeSplit;
+	/** T63: what of the home goes on its own, and when; absent with no home. */
+	goes?: ProjectGoes;
 	/** app-project#1261: `server` with a langgraph.json in the folder or above it, `app` without; null when the folder is gone. */
 	kind: "server" | "app" | null;
 }
@@ -159,6 +161,23 @@ export interface ProjectSizeSplit {
 	copies: number;
 	/** The rest: labs, the replays' seeds, the instance's log. */
 	other: number;
+}
+
+/** T63: how long the bench keeps the copies it makes of a project's records before changing them, from each one's making. */
+export const COPIES_KEPT_DAYS = { gather: 30, upgrade: 90 } as const;
+export type CopyKind = keyof typeof COPIES_KEPT_DAYS;
+
+/** T63: what of a project home goes on its own at a bench's start, and when, so nobody wonders whether cleanup runs. */
+export interface ProjectGoes {
+	/** The worktrees the bench made under `versions`. */
+	worktrees: number;
+	/** Of those, the ones no unfinished experiment needs: each goes once unused for `unusedDays`. */
+	unneeded: number;
+	unusedDays: number;
+	/** When the first of those goes, ISO; null with none. */
+	firstAt: string | null;
+	/** When the last copy of each kind goes, ISO; a kind with none absent. */
+	copiesUntil: Partial<Record<CopyKind, string>>;
 }
 
 /** `GET /api/projects` and `gbench projects --json`: the bench home, its whole size on disk, every project home. */

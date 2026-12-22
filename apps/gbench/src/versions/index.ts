@@ -22,6 +22,7 @@ import {
 import {
 	committedIn,
 	dropUnusedFolders,
+	dropVersionsFolder,
 	packagesOf,
 	parentNameOf,
 	pinOriginal,
@@ -79,6 +80,8 @@ export const Versions = {
 	logsOf: versionLogsOf,
 	/** T59a: the bench's worktrees unused for long that no unfinished experiment needs, removed at a start. */
 	dropUnusedFolders,
+	/** T63: a `versions` folder no bench serves from, its worktrees and installs, removed; the bytes freed. */
+	dropVersionsFolder,
 	/** T59a, `purge --all`: every worktree of the bench's own removed by the bench, its servers stopped first. */
 	removeFolders,
 	/** One commit's code against another's: the files with their counts, or their lines too. */

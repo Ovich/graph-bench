@@ -5,6 +5,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	statSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -161,4 +162,53 @@ test("versions' worktrees: one an unfinished experiment needs survives 14 days; 
 	expect(all.text).not.toContain("git worktree remove");
 	expect(existsSync(again)).toBe(false);
 	expect(git(repository.main, "worktree", "list").split("\n")).toHaveLength(1);
+});
+
+test("T63: an upgrade's copies: kept 89 days, removed at the start past 90, said once", () => {
+	const { records, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	const { recordsFolder } = records.project;
+	aged(join(recordsFolder, "records-schema9.sqlite"), 1_024, 89);
+	aged(join(recordsFolder, "records-schema10.sqlite"), 2_048, 91);
+	const labsAside = Records.labsBeforeBlocksOf(recordsFolder);
+	mkdirSync(labsAside);
+	aged(join(labsAside, "lab.json"), 1_024, 91);
+	utimesSync(
+		labsAside,
+		new Date(NOW - 91 * DAY_MS),
+		new Date(NOW - 91 * DAY_MS),
+	);
+	dropUnusedOnDisk(context);
+	expect(existsSync(join(recordsFolder, "records-schema9.sqlite"))).toBe(true);
+	expect(existsSync(join(recordsFolder, "records-schema10.sqlite"))).toBe(
+		false,
+	);
+	expect(existsSync(labsAside)).toBe(false);
+	expect(Records.takeSaidOnce(recordsFolder)).toBe(
+		"freed 3 KB at the bench's start: the copies upgrades made 90 days ago and more (3 KB)",
+	);
+});
+
+test("T63: a gather's copy keeps the records, never the versions' worktrees: they go at the next start, said once, its date kept", () => {
+	const { records, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	const { recordsFolder } = records.project;
+	const copy = join(Records.checkoutCopiesOf(recordsFolder), "app-1234");
+	mkdirSync(join(copy, "versions", "replayed", "node_modules"), {
+		recursive: true,
+	});
+	mkdirSync(join(copy, "labs"));
+	aged(join(copy, "versions", "replayed", "node_modules", "big.js"), 4_096, 3);
+	aged(join(copy, "labs", "lab.json"), 100, 3);
+	const madeAt = new Date(NOW - 3 * DAY_MS);
+	utimesSync(copy, madeAt, madeAt);
+	dropUnusedOnDisk(context);
+	expect(existsSync(join(copy, "versions"))).toBe(false);
+	expect(existsSync(join(copy, "labs", "lab.json"))).toBe(true);
+	expect(statSync(copy).mtimeMs).toBe(madeAt.getTime());
+	expect(Records.takeSaidOnce(recordsFolder)).toBe(
+		"freed 4 KB at the bench's start: the versions' worktrees and installs in the gathers' copies, made again from git (4 KB)",
+	);
+	dropUnusedOnDisk(context);
+	expect(Records.takeSaidOnce(recordsFolder)).toBeUndefined();
 });
