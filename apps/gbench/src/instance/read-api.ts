@@ -26,6 +26,7 @@ import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { codeWords } from "../lib/code-words";
 import { homeHubUrlOf } from "../lib/home-hub";
+import { invokedText } from "../lib/invoked-text";
 import { checkoutNameOf } from "../lib/repository";
 import { Project } from "../project";
 import { Recording } from "../recording";
@@ -368,7 +369,13 @@ function langgraphConfigOf(
 				configFile: config.configFile,
 				language: config.language,
 				graphs: config.graphs.map((graph) => graph.id),
-				startCommand: Project.startCommand(config, folder, port),
+				// T125, V3-18: the brief's serve line, record form where the store capture works, as gbench was invoked
+				startCommand: invokedText(
+					Capture.servedRecordedLine(
+						config.language,
+						Project.startCommand(config, folder, port),
+					),
+				),
 			}
 		: null;
 }
