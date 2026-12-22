@@ -89,9 +89,10 @@ export const judgeVerbOf =
 					return isDone
 						? said("nothing left to judge", ["gbench show"], EXIT.done)
 						: // paused, refused, failed or not begun: the judging agent stays for the line run again
+							// V1-58: the experiment's line first, the one that reads the answers in; then this one again
 							said(
 								`nothing to judge yet${ended ? `: ${ended.why}` : ""}; run ${JUDGE_LINE} again once ${ended?.line ?? "the experiment's line"} runs`,
-								[JUDGE_LINE],
+								ended ? [ended.line, JUDGE_LINE] : [JUDGE_LINE],
 								EXIT.stillRunning,
 							);
 				}

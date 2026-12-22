@@ -86,7 +86,11 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 	);
 	expect(judge.exit).toBe(3);
 	expect(judge.text).toStartWith("nothing to judge yet: rate limited");
-	expect(judge.next).toEqual(["gbench judge"]);
+	// V1-58: the experiment's line first, then the judge's again
+	expect(judge.next).toEqual([
+		expect.stringMatching(/^gbench start /),
+		"gbench judge",
+	]);
 	// the bench started anew: the records say the original's replays are still to come
 	Work.forget(shop.records);
 	const afterRestart = await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(

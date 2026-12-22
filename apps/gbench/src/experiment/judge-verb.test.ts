@@ -60,7 +60,7 @@ test("with nothing under way it ends; a refusal before it came is an earlier lin
 	expect(await waiting).toMatchObject({
 		exit: 3,
 		text: "nothing to judge yet: no experiment is running; run gbench judge again once gbench try nowhere runs",
-		next: ["gbench judge"],
+		next: ["gbench try nowhere", "gbench judge"],
 	});
 	expect(performance.now() - began).toBeLessThan(600);
 });
