@@ -6,7 +6,7 @@ import { Versions } from "../versions";
 
 const PLACEHOLDER = /\{([^{}]+)\}/g;
 
-export interface SeedInvocation {
+interface SeedInvocation {
 	input: unknown;
 	configurable?: unknown;
 }
