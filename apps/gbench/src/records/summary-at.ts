@@ -2,8 +2,9 @@
 // and no git, so a home whose folder is gone is summed up as well.
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { type RunStatus, shownStatusOf } from "@graph-bench/contracts";
+import { folderHash } from "../lib/folder-hash";
 import { hasCheckoutTables } from "./checkout-records";
 import {
 	RECORDS_SCHEMA_VERSION,
@@ -118,6 +119,31 @@ export function holdsNothingAt(homeDir: string): boolean {
 		);
 	} catch {
 		return false;
+	} finally {
+		database?.close();
+	}
+}
+
+/**
+ * T66: the folder a home is the records of, as its checkouts' rows name it (the one whose hash is the home's name), for
+ * a home with no instance record; undefined where none does or the records cannot be read.
+ */
+export function folderRecordedAt(homeDir: string): string | undefined {
+	const path = join(homeDir, "records.sqlite");
+	if (!existsSync(path)) return undefined;
+	let database: Database | undefined;
+	try {
+		database = new Database(path, { readonly: true, strict: true });
+		if (!hasCheckoutTables(database)) return undefined;
+		return database
+			.query<{ checkout: string }, []>(
+				"SELECT checkout FROM checkout_servers UNION SELECT checkout FROM checkout_graphs",
+			)
+			.all()
+			.map(({ checkout }) => checkout)
+			.find((checkout) => folderHash(checkout) === basename(homeDir));
+	} catch {
+		return undefined;
 	} finally {
 		database?.close();
 	}

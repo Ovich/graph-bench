@@ -22,7 +22,7 @@ import { copyWhole } from "./copy-before-upgrade";
 import { CHECKOUT_COPIES, checkoutCopiesOf } from "./kept-copies";
 import { projectDisplayName } from "./project-name";
 import { sayOnce } from "./said-once";
-import { heldAt, holdsNothingAt } from "./summary-at";
+import { folderRecordedAt, heldAt, holdsNothingAt } from "./summary-at";
 
 /** What a start gathered, or the benches of an earlier build it waits on: said in one line. */
 export type GatheredCheckouts =
@@ -209,12 +209,14 @@ export function dropEmptyHomes(
 			!holdsNothingAt(home)
 		)
 			return [];
+		// named by its folder, from its records where no instance record says it (T66); read before it goes
+		const folder = record?.folder ?? folderRecordedAt(home);
 		dropVersionsFolder(join(home, "versions"));
 		rmSync(home, { recursive: true, force: true });
 		rmSync(instanceFile, { force: true });
 		return [
-			record?.folder
-				? `${projectDisplayName(record.folder, record.repository)} (${record.folder})`
+			folder
+				? `${projectDisplayName(folder, record?.repository)} (${folder})`
 				: name,
 		];
 	});

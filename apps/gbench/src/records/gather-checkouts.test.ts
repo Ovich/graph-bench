@@ -323,3 +323,30 @@ test("T63: a home holding only the bench's bookkeeping (activity, graphs, server
 		`removed 1 empty project home at the bench's start (no run, experiment, lab, spend or capture): bookkept (${kept})`,
 	);
 });
+
+test("T66: an empty home with no instance record is named by the folder its records name, its hash only where none does", () => {
+	const { scratch, main } = scratchRepository();
+	const { benchHome, homeOf } = scratchHome(scratch);
+	const home = join(scratch, "home");
+	const named = join(scratch, "named");
+	mkdirSync(named);
+	Records.open(named, { home, clock }).close();
+	const database = new Database(join(homeOf(named), "records.sqlite"));
+	database.run(
+		"INSERT INTO checkout_graphs (checkout, graph_id, url, language, state, since) VALUES (?, 'agent', 'http://localhost:2024', 'js', 'up', ?)",
+		[named, "2026-12-01T00:00:00Z"],
+	);
+	database.close();
+	const unnamed = join(scratch, "unnamed");
+	mkdirSync(unnamed);
+	Records.open(unnamed, { home, clock }).close();
+	for (const folder of [named, unnamed])
+		expect(
+			existsSync(join(benchHome, "instances", `${folderHash(folder)}.json`)),
+		).toBe(false);
+	expect(
+		Records.dropEmptyHomes(main, { home }, Versions.dropVersionsFolder).sort(),
+	).toEqual([`named (${named})`, folderHash(unnamed)].sort());
+	expect(existsSync(homeOf(named))).toBe(false);
+	expect(Records.takeSaidOnce(homeOf(main))).toContain(`named (${named})`);
+});

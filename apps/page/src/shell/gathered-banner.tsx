@@ -1,11 +1,11 @@
 import { useState } from "react";
 
-/** T56: the checkouts a start gathered into the project, in the one poll that carried it; kept until closed. */
+/** T56: what a start did on its own, in the one poll that carried it, one line each (T66); kept until closed. */
 export function GatheredBanner({ polled }: { polled: string | undefined }) {
-	const [line, setLine] = useState(polled);
+	const [said, setSaid] = useState(polled);
 	const [closed, setClosed] = useState<string>();
-	if (polled && polled !== line) setLine(polled);
-	if (!line || line === closed) return null;
+	if (polled && polled !== said) setSaid(polled);
+	if (!said || said === closed) return null;
 	return (
 		<div
 			className="banner"
@@ -13,16 +13,19 @@ export function GatheredBanner({ polled }: { polled: string | undefined }) {
 			data-testid="gathered-banner"
 			data-component="GatheredBanner"
 		>
-			<span>{line}</span>
+			{/* first, so it floats right of the first line */}
 			<button
 				type="button"
 				className="banner-close"
 				aria-label="close"
 				data-testid="close-gathered"
-				onClick={() => setClosed(line)}
+				onClick={() => setClosed(said)}
 			>
 				×
 			</button>
+			{said.split("\n").map((line) => (
+				<div key={line}>{line}</div>
+			))}
 		</div>
 	);
 }
