@@ -23,6 +23,7 @@ import {
 import { CaptureIntake } from "../calls/capture-intake";
 import { Compare } from "../compare";
 import { Lab } from "../lab";
+import { git, scratchRepository } from "../lib/git-fixture";
 import type { ComparisonSetup } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Versions } from "../versions";
@@ -546,4 +547,31 @@ test("T59b: experiments are never purged by age; purge exp:<n> removes that one 
 	);
 	expect(refusedRunning.exit).toBe(EXIT.refused);
 	expect(refusedRunning.next).toEqual(["gbench finish"]);
+});
+
+test("T73: purge --versions removes the bench's version worktrees from the person's repository, no --ok; every record stays", async () => {
+	const { records } = folderWith();
+	const { main } = scratchRepository();
+	const context = { folder: main, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	const worktree = join(records.project.recordsFolder, "versions", "v1");
+	git(main, "worktree", "add", "-q", "--detach", worktree);
+	expect(git(main, "worktree", "list")).toContain("v1");
+
+	const purged = await purgeVerb(context, purgeRequest([], { versions: true }));
+	expect(purged.exit).toBe(EXIT.done);
+	expect(purged.text).toContain(
+		"removed 1 version worktree from your repository",
+	);
+	expect(purged.text).toContain(`removed ${worktree} (`);
+	expect(purged.data).toMatchObject({ worktrees: [{ path: worktree }] });
+	expect(existsSync(worktree)).toBe(false);
+	expect(git(main, "worktree", "list")).not.toContain("v1");
+	expect(records.runs.countOf("agent")).toBe(1);
+
+	const withTarget = await purgeVerb(
+		context,
+		purgeRequest(["agent"], { versions: true }),
+	);
+	expect(withTarget.exit).toBe(EXIT.refused);
 });

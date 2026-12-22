@@ -74,3 +74,26 @@ test("an attached server that never answers ends the instance once, after the si
 	records.close();
 	expect(idleCalls).toBe(1);
 });
+
+test("T73: an instance that only refused a verb, no page, nothing attached, ends once the nothing-attached span passes", async () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-lifetime-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date();
+	const records = Records.open(folder, { home, clock });
+	let idleCalls = 0;
+	const lifetime = Lifetime.start(
+		{ folder, clock, authHeader: undefined, records },
+		{ onIdle: () => idleCalls++ },
+		{ serversSilentMs: 60_000, nothingAttachedMs: 1_500 },
+	);
+	// the refused `purge --all`: one verb in and out
+	lifetime.verbStarted();
+	lifetime.verbEnded();
+	await Bun.sleep(1_100);
+	expect(idleCalls).toBe(0);
+	await Bun.sleep(1_600);
+	lifetime.stop();
+	records.close();
+	expect(idleCalls).toBe(1);
+});

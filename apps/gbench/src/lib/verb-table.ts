@@ -6,7 +6,8 @@ import {
 	type ExitCode,
 	type VerbName,
 } from "@graph-bench/contracts";
-import { gbenchLine, runnableLine } from "./command-lines";
+import { gbenchLine, RECORD_ON_LINE, runnableLine } from "./command-lines";
+import { dollarsOf } from "./money-text";
 
 /** `switch` takes no value; `text` takes the next argument. */
 type FlagKind = "switch" | "text";
@@ -27,7 +28,21 @@ interface VerbEntry {
 	/** A first positional for which this is true, or `--`, starts a command of the person's: it and every word after it
 	 * are that command's, flags included (`gbench record npm run dev`, CLI decision 1). */
 	startsCommand?: (word: string) => boolean;
+	/** A line that is the person's to ask for (CLI decision 2), typed without `--ok '<their words>'`: why it is refused
+	 * and what to ask with; read from the line alone, so refused before any instance starts (T73). */
+	withoutOk?: (args: string[], flags: TypedFlags) => OkRefusal | undefined;
 }
+
+type TypedFlags = Record<string, string | boolean>;
+
+/** Why a line needs the person's yes, and the lines to ask it with. */
+interface OkRefusal {
+	why: string;
+	next: string[];
+}
+
+const isOkGiven = (flags: TypedFlags): boolean =>
+	typeof flags.ok === "string" && flags.ok.trim() !== "";
 
 /** What each exit code means (PD33, experiments#D19), the table `--help` prints (fixes#D6). */
 const EXIT_WORDS: Record<ExitCode, string> = {
@@ -261,6 +276,13 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: { ok: "text" },
 		answeredBy: "budget",
+		withoutOk: ([typed], flags) =>
+			typed === undefined || dollarsOf(typed) === undefined || isOkGiven(flags)
+				? undefined
+				: {
+						why: `a cap is the person's: --ok '<their words>' quotes them\nask: gbench budget ${typed.replace(/^\$/, "")} --ok '<their words>'`,
+						next: [],
+					},
 	},
 	{
 		verb: "",
@@ -470,9 +492,26 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them, but a running server's file of today, which keeps their lines until retention removes it (they never come back)",
 			`  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade or a gather kept (each goes on its own at a start, a gather's ${COPIES_KEPT_DAYS.gather} days after it, an upgrade's ${COPIES_KEPT_DAYS.upgrade}), the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target`,
 			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays, and every experiment (only purge exp:<n> or purge --all removes one), and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
+			"gbench purge --versions   stop the version servers and remove the worktrees the bench made for versions from your repository (git worktree remove, then prune), saying the space freed; no record, spend or experiment goes, so no --ok; a replay makes its worktree again. Then gbench --stop, and a scratch home is a plain folder you can delete; takes no target and no --all",
 		].join("\n"),
-		flags: { all: "switch", ok: "text", "older-than": "text" },
+		flags: {
+			all: "switch",
+			ok: "text",
+			"older-than": "text",
+			versions: "switch",
+		},
 		answeredBy: "purge",
+		withoutOk: (args, flags) =>
+			flags.all !== true ||
+			args.length > 0 ||
+			flags["older-than"] !== undefined ||
+			flags.versions !== undefined ||
+			isOkGiven(flags)
+				? undefined
+				: {
+						why: "purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
+						next: ["gbench purge --all --ok '<their words>'"],
+					},
 	},
 	{
 		verb: "record",
@@ -488,6 +527,13 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: { from: "text", to: "text", ok: "text" },
 		answeredBy: "record",
+		withoutOk: (args, flags) =>
+			args.length !== 1 || args[0] !== "on" || isOkGiven(flags)
+				? undefined
+				: {
+						why: "recording is the person's switch: --ok '<their words>' quotes their yes",
+						next: [RECORD_ON_LINE],
+					},
 		startsCommand: (word) => !/^(on|off|\d+)$/.test(word),
 	},
 	{
@@ -638,6 +684,15 @@ function flagOfAnotherVerb(
 		instead: line,
 	};
 }
+
+/** The refusal of a line typed without the person's yes where its verb's row needs it (T73), at the CLI before any
+ * instance starts and in the instance for every other caller; none where the line needs none. */
+export const okRefusalOf = (
+	verb: string,
+	args: string[],
+	flags: TypedFlags,
+): OkRefusal | undefined =>
+	verbTable.find((known) => known.verb === verb)?.withoutOk?.(args, flags);
 
 /** Reads a command by its verb's row: its positionals, and its flags as the row declares them. */
 export function parseCommand(

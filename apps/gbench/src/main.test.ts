@@ -1,6 +1,6 @@
 // A flag typed as a verb is pointed to its flag (v3-F8).
 import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // RELEASING.md: a release bumps only the root package.json's version
@@ -91,4 +91,31 @@ test("an answer of the command's own names the project as its page does: by its 
 		expect(run.exitCode).toBe(2);
 		expect(JSON.parse(run.stdout.toString()).address).toBe("gbench://app");
 	}
+});
+
+test("T73: a line lacking the person's yes is refused before any instance starts", () => {
+	const { main } = scratchRepository();
+	const home = mkdtempSync(join(tmpdir(), "gbench-ok-"));
+	for (const [typed, said] of [
+		[["purge", "--all"], "it is the person's to ask for"],
+		[["budget", "5"], "a cap is the person's"],
+		[["record", "on"], "recording is the person's switch"],
+	] as const) {
+		const run = Bun.spawnSync(
+			["bun", `${import.meta.dir}/main.ts`, ...typed, "--json"],
+			{
+				cwd: main,
+				windowsHide: true,
+				env: {
+					...process.env,
+					GBENCH_HOME: home,
+					GBENCH_NO_HUB: "1",
+					GBENCH_NO_DISCOVER: "1",
+				},
+			},
+		);
+		expect(run.exitCode).toBe(2);
+		expect(JSON.parse(run.stdout.toString()).data.refused).toContain(said);
+	}
+	expect(existsSync(join(home, "instances"))).toBe(false);
 });

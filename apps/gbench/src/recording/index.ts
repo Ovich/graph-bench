@@ -23,6 +23,7 @@ import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
+import { okRefusalOf } from "../lib/verb-table";
 import {
 	type RecordingRecord,
 	type Records,
@@ -348,15 +349,9 @@ export const recordVerbWith =
 				[RECORD_ON_LINE, gbenchLine("record", "off")],
 			);
 		if (which === "on") {
-			const ok =
-				typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
-			if (!ok)
-				return refused(
-					context,
-					"record",
-					"recording is the person's switch: --ok '<their words>' quotes their yes",
-					[RECORD_ON_LINE],
-				);
+			const withoutOk = okRefusalOf("record", request.args, request.flags);
+			if (withoutOk)
+				return refused(context, "record", withoutOk.why, withoutOk.next);
 			const opened = start(context);
 			return answerOf(
 				context,

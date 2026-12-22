@@ -42,6 +42,7 @@ import { SCRIPT_HOST_VERB } from "./lib/script-host";
 import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
+	okRefusalOf,
 	type ParsedCommand,
 	parseCommand,
 	usageText,
@@ -429,6 +430,10 @@ async function answerOf(
 			`no project here: ${folder} is no repository's and holds no langgraph.json, and nobody keeps a project in the home, the temp folder or a drive's root; run it in your project's folder (gbench projects lists those this home knows)`,
 			["gbench projects"],
 		);
+	// T73: a line lacking the person's yes is refused from the line alone: no instance started to refuse it
+	const withoutOk = okRefusalOf(entry.verb, command.args, flags);
+	if (withoutOk)
+		return refusalAnswer(entry.verb, address, withoutOk.why, withoutOk.next);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
 	if (command.command) {
 		// the app's tree ends with this process (T43): the hub, started beside the verb, is up before it, never in it

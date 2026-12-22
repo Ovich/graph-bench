@@ -11,6 +11,7 @@ import { dollarsOf, moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
+import { okRefusalOf } from "../lib/verb-table";
 import { type Records, SPENT_ON_DROPPED_KEY } from "../records";
 import { CAP_LINE, setCap, spendingOf } from "./spending-cap";
 
@@ -57,16 +58,15 @@ export async function budgetVerb(
 			`a cap is dollars, 0 or more: not ${typed}`,
 			[CAP_LINE],
 		);
-	const ok =
-		typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
-	if (!ok)
-		return refused(
-			context,
-			"budget",
-			`a cap is the person's: --ok '<their words>' quotes them\nask: gbench budget ${typed.replace(/^\$/, "")} --ok '<their words>'`,
-			[],
-		);
-	setCap(context.records, dollars, ok, new Date().toISOString());
+	const withoutOk = okRefusalOf("budget", request.args, request.flags);
+	if (withoutOk)
+		return refused(context, "budget", withoutOk.why, withoutOk.next);
+	setCap(
+		context.records,
+		dollars,
+		String(request.flags.ok).trim(),
+		new Date().toISOString(),
+	);
 	const shown = shownAnswer(context);
 	// store-capture §15 step 4b: what the cap unblocks, the experiment the last dry run held back
 	const [waiting] = context.records.setups

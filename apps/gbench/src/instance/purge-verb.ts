@@ -20,6 +20,7 @@ import { parseOlderThan } from "../lib/older-than";
 import { plural } from "../lib/plural";
 import { sizeWords } from "../lib/size-words";
 import { answerOf, refused } from "../lib/verb-answers";
+import { okRefusalOf } from "../lib/verb-table";
 import { Records } from "../records";
 import { Runs } from "../runs";
 import { Versions } from "../versions";
@@ -41,6 +42,8 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 	const olderThan = request.flags["older-than"];
 	if (olderThan !== undefined)
 		return purgedOlderThan(context, request.args, all, olderThan);
+	if (request.flags.versions === true)
+		return purgedVersions(context, request.args.length > 0 || all);
 	if (graphId !== undefined && all)
 		return refused(
 			context,
@@ -54,14 +57,9 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		]);
 	Calls.captured.readProject(records, context.clock);
 	if (all) {
-		const { ok } = request.flags;
-		if (typeof ok !== "string" || !ok.trim())
-			return refused(
-				context,
-				"purge",
-				"purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
-				["gbench purge --all --ok '<their words>'"],
-			);
+		const withoutOk = okRefusalOf("purge", request.args, request.flags);
+		if (withoutOk)
+			return refused(context, "purge", withoutOk.why, withoutOk.next);
 		return purgedEverything(context);
 	}
 	sayUpgradeCopies(context);
@@ -244,6 +242,50 @@ function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
 		["gbench"],
 		EXIT.done,
 		{ removed: purged.samples, experiment: n, files: purged.files },
+	);
+}
+
+/**
+ * `purge --versions` (T73): the version servers stopped and the worktrees the bench made under `<records>/versions/`
+ * removed from the person's repository; no record, spend or experiment goes, so it needs no yes. A replay makes its
+ * worktree again.
+ */
+async function purgedVersions(
+	context: Parameters<VerbHandler>[0],
+	hasTarget: boolean,
+) {
+	if (hasTarget)
+		return refused(
+			context,
+			"purge",
+			"--versions takes no target and no --all: it removes the versions' worktrees the bench made",
+			[gbenchLine("purge", "--versions")],
+		);
+	const running = context.records.experiments.running();
+	if (running)
+		return refused(
+			context,
+			"purge",
+			`exp:${running.n} is running on the version servers: end it first (gbench finish ends it for free), then purge --versions`,
+			["gbench finish"],
+		);
+	const worktrees = await Versions.removeFolders(Versions.at(context));
+	const freed = worktrees.reduce((sum, { bytes }) => sum + bytes, 0);
+	return answerOf(
+		context,
+		"purge",
+		[
+			worktrees.length === 0
+				? "no version worktree to remove; the version servers are stopped"
+				: `removed ${plural(worktrees.length, "version worktree")} from your repository (git worktree remove, then prune) · freed ${sizeWords(freed)}; the version servers are stopped`,
+			...worktrees.map(
+				({ path, bytes }) => `removed ${path} (${sizeWords(bytes)})`,
+			),
+			"no record, spend or experiment removed; a replay makes its worktree again. With gbench --stop, a scratch home is then a plain folder you can delete",
+		].join("\n"),
+		["gbench"],
+		EXIT.done,
+		{ worktrees, freed },
 	);
 }
 
