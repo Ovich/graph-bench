@@ -41,7 +41,7 @@ import {
 	writerWords,
 } from "./capture-writers";
 import { askYesNo } from "./confirm";
-import { hookLoadsOf } from "./hook-files";
+import { hookLoadsOf, recordedAppPids } from "./hook-files";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
 import {
@@ -361,6 +361,9 @@ export const Capture = {
 	versionHook,
 	/** Why a server of the project at a folder can't load the store hook: replays would read an empty store. */
 	storeHookRefusal,
+	/** The live processes of the app a `gbench record` of this folder's project runs, by their load marks (T84). */
+	recordedAppPids: (folder: string, home?: string): number[] =>
+		recordedAppPids(captureFolderOf(folder, home)),
 	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */
 	async answer(
 		request: CaptureRequest,

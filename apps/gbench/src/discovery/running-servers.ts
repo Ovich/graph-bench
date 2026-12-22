@@ -2,6 +2,7 @@
 // server's own command line, beside the port its process listens on. No port is asked.
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { Capture } from "../capture";
 import {
 	type Listener,
 	listenersSoon,
@@ -169,6 +170,31 @@ export async function runningServers(
 	}
 	last = { key, servers };
 	return servers;
+}
+
+/**
+ * The servers the app of a `gbench record` of this folder's project listens with, on any port, whatever their command
+ * lines say: its processes by their hook's load marks, then the ports they hold (T84).
+ */
+export async function recordServedServers(
+	folder: string,
+	home?: string,
+): Promise<RunningServer[]> {
+	const pids = new Set(Capture.recordedAppPids(folder, home));
+	if (pids.size === 0) return [];
+	const all = await listeners();
+	const ports = new Set(
+		all.filter(({ pid }) => pids.has(pid)).map(({ port }) => port),
+	);
+	return [...ports].map((port) => {
+		const urls = all
+			.filter((each) => each.port === port && pids.has(each.pid))
+			.map(({ url }) => url);
+		return {
+			urls: [...new Set([byLocalhost(urls[0] ?? "", all), ...urls])],
+			folder,
+		};
+	});
 }
 
 const isSame = (one = "/", other = "/") => relative(one, other) === "";

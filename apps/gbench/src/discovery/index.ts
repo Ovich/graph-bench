@@ -26,6 +26,7 @@ export {
 export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export {
+	recordServedServers,
 	runningServers,
 	sharedFolderLines,
 	startPort,

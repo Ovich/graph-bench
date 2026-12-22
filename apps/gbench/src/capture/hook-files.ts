@@ -114,21 +114,29 @@ export function hookLoadsOf(
 export function recordOfHookLoad(
 	pid: number,
 	folder: string,
-): { record: number; startedAt: number | null } | null {
+): { record: number; startedAt: number | null; captureFolder: string } | null {
 	try {
-		const [record, startedAt] = readFileSync(
+		const [record, startedAt, ...captureFolder] = readFileSync(
 			join(dirname(hookFolder()), folder, LOADED_RELATIVE_PATH, String(pid)),
 			"utf8",
-		)
-			.split(" ")
-			.map(Number);
-		return record && record > 0
-			? { record, startedAt: startedAt || null }
+		).split(" ");
+		return Number(record) > 0
+			? {
+					record: Number(record),
+					startedAt: Number(startedAt) || null,
+					captureFolder: captureFolder.join(" "),
+				}
 			: null;
 	} catch {
 		return null;
 	}
 }
+
+/** Each live process a `gbench record` runs that writes to `captureFolder`, by its load mark (T84). */
+export const recordedAppPids = (captureFolder: string): number[] =>
+	[...hookLoadsOf()].flatMap(([pid, folder]) =>
+		recordOfHookLoad(pid, folder)?.captureFolder === captureFolder ? [pid] : [],
+	);
 
 /** A load mark whose pid a later process holds, removed. */
 export function forgetHookLoad(pid: number, folder: string): void {

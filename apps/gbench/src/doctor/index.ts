@@ -24,6 +24,7 @@ import {
 	alsoServesLine,
 	DEFAULT_SERVERS,
 	discoveryOff,
+	recordServedServers,
 	runningServers,
 	sharedFolderLines,
 	startPort,
@@ -329,14 +330,22 @@ export async function doctor(
 	} = opts.url === undefined ? known() : nothingKnown;
 	// an app runs its graphs itself: no server is missing
 	const isLookedFor = !discoveryOff() && !Project.isApp(folder);
+	// T84: a server a `gbench record` of this project runs, on any port, before the default addresses
+	const recordServed = isLookedFor
+		? (await recordServedServers(folder, opts.home)).flatMap(
+				({ urls }) => urls[0] ?? [],
+			)
+		: [];
 	const asked =
 		opts.url !== undefined
 			? [opts.url]
 			: recordedServers.length > 0
 				? recordedServers.map((server) => server.url)
-				: isLookedFor
-					? [...DEFAULT_SERVERS]
-					: [];
+				: recordServed.length > 0
+					? recordServed
+					: isLookedFor
+						? [...DEFAULT_SERVERS]
+						: [];
 	const [findings, instance, newerVersion, running] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
@@ -364,7 +373,8 @@ export async function doctor(
 		...(opts.from ? { from: opts.from } : {}),
 		served: recordedGraphs.map((graph) => graph.graphId),
 	});
-	const hooks = Capture.hooksOfServers(findings.map((each) => each.asked));
+	// what was asked may be a bare address (`127.0.0.1:2024`): the hooks are read by the address tried, whole (T84)
+	const hooks = Capture.hooksOfServers(findings.map(addressOf));
 	const servers = findings.map((finding, index): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
@@ -404,7 +414,7 @@ export async function doctor(
 							projectConfig,
 							finding.graphs,
 							undefined,
-							hooks.has(finding.asked),
+							hooks.has(addressOf(finding)),
 						),
 					}
 				: {}),

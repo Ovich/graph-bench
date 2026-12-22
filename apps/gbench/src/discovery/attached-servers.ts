@@ -23,6 +23,7 @@ import {
 	namedByLocalhost,
 	ownServers,
 	type RunningServer,
+	recordServedServers,
 	runningServers,
 } from "./running-servers";
 
@@ -920,6 +921,17 @@ function changeText(
 	}
 }
 
+/** The servers a `gbench record` of this folder runs, beside those the command lines tell, each port once (T84). */
+async function withRecordServed(
+	running: RunningServer[],
+	folder: string | undefined,
+): Promise<RunningServer[]> {
+	const recorded = folder ? await recordServedServers(folder) : [];
+	const portOf = ({ urls }: RunningServer) => urls[0]?.replace(/.*:/, "");
+	const ports = new Set(recorded.map(portOf));
+	return [...running.filter((each) => !ports.has(portOf(each))), ...recorded];
+}
+
 const discoveryByRecords = new WeakMap<DiscoveryRecords, AttachedServers>();
 
 /** The one discovery of an instance's records; the auth header (D13) is sent as `Authorization` on every call. */
@@ -951,7 +963,9 @@ export function openDiscovery(
 		async () => {
 			// a version's server runs from a checkout too, and is never the project's
 			const ports = records.versions.list().map(({ port }) => `:${port}`);
-			const running = await (opts.runningServers ?? runningServers)();
+			const running = opts.runningServers
+				? await opts.runningServers()
+				: await withRecordServed(await runningServers(), opts.folder);
 			return running.filter(
 				({ urls }) => !ports.some((port) => urls[0]?.endsWith(port)),
 			);

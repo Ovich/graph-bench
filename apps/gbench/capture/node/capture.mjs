@@ -556,12 +556,13 @@ if (CAPTURE_DIR) {
 			const loaded = new URL("loaded/", hookFolder);
 			mkdirSync(loaded, { recursive: true });
 			// the pid of the `gbench record` running this app, if one does, and when this process started: doctor names
-			// an app that outlived it (T43), never a later process given this pid (T55)
+			// an app that outlived it (T43), never a later process given this pid (T55); then the capture folder it writes
+			// to, whose project's bench finds the server this process serves, on any port (T84)
 			const record = process.env.GBENCH_RECORD_PID;
 			writeFileSync(
 				new URL(String(process.pid), loaded),
 				record
-					? `${record} ${Math.round(Date.now() - process.uptime() * 1000)}`
+					? `${record} ${Math.round(Date.now() - process.uptime() * 1000)} ${CAPTURE_DIR}`
 					: "",
 			);
 		}
