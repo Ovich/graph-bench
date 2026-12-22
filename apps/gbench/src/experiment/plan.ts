@@ -29,7 +29,7 @@ import type {
 import { Replay } from "../replay";
 import { VersionRefused, Versions } from "../versions";
 import { type FileFault, readExperimentFile } from "./experiment-file";
-import { stepText } from "./experiment-state";
+import { experimentAddress, stepText } from "./experiment-state";
 import type { FileLines } from "./file-lines";
 import { finalStepOf, questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
@@ -78,6 +78,8 @@ export function planOf(
 	held?: Pick<ExperimentSetup, "cases" | "original">,
 	/** The cases a dry run chose, by run: `start` pins those, whatever the pool kept since (CLI decision 3). */
 	only?: readonly string[],
+	/** T141: the experiment of this file finish ended: its pin went with it, the original is the file's or HEAD now, said. */
+	ended?: number,
 ): Planned {
 	if (!existsSync(path)) return { refused: `no file ${path}`, next: [] };
 	const given = readExperimentFile(readFileSync(path, "utf8"));
@@ -138,7 +140,10 @@ export function planOf(
 		recordedSamples(read, recorded, records, tasksOf),
 		{ broken, places, ...(references ? { references } : {}) },
 	);
-	const original = originalLine(found, read, records, named, held?.original);
+	const original = originalLine(found, read, records, named, {
+		pinned: held?.original,
+		ended,
+	});
 	const uncommitted =
 		commit && !held && !read.original ? uncommittedLines(folder, path) : [];
 	const packages = packagesLines(found, folder, commit);
@@ -227,7 +232,7 @@ function originalLine(
 	records: Records,
 	/** The commit `pinned`, else `original`, else HEAD names, as planOf read it. */
 	named: ReturnType<typeof Versions.refNamed>,
-	pinned: string | undefined,
+	{ pinned, ended }: { pinned: string | undefined; ended: number | undefined },
 ): string {
 	if (!named) {
 		if (pinned)
@@ -239,6 +244,8 @@ function originalLine(
 		return "the original: this folder has no commit yet";
 	}
 	const { commit, subject, branch } = named;
+	if (ended)
+		return `${experimentAddress(ended)} ended; the original is ${original ?? "HEAD"} ${shortCommit(commit)} now${original ? "" : " (set original: to choose)"}`;
 	const twin = records.versions
 		.list()
 		.find(

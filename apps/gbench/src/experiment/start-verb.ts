@@ -155,9 +155,41 @@ function plannedOf(
 ) {
 	const first = planOf(records, folder, path, undefined, only);
 	const held = "plan" in first && heldBy(records, path, first.plan.read);
-	if (!held) return { planned: first, held: undefined };
-	return { planned: planOf(records, folder, path, held.setup), held };
+	if (!held) return { planned: first, held: undefined, finished: undefined };
+	const finished = finishedText(records, held);
+	// T141: its pin went with it; measured from elsewhere now, it is another experiment (SH3-11), said
+	if (
+		finished &&
+		"plan" in first &&
+		!Versions.isSameCommit(held.setup.original, first.plan.original)
+	)
+		return {
+			planned: planOf(records, folder, path, undefined, only, held.n),
+			held: undefined,
+			finished: undefined,
+		};
+	return {
+		planned: planOf(records, folder, path, held.setup),
+		held,
+		finished,
+	};
 }
+
+/** m7, SH3-11: one finish ended, a version confirmed or nothing, is never reopened by its file; one another start stopped goes on. */
+function finishedText(
+	records: Records,
+	held: ExperimentRecord,
+): string | undefined {
+	const shown =
+		held.state === "ended" &&
+		Overview.of(records).experiments.find((each) => each.n === held.n);
+	return shown && shown.ended === "finished"
+		? `${experimentAddress(held.n)} ended: ${shown.stage?.words ?? "finished"}; its file starts it no more: another experiment takes other cases, steps or original`
+		: undefined;
+}
+
+/** What shows the ended experiment, and how to start another. */
+const FINISHED_NEXT = ["gbench show", "gbench start --help"];
 
 /** What the original's replays cost, what each version does, and what is left. */
 function costLine(
@@ -297,7 +329,7 @@ function dryRun(
 ): VerbAnswer {
 	// T131: a case-tags script changed since the cases were tagged re-tags them before the pool is read, said
 	const retagged = Recording.retaggedNow(context.records);
-	const { planned, held } = plannedOf(context, path);
+	const { planned, held, finished } = plannedOf(context, path);
 	const { records } = context;
 	if ("refused" in planned) {
 		if (!held) setupNoted(records, context.folder, path);
@@ -312,7 +344,11 @@ function dryRun(
 	const replays = held?.setup.replays ?? REPLAYS;
 	const elsewhere = runningElsewhere(context, path);
 	const needed = plan.replayCost * replays;
-	const over = elsewhere ?? capGate(records, needed, "the original's replays");
+	// T141: start's own refusal of a finished experiment, said as start would say it
+	const over =
+		(finished ? { refused: finished, next: FINISHED_NEXT } : undefined) ??
+		elsewhere ??
+		capGate(records, needed, "the original's replays");
 	if (!held) setupNoted(records, context.folder, path, { plan, needed });
 	// the person's yes is asked, never run by the agent alone (CLI decision 2)
 	const isAsked = over && !elsewhere && !held;
@@ -334,7 +370,7 @@ function dryRun(
 		].join("\n"),
 		isAsked
 			? []
-			: over && elsewhere
+			: over && (elsewhere || finished)
 				? over.next
 				: [...recordAgainLines(plan.recorded.refused), line],
 		EXIT.done,
@@ -389,26 +425,14 @@ async function started(
 	ways: Ways,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const { planned, held } = plannedOf(
+	const { planned, held, finished } = plannedOf(
 		context,
 		path,
 		records.setups.get(path)?.chosen,
 	);
 	if ("refused" in planned)
 		return refused(context, "start", planned.refused, [...planned.next, again]);
-	// m7, SH3-11: one finish ended, a version confirmed or nothing, is never reopened by its file: said, what it found read
-	// with show; one another start stopped goes on, as it did
-	const shown =
-		held?.state === "ended" &&
-		Overview.of(records).experiments.find((each) => each.n === held.n);
-	if (held && shown && shown.ended === "finished") {
-		return refused(
-			context,
-			"start",
-			`${experimentAddress(held.n)} ended: ${shown?.stage?.words ?? "finished"}; its file starts it no more: another experiment takes other cases, steps or original`,
-			["gbench show", "gbench start --help"],
-		);
-	}
+	if (finished) return refused(context, "start", finished, FINISHED_NEXT);
 	const { plan } = planned;
 	const replays = held?.setup.replays ?? REPLAYS;
 	const over = capGate(
