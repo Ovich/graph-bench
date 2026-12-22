@@ -35,7 +35,7 @@ export interface GbenchJson extends ProjectSettings {
 		copy?: string[];
 	};
 	replay?: Record<string, { requires?: string[] }>;
-	/** `replay."at once"`: replays in flight at most, the account's rate limit being the organization's (T45). */
+	/** `replay."at once"`: replays in flight at most, the account's rate limit being the organization's (T45); sent 4 at first under it (T148). */
 	replayAtOnce?: number;
 }
 

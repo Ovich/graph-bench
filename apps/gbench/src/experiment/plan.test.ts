@@ -36,7 +36,7 @@ test("--dry-run: the cases, the split, what they can settle and what it costs; n
 		"  with 6 conversations, only a change of ±43 or more can read better or worse",
 		"  better: says when · must not worsen: kind, length",
 		"  costs about $0.018 for the original, then $0.018 a version; never more than the budget: left $50.00",
-		"  6 cases of the 6 worked conversations × 3 replays = 18 a version, the 6 conversations held back apart, at most 4 at once",
+		"  6 cases of the 6 worked conversations × 3 replays = 18 a version, the 6 conversations held back apart, replays 4 at a time, up to 8 (adaptive)",
 		`  write, send run for real on ${commit.slice(0, 7)}, the original, and on each version`,
 		"  about 4 judges a version, twice that for one built on another",
 	]);

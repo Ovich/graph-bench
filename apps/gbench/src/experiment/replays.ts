@@ -13,19 +13,19 @@ import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 import {
+	atOnceFirst,
 	RATE_LIMIT_WAITING,
 	RateLimitRoom,
 	type RateLimitWaits,
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone } from "./replays-text";
 
-/** Replays in flight unless gbench.json's `replay."at once"` says: a whole graph makes many calls, some side by side, and
- * the account's limit is the organization's, the person's own app's too (T45). */
-const AT_ONCE = { step: 4, wholeGraph: 2 };
-/** Replays in flight at most: gbench.json's `replay."at once"`, else by what a replay is. */
-export const atOnceOf = (folder: string, isWholeGraph: boolean): number =>
-	Versions.placeOf(folder).config.replayAtOnce ??
-	(isWholeGraph ? AT_ONCE.wholeGraph : AT_ONCE.step);
+/** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
+ * the model's API answers every one (T45, T148). */
+const AT_ONCE_MOST = 8;
+/** Replays in flight at most: gbench.json's `replay."at once"`, else `AT_ONCE_MOST`. */
+export const atOnceOf = (folder: string): number =>
+	Versions.placeOf(folder).config.replayAtOnce ?? AT_ONCE_MOST;
 
 /** So many failures in a row, and no sample: going on would only spend. */
 const FAILURES_MOST = 3;
@@ -288,6 +288,9 @@ export async function replayed(
 	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
 	const startedAt = Date.now();
+	/** `, 2 at once` once a limit or a clean stretch changed how many are sent together (T148). */
+	const atOnceNow = () =>
+		room.atOnce === atOnceFirst(asked.atOnce) ? "" : `, ${room.atOnce} at once`;
 	/** Met the model's rate limit: back in the queue after a wait, or, waited too long, the line pauses. */
 	const limitedAgain = (
 		each: ToReplay,
@@ -364,7 +367,9 @@ export async function replayed(
 			}
 			const each = queue.shift() as ToReplay;
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
-			say(`${names.join(", ")}: ${progressText(done, startedAt)}`);
+			say(
+				`${names.join(", ")}: ${progressText(done, startedAt)}${atOnceNow()}`,
+			);
 			room.sent();
 			let isClean = false;
 			try {

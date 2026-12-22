@@ -226,7 +226,7 @@ export async function withReplays(
 				isFresh: set === "fresh",
 				mayPayFor: read.mayPayFor,
 				againLine,
-				atOnce: atOnceOf(context.folder, !read.workOn.step),
+				atOnce: atOnceOf(context.folder),
 				...(rateLimitWaits ? { rateLimitWaits } : {}),
 				...(onFirstOfEach ? { onFirstOfEach } : {}),
 				...(faultOnFirstTried ? { faultOnFirstTried } : {}),

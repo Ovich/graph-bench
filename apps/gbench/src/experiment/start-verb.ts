@@ -54,6 +54,7 @@ import {
 	planOf,
 	recordAgainLines,
 } from "./plan";
+import { atOnceFirst } from "./rate-limit-room";
 import { atOnceOf, REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { rubricsOf } from "./rubric-history";
@@ -205,16 +206,18 @@ function costLine(
 	return `  costs about ${moneyText(replayCost * missing)} for the original, then ${moneyText(replayCost * replays)} a version; never more than the budget: ${leftText(records)}`;
 }
 
-/** `14 cases of the 7 worked conversations × 3 replays = 42 a version, the 6 conversations held back apart, at most 2 at
- * once, about 9 min` (the product said, D): as long as the recorded steps took, side by side as sent. */
+/** `14 cases of the 7 worked conversations × 3 replays = 42 a version, the 6 conversations held back apart, replays 4 at a
+ * time, up to 8 (adaptive), about 9 min` (the product said, D; T148): as long as the recorded steps took, side by side as
+ * many as are sent at first. */
 function timeLine(
 	folder: string,
-	{ read, split, replayMs }: Plan,
+	{ split, replayMs }: Plan,
 	replays: number,
 ): string {
-	const atOnce = atOnceOf(folder, !read.workOn.step);
+	const most = atOnceOf(folder);
+	const first = atOnceFirst(most);
 	const count = split.tuning.length * replays;
-	const minutes = (replayMs * replays) / Math.min(atOnce, count) / 60_000;
+	const minutes = (replayMs * replays) / Math.min(first, count) / 60_000;
 	const about = !replayMs
 		? ""
 		: minutes < 1
@@ -223,7 +226,7 @@ function timeLine(
 	const held = split.heldBack
 		? `, the ${plural(split.heldBack, "conversation")} held back apart`
 		: "";
-	return `  ${plural(split.tuning.length, "case")} of the ${plural(split.workedOn, "worked conversation")} × ${plural(replays, "replay")} = ${count} a version${held}, at most ${atOnce} at once${about}`;
+	return `  ${plural(split.tuning.length, "case")} of the ${plural(split.workedOn, "worked conversation")} × ${plural(replays, "replay")} = ${count} a version${held}, replays ${first} at a time, up to ${most} (adaptive)${about}`;
 }
 
 /** What every version costs beside money: the steps that run for real, and the judges. */

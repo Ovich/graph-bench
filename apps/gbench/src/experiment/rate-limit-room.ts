@@ -1,5 +1,6 @@
-// Replays in flight, as many as the model's API takes (T45): the project's "at once", halved when a rate or capacity limit
-// is met (once for the replays sent together, never under one), raised by one after each 10 clean replays, back to it. A
+// Replays in flight, as many as the model's API takes (T45, T148): 4 at first (fewer under a lower cap), halved when a rate
+// or capacity limit is met (once for the replays sent together, never under one), raised by one after each 10 clean
+// replays, up to the project's "at once". A
 // limited replay waits 10 s, 30 s, then 90 s, jittered, or longer when the API asked, and goes back in the queue; once its
 // waits would pass 10 minutes it is given up as rate limited.
 
@@ -17,6 +18,11 @@ const RATE_LIMIT_WAITS: RateLimitWaits = {
 	waitsMs: [10_000, 30_000, 90_000],
 	mostMs: 10 * 60_000,
 };
+/** Replays sent at once before the API has said anything of its limit (T148). */
+const AT_ONCE_FIRST = 4;
+/** Replays sent at once at first under a cap of `most`. */
+export const atOnceFirst = (most: number): number =>
+	Math.min(AT_ONCE_FIRST, most);
 /** Clean replays in a row before one more is sent at once. */
 const CLEAN_TO_RISE = 10;
 
@@ -36,7 +42,7 @@ export class RateLimitRoom {
 		readonly most: number,
 		private readonly waits: RateLimitWaits = RATE_LIMIT_WAITS,
 	) {
-		this.atOnce = most;
+		this.atOnce = atOnceFirst(most);
 	}
 
 	hasRoom = (): boolean => this.inFlight < this.atOnce;
