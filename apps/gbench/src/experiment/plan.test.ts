@@ -2,7 +2,7 @@
 // conversations are worked on and which held back; what they can settle; what it would ask the person.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { RECORD_ON_LINE } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
@@ -722,4 +722,34 @@ test("V5-m8: the count heading a file's faults is the lines listed under it, two
 	const listed = lines.filter((line) => /^ {2}line \d+:/.test(line));
 	expect(listed).toHaveLength(1);
 	expect(lines[0]).toBe("experiment.yaml: 2 faults on 1 line");
+});
+
+test("V5-m10: the leave list writes ~ for the agent's own home alone; the bench's process home elsewhere is named whole", () => {
+	const root = mkdtempSync(join(tmpdir(), "gbench-leave-"));
+	const folder = join(root, "app");
+	mkdirSync(join(folder, ".claude"), { recursive: true });
+	const agentHome = join(root, "agent-home");
+	const judgesIn = (home: string) => ({
+		judges: join(home, ".graph-bench", "projects", "1a2b", "judges"),
+		work: join(root, "app-work"),
+		typed: "../app-work",
+	});
+	const whole = (path: string) =>
+		`/${path.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)}`;
+	// the agent's own home, its configuration under it: ~ is that home
+	expect(
+		permissionsMissing(
+			{ folder, configFolder: join(agentHome, ".claude") },
+			judgesIn(agentHome),
+		),
+	).toContain("Read(~/.graph-bench/projects/1a2b/judges/**)");
+	// the bench's process home is not the agent's: never ~, the folder whole
+	const named = permissionsMissing(
+		{ folder, configFolder: join(agentHome, ".claude") },
+		judgesIn(homedir()),
+	);
+	expect(named.join(" ")).not.toContain("~");
+	expect(named).toContain(
+		`Read(${whole(join(homedir(), ".graph-bench", "projects", "1a2b", "judges"))}/**)`,
+	);
 });
