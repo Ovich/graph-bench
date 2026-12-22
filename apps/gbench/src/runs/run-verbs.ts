@@ -31,6 +31,7 @@ type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
 import { gbenchLine } from "../lib/command-lines";
+import { serverKeyMissingWords } from "../lib/missing-setting";
 import { closestName } from "../lib/verb-table";
 import { Recording } from "../recording";
 import { Versions } from "../versions";
@@ -154,6 +155,12 @@ export const refusedKeyHint = (why: string): string[] =>
 				"the model API refused the graph server's own key or access: fix it in that server's environment, then restart the server",
 			]
 		: [];
+
+/** C3 #10: the graph's server found no model key: named, and where the person puts it. */
+export const missingKeyHint = (why: string): string[] => {
+	const words = serverKeyMissingWords(why);
+	return words ? [`hint: ${words}`] : [];
+};
 
 /** How late a short timer fires in this instance: a busy instance checks its servers late. */
 export async function instanceLagMs(sampleMs = 50): Promise<number> {
@@ -318,6 +325,7 @@ function waitAnswer(
 				next: [
 					gbenchLine("show", address),
 					...refusedKeyHint(why),
+					...missingKeyHint(why),
 					...cache.next,
 				],
 			};

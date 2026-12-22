@@ -27,6 +27,7 @@ import {
 import { Instance, type InstanceStanding } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
+import { serverKeyMissingWords } from "../lib/missing-setting";
 import { listenersUnreadLine } from "../lib/process-table";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
 import { GBENCH_VERSION } from "../lib/version";
@@ -72,6 +73,42 @@ interface DoctorServer {
 	/** How and when the bench first attached this server, as its record says (field-019#D7); absent before 0.1.9. */
 	attachedAt?: string;
 	attachedBy?: "argument" | "probe" | "attach";
+	/** C3 #10: each graph attached from it whose newest run failed on a key its server lacks, said. */
+	keyless?: string[];
+}
+
+/** A graph's newest run that failed, with the server it is attached from. */
+interface NewestFailure {
+	graphId: string;
+	url: string;
+	error: string;
+}
+
+/** C3 #10: the server's graphs whose newest run failed for want of a key, one line each. */
+export function keylessLinesOf(
+	failures: readonly NewestFailure[],
+	url: string,
+): string[] {
+	return failures.flatMap((failure) => {
+		const words =
+			failure.url === url ? serverKeyMissingWords(failure.error) : undefined;
+		return words
+			? [`  ${failure.graphId}: its newest run failed: ${words}`]
+			: [];
+	});
+}
+
+/** Each attached graph's newest run, when it failed. */
+function newestFailuresOf(
+	records: Records,
+	graphs: GraphRow[],
+): NewestFailure[] {
+	return graphs.flatMap(({ graphId, url }) => {
+		const [newest] = records.runs.list({ graphId, limit: 1 });
+		return newest?.status === "error" && newest.error
+			? [{ graphId, url, error: newest.error }]
+			: [];
+	});
 }
 
 export interface DoctorReport {
@@ -199,7 +236,8 @@ const nothingKnown: {
 	graphs: GraphRow[];
 	elsewhere: string[];
 	recording?: string;
-} = { servers: [], graphs: [], elsewhere: [] };
+	failures: NewestFailure[];
+} = { servers: [], graphs: [], elsewhere: [], failures: [] };
 
 const portOf = (address: string): string =>
 	/:(\d+)\/?$/.exec(address)?.[1] ?? "";
@@ -228,6 +266,7 @@ export async function doctor(
 			servers: records.servers.list(),
 			graphs: records.graphs.list(),
 			elsewhere: records.servers.elsewhere(),
+			failures: newestFailuresOf(records, records.graphs.list()),
 			// T101: the capture hooks' errors beside it, never only in a capture file
 			recording: `${Recording.onSinceOf(records) ?? "recording: off"}${Recording.hookErrorsSaid(records)}`,
 		})) ?? nothingKnown;
@@ -236,6 +275,7 @@ export async function doctor(
 		graphs: recordedGraphs,
 		elsewhere,
 		recording,
+		failures,
 	} = opts.url === undefined ? known() : nothingKnown;
 	// an app runs its graphs itself: no server is missing
 	const isLookedFor = !discoveryOff() && !Project.isApp(folder);
@@ -302,6 +342,7 @@ export async function doctor(
 				: [];
 		});
 		const rows = recordedGraphs.filter((row) => row.url === finding.asked);
+		const keyless = keylessLinesOf(failures, finding.asked);
 		return {
 			finding,
 			alsoServes,
@@ -316,6 +357,7 @@ export async function doctor(
 			...(reloadingPorts.has(portOf(finding.asked)) ? { reloads: true } : {}),
 			...(recorded?.attachedAt ? { attachedAt: recorded.attachedAt } : {}),
 			...(recorded?.attachedBy ? { attachedBy: recorded.attachedBy } : {}),
+			...(keyless.length ? { keyless } : {}),
 			...(finding.kind === "up" && projectConfig
 				? {
 						capture: Capture.stateOf(
@@ -578,6 +620,7 @@ function serverLines(server: DoctorServer): string {
 			(graph) => `  ${alsoServesLine(graph, server.finding.asked)}`,
 		),
 		...(server.capture ? [`  ${captureStateText(server.capture)}`] : []),
+		...(server.keyless ?? []),
 		...(server.reloads ? [RELOAD_ADVICE] : []),
 	].join("\n");
 }

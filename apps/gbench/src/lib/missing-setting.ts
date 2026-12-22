@@ -21,3 +21,12 @@ export function missingVariableOf(line: string): string {
 	const provider = PROVIDER_KEY.exec(line)?.[1];
 	return provider ? `${provider.toUpperCase()}_API_KEY` : "the key it lacked";
 }
+
+/**
+ * C3 #10: a graph's own server (the person's, not the bench's) that found no key: what it lacks, and that the person
+ * gives it; none when the error says no missing setting.
+ */
+export const serverKeyMissingWords = (error: string): string | undefined =>
+	isMissingSetting(error)
+		? `the graph's server has no ${missingVariableOf(error)}: the person puts it in the project's .env (or that server's environment) and restarts the server; the agent never handles a key`
+		: undefined;
