@@ -259,7 +259,9 @@ jobs:
         run: |
           export GBENCH_HOME="$RUNNER_TEMP/gbench-home"
           if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
-          timeout 840 bun test tests/calls-flow tests/lab-flow tests/experiment-flow tests/cost-cache-flow 2>&1 | tee flows.out
+          # CI unset, as on a developer's machine: gbench refuses `capture on` under CI and the store hook does nothing there
+          # (capture.mjs, graph_bench_capture.py), so US7 and a whole graph's replay need it gone (T91)
+          env -u CI GBENCH_NO_UPDATE_CHECK=1 timeout 840 bun test tests/calls-flow tests/lab-flow tests/experiment-flow tests/cost-cache-flow 2>&1 | tee flows.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
           # this language's stories ran: some pass, none fail
           grep -qE '^ *[1-9][0-9]* pass' flows.out || { echo "::error::the flow suites ran no story"; exit 1; }
