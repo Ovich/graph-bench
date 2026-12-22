@@ -39,7 +39,7 @@ const qualityOf = (text: string | undefined): number | undefined => {
 };
 
 /** The pick between a pair's two outputs by their stand-in qualities; none when either carries none. */
-export function standInPick(
+function standInPick(
 	shownA: string,
 	shownB: string,
 ): "A" | "B" | undefined {
