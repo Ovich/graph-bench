@@ -493,9 +493,11 @@
 	padding: 0 var(--pane-x, 0px) 6px;
 	background: var(--bg2);
 }
+/* a name reached by the keyboard comes clear of the lead that stays over the names */
 .xp-band-track {
 	border-radius: var(--r);
 	overflow: hidden;
+	scroll-padding-left: calc(var(--first) + 6px);
 }
 .xp-band-grid {
 	align-items: center;
@@ -527,7 +529,7 @@
 /* a case out of sight is not drawn; it takes the room it will */
 .xp-case {
 	content-visibility: auto;
-	contain-intrinsic-height: auto calc(28px + var(--rows) * 28px);
+	contain-intrinsic-height: auto calc(26px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
 .xp-case:first-child {
@@ -547,7 +549,7 @@
 }
 /* a case's head line: its name and its difference, no fill; the band over them all says the columns */
 .xp-case-head {
-	min-height: 28px;
+	min-height: 26px;
 	background: var(--bg2);
 	line-height: 1.25;
 }

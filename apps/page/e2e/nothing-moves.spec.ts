@@ -13,6 +13,8 @@ const fixture = resolve(
 	"../../gbench/src/instance/slow-try.fixture.ts",
 );
 const PACE_MS = 60;
+// scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 const freePort = () =>
 	new Promise<number>((done) => {
@@ -255,7 +257,7 @@ for (const viewport of SIZES) {
 			const isBeside = width > 900;
 			if (isBeside) {
 				await expect(beside.getByTestId(`panel-${pane}`)).toContainText(
-					"says-when",
+					"clear-to-trade-recruiter",
 				);
 				await beside.waitForTimeout(600);
 				await beside.evaluate(watch, `[data-pane="${pane}"]`);
@@ -303,7 +305,7 @@ for (const viewport of SIZES) {
 				const recorded = await names();
 				await page.getByRole("button", { name: "close the version" }).click();
 				await page.getByTestId("version-v2").click();
-				await expect(order.locator("option:checked")).toHaveText("says-when");
+				await expect(order.locator("option:checked")).toHaveText("clear-to-trade-recruiter");
 				expect(await names()).not.toEqual(recorded);
 				expect((await names()).toSorted()).toEqual(recorded.toSorted());
 				// a pair opened narrows the panel and its title takes a second line: it stays whole
@@ -374,7 +376,7 @@ for (const viewport of SIZES.slice(0, 2))
 			expect(list.line).toEqual([
 				"|nothing better yet",
 				"|bar",
-				"v2|▲ says-when",
+				"v2|▲ clear-to-trade-recruiter",
 			]);
 		} finally {
 			shop.stop();
@@ -494,6 +496,25 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 				};
 			}),
 		).toEqual({ isAligned: true, isMoved: true });
+		// back to the first by Shift+Tab: each name reached stands clear of the lead held over the cases' names
+		const terms = panel.locator('[data-component="CasesBand"] .term');
+		for (let at = (await terms.count()) - 2; at >= 0; at--) {
+			await page.keyboard.press("Shift+Tab");
+			await page.waitForTimeout(100);
+			expect(
+				await terms.nth(at).evaluate((term) => {
+					const lead = term
+						.closest(".xp-band-grid")
+						?.querySelector(".pid") as HTMLElement;
+					return {
+						isFocused: document.activeElement === term,
+						isClear:
+							term.getBoundingClientRect().left >=
+							lead.getBoundingClientRect().right - 0.5,
+					};
+				}),
+			).toEqual({ isFocused: true, isClear: true });
+		}
 	} finally {
 		shop.stop();
 	}
@@ -557,14 +578,19 @@ for (const [width, height] of [
 								(left, at) => Math.abs(left - (heads[at] ?? -99)) < 0.5,
 							),
 						numbers: band.querySelectorAll(".criterion-n.alone").length,
+						head: each.querySelector<HTMLElement>(".xp-case-head")
+							?.offsetHeight,
 					};
 				});
 			for (const colorScheme of ["light", "dark"] as const) {
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
+				// the pair closed, the criteria's names; open, at 1536 their numbers (the person's decision)
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
+					numbers: 0,
+					head: 26,
 				});
 				await panel.locator("[data-pair]").nth(1).click();
 				await expect(page.getByTestId("panel-case")).toBeVisible();
@@ -572,6 +598,7 @@ for (const [width, height] of [
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
+					numbers: width === 1536 ? 4 : 0,
 				});
 				await page.getByRole("button", { name: "close the case" }).click();
 				await page.waitForTimeout(300);
@@ -585,7 +612,7 @@ for (const [width, height] of [
 			expect(await bandRead()).toMatchObject({
 				isAtTop: true,
 				isAligned: true,
-				numbers: 3,
+				numbers: 4,
 				...(width === 1536 ? { isPast: true } : {}),
 			});
 		} finally {

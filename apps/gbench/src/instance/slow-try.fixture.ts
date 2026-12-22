@@ -11,7 +11,15 @@ import { servePage } from "./page-server";
 const [port, pace] = process.argv.slice(2, 4).map(Number) as [number, number];
 const isMixed = process.argv[4] === "mixed";
 const shop = shopWith({ conversations: 12 });
-shop.write(FILE);
+// its criteria named as long as a real project's: the page's specs read whether their names fit
+shop.write(
+	FILE.replace("says when:", "clear-to-trade-recruiter:")
+		.replace("kind:", "recruiter-would-rather-receive:")
+		.replace(
+			"    length:",
+			"    claims-shown-not-asserted: Which reply shows its facts rather than asserting them?\n    length:",
+		),
+);
 await shop.judged(shop.start());
 
 const { sender } = shop.ways;
@@ -32,7 +40,7 @@ shop.ways.sender = (...asked) => {
 /** What the judges pick by a case's place in its file, whichever way round it is shown: the new version, the original, neither. */
 function answerMixed(file: string) {
 	const text = readFileSync(file, "utf8");
-	const isSecond = text.includes("criterion: kind");
+	const isSecond = text.includes("criterion: recruiter-would-rather-receive");
 	const lines = text
 		.split(/^## case /m)
 		.slice(1)

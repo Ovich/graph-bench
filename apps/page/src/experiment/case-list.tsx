@@ -254,9 +254,14 @@ function inSight(row: HTMLElement | null | undefined, band: number) {
 
 /** The band's head over the cases' and the pairs' names. */
 const LEAD = "case · pair";
-/** A character of the names' type, and of the answers' (11 px mono), in pixels. */
+/** A character of the names' type, of the answers' (11 px mono), and of the band's lead (12 px sans), in pixels. */
 const CHARACTER = 7.3;
 const ANSWER_CHARACTER = 6.7;
+const LEAD_CHARACTER = 6.5;
+/** The lead's room around it: the names' inset on its left, its cell's on its right. */
+const LEAD_AROUND = 14;
+/** The column the lead stands over, read whole in its own type: it is no case's name, a mono one's width is not its. */
+const LEAD_WIDTH = Math.ceil(LEAD.length * LEAD_CHARACTER) + LEAD_AROUND;
 /** The column of the cases' names: as wide as the longest, its room around it with it, in these bounds. */
 const NAME = { least: 72, most: 190, around: 30 };
 const nameWidthOf = (names: readonly string[]): number =>
@@ -361,7 +366,10 @@ export function CaseList(props: {
 		);
 	}, [shown, b, band]);
 	const readings = pairs[0]?.readings ?? [];
-	const first = nameWidthOf([...cases.map((each) => each.case), LEAD]);
+	const first = Math.max(
+		nameWidthOf(cases.map((each) => each.case)),
+		LEAD_WIDTH,
+	);
 	const namesLeast = Math.max(
 		answersLeastOf(readings, a, b),
 		namesLeastOf(readings),

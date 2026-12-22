@@ -46,11 +46,18 @@ const git = (folder: string, ...words: string[]) => {
 };
 
 /** What each question's stand-in judge likes, by the text alone: the same output is judged the same wherever it is. */
+const saysWhen = (text: string) =>
+	text.includes("Monday") ? -text.indexOf("Monday") : -99;
+const kind = (text: string) => (text.match(/thank|sorry/gi) ?? []).length;
+const facts = (text: string) => Number(!text.includes("10 %"));
 const LIKES: Record<string, (text: string) => number> = {
-	"says when": (text) =>
-		text.includes("Monday") ? -text.indexOf("Monday") : -99,
-	kind: (text) => (text.match(/thank|sorry/gi) ?? []).length,
-	facts: (text) => Number(!text.includes("10 %")),
+	"says when": saysWhen,
+	kind,
+	facts,
+	// the same questions under names as long as a real project's: the page's specs read how wide a criterion's name is
+	"clear-to-trade-recruiter": saysWhen,
+	"recruiter-would-rather-receive": kind,
+	"claims-shown-not-asserted": facts,
 };
 
 export function answerJudgeFile(path: string): void {
