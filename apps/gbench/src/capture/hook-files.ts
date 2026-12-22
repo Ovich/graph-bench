@@ -17,9 +17,6 @@ import nodeAppFrameSource from "../../capture/node/app-frame.mjs" with {
 import nodeHookSource from "../../capture/node/capture.mjs" with {
 	type: "text",
 };
-import nodeOutsideReadsSource from "../../capture/node/outside-reads.mjs" with {
-	type: "text",
-};
 import nodeReplayStoreSource from "../../capture/node/replay-store.mjs" with {
 	type: "text",
 };
@@ -40,8 +37,6 @@ const NODE_STORE_CAPTURE_RELATIVE_PATH = join("node", "store-capture.mjs");
 const NODE_REPLAY_STORE_RELATIVE_PATH = join("node", "replay-store.mjs");
 /** The app's frame finder, imported by the store capture from beside it (T102). */
 const NODE_APP_FRAME_RELATIVE_PATH = join("node", "app-frame.mjs");
-/** The outside reads, imported by the store capture from beside it. */
-const NODE_OUTSIDE_READS_RELATIVE_PATH = join("node", "outside-reads.mjs");
 const PYTHON_HOOK_FOLDER_RELATIVE_PATH = "python";
 const PYTHON_HOOK_RELATIVE_PATH = join(
 	PYTHON_HOOK_FOLDER_RELATIVE_PATH,
@@ -61,7 +56,6 @@ const LOADED_RELATIVE_PATH = "loaded";
 
 const hookSources: [string, string][] = [
 	[NODE_APP_FRAME_RELATIVE_PATH, nodeAppFrameSource],
-	[NODE_OUTSIDE_READS_RELATIVE_PATH, nodeOutsideReadsSource],
 	[NODE_REPLAY_STORE_RELATIVE_PATH, nodeReplayStoreSource],
 	[NODE_STORE_CAPTURE_RELATIVE_PATH, nodeStoreCaptureSource],
 	[NODE_HOOK_RELATIVE_PATH, nodeHookSource],

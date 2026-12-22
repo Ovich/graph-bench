@@ -10,7 +10,6 @@ import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { appFrameHere } from "./app-frame.mjs";
-import { watchOutsideReads } from "./outside-reads.mjs";
 import {
 	isMiss,
 	isUnder,
@@ -628,18 +627,24 @@ const LANGGRAPH_CLASSES = {
 };
 
 /** Installs the store capture in this process: once, from the hook's install. */
+/** What the store capture gives the hook back: which entries are a replay's, and for its outside reads (§7), the kept
+ * entry a read is made in and whether a store call (the store's own connection) is running. */
+const storeCaptureGiven = {
+	inReplay: (entry) => Boolean(rootOfEntry(entry)?.replay),
+	callInEntry,
+	isInsideStoreCall: () => Boolean(insideStoreCall.getStore()),
+};
+
 export function installStoreCapture(lent) {
 	io = lent;
 	ownDataVersion = STORE_SEEDS
 		? undefined
 		: checkoutDataVersionOf(process.cwd());
-	watchOutsideReads({ callInEntry, insideStoreCall, writeLine, io });
-	const inReplay = (entry) => Boolean(rootOfEntry(entry)?.replay);
 	if (typeof nodeModule.registerHooks !== "function") {
 		writeStatus("store_inactive", {
 			reason: `node ${process.version} has no module.registerHooks (22.15 or 23.5 and later have it): store calls not captured`,
 		});
-		return { inReplay };
+		return storeCaptureGiven;
 	}
 	globalThis.__gbenchStoreCapture = {
 		pregel: patchPregel,
@@ -671,5 +676,5 @@ export function installStoreCapture(lent) {
 			}
 		},
 	});
-	return { inReplay };
+	return storeCaptureGiven;
 }
