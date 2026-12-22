@@ -44,8 +44,9 @@ function byLocalhost(address: string, all: Listener[]): string {
 /** Addresses by `localhost` where it reaches the same server, each once. Listening ports read, none asked. */
 export async function namedByLocalhost(
 	addresses: readonly string[],
+	listening: Promise<Listener[]> = listeners(),
 ): Promise<string[]> {
-	const all = await listeners();
+	const all = await listening;
 	return [...new Set(addresses.map((each) => byLocalhost(each, all)))];
 }
 

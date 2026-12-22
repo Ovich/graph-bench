@@ -1,6 +1,7 @@
 // D1: a graph_id attached from one server is refused, per graph, when a second server serves it too.
 import { afterAll, expect, test } from "bun:test";
 import { AttachedServers, type DiscoveryRecords } from "./attached-servers";
+import { namedByLocalhost } from "./running-servers";
 
 const scratchServers: Array<{ stop(force?: boolean): void }> = [];
 afterAll(() => {
@@ -348,6 +349,34 @@ test("detach <url> takes the server and every graph row, gone ones too; detach <
 	expect(discovery.detach("one_js")).toMatchObject({ kind: "detached" });
 	expect(records.graphs.list()).toEqual([]);
 	expect(records.servers.list()).toEqual([]);
+});
+
+test("T91: the start probe leaves another folder's server alone, though [::1]:2024 named localhost reaches it on 127.0.0.1", async () => {
+	// as a Linux runner read it: the other checkout's server, reload on, listening on 127.0.0.1 only
+	const elsewhere = {
+		urls: ["http://localhost:2999", "http://127.0.0.1:2999"],
+		folder: "/elsewhere/examples/js-graph",
+		reloads: true,
+	};
+	const listening = [{ pid: 2748, url: "http://127.0.0.1:2999", port: 2999 }];
+	const discovery = new AttachedServers(
+		recordsInMemory(),
+		{},
+		() => 0,
+		["127.0.0.1:2999", "[::1]:2999"],
+		() => false,
+		() => null,
+		"/here",
+		async () => [elsewhere],
+		(addresses) => namedByLocalhost(addresses, Promise.resolve(listening)),
+	);
+	const tried: string[] = [];
+	discovery.attach = (async (address: string) => {
+		tried.push(address);
+		return undefined;
+	}) as unknown as typeof discovery.attach;
+	await discovery.attachFound(true);
+	expect(tried).toEqual([]);
 });
 
 test("GBENCH_NO_DISCOVER: no server is looked for", async () => {

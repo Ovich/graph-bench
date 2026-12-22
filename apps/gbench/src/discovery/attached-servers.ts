@@ -245,6 +245,10 @@ export class AttachedServers {
 		/** The project's folder in this checkout, and the dev servers running on the machine. */
 		private readonly folder = "",
 		private readonly running: () => Promise<RunningServer[]> = runningServers,
+		/** The default addresses as `localhost` names them where it reaches one server: what listens now decides. */
+		private readonly byLocalhost: (
+			addresses: readonly string[],
+		) => Promise<string[]> = namedByLocalhost,
 	) {}
 
 	/** The watch's state of a server; at the instance's start, the one the records kept (R1). */
@@ -865,12 +869,19 @@ export class AttachedServers {
 		if (!running) return { own: [], unknown: [] };
 		const own = ownServers(this.folder, running);
 		const others = running.flatMap((each) => (each.folder ? each.urls : []));
-		const free = this.defaultServers.filter(
+		// named first, then held against the others: `[::1]:2024` named `localhost` reaches another folder's server on
+		// 127.0.0.1:2024 as well (T91)
+		const named = own.length
+			? []
+			: await this.byLocalhost(this.defaultServers).catch(() => [
+					...this.defaultServers,
+				]);
+		const free = named.filter(
 			(address) => !others.some((url) => sameServerUrl(url, address)),
 		);
 		const addresses = own.length
 			? own.flatMap(({ urls }) => urls.slice(0, 1))
-			: await namedByLocalhost(free).catch(() => free);
+			: free;
 		if (own.length === 1 || (own.length === 0 && withDefaults))
 			await Promise.allSettled(
 				addresses.map((address) =>
