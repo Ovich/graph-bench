@@ -42,7 +42,7 @@ import {
 	writeSeedFile,
 } from "./version-server";
 
-export { VERSIONS_CAPTURE_FOLDER } from "./consts";
+export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
 export type { ProjectConfig } from "./project-config";
 export type {
 	Committed,

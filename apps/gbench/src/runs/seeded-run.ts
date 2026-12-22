@@ -6,10 +6,7 @@ import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { AgentServer, RunStream, Threads } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
 import type { Records, RunRow } from "../records";
-import { Versions, type VersionsAt } from "../versions";
-
-/** The replay id a seeded run goes by: its invoke is the intake's to keep as an entry, never a replay's sample. */
-export const SEEDED_RUN_PREFIX = "seeded-run:";
+import { SEEDED_RUN_PREFIX, Versions, type VersionsAt } from "../versions";
 
 /** One item as the file gives it; `key: null` names a namespace taken whole and empty. */
 interface GivenItem {

@@ -2,7 +2,8 @@
 // folder's capture folder, and each version server's under `versions/` (store-capture §5), from where it stopped, keeps
 // each complete call and the store capture's lines (invocations, store calls, snapshots, items, outside reads), drops
 // what is older than the retention.
-import { closeSync, openSync, readSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
 	APP_RUNS_URL,
@@ -10,6 +11,7 @@ import {
 	type ItemLine,
 	type NotHermeticLine,
 	type OutsideReadLine,
+	type ReplaySeedFile,
 	type SnapshotLine,
 	type StoreLine,
 } from "@graph-bench/contracts";
@@ -18,7 +20,11 @@ import {
 	type Records,
 	Records as RecordsOf,
 } from "../records";
-import { VERSIONS_CAPTURE_FOLDER } from "../versions";
+import {
+	SEEDED_RUN_PREFIX,
+	VERSIONS_CAPTURE_FOLDER,
+	Versions,
+} from "../versions";
 import { CaptureCallsFold } from "./capture-calls-fold";
 import {
 	captureFilesIn,
@@ -51,6 +57,57 @@ interface CaptureIntakeOptions {
 	touchedRoots?(roots: ReadonlySet<string>): void;
 	/** Before each tick's read: the hook's settings file kept current. */
 	beforeRead?(): void;
+}
+
+/**
+ * A seeded run's invoke (CLI decision 10): kept as any run's, its replay mark and server run taken off so it is a run of
+ * its own graph in the pool; the root's store, which a replay takes no snapshot of, is the seed it ran on.
+ */
+function keepSeededRun(
+	records: Records,
+	line: InvokeLine,
+	keptEntry: ((line: InvokeLine) => void) | undefined,
+): void {
+	const { replay = "", run_id: _, ...kept } = line;
+	keptEntry?.(kept);
+	if (line.parentEntry) return;
+	let seed: ReplaySeedFile;
+	try {
+		seed = JSON.parse(
+			readFileSync(
+				join(
+					Versions.storeSeedsFolderOf(records),
+					`${encodeURIComponent(replay)}.json`,
+				),
+				"utf8",
+			),
+		);
+	} catch {
+		return;
+	}
+	const head = { t: line.t, pid: line.pid };
+	for (const namespace of seed.namespaces) {
+		const items = seed.items
+			.filter(
+				(item) => JSON.stringify(item.namespace) === JSON.stringify(namespace),
+			)
+			.map((item) => {
+				// the hook's own item hash, so an identical seed reads as one
+				const hash = createHash("sha256")
+					.update(JSON.stringify([item.namespace, item.key, item.value]))
+					.digest("hex")
+					.slice(0, 32);
+				records.entries.addItem({ ...head, ...item, type: "item", hash });
+				return hash;
+			});
+		records.entries.addSnapshot({
+			...head,
+			type: "snapshot",
+			entry: line.entry,
+			namespace,
+			items,
+		});
+	}
 }
 
 /** One store capture line into the records; the root call it is of, when it says. */
@@ -161,10 +218,9 @@ function readCaptureFiles(
 			options.app?.kept(call);
 			options.keptCall?.(call);
 		};
-		// a version server's invocations make no run: replays and its other runs are never kept as runs
-		const keptEntry = name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`)
-			? undefined
-			: options.keptEntry;
+		// a version server's invocations make no run: replays and its other runs are never kept as runs, but a seeded run
+		const isVersions = name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`);
+		const keptEntry = isVersions ? undefined : options.keptEntry;
 		for (const line of read.lines) {
 			let parsed: unknown;
 			try {
@@ -173,6 +229,16 @@ function readCaptureFiles(
 				continue;
 			}
 			const type = (parsed as { type?: unknown } | null)?.type;
+			const replay = (parsed as { replay?: unknown }).replay;
+			if (
+				isVersions &&
+				type === "invoke" &&
+				typeof replay === "string" &&
+				replay.startsWith(SEEDED_RUN_PREFIX)
+			) {
+				keepSeededRun(records, parsed as InvokeLine, options.keptEntry);
+				continue;
+			}
 			if (typeof type === "string" && STORE_LINES.has(type)) {
 				const root = keepStoreLine(
 					records,

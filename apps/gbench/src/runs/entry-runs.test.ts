@@ -10,6 +10,7 @@ import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import { Recording } from "../recording";
 import { runOriginOf } from "../records";
+import { Versions } from "../versions";
 import { Runs } from ".";
 
 const line = (fields: object) =>
@@ -284,6 +285,46 @@ test("14: a version server's folder is read too, offsets by path; its replay's e
 	expect(records.runs.ofRunId("vs-run")).toBeUndefined();
 	expect(records.poolOf("intake")).toEqual([]);
 	expect(records.captured.fileOffset("versions/v2/5.jsonl")).toBeGreaterThan(0);
+});
+
+test("CLI decision 10: a seeded run on a version server is kept as a run of its graph, in the pool, its seed its store", () => {
+	const { records, intake } = projectWith([]);
+	const id = "seeded-run:abc";
+	Versions.writeSeedFile(records, id, {
+		case: "gap",
+		namespaces: [
+			["documents", "u1"],
+			["profile_writes", "u1"],
+		],
+		items: [
+			{ namespace: ["documents", "u1"], key: "cv", value: { text: "cv" } },
+		],
+	});
+	const versionFolder = join(
+		records.project.captureFolder,
+		"versions",
+		"original",
+	);
+	mkdirSync(versionFolder, { recursive: true });
+	writeFileSync(
+		join(versionFolder, "5.jsonl"),
+		`${[invoke("s1", "intake", { run_id: "vs-run", replay: id }), read("s1", 1)].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	expect(records.entries.ofReplay(id)).toEqual([]);
+	expect(records.runs.ofRunId("s1")?.graphId).toBe("intake");
+	const [kept] = records.poolOf("intake");
+	expect(kept?.entry).toBe("s1");
+	const held = records.entries.get("s1");
+	expect(held && records.entries.seedOf(held)).toMatchObject({
+		namespaces: [
+			["documents", "u1"],
+			["profile_writes", "u1"],
+		],
+		items: [
+			{ namespace: ["documents", "u1"], key: "cv", value: { text: "cv" } },
+		],
+	});
 });
 
 test("15: the pool counts an identical input on an identical seed once; the tags program runs once per entry; a stale entry is kept apart", () => {

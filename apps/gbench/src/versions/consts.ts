@@ -19,3 +19,5 @@ export const ORIGINAL_NAME = "original";
 export const VERSIONS_CAPTURE_FOLDER = "versions";
 /** Inside the project's records folder, the replays' seed files (store-capture §5). */
 export const STORE_SEEDS_FOLDER = "store-seeds";
+/** A seeded run's replay id begins so (CLI decision 10): its invoke is kept as an entry of its own run, never a sample's. */
+export const SEEDED_RUN_PREFIX = "seeded-run:";
