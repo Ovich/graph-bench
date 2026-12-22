@@ -350,6 +350,11 @@ export function entryReadsOf(database: Database) {
 			/** Every entry kept with a run, none of a replay. */
 			kept: (): EntryRecord[] =>
 				entriesWhere("replay IS NULL ORDER BY started_at"),
+			/** T115: the kept entries no tags program has tagged yet. */
+			untagged: (): EntryRecord[] =>
+				entriesWhere(
+					"replay IS NULL AND tags_hash IS NULL ORDER BY started_at",
+				),
 			/** A replay's entries: its store lines become the sample's store. */
 			ofReplay: (replay: string): EntryRecord[] =>
 				entriesWhere("replay = ?", replay),

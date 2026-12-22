@@ -165,7 +165,10 @@ export function poolLines(records: Records): string[] {
 				codesOf(pool),
 				row.inside ? `inside ${row.inside}` : "",
 				row.stale ? `${row.stale} stale` : "",
-				notHermetic ? `${notHermetic} not hermetic` : "",
+				// T115: the flag in words: a read found what neither its seed nor its own writes held
+				notHermetic
+					? `${notHermetic} not hermetic (a store read found what another writer changed during the run; show <run> --store names it)`
+					: "",
 				tags ? `tags ${tags}` : "",
 				sizes ? `store ${sizes}` : "",
 			]

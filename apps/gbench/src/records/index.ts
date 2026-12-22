@@ -68,6 +68,7 @@ import {
 	gatherCheckouts,
 	tellSharedRootHome,
 } from "./gather-checkouts";
+import { hermeticFromSeedsOnce } from "./hermetic-from-seeds";
 import { HOOK_STATUSES_TABLE, hookStatusesOf } from "./hook-statuses";
 import {
 	checkoutCopiesOf,
@@ -1310,6 +1311,13 @@ function open(folder: string, options: RecordsOptions) {
 				sayOnce(
 					dirname(path),
 					`${seeded} app case${seeded === 1 ? "" : "s"} seeded from their recorded reads`,
+				);
+			// T115: a not-hermetic flag only a missing seed raised goes once the seed holds what its read found
+			const hermetic = hermeticFromSeedsOnce(database);
+			if (hermetic)
+				sayOnce(
+					dirname(path),
+					`${hermetic} case${hermetic === 1 ? "" : "s"} no longer not hermetic: ${hermetic === 1 ? "its read found" : "their reads found"} what the seed rebuilt from the reads holds, no other writer`,
 				);
 		},
 		/** The freed space given back to the disk after a purge; false when a reader held the file. */

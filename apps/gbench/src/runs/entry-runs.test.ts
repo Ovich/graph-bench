@@ -818,3 +818,106 @@ test("T111: the T101 rebuild seeds a get that found nothing as absent, a nested 
 		key: "gone",
 	});
 });
+
+test("T115: cases kept after a first read get tags; one whose lines another read took in catches up at the next read that looks", () => {
+	const { records, readNow, append, programRuns } = taggingProject();
+	append([
+		...rootBegun,
+		line({ type: "root_ended", entry: "e1", root_run_id: "e1" }),
+	]);
+	readNow();
+	readNow();
+	readNow();
+	expect(records.entries.get("e1")?.tags).toEqual(["seed:1"]);
+	// kept later, by the tagging reads
+	append([
+		invoke("e2", "intake", {
+			run_id: "srv-2",
+			endSaid: true,
+			input: { userId: "u2" },
+		}),
+		snapshot("e2", ["a"]),
+		line({ type: "root_ended", entry: "e2", root_run_id: "e2" }),
+	]);
+	readNow();
+	readNow();
+	expect(records.entries.get("e2")?.tags).toEqual(["seed:1"]);
+	// kept by a read that tags nothing (another process's, a verb's before the intake started): caught up after
+	append([
+		invoke("e3", "intake", {
+			run_id: "srv-3",
+			endSaid: true,
+			input: { userId: "u3" },
+		}),
+		line({ type: "root_ended", entry: "e3", root_run_id: "e3" }),
+	]);
+	Calls.captured.readNow(records, { folder: records.project.captureFolder });
+	expect(records.entries.get("e3")?.tags).toBeUndefined();
+	// the next read that looks (one bringing lines; an idle one looks once in 5 s, T19) catches it up
+	append([
+		invoke("e4", "intake", { run_id: "srv-4", input: { userId: "u4" } }),
+	]);
+	readNow();
+	expect(records.entries.get("e3")?.tags).toEqual(["seed:0"]);
+	// e4 still runs: left to its settled read
+	expect(records.entries.get("e4")?.tags).toBeUndefined();
+	expect(programRuns()).toBe(3);
+});
+
+test("T115: a not-hermetic flag only a missing seed raised goes once the rebuilt seed holds what its read found; another writer's stays", () => {
+	const flag = (entry: string, namespace: string[], key: string) =>
+		line({
+			type: "not_hermetic",
+			entry,
+			node: "n",
+			step: 1,
+			op: "get",
+			namespace,
+			key,
+		});
+	const { records } = projectWith([
+		...clientShape(),
+		// e1's first read of its cv: the old hook took no seed and called it otherwise
+		flag("e1", ["documents", "person", "p1"], "cv"),
+		// e3: wrote its offer, then read another value: another writer
+		invoke("e3", "application", { input: { userId: "u3" } }),
+		line({
+			type: "store",
+			entry: "e3",
+			node: "n",
+			step: 1,
+			seq: 6,
+			op: "put",
+			namespace: ["offers", "p3"],
+			key: "o",
+			value: { v: 1 },
+		}),
+		line({
+			type: "store",
+			entry: "e3",
+			node: "n",
+			step: 1,
+			seq: 7,
+			op: "get",
+			namespace: ["offers", "p3"],
+			key: "o",
+			result: { namespace: ["offers", "p3"], key: "o", value: { v: 9 } },
+		}),
+		flag("e3", ["offers", "p3"], "o"),
+	]);
+	expect(records.entries.get("e1")?.notHermetic).toBeDefined();
+	records.saySeedsFromReadsOnce();
+	expect(records.entries.get("e1")?.notHermetic).toBeUndefined();
+	expect(records.entries.get("e3")?.notHermetic).toMatchObject({ key: "o" });
+	// record says it in words
+	writeFileSync(
+		join(records.project.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { application: "./a.ts:graph" } }),
+	);
+	expect(poolLines(records).join("\n")).toContain(
+		"1 not hermetic (a store read found what another writer changed during the run; show <run> --store names it)",
+	);
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
+		"1 app case seeded from their recorded reads\n1 case no longer not hermetic: its read found what the seed rebuilt from the reads holds, no other writer",
+	);
+});

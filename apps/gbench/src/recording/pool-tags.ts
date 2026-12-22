@@ -131,13 +131,18 @@ export function tagEntries(
 	const by = { program: program.mark, rule: TAGGING_RULE };
 	const entries: EntryRecord[] = changed
 		? records.entries.kept().filter((entry) => !roots.has(entry.root))
-		: settled.flatMap((root) =>
-				records.entries.ofRoot(root).filter((entry) => !entry.replay),
-			);
+		: [
+				...settled.flatMap((root) =>
+					records.entries.ofRoot(root).filter((entry) => !entry.replay),
+				),
+				...untaggedOf(records, roots),
+			];
 	// one program call per hash: an entry and its duplicates, here or tagged before, share its tags
 	const due = new Map<string, EntryRecord[]>();
 	const retagged = new Map<string, number>();
-	for (const entry of entries) {
+	for (const entry of new Map(
+		entries.map((each) => [each.entry, each]),
+	).values()) {
 		const tagsHash = tagsHashOf(program.mark, records.entries.hashesOf(entry));
 		const ruleFixed = entry.taggedBy?.rule !== TAGGING_RULE;
 		if (entry.tagsHash === tagsHash && !ruleFixed) continue;
@@ -164,6 +169,16 @@ export function tagEntries(
 			text: `${count} case${count === 1 ? "" : "s"} re-tagged: ${[...retagged.keys()].join(" / ")}`,
 		});
 }
+
+/**
+ * T115: every kept case is tagged; one no settled read tagged (its root's end never read in this instance's life, its
+ * lines taken in by another read) catches up at the next, never while its root still fills.
+ */
+const untaggedOf = (
+	records: Records,
+	filling: ReadonlyMap<string, boolean>,
+): EntryRecord[] =>
+	records.entries.untagged().filter((entry) => !filling.has(entry.root));
 
 /** Runs the program once per hash due, on its first entry's input and seed, and keeps its tags on every entry of it. */
 function tagAll(
