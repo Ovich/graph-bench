@@ -1632,9 +1632,10 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 	let experimentShow: Promise<string> | undefined;
 	// a held line (`try --wait`, `working`) says the stage's words through the verb's own numbering
 	const heldSaid: string[] = [];
-	const heldLine = inOwnNumbers(async ({ say }) => {
-		say?.(Overview.stageNow(shop.records)?.words ?? "");
-		return { exit: 0, text: "", next: [] };
+	const { answerOf } = await import("../lib/verb-answers");
+	const heldLine = inOwnNumbers(async (context) => {
+		context.say?.(Overview.stageNow(shop.records)?.words ?? "");
+		return answerOf(context, "try", "", [], 0);
 	});
 	const showOf = (args: string[]) =>
 		verbRoutes
