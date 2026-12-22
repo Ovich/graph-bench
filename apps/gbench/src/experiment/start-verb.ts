@@ -382,6 +382,8 @@ async function started(
 		costLine(records, plan, replays, held),
 		...runsLines(plan, replays),
 		...permissionLines(context, request, plan.read.workOn.graph),
+		// T85: said at once, as the judging agent is launched beside the line: a line past its bound says nothing after
+		`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`,
 		...(plan.recorded.grew
 			? [
 					`  the pool grew since the dry run: its list is pinned; ${plural(plan.recorded.grew, "case")} more would be chosen now, in another experiment`,
@@ -423,7 +425,7 @@ async function started(
 	});
 	if (done.sent)
 		context.say?.(
-			`  the original: ${replaysText(done)}; its outputs wait for the judging agent: ${judgingAgentLine()}`,
+			`  the original: ${replaysText(done)}; its outputs wait for the judging agent`,
 		);
 	const judged = judgedOf(records, experiment, plan.references);
 	const setAside = setAsideIn(experiment);
