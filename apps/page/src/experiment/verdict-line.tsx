@@ -4,7 +4,7 @@
 // versions, brief: no interval, a question by its number where the list numbers them, the guards counted (their names are
 // the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip and at the
 // version's head.
-import type { OverviewVerdict } from "@graph-bench/contracts";
+import { type OverviewVerdict, SAME_BAND } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
 import { intervalWordsOf, resultOf, spreadWordsOf } from "./verdict-figures";
 
@@ -37,11 +37,17 @@ function aimWordsOf(
 	const { word } = resultOf(verdict);
 	const on = `on ${nameOf(verdict.reading)}`;
 	if (word === "too few") return `too few cases for a result ${on}`;
-	if (verdict.withinSpread)
-		return `same ${on}: within the original's own spread${isBrief ? "" : ` (${spreadWordsOf(verdict)})`}`;
-	if (word === "same") return `same ${on}: the outputs were identical`;
+	if (verdict.standing === "tied")
+		return `same ${on}: the outputs were identical`;
 	const interval = !isBrief && intervalWordsOf(verdict);
-	return `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? "not yet sure"}${interval ? ` (${interval})` : ""}`;
+	if (word === "same")
+		return `same ${on}: within ±${SAME_BAND} of no change${interval ? ` (${interval})` : ""}`;
+	// T51: inside the original's own spread nothing is settled yet: the spread is what to read
+	const doubt =
+		verdict.withinSpread && !isBrief
+			? `the original alone varies ${spreadWordsOf(verdict)}`
+			: interval;
+	return `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? "not yet sure"}${doubt ? ` (${doubt})` : ""}`;
 }
 
 /** The list's form: no interval, the guards counted, a question named by its number where the list numbers them. */

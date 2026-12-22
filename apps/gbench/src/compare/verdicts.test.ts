@@ -191,7 +191,7 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 	expect(strict?.difference?.high).toBeLessThan(0);
 });
 
-test("T14: a result inside the original's own spread reads same, never better or worse; outside it, as it was", () => {
+test("T14: a result inside the original's own spread reads not yet sure (T51), never better or worse; outside it, as it was", () => {
 	// 10 cases, each passing now that failed before: better on its own
 	const better = readOf(10);
 	expect(better?.standing).toBe("better");
@@ -207,7 +207,7 @@ test("T14: a result inside the original's own spread reads same, never better or
 		spread: { low: -1, high: 1 },
 	});
 	const { guardrail: _, ...plain } = inside as NonNullable<typeof inside>;
-	expect(standingWordOf(plain)).toBe("same");
+	expect(standingWordOf(plain)).toBe("can't tell");
 	// a guardrail with no drop keeps saying so
 	expect(standingWordOf(inside as NonNullable<typeof inside>)).toBe(
 		"no loss seen",

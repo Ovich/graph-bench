@@ -6,6 +6,7 @@ import {
 	judgeText,
 	missingText,
 	reasonInNames,
+	SAME_BAND,
 	type StandingWord,
 	standingWordOf,
 	tooLongText,
@@ -116,11 +117,13 @@ function questionText(
 		return `${verdict.winRate || verdict.difference ? `${moved.up} of ${n} ${unit} up, ${moved.down} down` : `${n} ${unit}`}; a result needs ${needed}`;
 	if (standing === "not judged yet") return "not judged yet";
 	const down = `${moved.down} of ${n} down`;
-	if (verdict.withinSpread)
+	if (verdict.withinSpread && standingWordOf(verdict) !== "same")
 		return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
 	switch (standingWordOf(verdict)) {
 		case "better":
 			return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
+		case "same":
+			return `${moved.up} of ${n} ${unit} up, ${moved.down} down · within ±${SAME_BAND} of no change`;
 		case "worse":
 			return `${moved.down} of ${n} ${unit} down${moved.up ? `, ${moved.up} up` : ""}`;
 		default: {

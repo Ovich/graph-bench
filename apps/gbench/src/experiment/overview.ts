@@ -149,7 +149,8 @@ function endedAs(
 }
 
 /**
- * The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike.
+ * The version confirmed, else the one better on most questions to improve, those it is worse on taken off; the newest of
+ * two alike.
  * Each by its last comparison judged whole, up to that one: half a version's answers make none the best.
  */
 function bestOf(
@@ -192,7 +193,12 @@ function bestOf(
 					]
 				: [];
 		});
-		const better = results.filter((each) => each.standing === "better").length;
+		// T51: better only on a question to improve; one that must not get worse never makes a version the best
+		const better = results.filter(
+			(each) =>
+				each.standing === "better" &&
+				!questions.find(({ name }) => name === each.criterion)?.guardrail,
+		).length;
 		return better || decided?.kind === "confirmed"
 			? [
 					{

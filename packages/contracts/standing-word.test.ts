@@ -21,3 +21,24 @@ test("a question that must not worsen reads no loss seen only with no case down;
 	).toBe("can't tell");
 	expect(standingWordOf({ standing: "tied" })).toBe("same");
 });
+
+test("T51: same only on an interval within the band of no change; inside the A/A spread otherwise can't tell", () => {
+	const of = (low: number, high: number, withinSpread?: true) =>
+		standingWordOf({
+			standing: NONE,
+			grader: "pairwise",
+			winRate: { value: (low + high) / 2, low, high },
+			...(withinSpread ? { withinSpread } : {}),
+		});
+	expect(of(0.47, 0.53)).toBe("same");
+	expect(of(0.3, 0.7)).toBe("can't tell");
+	// score +52, interval +2 to +100, inside the original's −50 to +100
+	expect(of(0.51, 1, true)).toBe("can't tell");
+	expect(
+		standingWordOf({
+			standing: "better",
+			grader: "pairwise",
+			withinSpread: true,
+		}),
+	).toBe("can't tell");
+});

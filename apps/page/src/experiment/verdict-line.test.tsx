@@ -1,4 +1,4 @@
-// T14: a result inside the original's own spread reads the same, with that spread, never better or worse.
+// T14, T51: a result inside the original's own spread is not yet sure, with that spread, never better, worse or same.
 import { expect, test } from "bun:test";
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -15,10 +15,19 @@ const aim: OverviewVerdict = {
 	withinSpread: true,
 };
 
-test("inside the A/A spread: same, and the spread in the score unit", () => {
+test("inside the A/A spread: not yet sure, and the spread in the score unit (T51)", () => {
 	const html = renderToStaticMarkup(<VerdictLine verdicts={[aim]} />);
 	expect(html).toContain(
-		"same on says-when: within the original&#x27;s own spread (−20 to +30)",
+		"6 of 8 cases better on says-when, not yet sure (the original alone varies −20 to +30)",
+	);
+	expect(html).not.toContain("same");
+});
+
+test("same only with the interval itself near no change, the band said (T51)", () => {
+	const near = { ...aim, winRate: { value: 0.5, low: 0.46, high: 0.54 } };
+	const html = renderToStaticMarkup(<VerdictLine verdicts={[near]} />);
+	expect(html).toContain(
+		"same on says-when: within ±10 of no change (−8 to +8)",
 	);
 });
 
@@ -39,9 +48,9 @@ test("in the list, brief: no spread or interval, the guards counted, the whole l
 		/>,
 	);
 	expect(html).toContain(
-		"same on question 1: within the original&#x27;s own spread</span>",
+		"6 of 8 cases better on question 1, not yet sure</span>",
 	);
 	expect(html).toContain(">must not get worse: 1 got worse<");
 	expect(html).toContain("recruiter-would-rather-receive got worse");
-	expect(html).toContain("spread (−20 to +30)");
+	expect(html).toContain("varies −20 to +30)");
 });

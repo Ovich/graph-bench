@@ -1,6 +1,6 @@
 // A comparison as `show compare:<n> --json` and the page read it (node-replay §3 compare): two versions of an experiment
 // judged on the same cases, criterion by criterion, with no overall winner.
-import type { CriterionGrader } from "./rubric";
+import { type CriterionGrader, scoreOf } from "./rubric";
 
 /** A mean over the cases and its 95 % interval, never zero-width; a difference's is unbounded (±Infinity) on one case. */
 export interface CaseInterval {
@@ -69,25 +69,48 @@ export type StandingWord =
 	| "no loss seen"
 	| "can't tell";
 
-/** The word for a question's verdict; one not judged yet, or on too few cases, can't tell; one inside the A/A spread, same (no loss seen on a guardrail with no drop). */
-export function standingWordOf({
-	standing,
-	guardrail,
-	withinSpread,
+/** T51: how near no change, either way in the score unit, an interval must lie to read "same". */
+export const SAME_BAND = 10;
+
+/** The interval's two ends within ±SAME_BAND of no change. */
+export function isNearNone({
+	grader,
+	winRate,
+	difference,
 }: {
-	standing: CriterionStanding;
-	guardrail?: GuardrailState;
-	withinSpread?: true;
-}): StandingWord {
+	grader?: CriterionGrader;
+	winRate?: CaseInterval;
+	difference?: CaseInterval;
+}): boolean {
+	const interval = winRate ?? difference;
+	return Boolean(
+		grader &&
+			interval &&
+			[interval.low, interval.high].every(
+				(end) => Math.abs(scoreOf(grader, Boolean(winRate), end)) <= SAME_BAND,
+			),
+	);
+}
+
+/**
+ * The word for a question's verdict; one not judged yet, or on too few cases, can't tell. Same only on identical outputs
+ * or an interval near no change (T51); one inside the A/A spread is never better or worse, and can't tell unless that.
+ */
+export function standingWordOf(
+	verdict: {
+		standing: CriterionStanding;
+		guardrail?: GuardrailState;
+		withinSpread?: true;
+	} & Parameters<typeof isNearNone>[0],
+): StandingWord {
+	const { standing, guardrail, withinSpread } = verdict;
 	if (standing === "tied") return "same";
-	// T14: inside the original's own spread, never better or worse; a guardrail with no drop still says so
-	if (withinSpread)
-		return guardrail === "no drop seen" ? "no loss seen" : "same";
-	if (standing === "worse" || guardrail === "breached") return "worse";
-	if (standing === "better") return "better";
-	return standing === "no clear difference" && guardrail === "no drop seen"
-		? "no loss seen"
-		: "can't tell";
+	if (!withinSpread && (standing === "worse" || guardrail === "breached"))
+		return "worse";
+	if (!withinSpread && standing === "better") return "better";
+	if (standing !== "no clear difference") return "can't tell";
+	if (guardrail === "no drop seen") return "no loss seen";
+	return isNearNone(verdict) ? "same" : "can't tell";
 }
 
 /** Cases missing for a version (`v2`) or on a criterion, or short of samples, of those there are. */

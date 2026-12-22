@@ -10,6 +10,7 @@ import {
 	missingText,
 	type PairJudgement,
 	scoreOf,
+	standingWordOf,
 	tooLongText,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
@@ -260,7 +261,7 @@ const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
 /** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
-/** T14: `the original against itself −12 to +15, this inside it`, in the one score unit. */
+/** T14: `the original against itself −12 to +15`, in the one score unit; T51: a result inside it, `not yet sure (the original alone varies −12 to +15)`. */
 export function spreadText(verdict: CriterionVerdict): string | undefined {
 	const { spread, grader, winRate, withinSpread } = verdict;
 	if (!spread) return undefined;
@@ -268,7 +269,10 @@ export function spreadText(verdict: CriterionVerdict): string | undefined {
 		const score = Math.round(scoreOf(grader, Boolean(winRate), value));
 		return score > 0 ? `+${score}` : `${score}`;
 	};
-	return `the original against itself ${bound(spread.low)} to ${bound(spread.high)}${withinSpread ? ", this inside it" : ""}`;
+	const varies = `${bound(spread.low)} to ${bound(spread.high)}`;
+	return withinSpread && standingWordOf(verdict) === "can't tell"
+		? `not yet sure (the original alone varies ${varies})`
+		: `the original against itself ${varies}${withinSpread ? ", this inside it" : ""}`;
 }
 
 function beyondText(verdict: CriterionVerdict): string {
