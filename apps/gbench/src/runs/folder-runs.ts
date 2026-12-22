@@ -57,6 +57,8 @@ export interface StartedRun {
 	threadId: string;
 	/** False when the bench does not record (recording#D3): the run went to its server, nothing of it is kept. */
 	recorded: boolean;
+	/** Recording off (T93): settles once what the run cost is counted, at its end. */
+	costCounted?: Promise<void>;
 	/** run-node#1247: the node the thread was written "as" before a `run --node`. */
 	seededAs?: string;
 }
@@ -114,7 +116,8 @@ export class FolderRuns {
 
 	/**
 	 * Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background.
-	 * While the bench does not record (recording#D3), nothing of it is kept but what it costs: false.
+	 * While the bench does not record (recording#D3), nothing of it is kept but what it costs: `costCounted`, settled once
+	 * it is counted.
 	 */
 	private async startFollowing(
 		server: ServerConnection,
@@ -129,7 +132,7 @@ export class FolderRuns {
 			/** run-config#1254: the run's `configurable`. */
 			config?: Record<string, unknown>;
 		},
-	): Promise<boolean> {
+	): Promise<{ costCounted?: Promise<void> }> {
 		const iterator = stream[Symbol.asyncIterator]();
 		// read while the server answers, so the instance is never held by it (T38)
 		const commit = commitOfSoon(this.context.folder);
@@ -153,8 +156,7 @@ export class FolderRuns {
 			throw new RunStartFailed("the server's stream named no run", EXIT.failed);
 		this.knownRunIds.add(runId);
 		if (this.records.recordings.current() === undefined) {
-			this.countUnkept(run.graphId, iterator);
-			return false;
+			return { costCounted: this.countUnkept(run.graphId, iterator) };
 		}
 		this.records.runs.create({
 			graphId: run.graphId,
@@ -198,18 +200,19 @@ export class FolderRuns {
 			},
 			rest,
 		);
-		return true;
+		return {};
 	}
 
 	/** A run with recording off is paid all the same: its stream is read to its end for what it costs, and nothing else. */
 	private countUnkept(
 		graphId: string,
 		iterator: AsyncIterator<StreamPart>,
-	): void {
+	): Promise<void> {
 		const counted = streamDollars(this.records, {
 			[Symbol.asyncIterator]: () => iterator,
 		}).then((dollars) => countUnkeptRun(this.records, graphId, dollars));
 		this.context.holdFor?.(counted);
+		return counted;
 	}
 
 	private metadataOf(name: string): Record<string, unknown> {
@@ -265,7 +268,7 @@ export class FolderRuns {
 			...(opts.interruptAfter ? { interruptAfter: opts.interruptAfter } : {}),
 			...(opts.config ? { config: { configurable: opts.config } } : {}),
 		});
-		const recorded = await this.startFollowing(
+		const { costCounted } = await this.startFollowing(
 			server,
 			{ graphId, name, threadId: thread.thread_id },
 			stream,
@@ -282,7 +285,8 @@ export class FolderRuns {
 			graphId,
 			name,
 			threadId: thread.thread_id,
-			recorded,
+			recorded: !costCounted,
+			...(costCounted ? { costCounted } : {}),
 			...(seeded ? { seededAs: seeded.asNode } : {}),
 		};
 	}
@@ -328,7 +332,7 @@ export class FolderRuns {
 			metadata: this.metadataOf(name),
 			...(config ? { config: { configurable: config } } : {}),
 		});
-		const recorded = await this.startFollowing(
+		const { costCounted } = await this.startFollowing(
 			server,
 			{ graphId, name, threadId },
 			stream,
@@ -350,7 +354,13 @@ export class FolderRuns {
 				earlier.name !== name
 			)
 				this.records.runs.update(earlier, { threadStatus: "resumed" });
-		return { graphId, name, threadId, recorded };
+		return {
+			graphId,
+			name,
+			threadId,
+			recorded: !costCounted,
+			...(costCounted ? { costCounted } : {}),
+		};
 	}
 
 	wait(

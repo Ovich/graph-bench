@@ -16,6 +16,8 @@ setDefaultTimeout(20_000);
 const sse = (event: string, data: unknown) =>
 	`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
+let streamsOpen = false;
+
 /** An Agent Server whose runs answer slowly and call nothing: their cost never lands while the test runs. */
 const server = Bun.serve({
 	hostname: "127.0.0.1",
@@ -25,6 +27,23 @@ const server = Bun.serve({
 		if (path === "/threads") return Response.json({ thread_id: "t" });
 		if (path.endsWith("/state"))
 			return Response.json({ values: {}, next: [], tasks: [] });
+		if (path.endsWith("/runs/stream") && streamsOpen) {
+			// a run under way: its stream stays open a while, so a run with recording off is not counted yet
+			const opened = new ReadableStream({
+				async start(controller) {
+					controller.enqueue(
+						new TextEncoder().encode(
+							sse("metadata", { run_id: crypto.randomUUID() }),
+						),
+					);
+					await Bun.sleep(1500);
+					controller.close();
+				},
+			});
+			return new Response(opened, {
+				headers: { "content-type": "text/event-stream" },
+			});
+		}
 		if (path.endsWith("/runs/stream")) {
 			await Bun.sleep(200);
 			return new Response(sse("metadata", { run_id: crypto.randomUUID() }), {
@@ -81,4 +100,33 @@ test("T93: a hold goes when released, when its run never came, and when its run'
 	const ended = holdRunEstimate(records, 0.8);
 	ended.toRun({ graphId: "shop", name: "r1" });
 	expect(capGate(records, 0.5, "a run")).toBeUndefined();
+});
+
+test("T93: a run with recording off holds its estimate until its cost is counted at its end: the next one near the cap is refused meanwhile", async () => {
+	streamsOpen = true;
+	const { records, context } = shopWith({ dollars: 0 });
+	records.recordings.stop();
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
+	const { dollars } = runEstimateOf(records, "shop");
+	expect(dollars).toBeGreaterThan(0);
+	setCap(records, dollars * 1.5, "one run", new Date().toISOString());
+	const run = () =>
+		runVerb(context, {
+			verb: "run",
+			args: ["shop"],
+			flags: { background: true },
+			folder: context.folder,
+			inputText: "{}",
+		});
+	const [first, second] = await Promise.all([run(), run()]);
+	expect(first.exit).not.toBe(2);
+	expect(second.exit).toBe(2);
+	// the first answered, its stream still open: what it holds stays until its cost is counted
+	const third = await run();
+	expect(third.exit).toBe(2);
+	expect(third.text).toContain("held by runs under way");
+	await Bun.sleep(2000);
+	expect((await run()).exit).not.toBe(2);
+	streamsOpen = false;
 });

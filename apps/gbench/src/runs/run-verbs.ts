@@ -583,6 +583,10 @@ export const runVerb: VerbHandler = async (context, request) => {
 	}
 };
 
+/** A run with recording off, as a hold reads it: no run kept, let go once its cost is counted. */
+const costCountedOf = ({ costCounted }: StartedRun) =>
+	(costCounted ?? Promise.resolve()).then(() => undefined);
+
 /** A run past the cap's gate, `hold` given the run once it started. */
 async function runPastCap(
 	runs: FolderRuns,
@@ -639,8 +643,11 @@ async function runPastCap(
 		}),
 	);
 	if ("exit" in started) return started;
-	if (!started.recorded)
+	if (!started.recorded) {
+		// T93: recording off, held until its cost is counted at its end
+		hold.toRun(costCountedOf(started));
 		return Recording.notRecordedAnswer(context, "run", started);
+	}
 	hold.toRun(started);
 	const address = `${graphId}/${started.name}`;
 	if (request.flags.background)
@@ -713,8 +720,11 @@ async function nodeRun(
 		}),
 	);
 	if ("exit" in started) return started;
-	if (!started.recorded)
+	if (!started.recorded) {
+		// T93: recording off, held until its cost is counted at its end
+		hold.toRun(costCountedOf(started));
 		return Recording.notRecordedAnswer(context, "run", started);
+	}
 	hold.toRun(started);
 	const address = `${graphId}/${started.name}`;
 	// exp-reading#1249: what went in, a null marked, so an empty channel shows before its call is read
