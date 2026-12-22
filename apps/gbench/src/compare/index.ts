@@ -27,7 +27,7 @@ import {
 } from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
-import { givesOn } from "./question-tries";
+import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import {
 	CONVERSATIONS_SPLIT,
@@ -152,6 +152,12 @@ export const Compare = {
 			self: selfCommand(),
 			...(references ? { references } : {}),
 		}),
+	/** T49: the size of an output as its judges would read it, warned over what a judge reads whole. */
+	readSizeText: (
+		places: ScriptPlaces,
+		question: RubricCriterion,
+		samples: readonly SampleRecord[],
+	) => readSizeText(question, samples, { ...places, self: selfCommand() }),
 	readsReferences,
 	/** A sample as a judge of these steps reads it, through the reader an experiment names for them, when it names one. */
 	asRead: (

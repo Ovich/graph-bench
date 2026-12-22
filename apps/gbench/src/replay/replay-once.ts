@@ -363,7 +363,13 @@ async function wholeGraphOf(
 	return {
 		...(values === undefined
 			? {}
-			: { final: { node: found.graph, output: values } }),
+			: {
+					final: {
+						node: found.graph,
+						output: values,
+						isFinalState: true as const,
+					},
+				}),
 		...(lines.length || seed.namespaces.length
 			? { store: storeViewOf(seed, lines, { seededFrom: found.name }) }
 			: {}),

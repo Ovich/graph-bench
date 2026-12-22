@@ -489,9 +489,13 @@ function triedLines(
 		if (seen.has(key) || broken.has(check ?? reader ?? "") || !own.length)
 			return [];
 		seen.add(key);
+		// T49: a whole graph's output can be far larger than a step's: its size said, warned over what a judge reads whole
+		const size = read.workOn.step
+			? []
+			: [Compare.readSizeText(places, question, own) ?? []].flat();
 		const without = Compare.givesOn(places, question, own, references);
 		const [first] = without;
-		if (!first) return [];
+		if (!first) return size;
 		const what = check
 			? `check ${check}`
 			: reader
@@ -500,6 +504,7 @@ function triedLines(
 		const gives = check || reader ? "gives nothing" : "holds nothing to judge";
 		if (without.length < own.length)
 			return [
+				...size,
 				`${what} ${gives} on ${shortList(without.map((each) => each.case))} as recorded (${first.why})`,
 			];
 		const inside = isAtFinal.has(name) ? ["at the final step"] : [];
@@ -549,7 +554,13 @@ function recordedSamples(
 						.map(({ node, result }) => ({ node, output: result })),
 					// an app's invocation keeps no final state: nothing recorded to try a question on
 					...(isWhole && run?.values !== undefined
-						? [{ node: graph, output: run.values }]
+						? [
+								{
+									node: graph,
+									output: run.values,
+									isFinalState: true as const,
+								},
+							]
 						: []),
 				],
 				sources: input,

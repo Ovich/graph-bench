@@ -40,6 +40,8 @@ export interface SampleRecord {
 		ms?: number;
 		/** On the step it ran on to: whether what that step was given holds words the replayed step wrote. */
 		isUsing?: boolean;
+		/** A whole graph's final state, named after the graph (store-capture §3); read as what the run changed (T49). */
+		isFinalState?: true;
 	}[];
 	/** The case's recorded input, as the sample was replayed from it. */
 	sources: unknown;

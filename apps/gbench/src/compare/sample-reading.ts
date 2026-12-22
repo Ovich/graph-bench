@@ -6,7 +6,7 @@
 // (store-capture §5).
 import { existsSync } from "node:fs";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
-import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
+import { probeScript, runScript } from "../lib/check-scripts";
 import {
 	isScriptPath,
 	type SampleRecord,
@@ -76,23 +76,58 @@ export function nodeOutputText(output: unknown): string {
 	return last ? aiMessageText(last.message.parts) : outputText(output);
 }
 
-function plainText(nodes: SampleRecord["nodes"], wanted: string[]): SampleText {
-	const read = nodesIn(nodes, wanted);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * A whole graph's final state as what its run changed (T49): each key whose value differs from the input's, compact; of a
+ * list the input began, only what was added. Never the whole state: a judge reads what the graph did.
+ */
+export function changedStateText(values: unknown, input: unknown): string {
+	if (!isRecord(values)) return outputText(values);
+	const given = isRecord(input) ? input : {};
+	const lines = Object.entries(values).flatMap(([key, value]) => {
+		const was = given[key];
+		if (Bun.deepEquals(value, was)) return [];
+		const isGrown =
+			Array.isArray(value) &&
+			Array.isArray(was) &&
+			was.length > 0 &&
+			was.every((each, at) => Bun.deepEquals(each, value[at]));
+		return isGrown
+			? [
+					`${key} (+${value.length - was.length}): ${JSON.stringify(value.slice(was.length))}`,
+				]
+			: [`${key}: ${JSON.stringify(value)}`];
+	});
+	return lines.length ? ["### state changed", ...lines].join("\n") : "";
+}
+
+/** A whole graph's final state: marked so, or, recorded before the mark, the last node of a sample with a store. */
+const isFinalStateOf = (
+	{ nodes, store }: SampleRecord,
+	entry: SampleRecord["nodes"][number],
+) => entry.isFinalState ?? (store !== undefined && entry === nodes.at(-1));
+
+function plainText(sample: SampleRecord, wanted: string[]): SampleText {
+	const read = sample.nodes.filter(({ node }) => wanted.includes(node));
 	if (!read.length) return { leftOut: `no output of ${wanted.join(", ")}` };
-	if (read.length === 1) return nodeOutputText(read[0]?.output);
+	const textOf = (entry: SampleRecord["nodes"][number]) =>
+		isFinalStateOf(sample, entry)
+			? changedStateText(entry.output, sample.sources)
+			: nodeOutputText(entry.output);
+	const [only] = read;
+	if (read.length === 1 && only) return textOf(only);
 	return read
-		.map(({ node, output }) => `### ${node}\n${nodeOutputText(output)}`)
+		.map((entry) => `### ${entry.node}\n${textOf(entry)}`)
 		.join("\n\n");
 }
 
-/** The nodes as text, then the store's changes where the sample's run made any. */
-function withStoreChanges(
-	{ nodes, store }: SampleRecord,
-	wanted: string[],
-): SampleText {
-	const read = plainText(nodes, wanted);
-	return typeof read === "string" && store?.changes.length
-		? `${read}\n\n${storeChangesText(store)}`
+/** The nodes as text, a whole graph's final state as what it changed, then the store's changes where the run made any. */
+function withStoreChanges(sample: SampleRecord, wanted: string[]): SampleText {
+	const read = plainText(sample, wanted);
+	return typeof read === "string" && sample.store?.changes.length
+		? `${read}\n\n${storeChangesText(sample.store)}`
 		: read;
 }
 

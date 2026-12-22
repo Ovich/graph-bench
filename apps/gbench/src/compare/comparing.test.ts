@@ -656,7 +656,9 @@ test("T49: an answer read partly is not counted; its item is handed out again in
 		comparisonLines(
 			Compare.stateOf(bench.records, drawn.n) as ComparisonState,
 		).join("\n"),
-	).toContain("1 answer read partly: handed out again smaller; only whole reads are counted");
+	).toContain(
+		"1 answer read partly: handed out again smaller; only whole reads are counted",
+	);
 });
 
 test("T49: an item still read partly after the last smaller hand-out is never counted, and said with the read: to name", () => {

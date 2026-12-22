@@ -4,6 +4,7 @@ import type { RubricCriterion } from "@graph-bench/contracts";
 import type { SampleRecord } from "../records";
 import { marksOf } from "./checks";
 import type { Scripts } from "./comparison-draw";
+import { JUDGE_FILE_MOST_BYTES, shownBytesOf } from "./judge-files";
 import { isEmptyText, samplesRead } from "./sample-reading";
 
 /** An output a question can do nothing with: its case, and why. */
@@ -40,4 +41,28 @@ export function givesOn(
 			return nothing(sample, text?.leftOut ?? "nothing is read");
 		return isEmptyText(text) ? nothing(sample, "an empty output") : [];
 	});
+}
+
+/**
+ * T49: about how large an output of these samples is as its judges read it, `~12 kB`; over half a hand-out file (a pair
+ * would be split into parts), with the `read:` to name. Undefined for a check, or nothing read.
+ */
+export function readSizeText(
+	{ name, nodes, check, reader }: RubricCriterion,
+	samples: readonly SampleRecord[],
+	scripts: Scripts,
+): string | undefined {
+	if (check) return undefined;
+	const bytes = [
+		...samplesRead(samples, nodes, {
+			...scripts,
+			...(reader ? { name: reader } : {}),
+		}).values(),
+	].flatMap((text) => (typeof text === "string" ? [shownBytesOf(text)] : []));
+	if (!bytes.length) return undefined;
+	const mean = bytes.reduce((sum, each) => sum + each, 0) / bytes.length;
+	const size = `each output is ~${Math.max(1, Math.round(mean / 1000))} kB as recorded`;
+	return 2 * mean > JUDGE_FILE_MOST_BYTES
+		? `"${name}": ${size}: name a read: for this question`
+		: `"${name}": ${size}`;
 }
