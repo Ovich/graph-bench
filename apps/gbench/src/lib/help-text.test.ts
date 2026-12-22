@@ -62,6 +62,16 @@ test("what a file's questions, checks, readers and references look like is in st
 		expect(text).toContain(said);
 });
 
+test("C3 #13: start's help lays the file out as gbench start drafts it and the skill shows it: final and work_on under agent:", () => {
+	const parsed = parseCommand(["start", "--help"]);
+	const text = "entry" in parsed ? verbHelpText(parsed.entry) : "";
+	const at = (line: string) => text.indexOf(line);
+	expect(at("  agent:")).toBeGreaterThan(at("  person:"));
+	expect(at("    final: <graph>/<step>")).toBeGreaterThan(at("  agent:"));
+	expect(at("    work_on: <graph>/<step>")).toBeGreaterThan(at("  agent:"));
+	expect(text).toContain("any line may stand under either");
+});
+
 test("CLI decision 2: --yes and --unpriced-ok are refused, the line to run instead spelling the yes --ok", () => {
 	expect(parseCommand(["capture", "on", "--yes"])).toEqual({
 		refused:

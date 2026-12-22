@@ -92,11 +92,12 @@ const JSON_RULES = [
 ].join("\n");
 
 /** An experiment's file, as `gbench start --help` shows it. */
-const FILE_FORM = `  person:                        # decided by the person; where a line stands says who decided it
+const FILE_FORM = `  person:                        # decided by the person; any line may stand under either, where it stands says who decided it
     see: <what they want to see>
+    may pay for: [<model>, …]
+  agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
-  agent:
     cases: { from: recording:<n> }  # from: <graph> (its kept cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
     better:                      # which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
@@ -112,7 +113,6 @@ const FILE_FORM = `  person:                        # decided by the person; whe
     how it gets there: <how a change at work_on is seen at final, where start finds no case using it>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
     original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
-    may pay for: [<model>, …]
     safe to replay: [<step>, …]  # those that write and send nothing for real; a whole graph: all
   a check: words <10-45> | numbers-in-sources, the bench's own, or a program of yours, a file beside this one; what follows its path is its arg (check: ./checks/days.mjs 2):
     export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
