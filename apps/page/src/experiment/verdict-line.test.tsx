@@ -124,3 +124,28 @@ test("V5-4: the guards counted in the words the grid and show say them, never `h
 		renderToStaticMarkup(<VerdictLine isBrief verdicts={[kept, open]} />),
 	).toContain(">must not get worse: 1 no loss seen, 1 can&#x27;t tell<");
 });
+
+test("C3-2-13: outputs identical to the original's on some cases: the line says so in the CLI's words", () => {
+	const same = {
+		...aim,
+		standing: "too few cases" as const,
+		n: 6,
+		cases: 6,
+		moved: { up: 0, down: 0 },
+		needed: 7,
+		withinSpread: undefined,
+		identicalCases: { count: 4, of: 6 },
+	};
+	const html = renderToStaticMarkup(<VerdictLine verdicts={[same]} />);
+	expect(html).toContain(
+		"0 of 6 cases up, 0 down; a result needs 7 · the version&#x27;s outputs are identical to the original&#x27;s on 4 of 6 cases: the change did not reach the output",
+	);
+	const tied = {
+		...aim,
+		standing: "tied" as const,
+		identicalCases: { count: 8, of: 8 },
+	};
+	expect(renderToStaticMarkup(<VerdictLine verdicts={[tied]} />)).toContain(
+		"same on says-when: the version&#x27;s outputs are identical to the original&#x27;s on 8 of 8 cases: the change did not reach the output",
+	);
+});

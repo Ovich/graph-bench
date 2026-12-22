@@ -4,7 +4,11 @@
 // versions, brief: no interval, a question by its own short name as the pane names it (T65), the guards counted (their names are
 // the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip and at the
 // version's head.
-import { type OverviewVerdict, SAME_BAND } from "@graph-bench/contracts";
+import {
+	identicalOutputsWordsOf,
+	type OverviewVerdict,
+	SAME_BAND,
+} from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
 import {
 	figureOf,
@@ -38,8 +42,23 @@ const UNSURE = "can't tell";
 const isJudged = (verdict: OverviewVerdict) =>
 	resultOf(verdict).word !== "judging";
 
-/** What the first question to improve says; nothing before it is judged; brief, without its interval or spread. */
+/** What the first question to improve says; whole, with the cases the version gave the original's outputs on, as show
+ * says them (C3-2-13). */
 function aimWordsOf(
+	verdict: OverviewVerdict,
+	isBrief = false,
+): string | undefined {
+	const { identicalCases } = verdict;
+	if (!identicalCases || isBrief || !isJudged(verdict))
+		return movedWordsOf(verdict, isBrief);
+	const sameOutputs = identicalOutputsWordsOf(identicalCases);
+	if (verdict.standing === "tied")
+		return `same on ${identifierOf(verdict.reading)}: ${sameOutputs}`;
+	return `${movedWordsOf(verdict, isBrief)} · ${sameOutputs}`;
+}
+
+/** How the first question to improve moved; nothing before it is judged; brief, without its interval or spread. */
+function movedWordsOf(
 	verdict: OverviewVerdict,
 	isBrief = false,
 ): string | undefined {

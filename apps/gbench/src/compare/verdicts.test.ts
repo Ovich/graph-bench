@@ -232,3 +232,85 @@ test("T14: a result inside the original's own spread reads not yet sure (T51), n
 		better as NonNullable<typeof better>,
 	]);
 });
+
+test("C3-2-13: a verdict counts the cases where the version's outputs are identical to the original's, whatever the grader", () => {
+	const names = Array.from({ length: 6 }, (_, at) => `c${at}`);
+	const base = {
+		experiment: 1,
+		a: "original",
+		b: "v2",
+		selfCheck: false,
+		rubric: 1,
+		confidence: 0.95,
+		least: 7,
+		tried: 1,
+		threads: Object.fromEntries(names.map((name) => [name, name])),
+		folder: "",
+		pairs: names.map((of, at) => ({
+			id: `p${at}`,
+			case: of,
+			a: `a${at}`,
+			b: `b${at}`,
+		})),
+		leftOut: [],
+		checksFailed: [],
+		readTexts: [],
+	};
+	// pairwise: 4 pairs settled as the same output on both sides, 2 never answered
+	const [pairwise] = verdictsOf(
+		{
+			...base,
+			criteria: [
+				{ name: "facts", asks: "Facts?", grader: "pairwise", nodes: ["r"] },
+			],
+			files: [],
+		} as unknown as ComparisonSetup,
+		[0, 1, 2, 3].map((at) => ({
+			from: "settled",
+			item: `p${at}`,
+			reading: "facts",
+			value: 0.5,
+		})),
+	);
+	expect(pairwise?.identicalCases).toEqual({ count: 4, of: 6 });
+	// single: each case's two outputs read as one reply, so graded alike on every case
+	const [single] = verdictsOf(
+		{
+			...base,
+			criteria: [
+				{ name: "tone", asks: "Tone?", grader: "single", nodes: ["r"] },
+			],
+			files: [
+				{
+					grader: "single",
+					path: "f",
+					answers: "f.answers",
+					reading: "tone",
+					items: names.map((_, at) => ({
+						id: `i${at}`,
+						samples: [`a${at}`, `b${at}`],
+					})),
+				},
+			],
+		} as unknown as ComparisonSetup,
+		names.map((_, at) => ({
+			from: "f.answers",
+			item: `i${at}`,
+			reading: "tone",
+			value: 3,
+		})),
+	);
+	expect(single?.identicalCases).toEqual({ count: 6, of: 6 });
+	// none identical: no count
+	const [differ] = verdictsOf(
+		{
+			...base,
+			criteria: [
+				{ name: "facts", asks: "Facts?", grader: "pairwise", nodes: ["r"] },
+			],
+			files: [],
+		} as unknown as ComparisonSetup,
+		[],
+	);
+	expect(differ?.identicalCases).toBeUndefined();
+});

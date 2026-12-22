@@ -34,6 +34,8 @@ export interface OverviewVerdict {
 	/** T14: the original against itself on it, and whether its result lies inside that (CriterionVerdict's). */
 	spread?: { low: number; high: number };
 	withinSpread?: true;
+	/** C3-2-13: the cases the version gave the original's outputs on (CriterionVerdict's). */
+	identicalCases?: { count: number; of: number };
 }
 
 /** Two versions compared; a version's own comparisons are those it is `b` of. */
