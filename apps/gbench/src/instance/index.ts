@@ -836,6 +836,9 @@ function serveStarted(
 	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
 	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
 	writeBusyWith(canonical, null);
+	// T81: stopped by a signal, it ends its version servers as `--stop` does; each leads a process group of its own
+	for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
+		process.once(signal, () => void stopServing());
 }
 
 /**
