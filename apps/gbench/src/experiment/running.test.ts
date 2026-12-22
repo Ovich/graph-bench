@@ -461,9 +461,10 @@ test("CLI decision 7: no judging agent asking is exit 4, the same line to go on 
 	expect(alone.exit).toBe(4);
 	expect(alone.text).toContain("no judging agent asked for them");
 	expect(alone.next[0]).toStartWith("gbench start ");
-	// T72: in the bench's own home, the judging agent is told it
+	// T72: a home other than the default is told to the judging agent; the default one goes unsaid
+	const home = process.env.GBENCH_HOME;
 	expect(alone.next[1]).toEndWith(
-		`: gbench judge, with GBENCH_HOME=${process.env.GBENCH_HOME} in its environment`,
+		home ? `: gbench judge, with GBENCH_HOME=${home} in its environment` : ": gbench judge",
 	);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
 	expect(shop.sent).toHaveLength(18);

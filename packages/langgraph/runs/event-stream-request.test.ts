@@ -93,6 +93,7 @@ test("a localhost stream reaches a server on one loopback alone, the Host header
 			response.writeHead(200, { "content-type": "text/event-stream" });
 			response.end();
 		});
+		// loopback-guard: `loopback` is "::1" or "127.0.0.1", each loopback alone in turn
 		await new Promise<void>((done) => alone.listen(0, loopback, done));
 		const port = portOf(alone);
 		const opened = await openEventStream(`http://localhost:${port}/ok`, {
