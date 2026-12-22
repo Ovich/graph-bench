@@ -205,9 +205,19 @@ test("lab and resend from a shell with no key: no line offers the send, the refu
 			request("resend", [lab], { dry: true }),
 		);
 		expect((dry.data as { sendable: boolean }).sendable).toBe(false);
-		// NEW-14: a dry run that would be refused exits as the refusal does
-		expect(dry.exit).toBe(EXIT.refused);
-		expect(dry.next).toEqual([`gbench resend ${lab}`]);
+		// c2v1-2: a dry run sends nothing, so no key is no refusal of it: what it would meet besides is said, and the key
+		expect(dry.text).toContain(
+			"no key: a real send needs GBENCH_ANTHROPIC_API_KEY",
+		);
+		expect(dry.text).not.toContain("would be refused: no key");
+		expect(dry.next).not.toContain(`gbench resend ${lab}`);
+		let keyedExit: typeof dry.exit | undefined;
+		await withSendKey(PLACEHOLDER_KEY, async () => {
+			keyedExit = (
+				await resendVerb(context, request("resend", [lab], { dry: true }))
+			).exit;
+		});
+		expect(dry.exit).toBe(keyedExit as typeof dry.exit);
 		const sent = await resendVerb(context, request("resend", [lab]));
 		expect(sent.exit).toBe(EXIT.refused);
 		expect(sent.next).toEqual([`gbench resend ${lab}`]);

@@ -15,7 +15,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerText } from "../lib/reply-paths";
-import { benchKeyMissing, KEY_HINT } from "../lib/send-key";
+import { BENCH_KEY_VARIABLE, benchKeyMissing, KEY_HINT } from "../lib/send-key";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
 import {
@@ -809,7 +809,10 @@ function dryAnswer(
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 		...withoutLines(plan, "would send without"),
 	]);
-	const checked = checkedPlans(context, send, n);
+	// c2v1-2: a dry run sends nothing: no key is said, never its refusal; what else a send would meet still is
+	const keyMissing = context.send ? benchKeyMissing(context.send) : undefined;
+	const checked = checkedPlans({ ...context, send: undefined }, send, n);
+	const isSendable = checked.sendable && !keyMissing;
 	// fixes#D8: sendable, the CLI prints the line as typed minus --dry; refused, the gate's own next:
 	return labAnswer(
 		context,
@@ -824,13 +827,20 @@ function dryAnswer(
 				: []),
 			"dry: nothing sent, the files left as they were, no cost",
 			...(checked.sendable ? [] : [`would be refused: ${checked.why}`]),
+			...(keyMissing
+				? [`no key: a real send needs ${BENCH_KEY_VARIABLE}`, KEY_HINT]
+				: []),
 		].join("\n"),
-		checked.sendable ? [] : checked.next,
-		// NEW-14: a dry run that would be refused exits as the refusal does
+		checked.sendable
+			? keyMissing
+				? [gbenchLine("show", `lab:${send.lab.name}`)]
+				: []
+			: checked.next,
+		// NEW-14: a dry run that would be refused exits as the refusal does; no key is no refusal of a dry run
 		checked.sendable ? EXIT.done : EXIT.refused,
 		{
 			dry: true,
-			sendable: checked.sendable,
+			sendable: isSendable,
 			variants: send.plans.map((plan) => plan.name),
 		},
 	);
