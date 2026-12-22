@@ -90,7 +90,7 @@ test("V5-4: a result on too few cases says the CLI's can't tell and its reason, 
 		tone: "plain",
 	});
 	const row = renderToStaticMarkup(<VerdictLine isBrief verdicts={[few]} />);
-	expect(row).toContain(">must not get worse: 0 held, 1 can&#x27;t tell<");
+	expect(row).toContain(">must not get worse: 1 can&#x27;t tell<");
 	expect(row).toContain(
 		"keeps-the-facts: can&#x27;t tell, 0 of 6 cases up, 0 down; a result needs 7",
 	);
@@ -98,4 +98,26 @@ test("V5-4: a result on too few cases says the CLI's can't tell and its reason, 
 	expect(renderToStaticMarkup(<VerdictLine verdicts={[aim]} />)).toContain(
 		"can&#x27;t tell on keeps-the-facts: 0 of 6 cases up, 0 down; a result needs 7",
 	);
+});
+
+test("V5-4: the guards counted in the words the grid and show say them, never `held`", () => {
+	const kept: OverviewVerdict = {
+		reading: "keeps-the-facts",
+		grader: "pairwise",
+		standing: "no clear difference",
+		guardrail: "no drop seen",
+		n: 8,
+		moved: { up: 2, down: 0 },
+	};
+	expect(
+		renderToStaticMarkup(<VerdictLine isBrief verdicts={[kept]} />),
+	).toContain(">must not get worse: 1 no loss seen<");
+	const open = {
+		...kept,
+		reading: "tone",
+		guardrail: "drop not clear" as const,
+	};
+	expect(
+		renderToStaticMarkup(<VerdictLine isBrief verdicts={[kept, open]} />),
+	).toContain(">must not get worse: 1 no loss seen, 1 can&#x27;t tell<");
 });

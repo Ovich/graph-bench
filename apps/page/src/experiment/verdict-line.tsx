@@ -36,9 +36,6 @@ const SURE: Record<string, string> = {
 const isJudged = (verdict: OverviewVerdict) =>
 	resultOf(verdict).word !== "judging";
 
-/** The words a question that must not get worse reads as having held. */
-const HELD = new Set(["no loss seen", "same", "better"]);
-
 /** What the first question to improve says; nothing before it is judged; brief, without its interval or spread. */
 function aimWordsOf(
 	verdict: OverviewVerdict,
@@ -73,8 +70,8 @@ const tooFewGuardsOf = (open: readonly OverviewVerdict[]): string[] =>
 			: [];
 	});
 
-/** What became of the questions that must not get worse: `all 3 held`, `facts got worse`, `2 held, 1 can't tell` in the CLI's
- * word (V5-4), whole with why those on too few cases can't. */
+/** What became of the questions that must not get worse, counted in the words the grid and show say them (V5-4):
+ * `facts got worse`, `2 no loss seen, 1 can't tell`; whole with why those on too few cases can't. */
 function guardWordsOf(
 	guards: readonly OverviewVerdict[],
 	isBrief = false,
@@ -89,11 +86,14 @@ function guardWordsOf(
 				: `${worse.map((each) => identifierOf(each.reading)).join(", ")} got worse`,
 			isWorse: true,
 		};
-	const open = judged.filter((each) => !HELD.has(resultOf(each).word));
-	const held = judged.length - open.length;
-	const why = isBrief ? [] : tooFewGuardsOf(open);
+	const counted = new Map<string, number>();
+	for (const each of judged) {
+		const { word } = resultOf(each);
+		counted.set(word, (counted.get(word) ?? 0) + 1);
+	}
+	const why = isBrief ? [] : tooFewGuardsOf(judged);
 	return {
-		words: `must not get worse: ${open.length ? `${held} held, ${open.length} can't tell` : `all ${held} held`}${why.length ? ` (${why.join("; ")})` : ""}`,
+		words: `must not get worse: ${[...counted].map(([word, n]) => `${n} ${word}`).join(", ")}${why.length ? ` (${why.join("; ")})` : ""}`,
 		isWorse: false,
 	};
 }
