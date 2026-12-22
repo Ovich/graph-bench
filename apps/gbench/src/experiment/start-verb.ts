@@ -653,20 +653,50 @@ async function measuredFrom(
 	return await Versions.pinOriginal(Versions.at(context), ref);
 }
 
+/** What a check or reader's program changed alone may leave the same: the questions as before. */
+const PROGRAM_ONLY: readonly RubricChange["what"][] = [
+	"reader changed",
+	"check changed",
+];
+
+/**
+ * V5-m13: questions whose programs alone changed and that ask nothing again of the kept replays are the same questions:
+ * no new set, so no change of the questions counts against a result.
+ */
+function isReadingTheSame(
+	context: VerbContext<Records>,
+	held: ExperimentRecord,
+	rubric: ExperimentSetup["rubric"],
+	references: Plan["references"],
+): boolean {
+	const { records } = context;
+	const changes =
+		rubricsOf({ ...held.setup, rubrics: [held.setup.rubric, rubric] }).at(-1)
+			?.changes ?? [];
+	if (!changes.every(({ what }) => PROGRAM_ONLY.includes(what))) return false;
+	const asNow = { ...held, setup: { ...held.setup, rubric } };
+	const judged = judgedOf(records, asNow, references);
+	return askedByStart(context, asNow, judged)
+		.asked.flatMap((each) => Compare.notCountedNow({ records }, judged, each))
+		.every(({ asked }) => asked === 0);
+}
+
 /** The same experiment, its file taken as it is now: questions changed are a new set, and asked again. */
 async function takenAgain(
 	context: VerbContext<Records>,
-	{ n, setup }: ExperimentRecord,
-	{ path, read }: Plan,
+	held: ExperimentRecord,
+	{ path, read, references }: Plan,
 ): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
 	const { records } = context;
+	const { n, setup } = held;
 	// another experiment may have moved it since
 	await measuredFrom(context, setup.original, n);
 	const rubric = rubricOfFile(read, context.clock());
-	const isSame = Bun.deepEquals(
-		JSON.parse(JSON.stringify(rubric.criteria)),
-		setup.rubric.criteria,
-	);
+	const isSame =
+		Bun.deepEquals(
+			JSON.parse(JSON.stringify(rubric.criteria)),
+			setup.rubric.criteria,
+		) || isReadingTheSame(context, held, rubric, references);
 	const taken: ExperimentSetup = {
 		...setup,
 		file: { path, read },
