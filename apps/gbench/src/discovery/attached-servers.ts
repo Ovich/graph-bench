@@ -5,6 +5,7 @@ import {
 	AgentServer,
 	AssistantsRefused,
 	type Graph,
+	SCHEMAS_READ_LIMIT_MS,
 	type ServerConnection,
 	type ServerInfo,
 	type Unreachable,
@@ -454,7 +455,7 @@ export class AttachedServers {
 			});
 		}
 		this.alsoServesByUrl.set(server.url, refused);
-		await this.recordSchemas(
+		this.recordSchemas(
 			found.connection,
 			attachable.map((graph) => graph.graph_id),
 		);
@@ -463,19 +464,22 @@ export class AttachedServers {
 		return { kind: "attached", server, attached, refused, unsafe };
 	}
 
-	/** Each graph's schemas as its server gives them, into the records (graph-bench-state#D1); one unread is left as it was. */
-	private async recordSchemas(
-		connection: ServerConnection,
-		graphIds: string[],
-	) {
-		await Promise.all(
-			graphIds.map(async (graphId) => {
+	/**
+	 * Each graph's schemas as its server gives them, into the records (graph-bench-state#D1); one unread is left as it was.
+	 * Read after attach answers, one graph at a time, each waited on (T34): a JS server infers an Annotation graph's
+	 * schemas in a worker per read, so reads at once, or cut short and sent again, stack gigabytes on the person's server.
+	 */
+	private recordSchemas(connection: ServerConnection, graphIds: string[]) {
+		const waited = { ...connection, readLimitMs: SCHEMAS_READ_LIMIT_MS };
+		void (async () => {
+			for (const graphId of graphIds) {
 				const assistantId = this.assistantByGraph.get(graphId);
-				if (!assistantId) return;
-				const read = await AgentServer.schemas(connection, assistantId).catch(
+				if (!assistantId) continue;
+				const read = await AgentServer.schemas(waited, assistantId).catch(
 					() => undefined,
 				);
-				if (read)
+				if (!read) continue;
+				try {
 					this.records.state.setSchemas(graphId, {
 						inputSchema: read.input_schema,
 						outputSchema: read.output_schema,
@@ -483,8 +487,11 @@ export class AttachedServers {
 						configSchema: read.config_schema,
 						contextSchema: read.context_schema,
 					});
-			}),
-		);
+				} catch {
+					return; // the records closed while it read: the next attach reads them again
+				}
+			}
+		})();
 	}
 
 	/** Re-point one graph to another server, its history kept (D1). */
@@ -540,7 +547,7 @@ export class AttachedServers {
 			state: "up",
 		};
 		this.records.graphs.upsert(row);
-		await this.recordSchemas(found.connection, [graphId]);
+		this.recordSchemas(found.connection, [graphId]);
 		if (leftUrl !== undefined && leftUrl !== server.url)
 			this.dropIfEmpty(leftUrl);
 		// D28, D1: a re-point is an attach, its graph an act (v2-F5)

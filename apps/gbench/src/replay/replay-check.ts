@@ -44,14 +44,17 @@ export async function checkReplay(
 	if (refusal) throw new ReplayRefused(`${versionName}: ${refusal}`);
 	const connection = { url: served.url, headers: {} };
 	const read = serverReadsOf(at, versionName, served);
+	// one request waited on: a JS server infers an Annotation graph's schemas in a new worker on each read until one
+	// ends, so a short bound sent again stacked them, gigabytes on a client's workspace (T34)
+	const checking = { ...connection, readLimitMs: served.readyLimitMs };
 	const assistantId = await read("its graphs", () =>
-		assistantOf(connection, found.graph, versionName),
+		assistantOf(checking, found.graph, versionName),
 	);
 	const steps = await read("its graph's nodes", () =>
-		stepsHolding(connection, assistantId, found, versionName, through),
+		stepsHolding(checking, assistantId, found, versionName, through),
 	);
 	await read("its state schema", () =>
-		refuseDrift(connection, assistantId, found, versionName),
+		refuseDrift(checking, assistantId, found, versionName),
 	);
 	return { version, served, connection, assistantId, steps };
 }

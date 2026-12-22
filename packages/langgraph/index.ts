@@ -13,6 +13,7 @@ export {
 	seedCandidatesOf,
 	type Unreachable,
 } from "./agent-server";
+export { SCHEMAS_READ_LIMIT_MS } from "./agent-server/consts";
 export {
 	type AiMessage,
 	type ChatEvent,

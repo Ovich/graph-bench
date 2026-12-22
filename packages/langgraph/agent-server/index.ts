@@ -5,6 +5,7 @@ import {
 	CONNECT_TIMEOUT_MS,
 	REQUEST_TIMEOUT_MS,
 	RETRY_PAUSE_MS,
+	SCHEMAS_READ_LIMIT_MS,
 } from "./consts";
 
 export interface ServerInfo {
@@ -26,6 +27,8 @@ export interface Graph {
 export interface ServerConnection {
 	url: string;
 	headers: Record<string, string>;
+	/** How long the caller waits on one read (default `REQUEST_TIMEOUT_MS`). */
+	readLimitMs?: number;
 }
 
 export interface Connected {
@@ -121,12 +124,13 @@ async function fetchBounded(
 	url: string,
 	headers: Record<string, string>,
 	init: RequestInit = {},
+	limitMs = REQUEST_TIMEOUT_MS,
 ): Promise<Fetched> {
 	try {
 		const response = await fetch(url, {
 			...init,
 			headers: { ...headers, ...(init.headers as Record<string, string>) },
-			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+			signal: AbortSignal.timeout(limitMs),
 		});
 		return { kind: "answered", response };
 	} catch (error) {
@@ -376,6 +380,8 @@ async function readJson(
 	const fetched = await fetchBounded(
 		`${connection.url}${path}`,
 		connection.headers,
+		{},
+		connection.readLimitMs,
 	);
 	if (fetched.kind === "failed") throw new ServerRefused(path, 0);
 	if (!fetched.response.ok)
@@ -451,7 +457,7 @@ async function schemas(
 	connection: ServerConnection,
 	assistantId: string,
 ): Promise<GraphSchemas> {
-	return (await readJson(
+	return (await readShared(
 		connection,
 		`/assistants/${encodeURIComponent(assistantId)}/schemas`,
 	)) as GraphSchemas;
@@ -464,10 +470,38 @@ async function subgraphSchemas(
 	connection: ServerConnection,
 	assistantId: string,
 ): Promise<Record<string, GraphSchemas>> {
-	return (await readJson(
+	return (await readShared(
 		connection,
 		`/assistants/${encodeURIComponent(assistantId)}/subgraphs?recurse=true`,
 	)) as Record<string, GraphSchemas>;
+}
+
+/** The schemas reads in flight, by server and path: every reader waits on the one request (T34). */
+const sharedReads = new Map<string, Promise<unknown>>();
+
+/**
+ * A schemas read shared by every caller while it runs: a JS server infers an Annotation graph's schemas in a new worker
+ * thread on each read until one ends (a full TypeScript program each), so a second request would stack another. The one
+ * request is bounded by `SCHEMAS_READ_LIMIT_MS`; each caller waits its own `readLimitMs`, the request going on without it.
+ */
+function readShared(connection: ServerConnection, path: string) {
+	const key = `${connection.url}${path}`;
+	let reading = sharedReads.get(key);
+	if (!reading) {
+		reading = readJson(
+			{ ...connection, readLimitMs: SCHEMAS_READ_LIMIT_MS },
+			path,
+		).finally(() => sharedReads.delete(key));
+		sharedReads.set(key, reading);
+	}
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const givenUp = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => reject(new ServerRefused(path, 0)),
+			connection.readLimitMs ?? REQUEST_TIMEOUT_MS,
+		);
+	});
+	return Promise.race([reading, givenUp]).finally(() => clearTimeout(timer));
 }
 
 /**
