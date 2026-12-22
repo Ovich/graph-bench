@@ -166,3 +166,30 @@ test("V5-m15: two versions re-asked in one start: the progress counts every judg
 	expect(stage?.of).toBe(asked);
 	expect(stage?.words).toContain(`of ${asked} judgments`);
 }, 60_000);
+
+test("V5-m13: a reader edit that re-asks nothing is no change of the questions: no new set, the bar where it was", async () => {
+	const shop = shopWith();
+	mkdirSync(join(shop.folder, "readers"), { recursive: true });
+	const reader = (body: string) =>
+		writeFileSync(
+			join(shop.folder, "readers", "own.mjs"),
+			`export default ({ nodes: [{ output }] }) => ${body};`,
+		);
+	reader("output.reply ?? output");
+	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
+	await shop.judged(shop.start());
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const sets = () =>
+		shop.records.experiments.get(1)?.setup.rubrics?.length ?? 1;
+	expect(sets()).toBe(1);
+	// reads the same of every output: nothing to ask again
+	reader("(output.reply ?? output) /* the same, written otherwise */");
+	await shop.judged(shop.start());
+	expect(sets()).toBe(1);
+	// one that reads otherwise is a new set
+	reader('"says: " + (output.reply ?? output)');
+	await shop.judged(shop.start());
+	expect(sets()).toBe(2);
+}, 60_000);
