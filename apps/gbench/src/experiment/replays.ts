@@ -64,7 +64,7 @@ export function replaySender(
 					case: found.name,
 					...found.seed,
 				});
-			return Replay.replayOnce(target, found, {
+			const sample = Replay.replayOnce(target, found, {
 				id,
 				...(through ? { through } : {}),
 				safe,
@@ -72,6 +72,10 @@ export function replaySender(
 				capturedOf: Replay.capturedOf(records),
 				storeOf: Replay.storeOf(records),
 			});
+			// T59a: its seed goes with the replay, whatever came of it
+			return found.seed
+				? sample.finally(() => Versions.dropSeedFile(records, id))
+				: sample;
 		},
 		estimate: (found) => Replay.estimate(records, found, through),
 	};

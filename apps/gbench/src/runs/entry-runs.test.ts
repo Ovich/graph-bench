@@ -2,7 +2,7 @@
 // as runs, nested ones of their own graph, the join rule, items once by hash, retention, a version server's folder, the
 // pool. From fixture lines in FORMAT.md's "Store capture lines".
 import { expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -330,6 +330,8 @@ test("CLI decision 10: a seeded run on a version server is kept as a run of its 
 			{ namespace: ["documents", "u1"], key: "cv", value: { text: "cv" } },
 		],
 	});
+	// T59a: read once its run is over, its seed file goes
+	expect(readdirSync(Versions.storeSeedsFolderOf(records))).toEqual([]);
 });
 
 test("15: the pool counts an identical input on an identical seed once; the tags program runs once per entry; a stale entry is kept apart", () => {

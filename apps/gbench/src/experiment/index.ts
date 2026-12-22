@@ -3,7 +3,7 @@
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
 import type { ExperimentState } from "@graph-bench/contracts";
 import type { Records } from "../records";
-import { experimentOfVersion, stateOf } from "./experiment-state";
+import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { casesAsRecorded, replaysOf } from "./replay-pairs";
@@ -22,6 +22,8 @@ export { whyVerb } from "./why-verb";
 
 export const Experiment = {
 	stateOf,
+	/** The prefix of every replay id under experiment `n`, `exp:<n>/`. */
+	ownPrefix,
 	/** An experiment as its labels are read: its questions and the cases nobody is asked. */
 	calibrated: calibratedOf,
 	/** A question as it was first asked, under a name of its own beside the one in force. */

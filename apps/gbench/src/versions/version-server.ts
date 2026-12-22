@@ -10,6 +10,7 @@ import type { ChildProcess } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
@@ -105,18 +106,44 @@ export const versionCaptureFolderOf = (
 export const storeSeedsFolderOf = ({ project }: Pick<Records, "project">) =>
 	join(project.recordsFolder, STORE_SEEDS_FOLDER);
 
+const seedFileOf = (records: Pick<Records, "project">, replay: string) =>
+	join(storeSeedsFolderOf(records), `${encodeURIComponent(replay)}.json`);
+
+/** T59a: a replay's seed file, removed once its replay is over. */
+export const dropSeedFile = (
+	records: Pick<Records, "project">,
+	replay: string,
+): void => rmSync(seedFileOf(records, replay), { force: true });
+
+/** T59a: the seed files written before `before` of no replay a prefix of `kept` names (an unfinished experiment's),
+ * left by a replay cut off before it was over; the bytes they held. */
+export function dropOldSeeds(
+	records: Pick<Records, "project">,
+	before: number,
+	kept: readonly string[],
+): number {
+	const folder = storeSeedsFolderOf(records);
+	let freed = 0;
+	for (const name of existsSync(folder) ? readdirSync(folder) : []) {
+		const path = join(folder, name);
+		const replay = decodeURIComponent(name.replace(/\.json$/, ""));
+		const { mtimeMs, size } = statSync(path);
+		if (mtimeMs > before || kept.some((each) => replay.startsWith(each)))
+			continue;
+		rmSync(path, { force: true });
+		freed += size;
+	}
+	return freed;
+}
+
 /** `<records>/store-seeds/<replay id, URI-encoded>.json`: what the replay's private store starts with. */
 export function writeSeedFile(
 	records: Pick<Records, "project">,
 	replay: string,
 	seed: ReplaySeedFile,
 ): void {
-	const folder = storeSeedsFolderOf(records);
-	mkdirSync(folder, { recursive: true });
-	writeFileSync(
-		join(folder, `${encodeURIComponent(replay)}.json`),
-		JSON.stringify(seed),
-	);
+	mkdirSync(storeSeedsFolderOf(records), { recursive: true });
+	writeFileSync(seedFileOf(records, replay), JSON.stringify(seed));
 }
 
 /** What a worktree's server was started with: its PID and the hook it loads; reused only with the same. */
@@ -149,6 +176,7 @@ export async function serveVersion(
 ): Promise<Served> {
 	const { port, pid } = version;
 	const root = runFolderOf(records, version);
+	records.meta.set(usedKey(root), new Date().toISOString());
 	const isAsGiven = () =>
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
 			(each) => !each.isOurs || each.state === "same",
@@ -199,6 +227,18 @@ export async function serveVersion(
 		installed,
 	};
 }
+
+/** T59a: when a worktree last served a version, kept by its path: one unused for long is dropped at a start. */
+const usedKey = (root: string) => `used:${root}`;
+
+/** When the worktree at `root` last served a version; undefined when no serve said it. */
+export const lastServedOf = (
+	records: Records,
+	root: string,
+): number | undefined => {
+	const at = Date.parse(records.meta.get(usedKey(root)) ?? "");
+	return Number.isNaN(at) ? undefined : at;
+};
 
 /** The commit a worktree was last made ready for, its install done, kept by the worktree's path. */
 const readyKey = (root: string) => `ready:${root}`;

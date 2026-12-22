@@ -1,8 +1,10 @@
 // A version's life: a commit of the folder the agent works in, or the pinned original; held, served, stopped. What is edited
 // there since changes nothing: the bench replays the commit from a worktree of its own.
-import { existsSync, readdirSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { basename, join, relative, resolve } from "node:path";
+import { sizeOnDisk } from "../lib/folder-size";
 import { plural } from "../lib/plural";
+import { processIsAlive } from "../lib/process-alive";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records, VersionRecord } from "../records";
 import {
@@ -21,14 +23,17 @@ import {
 	holdCommit,
 	isCheckout,
 	isSameCommit,
+	removeBenchWorktree,
 	removeWorktree,
 	repoRootOf,
 	subjectOf,
+	toplevelOf,
 	uncommittedIn,
 	worktreeRootOf,
 } from "./version-git";
 import { VersionRefused } from "./version-refused";
 import {
+	lastServedOf,
 	runFolderOf,
 	type Served,
 	serveVersion,
@@ -327,15 +332,54 @@ export const versionLogsOf = ({ project }: Pick<Records, "project">): string =>
 	join(project.recordsFolder, "versions", "logs");
 
 /** The worktrees of the person's repository that the bench made under its own home, those there are. */
-export function versionFoldersOf({
-	project,
-}: Pick<Records, "project">): string[] {
+function versionFoldersOf({ project }: Pick<Records, "project">): string[] {
 	const folder = join(project.recordsFolder, "versions");
 	return existsSync(folder)
 		? readdirSync(folder)
 				.map((name) => join(folder, name))
 				.filter(isCheckout)
 		: [];
+}
+
+/** A worktree of the bench's own that went, and the bytes it held. */
+export interface DroppedFolder {
+	path: string;
+	bytes: number;
+}
+
+/**
+ * T59a: the bench's worktrees unused since `before` that serve no version `needed` (an unfinished experiment's) and run
+ * no server, removed; the next replay of one of their versions makes its worktree again. None outside a repository.
+ */
+export function dropUnusedFolders(
+	at: VersionsAt,
+	before: number,
+	needed: ReadonlySet<string>,
+): DroppedFolder[] {
+	const { records } = at;
+	const repoRoot = toplevelOf(at.folder);
+	const versions = records.versions.list();
+	return versionFoldersOf(records).flatMap((path) => {
+		const served = versions.filter(
+			(each) => resolve(runFolderOf(records, each)) === resolve(path),
+		);
+		const isInUse = served.some(
+			(each) =>
+				needed.has(each.name) ||
+				(each.pid !== undefined && processIsAlive(each.pid)),
+		);
+		const used = lastServedOf(records, path) ?? statSync(path).mtimeMs;
+		if (isInUse || used > before) return [];
+		const bytes = sizeOnDisk(path);
+		removeBenchWorktree(repoRoot, path);
+		return [{ path, bytes }];
+	});
+}
+
+/** `purge --all`: every worktree of the bench's own removed, their servers stopped first. */
+export async function removeFolders(at: VersionsAt): Promise<DroppedFolder[]> {
+	await stop(at, "all");
+	return dropUnusedFolders(at, Number.POSITIVE_INFINITY, new Set());
 }
 
 export function versionNamed(at: VersionsAt, name: string): VersionRecord {

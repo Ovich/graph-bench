@@ -21,14 +21,15 @@ import {
 } from "./version-git";
 import {
 	committedIn,
+	dropUnusedFolders,
 	packagesOf,
 	parentNameOf,
 	pinOriginal,
+	removeFolders,
 	replayRequiresOf,
 	serve,
 	stop,
 	uncommittedText,
-	versionFoldersOf,
 	versionHeldAs,
 	versionLogsOf,
 	versionNamed,
@@ -37,6 +38,8 @@ import {
 	versionsAt,
 } from "./version-lifecycle";
 import {
+	dropOldSeeds,
+	dropSeedFile,
 	storeSeedsFolderOf,
 	versionCaptureFolderOf,
 	writeSeedFile,
@@ -45,6 +48,7 @@ import {
 export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
 export type {
 	Committed,
+	DroppedFolder,
 	StoppedServer,
 	VersionsAt,
 } from "./version-lifecycle";
@@ -73,9 +77,11 @@ export const Versions = {
 	/** Two commits name the same code: equal, or one a short form of the other. */
 	isSameCommit,
 	parentOf: parentNameOf,
-	/** The worktrees versions ran in, those there are. */
-	foldersOf: versionFoldersOf,
 	logsOf: versionLogsOf,
+	/** T59a: the bench's worktrees unused for long that no unfinished experiment needs, removed at a start. */
+	dropUnusedFolders,
+	/** T59a, `purge --all`: every worktree of the bench's own removed by the bench, its servers stopped first. */
+	removeFolders,
 	/** One commit's code against another's: the files with their counts, or their lines too. */
 	changesBetween,
 	diffBetween,
@@ -91,6 +97,8 @@ export const Versions = {
 	/** Where replays' seed files go, `<replay id, URI-encoded>.json`: the version servers' `GBENCH_STORE_SEEDS`. */
 	storeSeedsFolderOf,
 	writeSeedFile,
+	dropSeedFile,
+	dropOldSeeds,
 	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
 	/** What a commit's gbench.json declares its stored data's shape (store-capture §5): a case kept under another is stale. */

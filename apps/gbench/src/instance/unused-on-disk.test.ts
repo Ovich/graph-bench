@@ -1,9 +1,20 @@
 // T59a: the disk the bench keeps is bounded: what a start drops, said once with the space freed; what purge names and removes.
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clock, folderWith, NOW } from "../calls/capture-fixture-files";
+import { git, scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
+import { setupOf } from "../records/recorded-fixture";
+import { Versions } from "../versions";
 import { purgeVerb } from "./purge-verb";
 import { dropUnusedOnDisk } from "./unused-on-disk";
 
@@ -61,4 +72,93 @@ test("a gather's copies: a plain purge names them with their size, purge --all r
 	});
 	expect(all.text).toContain(`removed ${copies}, kept by a gather`);
 	expect(existsSync(copies)).toBe(false);
+});
+
+test("versions' worktrees: one an unfinished experiment needs survives 14 days; unused 14 days once its experiments end, it goes; purge --all removes the rest itself", async () => {
+	const repository = scratchRepository();
+	const home = mkdtempSync(join(tmpdir(), "gbench-unused-"));
+	const records = Records.open(repository.main, { home, clock });
+	const context = {
+		folder: repository.main,
+		clock,
+		authHeader: undefined,
+		records,
+	};
+	const versions = join(records.project.recordsFolder, "versions");
+	const commit = git(repository.main, "rev-parse", "HEAD");
+	const [original, replayed] = ["original-abc", "replayed"].map((name) => {
+		const path = join(versions, name);
+		git(repository.main, "worktree", "add", "-q", "--detach", path, commit);
+		return path;
+	}) as [string, string];
+	records.versions.put({
+		name: "original",
+		ref: "HEAD",
+		commit,
+		worktree: original,
+		original: true,
+	});
+	records.versions.put({
+		name: "v1",
+		ref: "HEAD",
+		commit,
+		worktree: repository.main,
+		original: false,
+	});
+	const servedDaysAgo = (path: string, days: number) =>
+		records.meta.set(
+			`used:${path}`,
+			new Date(NOW - days * DAY_MS).toISOString(),
+		);
+	servedDaysAgo(original, 20);
+	servedDaysAgo(replayed, 20);
+	const ended = records.experiments.add(
+		"warmer?",
+		setupOf([], { versions: ["original", "v1"] }),
+	);
+	records.experiments.state(ended.n, "ended");
+	const running = records.experiments.add("kinder?", setupOf());
+	const seeds = Versions.storeSeedsFolderOf(records);
+	mkdirSync(seeds, { recursive: true });
+	const seed = (replay: string, days: number) =>
+		aged(join(seeds, `${encodeURIComponent(replay)}.json`), 100, days);
+	seed(`exp:${ended.n}/c/v1/1`, 15);
+	seed(`exp:${running.n}/c/original/1`, 15);
+	seed("seeded-run:x", 15);
+	seed("seeded-run:y", 1);
+	dropUnusedOnDisk(context);
+	expect(existsSync(original)).toBe(true);
+	expect(existsSync(replayed)).toBe(false);
+	expect(git(repository.main, "worktree", "list")).not.toContain("replayed");
+	expect(readdirSync(seeds).sort()).toEqual(
+		[`exp:${running.n}/c/original/1`, "seeded-run:y"]
+			.map((replay) => `${encodeURIComponent(replay)}.json`)
+			.sort(),
+	);
+	const said = Records.takeSaidOnce(records.project.recordsFolder);
+	expect(said).toContain(
+		"the versions' worktrees unused for 14 days (replayed), made again on their next replay",
+	);
+	expect(said).toContain("the replays' store seeds older than 14 days (200 B)");
+	// its experiment over, the original's worktree unused 13 days stays, 15 days goes
+	records.experiments.state(running.n, "ended");
+	servedDaysAgo(original, 13);
+	dropUnusedOnDisk(context);
+	expect(existsSync(original)).toBe(true);
+	servedDaysAgo(original, 15);
+	dropUnusedOnDisk(context);
+	expect(existsSync(original)).toBe(false);
+	// purge --all: every worktree the bench made, removed by the bench, never left to the person
+	const again = join(versions, "replayed");
+	git(repository.main, "worktree", "add", "-q", "--detach", again, commit);
+	const all = await purgeVerb(context, {
+		verb: "purge",
+		args: [],
+		flags: { all: true, ok: "all of it" },
+		folder: "",
+	});
+	expect(all.text).toContain(`removed ${again} (`);
+	expect(all.text).not.toContain("git worktree remove");
+	expect(existsSync(again)).toBe(false);
+	expect(git(repository.main, "worktree", "list").split("\n")).toHaveLength(1);
 });

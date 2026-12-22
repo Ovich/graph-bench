@@ -84,7 +84,7 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	const judges = Compare.judgesFolder(records.project);
 	mkdirSync(join(judges, "compare-1"), { recursive: true });
 	writeFileSync(join(judges, "compare-1", "single-kind-1.txt"), "an output");
-	// a version's: a worktree of the person's repository, and the bench's own logs beside it
+	// a version's: a worktree the bench made, and its logs beside it
 	const versions = join(records.project.recordsFolder, "versions");
 	mkdirSync(join(versions, "logs"), { recursive: true });
 	mkdirSync(join(versions, "replayed"));
@@ -106,12 +106,12 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(existsSync(judges)).toBe(false);
 	const left = join(versions, "replayed");
 	expect(all.text).toContain(
-		`left ${left}, a worktree of your repository: git worktree remove --force ${left}`,
+		`removed ${left} (17 B), a worktree the bench made to serve versions`,
 	);
 	const logs = join(versions, "logs");
 	expect(all.text).toContain(`removed ${logs}, the versions' logs`);
 	expect(existsSync(logs)).toBe(false);
-	expect(existsSync(left)).toBe(true);
+	expect(existsSync(left)).toBe(false);
 	expect(all.text).toContain("1 run, 1 captured call");
 	expect(all.text).toContain("1 capture file and 1 lab folder");
 	expect(existsSync(Lab.folderOf(records.project.recordsFolder))).toBe(false);

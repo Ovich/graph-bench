@@ -17,6 +17,7 @@ import { sizeWords } from "../lib/size-words";
 import { answerOf, refused } from "../lib/verb-answers";
 import { Records } from "../records";
 import { Runs } from "../runs";
+import { Versions } from "../versions";
 import { removeRecordedFiles } from "./recorded-files";
 import type { VerbHandler } from "./verb-routes";
 
@@ -240,10 +241,12 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 	].join("\n");
 }
 
-/** `purge --all`: every record of the folder, its capture files, its lab folders, its judges' files; the attached servers stay. */
-function purgedEverything(context: Parameters<VerbHandler>[0]) {
+/** `purge --all`: every record of the folder, its capture files, its lab folders, its judges' files, the versions'
+ * worktrees the bench made; the attached servers stay. */
+async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { records } = context;
 	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
+	const worktrees = await Versions.removeFolders(Versions.at(context));
 	const removal = removeRecordedFiles(records);
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
@@ -262,9 +265,9 @@ function purgedEverything(context: Parameters<VerbHandler>[0]) {
 			...removal.ofExperiments.map(
 				({ path, what }) => `removed ${path}, ${what}`,
 			),
-			...removal.worktrees.map(
-				(path) =>
-					`left ${path}, a worktree of your repository: git worktree remove --force ${path}`,
+			...worktrees.map(
+				({ path, bytes }) =>
+					`removed ${path} (${sizeWords(bytes)}), a worktree the bench made to serve versions`,
 			),
 			...purge.files.kept.map((file) => `left ${file.name}: ${file.why}`),
 		].join("\n"),

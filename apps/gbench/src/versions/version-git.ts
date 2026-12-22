@@ -60,7 +60,7 @@ export function jsonAt(folder: string, commit: string, file: string): unknown {
 /** Each folder's checkout root as git said it: a found one stays, a git process costs. */
 const rootsOf = new Map<string, string>();
 
-function toplevelOf(folder: string): string | undefined {
+export function toplevelOf(folder: string): string | undefined {
 	const held = rootsOf.get(folder);
 	if (held) return held;
 	const root = gitOutput(folder, "rev-parse", "--show-toplevel");
@@ -319,6 +319,18 @@ export const commitsOver = (
 export function removeWorktree(repoRoot: string, path: string): void {
 	unlinkLinksIn(path);
 	gitOutput(repoRoot, "worktree", "remove", "--force", path);
+}
+
+/** T59a: a worktree the bench made, gone whole: what git left of it removed, its record in the repository pruned; a
+ * folder no repository holds any more removed all the same. */
+export function removeBenchWorktree(
+	repoRoot: string | undefined,
+	path: string,
+): void {
+	if (repoRoot) removeWorktree(repoRoot, path);
+	else unlinkLinksIn(path);
+	rmSync(path, { recursive: true, force: true, maxRetries: 10 });
+	if (repoRoot) gitOutput(repoRoot, "worktree", "prune");
 }
 
 /**

@@ -17,8 +17,6 @@ interface RecordedFilesRemoval {
 	upgradeCopies: string[];
 	/** What else the experiments left on the disk, and what it was. */
 	ofExperiments: { path: string; what: string }[];
-	/** The worktrees of the person's repository the versions ran in: left to them. */
-	worktrees: string[];
 }
 
 /** Where the blocks upgrade moves the lab folders of the rows it clears. */
@@ -49,6 +47,10 @@ export function removeRecordedFiles(records: Records): RecordedFilesRemoval {
 			what: "what the judges read and wrote",
 		},
 		{ path: Versions.logsOf(records), what: "the versions' logs" },
+		{
+			path: Versions.storeSeedsFolderOf(records),
+			what: "the replays' store seeds",
+		},
 	].filter(({ path }) => existsSync(path));
 	for (const path of [
 		labsFolder,
@@ -62,6 +64,5 @@ export function removeRecordedFiles(records: Records): RecordedFilesRemoval {
 		labsFolder,
 		upgradeCopies,
 		ofExperiments,
-		worktrees: Versions.foldersOf(records),
 	};
 }

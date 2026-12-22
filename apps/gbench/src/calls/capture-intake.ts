@@ -74,6 +74,8 @@ function keepSeededRun(
 	} catch {
 		return;
 	}
+	// T59a: read once its run is over, the seed goes
+	Versions.dropSeedFile(records, replay);
 	const head = { t: line.t, pid: line.pid };
 	for (const namespace of seed.namespaces) {
 		const named = JSON.stringify(namespace);
