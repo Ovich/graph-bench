@@ -94,7 +94,7 @@ test("T124: a seed file's empty namespace, a placeholder that names no run id: e
 });
 
 test("V4-8: an item of the wrong shape (a string namespace, a part not a string, a key not a string) is named with its number and why", () => {
-	const refusedOf = (items: object[]) =>
+	const refusedOf = (items: unknown[]) =>
 		(seedOfText(JSON.stringify(items), "c") as { refused?: string }).refused;
 	const sound = { namespace: ["documents", "u1"], key: "a", value: {} };
 	expect(
