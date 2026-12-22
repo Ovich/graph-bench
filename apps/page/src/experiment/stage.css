@@ -24,6 +24,16 @@
 .stage-words {
 	overflow-wrap: break-word;
 }
+/* judging under way holds the room of its widest rate and time left (T144): nothing moves when they come */
+.stage-words[data-room] {
+	display: inline-grid;
+}
+.stage-words[data-room]::after {
+	content: attr(data-room);
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+}
 .stage-track {
 	display: grid;
 	grid-template-columns: repeat(5, 16px);

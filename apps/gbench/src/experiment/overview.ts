@@ -19,7 +19,7 @@ import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
-import { replaysLeftWords } from "./stage-pace";
+import { judgingPaceWords, replaysLeftWords } from "./stage-pace";
 import { versionNumbersOf } from "./version-numbers";
 import { Work } from "./work";
 
@@ -203,9 +203,12 @@ function stageOf(
 			standing,
 			version,
 			isUnderway,
-			// T47, T51: replays say the time left, as those in so far took
-			isUnderway && standing.at !== 3
-				? replaysLeftWords(key, standing)
+			// T47, T51: replays say the time left, as those in so far took; T144: judging its rate and time left
+			isUnderway
+				? (standing.at === 3 ? judgingPaceWords : replaysLeftWords)(
+						key,
+						standing,
+					)
 				: undefined,
 		),
 		...(isUnderway ? { since: sinceOf(key, standing.done) } : {}),

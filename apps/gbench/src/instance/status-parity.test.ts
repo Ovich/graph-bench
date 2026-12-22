@@ -1292,3 +1292,55 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
 	}
 }, 60_000);
+
+test("T144, V5-m6 parity: judging's count, rate and time left, over its last minutes of answers, said alike by the brief (try's progress the same stage words) and the page's stage (/api/experiments), read at other moments", async () => {
+	const { setSystemTime } = await import("bun:test");
+	const { shopWith, answerJudgeFile } = await import(
+		"../experiment/shop.fixture"
+	);
+	const { Overview } = await import("../experiment/overview");
+	const { judgeVerbOf } = await import("../experiment/judge-verb");
+	const { Compare } = await import("../compare");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	let files: string[] = [];
+	for (let i = 0; i < 300 && !files.length; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		files = running ? Compare.filesToJudge(shop.records, running.n) : [];
+	}
+	await judgeVerbOf({ answerMs: 500, startMs: 100 })(shop.context);
+	const t0 = Date.now();
+	const said: string[] = [];
+	try {
+		// a judge file answered every 40 s, the stage read at each: the rate comes once a minute of answers tells it
+		for (const [at, file] of files.slice(0, -1).entries()) {
+			setSystemTime(new Date(t0 + (at + 1) * 40_000));
+			answerJudgeFile(file);
+			Compare.readJudgesNow(shop.records);
+			said.push(Overview.stageNow(shop.records)?.words ?? "");
+		}
+		const page = (await experimentsOverviewResponse(shop.records).json()) as {
+			experiments: { stage: { words: string; waiting?: string } }[];
+		};
+		const stage = page.experiments.at(-1)?.stage;
+		const words = stage?.words;
+		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ judgments$/);
+		expect(words).toMatch(
+			/^judging v1 · \d+ of \d+ judgments, ~\d+\/min, (about \d+ min|under a minute) left$/,
+		);
+		// V5-m6: the CLI read half a minute after the page, at the same count, says the same
+		setSystemTime(new Date(Date.now() + 30_000));
+		parity(
+			Overview.briefLines(shop.records),
+			"judging's count, rate and time left",
+			[words, stage?.waiting].filter(Boolean).join(" · "),
+		);
+	} finally {
+		setSystemTime();
+	}
+	for (const file of files.slice(-1)) answerJudgeFile(file);
+	await line;
+}, 60_000);
