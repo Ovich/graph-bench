@@ -435,11 +435,13 @@ const verbTable: VerbEntry[] = [
 		usage:
 			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread\n" +
 			"  --config-file <path|->   the run's configurable (a JSON object); without it, the thread's newest run's\n" +
+			"  --ok '<their words>'   resume it though its graph's last run named a model with no price (they count as $0), the person's yes in their words; held on the spending cap as any run\n" +
 			JSON_RULES,
 		flags: {
 			value: "text",
 			"value-file": "text",
 			"config-file": "text",
+			ok: "text",
 		},
 		onNotFinished: RUN_GOES_ON,
 		answeredBy: "resume",

@@ -474,15 +474,28 @@ function runCapGate(
 	graphId: string,
 	unpricedOk: string | undefined,
 	sameRun: string,
-): { refused: string; next: string[] } | { hold: RunHold } {
+):
+	| { refused: string; next: string[] }
+	| { hold: RunHold; unpricedFirst?: string } {
 	const estimate = runEstimateOf(records, graphId);
-	if (estimate.isFirst && !unpricedOk?.trim() && !spendingOf(records))
+	const isCapped = Boolean(spendingOf(records));
+	if (estimate.isFirst && !unpricedOk?.trim() && !isCapped)
 		return {
 			refused: `a first run of ${graphId} has no price yet and may pay; with no spending cap set it goes only on the person's yes; nothing sent`,
 			next: [`${sameRun} --ok '<their words>'`, CAP_LINE],
 		};
 	const over = runCapRefusal(records, graphId, estimate, unpricedOk, sameRun);
-	return over ?? { hold: holdRunEstimate(records, estimate.dollars) };
+	if (over) return over;
+	const hold = holdRunEstimate(records, estimate.dollars);
+	// T110: no model of it known, no estimate to hold: said once per graph
+	const saidKey = `unpriced-first-said:${graphId}`;
+	if (!estimate.isFirst || !isCapped || records.meta.get(saidKey))
+		return { hold };
+	records.meta.set(saidKey, "1");
+	return {
+		hold,
+		unpricedFirst: `the spending cap holds nothing for this first run of ${graphId}: it has no price yet; its cost counts once it is in`,
+	};
 }
 
 function runCapRefusal(
@@ -570,6 +583,17 @@ export const runVerb: VerbHandler = async (context, request) => {
 	);
 	if ("refused" in gate)
 		return refused(context, "run", gate.refused, gate.next);
+	return heldWhile(gate, (hold) =>
+		runPastCap(runs, context, graphId, label, request, hold),
+	);
+};
+
+/** A paid run past the cap's gate (T93, T110): `start` gives its hold the run once it started; one that never started holds
+ * nothing. A graph's first run, unpriced, holds nothing either: said once (T110). */
+async function heldWhile(
+	gate: { hold: RunHold; unpricedFirst?: string },
+	start: (hold: RunHold) => Promise<VerbAnswer>,
+): Promise<VerbAnswer> {
 	let isClaimed = false;
 	const claim: RunHold = {
 		toRun: (run) => {
@@ -582,12 +606,14 @@ export const runVerb: VerbHandler = async (context, request) => {
 		},
 	};
 	try {
-		return await runPastCap(runs, context, graphId, label, request, claim);
+		const answer = await start(claim);
+		return gate.unpricedFirst && isClaimed
+			? { ...answer, text: `${answer.text}\n${gate.unpricedFirst}` }
+			: answer;
 	} finally {
-		// T93: a run that never started holds nothing
 		if (!isClaimed) gate.hold.release();
 	}
-};
+}
 
 /** A run with recording off, as a hold reads it: no run kept, let go once its cost is counted. */
 const costCountedOf = ({ costCounted }: StartedRun) =>
@@ -1275,19 +1301,37 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "resume", configured.refused, [
 			"gbench resume --help",
 		]);
-	const started = await startAnswered(context, "resume", thread.graphId, () =>
-		runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
-			...configured,
-		}),
+	// T110: a resume pays as any run: gated on the cap, its estimate held until its cost is in
+	const gate = runCapGate(
+		context.records,
+		thread.graphId,
+		typeof request.flags.ok === "string" ? request.flags.ok : undefined,
+		request.command ?? resumeLineOf(threadRef, interrupt),
 	);
-	if ("exit" in started) return started;
-	if (!started.recorded)
-		return Recording.notRecordedAnswer(context, "resume", started);
-	return waitAnswer(
-		runs,
-		context,
-		"resume",
-		started,
-		await runs.wait(started, RUN_WAIT_S * 1000),
-	);
+	if ("refused" in gate)
+		return refused(context, "resume", gate.refused, gate.next);
+	return heldWhile(gate, async (hold) => {
+		const started = await startAnswered(
+			context,
+			"resume",
+			resumed.graphId,
+			() =>
+				runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
+					...configured,
+				}),
+		);
+		if ("exit" in started) return started;
+		if (!started.recorded) {
+			hold.toRun(costCountedOf(started));
+			return Recording.notRecordedAnswer(context, "resume", started);
+		}
+		hold.toRun(started);
+		return waitAnswer(
+			runs,
+			context,
+			"resume",
+			started,
+			await runs.wait(started, RUN_WAIT_S * 1000),
+		);
+	});
 };

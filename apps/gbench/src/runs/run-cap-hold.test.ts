@@ -9,7 +9,7 @@ import {
 	spendingOf,
 } from "../cost/spending-cap";
 import { shopWith } from "../experiment/shop.fixture";
-import { runVerb } from "./run-verbs";
+import { resumeVerb, runVerb } from "./run-verbs";
 
 setDefaultTimeout(20_000);
 
@@ -17,6 +17,9 @@ const sse = (event: string, data: unknown) =>
 	`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
 let streamsOpen = false;
+/** T110: the thread waits before `write`, as an interrupted one does. */
+let isInterrupted = false;
+let streamsAsked = 0;
 
 /** An Agent Server whose runs answer slowly and call nothing: their cost never lands while the test runs. */
 const server = Bun.serve({
@@ -26,7 +29,12 @@ const server = Bun.serve({
 		const path = new URL(request.url).pathname;
 		if (path === "/threads") return Response.json({ thread_id: "t" });
 		if (path.endsWith("/state"))
-			return Response.json({ values: {}, next: [], tasks: [] });
+			return Response.json({
+				values: {},
+				next: isInterrupted ? ["write"] : [],
+				tasks: [],
+			});
+		if (path.endsWith("/runs/stream")) streamsAsked++;
 		if (path.endsWith("/runs/stream") && streamsOpen) {
 			// a run under way: its stream stays open a while, so a run with recording off is not counted yet
 			const opened = new ReadableStream({
@@ -50,7 +58,11 @@ const server = Bun.serve({
 				headers: { "content-type": "text/event-stream" },
 			});
 		}
-		return Response.json({ thread_id: "t", status: "idle", metadata: {} });
+		return Response.json({
+			thread_id: "t",
+			status: isInterrupted ? "interrupted" : "idle",
+			metadata: {},
+		});
 	},
 });
 afterAll(() => server.stop(true));
@@ -129,4 +141,57 @@ test("T93: a run with recording off holds its estimate until its cost is counted
 	await Bun.sleep(2000);
 	expect((await run()).exit).not.toBe(2);
 	streamsOpen = false;
+});
+
+/** The shop's interrupted thread resumed, as typed. */
+const resume = (context: ReturnType<typeof shopWith>["context"]) =>
+	resumeVerb(context, {
+		verb: "resume",
+		args: ["shop/thread:t"],
+		flags: {},
+		folder: context.folder,
+	});
+
+test("T110: a resume over the cap is refused, nothing sent; two at once near it: one goes, the other is refused for its hold", async () => {
+	isInterrupted = true;
+	const { records, context } = shopWith({ dollars: 0 });
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
+	const { dollars } = runEstimateOf(records, "shop");
+	expect(dollars).toBeGreaterThan(0);
+	setCap(records, dollars / 2, "half a run", new Date().toISOString());
+	const asked = streamsAsked;
+	const over = await resume(context);
+	expect(over.exit).toBe(2);
+	expect(over.text).toContain("over the project's cap");
+	expect(streamsAsked).toBe(asked);
+	setCap(records, dollars * 1.5, "one run", new Date().toISOString());
+	const [first, second] = await Promise.all([resume(context), resume(context)]);
+	expect([first.exit, second.exit].filter((exit) => exit === 2)).toHaveLength(
+		1,
+	);
+	expect([first, second].find((each) => each.exit === 2)?.text).toContain(
+		"held by runs under way",
+	);
+	isInterrupted = false;
+});
+
+test("T110: a graph's first run under a cap holds nothing, no price known: said once, never again", async () => {
+	const { records, context } = shopWith({ dollars: 0 });
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({ graphId: "fresh", url, language: "js", state: "up" });
+	expect(runEstimateOf(records, "fresh").isFirst).toBe(true);
+	setCap(records, 1, "a dollar", new Date().toISOString());
+	const run = () =>
+		runVerb(context, {
+			verb: "run",
+			args: ["fresh"],
+			flags: { background: true },
+			folder: context.folder,
+			inputText: "{}",
+		});
+	const said =
+		"the spending cap holds nothing for this first run of fresh: it has no price yet";
+	expect((await run()).text).toContain(said);
+	expect((await run()).text).not.toContain(said);
 });
