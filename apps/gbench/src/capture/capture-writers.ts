@@ -32,7 +32,20 @@ export interface ProcessProbe {
 }
 
 /** The system gives a start to the second; a hook's first line comes after its process starts. */
-export const START_SLACK_MS = 2_000;
+const START_SLACK_MS = 2_000;
+
+/**
+ * Whether the process the system says started at `started` for `pid` is still the one a file named at `since` (epoch
+ * ms): started by then, a pid reused by a later program never (V1-24, T22b, T55); false where the system gives no start.
+ */
+export function isSameProcess(
+	pid: number,
+	since: number,
+	started: ReadonlyMap<number, number>,
+): boolean {
+	const start = started.get(pid);
+	return start !== undefined && start <= since + START_SLACK_MS;
+}
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
@@ -61,12 +74,12 @@ export function hookedPidsIn(
 	const pids = livePidsIn(captureFolder);
 	const started = pids.length ? probe.startedAt?.(pids) : undefined;
 	return pids.filter((pid) => {
-		const since = started?.get(pid);
 		const wrote = firstLineAtOf(join(captureFolder, `${pid}.jsonl`));
+		// the system or the file saying nothing of it: kept, never guessed away
 		return (
-			since === undefined ||
+			!started?.has(pid) ||
 			wrote === undefined ||
-			since <= wrote + START_SLACK_MS
+			isSameProcess(pid, wrote, started)
 		);
 	});
 }

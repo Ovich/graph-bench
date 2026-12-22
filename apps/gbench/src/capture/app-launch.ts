@@ -14,8 +14,8 @@ import { processIsAlive } from "../lib/process-alive";
 import { startsEndWithThisProcess } from "../lib/process-job";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
 import {
+	isSameProcess,
 	type ProcessProbe,
-	START_SLACK_MS,
 	systemProbe,
 } from "./capture-writers";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
@@ -56,11 +56,9 @@ export function appsOutlivingTheirRecord(
 	const commands = probe.commandLines(pids);
 	const orphans = new Map(
 		marked.flatMap(({ pid, folder, record, startedAt }) => {
-			const since = started.get(pid);
 			if (
 				startedAt !== null &&
-				since !== undefined &&
-				Math.abs(since - startedAt) <= START_SLACK_MS &&
+				isSameProcess(pid, startedAt, started) &&
 				/\bnode(\.exe)?\b/i.test(commands.get(pid) ?? "")
 			)
 				return [[pid, record] as const];

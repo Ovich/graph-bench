@@ -12,6 +12,7 @@ import {
 	statSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { processIsAlive } from "../lib/process-alive";
 import { sameFolderIn } from "../lib/repository";
 import type { RecordingRecord, Records } from "../records";
 import { VERSIONS_CAPTURE_FOLDER, Versions } from "../versions";
@@ -143,14 +144,7 @@ export const pidOfCaptureFile = (path: string): number =>
 	Number.parseInt(basename(path), 10);
 
 /** The process a capture file is named for is no longer running. */
-export function pidIsGone(pid: number): boolean {
-	try {
-		process.kill(pid, 0);
-		return false;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === "ESRCH";
-	}
-}
+export const pidIsGone = (pid: number): boolean => !processIsAlive(pid);
 
 export type CaptureFilesScope =
 	| { kind: "every-file" }

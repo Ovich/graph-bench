@@ -20,6 +20,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { type Subprocess, spawn } from "bun";
+import { processIsAlive } from "./process-alive";
 
 /** The hidden verb the bench runs its script host under. */
 export const SCRIPT_HOST_VERB = "__script";
@@ -162,15 +163,6 @@ function scriptAt(file: string): unknown {
 const CALL_POLL_MS = 3;
 const ALIVE_EVERY = 300;
 
-const isAlive = (pid: number): boolean => {
-	try {
-		process.kill(pid, 0);
-		return true;
-	} catch {
-		return false;
-	}
-};
-
 /** The host's body: each call, by its number in the folder, answered on stdout, one line each, by `answer`. */
 export async function serveHost(
 	folder: string,
@@ -180,7 +172,7 @@ export async function serveHost(
 	for (let id = 1; ; id++) {
 		const path = join(folder, `${id}.json`);
 		for (let looks = 1; !existsSync(path); looks++) {
-			if (looks % ALIVE_EVERY === 0 && !isAlive(bench)) {
+			if (looks % ALIVE_EVERY === 0 && !processIsAlive(bench)) {
 				rmSync(folder, { recursive: true, force: true });
 				return;
 			}
