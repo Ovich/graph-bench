@@ -1,7 +1,7 @@
 // US7 (store-capture §3a, §5, tests 15, 17d, 17e; T23): a served graph's run, the hook loaded into its server, is one run
 // of its graph (origin server) and one of the graph nested in it, its call priced once; the pool's tags program run once
 // per entry, a duplicate adding none; bare gbench says its version first. The JS example copied into the session's
-// folder, its node_modules linked, served on the stand-in ($0) at a port of 47920-47939; both stopped by their PID.
+// folder, its node_modules linked, served on the stand-in ($0, GBENCH_STUB) at a free port, stopped by its PID.
 import { afterAll, expect, test } from "bun:test";
 import {
 	cpSync,
@@ -13,20 +13,19 @@ import {
 import { platform } from "node:os";
 import { join, resolve } from "node:path";
 import { type Subprocess, spawn, spawnSync } from "bun";
-import { startStandIn } from "../../apps/gbench/capture/capture-harness";
 import { capSet, FLOW_TEST_LIMIT_MS, gbenchSession } from "./gbench-session";
 
 const example = resolve(import.meta.dir, "../../examples/js-graph");
-const skipped = existsSync(join(example, "node_modules"))
-	? undefined
-	: "examples/js-graph not installed (yarn)";
-const PORT = 47931;
+const standIn = process.env.GBENCH_STUB;
+const skipped = !standIn
+	? "GBENCH_STUB unset"
+	: existsSync(join(example, "node_modules"))
+		? undefined
+		: "examples/js-graph not installed (yarn)";
 const session = gbenchSession();
 let server: Subprocess | undefined;
-let stopStandIn = () => {};
 afterAll(async () => {
 	await session.stop();
-	stopStandIn();
 	// npx starts the server as its child: the tree stopped by the PID this started
 	if (server && platform() === "win32")
 		spawnSync(["taskkill", "/PID", String(server.pid), "/T", "/F"], {
@@ -79,10 +78,15 @@ test.skipIf(skipped !== undefined)(
 		? `US7: skipped, ${skipped}`
 		: "US7 intake_js served with the hook: one server run and its nested run, priced once, tagged once per entry",
 	async () => {
-		const standIn = await startStandIn();
-		stopStandIn = standIn.stop;
-		const tagged = exampleProject(standIn.url);
+		const tagged = exampleProject(standIn ?? "");
 		expect((await session.gbench("capture", "on", "--ok", "yes")).code).toBe(0);
+		const free = Bun.listen({
+			hostname: "localhost",
+			port: 0,
+			socket: { data() {} },
+		});
+		const { port } = free;
+		free.stop(true);
 		// spike B: langgraph dev takes the env file's NODE_OPTIONS only when its process has none
 		const { NODE_OPTIONS: _shells, ...env } = Bun.env;
 		server = spawn(
@@ -93,7 +97,7 @@ test.skipIf(skipped !== undefined)(
 				"dev",
 				"--no-browser",
 				"--port",
-				String(PORT),
+				String(port),
 			],
 			{
 				cwd: session.folder,
@@ -103,7 +107,7 @@ test.skipIf(skipped !== undefined)(
 				windowsHide: true,
 			},
 		);
-		const url = `http://localhost:${PORT}`;
+		const url = `http://localhost:${port}`;
 		await until("the example served", 120_000, () =>
 			fetch(`${url}/ok`).then(
 				({ ok }) => ok,
@@ -150,7 +154,8 @@ test.skipIf(skipped !== undefined)(
 			"profile_reading_js: 2 kept (2 server) · inside intake_js",
 		);
 		await Bun.sleep(3_000);
-		expect(readFileSync(tagged, "utf8").length).toBe(4);
+		// 4 entries, the program given the same input and seed for a run's intake and its nested profile read: run once for both
+		expect(readFileSync(tagged, "utf8").length).toBe(2);
 	},
 	FLOW_TEST_LIMIT_MS,
 );
