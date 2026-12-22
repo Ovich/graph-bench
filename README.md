@@ -196,7 +196,7 @@ Exit codes, the same for every verb:
 | 0    | done                                                              |
 | 1    | failed                                                            |
 | 2    | refused                                                           |
-| 3    | not finished: the same line again; for a run, `gbench wait <run>` |
+| 3    | not finished: run its `next:` line (a run's: `gbench wait <run>`) |
 | 4    | no progress                                                       |
 | 5    | unreachable                                                       |
 | 6    | interrupted                                                       |
