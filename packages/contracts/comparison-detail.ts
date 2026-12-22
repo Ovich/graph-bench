@@ -4,6 +4,7 @@ import type { JudgeStanding } from "./calibration";
 import type { ComparisonState } from "./comparison";
 import type { ExperimentState } from "./experiment";
 import type { CriterionGrader } from "./rubric";
+import type { StoreView } from "./store";
 
 /** A version as the detail names it: its code at a commit, and its files against the experiment's original. */
 export interface ComparedVersion {
@@ -141,6 +142,8 @@ export interface SampleView {
 	ms: number;
 	/** The error its replay ended on. */
 	failed?: string;
+	/** A whole graph's sample: its run's store against the case's seed (store-capture §5). */
+	store?: StoreView;
 	at: string;
 }
 

@@ -14,7 +14,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { Client } from "../client";
-import { storeViewLines, storeViewOf } from "../compare";
+import { storeViewLines } from "../compare";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
@@ -44,6 +44,7 @@ import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
 import { configHashOf } from "./run-labels";
 import { runAddressOf } from "./run-names";
+import { runStoreOf } from "./run-store";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
 	interruptWords,
@@ -565,21 +566,17 @@ function lensAnswer(
 function storeLensAnswer(context: InstanceContext, row: RunRow) {
 	const { records } = context;
 	const address = `${row.graphId}/${row.name}`;
-	const entry = records.entries.ofRun(row.runId);
-	if (!entry)
+	const kept = runStoreOf(records, row);
+	if (!kept)
 		return refused(
 			context,
 			"show",
 			`${address} has no store calls kept: recorded without the store hook`,
 			[gbenchLine("show", address)],
 		);
+	const { entry, view } = kept;
 	const parent = entry.parentEntry && records.entries.get(entry.parentEntry);
 	const parentRun = parent && records.runs.ofRunId(parent.runId);
-	const view = storeViewOf(
-		records.entries.seedOf(entry),
-		records.entries.storeOps(entry.entry),
-		{ seedTakenAt: entry.startedAt },
-	);
 	const outside = records.entries.outsideReads(entry.entry);
 	const meddled = entry.notHermetic;
 	return answerOf(

@@ -7,6 +7,7 @@ type InstanceContext = VerbContext<Records>;
 import { addressedRunsOf } from "./addressed-runs";
 import { keepAppRun, keepEntry } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
+import { runStoreOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
 export { showVerb } from "./run-show";
@@ -23,6 +24,8 @@ function rejoinRunning(context: InstanceContext): void {
 }
 
 export const Runs = {
+	/** A run's store as the hook kept it: its entry and StoreView; none recorded without the hook. */
+	storeOf: runStoreOf,
 	/** A recording's stop (recording#D4): its runs still running cut; how many. */
 	cutRecording: (context: InstanceContext, recording: number): number =>
 		folderRunsOf(context).followed.cutRecording(recording),

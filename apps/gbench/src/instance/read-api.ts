@@ -34,6 +34,7 @@ import {
 	type RunListingRow,
 	type RunRow,
 } from "../records";
+import { Runs } from "../runs";
 import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -123,6 +124,22 @@ export function costResponse(records: Records, params: CallsParams): Response {
 			status: 404,
 		});
 	return Response.json(Cost.ofRun({ records }, run));
+}
+
+/** `GET /api/runs/:graphId/:run/store`: the run's `StoreView`, as `show <run> --store` reads it (store-capture §5); 404
+ * where the run was recorded without the store hook. */
+export function storeResponse(records: Records, params: CallsParams): Response {
+	const run = records.runs.get({
+		graphId: params.graphId ?? "",
+		name: params.run ?? "",
+	});
+	const kept = run && Runs.storeOf(records, run);
+	return kept
+		? Response.json(kept.view)
+		: new Response(
+				`${run ? "no store kept for" : "no run"} ${params.graphId}/${params.run}`,
+				{ status: 404 },
+			);
 }
 
 /** `GET /api/state/:graphId/:run`: `RunStateView`, the State tool's (graph-bench-state#D11, US10). */

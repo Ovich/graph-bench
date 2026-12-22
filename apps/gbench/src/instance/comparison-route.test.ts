@@ -18,6 +18,7 @@ import {
 	comparisonDetailResponse,
 	pairDetailResponse,
 	replayPairResponse,
+	sampleViewOf,
 	versionDiffResponse,
 	versionReplaysResponse,
 } from "./comparison-route";
@@ -249,4 +250,37 @@ test("an ended experiment's code is read against its own original: its diff, its
 	expect(there.diff.files[0]?.hunks).toContain("-Monday it comes, thank you");
 	expect(there.files).toEqual([counted]);
 	expect(versionDiffResponse(records, "2", "v2").status).toBe(404);
+});
+
+test("a whole graph's sample gives the pair its store; a step's sample none (store-capture §5, T32)", () => {
+	const store = {
+		seed: [],
+		seedNamespaces: [{ namespace: ["profile_writes", "u1"], size: 0 }],
+		changes: [
+			{
+				namespace: ["profile_writes", "u1"],
+				key: "w-2",
+				change: "add" as const,
+				after: { text: "x" },
+			},
+		],
+		misses: [],
+		ops: [],
+		seededFrom: "r1",
+	};
+	const sample = {
+		id: "exp:1/r1/original/1",
+		caseName: "r1",
+		version: "original",
+		commit: "abc",
+		nodes: [{ node: "intake", output: {} }],
+		sources: {},
+		calls: [],
+		cost: 0,
+		cache: { read: 0, write: 0 },
+		ms: 1,
+		at: "2026-12-22T00:00:00.000Z",
+	};
+	expect(sampleViewOf({ ...sample, store }).store).toEqual(store);
+	expect("store" in sampleViewOf(sample)).toBe(false);
 });
