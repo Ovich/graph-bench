@@ -84,7 +84,11 @@ test.skipIf(skipped !== undefined)(
 		: "US7 intake_js served with the hook: one server run and its nested run, priced once, tagged once per entry",
 	async () => {
 		const tagged = exampleProject(standIn ?? "");
-		expect((await session.gbench("capture", "on", "--ok", "yes")).code).toBe(0);
+		const captured = await session.gbench("capture", "on", "--ok", "yes");
+		expect({ code: captured.code, out: captured.out }).toEqual({
+			code: 0,
+			out: captured.out,
+		});
 		const free = Bun.listen({
 			hostname: "127.0.0.1",
 			port: 0,
@@ -124,7 +128,12 @@ test.skipIf(skipped !== undefined)(
 				() => false,
 			),
 		);
-		expect((await session.gbench("attach", url)).code).toBe(0);
+		// its words beside the code, so a refusal says why in the run's log (T91)
+		const attached = await session.gbench("attach", url);
+		expect({ code: attached.code, out: attached.out }).toEqual({
+			code: 0,
+			out: attached.out,
+		});
 		const bare = await session.gbench();
 		expect(bare.out.split("\n")[0]).toMatch(/^gbench \S+ · store capture: on$/);
 		expect(bare.out.split("\n")[1]).toStartWith("page http://");
