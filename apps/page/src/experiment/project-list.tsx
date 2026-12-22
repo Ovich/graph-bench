@@ -36,10 +36,22 @@ function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
 	);
 }
 
+/** The stage a running experiment's row says in place of its results: what is under way, what stopped it, or judge files
+ * waiting for the judging agent once its line gave up on them (V5-9), as bare gbench and its page say them. */
+export const listedStageOf = ({
+	doing,
+	phase,
+	stage,
+}: Pick<ExperimentLine, "doing" | "phase" | "stage">) =>
+	stage && phase === "running" && (doing || stage.halt || stage.waiting)
+		? stage
+		: undefined;
+
 /** How far what is under way is, alone; at rest, what its best version is better and worse on. */
-function Results({ best, doing, phase, stage }: ExperimentLine) {
-	if (stage && phase === "running" && (doing || stage.halt))
-		return <StageTrack stage={stage} />;
+function Results(line: ExperimentLine) {
+	const { best, phase } = line;
+	const stage = listedStageOf(line);
+	if (stage) return <StageTrack stage={stage} />;
 	if (!best)
 		return (
 			<span className="pl-none">
