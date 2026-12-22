@@ -14,7 +14,7 @@ import {
 	parseCommand,
 	verbHelpText,
 } from "../../apps/gbench/src/lib/verb-table";
-import { GBENCH_VERSION } from "../../apps/gbench/src/version";
+import { GBENCH_VERSION } from "../../apps/gbench/src/lib/version";
 import { dollarsText } from "../../packages/contracts";
 
 const repoRoot = resolve(import.meta.dir, "../..");
