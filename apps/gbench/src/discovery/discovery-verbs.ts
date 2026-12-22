@@ -609,14 +609,25 @@ function noticesSinceLastBrief(context: InstanceContext): {
 	const notices: string[] = [];
 	const listedThreads = new Set<string>();
 	let waiting: WaitingThread | undefined;
-	const foundHere = records.servers
-		.list()
-		.map(({ url }) => ` from ${url}${FOUND_HERE}`);
+	const urls = records.servers.list().map(({ url }) => url);
+	const foundHere = urls.map((url) => ` from ${url}${FOUND_HERE}`);
+	// T122: an attach's act row names its first graph only; the brief says them all
+	const attachedWords = (text: string, url: string) => {
+		const graphs = records.graphs
+			.list()
+			.filter((graph) => graph.url === url)
+			.map(({ graphId }) => graphId)
+			.sort();
+		return graphs.length > 1
+			? `attached ${graphs.length} graphs from ${url}${FOUND_HERE}: ${graphs.join(", ")}`
+			: text;
+	};
 	// the newest rows: an attach of a moment ago is never behind a busy day's
 	const from = Math.max(lastSeq, records.seq() - BRIEF_ROWS_MOST);
 	for (const row of records.activity.since(from, BRIEF_ROWS_MOST)) {
-		if (row.act && foundHere.some((end) => row.text.endsWith(end)))
-			notices.push(row.text);
+		const at = foundHere.findIndex((end) => row.text.endsWith(end));
+		if (row.act && at >= 0)
+			notices.push(attachedWords(row.text, urls[at] ?? ""));
 		if (
 			row.kind !== "event" ||
 			row.graphId === undefined ||
