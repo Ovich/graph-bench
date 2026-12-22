@@ -4,7 +4,6 @@ import type {
 	ComparisonDetail,
 	OverviewComparison,
 	OverviewExperiment,
-	OverviewVersion,
 	VersionDiff,
 } from "@graph-bench/contracts";
 import { useMemo, useRef, useState } from "react";

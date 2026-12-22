@@ -67,14 +67,12 @@ function PairHead(props: {
 					<HaltWords halt={halt} />
 				</p>
 			)}
-			{summary && detail.comparison && (
-				<MarksKey
-					a={detail.a}
-					b={detail.b}
-					deltaOn={summary.deltas[0]?.reading}
-					isUnstable={summary.unstable}
-				/>
-			)}
+			{/* said from its first replay on: nothing under it moves when its judges answer */}
+			<MarksKey
+				a={detail.a}
+				b={detail.b}
+				deltaOn={summary?.deltas[0]?.reading ?? verdictsOf(detail)[0]?.reading}
+			/>
 		</>
 	);
 }

@@ -454,7 +454,7 @@ async function shopServed() {
 	};
 }
 
-test("the pair page's store: under the outputs, by item, the alike folded; a row opens the item; a side not replayed is said so", async ({
+test("the pair page's store: one diff under the outputs, the version against the original, values whole, the alike folded; a side not replayed is said so (T50)", async ({
 	page,
 }, info) => {
 	test.setTimeout(240_000);

@@ -335,11 +335,13 @@ for (const viewport of SIZES) {
 				const title = panel.locator("h2");
 				const high = () => title.evaluate((each) => each.clientHeight);
 				const before = await high();
-				await panel.locator("[data-pair]").nth(1).click();
+				// the row opened stays in sight (T50: the stage over the cases puts it under the fold at 730 high)
+				const row = panel.locator("[data-pair]").nth(1);
+				await row.click();
 				await expect(page.getByTestId("panel-case")).toBeVisible();
 				await page.waitForTimeout(400);
 				expect(await high()).toBeGreaterThan(before);
-				expect(await panel.evaluate((each) => each.scrollTop)).toBe(0);
+				await expect(row).toBeInViewport();
 			}
 		} finally {
 			shop.stop();

@@ -429,12 +429,7 @@ export function CaseList(props: {
 					)}
 				</span>
 			</div>
-			<MarksKey
-				a={a}
-				b={b}
-				deltaOn={props.isAsked ? deltaOn : undefined}
-				isUnstable={cases.some((each) => each.unstable)}
-			/>
+			<MarksKey a={a} b={b} deltaOn={deltaOn} />
 			<CasesBand
 				box={bandBox}
 				list={list}

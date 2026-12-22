@@ -7,9 +7,8 @@ export function MarksKey(props: {
 	b: string;
 	/** The question the cases go by; no Δ is drawn without it. */
 	deltaOn?: string | undefined;
-	isUnstable: boolean;
 }) {
-	if (props.deltaOn === undefined && !props.isUnstable) return null;
+	// said from the first replay on, before any case has a Δ or a ±: nothing moves when the results come
 	return (
 		<p className="marks-key" data-component="MarksKey">
 			{props.deltaOn !== undefined && (
@@ -19,12 +18,10 @@ export function MarksKey(props: {
 					above 0 better
 				</span>
 			)}
-			{props.isUnstable && (
-				<span>
-					<b>±</b> unstable: its replays answered very differently, so one alone
-					is not reliable
-				</span>
-			)}
+			<span>
+				<b>±</b> unstable: its replays answered very differently, so one alone
+				is not reliable
+			</span>
 		</p>
 	);
 }
