@@ -24,7 +24,7 @@ export const identifierWidthOf = (name: string): number =>
 
 /** `facts-kept_intact.v2` as `facts-`, `kept_`, `intact.`, `v2`; `keptIntact` as `kept`, `Intact`: where a name may go
  * over two lines, and nowhere else (T46). */
-export const piecesOf = (name: string): string[] =>
+const piecesOf = (name: string): string[] =>
 	(
 		identifierOf(name).match(/[^-_.]*?(?:[-_.]|[a-z0-9](?=[A-Z])|$)/g) ?? []
 	).filter(Boolean);
