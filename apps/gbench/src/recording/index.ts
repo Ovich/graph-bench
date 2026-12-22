@@ -259,6 +259,15 @@ const localSecondsOfDay = (iso: string): number => {
 	return time.getHours() * 3600 + time.getMinutes() * 60 + time.getSeconds();
 };
 
+/** A run's case tags (T85): its invocation's, as the tags program gave them; none when it kept none. */
+const caseTagsOf = (
+	records: Records,
+	run: { graphId: string; name: string },
+): string[] => {
+	const row = records.runs.get(run);
+	return (row && records.entries.ofRun(row.runId)?.tags) ?? [];
+};
+
 /** `gbench record <id> [--from HH:MM[:SS]] [--to HH:MM[:SS]]`: one recording's runs, one per line, by graph then thread, oldest first (recording#D7). */
 function recordingRunsAnswer(
 	context: InstanceContext,
@@ -295,8 +304,9 @@ function recordingRunsAnswer(
 			lines.push(`    ${threadId ? `thread ${short[at]}` : "no thread"}`);
 			for (const run of ofGraph.filter((each) => each.threadId === threadId)) {
 				const code = isSeveral ? codeWords(run) : "";
+				const tags = caseTagsOf(context.records, run);
 				lines.push(
-					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)}${run.startedBy === SEEDED_STARTED_BY ? " seeded" : ""} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${code && ` ${code}`}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
+					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)}${run.startedBy === SEEDED_STARTED_BY ? " seeded" : ""} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${code && ` ${code}`}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}${tags.length ? ` tags ${tags.join(", ")}` : ""}`,
 				);
 			}
 		}

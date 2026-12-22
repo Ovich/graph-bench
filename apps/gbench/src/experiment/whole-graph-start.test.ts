@@ -19,6 +19,7 @@ import { callLines } from "../calls/capture-fixture-files";
 import { setCap, spendingOf } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
+import { Recording, recordVerbWith } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
 import { ReplayEnded } from "../replay";
@@ -374,6 +375,31 @@ test("T85: a dataVersion declared the first time: the dry run says the cases kep
 		`\n  stale: 2 kept before dataVersion "4" was declared, never replayed: a store kept under none is not known to hold what "4" says; record them again\n`,
 	);
 	expect((dry.data as { cases: string[] }).cases).toEqual(["r3"]);
+});
+
+test("T85: gbench record <n> shows each case's tags, as the tags program gave them", async () => {
+	const { folder, records, context } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+	]);
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		'export default ({ input }) => ["user:" + input.userId, "lang:en"];',
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+	);
+	// a changed program tags every kept entry at its first look
+	Recording.tagEntries(records, new Set());
+	const listed = await recordVerbWith(Runs.cutRecording)(context, {
+		verb: "record",
+		args: ["1"],
+		flags: {},
+		folder,
+	});
+	expect(listed.text).toMatch(/\n {6}r1 .* tags user:u1, lang:en\n/);
+	expect(listed.text).toMatch(/\n {6}r2 .* tags user:u2, lang:en$/);
 });
 
 test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted, its goal kept; a mistyped path gets the file or the graph it meant", async () => {
