@@ -1,7 +1,8 @@
 // The made-up shop's experiment served on its page, its next version tried as slowly as a real one: a replay, then an
 // answer, every so many milliseconds. `bun slow-try.fixture.ts <port> <ms> [mixed]` says `ready` once the original is judged, tries
 // the version when told a line, lets its replays in from the next line on, and says `done`; then sets it aside, says `aside`,
-// and brings it back, says `back`, a line each; `mixed`: some cases are won, some lost, some even. For the page's own specs, which watch what moves.
+// and brings it back, says `back`, a line each; then tries a second version whose judges never answer, says `second`
+// (W-15, W-16: a version still judging beside one judged); `mixed`: some cases are won, some lost, some even. For the page's own specs, which watch what moves.
 import { readFileSync, writeFileSync } from "node:fs";
 import { judgeVerbOf } from "../experiment/judge-verb";
 import { setAsideVerb } from "../experiment/set-aside";
@@ -120,3 +121,8 @@ for (const flags of [{}, { undo: true }] as Record<string, boolean>[]) {
 	});
 	console.log("undo" in flags ? "back" : "aside");
 }
+
+// a second version on the first, its judges asked and never answering: still judging beside the one judged
+await told.next();
+void shop.tryIt(shop.worktree("warmer", "Monday it comes, warm thanks", "sooner"));
+console.log("second");

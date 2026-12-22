@@ -355,13 +355,35 @@ test("judges still at work, replays that failed and a check that broke are said 
 	);
 	// T50: the five stages named at its head, the one under way with its count, and its words under them
 	expect(said).toContain("judging 3 of 8 judgments");
-	// V5-m3: judges still at work: asked then, never judged yet
-	expect(said).toContain("judges asked 18 Dec, 11:00");
+	// W-15: a round still judging says when it started, never judged yet
+	expect(said).toContain("started 18 Dec, 11:00");
 	expect(said).not.toContain("judged 18 Dec");
 	expect(said).toContain("judging v3 · 3 of 8 judgments");
 	expect(said).toContain("2 of 30 failed");
 	expect(said).toContain("original: 1 of 30 failed");
 	expect(said).toContain("a check did not run");
+});
+
+test("W-16: the head is its title, its links, the stage as it stands, then the table: no summary line", () => {
+	const judged = panelOf(
+		{},
+		{
+			phase: "ended",
+			versions: experiment.versions.map((each) =>
+				each.name === "v3"
+					? { ...each, stage: { at: 5 as const, words: "v3 judged" } }
+					: each,
+			),
+		},
+	);
+	expect(judged).not.toContain('data-component="VerdictLine"');
+	expect(textOf(judged)).not.toContain("must not get worse:");
+	// the stage track stays once done: the same rows in the same places in every state
+	expect(judged).toContain('data-component="StageSteps"');
+	expect(judged).toContain('data-component="StageLine"');
+	expect(judged.indexOf("StageLine")).toBeLessThan(
+		judged.indexOf("CriterionGrid"),
+	);
 });
 
 const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
