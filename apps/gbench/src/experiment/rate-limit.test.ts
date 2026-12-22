@@ -3,7 +3,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ReplayRateLimited } from "../replay";
+import { ReplayEnded } from "../replay";
 import { judgeVerbOf } from "./judge-verb";
 import { RateLimitRoom } from "./rate-limit-room";
 import { shopWith } from "./shop.fixture";
@@ -28,7 +28,8 @@ function limitedTo(shop: ReturnType<typeof shopWith>, most: number) {
 					await Bun.sleep(5);
 					if (inFlight > most) {
 						seen.limited++;
-						throw new ReplayRateLimited(
+						throw new ReplayEnded(
+							{ kind: "limited" },
 							"RateLimitError: 429 Number of concurrent requests across all models has exceeded your limit",
 						);
 					}

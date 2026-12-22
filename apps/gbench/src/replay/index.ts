@@ -6,15 +6,7 @@ import { estimateSample } from "./replay-estimate";
 import { capturedOfRecords, replayOnce, storeOfRecords } from "./replay-once";
 
 export type { ReplayTarget } from "./replay-check";
-export {
-	ReplayCrashed,
-	ReplayFailed,
-	ReplayRateLimited,
-	ReplayRefused,
-	ReplayTooLong,
-	ReplayUnreachable,
-	ReplayUnsafe,
-} from "./replay-refused";
+export { type ReplayEnd, ReplayEnded } from "./replay-ended";
 export { SampleFold } from "./sample-fold";
 
 export const Replay = {

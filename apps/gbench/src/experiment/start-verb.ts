@@ -27,7 +27,7 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { ReplayRefused } from "../replay";
+import { ReplayEnded } from "../replay";
 import { VersionRefused, Versions } from "../versions";
 import { drafted } from "./draft";
 import {
@@ -532,7 +532,7 @@ function undoneStart(records: Records, path: string) {
 	const setup = records.setups.get(path);
 	return (error: unknown, made?: ExperimentRecord) => {
 		const isRefused =
-			error instanceof ReplayRefused || error instanceof VersionRefused;
+			error instanceof ReplayEnded || error instanceof VersionRefused;
 		if (!isRefused || (made && records.experiments.held(made.n).length)) return;
 		if (made) records.experiments.remove(made.n);
 		if (running) records.experiments.state(running.n, "running");

@@ -3,7 +3,7 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { budgetVerb, spendingOf } from "../cost";
 import { purgeVerb } from "../instance/purge-verb";
-import { ReplayFailed, type ReplayTarget } from "../replay";
+import { ReplayEnded, type ReplayTarget } from "../replay";
 import { replayOnce } from "../replay/replay-once";
 import { FolderRuns } from "../runs/folder-runs";
 import { runVerb } from "../runs/run-verbs";
@@ -75,7 +75,7 @@ test("a replay that fails by no doing of the version's says what its calls cost,
 		} as never,
 		{ id: "exp:1/r4/v1/1", priceOf: () => 0.5 },
 	).catch((error) => error);
-	expect(failed).toBeInstanceOf(ReplayFailed);
+	expect(failed.wasSent).toBe(true);
 	expect(failed).toMatchObject({
 		spent: 0.5,
 		reason: "a service was down or refused more",
@@ -92,7 +92,10 @@ test("a replay's cost counts though it failed; the same failure in the next line
 		if (!id.includes(`/${down}/v1/`)) return;
 		sent++;
 		throw Object.assign(
-			new ReplayFailed(`${id} failed on v1, not its doing: a service was down`),
+			new ReplayEnded(
+				{ kind: "failed" },
+				`${id} failed on v1, not its doing: a service was down`,
+			),
 			{
 				spent: 0.5,
 				reason: "a service was down",

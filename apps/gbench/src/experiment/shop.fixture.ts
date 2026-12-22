@@ -10,7 +10,7 @@ import { setCap } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { type CaseRecord, Records, type SampleRecord } from "../records";
-import { ReplayCrashed } from "../replay/replay-refused";
+import { ReplayEnded } from "../replay";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
 import type { ReplaySender } from "./replays";
@@ -425,10 +425,13 @@ function senderOf(
 				ms: 1,
 			};
 			if (reply) return sample;
-			throw new ReplayCrashed("it failed", [], {
-				...sample,
-				failed: "Error: no reply.txt",
-			});
+			throw new ReplayEnded(
+				{
+					kind: "crashed",
+					sample: { ...sample, failed: "Error: no reply.txt" },
+				},
+				"it failed",
+			);
 		},
 		estimate: () => ({ cost: PRICE, unpricedModels: [] }),
 	};

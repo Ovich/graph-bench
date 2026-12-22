@@ -7,7 +7,7 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
-import { ReplayCrashed } from "../replay";
+import { ReplayEnded } from "../replay";
 import { stateOf } from "./experiment-state";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -677,7 +677,7 @@ function originalFails(shop: ReturnType<typeof shopWith>, times: number) {
 		if (sent.length && !sent.includes(id)) return;
 		sent.push(id);
 		if (sent.length > times) return;
-		throw new ReplayCrashed(CUT, [], {
+		const sample = {
 			id,
 			caseName,
 			version,
@@ -689,7 +689,8 @@ function originalFails(shop: ReturnType<typeof shopWith>, times: number) {
 			cache: { read: 0, write: 0 },
 			ms: 1,
 			failed: CUT,
-		});
+		};
+		throw new ReplayEnded({ kind: "crashed", sample }, CUT);
 	};
 	return sent;
 }

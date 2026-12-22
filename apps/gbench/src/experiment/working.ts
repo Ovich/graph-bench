@@ -12,7 +12,7 @@ import type {
 	ExperimentSetup,
 	Records,
 } from "../records";
-import { ReplayFailed, ReplayRefused } from "../replay";
+import { ReplayEnded } from "../replay";
 import { VersionRefused, Versions } from "../versions";
 import { finalStepOf } from "./final-step";
 import { Overview } from "./overview";
@@ -101,9 +101,9 @@ const doneInTurn = (
 						error.exit,
 						{ stopped: error.message },
 					);
-				if (error instanceof ReplayFailed)
+				if (error instanceof ReplayEnded && error.wasSent)
 					return answerOf(context, kind, error.message, [line], EXIT.failed);
-				if (error instanceof ReplayRefused || error instanceof VersionRefused)
+				if (error instanceof ReplayEnded || error instanceof VersionRefused)
 					return refused(
 						context,
 						kind,

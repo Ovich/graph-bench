@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CaseRecord } from "../records";
-import { Replay, type ReplayTarget, ReplayUnreachable } from ".";
+import { Replay, ReplayEnded, type ReplayTarget } from ".";
 
 test("a version server killed while it streams a replay gives the gone server's answer", async () => {
 	let kill = () => {};
@@ -69,7 +69,10 @@ test("a version server killed while it streams a replay gives the gone server's 
 		id: "exp:1/r1/v4/1",
 		priceOf: () => 0,
 	});
-	await expect(replayed).rejects.toBeInstanceOf(ReplayUnreachable);
+	await expect(replayed).rejects.toMatchObject({
+		end: { kind: "unreachable" },
+	});
+	await expect(replayed).rejects.toBeInstanceOf(ReplayEnded);
 	await expect(replayed).rejects.toThrow(
 		`v4's server at ${url} does not answer: nothing listens on port ${port}, its process (PID ${ended}) has exited; its log: ${log}, ending:\nServer running\nPOST /threads/t1/runs/stream\nkilled`,
 	);

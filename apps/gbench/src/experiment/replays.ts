@@ -8,16 +8,7 @@ import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
-import {
-	Replay,
-	ReplayCrashed,
-	ReplayRateLimited,
-	ReplayRefused,
-	type ReplayTarget,
-	ReplayTooLong,
-	ReplayUnreachable,
-	ReplayUnsafe,
-} from "../replay";
+import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 import {
@@ -292,11 +283,11 @@ export async function replayed(
 	const limitedAgain = (
 		each: ToReplay,
 		id: string,
-		error: ReplayRateLimited,
+		retryAfterMs?: number,
 	): typeof SENT_AGAIN => {
 		const times = (each.limited?.times ?? 0) + 1;
 		const sinceMs = each.limited?.sinceMs ?? Date.now();
-		const ms = room.limited(times, Date.now() - sinceMs, error.retryAfterMs);
+		const ms = room.limited(times, Date.now() - sinceMs, retryAfterMs);
 		if (ms === undefined)
 			stopped ??= new Stopped(
 				`rate limited: ${id} waited ${Math.round((Date.now() - sinceMs) / 60_000)} min on the model's rate limit; the experiment pauses, nothing failed: ${asked.againLine} goes on`,
@@ -322,23 +313,24 @@ export async function replayed(
 					| typeof SENT_AGAIN
 					| undefined
 				> => {
-					if (error instanceof ReplayCrashed) return error.sample;
-					if (error instanceof ReplayUnreachable) {
-						// met mid-stream (V1-5), its calls before the server went are paid all the same
-						countUnkept(records, "experiments", error.spent);
-						done.cost += error.spent;
-						return each.isSentAgain
-							? serverGone(records, asked, each, error, failedBefore)
-							: sentAgain(each);
-					}
-					if (!(error instanceof ReplayRefused)) throw error;
+					if (!(error instanceof ReplayEnded)) throw error;
+					const { end } = error;
+					if (end.kind === "crashed") return end.sample;
+					// what it sent before it ended is paid all the same, mid-stream too (V1-5)
 					countUnkept(records, "experiments", error.spent);
 					done.cost += error.spent;
-					if (error instanceof ReplayRateLimited)
-						return limitedAgain(each, id, error);
-					if (error instanceof ReplayTooLong)
-						return hungAgain(records, asked, each, id);
-					if (error instanceof ReplayUnsafe) throw error;
+					switch (end.kind) {
+						case "unreachable":
+							return each.isSentAgain
+								? serverGone(records, asked, each, error, failedBefore)
+								: sentAgain(each);
+						case "limited":
+							return limitedAgain(each, id, end.retryAfterMs);
+						case "tooLong":
+							return hungAgain(records, asked, each, id);
+						case "unsafe":
+							throw error;
+					}
 					if (error.reason) keptReason(records, asked.n, each, error.reason);
 					if (error.reason && failedBefore[failedKey(each)] === error.reason)
 						stopped ??= new Stopped(
@@ -532,7 +524,7 @@ function serverGone(
 	records: Records,
 	asked: ReplaysAsked,
 	each: ToReplay,
-	error: ReplayUnreachable,
+	error: ReplayEnded,
 	failedBefore: Record<string, string>,
 ): never {
 	const again = failedBefore[failedKey(each)] === SERVER_GONE;

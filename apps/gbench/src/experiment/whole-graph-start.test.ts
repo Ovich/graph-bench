@@ -21,7 +21,7 @@ import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
-import { ReplayRefused } from "../replay";
+import { ReplayEnded } from "../replay";
 import { Runs } from "../runs";
 import { Overview } from "./overview";
 import { startVerbOf } from "./start-verb";
@@ -393,7 +393,8 @@ test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; e
 	setCap(records, 1, "go on", new Date(NOW).toISOString());
 	ways.sender = () => ({
 		check: async () => {
-			throw new ReplayRefused(
+			throw new ReplayEnded(
+				{ kind: "refused" },
 				"not replayable: the original's intake has no node intake",
 			);
 		},

@@ -29,15 +29,7 @@ import type {
 import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
 import { outsideCauseOf, rateLimitOf } from "./failure-cause";
 import type { ReplayTarget } from "./replay-check";
-import {
-	ReplayCrashed,
-	ReplayFailed,
-	ReplayRateLimited,
-	ReplayRefused,
-	ReplayTooLong,
-	ReplayUnreachable,
-	ReplayUnsafe,
-} from "./replay-refused";
+import { ReplayEnded } from "./replay-ended";
 import { type ReplayStart, replayStartOf } from "./replay-start";
 import { type PriceOfCall, SampleFold } from "./sample-fold";
 import { withSent } from "./sample-sent";
@@ -107,7 +99,7 @@ export async function replayOnce(
 		},
 	);
 	/** A replay that leaves no sample, with what its calls cost all the same. */
-	const paid = <E extends ReplayRefused>(error: E, reason?: string): E => {
+	const paid = (error: ReplayEnded, reason?: string): ReplayEnded => {
 		error.spent = fold.sample().cost;
 		error.reason = reason;
 		return error;
@@ -120,14 +112,18 @@ export async function replayOnce(
 			throw paid(
 				// V1-5: a server killed mid-stream is met here, not at the state write: said as gone wherever it is met
 				(await isServerGone(target))
-					? new ReplayUnreachable(serverGoneWords(target))
-					: new ReplayFailed(`${id}: ${broke}: ${(error as Error).message}`),
+					? new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target))
+					: new ReplayEnded(
+							{ kind: "failed" },
+							`${id}: ${broke}: ${(error as Error).message}`,
+						),
 				broke,
 			);
 	}
 	if (signal.aborted)
 		throw paid(
-			new ReplayTooLong(
+			new ReplayEnded(
+				{ kind: "tooLong" },
 				`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
 			),
 		);
@@ -144,7 +140,8 @@ export async function replayOnce(
 		const stop = next.find((step) => unsafe.includes(step));
 		if (stop)
 			throw paid(
-				new ReplayUnsafe(
+				new ReplayEnded(
+					{ kind: "unsafe" },
 					`${target.version.name} comes to ${stop} on ${found.name} before ${through}, and it is not under "safe to replay": list it once it writes and sends nothing for real`,
 				),
 			);
@@ -190,24 +187,25 @@ export async function replayOnce(
 	const limited = cause && rateLimitOf(fold.error, captured);
 	if (limited)
 		throw paid(
-			new ReplayRateLimited(
+			new ReplayEnded(
+				{ kind: "limited", retryAfterMs: limited.retryAfterMs },
 				`${id} met the model's rate limit on ${target.version.name}: ${failed}`,
-				limited.retryAfterMs,
 			),
 			cause,
 		);
 	if (cause)
 		throw paid(
-			new ReplayFailed(
+			new ReplayEnded(
+				{ kind: "failed" },
 				`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}`,
 				next,
 			),
 			cause,
 		);
-	throw new ReplayCrashed(
+	throw new ReplayEnded(
+		{ kind: "crashed", sample: { ...sample, failed } },
 		`${id} failed on ${target.version.name}: ${failed}`,
 		next,
-		{ ...sample, failed },
 	);
 }
 
@@ -306,8 +304,9 @@ async function threadAtNode(
 	} catch (error) {
 		if (!(error instanceof ServerRefused)) throw error;
 		if (error.nothingListens)
-			throw new ReplayUnreachable(serverGoneWords(target));
-		throw new ReplayRefused(
+			throw new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target));
+		throw new ReplayEnded(
+			{ kind: "refused" },
 			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
 		);
 	}
@@ -336,7 +335,7 @@ async function threadOfInput(
 		return { threadId, start: { input: found.input } };
 	} catch (error) {
 		if (error instanceof ServerRefused && error.nothingListens)
-			throw new ReplayUnreachable(serverGoneWords(target));
+			throw new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target));
 		throw error;
 	}
 }

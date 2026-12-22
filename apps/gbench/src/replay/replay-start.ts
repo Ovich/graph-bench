@@ -4,7 +4,7 @@
 // written thread, its values kept as written (an `update` with them would add a reducer's list twice, and the JS server
 // drops its keys). Neither reaching the node: refused, both named.
 import type { CaseRecord } from "../records";
-import { ReplayRefused } from "./replay-refused";
+import { ReplayEnded } from "./replay-ended";
 
 /** The run's start on the written thread: no input when the edges reach the node, else a goto to it; a whole graph's
  * case, its input on a new thread. */
@@ -27,5 +27,8 @@ export function replayStartOf(
 	const byGoto = found.parent
 		? `a goto reaches no node inside the subgraph ${found.parent.node}`
 		: `a goto to ${found.node} would run ${next.join(", ")} with it`;
-	throw new ReplayRefused(`not replayable: ${byState}; ${byGoto}`);
+	throw new ReplayEnded(
+		{ kind: "refused" },
+		`not replayable: ${byState}; ${byGoto}`,
+	);
 }

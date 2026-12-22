@@ -17,7 +17,7 @@ import {
 	type VersionsAt,
 } from "../versions";
 import { WARMING_PAUSE_MS } from "./consts";
-import { ReplayRefused } from "./replay-refused";
+import { ReplayEnded } from "./replay-ended";
 
 /** Where a checked case is replayed: the version's served graph. */
 export interface ReplayTarget {
@@ -41,7 +41,8 @@ export async function checkReplay(
 	const refusal =
 		found.seed?.namespaces.length &&
 		hook.refusalIn(Versions.servedFolderOf(at, versionName));
-	if (refusal) throw new ReplayRefused(`${versionName}: ${refusal}`);
+	if (refusal)
+		throw new ReplayEnded({ kind: "refused" }, `${versionName}: ${refusal}`);
 	const connection = { url: served.url, headers: {} };
 	const read = serverReadsOf(at, versionName, served);
 	// one request waited on: a JS server infers an Annotation graph's schemas in a new worker on each read until one
@@ -72,13 +73,14 @@ function serverReadsOf(at: VersionsAt, versionName: string, served: Served) {
 			try {
 				return await read();
 			} catch (error) {
-				if (error instanceof ReplayRefused) throw error;
+				if (error instanceof ReplayEnded) throw error;
 				if (performance.now() < deadline) {
 					await Bun.sleep(WARMING_PAUSE_MS);
 					continue;
 				}
 				const log = Versions.named(at, versionName).log;
-				throw new ReplayRefused(
+				throw new ReplayEnded(
+					{ kind: "refused" },
 					`${versionName}'s server at ${served.url} failed reading ${what}: ${(error as Error).message}${log ? `; its log: ${log}` : ""}`,
 				);
 			}
@@ -90,7 +92,8 @@ function refuseMissingRequires(at: VersionsAt, found: CaseRecord): void {
 	for (const path of Versions.replayRequires(at.folder, found.graph)) {
 		const value = valueAtPath({ configurable: found.configurable }, path);
 		if (value === undefined)
-			throw new ReplayRefused(
+			throw new ReplayEnded(
+				{ kind: "refused" },
 				`${found.name}: recorded run lacks ${path} (replay.${found.graph}.requires)`,
 			);
 	}
@@ -107,7 +110,8 @@ async function assistantOf(
 	const graphs = await connected.graphs();
 	const served = graphs.find((each) => each.graph_id === graph);
 	if (!served)
-		throw new ReplayRefused(
+		throw new ReplayEnded(
+			{ kind: "refused" },
 			`not replayable: ${versionName} serves no graph ${graph}; its graphs: ${graphs.map((each) => each.graph_id).join(", ")}`,
 		);
 	return served.assistant_id;
@@ -137,11 +141,13 @@ async function stepsHolding(
 			).nodes.map((each) => each.id)
 		: topIds;
 	if (!isDrawn(ids, path))
-		throw new ReplayRefused(
+		throw new ReplayEnded(
+			{ kind: "refused" },
 			`not replayable: ${versionName}'s ${found.graph} has no node ${path.slice(0, 2).join(":")}`,
 		);
 	if (through !== undefined && !topIds.includes(through))
-		throw new ReplayRefused(
+		throw new ReplayEnded(
+			{ kind: "refused" },
 			`not replayable: ${versionName}'s ${found.graph} has no step ${through}; its steps: ${topIds.filter((id) => !id.startsWith("__")).join(", ")}`,
 		);
 	return topIds.filter((id) => !id.startsWith("__"));
@@ -204,7 +210,8 @@ async function refuseDrift(
 			values !== null &&
 			Object.keys(values).find((key) => !known.has(key));
 		if (field)
-			throw new ReplayRefused(
+			throw new ReplayEnded(
+				{ kind: "refused" },
 				`schema drift: ${found.name}'s field ${field} is not in ${versionName}'s ${found.graph} state; record the case again on ${versionName}`,
 			);
 	}

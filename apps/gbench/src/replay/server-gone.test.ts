@@ -7,7 +7,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CaseRecord } from "../records";
-import { Replay, type ReplayTarget, ReplayUnreachable } from ".";
+import { Replay, ReplayEnded, type ReplayTarget } from ".";
 
 /** A port that was free a moment ago: nothing listens there. */
 const closedPort = () =>
@@ -54,7 +54,10 @@ test("a replay meeting nothing on its server's port says where it was, that its 
 		id: "e1/r1-s1/v19/1",
 		priceOf: () => 0,
 	});
-	await expect(replayed).rejects.toBeInstanceOf(ReplayUnreachable);
+	await expect(replayed).rejects.toMatchObject({
+		end: { kind: "unreachable" },
+	});
+	await expect(replayed).rejects.toBeInstanceOf(ReplayEnded);
 	await expect(replayed).rejects.toThrow(
 		`v19's server at ${url} does not answer: nothing listens on port ${port}, its process (PID ${ended}) has exited; its log: ${log}, ending:\nServer running at ::1:8544\nGET /ok 200\nSIGTERM: shutting down`,
 	);

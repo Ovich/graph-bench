@@ -2,7 +2,7 @@
 // line runs; every replay goes to the server as it is now, sent again once where it met none, and a server gone for good
 // stops the line with why, never the same line twice for the same cause.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { ReplayUnreachable } from "../replay";
+import { ReplayEnded } from "../replay";
 import { type Shop, shopWith } from "./shop.fixture";
 
 setDefaultTimeout(30_000);
@@ -34,7 +34,8 @@ function serverMoving(
 				replays++;
 				if (replays === moves.afterReplays) port++;
 				if (moves.forGood || target.connection.url !== urlOf(port))
-					throw new ReplayUnreachable(
+					throw new ReplayEnded(
+						{ kind: "unreachable" },
 						`v1's server at ${target.connection.url} does not answer: nothing listens there`,
 					);
 				return inner.replay(target, found, id);
