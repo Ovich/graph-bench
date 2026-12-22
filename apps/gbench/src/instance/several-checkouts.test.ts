@@ -253,8 +253,12 @@ test("three checkouts: --stop names who still uses the bench, and the last one e
 	const rows = (await (
 		await fetch(`http://127.0.0.1:${record().port}/api/activity?since=0`)
 	).json()) as { text: string; mark?: string | null }[];
-	const down = rows.filter((row) => row.text.startsWith("can't reach"));
+	// worded calmly since T50: "<url> not back"
+	const down = rows.filter((row) => row.text.includes(" not back"));
 	expect(down).toHaveLength(1);
+	expect(down[0]?.text).toStartWith(
+		`${(servers[2] as { url: string }).url} not back`,
+	);
 	expect(down[0]?.mark).toBeUndefined();
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");
 	expect(processIsAlive(pid)).toBe(false);
