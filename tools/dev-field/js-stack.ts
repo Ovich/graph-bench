@@ -21,7 +21,7 @@ const STORE_SEED = [
 	["profile_writes", "{userId}"],
 ];
 /** The users the server's store holds before the first run: each a CV, skills, a note and a profile item to delete. */
-export const SERVED_USERS = ["u1", "u2"];
+const SERVED_USERS = ["u1", "u2"];
 
 /** How the bench runs in the scratch project: from source, its .env (the stand-in's key) never read into gbench. */
 export const gbenchLine = (repo: string) => [

@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 /** The answer lines of one judge file: one per output, its id taken from the line under each `## ` heading. */
-export function scriptedAnswers(file: string): { to: string; lines: string } {
+function scriptedAnswers(file: string): { to: string; lines: string } {
 	const text = readFileSync(file, "utf8").split(/\r?\n/);
 	const template = text.findIndex((line) => line.startsWith('{"'));
 	const to = text[template - 1]?.trim();
