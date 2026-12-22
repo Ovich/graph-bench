@@ -1,0 +1,238 @@
+/* The one loader (loading-states, animation only): every rule starts at it, nothing global. */
+[data-component="Loading"] {
+	flex: 1 1 auto;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 8px;
+	min-height: 160px;
+	padding: 24px 14px;
+	text-align: center;
+	font-size: var(--t2);
+	color: var(--mute);
+	transition: opacity 0.18s ease-out;
+}
+/* a fast read: the place kept, nothing seen */
+[data-component="Loading"][data-at="wait"] {
+	visibility: hidden;
+	opacity: 0;
+}
+[data-component="Loading"] [data-part="what"] {
+	display: grid;
+	gap: 4px;
+	max-width: 290px;
+	margin: 0;
+	min-height: 1.5em;
+}
+[data-component="Loading"] [data-part="long"] {
+	line-height: 1.45;
+}
+[data-component="Loading"] [data-part="long"] code {
+	font-family: var(--mono);
+	font-size: var(--t2);
+}
+
+/* the mark: a light steps start, first, top, end, then start, first, bottom, end; each node lights as it arrives */
+[data-component="LoadingMark"] {
+	--loading-on: var(--acc);
+	--loading-on-fill: var(--sel);
+	--loading-off: var(--plain-edge);
+	--loading-off-fill: var(--bg2);
+	display: block;
+	flex: none;
+	width: 132px;
+	height: 55px;
+	overflow: visible;
+}
+[data-component="LoadingMark"] .loading-edge {
+	fill: none;
+	stroke: var(--line2);
+	stroke-width: 1.2;
+	vector-effect: non-scaling-stroke;
+}
+[data-component="LoadingMark"] .loading-node {
+	stroke: var(--loading-off);
+	fill: var(--loading-off-fill);
+	stroke-width: 1.2;
+	vector-effect: non-scaling-stroke;
+	animation: 3.2s linear infinite;
+}
+[data-component="LoadingMark"] .loading-end {
+	--loading-off-fill: var(--bg);
+}
+[data-component="LoadingMark"] .loading-start {
+	animation-name: loading-start;
+}
+[data-component="LoadingMark"] .loading-node-first {
+	animation-name: loading-first;
+}
+[data-component="LoadingMark"] .loading-node-top {
+	animation-name: loading-top;
+}
+[data-component="LoadingMark"] .loading-node-bottom {
+	animation-name: loading-bottom;
+}
+[data-component="LoadingMark"] .loading-finish {
+	animation-name: loading-finish;
+}
+[data-component="LoadingMark"] .loading-light {
+	transform: translate(60px, 9px);
+	animation:
+		loading-light 3.2s ease-in-out infinite,
+		loading-light-fade 3.2s linear infinite;
+}
+[data-component="LoadingMark"] .loading-light circle {
+	fill: var(--acc);
+}
+[data-component="LoadingMark"] .loading-glow {
+	opacity: 0.2;
+}
+@keyframes loading-light {
+	0%,
+	6.25% {
+		transform: translate(8px, 20px);
+	}
+	12.5%,
+	18.75% {
+		transform: translate(32px, 20px);
+	}
+	25%,
+	31.25% {
+		transform: translate(60px, 9px);
+	}
+	37.5%,
+	50% {
+		transform: translate(88px, 20px);
+	}
+	50.01%,
+	56.25% {
+		transform: translate(8px, 20px);
+	}
+	62.5%,
+	68.75% {
+		transform: translate(32px, 20px);
+	}
+	75%,
+	81.25% {
+		transform: translate(60px, 31px);
+	}
+	87.5%,
+	100% {
+		transform: translate(88px, 20px);
+	}
+}
+@keyframes loading-light-fade {
+	0% {
+		opacity: 0;
+	}
+	4%,
+	44% {
+		opacity: 1;
+	}
+	48%,
+	52% {
+		opacity: 0;
+	}
+	55%,
+	94% {
+		opacity: 1;
+	}
+	98%,
+	100% {
+		opacity: 0;
+	}
+}
+@keyframes loading-start {
+	0%,
+	16%,
+	50%,
+	66%,
+	100% {
+		stroke: var(--loading-off);
+		fill: var(--loading-off-fill);
+	}
+	3%,
+	8%,
+	53%,
+	58% {
+		stroke: var(--loading-on);
+		fill: var(--loading-on-fill);
+	}
+}
+@keyframes loading-first {
+	0%,
+	12%,
+	28%,
+	62%,
+	78%,
+	100% {
+		stroke: var(--loading-off);
+		fill: var(--loading-off-fill);
+	}
+	13.5%,
+	20%,
+	63.5%,
+	70% {
+		stroke: var(--loading-on);
+		fill: var(--loading-on-fill);
+	}
+}
+@keyframes loading-top {
+	0%,
+	24.5%,
+	41%,
+	100% {
+		stroke: var(--loading-off);
+		fill: var(--loading-off-fill);
+	}
+	26%,
+	33% {
+		stroke: var(--loading-on);
+		fill: var(--loading-on-fill);
+	}
+}
+@keyframes loading-bottom {
+	0%,
+	74.5%,
+	91%,
+	100% {
+		stroke: var(--loading-off);
+		fill: var(--loading-off-fill);
+	}
+	76%,
+	83% {
+		stroke: var(--loading-on);
+		fill: var(--loading-on-fill);
+	}
+}
+@keyframes loading-finish {
+	0%,
+	37%,
+	50%,
+	87%,
+	100% {
+		stroke: var(--loading-off);
+		fill: var(--loading-off-fill);
+	}
+	38.5%,
+	47%,
+	88.5%,
+	97% {
+		stroke: var(--loading-on);
+		fill: var(--loading-on-fill);
+	}
+}
+
+/* still: one node lit, the light in it */
+@media (prefers-reduced-motion: reduce) {
+	[data-component="Loading"],
+	[data-component="LoadingMark"] .loading-node,
+	[data-component="LoadingMark"] .loading-light {
+		animation: none;
+		transition: none;
+	}
+	[data-component="LoadingMark"] .loading-node-top {
+		stroke: var(--acc);
+		fill: var(--sel);
+	}
+}
