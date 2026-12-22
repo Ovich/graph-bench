@@ -135,6 +135,8 @@ function standingOf(
 		? replaysIn(cases.test, 4)
 		: replaysIn(cases.tuning, 4, true);
 	if (confirming.done && isLeft(confirming)) return confirming;
+	// what confirms it all in: its held-back check is done (V2-20), never left at judging
+	if (confirming.done && !isNamed) return confirming;
 	return isNamed ? undefined : judging.of ? judging : worked;
 }
 
@@ -152,8 +154,13 @@ function stageWordsOf(
 	isUnderway: boolean,
 	leftMs?: number,
 ): string {
-	if (!isUnderway && done === of)
-		return at === 3 ? `${version} judged` : `${version} replayed`;
+	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in
+	if (done === of && (of > 0 || !isUnderway))
+		return at === 3
+			? `${version} judged`
+			: at === 4
+				? "held-back check done"
+				: `${version} replayed`;
 	// T47, T51: replays say the time left, as those in so far took
 	const left = at !== 3 && leftMs !== undefined ? timeLeftWords(leftMs) : "";
 	const count = `${done} of ${of} ${UNITS[at]}${left}`;
@@ -425,6 +432,16 @@ function experimentShown(
 		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
 	);
 	const ended = endedAs(records, state);
+	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
+	const judgeFiles =
+		state.phase === "running"
+			? Compare.filesToJudge(records, state.n).length
+			: 0;
+	const waiting = judgeFiles
+		? {
+				waiting: `${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
+			}
+		: {};
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
 		draw?.criteria.some((each) => pair.labels[each] === undefined),
@@ -441,12 +458,15 @@ function experimentShown(
 		...(atWork?.progress
 			? { doing: { ...atWork.progress, on: atWork.why ?? atWork.name } }
 			: {}),
-		stage: endedStage(state, ended) ??
-			versions.findLast((each) => each.progress)?.stage ??
-			versions.findLast((each) => each.stage)?.stage ?? {
-				at: 1,
-				words: "original replays · not started",
-			},
+		stage: {
+			...(endedStage(state, ended) ??
+				versions.findLast((each) => each.progress)?.stage ??
+				versions.findLast((each) => each.stage)?.stage ?? {
+					at: 1,
+					words: "original replays · not started",
+				}),
+			...waiting,
+		},
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
 		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
@@ -487,9 +507,6 @@ export const Overview = {
 		const running = records.experiments.running();
 		const stage = running && Overview.stageNow(records);
 		const busy = Work.isUnderway(records);
-		const judgeFiles = running
-			? Compare.filesToJudge(records, running.n).length
-			: 0;
 		return [
 			// the stage itself is the experiment's line: said once
 			busy
@@ -500,11 +517,7 @@ export const Overview = {
 						[
 							`experiment exp:${running.n} running: ${stage?.words ?? "nothing under way"}`,
 							...(stage?.halt ? [`stopped: ${stage.halt.cause}`] : []),
-							...(judgeFiles
-								? [
-										`${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
-									]
-								: []),
+							...(stage?.waiting ? [stage.waiting] : []),
 						].join(" · "),
 					]
 				: []),

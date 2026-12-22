@@ -24,7 +24,7 @@ const RESULTS: Record<StandingWord, Result> = {
 	worse: { word: "worse", mark: "▼", tone: "err" },
 	same: { word: "same", mark: "=", tone: "plain" },
 	"no loss seen": { word: "no loss", mark: "=", tone: "plain" },
-	"can't tell": { word: "inconclusive", mark: "~", tone: "plain" },
+	"can't tell": { word: "can't tell", mark: "~", tone: "plain" },
 };
 
 /** Read on too few conversations for any result. */
@@ -127,7 +127,7 @@ export const besideWordsOf = (
 		? undefined
 		: `Against ${parent}, the version it was built on: ${there}.`;
 
-/** A mark's tooltip: `kind: inconclusive. Score 47 %, confidence interval 34 to 60 %.` */
+/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.` */
 export const toldOf = (verdict: OverviewVerdict): string =>
 	`${identifierOf(verdict.reading)}: ${resultOf(verdict).word}.${
 		figureOf(verdict)

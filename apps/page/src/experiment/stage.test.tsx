@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { ExperimentStage } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StageSteps, StageTrack } from "./stage";
+import { StageLine, StageSteps, StageTrack } from "./stage";
 
 const judged: ExperimentStage = {
 	at: 3,
@@ -30,4 +30,21 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 		/>,
 	);
 	expect(under).toContain('<div class="now"><b>judging</b>');
+});
+
+test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
+	const waiting: ExperimentStage = {
+		at: 3,
+		words: "judging v1 · 0 of 48 judgments",
+		done: 0,
+		of: 48,
+		unit: "judgments",
+		since: "2026-12-22T10:00:00.000Z",
+		waiting: "3 judge files waiting: gbench judge",
+	};
+	const track = renderToStaticMarkup(<StageTrack stage={waiting} />);
+	expect(track).toContain("3 judge files waiting: gbench judge");
+	expect(track).not.toContain("last progress");
+	const line = renderToStaticMarkup(<StageLine stage={waiting} />);
+	expect(line).toContain("3 judge files waiting: gbench judge");
 });

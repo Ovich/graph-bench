@@ -68,6 +68,9 @@ export interface ExperimentStage {
 	/** While under way: when `done` last moved; a rate limit's next try. */
 	since?: string;
 	nextTry?: string;
+	/** Judge files waiting for the judging agent, and its line: `3 judge files waiting: gbench judge`, as the brief says it
+	 * (V2-29). */
+	waiting?: string;
 	/**
 	 * What stopped it where it stands: a refusal, a stop or an error, as its line answered; that answer's next line, and who
 	 * acts on it: the person (a yes, an `ask:` line) or their agent.

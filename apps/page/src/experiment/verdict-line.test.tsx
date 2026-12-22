@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
+import { resultOf } from "./verdict-figures";
 import { VerdictLine } from "./verdict-line";
 
 const aim: OverviewVerdict = {
@@ -62,4 +63,9 @@ test("T123 (V2-10): counted in conversations where they hold more cases, as the 
 	expect(
 		renderToStaticMarkup(<VerdictLine verdicts={[{ ...aim, cases: 8 }]} />),
 	).toContain("6 of 8 cases better");
+});
+
+test("V2-30: a result that can't tell says the CLI's word, never another", () => {
+	const word = resultOf({ standing: "no clear difference" }).word;
+	expect(word).toBe("can't tell");
 });

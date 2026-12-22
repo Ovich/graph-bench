@@ -36,8 +36,10 @@ const toneOf = (stage: ExperimentStage) =>
 /** A halt's cause before its first `: `, the rest at the version's head. */
 const shortCauseOf = (cause: string) => cause.split(": ")[0] ?? cause;
 
-/** What is late on it: a rate limit's next try, or how long its count has not moved. */
+/** What is late on it: judge files waiting for the judging agent (V2-29, the brief's words), a rate limit's next try, or
+ * how long its count has not moved. */
 function lateWords(stage: ExperimentStage, now: number): string | undefined {
+	if (stage.waiting) return stage.waiting;
 	if (stage.nextTry) {
 		const seconds = Math.max(
 			0,

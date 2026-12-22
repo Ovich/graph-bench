@@ -538,3 +538,31 @@ test("round 2: the switch and its line never disagree for a poll: a switch turne
 		Recording.briefLine(context.records),
 	);
 });
+test("round 2 parity: the stage's words and judge files waiting as the brief says them (V2-28, V2-29); can't tell in the CLI's word (V2-30)", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { Compare } = await import("../compare");
+	const shop = shopWith({ conversations: 24 });
+	const line = shop.start();
+	for (let i = 0; i < 300; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
+	}
+	const stage = Overview.of(shop.records).experiments[0]?.stage;
+	const brief = Overview.briefLines(shop.records);
+	parity(
+		brief,
+		"the stage's words and waiting",
+		`${stage?.words} · ${stage?.waiting}`,
+	);
+	expect(stage?.words).toBe("original replayed");
+	await shop.judged(line);
+	const { resultOf } = (await import(
+		pageExperimentAt("verdict-figures.ts")
+	)) as { resultOf: (verdict: { standing: string }) => { word: string } };
+	const { standingWordOf } = await import("@graph-bench/contracts");
+	expect(resultOf({ standing: "no clear difference" }).word).toBe(
+		standingWordOf({ standing: "no clear difference" } as never),
+	);
+}, 60_000);
