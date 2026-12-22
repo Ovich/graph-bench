@@ -9,7 +9,7 @@ import { createHash, randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
 import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 /** What the capture hook lends: its folder, its line writers, the Record switch, the running node's config. */
 let io;
@@ -34,6 +34,38 @@ function hookSettings() {
 		return undefined;
 	}
 }
+
+/** The nearest folder from `from` up to the repository's root holding `file`: the bench's `nearestHolding` twin. */
+function nearestHolding(from, file) {
+	for (let folder = resolve(from); ; folder = dirname(folder)) {
+		if (existsSync(join(folder, file))) return folder;
+		if (existsSync(join(folder, ".git")) || dirname(folder) === folder)
+			return undefined;
+	}
+}
+
+/**
+ * The dataVersion of the checkout `folder` is in (T97b): its gbench.json's, found as the bench's `configFolderOf` finds
+ * it (from langgraph.json's folder, else this one, up to the repository's root); undefined when none is found.
+ */
+export function checkoutDataVersionOf(folder) {
+	const config = nearestHolding(
+		nearestHolding(folder, "langgraph.json") ?? folder,
+		"gbench.json",
+	);
+	try {
+		return config
+			? JSON.parse(readFileSync(join(config, "gbench.json"), "utf8"))
+					.dataVersion
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** This process's checkout's dataVersion, read once at load: each invoke line is stamped with it (T97b). A version's
+ * server (`GBENCH_STORE_SEEDS` set) keeps hook.json's, the bench's choice for it (T69). */
+let ownDataVersion;
 
 /** Whether the hook keeps nothing for want of hook.json: said once when it starts, and once when it ends. */
 let isIdle = false;
@@ -269,7 +301,8 @@ async function entryBegun(graph, input, options) {
 		configurable: configurableOf(options?.configurable, dropped),
 		...(dropped.length ? { dropped } : {}),
 		replay,
-		dataVersion: settings.dataVersion,
+		// its own checkout's, hook.json's (the instance's checkout) only when it has none found (T97b)
+		dataVersion: ownDataVersion ?? settings.dataVersion,
 		// a root's end is said by its `root_ended` line (T67b)
 		...(parent ? {} : { endSaid: true }),
 		...(!parent && settings.seed?.length
@@ -589,6 +622,9 @@ const LANGGRAPH_CLASSES = {
 /** Installs the store capture in this process: once, from the hook's install. */
 export function installStoreCapture(lent) {
 	io = lent;
+	ownDataVersion = STORE_SEEDS
+		? undefined
+		: checkoutDataVersionOf(process.cwd());
 	watchOutsideReads();
 	const inReplay = (entry) => Boolean(rootOfEntry(entry)?.replay);
 	if (typeof nodeModule.registerHooks !== "function") {

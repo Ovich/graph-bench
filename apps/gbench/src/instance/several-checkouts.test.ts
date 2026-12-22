@@ -393,38 +393,45 @@ test("T15b: what any checkout's hook writes is kept by the one intake, each entr
 			data_version: "7",
 		},
 	]);
-	// T97: a line of the checkout hook.json is written from (the instance's) keeps the dataVersion it carried, its
-	// gbench.json bumped since
+	// T97b: each checkout's line keeps the dataVersion its hook stamped, its gbench.json bumped since, whichever
+	// checkout hook.json was written from
+	writeFileSync(join(one, "gbench.json"), JSON.stringify({ dataVersion: "9" }));
 	writeFileSync(join(two, "gbench.json"), JSON.stringify({ dataVersion: "8" }));
 	const entries = () =>
 		asked<{ n: number }>("SELECT COUNT(*) AS n FROM entries")[0]?.n;
-	const entriesBefore = entries();
-	writeFileSync(
-		join(captureFolder, "999999993.jsonl"),
-		`${[
-			{ type: "status", phase: "load", cwd: two },
-			{
-				type: "invoke",
-				entry: "e-t97",
-				root_run_id: "e-t97",
-				graph: "agent",
-				input: {},
-				configurable: {},
-				dataVersion: "6",
-			},
-		]
-			.map((each) =>
-				JSON.stringify({ t: Date.now(), pid: 999_999_993, ...each }),
-			)
-			.join("\n")}\n`,
-	);
+	const entriesBefore = entries() ?? 0;
+	for (const [pid, cwd, dataVersion] of [
+		[999_999_993, one, "5"],
+		[999_999_992, two, "6"],
+	] as const)
+		writeFileSync(
+			join(captureFolder, `${pid}.jsonl`),
+			`${[
+				{ type: "status", phase: "load", cwd },
+				{
+					type: "invoke",
+					entry: `e-t97b-${dataVersion}`,
+					root_run_id: `e-t97b-${dataVersion}`,
+					graph: "agent",
+					input: {},
+					configurable: {},
+					dataVersion,
+				},
+			]
+				.map((each) => JSON.stringify({ t: Date.now(), pid, ...each }))
+				.join("\n")}\n`,
+		);
 	const read = Date.now() + 10_000;
-	while (entries() === entriesBefore && Date.now() < read) await Bun.sleep(200);
+	while ((entries() ?? 0) < entriesBefore + 2 && Date.now() < read)
+		await Bun.sleep(200);
 	expect(
-		asked<{ data_version: string }>(
-			"SELECT data_version FROM entries WHERE entry = 'e-t97'",
+		asked<{ entry: string; data_version: string }>(
+			"SELECT entry, data_version FROM entries WHERE entry LIKE 'e-t97b-%' ORDER BY entry",
 		),
-	).toEqual([{ data_version: "6" }]);
+	).toEqual([
+		{ entry: "e-t97b-5", data_version: "5" },
+		{ entry: "e-t97b-6", data_version: "6" },
+	]);
 	expect((await gbench(two, "record")).text).toMatch(/rec 1 .*\(recording\)/);
 	await gbench(two, "--stop");
 }, 60_000);

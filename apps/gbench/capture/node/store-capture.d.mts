@@ -6,3 +6,7 @@ export declare function seedNamespaceOf(
 	declared: readonly string[],
 	invocation: { input: unknown; configurable?: unknown },
 ): { namespace: string[] } | { missing: string };
+/** The dataVersion of the checkout a folder is in, as the hook stamps it (T97b); imported by its test. */
+export declare function checkoutDataVersionOf(
+	folder: string,
+): string | undefined;
