@@ -75,7 +75,7 @@ export function seedOfRun(
 }
 
 /** How a seeded run ended (T83): its error when it failed, the bench server's log where its graph said why, its run. */
-export interface SeededRunEnd {
+interface SeededRunEnd {
 	error?: string;
 	log?: string;
 	/** The run the intake made of it, its end kept; none when no invoke line of it came in time. */
