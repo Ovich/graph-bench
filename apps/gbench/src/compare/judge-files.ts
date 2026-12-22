@@ -11,7 +11,11 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
-import type { JudgeFileRecord, JudgementRecord } from "../records";
+import {
+	DRAWN_ANSWER_SOURCES,
+	type JudgeFileRecord,
+	type JudgementRecord,
+} from "../records";
 
 /** An agent's file reader cuts longer lines. */
 const LINE_MOST = 1_500;
@@ -242,7 +246,7 @@ export const judgeFilePartsOn = (path: string): string[] => {
 
 /** An answer a judge wrote, never one a check, or the draw itself, gave. */
 export const isByJudge = ({ from }: Pick<JudgementRecord, "from">): boolean =>
-	!["checks", "settled", "failed"].includes(from);
+	!(DRAWN_ANSWER_SOURCES as readonly string[]).includes(from);
 
 /** Whether a judge wrote anything to this answers file: such a file is never removed or drawn again. */
 export const holdsAnswers = (answers: string): boolean =>

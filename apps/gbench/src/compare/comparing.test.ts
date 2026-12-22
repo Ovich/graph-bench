@@ -402,6 +402,33 @@ test("drawn again in place until a judge answers it; after that new samples make
 	expect(existsSync(file?.path ?? "")).toBe(true);
 });
 
+test("T99: a redraw keeps none of the old draw's own answers, a failed sample's among them: the new draw's alone count", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	const old = (from: string) => ({
+		from,
+		item: `old-${from}`,
+		reading: "tone",
+		value: 0,
+		why: "the old draw's",
+	});
+	bench.records.comparisons.judged(first.n, [
+		old("failed"),
+		old("settled"),
+		old("checks"),
+	]);
+	bench.add(sampleOf("exp:1/c1/original/2", { draft: "plain again" }));
+	bench.add(sampleOf("exp:1/c1/v2/2", { draft: "warm again" }));
+	const redrawn = bench.draw();
+	expect(redrawn.n).toBe(first.n);
+	expect(
+		bench.records.comparisons
+			.judgements(redrawn.n)
+			.filter(({ item }) => item.startsWith("old-")),
+	).toEqual([]);
+});
+
 test("a question changed asks about itself alone: what judges answered on the same pairs by the same question is kept", () => {
 	const bench = benchWith([pairwise, single]);
 	withEveryCase(bench);

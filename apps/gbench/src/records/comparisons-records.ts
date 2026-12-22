@@ -123,6 +123,9 @@ export interface JudgementRecord {
 	why?: string;
 }
 
+/** Where an answer no judge wrote comes from: the draw gave it, so a redraw gives its own instead (T99). */
+export const DRAWN_ANSWER_SOURCES = ["checks", "settled", "failed"] as const;
+
 interface ComparisonRow {
 	n: number;
 	setup: string;
@@ -227,7 +230,10 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 					]);
 					return { n, setup, at };
 				})(),
-			/** Drawn again in place: only while no judgement of a judge is recorded (the caller checks the files). */
+			/**
+			 * Drawn again in place: only while no judgement of a judge is recorded (the caller checks the files). The old
+			 * draw's own answers go with it: the new one's alone count (T99).
+			 */
 			redraw: (n: number, setup: ComparisonSetup) =>
 				database.transaction(() => {
 					database.run("UPDATE comparisons SET setup = ?, at = ? WHERE n = ?", [
@@ -236,8 +242,8 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 						n,
 					]);
 					database.run(
-						"DELETE FROM judgements WHERE comparison = ? AND from_file IN ('checks', 'settled')",
-						[n],
+						`DELETE FROM judgements WHERE comparison = ? AND from_file IN (${DRAWN_ANSWER_SOURCES.map(() => "?").join(", ")})`,
+						[n, ...DRAWN_ANSWER_SOURCES],
 					);
 				})(),
 			/** Its judge files as they are now: items read partly moved into smaller files (T49); no judgement is touched. */

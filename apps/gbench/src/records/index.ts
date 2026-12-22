@@ -125,6 +125,7 @@ export type {
 	JudgeFileRecord,
 	JudgementRecord,
 } from "./comparisons-records";
+export { DRAWN_ANSWER_SOURCES } from "./comparisons-records";
 export {
 	EXPERIMENTS_DROPPED_KEY,
 	SPENDING_CAP_KEY,
