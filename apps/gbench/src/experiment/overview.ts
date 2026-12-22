@@ -148,7 +148,8 @@ function standingOf(
 	if (confirming.done && isLeft(confirming)) return confirming;
 	// what confirms it all in: its held-back check is done (V2-20), never left at judging
 	if (confirming.done && !isNamed) return confirming;
-	return isNamed ? undefined : judging.of ? judging : worked;
+	// W-5: all in, the line naming it or not, it stands at its last stage until the next begins
+	return judging.of ? judging : worked;
 }
 
 const UNITS = {
@@ -381,8 +382,13 @@ function experimentShown(
 		.of(state.n)
 		.filter((each) => isSelfCheck(each));
 	const halt = haltOn(records, state, isUnderway);
+	const namedNow = named.split(", ");
+	// W-5: a line that names no version yet (its version being made, its server starting) stands as the records do, never
+	// as if nothing were there: the stage never goes back to the start
+	const isNaming =
+		isUnderway && state.versions.some(({ name }) => namedNow.includes(name));
 	const standings = state.versions.map(({ name, original }) => {
-		const isNamed = isUnderway ? named.split(", ").includes(name) : undefined;
+		const isNamed = isNaming ? namedNow.includes(name) : undefined;
 		return standingOf(
 			records,
 			record,

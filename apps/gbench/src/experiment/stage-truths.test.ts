@@ -90,3 +90,39 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	expect(said()).not.toContain("v2");
 	expect(said()).toContain("v1 judged");
 }, 60_000);
+
+test("W-5: a version's round never takes the stage backwards: the last version's end, then its replays, then its judges; the version listed from its round's start", async () => {
+	const shop = shopWith({ conversations: 12 });
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	const said: string[] = [];
+	const look = () => {
+		const [experiment] = Overview.of(shop.records).experiments;
+		const words = experiment?.stage?.words ?? "";
+		if (
+			words.includes("v2") &&
+			!experiment?.versions.some(({ name }) => name === "v2")
+		)
+			said.push(`${words}, v2 unlisted`);
+		if (said.at(-1) !== words) said.push(words);
+	};
+	shop.ways.onReplay = look;
+	const watching = setInterval(look, 1);
+	const line = shop.judged(shop.tryIt(shop.worktree("b", "Monday it comes")));
+	look();
+	await line;
+	clearInterval(watching);
+	look();
+	const rank = (words: string) =>
+		[
+			/^v1 judged/,
+			/^replaying v2/,
+			/^v2 replayed/,
+			/^judging v2/,
+			/^v2 judged/,
+		].findIndex((each) => each.test(words));
+	expect(said.filter((words) => rank(words) < 0)).toEqual([]);
+	const ranks = said.map(rank);
+	expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+	expect(said.at(-1)).toBe("v2 judged");
+}, 60_000);
