@@ -484,7 +484,12 @@ export async function doctor(
 		...(recording ? { recording } : {}),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
 		storeCapture: storeCaptureOf(
-			Capture.storeCaptureLine(),
+			Capture.storeCaptureHereOf(
+				servers.some(
+					({ capture }) =>
+						capture?.kind === "loaded" || capture?.kind === "active",
+				),
+			),
 			servers.flatMap(({ finding: { asked }, capture }) =>
 				capture?.kind === "loaded" || capture?.kind === "active"
 					? [

@@ -44,6 +44,7 @@ import { SCRIPT_HOST_VERB } from "./lib/script-host";
 import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
+	gbenchWordsOf,
 	okRefusalOf,
 	type ParsedCommand,
 	parseCommand,
@@ -77,18 +78,41 @@ let hubOnce: Promise<HubOutcome> = Promise.resolve(null);
 const hubLine = (hub: NonNullable<HubOutcome>) =>
 	"url" in hub ? `index ${hub.url}` : `index: not running (${hub.unavailable})`;
 
-async function projectsAnswer(address: string): Promise<VerbAnswer> {
+async function projectsAnswer(
+	address: string,
+	flags: ParsedCommand["flags"],
+): Promise<VerbAnswer> {
+	if (typeof flags.forget === "string") {
+		const forgot = await Hub.forgetHome(
+			flags.forget,
+			typeof flags.ok === "string" && flags.ok.trim() !== "",
+		);
+		if ("refused" in forgot)
+			return refusalAnswer("projects", address, forgot.refused, forgot.next);
+		return answerOfProjects(address, forgot.text, {}, ["gbench projects"]);
+	}
 	const listing = await Hub.list();
-	return {
-		kind: "projects",
-		address,
-		text: projectsText(listing),
-		data: listing,
-		truncated: false,
-		next: ["gbench"],
-		exit: EXIT.done,
-	};
+	const gone = listing.projects.filter((entry) => entry.folderGone);
+	return answerOfProjects(address, projectsText(listing), listing, [
+		...gone.slice(0, 1).map((entry) => Hub.forgetLineOf(entry.key)),
+		"gbench",
+	]);
 }
+
+const answerOfProjects = (
+	address: string,
+	text: string,
+	data: unknown,
+	next: string[],
+): VerbAnswer => ({
+	kind: "projects",
+	address,
+	text,
+	data,
+	truncated: false,
+	next,
+	exit: EXIT.done,
+});
 
 async function hubAnswer(address: string, args: string[]): Promise<VerbAnswer> {
 	if (args[0] !== "stop" || args.length > 1)
@@ -422,7 +446,7 @@ async function answerOf(
 	const { entry, flags } = command;
 	if (flags.help) return helpAnswer(command, address);
 	if (flags.version === true) return versionAnswer(address);
-	if (entry.verb === "projects") return projectsAnswer(address);
+	if (entry.verb === "projects") return projectsAnswer(address, flags);
 	if (entry.verb === "hub") return hubAnswer(address, command.args);
 	// T15: never a stray project where a command was run by mistake (a temp folder, the home)
 	if (isOutside && !MAKES_PROJECT.has(entry.verb))
@@ -544,5 +568,5 @@ if (typed[0] === SERVE_VERB) {
 	);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
 	const hub = await hubOnce.catch(() => null);
-	printAnswer(withPage(answer, hub, project.folder), typed);
+	printAnswer(withPage(answer, hub, project.folder), gbenchWordsOf(typed));
 }

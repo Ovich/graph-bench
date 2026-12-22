@@ -2,10 +2,14 @@
 // on this machine, starting a stopped project's bench, relaying "purge older than" to each bench, deleting a dead home.
 // Callers see `Hub`; the detached process runs `serveHub`.
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { ProjectsAnswer } from "@graph-bench/contracts";
 import { systemProbe } from "../capture/capture-writers";
 import { Instance, liveInstancePid, pingOf, spawnSelf } from "../instance";
+import { askLine, gbenchLine } from "../lib/command-lines";
+import { sizeWords } from "../lib/size-words";
 import { GBENCH_VERSION } from "../lib/version";
+import { Records } from "../records";
 import {
 	ensureHub,
 	HUB_SERVE_VERB,
@@ -15,7 +19,7 @@ import {
 	startsHub,
 	stopHub,
 } from "./ensure-hub";
-import type { ActionDeps } from "./hub-actions";
+import { type ActionDeps, deleteHome } from "./hub-actions";
 import {
 	hubPort,
 	readHubRecord,
@@ -23,7 +27,7 @@ import {
 	writeHubRecord,
 } from "./hub-record";
 import { serveHubPage } from "./hub-server";
-import { listProjects } from "./projects";
+import { listProjects, projectsFolder } from "./projects";
 
 export { openUrlOf, placeUrlOf } from "./hub-record";
 export { projectsText } from "./projects-text";
@@ -92,6 +96,31 @@ export function serveHub(port: number): void {
 	});
 }
 
+/** The line that forgets a home whose folder is gone (V1-41): the person's ask when it holds records. */
+function forgetLineOf(key: string): string {
+	const home = join(projectsFolder(benchHome()), key);
+	return !existsSync(home) || Records.holdsNothingAt(home)
+		? gbenchLine("projects", "--forget", key)
+		: askLine("projects", "--forget", key);
+}
+
+/** `gbench projects --forget <key>` (V1-41): the index's delete, from the CLI; a home holding records on the person's words. */
+async function forgetHome(
+	key: string,
+	isOk: boolean,
+): Promise<{ text: string } | { refused: string; next: string[] }> {
+	const forgetLine = forgetLineOf(key);
+	if (!isOk && forgetLine.endsWith("'<their words>'"))
+		return {
+			refused: `${key} holds records: forgetting its home deletes them, the person's to ask for`,
+			next: [forgetLine],
+		};
+	const outcome = await deleteHome(benchHome(), key, realDeps());
+	return "error" in outcome
+		? { refused: `${key}: ${outcome.error}`, next: ["gbench projects"] }
+		: { text: `forgot ${key}: ${sizeWords(outcome.bytesFreed)} freed` };
+}
+
 export const Hub = {
 	/** Start or join the index; never throws, never fails a verb; CI and GBENCH_NO_HUB start none. */
 	ensure: async (): Promise<
@@ -102,4 +131,6 @@ export const Hub = {
 	stop: () => stopHub(hubDeps()),
 	/** `gbench projects`: the listing, read here, no hub or instance needed. */
 	list: (): Promise<ProjectsAnswer> => listProjects(benchHome(), realDeps()),
+	forgetLineOf,
+	forgetHome,
 };

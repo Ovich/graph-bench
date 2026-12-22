@@ -36,3 +36,11 @@ export function nodeVersion(): string | undefined {
 /** `store capture: on`, or `store capture: off (why)`. */
 export const storeCaptureLine = (): string =>
 	`store capture: ${storeCaptureWordsOf(nodeVersion())}`;
+
+/** The brief's and doctor's line: `on` only where a server here loads the hook, as each server's own line says (V1-39). */
+export const storeCaptureHereOf = (isHooked: boolean): string => {
+	const line = storeCaptureLine();
+	return isHooked || !line.endsWith(": on")
+		? line
+		: "store capture: off (no server here loads the hook: gbench capture on, or gbench record <your app's command>)";
+};

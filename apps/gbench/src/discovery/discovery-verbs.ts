@@ -388,7 +388,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const fixes = firstGraph
 		? undefined
 		: servers.map(fixesOf).find((lines) => lines.length > 0);
-	const { notices, waiting } = noticesSinceLastBrief(context);
+	const { notices, waiting, isFirst } = noticesSinceLastBrief(context);
 	// D23: the first fix, a server's, then a thread still waiting on its resume, before a new run (v1-F2)
 	// v1-F19: a thread waiting from before the last brief still comes before a new run
 	const waitingNow = waiting ?? newestWaitingThread(context);
@@ -426,9 +426,12 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		),
 		Recording.briefLine(context.records, storeIdle),
 		...clearedOnceLine(context.records),
+		// a first brief says what is there, above, with no last one to compare to (V1-40)
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
-			: ["nothing new since the last brief"]),
+			: isFirst
+				? []
+				: ["nothing new since the last brief"]),
 	].join("\n");
 	return answerOf(context, "brief", text, [...recordFirst, ...next], 0, {
 		servers: withServedFlags(servers).map((server) => ({
@@ -620,13 +623,14 @@ interface WaitingThread {
 function noticesSinceLastBrief(context: InstanceContext): {
 	notices: string[];
 	waiting: WaitingThread | undefined;
+	isFirst: boolean;
 } {
 	const { records } = context;
 	// each checkout's session reads its own briefs
 	const lastSeqKey = `${LAST_BRIEF_SEQ}:${context.folder}`;
-	const lastSeq = Number(
-		records.meta.get(lastSeqKey) ?? records.meta.get(LAST_BRIEF_SEQ) ?? 0,
-	);
+	const lastSeen =
+		records.meta.get(lastSeqKey) ?? records.meta.get(LAST_BRIEF_SEQ);
+	const lastSeq = Number(lastSeen ?? 0);
 	const notices: string[] = [];
 	const listedThreads = new Set<string>();
 	let waiting: WaitingThread | undefined;
@@ -662,5 +666,9 @@ function noticesSinceLastBrief(context: InstanceContext): {
 		waiting ??= thread;
 	}
 	records.meta.set(lastSeqKey, String(records.seq()));
-	return { notices: notices.slice(-BRIEF_NOTICES_MAX), waiting };
+	return {
+		notices: notices.slice(-BRIEF_NOTICES_MAX),
+		waiting,
+		isFirst: lastSeen === undefined,
+	};
 }

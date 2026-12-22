@@ -6,6 +6,7 @@ import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
+import { askLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import {
 	type CallRecord,
@@ -285,7 +286,10 @@ export function capGate(
 	return {
 		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises; nothing sent`,
 		next: [
-			`gbench budget ${(Math.ceil((spending.spent.total + most) * 100) / 100 || 1).toFixed(2)} --ok '<their words>'`,
+			askLine(
+				"budget",
+				(Math.ceil((spending.spent.total + most) * 100) / 100 || 1).toFixed(2),
+			),
 		],
 		exit: EXIT.refused,
 	};

@@ -1,7 +1,13 @@
 // fixes#D8, D22: every `next:` line a verb family prints, taken from recorded states, parses by the verb table, its
 // addresses resolve, and the verb's own checks and the free-send policy would not refuse it. No network, no key.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -12,15 +18,19 @@ import {
 } from "@graph-bench/contracts";
 import { attachVerb, Discovery, inputSkeletonOf } from "./discovery";
 import { hasMessagesField, placeholderPathOf } from "./discovery/graph-input";
+import { type InstanceContext, verbRoutes } from "./instance/verb-routes";
 import { Lab, labVerb, resendVerb } from "./lab";
 import { sendCheckOf } from "./lab/lab-sending";
 import {
 	gbenchLine,
+	lineKindOf,
 	oneLine,
 	printableText,
 	sendLineAfterDry,
 } from "./lib/command-lines";
-import { parseCommand } from "./lib/verb-table";
+import { scratchRepository } from "./lib/git-fixture";
+import { gbenchWordsOf, okRefusalOf, parseCommand } from "./lib/verb-table";
+import { Project as ServedProject } from "./project";
 import { Records } from "./records";
 import { asRecordedCall } from "./records/recorded-fixture";
 import { runVerb, showVerb } from "./runs";
@@ -573,4 +583,219 @@ test("T71: show --input-example of a store graph: a seeded run's kept input, els
 	expect(kept.data).toMatchObject({ example: { owner: { person: "p1" } } });
 	expect(kept.text).toContain('"person": "p1"');
 	context.records.close();
+});
+
+// T74, the session: a next: never leads into a refusal (experience-fixes#D8), its line followed through the routes
+/** The verbs a `next:` line is run with here: they read, never write or send. */
+const READING_VERBS = new Set(["show", "find", "record", "why", "budget"]);
+
+/** Why each of the answer's `next:` lines would be refused, empty when none would. */
+async function refusedNextLines(
+	context: InstanceContext,
+	answer: VerbAnswer,
+): Promise<string[]> {
+	const refusals: string[] = [];
+	for (const each of answer.next) {
+		const { kind, line } = lineKindOf(each);
+		const [program, ...typed] = wordsOf(line);
+		if (kind !== "next" || program !== "gbench") continue;
+		const parsed = parseCommand(typed);
+		if ("refused" in parsed) {
+			refusals.push(`${line}: ${parsed.refused}`);
+			continue;
+		}
+		const { verb } = parsed.entry;
+		const withoutOk = okRefusalOf(verb, parsed.args, parsed.flags);
+		if (withoutOk) refusals.push(`${line}: ${withoutOk.why}`);
+		const route = verbRoutes[verb as keyof typeof verbRoutes];
+		if (!route || !READING_VERBS.has(verb) || parsed.flags.help) continue;
+		const followed = await route(context, {
+			verb: verb as keyof typeof verbRoutes,
+			args: parsed.args,
+			flags: parsed.flags,
+			folder: context.folder,
+		});
+		if (followed.exit === EXIT.refused)
+			refusals.push(`${line}: ${followed.text}`);
+	}
+	return refusals;
+}
+
+function emptyProject(): InstanceContext {
+	const home = mkdtempSync(join(tmpdir(), "gbench-next-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date();
+	return {
+		folder,
+		clock,
+		authHeader: undefined,
+		records: Records.open(folder, { home, clock }),
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+}
+
+/** What an agent types first on a project with nothing recorded yet. */
+const FIRST_COMMANDS = [
+	["find", "fox"],
+	["show", "v1/c1"],
+	["record"],
+	["why"],
+];
+
+test("on a project with nothing recorded, no answer's next: line is refused", async () => {
+	const context = emptyProject();
+	for (const typed of FIRST_COMMANDS) {
+		const parsed = parseCommand(typed);
+		if ("refused" in parsed) throw new Error(parsed.refused);
+		const verb = parsed.entry.verb as keyof typeof verbRoutes;
+		const answer = await verbRoutes[verb](context, {
+			verb,
+			args: parsed.args,
+			flags: parsed.flags,
+			folder: context.folder,
+		});
+		expect({ typed, refused: await refusedNextLines(context, answer) }).toEqual(
+			{ typed, refused: [] },
+		);
+	}
+	context.records.close();
+});
+
+test("find with no recording says so and asks for the person's yes to record (V1-34)", async () => {
+	const context = emptyProject();
+	const answer = await verbRoutes.find(context, {
+		verb: "find",
+		args: ["fox"],
+		flags: {},
+		folder: context.folder,
+	});
+	expect(answer.text).toBe("no recording yet: no call was kept to search");
+	expect(answer.next.map((each) => lineKindOf(each).kind)).toEqual(["ask"]);
+	const missing = await verbRoutes.find(context, {
+		verb: "find",
+		args: ["fox"],
+		flags: { in: "7" },
+		folder: context.folder,
+	});
+	expect([missing.exit, missing.text]).toEqual([
+		EXIT.refused,
+		"no recording 7",
+	]);
+	context.records.close();
+});
+
+const routed = (
+	context: InstanceContext,
+	verb: keyof typeof verbRoutes,
+	args: string[],
+	flags: Record<string, string | boolean> = {},
+) => verbRoutes[verb](context, { verb, args, flags, folder: context.folder });
+
+test("T74: the first brief says what is there, never 'nothing new'; store capture is off while no server loads the hook (V1-40, V1-39)", async () => {
+	const context = emptyProject();
+	writeFileSync(
+		join(context.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./src/intake.ts:graph" } }),
+	);
+	// attached, down: the brief reads its notices all the same
+	context.records.servers.upsert({
+		url: "http://127.0.0.1:47761",
+		language: "js",
+		state: "cant-reach",
+	});
+	const first = await routed(context, "brief", []);
+	expect(first.text).not.toContain("nothing new since the last brief");
+	expect(first.text.split("\n")[0]).toContain("store capture: off (");
+	expect((await routed(context, "brief", [])).text).toContain(
+		"nothing new since the last brief",
+	);
+	context.records.close();
+});
+
+test("T74: start of a graph not served, with no langgraph.json, ends on a line (V1-36); purge with nothing older says nothing of files (V1-43)", async () => {
+	const context = emptyProject();
+	const start = await routed(context, "start", ["agent_js"]);
+	expect([start.exit, start.next]).toEqual([EXIT.refused, ["gbench doctor"]]);
+	const purge = await routed(context, "purge", [], { "older-than": "2w" });
+	expect(purge.text).toBe(
+		"nothing older than 2w: no recording ended before it",
+	);
+	context.records.close();
+});
+
+test("T74: consent refusals end on one ask: line, a corrected option too; another verb's flag lacking its file is a fill: (V1-44, V1-45, V1-37)", () => {
+	for (const [verb, args, flags] of [
+		["budget", ["5"], {}],
+		["purge", [], { all: true }],
+		["record", ["on"], {}],
+	] as const) {
+		const withoutOk = okRefusalOf(verb, [...args], flags);
+		expect(withoutOk?.why).not.toContain("ask:");
+		expect(withoutOk?.next.map((line) => lineKindOf(line).kind)).toEqual([
+			"ask",
+		]);
+	}
+	expect(parseCommand(["purge", "--alll"])).toEqual({
+		refused:
+			"unknown option --alll: did you mean --all? it needs the person's yes, in their words",
+		instead: "gbench purge --all --ok '<their words>'",
+	});
+	const onFinish = parseCommand(["finish", "--dry-run"]);
+	expect("instead" in onFinish && lineKindOf(onFinish.instead)).toEqual({
+		kind: "fill",
+		line: "gbench start '<file>' --dry-run",
+	});
+});
+
+test("T74: an app's own --json after record's command is the app's, gbench's before it (V1-35)", () => {
+	expect(gbenchWordsOf(["record", "--", "node", "app.ts", "--json"])).toEqual([
+		"record",
+		"--",
+	]);
+	expect(gbenchWordsOf(["record", "--json", "node", "app.ts"])).toEqual([
+		"record",
+		"--json",
+	]);
+	expect(gbenchWordsOf(["show", "--json"])).toEqual(["show", "--json"]);
+});
+
+test("T68c: at the root of a repository of several servers, refused with one next: per server, run from where the agent is", () => {
+	const { scratch, main } = scratchRepository();
+	for (const server of ["packages/graph", "packages/my app"]) {
+		mkdirSync(join(main, server), { recursive: true });
+		writeFileSync(
+			join(main, server, "langgraph.json"),
+			JSON.stringify({ graphs: { agent: "./graph.ts:graph" } }),
+		);
+	}
+	try {
+		const line = "gbench run agent --input @example";
+		const atRoot = ServedProject.fromEachServer(main, main, line);
+		expect(atRoot).toEqual({
+			refused:
+				"this repository serves graphs from packages/graph and packages/my app: run gbench from one of them",
+			next: [`cd packages/graph; ${line}`, `cd 'packages/my app'; ${line}`],
+		});
+		const docs = join(main, "docs");
+		mkdirSync(docs);
+		expect(ServedProject.fromEachServer(main, docs, line)?.next).toEqual([
+			`cd ../packages/graph; ${line}`,
+			`cd '../packages/my app'; ${line}`,
+		]);
+		for (const each of atRoot?.next ?? []) {
+			const { kind } = lineKindOf(each);
+			expect(kind).toBe("next");
+			const [, gbench = ""] = each.split("; ");
+			const [, ...typed] = wordsOf(gbench);
+			expect(parseCommand(typed)).not.toHaveProperty("refused");
+		}
+		// a server's own folder opens its project: nothing refused there
+		expect(
+			ServedProject.fromEachServer(join(main, "packages/graph"), main, line),
+		).toBeUndefined();
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
 });

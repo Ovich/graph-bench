@@ -201,7 +201,12 @@ function purgedOlderThan(
 			deleted.recordings === 0
 				? `nothing older than ${olderThan}: no recording ended before it`
 				: `removed ${plural(deleted.recordings, "recording")} (${plural(deleted.runs, "run")}, ${plural(deleted.labs, "lab")}) older than ${olderThan} · freed ${megabytes(freed)}`,
-			"the files go first, best-effort, then the rows: a file that could not go is named below",
+			// said only when something went (V1-43)
+			...(deleted.recordings === 0
+				? []
+				: [
+						"the files go first, best-effort, then the rows: a file that could not go is named below",
+					]),
 			...notRemoved.map((file) => `left ${file.name}: ${file.why}`),
 			...liveFiles,
 		].join("\n"),

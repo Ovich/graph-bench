@@ -3,6 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { askLine } from "../lib/command-lines";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { type LangGraphJson, Project } from "../project";
 import { Records } from "../records";
@@ -48,7 +49,7 @@ import {
 } from "./python-environment";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
-import { storeCaptureLine } from "./store-capture-state";
+import { storeCaptureHereOf, storeCaptureLine } from "./store-capture-state";
 import { storeHookRefusal, versionHook } from "./version-hook";
 
 export {
@@ -261,7 +262,7 @@ async function onAnswer(
 		(await services.saysYes(`write these ${plan.changes.length} file(s)?`));
 	if (!said)
 		return refusal(request, [...told, "", NOTHING_WRITTEN].join("\n"), [
-			"gbench capture on --dry-run",
+			askLine("capture", "on"),
 		]);
 	services.installHook();
 	// the bench makes the folder, with the user's inherited ACL, never the hook with a mode (D34c)
@@ -351,6 +352,8 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 export const Capture = {
 	/** `store capture: on`, or `off (why)`: the brief's, doctor's and `--dry-run`'s line (CLI decision 13). */
 	storeCaptureLine,
+	/** The brief's and doctor's: off while no server here loads the hook, whatever Node can (V1-39). */
+	storeCaptureHereOf,
 	/** This build's hooks written to the home, as the instance does at its start: their paths. */
 	installHook: writePinnedHook,
 	/** The store hook a version server loads (store-capture §5): written now, its `NODE_OPTIONS` merged. */
@@ -405,8 +408,12 @@ export const Capture = {
 				[
 					`capture: ${on ? "on" : "off"} (${config.language}, ${config.configFile})`,
 					`records: ${sources.captureFolder}`,
-					`retention: ${Calls.captured.retentionDaysOf(sources.captureFolder)} days`,
-					...retention,
+					// a retention just given is said once, as set (V1-42)
+					...(retention.length
+						? retention
+						: [
+								`retention: ${Calls.captured.retentionDaysOf(sources.captureFolder)} days`,
+							]),
 				].join("\n"),
 				{ on, captureFolder: sources.captureFolder },
 				[on ? "gbench doctor" : "gbench capture on"],

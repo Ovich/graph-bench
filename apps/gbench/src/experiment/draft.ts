@@ -114,7 +114,14 @@ export function drafted(
 			context,
 			"start",
 			`no served graph ${typed}${guess ? `: did you mean ${guess}?` : ""}; ${served.length ? `langgraph.json serves ${served.join(", ")}` : "no langgraph.json serves a graph here"}`,
-			guess ? [gbenchLine("start", guess)] : [],
+			// always a line on (V1-36): the graph meant, else one of those served to fill in, else where graphs are served
+			[
+				guess
+					? gbenchLine("start", guess)
+					: served.length
+						? "gbench start <graph>"
+						: "gbench doctor",
+			],
 		);
 	}
 	const most = [...kept].sort(

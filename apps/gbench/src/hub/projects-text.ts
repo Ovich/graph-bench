@@ -7,7 +7,6 @@ import type {
 import { localTimeText } from "../lib/local-time";
 import { plural } from "../lib/plural";
 import { sizeWords } from "../lib/size-words";
-import { hubPort, hubUrlOf } from "./hub-record";
 
 function stateWords(entry: ProjectEntry): string {
 	if (entry.newer) return "from a newer gbench";
@@ -51,7 +50,7 @@ function row(entry: ProjectEntry): string {
 		? `last ${entry.lastRun.graph}/${entry.lastRun.run} ${localTimeText(entry.lastRun.startedAt)} · ${entry.lastRun.status}`
 		: "no run";
 	const where = entry.folderGone
-		? `${entry.folder ?? "no instance record"} · delete it on the index: ${hubUrlOf(hubPort())}`
+		? `${entry.folder ?? "no instance record"} · forget it: gbench projects --forget ${entry.key}`
 		: `${entry.url ?? "no port yet"}  ${entry.folder}`;
 	return `  ${entry.name}${entry.within ? ` · ${entry.within}` : ""}  ${stateWords(entry)} · ${entry.runs} run${entry.runs === 1 ? "" : "s"} · ${sizeWords(entry.bytes)}${splitWords(entry)} · ${last}\n    ${where}  (${entry.key})`;
 }

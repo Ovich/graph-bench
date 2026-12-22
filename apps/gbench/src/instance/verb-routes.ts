@@ -1,6 +1,6 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
 // A seat that builds a verb's handler adds its line here, and nothing else.
-import type { VerbName } from "@graph-bench/contracts";
+import type { VerbAnswer, VerbName } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
@@ -29,6 +29,12 @@ import { showAnyVerb } from "./verb-forms";
 export type InstanceContext = VerbContext<Records>;
 export type VerbHandler = VerbHandlerOf<Records>;
 
+/** Whether a server the brief read loads the hook (V1-39). */
+const isHookedHere = (answer: VerbAnswer): boolean =>
+	(answer.data as { servers?: { capture?: { kind: string } }[] }).servers?.some(
+		({ capture }) => capture?.kind === "loaded" || capture?.kind === "active",
+	) === true;
+
 /** The brief, its first line gbench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
@@ -37,7 +43,7 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	return {
 		...answer,
 		text: [
-			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureLine()}`,
+			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureHereOf(isHookedHere(answer))}`,
 			...(saidOnce ? [saidOnce] : []),
 			answer.text,
 		].join("\n"),

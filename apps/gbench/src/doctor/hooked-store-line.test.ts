@@ -48,7 +48,7 @@ test("T39: a hooked server up, no graph call yet: the store capture line says it
 	const report = async () =>
 		doctorText(await doctor(folder, { url: SERVER, home }));
 	expect(await report()).toContain(
-		"store capture: on (no hooked server running)",
+		"store capture: off (no server here loads the hook",
 	);
 	// the mark this build's hook leaves as the server's process loads it
 	const hookFolder = dirname(dirname(captureHookPaths().nodeHook));
@@ -59,5 +59,5 @@ test("T39: a hooked server up, no graph call yet: the store capture line says it
 	expect(text).toContain(
 		`store capture: on · ${SERVER} hooked (this build), no graph call yet`,
 	);
-	expect(text).not.toContain("no hooked server running");
+	expect(text).not.toContain("no server here loads the hook");
 });

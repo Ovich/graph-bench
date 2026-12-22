@@ -19,8 +19,9 @@ import { checkoutOf } from "../lib/repository";
 import { sizeWords } from "../lib/size-words";
 import { Project } from "../project";
 import { Records } from "../records";
+import { Hub } from ".";
 import { deleteHome } from "./hub-actions";
-import { hubPort, hubUrlOf } from "./hub-record";
+import { hubUrlOf } from "./hub-record";
 import {
 	byProjectName,
 	forgetSizes,
@@ -363,9 +364,26 @@ test("T63: a home whose folder is gone but holds data stays listed, with where t
 		answers: async () => false,
 	});
 	expect(projectsText(listing)).toContain("folder gone · 1 run");
+	// V1-41: the CLI's own way, whatever index runs; a home holding records goes only on the person's words
+	const [gamma] = listing.projects;
 	expect(projectsText(listing)).toContain(
-		`· delete it on the index: ${hubUrlOf(hubPort())}`,
+		`· forget it: gbench projects --forget ${gamma?.key}`,
 	);
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = home.benchHome;
+	try {
+		const key = gamma?.key ?? "";
+		expect(await Hub.forgetHome(key, false)).toEqual({
+			refused: `${key} holds records: forgetting its home deletes them, the person's to ask for`,
+			next: [`gbench projects --forget ${key} --ok '<their words>'`],
+		});
+		expect(await Hub.forgetHome(key, true)).toMatchObject({
+			text: expect.stringMatching(new RegExp(`^forgot ${key}: .+ freed$`)),
+		});
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
 });
 
 test("T68b: a repository of several servers whose root gbench.json shared one home keeps it, named, told once to each new server's project, removable like any", async () => {

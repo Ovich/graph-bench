@@ -63,8 +63,12 @@ export const invokedLine = (line: string, command = invokedCommand()): string =>
 		`$1${command}`,
 	);
 
+/** A line that is the person's to say yes to (CLI decision 2): printed as `ask:`, their words riding on it (V1-44). */
+export const askLine = (...words: string[]): string =>
+	`${gbenchLine(...words)} --ok '<their words>'`;
+
 /** Recording is the person's switch (CLI decision 2): their yes, in their words, rides on the line. */
-export const RECORD_ON_LINE = "gbench record on --ok '<their words>'";
+export const RECORD_ON_LINE = askLine("record", "on");
 
 /** The hint in a `next:` line's place when a value cannot be printed to run (fixes#D1, w3-R9). */
 export function notRunnableLine(verb: string | undefined): string {

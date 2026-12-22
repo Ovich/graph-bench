@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
+import { lineKindOf } from "../lib/command-lines";
 import { Capture, type CaptureServices } from "./index";
 import type { PythonEnvironment } from "./python-environment";
 
@@ -107,8 +108,9 @@ test("on without a yes writes nothing and says how to answer", async () => {
 	expect(refused.exit).toBe(EXIT.refused);
 	expect(refused.text).toContain("NODE_OPTIONS=--import");
 	expect(refused.text).toContain("what capture does:");
-	// an agent passes --ok only with the human's words: it is never the next step offered
-	expect(refused.next.join(" ")).not.toContain("--ok");
+	// an agent passes --ok only with the human's words: the line is the person's ask, never a next: (V1-44)
+	expect(refused.next).toEqual(["gbench capture on --ok '<their words>'"]);
+	expect(lineKindOf(refused.next[0] ?? "").kind).toBe("ask");
 	expect(existsSync(join(project, ".env"))).toBe(false);
 	const yes = await ask(
 		["on"],

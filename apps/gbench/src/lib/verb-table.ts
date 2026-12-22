@@ -6,7 +6,12 @@ import {
 	type ExitCode,
 	type VerbName,
 } from "@graph-bench/contracts";
-import { gbenchLine, RECORD_ON_LINE, runnableLine } from "./command-lines";
+import {
+	askLine,
+	gbenchLine,
+	RECORD_ON_LINE,
+	runnableLine,
+} from "./command-lines";
 import { dollarsOf } from "./money-text";
 
 /** `switch` takes no value; `text` takes the next argument. */
@@ -280,8 +285,8 @@ const verbTable: VerbEntry[] = [
 			typed === undefined || dollarsOf(typed) === undefined || isOkGiven(flags)
 				? undefined
 				: {
-						why: `a cap is the person's: --ok '<their words>' quotes them\nask: gbench budget ${typed.replace(/^\$/, "")} --ok '<their words>'`,
-						next: [],
+						why: "a cap is the person's: --ok '<their words>' quotes them",
+						next: [askLine("budget", typed.replace(/^\$/, ""))],
 					},
 	},
 	{
@@ -510,7 +515,7 @@ const verbTable: VerbEntry[] = [
 				? undefined
 				: {
 						why: "purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
-						next: ["gbench purge --all --ok '<their words>'"],
+						next: [askLine("purge", "--all")],
 					},
 	},
 	{
@@ -549,9 +554,11 @@ const verbTable: VerbEntry[] = [
 	{
 		verb: "projects",
 		exits: [EXIT.done],
-		usage:
-			"gbench projects   every project home on this machine, as the index at http://localhost:4174 lists it: name, bench state, runs, size, last run, page or folder; the app data's path and size; needs no bench",
-		flags: {},
+		usage: [
+			"gbench projects [--forget <key> [--ok '<their words>']]   every project home on this machine, as the index at http://localhost:4174 lists it: name, bench state, runs, size, last run, page or folder; the app data's path and size; needs no bench",
+			"  --forget <key>   remove a home whose folder is gone, as the index's delete does; one holding records only on the person's words",
+		].join("\n"),
+		flags: { forget: "text", ok: "text" },
 	},
 	{
 		verb: "hub",
@@ -641,12 +648,17 @@ function unknownFlag(
 	const known = Object.keys({ ...entry.flags, ...FLAGS_OF_EVERY_VERB });
 	const guess = closestName(typed.replace(/^-+/, ""), known);
 	const verbPart = entry.verb ? `${entry.verb} ` : "";
-	const corrected = guess
-		? runnableLine(typedWords.with(at, `--${guess}`))
-		: undefined;
+	const correctedWords = typedWords.with(at, `--${guess}`);
+	const corrected = guess ? runnableLine(correctedWords) : undefined;
+	// a correction that needs the person's yes is their ask, never a next: into its refusal (V1-45)
+	const parsed = guess ? parseCommand(correctedWords) : undefined;
+	const withoutOk =
+		parsed && !("refused" in parsed)
+			? okRefusalOf(parsed.entry.verb, parsed.args, parsed.flags)
+			: undefined;
 	return {
-		refused: `unknown option ${typed}${owner ? ` of gbench${entry.verb ? ` ${entry.verb}` : ""}: it is gbench ${owner.verb}'s` : ""}${guess ? `: did you mean --${guess}?` : ""}`,
-		instead: corrected ?? `gbench ${verbPart}--help`,
+		refused: `unknown option ${typed}${owner ? ` of gbench${entry.verb ? ` ${entry.verb}` : ""}: it is gbench ${owner.verb}'s` : ""}${guess ? `: did you mean --${guess}?` : ""}${withoutOk ? " it needs the person's yes, in their words" : ""}`,
+		instead: withoutOk?.next[0] ?? corrected ?? `gbench ${verbPart}--help`,
 	};
 }
 
@@ -673,9 +685,11 @@ function flagOfAnotherVerb(
 				? target
 				: `${target}/@last`;
 	const value = owner.flags[name] === "text" ? after[0] : undefined;
+	// a verb that needs a first word the line lacks is given its placeholder to fill, never run bare (V1-37)
+	const needed = /^gbench \S+ (<[^>]+>)/.exec(owner.usage)?.[1];
 	const line = gbenchLine(
 		owner.verb,
-		...(address ? [address] : []),
+		...(address ? [address] : needed ? [needed] : []),
 		`--${name}`,
 		...(value ? [value] : []),
 	);
@@ -770,6 +784,13 @@ export function parseCommand(
 		at++;
 	}
 	return { entry, args, flags };
+}
+
+/** The words gbench reads, an app's command after `record` left out: its `--json` is the app's (V1-35). */
+export function gbenchWordsOf(typed: string[]): string[] {
+	const parsed = parseCommand(typed);
+	const appWords = "command" in parsed ? (parsed.command?.length ?? 0) : 0;
+	return typed.slice(0, typed.length - appWords);
 }
 
 /** Whether the verb's same line again goes on from where it ended, nothing sent twice, whatever interrupted it. */

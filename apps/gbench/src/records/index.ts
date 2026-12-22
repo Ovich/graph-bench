@@ -93,7 +93,12 @@ import { sayOnce, takeSaidOnce } from "./said-once";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
-import { heldAt, summaryAt, worktreeUsesAt } from "./summary-at";
+import {
+	heldAt,
+	holdsNothingAt,
+	summaryAt,
+	worktreeUsesAt,
+} from "./summary-at";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
 export type {
@@ -1390,6 +1395,8 @@ export const Records = {
 	},
 	upgradeCopiesIn,
 	summaryAt,
+	/** Whether a project home holds nothing a person would lose (T63): no run, experiment, lab, spend or capture. */
+	holdsNothingAt,
 	worktreeUsesAt,
 	/** The project's name, as its own records say it. */
 	displayName: projectDisplayName,

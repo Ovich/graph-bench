@@ -40,14 +40,13 @@ const hookWords = (hook: string | null): string =>
 
 /**
  * `store capture: on · http://localhost:2024 hooked (this build), no graph call yet` (T39): from each attached server's
- * own capture state, the one its line above says; `(no hooked server running)` only where no server is hooked.
+ * own capture state, the one its line above says.
  */
 export function storeCaptureOf(
 	line: string,
 	hooked: { server: string; hook?: string | null; called: boolean }[],
 ): string {
 	if (!line.endsWith(": on")) return line;
-	if (!hooked.length) return `${line} (no hooked server running)`;
 	return `${line} · ${hooked
 		.map(
 			({ server, hook, called }) =>

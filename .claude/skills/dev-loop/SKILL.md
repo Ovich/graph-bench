@@ -9,7 +9,7 @@ The bench from live source on a git ref (`tools/dev-loop/`, `docs/dev-loop.md`).
 
 Which project, which home:
 
-- The client agent runs `gbench-dev` from the checkout it works in, worktrees included: every checkout of a repository opens one project, named by the nearest `gbench.json`'s folder. A scratch copy outside git is a project of its own.
+- The client agent runs `gbench-dev` from the checkout it works in, worktrees included: every checkout of a repository opens one project: the repository and the folder of the `langgraph.json` it serves from (T68); a `gbench.json` is found walking up from there and never changes which project it is. At the root of a repository serving graphs from several folders, gbench refuses and names one line per server folder to run from (T68c). A scratch copy outside git is a project of its own.
 - The index at `http://localhost:4174` is the real home's (`~/.graph-bench`): it shows only real projects.
 - Our own verifiers, tests and forks' live checks never use the real home: `GBENCH_HOME=~/.graph-bench-test` and `GBENCH_NO_HUB=1` (AGENTS.md rule 0e).
 
