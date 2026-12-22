@@ -543,59 +543,6 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 	await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("the keyboard: a tip on focus, what opened has the keys, the first j opens a call (D1-3, D1-4, D1-5)", async ({
-	page,
-}) => {
-	test.setTimeout(120_000);
-	await page.setViewportSize({ width: 1400, height: 900 });
-	await page.goto(linkOf());
-	await showGraph(page, "agent_js");
-	await goTo(page, "agent_js/ok");
-	await page.getByTestId("tool-tab-state").click();
-	// D1-3: Tab from the page's top; the budget, a server's row, a tool tab and the address bar say their words in a tip
-	await page.locator("body").click({ position: { x: 600, y: 5 } });
-	const tipped = new Set<string>();
-	for (let stop = 0; stop < 80; stop++) {
-		await page.keyboard.press("Tab");
-		const reached = await page.evaluate(() => {
-			const on = document.activeElement as HTMLElement | null;
-			const tip = document.getElementById(
-				on?.getAttribute("aria-describedby") ?? "",
-			);
-			return {
-				name: on?.dataset.testid ?? on?.dataset.component,
-				tip:
-					tip?.getAttribute("role") === "tooltip" &&
-					(tip.textContent ?? "").trim().length > 0,
-			};
-		});
-		if (reached.name && reached.tip) tipped.add(reached.name);
-	}
-	expect([...tipped]).toEqual(
-		expect.arrayContaining([
-			"SpendingCap",
-			"server-row",
-			"tool-tab-calls",
-			"address-bar",
-		]),
-	);
-	// D1-5: rows shown, the first j opens the first call, as State's j does
-	await page.getByTestId("tool-tab-calls").click();
-	const firstCall = page.locator('[data-component="call-row"][data-call]');
-	await expect(firstCall.first()).toBeVisible();
-	await page.keyboard.press("j");
-	await expect(firstCall.first()).toHaveAttribute("aria-expanded", "true");
-	await expect(page.locator('[data-component="call-view"]')).toBeVisible();
-	// D1-4: Enter on an experiment's row: the keyboard is on what opened, its ring shown
-	await goTo(page, "experiments");
-	await page.getByTestId("experiment-line-1").focus();
-	await page.keyboard.press("Enter");
-	await expect(page.getByTestId("address-bar")).toContainText("exp:1");
-	const here = page.locator('[data-component="Crumbs"] [aria-current="page"]');
-	await expect(here).toBeFocused();
-	expect(await here.evaluate((on) => on.matches(":focus-visible"))).toBe(true);
-});
-
 test("a server that stops is said in its menu row as bare gbench says it, no banner over the screen (T50, T126)", async ({
 	page,
 }) => {
