@@ -262,7 +262,10 @@ test("a version being finished: how far its replays held back are, then their ju
 	expect([...told].some((each) => /^replaying \d+\/24$/.test(each))).toBe(true);
 	expect([...told].some((each) => each.startsWith("judging "))).toBe(true);
 	expect(versionIn(shop, "v1")).toMatchObject({
-		decided: { kind: "confirmed", reason: "better again: says when" },
+		decided: {
+			kind: "confirmed",
+			reason: "better again: says when · held: kind, length",
+		},
 	});
 	expect(versionIn(shop, "v1")?.progress).toBeUndefined();
 	const { comparisons, best, phase } = seen(shop);

@@ -38,13 +38,15 @@ const folderOpened = (rule: string): string | undefined =>
 		?.replace(/^~/, wholeRuleOf(homedir()));
 
 /**
- * The rules missing for an agent on its own: the bench's command, git, the folder its versions are written in, the judges'
- * files; in the words of the settings file, none when nothing would ask. Launching the judges asks for nothing.
+ * The rules missing for an agent on its own: the bench's command, the git lines it is given for the folder its versions are
+ * written in (making it, while it is not there, and git in it; never git at large, T72), that folder, the judges' files; in
+ * the words of the settings file, none when nothing would ask. Launching the judges asks for nothing.
  */
 export function permissionsMissing(
 	/** The project's folder, and the agent's own configuration folder. */
 	{ folder, configFolder }: { folder: string; configFolder: string },
-	folders: { judges: string; work: string },
+	/** `typed`: the work folder as the printed lines name it. */
+	folders: { judges: string; work: string; typed: string },
 	/** The bench as the agent runs it: `gbench`, or `npx -y graph-bench@<version>`. */
 	command = "gbench",
 ): string[] {
@@ -81,9 +83,15 @@ export function permissionsMissing(
 		`${typed} `.startsWith(
 			`${rule.slice("Bash(".length, -1).replace(/(:| )?\*$/, "")} `,
 		);
+	const gitLines = [
+		...(existsSync(folders.work) ? [] : ["git worktree add"]),
+		`git -C ${folders.typed}`,
+	];
 	return [
 		...(isAllowed("Bash", begins(command)) ? [] : [`Bash(${command}:*)`]),
-		...(isAllowed("Bash", begins("git")) ? [] : ["Bash(git:*)"]),
+		...gitLines
+			.filter((line) => !isAllowed("Bash", begins(line)))
+			.map((line) => `Bash(${line}:*)`),
 		...(isAllowed("Read", opens(folders.work)) ? [] : [`Read(${work}/**)`]),
 		...(isAllowed("Edit", opens(folders.work)) ? [] : [`Edit(${work}/**)`]),
 		...(isAllowed("Read", opens(folders.judges)) ? [] : [`Read(${judges}/**)`]),

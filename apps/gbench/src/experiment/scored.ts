@@ -2,11 +2,22 @@
 // nobody takes the files, or no answer comes any more; the same line goes on from there.
 import { EXIT } from "@graph-bench/contracts";
 import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
+import { benchHomeOf, isOwnHome } from "../lib/bench-home";
+import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import { Stopped } from "./replays";
 import { Work } from "./work";
+
+/**
+ * T72: the judging agent's line in the environment this bench runs in: the bench as the agent invoked it (`gbench-dev`,
+ * `npx -y graph-bench@…`), and its home where it is not the person's, which a fresh agent's shell would not have.
+ */
+export function judgingAgentLine(): string {
+	const home = benchHomeOf();
+	return `${invokedCommand()} judge${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
+}
 
 export interface JudgesWait {
 	pollMs: number;
@@ -108,7 +119,7 @@ export async function judged(
 				`${plural(files.length, "file")} to judge and no judging agent asked for them in ${Math.round(wait.takenMs / 1000)} s`,
 				[
 					againLine,
-					"start the judging agent beside the same line, in a shell of its own: gbench judge",
+					`start the judging agent beside the same line, in a shell of its own: ${judgingAgentLine()}`,
 				],
 				EXIT.noProgress,
 			);

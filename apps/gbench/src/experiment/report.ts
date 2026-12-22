@@ -47,11 +47,12 @@ function lookText({
 	rubric,
 }: ComparisonState): string[] {
 	if (look === undefined) return [];
-	const asked = `${Number((confidence * 100).toFixed(1))} % asked`;
+	// T72: what the share asked means, in words
+	const asked = `a result counts only when it is ${Number((confidence * 100).toFixed(1))} % sure`;
 	return [
 		look === 1
-			? `the first look at these conversations, ${asked}`
-			: `look ${look} at these conversations${lookedIn.length ? `, ${lookedIn.map(experimentAddress).join(", ")} among them` : ""}: ${asked}${rubric > 1 ? ", the questions changed on the way" : ""}`,
+			? `the first look at these conversations: ${asked}`
+			: `look ${look} at these conversations${lookedIn.length ? `, ${lookedIn.map(experimentAddress).join(", ")} among them` : ""}: ${asked}, more than at the first, so that looking again cannot make one by chance${rubric > 1 ? "; the questions changed on the way" : ""}`,
 	];
 }
 

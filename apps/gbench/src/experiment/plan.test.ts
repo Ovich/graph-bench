@@ -521,7 +521,7 @@ test("nothing recorded yet: every other fault is told all the same, and that the
 	expect(right.next[0]).toBe("gbench record on --ok '<their words>'");
 });
 
-test("what would stop to ask the person: the rules Claude Code lacks, from its settings; none where it asks nothing", async () => {
+test("what would stop to ask the person: the rules Claude Code lacks, from its settings; none where it asks nothing; git only for the work folder (T72)", async () => {
 	const root = mkdtempSync(join(tmpdir(), "gbench-permissions-"));
 	const [folder, configFolder] = [join(root, "app"), join(root, "claude")];
 	mkdirSync(join(folder, ".claude"), { recursive: true });
@@ -529,6 +529,7 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	const folders = {
 		judges: "C:\\bench\\judges\\1a2b",
 		work: "C:\\code\\app-work",
+		typed: "../app-work",
 	};
 	const missing = (permissions?: unknown) => {
 		writeFileSync(
@@ -539,7 +540,8 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	};
 	const rules = [
 		"Bash(gbench:*)",
-		"Bash(git:*)",
+		"Bash(git worktree add:*)",
+		"Bash(git -C ../app-work:*)",
 		"Read(//c/code/app-work/**)",
 		"Edit(//c/code/app-work/**)",
 		"Read(//c/bench/judges/1a2b/**)",
@@ -557,7 +559,7 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	});
 	const { text } = await said;
 	expect(text).toContain(
-		"to go on alone, these need the person's leave, in their settings: Bash(gbench:*), Bash(git:*), Read(",
+		"to go on alone, these need the person's leave, in their settings: Bash(gbench:*), Bash(git worktree add:*), Bash(git -C ../shop-shop-work:*), Read(",
 	);
 	expect(text).not.toMatch(/prompts off|settings\.json/);
 	// a file refused tells them all the same
@@ -586,7 +588,7 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 				"Edit(//c/ben/**)",
 			],
 		}),
-	).toEqual([rules[5] as string]);
+	).toEqual([rules[6] as string]);
 	// run through npx, the rule names that: one of gbench alone lets nothing through
 	const throughNpx = (allow: string[]) => {
 		writeFileSync(
@@ -607,11 +609,11 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	for (const rule of ["Bash(npx *)", "Bash(npx -y graph-bench@0.2.0:*)"])
 		expect(throughNpx([rule])).toEqual([]);
 	expect(missing({ allow: ["Bash(gbench:*)", "Bash(git:*)", "Read"] })).toEqual(
-		[rules[3] as string, rules[5] as string],
+		[rules[4] as string, rules[6] as string],
 	);
 	// `(*)` opens the project's folder alone
 	expect(missing({ allow: ["Bash(*)", "Read(*)", "Edit(*)"] })).toEqual(
-		rules.slice(2),
+		rules.slice(3),
 	);
 	expect(missing({ defaultMode: "auto" })).toEqual([]);
 });

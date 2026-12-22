@@ -327,17 +327,16 @@ export function rightLines(
 	const { comparison, parentComparison, parent } = verdict;
 	const before = rightOn(comparison, "a");
 	const between = parentComparison ? rightOn(parentComparison, "a") : undefined;
-	return [...rightOn(comparison, "b")].map(([name, { right, of }]) =>
-		line(
-			"right",
-			[
-				`${name}: ${right} of ${of}`,
-				...(between?.get(name)
-					? [`${parent} ${between.get(name)?.right}`]
-					: []),
-				`original ${before.get(name)?.right ?? 0}`,
-			].join(" · "),
-		),
+	// T72: a check as first asked is the "but" line's, never a row of its own
+	const shown = [...rightOn(comparison, "b")].filter(
+		([name]) => !isFirstAsked(name),
+	);
+	return labelled("right", shown, ([name, { right, of }]) =>
+		[
+			`${name}: ${right} of ${of}`,
+			...(between?.get(name) ? [`${parent} ${between.get(name)?.right}`] : []),
+			`original ${before.get(name)?.right ?? 0}`,
+		].join(" · "),
 	);
 }
 

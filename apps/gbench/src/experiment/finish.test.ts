@@ -1,7 +1,7 @@
 // A version finished with: confirmed on the conversations held back, or on new replays where none was; each look counted; the
 // questions first asked beside those in force; the report, and the same line again.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setCap } from "../cost/spending-cap";
 import { parseCommand, verbHelpText } from "../lib/verb-table";
@@ -176,10 +176,10 @@ test("nothing asked to win: confirmed where no loss is seen on the conversations
 		return (await shop.judged(shop.finish(worktree))).text.split("\n")[0];
 	};
 	expect(await finishedWith(FIRST)).toEndWith(
-		"· confirmed on the 8 conversations held back · no loss seen: kind, length",
+		"· confirmed on the 8 conversations held back · held: kind, length",
 	);
 	expect(await finishedWith("it comes")).toEndWith(
-		"· not confirmed on the 8 conversations held back · worse: kind",
+		"· not confirmed on the 8 conversations held back · got worse: kind",
 	);
 });
 
@@ -201,7 +201,7 @@ test("too few worked on, enough held back: a version is confirmed on those alone
 	expect((await shop.judged(shop.start())).exit).toBe(0);
 	const answer = await shop.judged(shop.finish(worktree));
 	expect(answer.text.split("\n")[0]).toEndWith(
-		"· confirmed on the 8 conversations held back · better: says when",
+		"· confirmed on the 8 conversations held back · better: says when · held: kind, length",
 	);
 });
 
@@ -213,7 +213,7 @@ test("questions changed on the way: the result under the first ones is told wher
 	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
 	const answer = await shop.judged(shop.finish(worktree));
 	expect(answer.text).toContain(
-		"not confirmed on the 8 conversations held back · worse: facts",
+		"not confirmed on the 8 conversations held back · got worse: facts",
 	);
 	expect(answer.text).toContain(
 		"but           confirmed under the questions first asked · better again: says when",
@@ -321,4 +321,35 @@ test("T48: finish goes on past a call the API refused; its held-back replays are
 		);
 		expect(listed.text).toContain(`gbench show ${version}/`);
 	}
+});
+
+test("T72: a check asked otherwise since has one right row, under the name in force; how sure in words; the versions' worktrees said at the first start", async () => {
+	const shop = shopWith({ conversations: 24 });
+	mkdirSync(join(shop.folder, "checks"), { recursive: true });
+	writeFileSync(
+		join(shop.folder, "checks", "names.mjs"),
+		`export const nodes = ["write"];\nexport default ({ nodes }) => ({ right: JSON.stringify(nodes[0].output).includes("Monday") ? 1 : 0, of: 1 });`,
+	);
+	const withCheck = (arg: string) =>
+		FILE.replace(
+			"    length:",
+			`    names: { check: ./checks/names.mjs ${arg} }\n    length:`,
+		);
+	shop.write(withCheck("a"));
+	const first = await shop.judged(shop.start());
+	expect(first.text).toContain(
+		"versions live as git worktrees of your repo under ",
+	);
+	shop.write(withCheck("b"));
+	const again = await shop.judged(shop.start());
+	expect(again.text).not.toContain("versions live as git worktrees");
+	const answer = await shop.judged(shop.finish(shop.worktree("a", FIRST)));
+	const rights = answer.text
+		.split("\n")
+		.filter((each) => /names/.test(each) && /of 24/.test(each));
+	expect(rights).toEqual(["  right         names: 24 of 24 · original 24"]);
+	expect(answer.text).not.toContain("(first)");
+	expect(answer.text).toContain(
+		"how sure      the first look at these conversations: a result counts only when it is 95 % sure",
+	);
 });

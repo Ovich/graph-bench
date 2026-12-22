@@ -2,7 +2,7 @@
 // tried on it. Again after an edit: the questions changed are asked again of every version, on the replays there are. A
 // change of the cases, the steps or the original's code is another experiment.
 import { existsSync, statSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
 	EXIT,
 	type ExperimentFile,
@@ -55,7 +55,7 @@ import {
 import { atOnceOf, REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { rubricChangesOf, rubricsOf } from "./rubric-history";
-import { scored, unreadTexts } from "./scored";
+import { judgingAgentLine, scored, unreadTexts } from "./scored";
 import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
@@ -198,14 +198,17 @@ function runsLines({ read, original, split }: Plan, replays: number): string[] {
 function permissionLines(
 	context: VerbContext<Records>,
 	{ agentConfig, agentCommand }: VerbRequest,
+	graph?: string,
 ): string[] {
 	const { records, folder } = context;
 	if (!agentConfig) return [];
+	const work = workFolderOf(context, graph);
 	const missing = permissionsMissing(
 		{ folder, configFolder: agentConfig },
 		{
 			judges: Compare.judgesFolder(records.project),
-			work: workFolderOf(context),
+			work,
+			typed: pathFromCaller(context, work),
 		},
 		agentCommand,
 	);
@@ -293,7 +296,7 @@ function dryRun(
 			costLine(records, plan, replays, held),
 			timeLine(context.folder, plan, replays),
 			...runsLines(plan, replays),
-			...permissionLines(context, request),
+			...permissionLines(context, request, plan.read.workOn.graph),
 			...(over ? [`  started now it is refused: ${over.refused}`] : []),
 			...(isAsked ? over.next.map((each) => `ask: ${each}`) : []),
 		].join("\n"),
@@ -378,7 +381,7 @@ async function started(
 		...planLines(taken, triedIn(held)),
 		costLine(records, plan, replays, held),
 		...runsLines(plan, replays),
-		...permissionLines(context, request),
+		...permissionLines(context, request, plan.read.workOn.graph),
 		...(plan.recorded.grew
 			? [
 					`  the pool grew since the dry run: its list is pinned; ${plural(plan.recorded.grew, "case")} more would be chosen now, in another experiment`,
@@ -420,7 +423,7 @@ async function started(
 	});
 	if (done.sent)
 		context.say?.(
-			`  the original: ${replaysText(done)}; its outputs wait for the judging agent`,
+			`  the original: ${replaysText(done)}; its outputs wait for the judging agent: ${judgingAgentLine()}`,
 		);
 	const judged = judgedOf(records, experiment, plan.references);
 	const setAside = setAsideIn(experiment);
@@ -470,11 +473,22 @@ async function started(
 					]
 				: []),
 			...(next ? [] : [`  ${nextVersion.how}`]),
+			...versionCopiesSaidOnce(records),
 		].join("\n"),
 		[next ? `gbench show ${next}` : nextVersion.line],
 		EXIT.done,
 		{ experiment: experiment.n },
 	);
+}
+
+/** T72: said once a project, at the start that made the first: the versions' copies are worktrees of the person's repository. */
+function versionCopiesSaidOnce(records: Records): string[] {
+	const said = "said:version-worktrees";
+	if (records.meta.get(said)) return [];
+	records.meta.set(said, "yes");
+	return [
+		`  versions live as git worktrees of your repo under ${join(records.project.recordsFolder, "versions")}; the bench removes each one unused for 14 days that no running experiment needs`,
+	];
 }
 
 export const crashedText = (crashed: readonly { id: string; why: string }[]) =>

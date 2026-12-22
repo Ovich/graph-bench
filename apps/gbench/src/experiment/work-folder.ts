@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
-import { checkoutOf, mainFolderOf } from "../lib/repository";
+import { checkoutOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { Versions } from "../versions";
@@ -35,15 +35,26 @@ export function keepWorkFolder(
 	if (!isTheirs) records.meta.set(triedFromKey(folder), tried);
 }
 
-/** Where this checkout's agent last tried a version from, while it is a checkout still; else a folder beside the project, not there yet. */
-export function workFolderOf({
-	records,
-	folder,
-}: VerbContext<Records>): string {
+/** The graph the experiment running, else the last one, works on. */
+const graphWorkedOn = (records: Records): string | undefined =>
+	(records.experiments.running() ?? records.experiments.list().at(-1))?.setup
+		.file.read.workOn.graph;
+
+/**
+ * Where this checkout's agent last tried a version from, while it is a checkout still; else a folder beside the
+ * repository's main checkout, never inside the person's tree (`../<repo>-<graph>-work`, T72), not there yet.
+ */
+export function workFolderOf(
+	{ records, folder }: VerbContext<Records>,
+	graph = graphWorkedOn(records),
+): string {
 	const tried = records.meta.get(triedFromKey(folder));
 	if (tried && Versions.isCheckout(tried)) return tried;
-	const main = mainFolderOf(folder);
-	const beside = join(dirname(main), `${basename(main)}-work`);
+	const repo = checkoutOf(folder)?.main ?? folder;
+	const beside = join(
+		dirname(repo),
+		[basename(repo), graph, "work"].filter(Boolean).join("-"),
+	);
 	for (let n = 1; ; n++) {
 		const free = n > 1 ? `${beside}-${n}` : beside;
 		if (!existsSync(free)) return free;
@@ -65,7 +76,7 @@ export function nextVersionOn(
 	if (!Versions.isCheckout(work))
 		return {
 			line: gitLine("worktree", "add", path, "-b", branch, short),
-			how: `a version is a commit: make one folder to work in, change it, commit, then ${tryLine}; the same again for each next one`,
+			how: `a version is a commit: make one folder to work in, beside your repository, change it, commit, then ${tryLine} (try takes that folder, the worktree's root); the same again for each next one`,
 		};
 	const isOriginal = records.versions.get(from)?.original === true;
 	// a folder left on other code than what is measured from now: taken back to it

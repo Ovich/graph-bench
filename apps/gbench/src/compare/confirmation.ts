@@ -11,48 +11,57 @@ const namesOf = (verdicts: readonly CriterionVerdict[]) =>
 	[...new Set(verdicts.map(({ reading }) => reading))].join(", ");
 
 /**
- * Confirmed when one of the questions it rested on (those it was better on; every one, when it was on none) is better
- * again, none of them worse or on too few cases, and every one that must not worsen was read, none breached. Another that
- * got worse is said beside it. Where nothing was asked that can be won, it is confirmed when no loss is seen on any.
+ * Confirmed when one of the questions it rested on, those it was to win (the ones it was better on; every one, when it was
+ * on none), is better again, none of them worse or on too few cases. A question that must not worsen is never rested on
+ * (T72): it held, or it got worse, and then nothing is confirmed. Another that got worse is said beside it. Where nothing was
+ * asked that can be won, it is confirmed when every one held.
  */
 export function confirmationOf(
 	kept: readonly CriterionVerdict[],
 	found: readonly CriterionVerdict[],
 ): Confirmation {
-	const better = kept.filter(({ standing }) => standing === "better");
+	const aims = kept.filter(({ guardrail }) => guardrail === undefined);
+	const better = aims.filter(({ standing }) => standing === "better");
 	const restedOn = new Set(
-		(better.length ? better : kept).map(({ reading }) => reading),
+		(better.length ? better : aims).map(({ reading }) => reading),
 	);
 	const onIt = found.filter(({ reading }) => restedOn.has(reading));
 	const is = (standing: CriterionVerdict["standing"]) =>
 		onIt.filter((each) => each.standing === standing);
-	const breached = found.filter((each) => each.guardrail === "breached");
-	const unread = found.filter((each) => each.guardrail === "not checked");
-	const bad = [...breached, ...is("worse")];
-	if (bad.length) return { isConfirmed: false, why: `worse: ${namesOf(bad)}` };
+	const guards = found.filter(({ guardrail }) => guardrail !== undefined);
+	const gotWorse = guards.filter(
+		(each) => each.guardrail === "breached" || standingWordOf(each) === "worse",
+	);
+	if (gotWorse.length)
+		return { isConfirmed: false, why: `got worse: ${namesOf(gotWorse)}` };
+	const worse = is("worse");
+	if (worse.length)
+		return { isConfirmed: false, why: `worse: ${namesOf(worse)}` };
 	const empty = found.filter((each) => !each.n && !each.answered.of);
 	if (empty.length)
 		return { isConfirmed: false, why: `nothing to read: ${namesOf(empty)}` };
+	const unread = guards.filter((each) => each.guardrail === "not checked");
 	const short = [...unread, ...is("too few cases")];
 	if (short.length)
 		return {
 			isConfirmed: false,
 			why: `too few conversations to say: ${namesOf(short)}`,
 		};
-	if (kept.every(({ guardrail }) => guardrail !== undefined)) {
+	if (!aims.length) {
 		const open = found.filter((each) => standingWordOf(each) === "can't tell");
 		return open.length
 			? { isConfirmed: false, why: `can't tell: ${namesOf(open)}` }
-			: { isConfirmed: true, why: `no loss seen: ${namesOf(found)}` };
+			: { isConfirmed: true, why: `held: ${namesOf(found)}` };
 	}
 	const again = is("better");
 	const elsewhere = found.filter(
-		({ reading, standing }) => standing === "worse" && !restedOn.has(reading),
+		({ reading, standing, guardrail }) =>
+			guardrail === undefined && standing === "worse" && !restedOn.has(reading),
 	);
 	return again.length
 		? {
 				isConfirmed: true,
-				why: `better${better.length ? " again" : ""}: ${namesOf(again)}${elsewhere.length ? `; worse: ${namesOf(elsewhere)}` : ""}`,
+				why: `better${better.length ? " again" : ""}: ${namesOf(again)}${elsewhere.length ? `; worse: ${namesOf(elsewhere)}` : ""}${guards.length ? ` · held: ${namesOf(guards)}` : ""}`,
 			}
 		: {
 				isConfirmed: false,

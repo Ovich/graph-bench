@@ -33,7 +33,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	expect(started.text).toContain("$0.18 for 18 replays");
 	expect(started.next).toEqual([
 		expect.stringMatching(
-			/^git worktree add \.\.\/shop-work -b shop-work [0-9a-f]{7}$/,
+			/^git worktree add \.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
 		),
 	]);
 	const answer = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
@@ -65,10 +65,12 @@ test("T47: typed in a subfolder, the next version's lines name the work folder f
 	const started = await shop.judged(shop.start());
 	expect(started.next).toEqual([
 		expect.stringMatching(
-			/^git worktree add \.\.\/\.\.\/\.\.\/shop-work -b shop-work [0-9a-f]{7}$/,
+			/^git worktree add \.\.\/\.\.\/\.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
 		),
 	]);
-	expect(started.text).toContain("then gbench try ../../../shop-work;");
+	expect(started.text).toContain(
+		"then gbench try ../../../shop-shop-work (try takes that folder, the worktree's root);",
+	);
 });
 
 test("the same line again sends nothing and asks no judge; the same verdict", async () => {
@@ -459,7 +461,10 @@ test("CLI decision 7: no judging agent asking is exit 4, the same line to go on 
 	expect(alone.exit).toBe(4);
 	expect(alone.text).toContain("no judging agent asked for them");
 	expect(alone.next[0]).toStartWith("gbench start ");
-	expect(alone.next[1]).toEndWith(": gbench judge");
+	// T72: in the bench's own home, the judging agent is told it
+	expect(alone.next[1]).toEndWith(
+		`: gbench judge, with GBENCH_HOME=${process.env.GBENCH_HOME} in its environment`,
+	);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
 	expect(shop.sent).toHaveLength(18);
 });

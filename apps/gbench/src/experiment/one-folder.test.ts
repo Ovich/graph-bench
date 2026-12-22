@@ -2,13 +2,16 @@
 // the bench needs the commit alone, so a version is finished with after its folder and its branch are gone.
 
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { git } from "../lib/git-fixture";
+import type { VerbContext } from "../lib/verb-handler";
+import type { Records } from "../records";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { startVerbOf } from "./start-verb";
-import { nextVersionOn } from "./work-folder";
+import { nextVersionOn, workFolderOf } from "./work-folder";
 
 setDefaultTimeout(30_000);
 
@@ -69,10 +72,10 @@ test("building on an older version is a branch in the same folder; a folder alre
 	const [line = ""] = started.next;
 	// the line as it is given
 	git(shop.folder, ...line.split(" ").slice(1));
-	const folder = resolve(shop.folder, "..", "shop-work");
+	const folder = resolve(shop.folder, "..", "shop-shop-work");
 	shop.commit(folder, FIRST);
 	const first = await shop.judged(shop.tryIt(folder));
-	expect(first.next).toEqual(["gbench try ../shop-work"]);
+	expect(first.next).toEqual(["gbench try ../shop-shop-work"]);
 	git(folder, "checkout", "-q", "--detach", "main");
 	const { next } = showExperiment(shop.context, {
 		verb: "show",
@@ -81,20 +84,22 @@ test("building on an older version is a branch in the same folder; a folder alre
 		folder: shop.folder,
 	});
 	const held = shop.records.versions.get("v1")?.commit.slice(0, 7);
-	expect(next).toEqual([`git -C ../shop-work checkout -b shop-work-2 ${held}`]);
+	expect(next).toEqual([
+		`git -C ../shop-shop-work checkout -b shop-shop-work-2 ${held}`,
+	]);
 });
 
 test("the folder offered is one this checkout tried from: never another checkout's, nor one a person works in", async () => {
 	const shop = shopWith();
 	await shop.judged(shop.start());
 	// another checkout's agent made this one
-	const theirs = shop.worktree("shop-work", "their words");
+	const theirs = shop.worktree("shop-shop-work", "their words");
 	const next = async () => {
 		const answer = await shop.start();
 		return answer.next[0];
 	};
 	const makesOne =
-		/^git worktree add \.\.\/shop-work-2 -b shop-work-2 [0-9a-f]{7}$/;
+		/^git worktree add \.\.\/shop-shop-work-2 -b shop-shop-work-2 [0-9a-f]{7}$/;
 	expect(await next()).toMatch(makesOne);
 	// tried from the person's own folder: a version, and not where the next is written
 	shop.commit(shop.folder, FIRST);
@@ -149,4 +154,21 @@ test("an experiment another checkout runs is not ended by a start here: refused,
 	shop.records.experiments.state(1, "running");
 	git(shop.folder, "worktree", "remove", "--force", there);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
+});
+
+test("T72: a project in a subfolder of its repository works beside the repository, never inside the person's tree", () => {
+	const repo = join(mkdtempSync(join(tmpdir(), "gbench-beside-")), "JOBAPP");
+	const folder = join(repo, "packages", "graph-server");
+	mkdirSync(folder, { recursive: true });
+	git(repo, "init", "-q");
+	const context = {
+		folder,
+		records: {
+			meta: { get: () => undefined },
+			experiments: { running: () => undefined, list: () => [] },
+		},
+	} as unknown as VerbContext<Records>;
+	expect(workFolderOf(context, "soft_skills")).toBe(
+		join(dirname(repo), "JOBAPP-soft_skills-work"),
+	);
 });
