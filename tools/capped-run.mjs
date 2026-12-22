@@ -7,9 +7,11 @@
 // - Linux and macOS: a watchdog that sums the RSS of the command's process group and descendants every 200 ms, kills them
 //   all at the cap, and lists and stops what the command left running in its group. Never a systemd scope (T91): at its
 //   cap the OOM kill took the scope's own reader too, so the kill went unsaid, and it listed nothing left running.
+// The person's key in this machine's environment is removed before the command starts (tools/real-key.mjs, T142).
 import { spawn, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { removeRealKeyFromThisProcess } from "./real-key.mjs";
 
 // A full suite measured on Windows at bdfa801e: `bun test` 2981 MB, tools/e2e.mjs 5511 MB (Chromium and the example servers
 // included); the default leaves about a quarter over the larger.
@@ -27,6 +29,7 @@ if (!argv.length || !Number.isInteger(capMB) || capMB < 0)
 		"node tools/capped-run.mjs [--memory-mb <n>] <command> [args…]",
 	);
 const shown = argv.join(" ");
+removeRealKeyFromThisProcess();
 
 function runInJobObject() {
 	const script = resolve(import.meta.dirname, "capped-run.ps1");

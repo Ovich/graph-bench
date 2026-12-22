@@ -6,11 +6,14 @@
 // The one URL is http://127.0.0.1:2190, no token: it is bound to 127.0.0.1 only. Ctrl+C stops what this started.
 import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { removeRealKeyFromThisProcess } from "../real-key.mjs";
 import { DEV_PORT, parseCommand } from "./config";
 import { examplesServices } from "./examples-mode";
 import { runFeed } from "./feed";
 import { createSupervisor, openInBrowser, waitForUrl } from "./supervisor";
 
+// nothing the dev field starts reads a real key (T142); its stand-in keys are set on each child
+removeRealKeyFromThisProcess();
 const repo = resolve(import.meta.dir, "..", "..");
 const command = parseCommand(process.argv.slice(2), repo);
 const devHome =

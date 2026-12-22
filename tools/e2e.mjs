@@ -12,12 +12,15 @@ import { mkdtempSync, openSync } from "node:fs";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { removeRealKeyFromThisProcess } from "./real-key.mjs";
 import { stopLeftovers } from "./test-leftovers.mjs";
 
 const [basePort, ...asked] = process.argv.slice(2);
 if (!basePort)
 	throw new Error("node tools/e2e.mjs <base port> [spec or test path…]");
 const root = resolve(import.meta.dirname, "..");
+// the person's key in this machine's environment reaches nothing this script starts (T142)
+removeRealKeyFromThisProcess();
 const base = Number(basePort);
 const logs = mkdtempSync(join(tmpdir(), "gbench-e2e-logs-"));
 const PACED = [
@@ -184,12 +187,8 @@ async function serve(stub, pace, { js, py }) {
 
 /** One run of `bun test` or Playwright; its passed, failed and skipped counts. */
 function run(command, args, env) {
-	// the tests take a home of their own, and the bench never takes the shell's key
-	const {
-		GBENCH_HOME: _home,
-		GBENCH_ANTHROPIC_API_KEY: _key,
-		...shell
-	} = process.env;
+	// the tests take a home of their own; the key is gone from this script's environment already
+	const { GBENCH_HOME: _home, ...shell } = process.env;
 	const ran = spawnSync(command, args, {
 		cwd: root,
 		env: { ...shell, GBENCH_NO_HUB: "1", ...CAPPED, ...env },

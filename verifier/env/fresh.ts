@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import rootPackage from "../../package.json" with { type: "json" };
+import { removeRealKeyFromThisProcess } from "../../tools/real-key.mjs";
 import { type EnvJson, NEVER_TOUCH, writeEnv } from "./env-json";
 import {
 	candidateCommand,
@@ -31,6 +32,8 @@ function optionOf(name: string): string | undefined {
 }
 
 if (import.meta.main) {
+	// nothing the env packs, installs or starts reads a real key (T142)
+	removeRealKeyFromThisProcess();
 	const outOption = optionOf("--out");
 	if (!outOption) stop(USAGE);
 	const out = resolve(outOption);

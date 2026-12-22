@@ -9,6 +9,16 @@ param([int]$MemoryMB = 0)
 [string[]]$Command = ConvertFrom-Json $env:CAPPED_RUN_ARGV
 $ErrorActionPreference = 'Stop'
 
+# the person's key in this machine's environment never reaches the command (tools/real-key.mjs's rule, T142): the job's
+# processes inherit this one's environment
+if ($env:GBENCH_ALLOW_REAL_KEY -ne '1') {
+	$realKeys = @('GBENCH_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY') | Where-Object { Test-Path "Env:$_" }
+	if ($realKeys) {
+		foreach ($name in $realKeys) { Remove-Item "Env:$name" }
+		[Console]::Error.WriteLine('real key in the environment: removed for this run')
+	}
+}
+
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;

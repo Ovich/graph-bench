@@ -1,2 +1,6 @@
 [serve.static]
 env = "BUN_PUBLIC_*"
+
+[test]
+# the person's key in this machine's environment never reaches a test nor what it starts (T142)
+preload = ["../../tools/real-key-preload.ts"]

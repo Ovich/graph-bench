@@ -16,6 +16,7 @@ import { readFixtures } from "../../tools/dev-field/feed";
 import { jsInputsFolderOf } from "../../tools/dev-field/js-feeds";
 import { jsProjectOf, startJsStack } from "../../tools/dev-field/js-stack";
 import { waitForUrl } from "../../tools/dev-field/supervisor";
+import { removeRealKeyFromThisProcess } from "../../tools/real-key.mjs";
 import { type EnvJson, NEVER_TOUCH, readEnv, writeEnv } from "./env-json";
 import {
 	answers,
@@ -55,13 +56,9 @@ for (const port of [
 		process.exit(2);
 	}
 
-// nothing the env starts reads a real key
-for (const name of [
-	"ANTHROPIC_API_KEY",
-	"GBENCH_ANTHROPIC_API_KEY",
-	"GBENCH_HOME",
-])
-	delete process.env[name];
+// nothing the env starts reads a real key (T142), nor the shell's home
+removeRealKeyFromThisProcess();
+delete process.env.GBENCH_HOME;
 const repo = repoOf();
 removeHome(out);
 const logs = join(out, "logs");
