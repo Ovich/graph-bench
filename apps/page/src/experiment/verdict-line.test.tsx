@@ -1,4 +1,5 @@
-// T14, T51: a result inside the original's own spread is not yet sure, with that spread, never better, worse or same.
+// T14, T51: a result inside the original's own spread can't tell (W-8: the CLI's one word), its figure said inside that
+// spread in plain words (W-9), never better, worse or same.
 import { expect, test } from "bun:test";
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -16,12 +17,17 @@ const aim: OverviewVerdict = {
 	withinSpread: true,
 };
 
-test("inside the A/A spread: not yet sure, and the spread in the score unit (T51)", () => {
-	const html = renderToStaticMarkup(<VerdictLine verdicts={[aim]} />);
+test("inside the A/A spread: can't tell, the CLI's word, and its figure inside the spread in plain words (T51, W-8, W-9)", () => {
+	const html = renderToStaticMarkup(<VerdictLine verdicts={[aim]} />).replaceAll(
+		"&#x27;",
+		"'",
+	);
 	expect(html).toContain(
-		"6 of 8 cases better on says-when, not yet sure (the original alone varies −20 to +30)",
+		"6 of 8 cases better on says-when, can't tell: +20 is inside the −20 to +30 the original scores against itself",
 	);
 	expect(html).not.toContain("same");
+	expect(html).not.toContain("not yet sure");
+	expect(html).not.toContain("varies");
 });
 
 test("same only with the interval itself near no change, the band said (T51)", () => {
@@ -44,13 +50,13 @@ test("in the list, brief: no spread or interval, the guards counted, the whole l
 	};
 	const html = renderToStaticMarkup(
 		<VerdictLine isBrief verdicts={[aim, guard]} />,
-	);
+	).replaceAll("&#x27;", "'");
 	expect(html).toContain(
-		"6 of 8 cases better on says-when, not yet sure</span>",
+		"6 of 8 cases better on says-when, can't tell</span>",
 	);
 	expect(html).toContain(">must not get worse: 1 got worse<");
 	expect(html).toContain("recruiter-would-rather-receive got worse");
-	expect(html).toContain("varies −20 to +30)");
+	expect(html).toContain("the −20 to +30 the original scores against itself");
 });
 
 test("T123 (V2-10): counted in conversations where they hold more cases, as the CLI counts them", () => {

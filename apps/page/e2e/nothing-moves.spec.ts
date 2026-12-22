@@ -865,13 +865,13 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// T14, T51: the shop's result lies inside the original's own spread, so it is not yet sure
-				// in the list, brief (T46): the spread on its tooltip and at the head
+				// T14, T51: the shop's result lies inside the original's own spread, so it can't tell, the CLI's word (W-8)
+				// in the list, brief (T46): the spread on its tooltip and at the head, its figure inside it said plainly (W-9)
 				expect(seen.inList).toMatch(
-					/^~ .* on (?:[a-z-]+|question \d+), not yet sure · must not get worse: /,
+					/^~ .* on (?:[a-z-]+|question \d+), can't tell · must not get worse: /,
 				);
 				expect(seen.atHead).toMatch(
-					/^~ .* on [a-z-]+, not yet sure \(the original alone varies [+−]?\d+ to [+−]?\d+\)/,
+					/^~ .* on [a-z-]+, can't tell: [+−]?[\d.]+ is inside the [+−]?\d+ to [+−]?\d+ the original scores against itself/,
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
