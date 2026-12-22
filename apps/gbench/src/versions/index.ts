@@ -48,7 +48,6 @@ import {
 export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
 export type {
 	Committed,
-	DroppedFolder,
 	StoppedServer,
 	VersionsAt,
 } from "./version-lifecycle";

@@ -342,7 +342,7 @@ function versionFoldersOf({ project }: Pick<Records, "project">): string[] {
 }
 
 /** A worktree of the bench's own that went, and the bytes it held. */
-export interface DroppedFolder {
+interface DroppedFolder {
 	path: string;
 	bytes: number;
 }
