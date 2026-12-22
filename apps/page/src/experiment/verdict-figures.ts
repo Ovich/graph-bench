@@ -6,6 +6,7 @@ import {
 	type StandingWord,
 	scoreOf,
 	standingWordOf,
+	tooFewReasonOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
@@ -27,26 +28,39 @@ const RESULTS: Record<StandingWord, Result> = {
 	"can't tell": { word: "can't tell", mark: "~", tone: "plain" },
 };
 
-/** Read on too few conversations for any result. */
-const TOO_FEW: Result = { word: "too few", mark: "~", tone: "plain" };
-
-/** A result in one word and a mark, in colour once it is settled; one not judged yet, or on too few, says so. */
+/** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
+ * yet says so; one on too few cases can't tell, as show says it (V5-4), its reason in tooFewWordsOf. */
 export function resultOf(
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
 ): Result {
 	const { standing } = verdict;
 	if (standing === "not judged yet")
 		return { word: "judging", mark: "·", tone: "plain" };
-	const word = standingWordOf(verdict);
-	return standing === "too few cases" && word === "can't tell"
-		? TOO_FEW
-		: RESULTS[word];
+	return RESULTS[standingWordOf(verdict)];
 }
 
 /** SH3-10: a question not judged yet, in the CLI's words (its show's `can't tell · not judged yet`). */
 export const notJudgedWordsOf = (
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
 ): string => `${standingWordOf(verdict)} · ${verdict.standing}`;
+
+/** V5-4: why a result on too few cases can't tell, in show's words (`0 of 6 cases up, 0 down; a result needs 7`); none
+ * for any other, or without its counts. */
+export function tooFewWordsOf(
+	verdict: Pick<
+		OverviewVerdict,
+		"standing" | "n" | "cases" | "moved" | "needed" | "winRate" | "difference"
+	>,
+): string | undefined {
+	const { standing, n, cases, moved, needed } = verdict;
+	if (standing !== "too few cases" || n === undefined || !moved || !needed)
+		return undefined;
+	const unit = n === cases ? "case" : "conversation";
+	return tooFewReasonOf(
+		{ ...verdict, n, moved, needed },
+		n === 1 ? unit : `${unit}s`,
+	);
+}
 
 /** `12 cases`, `9 cases from 2 conversations` where some share one. */
 export const casesWordsOf = (cases: number, conversations: number): string =>

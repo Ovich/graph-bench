@@ -6,7 +6,12 @@
 // version's head.
 import { type OverviewVerdict, SAME_BAND } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
-import { intervalWordsOf, resultOf, spreadWordsOf } from "./verdict-figures";
+import {
+	intervalWordsOf,
+	resultOf,
+	spreadWordsOf,
+	tooFewWordsOf,
+} from "./verdict-figures";
 
 /** `5 of 6 cases better`, the way most of them went, in what the verdict counts: conversations, cases where each is one
  * (T123, as the CLI's); none where the counts are not there. */
@@ -42,7 +47,9 @@ function aimWordsOf(
 	if (!isJudged(verdict)) return undefined;
 	const { word } = resultOf(verdict);
 	const on = `on ${identifierOf(verdict.reading)}`;
-	if (word === "too few") return `too few cases for a result ${on}`;
+	// V5-4: too few cases can't tell, why in show's words
+	const tooFew = tooFewWordsOf(verdict);
+	if (tooFew) return `${word} ${on}: ${tooFew}`;
 	if (verdict.standing === "tied")
 		return `same ${on}: the outputs were identical`;
 	const interval = !isBrief && intervalWordsOf(verdict);
@@ -56,7 +63,18 @@ function aimWordsOf(
 	return `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? "not yet sure"}${doubt ? ` (${doubt})` : ""}`;
 }
 
-/** What became of the questions that must not get worse: `all 3 held`, `facts got worse`, `2 held, 1 not yet sure`. */
+/** V5-4: why each open one on too few cases can't tell, as show says it: `facts: can't tell, 0 of 6 cases up, 0 down; a
+ * result needs 7`. */
+const tooFewGuardsOf = (open: readonly OverviewVerdict[]): string[] =>
+	open.flatMap((each) => {
+		const tooFew = tooFewWordsOf(each);
+		return tooFew
+			? [`${identifierOf(each.reading)}: ${resultOf(each).word}, ${tooFew}`]
+			: [];
+	});
+
+/** What became of the questions that must not get worse: `all 3 held`, `facts got worse`, `2 held, 1 can't tell` in the CLI's
+ * word (V5-4), whole with why those on too few cases can't. */
 function guardWordsOf(
 	guards: readonly OverviewVerdict[],
 	isBrief = false,
@@ -71,10 +89,11 @@ function guardWordsOf(
 				: `${worse.map((each) => identifierOf(each.reading)).join(", ")} got worse`,
 			isWorse: true,
 		};
-	const held = judged.filter((each) => HELD.has(resultOf(each).word)).length;
-	const open = judged.length - held;
+	const open = judged.filter((each) => !HELD.has(resultOf(each).word));
+	const held = judged.length - open.length;
+	const why = isBrief ? [] : tooFewGuardsOf(open);
 	return {
-		words: `must not get worse: ${open ? `${held} held, ${open} not yet sure` : `all ${held} held`}`,
+		words: `must not get worse: ${open.length ? `${held} held, ${open.length} can't tell` : `all ${held} held`}${why.length ? ` (${why.join("; ")})` : ""}`,
 		isWorse: false,
 	};
 }

@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import {
 	type CliStatus,
 	type LabDetail,
+	type OverviewVerdict,
 	type ProjectSpending,
 	pythonStoreGapOf,
 	type RunListing,
@@ -1240,3 +1241,54 @@ test("final-walk parity: the budget's spend, kept after purges or counted from $
 	expect(pageState().spending?.countedFrom).toEqual(expect.any(String));
 	expect(await said()).toBe("counted from $0 since purge --all");
 });
+
+test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) in the same words: can't tell and why", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 5 });
+	await shop.judged(shop.start());
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	}).text.split("\n");
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: {
+			comparisons: { b: string; set?: string; verdicts: OverviewVerdict[] }[];
+		}[];
+	};
+	const verdicts =
+		page.experiments[0]?.comparisons.findLast(
+			(each) => each.b === "v1" && !each.set,
+		)?.verdicts ?? [];
+	const { resultOf, tooFewWordsOf } = (await import(
+		pageExperimentAt("verdict-figures.ts")
+	)) as {
+		resultOf: (verdict: OverviewVerdict) => { word: string };
+		tooFewWordsOf: (verdict: OverviewVerdict) => string | undefined;
+	};
+	const few = verdicts.filter((each) => each.standing === "too few cases");
+	expect(few.length).toBeGreaterThan(0);
+	/** The label show says a question under (`can't tell`), and its text after the name. */
+	const cliOf = (reading: string) => {
+		const at = shown.findIndex((each) => each.includes(` ${reading}: `));
+		const label = shown
+			.slice(0, at + 1)
+			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
+			.findLast(Boolean);
+		return { label, text: shown[at]?.split(`${reading}: `)[1] };
+	};
+	for (const verdict of few) {
+		expect({
+			reading: verdict.reading,
+			label: resultOf(verdict).word as string | undefined,
+			text: tooFewWordsOf(verdict),
+		}).toEqual({ reading: verdict.reading, ...cliOf(verdict.reading) });
+		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
+	}
+}, 60_000);

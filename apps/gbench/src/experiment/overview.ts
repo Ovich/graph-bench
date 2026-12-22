@@ -47,6 +47,7 @@ function comparisonShown(
 						n: each.n,
 						cases: each.cases,
 						moved: each.moved,
+						needed: each.needed,
 						...(each.winRate ? { winRate: each.winRate } : {}),
 						...(each.difference ? { difference: each.difference } : {}),
 						...(each.guardrail ? { guardrail: each.guardrail } : {}),
