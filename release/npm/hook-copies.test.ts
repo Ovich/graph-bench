@@ -29,9 +29,9 @@ test("T102b: the package copies every hook the binary embeds and writes (hook-fi
 	);
 	const embedded = [
 		...embedder.matchAll(/from "\.\.\/\.\.\/(capture\/[^"]+)" with \{/g),
-	].map(([, path]) => path);
+	].map(([, path]) => String(path));
 	expect(embedded.length).toBeGreaterThan(0);
-	expect([...HOOK_SOURCES].sort()).toEqual(embedded.sort());
+	expect([...HOOK_SOURCES].sort() as string[]).toEqual(embedded.sort());
 });
 
 test("the checksum lines are `sha256sum` lines a person can check a binary against", () => {
