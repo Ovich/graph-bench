@@ -29,6 +29,7 @@ const PACED = [
 	"index-page",
 	"nothing-moves",
 	"components-gate",
+	"regression-checklist",
 ];
 const NEEDS_NO_SERVER = [
 	"frame-smoke",
@@ -37,6 +38,7 @@ const NEEDS_NO_SERVER = [
 	"index-page",
 	"nothing-moves",
 	"components-gate",
+	"regression-checklist",
 ];
 const specs = asked.length ? asked : [...PACED, "cache-tool"];
 const isTest = (name) => /^(tests|packages)[\\/]/.test(name);
