@@ -66,7 +66,10 @@ const APP = [
 test("the app runs with the hook, its flags untouched, its output and exit code passed through; recording stays on with the person's words until record off (T116a)", () => {
 	const asked = gbench(["record", ...APP]);
 	expect(asked.status).toBe(2);
-	expect(asked.stdout).toContain("gbench record --ok '<their words>' bun -e");
+	// the skill's one form (C3 #7): recording turned on with their words, then the app under record --
+	expect(asked.stdout).toContain("gbench record on --ok '<their words>'");
+	expect(asked.stdout).toContain("gbench record -- bun -e");
+	expect(asked.stdout).not.toContain("gbench record --ok");
 	const ran = gbench(["record", "--ok", "yes, record it", "--", ...APP]);
 	const lines = ran.stdout.split("\n");
 	expect(lines[0]).toMatch(

@@ -169,9 +169,15 @@ type AskRecord = (
 	flags: Record<string, string>,
 ) => Promise<VerbAnswer>;
 
-/** The line that asks the person: their yes first, then the app's command, whose own flags follow untouched. */
-const recordAppLineOf = (command: readonly string[]): string =>
-	`gbench record --ok '<their words>' ${runnableLine([...command])?.replace(/^gbench /, "") ?? "<your app's start command>"}`;
+/**
+ * The lines that ask the person, the skill's one form (C3 #7): recording turned on with their yes, then the app under
+ * `record --`, its own flags untouched. A shell that drops the `--` (PS 5.1 through a .ps1 shim) still starts the app.
+ */
+const recordAppLinesOf = (command: readonly string[]): string[] => [
+	"gbench record on --ok '<their words>'",
+	runnableLine(["record", "--", ...command]) ??
+		"gbench record -- <your app's start command>",
+];
 
 /** What cmd.exe acts on in a command line, `%` and `!` included: each is passed on as typed once caret-escaped. */
 const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
@@ -295,7 +301,7 @@ export async function recordAppAnswer(
 				"record",
 				address,
 				"recording is the person's switch: --ok '<their words>' quotes their yes",
-				[recordAppLineOf(command)],
+				recordAppLinesOf(command),
 			);
 		const on = await askRecord(["on"], { ok: request.ok });
 		if (on.exit !== EXIT.done) return on;
