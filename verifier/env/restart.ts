@@ -1,5 +1,6 @@
 // bun verifier/env/restart.ts --env <env.json> --code: after a fix is delivered into the env's checkout, only what serves
-// the code restarts. The Python project's instance restarts by itself (dev:field watches apps/gbench/src); the JS
+// the code restarts. The Python project's instance is stopped and dev:field's supervisor starts it again, its page
+// bundled anew from apps/page (its own watch sees apps/gbench/src alone); the JS
 // project's bench is stopped and started again (its instance and version servers); the JS server under `gbench record`
 // too when the hook (apps/gbench/capture) changed since the env's commit. The records and fixtures stay. env.json takes
 // the new commit, pages and PIDs.
@@ -7,7 +8,7 @@
 import { dirname } from "node:path";
 import { git } from "../../apps/gbench/src/lib/git";
 import { startJsStack } from "../../tools/dev-field/js-stack";
-import { killTree } from "../../tools/dev-field/supervisor";
+import { killTree, waitForUrl } from "../../tools/dev-field/supervisor";
 import { readEnv, writeEnv } from "./env-json";
 import { flagOf, gbenchIn, pageIn, preparedOf } from "./prepared";
 
@@ -55,6 +56,10 @@ if (hookChanged) {
 	);
 } else console.log("js server: the hook did not change, kept");
 prepared.pages.js = pageIn(gbenchIn(prepared, "js", []).out);
+console.log(
+	`py bench: ${gbenchIn(prepared, "py", ["--stop"]).out.trim().split("\n")[0]}; dev:field starts it again`,
+);
+await waitForUrl(prepared.pages.py, 60_000);
 if (hookChanged)
 	console.log(
 		"py server: the hook changed: the Python example keeps the old hook until down and up",
