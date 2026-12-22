@@ -4,7 +4,7 @@
 // capture files: `calls/capture-purge.ts` takes the entries and items gone and drops their lines.
 import type { Database } from "bun:sqlite";
 
-/** Which roots a purge takes: some runs' (and a graph's), every one, an experiment's own replays, or retention's. */
+/** Which roots a purge takes: some runs', a graph's own (its `runIds` then unread), every one, an experiment's own replays, or retention's. */
 export type StorePurgeScope =
 	| { runIds: string[]; graphId?: string }
 	| { every: true }
@@ -17,8 +17,13 @@ export interface StorePurge {
 	entries: string[];
 	/** The item hashes no snapshot holds any more, deleted. */
 	items: string[];
-	/** The entries of the purge's roots kept because a case or a sample needs them, and who needs them. */
-	kept: { entries: number; neededBy: string[] };
+	/** The entries of the purge's roots kept because a case or a sample needs them, and who needs them; and, for a graph,
+	 * the other graphs' invocations it ran inside, never another graph's to purge. */
+	kept: {
+		entries: number;
+		neededBy: string[];
+		nestedIn: { graph: string; invocations: number; ran: string }[];
+	};
 }
 
 const STORE_ROW_TABLES = ["store_ops", "snapshots", "outside_reads"];
@@ -43,16 +48,36 @@ function rootsOf(database: Database, scope: StorePurgeScope): string[] {
 			scope.startedBefore,
 		);
 	const { runIds, graphId } = scope;
+	if (graphId !== undefined)
+		// a graph's own invocations alone: one it ran inside another graph's stays with that one
+		return roots(
+			"SELECT DISTINCT e.root FROM entries e WHERE e.entry = e.root AND e.graph_id = ?",
+			graphId,
+		);
 	return [
-		...new Set([
-			...runIds.flatMap((runId) =>
+		...new Set(
+			runIds.flatMap((runId) =>
 				roots("SELECT root FROM entries WHERE run_id = ?", runId),
 			),
-			...(graphId === undefined
-				? []
-				: roots("SELECT root FROM entries WHERE graph_id = ?", graphId)),
-		]),
+		),
 	];
+}
+
+/** The other graphs' root invocations a graph ran inside, by graph: `purge <graph>` keeps them, and says so. */
+function nestedIn(
+	database: Database,
+	scope: StorePurgeScope,
+): { graph: string; invocations: number; ran: string }[] {
+	if (!("graphId" in scope) || scope.graphId === undefined) return [];
+	const ran = scope.graphId;
+	return database
+		.query<{ graph: string; invocations: number }, [string]>(
+			`SELECT r.graph_id AS graph, COUNT(DISTINCT r.entry) AS invocations FROM entries e
+				JOIN entries r ON r.entry = e.root WHERE e.graph_id = ?1 AND r.graph_id <> ?1
+				GROUP BY r.graph_id ORDER BY r.graph_id`,
+		)
+		.all(ran)
+		.map((row) => ({ ...row, ran }));
 }
 
 /**
@@ -143,6 +168,7 @@ export function purgeStore(
 						keptRoots.flatMap((root) => [...(needed.get(root) ?? [])]),
 					),
 				].sort(),
+				nestedIn: nestedIn(database, scope),
 			},
 		};
 	};

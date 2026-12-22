@@ -407,6 +407,10 @@ function storeLines(store: StoreFilesPurge): string[] {
 			: [
 					`kept the store of ${plural(store.kept.entries, "invocation")}: ${store.kept.neededBy.join(", ")} still ${store.kept.neededBy.length === 1 ? "needs" : "need"} it (a case its seed, an experiment its replays); it goes with them, by gbench purge exp:<n> or purge --all`,
 				]),
+		...store.kept.nestedIn.map(
+			({ graph, invocations, ran }) =>
+				`kept: the store of ${plural(invocations, "invocation")} of ${graph} that ran ${ran} inside; another graph's store goes with it (gbench purge ${graph})`,
+		),
 	];
 }
 

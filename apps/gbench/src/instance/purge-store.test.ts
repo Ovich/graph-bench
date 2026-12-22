@@ -316,3 +316,28 @@ test("T95 a running server's file of today keeps the purged store's lines, said;
 	Calls.captured.readNow(records, intake);
 	expect(storeHeld(raw).entries).toEqual(["e2"]);
 });
+
+test("T95 purge <graph>: another graph's invocation that ran it inside stays whole, said", async () => {
+	const { records, raw, context, file, intake } = twoRunsWithStore();
+	const pid = DEAD_PID + 2;
+	writeFileSync(
+		file(pid),
+		`${[
+			...storeLines(pid, "o1", ["outer"], { graph: "outer" }),
+			...storeLines(pid, "n1", ["inner"], {
+				root_run_id: "o1",
+				parentEntry: "o1",
+			}),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	expect(storeHeld(raw).entries).toEqual(["e1", "e2", "n1", "o1"]);
+	const purged = await purgeVerb(context, purgeRequest(["agent"]));
+	expect(purged.exit).toBe(EXIT.done);
+	expect(storeHeld(raw).entries).toEqual(["n1", "o1"]);
+	expect(storeHeld(raw).items).toEqual(["h-inner", "h-outer"]);
+	expect(purged.text).toContain(
+		"kept: the store of 1 invocation of outer that ran agent inside",
+	);
+	expect(readFileSync(file(pid), "utf8")).toContain('"entry":"n1"');
+});

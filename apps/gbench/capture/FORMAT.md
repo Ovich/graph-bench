@@ -77,9 +77,11 @@ When `gbench record <app command>` runs the app, its processes carry `GBENCH_REC
 
 ### Retention
 
-Capture retention drops only the raw capture files and the captured calls attached to no run. Entries, store calls, snapshots, items, and captured calls attached to a kept run are never purged by it: they go with their run.
+Capture retention drops only the raw capture files, the captured calls attached to no run, and the store of a root call with no run in its tree (its entries, store calls, snapshots, outside reads; T95). Entries, store calls, snapshots, items, and captured calls attached to a kept run are never purged by it: they go with their run.
 
 `gbench purge` deletes a file whose calls all go, and rewrites an ended process's file that keeps other calls without the purged calls' lines, atomically (T61). A running process's file of today is never rewritten nor removed: the purged calls' ids are kept in the records beside the file's read offset, and the intake skips their lines until the file goes (T60).
+
+Every purge form takes the store too (T95): a purged run's root call whole (its `invoke`, `store`, `snapshot`, `outside_read`, `not_hermetic` and `root_ended` lines, by `entry`), `purge <graph>` the root calls of that graph only (one it ran inside another graph's stays with that one, said), `purge exp:<n>` its own replays'. Then the `item` lines whose hash no snapshot left holds, unless a running process's file holds it (the hook writes an item once per process). Their lines go by the same rewrite; in a running process's file of today the purged entries are kept out of the intake as the calls are. A root call a kept case or another experiment's sample needs stays, and the purge says who needs it.
 
 ## Status lines
 
