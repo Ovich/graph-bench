@@ -81,11 +81,7 @@ test("T144: judging under way holds room for its rate and time left from its fir
 
 test("V5-m3: what stopped a line says who acts next in a plain sentence", () => {
 	const textOf = (who: "agent" | "person") =>
-		renderToStaticMarkup(
-			<HaltWords
-				halt={{ cause: "no key", command: "gbench try v1", who, at: "" }}
-			/>,
-		)
+		renderToStaticMarkup(<HaltWords halt={{ cause: "no key", who }} />)
 			.replace(/<[^>]*>/g, " ")
 			.replaceAll(/\s+/g, " ")
 			.trim();
