@@ -116,7 +116,15 @@ export function showExperiment(
 		return refused(context, "show", `${version} was tried in no experiment`, [
 			"gbench show",
 		]);
-	const mine = (answer: VerbAnswer) => inItsExperiment(records, tried, answer);
+	// SH3-12: a replay read through `exp:<n>/` is headed by the address as typed, its prefix kept
+	const mine = (answer: VerbAnswer) =>
+		inItsExperiment(
+			records,
+			tried,
+			inOne && answer.text.startsWith(`${version}/`)
+				? { ...answer, text: `exp:${tried.n}/${answer.text}` }
+				: answer,
+		);
 	if (name && request.flags.store === true)
 		return mine(storeAnswer(context, tried, version, name, Number(replay)));
 	if (name)

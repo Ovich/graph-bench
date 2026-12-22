@@ -831,6 +831,14 @@ async function threadToContinue(
 		]);
 	const threadId = threadIdOf(runs, context, graphId, typed);
 	if (typeof threadId !== "string") return threadId;
+	// SH3-7: the server takes a UUID only; any other id is refused before anything is sent
+	if (!UUID.test(threadId))
+		return refused(
+			context,
+			"run",
+			`--thread ${JSON.stringify(threadId)} is not a UUID, the server's rule for a thread`,
+			[gbenchLine("show", graphId)],
+		);
 	const threadRef = `${graphId}/thread:${threadId}`;
 	let interrupt: Awaited<ReturnType<FolderRuns["pendingInterrupt"]>>;
 	try {
@@ -1093,13 +1101,19 @@ export async function seededRunAnswer(
 			? gbenchLine("show", `${graphId}/${end.run}`)
 			: gbenchLine("record"),
 	];
+	// SH3-8: one address for the run, its rN once the intake named it; the thread a fact after
+	const named = end.run
+		? `${graphId}/${end.run}`
+		: `${graphId}/thread:${started.threadId}`;
+	const threadFact = end.run ? ` · thread ${started.threadId}` : "";
 	// T83: a seeded run that threw is failed, with its error and where its server logged why
 	if (end.error)
 		return answerOf(
 			context,
 			"run",
 			[
-				`${graphId}/thread:${started.threadId}  failed on the original's server: ${end.error}`,
+				`${named}  failed on the original's server: ${end.error}`,
+				...(threadFact ? [`  thread ${started.threadId}`] : []),
 				...(end.log ? [`  its server's log: ${end.log}`] : []),
 				...(await Versions.failureLinesOf(end.log, end.error)),
 			].join("\n"),
@@ -1110,7 +1124,7 @@ export async function seededRunAnswer(
 	return answerOf(
 		context,
 		"run",
-		`${graphId}/thread:${started.threadId}  ran on the original's server, ${seeded}`,
+		`${named}  ran on the original's server, ${seeded}${threadFact}`,
 		next,
 		EXIT.done,
 		data,
