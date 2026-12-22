@@ -13,7 +13,6 @@ import {
 	Capture,
 	type CaptureState,
 	type CaptureWriter,
-	captureHookPaths,
 	captureStateText,
 	type OutlivedApp,
 	outlivedAppLine,
@@ -562,8 +561,6 @@ function projectLines(
 const RELOAD_ADVICE =
 	"  serves with reload on: for an agent, restart it with --no-reload (its file watcher costs memory and startup, and restarts it on file writes)";
 
-const startHint = `\n  ${START_SERVER_HINT}`;
-
 function graphsLine(graphs: Graph[]): string {
 	if (graphs.length === 0)
 		return "  serves no graph: a graph may fail to import, see your server's console";
@@ -605,13 +602,8 @@ function findingLines(
 		case "graphs-unreadable":
 			return `${answeredAt(finding)}  ${finding.info.language} ${finding.info.version}  up, but /assistants/search answered ${finding.status}`;
 		case "unreachable":
-			return `${finding.tried[0] ?? finding.asked}  ${unreachableWords[finding.why]}\n  tried ${finding.tried.join(", ")}${finding.why === "refused" ? startHint : ""}`;
+			return `${finding.tried[0] ?? finding.asked}  ${unreachableWords[finding.why]}\n  tried ${finding.tried.join(", ")}${finding.why === "refused" ? `\n  ${START_SERVER_HINT}` : ""}`;
 	}
-}
-
-/** The graphs a moved server serves that are its own, the answering URL's others being another server's. */
-function ownGraphsOf(moved: { graphIds: string[] }, served: Graph[]): Graph[] {
-	return served.filter((graph) => moved.graphIds.includes(graph.graph_id));
 }
 
 function serverLines(server: DoctorServer): string {
@@ -619,7 +611,8 @@ function serverLines(server: DoctorServer): string {
 		server.goneOnly
 			? `${server.finding.asked}  nothing attached from it is served any more`
 			: server.moved && server.finding.kind === "up"
-				? `${movedWords(server.moved)}\n${graphsLine(ownGraphsOf(server.moved, server.finding.graphs))}`
+				? // its own graphs only: the answering URL's others are another server's
+					`${movedWords(server.moved)}\n${graphsLine(server.finding.graphs.filter((graph) => server.moved?.graphIds.includes(graph.graph_id)))}`
 				: findingLines(
 						server.finding,
 						new Set(server.alsoServes.map((graph) => graph.graphId)),
