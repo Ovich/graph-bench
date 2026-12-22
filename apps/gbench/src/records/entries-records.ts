@@ -35,8 +35,16 @@ export interface EntryRecord {
 	startedAt: string;
 	tags?: string[];
 	tagsHash?: string;
+	/** What gave its tags (T52): the tags program's mark and the tagging rule's version; a change of either re-tags it. */
+	taggedBy?: TaggedBy;
 	/** Its root call read what it had not taken nor written (another writer touched the store): the read named. */
 	notHermetic?: Omit<NotHermeticLine, "type" | "t" | "pid">;
+}
+
+/** The tags program's mark and the tagging rule's version an entry's tags were computed under (T52). */
+export interface TaggedBy {
+	program: string;
+	rule: number;
 }
 
 /** A pool entry with what the pool shows of its run: whose graph it ran inside. */
@@ -63,6 +71,8 @@ interface EntryRow {
 	started_at: string;
 	tags: string | null;
 	tags_hash: string | null;
+	tags_program: string | null;
+	tags_rule: number | null;
 	not_hermetic: string | null;
 }
 
@@ -70,7 +80,7 @@ export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
 	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
-	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
@@ -128,6 +138,9 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 	startedAt: row.started_at,
 	...(row.tags ? { tags: JSON.parse(row.tags) } : {}),
 	...(row.tags_hash ? { tagsHash: row.tags_hash } : {}),
+	...(row.tags_program && row.tags_rule !== null
+		? { taggedBy: { program: row.tags_program, rule: row.tags_rule } }
+		: {}),
 	...(row.not_hermetic ? { notHermetic: JSON.parse(row.not_hermetic) } : {}),
 });
 
@@ -276,13 +289,13 @@ export function entryReadsOf(database: Database) {
 					.query<EntryRow, [string]>("SELECT * FROM entries WHERE root = ?")
 					.all(root)
 					.map(entryOf),
-			/** The tags an entry was given under this hash, when one was: a duplicate takes them, the program not run. */
-			tagsUnder: (tagsHash: string): string[] | undefined => {
+			/** The tags an entry was given under this hash and rule, when one was: a duplicate takes them, the program not run. */
+			tagsUnder: (tagsHash: string, rule: number): string[] | undefined => {
 				const row = database
-					.query<{ tags: string }, [string]>(
-						"SELECT tags FROM entries WHERE tags_hash = ? AND tags IS NOT NULL LIMIT 1",
+					.query<{ tags: string }, [string, number]>(
+						"SELECT tags FROM entries WHERE tags_hash = ? AND tags_rule = ? AND tags IS NOT NULL LIMIT 1",
 					)
-					.get(tagsHash);
+					.get(tagsHash, rule);
 				return row ? JSON.parse(row.tags) : undefined;
 			},
 			/** Every entry kept with a run, none of a replay. */
@@ -510,10 +523,15 @@ export function entryWritesOf(database: Database) {
 					JSON.stringify(read),
 					read.entry,
 				]),
-			setTags: (entry: string, tags: string[], tagsHash: string) =>
+			setTags: (
+				entry: string,
+				tags: string[],
+				tagsHash: string,
+				by: TaggedBy,
+			) =>
 				database.run(
-					"UPDATE entries SET tags = ?, tags_hash = ? WHERE entry = ?",
-					[JSON.stringify(tags), tagsHash, entry],
+					"UPDATE entries SET tags = ?, tags_hash = ?, tags_program = ?, tags_rule = ? WHERE entry = ?",
+					[JSON.stringify(tags), tagsHash, by.program, by.rule, entry],
 				),
 		},
 	};

@@ -3,13 +3,18 @@
 // pool. From fixture lines in FORMAT.md's "Store capture lines".
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
+import {
+	callLines,
+	clock,
+	folderWith,
+	NOW,
+} from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import { Recording } from "../recording";
-import { runOriginOf } from "../records";
+import { Records, runOriginOf } from "../records";
 import { Versions } from "../versions";
 import { Runs } from ".";
 
@@ -393,4 +398,46 @@ export default () => { appendFileSync(${JSON.stringify(counter)}, "x"); return [
 	expect(Bun.file(counter).size).toBe(0);
 	Recording.tagEntries(records, new Set());
 	expect(Bun.file(counter).size).toBe(1);
+});
+
+test("T52: tags kept under the old tagging rule are re-tagged once on open, said once; never again on the next open", () => {
+	const { records, folder } = projectWith([
+		invoke("e1", "intake"),
+		item("a", 1),
+		snapshot("e1", ["a"]),
+	]);
+	const counter = join(folder, "ran.txt");
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		`import { appendFileSync } from "node:fs";
+export default ({ seed }) => { appendFileSync(${JSON.stringify(counter)}, "x"); return [\`seed:\${seed.length}\`]; };`,
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set());
+	const tagged = records.entries.get("e1");
+	expect(tagged?.tags).toEqual(["seed:1"]);
+	// as kept by the racy rule (aa9c9f49): its hash its whole seed's, its tags computed on half of it
+	records.entries.setTags("e1", ["seed:0"], tagged?.tagsHash ?? "", {
+		program: tagged?.taggedBy?.program ?? "",
+		rule: 1,
+	});
+	const openAgain = () =>
+		Records.open(folder, { home: dirname(folder), clock });
+	const retagEvents = (at: Records) =>
+		at.activity
+			.since(0, 100)
+			.filter(({ text }) => text.includes("re-tagged"))
+			.map(({ text }) => text);
+	const opened = openAgain();
+	Recording.tagEntries(opened, new Set());
+	expect(opened.entries.get("e1")?.tags).toEqual(["seed:1"]);
+	expect(Bun.file(counter).size).toBe(2);
+	expect(retagEvents(opened)).toEqual(["1 case re-tagged: tagging rule fixed"]);
+	const next = openAgain();
+	Recording.tagEntries(next, new Set());
+	expect(Bun.file(counter).size).toBe(2);
+	expect(retagEvents(next)).toHaveLength(1);
 });

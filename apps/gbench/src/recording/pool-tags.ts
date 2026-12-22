@@ -2,6 +2,8 @@
 // `({ input, seed })` that returns a few `key:value` tags. Run once per entry, in its own process, once its root's run is
 // over and a read brings no more lines of it (its seed whole); kept with the entry under a hash of the program, the input and the seed, which
 // a duplicate shares and takes the tags of, so only a changed program runs it again. The bench infers nothing of its own.
+// Each entry keeps what gave its tags, the program's mark and the tagging rule's version (T52): on open, an entry kept
+// under another of either is re-tagged from its whole seed, said once; an experiment already started keeps its cases.
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { runScript, type ScriptInputAsked } from "../lib/check-scripts";
@@ -38,8 +40,14 @@ const tagsHashOf = (
 		.digest("hex")
 		.slice(0, 16);
 
-/** The program's last mark per project, to see it change between ticks. */
-const lastMarks = new Map<string, string>();
+/**
+ * How entries are tagged, raised when that is fixed so the entries kept under the old rule are re-tagged (T52).
+ * 2: once the root's seed is whole (T47 item 4, aa9c9f49); before, a racy read could tag on half of it.
+ */
+const TAGGING_RULE = 2;
+
+/** The program's last mark per records opened (`""` none), to see it change between ticks: none yet is an open. */
+const lastMarks = new WeakMap<Records, string>();
 /**
  * The roots still filling their seed, per project, and whether their run was over at the last read. A root is tagged by a
  * read that brings none of its lines after one that saw its run over: a pause inside a run (a model call) settles nothing,
@@ -75,17 +83,18 @@ export function tagEntries(
 	for (const root of settled) roots.delete(root);
 	for (const root of new Set([...touched, ...roots.keys()]))
 		roots.set(root, isOver(records, root));
-	// a read with nothing to tag looks for a changed program once in a few seconds, not each second (T19)
-	if (!touched.size && !settled.length) {
+	// a read with nothing to tag looks for a changed program once in a few seconds, not each second (T19); an open looks
+	if (lastMarks.has(records) && !touched.size && !settled.length) {
 		const now = performance.now();
 		const looked = idleLookedAt.get(folder) ?? Number.NEGATIVE_INFINITY;
 		if (now - looked < IDLE_PROGRAM_LOOK_MS) return;
 		idleLookedAt.set(folder, now);
 	}
 	const program = tagsProgramOf(folder);
+	const changed = lastMarks.get(records) !== program?.mark;
+	lastMarks.set(records, program?.mark ?? "");
 	if (!program) return;
-	const changed = lastMarks.get(folder) !== program.mark;
-	lastMarks.set(folder, program.mark);
+	const by = { program: program.mark, rule: TAGGING_RULE };
 	const entries: EntryRecord[] = changed
 		? records.entries.kept().filter((entry) => !roots.has(entry.root))
 		: settled.flatMap((root) =>
@@ -93,13 +102,36 @@ export function tagEntries(
 			);
 	// one program call per hash: an entry and its duplicates, here or tagged before, share its tags
 	const due = new Map<string, EntryRecord[]>();
+	const retagged = new Map<string, number>();
 	for (const entry of entries) {
 		const tagsHash = tagsHashOf(program.mark, records.entries.hashesOf(entry));
-		if (entry.tagsHash === tagsHash) continue;
-		const known = records.entries.tagsUnder(tagsHash);
-		if (known) records.entries.setTags(entry.entry, known, tagsHash);
+		const ruleFixed = entry.taggedBy?.rule !== TAGGING_RULE;
+		if (entry.tagsHash === tagsHash && !ruleFixed) continue;
+		const why = ruleFixed
+			? "tagging rule fixed"
+			: entry.taggedBy?.program !== program.mark && "tags program changed";
+		if (entry.tags && why) retagged.set(why, (retagged.get(why) ?? 0) + 1);
+		const known = records.entries.tagsUnder(tagsHash, TAGGING_RULE);
+		if (known) records.entries.setTags(entry.entry, known, tagsHash, by);
 		else due.set(tagsHash, [...(due.get(tagsHash) ?? []), entry]);
 	}
+	tagAll(records, program.file, due, by);
+	const count = [...retagged.values()].reduce((sum, each) => sum + each, 0);
+	if (count)
+		records.activity.add({
+			kind: "event",
+			act: false,
+			text: `${count} case${count === 1 ? "" : "s"} re-tagged: ${[...retagged.keys()].join(" / ")}`,
+		});
+}
+
+/** Runs the program once per hash due, on its first entry's input and seed, and keeps its tags on every entry of it. */
+function tagAll(
+	records: Records,
+	file: string,
+	due: Map<string, EntryRecord[]>,
+	by: NonNullable<EntryRecord["taggedBy"]>,
+): void {
 	if (!due.size) return;
 	const inputs = [...due.values()].map(
 		([entry]) =>
@@ -112,7 +144,7 @@ export function tagEntries(
 				seed: entry ? records.entries.seedOf(entry).items : [],
 			}) as ScriptInputAsked,
 	);
-	const ran = runScript(program.file, inputs, selfCommand());
+	const ran = runScript(file, inputs, selfCommand());
 	for (const [at, [tagsHash, same]] of [...due].entries()) {
 		const answer = "answers" in ran ? ran.answers[at] : undefined;
 		const tags = Array.isArray(answer)
@@ -121,6 +153,6 @@ export function tagEntries(
 				)
 			: [];
 		for (const entry of same)
-			records.entries.setTags(entry.entry, tags, tagsHash);
+			records.entries.setTags(entry.entry, tags, tagsHash, by);
 	}
 }

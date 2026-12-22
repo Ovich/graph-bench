@@ -1038,6 +1038,14 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!capturedColumns.some((column) => column.name === "labels_json"))
 		database.run("ALTER TABLE captured_calls ADD COLUMN labels_json TEXT");
+	// T52: what gave an entry its tags; the old rows none, re-tagged on open
+	const entryColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(entries)")
+		.all();
+	if (!entryColumns.some((column) => column.name === "tags_rule")) {
+		database.run("ALTER TABLE entries ADD COLUMN tags_program TEXT");
+		database.run("ALTER TABLE entries ADD COLUMN tags_rule INTEGER");
+	}
 	// store-capture §3: the innermost entry a call ran in; the old rows none
 	if (!capturedColumns.some((column) => column.name === "entry"))
 		database.run("ALTER TABLE captured_calls ADD COLUMN entry TEXT");
