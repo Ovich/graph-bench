@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ReplayRateLimited } from "../replay";
 import { judgeVerbOf } from "./judge-verb";
+import { RateLimitRoom } from "./rate-limit-room";
 import { shopWith } from "./shop.fixture";
 import { Work } from "./work";
 
@@ -94,4 +95,14 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 		exit: 3,
 		text: "nothing to judge yet; run gbench judge again once the experiment's line runs",
 	});
+});
+
+test("T50: a replay waiting out a limit gives the next try's time, gone once it is sent again", async () => {
+	const room = new RateLimitRoom(2);
+	expect(room.nextTry()).toBeUndefined();
+	const before = Date.now();
+	const waited = room.waitThen(30, () => {});
+	expect(room.nextTry()).toBeGreaterThanOrEqual(before + 30);
+	await waited;
+	expect(room.nextTry()).toBeUndefined();
 });

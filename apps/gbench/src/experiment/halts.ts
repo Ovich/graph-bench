@@ -2,6 +2,7 @@
 // the records until one of them answers again, so the page and `show` say it with its cause after the line is gone and
 // after the bench started again.
 import { EXIT, type VerbAnswer, type VerbName } from "@graph-bench/contracts";
+import { lineKindOf } from "../lib/command-lines";
 import type { Records } from "../records";
 
 const HALT_KEY = "experiment_halt";
@@ -14,6 +15,7 @@ interface Halt {
 	command: string;
 	cause: string;
 	next?: string;
+	who: "agent" | "person";
 	at: string;
 }
 
@@ -35,7 +37,10 @@ export const Halts = {
 					verb,
 					command,
 					cause: text.split("\n")[0] ?? "",
-					...(next[0] ? { next: next[0] } : {}),
+					...(next[0] ? { next: lineKindOf(next[0]).line } : {}),
+					who: next.some((each) => lineKindOf(each).kind === "ask")
+						? "person"
+						: "agent",
 					at: new Date().toISOString(),
 				};
 		if (halt || Halts.last(records))

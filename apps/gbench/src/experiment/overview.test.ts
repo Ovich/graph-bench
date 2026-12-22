@@ -71,7 +71,7 @@ test("what an experiment is, each version's result against the original, and its
 		phase: "running",
 		at: comparisons[0]?.at as string,
 		best,
-		stage: { at: 3, done: 144, of: 144, words: "v3 judged" },
+		stage: { at: 3, done: 144, of: 144, unit: "judgments", words: "v3 judged" },
 	});
 });
 
@@ -87,6 +87,7 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		cause:
 			"v3's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
 		next: "gbench try v3",
+		who: "agent" as const,
 	};
 	expect(seen(shop).stage?.halt).toEqual(halt);
 	expect(versionIn(shop, "original")?.stage?.halt).toEqual(halt);
@@ -106,6 +107,18 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		exit: EXIT.done,
 	});
 	expect(seen(shop).stage?.halt).toBeUndefined();
+	// a stop that waits on the person's yes says so: they act, not their agent
+	Halts.note(shop.records, "finish", "gbench finish v3", {
+		exit: EXIT.refused,
+		text: "finish stopped before the held-back check: claude-haiku-5-5 has no price",
+		next: ["gbench finish v3 --ok '<their words>'"],
+	});
+	expect(seen(shop).stage?.halt).toEqual({
+		cause:
+			"finish stopped before the held-back check: claude-haiku-5-5 has no price",
+		next: "gbench finish v3 --ok '<their words>'",
+		who: "person",
+	});
 });
 
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {

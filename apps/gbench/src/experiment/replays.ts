@@ -230,7 +230,7 @@ export async function replayed(
 	records: Records,
 	asked: ReplaysAsked,
 	sender: ReplaySender,
-	say: (doing: string) => void = () => {},
+	say: (doing: string, nextTry?: number) => void = () => {},
 ): Promise<ReplaysDone> {
 	const missing = replaysMissing(records, asked);
 	const of =
@@ -356,6 +356,7 @@ export async function replayed(
 				if (room.waiting)
 					say(
 						`${names.join(", ")}: ${RATE_LIMIT_WAITING}: ${plural(queue.length + room.waiting, "replay")} queued, ${room.atOnce} at once`,
+						room.nextTry(),
 					);
 				await room.changed();
 				continue;

@@ -25,6 +25,8 @@ export class RateLimitRoom {
 	inFlight = 0;
 	/** Replays waiting out a limit, to go back in the queue. */
 	waiting = 0;
+	/** When each wait ends, epoch ms: the soonest is the next try. */
+	private ends: number[] = [];
 	private clean = 0;
 	/** A limit met since the last replay went out: the others sent with it meet the same one. */
 	private isHalved = false;
@@ -76,12 +78,19 @@ export class RateLimitRoom {
 
 	/** `ms` waited, then `again` (back in the queue). */
 	async waitThen(ms: number, again: () => void): Promise<void> {
+		const end = Date.now() + ms;
 		this.waiting++;
+		this.ends.push(end);
 		await Bun.sleep(ms);
 		this.waiting--;
+		this.ends.splice(this.ends.indexOf(end), 1);
 		again();
 		this.wake();
 	}
+
+	/** When the soonest waiting replay is sent again, epoch ms. */
+	nextTry = (): number | undefined =>
+		this.ends.length ? Math.min(...this.ends) : undefined;
 
 	/** Every replay waiting for room looks again: what is under way stopped, say. */
 	wake(): void {

@@ -60,9 +60,17 @@ export interface ExperimentStage {
 	at: 0 | 1 | 2 | 3 | 4 | 5;
 	done?: number;
 	of?: number;
+	/** What `done` and `of` count. */
+	unit?: "cases" | "replays" | "judgments";
 	words: string;
-	/** What stopped it where it stands: a refusal, a stop or an error, as its line answered, and that answer's next line. */
-	halt?: { cause: string; next?: string };
+	/** While under way: when `done` last moved; a rate limit's next try. */
+	since?: string;
+	nextTry?: string;
+	/**
+	 * What stopped it where it stands: a refusal, a stop or an error, as its line answered; that answer's next line, and who
+	 * acts on it: the person (a yes, an `ask:` line) or their agent.
+	 */
+	halt?: { cause: string; next?: string; who: "agent" | "person" };
 }
 
 export interface OverviewVersion {

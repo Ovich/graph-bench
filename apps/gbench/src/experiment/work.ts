@@ -12,8 +12,9 @@ interface Underway {
 	lines: Map<string, Promise<VerbAnswer>>;
 	/** The end of the last one: the next starts after it. */
 	last: Promise<unknown>;
-	/** What is being done now, in words. */
+	/** What is being done now, in words; a rate limit's next try, epoch ms. */
 	doing: string;
+	nextTry?: number;
 	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
 	ended?: { line: string; exit: VerbAnswer["exit"]; why: string; at: number };
 	/** The newest comparison there was when what is under way began: a later one is its own. */
@@ -118,9 +119,13 @@ export const Work = {
 	},
 	isUnderway: (records: Records): boolean => underwayIn(records).lines.size > 0,
 	/** Says what is being done now; read by the judging agent while it waits. */
-	says: (records: Records, doing: string) => {
-		underwayIn(records).doing = doing;
+	says: (records: Records, doing: string, nextTry?: number) => {
+		const now = underwayIn(records);
+		now.doing = doing;
+		now.nextTry = nextTry;
 	},
+	nextTry: (records: Records): number | undefined =>
+		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,

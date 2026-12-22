@@ -136,41 +136,63 @@ function standingOf(
 	return isNamed ? undefined : judging.of ? judging : worked;
 }
 
-const STAGE_NAMES = {
-	1: "original replays",
+const UNITS = {
+	1: "replays",
 	2: "replays",
-	3: "judging",
-	4: "held-back check",
+	3: "judgments",
+	4: "replays",
 } as const;
 
-/** A standing in the words the page and the CLI both say: `v21 replays · 7 of 18`, `judging v21 · 12 of 18 answers`. */
+/** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 40 of 72 judgments`. */
 function stageWordsOf(
 	{ at, done, of, doing }: Standing,
 	version: string,
 	isUnderway: boolean,
 ): string {
-	const count = `${done} of ${of}`;
 	if (!isUnderway && done === of)
 		return at === 3 ? `${version} judged` : `${version} replayed`;
+	const count = `${done} of ${of} ${UNITS[at]}`;
 	const words =
-		at === 2
-			? `${version} replays · ${count}`
-			: at === 3
-				? `judging ${version} · ${count} answers`
-				: `${STAGE_NAMES[at]} · ${count}`;
+		at === 3
+			? `judging ${version} · ${count}`
+			: at === 4
+				? `held-back check · ${count}`
+				: `replaying ${at === 1 ? "the original" : version} · ${count}`;
 	return `${words}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : ", stopped"}`;
 }
 
-const stageOf = (
+/** When each count under way last moved, by records, experiment, version and stage: the page says a line that stalls. */
+const moves = new Map<string, { done: number; at: string }>();
+
+function sinceOf(key: string, done: number): string {
+	const last = moves.get(key);
+	if (last?.done === done) return last.at;
+	const at = new Date().toISOString();
+	moves.set(key, { done, at });
+	return at;
+}
+
+function stageOf(
+	records: Records,
+	n: number,
 	standing: Standing,
 	version: string,
 	isUnderway: boolean,
-): ExperimentStage => ({
-	at: standing.at,
-	done: standing.done,
-	of: standing.of,
-	words: stageWordsOf(standing, version, isUnderway),
-});
+): ExperimentStage {
+	const nextTry = Work.nextTry(records);
+	const key = `${records.project.recordsFolder}/${n}/${version}/${standing.at}`;
+	return {
+		at: standing.at,
+		done: standing.done,
+		of: standing.of,
+		unit: UNITS[standing.at],
+		words: stageWordsOf(standing, version, isUnderway),
+		...(isUnderway ? { since: sinceOf(key, standing.done) } : {}),
+		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
+			? { nextTry: new Date(nextTry).toISOString() }
+			: {}),
+	};
+}
 
 /** What `finish` last found of a version. */
 function decidedOn(
@@ -279,7 +301,11 @@ function haltOn(
 	if (!halt || halt.verb === "start" || phase !== "running" || isUnderway)
 		return undefined;
 	if (halt.at < opened) return undefined;
-	return { cause: halt.cause, ...(halt.next ? { next: halt.next } : {}) };
+	return {
+		cause: halt.cause,
+		...(halt.next ? { next: halt.next } : {}),
+		who: halt.who ?? "agent",
+	};
 }
 
 /** How it ended, in words: `finish` with what it found of the version it confirmed on, or another experiment started. */
@@ -340,7 +366,7 @@ function experimentShown(
 				};
 			const stage =
 				standing && (standing.done || original) && !setAside
-					? stageOf(standing, name, isUnderway)
+					? stageOf(records, state.n, standing, name, isUnderway)
 					: undefined;
 			return {
 				name,

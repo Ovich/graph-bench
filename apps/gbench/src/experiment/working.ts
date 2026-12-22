@@ -196,7 +196,7 @@ export async function withReplays(
 				...(onFirstOfEach ? { onFirstOfEach } : {}),
 			},
 			sender,
-			(doing) => Work.says(records, doing),
+			(doing, nextTry) => Work.says(records, doing, nextTry),
 		);
 	} finally {
 		if (!given) await Versions.stop(at, "all").catch(() => []);
