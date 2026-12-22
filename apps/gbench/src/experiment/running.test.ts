@@ -287,7 +287,8 @@ test("too few to read better is said only where judges are asked, at the very ba
 		// its judges never came: the same line says it again, at the bar it was drawn with
 		heard.length = 0;
 		const cut = shop.tryIt("v2", { replays: "7" });
-		expect((await cut).exit).toBe(3);
+		// nobody judging: exit 4 (CLI decision 7)
+		expect((await cut).exit).toBe(4);
 		const [first] = heard.filter((each) => each.includes("can't read it"));
 		heard.length = 0;
 		await shop.judged(shop.tryIt("v2"));

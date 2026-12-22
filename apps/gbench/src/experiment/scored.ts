@@ -56,7 +56,8 @@ export async function judged(
 	for (const [path, { isSaid }] of handed) if (isSaid) handed.delete(path);
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
-	const waitedFrom = Date.now();
+	// a judging agent is there while it asks for files or its answers come in
+	let heardAt = Date.now();
 	for (;;) {
 		const files = drawn.flatMap((record) =>
 			Compare.waitingFiles(records, record),
@@ -81,11 +82,11 @@ export async function judged(
 		if (answersLeft < left) {
 			left = answersLeft;
 			movedAt = performance.now();
+			heardAt = Date.now();
 		}
 		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
 		const isTaken = files.some(({ path }) => handed.has(path));
-		const absent =
-			Date.now() - Math.max(waitedFrom, Work.judgeAskedAt(records));
+		const absent = Date.now() - Math.max(heardAt, Work.judgeAskedAt(records));
 		if (!isTaken && absent > wait.takenMs)
 			throw new Stopped(
 				`${plural(files.length, "file")} to judge and no judging agent asked for them in ${Math.round(wait.takenMs / 1000)} s`,

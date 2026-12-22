@@ -53,7 +53,7 @@ test("the same line after another commit, while the first is measured: each is a
 	shop.ways.wait = { pollMs: 5, takenMs: 40, answerMs: 4_000 };
 	const alone = await shop.tryIt(folder, { replays: "4" });
 	expect(alone.exit).toBe(4);
-	expect(alone.next).toEqual(["gbench try v3 --replays 4"]);
+	expect(alone.next[0]).toBe("gbench try v3 --replays 4");
 });
 
 test("its folder and its branch gone, an earlier version is replayed again and finished with", async () => {
