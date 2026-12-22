@@ -621,3 +621,66 @@ test("T139: a case pinned from a run that gave a recursion limit carries it, kep
 	const pinned = cases.find((each) => each.recursionLimit === 60);
 	expect(records.cases.get(pinned?.name as string)?.recursionLimit).toBe(60);
 });
+
+/** intake on `userId`, the store used as an RPC: its node puts the change, the app outside writes the outcome beside it,
+ * its next get reads both; or, with `ownPut` false, a read of what another writer changed, the run never having put it. */
+const outcomeReadBack = (entry: string, userId: string, ownPut = true) => {
+	const namespace = ["profile_changes", userId];
+	const [invoke] = invoked(entry, userId);
+	return [
+		invoke as string,
+		...(ownPut
+			? [
+					line({
+						type: "store",
+						entry,
+						node: "propose",
+						step: 1,
+						seq: 1,
+						op: "put",
+						namespace,
+						key: "c1",
+						value: { change: "title" },
+					}),
+				]
+			: []),
+		line({
+			type: "store",
+			entry,
+			node: "apply",
+			step: 2,
+			seq: 2,
+			op: "get",
+			namespace,
+			key: "c1",
+			result: {
+				namespace,
+				key: "c1",
+				value: { change: "title", outcome: "ok" },
+			},
+		}),
+		line({
+			type: "not_hermetic",
+			entry,
+			node: "apply",
+			step: 2,
+			op: "get",
+			namespace,
+			key: "c1",
+		}),
+	];
+};
+
+test("T138: a not-hermetic case names its namespace and the shape: a get after the run's own put read what the app wrote", () => {
+	const { records } = poolWith([
+		outcomeReadBack("e1", "u1"),
+		outcomeReadBack("e2", "u2", false),
+	]);
+	const { told } = pooledCases(records, "intake", { from: "intake" }, asked);
+	expect(told).toContain(
+		'not hermetic: store namespace ["profile_changes","u1"]: a get after the run\'s own put read a value the run didn\'t write (written outside the graph); a replay can\'t reproduce it. Keep the outcome under its own key (r1)',
+	);
+	expect(told).toContain(
+		'not hermetic: store namespace ["profile_changes","u2"]: a get read a value another writer changed during the run; its replay may read otherwise (r2)',
+	);
+});

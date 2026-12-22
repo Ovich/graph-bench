@@ -459,3 +459,29 @@ function namespaceSizes(items: readonly StoreItem[]): Map<string, number> {
 	}
 	return sizes;
 }
+
+/** T138: a not-hermetic entry's line: the namespace its read found changed (by its run's own ids' placeholders), and the
+ * shape, when its run had put that key before: the store used as an RPC, the outcome written beside the change outside. */
+function notHermeticWords(records: Records, entry: EntryRecord): string {
+	const flagged = entry.notHermetic;
+	if (!flagged) return "";
+	const [namespace] = seedTemplated(
+		{ namespaces: [flagged.namespace], items: [] },
+		runIdsOf(entry),
+	).namespaces;
+	const at = `not hermetic: store namespace ${JSON.stringify(namespace)}`;
+	const same = JSON.stringify(flagged.namespace);
+	const ops = [entry.entry, flagged.entry]
+		.filter((each, index, all) => all.indexOf(each) === index)
+		.flatMap((each) => records.entries.storeOps(each));
+	const isOwnPutFirst = ops.some(
+		(op) =>
+			op.op === "put" &&
+			op.key === flagged.key &&
+			op.step <= flagged.step &&
+			JSON.stringify(op.namespace) === same,
+	);
+	return isOwnPutFirst
+		? `${at}: a ${flagged.op} after the run's own put read a value the run didn't write (written outside the graph); a replay can't reproduce it. Keep the outcome under its own key`
+		: `${at}: a ${flagged.op} read a value another writer changed during the run; its replay may read otherwise`;
+}
