@@ -195,7 +195,7 @@ test("T110: a graph's first run under a cap holds nothing, no price known: said 
 			inputText: "{}",
 		});
 	const said =
-		"the spending cap holds nothing for this first run of fresh: it has no price yet";
+		"this first run of fresh has no price yet, so the spending cap can't count it before it runs; it counts it after";
 	expect((await run()).text).toContain(said);
 	expect((await run()).text).not.toContain(said);
 });
@@ -213,7 +213,7 @@ test("T117d: a first run that never started leaves the cap's line to the next on
 			folder: context.folder,
 			inputText: "{}",
 		});
-	const said = "the spending cap holds nothing for this first run of fresh";
+	const said = "this first run of fresh has no price yet, so the spending cap can't count it";
 	isStartRefused = true;
 	const refused = await run();
 	isStartRefused = false;
