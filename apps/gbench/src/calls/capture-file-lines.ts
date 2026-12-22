@@ -1,6 +1,6 @@
 // A capture file rewritten without some calls' lines (field-017#D10), or read for which calls it holds (T60): the hook's
 // lines carry the call's id; a line with none (a status line) stays.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 const NEWLINE = 0x0a;
 
@@ -39,7 +39,8 @@ export function callsHeldInCaptureFile(
 
 /**
  * Rewrites the file without the lines of the calls `lineIds` names. The intake's settled byte moves back by the bytes
- * removed before it; the new one is returned. Nothing is written, and none returned, when no line goes.
+ * removed before it; the new one is returned. Nothing is written, and none returned, when no line goes. Written beside,
+ * then renamed over it (field-017#D3): a reader never sees it half written.
  */
 export function dropCallsFromCaptureFile(
 	path: string,
@@ -56,6 +57,8 @@ export function dropCallsFromCaptureFile(
 		} else kept.push(line);
 	}
 	if (!removedAny) return undefined;
-	writeFileSync(path, Buffer.concat(kept));
+	const beside = `${path}.purging`;
+	writeFileSync(beside, Buffer.concat(kept));
+	renameSync(beside, path);
 	return Math.max(0, settledOffset - removedBeforeSettled);
 }

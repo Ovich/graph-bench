@@ -80,7 +80,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			EXIT.done,
 			{
 				removed: purge.calls,
-				files: { ...purge.files, leftLive: purge.leftLive },
+				files: {
+					...purge.files,
+					rewritten: purge.rewritten,
+					leftLive: purge.leftLive,
+				},
 			},
 		);
 	}
@@ -109,7 +113,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		{
 			removed: purge.calls,
 			graphId,
-			files: { ...purge.files, leftLive: purge.leftLive },
+			files: {
+				...purge.files,
+				rewritten: purge.rewritten,
+				leftLive: purge.leftLive,
+			},
 		},
 	);
 };
@@ -255,11 +263,7 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 			? `nothing captured for ${address}`
 			: [
 					`purged ${plural(purge.calls, "captured call")} of ${address}`,
-					...(purge.rewritten.length > 0
-						? [
-								`rewrote ${plural(purge.rewritten.length, "capture file")} without their lines`,
-							]
-						: []),
+					...rewrittenFileLines(purge),
 					...liveFileLines(purge),
 				].join("\n"),
 		["gbench"],
@@ -271,6 +275,14 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 		},
 	);
 }
+
+/** An ended process's files rewritten without the purged calls' lines (field-017#D3, T61). */
+const rewrittenFileLines = ({ rewritten }: Pick<CapturedPurge, "rewritten">) =>
+	rewritten.length === 0
+		? []
+		: [
+				`rewrote ${plural(rewritten.length, "capture file")} without their lines`,
+			];
 
 /** A running server's file of today keeps the purged calls' lines (T60): said, with why they stay gone. */
 const liveFileLines = (purge: Pick<CapturedPurge, "leftLive">) =>
@@ -303,6 +315,7 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 			(file) =>
 				`left ${file.name}: ${file.why}; its calls are deleted from the records only`,
 		),
+		...rewrittenFileLines(purge),
 		...liveFileLines(purge),
 	].join("\n");
 }

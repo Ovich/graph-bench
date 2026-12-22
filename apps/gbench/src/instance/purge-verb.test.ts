@@ -67,9 +67,7 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(one.exit).toBe(EXIT.done);
 	expect(one.text).toContain("purged 1 captured call of agent");
 	expect(records.captured.count()).toBe(1);
-	expect(one.text).toContain(
-		`left ${DEAD_PID}.jsonl: it also holds calls of other graphs`,
-	);
+	expect(one.text).toContain("rewrote 1 capture file without their lines");
 	expect(existsSync(file(DEAD_PID))).toBe(true);
 	const unknown = await purgeVerb(context, purgeRequest(["nope"]));
 	expect(unknown.exit).toBe(EXIT.refused);
@@ -163,6 +161,45 @@ test("T60: purge <graph> and every graph's leave a running server's file of toda
 	expect(Calls.captured.readNow(records, intake)).toBe(0);
 	expect(records.captured.count()).toBe(0);
 	expect(records.captured.purgedOfFile(name).size).toBe(2);
+});
+
+test("T61: purge <graph> rewrites an ended process's file it keeps for other graphs' calls without the purged calls", async () => {
+	const { records, intake, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	const name = `${DEAD_PID}.jsonl`;
+	writeFileSync(
+		file(DEAD_PID),
+		`${[
+			...callLines(DEAD_PID, 1, NOW - 300, tagsOf("think")),
+			...callLines(
+				DEAD_PID,
+				2,
+				NOW - 200,
+				tagsOf("think", { run_id: "other-run", assistant_id: "asst-other" }),
+			),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	const purged = await purgeVerb(context, purgeRequest(["agent"]));
+	expect(purged.text).toBe(
+		[
+			"purged 1 captured call of agent",
+			"removed 0 capture files from the capture folder",
+			"rewrote 1 capture file without their lines",
+		].join("\n"),
+	);
+	expect(purged.data).toMatchObject({
+		files: { kept: [], rewritten: [name], leftLive: [] },
+	});
+	expect(records.captured.purgedOfFile(name).size).toBe(0);
+	// read again from the file's start: the other graph's call alone comes back
+	records.captured.removeAll();
+	records.captured.setFileOffset(name, 0);
+	expect(Calls.captured.readNow(records, intake)).toBe(1);
+	expect(records.captured.get(`${DEAD_PID}-2@${NOW - 200}`)).toBeDefined();
+	expect(records.captured.get(`${DEAD_PID}-1@${NOW - 300}`)).toBeUndefined();
+	expect(existsSync(`${file(DEAD_PID)}.purging`)).toBe(false);
 });
 
 /** Two runs of one thread (t1) and one of another (t2), a call of each captured in the process's own file. */

@@ -24,8 +24,11 @@ interface LeftLiveFile {
 export interface CapturedPurge {
 	/** Captured calls deleted from the records. */
 	calls: number;
-	/** The capture files deleted, and those left with why (a running process's file of today aside: `leftLive`). */
+	/** The capture files deleted, and those left with why (a running process's file of today aside: `leftLive`; an
+	 * ended one holding other graphs' calls too: `rewritten`). */
 	files: CaptureFilesRemoval;
+	/** The ended processes' files rewritten without the purged calls' lines (T61). */
+	rewritten: string[];
 	leftLive: LeftLiveFile[];
 }
 
@@ -62,72 +65,19 @@ function keepOutOfLiveFiles(
 	return leftLive;
 }
 
-function purged(
-	records: Records,
-	of: { assistantIds: string[]; runIds: string[] } | undefined,
-	scope: CaptureFilesScope,
-	isGone: (pid: number) => boolean,
-): CapturedPurge {
-	const purgedCalls = records.captured.identifiersOf(of);
-	const calls =
-		of === undefined
-			? records.captured.removeAll()
-			: records.captured.removeOf(of);
-	const folder = records.project.captureFolder;
-	const files = removeCaptureFiles(folder, scope, isGone);
-	for (const name of files.removed) records.captured.forgetFile(name);
-	const leftLive = keepOutOfLiveFiles(
-		records,
-		purgedCalls,
-		captureFilesByPid(folder),
-		isGone,
-	);
-	const live = new Set(leftLive.map(({ path }) => basename(path)));
-	return {
-		calls,
-		files: { ...files, kept: files.kept.filter(({ name }) => !live.has(name)) },
-		leftLive,
-	};
-}
-
-/** The graph's captured calls: those of its assistants, and those of every run the bench holds for it. */
-export function purgeCapturedOfGraph(
-	records: Records,
-	graph: { graphId: string; assistantIds: string[] },
-	isGone: (pid: number) => boolean = pidIsGone,
-): CapturedPurge {
-	const runIds = records.runs
-		.list({ graphId: graph.graphId, limit: Number.MAX_SAFE_INTEGER })
-		.map((run) => run.runId);
-	const of = { assistantIds: graph.assistantIds, runIds };
-	return purged(records, of, { kind: "graph", ...of }, isGone);
-}
-
-interface CapturedRunsPurge {
-	/** Captured calls deleted from the records. */
-	calls: number;
-	/** The capture files rewritten without those calls' lines. */
-	rewritten: string[];
-	leftLive: LeftLiveFile[];
-}
-
 /**
- * The captured calls of some runs (field-017#D3, #D10): their rows, and their lines in the raw capture files. A file a
- * process has ended writing is rewritten without them; a running process's last file is never rewritten (T60).
- * Synchronous from the read of the rows on: the instance's intake cannot run between.
+ * The files a process has ended writing, rewritten without the purged calls' lines (field-017#D3; T61): no appender
+ * races the rewrite, so no tombstone is needed. A running process's last file is never rewritten (T60). Their names.
  */
-export function purgeCapturedOfRuns(
+function rewriteEndedFiles(
 	records: Records,
-	runIds: string[],
-	isGone: (pid: number) => boolean = pidIsGone,
-): CapturedRunsPurge {
-	const held = records.captured.identifiersOf({ assistantIds: [], runIds });
-	const calls = records.captured.removeOf({ assistantIds: [], runIds });
-	const filesOfPid = captureFilesByPid(records.project.captureFolder);
-	const leftLive = keepOutOfLiveFiles(records, held, filesOfPid, isGone);
+	purgedCalls: Array<{ id: string; pid: number }>,
+	filesOfPid: Map<number, string[]>,
+	isGone: (pid: number) => boolean,
+): string[] {
 	const lineIdsByPath = new Map<string, Set<string>>();
 	// a process's call is in one of its days' files: each is looked through for it, but the one it still writes
-	for (const { id, pid } of held)
+	for (const { id, pid } of purgedCalls)
 		for (const path of filesOfPid.get(pid) ?? []) {
 			if (!isGone(pid) && filesOfPid.get(pid)?.at(-1) === path) continue;
 			const lineIds = lineIdsByPath.get(path) ?? new Set<string>();
@@ -147,6 +97,71 @@ export function purgeCapturedOfRuns(
 		records.captured.setFileOffset(file, settled);
 		rewritten.push(file);
 	}
+	return rewritten;
+}
+
+function purged(
+	records: Records,
+	of: { assistantIds: string[]; runIds: string[] } | undefined,
+	scope: CaptureFilesScope,
+	isGone: (pid: number) => boolean,
+): CapturedPurge {
+	const purgedCalls = records.captured.identifiersOf(of);
+	const calls =
+		of === undefined
+			? records.captured.removeAll()
+			: records.captured.removeOf(of);
+	const folder = records.project.captureFolder;
+	const files = removeCaptureFiles(folder, scope, isGone);
+	for (const name of files.removed) records.captured.forgetFile(name);
+	const filesOfPid = captureFilesByPid(folder);
+	const leftLive = keepOutOfLiveFiles(records, purgedCalls, filesOfPid, isGone);
+	const rewritten = rewriteEndedFiles(records, purgedCalls, filesOfPid, isGone);
+	const saidApart = new Set([
+		...leftLive.map(({ path }) => basename(path)),
+		...rewritten,
+	]);
+	return {
+		calls,
+		files: {
+			...files,
+			kept: files.kept.filter(({ name }) => !saidApart.has(name)),
+		},
+		rewritten,
+		leftLive,
+	};
+}
+
+/** The graph's captured calls: those of its assistants, and those of every run the bench holds for it. */
+export function purgeCapturedOfGraph(
+	records: Records,
+	graph: { graphId: string; assistantIds: string[] },
+	isGone: (pid: number) => boolean = pidIsGone,
+): CapturedPurge {
+	const runIds = records.runs
+		.list({ graphId: graph.graphId, limit: Number.MAX_SAFE_INTEGER })
+		.map((run) => run.runId);
+	const of = { assistantIds: graph.assistantIds, runIds };
+	return purged(records, of, { kind: "graph", ...of }, isGone);
+}
+
+type CapturedRunsPurge = Omit<CapturedPurge, "files">;
+
+/**
+ * The captured calls of some runs (field-017#D3, #D10): their rows, and their lines in the raw capture files. A file a
+ * process has ended writing is rewritten without them; a running process's last file is never rewritten (T60).
+ * Synchronous from the read of the rows on: the instance's intake cannot run between.
+ */
+export function purgeCapturedOfRuns(
+	records: Records,
+	runIds: string[],
+	isGone: (pid: number) => boolean = pidIsGone,
+): CapturedRunsPurge {
+	const held = records.captured.identifiersOf({ assistantIds: [], runIds });
+	const calls = records.captured.removeOf({ assistantIds: [], runIds });
+	const filesOfPid = captureFilesByPid(records.project.captureFolder);
+	const leftLive = keepOutOfLiveFiles(records, held, filesOfPid, isGone);
+	const rewritten = rewriteEndedFiles(records, held, filesOfPid, isGone);
 	return { calls, rewritten, leftLive };
 }
 
