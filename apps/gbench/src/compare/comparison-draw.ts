@@ -68,7 +68,7 @@ export interface Drawn {
  * Groups kept whole, as many a file as `most` items and `room` bytes hold (T49); a group no file holds is spread over files
  * of its own, one item at least each (a single item over `room` is split into parts when written).
  */
-export function packedBySize<T>(
+function packedBySize<T>(
 	groups: readonly T[][],
 	bytesOf: (item: T) => number,
 	room: number,

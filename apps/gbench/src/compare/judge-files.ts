@@ -169,7 +169,7 @@ const PART_HEAD_BYTES = 2_000;
  * A file's text as the parts a judge reads, each whole in one read: the file itself when it fits; else part 1 at its path,
  * naming every part, and `<name>.part-<k>-of-<n>.txt` beside it.
  */
-export function judgeFileParts(
+function judgeFileParts(
 	path: string,
 	text: string,
 	most = JUDGE_FILE_MOST_BYTES,
