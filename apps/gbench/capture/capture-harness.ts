@@ -64,6 +64,7 @@ type ClientRun = {
 	exitCode: number;
 	output: {
 		lengths?: number[];
+		digests?: string[];
 		firstBody?: string;
 		failedCall?: number;
 		error?: string;
