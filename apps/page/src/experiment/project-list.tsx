@@ -106,7 +106,9 @@ const listColumns = (now: number): ListColumn[] => [
 		key: "results",
 		head: "Results",
 		fills: true,
-		least: 230,
+		// a running stage's widest words (judging's pace, how long since its count moved) over two lines beside its track, in
+		// the row's height: at 1536 the question gives way, the row never grows (W-6, nothing-moves)
+		least: 400,
 		most: 480,
 		cell: Results,
 		setupCell: (setup) => <SetupProgress setup={setup} />,

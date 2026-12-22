@@ -154,3 +154,25 @@ test("V5-9: one whose start gave up on its judge files still says them waiting, 
 	);
 	expect(html).not.toContain("nothing better yet");
 });
+
+test("W-6: at its least, the Results column holds a running stage's widest words over two lines beside its track, never a third", () => {
+	const html = renderToStaticMarkup(
+		<ProjectList
+			projects={[{ key: "", experiments: [experiment] }]}
+			rowOf={() => ({})}
+		/>,
+	);
+	// the tracks in the columns' order: Experiment, Best, Results…
+	const least = Number(
+		/--dg-tracks:minmax\(\d+px, max-content\) max-content minmax\((\d+)px/.exec(
+			html,
+		)?.[1],
+	);
+	// judging under way, its pace's widest room (T144) and how long since its count moved
+	const widest =
+		"judging v12 · 18 of 24 pairs, ~999/min, about 99 min left · last progress 999 s ago";
+	// Inter at 12 px: 5.6 px a character (459.7 px for these 83, measured in Chromium); a line breaks at a word, so 15 %
+	// more; the track's five 16 px segments, their gaps and the gap after it (97 px), the cell's padding (20 px)
+	const words = least - 97 - 20;
+	expect(2 * words).toBeGreaterThanOrEqual(widest.length * 5.6 * 1.15);
+});
