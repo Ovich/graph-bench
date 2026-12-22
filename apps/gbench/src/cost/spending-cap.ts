@@ -200,6 +200,67 @@ export function carrySpend(from: Records, into: Records): void {
 		countUnkept(into, where, spent[where]);
 }
 
+/**
+ * A run gbench starts, its estimate held on the cap from its gate until its own cost is in (T93): two runs started at
+ * once never pass the cap together. `toRun` names the run once it started, or once a promise of it settles (none: the
+ * hold goes); `release` lets go of one that never started.
+ */
+export interface RunHold {
+	toRun(run: RunRef | Promise<RunRef | undefined>): void;
+	release(): void;
+}
+
+type RunRef = Pick<RunRow, "graphId" | "name">;
+
+interface HeldRun {
+	dollars: number;
+	run?: RunRef;
+}
+
+const heldRunsOf = (records: Records): Set<HeldRun> =>
+	RecordsOf.memoryOf(
+		records,
+		`held runs ${records.project.folder}`,
+		() => new Set<HeldRun>(),
+	);
+
+/** Holds `dollars` on the cap for a run about to start; $0 holds nothing. */
+export function holdRunEstimate(records: Records, dollars: number): RunHold {
+	const held: HeldRun = { dollars };
+	if (dollars > 0) heldRunsOf(records).add(held);
+	const release = () => {
+		heldRunsOf(records).delete(held);
+	};
+	return {
+		toRun: (run) => {
+			if (!(run instanceof Promise)) {
+				held.run = run;
+				return;
+			}
+			run.then((ran) => {
+				if (ran) held.run = ran;
+				else release();
+			}, release);
+		},
+		release,
+	};
+}
+
+/** What the runs under way still hold: each one's estimate less what its calls cost so far, until its cost is in. */
+function heldDollarsOf(records: Records): number {
+	const holds = heldRunsOf(records);
+	let dollars = 0;
+	for (const held of holds) {
+		const run = held.run && records.runs.get(held.run);
+		if (held.run && (!run || isSettled(run))) {
+			holds.delete(held);
+			continue;
+		}
+		dollars += Math.max(0, held.dollars - (run ? runDollars(records, run) : 0));
+	}
+	return dollars;
+}
+
 /** A paid send the cap stops: why, in one line, and the line that sets or raises it. */
 export interface CapRefusal {
 	refused: string;
@@ -285,14 +346,19 @@ export function capGate(
 			exit: EXIT.refused,
 		};
 	const most = estimate ?? 0;
-	if (estimate === null ? spending.left > 0 : most <= spending.left)
-		return undefined;
+	const held = heldDollarsOf(records);
+	const left = spending.left - held;
+	if (estimate === null ? left > 0 : most <= left) return undefined;
+	const heldWords =
+		held > 0 ? ` and ${moneyText(held)} held by runs under way` : "";
 	return {
-		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises; nothing sent`,
+		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises; nothing sent`,
 		next: [
 			askLine(
 				"budget",
-				(Math.ceil((spending.spent.total + most) * 100) / 100 || 1).toFixed(2),
+				(
+					Math.ceil((spending.spent.total + held + most) * 100) / 100 || 1
+				).toFixed(2),
 			),
 		],
 		exit: EXIT.refused,
