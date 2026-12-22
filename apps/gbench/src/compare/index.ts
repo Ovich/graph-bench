@@ -60,7 +60,7 @@ export type { CaseSet, JudgedExperiment } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export type { HandedOut } from "./judging";
-export { pairAnswersOf, pairRowsOf } from "./pair-answers";
+export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 
 /** A sample's texts as the comparison's judges read them, kept at its draw. */

@@ -131,21 +131,30 @@ function summaryOf(
 		...(a === undefined ? {} : { a }),
 		...(b === undefined ? {} : { b }),
 		...(aShare === undefined ? {} : { bShare: 1 - aShare }),
-		...(ordersDisagree(picks) ? { ordersDisagree: true as const } : {}),
+		...ordersOf(picks),
 	};
 }
 
-/** Picks made with the first version shown first and with it shown second that do not say the same. */
-function ordersDisagree(picks: PairJudgement[]): boolean {
-	const shownFirst = (side: "a" | "b") =>
-		meanOf(
+/** The second version's share of the picks with it shown first and shown second, where both were asked (T146); the two
+ * not saying the same: the order changed the answer. */
+export function ordersOf(
+	picks: PairJudgement[],
+): Pick<PairReadingSummary, "orders" | "ordersDisagree"> {
+	const bShareShown = (first: "a" | "b") => {
+		const aShare = meanOf(
 			picks
-				.filter((each) => each.shownFirst === side)
+				.filter((each) => each.shownFirst === first)
 				.map((each) => each.value),
 		);
-	const aFirst = shownFirst("a");
-	const bFirst = shownFirst("b");
-	return aFirst !== undefined && bFirst !== undefined && aFirst !== bFirst;
+		return aShare === undefined ? undefined : 1 - aShare;
+	};
+	const bFirst = bShareShown("b");
+	const bSecond = bShareShown("a");
+	if (bFirst === undefined || bSecond === undefined) return {};
+	return {
+		...(bFirst !== bSecond ? { ordersDisagree: true as const } : {}),
+		orders: { bFirst, bSecond },
+	};
 }
 
 /** The questions still with the judges, by pair: `<pair>\n<reading>`. */
