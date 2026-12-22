@@ -58,6 +58,13 @@ export function validLabelLike(
 	}
 }
 
+/** T106b: why `thread:` with an empty or blank id is refused: it would name every run with no thread. */
+export const BLANK_THREAD_WHY = "thread: needs an id, e.g. thread:<uuid>";
+
+/** `thread:`, `<graph_id>/thread:` or one with a blank id, with or without its `gbench://<project>/`. */
+export const isBlankThread = (typed: string | undefined): boolean =>
+	typed !== undefined && /(?:^|\/)thread:\s*(?:\/|$)/.test(typed);
+
 /** Reads `gbench://<project>/<graph_id>/<run>`, `<graph_id>/<run>`, `<graph_id>/@last`, `@last`, `<graph_id>/thread:<id>`, `@interrupted`, `<graph_id>`. */
 export function runAddressOf(typed: string): RunAddress {
 	const bare = typed.replace(/^gbench:\/\/[^/]+\//, "");

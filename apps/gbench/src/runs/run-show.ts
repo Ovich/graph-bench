@@ -44,7 +44,7 @@ import {
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
 import { configHashOf } from "./run-labels";
-import { runAddressOf } from "./run-names";
+import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
 import { runStoreOf } from "./run-store";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
@@ -1117,6 +1117,9 @@ export const showVerb: VerbHandler = async (context, request) =>
 
 /** `gbench show` with its `--max` checked first and applied to every form. */
 const cappedShow: VerbHandler = async (context, request) => {
+	// T106b: an empty id names no thread
+	if (isBlankThread(request.args[0]))
+		return refused(context, "show", BLANK_THREAD_WHY, ["gbench show"]);
 	const typedMax = request.flags.max;
 	let maxTokens: number | undefined;
 	if (typedMax !== undefined) {

@@ -56,7 +56,13 @@ import {
 	writeFirstHint,
 } from "./next-lines";
 import { nodeRunStartOf } from "./run-labels";
-import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
+import {
+	BLANK_THREAD_WHY,
+	isBlankThread,
+	labelRefusal,
+	runAddressOf,
+	validLabelLike,
+} from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords, nodesText } from "./run-words";
 import { seedOfRun, seedOfText, startSeededRun } from "./seeded-run";
@@ -819,6 +825,10 @@ function threadIdOf(
 	graphId: string,
 	typed: string,
 ): string | VerbAnswer {
+	if (isBlankThread(typed))
+		return refused(context, "run", BLANK_THREAD_WHY, [
+			gbenchLine("show", graphId),
+		]);
 	if (typed.startsWith("thread:")) return typed.slice("thread:".length);
 	const address = runAddressOf(
 		typed.includes("/") ? typed : `${graphId}/${typed}`,
@@ -1192,6 +1202,10 @@ export const waitVerb: VerbHandler = async (context, request) => {
 export const resumeVerb: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
 	const typed = request.args[0];
+	if (isBlankThread(typed))
+		return refused(context, "resume", BLANK_THREAD_WHY, [
+			"gbench show '@interrupted'",
+		]);
 	const address = typed ? runAddressOf(typed) : undefined;
 	let thread: { graphId: string; threadId: string } | undefined;
 	if (address?.kind === "thread") thread = address;

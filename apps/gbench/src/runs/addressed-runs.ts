@@ -7,7 +7,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
 import { folderRunsOf } from "./folder-runs";
-import { runAddressOf } from "./run-names";
+import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
 import { runOfAddress } from "./run-verbs";
 
 type InstanceContext = VerbContext<Records>;
@@ -28,8 +28,8 @@ export function addressedRunsOf(
 	const named = runAddressOf(typed);
 	if (named.kind === "thread") {
 		// T106b: an empty id would name every run with no thread, all of them purged
-		if (named.threadId.trim() === "")
-			return refused(context, kind, "thread: needs an id, e.g. thread:<uuid>", [
+		if (isBlankThread(typed))
+			return refused(context, kind, BLANK_THREAD_WHY, [
 				gbenchLine("show", named.graphId),
 			]);
 		const address = `${named.graphId}/thread:${named.threadId}`;
