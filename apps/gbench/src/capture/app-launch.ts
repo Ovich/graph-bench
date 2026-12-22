@@ -175,9 +175,32 @@ type AskRecord = (
 const recordAppLineOf = (command: readonly string[]): string =>
 	`gbench record --ok '<their words>' ${runnableLine([...command])?.replace(/^gbench /, "") ?? "<your app's start command>"}`;
 
-/** A word as cmd.exe passes it on whole, for the app's command run through the shell on Windows. */
-const cmdWord = (word: string): string =>
-	/[\s"&|<>^]/.test(word) ? `"${word.replaceAll('"', '""')}"` : word;
+/** What cmd.exe acts on in a command line, `%` and `!` included: each is passed on as typed once caret-escaped. */
+const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
+
+/**
+ * The app's command as cmd.exe hands it on unchanged, for its run through the shell on Windows (T96): the first word
+ * caret-escaped; each other word quoted for the app's own parser, then caret-escaped, twice when the first word is a
+ * batch file (npm's `.cmd`), which parses its words again.
+ */
+export function cmdExeWords(
+	command: readonly string[],
+	isBatch = /\.(cmd|bat)$/i.test(
+		Bun.which(command[0] ?? "") ?? command[0] ?? "",
+	),
+): [string, string[]] {
+	const escaped = (word: string) => word.replace(CMD_META, "^$1");
+	const quoted = (word: string) =>
+		escaped(
+			`"${word.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, "$1$1")}"`,
+		);
+	return [
+		escaped(command[0] ?? ""),
+		command
+			.slice(1)
+			.map((word) => (isBatch ? escaped(quoted(word)) : quoted(word))),
+	];
+}
 
 /** Runs the app to its end, `lifeless` saying why its servers have no lifeline; what it ended with. */
 async function runApp(
@@ -191,17 +214,16 @@ async function runApp(
 	// its whole tree ends with gbench: a kill-on-close job gbench joins first on Windows, its own process group elsewhere
 	const unbound = startsEndWithThisProcess();
 	// a `.cmd` or `.ps1` (npm, pnpm) starts only through the shell on Windows
-	const app = spawn(
-		command[0] ?? "",
-		isWindows ? command.slice(1).map(cmdWord) : command.slice(1),
-		{
-			stdio: "inherit",
-			env,
-			shell: isWindows,
-			windowsHide: true,
-			detached: !isWindows,
-		},
-	);
+	const [file, words] = isWindows
+		? cmdExeWords(command)
+		: [command[0] ?? "", command.slice(1)];
+	const app = spawn(file, words, {
+		stdio: "inherit",
+		env,
+		shell: isWindows,
+		windowsHide: true,
+		detached: !isWindows,
+	});
 	started(app.pid, [unbound, lifeless].filter(Boolean).join("; ") || null);
 	// Ctrl+C reaches the app through the console on Windows; elsewhere, and a SIGTERM anywhere, it is passed to its tree
 	const passOn = (signal: NodeJS.Signals) => {

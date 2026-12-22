@@ -18,6 +18,7 @@ import { pathToFileURL } from "node:url";
 import { processIsAlive } from "../lib/process-alive";
 import {
 	appsOutlivingTheirRecord,
+	cmdExeWords,
 	holdsLifelineForAppServers,
 	LifelineSquatted,
 	outlivedAppLine,
@@ -494,3 +495,33 @@ test("a lifeline path another program holds is refused, said clearly, never run 
 	await expect(held).rejects.toThrow("is held by another program");
 	squatter.close();
 });
+
+test.skipIf(process.platform !== "win32")(
+	"through cmd.exe each word reaches the app as typed, % and ! included, the first word too, a batch file's as well (T96)",
+	() => {
+		const words = ["%OS%", "a!b", "100%", "x y", 'q"z', "a&b", "c^d", "(e)"];
+		const shimFolder = join(home, "shim & %OS% dir");
+		mkdirSync(shimFolder, { recursive: true });
+		const shim = join(shimFolder, "argv.cmd");
+		writeFileSync(
+			shim,
+			'@node -e "console.log(JSON.stringify(process.argv.slice(1)))" %*\r\n',
+		);
+		const show = "console.log(JSON.stringify(process.argv.slice(1)))";
+		for (const command of [
+			["node", "-e", show, ...words],
+			[shim, ...words],
+		]) {
+			const [file, args] = cmdExeWords(command);
+			const ran = spawnSync(file, args, {
+				shell: true,
+				encoding: "utf8",
+				windowsHide: true,
+				env: { ...process.env, OS: "Windows_NT" },
+			});
+			expect(ran.stderr).toBe("");
+			expect(JSON.parse(ran.stdout)).toEqual(words);
+		}
+	},
+	30_000,
+);
