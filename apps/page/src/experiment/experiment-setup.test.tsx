@@ -100,3 +100,18 @@ test("nothing in it asks for anything: no step, no ok, no budget", () => {
 	const html = render(viewOf());
 	expect(html).not.toMatch(/waiting|your ok|agreed|mandate|draft/i);
 });
+
+test("W-13: its grids keep to the setup's width, a wide one sideways within itself, never past the page's right edge", async () => {
+	const sheet = await Bun.file(
+		new URL("./experiment-setup.css", import.meta.url),
+	).text();
+	// a grid track sized by its content would grow to the widest question's words, past the wrap's max-width
+	for (const each of ["xw-wrap", "xw-step"])
+		expect([
+			each,
+			new RegExp(`\\.${each} \\{([^}]*)\\}`).exec(sheet)?.[1] ?? "",
+		]).toEqual([
+			each,
+			expect.stringContaining("grid-template-columns: minmax(0, 1fr)"),
+		]);
+});

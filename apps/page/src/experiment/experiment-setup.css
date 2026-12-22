@@ -20,8 +20,10 @@
 .xw-page {
 	padding: 18px 20px 48px;
 }
+/* its grids keep to its width, a wide one sideways within itself: never past the page's right edge (W-13) */
 .xw-wrap {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 32px;
 	max-width: 860px;
 }
@@ -34,6 +36,7 @@
 }
 .xw-step {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 14px;
 }
 .xw-figures {
