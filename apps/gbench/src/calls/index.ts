@@ -39,6 +39,7 @@ import {
 	purgeCapturedAll,
 	purgeCapturedOfGraph,
 	purgeCapturedOfRuns,
+	purgeStoreOf,
 } from "./capture-purge";
 import { retentionDaysOf, writeRetentionDays } from "./capture-retention";
 import { joinedCallsOf } from "./captured-join";
@@ -130,7 +131,7 @@ function show(
 	return showCallForm(context, run, part, { ...options, facts });
 }
 
-export type { CapturedPurge } from "./capture-purge";
+export type { CapturedPurge, StoreFilesPurge } from "./capture-purge";
 export type { CapturedCall, JoinedCall } from "./captured-join";
 export type { ReadCall } from "./read-calls";
 export {
@@ -157,6 +158,8 @@ export const Calls = {
 		purgeAll: purgeCapturedAll,
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
+		/** T95: a scope's store rows and their lines in the capture files (`purge exp:<n>` its replays'). */
+		purgeStoreOf,
 		unnamedGraphLines,
 		checkoutOf: checkoutOfCaptureFile,
 		/** The hook files of a capture folder by pid, each pid's days in order (T59b). */

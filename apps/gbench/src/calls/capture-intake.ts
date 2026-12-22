@@ -23,12 +23,14 @@ import {
 	Versions,
 } from "../versions";
 import { CaptureCallsFold } from "./capture-calls-fold";
+import { STORE_LINE_TYPES } from "./capture-file-lines";
 import {
 	captureFilesIn,
 	pidIsGone,
 	pidOfCaptureFile,
 	removeCaptureFiles,
 } from "./capture-files";
+import { purgedEntryMark, purgeStoreOf } from "./capture-purge";
 import { retentionDaysOf } from "./capture-retention";
 import { CAPTURE_INTAKE_EVERY_MS } from "./consts";
 
@@ -264,6 +266,10 @@ function readCaptureFiles(
 		const fold = new CaptureCallsFold(Boolean(options.app));
 		// read when a call completes: the calls a purge took while this file's process still wrote it (T60)
 		let purged: Set<string> | undefined;
+		const purgedOfThisFile = () => {
+			purged ??= records.captured.purgedOfFile(name);
+			return purged;
+		};
 		const keep = (call: CapturedCallCreation) => {
 			if (call.startedAt < cutoffNow()) return;
 			purged ??= records.captured.purgedOfFile(name);
@@ -289,6 +295,14 @@ function readCaptureFiles(
 			}
 			if (parsed) noteRootEnd(parsed, ended, open);
 			const type = (parsed as { type?: unknown } | null)?.type;
+			// a purged store's lines a running process's file still holds (T95, as T60's calls)
+			const entry = (parsed as { entry?: unknown } | null)?.entry;
+			if (
+				typeof entry === "string" &&
+				STORE_LINE_TYPES.has(type as string) &&
+				purgedOfThisFile().has(purgedEntryMark(entry))
+			)
+				continue;
 			const replay = (parsed as { replay?: unknown }).replay;
 			if (
 				isVersions &&
@@ -341,6 +355,12 @@ function applyRetention(
 		options.isGone ?? pidIsGone,
 	);
 	for (const name of files.removed) records.captured.forgetFile(name);
+	// T95: the store of the roots older than the days with no run in their tree, as the calls attached to none
+	purgeStoreOf(
+		records,
+		{ startedBefore: cutoff.toISOString() },
+		options.isGone ?? pidIsGone,
+	);
 	return records.captured.removeStartedBefore(cutoff.toISOString());
 }
 

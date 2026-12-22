@@ -8,7 +8,7 @@ import {
 	EXIT,
 	type PurgeOlderData,
 } from "@graph-bench/contracts";
-import { Calls, type CapturedPurge } from "../calls";
+import { Calls, type CapturedPurge, type StoreFilesPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { countPurged, forgetEndedRunDollars, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
@@ -167,12 +167,11 @@ function purgedOlderThan(
 	let liveFiles: string[] = [];
 	if (selected.runs.length > 0)
 		try {
-			liveFiles = liveFileLines(
-				Calls.captured.purgeOfRuns(
-					records,
-					selected.runs.map((run) => run.runId),
-				),
+			const purge = Calls.captured.purgeOfRuns(
+				records,
+				selected.runs.map((run) => run.runId),
 			);
+			liveFiles = [...liveFileLines(purge), ...storeLines(purge.store)];
 		} catch (error) {
 			notRemoved.push({
 				name: records.project.captureFolder,
@@ -241,6 +240,8 @@ function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
 			["gbench finish"],
 		);
 	const spent = spendingOf(records)?.spent;
+	// its replays' store first, while its samples still say which are its own (T95)
+	const store = Calls.captured.purgeStoreOf(records, { experiment: n });
 	const purged = Experiment.purge(records, n);
 	countPurged(records, spent);
 	return answerOf(
@@ -248,6 +249,7 @@ function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
 		"purge",
 		[
 			`purged exp:${n}: ${plural(purged.samples, "replay")}, ${plural(purged.comparisons, "comparison")} and what its judges wrote; its cases and versions stay, others share them; what it cost still counts on the budget`,
+			...storeLines(store),
 			...purged.files.map((path) => `removed ${path}`),
 		].join("\n"),
 		["gbench"],
@@ -318,12 +320,13 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	return answerOf(
 		context,
 		"purge",
-		purge.calls === 0
+		purge.calls === 0 && storeLines(purge.store).length === 0
 			? `nothing captured for ${address}`
 			: [
 					`purged ${plural(purge.calls, "captured call")} of ${address}`,
 					...rewrittenFileLines(purge),
 					...liveFileLines(purge),
+					...storeLines(purge.store),
 				].join("\n"),
 		["gbench"],
 		EXIT.done,
@@ -375,7 +378,36 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 		),
 		...rewrittenFileLines(purge),
 		...liveFileLines(purge),
+		...storeLines(purge.store),
 	].join("\n");
+}
+
+/**
+ * What a purge did to the store the hook kept (T95): the invocations gone with their inputs, store calls, snapshots and
+ * the items no other one holds; their lines in the capture files; and what it kept, with who needs it.
+ */
+function storeLines(store: StoreFilesPurge): string[] {
+	return [
+		...(store.entries.length === 0
+			? []
+			: [
+					`purged the store of ${plural(store.entries.length, "invocation")} (inputs, configurables, store calls, snapshots) and ${plural(store.items.length, "store item")} no other one holds`,
+				]),
+		...(store.rewritten.length === 0
+			? []
+			: [
+					`rewrote ${plural(store.rewritten.length, "capture file")} without their store lines`,
+				]),
+		...store.leftLive.map(
+			({ path, calls }) =>
+				`${calls} ${calls === 1 ? "invocation's" : "invocations'"} store lines stay in a running server's file of today (${path}) until retention removes it; they're out of the records now and won't come back`,
+		),
+		...(store.kept.entries === 0
+			? []
+			: [
+					`kept the store of ${plural(store.kept.entries, "invocation")}: ${store.kept.neededBy.join(", ")} still ${store.kept.neededBy.length === 1 ? "needs" : "need"} it (a case its seed, an experiment its replays); it goes with them, by gbench purge exp:<n> or purge --all`,
+				]),
+	];
 }
 
 /** `purge --all`: every record of the folder, its capture files, its lab folders, its judges' files, the versions'
@@ -394,7 +426,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 		context,
 		"purge",
 		[
-			`purged every record of this folder: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")} and the rest of what the bench kept; the attached servers stay`,
+			`purged every record of this folder: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")}, the store of ${plural(purge.store.entries.length + purge.store.kept.entries, "invocation")} and the rest of what the bench kept; the attached servers stay`,
 			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
 			...removal.upgradeCopies.map(
 				(path) =>

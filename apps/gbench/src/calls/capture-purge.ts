@@ -1,16 +1,21 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
 import { existsSync } from "node:fs";
-import { basename } from "node:path";
-import type { Records } from "../records";
+import { basename, dirname, join } from "node:path";
+import type { Records, StorePurge, StorePurgeScope } from "../records";
 import {
 	callsHeldInCaptureFile,
 	dropCallsFromCaptureFile,
+	dropStoreLinesFromCaptureFile,
+	itemHashesInCaptureFile,
+	storeEntriesHeldInCaptureFile,
 } from "./capture-file-lines";
 import {
 	type CaptureFilesRemoval,
 	type CaptureFilesScope,
 	captureFilesByPid,
+	captureFilesIn,
 	pidIsGone,
+	pidOfCaptureFile,
 	removeCaptureFiles,
 } from "./capture-files";
 
@@ -22,6 +27,8 @@ interface LeftLiveFile {
 }
 
 export interface CapturedPurge {
+	/** The store rows that went with them, and those kept for a case or a sample (T95). */
+	store: StoreFilesPurge;
 	/** Captured calls deleted from the records. */
 	calls: number;
 	/** The capture files deleted, and those left with why (a running process's file of today aside: `leftLive`; an
@@ -105,6 +112,7 @@ function purged(
 	of: { assistantIds: string[]; runIds: string[] } | undefined,
 	scope: CaptureFilesScope,
 	isGone: (pid: number) => boolean,
+	storeScope?: StorePurgeScope,
 ): CapturedPurge {
 	const purgedCalls = records.captured.identifiersOf(of);
 	const calls =
@@ -129,6 +137,7 @@ function purged(
 		},
 		rewritten,
 		leftLive,
+		store: purgeStoreOf(records, storeScope ?? { every: true }, isGone),
 	};
 }
 
@@ -142,10 +151,74 @@ export function purgeCapturedOfGraph(
 		.list({ graphId: graph.graphId, limit: Number.MAX_SAFE_INTEGER })
 		.map((run) => run.runId);
 	const of = { assistantIds: graph.assistantIds, runIds };
-	return purged(records, of, { kind: "graph", ...of }, isGone);
+	return purged(records, of, { kind: "graph", ...of }, isGone, {
+		runIds,
+		graphId: graph.graphId,
+	});
 }
 
 type CapturedRunsPurge = Omit<CapturedPurge, "files">;
+
+/** A purged store (T95): its rows, and its lines in the capture files: rewritten out of an ended process's files, kept
+ * out of the intake for a running process's file of today (T60), `calls` there counting entries. */
+export type StoreFilesPurge = StorePurge & {
+	rewritten: string[];
+	leftLive: LeftLiveFile[];
+};
+
+/** A purged entry's mark among the file's purged ids, beside the calls' record ids (the intake skips its lines). */
+export const purgedEntryMark = (entry: string) => `entry:${entry}`;
+
+/**
+ * The store rows of a scope (T95, records/store-purge.ts), then their lines in every capture file, the version servers'
+ * too. An item a running process's file holds stays: the hook writes an item line once per process, and a later
+ * snapshot of it would name a hash the records no longer hold.
+ */
+export function purgeStoreOf(
+	records: Records,
+	scope: StorePurgeScope,
+	isGone: (pid: number, file: string) => boolean = pidIsGone,
+): StoreFilesPurge {
+	const folder = records.project.captureFolder;
+	const files = captureFilesIn(folder).map((name) => ({
+		name,
+		path: join(folder, name),
+		pid: pidOfCaptureFile(name),
+	}));
+	const running = files.filter(({ pid, path }) => !isGone(pid, path));
+	const itemsInUse = new Set<string>();
+	for (const { path } of running)
+		for (const hash of itemHashesInCaptureFile(path)) itemsInUse.add(hash);
+	const store = records.purgeStore(scope, itemsInUse);
+	const rewritten: string[] = [];
+	const leftLive: LeftLiveFile[] = [];
+	if (store.entries.length === 0 && store.items.length === 0)
+		return { ...store, rewritten, leftLive };
+	// a running process's last file, per folder: the one it still writes (T60)
+	const lastOfRunning = new Map<string, string>();
+	for (const { name, pid } of running)
+		lastOfRunning.set(`${dirname(name)}/${pid}`, name);
+	const gone = { entries: new Set(store.entries), items: new Set(store.items) };
+	for (const { name, path, pid } of files) {
+		if (!existsSync(path)) continue;
+		if (lastOfRunning.get(`${dirname(name)}/${pid}`) === name) {
+			const held = storeEntriesHeldInCaptureFile(path, gone.entries);
+			if (held.size === 0) continue;
+			records.captured.keepOutOfFile(name, [...held].map(purgedEntryMark));
+			leftLive.push({ path, calls: held.size });
+			continue;
+		}
+		const settled = dropStoreLinesFromCaptureFile(
+			path,
+			gone,
+			records.captured.fileOffset(name),
+		);
+		if (settled === undefined) continue;
+		records.captured.setFileOffset(name, settled);
+		rewritten.push(name);
+	}
+	return { ...store, rewritten, leftLive };
+}
 
 /**
  * The captured calls of some runs (field-017#D3, #D10): their rows, and their lines in the raw capture files. A file a
@@ -162,7 +235,8 @@ export function purgeCapturedOfRuns(
 	const filesOfPid = captureFilesByPid(records.project.captureFolder);
 	const leftLive = keepOutOfLiveFiles(records, held, filesOfPid, isGone);
 	const rewritten = rewriteEndedFiles(records, held, filesOfPid, isGone);
-	return { calls, rewritten, leftLive };
+	const store = purgeStoreOf(records, { runIds }, isGone);
+	return { calls, rewritten, leftLive, store };
 }
 
 /** Every captured call of the folder. */

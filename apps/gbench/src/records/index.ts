@@ -94,6 +94,7 @@ import { sayOnce, takeSaidOnce } from "./said-once";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";
+import { purgeStore, type StorePurgeScope } from "./store-purge";
 import {
 	heldAt,
 	holdsNothingAt,
@@ -178,6 +179,7 @@ export type {
 	GraphSchemasRecord,
 	TaskIoRecord,
 } from "./state-records";
+export type { StorePurge, StorePurgeScope } from "./store-purge";
 export type { HomeSummary } from "./summary-at";
 export type {
 	VersionAdding,
@@ -324,6 +326,16 @@ const RECORDS_PURGED_TABLES = [
 	"captured_calls",
 	"recordings",
 	...EXPERIMENT_TABLES,
+];
+
+/** The store capture's tables (T95): `purge --all` empties them too; not in `RECORDS_PURGED_TABLES`, which an upgrade
+ * from before schema 8 reads, when they did not exist. */
+const STORE_TABLES = [
+	"entries",
+	"store_ops",
+	"snapshots",
+	"items",
+	"outside_reads",
 ];
 
 /** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
@@ -1243,7 +1255,7 @@ function open(folder: string, options: RecordsOptions) {
 		purgeEverything: () => {
 			database
 				.transaction(() => {
-					for (const table of RECORDS_PURGED_TABLES)
+					for (const table of [...RECORDS_PURGED_TABLES, ...STORE_TABLES])
 						database.run(`DELETE FROM ${table}`);
 					// with what they cost, the sums of it too: the budget counts from nothing again
 					database.run("DELETE FROM meta WHERE key IN (?, ?)", [
@@ -1270,6 +1282,9 @@ function open(folder: string, options: RecordsOptions) {
 			reclaimSpace(database);
 			return deleted;
 		},
+		/** T95: the store rows of a purge's roots (those a case or a sample needs kept), then the items no snapshot holds. */
+		purgeStore: (scope: StorePurgeScope, itemsInUse?: ReadonlySet<string>) =>
+			purgeStore(database, scope, itemsInUse),
 		/** True when this open cleared what was recorded before blocks (the upgrade to schema 8): its files go too (the instance's start). */
 		clearedBeforeBlocks,
 		/** T89, at the instance's start: the pool re-hashed once, one case per input and seed whatever the thread, said once. */
