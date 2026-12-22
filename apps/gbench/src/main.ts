@@ -25,7 +25,7 @@ import {
 	type StopOutcome,
 	serveInstance,
 } from "./instance";
-import { SCRIPT_VERB, serveScript } from "./lib/check-scripts";
+import { SCRIPT_VERB, serveScripts } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { gbenchLine, typedCommandLine } from "./lib/command-lines";
 import {
@@ -531,7 +531,7 @@ if (typed[0] === SERVE_VERB) {
 } else if (typed[0] === LOGGED_VERB) {
 	runLoggedCommand(typed[1] ?? "", typed[2] ?? "");
 } else if (typed[0] === SCRIPT_VERB) {
-	await serveScript(resolve(typed[1] ?? ""));
+	await serveScripts(resolve(typed[1] ?? ""), Number(typed[2]));
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else if (tookEnvFile(process.cwd())) {

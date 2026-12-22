@@ -1,12 +1,13 @@
-// A project's own script (a reader or a check, node-replay §3 compare) run by the bench in a process of its own: its
-// default export on each input, bounded per input. The script may declare `export const nodes = ["n"] | "*"`: each input's
-// nodes are cut to those, else to the nodes the caller asked for. What it answers is the caller's to read. A process
-// costs half a second on a busy machine, so an answer is kept for the same script on the same inputs while neither it nor
-// a file beside it changed: a comparison drawn again while its judges answer runs no script again.
-import { spawnSync } from "node:child_process";
+// A project's own script (a reader or a check, node-replay §3 compare) run by the bench in a process of its own, the
+// script host (`script-host.ts`): its default export on each input, bounded per input. The script may declare
+// `export const nodes = ["n"] | "*"`: each input's nodes are cut to those, else to the nodes the caller asked for. What it
+// answers is the caller's to read. An answer is kept for the same script on the same inputs while neither it nor a file
+// beside it changed: a comparison drawn again while its judges answer runs no script again.
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { askHost, serveHost } from "./script-host";
+
+export { SCRIPT_HOST_VERB as SCRIPT_VERB } from "./script-host";
 
 /** The nodes a script reads: their names, or every node (`"*"`). */
 export type NodesWanted = string[] | "*";
@@ -20,7 +21,7 @@ export interface ScriptInput {
 	reference?: unknown;
 }
 
-/** What the child is handed: every node of the sample, and those the caller would read without a declaration. */
+/** What the host is handed: every node of the sample, and those the caller would read without a declaration. */
 export interface ScriptInputAsked extends ScriptInput {
 	wanted: NodesWanted;
 }
@@ -28,16 +29,13 @@ export interface ScriptInputAsked extends ScriptInput {
 /** How long a script may take on one input. */
 export const SCRIPT_SECONDS_PER_INPUT = 10;
 
-/** The hidden verb the bench runs a project's script under, in its own process. */
-export const SCRIPT_VERB = "__script";
-
 export const nodesIn = (
 	nodes: ScriptInput["nodes"],
 	wanted: NodesWanted,
 ): ScriptInput["nodes"] =>
 	wanted === "*" ? nodes : nodes.filter((each) => wanted.includes(each.node));
 
-/** What the child is handed to say what the script is, run on nothing. */
+/** What the host is handed to say what the script is, run on nothing. */
 const PROBE = { probe: true } as const;
 
 /** A script as loaded: whether its default export is a function, and the nodes it declares (null: none). */
@@ -46,33 +44,33 @@ export interface ScriptProbe {
 	nodes: unknown;
 }
 
-/** The child's body: the file's default export on every input of stdin, the answers as JSON on stdout. */
-export async function serveScript(file: string): Promise<void> {
-	const given = JSON.parse(await new Response(Bun.stdin.stream()).text()) as
-		| ScriptInputAsked[]
-		| typeof PROBE;
-	const script = (await import(pathToFileURL(file).href)) as {
-		default: (input: ScriptInput) => unknown;
-		nodes?: NodesWanted;
-	};
-	if (!Array.isArray(given)) {
-		const probed: ScriptProbe = {
+/** A loaded script, as the host holds it. */
+interface Loaded {
+	default: (input: ScriptInput) => unknown;
+	nodes?: NodesWanted;
+}
+
+/** The host's answer to one call: what the script is, or its default export on every input. */
+async function scriptAnswer(loaded: unknown, given: unknown): Promise<unknown> {
+	const script = loaded as Loaded;
+	if (!Array.isArray(given))
+		return {
 			answers: typeof script.default === "function",
 			nodes: script.nodes ?? null,
-		};
-		process.stdout.write(JSON.stringify(probed));
-		return;
-	}
-	const inputs = given;
+		} satisfies ScriptProbe;
 	const answers: unknown[] = [];
-	for (const { wanted, ...input } of inputs) {
+	for (const { wanted, ...input } of given as ScriptInputAsked[]) {
 		const nodes = nodesIn(input.nodes, script.nodes ?? wanted);
 		answers.push(
 			await boundedAnswer(() => script.default({ ...input, nodes })),
 		);
 	}
-	process.stdout.write(JSON.stringify(answers));
+	return answers;
 }
+
+/** The script host's body, under the hidden verb. */
+export const serveScripts = (folder: string, bench: number): Promise<void> =>
+	serveHost(folder, bench, scriptAnswer);
 
 async function boundedAnswer(answer: () => unknown): Promise<unknown> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -109,95 +107,51 @@ function folderNow(file: string): string {
 		.join("\n");
 }
 
-/** The child run on `given`, or its answer kept from before; a failure is never kept. */
-function spawnedOnce<T>(
+/** The script asked in the host, or its answer kept from before; a failure is never kept. */
+function askedOnce(
 	file: string,
 	given: unknown,
-	run: (input: string) => T | { failed: string },
-): T | { failed: string } {
+	limitMs: number,
+	self: readonly string[],
+): { said: unknown } | { failed: string } {
 	const input = JSON.stringify(given);
 	const key = `${file}\n${Bun.hash(folderNow(file))}\n${Bun.hash(input)}`;
-	if (kept.has(key)) return kept.get(key) as T;
-	const answer = run(input);
-	if (typeof answer === "object" && answer && "failed" in answer) return answer;
+	if (kept.has(key)) return { said: kept.get(key) };
+	const answer = askHost(self, file, input, limitMs);
+	if ("failed" in answer) return answer;
 	if (kept.size >= KEPT_ANSWERS)
 		kept.delete(kept.keys().next().value as string);
-	kept.set(key, answer);
+	kept.set(key, answer.said);
 	return answer;
 }
 
 /**
- * A script on many inputs, in its own process (`self` runs this program again): each answer as the script gave it, a throw
- * as `{ error }`; or why none came back at all.
+ * A script on many inputs, in the host (`self` runs this program again): each answer as the script gave it, a throw as
+ * `{ error }`; or why none came back at all.
  */
 export function runScript(
 	file: string,
 	inputs: readonly ScriptInputAsked[],
 	self: readonly string[],
 ): { answers: unknown[] } | { failed: string } {
-	return spawnedOnce(file, inputs, (input) =>
-		runChild(file, input, inputs.length, self),
+	const asked = askedOnce(
+		file,
+		inputs,
+		(inputs.length + 1) * SCRIPT_SECONDS_PER_INPUT * 1000,
+		self,
 	);
+	if ("failed" in asked) return { failed: `failed: ${asked.failed}` };
+	return Array.isArray(asked.said)
+		? { answers: asked.said }
+		: { failed: "answered no JSON" };
 }
 
-function runChild(
-	file: string,
-	input: string,
-	count: number,
-	self: readonly string[],
-): { answers: unknown[] } | { failed: string } {
-	const ran = spawnSync(
-		self[0] as string,
-		[...self.slice(1), SCRIPT_VERB, file],
-		{
-			input,
-			encoding: "utf8",
-			timeout: (count + 1) * SCRIPT_SECONDS_PER_INPUT * 1000,
-			windowsHide: true,
-			maxBuffer: 64 * 1024 * 1024,
-		},
-	);
-	if (ran.status !== 0)
-		return {
-			failed: `failed: ${(ran.stderr || ran.error?.message || "no answer").trim().split("\n")[0]}`,
-		};
-	try {
-		return { answers: JSON.parse(ran.stdout) as unknown[] };
-	} catch {
-		return { failed: "answered no JSON" };
-	}
-}
-
-/** The script loaded in its own process, run on nothing: what it is, or why it does not load. */
+/** The script loaded in the host, run on nothing: what it is, or why it does not load. */
 export function probeScript(
 	file: string,
 	self: readonly string[],
 ): ScriptProbe | { failed: string } {
-	return spawnedOnce(file, PROBE, (input) => probeChild(file, input, self));
-}
-
-function probeChild(
-	file: string,
-	input: string,
-	self: readonly string[],
-): ScriptProbe | { failed: string } {
-	const ran = spawnSync(
-		self[0] as string,
-		[...self.slice(1), SCRIPT_VERB, file],
-		{
-			input,
-			encoding: "utf8",
-			timeout: SCRIPT_SECONDS_PER_INPUT * 1000,
-			windowsHide: true,
-		},
-	);
-	if (ran.status !== 0)
-		return {
-			failed: `does not load: ${(ran.stderr || ran.error?.message || "no answer").trim().split("\n")[0]}`,
-		};
-	try {
-		return JSON.parse(ran.stdout) as ScriptProbe;
-	} catch {
-		return { failed: "does not load: answered no JSON" };
-	}
+	const asked = askedOnce(file, PROBE, SCRIPT_SECONDS_PER_INPUT * 1000, self);
+	if ("failed" in asked) return { failed: `does not load: ${asked.failed}` };
+	return asked.said as ScriptProbe;
 }
