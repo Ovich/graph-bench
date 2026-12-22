@@ -19,13 +19,7 @@ import {
 	capturedRequestOf,
 	partOfBlock,
 } from "./captured-request";
-
-type Fields = Record<string, unknown>;
-
-const isFields = (value: unknown): value is Fields =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-const numberOf = (value: unknown): number | undefined =>
-	typeof value === "number" && Number.isFinite(value) ? value : undefined;
+import { type Fields, isFields, numberOf } from "./json-fields";
 
 /** Whether the hook saw a model call: the join of the stream's calls to the captured ones. */
 type CaptureJoin = "captured" | "not captured" | "seen by the hook only";

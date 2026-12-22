@@ -2,11 +2,7 @@
 // was sent it. Anthropic: `output_config.effort`, `thinking` (`budget_tokens`, adaptive); OpenAI: `reasoning.effort`,
 // `reasoning_effort`. A request with none of them has no effort: never a guess.
 import type { CapturedCallRecord } from "../records";
-
-type Fields = Record<string, unknown>;
-
-const isFields = (value: unknown): value is Fields =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
+import { isFields } from "./json-fields";
 
 const textOf = (value: unknown): string | undefined =>
 	typeof value === "string" && value.trim() !== "" ? value : undefined;

@@ -26,6 +26,7 @@ import type { CallsContext, CallsRun } from "./call-fold";
 import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
 import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+import type { Fields } from "./json-fields";
 import {
 	captureOf,
 	type ReadCall,
@@ -34,7 +35,6 @@ import {
 } from "./read-calls";
 import { isAbnormalStop } from "./stop-reasons";
 
-type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
 	typeof value === "object" && value !== null && !Array.isArray(value)
 		? (value as Fields)

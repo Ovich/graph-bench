@@ -4,11 +4,7 @@
 import type { CallParameters } from "@graph-bench/contracts";
 import type { Message, Part } from "@graph-bench/langgraph";
 import type { CapturedCallRecord } from "../records";
-
-type Fields = Record<string, unknown>;
-
-const isFields = (value: unknown): value is Fields =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
+import { type Fields, isFields } from "./json-fields";
 
 /** The request's keys that become parts of the call's view; every other key is a parameter shown as sent. */
 const KEYS_SHOWN_ELSEWHERE = new Set([

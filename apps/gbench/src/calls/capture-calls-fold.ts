@@ -2,11 +2,8 @@
 // opens at its `start`, takes its request body, response head and chunks, and is complete at its `done`.
 import type { CapturedCallCreation } from "../records";
 import { CAPTURE_INCOMPLETE } from "./consts";
+import { type Fields, isFields, numberOf } from "./json-fields";
 
-type Fields = Record<string, unknown>;
-
-const isFields = (value: unknown): value is Fields =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf = (value: unknown): string | undefined =>
 	typeof value === "string" ? value : undefined;
 /** A start line's labels, kept as strings. */
@@ -18,8 +15,6 @@ const labelsOf = (value: unknown): { labels?: string[] } => {
 		: [];
 	return labels.length ? { labels } : {};
 };
-const numberOf = (value: unknown): number | undefined =>
-	typeof value === "number" && Number.isFinite(value) ? value : undefined;
 const headersOf = (value: unknown): Record<string, string> =>
 	isFields(value)
 		? Object.fromEntries(
