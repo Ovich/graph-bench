@@ -17,7 +17,7 @@ test("NODE_OPTIONS: the env file's kept, the hook's --import added, an older hoo
 	expect(options).not.toContain("0.1.0");
 });
 
-test("NODE_OPTIONS (T40): every older hook of ours dropped, and with no env file only the hook's, never the instance's own", () => {
+test("NODE_OPTIONS (T40): every older hook of ours dropped, ours in the first one's place, and with no env file only the hook's, never the instance's own", () => {
 	const hook = versionHook();
 	const older = (version: string) =>
 		`--import "file:///C:/h/capture/${version}/node/capture.mjs"`;
@@ -25,7 +25,7 @@ test("NODE_OPTIONS (T40): every older hook of ours dropped, and with no env file
 		`NODE_OPTIONS=${older("0.1.0")} --max-old-space-size=512 ${older("0.2.0")}\n`,
 		tmpdir(),
 	);
-	expect(options.startsWith("--max-old-space-size=512 --import ")).toBe(true);
+	expect(options.endsWith(" --max-old-space-size=512")).toBe(true);
 	expect(options).not.toContain("0.1.0");
 	expect(options).not.toContain("0.2.0");
 	const instance = process.env.NODE_OPTIONS;

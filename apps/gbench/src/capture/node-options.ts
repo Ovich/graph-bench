@@ -64,7 +64,7 @@ export function importFlagFor(hookFileUrl: string): string {
 }
 
 /** The value with our flag in it: appended after what is there, or put in place of an older one of ours. */
-export function withOurFlag(value: string, flag: string): string {
+function withOurFlag(value: string, flag: string): string {
 	const range = ourFlagRange(value);
 	if (range) return value.slice(0, range.start) + flag + value.slice(range.end);
 	return value === "" ? flag : `${value} ${flag}`;
@@ -90,6 +90,42 @@ export function withoutAnyHook(value: string): string {
 	let left = value;
 	while (hasOurFlag(left)) left = withoutOurFlag(left);
 	return left.trim();
+}
+
+/** The value with no gbench hook's flag but its first, which stays where it is. */
+function withFirstHookOnly(value: string): string {
+	const first = ourFlagRange(value);
+	if (!first) return value;
+	let rest = value.slice(first.end);
+	while (hasOurFlag(rest)) rest = withoutOurFlag(rest);
+	return value.slice(0, first.end) + rest;
+}
+
+/** Two values as one, each kept once, in order; the first left byte for byte when the second adds nothing. */
+function joined(first: string, second: string): string {
+	const b = second.trim();
+	if (b === "" || first.includes(b)) return first;
+	const a = first.trim();
+	return a === "" || b.includes(a) ? b : `${a} ${b}`;
+}
+
+/**
+ * The one `NODE_OPTIONS` of a hooked Node process (capture-hook#D32): the env file's value, then the shell's, each kept
+ * once, with `hookFlag` in place of the first gbench hook's flag (appended where none is) and no other of ours; the env
+ * file's loaders found from `loadersFrom`, its langgraph.json folder (T44), when given. Throws for a loader not there.
+ */
+export function composedNodeOptions(options: {
+	file?: string;
+	shell?: string;
+	loadersFrom?: string;
+	hookFlag: string;
+}): string {
+	const { file = "", shell = "", loadersFrom, hookFlag } = options;
+	const fromFile = loadersFrom ? withLoadersFrom(file, loadersFrom) : file;
+	return withOurFlag(
+		withFirstHookOnly(joined(fromFile, withoutAnyHook(shell))),
+		hookFlag,
+	);
 }
 
 /** Node's flags whose value is a file it loads at its start, as `NODE_OPTIONS` may hold them. */

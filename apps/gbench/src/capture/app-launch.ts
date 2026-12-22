@@ -24,9 +24,8 @@ import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { forgetHookLoad, hookLoadsOf, recordOfHookLoad } from "./hook-files";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
 import {
+	composedNodeOptions,
 	importFlagFor,
-	withLoadersFrom,
-	withOurFlag,
 	withoutAnyHook,
 } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
@@ -122,30 +121,27 @@ function appEnvironmentOf(folder: string): {
 		file,
 		folder: loadersFrom,
 	} = envFileOf(Project.find(process.cwd()) ?? { folder: process.cwd() });
-	let fromFile = "";
+	let nodeOptions: string;
 	try {
-		fromFile = withLoadersFrom(
-			withoutAnyHook((text && variableValue(text, NODE_OPTIONS_KEY)) ?? ""),
+		nodeOptions = composedNodeOptions({
+			file: (text && variableValue(text, NODE_OPTIONS_KEY)) ?? "",
+			shell: process.env.NODE_OPTIONS,
 			loadersFrom,
-		);
+			hookFlag: importFlagFor(fileUrlOf(writePinnedHook().nodeFile)),
+		});
 	} catch (error) {
 		// T44: what the app would fail to load, said before it starts
 		throw new Error(`NODE_OPTIONS in ${file}: ${(error as Error).message}`);
 	}
-	const fromShell = withoutAnyHook(process.env.NODE_OPTIONS ?? "");
-	const kept = [...new Set([fromFile, fromShell])].filter(Boolean).join(" ");
 	return {
 		env: {
 			...process.env,
-			NODE_OPTIONS: withOurFlag(
-				kept,
-				importFlagFor(fileUrlOf(writePinnedHook().nodeFile)),
-			),
+			NODE_OPTIONS: nodeOptions,
 			[CAPTURE_DIR_KEY]: captureFolderOf(folder),
 			// the hook marks its load with it: doctor names an app that outlived its record (T43)
 			[RECORD_PID_KEY]: String(process.pid),
 		},
-		kept,
+		kept: withoutAnyHook(nodeOptions),
 	};
 }
 

@@ -7,7 +7,7 @@ import { type LangGraphJson, Project } from "../project";
 import type { PlanSources } from "./capture-plan";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
-import { importFlagFor, withOurFlag, withoutOurFlag } from "./node-options";
+import { composedNodeOptions, importFlagFor } from "./node-options";
 
 const powershellQuoted = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const bashQuoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
@@ -26,27 +26,24 @@ interface RestartContext {
 	holders?: PortHolder[];
 }
 
-/** Two NODE_OPTIONS values as one, each kept once, in order. */
-function joined(first: string, second: string): string {
-	const a = first.trim();
-	const b = second.trim();
-	if (b === "" || a.includes(b)) return a;
-	if (a === "" || b.includes(a)) return b;
-	return `${a} ${b}`;
-}
-
 /** The project's NODE_OPTIONS (its env file's, then the shell's) with our flag merged in once. */
 function mergedNodeOptions(
 	config: LangGraphJson,
 	flag: string,
 	nodeOptionsNow = "",
 ): string {
-	const { text } = envFileOf(config);
-	const fromFile = (text && variableValue(text, NODE_OPTIONS_KEY)) ?? "";
-	return withOurFlag(
-		joined(withoutOurFlag(fromFile), withoutOurFlag(nodeOptionsNow)),
-		flag,
-	);
+	const { text, folder } = envFileOf(config);
+	const options = {
+		file: (text && variableValue(text, NODE_OPTIONS_KEY)) ?? "",
+		shell: nodeOptionsNow,
+		hookFlag: flag,
+	};
+	try {
+		return composedNodeOptions({ ...options, loadersFrom: folder });
+	} catch {
+		// a loader not there: left as written, the server's own start says it
+		return composedNodeOptions(options);
+	}
 }
 
 /** The variables the hook needs in the server's process, in order. */

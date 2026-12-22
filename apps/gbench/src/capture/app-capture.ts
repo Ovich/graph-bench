@@ -17,7 +17,7 @@ import { readRetentionDays } from "./capture-retention";
 import { isOkGiven, NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY } from "./env-file";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
-import { importFlagFor, withOurFlag, withoutOurFlag } from "./node-options";
+import { composedNodeOptions, importFlagFor } from "./node-options";
 import type { PythonEnvironment } from "./python-environment";
 
 /** What the app path leans on: the verb's own services, narrowed. */
@@ -66,7 +66,10 @@ function nodeLines(
 	return [
 		"node: start your app with the hook's variables set, one line per shell:",
 		...shellLines([
-			[NODE_OPTIONS_KEY, withOurFlag(withoutOurFlag(nodeOptionsNow), flag)],
+			[
+				NODE_OPTIONS_KEY,
+				composedNodeOptions({ shell: nodeOptionsNow, hookFlag: flag }),
+			],
 			[CAPTURE_DIR_KEY, captureFolder],
 		]),
 		`  or, in a start command that takes node flags (node, tsx): add ${flag} and set ${CAPTURE_DIR_KEY}=${captureFolder}`,

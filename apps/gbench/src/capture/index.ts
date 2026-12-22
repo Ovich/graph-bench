@@ -42,7 +42,6 @@ import {
 import { askYesNo } from "./confirm";
 import { hookLoadsOf } from "./hook-files";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
-import { importFlagFor, withOurFlag } from "./node-options";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
 import {
 	findPythonEnvironment,
