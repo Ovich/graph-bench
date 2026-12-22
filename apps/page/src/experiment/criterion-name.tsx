@@ -7,6 +7,7 @@ import {
 	programOf,
 	questionWordsOf,
 } from "@graph-bench/contracts";
+import { Fragment } from "react";
 import { Explained } from "../lib/explained";
 import "./criterion-name.css";
 
@@ -20,6 +21,17 @@ const CHARACTER = 7.3;
 /** How wide an identifier stands on its one line. */
 export const identifierWidthOf = (name: string): number =>
 	Math.ceil(identifierOf(name).length * CHARACTER);
+
+/** `facts-kept_intact.v2` as `facts-`, `kept_`, `intact.`, `v2`; `keptIntact` as `kept`, `Intact`: where a name may go
+ * over two lines, and nowhere else (T46). */
+export const piecesOf = (name: string): string[] =>
+	(
+		identifierOf(name).match(/[^-_.]*?(?:[-_.]|[a-z0-9](?=[A-Z])|$)/g) ?? []
+	).filter(Boolean);
+
+/** The widest piece of a name: a name broken over lines is never narrower. */
+export const pieceWidthOf = (name: string): number =>
+	Math.max(0, ...piecesOf(name).map((piece) => identifierWidthOf(piece)));
 
 const ANSWERED: Record<CriterionGrader, string> = {
 	pairwise: "Judges pick one of the two",
@@ -48,6 +60,8 @@ export function CriterionName(props: {
 	 * tooltip alone. */
 	n?: number | undefined;
 	numberIs?: "before" | "alone" | "told";
+	/** It may go over lines, at its pieces only. */
+	isBreakable?: boolean;
 }) {
 	const { numberIs = "before" } = props;
 	const { name, asked, n } = props;
@@ -59,7 +73,15 @@ export function CriterionName(props: {
 				{n !== undefined && numberIs === "before" && (
 					<span className="criterion-n">{n}</span>
 				)}
-				{identifierOf(name)}
+				{props.isBreakable
+					? piecesOf(name).map((piece, at) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces keep their order
+							<Fragment key={at}>
+								{piece}
+								<wbr />
+							</Fragment>
+						))
+					: identifierOf(name)}
 			</>
 		);
 	const asks = asked && questionWordsOf(asked);

@@ -1,6 +1,9 @@
 // A version's result in one line, read without pointing at anything (prototype verdict-readable, `VerdictLine`): what its
 // first question to improve says, on how many cases, how sure, and what became of the questions that must not get worse.
-// Its line is there, empty, before any judge has said something: nothing moves when it is said.
+// Its two lines are there, empty, before any judge has said something: nothing moves when it is said. In the list of
+// versions, brief: no interval, a question by its number where the list numbers them, the guards counted (their names are
+// the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip and at the
+// version's head.
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
 import { intervalWordsOf, resultOf, spreadWordsOf } from "./verdict-figures";
@@ -25,32 +28,41 @@ const isJudged = (verdict: OverviewVerdict) =>
 /** The words a question that must not get worse reads as having held. */
 const HELD = new Set(["no loss", "same", "better"]);
 
-/** What the first question to improve says; nothing before it is judged. */
-function aimWordsOf(verdict: OverviewVerdict): string | undefined {
+/** What the first question to improve says; nothing before it is judged; brief, without its interval or spread. */
+function aimWordsOf(
+	verdict: OverviewVerdict,
+	{ isBrief = false, nameOf = identifierOf }: Brief = {},
+): string | undefined {
 	if (!isJudged(verdict)) return undefined;
 	const { word } = resultOf(verdict);
-	const on = `on ${identifierOf(verdict.reading)}`;
+	const on = `on ${nameOf(verdict.reading)}`;
 	if (word === "too few") return `too few cases for a result ${on}`;
 	if (verdict.withinSpread)
-		return `same ${on}: within the original's own spread (${spreadWordsOf(verdict)})`;
+		return `same ${on}: within the original's own spread${isBrief ? "" : ` (${spreadWordsOf(verdict)})`}`;
 	if (word === "same") return `same ${on}: the outputs were identical`;
-	const interval = intervalWordsOf(verdict);
-	return [
-		countWordsOf(verdict) ?? word,
-		`${on}, ${SURE[word] ?? "not yet sure"}${interval ? ` (${interval})` : ""}`,
-	].join(" ");
+	const interval = !isBrief && intervalWordsOf(verdict);
+	return `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? "not yet sure"}${interval ? ` (${interval})` : ""}`;
+}
+
+/** The list's form: no interval, the guards counted, a question named by its number where the list numbers them. */
+interface Brief {
+	isBrief?: boolean;
+	nameOf?: (reading: string) => string;
 }
 
 /** What became of the questions that must not get worse: `all 3 held`, `facts got worse`, `2 held, 1 not yet sure`. */
 function guardWordsOf(
 	guards: readonly OverviewVerdict[],
+	isBrief = false,
 ): { words: string; isWorse: boolean } | undefined {
 	const judged = guards.filter(isJudged);
 	if (!judged.length) return undefined;
 	const worse = judged.filter((each) => resultOf(each).tone === "err");
 	if (worse.length)
 		return {
-			words: `${worse.map((each) => identifierOf(each.reading)).join(", ")} got worse`,
+			words: isBrief
+				? `must not get worse: ${worse.length} got worse`
+				: `${worse.map((each) => identifierOf(each.reading)).join(", ")} got worse`,
 			isWorse: true,
 		};
 	const held = judged.filter((each) => HELD.has(resultOf(each).word)).length;
@@ -64,20 +76,26 @@ function guardWordsOf(
 export function VerdictLine(props: {
 	verdicts: readonly OverviewVerdict[];
 	className?: string;
+	/** In the list of versions. */
+	brief?: Brief;
 }) {
 	const guards = props.verdicts.filter((each) => each.guardrail);
 	const aim = props.verdicts.find((each) => !each.guardrail);
-	const aimWords = aim && aimWordsOf(aim);
-	const guard = guardWordsOf(guards);
+	const aimWords = aim && aimWordsOf(aim, props.brief);
+	const guard = guardWordsOf(guards, props.brief?.isBrief);
+	const whole = aim && aimWordsOf(aim);
 	const tone = aim ? resultOf(aim).tone : "plain";
 	const mark = aim && aimWords ? `${resultOf(aim).mark} ` : "";
 	return (
 		<span
 			className={`xp-verdict-line${props.className ? ` ${props.className}` : ""}`}
-			title={[aimWords, guard?.words].filter(Boolean).join("\n") || undefined}
+			title={
+				[whole, guardWordsOf(guards)?.words].filter(Boolean).join("\n") ||
+				undefined
+			}
 			data-component="VerdictLine"
 		>
-			<span className="xp-verdict-aim">
+			<span>
 				<span className={`xp-${tone === "plain" ? "faint" : tone}`}>
 					{mark}
 				</span>

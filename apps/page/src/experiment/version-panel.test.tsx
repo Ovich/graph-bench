@@ -71,14 +71,14 @@ test("the versions newest first, a mark a question against the original, what be
 	const [head, v3, v2, original] = rowsOf(html);
 	expect(textOf(head ?? "")).toBe("Version What changed tone length");
 	expect(textOf(v3 ?? "")).toBe(
-		"v3 warmer, and shorter ▲ 5 of 6 cases better on tone, sure (+8 to +100) · length got worse confirmed ▲ ▼",
+		"v3 warmer, and shorter ▲ 5 of 6 cases better on tone, sure · must not get worse: 1 got worse confirmed ▲ ▼",
 	);
 	expect(v3).toContain('title="held on the rest"');
 	expect(v3).toContain(
 		"tone: better. Score +66, confidence interval +8 to +100.",
 	);
 	expect(textOf(v2 ?? "")).toBe(
-		"v2 warmer words ▲ 5 of 6 cases better on tone, sure (+8 to +100) · length got worse ▲ ▼",
+		"v2 warmer words ▲ 5 of 6 cases better on tone, sure · must not get worse: 1 got worse ▲ ▼",
 	);
 	expect(v2).toContain('aria-current="true"');
 	// the original is what the others are read against: nothing of its own to open

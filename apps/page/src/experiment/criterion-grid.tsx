@@ -1,7 +1,9 @@
 // What a comparison says, question by question: the result in a word, the cases that got worse, stayed the same or got
 // better, the score and its confidence interval; a number opens the cases behind it. Every question is there from the first
 // replay on: the numbers count up, the rest waits until all its answers are in. What you finally see comes first, then what
-// is being improved, then what must not get worse.
+// is being improved, then what must not get worse. Where the panel has less room than the grid whole needs (1536 wide: 610
+// px, 574 with a pair open), the interval's words stand under the score over a small graph, and a name goes over lines at
+// its pieces; with still less, a name's number stands for it: nothing cut, nothing sideways (T46).
 import {
 	type ComparisonDetail,
 	type ComparisonState,
@@ -9,11 +11,12 @@ import {
 	casesByWay,
 	type Way,
 } from "@graph-bench/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
-import { CriterionName, identifierOf } from "./criterion-name";
+import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { IntervalGraph, IntervalTip } from "./interval-graph";
 import {
 	groupsOf,
@@ -26,6 +29,7 @@ import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
+	intervalWordsOf,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
@@ -98,12 +102,23 @@ export function besideOf(
 	);
 }
 
-function columnsOf({
-	detail,
-	choice,
-	onShow,
-	onBeside,
-}: GridProps): GridColumn<CriterionVerdict>[] {
+/** How the grid stands in its room: whole; narrow, the interval's words under the score and a name over lines; numbered,
+ * besides, a name's number in its place. */
+type Form = "whole" | "narrow" | "numbered";
+const FORMS: readonly Form[] = ["whole", "narrow", "numbered"];
+
+/** A name's number before it and its cell's room around it. */
+const NAME_AROUND = 34;
+/** The score's column in the narrow form, the interval's words under it. */
+const SCORE_WITH_INTERVAL = 84;
+/** The small graph of the narrow form: the interval and no difference, read at a glance. */
+const SMALL_GRAPH = 52;
+
+function columnsOf(
+	{ detail, choice, onShow, onBeside }: GridProps,
+	form: Form,
+): GridColumn<CriterionVerdict>[] {
+	const isNarrow = form !== "whole";
 	const { judges, cases, comparison, a, b } = detail;
 	const questions = questionsOf(detail);
 	const numberOf = numbersOf(detail.experiment.rubric.criteria);
@@ -121,12 +136,22 @@ function columnsOf({
 			head: "Criterion",
 			isKey: true,
 			stays: true,
-			// never cut: a name is read whole on its line
+			// never cut: a name is read whole on its line; narrow, over lines at its pieces, giving way before any number
+			...(form === "narrow" && {
+				givesWay: 1,
+				isTwoLines: true,
+				least:
+					Math.max(
+						...verdictsOf(detail).map(({ reading }) => pieceWidthOf(reading)),
+					) + NAME_AROUND,
+			}),
 			cell: ({ reading }) => (
 				<CriterionName
 					name={reading}
 					asked={questions.get(reading)}
 					n={numberOf(reading)}
+					isBreakable={form === "narrow"}
+					numberIs={form === "numbered" ? "alone" : "before"}
 				/>
 			),
 		},
@@ -175,21 +200,35 @@ function columnsOf({
 		{
 			key: "score",
 			head: "Score",
-			title:
-				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
+			title: `A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move${isNarrow ? ". Under it, its confidence interval" : ""}`,
 			holds: "num",
-			room: 58,
-			cell: whole((verdict) => (
-				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
-			)),
+			// narrow, room for the widest interval, `−100 to +100`, before any is there
+			room: isNarrow ? SCORE_WITH_INTERVAL : 58,
+			cell: whole((verdict) =>
+				isNarrow ? (
+					<span
+						className="xp-score-interval"
+						title={`${scoreToldOf(verdict, a, b)}\nConfidence interval: ${intervalWordsOf(verdict)}`}
+					>
+						<span>{figureOf(verdict)}</span>
+						<small>{intervalWordsOf(verdict)}</small>
+					</span>
+				) : (
+					<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
+				),
+			),
 		},
 		{
 			key: "interval",
-			head: "Confidence interval",
-			// the graph shrinks before a name is cut
-			givesWay: 1,
-			least: 100,
-			room: 140,
+			...(isNarrow
+				? { width: SMALL_GRAPH }
+				: {
+						head: "Confidence interval",
+						// the graph shrinks before a name is cut
+						givesWay: 1,
+						least: 100,
+						room: 140,
+					}),
 			cell: whole((verdict) => (
 				<IntervalGraph
 					verdict={verdict}
@@ -234,16 +273,40 @@ interface GridProps {
 	onBeside?: () => void;
 }
 
-export const CriterionGrid = (props: GridProps) => (
-	<DataGrid
-		component="CriterionGrid"
-		label="results by question"
-		columns={columnsOf(props)}
-		groups={groupsOf(
-			verdictsOf(props.detail),
-			props.detail.experiment,
-			({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
-		)}
-		keyOf={({ reading }) => reading}
-	/>
-);
+export function CriterionGrid(props: GridProps) {
+	const { ref, width } = useWidth<HTMLDivElement>();
+	// the least each form is read in, as the grid measured it, for these names: the first form that fits stands; one not
+	// measured yet is drawn to be (before the page is painted)
+	const names = verdictsOf(props.detail)
+		.map(({ reading }) => reading)
+		.join("\n");
+	const [least, setLeast] = useState<{
+		names: string;
+		of: Partial<Record<Form, number>>;
+	}>({ names, of: {} });
+	const measured = least.names === names ? least.of : {};
+	const form =
+		FORMS.find((each) => {
+			const need = measured[each];
+			return need === undefined || width === 0 || need <= width + 1;
+		}) ?? "numbered";
+	return (
+		<div ref={ref} className={`xp-results ${form}`}>
+			<DataGrid
+				component="CriterionGrid"
+				label="results by question"
+				onLeast={(need) => {
+					if (measured[form] !== need)
+						setLeast({ names, of: { ...measured, [form]: need } });
+				}}
+				columns={columnsOf(props, form)}
+				groups={groupsOf(
+					verdictsOf(props.detail),
+					props.detail.experiment,
+					({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
+				)}
+				keyOf={({ reading }) => reading}
+			/>
+		</div>
+	);
+}

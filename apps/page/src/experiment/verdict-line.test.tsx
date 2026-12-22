@@ -21,3 +21,27 @@ test("inside the A/A spread: same, and the spread in the score unit", () => {
 		"same on says-when: within the original&#x27;s own spread (−20 to +30)",
 	);
 });
+
+test("in the list, brief: no spread or interval, the guards counted, the whole line on its tooltip (V2-20)", () => {
+	const guard: OverviewVerdict = {
+		reading: "recruiter-would-rather-receive",
+		grader: "pairwise",
+		standing: "worse",
+		n: 8,
+		moved: { up: 0, down: 8 },
+		winRate: { value: 0.01, low: 0, high: 0.02 },
+		guardrail: "breached",
+	};
+	const html = renderToStaticMarkup(
+		<VerdictLine
+			brief={{ isBrief: true, nameOf: () => "question 1" }}
+			verdicts={[aim, guard]}
+		/>,
+	);
+	expect(html).toContain(
+		"same on question 1: within the original&#x27;s own spread</span>",
+	);
+	expect(html).toContain(">must not get worse: 1 got worse<");
+	expect(html).toContain("recruiter-would-rather-receive got worse");
+	expect(html).toContain("spread (−20 to +30)");
+});

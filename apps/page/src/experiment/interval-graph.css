@@ -21,15 +21,15 @@
 	top: 2px;
 	width: 1px;
 	height: 10px;
-	background: var(--plain-edge);
+	background: var(--faint);
 }
 .interval-graph i {
 	position: absolute;
 	top: 4px;
 	height: 6px;
 	border-radius: 3px;
-	background: var(--plain-edge);
-	opacity: 0.55;
+	/* 3:1 at least against the panel, in both themes (T46) */
+	background: var(--faint);
 }
 .interval-graph b {
 	position: absolute;
@@ -37,7 +37,7 @@
 	width: 2px;
 	height: 12px;
 	margin-left: -1px;
-	background: var(--mute);
+	background: var(--ink);
 }
 .interval-graph.ok :is(i, b) {
 	background: var(--ok);

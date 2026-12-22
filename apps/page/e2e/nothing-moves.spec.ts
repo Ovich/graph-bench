@@ -800,6 +800,21 @@ for (const [width, height] of [
 						results: textOf(
 							'[data-testid="panel-version"] [data-component="CriterionGrid"]',
 						),
+						// T46: the results table whole in its panel, never its own sideways box
+						resultsOver: (() => {
+							const grid = document.querySelector(
+								'[data-testid="panel-version"] [data-component="CriterionGrid"]',
+							);
+							return grid ? grid.scrollWidth - grid.clientWidth : -1;
+						})(),
+						// and no cell of it holds more than it shows
+						cut: [
+							...document.querySelectorAll(
+								'[data-testid="panel-version"] [data-component="CriterionGrid"] .dg-row > *',
+							),
+						]
+							.filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+							.map((cell) => cell.textContent),
 						// an identifier on more than one line is broken
 						broken: [
 							...document.querySelectorAll('[data-component="CriterionName"]'),
@@ -822,12 +837,19 @@ for (const [width, height] of [
 				await page.waitForTimeout(200);
 				const seen = await read();
 				// T14: the shop's result lies inside the original's own spread, so it reads as the same
-				const verdict =
-					/^= same on [a-z-]+: within the original's own spread \([+−]?\d+ to [+−]?\d+\) · /;
-				expect(seen.inList).toMatch(verdict);
-				expect(
-					seen.inList.startsWith(seen.atHead.split("must not")[0] ?? "-"),
-				).toBe(true);
+				// in the list, brief (T46): the spread on its tooltip and at the head
+				expect(seen.inList).toMatch(
+					/^= same on (?:[a-z-]+|question \d+): within the original's own spread · must not get worse: /,
+				);
+				expect(seen.atHead).toMatch(
+					/^= same on [a-z-]+: within the original's own spread \([+−]?\d+ to [+−]?\d+\)/,
+				);
+				expect(seen.resultsOver).toBeLessThanOrEqual(1);
+				expect(seen.cut).toEqual([]);
+				// 1920 has the interval's graph; 1536 its words under the score
+				expect(seen.results.includes("Confidence interval")).toBe(width > 1536);
+				if (width === 1536)
+					expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
 				expect(seen.cases[0]).toMatch(/\d+ cases \(\+\d+ held back\)/);
 				expect(seen.cases[1]).toMatch(/\d+ cases · \d+ replays? each/);
 				expect(seen.results).toContain("To improve");
@@ -839,6 +861,24 @@ for (const [width, height] of [
 				// in light, where the two were alike; dark tells them apart by hue, as before
 				const [better = 0, same = 0] = seen.fills;
 				if (colorScheme === "light") expect(same - better).toBeGreaterThan(12);
+			}
+			// a pair open: the results table still whole in the narrower panel, light and dark
+			await panel.locator("[data-pair]").first().click();
+			await expect(page.getByTestId("panel-case")).toBeVisible();
+			for (const colorScheme of ["light", "dark"] as const) {
+				await page.emulateMedia({ colorScheme });
+				await page.waitForTimeout(300);
+				const seen = await read();
+				expect(
+					seen.resultsOver,
+					`pair open, ${colorScheme}`,
+				).toBeLessThanOrEqual(1);
+				expect(seen.cut, `pair open, ${colorScheme}`).toEqual([]);
+				await page.screenshot({
+					path: test
+						.info()
+						.outputPath(`results-pair-${width}-${colorScheme}.png`),
+				});
 			}
 		} finally {
 			shop.stop();

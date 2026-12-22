@@ -107,6 +107,7 @@ function headsIn(box: HTMLElement, lines: number): number[] {
 /** Gives each column its width in the room there is: at each drawing, and as the room changes. */
 function useFitted(
 	columns: readonly Pick<GridColumn<never>, "stays" | keyof ColumnFit>[],
+	onLeast?: (width: number) => void,
 ) {
 	const grid = useRef<HTMLElement>(null);
 	const fit = useRef(() => {});
@@ -123,11 +124,10 @@ function useFitted(
 			.map((width, at) => Math.max(width, columns[at]?.room ?? 0));
 		// not drawn yet: there is nothing to measure
 		if (natural.some(Number.isNaN)) return;
-		const widths = fitted(
-			columns,
-			natural,
-			[headsIn(box, 2), headsIn(box, 3)],
-			box.clientWidth,
+		const heads = [headsIn(box, 2), headsIn(box, 3)];
+		const widths = fitted(columns, natural, heads, box.clientWidth);
+		onLeast?.(
+			fitted(columns, natural, heads, 0).reduce((sum, each) => sum + each, 0),
 		);
 		draw([...widths.map((width) => `${width}px`), REST].join(" "));
 		// still too many: the grid goes sideways within itself, never past its edge, those that stay each after the one before
@@ -171,9 +171,11 @@ export function DataGrid<Row>(props: {
 	groups: readonly GridGroup<Row>[];
 	keyOf: (row: Row) => string;
 	rowOf?: (row: Row) => GridRow;
+	/** The least it is read in without going sideways, as it is measured: for a caller that has another form for less. */
+	onLeast?: (width: number) => void;
 }) {
 	const { columns, groups, keyOf } = props;
-	const grid = useFitted(columns);
+	const grid = useFitted(columns, props.onLeast);
 	return (
 		<section
 			ref={grid}
