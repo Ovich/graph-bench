@@ -313,8 +313,8 @@ jobs:
       - name: install the workspace and the examples (tools/e2e.mjs needs them once)
         run: |
           bun install --frozen-lockfile
-          (cd examples/js-graph && touch .env && yarn install --frozen-lockfile)
-          (cd examples/py-graph && touch .env && uv sync --frozen)
+          (cd examples/js-graph && yarn install --frozen-lockfile)
+          (cd examples/py-graph && uv sync --frozen)
           mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/tmp"
       # Each suite's outcome is kept, so the flows run after a unit failure; the last step fails the job.
       - name: unit suite (test-leftovers, junit)
@@ -332,13 +332,15 @@ jobs:
         timeout-minutes: 20
         run: |
           export GBENCH_HOME="$(mktemp -d "$RUNNER_TEMP/gbench-home-flows.XXXX")" TMPDIR="$RUNNER_TEMP/tmp"
+          # the examples' langgraph.json names an .env; made only now, as gbench refuses to run where bun read one (main.test)
+          touch examples/js-graph/.env examples/py-graph/.env
           # capture refuses under CI and the hook goes idle (w4, T91): the flows run as off CI, as the examples job does
           env -u CI GBENCH_NO_UPDATE_CHECK=1 node tools/e2e.mjs 47760 tests/calls-flow tests/lab-flow tests/cost-cache-flow tests/experiment-flow packages/langgraph/runs 2>&1 | tee "$RUNNER_TEMP/logs/flows.log"
           exit "${PIPESTATUS[0]}"
         shell: bash
       - name: what is still running after the suites
         if: always()
-        run: ps -axo pid,ppid,command | grep -vE 'ps -axo|grep' | grep -E 'bun|node|python|uv|langgraph' > "$RUNNER_TEMP/logs/left.txt" || true
+        run: ps -axo pid,ppid,command | grep -vE 'ps -axo|grep' | grep -E 'graph-bench|gbench|langgraph|anthropic-stub' > "$RUNNER_TEMP/logs/left.txt" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
