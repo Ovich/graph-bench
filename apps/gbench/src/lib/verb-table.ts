@@ -460,7 +460,7 @@ const verbTable: VerbEntry[] = [
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
 			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>|exp:<n>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
-			"  <graph_id>   only that graph's captured calls",
+			"  <graph_id>   only that graph's captured calls; a file that holds other graphs' calls too is rewritten without them, but a running server's file of today (below)",
 			"  exp:<n>   one ended experiment: its replays, comparisons, what its judges wrote, its report; its cases and versions stay. Experiments are the person's work: nothing else removes one, never by age",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them, but a running server's file of today, which keeps their lines until retention removes it (they never come back)",
 			"  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade or a gather kept, the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target",

@@ -62,13 +62,22 @@ What the hook writes of a served graph's invocations, the store calls their node
 
 ### `hook.json`
 
-In each capture folder, written by the bench (at `record on` and at the instance's start), read by the hook: `servedGraphs` (the ids `langgraph.json` declares), `seed` (`gbench.json`'s `store.seed`), `dataVersion` (the working tree's `gbench.json`). Rewritten whenever the bench sees `gbench.json` change. Each version server has its own capture folder, `capture/versions/<version>/` under the project's bench home, with its own `hook.json`, never removed by the recording flag's sync, its served ids from the version's own `langgraph.json`.
+In the project's capture folder (one for every checkout of its repository, `projects/<hash of the main checkout's folder>/capture/` under the bench's home, T15b), written by the bench (at `record on` and at the instance's start), read by the hook: `servedGraphs` (the ids `langgraph.json` declares), `seed` (`gbench.json`'s `store.seed`), `dataVersion` (the working tree's `gbench.json`). Rewritten whenever the bench sees `gbench.json` change. Each version server has its own capture folder, `capture/versions/<version>/` under the project's bench home, with its own `hook.json`, never removed by the recording flag's sync, its served ids from the version's own `langgraph.json`.
 
 On Node older than 22.15 (or 23.x before 23.5) store capture is inactive, said by `doctor` and `start <file> --dry-run`; model calls are still captured. Typed `CaptureHookSettings`.
+
+### A `gbench record`'s app
+
+When `gbench record <app command>` runs the app, its processes carry `GBENCH_RECORD_PID`, the record's pid.
+
+- **Load mark**: the Node hook writes `<home>/capture/<version>/loaded/<pid>` as it loads (the folder of the hook copy it was loaded from), holding `<record pid> <start ms>` (the record's pid, then when this process started, epoch ms; T55), empty when no record runs it. `doctor` names an app that outlived its record only while its pid is still the process that started then; a mark whose pid a later process holds is removed.
+- **Lifeline**: before it starts the app, the record listens on `\\.\pipe\gbench-record-<record pid>` (Windows) or `gbench-record-<record pid>.sock` in the temp folder. A process of the app that starts serving on a port holds a connection to it; once it closes, or when there is none (the record gone, its pid reused), the server's last line says `gbench record (pid <R>) ended: this server stops with it` and it exits (T53). The record itself ends when the shell that launched it is gone (T55).
 
 ### Retention
 
 Capture retention drops only the raw capture files and the captured calls attached to no run. Entries, store calls, snapshots, items, and captured calls attached to a kept run are never purged by it: they go with their run.
+
+`gbench purge` deletes a file whose calls all go, and rewrites an ended process's file that keeps other calls without the purged calls' lines, atomically (T61). A running process's file of today is never rewritten nor removed: the purged calls' ids are kept in the records beside the file's read offset, and the intake skips their lines until the file goes (T60).
 
 ## Status lines
 
