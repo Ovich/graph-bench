@@ -1,9 +1,11 @@
 // What puts a version's packages in the bench's copy: its lockfile's own tool, in the lockfile's folder; gbench.json's
 // install before it; read the same from a commit as from its files. No package is installed here.
 import { afterAll, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { gitEnvironment } from "../lib/git-environment";
 import { git } from "../lib/git-fixture";
 import { packagesInCommit, packagesOnDisk } from "./packages";
 import { projectPlaceOf } from "./project-config";
@@ -15,6 +17,35 @@ const JS = JSON.stringify({ node_version: "20", graphs: { desk: "./g.ts:g" } });
 const PY = JSON.stringify({ graphs: { desk: "./g.py:g" } });
 const PACKAGES = JSON.stringify({ dependencies: { zod: "4" } });
 
+/** These files as one commit on `main`, by one git process: each git process costs, and a test's are killed at its timeout. */
+function commitOf(repoRoot: string, files: Record<string, string>): string {
+	git(repoRoot, "init", "-q", "-b", "main");
+	const stream = [
+		"commit refs/heads/main",
+		"committer test <test@example.com> 0 +0000",
+		"data 3",
+		"one",
+		...Object.entries(files).flatMap(([path, text]) => [
+			`M 100644 inline ${path}`,
+			`data ${Buffer.byteLength(text)}`,
+			text,
+		]),
+		"",
+	].join("\n");
+	const imported = spawnSync(
+		"git",
+		["-C", repoRoot, "fast-import", "--quiet"],
+		{
+			input: stream,
+			env: gitEnvironment(),
+			windowsHide: true,
+		},
+	);
+	if (imported.status !== 0)
+		throw new Error(`git fast-import: ${imported.stderr}`);
+	return "main";
+}
+
 let made = 0;
 /** What a repository of these files needs, its project at `inRepo`: from its commit, and the same from its files. */
 function needed(files: Record<string, string>, inRepo = "") {
@@ -23,11 +54,8 @@ function needed(files: Record<string, string>, inRepo = "") {
 		mkdirSync(dirname(join(repoRoot, path)), { recursive: true });
 		writeFileSync(join(repoRoot, path), text);
 	}
-	git(repoRoot, "init", "-q");
-	git(repoRoot, "add", ".");
-	git(repoRoot, "commit", "-qm", "one");
+	const commit = commitOf(repoRoot, files);
 	const { config } = projectPlaceOf(join(repoRoot, inRepo));
-	const commit = git(repoRoot, "rev-parse", "HEAD");
 	const inCommit = packagesInCommit(config, { repoRoot, commit, inRepo });
 	expect(packagesOnDisk(config, repoRoot, inRepo)).toEqual(inCommit);
 	return inCommit;
