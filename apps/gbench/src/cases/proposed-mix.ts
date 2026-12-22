@@ -57,7 +57,7 @@ export function proposedMix<Entry extends PoolEntry>(
 					: "picked across conversations",
 				...(atMost && chosen.length < atMost
 					? [
-							`${plural(chosen.length, "case")} kept, fewer than at most: ${atMost}`,
+							`only ${plural(chosen.length, "case")} kept, at most: ${atMost} asked`,
 						]
 					: []),
 			],

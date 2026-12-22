@@ -144,7 +144,7 @@ test("15: the same input on the same seed is one entry, the newest kept; a mix w
 		chosen: [],
 		missing: [
 			"picked across conversations",
-			"0 cases kept, fewer than at most: 2",
+			"only 0 cases kept, at most: 2 asked",
 		],
 	});
 });
@@ -160,7 +160,7 @@ test("SH3-15: a mix short of its at most says what each count is: the cases kept
 			.lacking,
 	).toEqual([
 		"picked across conversations",
-		"2 cases kept, fewer than at most: 5",
+		"only 2 cases kept, at most: 5 asked",
 	]);
 });
 
