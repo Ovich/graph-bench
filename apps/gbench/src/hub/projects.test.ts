@@ -17,8 +17,8 @@ import { folderSize } from "../lib/folder-size";
 import { scratchRepository } from "../lib/git-fixture";
 import { checkoutOf } from "../lib/repository";
 import { sizeWords } from "../lib/size-words";
+import { Project } from "../project";
 import { Records } from "../records";
-import { Hub } from ".";
 import { deleteHome } from "./hub-actions";
 import { hubPort, hubUrlOf } from "./hub-record";
 import {
@@ -394,9 +394,14 @@ test("T68b: a repository of several servers whose root gbench.json shared one ho
 		join(benchHome, "instances", `${sharedKey}.json`),
 		JSON.stringify({ folder: main, port: 47_862, secret: "s", pid: null }),
 	);
-	const env = { home: process.env.GBENCH_HOME, port: process.env.GBENCH_PORT };
-	process.env.GBENCH_HOME = benchHome;
-	process.env.GBENCH_PORT = "47861";
+	const home = join(scratch, "home");
+	const tell = (server: string) =>
+		Records.tellSharedRootHome(
+			server,
+			{ home },
+			Project.sharedRootOf(server) as string,
+			hubUrlOf(47_861),
+		);
 	try {
 		const listing = await listProjects(benchHome, {
 			answers: async () => false,
@@ -407,16 +412,17 @@ test("T68b: a repository of several servers whose root gbench.json shared one ho
 		const said = (server: string) =>
 			Records.takeSaidOnce(join(projectsFolder(benchHome), folderHash(server)));
 		for (const server of [graph, other]) {
-			Hub.tellEarlierSharedHome(server);
-			Hub.tellEarlierSharedHome(server);
+			// at its bench's first start, before its records are made; its first reader, CLI or page, takes it
+			tell(server);
+			Records.open(server, { home, clock: () => new Date() }).close();
 			expect(said(server)).toBe(
 				`earlier records of this repository are in ${shared}: open http://localhost:47861/open/${sharedKey}`,
 			);
-			Hub.tellEarlierSharedHome(server);
+			tell(server);
 			expect(said(server)).toBeUndefined();
 		}
 		// the root's own project is told nothing, and its home is kept as it is
-		Hub.tellEarlierSharedHome(main);
+		tell(main);
 		expect(said(main)).toBeUndefined();
 		expect(existsSync(join(shared, "records.sqlite"))).toBe(true);
 		// removable like any home: once its folder is gone
@@ -426,12 +432,6 @@ test("T68b: a repository of several servers whose root gbench.json shared one ho
 		).toMatchObject({ key: sharedKey });
 		expect(existsSync(shared)).toBe(false);
 	} finally {
-		for (const [name, value] of [
-			["GBENCH_HOME", env.home],
-			["GBENCH_PORT", env.port],
-		] as const)
-			if (value === undefined) delete process.env[name];
-			else process.env[name] = value;
 		rmSync(scratch, { recursive: true, force: true });
 	}
 });

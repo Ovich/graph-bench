@@ -1,12 +1,14 @@
 // A `next:` never leads into a refusal (experience-fixes#D8, T74): each answer's `next:` lines, parsed by their verb's
 // row, need no yes of the person's, and a reading verb's line, run on the same records, is answered without a refusal.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
+import { scratchRepository } from "../lib/git-fixture";
 import { okRefusalOf, parseCommand } from "../lib/verb-table";
+import { Project } from "../project";
 import { Records } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -114,4 +116,43 @@ test("find with no recording says so and asks for the person's yes to record (V1
 		"no recording 7",
 	]);
 	context.records.close();
+});
+
+test("T68c: at the root of a repository of several servers, refused with one next: per server, run from where the agent is", () => {
+	const { scratch, main } = scratchRepository();
+	for (const server of ["packages/graph", "packages/my app"]) {
+		mkdirSync(join(main, server), { recursive: true });
+		writeFileSync(
+			join(main, server, "langgraph.json"),
+			JSON.stringify({ graphs: { agent: "./graph.ts:graph" } }),
+		);
+	}
+	try {
+		const line = "gbench run agent --input @example";
+		const atRoot = Project.fromEachServer(main, main, line);
+		expect(atRoot).toEqual({
+			refused:
+				"this repository serves graphs from packages/graph and packages/my app: run gbench from one of them",
+			next: [`cd packages/graph; ${line}`, `cd 'packages/my app'; ${line}`],
+		});
+		const docs = join(main, "docs");
+		mkdirSync(docs);
+		expect(Project.fromEachServer(main, docs, line)?.next).toEqual([
+			`cd ../packages/graph; ${line}`,
+			`cd '../packages/my app'; ${line}`,
+		]);
+		for (const each of atRoot?.next ?? []) {
+			const { kind } = lineKindOf(each);
+			expect(kind).toBe("next");
+			const [, gbench = ""] = each.split("; ");
+			const [, ...typed] = wordsOf(gbench);
+			expect(parseCommand(typed)).not.toHaveProperty("refused");
+		}
+		// a server's own folder opens its project: nothing refused there
+		expect(
+			Project.fromEachServer(join(main, "packages/graph"), main, line),
+		).toBeUndefined();
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
 });

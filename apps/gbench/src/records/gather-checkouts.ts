@@ -12,6 +12,7 @@ import {
 	statSync,
 } from "node:fs";
 import { basename, join, relative } from "node:path";
+import { openUrlAt } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { git } from "../lib/git";
 import { localTimeText } from "../lib/local-time";
@@ -174,6 +175,33 @@ export function gatherCheckouts<R extends { close(): void }>(
 		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend counted on it)` : ""}; copies in ${copies}`,
 	);
 	return { kept, dropped, copies };
+}
+
+/**
+ * T68b: a new project of a repository whose servers all shared its root `sharedRoot`'s home before (T68), told once by
+ * its first reader, CLI or page, where those records are and the index's link to them; the root's home kept as it is.
+ */
+export function tellSharedRootHome(
+	key: string,
+	benchHome: string,
+	sharedRoot: string,
+	hubUrl: string,
+): void {
+	const [home, shared] = [
+		homeOf(benchHome, key),
+		homeOf(benchHome, sharedRoot),
+	];
+	if (
+		relative(sharedRoot, key) === "" ||
+		existsSync(join(home, "records.sqlite")) ||
+		!existsSync(join(shared, "records.sqlite"))
+	)
+		return;
+	mkdirSync(home, { recursive: true });
+	sayOnce(
+		home,
+		`earlier records of this repository are in ${shared}: open ${openUrlAt(hubUrl, folderHash(sharedRoot))}`,
+	);
 }
 
 /**

@@ -193,6 +193,29 @@ function sharedRootOf(folder: string): string | undefined {
 		: undefined;
 }
 
+/**
+ * T68c: at a folder of several servers none of which holds it (a repository's root), no project opens: the refusal, and
+ * the command `line` again from each server's folder, reached from `from` where the agent is; none where one serves.
+ */
+function fromEachServer(
+	folder: string,
+	from: string,
+	line: string,
+): { refused: string; next: string[] } | undefined {
+	const servers = several(folder).map((server) => server.replaceAll("\\", "/"));
+	if (servers.length < 2) return undefined;
+	const last = servers.pop();
+	return {
+		refused: `this repository serves graphs from ${servers.join(", ")} and ${last}: run gbench from one of them`,
+		next: [...servers, last as string].map((server) => {
+			const path = relative(resolve(from), join(folder, server));
+			const cd = quotedWord(path.replaceAll("\\", "/") || ".");
+			// sh, PowerShell 7 and 5.1 alike, as startCommand's `cd '<folder>'; `
+			return cd ? `cd ${cd}; ${line}` : `hint: cd ${server} and run ${line}`;
+		}),
+	};
+}
+
 /** graph-bench-connect#D4: runnable from `from`, as the project serves itself (T12); `cd '<folder>'; ` first when it runs elsewhere. */
 function startCommand(
 	config: LangGraphJson,
@@ -265,4 +288,5 @@ export const Project = {
 	problems,
 	opened,
 	sharedRootOf,
+	fromEachServer,
 };

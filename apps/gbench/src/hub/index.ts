@@ -1,21 +1,11 @@
 // The hub (index slice #1242): one bookmarkable index at http://localhost:4174 (GBENCH_PORT) listing every project home
 // on this machine, starting a stopped project's bench, relaying "purge older than" to each bench, deleting a dead home.
 // Callers see `Hub`; the detached process runs `serveHub`.
-import { existsSync, mkdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync } from "node:fs";
 import type { ProjectsAnswer } from "@graph-bench/contracts";
 import { systemProbe } from "../capture/capture-writers";
-import {
-	Instance,
-	liveInstancePid,
-	pingOf,
-	projectFolderOf,
-	spawnSelf,
-} from "../instance";
-import { folderHash } from "../lib/folder-hash";
+import { Instance, liveInstancePid, pingOf, spawnSelf } from "../instance";
 import { GBENCH_VERSION } from "../lib/version";
-import { Project } from "../project";
-import { Records } from "../records";
 import {
 	ensureHub,
 	HUB_SERVE_VERB,
@@ -28,14 +18,12 @@ import {
 import type { ActionDeps } from "./hub-actions";
 import {
 	hubPort,
-	hubUrlOf,
-	openUrlOf,
 	readHubRecord,
 	removeHubRecord,
 	writeHubRecord,
 } from "./hub-record";
 import { serveHubPage } from "./hub-server";
-import { listProjects, projectsFolder } from "./projects";
+import { listProjects } from "./projects";
 
 export { openUrlOf, placeUrlOf } from "./hub-record";
 export { projectsText } from "./projects-text";
@@ -104,25 +92,6 @@ export function serveHub(port: number): void {
 	});
 }
 
-/**
- * T68b: a new project of a repository whose servers all shared its root's home before (T68), told once by its first
- * reader where those records are and the index's link to them; its home made for that line, the root's kept as it is.
- */
-function tellEarlierSharedHome(folder: string): void {
-	const project = projectFolderOf(folder);
-	const root = Project.sharedRootOf(project);
-	if (!root || relative(root, project) === "") return;
-	const homeOf = (each: string) =>
-		join(projectsFolder(benchHome()), folderHash(each));
-	const [home, shared] = [homeOf(project), homeOf(projectFolderOf(root))];
-	if (existsSync(home) || !existsSync(join(shared, "records.sqlite"))) return;
-	mkdirSync(home, { recursive: true });
-	Records.sayOnce(
-		home,
-		`earlier records of this repository are in ${shared}: open ${openUrlOf(hubUrlOf(hubPort()), root)}`,
-	);
-}
-
 export const Hub = {
 	/** Start or join the index; never throws, never fails a verb; CI and GBENCH_NO_HUB start none. */
 	ensure: async (): Promise<
@@ -133,5 +102,4 @@ export const Hub = {
 	stop: () => stopHub(hubDeps()),
 	/** `gbench projects`: the listing, read here, no hub or instance needed. */
 	list: (): Promise<ProjectsAnswer> => listProjects(benchHome(), realDeps()),
-	tellEarlierSharedHome,
 };

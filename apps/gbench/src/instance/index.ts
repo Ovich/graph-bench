@@ -18,6 +18,7 @@ import { Calls, type SeededRoot } from "../calls";
 import { Capture } from "../capture";
 import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
+import { hubPort, hubUrlOf } from "../lib/bench-home";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { plural } from "../lib/plural";
@@ -323,14 +324,21 @@ async function startHoldingLock(
 		if (replaced?.pid === pid)
 			await stopRecorded(replaced, earlier, { isReplacing: true });
 	}
-	// the records earlier builds kept per checkout gathered into the project's first, copied whole before any moves
-	const gathered = Records.gatherCheckouts(
-		canonical,
-		{ clock: () => new Date() },
-		carrySpend,
-		Recording.retireCaptureFolder,
-		Versions.dropVersionsFolder,
-	);
+	const sharedRoot = Project.sharedRootOf(canonical);
+	if (sharedRoot)
+		Records.tellSharedRootHome(canonical, {}, sharedRoot, hubUrlOf(hubPort()));
+	// the records earlier builds kept per checkout gathered into the project's first, copied whole before any moves; at
+	// the root of several servers (the index opening its earlier shared home) none: each server is a project (T68c)
+	const gathered =
+		Project.several(canonical).length > 1
+			? undefined
+			: Records.gatherCheckouts(
+					canonical,
+					{ clock: () => new Date() },
+					carrySpend,
+					Recording.retireCaptureFolder,
+					Versions.dropVersionsFolder,
+				);
 	// T63: the homes a person loses nothing with go, said once by whoever reads this one next
 	Records.dropEmptyHomes(canonical, {}, Versions.dropVersionsFolder);
 	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it

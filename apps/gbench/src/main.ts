@@ -30,6 +30,8 @@ import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import {
 	gbenchLine,
 	invokedCommand,
+	invokedLine,
+	notRunnableLine,
 	typedCommandLine,
 } from "./lib/command-lines";
 import {
@@ -430,12 +432,25 @@ async function answerOf(
 			`no project here: ${folder} is no repository's and holds no langgraph.json, and nobody keeps a project in the home, the temp folder or a drive's root; run it in your project's folder (gbench projects lists those this home knows)`,
 			["gbench projects"],
 		);
+	// T68c: the root of a repository of several servers opens no project of them all, nor gathers them: run from one
+	const fromServers = Project.fromEachServer(
+		folder,
+		process.cwd(),
+		invokedLine(
+			typedCommandLine(typed, process.cwd()) ?? notRunnableLine(typed[0]),
+		),
+	);
+	if (fromServers)
+		return refusalAnswer(
+			"refused",
+			address,
+			fromServers.refused,
+			fromServers.next,
+		);
 	// T73: a line lacking the person's yes is refused from the line alone: no instance started to refuse it
 	const withoutOk = okRefusalOf(entry.verb, command.args, flags);
 	if (withoutOk)
 		return refusalAnswer(entry.verb, address, withoutOk.why, withoutOk.next);
-	// before any verb reads or opens a new project's records
-	Hub.tellEarlierSharedHome(folder);
 	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
 	if (command.command) {
 		// the app's tree ends with this process (T43): the hub, started beside the verb, is up before it, never in it

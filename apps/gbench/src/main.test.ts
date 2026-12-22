@@ -7,6 +7,15 @@ import { join } from "node:path";
 import rootPackage from "../../../package.json" with { type: "json" };
 import { scratchRepository } from "./lib/git-fixture";
 
+const ONE_SERVER = join(
+	import.meta.dir,
+	"..",
+	"..",
+	"..",
+	"examples",
+	"js-graph",
+);
+
 function gbench(...typed: string[]) {
 	return Bun.spawnSync(["bun", `${import.meta.dir}/main.ts`, ...typed], {
 		windowsHide: true,
@@ -49,6 +58,8 @@ test("run-config#1254: stdin is read once; two - sources in one command are refu
 		],
 		{
 			windowsHide: true,
+			// one server's folder: this repository's root serves several, and is refused (T68c)
+			cwd: ONE_SERVER,
 			env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
 		},
 	);
@@ -71,6 +82,8 @@ test("from-request#1255: --from-request - counts as a stdin reader", () => {
 		],
 		{
 			windowsHide: true,
+			// one server's folder: this repository's root serves several, and is refused (T68c)
+			cwd: ONE_SERVER,
 			env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
 		},
 	);
