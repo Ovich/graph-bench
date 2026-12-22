@@ -1,7 +1,7 @@
 // `gbench start <file> [--dry-run]`: the file checked, and what it costs said; then the original replayed and its judges
 // tried on it. Again after an edit: the questions changed are asked again of every version, on the replays there are. A
 // change of the cases, the steps or the original's code is another experiment.
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
 	EXIT,
@@ -29,7 +29,7 @@ import type {
 } from "../records";
 import { ReplayRefused } from "../replay";
 import { VersionRefused, Versions } from "../versions";
-import { drafted } from "./draft";
+import { drafted, fromCaller } from "./draft";
 import {
 	experimentAddress,
 	experimentOfFile,
@@ -63,15 +63,21 @@ export const startVerbOf =
 		request: VerbRequest,
 	): Promise<VerbAnswer> => {
 		const [given, ...goal] = request.args;
-		const typed = request.typed ?? given;
-		if (!given || !typed)
+		const asTyped = request.typed ?? given;
+		if (!given || !asTyped)
 			return refused(
 				context,
 				"start",
 				"start takes the experiment's file, or a graph to draft one for",
 				["gbench start --help"],
 			);
-		const path = resolve(context.folder, given);
+		// T39: a file not there from the caller's folder, but from the project root, is taken from there, and said
+		const fromRoot = resolve(context.folder, asTyped);
+		const isTakenFromRoot =
+			!existsSync(resolve(context.folder, given)) &&
+			statSync(fromRoot, { throwIfNoEntry: false })?.isFile() === true;
+		const path = isTakenFromRoot ? fromRoot : resolve(context.folder, given);
+		const typed = isTakenFromRoot ? fromCaller(request.folder, path) : asTyped;
 		const line = gbenchLine("start", typed);
 		// CLI decision 3: one preview spelling; the old one says the new and exits 3, run it
 		if (request.flags.check === true)
@@ -83,12 +89,25 @@ export const startVerbOf =
 				EXIT.stillRunning,
 			);
 		if (!existsSync(path))
-			return drafted(context, typed, path, goal.join(" ").trim());
-		if (request.flags["dry-run"] === true)
-			return dryRun(context, request, path, line);
-		return working(context, "start", line, () =>
-			started(context, request, path, line, ways),
-		);
+			return drafted(
+				context,
+				typed,
+				path,
+				goal.join(" ").trim(),
+				request.folder,
+			);
+		const answer =
+			request.flags["dry-run"] === true
+				? dryRun(context, request, path, line)
+				: await working(context, "start", line, () =>
+						started(context, request, path, line, ways),
+					);
+		return isTakenFromRoot
+			? {
+					...answer,
+					text: `${asTyped} is not there from your folder: took ${typed}, from the project root\n${answer.text}`,
+				}
+			: answer;
 	};
 
 /** What an experiment of this file holds already, when nothing it is made of changed. */

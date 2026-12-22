@@ -6,6 +6,7 @@ import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -444,5 +445,45 @@ test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_
 	);
 	expect(dry.text).toContain(
 		"cases › from: intakx: its name isn't a served graph id: did you mean intake?",
+	);
+});
+
+test("T39: start run from a subfolder prints each path as it resolves from there, and takes a file from the project root, said", async () => {
+	const { folder, context } = projectWith([invoked("e1", "u1")]);
+	const below = join(folder, "packages", "graph-server");
+	mkdirSync(below, { recursive: true });
+	const startBelow = (
+		typed: string,
+		flags: Record<string, boolean> = {},
+	): Promise<VerbAnswer> =>
+		startVerbOf({})(context, {
+			verb: "start",
+			args: [resolve(below, typed)],
+			typed,
+			flags,
+			folder: below,
+		} as never);
+	const drafted = await startBelow("intake");
+	expect(drafted.text.split("\n")[0]).toStartWith(
+		"drafted ../../experiments/intake.yaml, untracked",
+	);
+	expect(drafted.next).toEqual([
+		"gbench start ../../experiments/intake.yaml --dry-run",
+	]);
+	expect(existsSync(join(folder, "experiments", "intake.yaml"))).toBe(true);
+	expect((await startBelow("intake")).text).toBe(
+		"../../experiments/intake.yaml is there already: not drafted again",
+	);
+	const fromRoot = await startBelow("experiments/intake.yaml", {
+		"dry-run": true,
+	});
+	expect(fromRoot.text.split("\n")[0]).toBe(
+		"experiments/intake.yaml is not there from your folder: took ../../experiments/intake.yaml, from the project root",
+	);
+	expect(fromRoot.next).toContain(
+		"gbench start ../../experiments/intake.yaml --dry-run",
+	);
+	expect((await startBelow("experiments/intak.yaml")).text).toBe(
+		"no file experiments/intak.yaml: did you mean ../../experiments/intake.yaml?",
 	);
 });

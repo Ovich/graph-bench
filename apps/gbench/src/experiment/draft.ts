@@ -48,6 +48,10 @@ function keptOf(records: Records, graph: string, dataVersion?: string) {
 	};
 }
 
+/** A path as the caller's folder reaches it, `/`-separated: what an answer or a `next:` line prints (T39). */
+export const fromCaller = (callerFolder: string, path: string): string =>
+	relative(callerFolder, path).replaceAll("\\", "/") || ".";
+
 const isPathLike = (typed: string) =>
 	/[/\\]/.test(typed) || [".yaml", ".yml"].includes(extname(typed));
 
@@ -69,12 +73,13 @@ function missingFile(
 	context: VerbContext<Records>,
 	typed: string,
 	path: string,
+	callerFolder: string,
 ): VerbAnswer {
 	const files = filesThere(context.folder);
-	const guess = closestName(
-		relative(context.folder, path).replaceAll("\\", "/"),
-		files,
-	);
+	// as reached from the caller's folder, else as from the project root
+	const guess =
+		closestName(relative(context.folder, path).replaceAll("\\", "/"), files) ??
+		closestName(typed.replaceAll("\\", "/"), files);
 	const stem = basename(path, extname(path));
 	const served = Versions.servedGraphIdsOf(context.folder);
 	// a file it may have meant first; else the served graph its name is near
@@ -83,12 +88,13 @@ function missingFile(
 		: guess
 			? undefined
 			: nearGraphOf(stem, served);
+	const meant = guess && fromCaller(callerFolder, join(context.folder, guess));
 	return refused(
 		context,
 		"start",
-		`no file ${typed}${guess ? `: did you mean ${guess}?` : ""}${graph ? `; gbench start ${graph} drafts experiments/${graph}.yaml` : ""}`,
+		`no file ${typed}${meant ? `: did you mean ${meant}?` : ""}${graph ? `; gbench start ${graph} drafts ${fromCaller(callerFolder, join(context.folder, DRAFTS, `${graph}.yaml`))}` : ""}`,
 		[
-			...(guess ? [gbenchLine("start", guess, "--dry-run")] : []),
+			...(meant ? [gbenchLine("start", meant, "--dry-run")] : []),
 			...(graph ? [gbenchLine("start", graph)] : []),
 		],
 	);
@@ -100,8 +106,10 @@ export function drafted(
 	typed: string,
 	resolved: string,
 	goal: string,
+	callerFolder: string,
 ): VerbAnswer {
-	if (isPathLike(typed)) return missingFile(context, typed, resolved);
+	if (isPathLike(typed))
+		return missingFile(context, typed, resolved, callerFolder);
 	const { records, folder } = context;
 	const served = Versions.servedGraphIdsOf(folder);
 	// the working tree's dataVersion: an entry kept under another is stale, no case to draft from
@@ -138,12 +146,13 @@ export function drafted(
 		);
 	const file = `${DRAFTS}/${graph}.yaml`;
 	const path = join(folder, file);
+	const shown = fromCaller(callerFolder, path);
 	if (existsSync(path))
 		return answerOf(
 			context,
 			"start",
-			`${file} is there already: not drafted again`,
-			[gbenchLine("start", file, "--dry-run")],
+			`${shown} is there already: not drafted again`,
+			[gbenchLine("start", shown, "--dry-run")],
 			EXIT.stillRunning,
 		);
 	const ofGraph = kept.get(graph) as ReturnType<typeof keptOf>;
@@ -168,7 +177,7 @@ export function drafted(
 		context,
 		"start",
 		[
-			`drafted ${file}, untracked, in your checkout: graph ${graph} (${ofGraph.count} kept${others.length ? `; also kept: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${graph === typed ? "" : `, as ${typed} has none kept`}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
+			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} kept${others.length ? `; also kept: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${graph === typed ? "" : `, as ${typed} has none kept`}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
 			"fill: its questions, under better and must not worsen",
 			...(goal
 				? []
@@ -179,7 +188,7 @@ export function drafted(
 					]
 				: []),
 		].join("\n"),
-		[gbenchLine("start", file, "--dry-run")],
+		[gbenchLine("start", shown, "--dry-run")],
 		EXIT.done,
 		{ drafted: file, graph, kept: ofGraph.count },
 	);
