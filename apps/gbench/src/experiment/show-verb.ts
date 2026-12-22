@@ -42,6 +42,7 @@ import {
 	verdictOf,
 	versionLine,
 } from "./verdict";
+import { experimentOfWords } from "./version-numbers";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 
@@ -52,8 +53,9 @@ const versionIn = (typed: string) =>
 	(IN_EXPERIMENT.exec(typed)?.[2] ?? typed).split("/")[0] as string;
 
 /**
- * SH3-1: an answer's `show` lines for this experiment's versions carry its prefix where the bare version would be
- * another experiment's (the running one's), so each runs to this one.
+ * SH3-1: an answer's `show` lines for this experiment's versions carry its prefix unless a bare version is read in this
+ * experiment: words with no `exp:<n>` are read in the running experiment's own numbering, else the newest's (T16), the
+ * reading `inOwnNumbers` makes, so each line runs to this one.
  */
 function inItsExperiment(
 	records: Records,
@@ -66,7 +68,7 @@ function inItsExperiment(
 		return !address ||
 			address.startsWith("exp:") ||
 			!records.versions.get(version) ||
-			experimentOfVersion(records, version)?.n === experiment.n
+			experimentOfWords(records, [])?.n === experiment.n
 			? line
 			: gbenchLine("show", `exp:${experiment.n}/${address}`);
 	};

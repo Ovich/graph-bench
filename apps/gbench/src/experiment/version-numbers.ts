@@ -39,7 +39,7 @@ export function versionNumbersOf(
 }
 
 /** The experiment a verb's words are read in: the one an `exp:<n>` or a `compare:<n>` names, else the running one, else the newest. */
-function experimentOfWords(
+export function experimentOfWords(
 	records: Records,
 	words: readonly string[],
 ): ExperimentRecord | undefined {
