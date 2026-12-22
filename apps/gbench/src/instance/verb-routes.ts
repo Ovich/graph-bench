@@ -33,9 +33,7 @@ export type VerbHandler = VerbHandlerOf<Records>;
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
 	// T56, T59a: what a start did that no reader has said yet is this brief's, whichever command started the bench
-	const saidOnce = Records.takeSaidOnce(
-		context.records.project.recordsFolder,
-	);
+	const saidOnce = Records.takeSaidOnce(context.records.project.recordsFolder);
 	return {
 		...answer,
 		text: [

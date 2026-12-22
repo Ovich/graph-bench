@@ -51,5 +51,9 @@ export function folderSize(dir: string): number {
 /** A file's size, or a folder's files summed; 0 for what is not there, or a link (never followed). */
 export function sizeOnDisk(path: string): number {
 	const stat = lstatSync(path, { throwIfNoEntry: false });
-	return stat?.isFile() ? stat.size : stat?.isDirectory() ? folderSize(path) : 0;
+	return stat?.isFile()
+		? stat.size
+		: stat?.isDirectory()
+			? folderSize(path)
+			: 0;
 }

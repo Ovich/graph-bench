@@ -67,7 +67,6 @@ import { labReadsOf, labWritesOf } from "./labs-records";
 import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
-import { sayOnce, takeSaidOnce } from "./said-once";
 import {
 	currentRecordingId,
 	recordingReadsOf,
@@ -78,6 +77,7 @@ import {
 	RECORDS_INDEXES,
 	RECORDS_TABLES,
 } from "./records-schema";
+import { sayOnce, takeSaidOnce } from "./said-once";
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
 import { stateReadsOf, stateWritesOf } from "./state-records";

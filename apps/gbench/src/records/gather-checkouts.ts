@@ -190,7 +190,10 @@ export const checkoutCopiesOf = (recordsFolder: string): string =>
 	join(recordsFolder, CHECKOUT_COPIES);
 
 /** T59a: the copies a gather made 30 days or more before `now`, removed; the bytes they held. */
-export function dropOldCheckoutCopies(recordsFolder: string, now: Date): number {
+export function dropOldCheckoutCopies(
+	recordsFolder: string,
+	now: Date,
+): number {
 	const copies = checkoutCopiesOf(recordsFolder);
 	const before = now.getTime() - CHECKOUT_COPIES_KEPT_DAYS * DAY_MS;
 	let freed = 0;
