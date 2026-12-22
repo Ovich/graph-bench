@@ -18,13 +18,15 @@ const fixtures = join(import.meta.dir, "..", "versions", "fixtures").replaceAll(
 const bun = process.execPath.replaceAll("\\", "/");
 const opened: Records[] = [];
 
+// T129: each stop waits on its own bounds (its server's PID tree, its port free); under load that is past the hook's
+// default 5 s, and a stop cut short would run on into the next file, its servers stopped as not this file's
 afterAll(async () => {
 	for (const records of opened) {
 		await Versions.stop({ records, folder: "" }, "all").catch(() => {});
 		records.close();
 	}
 	rmSync(root, { recursive: true, force: true });
-});
+}, 60_000);
 
 /** A repository serving the fake server in `mode`, the original pinned (stopped), and one case of agent_js at write. */
 async function projectServing(name: string, mode: string) {

@@ -27,13 +27,15 @@ const fixtures = join(import.meta.dir, "fixtures").replaceAll("\\", "/");
 const bun = process.execPath.replaceAll("\\", "/");
 const opened: ReturnType<typeof Records.open>[] = [];
 
+// T129: each stop waits on its own bounds (its server's PID tree, its port free); under load that is past the hook's
+// default 5 s, and a stop cut short would run on into the next file, its servers stopped as not this file's
 afterAll(async () => {
 	for (const records of opened) {
 		await Versions.stop({ records, folder: "" }, "all").catch(() => {});
 		records.close();
 	}
 	rmSync(root, { recursive: true, force: true });
-});
+}, 60_000);
 
 /** A repository with gbench.json, a gitignored `.env` and fixtures folder, and a worktree `v1` changing one file. */
 function project(name: string, serveMode = "") {

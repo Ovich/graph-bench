@@ -15,10 +15,12 @@ import {
 setDefaultTimeout(60_000);
 
 const opened: Shop[] = [];
+// T129: each stop waits on its own bounds (its server's PID tree, its port free); under load that is past the hook's
+// default 5 s, and a stop cut short would run on into the next file, its servers stopped as not this file's
 afterAll(async () => {
 	for (const { context } of opened)
 		await Versions.stop(Versions.at(context), "all").catch(() => {});
-});
+}, 60_000);
 
 const THREADS = FILE.replace(
 	"{ from: recording:1 }",

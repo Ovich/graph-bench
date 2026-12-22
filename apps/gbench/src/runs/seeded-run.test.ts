@@ -30,13 +30,15 @@ import { seedOfText, startSeededRun } from "./seeded-run";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-seeded-run-"));
 const opened: Records[] = [];
+// T129: each stop waits on its own bounds (its server's PID tree, its port free); under load that is past the hook's
+// default 5 s, and a stop cut short would run on into the next file, its servers stopped as not this file's
 afterAll(async () => {
 	for (const records of opened) {
 		await Versions.stop({ records, folder: "" }, "all").catch(() => {});
 		records.close();
 	}
 	rmSync(root, { recursive: true, force: true });
-});
+}, 60_000);
 
 test("a seed file's items, each namespace taken whole; key null a namespace taken empty; anything else refused", () => {
 	expect(
