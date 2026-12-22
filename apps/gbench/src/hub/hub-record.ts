@@ -3,7 +3,10 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { projectFolderOf } from "../instance";
+import { openUrlAt } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
+
+export { hubPort, hubUrlOf } from "../lib/bench-home";
 
 interface HubRecord {
 	port: number;
@@ -12,23 +15,9 @@ interface HubRecord {
 	startedAt: string;
 }
 
-/** The index's port: 4174, or `GBENCH_PORT` (the hub's alone; the benches keep their own range). */
-const DEFAULT_HUB_PORT = 4174;
-
-export function hubPort(
-	env: Record<string, string | undefined> = process.env,
-): number {
-	const asked = Number.parseInt(env.GBENCH_PORT ?? "", 10);
-	return Number.isInteger(asked) && asked > 0 && asked < 65536
-		? asked
-		: DEFAULT_HUB_PORT;
-}
-
-export const hubUrlOf = (port: number) => `http://localhost:${port}/`;
-
 /** A project's page by way of the index: it answers when the project's bench has ended too, starting it first. */
 export const openUrlOf = (hubUrl: string, folder: string): string =>
-	`${hubUrl}open/${folderHash(projectFolderOf(folder))}`;
+	openUrlAt(hubUrl, folderHash(projectFolderOf(folder)));
 
 /** A home in a few letters, for a link to say which one it was made in. */
 export const homeMarkOf = (benchHome: string): string =>
