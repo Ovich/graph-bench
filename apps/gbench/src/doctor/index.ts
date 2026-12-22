@@ -31,6 +31,7 @@ import {
 import { Instance, type InstanceStanding } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
+import { listenersUnreadLine } from "../lib/process-table";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
 import { GBENCH_VERSION } from "../lib/version";
 import { type LangGraphJson, Project } from "../project";
@@ -111,6 +112,8 @@ export interface DoctorReport {
 	storeCapture?: string;
 	/** T15b: `recording on for <project> (all its checkouts)`, or off; absent with no records yet. */
 	recording?: string;
+	/** T78: macOS without `lsof`, whose servers can't be found by port. */
+	listenersUnread?: string;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
@@ -457,6 +460,7 @@ export async function doctor(
 		auth === "auth: set here, not in the running bench"
 			? ["gbench --stop", "gbench"]
 			: undefined;
+	const listenersUnread = isLookedFor ? listenersUnreadLine() : undefined;
 	const captureWriters = Capture.writers(
 		folder,
 		[
@@ -505,6 +509,7 @@ export async function doctor(
 					: [],
 			),
 		),
+		...(listenersUnread ? { listenersUnread } : {}),
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
@@ -668,6 +673,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.servers.length
 			? callsLineOf(report.servers)
 			: ["no server attached, and none looked for"]),
+		...(report.listenersUnread ? [report.listenersUnread] : []),
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,
 		),

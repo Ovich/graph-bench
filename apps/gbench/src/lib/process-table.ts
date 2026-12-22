@@ -1,7 +1,9 @@
 // What the system lists of its processes (pid, parent, start, command line) and of what listens on a port: one reader
 // for every caller, now (a blocking read) or soon (the caller answering meanwhile). tools/process-table.mjs is its twin
-// for node. Each OS's lines are read here alone: a load fix lands once (field-019, T22b, T55).
+// for node. Each OS's lines are read here alone: a load fix lands once (field-019, T22b, T55). Linux's sockets and
+// working folders are read from /proc, as Debian's and node's images ship no lsof (T78).
 import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync, readlinkSync } from "node:fs";
 
 interface ProcessRow {
 	pid: number;
@@ -22,6 +24,7 @@ export interface Listener {
 type Command = [string, ...string[]];
 
 const isWindows = process.platform === "win32";
+const isLinux = process.platform === "linux";
 /** How long one reading may take: past it, the reading is refused, never read as "none" (it was 2.5 s for discovery). */
 const PROCESS_TABLE_LIMIT_MS = 15_000;
 
@@ -65,7 +68,7 @@ function rowsOf(said: string): ProcessRow[] {
 	});
 }
 
-/** What listens, every socket: `netstat`'s, `lsof`'s. */
+/** What listens, every socket: `netstat`'s, `lsof`'s (macOS; Linux reads /proc). */
 const LISTENERS_COMMAND: Command = isWindows
 	? ["netstat", "-ano"]
 	: ["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"];
@@ -89,6 +92,76 @@ function listenersOf(said: string): Listener[] {
 		const url = `http://${LOOPBACK_OF[host] ?? host}:${port}`;
 		return port ? [{ pid: Number(pid), url, port: Number(port) }] : [];
 	});
+}
+
+/** `/proc/net/tcp{,6}`'s `0100007F:1F90`: the address's 32-bit words in the machine's (little-endian) order, hex. */
+function procAddressOf(hex: string): string {
+	const words = (hex.match(/.{8}/g) ?? []).map((word) =>
+		(word.match(/../g) ?? [])
+			.reverse()
+			.map((byte) => Number.parseInt(byte, 16)),
+	);
+	const [first = [], second = [], third = [], fourth = []] = words;
+	if (words.length === 1) return first.join(".");
+	const isMappedV4 =
+		[...first, ...second].every((byte) => byte === 0) &&
+		third.join() === "0,0,255,255";
+	if (isMappedV4) return fourth.join(".");
+	const groups = words
+		.flat()
+		.flatMap((byte, at, bytes) =>
+			at % 2 ? [] : [((byte << 8) | (bytes[at + 1] ?? 0)).toString(16)],
+		);
+	const shown = groups.join(":");
+	return `[${shown === "0:0:0:0:0:0:0:0" ? "::" : shown === "0:0:0:0:0:0:0:1" ? "::1" : shown}]`;
+}
+
+/** The listening sockets of `/proc/net/tcp{,6}`'s text, by inode: state `0A` is LISTEN. */
+export function procListeningOf(
+	said: string,
+): Map<string, { url: string; port: number }> {
+	const listening = new Map<string, { url: string; port: number }>();
+	for (const line of said.split("\n")) {
+		const [, local = "", , state, , , , , , inode = ""] = line
+			.trim()
+			.split(/\s+/);
+		const [hex = "", portHex = ""] = local.split(":");
+		if (state !== "0A" || !portHex) continue;
+		const host = procAddressOf(hex);
+		const port = Number.parseInt(portHex, 16);
+		listening.set(inode, {
+			url: `http://${LOOPBACK_OF[host] ?? host}:${port}`,
+			port,
+		});
+	}
+	return listening;
+}
+
+/** A /proc entry's text or link, or nothing: another user's process, or one gone meanwhile. */
+function procRead<T>(read: () => T, otherwise: T): T {
+	try {
+		return read();
+	} catch {
+		return otherwise;
+	}
+}
+
+/** What listens, as /proc says: each listening socket's inode, matched to the process holding it among its fds. */
+function procListeners(): Listener[] {
+	const listening = procListeningOf(
+		["/proc/net/tcp", "/proc/net/tcp6"]
+			.map((file) => procRead(() => readFileSync(file, "utf8"), ""))
+			.join("\n"),
+	);
+	if (listening.size === 0) return [];
+	const pids = readdirSync("/proc").filter((name) => /^\d+$/.test(name));
+	return pids.flatMap((pid) =>
+		procRead(() => readdirSync(`/proc/${pid}/fd`), []).flatMap((fd) => {
+			const link = procRead(() => readlinkSync(`/proc/${pid}/fd/${fd}`), "");
+			const socket = listening.get(/^socket:\[(\d+)\]$/.exec(link)?.[1] ?? "");
+			return socket ? [{ pid: Number(pid), ...socket }] : [];
+		}),
+	);
 }
 
 /** A command's output now; nothing when it fails or is late. */
@@ -128,23 +201,36 @@ export const processTableSoon = async (
 
 /** What listens on this machine now: each socket's address and its process. */
 export const listenersNow = (): Listener[] =>
-	listenersOf(outputNow(LISTENERS_COMMAND));
+	isLinux ? procListeners() : listenersOf(outputNow(LISTENERS_COMMAND));
 
 /** The same, read without holding the caller; refused past `limitMs`. */
 export const listenersSoon = async (
 	limitMs = PROCESS_TABLE_LIMIT_MS,
 ): Promise<Listener[]> =>
-	listenersOf(await outputSoon(LISTENERS_COMMAND, limitMs));
+	isLinux
+		? procListeners()
+		: listenersOf(await outputSoon(LISTENERS_COMMAND, limitMs));
 
-/** The folder a process runs in, as `lsof` says it; none on Windows, which tells no one. */
+/** The folder a process runs in, as /proc (Linux) or `lsof` (macOS) says it; none on Windows, which tells no one. */
 export async function workingFolderSoon(
 	pid: number,
 	limitMs = PROCESS_TABLE_LIMIT_MS,
 ): Promise<string | undefined> {
 	if (isWindows) return undefined;
+	if (isLinux)
+		return procRead<string | undefined>(
+			() => readlinkSync(`/proc/${pid}/cwd`),
+			undefined,
+		);
 	const said = await outputSoon(
 		["lsof", "-a", "-p", `${pid}`, "-d", "cwd", "-Fn"],
 		limitMs,
 	);
 	return /^n(.+)$/m.exec(said)?.[1];
 }
+
+/** Doctor's line when this machine's ports can't be read: macOS without `lsof`. */
+export const listenersUnreadLine = (): string | undefined =>
+	isWindows || isLinux || Bun.which("lsof")
+		? undefined
+		: "lsof not found: servers on this machine can't be found by port";
