@@ -20,10 +20,9 @@ import {
 	Instance,
 	LAUNCH_VERB,
 	launchSelf,
-	notEndedWords,
 	SERVE_VERB,
-	type StopOutcome,
 	serveInstance,
+	stopAnswerOf,
 	verbFailureAnswer,
 } from "./instance";
 import { serveScripts } from "./lib/check-scripts";
@@ -187,38 +186,7 @@ async function stopAnswer(
 	folder: string,
 	address: string,
 ): Promise<VerbAnswer> {
-	const outcome = await Instance.stop(folder);
-	const notEnded = outcome.kind === "not-ended";
-	return {
-		kind: "instance",
-		address,
-		text: stopText(outcome),
-		data: {
-			stopped: outcome.kind === "stopped" || outcome.kind === "ended",
-			...(outcome.kind === "ended" || notEnded ? { pid: outcome.pid } : {}),
-			...(outcome.kind === "in-use" ? { inUseBy: outcome.by } : {}),
-		},
-		truncated: false,
-		next: notEnded ? [] : ["gbench"],
-		exit: notEnded ? EXIT.failed : EXIT.done,
-	};
-}
-
-function stopText(outcome: StopOutcome): string {
-	switch (outcome.kind) {
-		case "none":
-			return "no instance running";
-		case "stopped":
-			return "stopped";
-		case "in-use":
-			return `ended here; the bench stays up for ${outcome.by.map(({ folder, why }) => `${folder} (${why})`).join(", ")}`;
-		case "sending":
-			return `still sending for ${outcome.for.join(", ")}`;
-		case "ended":
-			return `stopped pid ${outcome.pid} (not answering)`;
-		case "not-ended":
-			return notEndedWords(outcome);
-	}
+	return stopAnswerOf(await Instance.stop(folder), address);
 }
 
 const hubWords = (hub: HubState): string =>

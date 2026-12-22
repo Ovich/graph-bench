@@ -30,7 +30,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		return answerOf(
 			context,
 			"budget",
-			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; a lab's original context up to 3 samples, and its asks, go",
+			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free meanwhile: a lab's first 3 samples of its original context, and questions asked of a try (gbench resend --ask)",
 			[CAP_LINE],
 			EXIT.done,
 			{ cap: null },

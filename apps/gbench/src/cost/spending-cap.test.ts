@@ -56,6 +56,15 @@ test("no cap: a paid send refused with the line that sets one; a $0 send goes; b
 	expect((await budget([])).text).toStartWith("no spending cap set");
 });
 
+test("C3 #15: budget with no cap says plainly what goes free, never 'its asks, go'", async () => {
+	const { budget } = bench();
+	const { text } = await budget([]);
+	expect(text).not.toContain("its asks, go");
+	expect(text).toContain(
+		"free meanwhile: a lab's first 3 samples of its original context, and questions asked of a try (gbench resend --ask)",
+	);
+});
+
 test("a cap is dollars in the person's words; $0 refuses every priced send, a $0 one goes; over what is left refused", async () => {
 	const { records, budget } = bench();
 	expect((await budget(["5"])).exit).toBe(EXIT.refused);

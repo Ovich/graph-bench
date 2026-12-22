@@ -14,7 +14,7 @@ import {
 	type ProjectLanguage,
 } from "../lib/langgraph-dev-command";
 import { checkoutOf } from "../lib/repository";
-import { projectServeCommand } from "./serve-command";
+import { packagesInstallLineOf, projectServeCommand } from "./serve-command";
 
 interface ProjectGraph {
 	id: string;
@@ -232,8 +232,9 @@ function startCommand(
 	return `${cd}${command}`;
 }
 
-/** The line before the command, when the toolchain needs installing first (§4: Python without uv). */
+/** The line before the command, when the toolchain needs installing first (§4: Python without uv; C3 #4: JS packages). */
 function installLine(config: LangGraphJson): string | undefined {
+	if (config.language === "js") return packagesInstallLineOf(config.folder);
 	return needsLangGraphCli(config.language, config.folder)
 		? PIP_INSTALL_LINE
 		: undefined;

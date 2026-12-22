@@ -39,6 +39,18 @@ function packageManagerOf(folder: string): PackageManager {
 	return "npm";
 }
 
+/**
+ * C3 #4: a JS package not installed (no node_modules in its folder nor one above, a workspace's root included): the
+ * install its lockfile implies, run once before it can serve; undefined once installed.
+ */
+export function packagesInstallLineOf(folder: string): string | undefined {
+	if (!existsSync(join(folder, "package.json"))) return undefined;
+	const installed = foldersUp(folder).some((each) =>
+		existsSync(join(each, "node_modules")),
+	);
+	return installed ? undefined : `${packageManagerOf(folder)} install`;
+}
+
 /** The package's own script that runs LangGraph's `dev`: `serve` first, then `dev`, then any. */
 function devScriptOf(folder: string): [name: string, body: string] | undefined {
 	try {

@@ -70,6 +70,35 @@ test("off by default; on, off, on makes two recordings, the capture flag followi
 	expect((await recordVerb(context, request(["sideways"]))).exit).toBe(2);
 });
 
+test("C3 #15: record on and off end on what comes next, never the line that undoes them", async () => {
+	const { context } = freshProject();
+	const notOn = await recordVerb(context, request(["off"]));
+	expect([notOn.text, notOn.next]).toEqual([
+		"recording: off (it was not on)",
+		[],
+	]);
+	const on = await recordVerb(context, request(["on"]));
+	// nothing to do but go on: the printer points to the bare gbench (T116d)
+	expect(on.next).toEqual([]);
+	// a recording that kept no run has nothing to list
+	expect((await recordVerb(context, request(["off"]))).next).toEqual([]);
+	await recordVerb(context, request(["on"]));
+	const kept = context.records.recordings.current();
+	context.records.runs.create({
+		graphId: "review_js",
+		name: "r1",
+		threadId: "thread-1",
+		runId: "run-1",
+		startedBy: "gbench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+	});
+	const off = await recordVerb(context, request(["off"]));
+	expect(off.next).toEqual([`gbench record ${kept?.id}`]);
+});
+
 test("T116a: the words that turned recording on stay with it, in its answer and the brief's line; a second on keeps the first; off withdraws them", async () => {
 	const { records, context } = freshProject();
 	const on = await recordVerb(context, request(["on"]));

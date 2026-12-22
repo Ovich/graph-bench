@@ -408,7 +408,8 @@ export const recordVerbWith =
 				context,
 				"record",
 				`${onSinceOf(context.records)} · every run is kept until: gbench record off`,
-				[gbenchLine("record", "off")],
+				// C3 #15: the line that turns it off is in the text, never the next step
+				[],
 				EXIT.done,
 				{ recording: switchOf(context.records) },
 			);
@@ -421,7 +422,10 @@ export const recordVerbWith =
 				stopped
 					? `recording: off · ${nameOf(stopped.recording)} kept ${stopped.recording.runCount} run${stopped.recording.runCount === 1 ? "" : "s"}${stopped.cut ? `, ${stopped.cut} cut by stop` : ""}`
 					: "recording: off (it was not on)",
-				[RECORD_ON_LINE],
+				// C3 #15: what it kept, never the line that turns it on again
+				stopped?.recording.runCount
+					? [gbenchLine("record", String(stopped.recording.id))]
+					: [],
 				EXIT.done,
 				{ recording: switchOf(context.records) },
 			);

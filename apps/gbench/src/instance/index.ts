@@ -806,6 +806,7 @@ export {
 	notEndedWords,
 } from "./busy-instance";
 export { INSTANCE_REACH_LIMIT_MS } from "./consts";
+export { stopAnswerOf } from "./stop-answer";
 export { projectFolderOf } from "./instance-record";
 export { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 export { goesAt } from "./unused-on-disk";

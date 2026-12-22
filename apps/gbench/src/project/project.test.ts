@@ -196,3 +196,33 @@ test("T68, the client's shape: a gbench.json added beside the one server, then a
 	writeFileSync(join(repo, "packages", "gbench.json"), "{}");
 	expect(Project.opened(server, never).folder).toBe(repo);
 });
+
+test("C3 #4: a JS project whose packages are not installed says the install its lockfile implies; installed, nothing", () => {
+	const jsConfig = JSON.stringify({
+		graphs: { agent: "./src/graph.ts:graph" },
+	});
+	for (const [lockfile, install] of [
+		[undefined, "npm install"],
+		["package-lock.json", "npm install"],
+		["yarn.lock", "yarn install"],
+		["pnpm-lock.yaml", "pnpm install"],
+	] as const) {
+		const root = scratchRepo({
+			"app/langgraph.json": jsConfig,
+			"app/package.json": "{}",
+			...(lockfile ? { [lockfile]: "" } : {}),
+		});
+		const config = Project.find(join(root, "app"));
+		if (!config) throw new Error("no config");
+		expect([lockfile, Project.installLine(config)]).toEqual([
+			lockfile,
+			install,
+		]);
+		// a workspace's packages installed at the repository's root count
+		mkdirSync(join(root, "node_modules"));
+		expect([lockfile, Project.installLine(config)]).toEqual([
+			lockfile,
+			undefined,
+		]);
+	}
+});
