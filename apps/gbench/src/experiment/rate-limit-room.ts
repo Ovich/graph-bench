@@ -13,7 +13,7 @@ export interface RateLimitWaits {
 	mostMs: number;
 }
 
-export const RATE_LIMIT_WAITS: RateLimitWaits = {
+const RATE_LIMIT_WAITS: RateLimitWaits = {
 	waitsMs: [10_000, 30_000, 90_000],
 	mostMs: 10 * 60_000,
 };
