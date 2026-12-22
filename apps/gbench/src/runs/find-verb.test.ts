@@ -11,7 +11,8 @@ import { showVerb } from "./run-show";
 
 const LONG = "x".repeat(9_000);
 
-function appRun() {
+/** The second call's answer: text by default, or the content blocks given (a tool call, C3-2-8). */
+function appRun(secondAnswer: string | object[] = `He has 20 years of experience in Java. ${LONG}`) {
 	const setup = folderWith();
 	const { records, file } = setup;
 	// as the instance of an app project starts it: its intake carries the app hook a verb's own read reuses
@@ -23,7 +24,7 @@ function appRun() {
 			},
 		})
 		.stop();
-	const call = (n: number, user: string, answer: string) =>
+	const call = (n: number, user: string, answer: string | object[]) =>
 		callLines(
 			7,
 			n,
@@ -40,7 +41,10 @@ function appRun() {
 					JSON.stringify({
 						type: "message",
 						role: "assistant",
-						content: [{ type: "text", text: answer }],
+						content:
+							typeof answer === "string"
+								? [{ type: "text", text: answer }]
+								: answer,
 						usage: { input_tokens: 10, output_tokens: 5 },
 					}),
 				),
@@ -50,11 +54,7 @@ function appRun() {
 		file(7),
 		`${[
 			...call(1, `Brief: 20 years\nof experience ${LONG}`, "a plain summary"),
-			...call(
-				2,
-				"Write the summary",
-				`He has 20 years of experience in Java. ${LONG}`,
-			),
+			...call(2, "Write the summary", secondAnswer),
 		].join("\n")}\n`,
 	);
 	Calls.captured.readNow(records, { folder: records.project.captureFolder });
@@ -117,6 +117,29 @@ test("show <call> prints the answer whole and cuts the request; :response and :s
 		(await showVerb(context, request("show", ["application/r1/0001:system"])))
 			.text,
 	).toContain("You write CVs.");
+});
+
+test("C3-2-8: :response of an answer that is a tool call shows the call, its name and input, exit 0", async () => {
+	const { context, request } = appRun([
+		{ type: "text", text: "Looking it up." },
+		{ type: "tool_use", id: "tu1", name: "search_jobs", input: { q: "java" } },
+	]);
+	const mixed = await showVerb(
+		context,
+		request("show", ["application/r1/0002:response"]),
+	);
+	expect(mixed.exit).toBe(0);
+	expect(mixed.text).toContain("Looking it up.");
+	expect(mixed.text).toContain('search_jobs {"q":"java"}');
+	const onlyTool = appRun([
+		{ type: "tool_use", id: "tu1", name: "search_jobs", input: { q: "java" } },
+	]);
+	const tool = await showVerb(
+		onlyTool.context,
+		onlyTool.request("show", ["application/r1/0002:response"]),
+	);
+	expect(tool.exit).toBe(0);
+	expect(tool.text).toContain('search_jobs {"q":"java"}');
 });
 
 test("gbench --help lists one line per verb", () => {
