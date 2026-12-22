@@ -7,38 +7,74 @@ import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const flat = (text) => text.replaceAll(/\\+/g, "/").toLowerCase();
+const escaped = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The processes started at or after `sinceMs` whose command line names `checkout`, never this one. */
-function leftoversSince(sinceMs, checkout = root) {
-	const said =
-		process.platform === "win32"
-			? spawnSync(
-					"powershell.exe",
-					[
-						"-NoProfile",
-						"-NonInteractive",
-						"-Command",
-						"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $([DateTimeOffset]::new($_.CreationDate).ToUnixTimeMilliseconds()) $($_.CommandLine -replace '\\s+',' ')\" }",
-					],
-					{ encoding: "utf8", windowsHide: true, maxBuffer: 1e8 },
-				).stdout
-			: spawnSync("ps", ["-A", "-ww", "-o", "pid=,etimes=,args="], {
-					encoding: "utf8",
-				}).stdout.replace(
-					/^\s*(\d+)\s+(\d+)/gm,
-					(_, pid, seconds) => `${pid} ${Date.now() - Number(seconds) * 1000}`,
-				);
-	const named = flat(checkout);
-	return (said ?? "").split("\n").flatMap((line) => {
-		const [, pid, startMs, command = ""] =
-			/^\s*(\d+) (\d+) (.*?)\s*$/.exec(line) ?? [];
-		return Number(pid) !== process.pid &&
-			Number(startMs) >= sinceMs - 1000 &&
-			flat(command).includes(named)
-			? [{ pid: Number(pid), command }]
-			: [];
-	});
+/** Every process as `pid parent startMs command`, one a line. */
+function processList() {
+	if (process.platform === "win32")
+		return spawnSync(
+			"powershell.exe",
+			[
+				"-NoProfile",
+				"-NonInteractive",
+				"-Command",
+				"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $([DateTimeOffset]::new($_.CreationDate).ToUnixTimeMilliseconds()) $($_.CommandLine -replace '\\s+',' ')\" }",
+			],
+			{ encoding: "utf8", windowsHide: true, maxBuffer: 1e8 },
+		).stdout;
+	return spawnSync("ps", ["-A", "-ww", "-o", "pid=,ppid=,etimes=,args="], {
+		encoding: "utf8",
+	}).stdout.replace(
+		/^\s*(\d+)\s+(\d+)\s+(\d+)/gm,
+		(_, pid, parent, seconds) =>
+			`${pid} ${parent} ${Date.now() - Number(seconds) * 1000}`,
+	);
 }
+
+/**
+ * The processes of `listing` started at or after `sinceMs` whose command line names `checkout` as a whole path, and that
+ * descend from `runPid` where the list still tells it: a parent alive since before the run that is not the run's is
+ * someone else's.
+ */
+export function leftoversIn(listing, sinceMs, checkout, runPid) {
+	const named = new RegExp(`${escaped(flat(checkout))}(?=[/"'\\s]|$)`);
+	const all = new Map(
+		listing.split("\n").flatMap((line) => {
+			const [, pid, parent, startMs, command = ""] =
+				/^\s*(\d+) (\d+) (\d+) (.*?)\s*$/.exec(line) ?? [];
+			return pid
+				? [
+						[
+							Number(pid),
+							{ parent: Number(parent), startMs: Number(startMs), command },
+						],
+					]
+				: [];
+		}),
+	);
+	const isOthers = (pid) => {
+		for (let at = all.get(pid)?.parent, seen = 0; seen < 64; seen++) {
+			if (at === runPid) return false;
+			const above = all.get(at);
+			// gone, or its number reused since: the line is lost, so it may be ours
+			if (!above || above.startMs > (all.get(pid)?.startMs ?? 0)) return false;
+			if (above.startMs < sinceMs - 1000) return true;
+			at = above.parent;
+		}
+		return false;
+	};
+	return [...all].flatMap(([pid, { startMs, command }]) =>
+		pid !== runPid &&
+		startMs >= sinceMs - 1000 &&
+		named.test(flat(command)) &&
+		!isOthers(pid)
+			? [{ pid, command }]
+			: [],
+	);
+}
+
+const leftoversSince = (sinceMs, checkout = root) =>
+	leftoversIn(processList() ?? "", sinceMs, checkout, process.pid);
 
 /** Prints and stops each leftover by its PID (its tree on Windows); how many there were. */
 export function stopLeftovers(sinceMs, checkout = root) {
