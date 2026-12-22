@@ -135,7 +135,9 @@ test.skipIf(skipped !== undefined)(
 			out: attached.out,
 		});
 		const bare = await session.gbench();
-		expect(bare.out.split("\n")[0]).toMatch(/^graph-bench \S+ · store capture: on$/);
+		expect(bare.out.split("\n")[0]).toMatch(
+			/^graph-bench \S+ · store capture: on$/,
+		);
 		expect(bare.out.split("\n")[1]).toStartWith("page http://");
 
 		const input = await session.inputFile("intake.json", { userId: "u1" });
