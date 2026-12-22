@@ -375,9 +375,11 @@ function upgradeLines({ upgradeCopy, gathered }: RunningInstance): string[] {
 	];
 }
 
-/** T15b: one project for every checkout, said once, where the copies are. */
-const gatheredLine = ({ kept, dropped, copies }: GatheredCheckouts): string =>
-	`records of every checkout gathered into this project: ${kept}'s kept${dropped.length ? `, ${dropped.join(", ")} dropped, their spend carried` : ""}; each one's copy: ${copies}`;
+/** T15b: one project for every checkout, said once, where the copies are; or the earlier benches it waits on. */
+const gatheredLine = (gathered: GatheredCheckouts): string =>
+	"waitingOn" in gathered
+		? `records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: stop those benches, then start this one again`
+		: `records of every checkout gathered into this project: ${gathered.kept}'s kept${gathered.dropped.length ? `, ${gathered.dropped.join(", ")} dropped, their spend carried` : ""}; the backup of each: ${gathered.copies}`;
 
 function upgradeCopyLines(upgradeCopy: UpgradeCopy | undefined): string[] {
 	if (!upgradeCopy) return [];

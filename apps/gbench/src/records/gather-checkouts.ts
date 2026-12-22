@@ -21,15 +21,18 @@ import { RECORDS_SCHEMA_VERSION } from "./consts";
 import { copyWhole } from "./copy-before-upgrade";
 import { heldAt } from "./summary-at";
 
-/** What a start gathered: said in one line. */
-export interface GatheredCheckouts {
-	/** The project whose records were kept whole, now the key's. */
-	kept: string;
-	/** Those dropped, their copies kept. */
-	dropped: string[];
-	/** Where the copies of every one gathered are, read back whole before anything moved. */
-	copies: string;
-}
+/** What a start gathered, or the benches of an earlier build it waits on: said in one line. */
+export type GatheredCheckouts =
+	| {
+			/** The project whose records were kept whole, now the key's. */
+			kept: string;
+			/** Those dropped, their copies kept. */
+			dropped: string[];
+			/** Where the copies of every one gathered are, read back whole before anything moved. */
+			copies: string;
+	  }
+	/** Nothing moved: a bench of an earlier build still runs on these records, gathered at the first start once it ends. */
+	| { waitingOn: { folder: string; pid: number }[] };
 
 /** The records of a project, opened to count what it spent; `close` when done. */
 interface Opened {
@@ -81,15 +84,15 @@ function recordedFolderOf(file: string): string | undefined {
 const lastUsedOf = (benchHome: string, folder: string): number =>
 	statSync(join(homeOf(benchHome, folder), "records.sqlite")).mtimeMs;
 
-/** A bench of an earlier build still running on them: they are gathered at a later start. */
-function isServed(benchHome: string, folder: string): boolean {
+/** The pid of a bench of an earlier build still running on its records; none when it ended. */
+function servingPidOf(benchHome: string, folder: string): number | undefined {
 	try {
 		const { pid } = JSON.parse(
 			readFileSync(instanceFileOf(benchHome, folder), "utf8"),
 		) as { pid: number | null };
-		return pid !== null && processIsAlive(pid);
+		return pid !== null && processIsAlive(pid) ? pid : undefined;
 	} catch {
-		return false;
+		return undefined;
 	}
 }
 
@@ -105,14 +108,15 @@ export function gatherCheckouts<R extends Opened>(
 ): GatheredCheckouts | undefined {
 	const held = [key, ...earlierOf(key, benchHome)].filter((folder) => {
 		const records = heldAt(homeOf(benchHome, folder));
-		return (
-			records &&
-			records.schema <= RECORDS_SCHEMA_VERSION &&
-			!(folder !== key && isServed(benchHome, folder))
-		);
+		return records && records.schema <= RECORDS_SCHEMA_VERSION;
 	});
 	if (held.length === 0 || (held.length === 1 && held[0] === key))
 		return undefined;
+	const waitingOn = held.flatMap((folder) => {
+		const pid = folder === key ? undefined : servingPidOf(benchHome, folder);
+		return pid === undefined ? [] : [{ folder, pid }];
+	});
+	if (waitingOn.length) return { waitingOn };
 	// read before the copies, which open them
 	const [kept, ...dropped] = held.sort(
 		(one, other) => lastUsedOf(benchHome, other) - lastUsedOf(benchHome, one),
