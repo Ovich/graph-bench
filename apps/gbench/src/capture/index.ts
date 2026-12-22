@@ -1,7 +1,6 @@
 // capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the human's
 // project, shows what it will write before it writes, and tells `doctor` what the hooks report.
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { repairUnreadableFolder } from "../lib/owner-only-access";

@@ -4,7 +4,6 @@
 // writer belongs to an attached server when it is the process listening on the server's port, or one of its ancestors or
 // descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
-import { join } from "node:path";
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
 import { listenersNow, processTable } from "../lib/process-table";
