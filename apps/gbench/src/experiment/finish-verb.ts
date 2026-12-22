@@ -23,7 +23,8 @@ import {
 	type Unsettled,
 } from "./finished";
 import { changedSince } from "./first-asked";
-import { replaysText, Stopped } from "./replays";
+import { Stopped } from "./replays";
+import { replaysText } from "./replays-text";
 import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, scored } from "./scored";
 import { CONVERSATIONS_LEAST } from "./split";

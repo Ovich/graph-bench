@@ -22,12 +22,12 @@ import {
 	type ReplayReach,
 	type ReplaySender,
 	type ReplaysAsked,
-	type ReplaysDone,
 	replayed,
 	replaySender,
 	replaysMissing,
 	Stopped,
 } from "./replays";
+import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
 import { Work } from "./work";
 

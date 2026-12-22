@@ -52,7 +52,8 @@ import {
 	planOf,
 	recordAgainLines,
 } from "./plan";
-import { atOnceOf, REPLAYS, replaysText } from "./replays";
+import { atOnceOf, REPLAYS } from "./replays";
+import { replaysText } from "./replays-text";
 import { rubricChangesOf, rubricsOf } from "./rubric-history";
 import { scored, unreadTexts } from "./scored";
 import { setAsideIn } from "./set-aside";

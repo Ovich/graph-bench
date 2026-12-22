@@ -5,7 +5,6 @@
 import { EXIT, type ExitCode } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
-import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
@@ -16,6 +15,7 @@ import {
 	RateLimitRoom,
 	type RateLimitWaits,
 } from "./rate-limit-room";
+import { progressText, type ReplaysDone } from "./replays-text";
 
 /** Replays in flight unless gbench.json's `replay."at once"` says: a whole graph makes many calls, some side by side, and
  * the account's limit is the organization's, the person's own app's too (T45). */
@@ -212,21 +212,6 @@ export const costOf = (
 		return sum + (prices.get(found.name) ?? 0);
 	}, 0);
 };
-
-export interface ReplaysDone {
-	cost: number;
-	sent: number;
-	/** The replays asked of the versions this line sent to, as a dry run counts them, and those an earlier line kept. */
-	of: number;
-	before: number;
-	reused: number;
-	/** The replays the version's own code failed: they count. */
-	crashed: { id: string; why: string }[];
-	/** Those that count for nothing: the service, the connection, the time limit. */
-	lost: string[];
-	/** Model calls that never answered (refused by the API, the run cut): not billed, counted $0 (T48). */
-	unanswered: number;
-}
 
 export async function replayed(
 	records: Records,
@@ -681,39 +666,3 @@ function pastCap(
 		? new Stopped(`${over.refused} more`, [...over.next, againLine])
 		: undefined;
 }
-
-/** `12 of 24 replays in, about 4 min left`: the time left as the replays sent so far took, side by side. */
-function progressText(done: ReplaysDone, startedAt: number): string {
-	const isIn = done.before + done.reused + done.sent;
-	const leftMs =
-		((Date.now() - startedAt) / done.sent) *
-		(done.of - isIn - done.lost.length);
-	const left = done.sent ? timeLeftWords(leftMs) : "";
-	return `${isIn} of ${plural(done.of, "replay")} in${left}`;
-}
-
-/** `, about 4 min left`, `, under a minute left`: the CLI's progress and the stage both say it so. */
-export const timeLeftWords = (leftMs: number): string =>
-	leftMs < 60_000
-		? ", under a minute left"
-		: `, about ${Math.round(leftMs / 60_000)} min left`;
-
-/** `$0.15 for 19 of 24 replays: 5 reused from other experiments`: every replay asked and not sent is named (T47). */
-export const replaysText = ({
-	cost,
-	sent,
-	of,
-	before,
-	reused,
-	lost,
-	unanswered,
-}: ReplaysDone): string => {
-	const unsent = [
-		...(reused ? [`${reused} reused from other experiments`] : []),
-		...(before ? [`${before} in from an earlier line`] : []),
-		...(lost.length
-			? [`${lost.length} lost, not by the version's doing: ${lost[0]}`]
-			: []),
-	];
-	return `${moneyText(cost)} for ${of > sent ? `${sent} of ${plural(of, "replay")}` : plural(sent, "replay")}${unsent.length ? `: ${unsent.join(", ")}` : ""}${unanswered ? `; ${plural(unanswered, "model call")} never answered (refused by the API, or the run cut): not billed, $0` : ""}`;
-};

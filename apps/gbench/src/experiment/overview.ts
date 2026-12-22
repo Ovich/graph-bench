@@ -17,7 +17,7 @@ import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
-import { timeLeftWords } from "./replays";
+import { timeLeftWords } from "./replays-text";
 import { setupsOf } from "./setups";
 import { Work } from "./work";
 

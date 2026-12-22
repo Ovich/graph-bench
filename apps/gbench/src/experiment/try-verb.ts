@@ -17,7 +17,8 @@ import type {
 } from "../records";
 import { Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
-import { REPLAYS, replaysText, Stopped } from "./replays";
+import { REPLAYS, Stopped } from "./replays";
+import { replaysText } from "./replays-text";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
 import { crashedText } from "./start-verb";
