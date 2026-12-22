@@ -4,11 +4,11 @@ import {
 	EXIT,
 	type LabFileChange,
 	matchWordsOf,
+	tryCostWordsOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -158,12 +158,12 @@ function tryLine(each: TryRecord, k: number): string {
 			: tryAddress(each.variant, each.n);
 	if (each.status === "sending") return `  ${address}  still answering`;
 	if (each.status === "failed")
-		return `  ${address}  failed  ${each.error ?? ""}  no cost`;
+		return `  ${address}  failed  ${each.error ?? ""}  ${tryCostWordsOf(each)}`;
 	const took =
 		each.endedMs && each.sentMs
 			? `  ${((each.endedMs - each.sentMs) / 1000).toFixed(1)} s`
 			: "";
-	return `  ${address}  answered  ${each.cost === undefined ? "cost —" : moneyText(each.cost)}${took}  ${each.kind === "ask" ? `asked: ${each.question ?? ""}  → ${firstLineOf(each.response)}` : firstLineOf(each.response)}`;
+	return `  ${address}  answered  ${tryCostWordsOf(each)}${took}  ${each.kind === "ask" ? `asked: ${each.question ?? ""}  → ${firstLineOf(each.response)}` : firstLineOf(each.response)}`;
 }
 
 /** Where a variant comes from: its parent, the failed call it was opened from (call-labs#D14), or the baseline. */
@@ -244,7 +244,7 @@ function tryShown(
 			? tryAddress(address.variant, address.n)
 			: `${tryAddress(address.variant, address.n)}/ask:${address.k}`;
 	const lines = [
-		`${about}  ${held.status}${held.cost === undefined ? "" : `  ${moneyText(held.cost)}`}`,
+		`${about}  ${held.status}${held.cost === undefined ? "" : `  ${tryCostWordsOf(held)}`}`,
 		...(held.question ? [`asked: ${held.question}`] : []),
 		...(usage.reported === "whole"
 			? [

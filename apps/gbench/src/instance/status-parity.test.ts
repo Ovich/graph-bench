@@ -12,6 +12,7 @@ import {
 	type StoreLine,
 	type StoreOp,
 	type StoreView,
+	tryCostWordsOf,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
@@ -274,6 +275,56 @@ test("T127 parity: a nested run's origin and call count, and a lab's tries, as t
 	);
 	for (const each of tries.filter((one) => one.error))
 		expect(cli.some((line) => line.includes(each.error as string))).toBe(true);
+}, 30_000);
+
+test("V4-4 parity: a try billed but unanswered, its estimate said alike by show v:, show t:n and the page's read", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = async (address: string) =>
+		(
+			await verbRoutes.show(context, {
+				verb: "show",
+				args: [address],
+				flags: {},
+				folder,
+			})
+		).text;
+	records.labs.create({
+		name: "held",
+		source: { from: "new" },
+		folder: join(folder, "held"),
+	});
+	records.variants.add({
+		name: "held",
+		lab: "held",
+		snapshot: "s",
+		changes: [],
+	});
+	records.tries.add({
+		variant: "held",
+		round: 1,
+		n: 1,
+		kind: "try",
+		status: "failed",
+		cost: 0.00018,
+		estimated: true,
+		sentMs: 1,
+		error: "0 timeout_error: no answer in 60 s",
+	});
+	const lab = (await labResponse(records, "held").json()) as LabDetail;
+	const [held] = lab.rounds.flatMap((round) => round.tries);
+	expect(held?.estimated).toBe(true);
+	const words = tryCostWordsOf(held as NonNullable<typeof held>);
+	expect(words).toBe("about $0.00018, by estimate");
+	expect(await shown("v:held")).toContain(words);
+	expect(await shown("v:held/t:1")).toContain(words);
 }, 30_000);
 
 /** The page's experiment panel and stage, loaded by path: gbench's typecheck never takes in the page's DOM files. */

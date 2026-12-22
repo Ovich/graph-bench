@@ -1,4 +1,5 @@
 // Dollars and shares as both sides write them (cost-cache#D18, #D32, findings#2.7).
+import type { TryStatus } from "./index";
 
 /** Dollars, the same on the page and in the CLI: from $1 two decimals (`$12.30`), below it two figures that count (`$0.012`). */
 export function dollarsText(dollars: number): string {
@@ -14,4 +15,17 @@ export function shareText(share: number): string {
 	if (share > 0 && share < 0.005) return "<1%";
 	if (share < 1 && share >= 0.995) return ">99%";
 	return `${Math.round(share * 100)}%`;
+}
+
+/** A lab try's cost as every view says it (V4-4): a send billed but never answered is counted at the estimate it was sent
+ * with, said so, as the budget counts it; a failure never billed has no cost. `money` is the view's own dollars. */
+export function tryCostWordsOf(
+	held: { status: TryStatus; cost?: number | null; estimated?: boolean },
+	money: (dollars: number) => string = dollarsText,
+): string {
+	if (held.cost === null || held.cost === undefined)
+		return held.status === "failed" ? "no cost" : "cost —";
+	return held.estimated
+		? `about ${money(held.cost)}, by estimate`
+		: money(held.cost);
 }

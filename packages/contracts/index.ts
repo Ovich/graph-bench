@@ -1291,6 +1291,8 @@ export interface LabTry {
 	usage?: Usage;
 	/** Dollars, null when not priced. */
 	cost: number | null;
+	/** Billed but not answered: its cost is the estimate it was sent with (V4-4). */
+	estimated?: true;
 	error?: string;
 }
 

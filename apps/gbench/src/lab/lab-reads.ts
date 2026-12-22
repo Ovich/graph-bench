@@ -141,6 +141,7 @@ function tryOf(each: TryRecord, k: number | undefined): LabTry {
 			: { reply: answerText(each.response), response: each.response }),
 		...(usage ? { usage } : {}),
 		cost: each.cost ?? null,
+		...(each.estimated ? { estimated: true as const } : {}),
 		...(each.error ? { error: each.error } : {}),
 	};
 }

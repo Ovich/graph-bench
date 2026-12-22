@@ -2,13 +2,14 @@
 // experiment. The labs listed; one lab with its recorded answer, each resend's tries as the CLI's `resend` lists them
 // (T127), the questions asked of it with their answers, and each what-if edit as a diff against what it was made from.
 // Read-only.
-import type {
-	CallDetail,
-	LabContext,
-	LabDetail,
-	LabList,
-	LabRound,
-	LabTry,
+import {
+	type CallDetail,
+	type LabContext,
+	type LabDetail,
+	type LabList,
+	type LabRound,
+	type LabTry,
+	tryCostWordsOf,
 } from "@graph-bench/contracts";
 import { denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
@@ -164,9 +165,11 @@ function tryWords(each: LabTry): string {
 	const took =
 		each.tookMs === undefined ? "" : `${(each.tookMs / 1000).toFixed(1)} s`;
 	if (each.status === "sending") return "answering…";
+	// V4-4: the cost in the CLI's words, a send billed but unanswered at its estimate, said so
+	const cost = each.cost === null ? "" : tryCostWordsOf(each, dollars);
 	if (each.status === "failed")
-		return ["failed", each.error ?? "", took].filter(Boolean).join(" · ");
-	return ["answered", dollars(each.cost), took].filter(Boolean).join(" · ");
+		return ["failed", each.error ?? "", cost, took].filter(Boolean).join(" · ");
+	return ["answered", cost, took].filter(Boolean).join(" · ");
 }
 
 /** The files a variant's tries were sent without, read from its context (CLI: `sent without: <files>`). */

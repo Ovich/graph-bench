@@ -8,6 +8,7 @@ import {
 	type LabFileChange,
 	type MatchVerdict,
 	matchWordsOf,
+	tryCostWordsOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Cost, usageOfCall } from "../cost";
@@ -556,8 +557,8 @@ function roundLines(
 			).toFixed(1);
 			const status =
 				each.answer.status === 200 && !each.answer.error
-					? `answered  ${each.cost === null ? "cost —" : moneyText(each.cost)}  ${took} s  ${firstLineOf(each.answer.message)}`
-					: `failed  ${each.answer.status} ${each.answer.error?.type ?? ""}: ${each.answer.error?.message ?? ""}  ${each.estimated && each.cost !== null ? `about ${moneyText(each.cost)}, by estimate` : "no cost"}`;
+					? `answered  ${tryCostWordsOf({ ...each, status: "answered" })}  ${took} s  ${firstLineOf(each.answer.message)}`
+					: `failed  ${each.answer.status} ${each.answer.error?.type ?? ""}: ${each.answer.error?.message ?? ""}  ${tryCostWordsOf({ ...each, status: "failed" })}`;
 			return `  ${tryAddress(variant, each.n)}  ${status}`;
 		}),
 		...(outcome.stoppedAfterFirst
@@ -933,7 +934,11 @@ export async function sentLab(
 	const lab = send.lab;
 	const lines: string[] = [];
 	const bound = boundOf(context);
-	const outcomes: { plan: PlannedVariant; done: Promise<RoundOutcome> }[] = [];
+	const outcomes: {
+		plan: PlannedVariant;
+		round: number;
+		done: Promise<RoundOutcome>;
+	}[] = [];
 	let refusal: VerbAnswer | undefined;
 	for (const plan of send.plans) {
 		// node-replay#D8, #D17: every round asks the send policy; a refused one writes no variant
@@ -944,8 +949,8 @@ export async function sentLab(
 		}
 		// the edits are the last plan's: written once it goes, so a refused send leaves the files as they were
 		if (plan === send.plans.at(-1)) writeFiles(lab.folder, send.edits);
-		const { done } = launchedPlan(context, send, plan, n, options.why);
-		outcomes.push({ plan, done });
+		const { round, done } = launchedPlan(context, send, plan, n, options.why);
+		outcomes.push({ plan, round, done });
 		// a baseline's answer comes before its changed variant is sent
 		await Promise.race([done, bound]);
 	}
@@ -954,11 +959,11 @@ export async function sentLab(
 		bound,
 	]);
 	const ended = Array.isArray(settled);
-	for (const [index, { plan }] of outcomes.entries()) {
+	for (const [index, { plan, round }] of outcomes.entries()) {
 		const outcome = ended ? settled[index] : undefined;
 		const variant = context.records.variants.get(plan.name);
 		lines.push(
-			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (original context)"}  round ${outcome?.round ?? "?"}  ${plural(n, "sample")}${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
+			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (original context)"}  round ${round}  ${plural(n, "sample")}${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
 			...plan.changes.map(
 				(change) => `  changed ${change.file}  ${change.change}`,
 			),
@@ -1112,8 +1117,8 @@ export async function askedTry(
 			`${askAddress}  asked ${typed}: ${question}`,
 			`sent: the try's request, its answer as an assistant turn, the question as a user turn${dropped.length ? `; dropped: ${dropped.join(", ")}` : ""}`,
 			ok
-				? `answer (${outcome.cost === null ? "cost —" : moneyText(outcome.cost)}):\n${answerText(outcome.answer.message)}`
-				: `failed: ${outcome?.answer.status} ${outcome?.answer.error?.message ?? ""}`,
+				? `answer (${tryCostWordsOf({ ...outcome, status: "answered" })}):\n${answerText(outcome.answer.message)}`
+				: `failed: ${outcome?.answer.status} ${outcome?.answer.error?.message ?? ""}${outcome ? `  ${tryCostWordsOf({ ...outcome, status: "failed" })}` : ""}`,
 		].join("\n"),
 		[gbenchLine("show", askAddress)],
 		ok ? EXIT.done : EXIT.failed,
