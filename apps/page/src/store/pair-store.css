@@ -44,6 +44,14 @@
 .pst .pst-counts .edit {
 	color: var(--ink);
 }
+/* a value read whole at 1536 where three lines hold it; longer, a press away (V2-21) */
+.pst .dg-words {
+	-webkit-line-clamp: 3;
+}
+/* a side's head on one line: pair-store.tsx makes its column as wide (V2-21) */
+.pst .dg-row.dg-head > * {
+	white-space: nowrap;
+}
 .pst .dg-head code {
 	font: 500 var(--t2) var(--mono);
 	color: var(--mute);

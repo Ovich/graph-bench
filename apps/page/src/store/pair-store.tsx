@@ -30,6 +30,9 @@ const ROWS_AT_ONCE = 50;
 const ITEM_LEAST = 110;
 const VALUE_LEAST = 96;
 const MONO = 7.25;
+/** A side's head on one line: its counts' characters (12 px), the gap and the cell's room around them. */
+const COUNT_CHARACTER = 7;
+const HEAD_AROUND = 28;
 /** The opened item beside the grid, as pair-store.css's `.pst-split.beside` sets it: its share, its least, the gap. */
 const PANE_SHARE = 0.42;
 const PANE_LEAST = 360;
@@ -83,7 +86,8 @@ export function PairStore(props: {
 		() => sharedSegmentsOf(rows.map((each) => each.namespace)),
 		[rows],
 	);
-	// as wide whatever comes in: the three sides alike, the item the rest, its whole address where there is room
+	// as wide whatever comes in: the three values alike where their heads fit, the item the rest, its whole address where
+	// there is room
 	const room =
 		(isWide && row
 			? width - SPLIT_GAP - Math.max(PANE_LEAST, width * PANE_SHARE)
@@ -103,7 +107,21 @@ export function PairStore(props: {
 		Math.max(ITEM_LEAST, Math.ceil(address * MONO) + 20),
 		room * 0.4,
 	);
+	const counts = [changeCountsOf(a), b ? changeCountsOf(b) : ""] as const;
+	// a side's head never goes over two lines (V2-21): the item gives way first
+	const headWidth = Math.max(
+		...labels.map((label, at) =>
+			Math.ceil(
+				label.length * MONO +
+					(counts[at] ?? "").length * COUNT_CHARACTER +
+					HEAD_AROUND,
+			),
+		),
+	);
 	const value = Math.max(VALUE_LEAST, Math.floor((room - item) / 3));
+	// the two sides as wide as their heads, the seed giving way to keep the item's room
+	const side = Math.max(value, headWidth);
+	const seed = Math.max(VALUE_LEAST, value - 2 * (side - value));
 	const columns: GridColumn<PairRow>[] = [
 		{
 			key: "item",
@@ -122,19 +140,22 @@ export function PairStore(props: {
 		{
 			key: "seed",
 			head: "seed",
-			width: value,
+			width: seed,
+			isTwoLines: true,
 			cell: (each) => <Cell words={seedCellOf(each)} />,
 		},
 		{
 			key: "a",
-			head: <SideHead label={labels[0]} counts={changeCountsOf(a)} />,
-			width: value,
+			head: <SideHead label={labels[0]} counts={counts[0]} />,
+			width: side,
+			isTwoLines: true,
 			cell: (each) => <Cell words={sideCellOf(each, each.a, each.b)} />,
 		},
 		{
 			key: "b",
-			head: <SideHead label={labels[1]} counts={b ? changeCountsOf(b) : ""} />,
-			width: value,
+			head: <SideHead label={labels[1]} counts={counts[1]} />,
+			width: side,
+			isTwoLines: true,
 			cell: (each) =>
 				each.b ? (
 					<Cell words={sideCellOf(each, each.b, each.a)} />
@@ -270,7 +291,7 @@ const MARK_CLASS: Record<Mark, string> = {
 function Cell(props: { words: CellWords }) {
 	const { mark, text, quiet } = props.words;
 	return (
-		<span className={quiet ? "pst-quiet" : undefined} title={text}>
+		<span className={quiet ? "dg-words pst-quiet" : "dg-words"} title={text}>
 			{mark && <b className={`store-mark ${MARK_CLASS[mark]}`}>{mark}</b>}
 			{text}
 		</span>
