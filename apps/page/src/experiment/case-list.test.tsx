@@ -167,6 +167,8 @@ test("each case is a grid: its name and its paired difference on its head line, 
 		/data-component="CasesBand".*case · pair.*CriterionName.*>Δ<\/span>.*data-case=/,
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p1"/);
+	// T51: the lead and its sides apart, never "pairoriginal"
+	expect(html).toMatch(/case · pair(<!-- -->)? <small/);
 });
 
 test("while replays and answers come in the cases stay as recorded; a cell is an outline, then plain, then its answer", () => {

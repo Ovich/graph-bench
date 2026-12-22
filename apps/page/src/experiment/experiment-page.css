@@ -571,6 +571,10 @@
 	line-height: 1.25;
 }
 .xp .xp-band-grid > .pid {
+	/* T51: the lead over which side each answer is, two lines, never run together */
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
 	padding-left: 10px;
 	color: var(--faint);
 }
@@ -648,6 +652,8 @@
 	white-space: nowrap;
 }
 .xp .prow {
+	/* T51: a pair's row ends at its last cell: the difference's column is its case's alone */
+	grid-column: 1 / -2;
 	min-height: 24px;
 	border-radius: var(--r);
 	background: var(--bg2);

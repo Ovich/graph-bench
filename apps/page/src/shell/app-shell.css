@@ -594,6 +594,11 @@ span.rail-flag.waiting {
 	text-underline-offset: 3px;
 	cursor: pointer;
 }
+/* T51: a banner that asks nothing closes on a press */
+.banner .banner-close {
+	float: right;
+	text-decoration: none;
+}
 
 .empty {
 	box-sizing: border-box;

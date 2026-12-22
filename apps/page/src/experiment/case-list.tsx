@@ -520,7 +520,7 @@ function CasesBand(props: {
 			<div className="xp-band-track" ref={track}>
 				<div className="xp-band-grid">
 					<span className="pid">
-						{LEAD}
+						{LEAD}{" "}
 						<small title="Each answer: the first version's, then the second's">
 							{sidesWordsOf(props.a, props.b)}
 						</small>

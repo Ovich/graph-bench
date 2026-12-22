@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RestartedBanner } from "./restarted-banner";
+import { RESTART_SAID_MS, RestartedBanner } from "./restarted-banner";
 import { startsSeenAfter } from "./use-restart-seen";
 
 test("T41: a restart onto another build says the page is the old one and offers the reload, never that it was read anew", () => {
@@ -22,4 +22,12 @@ test("T41: a restart onto another build says the page is the old one and offers 
 	expect(changed).toContain("on a new build: this page is the old one.");
 	expect(changed).toContain('data-testid="reload-new-build"');
 	expect(changed).not.toContain("read anew");
+});
+
+test("T51: the banner closes on a press, and on the same build goes by itself after a minute", () => {
+	const html = renderToStaticMarkup(
+		<RestartedBanner at="2026-12-22T00:41:00Z" newBuild={false} />,
+	);
+	expect(html).toContain('data-testid="close-restarted"');
+	expect(RESTART_SAID_MS).toBe(60_000);
 });
