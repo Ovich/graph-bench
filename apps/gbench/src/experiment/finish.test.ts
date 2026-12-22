@@ -29,7 +29,8 @@ test("held back: the version and the original replayed there, confirmed, the rep
 		`v1 · it says: ${FIRST} · confirmed on the 8 conversations held back · better again: says when`,
 	);
 	expect(answer.text).toContain(
-		"held back     says when: better · 8 of 8 cases",
+		// m11: those held back counted in conversations, as finish names them
+		"held back     says when: better · 8 of 8 conversations up",
 	);
 	expect(answer.text).toContain("the first look at these conversations");
 	// 8 cases, 3 replays, both sides; none of them worked on
@@ -44,7 +45,13 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(page).toContain("- the person: see, work_on, final");
 	// the same line again, and the same with no version: the same answer, nothing sent
 	expect((await shop.finish(worktree)).text).toBe(answer.text);
-	expect((await shop.finish()).text).toBe(answer.text);
+	// m6: with no version, what was learnt: the version confirmed named, never its confirmation again
+	const learnt = await shop.finish();
+	expect(learnt.text).toStartWith(
+		"exp:1 ended: Customers learn when their order arrives\n  v1 confirmed on the 8 conversations held back: gbench show v1",
+	);
+	expect(learnt.text).toContain("ended with nothing replayed: it cost nothing");
+	expect(learnt.text).not.toContain("better again");
 	expect(shop.sent).toHaveLength(before + 48);
 	expect(shop.records.comparisons.of(1)).toHaveLength(3);
 	// T122: ended, show v1 reads finish's comparison, and its next runs: the experiment, never a refused try
@@ -108,10 +115,8 @@ test("none held back: new replays of the same cases, said to prove less, and kep
 		"  none held back: 24 new replays of 8 conversations, made by finish: ",
 	);
 	expect(listed.text).not.toContain("  held back:");
-	await shop.start();
-	expect((await shop.tryIt(worktree)).text.replace(/cost .*/, "")).toBe(
-		tried.text.replace(/cost .*/, ""),
-	);
+	// m7: ended, start never reopens it
+	expect((await shop.start()).exit).toBe(2);
 });
 
 test("another look asks for more evidence, whatever the version; too few conversations for it: nothing is sent", async () => {
@@ -411,4 +416,19 @@ test("T123 (c1v1-4): those held back are one count, in conversations, in the dry
 	expect(show(["v1"])).toMatch(
 		/\n {2}held back: \d+ replays of 6 conversations, made by finish: /,
 	);
+});
+
+test("m7: after finish, start on its file never reopens the ended experiment: it says it ended and points at show", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	await shop.judged(shop.finish(worktree));
+	const sent = shop.sent.length;
+	const again = await shop.start();
+	expect(again.exit).toBe(2);
+	expect(again.text).toStartWith("exp:1 ended: finished · v1 confirmed");
+	expect(again.next[0]).toBe("gbench show");
+	expect(shop.records.experiments.get(1)?.state).toBe("ended");
+	expect(shop.sent).toHaveLength(sent);
 });

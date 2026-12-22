@@ -48,8 +48,18 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
 	// T56, T59a: what a start did that no reader has said yet is this brief's, whichever command started the bench
 	const saidOnce = Records.takeSaidOnce(context.records.project.recordsFolder);
+	// m8: judge files waiting, the judging agent's line comes first
+	const isJudgeWaiting = Boolean(Overview.stageNow(context.records)?.waiting);
 	return {
 		...answer,
+		...(isJudgeWaiting
+			? {
+					next: [
+						"gbench judge",
+						...answer.next.filter((each) => each !== "gbench judge"),
+					],
+				}
+			: {}),
 		text: [
 			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureHereOf(isHookedHere(answer), context.records.project.captureFolder)}`,
 			...(saidOnce ? [saidOnce] : []),

@@ -91,8 +91,22 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 	const result =
 		confirmed &&
 		finishedOf(records, Versions.at(context), experiment, confirmed.version);
-	if (result) return finishedAnswer(context, experiment, result);
-	const path = writeReport(records, experiment, undefined);
+	const path = writeReport(records, experiment, result);
+	// m6: with no version, what was learnt, the version confirmed named, never its confirmation said again
+	if (result && confirmed)
+		return answerOf(
+			context,
+			"finish",
+			[
+				`exp:${experiment.n} ended: ${experiment.setup.file.read.see}`,
+				`  ${confirmed.version} confirmed on ${result.on}: ${gbenchLine("show", confirmed.version)}`,
+				lineOf("report", path),
+				"  ended with nothing replayed: it cost nothing",
+			].join("\n"),
+			[gbenchLine("show", confirmed.version)],
+			EXIT.done,
+			{ report: path },
+		);
 	return answerOf(
 		context,
 		"finish",

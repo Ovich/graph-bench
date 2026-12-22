@@ -158,3 +158,23 @@ test("T47: the line the judging agent waits for is the line as typed, never with
 	);
 	expect(waiting.text).toContain("once gbench finish v2 runs");
 });
+
+test("m3: judge answers within its own bound, never a poll past it", async () => {
+	const shop = shopWith();
+	// a line under way, nothing to judge: the judge waits to its bound
+	const began = performance.now();
+	const held = Work.done(shop.context, "gbench try a", () =>
+		Bun.sleep(1_500).then(
+			() => ({ text: "done", exit: 0, next: [] }) as unknown as VerbAnswer,
+		),
+	);
+	const answer = await judgeVerbOf({
+		answerMs: 1_000,
+		startMs: 60_000,
+		pollMs: 900,
+	})(shop.context);
+	const tookMs = performance.now() - began;
+	expect(answer.exit).toBe(3);
+	expect(tookMs).toBeLessThan(1_200);
+	await held;
+});

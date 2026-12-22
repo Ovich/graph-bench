@@ -372,6 +372,11 @@ function experimentShown(
 		heldReplays(records, record).map(({ version }) => version),
 	);
 	const [named = ""] = Work.doing(records).split(": ");
+	// m2: the original against itself, asked again in the same line, is judgments of that line: counted with the version at
+	// work, as the dry run and start count them
+	const selfChecks = records.comparisons
+		.of(state.n)
+		.filter((each) => isSelfCheck(each));
 	const halt = haltOn(records, state, isUnderway);
 	const shown = state.versions.map(
 		({ name, original, commit, setAside }): OverviewVersion => {
@@ -383,12 +388,16 @@ function experimentShown(
 				);
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
+			const isNamed = isUnderway ? named.split(", ").includes(name) : undefined;
 			const standing = standingOf(
 				records,
 				record,
 				{ name, original },
-				drawn.filter(({ setup }) => setup.b === name),
-				isUnderway ? named.split(", ").includes(name) : undefined,
+				[
+					...drawn.filter(({ setup }) => setup.b === name),
+					...(isNamed && !original ? selfChecks : []),
+				],
+				isNamed,
 			);
 			const progress = isUnderway &&
 				standing && {

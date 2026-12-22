@@ -566,3 +566,25 @@ test("round 2 parity: the stage's words and judge files waiting as the brief say
 		standingWordOf({ standing: "no clear difference" } as never),
 	);
 }, 60_000);
+
+test("m8: bare gbench with judge files waiting has the judging agent's line first in its next", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Compare } = await import("../compare");
+	const shop = shopWith({ conversations: 24 });
+	const line = shop.start();
+	for (let i = 0; i < 300; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
+	}
+	const brief = await verbRoutes.brief(
+		{
+			...shop.context,
+			defaultServers: [],
+			runningServers: () => Promise.resolve([]),
+		} as InstanceContext,
+		{ verb: "brief", args: [], flags: {}, folder: shop.folder },
+	);
+	expect(brief.next[0]).toBe("gbench judge");
+	await shop.judged(line);
+}, 60_000);

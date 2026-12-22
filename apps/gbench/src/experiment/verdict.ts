@@ -101,17 +101,24 @@ export function parentIn(
 		: undefined;
 }
 
-const unitOf = ({ n, cases }: CriterionVerdict) => {
-	const unit = n === cases ? "case" : "conversation";
+/** What a verdict counts in: conversations held back, or made anew to confirm, always (m11: as finish names them); else
+ * cases where each conversation is one. */
+const unitOf = (
+	{ n, cases }: CriterionVerdict,
+	{ look, isFresh }: Pick<ComparisonState, "look" | "isFresh">,
+) => {
+	const unit =
+		n === cases && look === undefined && !isFresh ? "case" : "conversation";
 	return n === 1 ? unit : `${unit}s`;
 };
 
 function questionText(
 	verdict: CriterionVerdict,
-	{ confidence }: ComparisonState,
+	state: ComparisonState,
 ): string {
+	const { confidence } = state;
 	const { moved, n, standing, needed, identical } = verdict;
-	const unit = unitOf(verdict);
+	const unit = unitOf(verdict, state);
 	if (identical !== undefined) return "the same output on every case";
 	if (standing === "too few cases" && !n) return "nothing to read on any case";
 	if (standing === "too few cases")

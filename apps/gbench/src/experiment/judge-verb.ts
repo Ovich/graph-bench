@@ -105,6 +105,15 @@ export const judgeVerbOf =
 					EXIT.stillRunning,
 				);
 			}
-			await Bun.sleep(Math.min(waits.pollMs ?? 500, waits.answerMs));
+			// m3: never a poll past its own bound
+			await Bun.sleep(
+				Math.max(
+					1,
+					Math.min(
+						waits.pollMs ?? 500,
+						waits.answerMs - (performance.now() - began),
+					),
+				),
+			);
 		}
 	};

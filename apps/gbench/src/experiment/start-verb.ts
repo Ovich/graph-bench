@@ -45,6 +45,7 @@ import {
 	questionsOf,
 } from "./final-step";
 import { offerLabels } from "./labels";
+import { Overview } from "./overview";
 import { permissionsMissing } from "./permissions";
 import {
 	firstTriedFault,
@@ -391,6 +392,20 @@ async function started(
 	);
 	if ("refused" in planned)
 		return refused(context, "start", planned.refused, [...planned.next, again]);
+	// m7: one finish ended on a version's result is never reopened by its file: said, its result read with show; one
+	// another start stopped, or ended with nothing found, goes on, as it did
+	const shown =
+		held?.state === "ended" &&
+		records.decisions.of(held.n).length > 0 &&
+		Overview.of(records).experiments.find((each) => each.n === held.n);
+	if (held && shown && shown.ended === "finished") {
+		return refused(
+			context,
+			"start",
+			`${experimentAddress(held.n)} ended: ${shown?.stage?.words ?? "finished"}; its file starts it no more: another experiment takes other cases, steps or original`,
+			["gbench show", "gbench start --help"],
+		);
+	}
 	const { plan } = planned;
 	const replays = held?.setup.replays ?? REPLAYS;
 	const over = capGate(
