@@ -64,7 +64,11 @@ export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
 export type { CaptureWriter, ProcessProbe } from "./capture-writers";
 export { olderHookLine, writerWords } from "./capture-writers";
-export { captureHookPaths, thisBuildsHook } from "./hook-files";
+export {
+	captureHookPaths,
+	hookBuildWords,
+	thisBuildsHook,
+} from "./hook-files";
 export type { RedactionResult } from "./redaction-self-test";
 
 interface CaptureRequest {

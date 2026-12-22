@@ -1,7 +1,7 @@
 // What doctor says of the processes it does not run: the bench's instance as it stands, and the hook each attached
 // server's own process loaded (T12).
 import type { CaptureWriter } from "../capture";
-import { olderHookLine, thisBuildsHook } from "../capture";
+import { hookBuildWords, olderHookLine, thisBuildsHook } from "../capture";
 import type { InstanceStanding } from "../instance";
 
 /** The instance as it stands: running (and how fast it answered), busy and with what, or not running; a fault it kept. */
@@ -28,14 +28,6 @@ export function instanceLines(instance: InstanceStanding | null): string[] {
 	}
 }
 
-/** The hook a server loaded, said: this build's (or the repository's source), another's, one naming no version. */
-const hookWords = (hook: string | null): string =>
-	hook === thisBuildsHook() || hook === "source"
-		? "this build"
-		: hook === null
-			? "hook of an older gbench"
-			: `hook ${hook}`;
-
 /**
  * `store capture: on · http://localhost:2024 hooked (this build), no graph call yet` (T39): from each attached server's
  * own capture state, the one its line above says.
@@ -48,7 +40,7 @@ export function storeCaptureOf(
 	return `${line} · ${hooked
 		.map(
 			({ server, hook, called }) =>
-				`${server} hooked${hook === undefined ? "" : ` (${hookWords(hook)})`}${called ? "" : ", no graph call yet"}`,
+				`${server} hooked${hook === undefined ? "" : ` (${hookBuildWords(hook)})`}${called ? "" : ", no graph call yet"}`,
 		)
 		.join("; ")}`;
 }

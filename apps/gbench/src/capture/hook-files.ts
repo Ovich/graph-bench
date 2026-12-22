@@ -77,6 +77,14 @@ const hookFolder = (): string =>
 export const thisBuildsHook = (): string =>
 	basename(dirname(dirname(captureHookPaths().nodeHook)));
 
+/** The hook a server loaded, said: this build's (or the repository's source), another's, one naming no version. */
+export const hookBuildWords = (hook: string | null): string =>
+	hook === thisBuildsHook() || hook === "source"
+		? "this build"
+		: hook === null
+			? "hook of an older gbench"
+			: `hook ${hook}`;
+
 /** Where this build's hooks live, written or not. */
 export function captureHookPaths(): CaptureHookPaths {
 	const versionFolder = hookFolder();
