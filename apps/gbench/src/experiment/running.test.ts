@@ -7,6 +7,7 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
+import { ReplayCrashed } from "../replay";
 import { stateOf } from "./experiment-state";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -634,4 +635,36 @@ test("T49 item 5: judgments made before whole reads are asked again on the kept 
 	shop.context.notes = [];
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.context.notes).toEqual([]);
+});
+
+test("T54: the original failing in its own replay is never 'the same way' as a version that did not fail", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", FIRST);
+	const why =
+		"SyntaxError: Expected ':' after property name in JSON at position 5800";
+	let failedOnce = "";
+	shop.ways.onReplay = (id) => {
+		const [, caseName = "", version, k] = id.split("/");
+		if (version !== "original" || k !== "4" || failedOnce) return;
+		failedOnce = id;
+		throw new ReplayCrashed(why, [], {
+			id,
+			caseName,
+			version,
+			commit: shop.records.versions.get("original")?.commit ?? "",
+			nodes: [],
+			sources: null,
+			calls: [],
+			cost: 0,
+			cache: { read: 0, write: 0 },
+			ms: 1,
+			failed: why,
+		});
+	};
+	const answer = await shop.judged(shop.tryIt(worktree, { replays: "4" }));
+	expect(failedOnce).not.toBe("");
+	expect(shop.records.samples.get(failedOnce)?.failed).toBe(why);
+	expect(answer.text).not.toContain("fail the same way");
+	expect(answer.exit).toBe(0);
 });

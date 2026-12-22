@@ -248,7 +248,11 @@ function refuseProjectsError(
 	const before = new Set(
 		samplesOf(records, n, original).flatMap((each) => each.failed ?? []),
 	);
-	const shared = crashed.find(({ why }) => before.has(why));
+	// the version's own failures only: the original's just replayed are in `crashed` too, and match themselves (T54)
+	const shared = crashed.find(
+		({ id, why }) =>
+			records.samples.get(id)?.version === version && before.has(why),
+	);
 	if (shared)
 		throw new Stopped(
 			`${version} and the original fail the same way, so it is the project's: ${shared.why}`,
