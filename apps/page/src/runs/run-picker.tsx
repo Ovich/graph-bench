@@ -387,7 +387,7 @@ export function OtherGraphsByRecording(props: {
 }
 
 /** The picked recording's runs of the other graphs, by graph, then thread. */
-function RecordingRuns(props: {
+export function RecordingRuns(props: {
 	name?: string;
 	runs?: RunListing[];
 	shownGraphId?: string;
@@ -439,11 +439,10 @@ function RecordingRuns(props: {
 											{run.code && (
 												<span title={run.code.checkout}> · {run.code.at}</span>
 											)}
-											{run.startedBy === "seeded"
-												? " · seeded"
-												: run.byBench
-													? ""
-													: ` · started by ${run.startedBy}`}
+											<span data-testid="recording-run-origin">
+												{" "}
+												· {runOriginOf(run)}
+											</span>
 										</span>
 										{run.startedAtNode && (
 											<span

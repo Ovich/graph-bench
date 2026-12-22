@@ -6,6 +6,7 @@ import {
 	CodeOf,
 	GraphRunRow,
 	OtherGraphsByRecording,
+	RecordingRuns,
 	runCountWordsOf,
 } from "./run-picker";
 
@@ -91,4 +92,24 @@ test("V2-31: a project with no recording says so once read, never a wait with no
 	const reading = otherGraphs(undefined);
 	expect(reading).toContain("…");
 	expect(reading).not.toContain("no recording yet");
+});
+
+test("the other graphs' runs, by recording, say who started each in the picker's words", () => {
+	const html = renderToStaticMarkup(
+		<RecordingRuns
+			name="rec 1"
+			runs={[
+				runOf("r1", { byBench: false, startedBy: "app" }),
+				runOf("r2", { byBench: true, startedBy: "seeded" }),
+				runOf("r3", { byBench: true, startedBy: "graph-bench" }),
+			]}
+			shownGraphId="other_graph"
+			onPick={() => {}}
+		/>,
+	);
+	const origins = [
+		...html.matchAll(/data-testid="recording-run-origin"> · ([^<]*)</g),
+	].map((match) => match[1]);
+	// the listing comes newest first; a thread reads oldest first
+	expect(origins).toEqual(["graph-bench", "seeded", "app"]);
 });
