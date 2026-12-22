@@ -1,9 +1,11 @@
 // The capture hooks as files the user's server can load: the binary embeds their sources as text and writes them, unchanged
-// and read-only, to `<home>/capture/<version>/`, where `capture on` points the project's config (capture-hook#D1, D19).
-// The version is in the path, so a hook never changes behind a configuration that names it.
+// and read-only, to `<home>/capture/<version>-<content>/`, where `capture on` points the project's config (capture-hook#D1,
+// D19). The version and the hooks' content are in the path, so a hook never changes behind a server that loaded it (T19).
+import { createHash } from "node:crypto";
 import {
 	chmodSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -19,6 +21,7 @@ import pythonHookSource from "../../capture/python/graph_bench_capture.py" with 
 	type: "text",
 };
 import { benchHomeOf } from "../lib/bench-home";
+import { processIsAlive } from "../lib/process-alive";
 import { GBENCH_VERSION } from "../lib/version";
 
 const NODE_HOOK_RELATIVE_PATH = join("node", "capture.mjs");
@@ -38,14 +41,24 @@ interface CaptureHookPaths {
 	pythonHookFolder: string;
 }
 
-/** This build's hook folder: the version, and a dev build's sha (`GBENCH_BUILD`), so dev and npm never share one hook. */
+/** Where each hook writes `<pid>` as a server loads it (capture.mjs, graph_bench_capture.py): its folder is in use. */
+const LOADED_RELATIVE_PATH = "loaded";
+
+const hookSources: [string, string][] = [
+	[NODE_STORE_CAPTURE_RELATIVE_PATH, nodeStoreCaptureSource],
+	[NODE_HOOK_RELATIVE_PATH, nodeHookSource],
+	[PYTHON_HOOK_RELATIVE_PATH, pythonHookSource],
+];
+
+/** This build's hook folder: the version and a digest of the hooks, the same for two builds whose hooks are the same. */
 const hookFolder = (): string =>
 	join(
 		benchHomeOf(),
 		"capture",
-		process.env.GBENCH_BUILD
-			? `${GBENCH_VERSION}-dev-${process.env.GBENCH_BUILD}`
-			: GBENCH_VERSION,
+		`${GBENCH_VERSION}-${createHash("sha256")
+			.update(hookSources.map(([, source]) => source).join("\0"))
+			.digest("hex")
+			.slice(0, 12)}`,
 	);
 
 /** Where this build's hooks live, written or not. */
@@ -69,20 +82,42 @@ function writeReadOnlyUnlessSame(path: string, source: string): void {
 	chmodSync(path, READ_ONLY_MODE);
 }
 
-/** Writes this version's hook files once, as embedded; the instance calls it at its start. */
+/** Every other build's hook folder that no live server loaded, removed: the current one and those in use stay. */
+export function pruneUnusedHookFolders(
+	isAlive: (pid: number) => boolean = processIsAlive,
+): string[] {
+	const current = hookFolder();
+	const home = dirname(current);
+	return readdirSync(home, { withFileTypes: true })
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => join(home, entry.name))
+		.filter((folder) => {
+			if (folder === current) return false;
+			try {
+				return !readdirSync(join(folder, LOADED_RELATIVE_PATH)).some((pid) =>
+					isAlive(Number(pid)),
+				);
+			} catch {
+				// none loaded it since loads were marked
+				return true;
+			}
+		})
+		.filter((folder) => {
+			try {
+				rmSync(folder, { recursive: true, force: true });
+				return true;
+			} catch {
+				// a file held open (Windows): the next start tries again
+				return false;
+			}
+		});
+}
+
+/** Writes this build's hook files once, as embedded, and prunes the unused ones; the instance calls it at its start. */
 export function writeCaptureHookFiles(): CaptureHookPaths {
 	const versionFolder = hookFolder();
-	writeReadOnlyUnlessSame(
-		join(versionFolder, NODE_STORE_CAPTURE_RELATIVE_PATH),
-		nodeStoreCaptureSource,
-	);
-	writeReadOnlyUnlessSame(
-		join(versionFolder, NODE_HOOK_RELATIVE_PATH),
-		nodeHookSource,
-	);
-	writeReadOnlyUnlessSame(
-		join(versionFolder, PYTHON_HOOK_RELATIVE_PATH),
-		pythonHookSource,
-	);
+	for (const [path, source] of hookSources)
+		writeReadOnlyUnlessSame(join(versionFolder, path), source);
+	pruneUnusedHookFolders();
 	return captureHookPaths();
 }

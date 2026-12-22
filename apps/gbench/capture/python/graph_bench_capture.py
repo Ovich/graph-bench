@@ -93,6 +93,13 @@ def _capture_is_on():
         return False
     _capture["started"] = True
     try:
+        # this hook's folder is in use while this process lives: the bench never prunes it (T19)
+        loaded = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "loaded")
+        os.makedirs(loaded, exist_ok=True)
+        open(os.path.join(loaded, str(os.getpid())), "a").close()
+    except Exception:
+        pass
+    try:
         _capture["file"] = os.path.join(capture_dir, f"{os.getpid()}.jsonl")
         if os.environ.get("CI"):
             _write_status("load", inactive="CI", cwd=os.getcwd())

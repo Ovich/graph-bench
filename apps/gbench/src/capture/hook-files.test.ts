@@ -1,6 +1,14 @@
 // The hooks the binary embeds are written to the home, unchanged and read-only, under this version (capture-hook#D19).
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { GBENCH_VERSION } from "../lib/version";
@@ -19,18 +27,11 @@ afterAll(() => {
 	rmSync(scratchHome, { recursive: true, force: true });
 });
 
-test("writes the hooks as the repository holds them, under the version, read-only", async () => {
+test("writes the hooks as the repository holds them, under the version and their content, read-only", async () => {
 	const { writeCaptureHookFiles } = await import("./hook-files");
 	const paths = writeCaptureHookFiles();
-	expect(paths.nodeHook).toBe(
-		join(
-			scratchHome,
-			".graph-bench",
-			"capture",
-			GBENCH_VERSION,
-			"node",
-			"capture.mjs",
-		),
+	expect(dirname(dirname(paths.nodeHook))).toStartWith(
+		join(scratchHome, ".graph-bench", "capture", `${GBENCH_VERSION}-`),
 	);
 	expect(readFileSync(paths.nodeHook, "utf8")).toBe(
 		readFileSync(join(sourcesFolder, "node/capture.mjs"), "utf8"),
@@ -45,4 +46,30 @@ test("writes the hooks as the repository holds them, under the version, read-onl
 	);
 	expect(statSync(paths.nodeHook).mode & 0o222).toBe(0);
 	expect(writeCaptureHookFiles()).toEqual(paths);
+});
+
+test("T19: the other builds' hook folders no live server loaded are pruned; the current one and those in use stay", async () => {
+	const { pruneUnusedHookFolders, writeCaptureHookFiles } = await import(
+		"./hook-files"
+	);
+	const current = dirname(dirname(writeCaptureHookFiles().nodeHook));
+	const home = dirname(current);
+	const folder = (name: string, loadedBy?: number) => {
+		const path = join(home, name);
+		mkdirSync(join(path, "node"), { recursive: true });
+		writeFileSync(join(path, "node", "capture.mjs"), "", { mode: 0o444 });
+		if (loadedBy !== undefined) {
+			mkdirSync(join(path, "loaded"), { recursive: true });
+			writeFileSync(join(path, "loaded", String(loadedBy)), "");
+		}
+		return path;
+	};
+	const stale = folder("0.2.3");
+	const ended = folder("0.2.3-dev-abc", 999_999);
+	const live = folder("0.2.4-aaaaaaaaaaaa", 4242);
+	expect(pruneUnusedHookFolders((pid) => pid === 4242).sort()).toEqual(
+		[stale, ended].sort(),
+	);
+	expect([existsSync(current), existsSync(live)]).toEqual([true, true]);
+	expect([existsSync(stale), existsSync(ended)]).toEqual([false, false]);
 });

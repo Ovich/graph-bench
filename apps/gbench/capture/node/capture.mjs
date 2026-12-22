@@ -11,7 +11,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installStoreCapture } from "./store-capture.mjs";
@@ -489,6 +489,12 @@ function install() {
 }
 
 if (CAPTURE_FILE) {
+	// this hook's folder is in use while this process lives: the bench never prunes it (T19)
+	try {
+		const loaded = new URL("../loaded/", import.meta.url);
+		mkdirSync(loaded, { recursive: true });
+		writeFileSync(new URL(String(process.pid), loaded), "");
+	} catch {}
 	try {
 		if (process.env.CI)
 			writeStatus("load", {
