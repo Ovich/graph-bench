@@ -1,5 +1,6 @@
 // Every project's experiments and its budget, for the index: read from its records as they are, whether its bench runs or
 // not, so the index starts none. Worked out again only when a project's records changed.
+import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectsExperiments } from "@graph-bench/contracts";
 import { spendingOf } from "../cost";
@@ -27,6 +28,20 @@ function shownOf(records: Records): Shown {
 	};
 }
 
+/** The records' files as they stand: any process's write changes them, which a connection opened anew never shows (V2-14). */
+function filesMarkOf(homeDir: string): string {
+	return ["records.sqlite", "records.sqlite-wal"]
+		.map((name) => {
+			try {
+				const { mtimeMs, size } = statSync(join(homeDir, name));
+				return `${mtimeMs}:${size}`;
+			} catch {
+				return "-";
+			}
+		})
+		.join(" ");
+}
+
 function experimentsAt(homeDir: string, folder: string): Shown | undefined {
 	let reader: ReturnType<typeof Records.readHome>;
 	try {
@@ -38,7 +53,7 @@ function experimentsAt(homeDir: string, folder: string): Shown | undefined {
 	try {
 		// what an overview asks of the records is only read
 		const records = reader as unknown as Records;
-		const mark = Overview.markOf(records);
+		const mark = filesMarkOf(homeDir);
 		const before = kept.get(homeDir);
 		if (before?.mark === mark) return before.shown;
 		const shown = shownOf(records);

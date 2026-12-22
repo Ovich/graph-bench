@@ -35,6 +35,8 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	return {
 		...answer,
 		text: `gbench ${GBENCH_VERSION} · ${storeCaptureLine()}\n${answer.text}`,
+		// the person's Activity: what was read, never the CLI's version line (V2-18)
+		said: "read the bench's brief",
 	};
 };
 

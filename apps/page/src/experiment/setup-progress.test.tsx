@@ -1,7 +1,7 @@
 // Setup shown on the page (prototype setup-progress): the cases kept by graph filling from the first kept run, then an
 // experiment `start --dry-run` drafted, its steps counted on its line and told under it once pressed, until it starts.
 import { expect, test } from "bun:test";
-import type { ExperimentsOverview } from "@graph-bench/contracts";
+import type { ExperimentsOverview, PoolGraph } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CasePool } from "./case-pool";
 import { experiment, poolAt, setupAt } from "./experiment.fixture";
@@ -187,4 +187,18 @@ test("T26: some checkouts record, others not: the same truth as the rail's count
 	expect(text).toContain("JOBAPP intake-restore draft-fixtures");
 	expect(text).toContain("to record in all of them (draft-fixtures too)");
 	expect(text).not.toContain("recording is off");
+});
+
+test("V2-17: stale cases are never offered for a draft: said stale, with how to keep fresh ones", () => {
+	const allStale = poolAt(3).map((graph) => ({ ...graph, stale: graph.kept }));
+	const said = textOf(shown({ pool: allStale }));
+	expect(said).not.toContain("It drafts one");
+	expect(said).toContain(
+		"The 3 cases kept of intake are stale, recorded under an older dataVersion: run the graph again while recording to keep cases it can replay.",
+	);
+	const [intake, ...rest] = poolAt(3);
+	const some = textOf(
+		shown({ pool: [{ ...(intake as PoolGraph), stale: 3 }, ...rest] }),
+	);
+	expect(some).toContain("It drafts one from the 2 cases kept of application.");
 });

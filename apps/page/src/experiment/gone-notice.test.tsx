@@ -32,6 +32,16 @@ test("dropped by an upgrade: when, from which format, how many, spend counted, t
 	expect(html).not.toContain("No experiment 3");
 });
 
+test("V2-17: one experiment dropped is said in the singular", () => {
+	expect(
+		goneWhyOf(1, [], {
+			experiments: { count: 0, dropped: { ...dropped, count: 1 } },
+		}),
+	).toContain(
+		"the 1 experiment made before it was dropped, its spend still counted.",
+	);
+});
+
 test("not dropped (newer than what the records hold, or no upgrade): the checkout this bench serves and what it holds, no guess", () => {
 	const why = goneWhyOf(9, [4, 5], instance);
 	expect(why).toContain(

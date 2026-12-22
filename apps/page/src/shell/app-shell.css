@@ -327,18 +327,26 @@ span.rail-flag.waiting {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-/* a long name is cut in its middle: its end, where ids that share a start differ, stays (V2-2) */
-.rail .g .gname:has(.gtail) {
+/* a long name is cut where its neighbours' are alike: the shared start first, down to its ellipsis; the part that tells it
+   apart stays whole; the shared end after it (V2-2, V2-12) */
+.rail .g .gname.cut {
 	display: flex;
 	text-overflow: clip;
 }
 .rail .g .ghead {
-	min-width: 0;
+	flex: 0 1000 auto;
+	min-width: 2ch;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.rail .g .gtail {
+.rail .g .gkeep {
 	flex: none;
+}
+.rail .g .gtail {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .rail button.g.dim .gname,
 .rail .g .gstate {
@@ -964,13 +972,13 @@ button.cl:hover {
 	text-align: right;
 	white-space: nowrap;
 }
-/* T26: the bench away: its banner, the try-now at its end; what was last read stays, dimmed */
-.banner.split {
+/* T26: the bench away: its banner, the try-now at its end; what was last read stays, dimmed (V2-11: never `.split`, the side-by-side grid's, which made it fill the pane) */
+.banner.with-retry {
 	display: flex;
 	gap: 10px;
 	align-items: baseline;
 }
-.banner.split button {
+.banner.with-retry button {
 	margin-left: auto;
 }
 .main.stale > :not(.banner) {
@@ -995,4 +1003,18 @@ button.cl:hover {
 }
 .main:focus {
 	outline: none;
+}
+/* V2-10: the rail before the bench's first answer: lines where its parts will be, nothing claimed */
+.rail-sk {
+	display: block;
+	height: 10px;
+	margin: 9px 8px;
+	border-radius: 4px;
+	background: var(--plain);
+}
+.rail-reading .rail-sk:nth-child(2) {
+	width: 70%;
+}
+.rail-reading .rail-sk:nth-child(3) {
+	width: 80%;
 }

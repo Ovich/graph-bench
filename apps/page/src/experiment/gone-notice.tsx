@@ -19,7 +19,7 @@ export function goneWhyOf(
 		? `its records hold ${held.length === 1 ? "experiment" : "experiments"} ${held.join(", ")}`
 		: "its records hold no experiment yet";
 	if (dropped && (!held.length || n < Math.min(...held)))
-		return `The bench's records were upgraded at ${localTimeOf(dropped.at, "minutes")} (format ${dropped.fromSchema} → ${dropped.toSchema}): the ${countOf(dropped.count, "experiment")} made before it were dropped, their spend still counted.${dropped.copy ? ` A copy of the records as they were: ${dropped.copy}` : ""}`;
+		return `The bench's records were upgraded at ${localTimeOf(dropped.at, "minutes")} (format ${dropped.fromSchema} → ${dropped.toSchema}): the ${countOf(dropped.count, "experiment")} made before it ${dropped.count === 1 ? "was dropped, its" : "were dropped, their"} spend still counted.${dropped.copy ? ` A copy of the records as they were: ${dropped.copy}` : ""}`;
 	const started = instance?.instance
 		? `The bench started at ${localTimeOf(instance.instance.startedAt, "minutes")}. `
 		: "";

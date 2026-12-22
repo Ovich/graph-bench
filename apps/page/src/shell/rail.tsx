@@ -72,6 +72,8 @@ export function Rail(props: {
 	agentAt?: PageAddress;
 	beat: number;
 }) {
+	/** Nothing read of the bench yet: no budget, recording or server is claimed before its answer (V2-10). */
+	const reading = props.state === null;
 	const pulse = (
 		<Pulse beat={props.beat} off={props.disconnected} title={AGENT_HERE} />
 	);
@@ -129,7 +131,11 @@ export function Rail(props: {
 				</a>
 			</div>
 			{/* the project's own, so under its name: never beside one screen's entry */}
-			<SpendingCapLine spending={props.state?.spending} />
+			{reading ? (
+				<i className="rail-sk" />
+			) : (
+				<SpendingCapLine spending={props.state?.spending} />
+			)}
 			<button
 				type="button"
 				className={
@@ -181,12 +187,16 @@ export function Rail(props: {
 					{props.agentAt && !onExperiments && pulse}
 					{strongest && <i className={`rail-flag gmark ${strongest}`} />}
 				</button>
-				<RecordBar
-					recording={props.state?.recording}
-					disconnected={props.disconnected}
-				/>
+				{!reading && (
+					<RecordBar
+						recording={props.state?.recording}
+						disconnected={props.disconnected}
+					/>
+				)}
 				<div className="rail-servers">
-					{servers.length + notAttached.length === 0 &&
+					{reading && <GraphsReading />}
+					{!reading &&
+						servers.length + notAttached.length === 0 &&
 						props.state?.langgraphConfig !== null && (
 							<div className="empty2" data-testid="sidebar-no-graph">
 								no graph attached yet
@@ -226,10 +236,16 @@ export function Rail(props: {
 				data-testid="sources-line"
 				data-component="sources-status"
 			>
-				<ServersSummary
-					servers={servers}
-					app={props.state?.langgraphConfig === null}
-				/>
+				{reading ? (
+					<span className="srvsum" data-testid="rail-reading">
+						Reading the bench…
+					</span>
+				) : (
+					<ServersSummary
+						servers={servers}
+						app={props.state?.langgraphConfig === null}
+					/>
+				)}
 				<button
 					type="button"
 					className="rail-icon theme"
@@ -253,6 +269,22 @@ export function Rail(props: {
 }
 
 type RailProps = Parameters<typeof Rail>[0];
+
+/** The graphs before the bench's first answer: lines where they will be, never "no graph attached yet". */
+function GraphsReading() {
+	return (
+		<div
+			className="rail-reading"
+			data-component="GraphsReading"
+			role="status"
+			aria-label="reading the graphs"
+		>
+			<i className="rail-sk" />
+			<i className="rail-sk" />
+			<i className="rail-sk" />
+		</div>
+	);
+}
 
 function Server(props: { server: AgentServerState; rail: RailProps }) {
 	const { server, rail } = props;
@@ -369,11 +401,13 @@ function Graphs(props: {
 		graph.runCount !== 0 ||
 		graph.graph_id === rail.shownGraph;
 	const never = graphs.filter((graph) => !ranOrShown(graph));
+	const shared = sharedEndsOf(graphs.map((graph) => graph.name));
 	const row = (graph: GraphState) => (
 		<GraphRow
 			key={graph.graph_id}
 			graph={graph}
 			rail={rail}
+			shared={shared}
 			title={titleOf?.(graph.graph_id)}
 		/>
 	);
@@ -390,21 +424,67 @@ function Graphs(props: {
 	);
 }
 
-/** How many of a long name's last characters stay in sight: where ids that share a start differ (V2-2). */
+/** How many of a long name's last characters stay in sight when it shares no start and end with its neighbours (V2-2). */
 const NAME_END = 8;
 
-/** A graph's name, cut in its middle when it must be, its end kept; whole in its title. */
-function GraphName({ name }: { name: string }) {
+/** Where a name's words part: a cut between two never splits one. */
+const WORD_EDGE = /[_\-.]/;
+
+/** What the names of one list start and end with alike, cut at a word's edge: the part between tells them apart (V2-12). */
+function sharedEndsOf(names: string[]): { start: number; end: number } {
+	if (names.length < 2) return { start: 0, end: 0 };
+	const [first = "", ...rest] = names;
+	let start = 0;
+	while (
+		start < first.length &&
+		rest.every((name) => name[start] === first[start])
+	)
+		start++;
+	let end = 0;
+	while (
+		end < first.length - start &&
+		rest.every(
+			(name) =>
+				end < name.length - start && name.at(-1 - end) === first.at(-1 - end),
+		)
+	)
+		end++;
+	// back to the nearest word edge, the edge itself kept with the shared part
+	while (start > 0 && !WORD_EDGE.test(first[start - 1] ?? "")) start--;
+	while (end > 0 && !WORD_EDGE.test(first.at(-end) ?? "")) end--;
+	return { start, end };
+}
+
+/** A long name in three: its shared start, cut first; the part that tells it from its neighbours, always whole; its end. */
+function namePartsOf(name: string, shared: { start: number; end: number }) {
+	const differs = name.slice(shared.start, name.length - shared.end);
+	return differs && shared.start + shared.end > 0
+		? {
+				head: name.slice(0, shared.start),
+				keep: differs,
+				tail: name.slice(name.length - shared.end),
+			}
+		: { head: name.slice(0, -NAME_END), keep: name.slice(-NAME_END), tail: "" };
+}
+
+/** A graph's name, cut where its neighbours' are alike when it must be; whole in its title. */
+function GraphName(props: {
+	name: string;
+	shared: { start: number; end: number };
+}) {
+	const { name } = props;
+	if (name.length <= 2 * NAME_END)
+		return (
+			<span className="gname" title={name}>
+				{name}
+			</span>
+		);
+	const { head, keep, tail } = namePartsOf(name, props.shared);
 	return (
-		<span className="gname" title={name}>
-			{name.length > 2 * NAME_END ? (
-				<>
-					<span className="ghead">{name.slice(0, -NAME_END)}</span>
-					<span className="gtail">{name.slice(-NAME_END)}</span>
-				</>
-			) : (
-				name
-			)}
+		<span className="gname cut" title={name}>
+			{head && <span className="ghead">{head}</span>}
+			<span className="gkeep">{keep}</span>
+			{tail && <span className="gtail">{tail}</span>}
 		</span>
 	);
 }
@@ -412,6 +492,7 @@ function GraphName({ name }: { name: string }) {
 function GraphRow(props: {
 	graph: GraphState;
 	rail: RailProps;
+	shared: { start: number; end: number };
 	title?: string;
 }) {
 	const { graph, rail } = props;
@@ -437,7 +518,7 @@ function GraphRow(props: {
 				data-testid={mark ? `mark-${graph.graph_id}` : undefined}
 				title={mark}
 			/>
-			<GraphName name={graph.name} />
+			<GraphName name={graph.name} shared={props.shared} />
 			{agentHere && (
 				<Pulse beat={rail.beat} off={rail.disconnected} title={AGENT_HERE} />
 			)}

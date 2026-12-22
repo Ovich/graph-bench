@@ -65,12 +65,12 @@ const lookByKind: Record<
 		result: (row: ActivityRow) => string;
 	}
 > = {
-	// A verb row: the command the agent ran, its result the effect (v4-F16, prototype v17's Activity).
+	// A verb row: what the agent's act gave, in results words; never its command (T26 item 4, V2-18).
 	verb: {
 		who: "agent",
 		whoClass: "ag",
-		line: (row) => `$ ${row.command ?? "gbench"}`,
-		result: wordsOf,
+		line: wordsOf,
+		result: () => "",
 	},
 	event: {
 		who: "bench",

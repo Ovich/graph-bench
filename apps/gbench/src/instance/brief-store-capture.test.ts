@@ -38,6 +38,8 @@ test("no server running: the version and store-capture line first, then record o
 			`^gbench ${GBENCH_VERSION.replaceAll(".", "\\.")} · store capture: (on|off \\(.+\\))$`,
 		),
 	);
+	// the person's Activity says what was read, never the version line (V2-18)
+	expect(answer.said).toBe("read the bench's brief");
 	expect(answer.next[0]).toBe(RECORD_ON_LINE);
 	expect(answer.next[1]).toContain("langgraph");
 	records.close();

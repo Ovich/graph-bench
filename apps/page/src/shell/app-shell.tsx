@@ -285,7 +285,7 @@ export function AppShell() {
 				)}
 				{disconnected && (
 					<div
-						className="banner err split"
+						className="banner err with-retry"
 						role="status"
 						data-testid="disconnected-banner"
 						data-component="DisconnectedBanner"

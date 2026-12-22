@@ -127,9 +127,14 @@ function useFocusBackOnRow(open: number | undefined) {
 	});
 }
 
+/** Cases a draft can take: those kept under the graph's dataVersion of today, never the stale (V2-17). */
+const replayableOf = ({ kept, stale }: PoolGraph) => kept - stale;
+
 /** No experiment yet: what to do next, naming the draft's command once cases are kept. */
 function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
-	const most = [...(props.pool ?? [])].sort((a, b) => b.kept - a.kept)[0];
+	const pool = props.pool ?? [];
+	const most = [...pool].sort((a, b) => replayableOf(b) - replayableOf(a))[0];
+	const staleMost = [...pool].sort((a, b) => b.stale - a.stale)[0];
 	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
 		<div className="xp xp-empty" data-testid="overview-empty">
@@ -141,10 +146,12 @@ function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
 			)}
 			<span className="xp-faint">
 				Tell your agent what you want to see get better.
-				{most?.kept
-					? ` It drafts one from the ${countOf(most.kept, "case")} kept of ${most.graph}.`
-					: props.pool &&
-						" An experiment chooses its cases from the runs kept below."}
+				{most && replayableOf(most) > 0
+					? ` It drafts one from the ${countOf(replayableOf(most), "case")} kept of ${most.graph}.`
+					: staleMost?.stale
+						? ` The ${countOf(staleMost.stale, "case")} kept of ${staleMost.graph} ${staleMost.stale === 1 ? "is" : "are"} stale, recorded under an older dataVersion: run the graph again while recording to keep cases it can replay.`
+						: props.pool &&
+							" An experiment chooses its cases from the runs kept below."}
 			</span>
 		</div>
 	);

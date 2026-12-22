@@ -57,5 +57,9 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 	// asked again, the same is given back without being worked out
 	expect(projectsExperiments(home.benchHome)[off.key]).toBe(
 		shown[off.key] as (typeof shown)[string],
-	);
+	); // written by another process (an upgrade that drops them, a bench at work): read anew, never the figure kept (V2-14)
+	const writer = new Database(file);
+	writer.run("DELETE FROM experiments");
+	writer.close();
+	expect(projectsExperiments(home.benchHome)[off.key]?.experiments).toEqual([]);
 });

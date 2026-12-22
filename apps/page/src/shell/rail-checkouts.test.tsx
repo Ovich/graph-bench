@@ -154,8 +154,51 @@ test("V2-2: a long graph id is cut in its middle, its distinguishing end in sigh
 	const long = "intake_01_customer_profile_reading_x";
 	const html = railOf([server(2024, undefined, [graph(long), graph("agent")])]);
 	expect(html).toContain(`title="${long}"`);
-	expect(html).toContain(
-		'<span class="gtail">reading_x</span>'.replace("reading_x", long.slice(-8)),
-	);
+	expect(html).toContain(`<span class="gkeep">${long.slice(-8)}</span>`);
 	expect(html).toContain('<span class="gname" title="agent">agent</span>');
+});
+
+test("V2-12: names alike but for a part keep that part whole, the shared start and end cut at a word's edge", () => {
+	const names = ["01", "02", "12"].map((n) => `intake_${n}_t_router`);
+	const html = railOf([
+		server(
+			2024,
+			undefined,
+			names.map((name) => graph(name)),
+		),
+	]);
+	for (const n of ["01", "02", "12"])
+		expect(html).toContain(
+			`<span class="gname cut" title="intake_${n}_t_router"><span class="ghead">intake_</span><span class="gkeep">${n}</span><span class="gtail">_t_router</span></span>`,
+		);
+});
+
+test("V2-10: before the bench's first answer the rail claims no budget, no graph and no server: it says it is reading", () => {
+	const html = renderToStaticMarkup(
+		<Rail
+			state={null}
+			disconnected={false}
+			theme="light"
+			onToggleTheme={() => {}}
+			folded={false}
+			onFold={() => {}}
+			onLabs={false}
+			onExperiments={() => {}}
+			onCallLabsShown={false}
+			onCallLabs={() => {}}
+			marks={{}}
+			onShow={() => {}}
+			onGraphs={() => {}}
+			beat={0}
+		/>,
+	);
+	for (const claim of [
+		"No budget",
+		"no graph attached yet",
+		"no server attached",
+		"record",
+	])
+		expect(html).not.toContain(claim);
+	expect(html).toContain('data-component="GraphsReading"');
+	expect(html).toContain("Reading the bench…");
 });

@@ -894,3 +894,48 @@ test("twelve criteria, a pair open at 1536: every case's cell in sight, its answ
 		shop.stop();
 	}
 });
+
+test("the bench stopped: the experiment open stays in place, dimmed, under the banner; before its first answer the rail claims nothing", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const shop = await shopServed(false);
+	try {
+		await page.setViewportSize({ width: 1536, height: 730 });
+		// the state answered late: the rail says it is reading, never "No budget", "no graph attached yet", "no server attached" (V2-10)
+		await page.route("**/api/state", async (route) => {
+			await new Promise((done) => setTimeout(done, 3_000));
+			await route.fallback();
+		});
+		await page.goto(`${shop.address}#exp:1`);
+		const rail = page.getByTestId("sources-line").locator("..");
+		await expect(page.getByTestId("rail-reading")).toBeVisible();
+		for (const claim of [
+			"No budget",
+			"no graph attached yet",
+			"no server attached",
+		])
+			await expect(rail).not.toContainText(claim);
+		await page.unrouteAll();
+		const list = page.getByTestId("version-original");
+		await expect(list).toBeVisible({ timeout: 15_000 });
+		const before = await list.boundingBox();
+		shop.stop();
+		await expect(page.getByTestId("disconnected-banner")).toBeVisible({
+			timeout: 15_000,
+		});
+		// V2-11: the banner a line, the experiment where it was, dimmed
+		const banner = await page.getByTestId("disconnected-banner").boundingBox();
+		expect(banner?.height).toBeLessThan(60);
+		await expect(list).toBeVisible();
+		const after = await list.boundingBox();
+		expect(after?.x).toBe(before?.x);
+		expect(
+			await page
+				.locator("main > .xp")
+				.evaluate((each) => getComputedStyle(each).opacity),
+		).toBe("0.55");
+	} finally {
+		shop.stop();
+	}
+});
