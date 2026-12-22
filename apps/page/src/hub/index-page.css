@@ -108,7 +108,8 @@ body:has(.hubidx) {
 	min-width: 0;
 	font-weight: 400;
 	color: var(--faint);
-	overflow-wrap: anywhere;
+	/* V4-11: after a separator (PathBreaks' <wbr>), inside a folder's name only when it alone is wider than the column */
+	overflow-wrap: break-word;
 }
 .hubclean {
 	display: flex;

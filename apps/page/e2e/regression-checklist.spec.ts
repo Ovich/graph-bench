@@ -191,6 +191,10 @@ test("12: the Record switch says the CLI's own recording line, and its POST answ
 		"aria-checked",
 		"false",
 	);
+	// V4-7: off, the line under the switch is still the CLI's, naming the rec just kept
+	const off = cliLine("recording: off");
+	expect(off).toMatch(/^recording: off · rec \d+ kept \d+ runs? · nothing new is kept$/);
+	await expect(page.getByTestId("recording-line")).toHaveText(off as string);
 	expect(gbench("record", "on", "--ok", "yes, the checklist").exit).toBe(0);
 	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
 		"aria-checked",

@@ -3,6 +3,7 @@
 // Last run, Experiments, On disk; never the experiments' columns.
 import type { ProjectEntry, ProjectsExperiments } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
+import { PathBreaks } from "../lib/path-breaks";
 import { agoWords, sizeWords } from "./index-words";
 
 /** One repository and the project homes that are its checkouts or its folders; the main checkout's first. */
@@ -76,18 +77,21 @@ const stateWords = (entry: ProjectEntry) =>
 					: "running"
 				: "stopped";
 
+/** What `gbench projects` says of a project with no run (V4-11). */
+const NO_RUN = "no run";
+
 function experimentsWords(
 	held: ProjectsExperiments,
 	entries: readonly ProjectEntry[],
 ): string {
 	const lines = entries.flatMap(({ key }) => held[key]?.experiments ?? []);
-	if (!lines.length) return "";
+	if (!lines.length) return "none";
 	const running = lines.filter(({ phase }) => phase === "running").length;
 	return running ? `${lines.length} · ${running} running` : `${lines.length}`;
 }
 
 function Budget({ budget }: { budget?: { spent: number; dollars: number } }) {
-	if (!budget) return null;
+	if (!budget) return <span className="hubbudget">no cap</span>;
 	const share =
 		budget.dollars > 0 ? Math.min(1, budget.spent / budget.dollars) : 1;
 	return (
@@ -149,7 +153,9 @@ export function RepositoryList(props: {
 								) : (
 									<span>{row.name}</span>
 								)}
-								<span className="hubwithin">{row.repository}</span>
+								<span className="hubwithin">
+									<PathBreaks path={row.repository} />
+								</span>
 								{isOne && (
 									<span className="hubstate">
 										{stateWords(row.entries[0] as ProjectEntry)}
@@ -159,7 +165,7 @@ export function RepositoryList(props: {
 							<span>
 								<Budget budget={budget} />
 							</span>
-							<span>{last ? agoWords(last) : ""}</span>
+							<span>{last ? agoWords(last) : NO_RUN}</span>
 							<span>{experimentsWords(props.experiments, row.entries)}</span>
 							<span className="n">
 								{isOne && props.actionsOf(row.entries[0] as ProjectEntry)}
@@ -197,7 +203,7 @@ export function RepositoryList(props: {
 									</span>
 									<span />
 									<span>
-										{entry.lastRun ? agoWords(entry.lastRun.startedAt) : ""}
+										{entry.lastRun ? agoWords(entry.lastRun.startedAt) : NO_RUN}
 									</span>
 									<span>{experimentsWords(props.experiments, [entry])}</span>
 									<span className="n">
