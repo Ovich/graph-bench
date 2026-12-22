@@ -7,6 +7,7 @@ import { dirname, parse } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
+	type InvokeLine,
 	VERB_LINES,
 	type VerbAnswer,
 	type VerbLine,
@@ -26,7 +27,12 @@ import { isCompiled, selfCommand } from "../lib/self-command";
 import { goesOn } from "../lib/verb-table";
 import { Project } from "../project";
 import { Recording } from "../recording";
-import { Records, RecordsTooNew, type UpgradeCopy } from "../records";
+import {
+	type CapturedCallCreation,
+	Records,
+	RecordsTooNew,
+	type UpgradeCopy,
+} from "../records";
 import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
 import { Versions } from "../versions";
@@ -673,32 +679,53 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	Calls.captured.readEvery(verbContext.records, clock);
 }
 
+/** How a checkout's capture files are taken in: each call, each invocation, made its run. */
+function intakeOf({ records, folder, clock }: InstanceContext) {
+	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
+	const isApp = Project.isApp(folder);
+	// store-capture §3, project mode: any project takes the app's invocations of its served graphs as runs
+	return {
+		folder: records.project.captureFolder,
+		clock,
+		...(isApp
+			? {
+					app: {
+						kept: (call: CapturedCallCreation) =>
+							Runs.keepAppRun(records, folder, call),
+					},
+				}
+			: {
+					keptCall: (call: CapturedCallCreation) =>
+						Runs.keepAppRun(records, folder, call, false),
+				}),
+		keptEntry: (line: InvokeLine) => Runs.keepEntry(records, folder, line),
+		touchedRoots: (roots: ReadonlySet<string>) =>
+			Recording.tagEntries(records, roots),
+	};
+}
+
 /** What runs for one checkout while it uses the bench: its capture files read in, its attached servers watched. */
 function startCheckoutWatch(
 	context: InstanceContext,
 	isFirst: boolean,
 	lifetime: InstanceLifetime,
 ) {
-	const { records, folder, clock } = context;
+	const { records, folder } = context;
 	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
 	repairUnreadableFolder(records.project.captureFolder);
 	// a model priced since: what its answers cost is in no spend yet
 	Cost.countOlder(context);
-	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
-	const app = Project.isApp(folder);
-	// store-capture §3, project mode: any project takes the app's invocations of its served graphs as runs
 	const intake = Calls.captured.startIntake(records, {
-		folder: records.project.captureFolder,
-		clock,
-		...(app
-			? { app: { kept: (call) => Runs.keepAppRun(records, folder, call) } }
-			: { keptCall: (call) => Runs.keepAppRun(records, folder, call, false) }),
-		keptEntry: (line) => Runs.keepEntry(records, folder, line),
-		touchedRoots: (roots) => Recording.tagEntries(records, roots),
-		beforeRead: () => Recording.keepHookSettings(records),
+		...intakeOf(context),
+		beforeRead: () => {
+			Recording.keepHookSettings(records);
+			// Q1 (T22b): a checkout recording with no command of its own is kept too, its hook.json being this instance's
+			for (const other of context.checkouts?.unwatched() ?? [])
+				Calls.captured.readNow(other.records, intakeOf(other));
+		},
 	});
 	const watch = startServerWatch(context, lifetime, {
-		attaches: !app,
+		attaches: !Project.isApp(folder),
 		// whose server answers at a default address is not known once several checkouts use the bench
 		defaults: () => !context.checkouts?.several(),
 		isFirst,

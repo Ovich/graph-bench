@@ -9,18 +9,19 @@ import { Versions } from "../versions";
 const HOOK_SETTINGS_FILE = "hook.json";
 
 /** Writes the folder's `hook.json` from the project at `projectFolder`, when it is missing or says something old; a
- * gbench.json refused leaves the one written before: why, said back, for the brief to say. */
+ * gbench.json refused takes away the one written before, so the hook goes idle as said: why, for the brief to say. */
 export function writeHookSettings(
 	captureFolder: string,
 	projectFolder: string,
 ): string | undefined {
+	const file = join(captureFolder, HOOK_SETTINGS_FILE);
 	let settings: string;
 	try {
 		settings = `${JSON.stringify(Versions.hookSettingsOf(projectFolder))}\n`;
 	} catch (error) {
+		rmSync(file, { force: true });
 		return `hook.json not written: ${(error as Error).message}`;
 	}
-	const file = join(captureFolder, HOOK_SETTINGS_FILE);
 	if (existsSync(file) && readFileSync(file, "utf8") === settings) return;
 	try {
 		writeFileSync(file, settings);

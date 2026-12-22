@@ -173,6 +173,18 @@ export class Checkouts {
 		return this.known.get(folder)?.isInUse ?? false;
 	}
 
+	/** The checkouts recording with no command of their own: the hook.json this instance writes keeps their hooks on. */
+	unwatched(): InstanceContext[] {
+		return Records.everyCheckout(this.page.records).flatMap(
+			({ project, recordings }) =>
+				recordings.current() &&
+				existsSync(project.folder) &&
+				!this.known.get(project.folder)?.watch
+					? [this.made(project.folder).context]
+					: [],
+		);
+	}
+
 	isUpElsewhere(folder: string, graphId: string): boolean {
 		return this.inUse().some(
 			([other, { context }]) =>

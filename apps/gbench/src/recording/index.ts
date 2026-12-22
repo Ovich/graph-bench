@@ -118,8 +118,12 @@ function summaries(
 	records: Records,
 	checkouts?: InstanceContext["checkouts"],
 ): RecordingSummary[] {
+	// a checkout's hook is kept while it is there (Q1, T22b): on hold only once it is gone
 	const isOnHold = ({ endedAt, before, checkout }: RecordingRecord) =>
-		endedAt === undefined && !before && checkouts?.uses(checkout) === false;
+		endedAt === undefined &&
+		!before &&
+		checkouts?.uses(checkout) === false &&
+		!existsSync(checkout);
 	return records.recordings.list().map((recording) => ({
 		id: recording.id,
 		name: nameOf(recording),

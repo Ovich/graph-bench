@@ -166,7 +166,11 @@ export function captureStateOf(
 		(hook) => hook.bypassReason !== undefined,
 	)?.bypassReason;
 	const storeIdle = hooked.find((hook) => hook.storeIdle)?.storeIdle;
-	const told = storeIdle ? { storeIdle } : {};
+	// the hook's last word, judged by the file: a hook.json written since is read at its next invocation
+	const isBack =
+		storeIdle?.startsWith("no hook.json") &&
+		existsSync(join(captureFolder, "hook.json"));
+	const told = storeIdle && !isBack ? { storeIdle } : {};
 	if (
 		hooked.some((hook) =>
 			assistantIds.some((id) => hook.assistantsCalled.has(id)),

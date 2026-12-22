@@ -191,11 +191,11 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 
 	await gbench(one, "record", "on", "--ok", "yes");
 	await gbench(one, "--stop");
-	// still open, as when the bench itself stops, and said to record nothing until the checkout is back
+	// still open, as when the bench itself stops, and still kept: its hook writes, the other checkout's ticks keep it (Q1)
 	const shownRec3 = (text: string) =>
 		text.split("\n").find((line) => line.includes("rec 3 "));
 	expect(shownRec3((await gbench(two, "record")).text)).toContain(
-		"(on hold: its checkout stopped)",
+		"(recording)",
 	);
 	expect(shownRec3((await gbench(one, "record")).text)).toContain(
 		"(recording)",
@@ -313,6 +313,42 @@ test("calls a second checkout's server captured while no bench ran reach the pro
 	await gbench(two);
 	expect(count()).toBe(1);
 	await gbench(one, "--stop");
+	await gbench(two, "--stop");
+}, 60_000);
+
+test("a checkout recording with no command of its own: what its hook writes is kept by the instance another checkout started", async () => {
+	const { scratch, folders, servers } = checkouts("one", "two");
+	const [one, two] = folders as [string, string];
+	const { gbench, record } = bench(scratch);
+	await gbench(one, "attach", (servers[0] as { url: string }).url);
+	await gbench(one, "record", "on", "--ok", "yes");
+	await runGraph(gbench, one);
+	await gbench(one, "--stop");
+	// the instance now runs for the second checkout alone; the first one's hook.json is this one's to write
+	await gbench(two);
+	const projects = join(scratch, "bench-home", "projects");
+	const held = join(projects, folderHash(record().folder), "records.sqlite");
+	const count = () => {
+		const database = new Database(held, { readonly: true });
+		const [row] = database
+			.query("SELECT COUNT(*) AS n FROM captured_calls")
+			.all() as { n: number }[];
+		database.close();
+		return row?.n;
+	};
+	const captureFolder = join(projects, folderHash(one), "capture");
+	expect(existsSync(join(captureFolder, "hook.json"))).toBe(true);
+	const before = count();
+	// as the first checkout's hooked server writes, with no gbench command run there
+	writeFileSync(
+		join(captureFolder, "999999994.jsonl"),
+		`${callLines(999_999_994, 1, Date.now(), tagsOf("think", {})).join("\n")}\n`,
+	);
+	const kept = Date.now() + 10_000;
+	while (count() === before && Date.now() < kept) await Bun.sleep(200);
+	expect(count()).toBe((before ?? 0) + 1);
+	// and its recording is said open, never on hold
+	expect((await gbench(two, "record")).text).toMatch(/rec 1 .*\(recording\)/);
 	await gbench(two, "--stop");
 }, 60_000);
 

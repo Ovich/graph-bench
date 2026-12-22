@@ -171,6 +171,9 @@ test("store-capture §5: a hook idle for want of hook.json says so beside its st
 	const ready = line({ pid: 21, type: "status", phase: "store_ready" });
 	const again = captureFolderWith({ 21: [loaded(21), idle, ready] });
 	expect(stateOf(again)).toEqual({ kind: "loaded" });
+	// V1-25: judged by the file, not only the hook's last word: once hook.json is back, it is not said idle
+	writeFileSync(join(folder, "hook.json"), "{}");
+	expect(stateOf(folder)).toEqual({ kind: "loaded" });
 });
 
 test("a live hook started in this checkout that writes into another checkout's capture folder: that folder named, and its own", () => {

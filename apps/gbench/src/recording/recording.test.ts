@@ -299,6 +299,15 @@ test("store-capture §5: a gbench.json refused leaves no hook.json, and the brie
 	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
 		true,
 	);
+	// V1-21: refused once one was written, it goes: the hook goes idle (`store_idle`), as said
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ dataVersion: 7 }),
+	);
+	expect(Recording.briefLine(records)).toContain("dataVersion is a string");
+	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
+		false,
+	);
 });
 
 test("Activity says recording in the page's words: the checkout by its folder's name, never a recording's number", async () => {
