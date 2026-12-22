@@ -125,7 +125,7 @@ const FILE_FORM = `  person:                        # decided by the person; whe
 
 /** start, try and finish: how long one call holds its long work. */
 const WAIT_HELP =
-	"  --wait <minutes>   how long this call holds, saying where the work is each minute: 8 unsaid, under an agent tool's 10-minute limit; past it exit 3, the work goes on and the same line joins it; 0 holds 90 s";
+	"  --wait <minutes>   how long this call holds, saying where the work is each minute: 8 when not given, under an agent tool's 10-minute limit; past it exit 3, the work goes on and the same line joins it; 0 holds 90 s";
 
 const verbTable: VerbEntry[] = [
 	{

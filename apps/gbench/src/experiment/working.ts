@@ -41,7 +41,7 @@ export interface Ways {
 /** How long a line holds its answer with `--wait 0` (PD §D5): past it, it says how far the work is, and the work goes on
  * (T47). */
 const LINE_BOUND_MS = 90_000;
-/** `--wait` unsaid (T116b): minutes, under an agent tool's 10-minute limit. */
+/** `--wait` not given (T116b): minutes, under an agent tool's 10-minute limit. */
 const WAIT_DEFAULT_MINUTES = 8;
 const MINUTE_MS = 60_000;
 
@@ -61,7 +61,7 @@ const stageWords = (records: Records) =>
 
 /**
  * The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same
- * line. Held `--wait` minutes (8 unsaid, 90 s with 0), saying where it is each minute (T116b); past the bound, how far it
+ * line. Held `--wait` minutes (8 when not given, 90 s with 0), saying where it is each minute (T116b); past the bound, how far it
  * is, exit 3: the same line joins the work again (CLI decision 6).
  */
 export async function working(
