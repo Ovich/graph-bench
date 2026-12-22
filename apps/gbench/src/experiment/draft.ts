@@ -65,13 +65,25 @@ function filesThere(folder: string): string[] {
 }
 
 /** No file at the path: what it may have meant, a file there is or the graph to draft from. */
-function missingFile(context: VerbContext<Records>, typed: string): VerbAnswer {
+function missingFile(
+	context: VerbContext<Records>,
+	typed: string,
+	path: string,
+): VerbAnswer {
 	const files = filesThere(context.folder);
-	const guess = closestName(typed.replaceAll("\\", "/"), files);
-	const stem = basename(typed, extname(typed));
-	const graph = servedGraphsOf(context.folder).includes(stem)
+	const guess = closestName(
+		relative(context.folder, path).replaceAll("\\", "/"),
+		files,
+	);
+	const stem = basename(path, extname(path));
+	const served = servedGraphsOf(context.folder);
+	// a file it may have meant first; else the served graph its name is near
+	const graph = served.includes(stem)
 		? stem
-		: undefined;
+		: guess
+			? undefined
+			: (closestName(stem, served) ??
+				served.find((each) => each.startsWith(stem)));
 	return refused(
 		context,
 		"start",
@@ -83,12 +95,14 @@ function missingFile(context: VerbContext<Records>, typed: string): VerbAnswer {
 	);
 }
 
+/** `typed` as the shell gave it; `resolved`, where it points: the shell hands a bare graph name over as a path too. */
 export function drafted(
 	context: VerbContext<Records>,
 	typed: string,
+	resolved: string,
 	goal: string,
 ): VerbAnswer {
-	if (isPathLike(typed)) return missingFile(context, typed);
+	if (isPathLike(typed)) return missingFile(context, typed, resolved);
 	const { records, folder } = context;
 	const served = servedGraphsOf(folder);
 	// the working tree's dataVersion: an entry kept under another is stale, no case to draft from

@@ -35,6 +35,30 @@ export function captureFilesIn(folder: string): string[] {
 	];
 }
 
+/** A hook's `unserved_graph` status line (FORMAT.md), whole. */
+const UNSERVED_LINE = /^\{.*"phase":"unserved_graph".*$/gm;
+
+/** The names the app's hooks invoked that no served graph has, each with when it was seen; version servers' aside. */
+export function unservedGraphsIn(
+	folder: string,
+): { graph: string; at: number }[] {
+	return captureFilesIn(folder)
+		.filter((name) => !name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`))
+		.flatMap((name) => {
+			try {
+				return [
+					...readFileSync(join(folder, name), "utf8").matchAll(UNSERVED_LINE),
+				].map(([text]) => {
+					const { graph, t } = JSON.parse(text);
+					return { graph: String(graph), at: Number(t) };
+				});
+			} catch {
+				// a file gone meanwhile, or a last line cut short
+				return [];
+			}
+		});
+}
+
 /** The pid a capture file is named for. */
 export const pidOfCaptureFile = (path: string): number =>
 	Number.parseInt(basename(path), 10);

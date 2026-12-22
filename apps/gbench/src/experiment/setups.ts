@@ -30,10 +30,11 @@ export function setupNoted(
 		...(file?.see && !file.see.includes("<fill:") ? { goal: file.see } : {}),
 		at,
 		done: checked ? 3 : written && !unfilled ? 2 : 1,
-		drafted: before?.drafted ?? {
-			at,
-			kept: recorded?.of ?? 0,
-			models: file?.mayPayFor ?? [],
+		// each figure as of the last dry run: one that faulted keeps the kept count before it
+		drafted: {
+			at: before?.drafted.at ?? at,
+			kept: recorded?.of ?? before?.drafted.kept ?? 0,
+			models: file?.mayPayFor ?? before?.drafted.models ?? [],
 		},
 		questions: {
 			written,

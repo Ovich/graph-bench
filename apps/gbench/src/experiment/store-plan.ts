@@ -4,6 +4,7 @@
 import type { ExperimentFile } from "@graph-bench/contracts";
 import type { CasesFound } from "../cases";
 import { storeCaptureLine } from "../lib/store-capture-state";
+import { Recording } from "../recording";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 
@@ -33,7 +34,7 @@ export function unservedText(
 	const served = servedGraphsOf(folder);
 	return served.includes(graph)
 		? undefined
-		: `no served graph ${graph}; ${served.length ? `langgraph.json serves ${served.join(", ")}` : "no langgraph.json serves a graph here"}`;
+		: `${graph}: its name isn't a served graph id; ${served.length ? `langgraph.json serves ${served.join(", ")}` : "no langgraph.json serves a graph here"}`;
 }
 
 /**
@@ -55,7 +56,6 @@ export function emptyStoreRefusal(found: CasesFound): string | undefined {
 export function storeLines(
 	{ workOn }: ExperimentFile,
 	records: Records,
-	folder: string,
 ): string[] {
 	const { graph, step } = workOn;
 	if (step)
@@ -71,10 +71,6 @@ export function storeLines(
 		.filter(
 			(run) => run.status === "success" && !records.entries.ofRun(run.runId),
 		);
-	const served = servedGraphsOf(folder);
-	const unnamed = served.length
-		? records.runs.graphsRecorded().filter((each) => !served.includes(each))
-		: [];
 	const capture = storeCaptureLine();
 	return [
 		...(capture === "store capture: on" ? [] : [capture]),
@@ -86,9 +82,6 @@ export function storeLines(
 						.join(", ")})`,
 				]
 			: []),
-		...unnamed.map(
-			(each) =>
-				`a run of graph "${each}" (no served graph has this name): name it, compile({ name: "${graph}" }), or invoke with { metadata: { graph_id: "${graph}" } }`,
-		),
+		...Recording.unnamedGraphLines(records, graph),
 	];
 }

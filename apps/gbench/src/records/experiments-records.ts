@@ -159,6 +159,10 @@ export function experimentWritesOf(database: Database, now: () => string) {
 					[state, state === "ended" ? now() : null, n],
 				);
 			},
+			/** One that replayed nothing, gone as if never started. */
+			remove: (n: number) => {
+				database.run("DELETE FROM experiments WHERE n = ?", [n]);
+			},
 			hold: (n: number, held: HeldSample) => {
 				database.run(
 					"INSERT INTO experiment_samples (experiment, case_name, version, k, sample_id) VALUES (?, ?, ?, ?, ?)",

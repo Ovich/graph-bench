@@ -81,7 +81,7 @@ export const startVerbOf =
 				EXIT.stillRunning,
 			);
 		if (!existsSync(path))
-			return drafted(context, given, goal.join(" ").trim());
+			return drafted(context, typed, path, goal.join(" ").trim());
 		if (request.flags["dry-run"] === true)
 			return dryRun(context, request, path, line);
 		return working(context, "start", line, () =>
@@ -107,9 +107,13 @@ function heldBy(
 		: undefined;
 }
 
-/** The file read against the project, the cases its experiment holds kept. */
-function plannedOf({ records, folder }: VerbContext<Records>, path: string) {
-	const first = planOf(records, folder, path);
+/** The file read against the project, the cases its experiment holds kept; `only`, those a dry run chose. */
+function plannedOf(
+	{ records, folder }: VerbContext<Records>,
+	path: string,
+	only?: readonly string[],
+) {
+	const first = planOf(records, folder, path, undefined, only);
 	const held = "plan" in first && heldBy(records, path, first.plan.read);
 	if (!held) return { planned: first, held: undefined };
 	return { planned: planOf(records, folder, path, held.setup), held };
@@ -133,7 +137,10 @@ function costLine(
 function runsLines({ read, original, split }: Plan, replays: number): string[] {
 	const isRunOn = finalStepOf(read) !== undefined;
 	const steps = [
-		...new Set([read.workOn.step, ...(isRunOn ? read.safeToReplay : [])]),
+		...new Set([
+			read.workOn.step ?? read.workOn.graph,
+			...(isRunOn ? read.safeToReplay : []),
+		]),
 	];
 	const judges = Compare.judgesFor(
 		questionsOf(read),
@@ -263,7 +270,11 @@ async function started(
 	ways: Ways,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const { planned, held } = plannedOf(context, path);
+	const { planned, held } = plannedOf(
+		context,
+		path,
+		records.setups.get(path)?.chosen,
+	);
 	if ("refused" in planned)
 		return refused(context, "start", planned.refused, [...planned.next, again]);
 	const { plan } = planned;
@@ -284,11 +295,21 @@ async function started(
 		costLine(records, plan, replays, held),
 		...runsLines(plan, replays),
 		...permissionLines(context, request),
+		...(plan.recorded.grew
+			? [
+					`  the pool grew since the dry run: its list is pinned; ${plural(plan.recorded.grew, "case")} more would be chosen now, in another experiment`,
+				]
+			: []),
 	];
 	for (const each of said) context.say?.(each);
-	const { experiment, changes, grew } = held
-		? { ...(await takenAgain(context, held, plan)), grew: 0 }
-		: await begun(context, plan, replays);
+	const undo = held ? undefined : undoneStart(records, path);
+	const { experiment, changes } = await (held
+		? takenAgain(context, held, plan)
+		: begun(context, plan, replays)
+	).catch((error) => {
+		undo?.();
+		throw error;
+	});
 	const at = Versions.at(context);
 	const original = originalIn(records, experiment);
 	// the first run of each case on to the final step, before any other: what is improved may never be seen there
@@ -307,7 +328,19 @@ async function started(
 					},
 				}
 			: {}),
+	}).catch((error) => {
+		undo?.(experiment);
+		throw error;
 	});
+	if (undo && !records.experiments.held(experiment.n).length) {
+		undo(experiment);
+		return refused(
+			context,
+			"start",
+			`not started: none of the original's replays was kept${done.lost[0] ? ` (${done.lost[0]})` : ""}`,
+			[again],
+		);
+	}
 	if (done.sent)
 		context.say?.(
 			`  the original: ${replaysText(done)}; its outputs wait for the judging agent`,
@@ -345,11 +378,6 @@ async function started(
 		[
 			`${experimentAddress(experiment.n)} ${held ? "goes on" : "started"}: ${plan.read.see}`,
 			...(context.say ? [] : said),
-			...(grew
-				? [
-						`  the pool grew since the dry run: its list is pinned; ${plural(grew, "case")} more would be chosen now, in another experiment`,
-					]
-				: []),
 			...(askedAgain.length
 				? [
 						`  asked again of every version${setAside.size ? ` but those set aside, ${[...setAside].join(", ")}` : ""}: ${askedAgain.join(", ")}`,
@@ -402,17 +430,13 @@ async function begun(
 	context: VerbContext<Records>,
 	{ path, read }: Plan,
 	replays: number,
-): Promise<{
-	experiment: ExperimentRecord;
-	changes: RubricChange[];
-	grew?: number;
-}> {
+): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
 	const { records, folder } = context;
 	// the dry run's list, whatever the pool kept since (CLI decision 3)
 	const only = records.setups.get(path)?.chosen;
 	const original = await measuredFrom(context, read.original ?? "HEAD");
 	const dataVersion = Versions.dataVersionAt(folder, original.commit);
-	const { cases, grew } = casesAsked(records, folder, read.workOn, read.cases, {
+	const { cases } = casesAsked(records, folder, read.workOn, read.cases, {
 		...(dataVersion === undefined ? {} : { dataVersion }),
 		versionName: "the original",
 		isKept: true,
@@ -428,7 +452,19 @@ async function begun(
 		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),
 	});
-	return { experiment: made, changes: [], ...(grew ? { grew } : {}) };
+	return { experiment: made, changes: [] };
+}
+
+/** A start that replayed nothing leaves nothing: the experiment it made gone, the one that ran running again, its setup kept. */
+function undoneStart(records: Records, path: string) {
+	const running = records.experiments.running();
+	const setup = records.setups.get(path);
+	return (made?: ExperimentRecord) => {
+		if (made && records.experiments.held(made.n).length) return;
+		if (made) records.experiments.remove(made.n);
+		if (running) records.experiments.state(running.n, "running");
+		if (setup) records.setups.put(setup);
+	};
 }
 
 /** The original as that commit. The experiment that ran ends first: one that runs is measured from its own original. */

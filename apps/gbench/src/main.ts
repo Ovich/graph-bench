@@ -374,7 +374,7 @@ async function instanceAnswer(
 			(verb === "start" || verb === "try" || verb === "finish") &&
 			command.args[0]
 		) {
-			request.args = [resolve(command.args[0])];
+			request.args = [resolve(command.args[0]), ...command.args.slice(1)];
 			request.typed = command.args[0];
 		}
 		if (verb === "start" && process.env.CLAUDECODE) {

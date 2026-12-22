@@ -67,6 +67,8 @@ export function planOf(
 	path: string,
 	/** What an experiment of this file holds already: its cases and its original stay, whatever came since. */
 	held?: Pick<ExperimentSetup, "cases" | "original">,
+	/** The cases a dry run chose, by run: `start` pins those, whatever the pool kept since (CLI decision 3). */
+	only?: readonly string[],
 ): Planned {
 	if (!existsSync(path)) return { refused: `no file ${path}`, next: [] };
 	const given = readExperimentFile(readFileSync(path, "utf8"));
@@ -98,13 +100,14 @@ export function planOf(
 		...(commit ? { dataVersion: Versions.dataVersionAt(folder, commit) } : {}),
 		versionName: "the original",
 		isKept: false,
+		...(only ? { only } : {}),
 	});
 	if (held)
 		recorded.cases = Cases.named(records, [
 			...held.cases.tuning,
 			...(held.cases.test ?? []),
 		]);
-	if (isWorkOnKnown) caseFaults(found, read, recorded, records);
+	if (isWorkOnKnown) caseFaults(found, read, recorded, records, folder);
 	if (recorded.cases.length)
 		replayFaults(found, read, recorded, records, tasksOf);
 	const emptyStore = !read.workOn.step && emptyStoreRefusal(recorded);
@@ -120,7 +123,12 @@ export function planOf(
 	const uncommitted =
 		commit && !held && !read.original ? uncommittedLines(folder, path) : [];
 	const packages = packagesLines(found, folder, commit);
-	if (!read.workOn.step && !recorded.of && !recorded.missing.length)
+	if (
+		!read.workOn.step &&
+		isWorkOnKnown &&
+		!recorded.missing.length &&
+		!records.poolOf(read.workOn.graph).length
+	)
 		return {
 			refused: [
 				`no kept run of ${read.workOn.graph}`,
@@ -165,7 +173,7 @@ export function planOf(
 				original,
 				...uncommitted,
 				...packages,
-				...storeLines(read, records, folder),
+				...storeLines(read, records),
 				...(recorded.told ?? []),
 				...referenceLines(read, recorded, references, places),
 				...tried,
@@ -539,7 +547,10 @@ function caseFaults(
 	{ cases, workOn, disputed }: ExperimentFile,
 	{ cases: made, refused, silent, missing, of, lacking }: CasesFound,
 	records: Records,
+	folder: string,
 ): void {
+	if (!workOn.step && poolFaults(found, workOn.graph, cases, records, folder))
+		return;
 	if (missing.length) {
 		const all = records.runs.heads({
 			graphId: workOn.graph,
@@ -552,9 +563,9 @@ function caseFaults(
 			? [...new Set(all.flatMap((run) => run.recording ?? []))]
 					.sort((one, other) => one - other)
 					.map((n) => `recording:${n}`)
-			: idsApart([...new Set(all.map((run) => run.threadId))]).map(
-					(id) => `thread:${id}`,
-				);
+			: idsApart([
+					...new Set(all.map((run) => run.threadId).filter(Boolean)),
+				]).map((id) => `thread:${id}`);
 		found.at(
 			"cases",
 			`${missing.join("; ")}; its ${isByRecording ? "recordings" : "threads"}: ${shortList(there, THREADS_SHOWN) || "none"}`,
@@ -588,6 +599,41 @@ function caseFaults(
 		? disputed.filter((name) => !made.some((each) => each.name === name))
 		: [];
 	if (unknown.length) found.at("disputed", `no case ${unknown.join(", ")}`);
+}
+
+/** A whole graph's `cases:` naming what its pool can't hold: a graph not served, a tag or a tag key no case kept has. */
+function poolFaults(
+	found: Faults,
+	graph: string,
+	{ from, tags = [], balance }: ExperimentFile["cases"],
+	records: Records,
+	folder: string,
+): boolean {
+	const unserved = (caseSourcesOf(from) ?? [])
+		.map((source) =>
+			source.kind === "graph" ? unservedText(folder, source.graph) : undefined,
+		)
+		.find(Boolean);
+	if (unserved) {
+		found.at("cases", unserved, "from");
+		return true;
+	}
+	const pool = records.poolOf(graph);
+	const kept = new Set(pool.flatMap((entry) => entry.tags));
+	const keys = new Set([...kept].map((tag) => tag.split(":")[0] as string));
+	const lacking = tags.filter((tag) => !kept.has(tag));
+	const [named, their, inside] = lacking.length
+		? [lacking.join(", "), kept, "tags"]
+		: balance && !keys.has(balance)
+			? [`a tag ${balance}:<value>`, keys, "balance"]
+			: [];
+	if (!inside) return false;
+	found.at(
+		"cases",
+		`none of the ${plural(pool.length, "case")} kept of ${graph} has ${named}; ${inside === "tags" ? "their tags" : "their tag keys"}: ${[...(their ?? [])].join(", ") || "none"}`,
+		inside,
+	);
+	return true;
 }
 
 /**

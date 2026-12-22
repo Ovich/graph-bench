@@ -3,17 +3,27 @@
 // replay won't reproduce, `start` pins that list; `--check` says its new spelling; a missing path is never drafted.
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
+import { setCap } from "../cost/spending-cap";
 import type { VerbContext } from "../lib/verb-handler";
+import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
+import { ReplayRefused } from "../replay";
 import { Runs } from "../runs";
 import { Overview } from "./overview";
 import { startVerbOf } from "./start-verb";
+import type { Ways } from "./working";
 
 const NOW = Date.parse("2026-12-21T10:00:00Z");
 const line = (fields: object) =>
@@ -84,37 +94,44 @@ function projectWith(invocations: string[][]) {
 	const records = Records.open(folder, { home: root, clock });
 	records.recordings.start();
 	mkdirSync(records.project.captureFolder, { recursive: true });
-	writeFileSync(
-		join(records.project.captureFolder, "5.jsonl"),
-		`${invocations.flat().join("\n")}\n`,
-	);
-	Calls.captured.readNow(records, {
-		folder: records.project.captureFolder,
-		clock,
-		isGone: () => false,
-		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
-			Runs.keepAppRun(records, folder, call, false),
-		keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
-			Runs.keepEntry(records, folder, invoke),
-	});
+	/** More of the app's lines, read in as the instance does. */
+	const keep = (more: string[][]) => {
+		appendFileSync(
+			join(records.project.captureFolder, "5.jsonl"),
+			`${more.flat().join("\n")}\n`,
+		);
+		Calls.captured.readNow(records, {
+			folder: records.project.captureFolder,
+			clock,
+			isGone: () => false,
+			keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
+				Runs.keepAppRun(records, folder, call, false),
+			keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
+				Runs.keepEntry(records, folder, invoke),
+		});
+	};
+	keep(invocations);
+	const ways: Ways = {};
 	const context: VerbContext<Records> = {
 		folder,
 		clock,
 		authHeader: undefined,
 		records,
 	};
+	// as main.ts hands it over: the first word resolved where it was typed, a bare graph name too
 	const start = (
 		typed: string,
 		flags: Record<string, boolean> = {},
+		...goal: string[]
 	): Promise<VerbAnswer> =>
-		startVerbOf()(context, {
+		startVerbOf(ways)(context, {
 			verb: "start",
-			args: [typed],
+			args: [resolve(folder, typed), ...goal],
 			typed,
 			flags,
 			folder,
 		} as never);
-	return { folder, records, start };
+	return { folder, records, start, keep, ways, context };
 }
 
 const filled = (text: string) =>
@@ -219,6 +236,14 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 			}),
 		]),
 		invoked("e3", "u3", "3"),
+		[
+			line({
+				type: "status",
+				phase: "unserved_graph",
+				graph: "Unnamed",
+				t: NOW,
+			}),
+		],
 	]);
 	records.runs.create({
 		graphId: "LangGraph",
@@ -232,6 +257,13 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	});
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
+	// CLI decision 5: outside traffic seen, so the draft leaves safe to replay to fill, and the dry run refuses until then
+	writeFileSync(path, filled(readFileSync(path, "utf8")));
+	expect(
+		(await start("experiments/intake.yaml", { "dry-run": true })).text,
+	).toContain(
+		"line 8: fill: all, once replaying writes and sends nothing for real; reached outside: read → db.internal:5432",
+	);
 	writeFileSync(
 		path,
 		filled(readFileSync(path, "utf8")).replace(
@@ -251,7 +283,14 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 		'semantic query not reproduced (search ["documents","u2"] "skills"): the private store has no vectors (r2)',
 	);
 	expect(dry.text).toContain(
-		'a run of graph "LangGraph" (no served graph has this name): name it, compile({ name: "intake" }), or invoke with { metadata: { graph_id: "intake" } }',
+		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "intake" })',
+	);
+	expect(dry.text).toContain(
+		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "intake" })',
+	);
+	expect(dry.text).toContain("\n  intake runs for real on ");
+	expect(poolLines(records)).toContain(
+		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its id>" })',
 	);
 	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
 	expect(Overview.of(records).setups?.[0]).toMatchObject({
@@ -265,4 +304,115 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 			outside: ["read → db.internal:5432"],
 		},
 	});
+});
+
+test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted, its goal kept; a mistyped path gets the file or the graph it meant", async () => {
+	const { folder, start } = projectWith([invoked("e1", "u1")]);
+	const near = await start("experiments/intak.yaml");
+	expect([near.text, near.next]).toEqual([
+		"no file experiments/intak.yaml; gbench start intake drafts experiments/intake.yaml",
+		["gbench start intake"],
+	]);
+	const drafted = await start(
+		"intake",
+		{},
+		"Profiles",
+		"true",
+		"to",
+		"documents",
+	);
+	expect(drafted.text).toStartWith(
+		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 kept)",
+	);
+	expect(
+		readFileSync(join(folder, "experiments", "intake.yaml"), "utf8"),
+	).toContain('  see: "Profiles true to documents"\n');
+	// PowerShell hands the path over with backslashes
+	const typo = await start("experiments\\intak.yaml");
+	expect([typo.text, typo.next]).toEqual([
+		"no file experiments\\intak.yaml: did you mean experiments/intake.yaml?",
+		["gbench start experiments/intake.yaml --dry-run"],
+	]);
+});
+
+test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case has, each said for what it is", async () => {
+	const { folder, start } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+	]);
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	const text = filled(readFileSync(path, "utf8"));
+	const dryWith = async (from: string, to: string) => {
+		writeFileSync(path, text.replace(from, to));
+		return (await start("experiments/intake.yaml", { "dry-run": true })).text;
+	};
+	const served =
+		"its name isn't a served graph id; langgraph.json serves intake, application";
+	expect(await dryWith("work_on: intake", "work_on: nope")).toContain(
+		`work_on: nope: ${served}`,
+	);
+	const from = await dryWith("from: intake,", "from: nope,");
+	expect(from).toContain(`cases › from: nope: ${served}`);
+	expect(from).not.toContain("thread:");
+	expect(
+		await dryWith("from: intake,", "from: intake, tags: [stage:none],"),
+	).toContain(
+		"cases › tags: none of the 2 cases kept of intake has stage:none; their tags: none",
+	);
+	expect(
+		await dryWith("from: intake,", "from: intake, balance: color,"),
+	).toContain(
+		"cases › balance: none of the 2 cases kept of intake has a tag color:<value>; their tag keys: none",
+	);
+});
+
+test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; each setup figure is the last dry run's; a start that replays nothing leaves no experiment", async () => {
+	const { folder, records, start, keep, ways, context } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+	]);
+	const path = join(folder, "experiments", "intake.yaml");
+	await start("intake");
+	// the person's agent names another model; one more run is kept before the dry run
+	writeFileSync(
+		path,
+		filled(readFileSync(path, "utf8")).replace(
+			"may pay for: [claude-haiku-5-5]",
+			"may pay for: [claude-haiku-5-5, claude-sonnet-5]",
+		),
+	);
+	keep([invoked("e3", "u3")]);
+	const dry = await start("experiments/intake.yaml", { "dry-run": true });
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2", "r3"]);
+	expect(Overview.of(records).setups?.[0]?.drafted).toMatchObject({
+		kept: 3,
+		models: ["claude-haiku-5-5", "claude-sonnet-5"],
+	});
+	keep([invoked("e4", "u4")]);
+	setCap(records, 1, "go on", new Date(NOW).toISOString());
+	ways.sender = () => ({
+		check: async () => {
+			throw new ReplayRefused(
+				"not replayable: the original's intake has no node intake",
+			);
+		},
+		replay: async () => {
+			throw new Error("never sent");
+		},
+		estimate: () => ({ cost: 0, unpricedModels: [] }),
+	});
+	const said: string[] = [];
+	context.say = (each) => said.push(each);
+	const started = await start("experiments/intake.yaml");
+	expect(said).toContain("intake · 3 cases chosen of 4 kept");
+	expect(said).toContain("  r1, r2, r3");
+	expect(said).toContain(
+		"  the pool grew since the dry run: its list is pinned; 1 case more would be chosen now, in another experiment",
+	);
+	expect(started.text).toBe(
+		"not replayable: the original's intake has no node intake",
+	);
+	expect(records.experiments.list()).toEqual([]);
+	expect(Overview.of(records).setups?.[0]?.done).toBe(4);
 });
