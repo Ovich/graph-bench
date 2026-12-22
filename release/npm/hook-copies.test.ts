@@ -14,13 +14,24 @@ import {
 test("each hook is copied into the package byte for byte", () => {
 	const packageFolder = mkdtempSync(join(tmpdir(), "gbench-pack-"));
 	copyHookSources(packageFolder);
-	expect(HOOK_SOURCES.length).toBe(4);
 	for (const source of HOOK_SOURCES) {
 		const copy = readFileSync(join(packageFolder, source));
 		const original = readFileSync(join(HOOK_SOURCE_FOLDER, source));
 		expect(copy.equals(original)).toBe(true);
 		expect(copy.length).toBeGreaterThan(0);
 	}
+});
+
+test("T102b: the package copies every hook the binary embeds and writes (hook-files.ts), none missed, none extra", () => {
+	const embedder = readFileSync(
+		join(HOOK_SOURCE_FOLDER, "src/capture/hook-files.ts"),
+		"utf8",
+	);
+	const embedded = [
+		...embedder.matchAll(/from "\.\.\/\.\.\/(capture\/[^"]+)" with \{/g),
+	].map(([, path]) => path);
+	expect(embedded.length).toBeGreaterThan(0);
+	expect([...HOOK_SOURCES].sort()).toEqual(embedded.sort());
 });
 
 test("the checksum lines are `sha256sum` lines a person can check a binary against", () => {
