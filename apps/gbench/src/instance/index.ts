@@ -879,8 +879,10 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 				seeded,
 			);
 		},
-		touchedRoots: (roots: ReadonlySet<string>) =>
-			Recording.tagEntries(records, roots),
+		touchedRoots: (
+			roots: ReadonlySet<string>,
+			ended: ReadonlyMap<string, boolean>,
+		) => Recording.tagEntries(records, roots, ended),
 	};
 }
 

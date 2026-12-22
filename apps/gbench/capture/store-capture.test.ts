@@ -103,6 +103,27 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
+		"T67b: the root's end is its last store line, written once, the nested entry saying none; its invoke says it will",
+		async () => {
+			const run = await runIntakeApp(standIn.url, []);
+			const [intake, reading] = linesOf(run, "invoke");
+			expect(intake?.endSaid).toBe(true);
+			expect(reading?.endSaid).toBeUndefined();
+			expect(linesOf(run, "root_ended")).toEqual([
+				expect.objectContaining({
+					entry: intake?.entry,
+					root_run_id: intake?.entry,
+				}),
+			]);
+			const ofEntries = run.lines.filter((line) =>
+				["invoke", "store", "snapshot", "root_ended"].includes(line.type),
+			);
+			expect(ofEntries.at(-1)?.type).toBe("root_ended");
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"snapshots: taken once per root call before its writes, a search's subtree, an empty namespace whole, items once",
 		async () => {
 			const run = await runIntakeApp(standIn.url, []);

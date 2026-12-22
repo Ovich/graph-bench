@@ -2,7 +2,7 @@
 // as runs, nested ones of their own graph, the join rule, items once by hash, retention, a version server's folder, the
 // pool. From fixture lines in FORMAT.md's "Store capture lines".
 import { expect, test } from "bun:test";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -434,6 +434,57 @@ export default () => { appendFileSync(${JSON.stringify(counter)}, "x"); return [
 	Recording.tagEntries(records, new Set());
 	Recording.tagEntries(records, new Set());
 	expect(Bun.file(counter).size).toBe(0);
+});
+
+test("T67b: a root is over when its hook says it ended: its run row 30 s late, it is tagged once, on its whole seed", () => {
+	const { records, folder, file, intake } = projectWith([]);
+	const counter = join(folder, "ran.txt");
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		`import { appendFileSync } from "node:fs";
+export default ({ seed }) => { appendFileSync(${JSON.stringify(counter)}, "x"); return [\`seed:\${seed.length}\`]; };`,
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	const tagging = {
+		...intake,
+		touchedRoots: (
+			roots: ReadonlySet<string>,
+			ended: ReadonlyMap<string, boolean>,
+		) => Recording.tagEntries(records, roots, ended),
+	};
+	const readNow = () => Calls.captured.readNow(records, tagging);
+	const append = (lines: string[]) =>
+		appendFileSync(file(5), `${lines.join("\n")}\n`);
+	append([
+		// written long before the clock: past the 20 s an older hook's root may go without its run row
+		invoke("e1", "intake", { run_id: "srv-1", endSaid: true }),
+		item("a", 1),
+		snapshot("e1", ["a"]),
+	]);
+	readNow();
+	// its model call: reads with none of its lines, no run row
+	readNow();
+	readNow();
+	expect(records.runs.ofRunId("srv-1")).toBeUndefined();
+	expect(Bun.file(counter).size).toBe(0);
+	append([
+		item("b", 2),
+		line({
+			type: "snapshot",
+			entry: "e1",
+			namespace: ["profile", "u1"],
+			items: ["h-b"],
+		}),
+		line({ type: "root_ended", entry: "e1", root_run_id: "e1" }),
+	]);
+	readNow();
+	readNow();
+	readNow();
+	expect(Bun.file(counter).size).toBe(1);
+	expect(records.entries.get("e1")?.tags).toEqual(["seed:2"]);
 });
 
 test("T52: tags kept under the old tagging rule are re-tagged once on open, said once; never again on the next open", () => {

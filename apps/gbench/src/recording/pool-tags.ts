@@ -55,18 +55,28 @@ const lastMarks = new WeakMap<Records, string>();
  */
 const filling = new Map<string, Map<string, boolean>>();
 
+/** Per project, whether each root whose hook says its end has ended (T67b), until it settles. */
+const endsSaid = new Map<string, Map<string, boolean>>();
+
 /**
- * How long a root's run row may be missing while its run still goes on: the bench's start names its run within 15 s (runs'
- * `RUN_START_LIMIT_MS`), the watch records any other at its next 1 s tick (T67).
+ * How long a root's run row may be missing while its run still goes on, for a hook from before T67b, which says no end:
+ * the bench's start names its run within 15 s (runs' `RUN_START_LIMIT_MS`), the watch records any other at its next 1 s
+ * tick (T67).
  */
 const RUN_ROW_DUE_MS = 20_000;
 
 /**
- * Whether the root's run is over: a server run once its server says it ended. One with no run row yet is still starting
- * (the hook writes its first lines before the bench records the run), over only once its row is past due: a root read
- * then, its model call a pause with no lines, was tagged on half its seed and again once whole (T67).
+ * Whether the root's run is over: once its hook's `root_ended` line is read, whatever rows exist (T67b). From an older
+ * hook, a server run once its server says it ended; one with no run row yet is still starting (the hook writes its
+ * first lines before the bench records the run), over only once its row is past due: a root read then, its model call
+ * a pause with no lines, was tagged on half its seed and again once whole (T67).
  */
-function isOver(records: Records, root: string): boolean {
+function isOver(
+	records: Records,
+	root: string,
+	ended: boolean | undefined,
+): boolean {
+	if (ended !== undefined) return ended;
 	const entry = records.entries.get(root);
 	const run = entry ? records.runs.ofRunId(entry.runId) : undefined;
 	if (!run)
@@ -85,16 +95,23 @@ const IDLE_PROGRAM_LOOK_MS = 5_000;
 export function tagEntries(
 	records: Records,
 	touched: ReadonlySet<string>,
+	ended: ReadonlyMap<string, boolean> = new Map(),
 ): void {
 	const { folder } = records.project;
 	const roots = filling.get(folder) ?? new Map<string, boolean>();
 	filling.set(folder, roots);
+	const said = endsSaid.get(folder) ?? new Map<string, boolean>();
+	endsSaid.set(folder, said);
+	for (const [root, hasEnded] of ended) said.set(root, hasEnded);
 	const settled = [...roots].flatMap(([root, wasOver]) =>
 		wasOver && !touched.has(root) ? [root] : [],
 	);
-	for (const root of settled) roots.delete(root);
+	for (const root of settled) {
+		roots.delete(root);
+		said.delete(root);
+	}
 	for (const root of new Set([...touched, ...roots.keys()]))
-		roots.set(root, isOver(records, root));
+		roots.set(root, isOver(records, root, said.get(root)));
 	// a read with nothing to tag looks for a changed program once in a few seconds, not each second (T19); an open looks
 	if (lastMarks.has(records) && !touched.size && !settled.length) {
 		const now = performance.now();

@@ -74,6 +74,15 @@ export interface InvokeLine extends CaptureLineHead {
 	replay?: string;
 	/** The `dataVersion` the hook's file held at the invoke. */
 	dataVersion?: string;
+	/** A root's, from a hook that says its end by a `RootEndedLine` (T67b); absent from an older build's. */
+	endSaid?: true;
+}
+
+/** A root invocation's end, ok or error, written in the finally of its stream: the root's lines are all written (T67b). */
+export interface RootEndedLine extends CaptureLineHead {
+	type: "root_ended";
+	entry: string;
+	root_run_id: string;
 }
 
 /** One store call, flat (store-capture §5), on the store as nodes see it, attributed to the innermost entry. */

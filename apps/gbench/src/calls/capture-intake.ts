@@ -12,6 +12,7 @@ import {
 	type NotHermeticLine,
 	type OutsideReadLine,
 	type ReplaySeedFile,
+	type RootEndedLine,
 	type SnapshotLine,
 	type StoreLine,
 } from "@graph-bench/contracts";
@@ -48,8 +49,12 @@ interface CaptureIntakeOptions {
 	 * process ran in (T15b); `seeded`, a seeded run's root: the bench sent it, its spend on the budget, its label its
 	 * name (T71). */
 	keptEntry?(line: InvokeLine, file: string, seeded?: SeededRoot): void;
-	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle. */
-	touchedRoots?(roots: ReadonlySet<string>): void;
+	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle;
+	 * `ended`, whether each root a hook that says its end began or ended in this read has ended (T67b). */
+	touchedRoots?(
+		roots: ReadonlySet<string>,
+		ended: ReadonlyMap<string, boolean>,
+	): void;
 	/** Before each tick's read: the hook's settings file kept current. */
 	beforeRead?(): void;
 }
@@ -139,6 +144,17 @@ function seededEntriesIn(folder: string): Set<string> {
 	return seeded;
 }
 
+/** T67b: a root's invoke from a hook that says its end marks it running, its `root_ended` line ended. */
+function noteRootEnd(
+	line: { type?: unknown },
+	ended: Map<string, boolean>,
+): void {
+	if (line.type === "root_ended")
+		ended.set((line as RootEndedLine).root_run_id, true);
+	else if (line.type === "invoke" && (line as InvokeLine).endSaid)
+		ended.set((line as InvokeLine).root_run_id, false);
+}
+
 /** One store capture line into the records; the root call it is of, when it says; false for a line of no store. */
 function keepStoreLine(
 	records: Records,
@@ -161,6 +177,8 @@ function keepStoreLine(
 		case "item":
 			records.entries.addItem(line as ItemLine);
 			return undefined;
+		case "root_ended":
+			return (line as RootEndedLine).root_run_id;
 		case "outside_read":
 			records.entries.addOutsideRead(line as OutsideReadLine);
 			break;
@@ -210,6 +228,7 @@ function readCaptureFiles(
 	const options = { ...started.get(given.folder), ...given };
 	const files = captureFilesIn(options.folder);
 	const roots = new Set<string>();
+	const ended = new Map<string, boolean>();
 	// read when a call is there to keep: most ticks read no new line (T19)
 	let cutoff: string | undefined;
 	const cutoffNow = () => {
@@ -255,6 +274,7 @@ function readCaptureFiles(
 			} catch {
 				continue;
 			}
+			if (parsed) noteRootEnd(parsed, ended);
 			const type = (parsed as { type?: unknown } | null)?.type;
 			const replay = (parsed as { replay?: unknown }).replay;
 			if (
@@ -284,7 +304,7 @@ function readCaptureFiles(
 		const settled = fold.settledBefore(read.endOfCompleteLines);
 		if (settled !== held) records.captured.setFileOffset(name, settled);
 	}
-	options.touchedRoots?.(roots);
+	options.touchedRoots?.(roots, ended);
 	return kept;
 }
 

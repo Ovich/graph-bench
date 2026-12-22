@@ -247,6 +247,8 @@ async function entryBegun(graph, input, options) {
 		...(dropped.length ? { dropped } : {}),
 		replay,
 		dataVersion: settings.dataVersion,
+		// a root's end is said by its `root_ended` line (T67b)
+		...(parent ? {} : { endSaid: true }),
 	});
 	const next = {
 		...options,
@@ -265,7 +267,9 @@ async function entryBegun(graph, input, options) {
 		options: next,
 		end() {
 			entries.delete(entry);
-			if (!parent) rootCalls.delete(entry);
+			if (parent) return;
+			rootCalls.delete(entry);
+			writeLine({ type: "root_ended", entry, root_run_id: rootId });
 		},
 	};
 }
