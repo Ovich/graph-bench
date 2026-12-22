@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InstanceSending } from "../../apps/gbench/src/instance/busy-instance";
+import { freeLoopbackPort } from "../../apps/gbench/src/lib/free-port";
 import {
 	devHome,
 	leftSendingWhy,
@@ -122,7 +123,7 @@ test("an index of an older build is replaced on its port: it opens an ended proj
 		"src",
 		"main.ts",
 	);
-	const port = 47_893;
+	const port = freeLoopbackPort();
 	const env: Record<string, string | undefined> = {
 		...process.env,
 		GBENCH_HOME: home,

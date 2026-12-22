@@ -8,13 +8,15 @@ import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
 import { folderHash } from "../lib/folder-hash";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { FolderRuns } from "./folder-runs";
 import { configHashOf } from "./run-labels";
 import { configOf, runVerb, sameRunRelabelled } from "./run-verbs";
 
 const clock = () => new Date("2026-12-11T10:00:00Z");
-const port = 4203;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const bodies: { path: string; body: Record<string, unknown> }[] = [];
 let threads = 0;
 

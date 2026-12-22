@@ -3,12 +3,14 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { OBSERVED_SINCE_KEY } from "./consts";
 import { FolderRuns } from "./folder-runs";
 import { runEndingOf } from "./followed-runs";
 
-const port = 4194;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const url = `http://127.0.0.1:${port}`;
 const threadState = { status: "busy" };
 const threadId = "thread-1";

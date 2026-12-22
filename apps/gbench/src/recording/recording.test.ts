@@ -14,6 +14,7 @@ import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { FolderRuns } from "../runs/folder-runs";
 import { RECORDING_FLAG_FILE, Recording, recordVerb } from ".";
@@ -77,7 +78,8 @@ test("record <n> --from/--to reads a local time window; a time it cannot read is
 });
 
 // A server that answers one run: its stream sends the run's metadata, then waits; the run goes on until it is told.
-const port = 4197;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 let release: (() => void) | undefined;
 const fakeServer = Bun.serve({
 	hostname: "127.0.0.1",

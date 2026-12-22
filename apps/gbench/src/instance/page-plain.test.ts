@@ -4,12 +4,14 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { pageUrlOf } from ".";
 import { servePage } from "./page-server";
 
 const scratchHome = mkdtempSync(join(tmpdir(), "gbench-plain-"));
-const port = 4423;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const origin = `http://localhost:${port}`;
 const records = Records.open(import.meta.dir, {
 	home: scratchHome,

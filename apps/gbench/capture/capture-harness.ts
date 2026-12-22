@@ -8,14 +8,12 @@ import {
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
 import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Subprocess, spawn, spawnSync } from "bun";
+import { freeLoopbackPort } from "../src/lib/free-port";
 
 export const FAKE_KEY = "sk-ant-FAKE-REDACTION-TEST-0123456789abcdef";
-const FIRST_TEST_PORT = 2170;
-const LAST_TEST_PORT = 2199;
 const capturePackage = import.meta.dir;
 const repoRoot = resolve(capturePackage, "../../..");
 
@@ -23,23 +21,11 @@ const nodeHookFile = join(capturePackage, "node/capture.mjs");
 export const pythonHookFolder = join(capturePackage, "python");
 const clientsFolder = join(capturePackage, "fixtures");
 
-async function freePort(): Promise<number> {
-	for (let port = FIRST_TEST_PORT; port <= LAST_TEST_PORT; port++) {
-		const free = await new Promise<boolean>((done) => {
-			const probe = createServer();
-			probe.once("error", () => done(false));
-			probe.listen(port, "127.0.0.1", () => probe.close(() => done(true)));
-		});
-		if (free) return port;
-	}
-	throw new Error(`no free port in ${FIRST_TEST_PORT}-${LAST_TEST_PORT}`);
-}
-
 export type StandIn = { url: string; stop(): void };
 
 /** The examples' stand-in for Anthropic, answering at once, stopped by the PID this started. */
 export async function startStandIn(): Promise<StandIn> {
-	const port = await freePort();
+	const port = freeLoopbackPort();
 	const process = spawn(
 		[
 			"node",

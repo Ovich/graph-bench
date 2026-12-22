@@ -4,11 +4,13 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { isAct } from "./control-api";
 import { servePage } from "./page-server";
 
-const port = 4182;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const secret = "test-secret";
 const home = mkdtempSync(join(tmpdir(), "gbench-control-"));
 const folder = join(home, "project");
