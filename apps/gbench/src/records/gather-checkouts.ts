@@ -440,7 +440,11 @@ function moveEntries(from: string, to: string, aside?: string): void {
 }
 
 /** A checkout's judges' folder (`judges/<its hash>`), when it has one, moved into `aside` under a free name (T109). */
-function setJudgesAside(benchHome: string, folder: string, aside: string): void {
+function setJudgesAside(
+	benchHome: string,
+	folder: string,
+	aside: string,
+): void {
 	const judges = join(benchHome, "judges", folderHash(folder));
 	if (!existsSync(judges)) return;
 	mkdirSync(aside, { recursive: true });

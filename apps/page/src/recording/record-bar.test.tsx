@@ -51,7 +51,9 @@ test("V4-7, V4-7b: off, the CLI's own off line under the switch, and the switch 
 		/>,
 	);
 	expect(html).toContain('data-testid="recording-line"');
-	expect(html).toContain("recording: off · rec 3 kept 2 runs · nothing new is kept");
+	expect(html).toContain(
+		"recording: off · rec 3 kept 2 runs · nothing new is kept",
+	);
 	expect(html).toContain(
 		'title="record: every run of these graphs is kept until you press it again, by the page"',
 	);
