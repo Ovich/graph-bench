@@ -75,6 +75,8 @@ describe.each(hooks)("the %s hook", (hook) => {
 			]);
 			expect(statuses.at(-1)?.calls).toBe(2);
 			expect(statuses[0]?.cwd).toBeString();
+			// T12: the Node hook names the bench version of its copy; run from the repository, `source`
+			if (hook === "node") expect(statuses[0]?.hook).toBe("source");
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

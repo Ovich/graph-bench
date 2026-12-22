@@ -1,6 +1,7 @@
 // capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the human's
 // project, shows what it will write before it writes, and tells `doctor` what the hooks report.
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { Project, type ProjectConfig } from "../project";
@@ -19,6 +20,7 @@ import {
 	type CaptureState,
 	captureDirElsewhereOf,
 	captureStateOf,
+	hookLoadedIn,
 } from "./capture-state";
 import {
 	isOkGiven,
@@ -418,10 +420,15 @@ export const Capture = {
 		home?: string,
 		probe?: ProcessProbe,
 	): CaptureWriter[] {
-		return writersOf(
-			hookedPidsIn(captureFolderOf(folder, home), probe),
-			serverUrls,
-			probe,
+		const captureFolder = captureFolderOf(folder, home);
+		return writersOf(hookedPidsIn(captureFolder, probe), serverUrls, probe).map(
+			(writer) => {
+				const loaded =
+					writer.server === null
+						? undefined
+						: hookLoadedIn(join(captureFolder, `${writer.pid}.jsonl`));
+				return loaded ? { ...writer, loaded } : writer;
+			},
 		);
 	},
 

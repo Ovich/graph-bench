@@ -13,6 +13,7 @@ import {
 	needsLangGraphCli,
 	type ProjectLanguage,
 } from "../lib/langgraph-dev-command";
+import { projectServeCommand } from "./serve-command";
 
 interface ProjectGraph {
 	id: string;
@@ -168,17 +169,19 @@ function opened(
 	return { folder: resolve(from), why: "this folder" };
 }
 
-/** graph-bench-connect#D4: runnable from `from`; `cd '<folder>'; ` first when the config lives elsewhere. */
+/** graph-bench-connect#D4: runnable from `from`, as the project serves itself (T12); `cd '<folder>'; ` first when it runs elsewhere. */
 function startCommand(
 	config: ProjectConfig,
 	from: string,
 	port = START_PORT,
 ): string {
-	const command = langGraphDevCommand(config.language, config.folder, port);
-	const away = relative(resolve(from), config.folder) !== "";
-	const cd = away
-		? `cd ${quotedWord(config.folder) ?? `'${config.folder}'`}; `
-		: "";
+	const { folder, command } = projectServeCommand(
+		config.folder,
+		config.language,
+		port,
+	);
+	const away = relative(resolve(from), folder) !== "";
+	const cd = away ? `cd ${quotedWord(folder) ?? `'${folder}'`}; ` : "";
 	return `${cd}${command}`;
 }
 

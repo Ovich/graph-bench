@@ -214,6 +214,26 @@ export function firstLineAtOf(file: string): number | undefined {
 	}
 }
 
+/** What a Node process's hook said it is: its copy's version (null for one older than the field) and why store capture is off. */
+export interface HookLoaded {
+	hook: string | null;
+	storeOff?: string;
+}
+
+/** The hook a Node process loaded, from its status lines (they go first); undefined when it is no Node hook's file. */
+export function hookLoadedIn(file: string): HookLoaded | undefined {
+	let loaded: HookLoaded | undefined;
+	for (const text of headOf(file).split("\n")) {
+		const line = lineOf(text);
+		if (line?.type !== "status") continue;
+		if (line.phase === "load" && String(line.runtime).startsWith("node "))
+			loaded = { hook: typeof line.hook === "string" ? line.hook : null };
+		if (line.phase === "store_inactive" && loaded)
+			loaded.storeOff = String(line.reason);
+	}
+	return loaded;
+}
+
 function loadCwdOf(file: string): string | undefined {
 	for (const text of headOf(file).split("\n")) {
 		const line = lineOf(text);

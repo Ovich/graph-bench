@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { processIsAlive } from "../lib/process-alive";
+import type { HookLoaded } from "./capture-state";
 import { firstLineAtOf } from "./capture-state";
 
 /** A live capture writer and the attached server it belongs to, or null when it is none of them. */
@@ -16,6 +17,8 @@ export interface CaptureWriter {
 	server: string | null;
 	/** A writer that is not the attached server: its command line, shortened; null when the system did not say. */
 	command?: string | null;
+	/** The attached server's Node process: the hook it loaded, as its status lines say. */
+	loaded?: HookLoaded;
 }
 
 /** What the system says: the pid listening on a local port, and each process's parent. */

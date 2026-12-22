@@ -256,10 +256,14 @@ export async function replayed(
 				.replay(targets.get(keyOf(each)) as ReplayTarget, each.found, id)
 				.catch(async (error) => {
 					if (error instanceof ReplayCrashed) return error.sample;
-					if (error instanceof ReplayUnreachable)
+					if (error instanceof ReplayUnreachable) {
+						// met mid-stream (V1-5), its calls before the server went are paid all the same
+						countUnkept(records, "experiments", error.spent);
+						done.cost += error.spent;
 						return each.isSentAgain
 							? serverGone(records, asked, each, error, failedBefore)
 							: sentAgain(each);
+					}
 					if (!(error instanceof ReplayRefused)) throw error;
 					countUnkept(records, "experiments", error.spent);
 					done.cost += error.spent;

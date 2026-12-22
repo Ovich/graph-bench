@@ -105,7 +105,10 @@ export async function replayOnce(
 		const broke = "its server's stream broke";
 		if (!signal.aborted)
 			throw paid(
-				new ReplayFailed(`${id}: ${broke}: ${(error as Error).message}`),
+				// V1-5: a server killed mid-stream is met here, not at the state write: said as gone wherever it is met
+				(await isServerGone(target))
+					? new ReplayUnreachable(serverGoneWords(target))
+					: new ReplayFailed(`${id}: ${broke}: ${(error as Error).message}`),
 				broke,
 			);
 	}
@@ -284,6 +287,15 @@ async function threadAtNode(
 }
 
 const LOG_LINES_SHOWN = 5;
+
+/** Its process has exited, or nothing listens on its port any more. */
+async function isServerGone({ served, connection }: ReplayTarget) {
+	if (!processIsAlive(served.pid)) return true;
+	return Threads.search(connection, { limit: 1 }).then(
+		() => false,
+		(error: unknown) => error instanceof ServerRefused && error.nothingListens,
+	);
+}
 
 /** A version's server gone from its port: where it was, whether its process lives, the last lines of its log. */
 function serverGoneWords({ version, served }: ReplayTarget): string {

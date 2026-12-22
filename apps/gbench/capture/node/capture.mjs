@@ -13,7 +13,14 @@ import { randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { installStoreCapture } from "./store-capture.mjs";
+
+/** The bench's version this copy is of, from its folder `<home>/capture/<version>/node/` (capture-hook#D19); `source` in the repository. */
+const HOOK_VERSION = (() => {
+	const parts = fileURLToPath(import.meta.url).split(/[\\/]/);
+	return parts.at(-4) === "capture" ? parts.at(-3) : "source";
+})();
 
 const CAPTURE_DIR = process.env.GBENCH_CAPTURE_DIR;
 const CAPTURE_FILE = CAPTURE_DIR
@@ -474,6 +481,7 @@ function install() {
 		if (fileStarted) writeStatus("exit", { calls: callsCaptured });
 	});
 	writeStatus("load", {
+		hook: HOOK_VERSION,
 		runtime: `node ${process.version}`,
 		cwd: process.cwd(),
 		dispatcher: dispatcherPatched,
@@ -483,10 +491,15 @@ function install() {
 if (CAPTURE_FILE) {
 	try {
 		if (process.env.CI)
-			writeStatus("load", { inactive: "CI", cwd: process.cwd() });
+			writeStatus("load", {
+				hook: HOOK_VERSION,
+				inactive: "CI",
+				cwd: process.cwd(),
+			});
 		else install();
 	} catch (error) {
 		writeStatus("load", {
+			hook: HOOK_VERSION,
 			inactive: `hook error: ${error}`,
 			cwd: process.cwd(),
 		});

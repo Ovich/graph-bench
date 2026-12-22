@@ -1,5 +1,6 @@
 // `gbench doctor` (plan D24, D40, D32): one line per server the records know, checked live by doctor itself, the
 // instance's own state beside it when they differ, the auth line, and the instance. Starts nothing.
+import { basename, dirname } from "node:path";
 import type { LabSendsWord } from "@graph-bench/contracts";
 import {
 	AgentServer,
@@ -25,7 +26,7 @@ import {
 	startPort,
 	unreachableWords,
 } from "../discovery";
-import { Instance, type InstanceStanding } from "../instance";
+import { captureHookPaths, Instance, type InstanceStanding } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
@@ -431,6 +432,19 @@ export async function doctor(
 		auth === "auth: set here, not in the running bench"
 			? ["gbench --stop", "gbench"]
 			: undefined;
+	const captureWriters = Capture.writers(
+		folder,
+		[
+			...new Set([
+				...now.servers.map((server) => server.url),
+				...servers.map((server) => addressOf(server.finding)),
+			]),
+		],
+		opts.home,
+	);
+	// the bench's own Node can hold the store hook; whether a server does is its own process's line
+	const hooked = captureWriters.some((writer) => writer.loaded);
+	const storeCapture = storeCaptureLine();
 	return {
 		servers,
 		auth,
@@ -443,17 +457,11 @@ export async function doctor(
 		keyRedacted: projectConfig
 			? await Capture.redactionOf(projectConfig)
 			: undefined,
-		captureWriters: Capture.writers(
-			folder,
-			[
-				...new Set([
-					...now.servers.map((server) => server.url),
-					...servers.map((server) => addressOf(server.finding)),
-				]),
-			],
-			opts.home,
-		),
-		storeCapture: storeCaptureLine(),
+		captureWriters,
+		storeCapture:
+			storeCapture.endsWith(": on") && !hooked
+				? `${storeCapture} (no hooked server running)`
+				: storeCapture,
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
@@ -638,6 +646,33 @@ function instanceLines(instance: InstanceStanding | null): string[] {
 	}
 }
 
+/**
+ * What an attached server's own process loaded, when it is not this bench's hook with store capture: the bench's own
+ * `store capture: on` says nothing of a server started with an older hook (its env file's NODE_OPTIONS).
+ */
+function serverHookLines(
+	writer: CaptureWriter,
+	startCommand: string | undefined,
+): string[] {
+	const { loaded, server } = writer;
+	if (!loaded || !server) return [];
+	const ours = basename(dirname(dirname(captureHookPaths().nodeHook)));
+	const isOurs = loaded.hook === ours || loaded.hook === "source";
+	if (isOurs && !loaded.storeOff) return [];
+	const hook =
+		loaded.hook === null
+			? "hook of an older gbench (it names no version)"
+			: `hook ${loaded.hook}`;
+	const store = loaded.storeOff
+		? `no store capture (${loaded.storeOff})`
+		: loaded.hook === null
+			? "no store capture"
+			: `not this bench's (${ours})`;
+	return [
+		`server ${server}: ${hook}, ${store}: start it with gbench record ${startCommand ?? "<its command>"}`,
+	];
+}
+
 export function doctorText(report: DoctorReport): string {
 	return [
 		...report.servers.map(serverLines),
@@ -646,6 +681,9 @@ export function doctorText(report: DoctorReport): string {
 			: ["no server attached, and none looked for"]),
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,
+		),
+		...report.captureWriters.flatMap((writer) =>
+			serverHookLines(writer, report.langgraphConfig?.startCommand),
 		),
 		...(report.storeCapture ? [report.storeCapture] : []),
 		report.auth,
