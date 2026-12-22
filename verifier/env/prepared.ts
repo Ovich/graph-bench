@@ -1,5 +1,6 @@
 // What up, restart, health and down share about the prepared environment: its gbench in either project, the ports it
 // serves, a process's life. Dev tooling, never in the npm package.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { EnvJson, PreparedEnv } from "./env-json";
 
@@ -46,14 +47,37 @@ export const answers = (url: string) =>
 		.then(() => true)
 		.catch(() => false);
 
+/** Whether `pid` still runs: a stopped one its parent has not yet reaped (a zombie, POSIX) runs no more. */
 export const isAlive = (pid: number) => {
 	try {
 		process.kill(pid, 0);
-		return true;
 	} catch {
 		return false;
 	}
+	return !isZombie(pid);
 };
+
+/** On Linux /proc says the state; elsewhere on POSIX `ps` does; Windows has none. */
+function isZombie(pid: number): boolean {
+	if (process.platform === "win32") return false;
+	const state =
+		process.platform === "linux"
+			? (/.*\)\s+(\S)/s.exec(procStat(pid))?.[1] ?? "")
+			: Bun.spawnSync(["ps", "-o", "stat=", "-p", String(pid)], {
+					windowsHide: true,
+				})
+					.stdout.toString()
+					.trim();
+	return state.startsWith("Z");
+}
+
+function procStat(pid: number): string {
+	try {
+		return readFileSync(`/proc/${pid}/stat`, "utf8");
+	} catch {
+		return "";
+	}
+}
 
 /** The page address a `gbench` line printed. */
 export const pageIn = (out: string) =>
