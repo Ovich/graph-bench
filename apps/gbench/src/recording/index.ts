@@ -18,9 +18,11 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { RECORD_PID_FLAG } from "../capture";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
+import { processIsAlive } from "../lib/process-alive";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import { okRefusalOf } from "../lib/verb-table";
@@ -165,12 +167,26 @@ function start(context: InstanceContext): RecordingRecord {
 /** What cuts a recording's runs still running, and says how many (recording#D4): runs/', handed in by the instance. */
 type CutRunning = (context: InstanceContext, recording: number) => number;
 
+/** The `gbench record <app command>` that turned recording on, by its pid: recording ends with it (T96 #10). */
+const RECORDED_BY_KEY = "recording:record-pid";
+
+/** T96 #10: recording turned on by a `gbench record <app command>` whose process is gone (killed hard, no `finally`) is turned off. */
+function stopWhenItsRecordIsGone(
+	context: InstanceContext,
+	cutRunning: CutRunning,
+): void {
+	const pid = Number(context.records.meta.get(RECORDED_BY_KEY) || 0);
+	if (pid && !processIsAlive(pid) && context.records.recordings.current())
+		stop(context, cutRunning);
+}
+
 /** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */
 function stop(
 	context: InstanceContext,
 	cutRunning: CutRunning,
 ): { recording: RecordingRecord; cut: number } | undefined {
 	const { records } = context;
+	records.meta.set(RECORDED_BY_KEY, "");
 	const open = records.recordings.current();
 	if (!open) {
 		syncFlag(records);
@@ -364,6 +380,11 @@ export const recordVerbWith =
 			if (withoutOk)
 				return refused(context, "record", withoutOk.why, withoutOk.next);
 			const opened = start(context);
+			const recordPid = request.flags[RECORD_PID_FLAG];
+			context.records.meta.set(
+				RECORDED_BY_KEY,
+				typeof recordPid === "string" ? recordPid : "",
+			);
 			return answerOf(
 				context,
 				"record",
@@ -427,6 +448,7 @@ export const Recording = {
 	summaries,
 	start,
 	stop,
+	stopWhenItsRecordIsGone,
 	syncFlag,
 	briefLine,
 	storeIdleOf,

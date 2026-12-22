@@ -57,6 +57,7 @@ export {
 	appsOutlivingTheirRecord,
 	type OutlivedApp,
 	outlivedAppLine,
+	RECORD_PID_FLAG,
 	recordAppAnswer,
 } from "./app-launch";
 export type { CaptureState } from "./capture-state";

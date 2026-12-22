@@ -30,6 +30,9 @@ import { nodeVersion, storeCaptureWordsOf } from "./store-capture-state";
 /** What the app's processes inherit: the pid of the `gbench record` running them, which the hook writes in its load mark. */
 const RECORD_PID_KEY = "GBENCH_RECORD_PID";
 
+/** The internal flag `record on` is asked with by a `gbench record <app command>`: its pid, which the instance watches (T96 #10). */
+export const RECORD_PID_FLAG = "record-pid";
+
 /** A hooked process left running after its `gbench record` ended: the top of what is left of the app's tree. */
 export interface OutlivedApp {
 	pid: number;
@@ -84,20 +87,40 @@ export const recordLifelinePath = (pid: number): string =>
 		? `\\\\.\\pipe\\gbench-record-${pid}`
 		: join(tmpdir(), `gbench-record-${pid}.sock`);
 
+/** What tells that another program holds the lifeline's path: the app's servers would follow its pipe, not ours. */
+const SQUATTED_CODES = new Set(["EADDRINUSE", "EACCES", "EPERM"]);
+
+/** T96 #10: the lifeline's path is another program's: the record refused, never run with a pipe it does not hold. */
+export class LifelineSquatted extends Error {}
+
 /**
  * Listens on this record's pipe, held open until this process ends: a server of the app connects to it and exits when it
- * closes, however this process ended (T53), a second line beside the job. Why it could not, else null.
+ * closes, however this process ended (T53), a second line beside the job. Why it could not, else null; throws
+ * `LifelineSquatted` when another program holds its path (T96 #10).
  */
-function holdsLifelineForAppServers(): Promise<string | null> {
+export function holdsLifelineForAppServers(
+	path = recordLifelinePath(process.pid),
+): Promise<string | null> {
+	const squatted = (error: unknown) =>
+		new LifelineSquatted(
+			`the record's lifeline ${path} is held by another program (${(error as NodeJS.ErrnoException).code}): remove it, or run from another account`,
+		);
 	// a socket file left by an earlier record of this pid
 	if (process.platform !== "win32")
-		rmSync(recordLifelinePath(process.pid), { force: true });
-	return new Promise((settle) => {
+		try {
+			rmSync(path, { force: true });
+		} catch (error) {
+			return Promise.reject(squatted(error));
+		}
+	return new Promise((settle, refuse) => {
 		const lifeline = createServer((server) => server.on("error", () => {}));
-		lifeline.on("error", (error) =>
-			settle(`no lifeline pipe: ${error.message}`),
+		lifeline.on("error", (error: NodeJS.ErrnoException) =>
+			SQUATTED_CODES.has(error.code ?? "")
+				? refuse(squatted(error))
+				: settle(`no lifeline pipe: ${error.message}`),
 		);
-		lifeline.listen(recordLifelinePath(process.pid), () => {
+		// loopback-guard: a record's lifeline path, a named pipe or a unix socket: no interface at all
+		lifeline.listen(path, () => {
 			lifeline.unref();
 			settle(null);
 		});
@@ -156,17 +179,17 @@ const recordAppLineOf = (command: readonly string[]): string =>
 const cmdWord = (word: string): string =>
 	/[\s"&|<>^]/.test(word) ? `"${word.replaceAll('"', '""')}"` : word;
 
-/** Runs the app to its end; what it ended with. */
+/** Runs the app to its end, `lifeless` saying why its servers have no lifeline; what it ended with. */
 async function runApp(
 	command: readonly string[],
 	env: NodeJS.ProcessEnv,
+	lifeless: string | null,
 	started: (pid: number | undefined, unbound: string | null) => void,
 	say: (line: string) => void,
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
 	const isWindows = process.platform === "win32";
 	// its whole tree ends with gbench: a kill-on-close job gbench joins first on Windows, its own process group elsewhere
 	const unbound = startsEndWithThisProcess();
-	const lifeless = await holdsLifelineForAppServers();
 	// a `.cmd` or `.ps1` (npm, pnpm) starts only through the shell on Windows
 	const app = spawn(
 		command[0] ?? "",
@@ -233,6 +256,16 @@ export async function recordAppAnswer(
 			"fix the path in that file, then the same command",
 		]);
 	}
+	// the lifeline first: a squatted path refuses before recording is touched (T96 #10)
+	let lifeless: string | null;
+	try {
+		lifeless = await holdsLifelineForAppServers();
+	} catch (error) {
+		if (!(error instanceof LifelineSquatted)) throw error;
+		return refusalAnswer("record", address, error.message, [
+			"free that path, then the same command",
+		]);
+	}
 	const before = await askRecord([], {});
 	const wasOn =
 		(before.data as { recording?: { on?: boolean } }).recording?.on === true;
@@ -244,7 +277,10 @@ export async function recordAppAnswer(
 				"recording is the person's switch: --ok '<their words>' quotes their yes",
 				[recordAppLineOf(command)],
 			);
-		const on = await askRecord(["on"], { ok: request.ok });
+		const on = await askRecord(["on"], {
+			ok: request.ok,
+			[RECORD_PID_FLAG]: String(process.pid),
+		});
 		if (on.exit !== EXIT.done) return on;
 	}
 	const now = wasOn ? before : await askRecord([], {});
@@ -257,16 +293,22 @@ export async function recordAppAnswer(
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
 	const { env, kept } = launch;
-	const ended = await runApp(
-		command,
-		env,
-		(pid, unbound) =>
-			say(
-				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
-			),
-		say,
-	);
-	if (!wasOn) await askRecord(["off"], {});
+	let ended: Awaited<ReturnType<typeof runApp>>;
+	try {
+		ended = await runApp(
+			command,
+			env,
+			lifeless,
+			(pid, unbound) =>
+				say(
+					`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+				),
+			say,
+		);
+	} finally {
+		// T96 #10: off however the run ended; a record killed hard is turned off by the instance, which watches its pid
+		if (!wasOn) await askRecord(["off"], {});
+	}
 	const how =
 		ended.signal !== null
 			? `stopped by ${ended.signal}`

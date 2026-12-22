@@ -79,6 +79,7 @@ export function startServerWatch(
 	let ticks = 0;
 	const timer = setInterval(() => {
 		if (++ticks % ATTACH_EVERY_TICKS === 0) attachWhenNothingAttached();
+		Recording.stopWhenItsRecordIsGone(context, Runs.cutRecording);
 		checkEach();
 	}, SERVER_WATCH_EVERY_MS);
 	return { stop: () => clearInterval(timer), startAttached };

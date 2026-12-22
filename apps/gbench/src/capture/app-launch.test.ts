@@ -18,7 +18,10 @@ import { pathToFileURL } from "node:url";
 import { processIsAlive } from "../lib/process-alive";
 import {
 	appsOutlivingTheirRecord,
+	holdsLifelineForAppServers,
+	LifelineSquatted,
 	outlivedAppLine,
+	recordAppAnswer,
 	recordLifelinePath,
 } from "./app-launch";
 
@@ -398,4 +401,96 @@ test("doctor names the top of an app tree whose gbench record is gone, with the 
 		if (before === undefined) delete process.env.GBENCH_HOME;
 		else process.env.GBENCH_HOME = before;
 	}
+});
+
+test("gbench record killed hard: the instance, watching its pid, turns recording off within 5 s (T96 #10)", async () => {
+	const ran = Bun.spawn(
+		[
+			"bun",
+			"--no-env-file",
+			entry,
+			"record",
+			"--ok",
+			"yes",
+			"node",
+			"-e",
+			"setInterval(() => {}, 1000)",
+		],
+		{ cwd: project, env, stdout: "pipe", windowsHide: true },
+	);
+	await outputUntil(ran, /^app pid \d+/m);
+	expect(gbench(["record"]).stdout).toContain("recording on for app");
+	if (process.platform === "win32")
+		spawnSync("taskkill", ["/F", "/PID", String(ran.pid)], {
+			windowsHide: true,
+		});
+	else ran.kill("SIGKILL");
+	await ran.exited;
+	const until = Date.now() + 5_000;
+	let said = gbench(["record"]).stdout;
+	while (!said.includes("recording: off") && Date.now() < until) {
+		await Bun.sleep(250);
+		said = gbench(["record"]).stdout;
+	}
+	expect(said).toContain("recording: off");
+}, 60_000);
+
+test("the run ending in a throw still turns recording off (T96 #10, the finally)", async () => {
+	const before = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = join(home, "finally-home");
+	const asked: string[][] = [];
+	let isOn = false;
+	try {
+		const answer = recordAppAnswer(
+			{
+				folder: project,
+				address: "record",
+				command: ["node", "-e", ""],
+				ok: "yes",
+			},
+			async (args, flags) => {
+				asked.push(args);
+				if (args[0] === "on") {
+					isOn = true;
+					expect(flags["record-pid"]).toBe(String(process.pid));
+				}
+				if (args[0] === "off") isOn = false;
+				return {
+					kind: "record",
+					address: "record",
+					text: "",
+					data: { recording: { on: isOn } },
+					truncated: false,
+					next: [],
+					exit: 0,
+				};
+			},
+			(line) => {
+				if (line.startsWith("app pid")) throw new Error("said nothing");
+			},
+		);
+		await expect(answer).rejects.toThrow("said nothing");
+		expect(asked.at(-1)).toEqual(["off"]);
+		expect(isOn).toBe(false);
+	} finally {
+		if (before === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = before;
+	}
+}, 30_000);
+
+test("a lifeline path another program holds is refused, said clearly, never run beside (T96 #10)", async () => {
+	const path =
+		process.platform === "win32"
+			? `\\\\.\\pipe\\gbench-record-squat-${process.pid}`
+			: join(home, "squatted.sock");
+	const squatter = createServer();
+	if (process.platform === "win32")
+		// loopback-guard: a named pipe, no interface at all
+		await new Promise<void>((listening) => squatter.listen(path, listening));
+	// elsewhere a folder holds the path: not a socket this record can remove
+	else mkdirSync(join(path, "inside"), { recursive: true });
+	const held = holdsLifelineForAppServers(path);
+	await expect(held).rejects.toBeInstanceOf(LifelineSquatted);
+	await expect(held).rejects.toThrow("is held by another program");
+	squatter.close();
 });
