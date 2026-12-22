@@ -40,6 +40,11 @@ export function seedNamespaceOf(
 	return missing === undefined ? { namespace } : { missing };
 }
 
+/** What a search outside the seed's walked prefixes leaves out (T94 #1): the seed holds only what the original read,
+ * so a version's search there may find nothing of what it would. Said by the dry run and by a miss alike. */
+export const undeclaredSearchHint = (namespace: readonly string[]) =>
+	`a version's search on ${JSON.stringify(namespace)} may need items the original never read: declare it under store.seed`;
+
 /** A seed's placeholders filled with a run's own values, a namespace that names a value it lacks kept as it is: as the
  * hook's private store reads its seed file (store-capture.mjs `seedOnInvocation`). */
 export function seedResolved<Seed extends CaseSeed>(
@@ -56,7 +61,11 @@ const literalOf = (declared: readonly string[]) => {
 	const first = declared.findIndex((part) => part.includes("{"));
 	return first < 0 ? declared : declared.slice(0, first);
 };
-const isUnder = (namespace: readonly string[], prefix: readonly string[]) =>
+/** Whether a namespace lies under a prefix (the prefix itself included). */
+export const isUnder = (
+	namespace: readonly string[],
+	prefix: readonly string[],
+) =>
 	prefix.length <= namespace.length &&
 	prefix.every((part, i) => namespace[i] === part);
 

@@ -325,7 +325,7 @@ test("14: a version server's folder is read too, offsets by path; its replay's e
 	expect(records.captured.fileOffset("versions/v2/5.jsonl")).toBeGreaterThan(0);
 });
 
-test("CLI decision 10: a seeded run on a version server is kept as a run of its graph, in the pool, its seed its store", () => {
+test("CLI decision 10: a seeded run on a version server is kept as a run of its graph, in the pool, its seed its store; an item of a namespace held in part kept too (T94)", () => {
 	const { records, intake } = projectWith([]);
 	const id = "seeded-run:abc";
 	Versions.writeSeedFile(records, id, {
@@ -336,6 +336,7 @@ test("CLI decision 10: a seeded run on a version server is kept as a run of its 
 		],
 		items: [
 			{ namespace: ["documents", "u1"], key: "cv", value: { text: "cv" } },
+			{ namespace: ["profile", "u1"], key: "note", value: { text: "n" } },
 		],
 	});
 	const versionFolder = join(
@@ -361,6 +362,7 @@ test("CLI decision 10: a seeded run on a version server is kept as a run of its 
 		],
 		items: [
 			{ namespace: ["documents", "u1"], key: "cv", value: { text: "cv" } },
+			{ namespace: ["profile", "u1"], key: "note", value: { text: "n" } },
 		],
 	});
 	// T59a: read once its run is over, its seed file goes

@@ -276,3 +276,64 @@ test("T89: a dry run's list naming a case now another's history takes that one a
 	);
 	expect(started.grew).toBe(0);
 });
+
+test("T94 #1: partial snapshots of one namespace union their items, never listed as covered; an old whole snapshot still is; an undeclared search told by the dry run", () => {
+	const item = (hash: string, namespace: string[], key: string) =>
+		line({ type: "item", hash, namespace, key, value: { key } });
+	const { records } = poolWith([
+		[
+			line({
+				type: "invoke",
+				entry: "e1",
+				root_run_id: "e1",
+				graph: "intake",
+				input: { userId: "u1" },
+				configurable: {},
+				dataVersion: "4",
+			}),
+			item("h-note", ["profile", "u1"], "note"),
+			item("h-other", ["profile", "u1"], "other"),
+			item("h-doc", ["documents", "u1"], "d1"),
+			// two gets in one namespace, each taking only its item
+			...["h-note", "h-other"].map((hash) =>
+				line({
+					type: "snapshot",
+					entry: "e1",
+					namespace: ["profile", "u1"],
+					items: [hash],
+					partial: true,
+				}),
+			),
+			// a line of an older hook: no partial, the namespace taken whole
+			line({
+				type: "snapshot",
+				entry: "e1",
+				namespace: ["documents", "u1"],
+				items: ["h-doc"],
+			}),
+			line({
+				type: "store",
+				entry: "e1",
+				node: "read",
+				step: 1,
+				seq: 1,
+				op: "search",
+				namespace: ["profiles"],
+				limit: 2,
+				result: [],
+			}),
+		],
+	]);
+	const entry = records.entries.get("e1");
+	const seed = records.entries.seedOf(entry as NonNullable<typeof entry>);
+	expect(seed.namespaces).toEqual([["documents", "u1"]]);
+	expect(seed.items.map(({ key }) => key).sort()).toEqual([
+		"d1",
+		"note",
+		"other",
+	]);
+	const found = pooledCases(records, "intake", { from: "intake" }, asked);
+	expect(found.told).toContain(
+		`a version's search on ["profiles"] may need items the original never read: declare it under store.seed (${found.cases[0]?.name})`,
+	);
+});

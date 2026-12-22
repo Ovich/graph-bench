@@ -198,25 +198,40 @@ export function entryReadsOf(database: Database) {
 		entriesWhere("entry = ?", entry)[0];
 	/**
 	 * The store as the entry started on it (store-capture §4): its root call's snapshots, each namespace as first
-	 * touched; a nested entry also the writes its call tree made before it started, by `seq`.
+	 * touched, the items of its partial snapshots unioned (T94 #1); a nested entry also the writes its call tree made
+	 * before it started, by `seq`. Only a namespace taken whole is listed as covered.
 	 */
 	const seedOf = (entry: EntryRecord): EntrySeed => {
 		const taken = database
 			.query<
-				{ namespace: string; items: string; subtree: number | null },
+				{
+					namespace: string;
+					items: string;
+					subtree: number | null;
+					partial: number | null;
+				},
 				[string]
 			>(
-				`SELECT s.namespace, s.items, s.subtree FROM snapshots s JOIN entries e ON e.entry = s.entry
+				`SELECT s.namespace, s.items, s.subtree, s.partial FROM snapshots s JOIN entries e ON e.entry = s.entry
 				WHERE e.root = ? ORDER BY s.taken_at, s.namespace`,
 			)
 			.all(entry.root);
-		const namespaces = new Map<string, { items: string[]; subtree: boolean }>();
-		for (const each of taken)
-			if (!namespaces.has(each.namespace))
+		const namespaces = new Map<
+			string,
+			{ items: string[]; subtree: boolean; whole: boolean }
+		>();
+		for (const each of taken) {
+			const items = JSON.parse(each.items) as string[];
+			const held = namespaces.get(each.namespace);
+			if (!held)
 				namespaces.set(each.namespace, {
-					items: JSON.parse(each.items) as string[],
+					items,
 					subtree: each.subtree === 1,
+					whole: each.partial !== 1,
 				});
+			else if (!held.whole)
+				held.items = [...new Set([...held.items, ...items])];
+		}
 		const byKey = new Map<string, SeedItem>();
 		const item = database.query<
 			{
@@ -274,10 +289,12 @@ export function entryReadsOf(database: Database) {
 						updated_at: write.at,
 					});
 			}
-		const parsed = [...namespaces].map(([name, held]) => ({
-			namespace: JSON.parse(name) as string[],
-			...held,
-		}));
+		const parsed = [...namespaces]
+			.filter(([, held]) => held.whole)
+			.map(([name, held]) => ({
+				namespace: JSON.parse(name) as string[],
+				...held,
+			}));
 		return {
 			namespaces: parsed.map(({ namespace }) => namespace),
 			subtrees: parsed
@@ -552,18 +569,42 @@ export function entryWritesOf(database: Database) {
 					],
 				);
 			},
-			addSnapshot: (line: SnapshotLine) =>
+			addSnapshot: (line: SnapshotLine) => {
+				const namespace = JSON.stringify(line.namespace);
+				// a partial snapshot of a namespace already taken in part by the entry joins it, its items unioned (T94 #1)
+				const held = line.partial
+					? database
+							.query<{ items: string }, [string, string]>(
+								"SELECT items FROM snapshots WHERE entry = ? AND namespace = ? AND partial = 1",
+							)
+							.get(line.entry, namespace)
+					: null;
+				if (held) {
+					const items = [
+						...new Set([
+							...(JSON.parse(held.items) as string[]),
+							...line.items,
+						]),
+					];
+					database.run(
+						"UPDATE snapshots SET items = ? WHERE entry = ? AND namespace = ?",
+						[JSON.stringify(items), line.entry, namespace],
+					);
+					return;
+				}
 				database.run(
-					"INSERT OR IGNORE INTO snapshots (entry, namespace, items, large, subtree, taken_at) VALUES (?, ?, ?, ?, ?, ?)",
+					"INSERT OR IGNORE INTO snapshots (entry, namespace, items, large, subtree, partial, taken_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 					[
 						line.entry,
-						JSON.stringify(line.namespace),
+						namespace,
 						JSON.stringify(line.items),
 						line.large ?? null,
 						line.subtree ? 1 : null,
+						line.partial ? 1 : null,
 						isoOf(line.t),
 					],
-				),
+				);
+			},
 			addItem: (line: ItemLine) =>
 				database.run(
 					"INSERT OR IGNORE INTO items (hash, namespace, key, value, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",

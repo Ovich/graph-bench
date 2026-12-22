@@ -94,7 +94,14 @@ function keepSeededRun(
 	// T59a: read once its run is over, the seed goes
 	Versions.dropSeedFile(records, replay);
 	const head = { t: line.t, pid: line.pid };
-	for (const namespace of seed.namespaces) {
+	// a namespace the seed holds only some items of is a partial snapshot of them (T94 #1)
+	const whole = new Set(seed.namespaces.map((each) => JSON.stringify(each)));
+	const partial = new Map(
+		seed.items
+			.filter((item) => !whole.has(JSON.stringify(item.namespace)))
+			.map((item) => [JSON.stringify(item.namespace), item.namespace]),
+	);
+	for (const namespace of [...seed.namespaces, ...partial.values()]) {
 		const named = JSON.stringify(namespace);
 		const items = seed.items
 			.filter((item) => JSON.stringify(item.namespace) === named)
@@ -113,6 +120,7 @@ function keepSeededRun(
 			entry: line.entry,
 			namespace,
 			items,
+			...(partial.has(named) ? { partial: true as const } : {}),
 		});
 	}
 }

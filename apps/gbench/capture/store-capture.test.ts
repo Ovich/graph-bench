@@ -169,7 +169,9 @@ describe("the node hook's store capture", () => {
 			});
 			expect(run.output.error).toBeUndefined();
 			const taken = linesOf(run, "item").map((line) => String(line.namespace));
-			expect(taken.filter((each) => each.startsWith("profiles,"))).toHaveLength(2);
+			expect(taken.filter((each) => each.startsWith("profiles,"))).toHaveLength(
+				2,
+			);
 			expect(
 				linesOf(run, "snapshot")
 					.filter((line) => String(line.namespace) === "profile,u1")
@@ -191,16 +193,20 @@ describe("the node hook's store capture", () => {
 				},
 			);
 			expect(run.output.error).toBeUndefined();
-			expect(run.lines.find((line) => line.phase === "seed_cut")).toMatchObject({
-				namespace: ["profiles"],
-				items: 2000,
-				reason: 'seed of ["profiles"] cut at 2000 items',
-			});
-			const under = linesOf(run, "snapshot").filter(
-				(line) => line.namespace?.[0] === "profiles",
+			expect(run.lines.find((line) => line.phase === "seed_cut")).toMatchObject(
+				{
+					namespace: ["profiles"],
+					items: 2000,
+					reason: 'seed of ["profiles"] cut at 2000 items',
+				},
+			);
+			const under = linesOf(run, "snapshot").filter((line) =>
+				String(line.namespace).startsWith("profiles"),
 			);
 			expect(under.every((line) => line.partial && !line.subtree)).toBe(true);
-			expect(under.flatMap((line) => line.items as string[])).toHaveLength(2000);
+			expect(under.flatMap((line) => line.items as string[])).toHaveLength(
+				2000,
+			);
 			const small = await runIntakeApp(standIn.url, ["scenario=reads"], {
 				script: "scripts/store-safety-app.ts",
 				hookSettings: { servedGraphs: ["safety_js"], seed: [["profiles"]] },
@@ -474,7 +480,9 @@ describe("the node hook's store capture", () => {
 		async () => {
 			const run = await safetyApp(["scenario=reads", "thread=T1"]);
 			expect(run.output.error).toBeUndefined();
-			expect(linesOf(run, "invoke")[0]?.configurable).toEqual({ user_id: "u1" });
+			expect(linesOf(run, "invoke")[0]?.configurable).toEqual({
+				user_id: "u1",
+			});
 			expect(JSON.stringify(run.lines)).not.toContain("secret");
 		},
 		PER_RUN_TIMEOUT_MS,
@@ -572,8 +580,7 @@ describe("the node hook's store capture", () => {
 				expect(run.output.notes).toEqual([[note]]);
 				const [read] = storeLinesAt(run, "conversations");
 				expect(read?.miss).toBe(miss);
-				if (miss)
-					expect(read?.keyedBy).toBe("configurable.thread_id");
+				if (miss) expect(read?.keyedBy).toBe("configurable.thread_id");
 			}
 		},
 		PER_RUN_TIMEOUT_MS,
@@ -588,7 +595,11 @@ describe("the node hook's store capture", () => {
 						case: "c",
 						namespaces: [],
 						items: [
-							{ namespace: ["profile", "u1"], key: "note", value: { text: "x" } },
+							{
+								namespace: ["profile", "u1"],
+								key: "note",
+								value: { text: "x" },
+							},
 						],
 					},
 				},

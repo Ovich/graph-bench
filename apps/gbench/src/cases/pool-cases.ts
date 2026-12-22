@@ -21,7 +21,11 @@ import type { CaseRefusal } from "./case-extraction";
 import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
 import { proposedMix, tagValueOf } from "./proposed-mix";
 import type { RecordedCases } from "./recorded-cases";
-import { seedMissLines } from "./seed-placeholders";
+import {
+	isUnder,
+	seedMissLines,
+	undeclaredSearchHint,
+} from "./seed-placeholders";
 
 /** The newest runs of a graph that are looked through. */
 const RUNS_READ = 5_000;
@@ -337,6 +341,18 @@ function toldOf(
 					pooled.case,
 				);
 		const taken = records.entries.seedOf(entry);
+		const searchedOutside = new Map(
+			records.entries
+				.storeOps(entry.entry)
+				.filter(
+					(op) =>
+						op.op === "search" &&
+						!taken.subtrees.some((prefix) => isUnder(op.namespace, prefix)),
+				)
+				.map((op) => [JSON.stringify(op.namespace), op.namespace]),
+		);
+		for (const namespace of searchedOutside.values())
+			tell(undeclaredSearchHint(namespace), pooled.case);
 		for (const [namespace, size] of namespaceSizes(taken.items))
 			if (size > LARGE_NAMESPACE_ITEMS)
 				tell(

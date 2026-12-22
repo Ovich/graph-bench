@@ -4,7 +4,8 @@
 //   profiles=<n>                                       other people's profiles in the store (default 5)
 //   replay=<id>                                        invokes it with metadata.gbench_replay=<id>
 //   thread=<id>                                        runs on that thread_id
-import { Annotation, END, getStore, InMemoryStore, START, StateGraph } from "@langchain/langgraph";
+import { Annotation, END, InMemoryStore, START, StateGraph } from "@langchain/langgraph";
+import { storeOf } from "../src/intake/state.ts";
 
 const asked = Object.fromEntries(process.argv.slice(2).map((each) => each.split("=")));
 
@@ -34,7 +35,7 @@ const SafetyState = Annotation.Root({
 const SCENARIOS: Record<string, (thread: string | undefined, crash?: boolean) => Promise<string[]>> = {
   /** A search with a limit over everyone's profiles, two gets in one namespace then its search, a get keyed by the thread. */
   reads: async (thread) => {
-    const store = getStore()!;
+    const store = storeOf();
     const found = await store.search(["profiles"], { limit: 2 });
     await store.get(["profile", "u1"], "note");
     await store.get(["profile", "u1"], "other");
@@ -44,14 +45,14 @@ const SCENARIOS: Record<string, (thread: string | undefined, crash?: boolean) =>
   },
   /** A put, then a delete needing its item taken and a put of an item already known, issued together. */
   order: async () => {
-    const store = getStore()!;
+    const store = storeOf();
     await store.put(["order"], "k", { v: 0 });
     await Promise.all([store.delete(["order"], "x"), store.put(["order"], "k", { v: 1 })]);
     return ["ordered"];
   },
   /** Reads a counter and writes it on, then crashes when asked: a resend must read the seed's value again. */
   resend: async (_, crash) => {
-    const store = getStore()!;
+    const store = storeOf();
     const read = (await store.get(["counter"], "n"))?.value?.value;
     await store.put(["counter"], "n", { value: read + 1 });
     if (crash) throw new Error("crashed after the write");
@@ -59,14 +60,14 @@ const SCENARIOS: Record<string, (thread: string | undefined, crash?: boolean) =>
   },
   /** A put, then a limited search: the newest updated first, the put included. */
   sorted: async () => {
-    const store = getStore()!;
+    const store = storeOf();
     await store.put(["docs"], "new", { text: "just written" });
     const found = await store.search(["docs"], { limit: 5 });
     return [found.map((item) => item.key).join(",")];
   },
   /** A get whose key is the run's own thread, as a conversation's memory is kept. */
   conversation: async (thread) => {
-    const found = await getStore()!.get(["conversations"], thread ?? "");
+    const found = await storeOf().get(["conversations"], thread ?? "");
     return [found ? "conversation found" : "conversation nothing"];
   },
 };

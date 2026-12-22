@@ -9,7 +9,7 @@ import {
 	type StoreRead,
 	type StoreView,
 } from "@graph-bench/contracts";
-import { seedResolved } from "../cases";
+import { seedResolved, undeclaredSearchHint } from "../cases";
 import type { CaseSeed } from "../records";
 
 /** What a run started on: the namespaces taken whole, and their items. */
@@ -204,7 +204,7 @@ export function storeViewLines(view: StoreView): string[] {
 			"misses",
 			view.misses,
 			(read) =>
-				`${read.node}@${read.step} ${read.op} ${text(read.namespace)}${read.op === "get" ? ` ${text(read.key)}` : `${read.query ? ` ${text(read.query)}, a semantic search` : ""}${read.filter ? ` ${text(read.filter)}` : ""}`}: outside the seed; ${read.keyedBy ? `keyed by this run's own ${read.keyedBy}, which the seed names "{${read.keyedBy}}" (a kept run's seed does)` : `widen it in ${SCOPE_FIX}`}`,
+				`${read.node}@${read.step} ${read.op} ${text(read.namespace)}${read.op === "get" ? ` ${text(read.key)}` : `${read.query ? ` ${text(read.query)}, a semantic search` : ""}${read.filter ? ` ${text(read.filter)}` : ""}`}: outside the seed; ${read.keyedBy ? `keyed by this run's own ${read.keyedBy}, which the seed names "{${read.keyedBy}}" (a kept run's seed does)` : read.op === "search" && !read.query ? `${undeclaredSearchHint(read.namespace)}, ${SCOPE_FIX}` : `widen it in ${SCOPE_FIX}`}`,
 		),
 	];
 }

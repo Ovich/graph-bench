@@ -125,8 +125,11 @@ export interface SnapshotLine extends CaptureLineHead {
 	items: string[];
 	/** Set to the namespace's size when it holds more than 2,000 items: told, never cut. */
 	large?: number;
-	/** Taken with every namespace under it (a search's prefix, a declaration): a replayed search under it is covered. */
+	/** Taken with every namespace under it (a declaration walked): a replayed search under it is covered. */
 	subtree?: true;
+	/** Holds only what a call read (T94 #1): the items an undeclared get or search returned, a write's own item, or a
+	 * declared prefix cut at its cap; never the namespace whole. A namespace may have several, their items unioned. */
+	partial?: true;
 }
 
 /** An item, written once per hash; no `entry` (store-capture §5). */
@@ -174,7 +177,7 @@ export const LARGE_NAMESPACE_ITEMS = 2000;
 export interface ReplaySeedFile {
 	/** The case the seed is of. */
 	case: string;
-	/** The namespaces taken, each whole. */
+	/** The namespaces taken, each whole; one taken only in part has its items in `items` alone. */
 	namespaces: string[][];
 	/** The prefixes taken with everything under them: a search under one is covered. */
 	subtrees?: string[][];

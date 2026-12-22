@@ -15,11 +15,13 @@ export const runIdsOf = (entry: EntryRecord): RunIds => ({
 	run_id: entry.runId,
 });
 
-/** A seed with each namespace mapped: its namespaces, subtrees, absent reads and items alike. */
+/** A seed with each namespace mapped, and each item's key by its namespace's mapping of that key alone (T94: a key
+ * that is the run's own id): its namespaces, subtrees, absent reads and items alike. */
 export function eachNamespace<Seed extends CaseSeed>(
 	seed: Seed,
 	to: (namespace: string[]) => string[],
 ): Seed {
+	const toKey = (key: string) => to([key])[0] ?? key;
 	return {
 		...seed,
 		namespaces: seed.namespaces.map(to),
@@ -29,17 +31,20 @@ export function eachNamespace<Seed extends CaseSeed>(
 					absent: seed.absent.map((read) => ({
 						...read,
 						namespace: to(read.namespace),
+						key: toKey(read.key),
 					})),
 				}
 			: {}),
 		items: seed.items.map((item) => ({
 			...item,
 			namespace: to(item.namespace),
+			key: toKey(item.key),
 		})),
 	};
 }
 
-/** A taken seed, each namespace part that is the run's thread or run id named by its placeholder (`{configurable.thread_id}`). */
+/** A taken seed, each namespace part or item key that is the run's thread or run id named by its placeholder
+ * (`{configurable.thread_id}`). */
 export function seedTemplated<Seed extends CaseSeed>(
 	seed: Seed,
 	ran: RunIds,

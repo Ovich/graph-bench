@@ -235,7 +235,9 @@ function privateStoreOf(replay, invocation) {
 		absent: new Set(
 			seed.absent.map((read) => itemAddress(read.namespace, read.key)),
 		),
-		held: new Set(seed.items.map((item) => itemAddress(item.namespace, item.key))),
+		held: new Set(
+			seed.items.map((item) => itemAddress(item.namespace, item.key)),
+		),
 	};
 	privateStores.set(replay, seeded);
 	return seeded;
@@ -526,7 +528,9 @@ async function takenBefore(store, call, op, [namespace, key]) {
 		isCovered(call.root, namespace)
 	)
 		return;
-	partialTaken(call, [{ namespace, key, item: await store.get(namespace, key) }]);
+	partialTaken(call, [
+		{ namespace, key, item: await store.get(namespace, key) },
+	]);
 }
 
 /** After a read: what it returned, taken. */

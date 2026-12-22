@@ -8,10 +8,10 @@ import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
 import { caseStoreView, storeViewLines, storeViewOf } from "../compare";
 import { recordVerbWith } from "../recording";
-import type { CaseRecord } from "../records";
+import { type CaseRecord, seedTemplated } from "../records";
 import { Runs } from "../runs";
 import { pooledCases } from ".";
-import { seedNamespaceOf } from "./seed-placeholders";
+import { seedNamespaceOf, seedResolved } from "./seed-placeholders";
 
 const invocation = {
 	input: { userId: "u1", owner: { person: "p7" }, items: [{ id: 42 }] },
@@ -256,4 +256,47 @@ test("T82: a miss keyed by the run's own thread names its placeholder, not a wid
 	expect(lines).toContain(
 		'  offer_read@1 get ["profile","thread","T2"] "offer": outside the seed; keyed by this run\'s own configurable.thread_id, which the seed names "{configurable.thread_id}" (a kept run\'s seed does)',
 	);
+});
+
+test("T94 #1: an undeclared search's miss says a version may need items the original never read", () => {
+	const lines = storeViewLines(
+		storeViewOf({ namespaces: [], items: [] }, [
+			{
+				type: "store",
+				t: 0,
+				pid: 0,
+				entry: "r",
+				node: "search_profiles",
+				step: 1,
+				seq: 1,
+				op: "search",
+				namespace: ["profiles"],
+				limit: 2,
+				result: [],
+				miss: true,
+			},
+		]),
+	);
+	expect(lines).toContain(
+		`  search_profiles@1 search ["profiles"]: outside the seed; a version's search on ["profiles"] may need items the original never read: declare it under store.seed, gbench.json { "store": { "seed": [[…]] } }`,
+	);
+});
+
+test("T94 (review #4): a seed's item key and absent read that are the run's thread are named by its placeholder, filled again for a replay", () => {
+	const templated = seedTemplated(
+		{
+			namespaces: [],
+			absent: [{ namespace: ["drafts"], key: "T1" }],
+			items: [{ namespace: ["conversations"], key: "T1", value: { turns: 2 } }],
+		},
+		{ thread_id: "T1" },
+	);
+	expect(templated.items[0]?.key).toBe("{configurable.thread_id}");
+	expect(templated.absent?.[0]?.key).toBe("{configurable.thread_id}");
+	const resolved = seedResolved(templated, {
+		input: {},
+		configurable: { thread_id: "T2" },
+	});
+	expect(resolved.items[0]?.key).toBe("T2");
+	expect(resolved.absent?.[0]?.key).toBe("T2");
 });
