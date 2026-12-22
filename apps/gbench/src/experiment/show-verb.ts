@@ -22,13 +22,13 @@ import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
 import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { Versions, type VersionsAt } from "../versions";
+import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
 	originalIn,
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
-import { mostKeptGraphOf } from "./draft";
 import { confirmingOf } from "./finished";
 import { Overview } from "./overview";
 import { shortList } from "./plan";

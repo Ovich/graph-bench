@@ -25,6 +25,28 @@ export function writeFirstHint(
 	return `write ${placeholderPath} first, then ${fileHint(`run ${graphId}`, "--input-file")}`;
 }
 
+/**
+ * C3 #11: an input '@example' or '@last' took that still holds a skeleton's placeholder: the skeleton's file to fill, the
+ * input written there when none is (an edit already there is kept), and the line that runs it once filled.
+ */
+export function aliasSkeletonRefusal(
+	context: VerbContext<Records>,
+	graphId: string,
+	input: unknown,
+	placeholderPath: string,
+): { why: string; next: string[] } {
+	const folder = join(context.records.project.recordsFolder, EXAMPLES_DIR);
+	const path = join(folder, `${graphId}.json`);
+	if (!existsSync(path)) {
+		mkdirSync(folder, { recursive: true });
+		writeFileSync(path, `${JSON.stringify(input, null, 2)}\n`);
+	}
+	return {
+		why: `the input still holds the skeleton's placeholder at ${placeholderPath}: a run took it unfilled\nfill: ${placeholderPath} in ${path}, then run the line`,
+		next: [gbenchLine("run", graphId, "--input-file", path)],
+	};
+}
+
 /** A graph's first run (fixes#D7): `--input '@example'` only when its example is buildable, else the skeleton's verb. */
 export const firstRunLineOf = (
 	runs: FolderRuns,

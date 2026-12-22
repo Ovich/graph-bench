@@ -48,6 +48,7 @@ import {
 } from "./folder-runs";
 import { jsonOf, resumeValueOf } from "./given-values";
 import {
+	aliasSkeletonRefusal,
 	cacheEndOf,
 	fileHint,
 	firstRunLineOf,
@@ -198,11 +199,11 @@ async function inputOf(
 		);
 		// run-config#1254: with that run's config, if it had one
 		return last
-			? {
+			? filledOrRefused(context, graphId, {
 					ok: true,
 					value: last.input,
 					...(last.config ? { config: last.config } : {}),
-				}
+				})
 			: {
 					ok: false,
 					why: `${graphId} has no run yet`,
@@ -212,7 +213,7 @@ async function inputOf(
 	if (typed === "@example") {
 		const example = await inputExampleOf(runs, graphId);
 		return example.found
-			? { ok: true, value: example.value }
+			? filledOrRefused(context, graphId, { ok: true, value: example.value })
 			: {
 					ok: false,
 					why: `no example input for ${graphId}: a required field has no default, or a messages state has no message yet`,
@@ -233,6 +234,21 @@ async function inputOf(
 				ok: false,
 				why: `the input still holds the skeleton's placeholder at ${placeholder}: write its value first`,
 				next: [writeFirstHint(graphId, placeholder)],
+			};
+}
+
+/** C3 #11: an input '@example' or '@last' took, refused while it still holds a skeleton's placeholder, never sent so. */
+function filledOrRefused(
+	context: InstanceContext,
+	graphId: string,
+	taken: { ok: true; value: unknown; config?: Record<string, unknown> },
+): typeof taken | { ok: false; why: string; next: string[] } {
+	const placeholder = placeholderPathOf(taken.value);
+	return placeholder === undefined
+		? taken
+		: {
+				ok: false,
+				...aliasSkeletonRefusal(context, graphId, taken.value, placeholder),
 			};
 }
 

@@ -478,6 +478,51 @@ test("run refuses an input still holding a skeleton's placeholder: exit 2, its p
 	context.records.close();
 });
 
+test("C3 #11: '@example' or '@last' still holding a skeleton's placeholder is refused, exit 2, its file a fill:", async () => {
+	const context = project();
+	context.records.graphs.upsert({
+		graphId: GRAPH,
+		url: "http://localhost:1",
+		language: "python",
+		state: "up",
+	});
+	// a run the page or an app sent with the skeleton as it was: the newest input '@example' and '@last' take
+	context.records.runs.create({
+		graphId: GRAPH,
+		name: "r1",
+		threadId: "t1",
+		runId: "lg-run-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		input: { messages: [{ role: "user", content: "<write the message>" }] },
+		worktree: "",
+		commit: "",
+		startedAt: clock().toISOString(),
+	});
+	for (const alias of ["@example", "@last"]) {
+		const answer = await runVerb(
+			context,
+			request("run", [GRAPH], { input: alias, ok: "a stand-in" }),
+		);
+		expect(answer.exit).toBe(EXIT.refused);
+		expect(answer.text).toContain(
+			"still holds the skeleton's placeholder at messages[0].content",
+		);
+		const file = join(
+			context.records.project.recordsFolder,
+			"examples",
+			`${GRAPH}.json`,
+		);
+		expect(answer.text).toContain(
+			`fill: messages[0].content in ${file}, then run the line`,
+		);
+		expect(answer.next).toEqual([
+			gbenchLine("run", GRAPH, "--input-file", file),
+		]);
+	}
+	context.records.close();
+});
+
 /** Graph_ids a hostile Agent Server could serve (SECURITY.md): shell syntax, a forged line, PowerShell's own quotes. */
 const HOSTILE_GRAPH_IDS = [
 	"x; rm -rf ~",
