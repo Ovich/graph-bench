@@ -6,7 +6,7 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
-import { givenUpText } from "./scored";
+import { givenUpText, isJudgesStop } from "./scored";
 import { Work } from "./work";
 import { lackingOf } from "./working";
 
@@ -75,6 +75,9 @@ export const judgeVerbOf =
 				};
 			const now = performance.now();
 			const ended = Work.ended(records);
+			// V5-1: a line stopped on its judge files, all answered since, is not waited for: the records say what is left
+			const isStopOver =
+				ended !== undefined && isJudgesStop(ended.why) && !waiting.length;
 			if (Work.isUnderway(records) || waiting.length > given.length)
 				idleSince = now;
 			// one ended before it began may be an earlier line's: the line it was started beside gets its time
@@ -85,15 +88,18 @@ export const judgeVerbOf =
 				if (given.length)
 					return said(givenUpText(given), ["gbench show"], EXIT.failed);
 				// T116c: nothing left once nothing is pending and no line runs: the last line ended done, or, with none
-				// since the bench started, the records say so (T45); a line paused, refused or failed is waited for
+				// since the bench started or its judges stop over (V5-1), the records say so (T45); a line paused, refused
+				// or failed is waited for
 				const isLeft = running !== undefined && isWorkLeft(records, running);
-				const isDone = ended ? ended.exit === EXIT.done : !isLeft;
+				const isDone =
+					ended && !isStopOver ? ended.exit === EXIT.done : !isLeft;
 				if (isDone)
 					return said("nothing left to judge", ["gbench show"], EXIT.done);
 			}
 			// T116c: a judge started before its line's files waits for them, ending only at its own bound
 			if (now - began >= waits.answerMs) {
-				const stopped = ended && ended.exit !== EXIT.done ? ended : undefined;
+				const stopped =
+					ended && ended.exit !== EXIT.done && !isStopOver ? ended : undefined;
 				// V1-58: the experiment's line first, the one that reads the answers in; then this one again
 				return said(
 					waiting.length

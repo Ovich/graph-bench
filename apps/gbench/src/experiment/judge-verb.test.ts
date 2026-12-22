@@ -178,3 +178,25 @@ test("m3: judge answers within its own bound, never a poll past it", async () =>
 	expect(tookMs).toBeLessThan(1_200);
 	await held;
 });
+
+test("V5-1: the line stopped for no judging agent, its files answered afterwards: judge says nothing is left, exit 0, at once", async () => {
+	const { Compare } = await import("../compare");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	// no judging agent beside it: the line stops, exit 4
+	const stopped = await shop.tryIt(
+		shop.worktree("a", "Monday it comes, thank you"),
+	);
+	expect(stopped.exit).toBe(4);
+	expect(stopped.text).toContain("no judging agent asked");
+	const judge = judgeVerbOf({ answerMs: 3_000, startMs: 100 });
+	const handed = await judge(shop.context);
+	for (const file of (handed.data as { files?: string[] }).files ?? [])
+		answerJudgeFile(file);
+	Compare.readJudgesNow(shop.records);
+	const began = performance.now();
+	const after = await judge(shop.context);
+	expect(after).toMatchObject({ exit: 0, text: "nothing left to judge" });
+	expect(after.next).toEqual(["gbench show"]);
+	expect(performance.now() - began).toBeLessThan(2_000);
+}, 60_000);
