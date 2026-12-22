@@ -216,8 +216,8 @@ records.close();`,
 
 /**
  * Experiment 1 as its file, its replays and its judges would leave it: six cases of agent_js's callModel from the recorded
- * run \`ok\`, the original and v1 four times a case, a comparison whose judges answer from files written here (the two
- * orders split on the first pairs), a decision, and the pairs offered to label. No version server is started: the screens
+ * run \`ok\`, the original and v1 four times a case, a comparison whose judges answer from files written here, each read whole (T49: a
+ * partial read is not counted), the two orders split on the first pairs, a decision, and the pairs offered to label. No version server is started: the screens
  * read the records alone.
  */
 const seededExperiment = `const at = new Date().toISOString();
@@ -254,7 +254,7 @@ const experiment = records.experiments.get(1);
 const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "v1" });
 for (const { path, answers } of drawn.setup.files) {
 	const pairs = [...new Set(readFileSync(path, "utf8").match(/\\bp-[0-9a-f]{8}\\b/g))];
-	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
+	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, read: "whole", why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
 }
 Compare.readJudgesNow(records);
 records.decisions.add(1, { version: "v1", kind: "not confirmed", reason: "plainer on most cases, judged once", comparison: drawn.n });
