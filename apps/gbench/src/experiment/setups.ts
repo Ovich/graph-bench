@@ -64,6 +64,12 @@ export function setupsOf(records: Records): ExperimentSetup[] {
 	const spending = spendingOf(records);
 	const given = spending?.cap.dollars;
 	return records.setups.list().map(({ path, chosen, ...setup }) => {
+		// V5-m4: the newest ended experiment of the same file, which this setup starts another after
+		const after = records.experiments
+			.list()
+			.find(
+				({ state, setup: { file } }) => state === "ended" && file.path === path,
+			)?.n;
 		const isCovered =
 			setup.done === 3 &&
 			spending !== undefined &&
@@ -72,6 +78,7 @@ export function setupsOf(records: Records): ExperimentSetup[] {
 			...setup,
 			...(isCovered ? { done: 4 as const } : {}),
 			budget: { ...setup.budget, ...(given === undefined ? {} : { given }) },
+			...(after === undefined ? {} : { after }),
 		};
 	});
 }
