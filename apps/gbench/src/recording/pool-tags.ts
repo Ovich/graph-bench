@@ -55,11 +55,23 @@ const lastMarks = new WeakMap<Records, string>();
  */
 const filling = new Map<string, Map<string, boolean>>();
 
-/** Whether the root's run is over: a server run once its server says it ended; one with no run row, at once. */
+/**
+ * How long a root's run row may be missing while its run still goes on: the bench's start names its run within 15 s (runs'
+ * `RUN_START_LIMIT_MS`), the watch records any other at its next 1 s tick (T67).
+ */
+const RUN_ROW_DUE_MS = 20_000;
+
+/**
+ * Whether the root's run is over: a server run once its server says it ended. One with no run row yet is still starting
+ * (the hook writes its first lines before the bench records the run), over only once its row is past due: a root read
+ * then, its model call a pause with no lines, was tagged on half its seed and again once whole (T67).
+ */
 function isOver(records: Records, root: string): boolean {
-	const runId = records.entries.get(root)?.runId;
-	const status = runId ? records.runs.ofRunId(runId)?.status : undefined;
-	return status !== "pending" && status !== "running";
+	const entry = records.entries.get(root);
+	const run = entry ? records.runs.ofRunId(entry.runId) : undefined;
+	if (!run)
+		return !entry || Date.now() - Date.parse(entry.startedAt) > RUN_ROW_DUE_MS;
+	return run.status !== "pending" && run.status !== "running";
 }
 /** When each project's program was last looked at by a read that brought nothing to tag: a change is seen within this. */
 const idleLookedAt = new Map<string, number>();

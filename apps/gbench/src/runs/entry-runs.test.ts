@@ -402,6 +402,40 @@ export default () => { appendFileSync(${JSON.stringify(counter)}, "x"); return [
 	expect(Bun.file(counter).size).toBe(1);
 });
 
+test("T67: a server run's root read before the bench records its run is still starting: its model call's pause settles nothing", () => {
+	const { records, folder } = projectWith([
+		JSON.stringify({
+			t: Date.now(),
+			pid: 5,
+			type: "invoke",
+			entry: "e1",
+			root_run_id: "e1",
+			run_id: "srv-1",
+			graph: "intake",
+			input: { userId: "u1" },
+			configurable: {},
+		}),
+		item("a", 1),
+		snapshot("e1", ["a"]),
+	]);
+	const counter = join(folder, "ran.txt");
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		`import { appendFileSync } from "node:fs";
+export default () => { appendFileSync(${JSON.stringify(counter)}, "x"); return ["user:u1"]; };`,
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	expect(records.runs.ofRunId("srv-1")).toBeUndefined();
+	Recording.tagEntries(records, new Set(["e1"]));
+	// its model call: reads with none of its lines, its run not recorded yet
+	Recording.tagEntries(records, new Set());
+	Recording.tagEntries(records, new Set());
+	expect(Bun.file(counter).size).toBe(0);
+});
+
 test("T52: tags kept under the old tagging rule are re-tagged once on open, said once; never again on the next open", () => {
 	const { records, folder } = projectWith([
 		invoke("e1", "intake"),
