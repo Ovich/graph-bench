@@ -67,6 +67,17 @@ function experimentsAt(homeDir: string, folder: string): Shown | undefined {
 	}
 }
 
+/** The experiment under way in a project, by its number, as the index lists it; none with none (W-11). */
+export function runningExperimentOf(
+	benchHome: string,
+	key: string,
+): number | undefined {
+	return experimentsAt(
+		join(projectsFolder(benchHome), key),
+		readListedRecord(benchHome, key)?.folder ?? "",
+	)?.experiments.find(({ phase }) => phase === "running")?.n;
+}
+
 export function projectsExperiments(benchHome: string): ProjectsExperiments {
 	return Object.fromEntries(
 		projectKeys(benchHome).flatMap((key) => {

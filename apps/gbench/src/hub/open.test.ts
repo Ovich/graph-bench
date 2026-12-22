@@ -232,3 +232,24 @@ test("the opening page is read from the hub's own address, never from the reques
 	await index.stop(true);
 	await decoy.stop(true);
 });
+
+test("W-11: a running bench with an experiment under way lands on it, a link's own place still first; with none, its page as before", async () => {
+	forgetSizes();
+	const home = testHome();
+	const running = home.project("alpha", { pid: 111, port: 47_203 });
+	const under = deps({ runningExperiment: () => 3 });
+	expect(await openProject(home.benchHome, running.key, under)).toEqual({
+		redirect: "http://localhost:47203/?at=exp%3A3",
+	});
+	expect(
+		await openProject(
+			home.benchHome,
+			running.key,
+			deps({ runningExperiment: () => undefined }),
+		),
+	).toEqual({ redirect: "http://localhost:47203/" });
+	// with no records the index reads none under way
+	expect(await openProject(home.benchHome, running.key, deps())).toEqual({
+		redirect: "http://localhost:47203/",
+	});
+});
