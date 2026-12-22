@@ -521,10 +521,12 @@ function triedLines(
 			const rewroteOnly = new Set(
 				own
 					.filter(
-						({ store }) =>
+						({ store, nodes: there }) =>
 							store &&
 							!store.changes.length &&
-							store.ops.some(({ op }) => op === "put" || op === "delete"),
+							store.ops.some(({ op }) => op === "put" || op === "delete") &&
+							// a run with its output kept (T134) gave the reader that too: not the store's doing
+							!there.some((each) => each.isFinalState),
 					)
 					.map(({ caseName }) => caseName),
 			);

@@ -730,6 +730,100 @@ describe("the node hook's store capture", () => {
 		PER_RUN_TIMEOUT_MS,
 	);
 
+	const outputsOf = (run: IntakeAppRun) => linesOf(run, "invoke_output");
+	const servedSafety = { servedGraphs: ["safety_js", "inner_js"] };
+	// an app: no GBENCH_STORE_SEEDS, never a version server
+	const app = { isVersionServer: false };
+
+	test(
+		"T134: each kept app entry's output once its invoke completes, root and nested, with the root's seq; a replay's none",
+		async () => {
+			const run = await runIntakeApp(standIn.url, [], app);
+			const [intake, reading] = linesOf(run, "invoke");
+			const outputs = outputsOf(run);
+			expect(outputs.map((line) => line.entry)).toEqual([
+				reading?.entry,
+				intake?.entry,
+			]);
+			expect(outputs[0]).toMatchObject({
+				root_run_id: intake?.entry,
+				seq: 4,
+				output: { userId: "u1", notes: ["profile read"] },
+			});
+			expect(outputs[1]?.output).toMatchObject({
+				notes: ["1 cv, skills nothing", "profile read", "profile written"],
+			});
+			const replayed = await runIntakeApp(standIn.url, ["replays=r-1"], {
+				seeds: { "r-1": seedWithCvs(1) },
+			});
+			expect(outputsOf(replayed)).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T134: a server run's root keeps no output line (its thread holds it); the graph nested in it does",
+		async () => {
+			const run = await safetyApp(["scenario=nested", "serverRun=srv-1"], {
+				hookSettings: servedSafety,
+				...app,
+			});
+			expect(run.output.error).toBeUndefined();
+			const [root, nested] = linesOf(run, "invoke");
+			expect(outputsOf(run).map((line) => line.entry)).toEqual([nested?.entry]);
+			expect(root?.run_id).toBe("srv-1");
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T134: no output line for an invocation that did not complete: interrupted, or thrown",
+		async () => {
+			const interrupted = await safetyApp(["scenario=interrupt", "thread=T1"], {
+				hookSettings: servedSafety,
+				...app,
+			});
+			expect(interrupted.output.error).toBeUndefined();
+			expect(linesOf(interrupted, "invoke")).toHaveLength(1);
+			expect(outputsOf(interrupted)).toEqual([]);
+			// a first invocation that throws after its write, then one that completes: its output alone
+			const thrown = await safetyApp(["scenario=resend"], {
+				hookSettings: servedSafety,
+				...app,
+			});
+			// the crash wrote 8 to the app's own store first
+			expect(thrown.output.notes).toEqual([["crashed"], ["read 8"]]);
+			const [crashed, completed] = linesOf(thrown, "invoke");
+			expect(crashed?.entry).not.toBe(completed?.entry);
+			expect(outputsOf(thrown).map((line) => line.entry)).toEqual([
+				completed?.entry,
+			]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T134: an output's secrets are redacted as an input's; past 1 MB it is cut, its size said",
+		async () => {
+			const secret = await safetyApp(["scenario=secret"], {
+				hookSettings: servedSafety,
+				...app,
+			});
+			const [said] = outputsOf(secret);
+			expect(said?.output).toEqual({ notes: ["kept"] });
+			expect(said?.secretShaped).toEqual(["output.apiKey"]);
+			expect(JSON.stringify(secret.lines)).not.toContain("not-a-real-key");
+			const large = await safetyApp(["scenario=large"], {
+				hookSettings: servedSafety,
+				...app,
+			});
+			const [cut] = outputsOf(large);
+			expect(cut?.output).toBeUndefined();
+			expect(cut?.outputCut).toBeGreaterThan(1_000_000);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
 	test(
 		"under tsx as under plain Node",
 		async () => {

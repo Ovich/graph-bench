@@ -5,7 +5,7 @@ import type { Records } from "../records";
 type InstanceContext = VerbContext<Records>;
 
 import { addressedRunsOf } from "./addressed-runs";
-import { keepAppRun, keepEntry } from "./app-runs";
+import { keepAppRun, keepEntry, keepEntryOutput } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
 import { runStoreOf } from "./run-store";
 
@@ -34,6 +34,8 @@ export const Runs = {
 	keepAppRun,
 	/** store-capture §3: a served-graph invocation's run. */
 	keepEntry,
+	/** T134: an app entry's output, its run's values. */
+	keepEntryOutput,
 	observe,
 	rejoinRunning,
 	/** The runs an address names, for a verb acting on their records: a run, or every run of a thread. */

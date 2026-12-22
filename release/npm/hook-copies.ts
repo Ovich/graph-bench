@@ -11,6 +11,7 @@ export const HOOK_SOURCES = [
 	"capture/node/store-capture.mjs",
 	"capture/node/app-frame.mjs",
 	"capture/node/replay-store.mjs",
+	"capture/node/kept-values.mjs",
 	"capture/python/graph_bench_capture.py",
 ] as const;
 

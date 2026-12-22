@@ -338,6 +338,13 @@ export function entryReadsOf(database: Database) {
 					.get()?.count ?? 0,
 			/** The entries of a root call: what a new line of it may change. */
 			ofRoot: (root: string): EntryRecord[] => entriesWhere("root = ?", root),
+			/** The size of an output the hook kept none of, past its cap (T134); none otherwise. */
+			outputCutOf: (entry: string): number | undefined =>
+				database
+					.query<{ output_cut: number | null }, [string]>(
+						"SELECT output_cut FROM entries WHERE entry = ?",
+					)
+					.get(entry)?.output_cut ?? undefined,
 			/** The entry and every one nested under it: their store calls are its run's, numbered across them (T124, T130). */
 			treeOf: (entry: EntryRecord): string[] => {
 				const children = Map.groupBy(
@@ -674,6 +681,12 @@ export function entryWritesOf(database: Database) {
 					],
 				),
 			/** The root call read what it had not taken nor written: kept on the entry the read was of. */
+			/** An output past the hook's cap: its size kept, to be said (T134). */
+			setOutputCut: (entry: string, bytes: number) =>
+				database.run("UPDATE entries SET output_cut = ? WHERE entry = ?", [
+					bytes,
+					entry,
+				]),
 			setNotHermetic: ({ type, t, pid, ...read }: NotHermeticLine) =>
 				database.run("UPDATE entries SET not_hermetic = ? WHERE entry = ?", [
 					JSON.stringify(read),

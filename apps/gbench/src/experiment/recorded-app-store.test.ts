@@ -1,7 +1,13 @@
 // T130: an app's recorded cases carry their store changes, built from their own recorded writes as the hook kept them, so
 // a whole graph's reader reads a recorded run as it reads a replay. On the JS example's app, under the hook, in a test home.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
@@ -25,7 +31,7 @@ beforeAll(async () => {
 afterAll(() => standIn.stop());
 
 /** A project serving the JS example's two graphs, its records holding what the app's hook wrote. */
-async function appRecorded() {
+async function appRecorded({ outputs = true } = {}) {
 	const root = mkdtempSync(join(tmpdir(), "gbench-app-store-"));
 	const folder = join(root, "app");
 	mkdirSync(folder);
@@ -57,6 +63,20 @@ async function appRecorded() {
 		isVersionServer: false,
 	});
 	expect(ran.output.error).toBeUndefined();
+	// as a hook before T134 wrote them: no output lines
+	if (!outputs)
+		for (const name of readdirSync(captureDir).filter((each) =>
+			each.endsWith(".jsonl"),
+		)) {
+			const path = join(captureDir, name);
+			writeFileSync(
+				path,
+				readFileSync(path, "utf8")
+					.split("\n")
+					.filter((each) => !each.includes('"type":"invoke_output"'))
+					.join("\n"),
+			);
+		}
 	Calls.captured.readNow(records, {
 		folder: records.project.captureFolder,
 		clock,
@@ -65,6 +85,8 @@ async function appRecorded() {
 			Runs.keepAppRun(records, folder, call, false),
 		keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
 			Runs.keepEntry(records, folder, invoke),
+		keptOutput: (said: Parameters<typeof Runs.keepEntryOutput>[1]) =>
+			Runs.keepEntryOutput(records, said),
 	});
 	const ways: Ways = {};
 	const context: VerbContext<Records> = {
@@ -99,7 +121,8 @@ const filled = (text: string) =>
 		);
 
 test("T130: a recorded app case's reader gets the store changes its run wrote; a run that only wrote back its seed's values is said so, never 'gives nothing'", async () => {
-	const { records, start } = await appRecorded();
+	// recorded before T134: no output kept, so the store is all a reader reads
+	const { records, start } = await appRecorded({ outputs: false });
 	expect(records.poolOf("profile_reading_js")).toHaveLength(2);
 	await start("profile_reading_js");
 	const path = join(
@@ -157,4 +180,27 @@ test("T130: a root case's recorded store changes hold what its nested graphs wro
 		"edit w-1",
 		"remove w-0",
 	]);
+}, 120_000);
+
+test("T134: a recorded app case's reader reads its run's output as kept by the hook; the dry run checks it, no 'replays only'", async () => {
+	const { records, start } = await appRecorded();
+	await start("profile_reading_js");
+	const path = join(
+		records.project.folder,
+		"experiments",
+		"profile_reading_js.yaml",
+	);
+	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: notes\n`);
+	const readers = join(records.project.recordsFolder, "readers");
+	mkdirSync(readers, { recursive: true });
+	// the reader: the output's notes, nothing without an output
+	writeFileSync(
+		join(readers, "notes.mjs"),
+		"export default ({ nodes }) => (nodes.at(-1)?.output?.notes ?? []).join(', ') || null;",
+	);
+	const dry = await start("experiments/profile_reading_js.yaml", {
+		"dry-run": true,
+	});
+	expect(dry.text).not.toContain("reader notes gives nothing");
+	expect(dry.text).not.toContain("final state checked on replays only");
 }, 120_000);

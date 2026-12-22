@@ -8,6 +8,7 @@ import { join } from "node:path";
 import {
 	APP_RUNS_URL,
 	type InvokeLine,
+	type InvokeOutputLine,
 	type ItemLine,
 	type NotHermeticLine,
 	type OutsideReadLine,
@@ -51,6 +52,8 @@ interface CaptureIntakeOptions {
 	 * process ran in (T15b); `seeded`, a seeded run's line, root or nested (T83): its root the bench sent, its spend on
 	 * the budget, its label its name (T71). */
 	keptEntry?(line: InvokeLine, file: string, seeded?: SeededRoot): void;
+	/** An app entry's output (T134), of the project's own process: its run's values, in the checkout `file`'s records. */
+	keptOutput?(line: InvokeOutputLine, file: string): void;
 	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle;
 	 * `ended`, where each root of a hook that says its end stands, when this read moved it (T67b). */
 	touchedRoots?(
@@ -323,6 +326,11 @@ function readCaptureFiles(
 				replay.startsWith(SEEDED_RUN_PREFIX)
 			) {
 				keepSeededRun(records, parsed as InvokeLine, keptEntry);
+				continue;
+			}
+			// T134: a version server's runs keep their own values; an app's go to its checkout's run
+			if (type === "invoke_output") {
+				if (!isVersions) options.keptOutput?.(parsed as InvokeOutputLine, path);
 				continue;
 			}
 			const root = keepStoreLine(

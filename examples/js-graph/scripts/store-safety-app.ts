@@ -5,7 +5,9 @@
 //   profiles=<n>                                       other people's profiles in the store (default 5)
 //   replay=<id>                                        invokes it with metadata.gbench_replay=<id>
 //   thread=<id>                                        runs on that thread_id
-import { Annotation, END, InMemoryStore, START, StateGraph } from "@langchain/langgraph";
+//   serverRun=<id>                                     runs as a server run's root: configurable.run_id=<id>
+//   scenario=nested|secret|large|interrupt            T134: an invocation's output, as the hook keeps it or not
+import { Annotation, END, InMemoryStore, interrupt, MemorySaver, START, StateGraph } from "@langchain/langgraph";
 import { storeOf } from "../src/intake/state.ts";
 
 const asked = Object.fromEntries(process.argv.slice(2).map((each) => each.split("=")));
@@ -39,6 +41,8 @@ store.received = [];
 
 const SafetyState = Annotation.Root({
   crash: Annotation<boolean | undefined>(),
+  /** A secret-shaped field of the output (T134): redacted by the hook. */
+  apiKey: Annotation<string | undefined>(),
   notes: Annotation<string[]>({ reducer: (held, added) => held.concat(added), default: () => [] }),
 });
 
@@ -99,17 +103,25 @@ SCENARIOS.nosearch = async () => {
   const read = await inner.invoke({});
   return [cv ? "cv found" : "cv nothing", ...read.notes];
 };
+SCENARIOS.nested = async () => (await inner.invoke({})).notes;
+SCENARIOS.secret = async () => ["kept"];
+SCENARIOS.large = async () => ["x".repeat(1_100_000)];
+SCENARIOS.interrupt = async () => [String(interrupt("which profile?"))];
 const scenario = SCENARIOS[asked.scenario ?? "reads"];
 
 const graph = new StateGraph(SafetyState)
-  .addNode("touch", async (state, config) => ({ notes: await scenario(config.configurable?.thread_id, state.crash) }))
+  .addNode("touch", async (state, config) => ({
+    notes: await scenario(config.configurable?.thread_id, state.crash),
+    ...(asked.scenario === "secret" ? { apiKey: "sk-ant-api03-not-a-real-key-0123456789" } : {}),
+  }))
   .addEdge(START, "touch")
   .addEdge("touch", END)
-  .compile({ name: "safety_js", store });
+  .compile({ name: "safety_js", store, ...(asked.scenario === "interrupt" ? { checkpointer: new MemorySaver() } : {}) });
 
 /** What the server forwards of a request into configurable, beside an id the app names its seed by. */
 const configurable = {
   ...(asked.thread ? { thread_id: asked.thread } : {}),
+  ...(asked.serverRun ? { run_id: asked.serverRun } : {}),
   user_id: "u1",
   langgraph_auth_user: { identity: "u1", token: "secret-token" },
   langgraph_auth_user_id: "u1",

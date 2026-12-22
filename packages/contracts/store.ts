@@ -92,6 +92,20 @@ export interface RootEndedLine extends CaptureLineHead {
 	root_run_id: string;
 }
 
+/** An app entry's output once its invoke completed, its own last "values" chunk as data, secrets out (T134): its run's
+ * values, as a server run's state. Past 1 MB, `outputCut` its size and no `output`. Never for an interrupt or a throw. */
+export interface InvokeOutputLine extends CaptureLineHead {
+	type: "invoke_output";
+	entry: string;
+	root_run_id: string;
+	/** The root's last store seq when it completed. */
+	seq: number;
+	output?: unknown;
+	outputCut?: number;
+	dropped?: string[];
+	secretShaped?: string[];
+}
+
 /** A `store.seed` declaration resolved for one invocation: its namespace, else the placeholder path that found nothing. */
 export type SeedResolved = { declared: string[] } & (
 	| { namespace: string[] }

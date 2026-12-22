@@ -4,7 +4,11 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { APP_RUNS_URL, type InvokeLine } from "@graph-bench/contracts";
+import {
+	APP_RUNS_URL,
+	type InvokeLine,
+	type InvokeOutputLine,
+} from "@graph-bench/contracts";
 import { branchOf } from "../lib/repository";
 import {
 	APP_STARTED_BY,
@@ -142,4 +146,24 @@ export function keepEntry(
 		...(seeded ? { seeded: { input: line.input } } : {}),
 		...(seeded?.label ? { label: seeded.label, named: seeded.label } : {}),
 	});
+}
+
+/**
+ * T134: an app entry's output, its run's values as a server run's state is: set only where the run has none (a server's
+ * own write wins), never for a root that joins a server run or a seeded run; a cut output keeps its size to be said.
+ */
+export function keepEntryOutput(
+	records: Records,
+	line: InvokeOutputLine,
+): void {
+	const entry = records.entries.get(line.entry);
+	if (!entry || entry.origin === "seeded") return;
+	if (line.outputCut !== undefined) {
+		records.entries.setOutputCut(line.entry, line.outputCut);
+		return;
+	}
+	if (!entry.parentEntry && entry.runId !== entry.entry) return;
+	const run = records.runs.ofRunId(entry.runId);
+	if (!run || run.values !== undefined || line.output === undefined) return;
+	records.runs.update(run, { values: line.output });
 }

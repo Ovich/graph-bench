@@ -19,7 +19,7 @@ import { poolLines } from "../recording/pool-status";
 import { hookErrorsText, Records, runOriginOf } from "../records";
 import { storeOfRecords } from "../replay/replay-once";
 import { Versions } from "../versions";
-import { Runs } from ".";
+import { Runs, showVerb } from ".";
 import { runStoreOf } from "./run-store";
 
 const line = (fields: object) =>
@@ -77,6 +77,8 @@ function projectWith(lines: string[], pid = 5) {
 			Runs.keepAppRun(made.records, made.folder, call, false),
 		keptEntry: (invoked: Parameters<typeof Runs.keepEntry>[2]) =>
 			Runs.keepEntry(made.records, made.folder, invoked),
+		keptOutput: (said: Parameters<typeof Runs.keepEntryOutput>[1]) =>
+			Runs.keepEntryOutput(made.records, said),
 	};
 	Calls.captured.readNow(made.records, intake);
 	return { ...made, intake };
@@ -1137,4 +1139,52 @@ test("T130: a plain put then get in one graph: the key is absent from the seed, 
 			"add c",
 		]);
 	}
+});
+
+test("T134: an app entry's output is its run's values, as a server run's state is; a server's own write wins; a cut output is said by show", async () => {
+	const output = (entry: string, fields: object) =>
+		line({
+			type: "invoke_output",
+			entry,
+			root_run_id: "e1",
+			seq: 0,
+			...fields,
+		});
+	const { records, folder } = projectWith([
+		invoke("e1", "intake"),
+		invoke("e2", "profile_reading", { parentEntry: "e1", root_run_id: "e1" }),
+		invoke("e3", "profile_reading", { parentEntry: "e1", root_run_id: "e1" }),
+		output("e2", { output: { notes: ["profile read"] } }),
+		output("e3", { outputCut: 1_200_000 }),
+	]);
+	const runOf = (entry: string) => {
+		const held = records.entries.get(entry);
+		return held && records.runs.ofRunId(held.runId);
+	};
+	expect(runOf("e2")?.values).toEqual({ notes: ["profile read"] });
+	// a cut output sets nothing, and show says why
+	expect(runOf("e3")?.values).toBeUndefined();
+	const shown = await showVerb(
+		{ records, folder, clock: () => new Date() } as never,
+		{
+			verb: "show",
+			args: [`profile_reading/${runOf("e3")?.name}`],
+			flags: {},
+			folder,
+		},
+	);
+	expect(shown.text).toContain("output too large to keep (1200000 bytes)");
+	// values a server wrote are never replaced by the hook's
+	const e2 = runOf("e2");
+	if (e2) records.runs.update(e2, { values: { from: "server" } });
+	Runs.keepEntryOutput(records, {
+		type: "invoke_output",
+		t: NOW,
+		pid: 5,
+		entry: "e2",
+		root_run_id: "e1",
+		seq: 0,
+		output: { notes: ["hook"] },
+	});
+	expect(runOf("e2")?.values).toEqual({ from: "server" });
 });

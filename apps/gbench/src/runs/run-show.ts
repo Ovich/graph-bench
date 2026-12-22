@@ -475,6 +475,7 @@ function runAnswer(
 		...(runErrorOf(runs.records, run, row)
 			? [`error: ${runErrorOf(runs.records, run, row)}`]
 			: []),
+		...outputCutLine(runs.records, row),
 	];
 	if (flags.checkpoints)
 		lines.push(
@@ -563,6 +564,13 @@ function lensAnswer(
 	if (!flags.cache) return undefined;
 	const node = typeof flags.node === "string" ? flags.node : undefined;
 	return Cache.show(context, row, node ? { node } : {});
+}
+
+/** T134: an app run whose output the hook did not keep, past its cap: its size said. */
+function outputCutLine(records: Records, row: RunRow): string[] {
+	const entry = records.entries.ofRun(row.runId);
+	const cut = entry && records.entries.outputCutOf(entry.entry);
+	return cut ? [`output too large to keep (${cut} bytes)`] : [];
 }
 
 /** Whether the project's langgraph.json serves the graph from a Python file: its hook keeps no store calls (T124). */
