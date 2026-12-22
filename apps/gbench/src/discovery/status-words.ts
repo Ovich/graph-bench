@@ -13,7 +13,7 @@ import type { Records } from "../records";
 import { openDiscovery, type ServerView } from "./attached-servers";
 import { isServedNow, notServedLine } from "./brief-serving";
 import { AUTH_ENV } from "./consts";
-import { unreachableWords } from "./unreachable-words";
+import { notAnsweringWords, unreachableWords } from "./unreachable-words";
 
 type InstanceContext = VerbContext<Records>;
 
@@ -22,9 +22,9 @@ export function stateWords(server: ServerView): string {
 		case "up":
 			return "up";
 		case "reloading":
-			return "does not answer now: reloading, or stopped";
+			return notAnsweringWords.reloading;
 		case "cant-reach":
-			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console`;
+			return notAnsweringWords.cantReach(server.url);
 		case "unhealthy":
 			return unreachableWords.unhealthy;
 		case "needs-credentials":

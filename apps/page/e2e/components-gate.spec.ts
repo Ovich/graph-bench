@@ -590,18 +590,18 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 	await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("a server that stops is said calmly in its menu row, no banner over the screen (T50)", async ({
+test("a server that stops is said in its menu row as bare gbench says it, no banner over the screen (T50, T126)", async ({
 	page,
 }) => {
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
 	stopStarted();
-	await expect(page.locator('[data-component="server-restart"]')).toHaveText(
-		"restarting…",
+	// T126: the row says what bare gbench says of the server, never words of its own
+	await expect(page.getByTestId("server-state")).toContainText(
+		/does not answer now|can't reach/,
 		{ timeout: 30_000 },
 	);
 	await expect(page.getByTestId("graph-state-banner")).toHaveCount(0);
-	await expect(page.getByTestId("server-state")).toHaveCount(0);
 	await seen(page, "serverDown");
 });
 

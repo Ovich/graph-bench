@@ -253,11 +253,11 @@ test("three checkouts: --stop names who still uses the bench, and the last one e
 	const rows = (await (
 		await fetch(`http://127.0.0.1:${record().port}/api/activity?since=0`)
 	).json()) as { text: string; mark?: string | null }[];
-	// worded calmly since T50: "<url> not back"
-	const down = rows.filter((row) => row.text.includes(" not back"));
+	// as bare gbench says it (round 2): "can't reach <url>: …"
+	const down = rows.filter((row) => row.text.startsWith("can't reach "));
 	expect(down).toHaveLength(1);
 	expect(down[0]?.text).toStartWith(
-		`${(servers[2] as { url: string }).url} not back`,
+		`can't reach ${(servers[2] as { url: string }).url}`,
 	);
 	expect(down[0]?.mark).toBeUndefined();
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");

@@ -13,3 +13,10 @@ export const unreachableWords: Record<Unreachable["why"], string> = {
 	unhealthy:
 		"unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)",
 };
+
+/** A server that does not answer now, as bare `gbench` says it: in its server line and in Activity alike (round 2). */
+export const notAnsweringWords = {
+	reloading: "does not answer now: reloading, or stopped",
+	cantReach: (url: string) =>
+		`can't reach ${url}: stopped, moved, or (JS) one graph failed to import; see its console`,
+};
