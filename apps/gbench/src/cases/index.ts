@@ -48,7 +48,11 @@ function inputOf(found: CaseRecord): string {
 	const config = Object.entries(found.configurable).filter(
 		([key]) => !SERVER_KEYS.test(key),
 	);
+	// a whole graph's case is its input on its seed (T89): the same input on another seed is another question (T131: an app's
+	// conversations, each its own items, its ids in the input taken as a run's)
 	const asked = JSON.stringify([input, config]).replace(UUID, "");
+	if (found.seed)
+		return `${graph}/${node}/${createHash("sha256").update(asked).update(JSON.stringify(found.seed)).digest("hex")}`;
 	return `${graph}/${node}/${createHash("sha256").update(asked).digest("hex")}`;
 }
 

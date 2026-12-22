@@ -712,11 +712,11 @@ function caseFaults(
 	if (unknown.length) found.at("disputed", `no case ${unknown.join(", ")}`);
 }
 
-/** A whole graph's `cases:` naming what its pool can't hold: a graph not served, a tag or a tag key no case kept has. */
+/** A whole graph's `cases:` naming what its pool can't hold: a graph not served, a tag no case kept has. */
 function poolFaults(
 	found: Faults,
 	graph: string,
-	{ from, tags = [], balance }: ExperimentFile["cases"],
+	{ from, tags = [] }: ExperimentFile["cases"],
 	records: Records,
 	folder: string,
 ): boolean {
@@ -731,13 +731,11 @@ function poolFaults(
 	}
 	const pool = records.poolOf(graph);
 	const kept = new Set(pool.flatMap((entry) => entry.tags));
-	const keys = new Set([...kept].map((tag) => tag.split(":")[0] as string));
 	const lacking = tags.filter((tag) => !kept.has(tag));
+	// a balance key no case carries is no fault: the mix is picked across conversations, said (T131)
 	const [named, their, inside] = lacking.length
 		? [lacking.join(", "), kept, "tags"]
-		: balance && !keys.has(balance)
-			? [`a tag ${balance}:<value>`, keys, "balance"]
-			: [];
+		: [];
 	if (!inside) return false;
 	found.at(
 		"cases",

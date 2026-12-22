@@ -78,3 +78,30 @@ test("T14: a group (a person, a source) counts once, whatever threads its cases 
 	);
 	expect(Cases.countedOf(cases)).toEqual({ count: 24, threads: 12 });
 });
+
+test("T131: a whole graph's cases are joined by input only on the same seed: 12 app conversations, ids in their inputs, are 12", () => {
+	const id = (n: number) =>
+		`0000000${n % 10}-aaaa-4bbb-8ccc-${String(n).padStart(12, "0")}`;
+	// 132 cases: 11 an application thread, each application its id in the input and its own items in its seed
+	const cases = Array.from({ length: 132 }, (_, n) => {
+		const app = Math.floor(n / 11);
+		return caseOf(n, {
+			node: "app",
+			thread: `thread-${app}`,
+			input: { userId: `u${app % 4}`, applicationId: id(app) },
+			seed: {
+				namespaces: [["applications", id(app)]],
+				items: [{ namespace: ["applications", id(app)], key: "cv", value: n }],
+			},
+		});
+	});
+	expect(threadsIn(cases)).toBe(12);
+	// one input on one seed, recorded twice on two threads: one case, one conversation
+	const seed = { namespaces: [["a"]], items: [] };
+	expect(
+		threadsIn([
+			caseOf(1, { thread: "t1", input: { a: 1 }, seed }),
+			caseOf(2, { thread: "t2", input: { a: 1 }, seed }),
+		]),
+	).toBe(1);
+});

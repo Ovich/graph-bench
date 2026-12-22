@@ -521,7 +521,8 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 	expect(
 		await dryWith("from: intake,", "from: intake, balance: color,"),
 	).toContain(
-		"cases › balance: none of the 2 cases kept of intake has a tag color:<value>; their tag keys: none",
+		// T131: a balance key no case carries picks across conversations, said, never refused
+		"the mix: balance color: no case carries a color tag, picked across conversations",
 	);
 });
 
@@ -733,4 +734,74 @@ test("T70b: a whole graph's reader that gives nothing on the original's first 2 
 	// the same line again sends nothing more while the reader still gives nothing
 	expect((await start("experiments/intake.yaml")).text).toBe(started.text);
 	expect(sent).toHaveLength(2);
+});
+
+test("T131: a case-tags script changed is re-tagged by the next dry run, said: re-tagged N cases (case-tags changed)", async () => {
+	const { folder, records, start } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+	]);
+	const tagsWith = (body: string) =>
+		writeFileSync(join(folder, "case-tags.mjs"), `export default ${body};`);
+	tagsWith('() => ["lang:en"]');
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set());
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(path, filled(readFileSync(path, "utf8")));
+	const dry = () => start("experiments/intake.yaml", { "dry-run": true });
+	expect((await dry()).text).not.toContain("re-tagged");
+	// the same size, another content: the script's bytes decide, never its time
+	tagsWith('() => ["lang:fr"]');
+	const again = (await dry()).text;
+	expect(again).toContain("\n  re-tagged 2 cases (case-tags changed)");
+	expect(records.entries.kept().map((each) => each.tags)).toEqual([
+		["lang:fr"],
+		["lang:fr"],
+	]);
+	expect((await dry()).text).not.toContain("re-tagged");
+});
+
+test("T131: with no balance tag, at most picks across conversations before a second of one; said so", async () => {
+	const onThread = (lines: string[], thread: string) =>
+		lines.map((each, at) =>
+			at === 0 ? JSON.stringify({ ...JSON.parse(each), thread }) : each,
+		);
+	const { folder, start } = projectWith([
+		onThread(invoked("e1", "u1"), "t1"),
+		onThread(invoked("e2", "u2"), "t1"),
+		onThread(invoked("e3", "u3"), "t1"),
+		onThread(invoked("e4", "u4"), "t2"),
+		onThread(invoked("e5", "u5"), "t2"),
+		onThread(invoked("e6", "u6"), "t3"),
+	]);
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	const text = filled(readFileSync(path, "utf8"));
+	const dryWith = async (cases: string) => {
+		writeFileSync(path, text.replace(/cases: \{[^}]*\}/, cases));
+		return (await start("experiments/intake.yaml", { "dry-run": true })).text;
+	};
+	const across = await dryWith("cases: { from: intake, at most: 3 }");
+	const [, chosen] = /\n {2}(r\d+, r\d+, r\d+)\n/.exec(across) ?? [];
+	const threadOf = (name: string) =>
+		Number(name.slice(1)) <= 3
+			? "t1"
+			: Number(name.slice(1)) <= 5
+				? "t2"
+				: "t3";
+	expect(new Set((chosen ?? "").split(", ").map(threadOf))).toEqual(
+		new Set(["t1", "t2", "t3"]),
+	);
+	expect(across).toContain("picked across conversations");
+	// a balance key no case carries: picked across conversations, said, never refused
+	const unusable = await dryWith(
+		"cases: { from: intake, balance: domain, at most: 3 }",
+	);
+	expect(unusable).toContain(
+		"balance domain: no case carries a domain tag, picked across conversations",
+	);
 });

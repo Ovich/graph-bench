@@ -21,6 +21,7 @@ import { plural } from "../lib/plural";
 import { checkoutOf } from "../lib/repository";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
+import { Recording } from "../recording";
 import type {
 	ExperimentRecord,
 	ExperimentSetup,
@@ -289,6 +290,8 @@ function dryRun(
 	path: string,
 	line: string,
 ): VerbAnswer {
+	// T131: a case-tags script changed since the cases were tagged re-tags them before the pool is read, said
+	const retagged = Recording.retaggedNow(context.records);
 	const { planned, held } = plannedOf(context, path);
 	const { records } = context;
 	if ("refused" in planned) {
@@ -313,6 +316,9 @@ function dryRun(
 		"start",
 		[
 			...planLines(plan, triedIn(held), true),
+			...(retagged
+				? [`  re-tagged ${plural(retagged, "case")} (case-tags changed)`]
+				: []),
 			...askedAgainLines(context, held, plan, replays),
 			costLine(records, plan, replays, held),
 			timeLine(context.folder, plan, replays),

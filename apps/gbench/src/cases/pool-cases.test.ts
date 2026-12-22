@@ -142,7 +142,7 @@ test("15: the same input on the same seed is one entry, the newest kept; a mix w
 	).toEqual(["r2", "r3"]);
 	expect(proposedMix([], { atMost: 2 })).toEqual({
 		chosen: [],
-		missing: ["0 of 2"],
+		missing: ["picked across conversations", "0 of 2"],
 	});
 });
 

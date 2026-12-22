@@ -7,29 +7,59 @@ import type { PoolEntry, PoolPick, ProposedMix } from "@graph-bench/contracts";
 export const tagValueOf = (tags: readonly string[], key: string): string =>
 	tags.find((tag) => tag.startsWith(`${key}:`))?.slice(key.length + 1) ?? "";
 
-export function proposedMix(
-	pool: readonly PoolEntry[],
+/**
+ * T131: with no balance tag to go by, one case of each conversation in turn, oldest first, before a second of any: a cap
+ * never takes one conversation's turns alone. `conversationOf` none, each case its own.
+ */
+function acrossConversations<Entry extends PoolEntry>(
+	fit: readonly Entry[],
+	cap: number,
+	conversationOf: (entry: Entry) => string,
+): Entry[] {
+	const byConversation = [...Map.groupBy(fit, conversationOf).values()];
+	const chosen: Entry[] = [];
+	for (let round = 0; chosen.length < Math.min(cap, fit.length); round++)
+		for (const held of byConversation) {
+			const entry = held[round];
+			if (entry && chosen.length < cap) chosen.push(entry);
+		}
+	return chosen;
+}
+
+export function proposedMix<Entry extends PoolEntry>(
+	pool: readonly Entry[],
 	{ tags = [], balance, atMost }: PoolPick,
+	conversationOf: (entry: Entry) => string = (entry) => entry.case,
 ): ProposedMix {
 	const fit = pool.filter(
 		(entry) => !entry.stale && tags.every((tag) => entry.tags.includes(tag)),
 	);
-	if (!balance) {
-		const chosen = fit.slice(0, atMost ?? fit.length);
+	// every value the pool shows the key, stale entries' too: a value only stale ones hold is one the mix lacks
+	const values = balance
+		? [
+				...new Set(
+					pool.map((entry) => tagValueOf(entry.tags, balance)).filter(Boolean),
+				),
+			]
+		: [];
+	if (!balance || !values.length) {
+		const chosen = acrossConversations(
+			fit,
+			atMost ?? fit.length,
+			conversationOf,
+		);
 		return {
 			chosen: chosen.map((entry) => entry.case),
-			missing:
-				atMost && chosen.length < atMost
+			missing: [
+				balance
+					? `balance ${balance}: no case carries a ${balance} tag, picked across conversations`
+					: "picked across conversations",
+				...(atMost && chosen.length < atMost
 					? [`${chosen.length} of ${atMost}`]
-					: [],
+					: []),
+			],
 		};
 	}
-	// every value the pool shows the key, stale entries' too: a value only stale ones hold is one the mix lacks
-	const values = [
-		...new Set(
-			pool.map((entry) => tagValueOf(entry.tags, balance)).filter(Boolean),
-		),
-	];
 	const byValue = new Map(
 		values.map((value) => [
 			value,

@@ -95,7 +95,15 @@ export function pooledCases(
 	const tagged = pool.filter((entry) =>
 		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
 	);
-	const mix = proposedMix(tagged, pick);
+	// T131: a conversation is its group, else its thread, else the case alone, as Cases.threadsOf counts them
+	const mix = proposedMix(
+		tagged,
+		pick,
+		(entry) =>
+			tagValueOf(entry.tags, "group") ||
+			records.entries.get(entry.entry)?.thread ||
+			entry.entry,
+	);
 	const pinned = asked.only && caseNow(records, graph, tagged, asked.only);
 	const chosen = new Set(pinned?.chosen ?? mix.chosen);
 	const picked = tagged.filter((entry) => chosen.has(entry.case));

@@ -128,7 +128,6 @@ export function tagEntries(
 	const changed = lastMarks.get(records) !== program?.mark;
 	lastMarks.set(records, program?.mark ?? "");
 	if (!program) return;
-	const by = { program: program.mark, rule: TAGGING_RULE };
 	const entries: EntryRecord[] = changed
 		? records.entries.kept().filter((entry) => !roots.has(entry.root))
 		: [
@@ -137,6 +136,32 @@ export function tagEntries(
 				),
 				...untaggedOf(records, roots),
 			];
+	const retagged = taggedNow(records, program, entries);
+	if (stopped.length)
+		records.activity.add({
+			kind: "event",
+			act: false,
+			text: `${stopped.length} case${stopped.length === 1 ? "" : "s"} tagged on the seed it had: its server stopped before it ended`,
+		});
+	const count = [...retagged.values()].reduce((sum, each) => sum + each, 0);
+	if (count)
+		records.activity.add({
+			kind: "event",
+			act: false,
+			text: `${count} case${count === 1 ? "" : "s"} re-tagged: ${[...retagged.keys()].join(" / ")}`,
+		});
+}
+
+/**
+ * The entries tagged by the program as it is now, those whose hash moved, in one run of it; an entry whose hash another
+ * was tagged under takes its tags (a duplicate). How many re-tagged, by why.
+ */
+function taggedNow(
+	records: Records,
+	program: { file: string; mark: string },
+	entries: readonly EntryRecord[],
+): Map<string, number> {
+	const by = { program: program.mark, rule: TAGGING_RULE };
 	// one program call per hash: an entry and its duplicates, here or tagged before, share its tags
 	const due = new Map<string, EntryRecord[]>();
 	const retagged = new Map<string, number>();
@@ -155,19 +180,24 @@ export function tagEntries(
 		else due.set(tagsHash, [...(due.get(tagsHash) ?? []), entry]);
 	}
 	tagAll(records, program.file, due, by);
-	if (stopped.length)
-		records.activity.add({
-			kind: "event",
-			act: false,
-			text: `${stopped.length} case${stopped.length === 1 ? "" : "s"} tagged on the seed it had: its server stopped before it ended`,
-		});
-	const count = [...retagged.values()].reduce((sum, each) => sum + each, 0);
-	if (count)
-		records.activity.add({
-			kind: "event",
-			act: false,
-			text: `${count} case${count === 1 ? "" : "s"} re-tagged: ${[...retagged.keys()].join(" / ")}`,
-		});
+	return retagged;
+}
+
+/**
+ * T131: the kept cases a changed case-tags script (its bytes, never its time) tagged otherwise, re-tagged now, before a
+ * dry run reads the pool; how many, for it to say. None while the bench's own reads keep up.
+ */
+export function retaggedNow(records: Records): number {
+	const program = tagsProgramOf(records.project.folder);
+	if (!program) return 0;
+	const stale = records.entries
+		.kept()
+		.filter((entry) => entry.tags && entry.taggedBy?.program !== program.mark);
+	if (!stale.length) return 0;
+	return [...taggedNow(records, program, stale).values()].reduce(
+		(sum, each) => sum + each,
+		0,
+	);
 }
 
 /**
