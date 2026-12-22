@@ -1,0 +1,154 @@
+// T149: each stage carries its times, from the records: show exp:N's stage lines, the bare status's time so far, the API's
+// start and end. T150: one time left, told from the records' times, alike in the try line, show, the bare status and the API.
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import type { OverviewExperiment, StageTimes } from "@graph-bench/contracts";
+import { experimentsOverviewResponse } from "../instance/experiments-route";
+import { localTimeText } from "../lib/local-time";
+import { Records } from "../records";
+import { Overview } from "./overview";
+import { type Shop, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
+import { durationWords, stageTimeLine } from "./stage-times";
+import { Work } from "./work";
+
+const SOONER = "Monday it comes, thank you";
+
+const showOf = (shop: Shop) =>
+	showExperiment(shop.context, {
+		verb: "show",
+		args: ["exp:1"],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+const clockOf = (iso: string) => localTimeText(iso).slice(11);
+const timesOf = (shop: Shop, version: string) =>
+	(
+		Overview.of(shop.records).experiments[0] as OverviewExperiment
+	).versions.find((each) => each.name === version)?.stage?.times ?? [];
+
+test("T149: each stage done carries its start and how long it took, in show and the API", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	const times = timesOf(shop, "v1");
+	expect(times.map(({ name }) => name)).toEqual([
+		"original replays",
+		"v1 replays",
+		"judging",
+	]);
+	for (const each of times) {
+		expect(each.startedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+		expect(each.endedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+		expect(each.left).toBeUndefined();
+	}
+	const [original] = times as [
+		StageTimes & { startedAt: string; endedAt: string },
+	];
+	expect(showOf(shop)).toContain(
+		`  original replays · done · ${durationWords(Date.parse(original.endedAt) - Date.parse(original.startedAt))} · from ${clockOf(original.startedAt)}`,
+	);
+	// the page's API carries them alike
+	const api = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: OverviewExperiment[];
+	};
+	expect(api.experiments[0]?.stage?.times).toEqual(
+		(Overview.of(shop.records).experiments[0] as OverviewExperiment).stage
+			?.times,
+	);
+}, 60_000);
+
+test("T149, T150: the stage under way: its count, time so far, start and time left with how it was told, alike in show, the bare status, the try line and the API; a new process says the same", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const seen: {
+		times?: StageTimes;
+		show: string;
+		brief: string;
+		doing: string;
+		again?: StageTimes;
+	}[] = [];
+	shop.ways.onReplay = () => {
+		const times = Overview.stageNow(shop.records)?.times?.at(-1);
+		const again = Records.open(shop.folder, {
+			home: join(shop.folder, ".."),
+			clock: () => new Date(),
+		});
+		try {
+			seen.push({
+				times,
+				show: showOf(shop),
+				brief: Overview.briefLines(shop.records).join("\n"),
+				doing: Work.doing(shop.records),
+				again: Overview.stageNow(again)?.times?.at(-1),
+			});
+		} finally {
+			again.close();
+		}
+	};
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	// before 2 are in: estimating
+	expect(seen[0]?.times?.left).toEqual({
+		words: "estimating…",
+		how: "told once 2 replays are in",
+	});
+	expect(seen[0]?.doing).toEndWith(", estimating…");
+	const later = seen.find(
+		({ times }) => times?.left && times.left.words !== "estimating…",
+	);
+	const times = later?.times as StageTimes & {
+		startedAt: string;
+		left: { words: string; how: string };
+	};
+	expect(times).toMatchObject({ name: "v1 replays", at: 2 });
+	expect(times.left.how).toMatch(
+		/^\d+ replays? to go at [\d.]+ a minute \((the last 5 min|since it started)\)$/,
+	);
+	// show: the count, the time so far, since when, the time left and how it was told
+	expect(later?.show).toMatch(
+		new RegExp(
+			`  v1 replays · ${times.done} of ${times.of} · (under a minute|\\d+ min|\\d+ h( \\d+ min)?) so far · since ${clockOf(times.startedAt)} · ${times.left.words}: ${times.left.how.replace(/[.()]/g, "\\$&")}`,
+		),
+	);
+	// the bare status: the stage's words, its time left among them, and its time so far
+	expect(later?.brief).toMatch(
+		new RegExp(
+			`experiment exp:1 running: replaying v1 · ${times.done} of ${times.of} replays, ${times.left.words} · (under a minute|\\d+ min|\\d+ h( \\d+ min)?) so far`,
+		),
+	);
+	// the try line tells it from the same records' times
+	expect(later?.doing).toEndWith(`, ${times.left.words}`);
+	// a new process, reading the records alone, says the same
+	expect(later?.again?.left).toEqual(times.left);
+}, 60_000);
+
+test("T149: a time the records lack (older ones) is not said, never guessed", async () => {
+	expect(
+		stageTimeLine({ at: 1, name: "original replays", done: 24, of: 24 }),
+	).toBe("original replays · done");
+	expect(
+		stageTimeLine({
+			at: 2,
+			name: "v1 replays",
+			done: 1,
+			of: 24,
+			left: { words: "estimating…", how: "told once 2 replays are in" },
+		}),
+	).toBe("v1 replays · 1 of 24 · estimating…: told once 2 replays are in");
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	// answers read in before their times were recorded
+	const database = new Database(
+		join(shop.records.project.recordsFolder, "records.sqlite"),
+	);
+	database.run("UPDATE judgements SET at = NULL");
+	database.close();
+	const judging = timesOf(shop, "v1").find(({ at }) => at === 3);
+	expect(judging?.startedAt).toBeDefined();
+	expect(judging?.endedAt).toBeUndefined();
+	expect(showOf(shop)).toContain(
+		`  judging · done · from ${clockOf(judging?.startedAt as string)}`,
+	);
+}, 60_000);

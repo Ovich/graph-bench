@@ -17,21 +17,16 @@ export interface ReplaysDone {
 	unanswered: number;
 }
 
-/** `12 of 24 replays in, about 4 min left`: the time left as the replays sent so far took, side by side. */
-export function progressText(done: ReplaysDone, startedAt: number): string {
+/** Those in, and those still to come: lost ones come no more. */
+export const replaysInOf = (done: ReplaysDone) => {
 	const isIn = done.before + done.reused + done.sent;
-	const leftMs =
-		((Date.now() - startedAt) / done.sent) *
-		(done.of - isIn - done.lost.length);
-	const left = done.sent ? timeLeftWords(leftMs) : "";
-	return `${isIn} of ${plural(done.of, "replay")} in${left}`;
-}
+	return { isIn, toGo: done.of - isIn - done.lost.length };
+};
 
-/** `, about 4 min left`, `, under a minute left`: the CLI's progress and the stage both say it so. */
-export const timeLeftWords = (leftMs: number): string =>
-	leftMs < 60_000
-		? ", under a minute left"
-		: `, about ${Math.round(leftMs / 60_000)} min left`;
+/** `12 of 24 replays in, about 4 min left`: the time left as the one source tells it (T150), from the records' times. */
+export function progressText(done: ReplaysDone, paceWords: string): string {
+	return `${replaysInOf(done).isIn} of ${plural(done.of, "replay")} in${paceWords}`;
+}
 
 /** `$0.15 for 19 of 24 replays: 5 reused from other experiments`: every replay asked and not sent is named (T47). */
 export const replaysText = ({

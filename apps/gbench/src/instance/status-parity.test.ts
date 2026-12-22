@@ -1631,7 +1631,7 @@ test("V3-10 parity: a run's and a call's cost said alike by show --cost and the 
 	).toBe(costText(0.000014));
 });
 
-test("T144, V5-m6 parity: judging's count, rate and time left, over its last minutes of answers, said alike by the brief (try's progress the same stage words) and the page's stage (/api/experiments), read at other moments", async () => {
+test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the records' times, said alike by the brief (try's progress the same stage words), show exp:N and the page's stage (/api/experiments), read at other moments", async () => {
 	const { setSystemTime } = await import("bun:test");
 	const { shopWith, answerJudgeFile } = await import(
 		"../experiment/shop.fixture"
@@ -1661,21 +1661,46 @@ test("T144, V5-m6 parity: judging's count, rate and time left, over its last min
 			said.push(Overview.stageNow(shop.records)?.words ?? "");
 		}
 		const page = (await experimentsOverviewResponse(shop.records).json()) as {
-			experiments: { stage: { words: string; waiting?: string } }[];
+			experiments: {
+				stage: {
+					words: string;
+					waiting?: string;
+					times?: { left?: { words: string; how: string } }[];
+				};
+			}[];
 		};
 		const stage = page.experiments.at(-1)?.stage;
 		const words = stage?.words;
-		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ judgments$/);
+		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ judgments, /);
 		expect(words).toMatch(
-			/^judging v1 · \d+ of \d+ judgments, ~\d+\/min, (about \d+ min|under a minute) left$/,
+			/^judging v1 · \d+ of \d+ judgments, (~\d+|under 1)\/min, (about \d+ min|under a minute) left$/,
 		);
+		// T150: the page's tooltip words, the stage's own time left and how it was told
+		const left = stage?.times?.at(-1)?.left;
+		expect(words).toEndWith(`, ${left?.words}`);
+		expect(left?.how).toMatch(/^\d+ judgments? to go at [\d.]+ a minute \(/);
 		// V5-m6: the CLI read half a minute after the page, at the same count, says the same
 		setSystemTime(new Date(Date.now() + 30_000));
-		parity(
-			Overview.briefLines(shop.records),
-			"judging's count, rate and time left",
-			[words, stage?.waiting].filter(Boolean).join(" · "),
+		const brief = Overview.briefLines(shop.records).find((line) =>
+			line.startsWith("experiment exp:"),
 		);
+		const escaped = (text = "") =>
+			text.replace(/[.*+?^${}()|[\]\\/~]/g, "\\$&");
+		// the brief: the stage's words, its time so far (T149), its judge files waiting
+		expect(brief).toMatch(
+			new RegExp(
+				`^experiment exp:\\d+ running: ${escaped(words)} · (under a minute|\\d+ min|\\d+ h( \\d+ min)?) so far · ${escaped(stage?.waiting)}$`,
+			),
+		);
+		// show exp:N says the same time left, with how it was told
+		const { showExperiment } = await import("../experiment/show-verb");
+		const shown = showExperiment(shop.context, {
+			verb: "show",
+			args: [],
+			flags: {},
+			folder: shop.folder,
+		}).text;
+		expect(shown).toContain(` · ${left?.words}: ${left?.how}`);
 	} finally {
 		setSystemTime();
 	}
@@ -1876,18 +1901,29 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 		gates.shift()?.();
 		await inFlightOf(4);
 		const stage = () => Overview.of(shop.records).experiments[0]?.stage;
-		expect(stage()?.words).toBe("replaying v1 · 3 of 18 replays");
+		// T150: the time left, from the records' times of the 3 in
+		const counted = stage()?.words ?? "";
+		expect(counted).toMatch(
+			/^replaying v1 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
+		);
 		setSystemTime(new Date(Date.now() + 4 * 60_000));
-		const words = "replaying v1 · 3 of 18 replays · 4 in flight for 4 min";
+		const words = `${counted} · 4 in flight for 4 min`;
 		const page = (await experimentsOverviewResponse(shop.records).json()) as {
 			experiments: { stage: { words: string } }[];
 		};
 		expect(page.experiments[0]?.stage.words.startsWith(words)).toBe(true);
-		parity(
-			Overview.briefLines(shop.records),
-			"a stage's replays in, those in flight beside them",
-			page.experiments[0]?.stage.words,
+		// the brief: the page's words, then the stage's time so far (T149)
+		const brief = Overview.briefLines(shop.records).find((each) =>
+			each.startsWith("experiment exp:"),
 		);
+		expect({
+			fact: "a stage's replays in, those in flight beside them",
+			said: brief?.includes(`: ${page.experiments[0]?.stage.words} · `),
+		}).toEqual({
+			fact: "a stage's replays in, those in flight beside them",
+			said: true,
+		});
+		expect(brief).toMatch(/ so far$/);
 	} finally {
 		setSystemTime();
 		for (;;) {

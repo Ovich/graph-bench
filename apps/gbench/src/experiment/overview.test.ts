@@ -72,7 +72,15 @@ test("what an experiment is, each version's result against the original, and its
 		phase: "running",
 		at: comparisons[0]?.at as string,
 		best,
-		stage: { at: 3, done: 144, of: 144, unit: "judgments", words: "v2 judged" },
+		stage: {
+			at: 3,
+			done: 144,
+			of: 144,
+			unit: "judgments",
+			words: "v2 judged",
+			// T149: its stages timed by its records
+			times: expect.any(Array),
+		},
 	});
 });
 
@@ -333,10 +341,12 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 		await Bun.sleep(10);
 		waiting = Overview.briefLines(shop.records);
 	}
-	expect(waiting).toEqual([
-		"instance: busy · exp:1, below",
-		"experiment exp:1 running: judging v1 · 0 of 72 judgments · 4 judge files waiting: gbench judge",
-	]);
+	expect(waiting[0]).toBe("instance: busy · exp:1, below");
+	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
+	expect(waiting[1]).toMatch(
+		/^experiment exp:1 running: judging v1 · 0 of 72 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 4 judge files waiting: gbench judge$/,
+	);
+	expect(waiting).toHaveLength(2);
 	await shop.judged(trying);
 }, 20_000);
 

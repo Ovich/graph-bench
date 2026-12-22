@@ -121,7 +121,7 @@ test("T47: a start whose replays outlast the bound answers how far they are, exi
 	const bounded = await shop.start();
 	expect(bounded.exit).toBe(EXIT.stillRunning);
 	expect(bounded.text).toMatch(
-		/^still under way: replaying the original · \d+ of 18 replays; the same line joins it$/,
+		/^still under way: replaying the original · \d+ of 18 replays, (estimating…|about \d+ min left|under a minute left); the same line joins it$/,
 	);
 	expect(bounded.next).toEqual([gbenchLine("start", shop.path)]);
 	delete shop.context.boundMs;

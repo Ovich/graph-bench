@@ -174,6 +174,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "variants", column: "request", type: "TEXT" }, // recording-storage#1241
 	{ table: "labs", column: "tags", type: "TEXT" }, // lab-tags#1256
 	{ table: "tries", column: "cost_estimated", type: "INTEGER" },
+	{ table: "judgements", column: "at", type: "TEXT" }, // T149: when an answer was read in; older ones have none
 ];
 
 /** Adds each of `ADDED_COLUMNS` the database lacks; gives back the ones added, as `table.column`. */

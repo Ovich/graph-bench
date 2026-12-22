@@ -39,13 +39,23 @@ test("the goal, each version with one word a question, what was sent and what is
 	});
 	const shop = await shopWithTwo();
 	const answer = show(shop);
-	expect(answer.text.split("\n")).toEqual([
+	// T149: each stage's time, its words held apart from the clock that made it
+	const untimed = answer.text
+		.replace(
+			/ · (under a minute|\d+ min|\d+ h( \d+ min)?) · from \d\d:\d\d/g,
+			" · <took> · from <hh:mm>",
+		)
+		.split("\n");
+	expect(untimed).toEqual([
 		"exp:1 running: Customers learn when their order arrives",
 		"  works on shop/write, 6 conversations, 6 held back",
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
 		"  v2 · it says: it comes · worse says when, kind · no loss seen length",
 		"  54 replays · $0.54 · left $49.46",
+		"  original replays · done · <took> · from <hh:mm>",
+		"  v2 replays · done · <took> · from <hh:mm>",
+		"  judging · done · <took> · from <hh:mm>",
 	]);
 	expect(answer.next).toEqual(["gbench show v2"]);
 	const waits: string[] = [];

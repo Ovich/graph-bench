@@ -80,6 +80,31 @@ export interface ExperimentStage {
 	 * acts on it: the person (a yes, an `ask:` line) or their agent.
 	 */
 	halt?: { cause: string; next?: string; who: "agent" | "person" };
+	/** The track's stages begun so far, each timed by its records (T149): the page's second line in each stage box. */
+	times?: StageTimes[];
+}
+
+/** How long a count under way has left, and how that was told (T150): the page's tooltip says `how`. */
+export interface StageTimeLeft {
+	/** `about 15 min left`, `under a minute left`, `estimating…` before 2 are in. */
+	words: string;
+	/** `19 replays to go at 1.3 a minute (the last 5 min)`, `told once 2 replays are in`. */
+	how: string;
+}
+
+/** One stage of the track as its records time it (T149); a time not recorded (older records) is absent, never guessed. */
+export interface StageTimes {
+	at: 1 | 2 | 3 | 4;
+	/** `original replays`, `v3 replays`, `judging`, `held-back check`: the names the track's boxes carry. */
+	name: string;
+	done: number;
+	of: number;
+	/** ISO: its first replay sent, or its judge files drawn. */
+	startedAt?: string;
+	/** ISO: its last one in, once all are. */
+	endedAt?: string;
+	/** While under way. */
+	left?: StageTimeLeft;
 }
 
 export interface OverviewVersion {

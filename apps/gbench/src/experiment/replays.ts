@@ -18,7 +18,8 @@ import {
 	RateLimitRoom,
 	type RateLimitWaits,
 } from "./rate-limit-room";
-import { progressText, type ReplaysDone } from "./replays-text";
+import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
+import { linePaceWordsOf } from "./stage-times";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
  * the model's API answers every one (T45, T148). */
@@ -288,7 +289,6 @@ export async function replayed(
 	// why a case failed in an earlier line: the same again, and another time would only pay once more
 	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
-	const startedAt = Date.now();
 	/** `, 2 at once` once a limit or a clean stretch changed how many are sent together (T148). */
 	const atOnceNow = () =>
 		room.atOnce === atOnceFirst(asked.atOnce) ? "" : `, ${room.atOnce} at once`;
@@ -369,7 +369,10 @@ export async function replayed(
 			const each = queue.shift() as ToReplay;
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
 			say(
-				`${names.join(", ")}: ${progressText(done, startedAt)}${atOnceNow()}`,
+				`${names.join(", ")}: ${progressText(
+					done,
+					linePaceWordsOf(records, asked.n, names, replaysInOf(done).toGo),
+				)}${atOnceNow()}`,
 			);
 			room.sent();
 			inFlightNow(room.inFlight);

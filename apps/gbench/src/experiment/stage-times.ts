@@ -1,0 +1,190 @@
+// When each stage of the track started and ended, and how long the one under way has left, from the times its records hold
+// (T149, T150): a replay's sample its time in and how long it took, a judge's answer when it was read in, judge files when
+// they were drawn. A time the records lack (older ones) is left out, never guessed.
+import type { StageTimes } from "@graph-bench/contracts";
+import { answersNameOf } from "../compare/judge-files";
+import { localTimeText } from "../lib/local-time";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import type { heldReplays } from "./held-replays";
+import { paceWordsOf, timeLeftOf } from "./stage-pace";
+
+/** A stage's items in, each when it came in, and when it started; none where its records have no time. */
+export interface StageTimed {
+	startedAt?: number;
+	doneAt: number[];
+}
+
+/**
+ * The replays' times: each this experiment sent, from its first sent; one reused from another experiment came in before
+ * this one opened and is none of its stage's time.
+ */
+export function replaysTimedOf(
+	records: Records,
+	{ opened }: Pick<ExperimentRecord, "opened">,
+	held: ReturnType<typeof heldReplays>,
+): StageTimed {
+	const own = records.samples
+		.headsNamed(held.map(({ sampleId }) => sampleId))
+		.filter(({ at }) => at >= opened);
+	const doneAt = own.map(({ at }) => Date.parse(at)).sort((a, b) => a - b);
+	const sentAt = own.map(({ at, ms }) => Date.parse(at) - ms);
+	return {
+		...(sentAt.length ? { startedAt: Math.min(...sentAt) } : {}),
+		doneAt,
+	};
+}
+
+/** Judging's times: from its judge files drawn, each item its judge answered when first read in. */
+export function judgingTimedOf(
+	records: Records,
+	drawn: readonly ComparisonRecord[],
+): StageTimed {
+	if (!drawn.length) return { doneAt: [] };
+	const doneAt = drawn.flatMap(({ n, setup }) => {
+		const names = new Set(
+			setup.files.filter((file) => !file.reused).map(answersNameOf),
+		);
+		const firstIn = new Map<string, number>();
+		for (const { from, item, at } of records.comparisons.judgements(n)) {
+			const key = `${from}\n${item}`;
+			if (!at || !names.has(from) || firstIn.has(key)) continue;
+			firstIn.set(key, Date.parse(at));
+		}
+		return [...firstIn.values()];
+	});
+	return {
+		startedAt: Math.min(...drawn.map(({ at }) => Date.parse(at))),
+		doneAt: doneAt.sort((a, b) => a - b),
+	};
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/**
+ * A stage as the API carries it: its start, its end once all in, and while under way its time left and how it was told;
+ * with what its words add after its count then: `, about 4 min left`, `, ~50/min, about 6 min left`.
+ */
+export function stageTimesOf(
+	{
+		at,
+		name,
+		done,
+		of,
+		timed,
+	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & { timed: StageTimed },
+	isUnderway: boolean,
+): { times: StageTimes; paceWords: string } {
+	const isAllIn = of > 0 && done >= of;
+	const lastAt = timed.doneAt.at(-1);
+	const unit = at === 3 ? "judgment" : "replay";
+	const left =
+		isUnderway && !isAllIn
+			? timeLeftOf({
+					startedAt: timed.startedAt ?? lastAt ?? 0,
+					doneAt: timed.doneAt,
+					toGo: of - done,
+					unit,
+				})
+			: undefined;
+	return {
+		times: {
+			at,
+			name,
+			done,
+			of,
+			...(timed.startedAt === undefined
+				? {}
+				: { startedAt: iso(timed.startedAt) }),
+			...(isAllIn && lastAt !== undefined ? { endedAt: iso(lastAt) } : {}),
+			...(left ? { left: { words: left.words, how: left.how } } : {}),
+		},
+		paceWords: left ? paceWordsOf(left, unit) : "",
+	};
+}
+
+/** T150: a try or start line's time left, told from its versions' replays in the records, as the stage tells its own. */
+export function linePaceWordsOf(
+	records: Records,
+	n: number,
+	versions: readonly string[],
+	toGo: number,
+): string {
+	const experiment = records.experiments.get(n);
+	if (!experiment) return "";
+	const timed = replaysTimedOf(
+		records,
+		experiment,
+		records.experiments
+			.held(n)
+			.filter(({ version }) => versions.includes(version)),
+	);
+	const left = timeLeftOf({
+		startedAt: timed.startedAt ?? 0,
+		doneAt: timed.doneAt,
+		toGo,
+		unit: "replay",
+	});
+	return paceWordsOf(left, "replay");
+}
+
+/** `under a minute`, `21 min`, `1 h 5 min`: how long a stage took, or has so far. */
+export function durationWords(ms: number): string {
+	const minutes = Math.round(ms / 60_000);
+	if (minutes < 1) return "under a minute";
+	return minutes < 60
+		? `${minutes} min`
+		: `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+}
+
+/** `23:12`: the machine's local time to the minute. */
+const clockOf = (iso: string) => localTimeText(iso).slice(11);
+
+/** The stage under way, when its records time its start: what the bare status and show say of it. */
+const underwayOf = (
+	times: readonly StageTimes[] | undefined,
+): (StageTimes & { startedAt: string }) | undefined => {
+	const last = times?.at(-1);
+	return last?.left && last.startedAt
+		? (last as StageTimes & { startedAt: string })
+		: undefined;
+};
+
+/** ` · 21 min so far`: the bare status's words for the stage under way; nothing when its start is not recorded. */
+export function soFarWords(
+	times: readonly StageTimes[] | undefined,
+	now = Date.now(),
+): string {
+	const underway = underwayOf(times);
+	return underway
+		? ` · ${durationWords(now - Date.parse(underway.startedAt))} so far`
+		: "";
+}
+
+/**
+ * A stage's line in show (T149, T150): `original replays · done · 4 min · from 23:12`; under way `v3 replays · 38 of 57 ·
+ * 21 min so far · since 23:28 · about 15 min left: 19 replays to go at 1.3 a minute (the last 5 min)`. A time the records
+ * lack is not said.
+ */
+export function stageTimeLine(times: StageTimes, now = Date.now()): string {
+	const { name, done, of, startedAt, endedAt, left } = times;
+	if (of > 0 && done >= of)
+		return [
+			`${name} · done`,
+			...(startedAt && endedAt
+				? [durationWords(Date.parse(endedAt) - Date.parse(startedAt))]
+				: []),
+			...(startedAt ? [`from ${clockOf(startedAt)}`] : []),
+		].join(" · ");
+	return [
+		`${name} · ${done} of ${of}`,
+		...(startedAt && left
+			? [
+					`${durationWords(now - Date.parse(startedAt))} so far`,
+					`since ${clockOf(startedAt)}`,
+				]
+			: startedAt
+				? [`from ${clockOf(startedAt)}`]
+				: []),
+		...(left ? [`${left.words}: ${left.how}`] : []),
+	].join(" · ");
+}

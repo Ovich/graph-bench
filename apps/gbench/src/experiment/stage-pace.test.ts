@@ -1,68 +1,64 @@
-// T144: judging says its rate and its time left, over the last few minutes of answers; nothing until there is enough to tell.
+// T150: one time left for every count under way, replays and judging alike, told from the times its records hold: the
+// recent rate (the last 5 min, or since the stage started if shorter), with how it was told; nothing before 2 are in.
 import { expect, test } from "bun:test";
-import { judgingPaceWords, replaysLeftWords } from "./stage-pace";
+import { timeLeftOf } from "./stage-pace";
 
 const MINUTE = 60_000;
 const T0 = Date.parse("2026-12-22T22:00:00.000Z");
+const at = (...minutes: number[]) => minutes.map((each) => T0 + each * MINUTE);
 
-test("T144: judging's rate and time left, once a minute of answers tells it", () => {
-	const key = "t144/rate";
-	expect(judgingPaceWords(key, { done: 0, of: 400 }, T0)).toBe("");
-	// half a minute in: too soon to tell, whatever came in
-	expect(judgingPaceWords(key, { done: 30, of: 400 }, T0 + MINUTE / 2)).toBe(
-		"",
-	);
-	expect(judgingPaceWords(key, { done: 50, of: 400 }, T0 + MINUTE)).toBe(
-		", ~50/min, about 7 min left",
-	);
-	expect(judgingPaceWords(key, { done: 100, of: 400 }, T0 + 2 * MINUTE)).toBe(
-		", ~50/min, about 6 min left",
-	);
-});
-
-test("T144: the rate is the last few minutes', not the whole count's", () => {
-	const key = "t144/window";
-	judgingPaceWords(key, { done: 0, of: 1000 }, T0);
-	// fast at first, then slow: ten minutes later the early burst is no part of it
-	judgingPaceWords(key, { done: 500, of: 1000 }, T0 + MINUTE);
-	for (let minute = 2; minute <= 10; minute++)
-		judgingPaceWords(
-			key,
-			{ done: 500 + (minute - 1) * 10, of: 1000 },
-			T0 + minute * MINUTE,
-		);
-	expect(judgingPaceWords(key, { done: 600, of: 1000 }, T0 + 11 * MINUTE)).toBe(
-		", ~10/min, about 40 min left",
-	);
-});
-
-test("T144: too few answers, or a new count, say nothing: never a wild number", () => {
-	const few = "t144/few";
-	judgingPaceWords(few, { done: 0, of: 40 }, T0);
-	expect(judgingPaceWords(few, { done: 2, of: 40 }, T0 + 2 * MINUTE)).toBe("");
-	const again = "t144/again";
-	judgingPaceWords(again, { done: 0, of: 400 }, T0);
-	expect(judgingPaceWords(again, { done: 50, of: 400 }, T0 + MINUTE)).not.toBe(
-		"",
-	);
-	// a count started again from fewer is a new count
-	expect(judgingPaceWords(again, { done: 0, of: 80 }, T0 + 2 * MINUTE)).toBe(
-		"",
-	);
-});
-
-test("V5-m6: at the same count the words are the same whenever read: told as of the count's last move", () => {
-	const judging = "v5-m6/judging";
-	judgingPaceWords(judging, { done: 0, of: 400 }, T0);
-	const said = judgingPaceWords(judging, { done: 50, of: 400 }, T0 + MINUTE);
+test("T150: estimating until 2 are in", () => {
 	expect(
-		judgingPaceWords(judging, { done: 50, of: 400 }, T0 + 3 * MINUTE),
-	).toBe(said);
-	const replays = "v5-m6/replays";
-	replaysLeftWords(replays, { done: 0, of: 18 }, T0);
-	const left = replaysLeftWords(replays, { done: 3, of: 18 }, T0 + MINUTE);
-	expect(left).toBe(", about 5 min left");
-	expect(replaysLeftWords(replays, { done: 3, of: 18 }, T0 + 2 * MINUTE)).toBe(
-		left,
-	);
+		timeLeftOf({ startedAt: T0, doneAt: [], toGo: 57, unit: "replay" }),
+	).toEqual({ words: "estimating…", how: "told once 2 replays are in" });
+	expect(
+		timeLeftOf({ startedAt: T0, doneAt: at(1), toGo: 56, unit: "judgment" }),
+	).toEqual({ words: "estimating…", how: "told once 2 judgments are in" });
+});
+
+test("T150: since the stage started while that is shorter than 5 min", () => {
+	expect(
+		timeLeftOf({ startedAt: T0, doneAt: at(1, 2), toGo: 19, unit: "replay" }),
+	).toMatchObject({
+		words: "about 19 min left",
+		how: "19 replays to go at 1 a minute (since it started)",
+		perMinute: 1,
+	});
+});
+
+test("T150: the recent rate, the last 5 min, follows a slowdown", () => {
+	// fast at first, 10 a minute, then 1 a minute for the last 5 min
+	const fast = Array.from({ length: 50 }, (_, i) => T0 + (i + 1) * 6_000);
+	const slow = at(6, 7, 8, 9, 10);
+	expect(
+		timeLeftOf({
+			startedAt: T0,
+			doneAt: [...fast, ...slow],
+			toGo: 13,
+			unit: "replay",
+		}),
+	).toMatchObject({
+		words: "about 13 min left",
+		how: "13 replays to go at 1 a minute (the last 5 min)",
+	});
+	expect(
+		timeLeftOf({
+			startedAt: T0,
+			doneAt: [...at(1, 2, 3), T0 + 3.75 * MINUTE],
+			toGo: 19,
+			unit: "replay",
+		}).how,
+	).toBe("19 replays to go at 1.1 a minute (since it started)");
+});
+
+test("T150: told as of the last one in, from its records alone: a new process, or a read later, says the same", () => {
+	const count = {
+		startedAt: T0,
+		doneAt: at(1, 2, 3),
+		toGo: 30,
+		unit: "judgment",
+	} as const;
+	const said = timeLeftOf(count);
+	expect(timeLeftOf({ ...count })).toEqual(said);
+	expect(said.words).toBe("about 30 min left");
 });

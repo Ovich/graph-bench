@@ -167,7 +167,7 @@ test("W-3: replays none back for far longer than they took say stalled, what the
 		await inFlightOf(4);
 		setSystemTime(new Date(t0 + 7 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
-			"replaying v1 · 1 of 18 replays · 4 in flight for 5 min",
+			"replaying v1 · 1 of 18 replays, estimating… · 4 in flight for 5 min",
 		);
 		setSystemTime(new Date(t0 + 9 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
@@ -200,9 +200,13 @@ test("W-3: judging with no judgment in for minutes says stalled, waiting on the 
 	const t0 = Date.now();
 	setSystemTime(new Date(t0));
 	try {
-		expect(stageWordsBoth(shop)).toMatch(/^judging v1 · 0 of \d+ judgments$/);
+		expect(stageWordsBoth(shop)).toMatch(
+			/^judging v1 · 0 of \d+ judgments, estimating…$/,
+		);
 		setSystemTime(new Date(t0 + 4 * 60_000));
-		expect(stageWordsBoth(shop)).toMatch(/^judging v1 · 0 of \d+ judgments$/);
+		expect(stageWordsBoth(shop)).toMatch(
+			/^judging v1 · 0 of \d+ judgments, estimating…$/,
+		);
 		setSystemTime(new Date(t0 + 6 * 60_000));
 		expect(stageWordsBoth(shop)).toMatch(
 			/^judging v1 · 0 of \d+ judgments · stalled 6 min on the judging agent: gbench judge$/,

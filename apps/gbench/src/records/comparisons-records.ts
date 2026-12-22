@@ -140,6 +140,8 @@ export interface JudgementRecord {
 	reading: string;
 	value: number;
 	why?: string;
+	/** When it was read in (T149); none in older records. */
+	at?: string;
 }
 
 /** Where an answer no judge wrote comes from: the draw gave it, so a redraw gives its own instead (T99). */
@@ -157,6 +159,7 @@ interface JudgementRow {
 	reading: string;
 	value: number;
 	why: string | null;
+	at: string | null;
 }
 
 const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
@@ -210,7 +213,7 @@ export function comparisonReadsOf(database: Database) {
 			judgements: (n: number): JudgementRecord[] =>
 				database
 					.query<JudgementRow, [number]>(
-						"SELECT from_file, item, reading, value, why FROM judgements WHERE comparison = ? ORDER BY rowid",
+						"SELECT from_file, item, reading, value, why, at FROM judgements WHERE comparison = ? ORDER BY rowid",
 					)
 					.all(n)
 					.map((row) => ({
@@ -219,6 +222,7 @@ export function comparisonReadsOf(database: Database) {
 						reading: row.reading,
 						value: row.value,
 						...(row.why === null ? {} : { why: row.why }),
+						...(row.at === null ? {} : { at: row.at }),
 					})),
 		},
 	};
@@ -278,8 +282,8 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 					let added = 0;
 					for (const each of judgements)
 						added += database.run(
-							`INSERT OR IGNORE INTO judgements (comparison, from_file, item, reading, value, why)
-							 VALUES (?, ?, ?, ?, ?, ?)`,
+							`INSERT OR IGNORE INTO judgements (comparison, from_file, item, reading, value, why, at)
+							 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 							[
 								n,
 								each.from,
@@ -287,6 +291,7 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 								each.reading,
 								each.value,
 								each.why ?? null,
+								each.at ?? now(),
 							],
 						).changes;
 					return added;

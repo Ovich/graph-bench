@@ -35,6 +35,7 @@ import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
 import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
 import { callShownLines, caseOf, shownLines } from "./show-case";
+import { stageTimeLine } from "./stage-times";
 import {
 	comparisonOf,
 	leftText,
@@ -262,6 +263,10 @@ function standsAnswer(
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			...heldBackLines(records, experiment, original),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
+			// T149, T150: each stage begun, timed by its records; the one under way its time left and how it was told
+			...(Overview.stageIn(records, experiment).times ?? []).map(
+				(each) => `  ${stageTimeLine(each)}`,
+			),
 			...(stage && Work.isUnderway(records) ? [`  now: ${stage.words}`] : []),
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 			// V5-m1: the judge files waiting, in the stage's words the brief and the page say

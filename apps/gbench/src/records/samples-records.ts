@@ -110,6 +110,9 @@ export interface SampleHead {
 	cost: number;
 	calls: number;
 	isFailed: boolean;
+	/** When it came in, and how long it took (T149). */
+	at: string;
+	ms: number;
 }
 
 interface HeadRow {
@@ -121,6 +124,8 @@ interface HeadRow {
 	cost: number;
 	calls: number;
 	is_failed: number;
+	at: string;
+	ms: number;
 }
 
 const headOf = (row: HeadRow): SampleHead => ({
@@ -132,9 +137,11 @@ const headOf = (row: HeadRow): SampleHead => ({
 	cost: row.cost,
 	calls: row.calls,
 	isFailed: row.is_failed === 1,
+	at: row.at,
+	ms: row.ms,
 });
 
-const HEADS = `SELECT id, case_name, version, commit_sha, through, cost,
+const HEADS = `SELECT id, case_name, version, commit_sha, through, cost, at, ms,
 	failed IS NOT NULL AS is_failed,
 	(SELECT COUNT(*) FROM sample_calls WHERE sample_id = samples.id) AS calls FROM samples`;
 
