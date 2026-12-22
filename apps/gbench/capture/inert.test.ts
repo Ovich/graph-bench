@@ -16,7 +16,7 @@ test(
 		const answer = await runHookLoadedWithoutCaptureDir(
 			"node",
 			`void globalThis.Headers;
-const dispatcher = globalThis[Symbol.for("undici.globalDispatcher.1")];
+const dispatcher = globalThis[Symbol.for("undici.globalDispatcher.2")] ?? globalThis[Symbol.for("undici.globalDispatcher.1")];
 console.log(JSON.stringify({ fetchUnwrapped: !Function.prototype.toString.call(globalThis.fetch).includes("originalFetch"), dispatchPatched: Object.hasOwn(dispatcher, "dispatch") }));`,
 			workingFolder,
 		);

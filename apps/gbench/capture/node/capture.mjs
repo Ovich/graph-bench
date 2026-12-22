@@ -457,7 +457,10 @@ function wrapFetch(originalFetch) {
 
 function install() {
 	void globalThis.Headers; // touching this lazy global makes Node load its bundled undici, which creates the default dispatcher
-	const dispatcher = globalThis[Symbol.for("undici.globalDispatcher.1")];
+	// undici 8 (Node 26) keeps fetch's dispatcher under .2, .1 holding a wrapper for the older handler API that fetch never calls
+	const dispatcher =
+		globalThis[Symbol.for("undici.globalDispatcher.2")] ??
+		globalThis[Symbol.for("undici.globalDispatcher.1")];
 	let dispatcherPatched = false;
 	if (dispatcher && typeof dispatcher.dispatch === "function") {
 		patchDispatch(dispatcher);
