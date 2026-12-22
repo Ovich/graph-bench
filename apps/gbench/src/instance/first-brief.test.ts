@@ -435,6 +435,36 @@ test("a run whose stream is read is waited on, never said unreachable by the wat
 	expect((await ask("wait", ["agent/r1"], { for: "10" })).exit).toBe(0);
 }, 30_000);
 
+test("CLI decision 6: run --label X while X runs waits on X, never starting it again; exit 3 names the wait", async () => {
+	const server = serveAgent("agent", { holds: true });
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, checkouts, records } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	records.recordings.start();
+	const run = (flags: Record<string, string | boolean>) =>
+		checkouts.answer(folder, "run", (context) =>
+			runVerb(context, {
+				verb: "run",
+				args: ["agent"],
+				flags,
+				inputText: "{}",
+				folder,
+			}),
+		);
+	const started = await run({ label: "x", background: true });
+	expect(started.exit).toBe(3);
+	expect(started.next).toContain("gbench wait agent/x");
+	const again = run({ label: "x" });
+	await Bun.sleep(500);
+	server.release();
+	expect(await again).toMatchObject({ kind: "wait", exit: 0 });
+	expect(server.runCount()).toBe(1);
+	// ended, the label is taken: refused, as ever
+	expect((await run({ label: "x" })).exit).toBe(2);
+	expect(server.runCount()).toBe(1);
+}, 60_000);
+
 test("a run whose stream breaks before its first part, its server answering, says so with the cause, never can't reach", async () => {
 	const { createServer } = await import("node:http");
 	const server = createServer((request, response) => {

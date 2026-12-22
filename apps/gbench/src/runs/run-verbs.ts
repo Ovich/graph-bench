@@ -489,6 +489,14 @@ export const runVerb: VerbHandler = async (context, request) => {
 			? undefined
 			: labelRefusal(label, graphIds, runs.namesOf(graphId));
 	const held = runs.records.runs.get({ graphId, name: label ?? "" });
+	// CLI decision 6: the same label while its run goes on is that run waited on, never paid twice
+	if (held && (held.status === "running" || held.status === "pending"))
+		return waitVerb(context, {
+			...request,
+			verb: "wait",
+			args: [`${graphId}/${label}`],
+			flags: {},
+		});
 	const holder = held?.worktree;
 	if (badLabel)
 		return refused(
