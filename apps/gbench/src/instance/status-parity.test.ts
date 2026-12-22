@@ -601,3 +601,40 @@ test("round 2 e2e: an app project with a server attached is said as bare gbench 
 	expect(lines.some((line) => line.startsWith("app project:"))).toBe(false);
 	expect(status.appProject).toBeUndefined();
 });
+
+test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's own numbering, no stale stop once the files are answered", async () => {
+	const { shopWith, FILE, answerJudgeFile } = await import(
+		"../experiment/shop.fixture"
+	);
+	const { Overview } = await import("../experiment/overview");
+	const { Halts } = await import("../experiment/halts");
+	const { judgeVerbOf } = await import("../experiment/judge-verb");
+	const { Compare } = await import("../compare");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const other = join(shop.folder, "other.yaml");
+	writeFileSync(other, FILE);
+	await shop.judged(shop.start({}, other));
+	const stopped = await shop.tryIt(shop.worktree("b", "it comes Monday"));
+	Halts.note(shop.records, "try", "gbench try b", stopped);
+	const handed = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
+		shop.context,
+	);
+	for (const file of (handed.data as { files?: string[] }).files ?? [])
+		answerJudgeFile(file);
+	Compare.readJudgesNow(shop.records);
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: { n: number; stage: { words: string; halt?: unknown } }[];
+	};
+	const shown = page.experiments.find((each) => each.n === 2);
+	expect(shown?.stage.halt).toBeUndefined();
+	parity(
+		Overview.briefLines(shop.records),
+		"the running experiment's stage, in its own numbering",
+		shown?.stage.words,
+	);
+}, 60_000);

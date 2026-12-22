@@ -45,3 +45,48 @@ test("V2-20: after finish confirms a version, its held-back check is done, never
 	expect(v1?.stage).toMatchObject({ at: 4, words: "held-back check done" });
 	expect(v1?.stage?.done).toBe(v1?.stage?.of);
 }, 60_000);
+
+test("SH3-3: a stop for no judging agent is gone once the files are answered and judge finds nothing left; the brief in the experiment's own numbering", async () => {
+	const { judgeVerbOf } = await import("./judge-verb");
+	const { writeFileSync } = await import("node:fs");
+	const { join } = await import("node:path");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	// a second experiment: its first version is kept as v2 and shown as its own v1
+	const other = join(shop.folder, "other.yaml");
+	writeFileSync(other, (await import("./shop.fixture")).FILE);
+	await shop.judged(shop.start({}, other));
+	const tried = shop.tryIt(shop.worktree("b", "it comes Monday, thanks"));
+	// no judging agent: the line stops after the shop's wait, exit 4
+	const stopped = await tried;
+	expect(stopped.exit).toBe(4);
+	// as the instance's route notes each line's answer
+	(await import("./halts")).Halts.note(
+		shop.records,
+		"try",
+		"gbench try b",
+		stopped,
+	);
+	const said = () => Overview.briefLines(shop.records).join("\n");
+	expect(said()).toContain("no judging agent asked");
+	// a judging agent comes afterwards: the files handed out and answered, read in
+	const { answerJudgeFile } = await import("./shop.fixture");
+	const handed = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
+		shop.context,
+	);
+	for (const file of (handed.data as { files?: string[] }).files ?? [])
+		answerJudgeFile(file);
+	Compare.readJudgesNow(shop.records);
+	expect(
+		Compare.filesToJudge(
+			shop.records,
+			shop.records.experiments.running()?.n ?? 0,
+		),
+	).toEqual([]);
+	const [experiment] = Overview.of(shop.records).experiments;
+	expect(experiment?.stage?.halt).toBeUndefined();
+	expect(said()).not.toContain("stopped:");
+	expect(said()).not.toContain("v2");
+	expect(said()).toContain("v1 judged");
+}, 60_000);
