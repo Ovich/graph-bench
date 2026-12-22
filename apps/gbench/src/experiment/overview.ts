@@ -481,6 +481,7 @@ function experimentShown(
 		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
 		heldBack: state.cases.test?.threads ?? 0,
 		heldBackCases: state.cases.test?.count ?? 0,
+		workedOn: state.cases.tuning.threads,
 		spent: state.spent,
 		questions: state.rubric.criteria,
 		versions,

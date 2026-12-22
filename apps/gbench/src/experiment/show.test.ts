@@ -40,7 +40,7 @@ test("the goal, each version with one word a question, what was sent and what is
 	const answer = show(shop);
 	expect(answer.text.split("\n")).toEqual([
 		"exp:1 running: Customers learn when their order arrives",
-		"  works on shop/write, 6 cases, 6 conversations held back",
+		"  works on shop/write, 6 conversations, 6 held back",
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
 		"  v2 · it says: it comes · worse says when, kind · no loss seen length",

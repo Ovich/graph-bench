@@ -256,13 +256,12 @@ test("how many are held back stands behind the cases' count, and how it ended in
 				onAddress={() => {}}
 			/>,
 		);
-	// T123: held back counted in conversations, as every verb counts them
-	expect(headOf({ cases: 23, heldBack: 6, heldBackCases: 11 })).toContain(
-		'title="12 cases to work on, 6 conversations held back for the finish"',
+	// T123, one unit (round 2 batch): worked on and held back both in conversations, as every verb counts them
+	const held = { cases: 23, workedOn: 7, heldBack: 6, heldBackCases: 11 };
+	expect(headOf(held)).toContain(
+		'title="7 conversations to work on, 6 held back for the finish"',
 	);
-	expect(
-		textOf(headOf({ cases: 23, heldBack: 6, heldBackCases: 11 })),
-	).toContain("12 cases (+6 conversations held back)");
+	expect(textOf(headOf(held))).toContain("7 conversations (+6 held back)");
 	expect(headOf({})).not.toContain("to work on");
 	expect(textOf(headOf({ phase: "ended", ended: "finished" }))).toContain(
 		"Is the reply warmer? finished",

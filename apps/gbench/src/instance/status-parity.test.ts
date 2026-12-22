@@ -299,9 +299,13 @@ test("T123 parity: those held back, in conversations, as show says them; the sta
 	const { heldBackWordsOf } = (await import(
 		pageExperimentAt("version-list.tsx")
 	)) as { heldBackWordsOf: (shown: typeof experiment) => string };
-	const held = `${experiment.heldBack} conversations held back`;
-	expect(heldBackWordsOf(experiment)).toContain(held);
-	expect(shown).toContain(held);
+	// one unit in both: the conversations worked on and those held back
+	expect(heldBackWordsOf(experiment)).toBe(
+		`${experiment.workedOn} conversations (+${experiment.heldBack} held back)`,
+	);
+	expect(shown).toContain(
+		`, ${experiment.workedOn} conversations, ${experiment.heldBack} held back\n`,
+	);
 	// the stage: one object, the instance's, read by show's "now:" line and the page's track; the original's replays all
 	// in read as done (the page's stage.test pins its track to it)
 	expect(experiment.stage?.words).toContain("replayed");

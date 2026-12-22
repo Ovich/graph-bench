@@ -159,7 +159,7 @@ function standsAnswer(
 		"show",
 		[
 			`${address} ${phase}: ${question}`,
-			`  works on ${state.workOn}, ${plural(cases.tuning.count, "case")}${cases.test ? `, ${plural(cases.test.threads, "conversation")} held back` : ""}`,
+			`  works on ${state.workOn}, ${cases.test ? `${plural(cases.tuning.threads, "conversation")}, ${cases.test.threads} held back` : plural(cases.tuning.count, "case")}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
 				: [

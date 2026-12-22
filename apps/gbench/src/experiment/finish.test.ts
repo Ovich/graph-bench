@@ -408,7 +408,7 @@ test("T123 (c1v1-4): those held back are one count, in conversations, in the dry
 		"6 conversations held back",
 	);
 	await shop.judged(shop.start());
-	expect(show()).toContain(", 6 conversations held back");
+	expect(show()).toMatch(/, \d+ conversations, 6 held back\n/);
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	const finished = await shop.judged(shop.finish(worktree));

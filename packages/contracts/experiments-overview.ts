@@ -132,6 +132,8 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The conversations held back to confirm on (T123): the one count of them every verb says; their cases, `heldBackCases`. */
 	heldBack: number;
 	heldBackCases: number;
+	/** The conversations worked on: what the panel counts beside those held back, one unit. */
+	workedOn: number;
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];

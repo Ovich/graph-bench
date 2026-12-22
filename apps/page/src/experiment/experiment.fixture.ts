@@ -96,6 +96,7 @@ export const experiment: OverviewExperiment = {
 	cases: 6,
 	heldBack: 0,
 	heldBackCases: 0,
+	workedOn: 0,
 	spent: 0.42,
 	questions,
 	versions: [
