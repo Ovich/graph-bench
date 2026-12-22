@@ -653,15 +653,10 @@ async function measuredFrom(
 	return await Versions.pinOriginal(Versions.at(context), ref);
 }
 
-/** What a check or reader's program changed alone may leave the same: the questions as before. */
-const PROGRAM_ONLY: readonly RubricChange["what"][] = [
-	"reader changed",
-	"check changed",
-];
-
 /**
- * V5-m13: questions whose programs alone changed and that ask nothing again of the kept replays are the same questions:
- * no new set, so no change of the questions counts against a result.
+ * V5-m13: questions whose readers alone changed and that ask the judges nothing again of the kept replays are the same
+ * questions: no new set, so no change of the questions counts against a result. A check changed is never: it is no
+ * judgment, its results are counted again whatever the judges are asked.
  */
 function isReadingTheSame(
 	context: VerbContext<Records>,
@@ -673,7 +668,7 @@ function isReadingTheSame(
 	const changes =
 		rubricsOf({ ...held.setup, rubrics: [held.setup.rubric, rubric] }).at(-1)
 			?.changes ?? [];
-	if (!changes.every(({ what }) => PROGRAM_ONLY.includes(what))) return false;
+	if (!changes.every(({ what }) => what === "reader changed")) return false;
 	const asNow = { ...held, setup: { ...held.setup, rubric } };
 	const judged = judgedOf(records, asNow, references);
 	return askedByStart(context, asNow, judged)
