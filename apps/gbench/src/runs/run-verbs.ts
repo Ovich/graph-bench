@@ -518,7 +518,7 @@ function runCapGate(
 	return {
 		hold,
 		unpricedFirst: {
-			text: `the spending cap holds nothing for this first run of ${graphId}: it has no price yet; its cost counts once it is in`,
+			text: `this first run of ${graphId} has no price yet, so the spending cap can't count it before it runs; it counts it after`,
 			// T117d: kept as said only once the run started; one that never did leaves it to the next
 			said: () => records.meta.set(saidKey, "1"),
 		},
