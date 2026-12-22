@@ -32,15 +32,15 @@ export type VerbHandler = VerbHandlerOf<Records>;
 /** The brief, its first line gbench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
-	// T56: a gather no reader has said yet is this brief's, whichever command started the bench
-	const gathered = Records.takeGatheredLine(
+	// T56, T59a: what a start did that no reader has said yet is this brief's, whichever command started the bench
+	const saidOnce = Records.takeSaidOnce(
 		context.records.project.recordsFolder,
 	);
 	return {
 		...answer,
 		text: [
 			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureLine()}`,
-			...(gathered ? [gathered] : []),
+			...(saidOnce ? [saidOnce] : []),
 			answer.text,
 		].join("\n"),
 		// the person's Activity: what was read, never the CLI's version line (V2-18)

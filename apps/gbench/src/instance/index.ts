@@ -84,6 +84,7 @@ import { type InstanceLifetime, Lifetime } from "./lifetime";
 import { type StopAnswer, type StopAsked, servePage } from "./page-server";
 import { labsBeforeBlocksOf, moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
+import { dropUnusedOnDisk } from "./unused-on-disk";
 import type { InstanceContext } from "./verb-routes";
 
 /** The hidden verb the detached child runs. */
@@ -773,6 +774,7 @@ function serveStarted(
 	// the blocks upgrade cleared the rows (recording-storage#1241), kept in its copy: their lab folders are kept beside it
 	if (verbContext.records.clearedBeforeBlocks)
 		moveLabsAside(verbContext.records);
+	dropUnusedOnDisk(verbContext);
 	let stopping = false;
 	const stopServing = async () => {
 		if (stopping) return;

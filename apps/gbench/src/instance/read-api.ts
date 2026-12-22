@@ -399,9 +399,9 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 	};
 }
 
-/** T56: a gather not said yet is the first reader's: this poll's, when no brief or doctor came first. */
+/** T56, T59a: what a start did not said yet is the first reader's: this poll's, when no brief or doctor came first. */
 function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
-	const gathered = Records.takeGatheredLine(records.project.recordsFolder);
+	const gathered = Records.takeSaidOnce(records.project.recordsFolder);
 	return gathered ? { gathered } : {};
 }
 

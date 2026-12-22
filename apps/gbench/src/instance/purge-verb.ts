@@ -2,7 +2,7 @@
 // record of the folder; the answer says what was removed. It reads the capture files first, so nothing the hook just
 // wrote comes back after.
 
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
@@ -10,9 +10,10 @@ import { countPurged, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
-import { folderSize } from "../lib/folder-size";
+import { folderSize, sizeOnDisk } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
 import { plural } from "../lib/plural";
+import { sizeWords } from "../lib/size-words";
 import { answerOf, refused } from "../lib/verb-answers";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -212,11 +213,17 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	);
 }
 
-/** A purge of some records reaches none of what an upgrade copied: said, so nobody takes it for gone. */
+/** A purge of some records reaches none of what an upgrade or a gather copied: said with its size, so nobody takes it for gone. */
 function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {
-	for (const path of Records.upgradeCopiesIn(records.project.recordsFolder))
+	const { recordsFolder } = records.project;
+	for (const path of Records.upgradeCopiesIn(recordsFolder))
 		notes?.push(
-			`not purged: ${path}, the records as an upgrade found them; only gbench purge --all removes it`,
+			`not purged: ${path} (${sizeWords(sizeOnDisk(path))}), the records as an upgrade found them; only gbench purge --all removes it`,
+		);
+	const gathered = Records.checkoutCopiesOf(recordsFolder);
+	if (existsSync(gathered))
+		notes?.push(
+			`not purged: ${gathered} (${sizeWords(sizeOnDisk(gathered))}), the records of each checkout as a gather found them; removed 30 days after it, or by gbench purge --all`,
 		);
 }
 
@@ -249,7 +256,8 @@ function purgedEverything(context: Parameters<VerbHandler>[0]) {
 			`purged every record of this folder: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")} and the rest of what the bench kept; the attached servers stay`,
 			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
 			...removal.upgradeCopies.map(
-				(path) => `removed ${path}, kept by an upgrade`,
+				(path) =>
+					`removed ${path}, kept by ${path === Records.checkoutCopiesOf(records.project.recordsFolder) ? "a gather" : "an upgrade"}`,
 			),
 			...removal.ofExperiments.map(
 				({ path, what }) => `removed ${path}, ${what}`,

@@ -13,7 +13,7 @@ interface RecordedFilesRemoval {
 	/** How many lab folders went, and where they were. */
 	labs: number;
 	labsFolder: string;
-	/** The copies an upgrade made of older records, and the lab folders it moved aside. */
+	/** The copies an upgrade made of older records, the lab folders it moved aside, and the copies a gather made. */
 	upgradeCopies: string[];
 	/** What else the experiments left on the disk, and what it was. */
 	ofExperiments: { path: string; what: string }[];
@@ -41,6 +41,7 @@ export function removeRecordedFiles(records: Records): RecordedFilesRemoval {
 	const upgradeCopies = [
 		...RecordsOf.upgradeCopiesIn(records.project.recordsFolder),
 		labsBeforeBlocksOf(records.project.recordsFolder),
+		RecordsOf.checkoutCopiesOf(records.project.recordsFolder),
 	].filter(existsSync);
 	const ofExperiments = [
 		{

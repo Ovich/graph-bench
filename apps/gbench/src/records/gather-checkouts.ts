@@ -10,16 +10,17 @@ import {
 	renameSync,
 	rmSync,
 	statSync,
-	writeFileSync,
 } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { folderHash } from "../lib/folder-hash";
+import { sizeOnDisk } from "../lib/folder-size";
 import { git } from "../lib/git";
 import { localTimeText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { checkoutOf } from "../lib/repository";
 import { RECORDS_SCHEMA_VERSION } from "./consts";
 import { copyWhole } from "./copy-before-upgrade";
+import { sayOnce } from "./said-once";
 import { heldAt } from "./summary-at";
 
 /** What a start gathered, or the benches of an earlier build it waits on: said in one line. */
@@ -45,11 +46,14 @@ const RECORDS_FILES = [
 	"records.sqlite-wal",
 	"records.sqlite-shm",
 ];
-/** Left where they are: a checkout's capture folder; the copies made here. */
-const NEVER_MOVED = ["capture", "checkout-copies"];
+/** Where a gather copies every project it gathers, in the key's home. */
+const CHECKOUT_COPIES = "checkout-copies";
+/** T59a: how long a gather's copies are kept after it. */
+const CHECKOUT_COPIES_KEPT_DAYS = 30;
+const DAY_MS = 86_400_000;
 
-/** T56: the line a gather left in the key's home, until the first brief, doctor or page that reads takes it. */
-const UNSAID_GATHER = "checkouts-gathered.txt";
+/** Left where they are: a checkout's capture folder; the copies made here. */
+const NEVER_MOVED = ["capture", CHECKOUT_COPIES];
 
 const homeOf = (benchHome: string, folder: string) =>
 	join(benchHome, "projects", folderHash(folder));
@@ -114,7 +118,7 @@ function servingPidOf(benchHome: string, folder: string): number | undefined {
  * Gathers into the key's records every earlier project of its repository and folder; undefined when there is none.
  * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`; `retireCaptureFolder` takes
  * the switch out of each one's own capture folder, left where it is (T15b). What it did is kept in the
- * key's home, said once by whoever reads next (`takeGatheredLine`), never only by the start that did it (T56).
+ * key's home, said once by whoever reads next (`takeSaidOnce`), never only by the start that did it (T56).
  */
 export function gatherCheckouts<R extends Opened>(
 	key: string,
@@ -144,7 +148,7 @@ export function gatherCheckouts<R extends Opened>(
 	const [kept, ...dropped] = held.sort(
 		(one, other) => lastUsedOf(benchHome, other) - lastUsedOf(benchHome, one),
 	) as [string, ...string[]];
-	const copies = join(homeOf(benchHome, key), "checkout-copies");
+	const copies = checkoutCopiesOf(homeOf(benchHome, key));
 	mkdirSync(copies, { recursive: true });
 	const copyOf = (folder: string) =>
 		join(copies, `${basename(folder)}-${folderHash(folder).slice(0, 8)}`);
@@ -174,27 +178,31 @@ export function gatherCheckouts<R extends Opened>(
 		renamePaths(benchHome, kept, key);
 		removeRecords(benchHome, kept, key);
 	}
-	writeFileSync(
-		join(homeOf(benchHome, key), UNSAID_GATHER),
+	sayOnce(
+		homeOf(benchHome, key),
 		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend counted on it)` : ""}; copies in ${copies}`,
 	);
 	return { kept, dropped, copies };
 }
 
-/** The line of a gather not said yet in the project's `recordsFolder`, taken by one reader only: none after its first. */
-export function takeGatheredLine(recordsFolder: string): string | undefined {
-	const unsaid = join(recordsFolder, UNSAID_GATHER);
-	if (!existsSync(unsaid)) return undefined;
-	// renamed first: of two readers at once, one wins it
-	const taken = `${unsaid}.${process.pid}-${crypto.randomUUID()}`;
-	try {
-		renameSync(unsaid, taken);
-	} catch {
-		return undefined;
+/** The copies gathers made into the project whose records are in `recordsFolder`. */
+export const checkoutCopiesOf = (recordsFolder: string): string =>
+	join(recordsFolder, CHECKOUT_COPIES);
+
+/** T59a: the copies a gather made 30 days or more before `now`, removed; the bytes they held. */
+export function dropOldCheckoutCopies(recordsFolder: string, now: Date): number {
+	const copies = checkoutCopiesOf(recordsFolder);
+	const before = now.getTime() - CHECKOUT_COPIES_KEPT_DAYS * DAY_MS;
+	let freed = 0;
+	for (const name of existsSync(copies) ? readdirSync(copies) : []) {
+		const copy = join(copies, name);
+		if (statSync(copy).mtimeMs > before) continue;
+		freed += sizeOnDisk(copy);
+		rmSync(copy, { recursive: true, force: true });
 	}
-	const line = readFileSync(taken, "utf8");
-	rmSync(taken, { force: true });
-	return line;
+	if (existsSync(copies) && readdirSync(copies).length === 0)
+		rmSync(copies, { recursive: true });
+	return freed;
 }
 
 /** Everything of a project's home but its capture folder and the copies, into `to`; the database files too. */

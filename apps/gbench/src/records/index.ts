@@ -58,14 +58,16 @@ import {
 } from "./entries-records";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import {
+	checkoutCopiesOf,
+	dropOldCheckoutCopies,
 	earlierBenchesOf,
 	gatherCheckouts,
-	takeGatheredLine,
 } from "./gather-checkouts";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
+import { sayOnce, takeSaidOnce } from "./said-once";
 import {
 	currentRecordingId,
 	recordingReadsOf,
@@ -1355,6 +1357,9 @@ export const Records = {
 			{ carrySpend, retireCaptureFolder },
 			options.clock(),
 		),
-	/** T56: what the last gather did, said by the first brief, doctor or page to read it; undefined after. */
-	takeGatheredLine,
+	/** T56, T59a: what a start did on its own, said by the first brief, doctor or page to read it; undefined after. */
+	takeSaidOnce,
+	sayOnce,
+	checkoutCopiesOf,
+	dropOldCheckoutCopies,
 };
