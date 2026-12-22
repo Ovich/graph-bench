@@ -87,7 +87,7 @@ export function dropCallsFromCaptureFile(
 }
 
 /** The store rows a purge deleted (T95): the entries, and the items no snapshot holds any more. */
-export interface StoreLinesGone {
+interface StoreLinesGone {
 	entries: ReadonlySet<string>;
 	items: ReadonlySet<string>;
 }
