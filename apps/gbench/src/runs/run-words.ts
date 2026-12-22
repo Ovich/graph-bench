@@ -1,5 +1,12 @@
 // The words a run's states are said in, the same in every verb (v3-F10, F14, F15).
 import type { RunInterrupt } from "@graph-bench/contracts";
+import { SEEDED_STARTED_BY } from "../records";
+
+/** T83: who started a run: a `run --seed` run is said seeded, never taken for the app's. */
+export const startedWords = (run: { startedBy: string }): string =>
+	run.startedBy === SEEDED_STARTED_BY
+		? "seeded"
+		: `started by ${run.startedBy}`;
 
 /** v3-F14: one wording for an interrupt, in run, wait, resume, show and the Activity. */
 export function interruptWords(

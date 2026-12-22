@@ -5,13 +5,16 @@ import { randomUUID } from "node:crypto";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { AgentServer, RunStream, Threads } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
-import type { Records, RunRow } from "../records";
+import { type Records, type RunRow, SEEDED_STARTED_BY } from "../records";
 import {
 	SEEDED_RUN_PREFIX,
 	type VersionHook,
 	Versions,
 	type VersionsAt,
 } from "../versions";
+import { SEEDED_ROW_WAIT_MS, WAIT_POLL_MS } from "./consts";
+import { errorText } from "./followed-runs";
+import { captureThreadHistory } from "./state-capture";
 
 /** One item as the file gives it; `key: null` names a namespace taken whole and empty. */
 interface GivenItem {
@@ -71,6 +74,14 @@ export function seedOfRun(
 			};
 }
 
+/** How a seeded run ended (T83): its error when it failed, the bench server's log where its graph said why, its run. */
+export interface SeededRunEnd {
+	error?: string;
+	log?: string;
+	/** The run the intake made of it, its end kept; none when no invoke line of it came in time. */
+	run?: string;
+}
+
 /** Starts the graph on the original's hooked server, its store seeded; the replay id it runs under. */
 export async function startSeededRun(
 	at: VersionsAt,
@@ -78,7 +89,7 @@ export async function startSeededRun(
 	input: unknown,
 	seed: ReplaySeedFile,
 	hook: VersionHook = Capture.versionHook(),
-): Promise<{ id: string; threadId: string; ended: Promise<void> }> {
+): Promise<{ id: string; threadId: string; ended: Promise<SeededRunEnd> }> {
 	const served = await Versions.serve(at, "original", { hook });
 	const connection = { url: served.url, headers: {} };
 	const connected = await AgentServer.connect(served.url);
@@ -93,6 +104,7 @@ export async function startSeededRun(
 	const { thread_id: threadId } = await Threads.create(connection, {
 		graph_id: graphId,
 	});
+	const startedAt = new Date().toISOString();
 	const parts = RunStream.start(connection, threadId, {
 		assistantId: graph.assistant_id,
 		input,
@@ -101,8 +113,80 @@ export async function startSeededRun(
 		streamResumable: false,
 		metadata: { gbench_replay: id },
 	});
-	const ended = (async () => {
-		for await (const _ of parts);
+	const ended = (async (): Promise<SeededRunEnd> => {
+		let serverRunId: string | undefined;
+		let error: string | undefined;
+		try {
+			for await (const part of parts) {
+				if (part.event === "metadata")
+					serverRunId ??= (part.data as { run_id?: string }).run_id;
+				if (part.event === "error") error = errorText(part.data);
+			}
+		} catch (broke) {
+			error = `its stream broke: ${(broke as Error).message}`;
+		}
+		const run = await keepSeededEnd(at.records, connection, {
+			graphId,
+			threadId,
+			startedAt,
+			serverRunId,
+			error,
+		});
+		return {
+			...(error ? { error } : {}),
+			...(served.log ? { log: served.log } : {}),
+			...(run ? { run } : {}),
+		};
 	})();
 	return { id, threadId, ended };
+}
+
+/**
+ * T83: a seeded run's end on the run the intake made of its invoke line: failed with its error or succeeded, ended now,
+ * its checkpoints and final state read from its thread's history as any run's. Its name; none when no run came in time.
+ */
+async function keepSeededEnd(
+	records: Records,
+	server: { url: string; headers: Record<string, string> },
+	end: {
+		graphId: string;
+		threadId: string;
+		/** When the bench sent it: a thread given again (`--thread`) holds earlier seeded runs. */
+		startedAt: string;
+		serverRunId?: string;
+		error?: string;
+	},
+): Promise<string | undefined> {
+	const ofThread = () =>
+		records.runs
+			.list({ graphId: end.graphId, limit: 50 })
+			.find(
+				(run) =>
+					run.threadId === end.threadId &&
+					run.startedBy === SEEDED_STARTED_BY &&
+					run.startedAt >= end.startedAt,
+			);
+	const until = Date.now() + SEEDED_ROW_WAIT_MS;
+	let run = ofThread();
+	while (!run && Date.now() < until) {
+		await Bun.sleep(WAIT_POLL_MS);
+		run = ofThread();
+	}
+	if (!run) return undefined;
+	const now = () => new Date().toISOString();
+	records.runs.update(run, {
+		status: end.error ? "error" : "success",
+		endedAt: now(),
+		...(end.error ? { error: end.error } : {}),
+	});
+	if (end.serverRunId)
+		await captureThreadHistory(
+			records,
+			server,
+			{ ...run, runId: end.serverRunId },
+			now,
+		).catch(() => {
+			// the server gone since: the run's end is kept, its state not
+		});
+	return run.name;
 }

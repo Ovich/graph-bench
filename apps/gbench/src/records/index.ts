@@ -199,9 +199,20 @@ interface RunRef {
 /** `RunRow.startedBy` of a run built from an app project's captured calls (app-project#1261). */
 export const APP_STARTED_BY = "app";
 
-/** Where a run came from (store-capture §3): made from the app's captured lines, or a server's run. */
+/** `RunRow.startedBy` of a `run --seed` run and the graphs nested in it, made from the bench server's hook lines (T83). */
+export const SEEDED_STARTED_BY = "seeded";
+
+/** A run made from the hook's lines, its calls captured whole: the app's, or a seeded run's (T83). */
+export const isHookRun = (run: { startedBy?: string }): boolean =>
+	run.startedBy === APP_STARTED_BY || run.startedBy === SEEDED_STARTED_BY;
+
+/** Where a run came from (store-capture §3): made from the app's captured lines, a seeded run's, or a server's run. */
 export const runOriginOf = (run: { startedBy: string }): RunOrigin =>
-	run.startedBy === APP_STARTED_BY ? "app" : "server";
+	run.startedBy === APP_STARTED_BY
+		? "app"
+		: run.startedBy === SEEDED_STARTED_BY
+			? "seeded"
+			: "server";
 
 export interface RunRow extends RunRef {
 	threadId: string;
@@ -861,9 +872,9 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					>(
 						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
 							r.by_bench, r.started_by, r.started_at_node, r.interrupt, r.worktree, r.commit_sha, r.branch,
-							CASE WHEN r.started_by = 'app' THEN (SELECT COUNT(*) FROM (SELECT id FROM captured_calls WHERE run_id = r.run_id UNION SELECT id FROM captured_calls WHERE entry = r.run_id))
+							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT COUNT(*) FROM (SELECT id FROM captured_calls WHERE run_id = r.run_id UNION SELECT id FROM captured_calls WHERE entry = r.run_id))
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
-							CASE WHEN r.started_by = 'app' THEN (SELECT group_concat(node, char(31)) FROM (SELECT node FROM (SELECT * FROM captured_calls WHERE run_id = r.run_id UNION SELECT * FROM captured_calls WHERE entry = r.run_id) WHERE node IS NOT NULL ORDER BY started_at, id)) END AS nodes
+							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT group_concat(node, char(31)) FROM (SELECT node FROM (SELECT * FROM captured_calls WHERE run_id = r.run_id UNION SELECT * FROM captured_calls WHERE entry = r.run_id) WHERE node IS NOT NULL ORDER BY started_at, id)) END AS nodes
 						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)
 						ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
 					)

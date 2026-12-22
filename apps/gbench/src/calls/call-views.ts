@@ -21,7 +21,7 @@ import {
 	type Message,
 	type Part,
 } from "@graph-bench/langgraph";
-import { APP_STARTED_BY, type CallRecord } from "../records";
+import { type CallRecord, isHookRun } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
@@ -533,8 +533,8 @@ export function callsFromOf(run: {
 	status: string;
 	threadStatus?: string;
 }): CallsFrom {
-	// an app run is captured as it goes, like a run the bench follows: never "from the run's state"
-	if (run.byBench || run.startedBy === APP_STARTED_BY) return "stream";
+	// a hook's run is captured as it goes, like a run the bench follows: never "from the run's state"
+	if (run.byBench || isHookRun(run)) return "stream";
 	if (run.status === "running" || run.status === "pending") return "pending";
 	return run.threadStatus === "gone" ? "no-state" : "state";
 }

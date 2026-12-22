@@ -45,12 +45,14 @@ export function poolGraphsOf(records: Records): PoolGraph[] {
 				undefined,
 			);
 		const runs = pool.length ? 0 : records.runs.countOf(graph);
+		const seeded = pool.filter((entry) => entry.origin === "seeded").length;
 		return {
 			graph,
 			kept: pool.length,
 			from: {
 				app: pool.filter((entry) => entry.origin === "app").length,
 				server: pool.filter((entry) => entry.origin === "server").length,
+				...(seeded ? { seeded } : {}),
 			},
 			...(inside ? { inside } : {}),
 			tags,
@@ -111,6 +113,7 @@ export function poolLines(records: Records): string[] {
 			const from = [
 				row.from.app ? `${row.from.app} app` : "",
 				row.from.server ? `${row.from.server} server` : "",
+				row.from.seeded ? `${row.from.seeded} seeded` : "",
 			]
 				.filter(Boolean)
 				.join(", ");

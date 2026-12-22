@@ -11,6 +11,7 @@ import {
 	type CapturedCallCreation,
 	entryRunOf,
 	type Records,
+	SEEDED_STARTED_BY,
 } from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
 import { commitOf } from "./run-labels";
@@ -39,6 +40,8 @@ function createAppRun(
 		/** The name it was given (a seeded run's `--label`), the next one when none or taken. */
 		named?: string;
 		byBench?: boolean;
+		/** A seeded run's (T83): started by `seeded`, its input kept. */
+		seeded?: { input: unknown };
 	},
 ): void {
 	const held = records.graphs.get(run.graphId);
@@ -61,7 +64,8 @@ function createAppRun(
 			run.named && !names.includes(run.named) ? run.named : nextRunName(names),
 		threadId: run.threadId ?? "",
 		runId: run.runId,
-		startedBy: APP_STARTED_BY,
+		startedBy: run.seeded ? SEEDED_STARTED_BY : APP_STARTED_BY,
+		...(run.seeded ? { input: run.seeded.input } : {}),
 		byBench: run.byBench ?? false,
 		worktree: folder,
 		commit: commitOf(folder),
@@ -110,7 +114,8 @@ export function keepAppRun(
 /**
  * The run an invoke line is of (store-capture §3): a root entry of a server run joins that run; any other is a run of its
  * own graph, keyed by its entry, nested in another (its parent's run linked through the entry) or the app's. A replay's
- * is none. `seeded`: a seeded run's root, the bench's send, counted on the budget, named by its label (T71).
+ * is none. `seeded`: a seeded run's line, started by `seeded` with its input (T83); its root the bench's send, counted
+ * on the budget, named by its label (T71).
  */
 export function keepEntry(
 	records: Records,
@@ -119,7 +124,12 @@ export function keepEntry(
 	seeded?: { label?: string },
 ): void {
 	const { runId, joinsServerRun } = entryRunOf(line);
-	if (!records.entries.add(line) || joinsServerRun || line.replay) return;
+	if (
+		!records.entries.add(line, seeded !== undefined) ||
+		joinsServerRun ||
+		line.replay
+	)
+		return;
 	if (records.runs.ofRunId(runId)) return;
 	const startedAt = new Date(line.t).toISOString();
 	createAppRun(records, folder, {
@@ -128,7 +138,8 @@ export function keepEntry(
 		threadId: line.thread,
 		startedAt,
 		endedAt: startedAt,
-		byBench: seeded !== undefined,
+		byBench: seeded !== undefined && !line.parentEntry,
+		...(seeded ? { seeded: { input: line.input } } : {}),
 		...(seeded?.label ? { label: seeded.label, named: seeded.label } : {}),
 	});
 }

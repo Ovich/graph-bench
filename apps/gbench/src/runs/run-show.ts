@@ -51,13 +51,14 @@ import {
 	interruptWords,
 	nodesText,
 	ranInWords,
+	startedWords,
 	THREAD_GONE_WORDS,
 	threadGone,
 } from "./run-words";
 
 function runLine(run: RunFacts, hasSeveralCheckouts: boolean): string {
 	const code = hasSeveralCheckouts ? codeWords(run) : "";
-	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${localTimeText(run.startedAt)}${code && `  ${code}`}`;
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  ${startedWords(run)}  ${localTimeText(run.startedAt)}${code && `  ${code}`}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
@@ -396,7 +397,7 @@ function startedLine(records: Records, row: RunRow): string {
 	const outer = parent ? records.runs.ofRunId(parent.runId) : undefined;
 	if (outer)
 		return `${startedLine(records, outer)}, nested in ${outer.graphId}/${outer.name}`;
-	return `started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`;
+	return `${startedWords(row)}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`;
 }
 
 /** The run's error line: the API's own error when a failed call's capture explains it, else what the server said. */
@@ -586,7 +587,7 @@ function storeLensAnswer(context: InstanceContext, row: RunRow) {
 		context,
 		"show",
 		[
-			`${address} · store · from the ${entry.origin}${parent ? ` · inside ${parent.graph}${parentRun ? `/${parentRun.name}` : ""}` : ""}`,
+			`${address} · store · ${entry.origin === "seeded" ? "seeded" : `from the ${entry.origin}`}${parent ? ` · inside ${parent.graph}${parentRun ? `/${parentRun.name}` : ""}` : ""}`,
 			...storeViewLines(view),
 			...outside.map(
 				(read) =>

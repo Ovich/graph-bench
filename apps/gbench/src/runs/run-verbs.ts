@@ -913,12 +913,30 @@ export async function seededRunAnswer(
 			data,
 		);
 	}
-	await started.ended;
+	const end = await started.ended;
+	const next = [
+		end.run
+			? gbenchLine("show", `${graphId}/${end.run}`)
+			: gbenchLine("record"),
+	];
+	// T83: a seeded run that threw is failed, with its error and where its server logged why
+	if (end.error)
+		return answerOf(
+			context,
+			"run",
+			[
+				`${graphId}/thread:${started.threadId}  failed on the original's server: ${end.error}`,
+				...(end.log ? [`  its server's log: ${end.log}`] : []),
+			].join("\n"),
+			next,
+			EXIT.failed,
+			{ ...data, error: end.error, ...(end.log ? { log: end.log } : {}) },
+		);
 	return answerOf(
 		context,
 		"run",
 		`${graphId}/thread:${started.threadId}  ran on the original's server, ${seeded}`,
-		[gbenchLine("record")],
+		next,
 		EXIT.done,
 		data,
 	);

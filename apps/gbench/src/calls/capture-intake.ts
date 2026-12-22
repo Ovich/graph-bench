@@ -46,8 +46,8 @@ interface CaptureIntakeOptions {
 	/** Each call kept, of any project: its run's end moves (store-capture §3, project mode). */
 	keptCall?(call: CapturedCallCreation, file: string): void;
 	/** An invocation of the project's own process (not a version server's): its run is made, of the checkout `file`'s
-	 * process ran in (T15b); `seeded`, a seeded run's root: the bench sent it, its spend on the budget, its label its
-	 * name (T71). */
+	 * process ran in (T15b); `seeded`, a seeded run's line, root or nested (T83): its root the bench sent, its spend on
+	 * the budget, its label its name (T71). */
 	keptEntry?(line: InvokeLine, file: string, seeded?: SeededRoot): void;
 	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle;
 	 * `ended`, where each root of a hook that says its end stands, when this read moved it (T67b). */
@@ -59,7 +59,7 @@ interface CaptureIntakeOptions {
 	beforeRead?(): void;
 }
 
-/** A seeded run's root as the intake keeps it (T71): the bench's, named by its `--label` when it had one. */
+/** A seeded run's line as the intake keeps it (T71, T83): its root named by its `--label` when it had one. */
 export interface SeededRoot {
 	label?: string;
 }
@@ -75,7 +75,7 @@ function keepSeededRun(
 ): void {
 	const { replay = "", run_id: _, ...kept } = line;
 	if (line.parentEntry) {
-		keptEntry?.(kept);
+		keptEntry?.(kept, {});
 		return;
 	}
 	const file = `${encodeURIComponent(replay)}.json`;

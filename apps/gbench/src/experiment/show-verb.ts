@@ -270,7 +270,7 @@ function storeAnswer(
 		context,
 		"show",
 		[
-			`${address} · store${origin ? ` · its case from the ${origin}` : ""}`,
+			`${address} · store${origin ? ` · its case ${origin === "seeded" ? "seeded" : `from the ${origin}`}` : ""}`,
 			...storeViewLines(shown.sample.store),
 			...(against
 				? [

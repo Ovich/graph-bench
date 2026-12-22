@@ -141,8 +141,9 @@ export interface PoolGraph {
 	graph: string;
 	/** Entries: an identical input with an identical seed is one, so a graph's runs can be more. */
 	kept: number;
-	/** How many came from the app (`gbench record <app command>`), how many through a graph server. */
-	from: { app: number; server: number };
+	/** How many came from the app (`gbench record <app command>`), how many through a graph server, how many from
+	 * `run --seed`, when any (T83). */
+	from: { app: number; server: number; seeded?: number };
 	/** The served graph it ran inside, for one only ever invoked nested. */
 	inside?: string;
 	/** By tag key, each value with how many entries carry it; `{}` with no tags program (CLI decision 8). */

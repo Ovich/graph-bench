@@ -2,7 +2,8 @@
 // (or, with `never-ready`, 503 for ever; with `crash`, ends at once, saying why). With `warming` it is an Agent Server
 // whose graph `agent_js` (nodes plan, write) is read slower than a read's bound for its first 3 s, as a JS server
 // compiling a graph on its first read (SH-MJ1). With `answers` it is one whose graph `shop` (nodes plan, write, send) replies
-// in the name its run's config gives, and replies nothing to a run without one.
+// in the name its run's config gives, and replies nothing to a run without one; an input's `fail` makes its run throw that,
+// and a thread's history is its last run's one final state (T83).
 const [port, mode] = process.argv.slice(2);
 if (mode === "crash") {
 	console.error("fake server: cannot load graph agent_js");
@@ -34,6 +35,9 @@ if (process.env.GBENCH_CAPTURE_DIR)
 const startedAt = performance.now();
 const WARMING_MS = 3_000;
 
+/** Each thread's last run: its id and its final values, what its history gives (T83). */
+const lastRunOf = new Map<string, { runId: string; values: unknown }>();
+
 /** The graph that answers by its config: any thread stands before `write`. */
 const answering = async (path: string, request: Request) => {
 	if (path === "/info") return Response.json({ langgraph_js_version: "0.0.0" });
@@ -50,16 +54,45 @@ const answering = async (path: string, request: Request) => {
 		return Response.json({ thread_id: crypto.randomUUID() });
 	if (path.endsWith("/state"))
 		return Response.json({ values: {}, next: ["write"], tasks: [] });
+	const threadId = path.split("/")[2] ?? "";
+	if (path.endsWith("/history")) {
+		const last = lastRunOf.get(threadId);
+		return Response.json(
+			last
+				? [
+						{
+							values: last.values,
+							next: [],
+							tasks: [],
+							checkpoint: {
+								thread_id: threadId,
+								checkpoint_ns: "",
+								checkpoint_id: `${last.runId}-end`,
+							},
+							metadata: { run_id: last.runId, step: 3, source: "loop" },
+							created_at: new Date().toISOString(),
+						},
+					]
+				: [],
+		);
+	}
 	if (!path.endsWith("/runs/stream")) return undefined;
 	const { config, input } = (await request.json()) as {
 		config?: { configurable?: { shop?: string } };
-		input?: { slowMs?: number };
+		input?: { slowMs?: number; fail?: string };
 	};
 	const reply = `it comes Monday, says ${config?.configurable?.shop ?? "nobody"}`;
+	const runId = crypto.randomUUID();
+	const values = { ...input, reply, sent: reply };
+	if (!input?.fail) lastRunOf.set(threadId, { runId, values });
 	const events = [
-		["metadata", { run_id: crypto.randomUUID() }],
-		["updates", { write: { reply } }],
-		["updates", { send: { sent: reply } }],
+		["metadata", { run_id: runId }],
+		...(input?.fail
+			? [["error", { error: "GraphValueError", message: input.fail }]]
+			: [
+					["updates", { write: { reply } }],
+					["updates", { send: { sent: reply } }],
+				]),
 	].map(
 		([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
 	);

@@ -19,10 +19,12 @@ import { recountSeededRuns, setCap, spendingOf } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import { moneyText } from "../lib/money-text";
 import { Records } from "../records";
+import { State } from "../state";
 import { Versions } from "../versions";
 import { STAND_IN_HOOK } from "../versions/fixtures/stand-in-hook";
 import { Runs } from ".";
 import { seededRunAnswer } from "./run-verbs";
+import { startedWords } from "./run-words";
 import { seedOfText, startSeededRun } from "./seeded-run";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-seeded-run-"));
@@ -75,7 +77,8 @@ test("a seed file's items, each namespace taken whole; key null a namespace take
 	).toHaveProperty("refused");
 });
 
-test("CLI decision 10: run --seed starts the original's hooked server, writes the seed file it reads, and runs there", async () => {
+/** A repository whose original is served by the stand-in Agent Server, and a one-item seed. */
+function seededRepo(name: string) {
 	const fixtures = join(
 		import.meta.dir,
 		"..",
@@ -83,7 +86,7 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 		"fixtures",
 	).replaceAll("\\", "/");
 	const bun = process.execPath.replaceAll("\\", "/");
-	const repo = join(root, "app");
+	const repo = join(root, name);
 	git(root, "init", "-q", "-b", "main", repo);
 	writeFileSync(
 		join(repo, "gbench.json"),
@@ -96,7 +99,7 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 	git(repo, "add", ".");
 	git(repo, "commit", "-qm", "one");
 	const records = Records.open(repo, {
-		home: join(root, "home"),
+		home: join(root, `${name}-home`),
 		clock: () => new Date(),
 	});
 	opened.push(records);
@@ -105,6 +108,129 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 		"gap",
 	);
 	if ("refused" in seed) throw new Error(seed.refused);
+	return { records, repo, seed };
+}
+
+/** The intake's part, as the hook's invoke line of a seeded run's root makes it (T71, T83). */
+function seededRootKept(
+	records: Records,
+	repo: string,
+	threadId: string,
+	input: unknown,
+) {
+	Runs.keepEntry(
+		records,
+		repo,
+		{
+			type: "invoke",
+			t: Date.now(),
+			pid: 1,
+			entry: `e-${threadId}`,
+			root_run_id: `e-${threadId}`,
+			thread: threadId,
+			graph: "shop",
+			input,
+			configurable: {},
+		} as Parameters<typeof Runs.keepEntry>[2],
+		{},
+	);
+}
+
+const answerContext = (records: Records, repo: string) =>
+	({
+		folder: repo,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+	}) as unknown as Parameters<typeof seededRunAnswer>[0];
+
+test("T83: a seeded run that throws is failed, with its error and its server's log, never success", async () => {
+	const { records, repo, seed } = seededRepo("throws");
+	const input = { topic: "x", fail: "owner: expected object, got string" };
+	const started = await startSeededRun(
+		{ records, folder: repo },
+		"shop",
+		input,
+		seed,
+		STAND_IN_HOOK,
+	);
+	seededRootKept(records, repo, started.threadId, input);
+	const answer = await seededRunAnswer(
+		answerContext(records, repo),
+		"shop",
+		seed,
+		started,
+		false,
+	);
+	expect(answer.exit).toBe(EXIT.failed);
+	expect(answer.text).toContain(
+		"failed on the original's server: GraphValueError: owner: expected object, got string",
+	);
+	const log = /its server's log: (.+)$/m.exec(answer.text)?.[1] ?? "";
+	expect(existsSync(log)).toBe(true);
+	const [run] = records.runs.list({ graphId: "shop", limit: 5 });
+	expect(run?.status).toBe("error");
+	expect(run?.error).toContain("owner: expected object, got string");
+	expect(answer.next).toEqual([`gbench show shop/${run?.name}`]);
+}, 120_000);
+
+test("T83: a seeded run keeps its input, its final state and its output, and is said seeded, never the app's", async () => {
+	const { records, repo, seed } = seededRepo("keeps");
+	const input = { topic: "x" };
+	const started = await startSeededRun(
+		{ records, folder: repo },
+		"shop",
+		input,
+		seed,
+		STAND_IN_HOOK,
+	);
+	seededRootKept(records, repo, started.threadId, input);
+	const answer = await seededRunAnswer(
+		answerContext(records, repo),
+		"shop",
+		seed,
+		started,
+		false,
+	);
+	expect(answer.exit).toBe(EXIT.done);
+	const [head] = records.runs.list({ graphId: "shop", limit: 5 });
+	const run = head && records.runs.get(head);
+	expect(run?.status).toBe("success");
+	expect(run?.input).toEqual(input);
+	expect(run?.values).toMatchObject({ reply: "it comes Monday, says nobody" });
+	expect(run && run.endedAt !== run.startedAt).toBe(true);
+	const context = { records };
+	expect(run && State.show.steps(context, run, {}).text).not.toContain(
+		"no checkpoint state recorded",
+	);
+	// labelled seeded: the run, its entry, the pool
+	expect(run && startedWords(run)).toBe("seeded");
+	expect(records.entries.get(`e-${started.threadId}`)?.origin).toBe("seeded");
+}, 120_000);
+
+test('T83: an app\'s run without checkpoints says why, never "a run from before 0.1.2"', () => {
+	const { records, folder } = folderWith();
+	opened.push(records);
+	Runs.keepEntry(records, folder, {
+		type: "invoke",
+		t: NOW,
+		pid: 1,
+		entry: "a1",
+		root_run_id: "a1",
+		graph: "shop",
+		input: {},
+		configurable: {},
+	} as Parameters<typeof Runs.keepEntry>[2]);
+	const [run] = records.runs.list({ graphId: "shop", limit: 5 });
+	const text = run ? State.show.steps({ records }, run, {}).text : "";
+	expect(text).toContain(
+		"a run from the app: the hook keeps its calls and store, not its state",
+	);
+	expect(text).not.toContain("0.1.2");
+});
+
+test("CLI decision 10: run --seed starts the original's hooked server, writes the seed file it reads, and runs there", async () => {
+	const { records, repo, seed } = seededRepo("app");
 	const started = await startSeededRun(
 		{ records, folder: repo },
 		"shop",
@@ -266,35 +392,7 @@ test("T71: an old-shape home's seeded runs, counted at the next start by exactly
 });
 
 test("T71: run --seed --background answers at once, exit 3; the instance reads the run to its end after", async () => {
-	const fixtures = join(
-		import.meta.dir,
-		"..",
-		"versions",
-		"fixtures",
-	).replaceAll("\\", "/");
-	const bun = process.execPath.replaceAll("\\", "/");
-	const repo = join(root, "slow");
-	git(root, "init", "-q", "-b", "main", repo);
-	writeFileSync(
-		join(repo, "gbench.json"),
-		JSON.stringify({
-			versions: {
-				serve: `"${bun}" "${fixtures}/fake-agent-server.ts" {port} answers`,
-			},
-		}),
-	);
-	git(repo, "add", ".");
-	git(repo, "commit", "-qm", "one");
-	const records = Records.open(repo, {
-		home: join(root, "slow-home"),
-		clock: () => new Date(),
-	});
-	opened.push(records);
-	const seed = seedOfText(
-		JSON.stringify([{ namespace: ["documents", "u1"], key: "cv", value: 1 }]),
-		"gap",
-	);
-	if ("refused" in seed) throw new Error(seed.refused);
+	const { records, repo, seed } = seededRepo("slow");
 	const started = await startSeededRun(
 		{ records, folder: repo },
 		"shop",
@@ -303,13 +401,13 @@ test("T71: run --seed --background answers at once, exit 3; the instance reads t
 		STAND_IN_HOOK,
 	);
 	const at = performance.now();
-	const context = {
-		folder: repo,
-		clock: () => new Date(),
-		authHeader: undefined,
-		records,
-	} as unknown as Parameters<typeof seededRunAnswer>[0];
-	const answer = await seededRunAnswer(context, "shop", seed, started, true);
+	const answer = await seededRunAnswer(
+		answerContext(records, repo),
+		"shop",
+		seed,
+		started,
+		true,
+	);
 	expect(performance.now() - at).toBeLessThan(1000);
 	expect(answer.exit).toBe(EXIT.stillRunning);
 	expect(answer.text).toContain("started in the background");

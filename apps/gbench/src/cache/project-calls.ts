@@ -6,8 +6,8 @@ import { type Block, isModelCall } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { Calls, type RequestMarker } from "../calls";
 import {
-	APP_STARTED_BY,
 	type CallRecord,
+	isHookRun,
 	type Records,
 	Records as RecordsOf,
 	type RunRow,
@@ -40,9 +40,8 @@ export interface ProjectCall {
 	firstContentAt: number | null;
 }
 
-/** A run whose calls carry their own times: one the bench started, or one an app's hook captured. */
-export const followedLiveOf = (run: RunRow) =>
-	run.byBench || run.startedBy === APP_STARTED_BY;
+/** A run whose calls carry their own times: one the bench started, or one a hook captured. */
+export const followedLiveOf = (run: RunRow) => run.byBench || isHookRun(run);
 
 function blockHashes(blocks: Block[]): string[] {
 	const running = createHash("sha256");

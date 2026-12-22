@@ -93,6 +93,7 @@ const fromWords = ({ from, inside }: PoolGraph) =>
 	[
 		from.app > 0 && `app ${from.app}`,
 		from.server > 0 && `server ${from.server}`,
+		(from.seeded ?? 0) > 0 && `seeded ${from.seeded}`,
 		inside && `inside ${inside}`,
 	]
 		.filter(Boolean)

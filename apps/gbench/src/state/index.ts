@@ -1,6 +1,6 @@
 // state (graph-bench-state §3): a LangGraph state as it is and as it changed, read from the records for `show` and
 // the read API. Reads only the records; never touches calls/ (graph-bench-state#D17).
-import type { Records } from "../records";
+import { APP_STARTED_BY, type Records } from "../records";
 import { StateAnswers, type StateBounds } from "./state-answers";
 import { StateReading, type StepFilter } from "./state-reading";
 import { stateSourceOf } from "./state-records";
@@ -55,7 +55,17 @@ export const State = {
 			context: StateContext,
 			run: RunRef,
 			options: { node?: string; steps?: boolean; all?: boolean } & StateBounds,
-		) => StateAnswers.steps(context, stateSourceOf(context), run, options),
+		) =>
+			StateAnswers.steps(context, stateSourceOf(context), run, {
+				...options,
+				// T83: an app's run is made from the hook's lines, which carry no state
+				...(context.records.runs.get(run)?.startedBy === APP_STARTED_BY
+					? {
+							noCheckpointsWhy:
+								"a run from the app: the hook keeps its calls and store, not its state",
+						}
+					: {}),
+			}),
 		changed: (
 			context: StateContext,
 			at: RunRef | ThreadRef,

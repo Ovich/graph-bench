@@ -48,4 +48,6 @@ export const REPLAY_GAP_MS = 250;
 export const EXAMPLES_DIR = "examples";
 /** A thread's history read whole at a run's end, a page at a time (graph-bench-state#D1). */
 export const HISTORY_PAGE_STATES = 100;
+/** T83: how long a seeded run's end waits for the intake to make its run from the hook's invoke line (it reads every 1 s). */
+export const SEEDED_ROW_WAIT_MS = 10_000;
 export const HISTORY_PAGES_MOST = 50;

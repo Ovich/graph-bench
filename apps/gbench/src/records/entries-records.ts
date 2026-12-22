@@ -445,9 +445,11 @@ export function poolOf(
 export function entryWritesOf(database: Database) {
 	return {
 		entries: {
-			/** An invoke line, on the run row it lives on; false when it is held already (its file read again). */
-			add: (line: InvokeLine): boolean => {
-				const { runId, origin } = entryRunOf(line);
+			/** An invoke line, on the run row it lives on; false when it is held already (its file read again). `seeded`: a
+			 * `run --seed` run's line, its replay mark taken off by the intake (T83). */
+			add: (line: InvokeLine, seeded = false): boolean => {
+				const { runId, origin: lineOrigin } = entryRunOf(line);
+				const origin: RunOrigin = seeded ? "seeded" : lineOrigin;
 				return (
 					database.run(
 						`INSERT OR IGNORE INTO entries (entry, root, parent_entry, run_id, thread_id, graph_id, origin, input,

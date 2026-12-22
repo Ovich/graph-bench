@@ -21,7 +21,12 @@ import {
 	structuredOf,
 } from "../lib/reply-paths";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
-import type { CallRecord, RunRow } from "../records";
+import {
+	type CallRecord,
+	isHookRun,
+	type RunRow,
+	SEEDED_STARTED_BY,
+} from "../records";
 import type { CallsContext } from "./call-fold";
 import {
 	blockHeader,
@@ -137,11 +142,11 @@ function outsideNote(
 	run: RunRow,
 	rows: CallRow[],
 ): { lines: string[]; next: string[] } {
-	// app-project#1261: an app run's calls are captured whole, and no server can run it again
-	if (run.startedBy === "app")
+	// app-project#1261: a hook's run's calls are captured whole, and no server can run it again
+	if (isHookRun(run))
 		return {
 			lines: [
-				"started by the app · calls captured exactly: requests, answers and timing",
+				`${run.startedBy === SEEDED_STARTED_BY ? "seeded" : "started by the app"} · calls captured exactly: requests, answers and timing`,
 			],
 			next: [],
 		};

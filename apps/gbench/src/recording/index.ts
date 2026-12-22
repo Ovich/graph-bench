@@ -28,6 +28,7 @@ import {
 	type RecordingRecord,
 	type Records,
 	Records as RecordsOf,
+	SEEDED_STARTED_BY,
 } from "../records";
 import { Versions } from "../versions";
 import { poolGraphsOf, poolLines } from "./pool-status";
@@ -295,7 +296,7 @@ function recordingRunsAnswer(
 			for (const run of ofGraph.filter((each) => each.threadId === threadId)) {
 				const code = isSeveral ? codeWords(run) : "";
 				lines.push(
-					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${code && ` ${code}`}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
+					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)}${run.startedBy === SEEDED_STARTED_BY ? " seeded" : ""} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${code && ` ${code}`}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
 				);
 			}
 		}

@@ -488,7 +488,13 @@ function stepsAnswer(
 	context: AnswerContext,
 	source: StateSource,
 	run: RunRef,
-	options: { node?: string; steps?: boolean; all?: boolean } & StateBounds,
+	options: {
+		node?: string;
+		steps?: boolean;
+		all?: boolean;
+		/** Why the run kept no checkpoints, when the records know (T83). */
+		noCheckpointsWhy?: string;
+	} & StateBounds,
 ): VerbAnswer {
 	const at = runAddress(run);
 	const steps = StateReading.steps(
@@ -503,7 +509,7 @@ function stepsAnswer(
 			{
 				kind: "state-steps",
 				address,
-				summary: `${at}: no checkpoint state recorded (a run from before 0.1.2, or a server without the checkpoints stream)`,
+				summary: `${at}: no checkpoint state recorded (${options.noCheckpointsWhy ?? "a run from before 0.1.2, or a server without the checkpoints stream"})`,
 				lines: [],
 				next: [showLine(at)],
 			},

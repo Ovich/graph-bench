@@ -35,9 +35,9 @@ export type StoreCall =
 	  }
 	| { op: "delete"; namespace: string[]; key: string };
 
-/** Where a run, and so a pool entry, came from (store-capture §3): the app's in-process hook, or an Agent Server. One
- * word everywhere. */
-export type RunOrigin = "app" | "server";
+/** Where a run, and so a pool entry, came from (store-capture §3): the app's in-process hook, an Agent Server, or a
+ * `run --seed` on the bench's own server (T83). One word everywhere. */
+export type RunOrigin = "app" | "server" | "seeded";
 
 // ---------- the capture hook's lines (apps/gbench/capture/FORMAT.md, "Store capture lines") ----------
 

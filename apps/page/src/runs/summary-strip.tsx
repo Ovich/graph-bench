@@ -88,7 +88,9 @@ export function SummaryStrip(props: {
 			<span>
 				<i>started by</i>
 				<b data-testid="started-by">
-					{run.byBench ? "graph-bench" : run.startedBy}
+					{run.byBench && run.startedBy !== "seeded"
+						? "graph-bench"
+						: run.startedBy}
 				</b>
 			</span>
 			<span>

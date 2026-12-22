@@ -372,9 +372,11 @@ export function RunPicker(props: {
 																· {run.code.at}
 															</span>
 														)}
-														{run.byBench
-															? ""
-															: ` · started by ${run.startedBy}`}
+														{run.startedBy === "seeded"
+															? " · seeded"
+															: run.byBench
+																? ""
+																: ` · started by ${run.startedBy}`}
 													</span>
 													{run.startedAtNode && (
 														<span

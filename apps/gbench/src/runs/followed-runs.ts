@@ -121,7 +121,7 @@ class StreamReading {
 	}
 }
 
-function errorText(data: unknown): string {
+export function errorText(data: unknown): string {
 	if (typeof data === "string") return data;
 	if (isPayload(data))
 		return (
