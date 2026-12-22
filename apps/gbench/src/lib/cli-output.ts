@@ -2,7 +2,6 @@
 // write a `fill:`, any other line a `hint:` (CLI decision 2); `--json` prints one envelope.
 import { EXIT, isStateAnswer, type VerbAnswer } from "@graph-bench/contracts";
 import {
-	invokedCommand,
 	invokedLine,
 	type LineKind,
 	lineKindOf,
@@ -11,27 +10,10 @@ import {
 	sendLineAfterDry,
 } from "./command-lines";
 
-import { VERB_NAMES } from "./verb-table";
+import { invokedText } from "./invoked-text";
 
 export { EXIT } from "@graph-bench/contracts";
-
-/** A `gbench <verb>` inside a line (after a `: `, a `cd …; `, an `or `), or a bare `gbench` ending one after `: `. */
-const EMBEDDED_COMMAND = new RegExp(
-	`(?<![\\w@/.'-])gbench(?= (?:${VERB_NAMES.join("|")})(?: |$))|(?<=: )gbench$`,
-	"g",
-);
-
-/**
- * A printed line with every command in it as gbench was invoked (T15): the one leading it, and those embedded in it, a
- * capture line's restart or doctor's start line, so they run as printed as the `next:` lines do. Prose keeps `gbench`.
- */
-export const invokedText = (
-	line: string,
-	command = invokedCommand(),
-): string =>
-	command === "gbench"
-		? line
-		: invokedLine(line, command).replace(EMBEDDED_COMMAND, command);
+export { invokedText } from "./invoked-text";
 
 /** An answer the CLI builds itself, refusing what it typed (exit 2). */
 export function refusalAnswer(
