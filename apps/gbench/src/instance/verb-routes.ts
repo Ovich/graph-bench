@@ -1,6 +1,7 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbName } from "@graph-bench/contracts";
+import { Capture } from "../capture";
 import { budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
@@ -13,7 +14,6 @@ import {
 	whyVerb,
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
-import { storeCaptureLine } from "../lib/store-capture-state";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
@@ -39,7 +39,7 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	return {
 		...answer,
 		text: [
-			`gbench ${GBENCH_VERSION} · ${storeCaptureLine()}`,
+			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureLine()}`,
 			...(gathered ? [gathered] : []),
 			answer.text,
 		].join("\n"),
@@ -61,6 +61,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	purge: purgeVerb,
 	record: recordVerbWith(Runs.cutRecording),
 	find: findVerb,
+	// an experiment's verbs: the versions in their words, answers and said lines numbered as the experiment numbers them
 	start: inOwnNumbers(startVerbOf()),
 	try: inOwnNumbers(tryVerbOf()),
 	finish: inOwnNumbers(finishVerbOf()),
