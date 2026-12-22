@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
-// The index served alone, over a scratch home: it says it is reading until its first answer, then names each project by
-// its repository, as the project's own page does, with the folder inside it where one repository holds two.
+// The index served alone, over a scratch home: it says it is reading until its first answer, then names each repository
+// once, as the project's own page does, its folders as lines under it (T26).
 const source = (path: string) =>
 	resolve(import.meta.dirname, "../../gbench/src", path);
 
@@ -89,10 +89,16 @@ for (const viewport of [
 			answer();
 			await expect(list).toBeVisible();
 			await expect(page.getByTestId("index-loading")).toHaveCount(0);
-			await expect(page.locator('[data-component="project-name"]')).toHaveText([
-				"app",
-				"apppackages/graph",
+			// T26: one row per repository, its own columns, its folders as lines under it
+			await expect(page.locator(".hubhead")).toHaveText(
+				"ProjectBudgetLast runExperimentsOn disk",
+			);
+			await expect(page.getByTestId("repository-row")).toHaveCount(1);
+			await expect(page.getByTestId("checkout-line").locator("a")).toHaveText([
+				"main",
+				/packages[\\/]graph/,
 			]);
+			await expect(page.locator(".hubfacts")).toContainText("1 project");
 		} finally {
 			index?.kill();
 		}

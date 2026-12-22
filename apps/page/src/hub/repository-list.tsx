@@ -1,0 +1,213 @@
+// The index's projects (T26, prototype page-truth "6 index"): one row per repository, its checkouts and folders as quiet
+// lines under it, each with its own dot; a repository runs when any of its benches does. Its own header: Project, Budget,
+// Last run, Experiments, On disk; never the experiments' columns.
+import type { ProjectEntry, ProjectsExperiments } from "@graph-bench/contracts";
+import type { ReactNode } from "react";
+import { agoWords, sizeWords } from "./index-words";
+
+/** One repository and the project homes that are its checkouts or its folders; the main checkout's first. */
+export interface RepositoryRow {
+	repository: string;
+	name: string;
+	entries: ProjectEntry[];
+}
+
+/** No bench can run for it: its folder gone, or kept by a newer gbench. */
+export const isOpenable = ({ folderGone, newer }: ProjectEntry) =>
+	!folderGone && !newer;
+
+export const isAtWork = (entry: ProjectEntry) =>
+	entry.state === "running" && isOpenable(entry);
+
+/** Opening it starts its bench when it is stopped. */
+export const openPathOf = ({ key }: ProjectEntry) =>
+	`/open/${encodeURIComponent(key)}`;
+
+/** The projects by repository, at work first, then by their newest run; a project with no record is its own row. */
+export function repositoriesOf(
+	projects: readonly ProjectEntry[],
+): RepositoryRow[] {
+	const newest = (entries: readonly ProjectEntry[]) =>
+		entries.reduce(
+			(last, { lastRun }) =>
+				(lastRun?.startedAt ?? "") > last ? (lastRun?.startedAt ?? "") : last,
+			"",
+		);
+	return [...Map.groupBy(projects, (each) => each.repository ?? each.key)]
+		.map(([repository, entries]) => ({
+			repository,
+			name: entries[0]?.name ?? repository,
+			entries: entries.toSorted(
+				(a, b) =>
+					Number(b.folder === repository) - Number(a.folder === repository) ||
+					(a.within ?? a.folder ?? "").localeCompare(
+						b.within ?? b.folder ?? "",
+					),
+			),
+		}))
+		.sort(
+			(a, b) =>
+				Number(b.entries.some(isAtWork)) - Number(a.entries.some(isAtWork)) ||
+				Number(a.entries.every((each) => each.folderGone)) -
+					Number(b.entries.every((each) => each.folderGone)) ||
+				newest(b.entries).localeCompare(newest(a.entries)),
+		);
+}
+
+/** Where a checkout or folder is, inside its repository: its path there, else its whole folder. */
+function placeOf(entry: ProjectEntry, repository: string): string {
+	const folder = entry.folder ?? entry.key;
+	return folder.startsWith(repository)
+		? folder.slice(repository.length).replace(/^[\\/]/, "")
+		: folder;
+}
+
+const stateWords = (entry: ProjectEntry) =>
+	entry.newer
+		? "kept by a newer gbench"
+		: entry.folderGone
+			? "folder gone"
+			: isAtWork(entry)
+				? entry.graphRunning
+					? "a graph is at work"
+					: "running"
+				: "stopped";
+
+function experimentsWords(
+	held: ProjectsExperiments,
+	entries: readonly ProjectEntry[],
+): string {
+	const lines = entries.flatMap(({ key }) => held[key]?.experiments ?? []);
+	if (!lines.length) return "";
+	const running = lines.filter(({ phase }) => phase === "running").length;
+	return running ? `${lines.length} · ${running} running` : `${lines.length}`;
+}
+
+function Budget({ budget }: { budget?: { spent: number; dollars: number } }) {
+	if (!budget) return null;
+	const share =
+		budget.dollars > 0 ? Math.min(1, budget.spent / budget.dollars) : 1;
+	return (
+		<span className="hubbudget" title="Spent of the project's budget">
+			<i>
+				<b style={{ width: `${Math.round(share * 100)}%` }} />
+			</i>
+			${budget.spent.toFixed(2)} of ${budget.dollars.toFixed(2)}
+		</span>
+	);
+}
+
+export function RepositoryList(props: {
+	rows: readonly RepositoryRow[];
+	experiments: ProjectsExperiments;
+	/** What stands at the end of a checkout's line: its delete, a purge's result. */
+	actionsOf: (entry: ProjectEntry) => ReactNode;
+}) {
+	return (
+		<div className="hubrepos" role="table" data-component="ProjectList">
+			<div className="hubrow hubhead" role="row">
+				<span role="columnheader">Project</span>
+				<span role="columnheader">Budget</span>
+				<span role="columnheader">Last run</span>
+				<span role="columnheader">Experiments</span>
+				<span role="columnheader" className="n">
+					On disk
+				</span>
+			</div>
+			{props.rows.map((row) => {
+				const running = row.entries.filter(isAtWork);
+				const opens = running[0] ?? row.entries.find(isOpenable);
+				const last = row.entries
+					.map(({ lastRun }) => lastRun?.startedAt ?? "")
+					.sort()
+					.at(-1);
+				const budget = row.entries
+					.map(({ key }) => props.experiments[key]?.budget)
+					.find(Boolean);
+				const isOne = row.entries.length === 1;
+				return (
+					<div
+						key={row.repository}
+						className="hubrepo"
+						role="rowgroup"
+						data-testid="repository-row"
+					>
+						<div className="hubrow" role="row">
+							<span className="hubname" role="cell">
+								<i
+									className={running.length ? "dot" : "dot off"}
+									title={
+										running.length
+											? `running: ${running.map((each) => placeOf(each, row.repository)).join(", ")}`
+											: "no bench running; opening it starts one"
+									}
+								/>
+								{opens ? (
+									<a href={openPathOf(opens)}>{row.name}</a>
+								) : (
+									<span>{row.name}</span>
+								)}
+								<span className="hubwithin">{row.repository}</span>
+								{isOne && (
+									<span className="hubstate">
+										{stateWords(row.entries[0] as ProjectEntry)}
+									</span>
+								)}
+							</span>
+							<span role="cell">
+								<Budget budget={budget} />
+							</span>
+							<span role="cell">{last ? agoWords(last) : ""}</span>
+							<span role="cell">
+								{experimentsWords(props.experiments, row.entries)}
+							</span>
+							<span role="cell" className="n">
+								{isOne && props.actionsOf(row.entries[0] as ProjectEntry)}
+								{sizeWords(
+									row.entries.reduce((sum, { bytes }) => sum + bytes, 0),
+								)}
+							</span>
+						</div>
+						{!isOne &&
+							row.entries.map((entry) => (
+								<div
+									key={entry.key}
+									className="hubrow hubsub"
+									role="row"
+									data-testid="checkout-line"
+								>
+									<span className="hubname" role="cell">
+										<i
+											className={isAtWork(entry) ? "dot" : "dot off"}
+											title={stateWords(entry)}
+										/>
+										{isOpenable(entry) ? (
+											<a href={openPathOf(entry)} className="mono">
+												{placeOf(entry, row.repository) || "main"}
+											</a>
+										) : (
+											<span className="mono">
+												{placeOf(entry, row.repository) || "main"}
+											</span>
+										)}
+										<span className="hubstate">{stateWords(entry)}</span>
+									</span>
+									<span role="cell" />
+									<span role="cell">
+										{entry.lastRun ? agoWords(entry.lastRun.startedAt) : ""}
+									</span>
+									<span role="cell">
+										{experimentsWords(props.experiments, [entry])}
+									</span>
+									<span role="cell" className="n">
+										{props.actionsOf(entry)}
+										{sizeWords(entry.bytes)}
+									</span>
+								</div>
+							))}
+					</div>
+				);
+			})}
+		</div>
+	);
+}
