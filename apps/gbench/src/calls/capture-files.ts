@@ -197,12 +197,12 @@ export interface CaptureFilesRemoval {
 	kept: { name: string; why: string }[];
 }
 
-/** Whether every call a file holds belongs to the graph; false when it holds none. */
+/** Whether a file holds calls of the graph, and whether every call it holds is the graph's. */
 function holdsOnlyCallsOf(
 	path: string,
 	graph: { assistantIds: string[]; runIds: string[] },
-): { holdsCalls: boolean; onlyGraph: boolean } {
-	let holdsCalls = false;
+): { holdsGraphCalls: boolean; onlyGraph: boolean } {
+	let holdsGraphCalls = false;
 	let onlyGraph = true;
 	for (const line of readFileSync(path, "utf8").split("\n")) {
 		if (!line.includes('"type":"start"')) continue;
@@ -210,18 +210,21 @@ function holdsOnlyCallsOf(
 			const start = JSON.parse(line) as {
 				assistant_id?: string;
 				run_id?: string;
+				entry?: string;
 			};
-			holdsCalls = true;
+			// a seeded run's calls name its entry, the run's id here (V1-48)
 			const ours =
 				(start.assistant_id !== undefined &&
 					graph.assistantIds.includes(start.assistant_id)) ||
-				(start.run_id !== undefined && graph.runIds.includes(start.run_id));
-			if (!ours) onlyGraph = false;
+				(start.run_id !== undefined && graph.runIds.includes(start.run_id)) ||
+				(start.entry !== undefined && graph.runIds.includes(start.entry));
+			if (ours) holdsGraphCalls = true;
+			else onlyGraph = false;
 		} catch {
 			// a line cut short by a process that died: it carries no call of any graph
 		}
 	}
-	return { holdsCalls, onlyGraph };
+	return { holdsGraphCalls, onlyGraph };
 }
 
 function removalVerdict(
@@ -235,7 +238,8 @@ function removalVerdict(
 			return statSync(path).mtimeMs < scope.epochMs ? "remove" : "skip";
 		case "graph": {
 			const held = holdsOnlyCallsOf(path, scope);
-			if (!held.holdsCalls) return "skip";
+			// V1-56: a file with none of the graph's calls is not the purge's, never said kept
+			if (!held.holdsGraphCalls) return "skip";
 			return held.onlyGraph
 				? "remove"
 				: { keep: "it also holds calls of other graphs" };

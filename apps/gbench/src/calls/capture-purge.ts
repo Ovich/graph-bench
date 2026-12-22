@@ -1,6 +1,6 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
 import { existsSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import type { Records, StorePurge, StorePurgeScope } from "../records";
 import {
 	callsHeldInCaptureFile,
@@ -12,7 +12,6 @@ import {
 import {
 	type CaptureFilesRemoval,
 	type CaptureFilesScope,
-	captureFilesByPid,
 	captureFilesIn,
 	pidIsGone,
 	pidOfCaptureFile,
@@ -44,6 +43,28 @@ const lineIdOfRecord = (recordId: string) =>
 	recordId.slice(0, recordId.lastIndexOf("@"));
 
 /**
+ * Every capture file by the pid it is named for, the version servers' too (V1-48: a seeded run's calls are in theirs),
+ * as names under the capture folder, the intake's keys; a process's days oldest first, folder by folder.
+ */
+function captureFileNamesByPid(folder: string): Map<number, string[]> {
+	const byPid = new Map<number, string[]>();
+	for (const name of captureFilesIn(folder)) {
+		const pid = pidOfCaptureFile(name);
+		if (Number.isInteger(pid))
+			byPid.set(pid, [...(byPid.get(pid) ?? []), name]);
+	}
+	return byPid;
+}
+
+/** The files a process still writes: of its files in each folder, the last. */
+const lastFilesOf = (names: string[]): Set<string> =>
+	new Set(
+		names.filter((name, at) =>
+			names.slice(at + 1).every((later) => dirname(later) !== dirname(name)),
+		),
+	);
+
+/**
  * The purged calls whose lines a running process's last file holds (T60, which supersedes field-017#D10 for live files:
  * a rewrite raced the hook's append): their ids kept out of the records by the intake until the file goes.
  */
@@ -53,21 +74,25 @@ function keepOutOfLiveFiles(
 	filesOfPid: Map<number, string[]>,
 	isGone: (pid: number) => boolean,
 ): LeftLiveFile[] {
+	const folder = records.project.captureFolder;
 	const recordIdsByPid = new Map<number, string[]>();
 	for (const { id, pid } of purgedCalls)
 		recordIdsByPid.set(pid, [...(recordIdsByPid.get(pid) ?? []), id]);
 	const leftLive: LeftLiveFile[] = [];
 	for (const [pid, recordIds] of recordIdsByPid) {
-		const path = filesOfPid.get(pid)?.at(-1);
-		if (path === undefined || isGone(pid) || !existsSync(path)) continue;
-		const inFile = callsHeldInCaptureFile(
-			path,
-			new Set(recordIds.map(lineIdOfRecord)),
-		);
-		const keptOut = recordIds.filter((id) => inFile.has(lineIdOfRecord(id)));
-		if (keptOut.length === 0) continue;
-		records.captured.keepOutOfFile(basename(path), keptOut);
-		leftLive.push({ path, calls: keptOut.length });
+		if (isGone(pid)) continue;
+		for (const name of lastFilesOf(filesOfPid.get(pid) ?? [])) {
+			const path = join(folder, name);
+			if (!existsSync(path)) continue;
+			const inFile = callsHeldInCaptureFile(
+				path,
+				new Set(recordIds.map(lineIdOfRecord)),
+			);
+			const keptOut = recordIds.filter((id) => inFile.has(lineIdOfRecord(id)));
+			if (keptOut.length === 0) continue;
+			records.captured.keepOutOfFile(name, keptOut);
+			leftLive.push({ path, calls: keptOut.length });
+		}
 	}
 	return leftLive;
 }
@@ -82,19 +107,23 @@ function rewriteEndedFiles(
 	filesOfPid: Map<number, string[]>,
 	isGone: (pid: number) => boolean,
 ): string[] {
-	const lineIdsByPath = new Map<string, Set<string>>();
+	const folder = records.project.captureFolder;
+	const lineIdsByName = new Map<string, Set<string>>();
 	// a process's call is in one of its days' files: each is looked through for it, but the one it still writes
-	for (const { id, pid } of purgedCalls)
-		for (const path of filesOfPid.get(pid) ?? []) {
-			if (!isGone(pid) && filesOfPid.get(pid)?.at(-1) === path) continue;
-			const lineIds = lineIdsByPath.get(path) ?? new Set<string>();
+	for (const { id, pid } of purgedCalls) {
+		const names = filesOfPid.get(pid) ?? [];
+		const written = isGone(pid) ? new Set<string>() : lastFilesOf(names);
+		for (const name of names) {
+			if (written.has(name)) continue;
+			const lineIds = lineIdsByName.get(name) ?? new Set<string>();
 			lineIds.add(lineIdOfRecord(id));
-			lineIdsByPath.set(path, lineIds);
+			lineIdsByName.set(name, lineIds);
 		}
+	}
 	const rewritten: string[] = [];
-	for (const [path, lineIds] of lineIdsByPath) {
+	for (const [file, lineIds] of lineIdsByName) {
+		const path = join(folder, file);
 		if (!existsSync(path)) continue;
-		const file = basename(path);
 		const settled = dropCallsFromCaptureFile(
 			path,
 			lineIds,
@@ -122,11 +151,11 @@ function purged(
 	const folder = records.project.captureFolder;
 	const files = removeCaptureFiles(folder, scope, isGone);
 	for (const name of files.removed) records.captured.forgetFile(name);
-	const filesOfPid = captureFilesByPid(folder);
+	const filesOfPid = captureFileNamesByPid(folder);
 	const leftLive = keepOutOfLiveFiles(records, purgedCalls, filesOfPid, isGone);
 	const rewritten = rewriteEndedFiles(records, purgedCalls, filesOfPid, isGone);
 	const saidApart = new Set([
-		...leftLive.map(({ path }) => basename(path)),
+		...leftLive.map(({ path }) => relative(folder, path).split(sep).join("/")),
 		...rewritten,
 	]);
 	return {
@@ -232,7 +261,7 @@ export function purgeCapturedOfRuns(
 ): CapturedRunsPurge {
 	const held = records.captured.identifiersOf({ assistantIds: [], runIds });
 	const calls = records.captured.removeOf({ assistantIds: [], runIds });
-	const filesOfPid = captureFilesByPid(records.project.captureFolder);
+	const filesOfPid = captureFileNamesByPid(records.project.captureFolder);
 	const leftLive = keepOutOfLiveFiles(records, held, filesOfPid, isGone);
 	const rewritten = rewriteEndedFiles(records, held, filesOfPid, isGone);
 	const store = purgeStoreOf(records, { runIds }, isGone);

@@ -67,15 +67,20 @@ export async function budgetVerb(
 		String(request.flags.ok).trim(),
 		new Date().toISOString(),
 	);
-	const shown = shownAnswer(context);
-	// store-capture §15 step 4b: what the cap unblocks, the experiment the last dry run held back
+	return { ...shownAnswer(context), next: unblockedNext(context) };
+}
+
+/**
+ * What a cap set unblocks (V1-53): the running experiment, where it is at; else the experiment the last dry run held
+ * back (store-capture §15 step 4b); else the bench's start.
+ */
+function unblockedNext(context: VerbContext<Records>): string[] {
+	const running = context.records.experiments.running();
+	if (running) return [gbenchLine("show", `exp:${running.n}`)];
 	const [waiting] = context.records.setups
 		.list()
 		.filter(({ done }) => done >= 3);
 	return waiting
-		? {
-				...shown,
-				next: [gbenchLine("start", pathFromCaller(context, waiting.path))],
-			}
-		: shown;
+		? [gbenchLine("start", pathFromCaller(context, waiting.path))]
+		: ["gbench"];
 }

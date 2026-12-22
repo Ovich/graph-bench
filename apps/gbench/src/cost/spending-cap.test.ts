@@ -9,6 +9,7 @@ import { EXIT } from "@graph-bench/contracts";
 import { leftText } from "../experiment/verdict";
 import { moneyText } from "../lib/money-text";
 import { Records } from "../records";
+import { setupOf } from "../records/recorded-fixture";
 import { budgetVerb } from "./budget-verb";
 import {
 	CAP_LINE,
@@ -253,4 +254,14 @@ test("T15: one left figure: show and --dry-run (leftText), budget and the page (
 	expect(left).toBe("left $25.80");
 	expect(leftText(records)).toBe(left);
 	expect((await budget([])).text).toContain(`· ${left}`);
+});
+
+test("V1-53: a cap set says what it unblocks: the running experiment; with none, the bench's start, never nothing", async () => {
+	const { records, budget } = bench();
+	const alone = await budget(["5"], "five dollars");
+	expect(alone.next).toEqual(["gbench"]);
+	const setup = setupOf();
+	const { n } = records.experiments.add("why", setup);
+	const running = await budget(["6"], "six dollars");
+	expect(running.next).toEqual([`gbench show exp:${n}`]);
 });

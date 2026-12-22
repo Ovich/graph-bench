@@ -106,6 +106,23 @@ const fileOffsetKey = (file: string) => `capture_offset:${file}`;
 /** The record ids purged while a running process's file still held their lines (T60): the intake skips them until the file goes. */
 const filePurgedKey = (file: string) => `capture_purged:${file}`;
 
+/**
+ * The calls of these assistants or these runs: by their LangGraph run id, and, as `ofRun` reads a run, an entry's run by
+ * its own and its descendants' entries (V1-48: a seeded run's calls name the version server's run id, not the run's).
+ */
+function callsOfWhere(of: {
+	assistantIds: string[];
+	runIds: string[];
+}): [string, string[]] {
+	const marks = (values: string[]) => values.map(() => "?").join(", ");
+	return [
+		`assistant_id IN (${marks(of.assistantIds)}) OR run_id IN (${marks(of.runIds)}) OR entry IN (WITH RECURSIVE below(entry) AS (
+			SELECT entry FROM entries WHERE entry IN (${marks(of.runIds)}) UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
+		) SELECT entry FROM below)`,
+		[...of.assistantIds, ...of.runIds, ...of.runIds],
+	];
+}
+
 export function capturedCallReadsOf(database: Database) {
 	const rowsWhere = (where: string, ...parameters: (string | number)[]) =>
 		database
@@ -140,11 +157,8 @@ export function capturedCallReadsOf(database: Database) {
 					.all(...values);
 			if (of === undefined) return query("", []);
 			if (of.assistantIds.length + of.runIds.length === 0) return [];
-			const marks = (values: string[]) => values.map(() => "?").join(", ");
-			return query(
-				`WHERE assistant_id IN (${marks(of.assistantIds)}) OR run_id IN (${marks(of.runIds)})`,
-				[...of.assistantIds, ...of.runIds],
-			);
+			const [where, values] = callsOfWhere(of);
+			return query(`WHERE ${where}`, values);
 		},
 		get: (id: string): CapturedCallRecord | undefined =>
 			rowsWhere("WHERE id = ?", id)[0],
@@ -261,14 +275,12 @@ export function capturedCallWritesOf(database: Database) {
 					AND NOT EXISTS (SELECT 1 FROM entries e JOIN runs r ON r.run_id = e.run_id WHERE e.entry = captured_calls.entry)`,
 				[cutoff],
 			).changes,
-		/** Deletes the calls of these assistants or of these LangGraph runs; returns how many. */
+		/** Deletes the calls of these assistants or of these runs (as `identifiersOf` finds them); returns how many. */
 		removeOf: (of: { assistantIds: string[]; runIds: string[] }): number => {
-			const marks = (values: string[]) => values.map(() => "?").join(", ");
 			if (of.assistantIds.length + of.runIds.length === 0) return 0;
-			return database.run(
-				`DELETE FROM captured_calls WHERE assistant_id IN (${marks(of.assistantIds)}) OR run_id IN (${marks(of.runIds)})`,
-				[...of.assistantIds, ...of.runIds],
-			).changes;
+			const [where, values] = callsOfWhere(of);
+			return database.run(`DELETE FROM captured_calls WHERE ${where}`, values)
+				.changes;
 		},
 		removeAll: (): number => database.run("DELETE FROM captured_calls").changes,
 	};

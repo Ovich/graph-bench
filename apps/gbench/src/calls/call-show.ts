@@ -146,7 +146,8 @@ function outsideNote(
 	if (isHookRun(run))
 		return {
 			lines: [
-				`${run.startedBy === SEEDED_STARTED_BY ? "seeded" : "started by the app"} · calls captured exactly: requests, answers and timing`,
+				// V1-60: its calls purged, none is said captured
+				`${run.startedBy === SEEDED_STARTED_BY ? "seeded" : "started by the app"} · ${rows.length > 0 ? "calls captured exactly: requests, answers and timing" : "no captured call kept (purged, or none made)"}`,
 			],
 			next: [],
 		};
