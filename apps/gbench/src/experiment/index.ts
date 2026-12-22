@@ -17,7 +17,7 @@ export { setAsideVerb } from "./set-aside";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerbOf } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
-export { inOwnNumbers } from "./version-numbers";
+export { bareVersionMissOf, inOwnNumbers } from "./version-numbers";
 export { whyVerb } from "./why-verb";
 
 export const Experiment = {
