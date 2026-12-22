@@ -67,7 +67,7 @@ function poolWith(
 			Runs.keepEntry(made.records, made.folder, invoke),
 	});
 	for (const [entry, held] of Object.entries(tags))
-		made.records.entries.setTags(entry, held, "h");
+		made.records.entries.setTags(entry, held, "h", { program: "p", rule: 2 });
 	return made;
 }
 
