@@ -129,11 +129,18 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	);
 }
 
-/** The keyboard follows what opens: an experiment opened from the list has it on where one is, its crumb; back on the
- * list (Esc, the crumbs), it is on that experiment's row again (V2-7, D1-4). */
+/** The keyboard follows what opens: an experiment opened from its row by the keyboard has it on where one is, its
+ * crumb; opened by its address, nothing takes it, no ring drawn unasked (D1-12); back on the list (Esc, the crumbs), it is
+ * on that experiment's row again (V2-7, D1-4). */
 function useKeyboardFollowsOpening(open: number | undefined) {
 	/** The experiment open at the last render; `null` before the first. */
 	const was = useRef<number | undefined | null>(null);
+	/** Read as the next place renders, while the list it leaves still stands: whether a row of it had the keys. */
+	const isFromRow = useRef(false);
+	if (open !== was.current)
+		isFromRow.current = !!document.activeElement?.closest(
+			'[data-testid^="experiment-line-"]',
+		);
 	useEffect(() => {
 		const before = was.current;
 		was.current = open;
@@ -142,7 +149,7 @@ function useKeyboardFollowsOpening(open: number | undefined) {
 			document
 				.querySelector<HTMLElement>(`[data-testid="experiment-line-${before}"]`)
 				?.focus();
-		else if (before === undefined)
+		else if (before === undefined && isFromRow.current)
 			document
 				.querySelector<HTMLElement>(
 					'[data-component="Crumbs"] [aria-current="page"]',

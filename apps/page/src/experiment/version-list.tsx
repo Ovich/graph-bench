@@ -87,6 +87,29 @@ export function criterionHeadsOf(
 	return room >= beside + numbersLeastOf(questions) ? "numbered" : "narrow";
 }
 
+/** What a version changed, how its result reads and what became of it. */
+function WhatChanged(props: {
+	experiment: OverviewExperiment;
+	version: OverviewVersion;
+}) {
+	const { why, decided, setAside, result, original } = props.version;
+	return (
+		<span className="xp-what">
+			<span className="xp-what-lines">
+				<span className="dg-words">{why}</span>
+				{!original && (
+					<VerdictLine
+						isBrief
+						verdicts={resultVerdictsOf(props.experiment, result)}
+					/>
+				)}
+			</span>
+			<DecidedTag decided={decided} />
+			{setAside && <SetAsideTag {...setAside} />}
+		</span>
+	);
+}
+
 export function versionColumnsOf(
 	experiment: OverviewExperiment,
 	isAlone: boolean,
@@ -98,35 +121,29 @@ export function versionColumnsOf(
 			head: "Version",
 			isKey: true,
 			stays: true,
+			...(heads === "narrow" ? { fills: true } : {}),
 			cell: ({ name, commit }) => (
 				<code title={`Commit ${commit.slice(0, 7)}`}>{name}</code>
 			),
 		},
-		{
-			key: "what",
-			head: "What changed",
-			stays: true,
-			fills: true,
-			// beside numbers, what it changed gives way further; narrow, the numbers go sideways and it keeps its least
-			least: heads === "numbered" ? WHAT_NUMBERED : WHAT_LEAST,
-			most: 560,
-			isTwoLines: true,
-			cell: ({ why, decided, setAside, result, original }) => (
-				<span className="xp-what">
-					<span className="xp-what-lines">
-						<span className="dg-words">{why}</span>
-						{!original && (
-							<VerdictLine
-								isBrief
-								verdicts={resultVerdictsOf(experiment, result)}
-							/>
-						)}
-					</span>
-					<DecidedTag decided={decided} />
-					{setAside && <SetAsideTag {...setAside} />}
-				</span>
-			),
-		},
+		// narrow, what it changed is read under the row at the list's whole width, never a word or two a line (D1-8)
+		...(heads === "narrow"
+			? []
+			: [
+					{
+						key: "what",
+						head: "What changed",
+						stays: true,
+						fills: true,
+						// beside numbers, what it changed gives way further
+						least: heads === "numbered" ? WHAT_NUMBERED : WHAT_LEAST,
+						most: 560,
+						isTwoLines: true,
+						cell: (version: OverviewVersion) => (
+							<WhatChanged experiment={experiment} version={version} />
+						),
+					},
+				]),
 		...criterionColumnsOf<OverviewVersion>(
 			experiment.questions,
 			({ result }) => resultVerdictsOf(experiment, result),
@@ -244,6 +261,13 @@ export function VersionList(props: {
 						isShown: version.name === props.shown,
 						...(version.setAside ? { isQuiet: true } : {}),
 						...acrossMarks(experiment, version),
+						...(heads === "narrow"
+							? {
+									under: (
+										<WhatChanged experiment={experiment} version={version} />
+									),
+								}
+							: {}),
 						...(place
 							? {
 									onOpen: () =>
