@@ -3,7 +3,7 @@
 // is told and never refused.
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 interface Settings {
 	permissions?: { allow?: unknown; defaultMode?: unknown };
@@ -35,17 +35,27 @@ function settingsIn(path: string): Settings | undefined {
 const wholeRuleOf = (folder: string): string =>
 	`/${folder.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)}`;
 
-/** The same, shorter under the home: `~/…`. */
-function ruleOf(folder: string): string {
-	const [rule, home] = [folder, homedir()].map(wholeRuleOf) as [string, string];
-	return rule.startsWith(`${home}/`) ? `~${rule.slice(home.length)}` : rule;
+/**
+ * V5-m10: the agent's own home, where its `~` points: the folder its configuration stands in (`<home>/.claude`); none
+ * when it is configured elsewhere. Never the bench's process home, which a test or another user's instance changes.
+ */
+const agentHomeOf = (configFolder: string): string | undefined =>
+	basename(configFolder) === ".claude" ? dirname(configFolder) : undefined;
+
+/** The same, shorter under the agent's home: `~/…`. */
+function ruleOf(folder: string, home: string | undefined): string {
+	const rule = wholeRuleOf(folder);
+	const under = home && wholeRuleOf(home);
+	return under && rule.startsWith(`${under}/`)
+		? `~${rule.slice(under.length)}`
+		: rule;
 }
 
 /** The folder a rule opens whole: `Read(~/a/**)` → `//c/Users/…/a`. */
-const folderOpened = (rule: string): string | undefined =>
+const folderOpened = (rule: string, home: string): string | undefined =>
 	/\((.+)\/\*\*\)$/
 		.exec(rule.replaceAll("\\", "/"))?.[1]
-		?.replace(/^~/, wholeRuleOf(homedir()));
+		?.replace(/^~/, wholeRuleOf(home));
 
 /**
  * The rules missing for an agent on its own: the bench's command, the git lines it is given for the folder its versions are
@@ -76,7 +86,8 @@ export function permissionsMissing(
 	const allowed = read
 		.flatMap((each) => (Array.isArray(each.allow) ? each.allow : []))
 		.map(String);
-	const work = ruleOf(folders.work);
+	const home = agentHomeOf(configFolder);
+	const work = ruleOf(folders.work, home);
 	const isAllowed = (tool: string, isFor: (rule: string) => boolean) =>
 		allowed.some(
 			(rule) =>
@@ -86,7 +97,7 @@ export function permissionsMissing(
 				(rule.startsWith(`${tool}(`) && isFor(rule)),
 		);
 	const opens = (folder: string) => (rule: string) => {
-		const opened = folderOpened(rule);
+		const opened = folderOpened(rule, home ?? homedir());
 		return (
 			opened !== undefined && `${wholeRuleOf(folder)}/`.startsWith(`${opened}/`)
 		);
@@ -112,7 +123,7 @@ export function permissionsMissing(
 				? []
 				: ["Read", "Edit"]
 						.filter((tool) => !isAllowed(tool, opens(judges)))
-						.map((tool) => `${tool}(${ruleOf(judges)}/**)`),
+						.map((tool) => `${tool}(${ruleOf(judges, home)}/**)`),
 		),
 	];
 }
