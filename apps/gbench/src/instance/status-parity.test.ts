@@ -1417,7 +1417,7 @@ test("V3-10 parity: a run's and a call's cost said alike by show --cost and the 
 			callCostText({ cost: amount } as Parameters<typeof callCostText>[0]),
 		);
 	}
-	expect(columnDollarsText(0.000014, columnDecimalsOf([0.000014, 0.00003]))).toBe(
-		costText(0.000014),
-	);
+	expect(
+		columnDollarsText(0.000014, columnDecimalsOf([0.000014, 0.00003])),
+	).toBe(costText(0.000014));
 });
