@@ -59,13 +59,29 @@ test("one under way says what it does while nothing is better yet, and on what b
 		);
 	expect(shown({})).toContain("nothing better yet");
 	const doing = { doing: "replaying", done: 24, of: 36, on: "the day first" };
-	expect(shown({ doing })).toContain('title="the day first"');
-	expect(textOf(shown({ doing }))).toContain("24 of 36");
-	expect(shown({ doing })).toContain('data-component="Progress"');
+	// T50: where it stands, in the instance's words, the same the CLI prints
+	const stage = {
+		at: 2,
+		done: 24,
+		of: 36,
+		unit: "replays",
+		words: "replaying v3 · 24 of 36 replays",
+	};
+	expect(shown({ doing, stage })).toContain('data-component="StageTrack"');
 	// alone, whatever the best is so far: the result takes its place at the end
-	expect(textOf(shown({ doing, best: experiment.best }))).toEndWith(
-		"Is the reply warmer? v3 replaying 24 of 36 18 Dec",
+	expect(textOf(shown({ doing, stage, best: experiment.best }))).toEndWith(
+		"Is the reply warmer? v3 replaying v3 · 24 of 36 replays 18 Dec",
 	);
+	// a halt stays with its short cause, the whole in its tooltip
+	const halt = {
+		cause: "the v3 server stopped after 7 of 36 replays: exit 1",
+		who: "agent",
+	};
+	const halted = shown({ stage: { ...stage, halt } });
+	expect(textOf(halted)).toContain(
+		"stopped · the v3 server stopped after 7 of 36 replays",
+	);
+	expect(halted).toContain(`title="${halt.cause}"`);
 });
 
 test("a project's own page: its experiments alone, its name and its budget left to the menu; with none, what to do next", () => {

@@ -1,14 +1,7 @@
 // What a write did to a value, as a cell says it: each path it changed with its new value, those where the other side
 // differs first.
 import { expect, test } from "bun:test";
-import {
-	addedPaths,
-	editedPaths,
-	isSame,
-	pathChangesOf,
-	pathWords,
-	valueAt,
-} from "./value-change";
+import { isSame, pathChangesOf, pathWords, valueAt } from "./value-change";
 
 test("a value's changed paths are its leaves, named as the value viewer names them", () => {
 	const old = { bio: { text: "a", lang: "en" }, tags: ["x", "y"], tier: 1 };
@@ -74,29 +67,4 @@ test("a cell says the path and its new value; a path gone says so", () => {
 	expect(
 		pathWords({ path: "", how: "changed", old: "one two", now: "one" }),
 	).toBe('"one"');
-});
-
-test("an edit's paths where the other side differs come first, each otherwise in its order", () => {
-	const seed = { every: "week", at: "08:00", tz: "UTC" };
-	const mine = { every: "day", at: "09:00", tz: "UTC" };
-	const other = { every: "day", at: "07:00", tz: "UTC" };
-	expect(
-		editedPaths(seed, mine, { value: other }).map((each) => each.path),
-	).toEqual(["at", "every"]);
-	expect(editedPaths(seed, mine).map((each) => each.path)).toEqual([
-		"every",
-		"at",
-	]);
-});
-
-test("an add shows its values, those where the other side differs first", () => {
-	const mine = { since: "2026-12-01", tier: "gold" };
-	expect(
-		addedPaths(mine, { value: { since: "2026-12-01", tier: "silver" } }).map(
-			(each) => each.path,
-		),
-	).toEqual(["tier", "since"]);
-	expect(addedPaths("plain")).toEqual([
-		{ path: "", how: "added", now: "plain" },
-	]);
 });

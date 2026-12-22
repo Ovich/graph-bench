@@ -183,10 +183,15 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 	});
 	const html = renderToStaticMarkup(<Listed of={under} />);
 	expect(orderIn(html)).toEqual(["c1", "c2", "c3", "c4"]);
-	expect(html.match(/class="ab out" title="Not replayed yet"/g)).toHaveLength(
-		3,
-	);
-	expect(html.match(/class="ab" title="With the judges"/g)).toHaveLength(6);
+	// T50: in words where they fit, never the version's answer before it has one
+	expect(
+		html.match(
+			/class="ab out to-come" title="Not replayed yet">not replayed yet/g,
+		),
+	).toHaveLength(3);
+	expect(
+		html.match(/class="ab to-come" title="with the judges">with the judges/g),
+	).toHaveLength(6);
 	expect(html).toContain(
 		'title="tone: Judges graded original 3 of 5, v2 3 of 5."',
 	);

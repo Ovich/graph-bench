@@ -1,0 +1,123 @@
+// A pair's store as one diff (prototype live-story, T50): the version's store against the original's, item by item, each
+// change at its path from the item's key, its values whole; what both left alike and what neither changed folded, counted.
+// While the version is not replayed, what the original changed against the seed.
+import type { StoreView } from "@graph-bench/contracts";
+import { useState } from "react";
+import { type PairRow, type PairSide, pairRowsOf } from "./pair-rows";
+import { type PathChange, pathChangesOf } from "./value-change";
+import "./store-diff.css";
+
+const endOf = (side: PairSide) => (side.has ? side.value : undefined);
+
+/** A value whole, as JSON reads it: a string in its quotes. */
+const valueWords = (value: unknown) => JSON.stringify(value, null, 1) ?? "";
+
+const Line = ({ change }: { change: PathChange }) => (
+	<>
+		{change.how !== "added" && (
+			<span className="sd-old">
+				<span className="sd-path">{change.path || "the whole value"}</span>
+				<span className="sd-sign">−</span>
+				<span className="sd-value">{valueWords(change.old)}</span>
+			</span>
+		)}
+		{change.how !== "removed" && (
+			<span className="sd-new">
+				<span className="sd-path">
+					{change.how === "added" ? change.path || "the whole value" : ""}
+				</span>
+				<span className="sd-sign">+</span>
+				<span className="sd-value">{valueWords(change.now)}</span>
+			</span>
+		)}
+	</>
+);
+
+function Item({ row, changes }: { row: PairRow; changes: PathChange[] }) {
+	return (
+		<div className="sd-item" data-testid="pair-store-row">
+			<div className="sd-key">
+				{row.key}
+				<span className="sd-ns">{row.namespace.join(" · ")}</span>
+			</div>
+			<div className="sd-lines">
+				{changes.map((change) => (
+					<Line key={`${change.how}${change.path}`} change={change} />
+				))}
+			</div>
+		</div>
+	);
+}
+
+/** Items held back in a fold: their names once opened. */
+function Folded(props: { rows: PairRow[]; words: string; testId: string }) {
+	const [isOpen, setOpen] = useState(false);
+	if (!props.rows.length) return null;
+	return (
+		<div className="sd-fold">
+			<button
+				type="button"
+				aria-expanded={isOpen}
+				data-testid={props.testId}
+				onClick={() => setOpen(!isOpen)}
+			>
+				{props.rows.length} {props.words} {isOpen ? "▾" : "▸"}
+			</button>
+			{isOpen && (
+				<p className="sd-names">
+					{props.rows
+						.map((row) => [...row.namespace, row.key].join(" › "))
+						.join(", ")}
+				</p>
+			)}
+		</div>
+	);
+}
+
+export function StoreDiff(props: {
+	/** The original's store; the version's, once it is replayed. */
+	a: StoreView;
+	b?: StoreView;
+	labels: readonly [string, string];
+}) {
+	const { a, b, labels } = props;
+	const rows = pairRowsOf(a, b);
+	const changed = rows.flatMap((row) => {
+		const changes = row.b
+			? pathChangesOf(endOf(row.a), endOf(row.b))
+			: pathChangesOf(row.seed.had ? row.seed.value : undefined, endOf(row.a));
+		return changes.length ? [{ row, changes }] : [];
+	});
+	return (
+		<section className="sd" data-testid="pair-store" data-component="StoreDiff">
+			<h4>
+				Store{" "}
+				<span className="xp-faint">
+					{b
+						? `${labels[1]} against ${labels[0]}`
+						: `${labels[0]} against the seed · ${labels[1]} not replayed yet`}{" "}
+					· {changed.length} {changed.length === 1 ? "item" : "items"} changed
+				</span>
+			</h4>
+			<div className="sd-body">
+				{changed.map(({ row, changes }) => (
+					<Item key={row.open} row={row} changes={changes} />
+				))}
+				{b && (
+					<>
+						<Folded
+							rows={rows.filter((row) => row.group === "same")}
+							words="items both left alike"
+							testId="pair-store-same"
+						/>
+						<Folded
+							rows={rows.filter((row) => row.group === "unchanged")}
+							words="items neither changed"
+							testId="pair-store-unchanged"
+						/>
+					</>
+				)}
+			</div>
+		</section>
+	);
+}

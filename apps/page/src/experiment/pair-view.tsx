@@ -14,7 +14,7 @@ import {
 import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { PairStore } from "../store";
+import { StoreDiff } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName } from "./criterion-name";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
@@ -663,7 +663,7 @@ export function PairView(props: {
 				))}
 			</div>
 			{pair.a?.store && (
-				<PairStore
+				<StoreDiff
 					a={pair.a.store}
 					{...(pair.b?.store ? { b: pair.b.store } : {})}
 					labels={[a, b]}

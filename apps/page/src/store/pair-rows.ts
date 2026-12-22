@@ -3,14 +3,7 @@
 // alike, and those neither changed, apart. While the version is not replayed, only what the original changed.
 import type { StoreChange, StoreView } from "@graph-bench/contracts";
 import { itemAddressOf } from "./store-rows";
-import {
-	addedPaths,
-	briefWords,
-	editedPaths,
-	isSame,
-	type PathChange,
-	pathWords,
-} from "./value-change";
+import { isSame } from "./value-change";
 
 /** A side's item at its end. */
 export interface PairSide {
@@ -98,54 +91,4 @@ export function pairRowsOf(a: StoreView, b?: StoreView): PairRow[] {
 			group,
 		};
 	});
-}
-
-/** A side's changes counted: `+2 ~1 −1`, those with none left out. */
-export function changeCountsOf(view: StoreView): string {
-	const count = (change: StoreChange["change"]) =>
-		view.changes.filter((each) => each.change === change).length;
-	return [
-		["+", count("add")],
-		["~", count("edit")],
-		["−", count("remove")],
-	]
-		.filter(([, n]) => Number(n) > 0)
-		.map(([sign, n]) => `${sign}${n}`)
-		.join(" ");
-}
-
-/** A cell's words: its mark, the paths it shows with their new values, how many more; `quiet`, a cell that says no change. */
-export interface CellWords {
-	mark?: "+" | "~" | "−";
-	paths: PathChange[];
-	text: string;
-	quiet?: boolean;
-}
-
-/** A side's cell: the path it changed and its new value; an add its values; those where the other side differs first. */
-export function sideCellOf(
-	row: PairRow,
-	side: PairSide,
-	other?: PairSide,
-): CellWords {
-	const against = other && { value: other.has ? other.value : undefined };
-	if (!side.change) return { paths: [], text: "unchanged", quiet: true };
-	if (side.change === "remove")
-		return { mark: "−", paths: [], text: "removed" };
-	const paths =
-		side.change === "add"
-			? addedPaths(side.value, against)
-			: editedPaths(row.seed.value, side.value, against);
-	return {
-		mark: side.change === "add" ? "+" : "~",
-		paths,
-		text: paths.map(pathWords).join(" · "),
-	};
-}
-
-/** The seed's cell: its value, or that it held none. */
-export function seedCellOf(row: PairRow): CellWords {
-	return row.seed.had
-		? { paths: [], text: briefWords(row.seed.value) }
-		: { paths: [], text: "not in the seed", quiet: true };
 }

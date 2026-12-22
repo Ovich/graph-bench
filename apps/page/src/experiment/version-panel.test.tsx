@@ -90,6 +90,14 @@ test("the versions newest first, a mark a question against the original, what be
 	expect(textOf(alone[1] ?? "")).toEndWith("confirmed ▲ ▼ 3");
 });
 
+const replaying = {
+	at: 2 as const,
+	done: 14,
+	of: 30,
+	unit: "replays" as const,
+	words: "replaying v4 · 14 of 30 replays",
+};
+
 test("a version under way says how far it is in place of its marks; one never compared opens nothing", () => {
 	const html = listOf({
 		...experiment,
@@ -98,11 +106,12 @@ test("a version under way says how far it is in place of its marks; one never co
 			versionNamed("v4", {
 				why: "one warm line",
 				progress: { doing: "replaying", done: 14, of: 30 },
+				stage: replaying,
 			}),
 		],
 	});
 	expect(textOf(rowsOf(html)[1] ?? "")).toBe(
-		"v4 one warm line replaying 14 of 30",
+		"v4 one warm line replaying v4 · 14 of 30 replays",
 	);
 	expect(html).not.toMatch(/<button[^>]*version-v4/);
 });
@@ -128,11 +137,14 @@ test("a version replayed and not judged says so where its marks would be, and op
 				? {
 						...each,
 						progress: { doing: "replaying" as const, done: 14, of: 30 },
+						stage: replaying,
 					}
 				: each,
 		),
 	});
-	expect(textOf(rowsOf(under)[1] ?? "")).toContain("replaying 14 of 30");
+	expect(textOf(rowsOf(under)[1] ?? "")).toContain(
+		"replaying v4 · 14 of 30 replays",
+	);
 	expect(under).toMatch(/<button[^>]*version-v4/);
 });
 
@@ -152,10 +164,12 @@ function Opened() {
 test("its panel has every question and every case from the start, its replays to open; no result", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone Must not get worse 2 length Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 p2 c2 p3",
+		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone Must not get worse 2 length Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
-	expect(html.match(/class="ab out"/g)).toHaveLength(2);
-	expect(html.match(/class="ab" title="Not judged yet"/g)).toHaveLength(4);
+	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
+	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
+		4,
+	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
 	// its place is kept, and nobody sees it
 	expect(html).toMatch(/class="xp-to-come" aria-hidden="true">1 comparison ▾/);
@@ -306,18 +320,39 @@ test("one version: what it changed, what it is read against, its code; nothing o
 
 test("judges still at work, replays that failed and a check that broke are said beside it", () => {
 	const said = textOf(
-		panelOf({
-			files: [
-				{ path: "", answers: "", reading: "tone", items: 8, answered: 3 },
-			],
-			failures: [
-				{ version: "v3", failed: 2, of: 30, why: ["TypeError"] },
-				{ version: "original", failed: 1, of: 30, why: ["TypeError"] },
-			],
-			checksFailed: ["words: no such file"],
-		}),
+		panelOf(
+			{
+				files: [
+					{ path: "", answers: "", reading: "tone", items: 8, answered: 3 },
+				],
+				failures: [
+					{ version: "v3", failed: 2, of: 30, why: ["TypeError"] },
+					{ version: "original", failed: 1, of: 30, why: ["TypeError"] },
+				],
+				checksFailed: ["words: no such file"],
+			},
+			{
+				phase: "running",
+				versions: experiment.versions.map((each) =>
+					each.name === "v3"
+						? {
+								...each,
+								stage: {
+									at: 3,
+									done: 3,
+									of: 8,
+									unit: "judgments",
+									words: "judging v3 · 3 of 8 judgments",
+								},
+							}
+						: each,
+				),
+			},
+		),
 	);
-	expect(said).toContain("judging 3 of 8");
+	// T50: the five stages named at its head, the one under way with its count, and its words under them
+	expect(said).toContain("judging 3 of 8 judgments");
+	expect(said).toContain("judging v3 · 3 of 8 judgments");
 	expect(said).toContain("2 of 30 failed");
 	expect(said).toContain("original: 1 of 30 failed");
 	expect(said).toContain("a check did not run");

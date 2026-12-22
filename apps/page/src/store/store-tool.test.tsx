@@ -3,7 +3,6 @@
 import { expect, test } from "bun:test";
 import type { RunDetail, StoreView } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PairStore } from "./pair-store";
 import {
 	MANY_READS,
 	PAIR_ORIGINAL,
@@ -11,6 +10,7 @@ import {
 	RUN_STORE,
 	RUN_TASK_STEPS,
 } from "./store.fixture";
+import { StoreDiff } from "./store-diff";
 import { StoreTool } from "./store-tool";
 
 const run: RunDetail = {
@@ -107,31 +107,30 @@ test("a captured run says when its seed was taken; its many reads are one fold",
 
 const pairOf = (b?: StoreView) =>
 	renderToStaticMarkup(
-		<PairStore
+		<StoreDiff
 			a={PAIR_ORIGINAL}
 			{...(b ? { b } : {})}
 			labels={["original", "v4"]}
 		/>,
 	);
 
-test("the pair's store: the rows that differ, then what both left alike and what neither changed, folded", () => {
+test("T50: the pair's store is one diff, the version against the original, at paths from the item's key; what both left alike and what neither changed folded, counted", () => {
 	const markup = pairOf(PAIR_VERSION);
+	expect(markup).toContain("v4 against original · 2 items changed");
 	expect(count(markup, 'data-testid="pair-store-row"')).toBe(2);
-	expect(markup).toContain('data-testid="pair-store-same"');
-	expect(markup).toContain("same on both sides <span>2</span>");
-	expect(markup).toContain("unchanged by both <span>1</span>");
+	// tier: gold on the original, silver on the version, at its own path
+	expect(markup).toMatch(
+		/<span class="sd-path">tier<\/span><span class="sd-sign">−<\/span><span class="sd-value">&quot;gold&quot;/,
+	);
+	expect(markup).toContain("&quot;silver&quot;");
+	expect(markup).toContain("2 items both left alike ▸");
+	expect(markup).toContain("1 items neither changed ▸");
 	expect(count(markup, 'aria-expanded="false"')).toBe(2);
-	expect(markup).not.toContain('data-testid="pair-store-item"');
-	expect(markup).toContain("seeded from c-0412");
-	// each side's changes counted in its head
-	expect(markup).toContain('<b class="add">+1 </b>');
-	expect(markup).toContain('<b class="del">−1 </b>');
 });
 
-test("while the version is not replayed: the original's rows, each version cell grey, no fold", () => {
+test("while the version is not replayed: what the original changed against the seed, no fold", () => {
 	const markup = pairOf();
+	expect(markup).toContain("original against the seed · v4 not replayed yet");
 	expect(count(markup, 'data-testid="pair-store-row"')).toBe(4);
-	expect(count(markup, "not replayed yet")).toBe(4);
-	expect(markup).not.toContain("same on both sides");
-	expect(markup).not.toContain("unchanged by both");
+	expect(markup).not.toContain("both left alike");
 });
