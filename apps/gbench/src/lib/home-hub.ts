@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { hubUrlOf, isOwnHome } from "./bench-home";
 import { processIsAlive } from "./process-alive";
 
-export interface HubRecord {
+interface HubRecord {
 	port: number;
 	pid: number;
 	version: string;
