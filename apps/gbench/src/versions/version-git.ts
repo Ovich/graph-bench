@@ -34,9 +34,33 @@ function git(folder: string, ...args: string[]): string | undefined {
 	return isDone ? said : undefined;
 }
 
+/** What git said of full commit ids, by repository and question: they name the same content for ever, a git process
+ * costs (under load, a verb's ten of them were seconds). */
+const saidOfCommits = new Map<string, string>();
+const SAID_OF_COMMITS_MOST = 2_000;
+const FULL_COMMIT = /^[0-9a-f]{40}$/;
+
+/** `git` asked of `commits`: kept when each is a full id, asked again when one is a ref, which may move. */
+function gitOfCommits(
+	commits: readonly string[],
+	folder: string,
+	...args: string[]
+): string | undefined {
+	if (!commits.every((commit) => FULL_COMMIT.test(commit)))
+		return git(folder, ...args);
+	const key = [folder, ...args].join("\0");
+	const held = saidOfCommits.get(key);
+	if (held !== undefined) return held;
+	const said = git(folder, ...args);
+	if (said === undefined) return said;
+	if (saidOfCommits.size >= SAID_OF_COMMITS_MOST) saidOfCommits.clear();
+	saidOfCommits.set(key, said);
+	return said;
+}
+
 /** A JSON file of `folder` as `commit` holds it; none when it holds none, or no JSON. */
 export function jsonAt(folder: string, commit: string, file: string): unknown {
-	const held = git(folder, "show", `${commit}:./${file}`);
+	const held = gitOfCommits([commit], folder, "show", `${commit}:./${file}`);
 	try {
 		return held === undefined ? undefined : JSON.parse(held);
 	} catch {
@@ -74,7 +98,13 @@ export function worktreeRootOf(folder: string): string {
 
 /** A ref's commit, full. */
 export function commitOf(repoRoot: string, ref: string): string {
-	const commit = git(repoRoot, "rev-parse", "--verify", `${ref}^{commit}`);
+	const commit = gitOfCommits(
+		[ref],
+		repoRoot,
+		"rev-parse",
+		"--verify",
+		`${ref}^{commit}`,
+	);
 	if (!commit)
 		throw new VersionRefused(`no commit ${ref} in ${repoRoot}`, [
 			`git -C ${repoRoot} branch --all`,
@@ -87,15 +117,26 @@ export function refNamed(
 	folder: string,
 	ref: string,
 ): { commit: string; subject: string; branch?: string } | undefined {
-	const commit = git(folder, "rev-parse", "--verify", `${ref}^{commit}`);
-	if (!commit) return undefined;
-	const branch =
-		ref === "HEAD" ? git(folder, "rev-parse", "--abbrev-ref", "HEAD") : ref;
-	return {
-		commit,
-		subject: git(folder, "log", "-1", "--format=%s", commit) ?? "",
-		...(branch && branch !== "HEAD" ? { branch } : {}),
-	};
+	if (ref === "HEAD") {
+		const { commit, ref: branch } = headOf(folder) ?? {};
+		return commit
+			? {
+					commit,
+					subject: subjectOf(folder, commit),
+					...(branch !== commit ? { branch } : {}),
+				}
+			: undefined;
+	}
+	const commit = gitOfCommits(
+		[ref],
+		folder,
+		"rev-parse",
+		"--verify",
+		`${ref}^{commit}`,
+	);
+	return commit
+		? { commit, subject: subjectOf(folder, commit), branch: ref }
+		: undefined;
 }
 
 /** Whether a folder is a checkout of its own, not only a folder inside one. */
@@ -104,20 +145,26 @@ export const isCheckout = (folder: string): boolean =>
 
 /** A worktree's checkout: its HEAD commit and its branch, or its commit when detached. */
 export function checkoutOf(worktree: string): { commit: string; ref: string } {
-	const commit = existsSync(worktree)
-		? git(worktree, "rev-parse", "HEAD")
-		: undefined;
-	if (!commit)
+	const checkout = existsSync(worktree) ? headOf(worktree) : undefined;
+	if (!checkout)
 		throw new VersionRefused(`${worktree} is not a git checkout`, [
 			"git worktree list",
 		]);
-	const branch = git(worktree, "rev-parse", "--abbrev-ref", "HEAD");
+	return checkout;
+}
+
+/** HEAD's commit and its branch, or its commit when detached, by one git process; none with no commit. */
+function headOf(folder: string): { commit: string; ref: string } | undefined {
+	const [commit, branch] = (
+		git(folder, "rev-parse", "HEAD", "--abbrev-ref", "HEAD") ?? ""
+	).split(/\r?\n/);
+	if (!commit) return undefined;
 	return { commit, ref: branch && branch !== "HEAD" ? branch : commit };
 }
 
 /** A commit's first line: what the version changes, in its author's words. */
 export const subjectOf = (repoRoot: string, commit: string): string =>
-	git(repoRoot, "log", "-1", "--format=%s", commit) ?? "";
+	gitOfCommits([commit], repoRoot, "log", "-1", "--format=%s", commit) ?? "";
 
 /** The files of a worktree changed and not committed, those a server writes left out. */
 export const uncommittedIn = (worktree: string): string[] =>
@@ -257,7 +304,16 @@ export const commitsOver = (
 	commit: string,
 	original: string,
 ): string[] =>
-	(git(repoRoot, "rev-list", "--topo-order", commit, `^${original}`) ?? "")
+	(
+		gitOfCommits(
+			[commit, original],
+			repoRoot,
+			"rev-list",
+			"--topo-order",
+			commit,
+			`^${original}`,
+		) ?? ""
+	)
 		.split("\n")
 		.filter(Boolean);
 
@@ -314,7 +370,8 @@ export const filesInCommit = (
 	folder: string,
 ): string[] =>
 	(
-		git(
+		gitOfCommits(
+			[commit],
 			repoRoot,
 			"ls-tree",
 			"--full-tree",
@@ -330,7 +387,8 @@ export const textInCommit = (
 	repoRoot: string,
 	commit: string,
 	path: string,
-): string | undefined => git(repoRoot, "show", `${commit}:${path}`);
+): string | undefined =>
+	gitOfCommits([commit], repoRoot, "show", `${commit}:${path}`);
 
 /** A commit's code in one word, the same for two commits that hold the same. */
 export function codeOf(repoRoot: string, commit: string): string {
@@ -342,7 +400,6 @@ export function codeOf(repoRoot: string, commit: string): string {
 	return tree ?? commit;
 }
 
-const FULL_COMMIT = /^[0-9a-f]{40}$/;
 const treesOf = new Map<string, string>();
 
 /** The longest diff text the page is sent: past it, the files after are named with their counts only. */

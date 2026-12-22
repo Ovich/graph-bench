@@ -2,13 +2,12 @@
 // conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
 // server, no model, $0.
 
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { setCap } from "../cost/spending-cap";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { ReplayCrashed } from "../replay/replay-refused";
@@ -36,16 +35,6 @@ agent:
   may pay for: [${MODEL}]
   safe to replay: [write, send]
 `;
-
-const git = (folder: string, ...words: string[]) => {
-	const ran = spawnSync(
-		"git",
-		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...words],
-		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
-	);
-	if (ran.status !== 0) throw new Error(ran.stderr);
-	return ran.stdout.trim();
-};
 
 /** What each question's stand-in judge likes, by the text alone: the same output is judged the same wherever it is. */
 const saysWhen = (text: string) =>

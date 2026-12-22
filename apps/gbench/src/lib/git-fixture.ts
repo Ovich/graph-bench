@@ -16,6 +16,9 @@ export function git(folder: string, ...args: string[]): string {
 			"user.name=test",
 			"-c",
 			"user.email=test@example.com",
+			// no clean-up after each commit: a git process more each time
+			"-c",
+			"maintenance.auto=false",
 			...args,
 		],
 		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },

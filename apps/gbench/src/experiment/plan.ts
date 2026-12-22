@@ -88,10 +88,11 @@ export function planOf(
 		graphId: read.workOn.graph,
 		limit: RUNS_FOR_STEPS,
 	});
-	const commit = Versions.refNamed(
+	const named = Versions.refNamed(
 		folder,
 		held?.original ?? read.original ?? "HEAD",
-	)?.commit;
+	);
+	const commit = named?.commit;
 	const tasksOf = (run: RunRow) => records.state.tasksOf(run);
 	const isWorkOnKnown = read.workOn.step
 		? stepFaults(
@@ -132,7 +133,7 @@ export function planOf(
 		recordedSamples(read, recorded, records, tasksOf),
 		{ broken, places, ...(references ? { references } : {}) },
 	);
-	const original = originalLine(found, read, records, folder, held?.original);
+	const original = originalLine(found, read, records, named, held?.original);
 	const uncommitted =
 		commit && !held && !read.original ? uncommittedLines(folder, path) : [];
 	const packages = packagesLines(found, folder, commit);
@@ -220,11 +221,10 @@ function originalLine(
 	found: Faults,
 	{ original }: ExperimentFile,
 	records: Records,
-	folder: string,
+	/** The commit `pinned`, else `original`, else HEAD names, as planOf read it. */
+	named: ReturnType<typeof Versions.refNamed>,
 	pinned: string | undefined,
 ): string {
-	const ref = pinned ?? original ?? "HEAD";
-	const named = Versions.refNamed(folder, ref);
 	if (!named) {
 		if (pinned)
 			found.at(
