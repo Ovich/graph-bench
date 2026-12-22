@@ -357,6 +357,25 @@ test("T69: the original's committed gbench.json declaring another dataVersion wi
 	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
 });
 
+test("T85: a dataVersion declared the first time: the dry run says the cases kept before it are stale, and why", async () => {
+	const beforeAny = (lines: string[]) => [
+		(lines[0] as string).replace(',"dataVersion":"4"', ""),
+		...lines.slice(1),
+	];
+	const dry = await dryRunAfter(
+		[
+			beforeAny(invoked("e1", "u1")),
+			beforeAny(invoked("e2", "u2")),
+			invoked("e3", "u3"),
+		],
+		() => {},
+	);
+	expect(dry.text).toContain(
+		`\n  stale: 2 kept before dataVersion "4" was declared, never replayed: a store kept under none is not known to hold what "4" says; record them again\n`,
+	);
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r3"]);
+});
+
 test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted, its goal kept; a mistyped path gets the file or the graph it meant", async () => {
 	const { folder, start } = projectWith([invoked("e1", "u1")]);
 	const near = await start("experiments/intak.yaml");

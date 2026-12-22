@@ -99,7 +99,7 @@ export function pooledCases(
 		stale: stale.length,
 		lacking: [
 			...mix.missing,
-			...staleLacking(stale, pick.balance, mix.missing),
+			...staleLacking(stale, pick.balance, mix.missing, asked.dataVersion),
 		],
 		...(pick.balance ? { balance: balanceOf(tagged, pick, mix.chosen) } : {}),
 		outside: [],
@@ -143,21 +143,37 @@ const staleRefusal = (
 	why: `recorded under ${entry.dataVersion === undefined ? "no dataVersion" : `dataVersion "${entry.dataVersion}"`}, ${versionName} declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}: stale; ${isCommitsOwn ? `declare "${dataVersion}" in this checkout's gbench.json and record it again` : "record it again"}`,
 });
 
-/** `stale: 6 of 8 with stage:full; the mix lacks stage:full`, for each value stale entries took from the mix. */
+/**
+ * `stale: 6 of 8 with stage:full; the mix lacks stage:full`, for each value stale entries took from the mix; every one
+ * kept before a dataVersion was declared, said so and why first (T85).
+ */
 function staleLacking(
 	stale: readonly PoolEntry[],
 	balance: string | undefined,
 	lacking: readonly string[],
+	dataVersion: string | undefined,
 ): string[] {
 	if (!stale.length) return [];
-	if (!balance) return [`stale: ${stale.length}, never replayed`];
+	const isFirstDeclared =
+		dataVersion !== undefined &&
+		stale.every((entry) => entry.dataVersion === undefined);
+	const first = isFirstDeclared
+		? [
+				`stale: ${stale.length} kept before dataVersion "${dataVersion}" was declared, never replayed: a store kept under none is not known to hold what "${dataVersion}" says; record them again`,
+			]
+		: [];
+	if (!balance)
+		return first.length ? first : [`stale: ${stale.length}, never replayed`];
 	const byValue = Map.groupBy(stale, (entry) =>
 		tagValueOf(entry.tags, balance),
 	);
-	return [...byValue].map(([value, held]) => {
-		const tag = `${balance}:${value}`;
-		return `stale: ${held.length} with ${tag}${lacking.some((each) => each.endsWith(` ${tag}`)) ? `; the mix lacks ${tag}` : ""}`;
-	});
+	return [
+		...first,
+		...[...byValue].map(([value, held]) => {
+			const tag = `${balance}:${value}`;
+			return `stale: ${held.length} with ${tag}${lacking.some((each) => each.endsWith(` ${tag}`)) ? `; the mix lacks ${tag}` : ""}`;
+		}),
+	];
 }
 
 function balanceOf(
