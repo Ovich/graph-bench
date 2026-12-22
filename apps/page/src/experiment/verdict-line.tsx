@@ -4,13 +4,15 @@
 // versions, brief: no interval, a question by its own short name as the pane names it (T65), the guards counted (their names are
 // the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip and at the
 // version's head.
-import { type OverviewVerdict, SAME_BAND } from "@graph-bench/contracts";
+import {
+	insideSpreadWordsOf,
+	type OverviewVerdict,
+	SAME_BAND,
+} from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
 import {
-	figureOf,
 	intervalWordsOf,
 	resultOf,
-	spreadWordsOf,
 	tooFewWordsOf,
 } from "./verdict-figures";
 
@@ -39,7 +41,7 @@ const isJudged = (verdict: OverviewVerdict) =>
 	resultOf(verdict).word !== "judging";
 
 /** What the first question to improve says; nothing before it is judged; brief, without its interval or spread. */
-function aimWordsOf(
+export function aimWordsOf(
 	verdict: OverviewVerdict,
 	isBrief = false,
 ): string | undefined {
@@ -56,8 +58,9 @@ function aimWordsOf(
 		return `same ${on}: within ±${SAME_BAND} of no change${interval ? ` (${interval})` : ""}`;
 	const sure = `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? UNSURE}`;
 	// T51: inside the original's own spread nothing is settled yet: its figure said inside that spread, plainly (W-9)
-	if (verdict.withinSpread && !isBrief)
-		return `${sure}: ${figureOf(verdict)} is inside the ${spreadWordsOf(verdict)} the original scores against itself`;
+	const inside =
+		verdict.withinSpread && !isBrief && insideSpreadWordsOf(verdict);
+	if (inside) return `${sure}: ${inside}`;
 	return `${sure}${interval ? ` (${interval})` : ""}`;
 }
 

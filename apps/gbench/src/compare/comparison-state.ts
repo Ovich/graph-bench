@@ -7,6 +7,7 @@ import {
 	type CriterionVerdict,
 	casesText,
 	type JudgeStanding,
+	insideSpreadWordsOf,
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
@@ -273,7 +274,8 @@ const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
 /** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
-/** T14: `the original against itself −12 to +15`, in the one score unit; T51: a result inside it, `not yet sure (the original alone varies −12 to +15)`. */
+/** T14: `the original against itself −12 to +15`, in the one score unit; T51: a result inside it, `can't tell: +4 is inside the
+ * −12 to +15 the original scores against itself`, the page's words (W-8, W-9). */
 export function spreadText(verdict: CriterionVerdict): string | undefined {
 	const { spread, grader, winRate, withinSpread } = verdict;
 	if (!spread) return undefined;
@@ -282,8 +284,12 @@ export function spreadText(verdict: CriterionVerdict): string | undefined {
 		return score > 0 ? `+${score}` : `${score}`;
 	};
 	const varies = `${bound(spread.low)} to ${bound(spread.high)}`;
-	return withinSpread && standingWordOf(verdict) === "can't tell"
-		? `not yet sure (the original alone varies ${varies})`
+	const inside =
+		withinSpread &&
+		standingWordOf(verdict) === "can't tell" &&
+		insideSpreadWordsOf(verdict);
+	return inside
+		? `can't tell: ${inside}`
 		: `the original against itself ${varies}${withinSpread ? ", this inside it" : ""}`;
 }
 

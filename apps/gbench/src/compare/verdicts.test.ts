@@ -232,3 +232,19 @@ test("T14: a result inside the original's own spread reads not yet sure (T51), n
 		better as NonNullable<typeof better>,
 	]);
 });
+
+test("W-8, W-9: inside the original's own spread, show says can't tell and where its figure stands, in the page's words", async () => {
+	const { spreadText } = await import("./comparison-state");
+	const inside = {
+		reading: "holds-more-value",
+		grader: "pairwise",
+		standing: "no clear difference",
+		winRate: { value: 0.58, low: 0.45, high: 0.75 },
+		spread: { low: 0.51, high: 0.875 },
+		withinSpread: true,
+	} as never;
+	expect(spreadText(inside)).toBe(
+		"can't tell: +16 is inside the +2 to +75 the original scores against itself",
+	);
+	expect(spreadText(inside)).not.toContain("not yet sure");
+});

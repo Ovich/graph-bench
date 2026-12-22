@@ -39,6 +39,28 @@ export function tooFewText(
 		: undefined;
 }
 
+/** `+16`, `−4` in the one score unit; a small change never written as none: `+0.4`. */
+function signedScore(score: number): string {
+	const shown = Math.round(score) || Number(score.toPrecision(1));
+	return shown > 0 ? `+${shown}` : String(shown).replace(/^-/, "−");
+}
+
+/** W-8, W-9: a result inside the original's own spread, plainly, as show and the page both say it after `can't tell: `:
+ * `+16 is inside the +2 to +75 the original scores against itself`; none before the spread or the result is read. */
+export function insideSpreadWordsOf(verdict: {
+	grader: CriterionGrader;
+	winRate?: CaseInterval;
+	difference?: CaseInterval;
+	spread?: { low: number; high: number };
+}): string | undefined {
+	const interval = verdict.winRate ?? verdict.difference;
+	const { spread } = verdict;
+	if (!interval || !spread) return undefined;
+	const score = (value: number) =>
+		signedScore(scoreOf(verdict.grader, Boolean(verdict.winRate), value));
+	return `${score(interval.value)} is inside the ${score(spread.low)} to ${score(spread.high)} the original scores against itself`;
+}
+
 /** V5-4: why a result on too few cases can't tell, as show and the page both say it: `0 of 6 cases up, 0 down; a result
  * needs 7`, `6 conversations; a result needs 7` before any interval, `nothing to read on any case`. `unit` as counted. */
 export function tooFewReasonOf(
