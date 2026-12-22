@@ -565,7 +565,9 @@ test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; e
 	const said: string[] = [];
 	context.say = (each) => said.push(each);
 	const started = await start("experiments/intake.yaml");
-	expect(said).toContain("intake · 3 cases chosen of 4 kept from 3 conversations, by the application thread");
+	expect(said).toContain(
+		"intake · 3 cases chosen of 4 kept from 3 conversations, by the application thread",
+	);
 	expect(said).toContain("  r1, r2, r3");
 	expect(said).toContain(
 		"  the pool grew since the dry run: its list is pinned; 1 case more would be chosen now, in another experiment",
