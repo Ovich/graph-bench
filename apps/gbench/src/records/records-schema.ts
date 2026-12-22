@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 CREATE TABLE IF NOT EXISTS activity (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, act INTEGER NOT NULL,
 	graph_id TEXT, run TEXT, lab TEXT, mark TEXT, command TEXT, text TEXT NOT NULL,
-	said_by_verb INTEGER
+	said_by_verb INTEGER, mark_cause TEXT
 );
 CREATE TABLE IF NOT EXISTS calls (
 	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, n INTEGER,
@@ -149,6 +149,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "activity", column: "command", type: "TEXT" },
 	{ table: "activity", column: "lab", type: "TEXT" }, // a lab's act names its lab apart from any graph (call-labs#D15)
 	{ table: "activity", column: "said_by_verb", type: "INTEGER" }, // experience-fixes#D16
+	{ table: "activity", column: "mark_cause", type: "TEXT" }, // V3-13: a down mark its server's silence set
 	{ table: "calls", column: "raw_input", type: "TEXT" }, // a v2 database (call-labs#D13, #D34)
 	{ table: "servers", column: "attached_at", type: "TEXT" }, // a server's attach source (field-019#D7)
 	{ table: "servers", column: "attached_by", type: "TEXT" },

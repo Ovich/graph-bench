@@ -681,6 +681,8 @@ export interface ActivityRow {
 	lab?: string;
 	/** The mark the row sets on its graph (see-graph#D28); null clears it; absent leaves it. */
 	mark?: GraphMark | null;
+	/** Why the row's `down` mark: absent, its last run failed (see-graph#D28); `server-silent`, its server did not answer (V3-13). */
+	markCause?: MarkCause;
 	/** A verb row's command as the agent ran it (`gbench run review_js --input '@example'`); `text` is then its result (v4-F16). */
 	command?: string;
 	/** An event the verb row that follows already says (an attach's per-graph rows): Activity reads them as that verb's one line (experience-fixes#D16, v2-F2). */
@@ -690,6 +692,9 @@ export interface ActivityRow {
 
 /** A graph's mark in the sidebar, the strongest first (see-graph#D4). */
 export type GraphMark = "down" | "interrupted" | "running" | "new";
+
+/** A `down` mark set by its server's silence, not by a failed run (V3-13): the page says the cause, as the CLI's server line does. */
+export type MarkCause = "server-silent";
 
 /** One message of `GET /api/live` (SSE): the records' newest seq. */
 export interface LiveMessage {

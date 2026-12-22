@@ -26,6 +26,7 @@ const railWith = (experiments?: InstanceState["experiments"]) =>
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
+			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}

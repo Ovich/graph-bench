@@ -445,3 +445,39 @@ test("V3-3: a check answered after another marked the server down records it bac
 	expect(records.servers.list()).toMatchObject([{ state: "up" }]);
 	expect(texts.at(-1)).toBe(`${url} back`);
 });
+
+test("V3-13: the down mark a server's silence sets says so (markCause server-silent), so the page never reads it as a failed run", async () => {
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: (request) =>
+			new URL(request.url).pathname === "/ok"
+				? new Response("down", { status: 500 })
+				: new Response("not found", { status: 404 }),
+	});
+	scratchServers.push(server);
+	const url = `http://127.0.0.1:${server.port}`;
+	const records = recordsInMemory();
+	const rows: Array<{ graphId?: string; mark?: unknown; markCause?: unknown }> =
+		[];
+	records.activity.add = (row) =>
+		rows.push({
+			graphId: row.graphId,
+			mark: row.mark,
+			markCause: row.markCause,
+		});
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({
+		graphId: "ran_js",
+		url,
+		language: "js",
+		state: "up",
+	});
+	const discovery = new AttachedServers(records, {}, () => Date.now());
+	expect((await discovery.check(url)).kind).toBe("unhealthy");
+	expect(rows).toContainEqual({
+		graphId: "ran_js",
+		mark: "down",
+		markCause: "server-silent",
+	});
+});

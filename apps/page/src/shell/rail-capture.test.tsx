@@ -37,6 +37,7 @@ const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
+			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
@@ -151,6 +152,7 @@ test("T126 V2-4: an app project's footer says the CLI's store capture and app pr
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
+			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
@@ -227,6 +229,7 @@ test("T126 V2-17: a graph whose server is down is 'not served now' in the graphs
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{ intake: "down" }}
+			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}

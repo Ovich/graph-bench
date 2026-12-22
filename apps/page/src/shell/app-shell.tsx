@@ -238,6 +238,7 @@ export function AppShell() {
 				<GraphSwitcher
 					graphs={graphs}
 					marks={page.marks}
+					markCauses={page.markCauses}
 					notServed={notServedGraphsOf(lastState)}
 					onGo={(graphId) => show({ graphId })}
 					onClose={opened.close}
@@ -255,6 +256,7 @@ export function AppShell() {
 				onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
 				onCallLabs={() => show({ lab: LABS_ADDRESS })}
 				marks={page.marks}
+				markCauses={page.markCauses}
 				shownGraph={graphPlace?.graphId}
 				onShow={(graphId) => show({ graphId })}
 				onGraphs={opened.openGraphs}

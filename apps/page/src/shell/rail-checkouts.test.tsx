@@ -61,6 +61,7 @@ const railOf = (
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{ agent: "interrupted" }}
+			markCauses={{}}
 			shownGraph={shownGraph}
 			onShow={() => {}}
 			onGraphs={() => {}}
@@ -174,6 +175,7 @@ test("V2-10: before the bench's first answer the rail claims no budget, no graph
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
+			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
