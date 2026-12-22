@@ -370,6 +370,19 @@ function wholeValueNext(
 			);
 }
 
+/**
+ * Who started the run; a served graph's run nested in another's node takes its root's origin and names that run (T16):
+ * its calls are still read as the app's, captured whole.
+ */
+function startedLine(records: Records, row: RunRow): string {
+	const entry = records.entries.ofRun(row.runId);
+	const parent = entry?.parentEntry && records.entries.get(entry.parentEntry);
+	const outer = parent ? records.runs.ofRunId(parent.runId) : undefined;
+	if (outer)
+		return `${startedLine(records, outer)}, nested in ${outer.graphId}/${outer.name}`;
+	return `started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`;
+}
+
 /** The run's error line: the API's own error when a failed call's capture explains it, else what the server said. */
 function runErrorOf(
 	records: Records,
@@ -416,7 +429,7 @@ function runAnswer(
 					`still recording, ${tasks.length} step${tasks.length === 1 ? "" : "s"} so far`,
 				]
 			: []),
-		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
+		startedLine(runs.records, row),
 		// grades#1252: the case it ran (its version is the commit above, `+<hash>` when the tree was dirty)
 		...(row.caseName ? [`case: ${row.caseName}`] : []),
 		// run-config#1254: the config it ran with, by its short hash; the whole in --json

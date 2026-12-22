@@ -19,7 +19,7 @@ interface ListedProject {
 	/** Said at the end of its line. */
 	aside?: ReactNode;
 	experiments: readonly ExperimentLine[];
-	/** Drafted or checked by `start --check`, not started: above its experiments. */
+	/** Drafted or checked by `start --dry-run`, not started: above its experiments. */
 	setups?: readonly ExperimentSetup[];
 }
 

@@ -64,7 +64,7 @@ What the hook writes of a served graph's invocations, the store calls their node
 
 In each capture folder, written by the bench (at `record on` and at the instance's start), read by the hook: `servedGraphs` (the ids `langgraph.json` declares), `seed` (`gbench.json`'s `store.seed`), `dataVersion` (the working tree's `gbench.json`). Rewritten whenever the bench sees `gbench.json` change. Each version server has its own capture folder, `capture/versions/<version>/` under the project's bench home, with its own `hook.json`, never removed by the recording flag's sync, its served ids from the version's own `langgraph.json`.
 
-On Node older than 22.15 (or 23.x before 23.5) store capture is inactive, said by `doctor` and `--check`; model calls are still captured. Typed `CaptureHookSettings`.
+On Node older than 22.15 (or 23.x before 23.5) store capture is inactive, said by `doctor` and `start <file> --dry-run`; model calls are still captured. Typed `CaptureHookSettings`.
 
 ### Retention
 

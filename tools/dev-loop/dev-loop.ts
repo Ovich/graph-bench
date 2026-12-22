@@ -63,6 +63,10 @@ function run(cmd: string[], cwd: string): string {
 /** The dev CLI's refusal to replace an instance with a line under way (`InstanceSending`): left, nothing cut. */
 const STILL_SENDING = "is still sending for";
 
+/** The heads of an instance not started again (V1-6): the line says what happened, never "started again". */
+const LEFT = "left on its build:";
+const NOT_BACK = "not started again:";
+
 /** Why the dev CLI left an instance on its build, from what it said: a line still under way there; none when it did not. */
 export function leftSendingWhy(said: string): string | undefined {
 	return said
@@ -77,7 +81,7 @@ export function leftSendingWhy(said: string): string | undefined {
  * sending) or one whose process died with the old source under it (its page is bundled from that source) is started
  * again too; one stopped on purpose (no pid), or that runs a release, is left. Each is checked to answer on `build`
  * after, tried twice. One with a line under way is never replaced: the CLI refuses, and it is said with its checkouts.
- * Returns the folders started again, those left sending, and those that did not come back.
+ * Returns the folders started again, and those left sending or that did not come back, each headed by what happened.
  */
 export async function restartedOn(
 	benchHome: string,
@@ -111,10 +115,10 @@ export async function restartedOn(
 		}
 		restarted.push(
 			leftWhy
-				? `${record.folder} (left on its build: ${leftWhy})`
+				? `${LEFT} ${record.folder} (${leftWhy})`
 				: back
 					? record.folder
-					: `${record.folder} (did not come back)`,
+					: `${NOT_BACK} ${record.folder} (did not come back)`,
 		);
 	}
 	if (await hubReplaced(benchHome, main, build)) restarted.push("the index");
@@ -242,7 +246,11 @@ async function loop(
 		sha.slice(0, 12),
 		running,
 	))
-		console.log(`started again on ${sha.slice(0, 7)}: ${folder}`);
+		console.log(
+			folder.startsWith(LEFT) || folder.startsWith(NOT_BACK)
+				? folder
+				: `started again on ${sha.slice(0, 7)}: ${folder}`,
+		);
 	console.log(shim);
 	console.log(
 		`Use ${shim} instead of npx -y graph-bench@x; no --stop needed: it replaces a running instance or hub of another build by itself.`,

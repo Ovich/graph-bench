@@ -5,6 +5,7 @@ import { budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
 	finishVerbOf,
+	inOwnNumbers,
 	judgeVerbOf,
 	setAsideVerb,
 	startVerbOf,
@@ -50,11 +51,11 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	purge: purgeVerb,
 	record: recordVerb,
 	find: findVerb,
-	start: startVerbOf(),
-	try: tryVerbOf(),
-	finish: finishVerbOf(),
-	why: whyVerb,
+	start: inOwnNumbers(startVerbOf()),
+	try: inOwnNumbers(tryVerbOf()),
+	finish: inOwnNumbers(finishVerbOf()),
+	why: inOwnNumbers(whyVerb),
 	judge: judgeVerbOf(),
-	"set-aside": setAsideVerb,
+	"set-aside": inOwnNumbers(setAsideVerb),
 	budget: budgetVerb,
 };

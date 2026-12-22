@@ -7,6 +7,7 @@ import { experimentOfVersion, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { casesAsRecorded, replaysOf } from "./replay-pairs";
+import { versionNumbersOf } from "./version-numbers";
 
 export { finishVerbOf } from "./finish-verb";
 export { judgeVerbOf } from "./judge-verb";
@@ -15,6 +16,7 @@ export { setAsideVerb } from "./set-aside";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerbOf } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
+export { inOwnNumbers } from "./version-numbers";
 export { whyVerb } from "./why-verb";
 
 export const Experiment = {
@@ -31,6 +33,9 @@ export const Experiment = {
 		const record = records.experiments.get(n);
 		return record ? casesAsRecorded(record) : [];
 	},
+	/** Experiment `n`'s own numbering of its versions (T16): as it shows them, and as they are kept. */
+	versionNumbers: (records: Records, n: number) =>
+		versionNumbersOf(records, records.experiments.get(n)),
 	/** Experiment `n` as it stands, ended too; undefined when there is none. */
 	numbered(records: Records, n: number): ExperimentState | undefined {
 		const record = records.experiments.get(n);

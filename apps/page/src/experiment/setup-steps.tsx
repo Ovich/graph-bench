@@ -1,4 +1,4 @@
-// An experiment `start --check` drafted or checked, not started (prototype setup-progress): on its line, how many of its four
+// An experiment `start --dry-run` drafted or checked, not started (prototype setup-progress): on its line, how many of its four
 // steps are done and the next; under the line, once pressed, each step in the CLI's own words and, once checked, the mix of
 // cases it chose against the one its balance wants.
 import type { BalanceValue, ExperimentSetup } from "@graph-bench/contracts";

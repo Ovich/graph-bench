@@ -33,10 +33,25 @@ export function experimentsOverviewResponse(records: Records): Response {
 		const pool = Recording.poolGraphsOf(records);
 		keptOverview = {
 			mark,
-			overview: { ...Overview.of(records), ...(pool.length ? { pool } : {}) },
+			overview: inOwnNumbers(records, {
+				...Overview.of(records),
+				...(pool.length ? { pool } : {}),
+			}),
 		};
 	}
 	return Response.json(keptOverview.overview);
+}
+
+/** Each experiment of the overview with its versions in its own numbering (T16). */
+function inOwnNumbers(records: Records, overview: ExperimentsOverview) {
+	return {
+		...overview,
+		experiments: overview.experiments.map((each) =>
+			JSON.parse(
+				Experiment.versionNumbers(records, each.n).shown(JSON.stringify(each)),
+			),
+		),
+	};
 }
 
 /** `GET /api/experiments/:n/setup`: `SetupView`, what an experiment is made of. */

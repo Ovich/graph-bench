@@ -1,5 +1,5 @@
 // Setup shown on the page (prototype setup-progress): the cases kept by graph filling from the first kept run, then an
-// experiment `start --check` drafted, its steps counted on its line and told under it once pressed, until it starts.
+// experiment `start --dry-run` drafted, its steps counted on its line and told under it once pressed, until it starts.
 import { expect, test } from "bun:test";
 import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";

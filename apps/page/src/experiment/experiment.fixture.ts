@@ -259,7 +259,7 @@ export const poolAt = (kept: 0 | 3 | 14): PoolGraph[] => {
 	];
 };
 
-/** intake's experiment as `start --check` drafted it, then at each later step. */
+/** intake's experiment as `start --dry-run` drafted it, then at each later step. */
 const drafted: ExperimentSetup = {
 	file: "experiments/intake.yaml",
 	graph: "intake",

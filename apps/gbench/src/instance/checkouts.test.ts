@@ -210,3 +210,24 @@ test("the page names the project by its repository, its first checkout's worktre
 	checkouts.resume(main);
 	expect(records.project.name).toBe("app");
 });
+
+test("a run the bench follows, not ended, holds a replacement back as a line under way does (V1-6)", async () => {
+	const { one, records, make } = project();
+	const checkouts = make();
+	checkouts.resume(one);
+	const run = { graphId: "agent", name: "r1" };
+	records.runs.create({
+		...run,
+		threadId: "t1",
+		runId: "lg-run-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: one,
+		commit: "",
+		startedAt: "2026-12-01T00:00:00Z",
+	});
+	records.runs.update(run, { status: "running" } as never);
+	expect(checkouts.sending()).toEqual([one]);
+	records.runs.update(run, { status: "success" } as never);
+	expect(checkouts.sending()).toEqual([]);
+});

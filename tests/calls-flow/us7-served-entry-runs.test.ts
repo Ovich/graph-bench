@@ -131,6 +131,10 @@ test.skipIf(skipped !== undefined)(
 		const nested = await session.gbench("show", "profile_reading_js/r1");
 		expect(nested.out).toContain("calls: 1 model call");
 		expect(nested.out).not.toContain("duration 0.0 s");
+		// its root's origin, its root run named (T16)
+		expect(nested.out).toMatch(
+			/^started by graph-bench .*, nested in intake_js\/r1$/m,
+		);
 
 		// the first run changed the store; the second leaves it as it found it, so the third is its duplicate
 		await capSet(session, 1);

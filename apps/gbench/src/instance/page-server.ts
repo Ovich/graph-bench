@@ -12,6 +12,7 @@ import {
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
+import { Experiment } from "../experiment";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
 import {
@@ -134,6 +135,23 @@ export function servePage(options: PageServerOptions) {
 			answer(request);
 	/** The page's writes (recording#D1): plain POSTs, no CORS. */
 	const forPageWrite = forPage;
+	/** What the page reads of experiment `n`, its versions read and written in its own numbering (T16). */
+	const ownNumbers = async (
+		n: string | number | undefined,
+		answer: (
+			kept: (typed: string | undefined) => string,
+		) => Response | Promise<Response>,
+	): Promise<Response> => {
+		const numbers = Experiment.versionNumbers(records, Number(n));
+		const response = await answer((typed) => numbers.kept(typed ?? ""));
+		if (!response.ok) return response;
+		return new Response(numbers.shown(await response.text()), {
+			status: response.status,
+			headers: response.headers,
+		});
+	};
+	const experimentOfComparison = (n: string | undefined) =>
+		records.comparisons.get(Number(n))?.setup.experiment;
 
 	return Bun.serve({
 		hostname: "127.0.0.1",
@@ -263,42 +281,54 @@ export function servePage(options: PageServerOptions) {
 			},
 			// node-replay T10: the overview and an experiment's setup; read-only
 			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
-			"/api/experiments/:n/setup": forPage((request: Bun.BunRequest<string>) =>
-				setupResponse(records, request.params.n),
+			"/api/experiments/:n/setup": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(params.n, () => setupResponse(records, params.n)),
 			),
 			// a version before any judge was asked: its replays beside the original's
 			"/api/experiments/:n/versions/:version": forPage(
-				(request: Bun.BunRequest<string>) =>
-					versionReplaysResponse(
-						records,
-						request.params.n,
-						request.params.version,
+				({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(params.n, (kept) =>
+						versionReplaysResponse(records, params.n, kept(params.version)),
 					),
 			),
 			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
 				({ params }: Bun.BunRequest<string>) =>
-					replayPairResponse(records, params.n, params.version, params.pair),
+					ownNumbers(params.n, (kept) =>
+						replayPairResponse(
+							records,
+							params.n,
+							kept(params.version),
+							params.pair,
+						),
+					),
 			),
 			"/api/experiments/:n/versions/:version/diff": forPage(
 				({ params }: Bun.BunRequest<string>) =>
-					versionDiffResponse(records, params.n, params.version),
+					ownNumbers(params.n, (kept) =>
+						versionDiffResponse(records, params.n, kept(params.version)),
+					),
 			),
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {
-				GET: forPage((request: Bun.BunRequest<string>) =>
-					calibrationResponse(records, request.params.n),
+				GET: forPage(({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(params.n, () => calibrationResponse(records, params.n)),
 				),
 				POST: forPageWrite((request: Bun.BunRequest<string>) =>
 					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
 			// node-replay T11: the comparison detail, its pairs, a sample's run; read-only
-			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
-				comparisonDetailResponse(records, request.params.n),
+			"/api/comparisons/:n": forPage(({ params }: Bun.BunRequest<string>) =>
+				ownNumbers(experimentOfComparison(params.n), () =>
+					comparisonDetailResponse(records, params.n),
+				),
 			),
 			"/api/comparisons/:n/pairs/:pair": forPage(
-				(request: Bun.BunRequest<string>) =>
-					pairDetailResponse(records, request.params.n, request.params.pair),
+				({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(experimentOfComparison(params.n), () =>
+						pairDetailResponse(records, params.n, params.pair),
+					),
 			),
 			"/api/samples": forPage((request) =>
 				sampleRunResponse(records, new URL(request.url)),

@@ -1,0 +1,77 @@
+// Each experiment numbers its own versions from v2 (T16, option B): a version's kept name stays the project's (`v16`, a
+// commit tried in two experiments keeps one), and each experiment shows and reads the n-th version it tried as `v<n+1>`,
+// at its verbs' edges and in what the page reads of it. Addresses stay unique through `exp:<n>/`.
+import type { VerbHandler } from "../lib/verb-handler";
+import type { ExperimentRecord, Records } from "../records";
+
+export interface VersionNumbers {
+	/** The text with each kept name of the experiment's versions as it shows it. */
+	shown(text: string): string;
+	/** A typed version, or an address beginning with one (`v2/r3`, `exp:2/v2/r3`), as it is kept. */
+	kept(typed: string): string;
+}
+
+const AS_IS: VersionNumbers = { shown: (text) => text, kept: (typed) => typed };
+const TYPED = /^((?:exp:\d+\/)?)(v\d+)(?=\/|$)/;
+
+/** The numbering of one experiment; none, the names as they are. */
+export function versionNumbersOf(
+	records: Records,
+	experiment: ExperimentRecord | undefined,
+): VersionNumbers {
+	const tried = (experiment?.setup.versions ?? []).filter(
+		(name) => !records.versions.get(name)?.original,
+	);
+	const shownOf = new Map(tried.map((kept, at) => [kept, `v${at + 2}`]));
+	if (![...shownOf].some(([kept, shown]) => kept !== shown)) return AS_IS;
+	const keptOf = new Map([...shownOf].map(([kept, shown]) => [shown, kept]));
+	const names = new RegExp(`\\b(${tried.join("|")})\\b`, "g");
+	return {
+		shown: (text) => text.replace(names, (kept) => shownOf.get(kept) ?? kept),
+		kept: (typed) =>
+			typed.replace(
+				TYPED,
+				(whole, at: string, shown: string) =>
+					`${at}${keptOf.get(shown) ?? shown}`,
+			),
+	};
+}
+
+/** The experiment a verb's words are read in: the one an `exp:<n>` or a `compare:<n>` names, else the running one, else the newest. */
+export function experimentOfWords(
+	records: Records,
+	words: readonly string[],
+): ExperimentRecord | undefined {
+	for (const word of words) {
+		const [, kind, n] =
+			/^(?:gbench:\/\/[^/]+\/)?(exp|compare):(\d+)/.exec(word) ?? [];
+		const named =
+			kind === "exp"
+				? Number(n)
+				: kind && records.comparisons.get(Number(n))?.setup.experiment;
+		if (named) return records.experiments.get(named);
+	}
+	return records.experiments.running() ?? records.experiments.list()[0];
+}
+
+/** A verb of the experiment, its words read and its answer and said lines written in the experiment's own numbering. */
+export const inOwnNumbers =
+	(handler: VerbHandler<Records>): VerbHandler<Records> =>
+	async (context, request) => {
+		const { records, say } = context;
+		// read again each time: a version tried joins the experiment, a start makes one
+		const numbers = () =>
+			versionNumbersOf(records, experimentOfWords(records, request.args));
+		const typed = numbers();
+		const answer = await handler(
+			say ? { ...context, say: (line) => say(numbers().shown(line)) } : context,
+			{ ...request, args: request.args.map(typed.kept) },
+		);
+		const { shown } = numbers();
+		return {
+			...answer,
+			text: shown(answer.text),
+			next: answer.next.map(shown),
+			data: JSON.parse(shown(JSON.stringify(answer.data ?? null))),
+		};
+	};

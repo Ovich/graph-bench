@@ -211,8 +211,9 @@ export class Checkouts {
 
 	/** The checkouts whose work a stop now would cut. */
 	sending(): string[] {
-		return this.inUse().flatMap(([folder, { sending }]) =>
-			sending ? [folder] : [],
+		// a run it follows is a line under way too: replaced, its recorded calls would be cut (T16, V1-6)
+		return this.inUse().flatMap(([folder, checkout]) =>
+			checkout.sending || runUnderWay(checkout.context) ? [folder] : [],
 		);
 	}
 
@@ -248,13 +249,17 @@ export class Checkouts {
 	}
 }
 
-/** What a checkout uses the bench for now; undefined when nothing of its own goes on. */
-function usedFor({ context, inProgress }: KnownCheckout): string | undefined {
-	const { records, folder } = context;
-	if (inProgress) return "a command in progress";
-	const running = records.runs
+/** The checkout's run the bench follows that has not ended. */
+const runUnderWay = ({ records, folder }: InstanceContext) =>
+	records.runs
 		.list({ checkout: folder, limit: RUNS_LOOKED_AT })
 		.find((run) => run.status === "running" || run.status === "pending");
+
+/** What a checkout uses the bench for now; undefined when nothing of its own goes on. */
+function usedFor({ context, inProgress }: KnownCheckout): string | undefined {
+	const { records } = context;
+	if (inProgress) return "a command in progress";
+	const running = runUnderWay(context);
 	if (running) return `run ${running.graphId}/${running.name} in progress`;
 	const server = records.servers.list().find((each) => each.state === "up");
 	return server && `server ${server.url}`;
