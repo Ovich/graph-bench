@@ -220,6 +220,8 @@ export function gatherCheckouts<R extends GatheredRecords>(
 				dropVersionsFolder(join(homeAt(folder), "versions"));
 				moveEntries(homeAt(folder), copyOf(folder));
 			}
+			// V4-12: its judges' folder set aside in its copy, as T109 sets the key's (the key's own is renamePaths')
+			if (folder !== key) setJudgesAside(benchHome, folder, copyOf(folder));
 			removeRecords(benchHome, folder, key);
 		}
 		if (kept !== key && existsSync(databaseAt(kept))) {
@@ -437,6 +439,14 @@ function moveEntries(from: string, to: string, aside?: string): void {
 	}
 }
 
+/** A checkout's judges' folder (`judges/<its hash>`), when it has one, moved into `aside` under a free name (T109). */
+function setJudgesAside(benchHome: string, folder: string, aside: string): void {
+	const judges = join(benchHome, "judges", folderHash(folder));
+	if (!existsSync(judges)) return;
+	mkdirSync(aside, { recursive: true });
+	renameSync(judges, freeNameIn(aside, "judges"));
+}
+
 /** `name` in `folder`, else `name-2`, `name-3`…: the first nothing holds. */
 function freeNameIn(folder: string, name: string): string {
 	for (let suffix = 1; ; suffix++) {
@@ -501,10 +511,7 @@ function renamePaths(
 	});
 	const judges = pairs[2] as [string, string];
 	if (existsSync(judges[0])) {
-		if (existsSync(judges[1])) {
-			mkdirSync(aside, { recursive: true });
-			renameSync(judges[1], freeNameIn(aside, "judges"));
-		}
+		setJudgesAside(benchHome, key, aside);
 		renameSync(judges[0], judges[1]);
 	}
 	const database = new Database(join(homeOf(benchHome, key), "records.sqlite"));
