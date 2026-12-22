@@ -6,12 +6,11 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
-	readdirSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { join } from "node:path";
 import type { ComparisonState, RubricCriterion } from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
 import { type ComparisonRecord, Records, type SampleRecord } from "../records";
@@ -20,7 +19,7 @@ import type { JudgedExperiment } from "./comparison-for";
 import { showComparisonAnswer } from "./comparison-show";
 import { comparisonLines } from "./comparison-state";
 import { Compare, readTextsOf, shareOf } from "./index";
-import { JUDGE_FILE_MOST_BYTES } from "./judge-files";
+import { JUDGE_FILE_MOST_BYTES, judgeFilePartsOn } from "./judge-files";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
 
@@ -538,17 +537,11 @@ const textOf = (word: string, bytes: number) =>
 /** Every file of a comparison as written: each part, by path. */
 const writtenParts = ({ setup }: ComparisonRecord) =>
 	setup.files.flatMap((file) =>
-		[file.path, ...partsBeside(file.path)].map((path) => ({
+		judgeFilePartsOn(file.path).map((path) => ({
 			path,
 			text: readFileSync(path, "utf8"),
 		})),
 	);
-const partsBeside = (path: string) => {
-	const stem = basename(path).replace(/\.txt$/, ".part-");
-	return readdirSync(dirname(path))
-		.filter((name) => name.startsWith(stem))
-		.map((name) => join(dirname(path), name));
-};
 
 test("T49: a 3 MB set of outputs is handed out in files a judge reads whole, as many pairs as fit, every pair in one", () => {
 	const cases = Array.from({ length: 125 }, (_, at) => `c${at}`);
@@ -586,7 +579,7 @@ test("T49: a 200 kB pair is split into numbered parts, all named in the first, e
 	bench.add(sampleOf("exp:1/c1/v2/1", { draft: textOf("warm", 100_000) }));
 	const drawn = bench.draw();
 	const [file] = drawn.setup.files;
-	const parts = [file?.path ?? "", ...partsBeside(file?.path ?? "")];
+	const parts = judgeFilePartsOn(file?.path ?? "");
 	expect(parts.length).toBe(3);
 	const texts = parts.map((path) => readFileSync(path, "utf8"));
 	for (const text of texts)

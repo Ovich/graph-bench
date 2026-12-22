@@ -223,7 +223,7 @@ export function writeJudgeFile(
 	return parts.map((part) => part.path);
 }
 
-/** A judge file and the parts written beside it. */
+/** A judge file and the parts written beside it, in their order: a judge reads part 1, 2, 3, never as the folder lists them. */
 export const judgeFilePartsOn = (path: string): string[] => {
 	const stem = basename(path).replace(/\.txt$/, ".part-");
 	const folder = dirname(path);
@@ -232,6 +232,9 @@ export const judgeFilePartsOn = (path: string): string[] => {
 				path,
 				...readdirSync(folder)
 					.filter((name) => name.startsWith(stem))
+					.sort((one, other) =>
+						one.localeCompare(other, "en", { numeric: true }),
+					)
 					.map((name) => join(folder, name)),
 			]
 		: [path];
