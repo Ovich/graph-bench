@@ -35,3 +35,24 @@ test("numbered, as before: what changed gives way further, the marks keep room f
 		),
 	);
 });
+
+// D1-8 reopened: at 390 the list's columns ran 390 px in its 314, the Comparisons head cut at the edge and the grid sideways.
+test("narrow: how many comparisons gives way, so what stays fits the list's width at a phone's", () => {
+	const columns = versionColumnsOf(experiment, true, "narrow");
+	expect(columns.map(({ key }) => key)).not.toContain("comparisons");
+	const version = 80;
+	const least = columns
+		.filter(({ key }) => key !== "version")
+		.reduce(
+			(sum, { least = 0, width = least }) => sum + Math.max(least, width),
+			version,
+		);
+	expect(least).toBeLessThanOrEqual(PHONE);
+});
+
+test("numbered and named, alone, keep how many comparisons: nothing moves where there is room", () => {
+	for (const heads of ["named", "numbered"] as const)
+		expect(
+			versionColumnsOf(experiment, true, heads).map(({ key }) => key),
+		).toContain("comparisons");
+});

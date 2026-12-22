@@ -140,8 +140,8 @@ export function versionColumnsOf(
 			},
 			heads,
 		),
-		// the panel beside the list says it of the one open
-		...(isAlone
+		// the panel beside the list says it of the one open; narrow, it gives way so what stays fits a phone's width (D1-8)
+		...(isAlone && heads !== "narrow"
 			? [
 					{
 						key: "comparisons",
