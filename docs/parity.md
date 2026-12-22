@@ -104,7 +104,7 @@ Checking a row on a copy of real records: run with `GBENCH_HOME` set to a test h
 | `store-items`        | each item the run touched, by namespace: what it did against the seed, its steps, its node    | `gbench show <graph_id>/<run> --store`               | `data.store.ops`, `data.store.changes`                    |
 | `store-ops`          | every store call of the run, in order, with what a read found                                 | `gbench show <graph_id>/<run> --store`               | `data.store.ops`                                          |
 | `store-item`         | an item opened: its value at the end, every call on it                                        | `gbench show <graph_id>/<run> --store`               | `data.store.seed`, `data.store.changes`                   |
-| `store-change`       | what the run changed of an item, against the seed                                             | `gbench show <graph_id>/<run> --store`               | `data.store.changes`                                      |
+| `store-change`       | what the run changed of an item, against the seed; counted by kind: `2 added, 1 edited`       | `gbench show <graph_id>/<run> --store`               | `data.store.changes`                                      |
 | `store-item-ops`     | every call on an item: its step, what it did or found, its node                               | `gbench show <graph_id>/<run> --store`               | `data.store.ops`                                          |
 
 ## The Experiments screens (node-replay)
