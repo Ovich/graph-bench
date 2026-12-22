@@ -14,7 +14,7 @@ import {
 import { casesAsked } from "../cases";
 import { Compare } from "../compare";
 import { capGate } from "../cost";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -29,7 +29,7 @@ import type {
 } from "../records";
 import { ReplayRefused } from "../replay";
 import { VersionRefused, Versions } from "../versions";
-import { drafted, fromCaller } from "./draft";
+import { drafted } from "./draft";
 import {
 	experimentAddress,
 	experimentOfFile,
@@ -77,7 +77,7 @@ export const startVerbOf =
 			!existsSync(resolve(context.folder, given)) &&
 			statSync(fromRoot, { throwIfNoEntry: false })?.isFile() === true;
 		const path = isTakenFromRoot ? fromRoot : resolve(context.folder, given);
-		const typed = isTakenFromRoot ? fromCaller(request.folder, path) : asTyped;
+		const typed = isTakenFromRoot ? pathFromCaller(context, path) : asTyped;
 		const line = gbenchLine("start", typed);
 		// CLI decision 3: one preview spelling; the old one says the new and exits 3, run it
 		if (request.flags.check === true)
@@ -89,13 +89,7 @@ export const startVerbOf =
 				EXIT.stillRunning,
 			);
 		if (!existsSync(path))
-			return drafted(
-				context,
-				typed,
-				path,
-				goal.join(" ").trim(),
-				request.folder,
-			);
+			return drafted(context, typed, path, goal.join(" ").trim());
 		const answer =
 			request.flags["dry-run"] === true
 				? dryRun(context, request, path, line)

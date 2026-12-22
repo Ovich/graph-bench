@@ -6,7 +6,7 @@ import {
 	type ExperimentFile,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
@@ -105,10 +105,13 @@ export const withBeside = (
 });
 
 /** The line that starts an experiment: the last one's file again, or what a file says. */
-const startLineOf = (records: Records): string => {
-	const path = records.experiments.list().find((each) => each.setup.file)?.setup
-		.file?.path;
-	return path ? gbenchLine("start", path) : "gbench start --help";
+const startLineOf = (context: VerbContext<Records>): string => {
+	const path = context.records.experiments
+		.list()
+		.find((each) => each.setup.file)?.setup.file?.path;
+	return path
+		? gbenchLine("start", pathFromCaller(context, path))
+		: "gbench start --help";
 };
 
 /** What a file asks: all of it but the words that are for reading, and who stands behind each line. */
@@ -124,10 +127,13 @@ const askedBy = ({
  * The running experiment, its file as it was last started. An edit that asks nothing anew is taken as it is; any other is
  * started first.
  */
-export function experimentToTry(records: Records): ExperimentRecord {
+export function experimentToTry(
+	context: VerbContext<Records>,
+): ExperimentRecord {
+	const { records } = context;
 	const running = records.experiments.running();
 	if (!running)
-		throw new Stopped("no experiment is running", [startLineOf(records)]);
+		throw new Stopped("no experiment is running", [startLineOf(context)]);
 	const { path, read } = running.setup.file;
 	const now = existsSync(path)
 		? readExperimentFile(readFileSync(path, "utf8"))
@@ -143,7 +149,7 @@ export function experimentToTry(records: Records): ExperimentRecord {
 	if (!given || !Bun.deepEquals(askedBy(given), askedBy(read)))
 		throw new Stopped(
 			`${path}, or a check or a reader it names, changed since it was started: what it asks now has to be asked of every version`,
-			[gbenchLine("start", path)],
+			[gbenchLine("start", pathFromCaller(context, path))],
 		);
 	records.experiments.setup(running.n, {
 		...running.setup,

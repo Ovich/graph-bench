@@ -6,7 +6,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
@@ -121,7 +121,10 @@ export async function setAsideVerb(
 		const on = judgedOnOf(records, held, name);
 		return on !== undefined && on < rubric;
 	});
-	const line = gbenchLine("start", held.setup.file.path);
+	const line = gbenchLine(
+		"start",
+		pathFromCaller(context, held.setup.file.path),
+	);
 	return answerOf(
 		context,
 		"set-aside",

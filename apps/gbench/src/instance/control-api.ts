@@ -161,9 +161,12 @@ export async function answerVerb(
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
 	const command = request.command ?? commandOf(verb, request);
-	const answer = await verbRoutes[verb](context, request).catch((error) =>
-		failedAnswer(context, verb, error, command),
-	);
+	const answer = await verbRoutes[verb](
+		request.callerFolder
+			? { ...context, callerFolder: request.callerFolder }
+			: context,
+		request,
+	).catch((error) => failedAnswer(context, verb, error, command));
 	try {
 		context.records.activity.add({
 			kind: "verb",

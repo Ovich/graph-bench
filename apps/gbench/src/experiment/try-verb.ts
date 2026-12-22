@@ -150,7 +150,7 @@ async function tried(
 	asked: TryAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const running = experimentToTry(records);
+	const running = experimentToTry(context);
 	const { only } = asked;
 	const { tuning } = running.setup.cases;
 	const typed = asked.version();

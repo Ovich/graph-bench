@@ -135,7 +135,7 @@ async function finished(
 			besideIt(Versions.named(at, before.finished.version), asked),
 			finishedAnswer(context, before.experiment, before.finished),
 		);
-	const running = experimentToTry(records);
+	const running = experimentToTry(context);
 	const version = versionOf(context, asked, (twin) =>
 		gbenchLine("finish", twin),
 	);

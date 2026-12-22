@@ -5,7 +5,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -77,6 +77,9 @@ export async function budgetVerb(
 		.list()
 		.filter(({ done }) => done >= 3);
 	return waiting
-		? { ...shown, next: [gbenchLine("start", waiting.file)] }
+		? {
+				...shown,
+				next: [gbenchLine("start", pathFromCaller(context, waiting.path))],
+			}
 		: shown;
 }

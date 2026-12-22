@@ -331,6 +331,7 @@ async function instanceAnswer(
 			args: command.args,
 			flags,
 			folder,
+			callerFolder: process.cwd(),
 			inputText:
 				typeof patch === "string"
 					? await readGivenText(patch)

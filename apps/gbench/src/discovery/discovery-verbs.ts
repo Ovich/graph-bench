@@ -1,6 +1,6 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
 import { readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import {
 	EXIT,
 	resumeLineOf,
@@ -8,7 +8,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Capture, type CaptureState, captureStateText } from "../capture";
-import { gbenchLine, oneLine } from "../lib/command-lines";
+import { gbenchLine, oneLine, pathFromCaller } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
@@ -475,7 +475,7 @@ async function notAttachedAnswer(
 					: "nothing attached; this checkout's server does not answer yet, and is attached once it does",
 				...own.map(
 					({ urls, folder = "" }) =>
-						`${urls[0]}  ${relative(context.folder, folder) || "."}`,
+						`${urls[0]}  ${pathFromCaller(context, folder)}`,
 				),
 			].join("\n"),
 			own.length > 1 ? own.map(attach) : ["gbench"],

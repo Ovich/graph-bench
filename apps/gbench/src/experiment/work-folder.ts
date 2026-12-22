@@ -1,8 +1,8 @@
 // The one folder an agent works in: each of its commits can be a version, and the bench replays them from a copy of its own,
 // so the folder is never needed again for one that was tried.
 import { existsSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
-import { gbenchLine } from "../lib/command-lines";
+import { basename, dirname, join } from "node:path";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
@@ -58,7 +58,7 @@ export function nextVersionOn(
 	const { records, folder } = context;
 	const { commit } = Versions.named(Versions.at(context), from);
 	const work = workFolderOf(context);
-	const path = relative(folder, work).replaceAll("\\", "/") || ".";
+	const path = pathFromCaller(context, work);
 	const tryLine = gbenchLine("try", path);
 	const branch = Versions.freeBranch(folder, basename(work));
 	const short = commit.slice(0, 7);

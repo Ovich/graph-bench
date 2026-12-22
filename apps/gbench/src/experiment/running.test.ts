@@ -58,6 +58,18 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	expect(shop.sent).toHaveLength(36);
 });
 
+test("T47: typed in a subfolder, the next version's lines name the work folder from there", async () => {
+	const shop = shopWith();
+	shop.context.callerFolder = join(shop.folder, "packages", "graph-server");
+	const started = await shop.judged(shop.start());
+	expect(started.next).toEqual([
+		expect.stringMatching(
+			/^git worktree add \.\.\/\.\.\/\.\.\/shop-work -b shop-work [0-9a-f]{7}$/,
+		),
+	]);
+	expect(started.text).toContain("then gbench try ../../../shop-work;");
+});
+
 test("the same line again sends nothing and asks no judge; the same verdict", async () => {
 	const shop = shopWith();
 	await shop.judged(shop.start());

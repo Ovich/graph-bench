@@ -1,5 +1,6 @@
 // `gbench` command lines that run as printed in sh, PowerShell 7 and Windows PowerShell 5.1 (D15, fixes#D1, D10).
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
+import type { VerbContext } from "./verb-handler";
 import { GBENCH_VERSION } from "./version";
 
 /** A graph_id the bench attaches (SECURITY.md): it goes bare into addresses and printed command lines. */
@@ -35,6 +36,19 @@ export function quotedWord(value: string): string | undefined {
 export function gbenchLine(...words: string[]): string {
 	return runnableLine(words) ?? notRunnableLine(words[0]);
 }
+
+/**
+ * A path as the folder the command was typed in reaches it, `/`-separated: every path a printed line names goes through
+ * here (T39, T47), so it runs as printed where the agent is; tests/conventions/caller-paths.test.ts holds the rest to it.
+ */
+export const pathFromCaller = (
+	{
+		folder,
+		callerFolder,
+	}: Pick<VerbContext<unknown>, "folder" | "callerFolder">,
+	path: string,
+): string =>
+	relative(callerFolder ?? folder, path).replaceAll("\\", "/") || ".";
 
 /** The command the agent runs gbench with (T15): `npx -y graph-bench@<version>`, the dev shim, or `gbench` on PATH. */
 export function invokedCommand(env = process.env): string {

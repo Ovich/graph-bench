@@ -456,12 +456,14 @@ test("T39: start run from a subfolder prints each path as it resolves from there
 		typed: string,
 		flags: Record<string, boolean> = {},
 	): Promise<VerbAnswer> =>
-		startVerbOf({})(context, {
+		// as the CLI sends it (T47): the project's folder, and the one the command was typed in
+		startVerbOf({})({ ...context, callerFolder: below }, {
 			verb: "start",
 			args: [resolve(below, typed)],
 			typed,
 			flags,
-			folder: below,
+			folder,
+			callerFolder: below,
 		} as never);
 	const drafted = await startBelow("intake");
 	expect(drafted.text.split("\n")[0]).toStartWith(

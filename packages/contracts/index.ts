@@ -52,8 +52,10 @@ export interface VerbRequest {
 	args: string[];
 	/** The flags as `lib/` parsed them, without their dashes. */
 	flags: Record<string, string | boolean>;
-	/** The caller's working folder. */
+	/** The project's folder, as the CLI opened it from the caller's. */
 	folder: string;
+	/** The folder the command was typed in: every path a printed line names is relative to it (T47). */
+	callerFolder?: string;
 	/** `--input-file`, `--input -`: read by the CLI, unparsed. */
 	inputText?: string;
 	/** `--value-file`, `--value -`: read by the CLI, unparsed. */

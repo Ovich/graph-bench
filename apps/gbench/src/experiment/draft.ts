@@ -2,10 +2,10 @@
 // as `experiments/<graph>.yaml` in the checkout, untracked, every value the agent writes left as a `<fill: …>` the dry run
 // names by line. A path that is no file is refused with what it may have meant, never drafted.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, extname, join, relative } from "node:path";
+import { basename, extname, join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
@@ -48,22 +48,16 @@ function keptOf(records: Records, graph: string, dataVersion?: string) {
 	};
 }
 
-/** A path as the caller's folder reaches it, `/`-separated: what an answer or a `next:` line prints (T39). */
-export const fromCaller = (callerFolder: string, path: string): string =>
-	relative(callerFolder, path).replaceAll("\\", "/") || ".";
-
 const isPathLike = (typed: string) =>
 	/[/\\]/.test(typed) || [".yaml", ".yml"].includes(extname(typed));
 
-/** The experiment files there are, beside the checkout's root and in `experiments/`. */
+/** The experiment files there are, beside the checkout's root and in `experiments/`, as from the project's folder. */
 function filesThere(folder: string): string[] {
 	return [folder, join(folder, DRAFTS)].flatMap((each) =>
 		existsSync(each)
 			? readdirSync(each)
 					.filter((name) => [".yaml", ".yml"].includes(extname(name)))
-					.map((name) =>
-						relative(folder, join(each, name)).replaceAll("\\", "/"),
-					)
+					.map((name) => pathFromCaller({ folder }, join(each, name)))
 			: [],
 	);
 }
@@ -73,12 +67,11 @@ function missingFile(
 	context: VerbContext<Records>,
 	typed: string,
 	path: string,
-	callerFolder: string,
 ): VerbAnswer {
 	const files = filesThere(context.folder);
 	// as reached from the caller's folder, else as from the project root
 	const guess =
-		closestName(relative(context.folder, path).replaceAll("\\", "/"), files) ??
+		closestName(pathFromCaller({ folder: context.folder }, path), files) ??
 		closestName(typed.replaceAll("\\", "/"), files);
 	const stem = basename(path, extname(path));
 	const served = Versions.servedGraphIdsOf(context.folder);
@@ -88,11 +81,11 @@ function missingFile(
 		: guess
 			? undefined
 			: nearGraphOf(stem, served);
-	const meant = guess && fromCaller(callerFolder, join(context.folder, guess));
+	const meant = guess && pathFromCaller(context, join(context.folder, guess));
 	return refused(
 		context,
 		"start",
-		`no file ${typed}${meant ? `: did you mean ${meant}?` : ""}${graph ? `; gbench start ${graph} drafts ${fromCaller(callerFolder, join(context.folder, DRAFTS, `${graph}.yaml`))}` : ""}`,
+		`no file ${typed}${meant ? `: did you mean ${meant}?` : ""}${graph ? `; gbench start ${graph} drafts ${pathFromCaller(context, join(context.folder, DRAFTS, `${graph}.yaml`))}` : ""}`,
 		[
 			...(meant ? [gbenchLine("start", meant, "--dry-run")] : []),
 			...(graph ? [gbenchLine("start", graph)] : []),
@@ -106,10 +99,8 @@ export function drafted(
 	typed: string,
 	resolved: string,
 	goal: string,
-	callerFolder: string,
 ): VerbAnswer {
-	if (isPathLike(typed))
-		return missingFile(context, typed, resolved, callerFolder);
+	if (isPathLike(typed)) return missingFile(context, typed, resolved);
 	const { records, folder } = context;
 	const served = Versions.servedGraphIdsOf(folder);
 	// the working tree's dataVersion: an entry kept under another is stale, no case to draft from
@@ -146,7 +137,7 @@ export function drafted(
 		);
 	const file = `${DRAFTS}/${graph}.yaml`;
 	const path = join(folder, file);
-	const shown = fromCaller(callerFolder, path);
+	const shown = pathFromCaller(context, path);
 	if (existsSync(path))
 		return answerOf(
 			context,
