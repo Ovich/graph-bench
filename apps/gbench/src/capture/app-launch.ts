@@ -125,6 +125,18 @@ export function holdsLifelineForAppServers(
 	});
 }
 
+/** What `npx --package <p> gbench` (or `-c`) tells its child npx: there, the app's `npx @scope/pkg` would run `@scope/pkg` as a command. */
+const OUTER_NPX_CALL = new Set(["npm_config_package", "npm_config_call"]);
+
+/** The shell's environment without the npm exec call that started gbench (V3-8): the app's own npx reads its words afresh. */
+function withoutOuterNpxCall(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return Object.fromEntries(
+		Object.entries(env).filter(
+			([key]) => !OUTER_NPX_CALL.has(key.toLowerCase()),
+		),
+	);
+}
+
 /**
  * What the app runs with: the env file's `NODE_OPTIONS` (a server started with one in its shell ignores the file's),
  * then the shell's, each without an older hook, then ours; writing into this checkout's capture folder. The loaders
@@ -153,7 +165,7 @@ function appEnvironmentOf(folder: string): {
 	}
 	return {
 		env: {
-			...process.env,
+			...withoutOuterNpxCall(process.env),
 			NODE_OPTIONS: nodeOptions,
 			[CAPTURE_DIR_KEY]: captureFolderOf(folder),
 			// the hook marks its load with it: doctor names an app that outlived its record (T43)

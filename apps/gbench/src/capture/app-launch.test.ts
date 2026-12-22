@@ -97,6 +97,26 @@ test("the app runs with the hook, its flags untouched, its output and exit code 
 	expect(gbench(["record", ...APP]).status).toBe(2);
 }, 180_000);
 
+test("gbench run by `npx --package … gbench`: the app's own npx keeps its words' meaning, npm exec's call left out of its env (V3-8)", () => {
+	const ran = gbench(
+		[
+			"record",
+			"--ok",
+			"yes",
+			"--",
+			"bun",
+			"-e",
+			"console.log('app sees', process.env.npm_config_package ?? 'no package', '|', process.env.npm_config_call ?? 'no call', '|', process.env.npm_command)",
+		],
+		{
+			npm_command: "exec",
+			npm_config_package: "graph-bench-0.3.0.tgz",
+			npm_config_call: "gbench",
+		},
+	);
+	expect(ran.stdout).toContain("app sees no package | no call | exec");
+}, 60_000);
+
 test("refused under NODE_ENV=production, nothing started", () => {
 	const ran = gbench(["record", "--ok", "yes", ...APP], {
 		NODE_ENV: "production",
