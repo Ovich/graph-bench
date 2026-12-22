@@ -84,6 +84,12 @@ export interface DiscoveryRecords {
 			/** The mark the row sets on its graph (D28); null clears it. */
 			mark?: GraphMark | null;
 		}): number;
+		/** The seqs of the rows marking a graph since its last clear; the records' (SH3-4), none in a stand-in. */
+		markSeqsOf?(graphId: string): number[];
+		since?(
+			seq: number,
+			limit: number,
+		): { text: string; mark?: GraphMark | null }[];
 	};
 }
 
@@ -219,6 +225,8 @@ function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
 /** The servers and graphs one instance attached, their state kept in the records and in memory. */
 export class AttachedServers {
 	private readonly reachabilityByUrl = new Map<string, Reachability>();
+	/** The servers this bench has seen answer: its first answer from each settles what an earlier bench left (SH3-4). */
+	private readonly answeredOnce = new Set<string>();
 	/** The check under way of each server, and which question it is. */
 	private readonly checks = new Map<
 		string,
@@ -704,6 +712,10 @@ export class AttachedServers {
 		}
 		this.reachabilityByUrl.set(url, next);
 		if (next.kind !== previous.kind) this.recordChange(url, previous, next);
+		else if (next.kind === "up" && outcome === "answered")
+			this.clearSilenceLeftBefore(url);
+		if (next.kind === "up" && outcome === "answered")
+			this.answeredOnce.add(url);
 		if (read?.kind === "read" && probed.ok)
 			this.reconcile(url, probed.info.language, read.graphs, previous);
 		return next;
@@ -775,6 +787,47 @@ export class AttachedServers {
 			return sibling;
 		}
 		return undefined;
+	}
+
+	/**
+	 * SH3-4: at this bench's first answer from a server it found recorded up, a down mark its graphs still carry from an
+	 * earlier bench's look that missed it (a restart while the server ran) is cleared, as the "back" that bench never saw
+	 * would have: to the graph's runs' mark, or none. A failed run's mark is the graph's own and stays.
+	 */
+	private clearSilenceLeftBefore(url: string) {
+		if (this.answeredOnce.has(url)) return;
+		const silences = new Set(
+			(["cant-reach", "unhealthy", "needs-credentials"] as const).map((kind) =>
+				changeText(
+					url,
+					{ kind: "up" } as Reachability,
+					{
+						kind,
+					} as Reachability,
+				),
+			),
+		);
+		for (const graph of this.graphRows())
+			if (graph.url === url && graph.state !== "gone") {
+				const { activity } = this.records;
+				const last = activity.markSeqsOf?.(graph.graphId).at(-1);
+				const row =
+					last === undefined ? undefined : activity.since?.(last - 1, 1)[0];
+				if (row?.mark !== "down" || !silences.has(row.text)) continue;
+				this.records.activity.add({
+					kind: "event",
+					act: false,
+					graphId: graph.graphId,
+					text: changeText(
+						url,
+						{ kind: "cant-reach" } as Reachability,
+						{
+							kind: "up",
+						} as Reachability,
+					),
+					mark: this.runsMarkOf(graph.graphId),
+				});
+			}
 	}
 
 	private recordChange(

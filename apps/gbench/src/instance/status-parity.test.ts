@@ -677,3 +677,49 @@ test("SH3-4 parity: a graph's mark after an instance restart, its server kept: d
 	// the page's mark is the newest row's that sets one: none left down
 	expect(lastMark).not.toBe("down");
 }, 30_000);
+
+test("SH3-4 parity: a restarted bench whose server stayed up clears its graphs' down marks at its first look, never a failed run's", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith(
+			'{"node_version":"22","graphs":{"agent":"./g.ts:graph","other":"./o.ts:graph"}}',
+		),
+	);
+	const { records } = context;
+	// what the bench before left: the server and its graphs recorded up, a down mark from the moment it missed it, and
+	// another graph's failed run
+	records.servers.upsert({ url: server.url, language: "js", state: "up" });
+	for (const graphId of ["agent", "other"])
+		records.graphs.upsert({
+			graphId,
+			url: server.url,
+			language: "js",
+			state: "up",
+		});
+	records.activity.add({
+		kind: "event",
+		act: false,
+		graphId: "agent",
+		text: `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console · if it does not come back on its own, ask your agent to start it again`,
+		mark: "down",
+	});
+	records.activity.add({
+		kind: "event",
+		act: false,
+		graphId: "other",
+		text: "run other/r2 failed: RuntimeError",
+		mark: "down",
+	});
+	// this bench's first look at it: up
+	await Discovery.open(records, context).viewNow();
+	const markOf = (graphId: string) =>
+		records.activity
+			.tail(50)
+			.filter((row) => row.graphId === graphId && row.mark !== undefined)
+			.at(-1)?.mark;
+	expect(markOf("agent")).not.toBe("down");
+	expect(markOf("other")).toBe("down");
+	const { lines, status } = await both(context);
+	parity(lines, "its server up", status.servers[server.url]?.state);
+}, 30_000);
