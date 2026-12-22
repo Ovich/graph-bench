@@ -7,13 +7,14 @@ import { busyWithOf, type InstanceRecord } from "./instance-record";
 /** A live instance on its port that did not answer within the bound: busy, and the command was not sent (T38). */
 export class InstanceBusy extends Error {
 	constructor(
-		readonly pid: number,
+		/** Null while another gbench is still starting it, before its process is recorded (T115b). */
+		readonly pid: number | null,
 		readonly port: number,
 		/** What it said it is busy with, when it said (migrating its records). */
 		readonly busyWith?: string,
 	) {
 		super(
-			`instance busy (pid ${pid}) on :${port}${busyWith ? `, ${busyWith}` : ""}: no answer in time; not started: run the same line again`,
+			`instance busy (${pid === null ? "another gbench is starting it" : `pid ${pid}`}) on :${port}${busyWith ? `, ${busyWith}` : ""}: no answer in time; not started: run the same line again`,
 		);
 	}
 }

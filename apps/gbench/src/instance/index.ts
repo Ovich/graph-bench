@@ -197,6 +197,13 @@ const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
 const busyWaitLeft = (waitsEndAt: number) =>
 	Math.max(1, Math.min(INSTANCE_BUSY_WAIT_MS, waitsEndAt - performance.now()));
 
+/** How long a start is waited for now, its own or another gbench's (T115b): its bound, within what is left until `waitsEndAt`. */
+const startWaitLeft = (waitsEndAt: number) =>
+	Math.max(
+		1,
+		Math.min(INSTANCE_START_LIMIT_MS, waitsEndAt - performance.now()),
+	);
+
 /**
  * The folder's instance, of this CLI's version (graph-bench-connect#D9, #D21): equal joins; an older instance is
  * stopped as `--stop` does and this CLI's started; a newer one throws `InstanceTooNew`. One that lives and does not
@@ -275,7 +282,8 @@ async function runningOrStarted(
 	const running = await recordedRunning(readInstanceRecord(canonical));
 	if (running) return { record: running, started: false };
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
-		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26).
+		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26), within the
+		// command's one deadline (T38); not answering by then, it is busy, even before its process is recorded (T115b)
 		await waitedOrBusy(
 			canonical,
 			waitUntil(
@@ -283,9 +291,10 @@ async function runningOrStarted(
 					const starting = readInstanceRecord(canonical);
 					return starting !== null && (await instanceAnswers(starting));
 				},
-				INSTANCE_START_LIMIT_MS,
+				startWaitLeft(waitsEndAt),
 				"the instance another gbench is starting",
 			),
+			{ isJoining: true },
 		);
 		return {
 			record: readInstanceRecord(canonical) as InstanceRecord,
@@ -306,6 +315,7 @@ async function runningOrStarted(
 async function waitedOrBusy(
 	canonical: string,
 	waiting: Promise<void>,
+	{ isJoining = false }: { isJoining?: boolean } = {},
 ): Promise<void> {
 	try {
 		await waiting;
@@ -317,6 +327,9 @@ async function waitedOrBusy(
 				record.port,
 				busyWithOf(canonical, record.pid),
 			);
+		// T115b: another gbench's start, its process not recorded yet: busy, the same line joins it, never broken
+		if (isJoining && record !== null && record.pid === null)
+			throw new InstanceBusy(null, record.port);
 		throw error;
 	}
 }
@@ -397,7 +410,8 @@ async function startHoldingLock(
 					);
 				return false;
 			},
-			INSTANCE_START_LIMIT_MS,
+			// T115b: within the command's one deadline (T38); alive past it, busy (T102)
+			startWaitLeft(waitsEndAt),
 			`the instance on port ${port}`,
 		),
 	);
@@ -463,7 +477,11 @@ function upgradeCopyLines(upgradeCopy: UpgradeCopy | undefined): string[] {
 	];
 }
 
-async function startOrJoin(folder: string): Promise<{
+async function startOrJoin(
+	folder: string,
+	/** The command's one deadline for its waits (T38); a test gives a short one. */
+	waitsEndAt?: number,
+): Promise<{
 	port: number;
 	/** The page's plain address (index#1242 A). */
 	url: string;
@@ -475,7 +493,7 @@ async function startOrJoin(folder: string): Promise<{
 	/** Says an upgrade that dropped rows, and where they are kept; empty for none. */
 	upgraded: string[];
 }> {
-	const running = await runningInstance(folder);
+	const running = await runningInstance(folder, waitsEndAt);
 	return {
 		port: running.record.port,
 		url: pageUrlOf(running.record),

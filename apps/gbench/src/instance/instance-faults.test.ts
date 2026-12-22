@@ -12,6 +12,8 @@ import { Instance, verbFailureAnswer } from "./index";
 import {
 	canonicalFolder,
 	projectFolderOf,
+	releaseStartLock,
+	takeStartLock,
 	writeBusyWith,
 	writeInstanceRecord,
 } from "./instance-record";
@@ -202,4 +204,34 @@ test("T108b: an instance that stopped itself idle is said so by doctor; one stop
 	expect(instanceLines(await Instance.read(folder))).toEqual([
 		"instance  port 1  not running",
 	]);
+});
+
+test("T115b: joining another gbench's start whose process is not recorded yet is busy by the command's deadline: exit 3, the same line, never broken", async () => {
+	const folder = projectFolder();
+	writeInstanceRecord({
+		folder,
+		port: 47_499,
+		secret: "s",
+		pid: null,
+		startedAt: null,
+	});
+	// the other gbench holds the start lock and has not spawned yet
+	expect(takeStartLock(folder, 60_000)).toBe(true);
+	try {
+		const startedAt = performance.now();
+		const error = await Instance.startOrJoin(
+			folder,
+			performance.now() + 600,
+		).catch((thrown: unknown) => thrown);
+		// the command's deadline, never INSTANCE_START_LIMIT_MS's own 30 s
+		expect(performance.now() - startedAt).toBeLessThan(5_000);
+		const answer = verbFailureAnswer(error, "gbench://x", ["record"]);
+		expect(answer.exit).toBe(EXIT.stillRunning);
+		expect(answer.text).toBe(
+			"instance busy (another gbench is starting it) on :47499: no answer in time; not started: run the same line again",
+		);
+		expect(answer.next).toEqual(["gbench record"]);
+	} finally {
+		releaseStartLock(folder);
+	}
 });
