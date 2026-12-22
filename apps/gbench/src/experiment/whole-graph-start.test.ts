@@ -842,3 +842,41 @@ test("T131 reopened: a re-tag the bench's own read made before the dry run is st
 	);
 	expect((await dry()).text).not.toContain("re-tagged");
 }, 30_000);
+
+test("V5-7: a tags script changed with its balance key is said re-tagged by the next dry run, once", async () => {
+	const { folder, records, start } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+		invoked("e3", "u1"),
+	]);
+	const tagsUnder = (key: string) =>
+		writeFileSync(
+			join(folder, "case-tags.mjs"),
+			`export default ({ input }) => ["${key}:" + input.userId];`,
+		);
+	tagsUnder("user");
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set());
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	const text = filled(readFileSync(path, "utf8"));
+	const dryBalancedBy = async (key: string) => {
+		writeFileSync(
+			path,
+			text.replace(
+				/cases: \{[^}]*\}/,
+				`cases: { from: intake, balance: ${key}, at most: 24 }`,
+			),
+		);
+		return (await start("experiments/intake.yaml", { "dry-run": true })).text;
+	};
+	expect(await dryBalancedBy("user")).not.toContain("re-tagged");
+	tagsUnder("who");
+	const retagged = await dryBalancedBy("who");
+	expect(retagged).toContain("with who:u1");
+	expect(retagged).toContain("\n  re-tagged 3 cases (case-tags changed)");
+	expect(await dryBalancedBy("who")).not.toContain("re-tagged");
+});
