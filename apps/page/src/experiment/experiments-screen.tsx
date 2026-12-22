@@ -62,7 +62,7 @@ export function ExperimentsScreen(props: ScreenProps) {
 }
 
 /** The overview's answers counted: one more at each new value it is read as, none at a live seq alone. */
-export interface OverviewAnswer<Overview> {
+interface OverviewAnswer<Overview> {
 	overview: Overview;
 	at: number;
 }
