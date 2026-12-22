@@ -28,8 +28,11 @@ export const judgingAgentBeside = (): string =>
  * C3-2-10: judge files asked for and never answered: the likeliest why, said by the line and `gbench judge` alike (and
  * so by the page's halt words, which show the line's cause), with the judging agent's prompt for the main session.
  */
-export const judgesUnheardWhy = (folder: string): string =>
-	`a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${folder}: ${judgingAgentLine()}`;
+export function judgesUnheardWhy(folder: string): string {
+	const home = benchHomeOf();
+	const command = `${isOwnHome(home) ? "" : `GBENCH_HOME=${home} `}${invokedCommand()} judge`;
+	return `a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${folder}: \`${command}\``;
+}
 
 export interface JudgesWait {
 	pollMs: number;

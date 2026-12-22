@@ -39,7 +39,7 @@ test("waits for files, is given each once, and ends when nothing is left", async
 	expect(ended.text).toContain("taken and not answered");
 	// C3-2-10: asked for and never answered: the likeliest why, and the judging agent's prompt from the main session
 	expect(ended.text).toContain(
-		`a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${shop.folder}: `,
+		`a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${shop.folder}: \``,
 	);
 	for (const file of files) answerJudgeFile(file);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
@@ -59,7 +59,7 @@ test("C3-2-10: files handed out and unanswered past the judges' time: gbench jud
 	);
 	expect(unheard.exit).toBe(3);
 	expect(unheard.text).toContain(
-		`still with the judges; no judge answered in 6 min: a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${shop.folder}: `,
+		`still with the judges; no judge answered in 6 min: a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${shop.folder}: \``,
 	);
 	expect(unheard.text).not.toContain("no judging agent asked");
 	await line;
