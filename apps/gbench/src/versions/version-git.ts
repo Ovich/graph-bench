@@ -41,9 +41,20 @@ export function jsonAt(folder: string, commit: string, file: string): unknown {
 	}
 }
 
+/** Each folder's checkout root as git said it: a found one stays, a git process costs. */
+const rootsOf = new Map<string, string>();
+
+function toplevelOf(folder: string): string | undefined {
+	const held = rootsOf.get(folder);
+	if (held) return held;
+	const root = git(folder, "rev-parse", "--show-toplevel");
+	if (root) rootsOf.set(folder, root);
+	return root;
+}
+
 /** The root of the git checkout holding `folder`. */
 export function repoRootOf(folder: string): string {
-	const root = git(folder, "rev-parse", "--show-toplevel");
+	const root = toplevelOf(folder);
 	if (!root)
 		throw new VersionRefused(
 			`${folder} is not in a git repository: a version is code at a commit`,
@@ -54,9 +65,7 @@ export function repoRootOf(folder: string): string {
 
 /** The root of the worktree holding `folder` (a subfolder named by `version add` included); the folder when git knows none. */
 export function worktreeRootOf(folder: string): string {
-	const root = existsSync(folder)
-		? git(folder, "rev-parse", "--show-toplevel")
-		: undefined;
+	const root = existsSync(folder) ? toplevelOf(folder) : undefined;
 	return root ? resolve(root) : folder;
 }
 
@@ -282,8 +291,17 @@ export const textInCommit = (
 ): string | undefined => git(repoRoot, "show", `${commit}:${path}`);
 
 /** A commit's code in one word, the same for two commits that hold the same. */
-export const codeOf = (repoRoot: string, commit: string): string =>
-	git(repoRoot, "rev-parse", `${commit}^{tree}`) ?? commit;
+export function codeOf(repoRoot: string, commit: string): string {
+	const held = treesOf.get(commit);
+	if (held) return held;
+	const tree = git(repoRoot, "rev-parse", `${commit}^{tree}`);
+	// a full commit id names one tree for ever; a ref may move
+	if (tree && FULL_COMMIT.test(commit)) treesOf.set(commit, tree);
+	return tree ?? commit;
+}
+
+const FULL_COMMIT = /^[0-9a-f]{40}$/;
+const treesOf = new Map<string, string>();
 
 /** The longest diff text the page is sent: past it, the files after are named with their counts only. */
 const DIFF_TEXT_MAX = 400_000;

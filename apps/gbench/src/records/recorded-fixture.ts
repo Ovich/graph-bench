@@ -20,6 +20,8 @@ export function asRecordedCall(
 		join(benchHomeOf(home), "projects", folderHash(folder), "records.sqlite"),
 	);
 	try {
+		// one write to disk, not two
+		database.run("BEGIN");
 		database.run(
 			`UPDATE labs SET source = json_set(
 				json_object('from', 'call', 'address', ?, 'graphId', 'g', 'node', 'n', 'n', ?),
@@ -31,6 +33,7 @@ export function asRecordedCall(
 			"UPDATE labs SET source = json_remove(source, '$.case') WHERE name = ? AND json_extract(source, '$.case') IS NULL",
 			[name],
 		);
+		database.run("COMMIT");
 	} finally {
 		database.close();
 	}

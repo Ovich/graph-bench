@@ -108,10 +108,24 @@ const onDisk = (root: string): VersionFiles => ({
 			: undefined,
 });
 
-const inCommit = (repoRoot: string, commit: string): VersionFiles => ({
-	namesIn: (folder) => filesInCommit(repoRoot, commit, folder),
-	text: (path) => textInCommit(repoRoot, commit, path),
-});
+/** A commit's files, each folder listed and each file read once: a commit does not change, a git process costs. */
+function inCommit(repoRoot: string, commit: string): VersionFiles {
+	const names = new Map<string, readonly string[]>();
+	const texts = new Map<string, string | undefined>();
+	return {
+		namesIn: (folder) => {
+			const listed =
+				names.get(folder) ?? filesInCommit(repoRoot, commit, folder);
+			names.set(folder, listed);
+			return listed;
+		},
+		text: (path) => {
+			if (!texts.has(path))
+				texts.set(path, textInCommit(repoRoot, commit, path));
+			return texts.get(path);
+		},
+	};
+}
 
 /** A folder, then each one above it to the root (`""`): a workspace's lockfile is there. */
 function levelsOf(folder: string): string[] {
