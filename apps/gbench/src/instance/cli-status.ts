@@ -16,8 +16,11 @@ import type { InstanceContext } from "./verb-routes";
 export function cliStatusOf(
 	context: InstanceContext,
 	servers: ServerView[],
+	hooksOf: (
+		serverUrls: string[],
+	) => Map<string, string> = Capture.hooksOfServers,
 ): CliStatus {
-	const hooked = Capture.hooksOfServers(servers.map((server) => server.url));
+	const hooked = hooksOf(servers.map((server) => server.url));
 	const { words, isHooked } = serverStatusOf(context, servers, hooked);
 	// the brief says it only while nothing is attached: a server attached by URL answers for the project
 	const appProject = servers.length ? undefined : appProjectLine(context);
@@ -53,7 +56,8 @@ export function polledCliStatusOf(
 	const mark = context.records.changeMark();
 	if (last && last.mark === mark && now - last.at < POLL_REUSE_MS)
 		return last.status;
-	const status = cliStatusOf(context, servers());
+	// P-1: the records change at every call of a run, so the probe is reused by its own reading too
+	const status = cliStatusOf(context, servers(), Capture.hooksOfServersOnPoll);
 	lastOf.set(context.records, { at: now, mark, status });
 	return status;
 }

@@ -294,8 +294,9 @@ function serversOf(
 		});
 		servers.set(graph.url, server);
 	}
-	// SH3-13: the hook's load mark, as bare gbench and doctor read it: hooked with no capture file yet is on, not off
-	const hooked = Capture.hooksOfServers(
+	// SH3-13: the hook's load mark, as bare gbench and doctor read it: hooked with no capture file yet is on, not off;
+	// P-1: read as a poll reads it, the process probe not on every request
+	const hooked = Capture.hooksOfServersOnPoll(
 		[...servers.values()].filter(({ up }) => up).map(({ url }) => url),
 	);
 	// T51: as doctor, a capture state only for a server that answers: a stopped one's hook says nothing now

@@ -35,7 +35,6 @@ import {
 	isHookedAppRunning,
 	olderHookLine,
 	type ProcessProbe,
-	serversOfPids,
 	shortCommand,
 	systemProbe,
 	writerRole,
@@ -45,6 +44,7 @@ import {
 import { askYesNo } from "./confirm";
 import { hookLoadsOf, recordedAppPids } from "./hook-files";
 import { captureFolderOf, type PinnedHook } from "./hook-location";
+import { hooksOfLoads, hooksOfServersOnPoll } from "./hooks-on-poll";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
 import {
 	findPythonEnvironment,
@@ -514,16 +514,11 @@ export const Capture = {
 		serverUrls: string[],
 		probe?: ProcessProbe,
 	): Map<string, string> {
-		const loads = hookLoadsOf();
-		return new Map(
-			serversOfPids([...loads.keys()], serverUrls, probe).flatMap(
-				({ pid, server }) => {
-					const hook = loads.get(pid);
-					return server && hook ? [[server, hook] as const] : [];
-				},
-			),
-		);
+		return hooksOfLoads(hookLoadsOf(), serverUrls, probe);
 	},
+
+	/** The same for a page's poll (P-1): the process probe read once per change, then at most every two seconds, unblocking. */
+	hooksOfServersOnPoll,
 
 	/** The same, read from a capture folder an instance's records name (purge's "left" lines). */
 	writersIn(
