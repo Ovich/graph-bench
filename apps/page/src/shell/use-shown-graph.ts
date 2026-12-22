@@ -32,6 +32,19 @@ export const isStructureAsked = (
 	!isAppServer(server) &&
 	(shownGraph?.state ?? "up") === "up";
 
+/** The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13). */
+export function isRunReading(read: {
+	isShown: boolean;
+	runsRead: boolean;
+	listed: readonly string[];
+	askedRun: string | undefined;
+}): boolean {
+	return (
+		!read.isShown &&
+		(!read.runsRead || read.listed.some((name) => name === read.askedRun))
+	);
+}
+
 export function useShownGraph(options: {
 	place: GraphPlace | undefined;
 	graphs: GraphState[];
@@ -101,9 +114,12 @@ export function useShownGraph(options: {
 	const failedCalls = calls.rows.filter(isFailedModelCall);
 	const pickableRuns = place ? view.runs : [];
 	// The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13).
-	const runReading =
-		!shownRun &&
-		(!view.runsRead || view.runs.some((run) => run.name === askedRun));
+	const runReading = isRunReading({
+		isShown: shownRun !== undefined,
+		runsRead: view.runsRead,
+		listed: view.runs.map((run) => run.name),
+		askedRun,
+	});
 	// The run is shown but its rows are not read yet: the table's header, no rows (experience-fixes#D13).
 	const callsReading = shownRun !== undefined && !calls.rowsRead;
 	return {
