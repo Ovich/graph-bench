@@ -12,6 +12,7 @@ import type {
 	RunDetail,
 	RunListing,
 	RunSummary,
+	StoreView,
 } from "@graph-bench/contracts";
 import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { Cache } from "../cache";
@@ -126,21 +127,27 @@ export function costResponse(records: Records, params: CallsParams): Response {
 	return Response.json(Cost.ofRun({ records }, run));
 }
 
-/** `GET /api/runs/:graphId/:run/store`: the run's `StoreView`, as `show <run> --store` reads it (store-capture §5); 404
- * where the run was recorded without the store hook. */
+/** `GET /api/runs/:graphId/:run/store`: the run's `StoreView`, as `show <run> --store` reads it (store-capture §5); a run
+ * recorded without the store hook answers an empty view, so the page's read never fails (T65); 404 for no such run. */
 export function storeResponse(records: Records, params: CallsParams): Response {
 	const run = records.runs.get({
 		graphId: params.graphId ?? "",
 		name: params.run ?? "",
 	});
-	const kept = run && Runs.storeOf(records, run);
-	return kept
-		? Response.json(kept.view)
-		: new Response(
-				`${run ? "no store kept for" : "no run"} ${params.graphId}/${params.run}`,
-				{ status: 404 },
-			);
+	if (!run)
+		return new Response(`no run ${params.graphId}/${params.run}`, {
+			status: 404,
+		});
+	return Response.json(Runs.storeOf(records, run)?.view ?? noStoreCalls);
 }
+
+const noStoreCalls: StoreView = {
+	seed: [],
+	seedNamespaces: [],
+	changes: [],
+	misses: [],
+	ops: [],
+};
 
 /** `GET /api/state/:graphId/:run`: `RunStateView`, the State tool's (graph-bench-state#D11, US10). */
 export function stateViewResponse(

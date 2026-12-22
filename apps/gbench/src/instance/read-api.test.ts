@@ -197,7 +197,7 @@ test("the poll counts the experiments for the rail, and says nothing while there
 	expect(poll()).toEqual({ count: 2 });
 });
 
-test("a run's store answers as show --store reads it: its seed, its writes against it; a run without the hook's store is a 404 (store-capture §5, T32)", async () => {
+test("a run's store answers as show --store reads it: its seed, its writes against it; a run without store calls an empty view, so the page's read never fails; only an unknown run is a 404 (store-capture §5, T32, T65)", async () => {
 	const made = folderWith();
 	const hook = (fields: Record<string, unknown>) =>
 		JSON.stringify({ t: Date.now() - 1000, pid: 5, ...fields });
@@ -259,4 +259,18 @@ test("a run's store answers as show --store reads it: its seed, its writes again
 	expect(
 		storeResponse(made.records, { graphId: "intake", run: "r404" }).status,
 	).toBe(404);
+	made.records.runs.create({
+		graphId: "intake",
+		name: "r9",
+		threadId: "t-r9",
+		runId: "run-r9",
+		startedBy: "bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+	});
+	const plain = storeResponse(made.records, { graphId: "intake", run: "r9" });
+	expect(plain.status).toBe(200);
+	expect(((await plain.json()) as StoreView).ops).toEqual([]);
 });
