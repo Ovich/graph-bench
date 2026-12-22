@@ -213,7 +213,8 @@ test("T117d: a first run that never started leaves the cap's line to the next on
 			folder: context.folder,
 			inputText: "{}",
 		});
-	const said = "this first run of fresh has no price yet, so the spending cap can't count it";
+	const said =
+		"this first run of fresh has no price yet, so the spending cap can't count it";
 	isStartRefused = true;
 	const refused = await run();
 	isStartRefused = false;

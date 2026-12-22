@@ -12,7 +12,11 @@ import { showVerb } from "./run-show";
 const LONG = "x".repeat(9_000);
 
 /** The second call's answer: text by default, or the content blocks given (a tool call, C3-2-8). */
-function appRun(secondAnswer: string | object[] = `He has 20 years of experience in Java. ${LONG}`) {
+function appRun(
+	secondAnswer:
+		| string
+		| object[] = `He has 20 years of experience in Java. ${LONG}`,
+) {
 	const setup = folderWith();
 	const { records, file } = setup;
 	// as the instance of an app project starts it: its intake carries the app hook a verb's own read reuses
