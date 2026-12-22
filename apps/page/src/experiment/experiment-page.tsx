@@ -117,7 +117,7 @@ export const pairAfter = (
 ): string | undefined =>
 	pairs[pairs.findIndex((each) => each.id === current) + by]?.id;
 
-/** Where this is, each step of it a way back. */
+/** Where this is, each step of it a way back; the last, where one is, takes the keyboard when the place opens. */
 export function Crumbs(props: {
 	steps: { name: ReactNode; onGo?: () => void }[];
 }) {
@@ -135,6 +135,10 @@ export function Crumbs(props: {
 						<button type="button" onClick={onGo}>
 							{name}
 						</button>
+					) : at === props.steps.length - 1 ? (
+						<span aria-current="page" tabIndex={-1}>
+							{name}
+						</span>
 					) : (
 						<span>{name}</span>
 					)}

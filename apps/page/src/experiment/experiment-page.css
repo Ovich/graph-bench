@@ -159,6 +159,10 @@
 	max-width: 60%;
 	color: var(--ink);
 }
+.xp-crumbs [aria-current]:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: 1px;
+}
 
 /* the panels, each scrolled on its own, and the line between two */
 .xp-panels {

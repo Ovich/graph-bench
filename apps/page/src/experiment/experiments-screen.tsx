@@ -79,7 +79,7 @@ export const overviewAnswerOf = <Overview,>(
 function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const { place, onLab } = props;
 	const instance = useExperimentsInstance();
-	useFocusBackOnRow(place?.experiment);
+	useKeyboardFollowsOpening(place?.experiment);
 	const { reading, retry } = useRetriedRead<ExperimentsOverview>(
 		"/api/experiments",
 		props.liveSeq,
@@ -129,20 +129,25 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	);
 }
 
-/** Back on the list from an experiment (Esc, the crumbs): the keyboard is on that experiment's row again (V2-7). */
-function useFocusBackOnRow(open: number | undefined) {
-	const left = useRef<number>(undefined);
+/** The keyboard follows what opens: an experiment opened from the list has it on where one is, its crumb; back on the
+ * list (Esc, the crumbs), it is on that experiment's row again (V2-7, D1-4). */
+function useKeyboardFollowsOpening(open: number | undefined) {
+	/** The experiment open at the last render; `null` before the first. */
+	const was = useRef<number | undefined | null>(null);
 	useEffect(() => {
-		if (open !== undefined) {
-			left.current = open;
-			return;
-		}
-		const n = left.current;
-		if (n === undefined) return;
-		left.current = undefined;
-		document
-			.querySelector<HTMLElement>(`[data-testid="experiment-line-${n}"]`)
-			?.focus();
+		const before = was.current;
+		was.current = open;
+		if (before === null || before === open) return;
+		if (open === undefined)
+			document
+				.querySelector<HTMLElement>(`[data-testid="experiment-line-${before}"]`)
+				?.focus();
+		else if (before === undefined)
+			document
+				.querySelector<HTMLElement>(
+					'[data-component="Crumbs"] [aria-current="page"]',
+				)
+				?.focus();
 	});
 }
 
