@@ -21,7 +21,7 @@ const keyOf = ({ namespace, key }: { namespace: string[]; key: string }) =>
 
 /**
  * A whole graph's case run as its readers and judges get it (T57): against the case's seed, its store lines after; none
- * where nothing was seeded or written. The dry run reads the recorded run on its seed alone, a replay with its lines.
+ * where nothing was seeded or written. The dry run reads the recorded run with its own lines, a replay with its own.
  */
 export function caseStoreView(
 	{ name, seed }: { name: string; seed?: StartedOn },

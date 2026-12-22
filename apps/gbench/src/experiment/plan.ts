@@ -455,7 +455,8 @@ function questionFaults(
 
 /**
  * Each reader and each check run on the outputs recorded of its step, free. One that gives nothing on any of them is a fault:
- * a pair needs both sides, so no version could be judged on it. One that gives nothing on some is told, with the cases.
+ * a pair needs both sides, so no version could be judged on it. One that gives nothing on some is told, with the cases; a
+ * whole graph's, told on how many of its cases, never refused (T70).
  */
 function triedLines(
 	found: Faults,
@@ -485,9 +486,11 @@ function triedLines(
 		// a check of what the references say has nothing to say where they say nothing: told with the references
 		const isOnReferences =
 			check !== undefined && Compare.readsReferences(places, check);
+		// a whole graph's reader or check is run on every case: what it reads may be the store alone (T70)
+		const isRunOnEvery = !read.workOn.step && Boolean(check || reader);
 		const own = samples.filter(
 			({ caseName, nodes: there }) =>
-				there.some(({ node }) => nodes.includes(node)) &&
+				(isRunOnEvery || there.some(({ node }) => nodes.includes(node))) &&
 				(!isOnReferences || (references && caseName in references)),
 		);
 		if (seen.has(key) || broken.has(check ?? reader ?? "") || !own.length)
@@ -506,10 +509,11 @@ function triedLines(
 				? `reader ${reader}`
 				: `${nodes}'s output`;
 		const gives = check || reader ? "gives nothing" : "holds nothing to judge";
-		if (without.length < own.length)
+		// a whole graph's recorded run may lack what its replays give (an app's keeps no final state): told, never refused
+		if (without.length < own.length || !read.workOn.step)
 			return [
 				...size,
-				`${what} ${gives} on ${shortList(without.map((each) => each.case))} as recorded (${first.why})`,
+				`${what} ${gives} on ${without.length} of ${own.length} as recorded: ${shortList(without.map((each) => each.case))} (${first.why})`,
 			];
 		const inside = isAtFinal.has(name) ? ["at the final step"] : [];
 		const under = guardrail ? "must not worsen" : "better";
@@ -539,7 +543,10 @@ function recordedSamples(
 		const isWhole = Cases.isWholeGraph(found);
 		const own = isWhole ? 0 : tasks.findIndex((task) => task.taskId === taskId);
 		if (own < 0 || (isWhole && !run)) return [];
-		const store = caseStoreView(found);
+		const store = caseStoreView(
+			found,
+			isWhole ? records.entries.storeOps(taskId) : [],
+		);
 		const last =
 			final && final.step !== workOn.step
 				? tasks.findIndex(
@@ -574,7 +581,7 @@ function recordedSamples(
 				cache: { read: 0, write: 0 },
 				ms: 0,
 				at: "",
-				// T57: a reader gets the store as in the draw, so the size told is what its judges read
+				// T57, T70: a reader gets the store as in the draw, the recorded run's own calls on its seed
 				...(store ? { store } : {}),
 			},
 		];

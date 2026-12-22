@@ -534,3 +534,49 @@ test("T39: start run from a subfolder prints each path as it resolves from there
 		"no file experiments/intak.yaml: did you mean ../../experiments/intake.yaml?",
 	);
 });
+
+test("T70: --dry-run runs a whole graph's reader on every case kept, its store with the run's own calls; one that gives nothing is told by count", async () => {
+	const wrote = (entry: string) =>
+		line({
+			type: "store",
+			entry,
+			node: "read",
+			step: 1,
+			seq: 1,
+			op: "put",
+			namespace: ["profiles"],
+			key: entry,
+			value: { skills: [] },
+		});
+	const { folder, records, start } = projectWith(
+		[1, 2, 3, 4, 5, 6].map((n) =>
+			invoked(`e${n}`, `u${n}`, "4", [wrote(`e${n}`)]),
+		),
+	);
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: probe\n`);
+	const readers = join(records.project.recordsFolder, "readers");
+	mkdirSync(readers, { recursive: true });
+	// the probe: what it was given, one line a call, and nothing read
+	const given = join(records.project.recordsFolder, "probe-given.jsonl");
+	writeFileSync(
+		join(readers, "probe.mjs"),
+		`import { appendFileSync } from "node:fs"; export default ({ store }) => { appendFileSync(${JSON.stringify(given)}, JSON.stringify(store.changes) + "\\n"); return null; };`,
+	);
+	const dry = await start("experiments/intake.yaml", { "dry-run": true });
+	expect(dry.exit).toBe(EXIT.done);
+	expect(dry.text).toContain(
+		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut })",
+	);
+	const calls = readFileSync(given, "utf8").trim().split("\n");
+	expect(calls).toHaveLength(6);
+	expect(JSON.parse(calls[0] ?? "")).toEqual([
+		{
+			namespace: ["profiles"],
+			key: "e1",
+			change: "add",
+			after: { skills: [] },
+		},
+	]);
+});

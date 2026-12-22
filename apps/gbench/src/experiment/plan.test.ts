@@ -435,7 +435,7 @@ test("each step has its own reader; each reader and check is tried on what was r
 	const some = await checked("", named);
 	expect(some.exit).toBe(0);
 	expect(some.text).toContain(
-		"check topical gives nothing on r3 as recorded (topical throws: Error: no topic)",
+		"check topical gives nothing on 1 of 12 as recorded: r3 (topical throws: Error: no topic)",
 	);
 	check("true");
 	const every = await checked("", named);
