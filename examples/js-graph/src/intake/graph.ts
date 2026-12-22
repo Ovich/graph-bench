@@ -35,7 +35,7 @@ export function intakeWith({ store, name = "intake_js" }: { store?: BaseStore; n
     })
     .addNode("profile_read", async (state: IntakeRun, config: RunnableConfig) => {
       // the node's own config passed on: the nested invoke inherits this run's metadata, graph_id included
-      const read = await profileReading.invoke({ userId: state.userId }, config);
+      const read = await profileReading.invoke({ userId: state.userId, noteRereads: state.noteRereads }, config);
       return { notes: read.notes };
     })
     .addNode("profile_written", async (state: IntakeRun) => {

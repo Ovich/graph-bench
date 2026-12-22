@@ -342,12 +342,18 @@ function jsExampleInstalled(): void {
 
 export type IntakeAppRun = {
 	exitCode: number;
-	output: { notes?: string[][]; appStore?: string[]; error?: string };
+	output: {
+		notes?: string[][];
+		appStore?: string[];
+		/** The app store's ops in the order they reached it (`store-safety-app.ts`). */
+		received?: string[];
+		error?: string;
+	};
 	lines: CapturedLine[];
 };
 
 /**
- * Runs the JS example's in-process app (`scripts/intake-app.ts`) under the Node hook, against the stand-in: `hook.json`
+ * Runs one of the JS example's in-process apps (`scripts/intake-app.ts` unless `script` names another) under the Node hook, against the stand-in: `hook.json`
  * as given (none for null), the Record switch on unless `recording` is false, a replay's seeds in their own folder; into
  * a capture folder of its own unless given one, whose hook.json and switch are then left as they are.
  */
@@ -360,12 +366,14 @@ export async function runIntakeApp(
 		seeds = {},
 		runner = "node",
 		captureDir: given,
+		script = "scripts/intake-app.ts",
 	}: {
 		recording?: boolean;
 		hookSettings?: object | null;
 		seeds?: Record<string, object>;
 		runner?: "node" | "tsx";
 		captureDir?: string;
+		script?: string;
 	} = {},
 ): Promise<IntakeAppRun> {
 	jsExampleInstalled();
@@ -385,8 +393,8 @@ export async function runIntakeApp(
 	const hookImport = ["--import", pathToFileUrl(nodeHookFile)];
 	const command =
 		runner === "node"
-			? ["node", ...hookImport, "scripts/intake-app.ts", ...args]
-			: ["npx", "-y", "tsx@4", "scripts/intake-app.ts", ...args];
+			? ["node", ...hookImport, script, ...args]
+			: ["npx", "-y", "tsx@4", script, ...args];
 	const process = spawn(command, {
 		cwd: jsExample,
 		env: {

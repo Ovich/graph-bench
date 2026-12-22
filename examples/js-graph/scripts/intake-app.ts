@@ -5,18 +5,21 @@
 //   replays=<id>,<id>…                 invokes it once per id at once, each with metadata.gbench_replay=<id>
 //   documents=<n>                      adds n documents of another user to the shared namespace
 //   lookup=<url> database=<host:port>  reads outside the store from a node
-//   meddle=1                           another writer changes the profile note while the run reads it
+//   meddle=1                           another writer changes the profile note between the run's two reads of it
 //   thread=<id>                        runs on that thread_id, reading the offer kept under it (an offer graph's shape)
 import { InMemoryStore } from "@langchain/langgraph";
 import { intakeWith } from "../src/intake/graph.ts";
 
 const asked = Object.fromEntries(process.argv.slice(2).map((each) => each.split("=")));
-/** A store another writer changes under the run: the profile note reads otherwise than it was taken. */
+/** A store another writer changes under the run: the profile note reads otherwise the second time it is read. */
 class MeddledStore extends InMemoryStore {
+  noteReads = 0;
   getOperation(op: { namespace: string[]; key: string }) {
     // @ts-expect-error: overrides InMemoryStore's private read, as a test double
     const item = super.getOperation(op);
-    return item && op.key === "note" ? { ...item, value: { text: "changed by another writer" } } : item;
+    if (!item || op.key !== "note") return item;
+    this.noteReads += 1;
+    return this.noteReads > 1 ? { ...item, value: { text: "changed by another writer" } } : item;
   }
 }
 const store = asked.meddle ? new MeddledStore() : new InMemoryStore();
@@ -32,7 +35,13 @@ await store.put(["profile_writes", "u1"], "w-1", { field: "team", text: "Led a t
 
 const naming = asked.naming ?? "compiled";
 const graph = intakeWith({ store, name: naming === "compiled" ? "intake_js" : "LangGraph" });
-const input = { userId: "u1", lookup: asked.lookup, database: asked.database, ...(asked.thread ? { threadOffer: true } : {}) };
+const input = {
+  userId: "u1",
+  lookup: asked.lookup,
+  database: asked.database,
+  ...(asked.thread ? { threadOffer: true } : {}),
+  ...(asked.meddle ? { noteRereads: true } : {}),
+};
 const metadata = naming === "metadata" ? { graph_id: "intake_js" } : {};
 const configurable = asked.thread ? { thread_id: asked.thread } : {};
 const notes: string[][] = [];

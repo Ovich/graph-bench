@@ -125,35 +125,88 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
-		"snapshots: taken once per root call before its writes, a search's subtree, an empty namespace whole, items once",
+		"T94 #1: an undeclared touch takes only what it read, before the call tree wrote there; a write its own item; items once",
 		async () => {
 			const run = await runIntakeApp(standIn.url, []);
-			const snapshots = linesOf(run, "snapshot").map((line) => line.namespace);
-			expect(snapshots).toEqual([
-				["documents"],
-				["documents", "u1"],
-				["documents", "u2"],
-				["soft_skills", "u1"],
-				["profile", "u1"],
-				["profile_writes", "u1"],
+			const snapshots = linesOf(run, "snapshot");
+			expect(
+				snapshots.map((line) => [
+					String(line.namespace),
+					itemKeysOf(run, line.items),
+				]),
+			).toEqual([
+				// the search's limited, filtered answer: never the other user's documents, nor u1's letter
+				["documents,u1", ["doc-118"]],
+				// 17a: a get that found nothing takes its absence
+				["soft_skills,u1", []],
+				["profile,u1", ["note"]],
+				// first touched by the nested entry's write of w-1, which exists: taken before it, so the write reads "edit"
+				["profile_writes,u1", ["w-1"]],
+				["profile_writes,u1", []],
+				["profile_writes,u1", ["w-0"]],
 			]);
-			// 17a: a get where nothing is held seeds the namespace empty
-			expect(snapshotOf(run, ["soft_skills", "u1"])?.items).toEqual([]);
-			// the search's prefix is taken whole, and said so; an item keeps its own times
-			expect(snapshotOf(run, ["documents"])?.subtree).toBe(true);
-			expect(snapshotOf(run, ["documents", "u1"])?.subtree).toBeUndefined();
+			expect(snapshots.every((line) => line.partial === true)).toBe(true);
+			expect(snapshots.some((line) => line.subtree)).toBe(false);
+			const [, reading] = linesOf(run, "invoke");
+			expect(snapshots[3]?.entry).toBe(reading?.entry);
 			expect(linesOf(run, "item")[0]).toMatchObject({
 				created_at: expect.any(String),
 				updated_at: expect.any(String),
 			});
-			// first touched by the nested entry's write of w-1, which exists: taken before it, so the write reads "edit"
-			const writes = snapshotOf(run, ["profile_writes", "u1"]);
-			expect(itemKeysOf(run, writes?.items)).toEqual(["w-0", "w-1"]);
-			const [, reading] = linesOf(run, "invoke");
-			expect(writes?.entry).toBe(reading?.entry);
 			const hashes = linesOf(run, "item").map((line) => line.hash);
 			expect(new Set(hashes).size).toBe(hashes.length);
 			expect(linesOf(run, "not_hermetic")).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 #1: a search over everyone's profiles takes the two it returned, two gets in one namespace both their items",
+		async () => {
+			const run = await runIntakeApp(standIn.url, ["scenario=reads"], {
+				script: "scripts/store-safety-app.ts",
+				hookSettings: { servedGraphs: ["safety_js"] },
+			});
+			expect(run.output.error).toBeUndefined();
+			const taken = linesOf(run, "item").map((line) => String(line.namespace));
+			expect(taken.filter((each) => each.startsWith("profiles,"))).toHaveLength(2);
+			expect(
+				linesOf(run, "snapshot")
+					.filter((line) => String(line.namespace) === "profile,u1")
+					.flatMap((line) => itemKeysOf(run, line.items)),
+			).toEqual(["note", "other"]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 #1: a declared prefix is walked whole up to 2,000 items; past that its lines are partial and the cut is said",
+		async () => {
+			const run = await runIntakeApp(
+				standIn.url,
+				["scenario=reads", "profiles=2001"],
+				{
+					script: "scripts/store-safety-app.ts",
+					hookSettings: { servedGraphs: ["safety_js"], seed: [["profiles"]] },
+				},
+			);
+			expect(run.output.error).toBeUndefined();
+			expect(run.lines.find((line) => line.phase === "seed_cut")).toMatchObject({
+				namespace: ["profiles"],
+				items: 2000,
+				reason: 'seed of ["profiles"] cut at 2000 items',
+			});
+			const under = linesOf(run, "snapshot").filter(
+				(line) => line.namespace?.[0] === "profiles",
+			);
+			expect(under.every((line) => line.partial && !line.subtree)).toBe(true);
+			expect(under.flatMap((line) => line.items as string[])).toHaveLength(2000);
+			const small = await runIntakeApp(standIn.url, ["scenario=reads"], {
+				script: "scripts/store-safety-app.ts",
+				hookSettings: { servedGraphs: ["safety_js"], seed: [["profiles"]] },
+			});
+			expect(snapshotOf(small, ["profiles"])).toMatchObject({ subtree: true });
+			expect(snapshotOf(small, ["profiles"])?.partial).toBeUndefined();
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
@@ -210,7 +263,7 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
-		"ten invocations reading the same items store each item once; over 2,000 items a namespace is large, nothing cut",
+		"ten invocations reading the same items store each item once",
 		async () => {
 			const tenTimes = await runIntakeApp(standIn.url, ["invocations=10"]);
 			expect(linesOf(tenTimes, "invoke")).toHaveLength(20);
@@ -223,11 +276,6 @@ describe("the node hook's store capture", () => {
 					(line.items as string[]).includes(String(cv[0]?.hash)),
 				),
 			).toHaveLength(10);
-			const large = await runIntakeApp(standIn.url, ["documents=2001"]);
-			const shared = snapshotOf(large, ["documents", "u2"]);
-			expect(shared?.large).toBe(2002);
-			expect(shared?.items).toHaveLength(2002);
-			expect(snapshotOf(large, ["documents", "u1"])?.large).toBeUndefined();
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
@@ -407,6 +455,177 @@ describe("the node hook's store capture", () => {
 				miss: true,
 				keyedBy: "configurable.thread_id",
 			});
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	const safetyApp = (
+		args: string[],
+		options: Parameters<typeof runIntakeApp>[2] = {},
+	) =>
+		runIntakeApp(standIn.url, args, {
+			script: "scripts/store-safety-app.ts",
+			hookSettings: { servedGraphs: ["safety_js"] },
+			...options,
+		});
+
+	test(
+		"T94 #3: a recorded configurable keeps the app's ids, never the server's auth user nor forwarded headers",
+		async () => {
+			const run = await safetyApp(["scenario=reads", "thread=T1"]);
+			expect(run.output.error).toBeUndefined();
+			expect(linesOf(run, "invoke")[0]?.configurable).toEqual({ user_id: "u1" });
+			expect(JSON.stringify(run.lines)).not.toContain("secret");
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 #4: a replay with no readable hook.json, or of a graph hook.json does not serve, fails and never runs on the app's store",
+		async () => {
+			for (const hookSettings of [null, { servedGraphs: ["other_js"] }]) {
+				const run = await runIntakeApp(standIn.url, ["replays=r-1"], {
+					hookSettings,
+				});
+				expect(run.exitCode).not.toBe(0);
+				expect(run.output.error).toContain("gbench: replay r-1 refused");
+				expect(linesOf(run, "store")).toEqual([]);
+			}
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94: ops issued together reach the store in the app's order, whatever the taking before each awaits",
+		async () => {
+			const run = await safetyApp(["scenario=order"]);
+			expect(run.output.error).toBeUndefined();
+			// each first-touched item is read alone before its write; the known `k` waits for the delete before it
+			expect(run.output.received).toEqual([
+				"get k",
+				"put k",
+				"get x",
+				"delete x",
+				"put k",
+			]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 (review #1): a resend under the same replay id starts from the seed, never from the crashed attempt's write",
+		async () => {
+			const run = await safetyApp(["scenario=resend", "replay=r-x"], {
+				seeds: {
+					"r-x": {
+						case: "c",
+						namespaces: [["counter"]],
+						items: [{ namespace: ["counter"], key: "n", value: { value: 0 } }],
+					},
+				},
+			});
+			expect(run.output.notes).toEqual([["crashed"], ["read 0"]]);
+			expect(run.output.received).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 (review #2): a limited search on the replay store sorts the whole match before it pages, a put item first",
+		async () => {
+			const run = await safetyApp(["scenario=sorted", "replay=r-s"], {
+				seeds: {
+					"r-s": {
+						case: "c",
+						namespaces: [["docs"]],
+						subtrees: [["docs"]],
+						items: Array.from({ length: 6 }, (_, n) => ({
+							namespace: ["docs"],
+							key: `d${n}`,
+							value: { n },
+							updated_at: `${2020 + n}-01-01T00:00:00.000Z`,
+						})),
+					},
+				},
+			});
+			expect(run.output.notes).toEqual([["new,d5,d4,d3,d2"]]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 (review #4): a seed's key named by its thread placeholder is the replay's own thread; a literal one a miss keyed by it",
+		async () => {
+			const seedKeyed = (key: string) => ({
+				case: "c",
+				namespaces: [],
+				items: [{ namespace: ["conversations"], key, value: { turns: 2 } }],
+			});
+			for (const [key, note, miss] of [
+				["{configurable.thread_id}", "conversation found", undefined],
+				["T1", "conversation nothing", true],
+			] as const) {
+				const run = await safetyApp(
+					["scenario=conversation", "thread=T2", "replay=r-c"],
+					{ seeds: { "r-c": seedKeyed(key) } },
+				);
+				expect(run.output.notes).toEqual([[note]]);
+				const [read] = storeLinesAt(run, "conversations");
+				expect(read?.miss).toBe(miss);
+				if (miss)
+					expect(read?.keyedBy).toBe("configurable.thread_id");
+			}
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 #1 on replay: an item the seed holds is read, another key of its namespace is a miss, an undeclared search a miss",
+		async () => {
+			const run = await safetyApp(["scenario=reads", "replay=r-p"], {
+				seeds: {
+					"r-p": {
+						case: "c",
+						namespaces: [],
+						items: [
+							{ namespace: ["profile", "u1"], key: "note", value: { text: "x" } },
+						],
+					},
+				},
+			});
+			expect(run.output.error).toBeUndefined();
+			const misses = linesOf(run, "store").map((line) => [
+				line.op,
+				line.key ?? String(line.namespace),
+				line.miss,
+			]);
+			expect(misses).toEqual([
+				["search", "profiles", true],
+				["get", "note", undefined],
+				["get", "other", true],
+				["search", "profile,u1", true],
+			]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T94 (review #7): a declared namespace a get walked first is marked taken with everything under it, its later search covered",
+		async () => {
+			const run = await safetyApp(["scenario=reads"], {
+				hookSettings: {
+					servedGraphs: ["safety_js"],
+					seed: [["profile", "{configurable.user_id}"]],
+				},
+			});
+			expect(snapshotOf(run, ["profile", "u1"])).toMatchObject({
+				subtree: true,
+			});
+			expect(
+				linesOf(run, "snapshot").filter(
+					(line) => String(line.namespace) === "profile,u1",
+				),
+			).toHaveLength(1);
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

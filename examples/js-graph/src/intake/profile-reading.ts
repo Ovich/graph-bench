@@ -12,6 +12,7 @@ export const graph = new StateGraph(IntakeState)
     const note = await store.get(["profile", state.userId], "note");
     const model = new ChatAnthropic({ model: "claude-haiku-5-5", maxTokens: 64 });
     const reply = await model.invoke(`Say what this person did: ${note?.value?.text ?? "nothing known"}`);
+    if (state.noteRereads) await store.get(["profile", state.userId], "note");
     await store.put(["profile_writes", state.userId], "w-1", { field: "team", text: reply.text });
     return { notes: ["profile read"] };
   })

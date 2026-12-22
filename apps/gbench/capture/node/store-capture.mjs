@@ -19,12 +19,18 @@ const writeStatus = (phase, fields) => io.writeStatus(phase, fields);
 const STORE_SEEDS = process.env.GBENCH_STORE_SEEDS;
 const SNAPSHOT_PAGE = 1000;
 const LARGE_NAMESPACE_ITEMS = 2000;
+/** A declared prefix's walk stops here (T94): a seed scoped to one person or thread is far smaller; past it the
+ * prefix holds shared data the node never asked for, and the walk would scan it inside the node's call. */
+const SEED_WALK_CAP = 2000;
 /** The ids a namespace carries no value of: dropped from a recorded `configurable` without a word. */
 const RUN_IDS = new Set(
 	"thread_id checkpoint_id checkpoint_ns checkpoint_map run_id assistant_id graph_id".split(
 		" ",
 	),
 );
+/** What the server puts in `configurable` and a capture file must never keep (T94 #3), as headers are redacted: its
+ * auth objects (`langgraph_auth_user`, …) and the request headers it forwards (`x-*`, `authorization`, cookies). */
+const SERVER_SECRETS = /^(langgraph_|x-|authorization$|cookie$|set-cookie$)/i;
 
 /** hook.json: the served graph ids, the seed declarations, the dataVersion; none: no invocation is an entry. */
 function hookSettings() {
@@ -130,10 +136,12 @@ function dataOf(value, path, dropped, seen = new WeakSet()) {
 	);
 }
 
-/** A recorded configurable: run ids and internals (`__pregel_*`, `__gbench_*`) removed, the rest as data. */
+/** A recorded configurable: run ids, internals (`__pregel_*`, `__gbench_*`) and what the server forwards of the request
+ * (auth, headers) removed, the rest as data. */
 function configurableOf(configurable, dropped) {
 	const kept = Object.entries(configurable ?? {}).filter(
-		([key]) => !RUN_IDS.has(key) && !key.startsWith("__"),
+		([key]) =>
+			!RUN_IDS.has(key) && !key.startsWith("__") && !SERVER_SECRETS.test(key),
 	);
 	return dataOf(Object.fromEntries(kept), "configurable", dropped);
 }
@@ -166,9 +174,10 @@ function replayStoreOf(InMemory) {
 			const item = super.getOperation(op);
 			return item && !expired(item) ? item : null;
 		}
+		// the whole match, sorted, before batch() pages it: InMemoryStore stops at offset + limit in insertion order
 		filterItems(op) {
 			return super
-				.filterItems(op)
+				.filterItems({ ...op, offset: 0, limit: -1 })
 				.filter((item) => !expired(item))
 				.sort((a, b) => b.updatedAt - a.updatedAt);
 		}
@@ -186,16 +195,20 @@ function replayStoreOf(InMemory) {
 function seedOnInvocation(seed, invocation) {
 	const to = (namespace) =>
 		seedNamespaceOf(namespace, invocation).namespace ?? namespace;
+	// a key that is the run's own id (`get(["conversations"], thread_id)`) is named by its placeholder too
+	const toKey = (key) => to([key])[0];
 	return {
 		namespaces: (seed.namespaces ?? []).map(to),
 		subtrees: (seed.subtrees ?? []).map(to),
 		absent: (seed.absent ?? []).map((read) => ({
 			...read,
 			namespace: to(read.namespace),
+			key: toKey(read.key),
 		})),
 		items: (seed.items ?? []).map((item) => ({
 			...item,
 			namespace: to(item.namespace),
+			key: toKey(item.key),
 		})),
 	};
 }
@@ -222,17 +235,19 @@ function privateStoreOf(replay, invocation) {
 		absent: new Set(
 			seed.absent.map((read) => itemAddress(read.namespace, read.key)),
 		),
+		held: new Set(seed.items.map((item) => itemAddress(item.namespace, item.key))),
 	};
 	privateStores.set(replay, seeded);
 	return seeded;
 }
 
-/** On replay, a read the seed does not cover: a get outside its namespaces and absent reads, a search outside a
+/** On replay, a read the seed does not cover: a get outside its namespaces, items and absent reads, a search outside a
  * subtree taken whole, or any semantic search. */
 const MISSES = {
 	get: (seed, [namespace, key]) =>
 		!seed.namespaces.has(namespaceKey(namespace)) &&
 		!seed.subtrees.some((prefix) => isUnder(namespace, prefix)) &&
+		!seed.held.has(itemAddress(namespace, key)) &&
 		!seed.absent.has(itemAddress(namespace, key)),
 	search: (seed, [prefix, options = {}]) =>
 		Boolean(options.query) ||
@@ -259,8 +274,13 @@ async function entryBegun(graph, input, options) {
 	if (!parent && !replay && !io.recording()) return undefined;
 	const settings = root?.settings ?? hookSettings();
 	idleSaid(settings);
-	if (!settings) return undefined;
 	const name = graphNameOf(graph, options, parent);
+	// a replay with no private store would run on the server's own store: it fails instead (T94 #4)
+	if (replay && !parent && !settings?.servedGraphs?.includes(name))
+		throw new Error(
+			`gbench: replay ${replay} refused, it would run on the real store: ${settings ? `${name} is not a served graph in hook.json` : `no readable hook.json in ${io.captureDir}`}`,
+		);
+	if (!settings) return undefined;
 	if (!settings.servedGraphs?.includes(name)) {
 		if (!unservedTold.has(name)) {
 			unservedTold.add(name);
@@ -283,6 +303,7 @@ async function entryBegun(graph, input, options) {
 			seq: 0,
 			taken: new Set(),
 			subtrees: [],
+			cutPrefixes: new Set(),
 			known: new Map(),
 		});
 	const dropped = [];
@@ -339,6 +360,8 @@ async function entryBegun(graph, input, options) {
 			entries.delete(entry);
 			if (parent) return;
 			rootCalls.delete(entry);
+			// a resend reuses the replay id: it starts from the seed, never from this attempt's writes
+			if (replay) privateStores.delete(replay);
 			writeLine({ type: "root_ended", entry, root_run_id: rootId });
 		},
 	};
@@ -390,20 +413,20 @@ export function seedNamespaceOf(declared, { input, configurable }) {
 	return missing === undefined ? { namespace } : { missing };
 }
 
-/** Where a declaration narrows a touch, the namespace it names for this input; else the touch's own scope. */
-function scopeOf(op, namespace, root) {
+/** The namespace a `store.seed` declaration names for a touch under its prefix, for this input; else none. */
+function declaredScopeOf(namespace, root) {
 	for (const declared of root.settings.seed ?? []) {
 		const firstPlaceholder = declared.findIndex((part) => part.includes("{"));
 		const literal =
 			firstPlaceholder < 0 ? declared : declared.slice(0, firstPlaceholder);
 		if (!isUnder(namespace, literal)) continue;
 		const resolved = seedNamespaceOf(declared, root);
-		if (resolved.namespace)
-			return { namespace: resolved.namespace, subtree: true };
+		if (resolved.namespace) return resolved.namespace;
 	}
-	return { namespace, subtree: op === "search" };
+	return undefined;
 }
 
+/** A declared prefix's items, at most SEED_WALK_CAP of them; `cut` when it holds more. */
 async function itemsUnder(store, namespace) {
 	const items = [];
 	for (let offset = 0; ; offset += SNAPSHOT_PAGE) {
@@ -412,45 +435,56 @@ async function itemsUnder(store, namespace) {
 			offset,
 		});
 		items.push(...page);
-		if (page.length < SNAPSHOT_PAGE) return items;
+		if (items.length > SEED_WALK_CAP)
+			return { items: items.slice(0, SEED_WALK_CAP), cut: true };
+		if (page.length < SNAPSHOT_PAGE) return { items, cut: false };
 	}
 }
 
-/** The store's content where a call first touches, before it runs: each namespace once per root call, whole. */
-async function snapshotBefore(store, call, op, namespace) {
+/** Whether the root call took the namespace whole: walked, or under a prefix walked. */
+const isCovered = (root, namespace) =>
+	root.taken.has(namespaceKey(namespace)) ||
+	root.subtrees.some((prefix) => isUnder(namespace, prefix));
+
+/** A declared prefix at its first touch in the root call, before the call runs: walked with everything under it, up to
+ * SEED_WALK_CAP items; past that its lines are partial and the cut is said. */
+async function declaredWalked(store, call, prefix) {
 	const { root } = call;
-	const scope = scopeOf(op, namespace, root);
-	const key = namespaceKey(scope.namespace);
-	if (
-		root.subtrees.some((prefix) => isUnder(scope.namespace, prefix)) ||
-		(!scope.subtree && root.taken.has(key))
-	)
-		return;
-	const found = await itemsUnder(store, scope.namespace);
-	const groups = new Map([[key, { namespace: scope.namespace, items: [] }]]);
-	for (const item of found) {
+	const key = namespaceKey(prefix);
+	if (isCovered(root, prefix) || root.cutPrefixes.has(key)) return;
+	const { items, cut } = await itemsUnder(store, prefix);
+	if (cut) {
+		root.cutPrefixes.add(key);
+		writeStatus("seed_cut", {
+			namespace: prefix,
+			items: SEED_WALK_CAP,
+			reason: `seed of ${JSON.stringify(prefix)} cut at ${SEED_WALK_CAP} items`,
+		});
+	} else root.subtrees.push(prefix);
+	const groups = new Map([[key, { namespace: prefix, items: [] }]]);
+	for (const item of items) {
 		const itemKey = namespaceKey(item.namespace);
-		if (!scope.subtree && itemKey !== key) continue;
 		if (!groups.has(itemKey))
 			groups.set(itemKey, { namespace: item.namespace, items: [] });
 		groups.get(itemKey).items.push(item);
 	}
-	if (scope.subtree) root.subtrees.push(scope.namespace);
 	for (const [groupKey, group] of groups) {
-		if (root.taken.has(groupKey)) continue;
-		root.taken.add(groupKey);
-		for (const item of group.items)
-			root.known.set(
-				itemAddress(item.namespace, item.key),
-				JSON.stringify(item.value),
-			);
+		// the prefix's own line always says it was taken with everything under it (T94, review #7)
+		if (root.taken.has(groupKey) && groupKey !== key) continue;
+		if (!cut) root.taken.add(groupKey);
+		for (const item of group.items) {
+			const address = itemAddress(item.namespace, item.key);
+			if (!root.known.has(address))
+				root.known.set(address, JSON.stringify(item.value));
+		}
 		const hashes = group.items.map(writtenItem);
 		writeLine({
 			type: "snapshot",
 			entry: call.entry,
 			namespace: group.namespace,
 			items: hashes,
-			...(scope.subtree && groupKey === key ? { subtree: true } : {}),
+			...(cut ? { partial: true } : {}),
+			...(!cut && groupKey === key ? { subtree: true } : {}),
 			...(hashes.length > LARGE_NAMESPACE_ITEMS
 				? { large: hashes.length }
 				: {}),
@@ -458,14 +492,59 @@ async function snapshotBefore(store, call, op, namespace) {
 	}
 }
 
+/** What an undeclared touch read (T94 #1): each item, or its absence, the root call neither took nor wrote before, as a
+ * partial snapshot of its namespace; nothing else of the store is read. */
+function partialTaken(call, reads) {
+	const { root } = call;
+	const groups = new Map();
+	for (const { namespace, key, item } of reads) {
+		const address = itemAddress(namespace, key);
+		if (root.known.has(address) || isCovered(root, namespace)) continue;
+		root.known.set(address, JSON.stringify(item?.value ?? null));
+		const groupKey = namespaceKey(namespace);
+		if (!groups.has(groupKey)) groups.set(groupKey, { namespace, items: [] });
+		if (item) groups.get(groupKey).items.push(item);
+	}
+	for (const group of groups.values())
+		writeLine({
+			type: "snapshot",
+			entry: call.entry,
+			namespace: group.namespace,
+			items: group.items.map(writtenItem),
+			partial: true,
+		});
+}
+
+/** Before a store call: its declared prefix walked at first touch; a write's own item taken before it, so an overwrite
+ * reads as an edit. */
+async function takenBefore(store, call, op, [namespace, key]) {
+	const declared = declaredScopeOf(namespace, call.root);
+	if (declared) await declaredWalked(store, call, declared);
+	if (op !== "put" && op !== "delete") return;
+	if (
+		call.root.known.has(itemAddress(namespace, key)) ||
+		isCovered(call.root, namespace)
+	)
+		return;
+	partialTaken(call, [{ namespace, key, item: await store.get(namespace, key) }]);
+}
+
+/** After a read: what it returned, taken. */
+const READS = {
+	get: ([namespace, key], result) => [{ namespace, key, item: result }],
+	search: (_, result) =>
+		(result ?? []).map((item) => ({
+			namespace: item.namespace,
+			key: item.key,
+			item,
+		})),
+};
+
 /** What the root call should read at an item, from what it took and wrote: undefined where it took nothing. */
 function expectedAt(root, namespace, key) {
 	const address = itemAddress(namespace, key);
 	if (root.known.has(address)) return root.known.get(address);
-	const covered =
-		root.taken.has(namespaceKey(namespace)) ||
-		root.subtrees.some((prefix) => isUnder(namespace, prefix));
-	return covered ? JSON.stringify(null) : undefined;
+	return isCovered(root, namespace) ? JSON.stringify(null) : undefined;
 }
 
 /** After a store call: its writes join what the root call knows; a read that disagrees means another writer, told once. */
@@ -558,10 +637,12 @@ const STORE_CALLS = {
 	}),
 	delete: ([namespace, key]) => ({ namespace, key }),
 };
-/** A miss's namespace holding the run's own thread or run id: what the seed would name by its placeholder (T82). */
-function keyedByOf(namespace, configurable) {
+/** A miss's namespace or key holding the run's own thread or run id: what the seed would name by its placeholder (T82). */
+function keyedByOf([namespace, itemKey], configurable) {
 	const key = ["thread_id", "run_id"].find(
-		(id) => configurable?.[id] && namespace.includes(configurable[id]),
+		(id) =>
+			configurable?.[id] &&
+			(namespace.includes(configurable[id]) || itemKey === configurable[id]),
 	);
 	return key ? { keyedBy: `configurable.${key}` } : {};
 }
@@ -580,17 +661,34 @@ function patchBatchedStore(Batched) {
 				call = callInEntry();
 			} catch {}
 			if (!call) return original.apply(this, args);
-			const seq = ++call.root.seq;
+			const { root } = call;
+			const seq = ++root.seq;
+			// the ops reach the store in the order the app issued them, whatever the taking before each awaits
+			const previousQueued = root.lastQueued;
+			let queued;
+			root.lastQueued = new Promise((resolve) => {
+				queued = resolve;
+			});
 			return insideStoreCall.run(true, async () => {
-				const { seed } = call.root;
+				const { seed } = root;
+				let pending;
 				try {
-					if (!seed) await snapshotBefore(this.store, call, op, args[0]);
-				} catch (error) {
-					writeStatus("hook_error", { error: String(error) });
+					await previousQueued;
+					try {
+						if (!seed) await takenBefore(this.store, call, op, args);
+					} catch (error) {
+						writeStatus("hook_error", { error: String(error) });
+					}
+					pending = original.apply(this, args);
+				} finally {
+					queued();
 				}
-				const result = await original.apply(this, args);
+				const result = await pending;
 				try {
-					if (!seed) heldAfter(call, op, args, result);
+					if (!seed) {
+						heldAfter(call, op, args, result);
+						if (READS[op]) partialTaken(call, READS[op](args, result));
+					}
 					writeLine({
 						type: "store",
 						entry: call.entry,
@@ -600,7 +698,7 @@ function patchBatchedStore(Batched) {
 						op,
 						...fieldsOf(args, result),
 						...(seed && MISSES[op]?.(seed, args)
-							? { miss: true, ...keyedByOf(args[0], call.root.configurable) }
+							? { miss: true, ...keyedByOf(args, root.configurable) }
 							: {}),
 					});
 				} catch (error) {
