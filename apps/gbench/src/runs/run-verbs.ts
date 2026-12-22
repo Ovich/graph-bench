@@ -902,6 +902,9 @@ export function caseOf(
 	return CASE_NAME.test(name) ? { caseName: name } : {};
 }
 
+/** A thread id the server takes: a UUID. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** `run --seed <file|run>` (CLI decision 10): on the original's hooked server, its store seeded; the pool keeps it. */
 async function seededRun(
 	runs: FolderRuns,
@@ -938,6 +941,14 @@ async function seededRun(
 			? threadIdOf(runs, context, graphId, request.flags.thread)
 			: undefined;
 	if (typeof thread === "object") return thread;
+	// V1-52: the server makes the thread from this id, and takes a UUID only
+	if (thread !== undefined && !UUID.test(thread))
+		return refused(
+			context,
+			"run",
+			`--thread must be a UUID (the server's rule), not ${JSON.stringify(thread)}`,
+			[`the same line with --thread ${crypto.randomUUID()}`],
+		);
 	try {
 		const label = request.flags.label;
 		// T71: its --label rides on the seed file; the intake names the run so
