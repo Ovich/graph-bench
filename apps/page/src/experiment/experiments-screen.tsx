@@ -2,6 +2,7 @@
 // place; one in its panels at `exp:<n>` and below; what one is made of at `exp:<n>/setup`; the Calibration screen, the one
 // place the person writes (node-replay#D14), at `exp:<n>/calibration`.
 import type { ExperimentsOverview, PoolGraph } from "@graph-bench/contracts";
+import { useEffect, useRef } from "react";
 import { countOf } from "../lib/amount-words";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
@@ -64,6 +65,7 @@ export function ExperimentsScreen(props: ScreenProps) {
 function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const { place, onLab } = props;
 	const instance = useExperimentsInstance();
+	useFocusBackOnRow(place?.experiment);
 	const { reading, retry } = useRetriedRead<ExperimentsOverview>(
 		"/api/experiments",
 		props.liveSeq,
@@ -106,6 +108,23 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 			onBack={() => onLab("")}
 		/>
 	);
+}
+
+/** Back on the list from an experiment (Esc, the crumbs): the keyboard is on that experiment's row again (V2-7). */
+function useFocusBackOnRow(open: number | undefined) {
+	const left = useRef<number>(undefined);
+	useEffect(() => {
+		if (open !== undefined) {
+			left.current = open;
+			return;
+		}
+		const n = left.current;
+		if (n === undefined) return;
+		left.current = undefined;
+		document
+			.querySelector<HTMLElement>(`[data-testid="experiment-line-${n}"]`)
+			?.focus();
+	});
 }
 
 /** No experiment yet: what to do next, naming the draft's command once cases are kept. */

@@ -673,6 +673,13 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 		await grip.dblclick();
 		await page.waitForTimeout(300);
 		expect(await headsNow()).toEqual(named);
+		// V2-7: Esc back up to the experiments' list puts the keyboard on the experiment's row again
+		for (let at = 0; at < 3; at++) {
+			if (await page.getByTestId("experiment-line-1").isVisible()) break;
+			await page.keyboard.press("Escape");
+			await page.waitForTimeout(200);
+		}
+		await expect(page.getByTestId("experiment-line-1")).toBeFocused();
 	} finally {
 		shop.stop();
 	}
