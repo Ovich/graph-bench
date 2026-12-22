@@ -7,6 +7,9 @@
 // in system or messages -> 400 with the API's words (call-labs#D38); more than four
 // cache_control blocks, or a 1 h marker after a 5 min one -> 400 with the API's own words; a request carrying tools
 // whose last message is a user's text -> tool_use of the first tool, input {"text": <that text>}; otherwise a short text.
+// Verifier modes (T136b), by a trigger in the last user text: "[rate-limit]" -> 429 rate_limit_error with retry-after
+// STUB_RETRY_AFTER_S (1) every time; "[rate-limit-once]" -> that 429 for the first send of a body, then its answer;
+// "[slow]" -> its answer held STUB_SLOW_MS (5000) before the first byte.
 //
 // Its cache, as the API's: a marked prefix (the request's blocks in tools, system, messages order up to each
 // cache_control) is written when no readable entry holds it and read when one does. An entry becomes readable at its
@@ -46,6 +49,13 @@ const CHARS_PER_TOKEN = 4;
 const MARKERS_MAX = 4;
 const TTL_MS = { "5m": 5 * 60_000, "1h": 60 * 60_000 };
 const REFUSAL_PHRASE = "refuse this call";
+const RATE_LIMIT_TRIGGER = "[rate-limit]";
+const RATE_LIMIT_ONCE_TRIGGER = "[rate-limit-once]";
+const SLOW_TRIGGER = "[slow]";
+const RETRY_AFTER_S = Number(process.env.STUB_RETRY_AFTER_S ?? 1);
+const SLOW_MS = Number(process.env.STUB_SLOW_MS ?? 5000);
+/** The bodies already rate-limited once, by their hash: their next send is answered. */
+const limitedOnce = new Set();
 const ANSWER_TOKENS = ["The", " stand-in", " answers", " in", " six", " tokens."];
 const TOOL_USE_OUTPUT_TOKENS = 12;
 // What the real API sends beside the counts (real-shapes/): a request asking no thinking and no effort gets 0 thinking tokens.
@@ -116,6 +126,13 @@ const answerOf = (request, blocks) => {
   const markerRefusal = markerRefusalOf(blocks);
   if (markerRefusal) return { kind: "refusal", message: markerRefusal };
   const userText = lastUserTextOf(request);
+  if (userText?.includes(RATE_LIMIT_ONCE_TRIGGER)) {
+    const body = createHash("sha256").update(JSON.stringify(request)).digest("hex");
+    if (!limitedOnce.has(body)) {
+      limitedOnce.add(body);
+      return { kind: "rate-limited" };
+    }
+  } else if (userText?.includes(RATE_LIMIT_TRIGGER)) return { kind: "rate-limited" };
   if (userText?.includes(REFUSE_TRIGGER)) return { kind: "refused-midway" };
   if (request.tools?.length && userText !== null) return { kind: "tool_use", tool: request.tools[0].name, input: { text: userText } };
   return { kind: "text" };
@@ -271,12 +288,20 @@ const refuse = (res, id, message) => {
   res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }));
 };
 
+/** The API's 429, its retry-after in seconds, in its own error shape. */
+const rateLimit = (res, id) => {
+  res.writeHead(429, { "content-type": "application/json", "request-id": `req_stub_${id}`, "retry-after": String(RETRY_AFTER_S) });
+  res.end(JSON.stringify({ type: "error", error: { type: "rate_limit_error", message: "The stand-in limits this request's rate." } }));
+};
+
 const answerRequest = async (req, res, id, request, sentAt) => {
   const blocks = blocksOf(request);
   const answer = answerOf(request, blocks);
   try {
     if (answer.kind === "refusal") refuse(res, id, answer.message);
+    else if (answer.kind === "rate-limited") rateLimit(res, id);
     else {
+      if (lastUserTextOf(request)?.includes(SLOW_TRIGGER)) await new Promise((resume) => setTimeout(resume, SLOW_MS));
       const inputUsage = cacheUsageOf(blocks, sentAt);
       if (request.stream) await streamAnswer(res, request, answer, id, inputUsage);
       else await sendAnswer(res, request, answer, id, inputUsage);

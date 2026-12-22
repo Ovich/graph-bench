@@ -46,6 +46,12 @@ LANGSMITH_TRACING=false
 
 Streamed when the request asks.
 
+Verifier modes (T136b), by a trigger in the last user text, checked before 4 and 5:
+
+- `[rate-limit]`: 429 `rate_limit_error` with `retry-after` of `STUB_RETRY_AFTER_S` seconds (1), every time.
+- `[rate-limit-once]`: that 429 for the first send of a body, then its answer.
+- `[slow]`: its answer held `STUB_SLOW_MS` (5000) before the first byte.
+
 ## Its cache
 
 - A marked prefix (the request's blocks in `tools`, `system`, `messages` order up to each `cache_control`) is written when no readable entry holds it, and read when one does.
