@@ -13,6 +13,7 @@ import {
 	SPENT_UNKEPT_KEY,
 	UNKEPT_RUN_KEY,
 } from "./consts";
+import { copyFoldersIn } from "./kept-copies";
 
 export type HomeSummary =
 	| {
@@ -72,26 +73,40 @@ export function heldAt(
 
 /**
  * T63: a home a person loses nothing with: no run, experiment, lab, case or sample, no spend nor cap, no captured call
- * nor capture file. Records it cannot read, or of a newer gbench, hold something.
+ * nor capture file, no copy kept (T92: a gather's or an upgrade's). Records it cannot read, or of a newer gbench, hold something.
  */
 export function holdsNothingAt(homeDir: string): boolean {
 	const capture = join(homeDir, "capture");
 	if (
-		existsSync(capture) &&
-		readdirSync(capture, { recursive: true }).some((name) =>
-			String(name).endsWith(".jsonl"),
-		)
+		(existsSync(capture) &&
+			readdirSync(capture, { recursive: true }).some((name) =>
+				String(name).endsWith(".jsonl"),
+			)) ||
+		copyFoldersIn(homeDir).length
 	)
 		return false;
-	const path = join(homeDir, "records.sqlite");
-	if (!existsSync(path)) return true;
+	return (
+		!existsSync(join(homeDir, "records.sqlite")) ||
+		recordsHeldAt(homeDir) === "nothing"
+	);
+}
+
+/**
+ * What a home's records hold a person would lose (T63, T92: a cap or spend counts): their schema when anything, "nothing"
+ * when they hold nothing, "unread" when they cannot be read or are of a newer gbench.
+ */
+export function recordsHeldAt(homeDir: string): number | "nothing" | "unread" {
 	let database: Database | undefined;
 	try {
-		database = new Database(path, { readonly: true, strict: true });
+		database = new Database(join(homeDir, "records.sqlite"), {
+			readonly: true,
+			strict: true,
+		});
 		const schema = database
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version;
-		if (schema === undefined || schema > RECORDS_SCHEMA_VERSION) return false;
+		if (schema === undefined || schema > RECORDS_SCHEMA_VERSION)
+			return "unread";
 		const tables = new Set(
 			database
 				.query<{ name: string }, []>(
@@ -102,12 +117,11 @@ export function holdsNothingAt(homeDir: string): boolean {
 		);
 		const holds = (sql: string, ...args: string[]) =>
 			database?.query<{ held: number }, string[]>(sql).get(...args)?.held === 1;
-		return !(
-			[...HELD_TABLES, "captured_calls"].some(
-				(table) =>
-					tables.has(table) &&
-					holds(`SELECT EXISTS (SELECT 1 FROM ${table}) AS held`),
-			) ||
+		return [...HELD_TABLES, "captured_calls"].some(
+			(table) =>
+				tables.has(table) &&
+				holds(`SELECT EXISTS (SELECT 1 FROM ${table}) AS held`),
+		) ||
 			(tables.has("meta") &&
 				holds(
 					"SELECT EXISTS (SELECT 1 FROM meta WHERE key IN (?1, ?2, ?3) OR key LIKE ?4) AS held",
@@ -116,9 +130,10 @@ export function holdsNothingAt(homeDir: string): boolean {
 					SPENT_UNKEPT_KEY,
 					`${UNKEPT_RUN_KEY}:%`,
 				))
-		);
+			? schema
+			: "nothing";
 	} catch {
-		return false;
+		return "unread";
 	} finally {
 		database?.close();
 	}

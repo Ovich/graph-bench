@@ -18,12 +18,12 @@ import { git } from "../lib/git";
 import { localTimeText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { checkoutOf } from "../lib/repository";
-import { RECORDS_SCHEMA_VERSION } from "./consts";
+import { RECORDS_BUSY_TIMEOUT_MS, SPENDING_CAP_KEY } from "./consts";
 import { copyWhole } from "./copy-before-upgrade";
 import { CHECKOUT_COPIES, checkoutCopiesOf } from "./kept-copies";
 import { projectDisplayName } from "./project-name";
 import { sayOnce } from "./said-once";
-import { folderRecordedAt, heldAt, holdsNothingAt } from "./summary-at";
+import { folderRecordedAt, holdsNothingAt, recordsHeldAt } from "./summary-at";
 
 /** What a start gathered, or the benches of an earlier build it waits on: said in one line. */
 export type GatheredCheckouts =
@@ -80,10 +80,17 @@ function instanceRecordOf(
 	}
 }
 
-/** When its records were last written: the database's own file, which its last close wrote everything into; a reader's
- * open touches only the files beside it. */
+/** When its records were last written: the later of the database's own file and its log while the log holds writes
+ * not yet in it (T92); a reader's open leaves both alone, or makes an empty log. */
 const lastUsedOf = (benchHome: string, folder: string): number =>
-	statSync(join(homeOf(benchHome, folder), "records.sqlite")).mtimeMs;
+	Math.max(
+		...RECORDS_FILES.slice(0, 2)
+			.map((file) => join(homeOf(benchHome, folder), file))
+			.filter(existsSync)
+			.map((file) => statSync(file))
+			.filter((file) => file.size)
+			.map((file) => file.mtimeMs),
+	);
 
 /** The benches an earlier build still runs on records this key gathers: the instance replaces them first (T15b). */
 export const earlierBenchesOf = (key: string, benchHome: string) =>
@@ -102,14 +109,34 @@ function servingPidOf(benchHome: string, folder: string): number | undefined {
 	return pid != null && processIsAlive(pid) ? pid : undefined;
 }
 
+/** T92: a gather begun and not ended, in the kept records' meta (the key's once they moved): the next start ends it,
+ * each dropped one's spend carried once. */
+interface GatherJournal {
+	kept: string;
+	dropped: string[];
+	carried: string[];
+}
+const GATHER_JOURNAL_KEY = "gather_journal";
+/** What the intake keeps of the capture folder's files: how far each was read, the calls purged from it (T92). */
+const CAPTURE_MARKS_WHERE =
+	"key LIKE 'capture_offset:%' OR key LIKE 'capture_purged:%'";
+
+/** The records a gather writes on: the spend carried with its journal entry, in one transaction. */
+type GatheredRecords = {
+	close(): void;
+	meta: { set(key: string, value: string): void };
+	transaction<T>(work: () => T): T;
+};
+
 /**
  * Gathers into the key's records every earlier project of its repository and folder; undefined when there is none.
  * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`; `retireCaptureFolder` takes
  * the switch out of each one's own capture folder, left where it is (T15b); `dropVersionsFolder` removes a dropped one's
  * versions' worktrees and installs, never copied: git makes them again (T63). What it did is kept in the
- * key's home, said once by whoever reads next (`takeSaidOnce`), never only by the start that did it (T56).
+ * key's home, said once by whoever reads next (`takeSaidOnce`), never only by the start that did it (T56). One that
+ * failed partway is ended by the next start, from its journal (T92).
  */
-export function gatherCheckouts<R extends { close(): void }>(
+export function gatherCheckouts<R extends GatheredRecords>(
 	key: string,
 	benchHome: string,
 	open: (folder: string) => R,
@@ -124,57 +151,160 @@ export function gatherCheckouts<R extends { close(): void }>(
 	},
 	now: Date,
 ): GatheredCheckouts | undefined {
-	const held = [key, ...earlierOf(key, benchHome)].filter((folder) => {
-		const records = heldAt(homeOf(benchHome, folder));
-		return records && records.schema <= RECORDS_SCHEMA_VERSION;
-	});
-	if (held.length === 0 || (held.length === 1 && held[0] === key))
-		return undefined;
+	const homeAt = (folder: string) => homeOf(benchHome, folder);
+	const databaseAt = (folder: string) => join(homeAt(folder), "records.sqlite");
+	// T92: a cap or spend is held too
+	const held = [key, ...earlierOf(key, benchHome)].filter(
+		(folder) => typeof recordsHeldAt(homeAt(folder)) === "number",
+	);
+	const begun = held
+		.map((folder) => journalAt(databaseAt(folder)))
+		.find((journal) => journal);
+	if (!begun && !held.some((folder) => folder !== key)) return undefined;
 	const waitingOn = benchesOn(
 		held.filter((folder) => folder !== key),
 		benchHome,
 	);
 	if (waitingOn.length) return { waitingOn };
+	const copies = checkoutCopiesOf(homeAt(key));
+	const copyOf = (folder: string) =>
+		join(copies, `${basename(folder)}-${folderHash(folder).slice(0, 8)}`);
+	const journal = begun ?? beginGather(key, held, benchHome, copyOf);
+	const { kept, dropped } = journal;
+	// records the key took after a gather began and failed (a cap set meanwhile) carried too
+	if (kept !== key && held.includes(key) && !dropped.includes(key))
+		dropped.push(key);
+	for (const folder of dropped) {
+		// T92: carried in the step that moves it, once: the journal says so in the same transaction
+		if (existsSync(databaseAt(folder)) && !journal.carried.includes(folder)) {
+			const [into, from] = [open(kept), open(folder)];
+			try {
+				into.transaction(() => {
+					carrySpend(from, into);
+					journal.carried.push(folder);
+					into.meta.set(GATHER_JOURNAL_KEY, JSON.stringify(journal));
+				});
+			} finally {
+				from.close();
+				into.close();
+			}
+		}
+		if (existsSync(databaseAt(folder))) {
+			dropVersionsFolder(join(homeAt(folder), "versions"));
+			moveEntries(homeAt(folder), copyOf(folder));
+		}
+		removeRecords(benchHome, folder, key);
+	}
+	if (kept !== key && existsSync(databaseAt(kept))) {
+		// the key's own, copied whole when the gather began, makes room for the kept one
+		removeRecords(benchHome, key, key);
+		moveEntries(homeAt(kept), homeAt(key), copyOf(key));
+	}
+	for (const folder of [kept, ...dropped])
+		if (folder !== key) retireCaptureFolder(join(homeAt(folder), "capture"));
+	if (kept !== key) {
+		renamePaths(benchHome, kept, key);
+		removeRecords(benchHome, kept, key);
+	}
+	writeMeta(
+		databaseAt(key),
+		`DELETE FROM meta WHERE key = ?`,
+		GATHER_JOURNAL_KEY,
+	);
+	sayOnce(
+		homeAt(key),
+		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend counted on it)` : ""}; copies in ${copies}`,
+	);
+	return { kept, dropped, copies };
+}
+
+/**
+ * T92: the first step of a gather: every home copied whole (the key's too, whatever it holds), then in one transaction
+ * on the kept records the cap settled (theirs, else the first dropped one's), the key's capture marks taken in place of
+ * theirs (the key's capture folder is the one read on), and the journal begun.
+ */
+function beginGather(
+	key: string,
+	held: string[],
+	benchHome: string,
+	copyOf: (folder: string) => string,
+): GatherJournal {
+	const databaseAt = (folder: string) =>
+		join(homeOf(benchHome, folder), "records.sqlite");
 	// read before the copies, which open them
 	const [kept, ...dropped] = held.sort(
 		(one, other) => lastUsedOf(benchHome, other) - lastUsedOf(benchHome, one),
 	) as [string, ...string[]];
-	const copies = checkoutCopiesOf(homeOf(benchHome, key));
-	mkdirSync(copies, { recursive: true });
-	const copyOf = (folder: string) =>
-		join(copies, `${basename(folder)}-${folderHash(folder).slice(0, 8)}`);
-	for (const folder of [kept, ...dropped])
-		copyWhole(
-			join(homeOf(benchHome, folder), "records.sqlite"),
-			`${copyOf(folder)}.sqlite`,
-		);
-	if (dropped.length) {
-		const into = open(kept);
-		for (const folder of dropped) {
-			const from = open(folder);
-			carrySpend(from, into);
-			from.close();
-		}
-		into.close();
+	mkdirSync(checkoutCopiesOf(homeOf(benchHome, key)), { recursive: true });
+	for (const folder of new Set([kept, ...dropped, key]))
+		if (existsSync(databaseAt(folder)))
+			copyWhole(databaseAt(folder), `${copyOf(folder)}.sqlite`);
+	const journal: GatherJournal = { kept, dropped, carried: [] };
+	const cap = [kept, ...dropped]
+		.flatMap((folder) =>
+			metaAt(databaseAt(folder), "key = ?", SPENDING_CAP_KEY),
+		)
+		.at(0);
+	const marks =
+		kept !== key && existsSync(databaseAt(key))
+			? metaAt(databaseAt(key), CAPTURE_MARKS_WHERE)
+			: [];
+	const database = new Database(databaseAt(kept));
+	try {
+		database.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
+		const set = ({ key: name, value }: MetaRow) =>
+			database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+				name,
+				value,
+			]);
+		database.transaction(() => {
+			if (cap) set(cap);
+			if (kept !== key) {
+				database.run(`DELETE FROM meta WHERE ${CAPTURE_MARKS_WHERE}`);
+				for (const mark of marks) set(mark);
+			}
+			set({ key: GATHER_JOURNAL_KEY, value: JSON.stringify(journal) });
+		})();
+	} finally {
+		database.close();
 	}
-	for (const folder of dropped) {
-		dropVersionsFolder(join(homeOf(benchHome, folder), "versions"));
-		moveEntries(homeOf(benchHome, folder), copyOf(folder));
-		removeRecords(benchHome, folder, key);
+	return journal;
+}
+
+type MetaRow = { key: string; value: string };
+
+/** The meta rows of the records at `path` that `where` picks, read-only; none where they cannot be read. */
+function metaAt(path: string, where: string, ...args: string[]): MetaRow[] {
+	if (!existsSync(path)) return [];
+	let database: Database | undefined;
+	try {
+		database = new Database(path, { readonly: true, strict: true });
+		return database
+			.query<MetaRow, string[]>(`SELECT key, value FROM meta WHERE ${where}`)
+			.all(...args);
+	} catch {
+		return [];
+	} finally {
+		database?.close();
 	}
-	for (const folder of [kept, ...dropped])
-		if (folder !== key)
-			retireCaptureFolder(join(homeOf(benchHome, folder), "capture"));
-	if (kept !== key) {
-		moveEntries(homeOf(benchHome, kept), homeOf(benchHome, key));
-		renamePaths(benchHome, kept, key);
-		removeRecords(benchHome, kept, key);
+}
+
+/** The gather a home's records began and did not end (T92). */
+function journalAt(path: string): GatherJournal | undefined {
+	const [row] = metaAt(path, "key = ?", GATHER_JOURNAL_KEY);
+	return row && (JSON.parse(row.value) as GatherJournal);
+}
+
+/** One write on the records at `path`, where they are. */
+function writeMeta(path: string, sql: string, ...args: string[]): void {
+	if (!existsSync(path)) return;
+	const database = new Database(path);
+	try {
+		database.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
+		database.run(sql, args);
+	} finally {
+		database.close();
 	}
-	sayOnce(
-		homeOf(benchHome, key),
-		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend counted on it)` : ""}; copies in ${copies}`,
-	);
-	return { kept, dropped, copies };
 }
 
 /**
@@ -258,12 +388,24 @@ export function dropEmptyHomes(
 	return removed;
 }
 
-/** Everything of a project's home but its capture folder and the copies, into `to`; the database files too. */
-function moveEntries(from: string, to: string): void {
+/**
+ * Everything of a project's home but its capture folder and the copies, into `to`, the database last (T92: a home moved
+ * partway stays held, so the next start moves the rest). A folder `to` has already is set aside in `aside` first: Bun's
+ * rename on Windows throws over a folder (EPERM), where it replaces a file.
+ */
+function moveEntries(from: string, to: string, aside?: string): void {
 	mkdirSync(to, { recursive: true });
-	for (const name of readdirSync(from))
-		if (!NEVER_MOVED.includes(name))
-			renameSync(join(from, name), join(to, name));
+	const last = (name: string) => RECORDS_FILES.toReversed().indexOf(name);
+	for (const name of readdirSync(from)
+		.filter((name) => !NEVER_MOVED.includes(name))
+		.sort((one, other) => last(one) - last(other))) {
+		const target = join(to, name);
+		if (aside && existsSync(target) && statSync(target).isDirectory()) {
+			mkdirSync(aside, { recursive: true });
+			renameSync(target, join(aside, name));
+		}
+		renameSync(join(from, name), target);
+	}
 }
 
 /** The database left by a dropped project, and the instance record of one that is no project any more. */

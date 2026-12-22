@@ -1237,6 +1237,8 @@ function open(folder: string, options: RecordsOptions) {
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
 		...decisionWritesOf(database, now),
+		/** T92: `work`'s writes all made or none, as a gather carries a checkout's spend with its journal. */
+		transaction: <T>(work: () => T): T => database.transaction(work)(),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
 		purgeEverything: () => {
 			database

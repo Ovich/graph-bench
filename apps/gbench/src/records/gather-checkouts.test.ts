@@ -49,10 +49,10 @@ function scratchHome(scratch: string) {
 			runs: number,
 			dollars: number,
 			usedAt: number,
-			{ pid = null as number | null, carried = 0 } = {},
+			{ pid = null as number | null, carried = 0, cap = true } = {},
 		) {
 			const records = Records.open(folder, { home, clock });
-			setCap(records, 100, "ok", "2026-11-01T00:00:00.000Z");
+			if (cap) setCap(records, 100, "ok", "2026-11-01T00:00:00.000Z");
 			countUnkept(records, "labs", dollars);
 			if (carried) records.meta.set(SPENT_ON_DROPPED_KEY, String(carried));
 			for (let n = 1; n <= runs; n++)
@@ -390,4 +390,174 @@ test("T68, the round-from-zero fork: a gbench.json added beside the server keeps
 	]);
 	expect(readdirSync(join(homeOf(server), "capture"))).toEqual([]);
 	expect(gather(main)).toBeUndefined();
+});
+
+test("T92: a key holding only a cap and spend is copied and dropped, its spend carried, never renamed over", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { homeOf, gather, open, earlier } = scratchHome(scratch);
+	const two = worktree("two");
+	const own = open(main);
+	setCap(own, 7, "mine", "2026-11-01T00:00:00.000Z");
+	countUnkept(own, "labs", 1.5);
+	own.close();
+	utimesSync(
+		join(homeOf(main), "records.sqlite"),
+		new Date(1_000_000),
+		new Date(1_000_000),
+	);
+	earlier(two, 1, 2, 2_000_000, { cap: false });
+	expect(gather(main)).toMatchObject({ kept: two, dropped: [main] });
+	const records = open(main);
+	expect(spendingOf(records)?.cap).toMatchObject({ dollars: 7, ok: "mine" });
+	expect(spendingOf(records)?.spent.total).toBe(1.5);
+	expect(records.runs.countOf("agent")).toBe(1);
+	records.close();
+	expect(
+		readdirSync(join(homeOf(main), "checkout-copies")).filter((name) =>
+			name.endsWith(".sqlite"),
+		),
+	).toHaveLength(2);
+});
+
+test("T92: the cap settled before any spend is carried: a dropped one with none, before one with a cap, counted", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { gather, open, earlier } = scratchHome(scratch);
+	const [a, b] = [worktree("a"), worktree("b")];
+	earlier(main, 1, 0, 3_000_000, { cap: false });
+	earlier(a, 1, 0, 2_000_000, { cap: false, carried: 0.25 });
+	earlier(b, 1, 1, 1_000_000);
+	expect(gather(main)).toMatchObject({ kept: main, dropped: [a, b] });
+	const records = open(main);
+	expect(spendingOf(records)?.spent.total).toBe(1.25);
+	records.close();
+});
+
+test("T92: a gather failing partway ends at the next start, every dollar counted once, paths repaired; another start meanwhile deletes nothing", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { benchHome, homeOf, open, earlier } = scratchHome(scratch);
+	const home = join(scratch, "home");
+	const [two, three] = [worktree("two"), worktree("three")];
+	earlier(two, 1, 2, 2_000_000);
+	earlier(three, 1, 0.5, 1_000_000);
+	const gatherWith = (dropVersionsFolder: (folder: string) => number) =>
+		Records.gatherCheckouts(
+			main,
+			{ home, clock },
+			carrySpend,
+			Recording.retireCaptureFolder,
+			dropVersionsFolder,
+		);
+	expect(() =>
+		gatherWith(() => {
+			throw new Error("EBUSY");
+		}),
+	).toThrow("EBUSY");
+	// another project's start, mid-gather: the key's copies and the homes not moved yet stay
+	expect(
+		Records.dropEmptyHomes(
+			join(scratch, "other"),
+			{ home },
+			Versions.dropVersionsFolder,
+		),
+	).toEqual([]);
+	expect(existsSync(join(homeOf(main), "checkout-copies"))).toBe(true);
+	expect(gatherWith(Versions.dropVersionsFolder)).toMatchObject({
+		kept: two,
+		dropped: [three],
+	});
+	const records = open(main);
+	expect(spendingOf(records)?.spent.total).toBe(2.5);
+	expect(records.labs.get("lab")?.folder).toBe(
+		join(homeOf(main), "labs", "lab"),
+	);
+	expect(records.meta.get("gather_journal")).toBeUndefined();
+	records.close();
+	expect(readdirSync(join(benchHome, "instances"))).toEqual([]);
+	expect(gatherWith(Versions.dropVersionsFolder)).toBeUndefined();
+});
+
+test("T92: a home holding only a copy (an upgrade's, a gather's) stays at a start", () => {
+	const { scratch, main } = scratchRepository();
+	const { homeOf } = scratchHome(scratch);
+	const home = join(scratch, "home");
+	const [upgraded, gathered] = ["upgraded", "gathered"].map((name) =>
+		join(scratch, name),
+	) as [string, string];
+	for (const folder of [upgraded, gathered]) {
+		mkdirSync(folder);
+		Records.open(folder, { home, clock }).close();
+	}
+	writeFileSync(join(homeOf(upgraded), "records-schema9.sqlite"), "x");
+	mkdirSync(join(homeOf(gathered), "checkout-copies"));
+	expect(
+		Records.dropEmptyHomes(main, { home }, Versions.dropVersionsFolder),
+	).toEqual([]);
+});
+
+test("T92: the dropped key's capture marks (offsets, purged calls) taken by the kept records in place of theirs", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { homeOf, gather, open, earlier } = scratchHome(scratch);
+	const two = worktree("two");
+	earlier(main, 1, 0, 1_000_000);
+	earlier(two, 1, 0, 2_000_000);
+	const marks = (folder: string, entries: [string, string][]) => {
+		const records = open(folder);
+		for (const [name, value] of entries) records.meta.set(name, value);
+		records.close();
+	};
+	marks(main, [
+		["capture_offset:12.jsonl", "100"],
+		["capture_purged:12.jsonl", '["call-1"]'],
+	]);
+	marks(two, [["capture_offset:99.jsonl", "7"]]);
+	for (const folder of [main, two]) {
+		const at = new Date(folder === two ? 2_000_000 : 1_000_000);
+		utimesSync(
+			join(scratchHome(scratch).homeOf(folder), "records.sqlite"),
+			at,
+			at,
+		);
+	}
+	expect(gather(main)).toMatchObject({ kept: two, dropped: [main] });
+	const records = open(main);
+	expect(records.meta.get("capture_offset:12.jsonl")).toBe("100");
+	expect(records.meta.get("capture_purged:12.jsonl")).toBe('["call-1"]');
+	expect(records.meta.get("capture_offset:99.jsonl")).toBeUndefined();
+	records.close();
+});
+
+test("T92: last used reads the log too; a folder the key's home already has set aside in its copy (Bun's rename throws over one on Windows)", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { homeOf, gather, earlier } = scratchHome(scratch);
+	const [two, three] = [worktree("two"), worktree("three")];
+	earlier(two, 1, 0, 2_000_000);
+	earlier(three, 1, 0, 3_000_000);
+	// two's last writes still in its log, newer than three's database
+	const database = new Database(join(homeOf(two), "records.sqlite"));
+	database.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0");
+	database.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('late', '1')");
+	const log = readFileSync(join(homeOf(two), "records.sqlite-wal"));
+	database.close();
+	writeFileSync(join(homeOf(two), "records.sqlite-wal"), log);
+	utimesSync(
+		join(homeOf(two), "records.sqlite"),
+		new Date(2_000_000),
+		new Date(2_000_000),
+	);
+	utimesSync(
+		join(homeOf(two), "records.sqlite-wal"),
+		new Date(4_000_000),
+		new Date(4_000_000),
+	);
+	for (const folder of [main, two])
+		mkdirSync(join(homeOf(folder), "labs", folder === two ? "lab" : "left"), {
+			recursive: true,
+		});
+	expect(gather(main)).toMatchObject({ kept: two, dropped: [three] });
+	const copies = join(homeOf(main), "checkout-copies");
+	expect(
+		readdirSync(copies).some((name) =>
+			existsSync(join(copies, name, "labs", "left")),
+		),
+	).toBe(true);
 });
