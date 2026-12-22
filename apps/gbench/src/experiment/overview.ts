@@ -385,8 +385,28 @@ function experimentShown(
 		.of(state.n)
 		.filter((each) => isSelfCheck(each));
 	const halt = haltOn(records, state, isUnderway);
+	const standings = state.versions.map(({ name, original }) => {
+		const isNamed = isUnderway ? named.split(", ").includes(name) : undefined;
+		return standingOf(
+			records,
+			record,
+			{ name, original },
+			[
+				...drawn.filter(({ setup }) => setup.b === name),
+				...(isNamed && !original ? selfChecks : []),
+			],
+			isNamed,
+		);
+	});
+	// D1-2: a halt stands on the version its line stopped at, the newest the records stand on, even with none of its
+	// count in yet (a try stopped on its judge files)
+	const haltedName =
+		halt &&
+		state.versions.findLast(
+			({ setAside }, at) => !setAside && standings[at] !== undefined,
+		)?.name;
 	const shown = state.versions.map(
-		({ name, original, commit, setAside }): OverviewVersion => {
+		({ name, original, commit, setAside }, at): OverviewVersion => {
 			const result = resultOf(drawn, state, name);
 			const isUnjudged = comparisons
 				.filter(({ b }) => b === name)
@@ -395,17 +415,7 @@ function experimentShown(
 				);
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
-			const isNamed = isUnderway ? named.split(", ").includes(name) : undefined;
-			const standing = standingOf(
-				records,
-				record,
-				{ name, original },
-				[
-					...drawn.filter(({ setup }) => setup.b === name),
-					...(isNamed && !original ? selfChecks : []),
-				],
-				isNamed,
-			);
+			const standing = standings[at];
 			const progress = isUnderway &&
 				standing && {
 					doing: standing.doing,
@@ -413,7 +423,9 @@ function experimentShown(
 					of: standing.of,
 				};
 			const stage =
-				standing && (standing.done || original || progress) && !setAside
+				standing &&
+				(standing.done || original || progress || name === haltedName) &&
+				!setAside
 					? stageOf(records, state.n, standing, name, isUnderway)
 					: undefined;
 			return {
@@ -433,10 +445,8 @@ function experimentShown(
 		},
 	);
 	const atWork = shown.findLast((each) => each.progress);
-	// a halt stands on the version it stopped at: the one at work last, the newest with a stage
-	const halted = halt && shown.findLast((each) => each.stage);
 	const versions = shown.map((each) =>
-		each === halted && each.stage
+		halt && each.name === haltedName && each.stage
 			? { ...each, stage: { ...each.stage, halt } }
 			: each,
 	);
@@ -508,6 +518,14 @@ export const Overview = {
 			...(setups.length ? { setups } : {}),
 		};
 	},
+	/**
+	 * D1-2: the experiment's state word, one for show's head, the brief and the page's stage: `stopped` while its line
+	 * stands halted (nothing runs), else its phase.
+	 */
+	stateWordOf: (
+		phase: ExperimentLine["phase"],
+		stage: ExperimentStage | undefined,
+	): string => (phase === "running" && stage?.halt ? "stopped" : phase),
 	/** Where the running experiment stands, in the words the page shows; none when none runs. */
 	stageNow: (records: Records): ExperimentStage | undefined => {
 		const running = records.experiments
@@ -534,7 +552,7 @@ export const Overview = {
 			...(running
 				? [
 						[
-							`experiment exp:${running.n} running: ${stage?.words ?? "nothing under way"}`,
+							`experiment exp:${running.n} ${Overview.stateWordOf("running", stage)}: ${stage?.words ?? "nothing under way"}`,
 							...(stage?.halt ? [`stopped: ${stage.halt.cause}`] : []),
 							...(stage?.waiting ? [stage.waiting] : []),
 						]

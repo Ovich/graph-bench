@@ -859,3 +859,31 @@ test("V3-1 parity: a graph up whose last run failed, its mark said 'last run fai
 	).text;
 	expect(shown.split("\n")[0]).toMatch(/\bup$/);
 }, 30_000);
+
+test("D1-2 parity: a try stopped on judge files no agent took stands on the version it tried, never the original; show's state word is the page's, stopped", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { Overview } = await import("../experiment/overview");
+	const { Halts } = await import("../experiment/halts");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	// no judging agent: the try stops after the shop's wait, its files left to judge
+	const stopped = await shop.tryIt(shop.worktree("a", "it comes Monday"));
+	Halts.note(shop.records, "try", "gbench try a", stopped);
+	const [experiment] = Overview.of(shop.records).experiments;
+	const halted = experiment?.versions.filter((each) => each.stage?.halt);
+	expect(halted?.map(({ name }) => name)).toEqual(["v1"]);
+	expect(experiment?.stage?.halt).toBeDefined();
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+	// one state word: the page's stage says stopped, show's head the same
+	expect(shown.split("\n")[0]).toMatch(/^exp:1 stopped: /);
+	// the brief says it in the same word, with the cause the page's stage holds
+	const brief = Overview.briefLines(shop.records).join("\n");
+	expect(brief).toContain("experiment exp:1 stopped: ");
+	expect(brief).toContain(`stopped: ${experiment?.stage?.halt?.cause}`);
+}, 60_000);
