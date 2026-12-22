@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runIntakeApp } from "../../apps/gbench/capture/capture-harness";
 import { Calls } from "../../apps/gbench/src/calls";
+import { storeViewOf } from "../../apps/gbench/src/compare";
 import { replaySender } from "../../apps/gbench/src/experiment/replays";
 import { git } from "../../apps/gbench/src/lib/git-fixture";
 import { type CaseRecord, Records } from "../../apps/gbench/src/records";
@@ -92,11 +93,11 @@ test.skipIf(skipped !== undefined)(
 			await Versions.pinOriginal(at, "HEAD");
 			const sender = replaySender(records, at, { safe: [] });
 			const target = await sender.check(found, "original");
-			// four replays at once, three on seeds that hold w-0 with another text, one without it
+			// four replays at once: the case's own seed, two holding w-0 with another text, one without it
 			const seedOf = (k: number) => ({
 				...seed,
 				items: seed.items.flatMap((item) =>
-					item.key !== "w-0"
+					item.key !== "w-0" || k === 1
 						? [item]
 						: k === 4
 							? []
@@ -115,22 +116,32 @@ test.skipIf(skipped !== undefined)(
 			// test 4 and 17c: the app's output, the final state a node named after the graph, the same store changes
 			const [first] = samples;
 			const final = first?.nodes.find(({ node }) => node === "intake_js");
-			expect((final?.output as { notes?: string[] } | undefined)?.notes).toEqual(
-				app.output.notes?.[0],
-			);
+			expect(
+				(final?.output as { notes?: string[] } | undefined)?.notes,
+			).toEqual(app.output.notes?.[0]);
 			const changes = (k: number) =>
 				samples[k - 1]?.store?.changes.map(({ key, change, before }) => [
 					key,
 					change,
 					before,
 				]);
-			expect(changes(1)).toEqual([
-				["w-2", "add", undefined],
-				["w-0", "remove", { text: "seed 1" }],
+			const appStore = storeViewOf(
+				seed,
+				records.entries
+					.ofRoot(entry.root)
+					.flatMap(({ entry: each }) => records.entries.storeOps(each))
+					.sort((one, other) => one.seq - other.seq),
+			);
+			expect(samples[0]?.store?.changes).toEqual(appStore.changes);
+			expect(changes(1)).toContainEqual([
+				"w-0",
+				"remove",
+				{ field: "duty", text: "Stocked shelves" },
 			]);
 			// test 8: each its own seed, none another's writes
-			expect(changes(2)?.[1]).toEqual(["w-0", "remove", { text: "seed 2" }]);
-			expect(changes(4)).toEqual([["w-2", "add", undefined]]);
+			expect(changes(2)).toContainEqual(["w-0", "remove", { text: "seed 2" }]);
+			expect(changes(3)).toContainEqual(["w-0", "remove", { text: "seed 3" }]);
+			expect(changes(4)?.map(([key]) => key)).not.toContain("w-0");
 			expect(first?.store?.seededFrom).toBe("r1");
 			// the server's own store untouched
 			const held = await fetch(`${target.served.url}/store/items/search`, {
