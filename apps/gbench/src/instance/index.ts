@@ -197,7 +197,7 @@ const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
 const busyWaitLeft = (waitsEndAt: number) =>
 	Math.max(1, Math.min(INSTANCE_BUSY_WAIT_MS, waitsEndAt - performance.now()));
 
-/** How long a start is waited for now, its own or another gbench's (T115b): its bound, within what is left until `waitsEndAt`. */
+/** How long another gbench's start is waited for now (T115b): its bound, within what is left until `waitsEndAt`. */
 const startWaitLeft = (waitsEndAt: number) =>
 	Math.max(
 		1,
@@ -327,9 +327,10 @@ async function waitedOrBusy(
 				record.port,
 				busyWithOf(canonical, record.pid),
 			);
-		// T115b: another gbench's start, its process not recorded yet: busy, the same line joins it, never broken
-		if (isJoining && record !== null && record.pid === null)
-			throw new InstanceBusy(null, record.port);
+		// T115b, T117c: another gbench's start, its process not recorded yet (or not even its record): busy, the same
+		// line joins it, never broken
+		if (isJoining && (record === null || record.pid === null))
+			throw new InstanceBusy(null, record?.port ?? null);
 		throw error;
 	}
 }
@@ -410,8 +411,9 @@ async function startHoldingLock(
 					);
 				return false;
 			},
-			// T115b: within the command's one deadline (T38); alive past it, busy (T102)
-			startWaitLeft(waitsEndAt),
+			// T117c: its own start gets its whole bound, as INSTANCE_REACH_LIMIT_MS budgets it after the waits and a stop;
+			// alive past it, busy (T102)
+			INSTANCE_START_LIMIT_MS,
 			`the instance on port ${port}`,
 		),
 	);

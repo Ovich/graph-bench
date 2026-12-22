@@ -397,7 +397,8 @@ function missingModuleIn(log: string): (isOver: boolean) => string | undefined {
 	};
 }
 
-/** Its server ended by its PID tree, only when that PID still runs its command; the port confirmed free; the copies deleted. */
+/** Its server ended by its PID tree, only when that PID still runs its command; the port confirmed free; the copies
+ * deleted. An older gbench's server still serving keeps its copies and its port, said (T117c). */
 export async function stopVersion(
 	records: Records,
 	version: VersionRecord,
@@ -413,8 +414,12 @@ export async function stopVersion(
 		startedPid !== pid &&
 		processIsAlive(pid) &&
 		(await portAnswers(port));
-	if (pid && isOlderServer) sayOlderServer(records, root, pid);
-	else if (pid && port)
+	// T117c: it still runs from its copies, on its port: neither is taken from under it
+	if (pid && port && isOlderServer) {
+		sayOlderServer(records, root, pid, port);
+		return;
+	}
+	if (pid && port)
 		await endServer({
 			name: version.name,
 			pid,
@@ -432,12 +437,17 @@ export async function stopVersion(
 
 /** T114 (R3): a server an older gbench started has no start time to tell it from a later program given its PID: never
  * killed, never waited for; the person told once how to stop it. */
-function sayOlderServer(records: Records, root: string, pid: number): void {
+function sayOlderServer(
+	records: Records,
+	root: string,
+	pid: number,
+	port: number,
+): void {
 	if (records.meta.get(olderSaidKey(root)) === String(pid)) return;
 	records.meta.set(olderSaidKey(root), String(pid));
 	Records.sayOnce(
 		records.project.recordsFolder,
-		`version server pid ${pid} was started by an older gbench and is not stopped by this one; stop it: ${treeStopLine(pid)}`,
+		`version server pid ${pid} was started by an older gbench and is not stopped by this one: it still holds port ${port} and its files are kept, so this version starts again only once it ends; stop it: ${treeStopLine(pid)}`,
 	);
 }
 

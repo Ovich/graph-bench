@@ -9,12 +9,13 @@ export class InstanceBusy extends Error {
 	constructor(
 		/** Null while another gbench is still starting it, before its process is recorded (T115b). */
 		readonly pid: number | null,
-		readonly port: number,
+		/** Null too before that gbench has written the instance's record (T117c). */
+		readonly port: number | null,
 		/** What it said it is busy with, when it said (migrating its records). */
 		readonly busyWith?: string,
 	) {
 		super(
-			`instance busy (${pid === null ? "another gbench is starting it" : `pid ${pid}`}) on :${port}${busyWith ? `, ${busyWith}` : ""}: no answer in time; not started: run the same line again`,
+			`instance busy (${pid === null ? "another gbench is starting it" : `pid ${pid}`})${port === null ? "" : ` on :${port}`}${busyWith ? `, ${busyWith}` : ""}: no answer in time; not started: run the same line again`,
 		);
 	}
 }
