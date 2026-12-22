@@ -195,9 +195,7 @@ test("T128 parity: the Store view, the CLI's show --store against the page's Sto
 	);
 	// the changes: a write back as it was is none, in both
 	// SH3-14: and counted by kind alike, new items apart from those edited
-	expect(lines).toContain(
-		`changes (${counts.changed}): ${counts.changeKinds}`,
-	);
+	expect(lines).toContain(`changes (${counts.changed}): ${counts.changeKinds}`);
 	expect(kindCountsOf(rows.map((row) => row.kind))).not.toContainEqual(
 		expect.objectContaining({ kind: "edited" }),
 	);
