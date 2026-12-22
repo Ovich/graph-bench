@@ -16,6 +16,15 @@ const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
 const isAllIn = ({ halt, done = 0, of = 0 }: ExperimentStage) =>
 	!halt && of > 0 && done >= of;
 
+/** The widest rate and time left judging says after its count (T144): their room is held before they are said. */
+const WIDEST_PACE = ", ~999/min, about 99 min left";
+
+/** Judging under way: room for its count's words with the widest rate and time left, so nothing moves when they come. */
+const roomOf = (stage: ExperimentStage): string | undefined =>
+	stage.at === 3 && !stage.halt && !isAllIn(stage)
+		? `${stage.words.split(", ~")[0]}${WIDEST_PACE}`
+		: undefined;
+
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
 function placeOf(stage: ExperimentStage, at: number): string {
 	if (stage.at === STAGES || at < stage.at) return "done";
@@ -78,11 +87,16 @@ export function StageTrack({ stage }: { stage: ExperimentStage }) {
 			title={stage.halt?.cause}
 		>
 			<Track stage={stage} />
-			<span className="stage-words">
-				{stage.halt
-					? `stopped · ${shortCauseOf(stage.halt.cause)}`
-					: stage.words}
-				{late && !stage.nextTry && <span className="xp-faint"> · {late}</span>}
+			<span className="stage-words" data-room={roomOf(stage)}>
+				{/* one span, words and lateness together: the room beside it is the only other item of its grid */}
+				<span>
+					{stage.halt
+						? `stopped · ${shortCauseOf(stage.halt.cause)}`
+						: stage.words}
+					{late && !stage.nextTry && (
+						<span className="xp-faint"> · {late}</span>
+					)}
+				</span>
 			</span>
 		</span>
 	);
