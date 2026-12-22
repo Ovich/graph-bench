@@ -105,6 +105,30 @@ function keptText(
 	return `${plural(samples.length, "replay")} kept${first ? `; one is read with ${gbenchLine("show", `${version}/${first.caseName}`)}` : ""}`;
 }
 
+/** `held back: 24 replays of 8 conversations, made by finish: seeded-hotel, r12, …; one is read with gbench show v2/seeded-hotel`
+ * (T48): the replays `finish` made, by case, none where it made none. */
+function heldBackLines(
+	records: Records,
+	{ n, setup }: ExperimentRecord,
+	version: string,
+): string[] {
+	// on the conversations held back, and those made anew to confirm where none was
+	const test = new Set(setup.cases.test ?? []);
+	const held = [
+		...samplesOf(records, n, version).filter(({ caseName }) =>
+			test.has(caseName),
+		),
+		...samplesOf(records, n, version, true),
+	];
+	const names = [...new Set(held.map(({ caseName }) => caseName))];
+	const [first] = names;
+	return first
+		? [
+				`  held back: ${plural(held.length, "replay")} of ${plural(names.length, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
+			]
+		: [];
+}
+
 /** Where it stands: the goal, each version with one word a question, what is under way. */
 function standsAnswer(
 	context: VerbContext<Records>,
@@ -136,6 +160,7 @@ function standsAnswer(
 			),
 			...setAsideLines(experiment),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
+			...heldBackLines(records, experiment, original),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
 			...(stage && Work.isUnderway(records) ? [`  now: ${stage.words}`] : []),
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
@@ -167,7 +192,11 @@ function versionAnswer(
 		return answerOf(
 			context,
 			"show",
-			`${version} · ${keptText(version, samplesOf(records, experiment.n, version))}\n  not judged yet`,
+			[
+				`${version} · ${keptText(version, samplesOf(records, experiment.n, version))}`,
+				"  not judged yet",
+				...heldBackLines(records, experiment, version),
+			].join("\n"),
 			[tryLine],
 			EXIT.done,
 		);
@@ -191,6 +220,7 @@ function versionAnswer(
 					? head
 					: `${head} · set aside, its results from questions ${judgedOn}`,
 				...rest,
+				...heldBackLines(records, experiment, version),
 				...labelled.flatMap(([name, { same, of }]) => [
 					`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
 					...(differ[name] ?? []).map(

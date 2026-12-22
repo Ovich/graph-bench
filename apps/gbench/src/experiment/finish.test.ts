@@ -304,4 +304,17 @@ test("T48: finish goes on past a call the API refused; its held-back replays are
 	expect(shown.text).toContain(
 		"never answered (refused by the API, or the run cut): not billed, $0",
 	);
+	// `show <version>` and the original's standing list them by case
+	for (const version of ["v2", "original"]) {
+		const listed = showExperiment(shop.context, {
+			verb: "show",
+			args: [version],
+			flags: {},
+			folder: shop.folder,
+		});
+		expect(listed.text).toContain(
+			"  held back: 24 replays of 8 conversations, made by finish: ",
+		);
+		expect(listed.text).toContain(`gbench show ${version}/`);
+	}
 });
