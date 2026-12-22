@@ -40,6 +40,7 @@ import { NoGraphYet } from "./no-graph-yet";
 import { addressFrom } from "./page-address";
 import { type PageTool, usePageTool } from "./page-tools";
 import { Rail } from "./rail";
+import { RestartedBanner } from "./restarted-banner";
 import { RunHeader } from "./run-header";
 import { useBenchConnection } from "./use-bench-connection";
 import { useLiveSeq } from "./use-live-seq";
@@ -56,7 +57,13 @@ export function AppShell() {
 	const liveSeq = useLiveSeq();
 	const { lastState, disconnected, silentMs, answeredAt, pollNow } =
 		useBenchConnection(liveSeq);
-	const restartedAt = useRestartSeen(lastState?.instance.startedAt);
+	const restart = useRestartSeen(
+		lastState?.instance.startedAt,
+		lastState
+			? `${lastState.instance.version} ${lastState.instance.build ?? ""}`
+			: undefined,
+	);
+	const restartedAt = restart.at;
 	const content = useRef<HTMLElement>(null);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = graphsShown(lastState);
@@ -319,15 +326,7 @@ export function AppShell() {
 					</div>
 				)}
 				{!disconnected && restartedAt && (
-					<div
-						className="banner"
-						role="status"
-						data-testid="restarted-banner"
-						data-component="RestartedBanner"
-					>
-						<b>The bench started again</b> at{" "}
-						{localTimeOf(restartedAt, "minutes")}: what was open was read anew.
-					</div>
+					<RestartedBanner at={restartedAt} newBuild={restart.newBuild} />
 				)}
 				{labPlace && (
 					<ExperimentsPane

@@ -249,6 +249,8 @@ export interface InstanceState {
 		port: number;
 		startedAt: string;
 		version: string;
+		/** A dev build's sha (`GBENCH_BUILD`); with the version, the build whose page it serves (T41). */
+		build?: string;
 	};
 	/** The bench's home, when it is not the person's own `~/.graph-bench`. */
 	home?: string;

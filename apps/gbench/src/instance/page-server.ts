@@ -129,6 +129,7 @@ export function servePage(options: PageServerOptions) {
 		port,
 		startedAt,
 		version: GBENCH_VERSION,
+		...(process.env.GBENCH_BUILD ? { build: process.env.GBENCH_BUILD } : {}),
 	};
 	/** A read API route: open to the page, nothing to check (rule 0d). */
 	const forPage =
