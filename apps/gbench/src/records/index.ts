@@ -1001,6 +1001,9 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!caseColumns.some((column) => column.name === "seed"))
 		database.run("ALTER TABLE cases ADD COLUMN seed TEXT");
+	// T14: a pool case's group; the old rows none
+	if (!caseColumns.some((column) => column.name === "group_tag"))
+		database.run("ALTER TABLE cases ADD COLUMN group_tag TEXT");
 	// Records written before the activity's mark (same sprint, schema 1): the column added.
 	const activityColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(activity)")

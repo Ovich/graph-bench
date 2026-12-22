@@ -71,3 +71,10 @@ test("with no thread a run stands for itself, and an empty state joins nothing",
 	expect(threadsIn(nine(() => ({ input: {} })))).toBe(9);
 	expect(threadsIn(nine(() => ({ sourceRun: "r1" })))).toBe(1);
 });
+
+test("T14: a group (a person, a source) counts once, whatever threads its cases are from", () => {
+	const cases = Array.from({ length: 24 }, (_, n) =>
+		caseOf(n, { group: `person:${n % 12}`, thread: `t${n}` }),
+	);
+	expect(Cases.countedOf(cases)).toEqual({ count: 24, threads: 12 });
+});

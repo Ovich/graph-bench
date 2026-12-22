@@ -40,6 +40,8 @@ export interface CaseRecord {
 	added: string;
 	/** A whole-graph case's store as its invocation started on it, pinned (store-capture §3a): it outlives its run. */
 	seed?: CaseSeed;
+	/** T14: its pool entry's `group:` tag (a person, a source): the cases of one group count once, and are held back whole. */
+	group?: string;
 }
 
 /** A whole-graph case's seed: what its replay's private store holds, and what it covers. */
@@ -62,6 +64,7 @@ interface Row {
 	calls: number;
 	added: string;
 	seed: string | null;
+	group_tag: string | null;
 }
 
 const caseOf = (row: Row): CaseRecord => ({
@@ -83,6 +86,7 @@ const caseOf = (row: Row): CaseRecord => ({
 	calls: row.calls,
 	added: row.added,
 	...(row.seed === null ? {} : { seed: JSON.parse(row.seed) as CaseSeed }),
+	...(row.group_tag ? { group: row.group_tag } : {}),
 });
 
 export function caseReadsOf(database: Database) {
@@ -125,7 +129,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 			add: (made: Omit<CaseRecord, "added">) => {
 				database.run(
 					`INSERT INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
-					 configurable, started_at, calls, added, thread_id, seed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					 configurable, started_at, calls, added, thread_id, seed, group_tag) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						made.name,
 						made.graph,
@@ -143,6 +147,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 						now(),
 						made.thread ?? null,
 						made.seed ? JSON.stringify(made.seed) : null,
+						made.group ?? null,
 					],
 				);
 			},

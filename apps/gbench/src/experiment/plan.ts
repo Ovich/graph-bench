@@ -843,6 +843,13 @@ export function planLines(
 			: []),
 		...told.map((each) => `  ${each}`),
 		`  ${Compare.settlesText({ ...split, looksTaken: plan.looksTaken, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
+		...[
+			Compare.smallestChangeText(
+				split.workedOn,
+				split.heldBack,
+				questionsOf(read).map(({ grader }) => grader),
+			),
+		].flatMap((text) => (text ? [`  ${text}`] : [])),
 		...askedLines(read),
 	];
 }

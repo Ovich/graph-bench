@@ -69,15 +69,20 @@ export type StandingWord =
 	| "no loss seen"
 	| "can't tell";
 
-/** The word for a question's verdict; one not judged yet, or on too few cases, can't tell. */
+/** The word for a question's verdict; one not judged yet, or on too few cases, can't tell; one inside the A/A spread, same (no loss seen on a guardrail with no drop). */
 export function standingWordOf({
 	standing,
 	guardrail,
+	withinSpread,
 }: {
 	standing: CriterionStanding;
 	guardrail?: GuardrailState;
+	withinSpread?: true;
 }): StandingWord {
 	if (standing === "tied") return "same";
+	// T14: inside the original's own spread, never better or worse; a guardrail with no drop still says so
+	if (withinSpread)
+		return guardrail === "no drop seen" ? "no loss seen" : "same";
 	if (standing === "worse" || guardrail === "breached") return "worse";
 	if (standing === "better") return "better";
 	return standing === "no clear difference" && guardrail === "no drop seen"
@@ -161,6 +166,13 @@ export interface CriterionVerdict {
 	selfCheck?: SelfCheckMeasure;
 	/** Per case, the second version minus the first, lowest first (win share −1 to 1, grade points, or pass rate). */
 	deltas: { case: string; delta: number }[];
+	/**
+	 * T14: how far the original against itself moved on it (the A/A comparison's interval), in `winRate`'s or
+	 * `difference`'s unit; none before that comparison reads one.
+	 */
+	spread?: { low: number; high: number };
+	/** Its result lies inside that spread: what noise alone gives, never better or worse. */
+	withinSpread?: true;
 }
 
 /** A judge's file: what it holds and how far its answers are in. */

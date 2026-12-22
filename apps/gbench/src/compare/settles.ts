@@ -2,8 +2,10 @@
 // hide, with how many more would tell.
 import {
 	CONFIDENCE,
+	type CriterionGrader,
 	type CriterionVerdict,
 	leastCasesAt,
+	scoreOf,
 	tuningConfidence,
 } from "@graph-bench/contracts";
 import { tAt, winRateOf } from "./intervals";
@@ -137,4 +139,48 @@ export function doubtOf(
 		if (total >= needed && off < Math.abs(value)) return { couldHide, more };
 	}
 	return { couldHide };
+}
+
+/**
+ * T14: the smallest change `n` counted cases can read as better or worse at the bar, in the one score unit (−100…+100):
+ * where the interval just clears no change with the cases agreeing as well as they can (its variance at the floor,
+ * intervals.ts: one whole unit over n). A smaller change reads "can't tell" however the judges answer; none below the
+ * fewest a result needs.
+ */
+export function smallestChangeOf(
+	n: number,
+	heldBack: number,
+	grader: CriterionGrader,
+): number | undefined {
+	const confidence = tuningConfidence(heldBack > 0, 1);
+	if (n < leastCasesAt(confidence)) return undefined;
+	const off = tAt(n - 1, confidence) / n;
+	// a pick's per-case value runs −1…1, a win rate half as far
+	const change = grader === "pairwise" ? (off + 1) / 2 : off;
+	return Math.min(
+		100,
+		Math.ceil(scoreOf(grader, grader === "pairwise", change)),
+	);
+}
+
+/** `with 6 conversations, only a change of ±43 or more can read better or worse (±11 on a graded one)`; none on too few. */
+export function smallestChangeText(
+	n: number,
+	heldBack: number,
+	graders: readonly CriterionGrader[],
+): string | undefined {
+	const by = Map.groupBy(
+		[...new Set(graders)].flatMap((grader) => {
+			const change = smallestChangeOf(n, heldBack, grader);
+			return change === undefined ? [] : [{ grader, change }];
+		}),
+		({ change }) => change,
+	);
+	const [first, ...rest] = [...by].sort(([one], [other]) => other - one);
+	if (!first) return undefined;
+	const others = rest.map(
+		([change, held]) =>
+			`±${change} on ${held.map(({ grader }) => (grader === "single" ? "a 1–5 grade" : grader)).join(", ")}`,
+	);
+	return `with ${n} ${n === 1 ? "conversation" : "conversations"}, only a change of ±${first[0]} or more can read better or worse${others.length ? ` (${others.join("; ")})` : ""}`;
 }

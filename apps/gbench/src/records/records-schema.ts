@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS cases (
 	name TEXT PRIMARY KEY, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,
 	source_run TEXT NOT NULL, task_id TEXT NOT NULL, step INTEGER NOT NULL, input TEXT NOT NULL, as_node TEXT NOT NULL,
 	parent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL,
-	added TEXT NOT NULL, thread_id TEXT, seed TEXT, UNIQUE (graph_id, source_run, task_id)
+	added TEXT NOT NULL, thread_id TEXT, seed TEXT, group_tag TEXT, UNIQUE (graph_id, source_run, task_id)
 );
 CREATE TABLE IF NOT EXISTS samples (
 	id TEXT PRIMARY KEY, case_name TEXT NOT NULL, version TEXT NOT NULL, commit_sha TEXT NOT NULL, through TEXT,

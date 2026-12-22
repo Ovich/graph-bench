@@ -1,7 +1,8 @@
 // Cases of one thread count as one in a verdict and for the fewest it needs; what a guardrail says; which bar is read.
 import { expect, test } from "bun:test";
+import { standingWordOf } from "@graph-bench/contracts";
 import type { ComparisonSetup } from "../records";
-import { verdictsOf } from "./verdicts";
+import { heldToSpread, verdictsOf } from "./verdicts";
 
 /** `cases` cases of one check: all fail on `a` and pass on `b`, but `lost`, the other way round. */
 const readOf = (
@@ -188,4 +189,37 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 	expect(strict?.standing).toBe("worse");
 	// the interval shown is the one that says so
 	expect(strict?.difference?.high).toBeLessThan(0);
+});
+
+test("T14: a result inside the original's own spread reads same, never better or worse; outside it, as it was", () => {
+	// 10 cases, each passing now that failed before: better on its own
+	const better = readOf(10);
+	expect(better?.standing).toBe("better");
+	const aa = (low: number, high: number) =>
+		({ ...better, difference: { value: 0, low, high } }) as typeof better;
+	const [inside] = heldToSpread(
+		[better as NonNullable<typeof better>],
+		[aa(-1, 1) as NonNullable<typeof better>],
+	);
+	expect(inside).toMatchObject({
+		standing: "no clear difference",
+		withinSpread: true,
+		spread: { low: -1, high: 1 },
+	});
+	const { guardrail: _, ...plain } = inside as NonNullable<typeof inside>;
+	expect(standingWordOf(plain)).toBe("same");
+	// a guardrail with no drop keeps saying so
+	expect(standingWordOf(inside as NonNullable<typeof inside>)).toBe(
+		"no loss seen",
+	);
+	const [outside] = heldToSpread(
+		[better as NonNullable<typeof better>],
+		[aa(-0.2, 0.2) as NonNullable<typeof better>],
+	);
+	expect(outside?.standing).toBe("better");
+	expect(outside?.withinSpread).toBeUndefined();
+	// no A/A read yet: nothing to hold it to
+	expect(heldToSpread([better as NonNullable<typeof better>], [])).toEqual([
+		better as NonNullable<typeof better>,
+	]);
 });

@@ -19,12 +19,23 @@ import {
 	scriptsOf,
 	standingOf,
 } from "./comparison-for";
-import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+import {
+	comparisonState,
+	filesWaiting,
+	judgesRead,
+	spreadText,
+} from "./comparison-state";
 import { judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
 import { givesOn } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
-import { CONVERSATIONS_SPLIT, doubtOf, fewText, settlesText } from "./settles";
+import {
+	CONVERSATIONS_SPLIT,
+	doubtOf,
+	fewText,
+	settlesText,
+	smallestChangeText,
+} from "./settles";
 import { looksBefore, verdictBarOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
 
@@ -101,6 +112,8 @@ export const Compare = {
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
 	settlesText,
+	/** T14: the smallest change these cases can read, in the score unit. */
+	smallestChangeText,
 	judgesFor,
 	/** How many looks were taken at these cases held back, by any experiment. */
 	looksTaken: (records: Records, cases: readonly string[]): number =>
@@ -108,6 +121,8 @@ export const Compare = {
 	fewText,
 	conversationsSplit: CONVERSATIONS_SPLIT,
 	doubtOf,
+	/** T14: the original's own spread on a question, in words. */
+	spreadText,
 	/** What is wrong with a check or a reader a file names, run on nothing. */
 	checkFault: (places: ScriptPlaces, check: string): string | undefined =>
 		rubricCheckFault(places, check, selfCommand()),

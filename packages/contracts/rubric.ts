@@ -15,6 +15,24 @@ export type CriterionGrader =
 export const valueReachOf = (grader: CriterionGrader): number =>
 	grader === "single" ? 4 : 1;
 
+/** The most a score moves either way. */
+const SCORE_REACH = 100;
+
+/**
+ * A result in its one unit (T27, the person's pick): a change from −100 to +100, 0 none. A win rate as how much more
+ * often the second version won than lost (74 % → +48); a grade or a pass rate as its difference over how far it can move.
+ * Beyond the reach, as an interval on few cases can be, it is held at the end.
+ */
+export function scoreOf(
+	grader: CriterionGrader,
+	isWinRate: boolean,
+	value: number,
+): number {
+	if (!Number.isFinite(value)) return value;
+	const change = isWinRate ? 2 * value - 1 : value / valueReachOf(grader);
+	return Math.max(-1, Math.min(1, change)) * SCORE_REACH;
+}
+
 /** Anchors an LLM-graded criterion holds: grade 1 to grade 5, one line each. */
 export const ANCHORED_GRADES = 5;
 

@@ -116,6 +116,8 @@ function questionText(
 		return `${verdict.winRate || verdict.difference ? `${moved.up} of ${n} ${unit} up, ${moved.down} down` : `${n} ${unit}`}; a result needs ${needed}`;
 	if (standing === "not judged yet") return "not judged yet";
 	const down = `${moved.down} of ${n} down`;
+	if (verdict.withinSpread)
+		return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
 	switch (standingWordOf(verdict)) {
 		case "better":
 			return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
@@ -264,7 +266,9 @@ export function verdictOf(
 			return {
 				name: verdict.reading,
 				says,
-				text: questionText(verdict, state),
+				text: [questionText(verdict, state), Compare.spreadText(verdict)]
+					.filter(Boolean)
+					.join(" · "),
 				...(finalStep && verdict.nodes.includes(finalStep)
 					? { isFinal: true as const }
 					: {}),

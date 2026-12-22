@@ -213,6 +213,7 @@ function caseOf(
 	if (held) return held;
 	const entry = records.entries.get(pooled.entry) as EntryRecord;
 	const run = records.runs.get({ graphId: graph, name: pooled.case });
+	const group = tagValueOf(pooled.tags, "group");
 	const draft: Omit<CaseRecord, "added"> = {
 		name: freeNameOf(records, graph, pooled.case),
 		graph,
@@ -231,6 +232,7 @@ function caseOf(
 					.length
 			: 0,
 		seed: seedOf(records, entry),
+		...(group ? { group } : {}),
 	};
 	if (isKept) records.cases.add(draft);
 	return { ...draft, added: "" };

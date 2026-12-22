@@ -9,6 +9,7 @@ import {
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
+	scoreOf,
 	tooLongText,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
@@ -16,7 +17,7 @@ import type { ComparisonRecord, Records } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { byChanceOf } from "./verdict-bar";
-import { verdictsOf } from "./verdicts";
+import { heldToSpread, verdictsOf } from "./verdicts";
 
 /** The answers its judges wrote since the last read, recorded; how many were new. */
 export function judgesRead(
@@ -140,6 +141,34 @@ function missingOf({
 	];
 }
 
+/**
+ * T14: a version's verdicts held to the original's own spread, read from the newest A/A comparison of the experiment
+ * (the original against itself, under the same questions); a self-check and one confirming on other cases as they are.
+ */
+function spreadOf(
+	records: Pick<Records, "comparisons">,
+	{ experiment, a, b, set, rubric, selfCheck }: ComparisonRecord["setup"],
+	verdicts: CriterionVerdict[],
+): CriterionVerdict[] {
+	if (selfCheck || set || a === b) return verdicts;
+	const itself = records.comparisons
+		.of(experiment)
+		.findLast(
+			({ setup }) =>
+				setup.selfCheck &&
+				setup.a === a &&
+				setup.b === a &&
+				!setup.set &&
+				setup.rubric === rubric,
+		);
+	return itself
+		? heldToSpread(
+				verdicts,
+				verdictsOf(itself.setup, records.comparisons.judgements(itself.n)),
+			)
+		: verdicts;
+}
+
 export function comparisonState(
 	records: ReadForState,
 	{ n, setup, at }: ComparisonRecord,
@@ -173,7 +202,7 @@ export function comparisonState(
 				answered.has(`${answersNameOf(file)}\n${item.id}`),
 			).length,
 		})),
-		verdicts: verdictsOf(setup, judgements),
+		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)),
 		confidence,
 		...(setup.judging ? { judging: setup.judging } : {}),
 		rubric: setup.rubric,
@@ -218,6 +247,17 @@ const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
 /** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
+/** T14: `the original against itself −12 to +15, this inside it`, in the one score unit. */
+export function spreadText(verdict: CriterionVerdict): string | undefined {
+	const { spread, grader, winRate, withinSpread } = verdict;
+	if (!spread) return undefined;
+	const bound = (value: number) => {
+		const score = Math.round(scoreOf(grader, Boolean(winRate), value));
+		return score > 0 ? `+${score}` : `${score}`;
+	};
+	return `the original against itself ${bound(spread.low)} to ${bound(spread.high)}${withinSpread ? ", this inside it" : ""}`;
+}
+
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
 	if (standing === "better") return `, ${ofCases(moved.down, verdict)} lost`;
@@ -276,6 +316,7 @@ function verdictLines(
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
 		verdict.guardrail && guardrailText(verdict),
+		spreadText(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
 		judge && verdict.answered.of && `judge ${judge.standing}`,

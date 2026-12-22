@@ -45,10 +45,11 @@ function inputOf(found: CaseRecord): string {
  * not independent and count as one, joined through either. A run with no thread stands for itself.
  */
 function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
+	// T14: a group (a person, a source) is the unit before a thread
 	const keys = new Map(
-		cases.map(({ name, graph, thread, sourceRun }) => [
+		cases.map(({ name, graph, thread, sourceRun, group }) => [
 			name,
-			thread ?? `${graph}/${sourceRun}`,
+			group ? `group:${group}` : (thread ?? `${graph}/${sourceRun}`),
 		]),
 	);
 	for (const same of Map.groupBy(cases, inputOf).values()) {

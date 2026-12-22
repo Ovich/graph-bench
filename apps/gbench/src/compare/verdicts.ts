@@ -434,3 +434,35 @@ export function verdictsOf(
 		};
 	});
 }
+
+/**
+ * T14: each verdict beside the original's own spread on its question, the A/A comparison's interval: a result whose
+ * figure lies inside it is what the original against itself gives, so it reads the same, never better or worse.
+ */
+export function heldToSpread(
+	verdicts: readonly CriterionVerdict[],
+	itself: readonly CriterionVerdict[],
+): CriterionVerdict[] {
+	return verdicts.map((verdict) => {
+		const own = verdict.winRate ?? verdict.difference;
+		const aa = itself.find((each) => each.reading === verdict.reading);
+		const interval = aa?.winRate ?? aa?.difference;
+		if (
+			!own ||
+			!interval ||
+			![interval.low, interval.high].every(Number.isFinite)
+		)
+			return verdict;
+		const spread = { low: interval.low, high: interval.high };
+		const isInside = own.value >= spread.low && own.value <= spread.high;
+		return {
+			...verdict,
+			spread,
+			...(isInside &&
+			(verdict.standing === "better" || verdict.standing === "worse")
+				? { standing: "no clear difference" as const }
+				: {}),
+			...(isInside ? { withinSpread: true as const } : {}),
+		};
+	});
+}

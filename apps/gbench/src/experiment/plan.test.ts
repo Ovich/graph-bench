@@ -32,6 +32,7 @@ test("--dry-run: the cases, the split, what they can settle and what it costs; n
 		"  r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12",
 		`  the original: this checkout's HEAD, branch main · ${commit.slice(0, 7)} "the shop"`,
 		"  6 to work on: only a version that wins on all 6 can read better · 6 held back: one confirmation",
+		"  with 6 conversations, only a change of ±43 or more can read better or worse",
 		"  better: says when · must not worsen: kind, length",
 		"  costs about $0.018 for the original, then $0.018 a version; never more than the budget: left $50.00",
 		`  write, send run for real on ${commit.slice(0, 7)}, the original, and on each version`,
