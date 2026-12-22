@@ -7,6 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { gitEnvironment } from "./git-environment.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const flat = (text) => text.replaceAll(/\\+/g, "/").toLowerCase();
@@ -82,33 +83,17 @@ export function leftoversIn(listing, sinceMs, checkout, runPid) {
 	);
 }
 
-/** What pins git to one repository: an inherited one points every test's git at it, whatever folder it names. */
-const PINNING = new Set([
-	"GIT_DIR",
-	"GIT_WORK_TREE",
-	"GIT_INDEX_FILE",
-	"GIT_COMMON_DIR",
-	"GIT_OBJECT_DIRECTORY",
-	"GIT_ALTERNATE_OBJECT_DIRECTORIES",
-	"GIT_NAMESPACE",
-	"GIT_PREFIX",
-]);
-const unpinned = () =>
-	Object.fromEntries(
-		Object.entries(process.env).filter(([name]) => !PINNING.has(name)),
-	);
-
 /** The shared repository of `folder` as a run must leave it: its `core.bare`, and its main checkout's HEAD file. */
 export function repositoryState(folder = root) {
 	const common = spawnSync(
 		"git",
 		["-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-		{ encoding: "utf8", windowsHide: true, env: unpinned() },
+		{ encoding: "utf8", windowsHide: true, env: gitEnvironment() },
 	).stdout.trim();
 	const bare = spawnSync(
 		"git",
 		["config", "--file", join(common, "config"), "--get", "core.bare"],
-		{ encoding: "utf8", windowsHide: true, env: unpinned() },
+		{ encoding: "utf8", windowsHide: true, env: gitEnvironment() },
 	).stdout.trim();
 	let head = "";
 	try {
@@ -162,7 +147,7 @@ if (resolve(process.argv[1] ?? "") === resolve(import.meta.filename)) {
 		cwd: root,
 		stdio: "inherit",
 		shell: process.platform === "win32",
-		env: unpinned(),
+		env: gitEnvironment(),
 	});
 	const left = stopLeftovers(sinceMs);
 	const changed = repositoryChanges(repository, repositoryState());

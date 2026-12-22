@@ -4,19 +4,13 @@
 // branch's work began, that the merged tree lacks. 74243e23 was such a merge: a branch squashed onto a newer tip with its
 // old tree, 3,684 lines of T4 gone. Each such file is named with the commits that added what would go. Exit 0 otherwise.
 import { spawnSync } from "node:child_process";
-
-const PINNING =
-	/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX)$/;
-// git names its folder here: an inherited GIT_DIR would act on another repository (T35)
-const environment = Object.fromEntries(
-	Object.entries(process.env).filter(([name]) => !PINNING.test(name)),
-);
+import { gitEnvironment } from "./git-environment.mjs";
 
 /** git's output, or the refusal git gave, thrown. */
 export function git(folder, ...args) {
 	const done = spawnSync("git", ["-C", folder, ...args], {
 		encoding: "utf8",
-		env: environment,
+		env: gitEnvironment(),
 		windowsHide: true,
 		maxBuffer: 1e9,
 	});

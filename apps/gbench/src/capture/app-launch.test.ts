@@ -193,7 +193,9 @@ test("gbench killed (taskkill /F on Windows): the app's whole tree ends with it,
 	);
 	expect(processIsAlive(grandchild as number)).toBe(true);
 	if (process.platform === "win32")
-		spawnSync("taskkill", ["/F", "/PID", String(ran.pid)]);
+		spawnSync("taskkill", ["/F", "/PID", String(ran.pid)], {
+			windowsHide: true,
+		});
 	else ran.kill();
 	await ran.exited;
 	const gone = Date.now() + 10_000;

@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gitEnvironment } from "./git-environment.mjs";
 import {
 	leftoversIn,
 	repositoryChanges,
@@ -46,14 +47,15 @@ test("the run's own ancestors are never leftovers, though started just before it
 test("the guard names a shared repository made bare and a main checkout moved, as a git init under an inherited GIT_DIR does (T35)", () => {
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-guard-"));
 	const main = join(scratch, "main");
-	const git = (cwd: string, env: NodeJS.ProcessEnv, ...words: string[]) =>
+	// each git unpinned, then given what a call asks: one is handed a GIT_DIR, as git bisect run would
+	const git = (cwd: string, pinned: NodeJS.ProcessEnv, ...words: string[]) =>
 		spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...words], {
 			cwd,
-			env,
+			env: { ...gitEnvironment(), ...pinned },
 			encoding: "utf8",
 			windowsHide: true,
 		});
-	const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, ...env } = process.env;
+	const env = {};
 	mkdirSync(main);
 	git(main, env, "init", "-q", "-b", "main");
 	git(main, env, "commit", "-q", "--allow-empty", "-m", "one");

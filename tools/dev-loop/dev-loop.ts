@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { gitEnvironment } from "../../apps/gbench/src/lib/git-environment";
 import { processIsAlive } from "../../apps/gbench/src/lib/process-alive";
 import { commandLineOf } from "../../apps/gbench/src/lib/process-tree";
 
@@ -52,6 +53,8 @@ export function readState(home: string): State | undefined {
 function run(cmd: string[], cwd: string): string {
 	const r = spawnSync(cmd[0] as string, cmd.slice(1), {
 		cwd,
+		// most are git, naming their folder: an inherited GIT_DIR would act on another repository (T35)
+		env: gitEnvironment(),
 		encoding: "utf8",
 		windowsHide: true,
 	});

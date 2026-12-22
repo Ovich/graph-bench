@@ -8,6 +8,8 @@ import { join, relative, resolve, sep } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "../..");
 const scannedFolders = ["apps", "packages", "tests", "release"];
+/** The dev tooling spawns git in the same repository: it is held to T35 too. */
+const gitScannedFolders = [...scannedFolders, "tools"];
 const skippedFolders = new Set(["node_modules", "examples", "dist"]);
 const scannedFilePattern = /\.(ts|tsx|mjs|js)$/;
 const thisGuard = resolve(import.meta.path);
@@ -66,7 +68,9 @@ const spawnsWithoutWindowsHide = spawnsWhere(
 
 /** A git spawned with the caller's environment whole: none given, or one that keeps GIT_DIR. */
 const gitWithInheritedDir = spawnsWhere(
-	(call) => /^\(\s*\[?\s*"git"/.test(call) && !/\benv: gitEnv/.test(call),
+	(call) =>
+		/^\(\s*\[?\s*"git"/.test(call) &&
+		!/\benv: (?:\{\s*\.\.\.)?gitEnv/.test(call),
 );
 
 test("every spawn in the repository hides its window (D24)", () => {
@@ -78,7 +82,7 @@ test("every spawn in the repository hides its window (D24)", () => {
 });
 
 test("every git the repository spawns runs without an inherited GIT_DIR (T35)", () => {
-	const offenders = scannedFolders
+	const offenders = gitScannedFolders
 		.flatMap((folder) => scannedFilesUnder(join(repoRoot, folder)))
 		.filter((path) => resolve(path) !== thisGuard)
 		.flatMap(gitWithInheritedDir);
