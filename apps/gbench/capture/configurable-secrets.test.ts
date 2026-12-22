@@ -28,8 +28,8 @@ test("T94b: shop and userId kept; apiKey, access_token, a nested auth.token and 
 		userId: "u1",
 		profile: { name: "Ada", seen: "<redacted>" },
 		header: "<redacted>",
-		// a hex hash of 40 characters or fewer is an id (T113)
-		key: "0123456789abcdef0123456789abcdef",
+		// 32 hex is an API key's shape, never an id (T117)
+		key: "<redacted>",
 		// a UUID is an id, never redacted
 		id: "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
 	});
@@ -147,4 +147,39 @@ test("T113: a declared prefix's walk reads one item past the cap, never a page m
 	const at = await walked(2_000);
 	expect(at.cut).toBe(false);
 	expect(at.items).toHaveLength(2_000);
+});
+
+test("T117: hex is an id only at exactly 40 or 64 characters, and never under a key whose name says key", () => {
+	const sha = "da8fc04c21a15e0a46901819dbdc056f6ef9b236";
+	const sha256 =
+		"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+	const hex32 = "0123456789abcdef0123456789abcdef";
+	const leftOut: string[] = [];
+	expect(
+		configurableOf(
+			{
+				commit: sha,
+				digest: sha256,
+				shortSha: "da8fc04",
+				client: hex32,
+				hex36: `${hex32}0123`,
+				keys: { openai_key_id: sha, hashKey: [sha256] },
+			},
+			[],
+			leftOut,
+		),
+	).toEqual({
+		commit: sha,
+		digest: sha256,
+		shortSha: "da8fc04",
+		client: "<redacted>",
+		hex36: "<redacted>",
+		keys: { openai_key_id: "<redacted>", hashKey: ["<redacted>"] },
+	});
+	expect(leftOut).toEqual([
+		"configurable.client",
+		"configurable.hex36",
+		"configurable.keys.openai_key_id",
+		"configurable.keys.hashKey[0]",
+	]);
 });

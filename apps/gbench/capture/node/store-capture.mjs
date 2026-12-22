@@ -69,14 +69,20 @@ const SECRET_VALUES = [
 	/^(sk[-_]|ghp_|github_pat_|xox[bp]-)[\w-]+$|^AKIA[\dA-Z]{16}$/,
 ];
 const OPAQUE = /^(?=.*\d)(?=.*[a-z])[\w+/=-]{32,}$/i;
-/** An id, never redacted (T113): a UUID, a hex hash of 40 characters or fewer (a git sha), words joined (`my_long_name_2`). */
-const isId = (value) =>
+/** An id, never redacted (T113): a UUID, words joined (`my_long_name_2`), or a hash: hex of exactly 40 or 64 characters
+ * (a git sha, a sha256), never under a key whose name says "key" (T117: many API keys are 32 hex). */
+const isId = (value, isUnderKey) =>
 	/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value) ||
-	/^[\da-f]{1,40}$/i.test(value) ||
+	(!isUnderKey && /^([\da-f]{40}|[\da-f]{64})$/i.test(value)) ||
 	/^[a-z][a-z\d]*([_-][a-z\d]+)+$/.test(value);
-const isSecretValue = (value) =>
+/** Whether a string at `path` is a secret; the name of the key it is under, its list indices aside, can say "key". */
+const isSecretValue = (value, path) =>
 	SECRET_VALUES.some((shape) => shape.test(value)) ||
-	(OPAQUE.test(value) && !isId(value));
+	(OPAQUE.test(value) &&
+		!isId(
+			value,
+			/key/i.test(/[^.]*$/.exec(path.replace(/(\[\d+\])+$/, ""))[0]),
+		));
 
 /** hook.json: the served graph ids, the seed declarations, the dataVersion; none: no invocation is an entry. */
 function hookSettings() {
@@ -181,7 +187,7 @@ function dataOf(value, path, dropped, seen = new WeakSet()) {
  * of each told to `leftOut` (T113: a replay sends it without them). */
 function withoutSecrets(value, path, leftOut) {
 	if (typeof value === "string") {
-		if (!isSecretValue(value)) return value;
+		if (!isSecretValue(value, path)) return value;
 		leftOut.push(path);
 		return "<redacted>";
 	}
