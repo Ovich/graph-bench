@@ -1,8 +1,8 @@
 // `gbench start <graph>` (store-capture §15 step 3, CLI decision 4): the experiment file drafted from what is kept, written
-// as `experiments/<graph>.yaml` in the checkout, untracked, every value the agent writes left as a `<fill: …>` the dry run
+// as `experiments/<graph>.yaml` beside the project's gbench.json, else its langgraph.json (T85), untracked, every value the agent writes left as a `<fill: …>` the dry run
 // names by line. A path that is no file is refused with what it may have meant, never drafted.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { basename, extname, join, relative } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
@@ -16,6 +16,8 @@ import { nearGraphOf, noCaseLines } from "./store-plan";
 
 /** Where drafts are written, in the checkout. */
 const DRAFTS = "experiments";
+const draftsFolderOf = (folder: string) =>
+	join(Versions.benchFilesFolderOf(folder), DRAFTS);
 /** How many cases a draft asks for. */
 const DRAFT_AT_MOST = 24;
 
@@ -51,9 +53,11 @@ function keptOf(records: Records, graph: string, dataVersion?: string) {
 const isPathLike = (typed: string) =>
 	/[/\\]/.test(typed) || [".yaml", ".yml"].includes(extname(typed));
 
-/** The experiment files there are, beside the checkout's root and in `experiments/`, as from the project's folder. */
+/** The experiment files there are, beside the checkout's root and in `experiments/` there and where drafts go, as from the project's folder. */
 function filesThere(folder: string): string[] {
-	return [folder, join(folder, DRAFTS)].flatMap((each) =>
+	return [
+		...new Set([folder, join(folder, DRAFTS), draftsFolderOf(folder)]),
+	].flatMap((each) =>
 		existsSync(each)
 			? readdirSync(each)
 					.filter((name) => [".yaml", ".yml"].includes(extname(name)))
@@ -85,7 +89,7 @@ function missingFile(
 	return refused(
 		context,
 		"start",
-		`no file ${typed}${meant ? `: did you mean ${meant}?` : ""}${graph ? `; gbench start ${graph} drafts ${pathFromCaller(context, join(context.folder, DRAFTS, `${graph}.yaml`))}` : ""}`,
+		`no file ${typed}${meant ? `: did you mean ${meant}?` : ""}${graph ? `; gbench start ${graph} drafts ${pathFromCaller(context, join(draftsFolderOf(context.folder), `${graph}.yaml`))}` : ""}`,
 		[
 			...(meant ? [gbenchLine("start", meant, "--dry-run")] : []),
 			...(graph ? [gbenchLine("start", graph)] : []),
@@ -142,8 +146,8 @@ export function drafted(
 			].join("\n"),
 			[],
 		);
-	const file = `${DRAFTS}/${graph}.yaml`;
-	const path = join(folder, file);
+	const path = join(draftsFolderOf(folder), `${graph}.yaml`);
+	const file = relative(folder, path).replaceAll("\\", "/");
 	const shown = pathFromCaller(context, path);
 	if (existsSync(path))
 		return answerOf(
@@ -154,8 +158,8 @@ export function drafted(
 			EXIT.stillRunning,
 		);
 	const ofGraph = kept.get(graph) as ReturnType<typeof keptOf>;
-	mkdirSync(join(folder, DRAFTS), { recursive: true });
-	writeFileSync(path, draftText(graph, ofGraph, goal));
+	mkdirSync(draftsFolderOf(folder), { recursive: true });
+	writeFileSync(path, draftText(graph, ofGraph, goal, shown));
 	const at = new Date().toISOString();
 	records.setups.put({
 		path,
@@ -177,9 +181,9 @@ export function drafted(
 		[
 			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} kept${others.length ? `; also kept: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${graph === typed ? "" : `, as ${typed} has none kept`}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
 			"fill: its questions, under better and must not worsen",
-			...(goal
-				? []
-				: ["fill: see, what the person wants to see, in their words"]),
+			goal
+				? "see: your goal stands under agent:, a proposal, until the person says it in their words under person:"
+				: "fill: see, what the person wants to see, in their words",
 			...(ofGraph.outside.length
 				? [
 						`fill: safe to replay, all once replaying writes and sends nothing for real; its kept runs reached outside: ${ofGraph.outside.join(", ")}`,
@@ -192,11 +196,15 @@ export function drafted(
 	);
 }
 
-/** The file: the person's lines, then the agent's; every value left to write a `<fill: …>`. */
+/**
+ * The file: the person's lines, then the agent's; every value left to write a `<fill: …>`. A goal the agent passed is
+ * its proposal, under `agent:` (T85): `see` under `person:` is the person's words alone.
+ */
 function draftText(
 	graph: string,
 	{ models, outside, tagKeys }: ReturnType<typeof keptOf>,
 	goal: string,
+	shown: string,
 ): string {
 	const quoted = (text: string) => JSON.stringify(text);
 	const cases = [
@@ -205,11 +213,14 @@ function draftText(
 		`at most: ${DRAFT_AT_MOST}`,
 	];
 	return [
-		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${DRAFTS}/${graph}.yaml --dry-run`,
+		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${shown} --dry-run`,
 		"person:",
-		`  see: ${quoted(goal || placeholderOf("what the person wants to see, in their words"))}`,
+		goal
+			? "  # see: what the person wants to see, in their words, once they say it; the agent's proposal stands under agent: until then"
+			: `  see: ${quoted(placeholderOf("what the person wants to see, in their words"))}`,
 		`  may pay for: [${models.join(", ")}]`,
 		"agent:",
+		...(goal ? [`  see: ${quoted(goal)}`] : []),
 		`  work_on: ${graph}`,
 		`  cases: { ${cases.join(", ")} }`,
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,

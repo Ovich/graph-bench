@@ -375,9 +375,15 @@ test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted
 	expect(drafted.text).toStartWith(
 		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 kept)",
 	);
+	// T85: the agent's goal is its proposal, under agent:; the person's see is left for their words
+	expect(drafted.text).toContain(
+		"see: your goal stands under agent:, a proposal, until the person says it in their words under person:",
+	);
 	expect(
 		readFileSync(join(folder, "experiments", "intake.yaml"), "utf8"),
-	).toContain('  see: "Profiles true to documents"\n');
+	).toContain(
+		'agent:\n  see: "Profiles true to documents"\n  work_on: intake\n',
+	);
 	// PowerShell hands the path over with backslashes
 	const typo = await start("experiments\\intak.yaml");
 	expect([typo.text, typo.next]).toEqual([

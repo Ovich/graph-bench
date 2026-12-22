@@ -4,7 +4,12 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyPathsOf, projectPlaceOf, serveCommandOf } from "./project-config";
+import {
+	benchFilesFolderOf,
+	copyPathsOf,
+	projectPlaceOf,
+	serveCommandOf,
+} from "./project-config";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-project-config-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -144,4 +149,21 @@ test("gbench.json at the root, langgraph.json in the only package that has one: 
 		"nor only one below it",
 	);
 	expect(copyPathsOf({ versions: {} }, two)).toEqual([]);
+});
+
+test("T85: the bench's own files of a project go beside its gbench.json, else beside its langgraph.json, never the root by default", () => {
+	const beside = repoWith("files-beside", {
+		"packages/graph/langgraph.json": jsGraph,
+		"packages/graph/gbench.json": "{}",
+	});
+	expect(benchFilesFolderOf(beside)).toBe(join(beside, "packages", "graph"));
+	const bare = repoWith("files-bare", {
+		"packages/graph/langgraph.json": jsGraph,
+	});
+	expect(benchFilesFolderOf(bare)).toBe(join(bare, "packages", "graph"));
+	const atRoot = repoWith("files-root", {
+		"gbench.json": "{}",
+		"packages/graph/langgraph.json": jsGraph,
+	});
+	expect(benchFilesFolderOf(atRoot)).toBe(atRoot);
 });

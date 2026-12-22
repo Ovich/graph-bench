@@ -3,6 +3,7 @@
 // Imports only lib/, records/ and packages/*.
 import { dataVersionAt } from "./data-version";
 import {
+	benchFilesFolderOf,
 	HOOK_SETTINGS_FILE,
 	hookSettingsOf,
 	PROJECT_CONFIG_FILE,
@@ -104,5 +105,6 @@ export const Versions = {
 	dropOldSeeds,
 	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
+	benchFilesFolderOf,
 	dataVersionAt,
 };

@@ -71,11 +71,17 @@ function nearestHolding(from: string, file: string): string | undefined {
  * above, else the only one below) up to the repository's root; none when it has none.
  */
 function configFolderOf(projectFolder: string): string | undefined {
-	const server =
-		nearestHolding(projectFolder, LANGGRAPH_FILE) ??
-		join(resolve(projectFolder), servedFolderOf(projectFolder).path);
-	return nearestHolding(server, PROJECT_CONFIG_FILE);
+	return nearestHolding(serverFolderOf(projectFolder), PROJECT_CONFIG_FILE);
 }
+
+/** The folder the project's graphs are served from: `langgraph.json`'s, there or above, else the only one below. */
+const serverFolderOf = (projectFolder: string): string =>
+	nearestHolding(projectFolder, LANGGRAPH_FILE) ??
+	join(resolve(projectFolder), servedFolderOf(projectFolder).path);
+
+/** Where the bench writes the project's own files (an experiment's draft, T85): beside its gbench.json, else its langgraph.json. */
+export const benchFilesFolderOf = (projectFolder: string): string =>
+	configFolderOf(projectFolder) ?? serverFolderOf(projectFolder);
 
 /** The project's place: its gbench.json read, or the defaults where it has none. */
 export function projectPlaceOf(projectFolder: string): ProjectPlace {
