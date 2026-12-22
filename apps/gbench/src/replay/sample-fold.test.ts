@@ -190,7 +190,7 @@ test("T48: a call answered without counts is priced from an estimate of them, ma
 		reported: "whole",
 		estimated: true,
 	});
-	const { input, output } = estimated?.usage as {
+	const { input, output } = (estimated?.usage ?? {}) as {
 		input: number;
 		output: number;
 	};
