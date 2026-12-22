@@ -2,6 +2,12 @@
 // it, by which an experiment's answered hand-outs are taken again.
 import { createHash } from "node:crypto";
 import type { RubricCriterion } from "@graph-bench/contracts";
+import type {
+	ComparisonSetup,
+	DrawnPair,
+	JudgeFileRecord,
+	SampleRecord,
+} from "../records";
 
 /** An output's id in a single grader's file: the same text of one case, under one question, is one reply. */
 export const replyIdOf = (reading: string, of: string, text: string): string =>
@@ -31,3 +37,78 @@ export const handedOutAsOf = (
 		)
 		.digest("hex")
 		.slice(0, 16);
+
+type JudgeItem = JudgeFileRecord["items"][number];
+type ShownLines = [string, string][];
+
+/**
+ * T143b: what an item of a comparison drawn before T143 was handed out as, from what its draw recorded (the questions as
+ * they were, the pairs, the texts its judges read, the store reads shown); undefined where an input went unrecorded: a
+ * fingerprint is exact or none, never a guess. `sampleOf` tells a sample's store, to know a pair was shown none.
+ */
+export function recordedHandOutOf(
+	setup: ComparisonSetup,
+	sampleOf: (id: string) => Pick<SampleRecord, "store"> | undefined,
+): (file: JudgeFileRecord, item: JudgeItem) => string | undefined {
+	const questionOf = new Map(setup.criteria.map((each) => [each.name, each]));
+	const pairOf = new Map(setup.pairs.map((pair) => [pair.id, pair]));
+	const storeReadOf = new Map(
+		(setup.storeReads ?? []).map(({ pair, text }) => [pair, text]),
+	);
+	const textOf = (sample: string, reading: string) =>
+		setup.readTexts?.find(
+			(each) => each.sample === sample && each.readings.includes(reading),
+		)?.text;
+	const hasNoStore = (sample: string) => {
+		const record = sampleOf(sample);
+		return record !== undefined && !record.store;
+	};
+	/** The store read shown before a pair's outputs: none under a reader, else recorded since T97, else known to be none. */
+	const storeLinesOf = (
+		question: RubricCriterion,
+		pair: DrawnPair,
+	): ShownLines | undefined => {
+		const recorded = storeReadOf.get(pair.id);
+		if (question.reader) return [];
+		if (recorded !== undefined) return [["store read", recorded]];
+		if (setup.storeReads || (hasNoStore(pair.a) && hasNoStore(pair.b)))
+			return [];
+		return undefined;
+	};
+	return (file, item) => {
+		const question = questionOf.get(file.reading);
+		if (!question) return undefined;
+		if ("first" in item) {
+			const pair = pairOf.get(item.pair);
+			if (!pair) return undefined;
+			const store = storeLinesOf(question, pair);
+			const [a, b] = [
+				textOf(pair.a, question.name),
+				textOf(pair.b, question.name),
+			];
+			if (!store || a === undefined || b === undefined) return undefined;
+			const [first, second] = item.first === "a" ? [a, b] : [b, a];
+			return handedOutAsOf(question, pair.case, [
+				...store,
+				["output A", first],
+				["output B", second],
+			]);
+		}
+		// an output is shown with the store read of the first pair that gave it
+		const [sample] = item.samples;
+		const pair = setup.pairs.find(
+			(each) => each.a === sample || each.b === sample,
+		);
+		if (!sample || !pair) return undefined;
+		const store = storeLinesOf(question, pair);
+		const text = textOf(sample, question.name);
+		if (!store || text === undefined) return undefined;
+		if (replyIdOf(question.name, pair.case, text) !== item.id) return undefined;
+		return handedOutAsOf(
+			question,
+			pair.case,
+			[...store, ["output", text]],
+			file.grader === "single" && file.again === true,
+		);
+	};
+}

@@ -964,3 +964,129 @@ test("T143: identical hand-outs of another experiment are not shared; a reworded
 	).toEqual([{ question: "facts", asked: 12, of: 12 }]);
 	expect(leftToAnswer(bench, bench.draw("original", "v2", reworded))).toBe(12);
 });
+
+/** A comparison as drawn before T143: no item records its hand-out; `unrecorded` drops what such a draw may also lack. */
+function asDrawnBeforeT143(
+	bench: ReturnType<typeof benchWith>,
+	{ n }: ComparisonRecord,
+	unrecorded: readonly ("readTexts" | "storeReads")[] = [],
+) {
+	const { setup } = bench.records.comparisons.get(n) ?? {};
+	if (!setup) throw new Error(`no compare-${n}`);
+	const files = setup.files.map((file) => ({
+		...file,
+		items: file.items.map(({ handedOutAs: _, ...item }) => item),
+	})) as typeof setup.files;
+	const before = { ...setup, files };
+	for (const each of unrecorded) delete before[each];
+	bench.records.comparisons.refiled(n, before);
+}
+
+test("T143b: a single question drawn before T143, every input recorded, re-asks only the outputs a reader change altered", () => {
+	const bench = benchWith([{ ...single, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first, picksV2, (shown) => (shown.startsWith("warm") ? 5 : 3));
+	const [judged] = bench.verdicts(first);
+	asDrawnBeforeT143(bench, first);
+	ownReader(bench, TWO_CHANGED);
+	const changed = { criteria: [{ ...single, reader: "own", program: "two" }] };
+	const of = { a: "original", b: "v2" };
+	expect(reaskedNow(bench, { ...bench.experiment, ...changed }, of)).toEqual([
+		{ question: "facts", asked: 2, of: 12 },
+	]);
+	const again = bench.draw("original", "v2", changed);
+	expect(leftToAnswer(bench, again)).toBe(2);
+	answerEvery(again, picksV2, (shown) => (shown.includes("warm") ? 5 : 3));
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+	});
+});
+
+test("T143b: a pairwise question drawn before T143 re-asks only the pairs whose outputs changed, each kept pick on its version", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	const [judged] = bench.verdicts(first);
+	asDrawnBeforeT143(bench, first);
+	const changed = { criteria: [{ ...pairwise, reader: "own" }] };
+	ownReader(bench, TWO_CHANGED);
+	const of = { a: "original", b: "v2" };
+	// a reader now: the outputs unchanged are shown alike, no store read either way (the samples hold none)
+	expect(reaskedNow(bench, { ...bench.experiment, ...changed }, of)).toEqual([
+		{ question: "tone", asked: 4, of: 12 },
+	]);
+	const again = bench.draw("original", "v2", changed);
+	answerEvery(again, picksV2);
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+		winRate: { value: 1 },
+	});
+});
+
+test("T143b: drawn before T143 without the texts its judges read, nothing is reused: every output re-asked", () => {
+	const bench = benchWith([{ ...single, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first);
+	bench.verdicts(first);
+	asDrawnBeforeT143(bench, first, ["readTexts"]);
+	const changed = { criteria: [{ ...single, reader: "own", program: "two" }] };
+	expect(
+		reaskedNow(
+			bench,
+			{ ...bench.experiment, ...changed },
+			{ a: "original", b: "v2" },
+		),
+	).toEqual([{ question: "facts", asked: 12, of: 12 }]);
+});
+
+test("T143b: drawn before T143, a pair shown with its store read is reused only where the read was recorded", () => {
+	const read = {
+		type: "store",
+		entry: "e1",
+		node: "draft",
+		step: 1,
+		seq: 1,
+		op: "get",
+		namespace: ["cv"],
+		key: "u1",
+		result: { namespace: ["cv"], key: "u1", value: { text: "Rust" } },
+	} as StoreLine;
+	const store = storeViewOf(
+		{
+			namespaces: [["cv"]],
+			items: [{ namespace: ["cv"], key: "u1", value: { text: "Rust" } }],
+		},
+		[read],
+	);
+	const of = { a: "original", b: "v2" };
+	const reaskedWithout = (unrecorded: "storeReads"[]) => {
+		const bench = benchWith([pairwise]);
+		for (const name of bench.experiment.cases.tuning)
+			for (const [version, draft] of [
+				["original", `plain ${name}`],
+				["v2", `warm reply ${name}`],
+			])
+				bench.add({
+					...sampleOf(`exp:1/${name}/${version}/1`, { draft }),
+					store,
+				});
+		const first = bench.draw();
+		answerEvery(first, picksV2);
+		bench.verdicts(first);
+		asDrawnBeforeT143(bench, first, unrecorded);
+		const criteria: RubricCriterion[] = [{ ...pairwise, program: "two" }];
+		const rubric = { rubric: 2, criteria };
+		return reaskedNow(bench, { ...bench.experiment, ...rubric }, of);
+	};
+	expect(reaskedWithout([])).toEqual([{ question: "tone", asked: 0, of: 12 }]);
+	expect(reaskedWithout(["storeReads"])).toEqual([
+		{ question: "tone", asked: 12, of: 12 },
+	]);
+});

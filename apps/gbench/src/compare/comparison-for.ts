@@ -24,6 +24,7 @@ import {
 } from "./comparison-draw";
 import { judgesRead } from "./comparison-state";
 import { drawnPairs } from "./drawn-pairs";
+import { recordedHandOutOf } from "./hand-outs";
 import {
 	answersIn,
 	answersNameOf,
@@ -156,10 +157,14 @@ function answeredHandOutsOf(
 		])
 			if (isByJudge(each) && !said.has(`${each.from}\n${each.item}`))
 				said.set(`${each.from}\n${each.item}`, each);
+		// T143b: one drawn before T143 fingerprinted from what it recorded, where it recorded every input
+		const recordedAs = recordedHandOutOf(setup, (id) =>
+			records.samples.get(id),
+		);
 		for (const file of setup.files)
 			for (const item of file.items) {
 				const answer = said.get(`${answersNameOf(file)}\n${item.id}`);
-				const as = item.handedOutAs;
+				const as = item.handedOutAs ?? (answer && recordedAs(file, item));
 				if (!answer || !as || answered.has(as)) continue;
 				// a pick kept as the share of the output shown first
 				const value =
