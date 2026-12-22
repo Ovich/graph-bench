@@ -1613,3 +1613,80 @@ test("F-status: bare gbench exits 5 while an attached server can't be reached, a
 	expect(down.next).toContain(`gbench doctor --url ${server.url}`);
 	expect((await doctor(folder, { home })).anyServerDown).toBe(true);
 }, 30_000);
+
+test("CL-1 parity: a version mid-replay is named one way, the experiment's own: bare gbench, the page's experiment and its version's stage track, show exp:N, a held line's said words, the version's show", async () => {
+	const { shopWith, FILE } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { inOwnNumbers } = await import("../experiment");
+	const shop = shopWith({ conversations: 6 });
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
+	await shop.judged(shop.tryIt(shop.worktree("b", "it comes on Monday")));
+	const other = join(shop.folder, "other.yaml");
+	writeFileSync(other, FILE);
+	await shop.judged(shop.start({}, other));
+	// the project keeps it as v3, exp:2 tried it first: v1 there (T16)
+	let brief: string[] = [];
+	let page: Response | undefined;
+	let experimentShow: Promise<string> | undefined;
+	// a held line (`try --wait`, `working`) says the stage's words through the verb's own numbering
+	const heldSaid: string[] = [];
+	const heldLine = inOwnNumbers(async ({ say }) => {
+		say?.(Overview.stageNow(shop.records)?.words ?? "");
+		return { exit: 0, text: "", next: [] };
+	});
+	const showOf = (args: string[]) =>
+		verbRoutes
+			.show(shop.context as InstanceContext, {
+				verb: "show",
+				args,
+				flags: {},
+				folder: shop.folder,
+			})
+			.then((answer) => answer.text);
+	shop.ways.onReplay = () => {
+		if (page) return;
+		const words = Overview.stageNow(shop.records)?.words ?? "";
+		if (
+			!words.startsWith("replaying v") ||
+			words.startsWith("replaying v1 · 0 ")
+		)
+			return;
+		brief = Overview.briefLines(shop.records);
+		page = experimentsOverviewResponse(shop.records);
+		experimentShow = showOf(["exp:2"]);
+		void heldLine(
+			{ ...shop.context, say: (line: string) => heldSaid.push(line) },
+			{ verb: "try", args: [], flags: {}, folder: shop.folder },
+		);
+	};
+	await shop.judged(shop.tryIt(shop.worktree("c", "it comes Monday, thanks")));
+	const pageRead = (await (page as Response).json()) as {
+		experiments: {
+			n: number;
+			stage?: { words: string };
+			versions: { name: string; stage?: { words: string } }[];
+		}[];
+	};
+	const experiment = pageRead.experiments.find((each) => each.n === 2);
+	const words = experiment?.stage?.words;
+	expect(words).toStartWith("replaying v1 · ");
+	parity(
+		brief,
+		"the version being replayed, in its experiment's numbering",
+		words,
+	);
+	expect(brief.join("\n")).not.toContain("v3");
+	// the version's own stage track on the page, under its own name
+	const track = experiment?.versions.find((each) => each.stage?.words);
+	expect(track?.name).toBe("v1");
+	expect(track?.stage?.words).toStartWith("replaying v1 · ");
+	expect(heldSaid).toHaveLength(1);
+	expect(heldSaid[0]).toStartWith("replaying v1 · ");
+	expect(await experimentShow).toContain("now: replaying v1 · ");
+	// the name the status line said opens that version, said as the status line says it
+	const version = await showOf(["v1"]);
+	expect(version).toContain("v1");
+	expect(version).not.toMatch(/\bv3\b/);
+}, 60_000);
