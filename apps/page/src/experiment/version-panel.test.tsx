@@ -161,10 +161,10 @@ function Opened() {
 	);
 }
 
-test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, can't tell · not judged yet (SH3-10)", () => {
+test("its panel has every question and every case from the start, its replays to open; no result", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone can&#x27;t tell · not judged yet Must not get worse 2 length can&#x27;t tell · not judged yet Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ Δ how much better v4 is than original on tone , in that case: −1 to +1, above 0 better ± unstable: its replays answered very differently, so one alone is not reliable case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
+		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone Must not get worse 2 length Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ Δ how much better v4 is than original on tone , in that case: −1 to +1, above 0 better ± unstable: its replays answered very differently, so one alone is not reliable case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -460,7 +460,7 @@ test("a criterion is an identifier, never broken, as wide as its one line; its t
 	]);
 });
 
-test("a question that must not worsen and lost nothing reads no loss seen, as the CLI says it (SH3-10), in grey, what could still hide in its tooltip", () => {
+test("a question that must not worsen and lost nothing reads no loss, in grey, what could still hide in its tooltip", () => {
 	const kept: CriterionVerdict = {
 		...tone,
 		reading: "facts",
@@ -489,17 +489,17 @@ test("a question that must not worsen and lost nothing reads no loss seen, as th
 		/>,
 	);
 	expect(html).toMatch(
-		/class="xp-faint" title="0 of 12 cases got worse; the true loss could be up to 3[^"]*">= no loss seen</,
+		/class="xp-faint" title="0 of 12 cases got worse; the true loss could be up to 3[^"]*">= no loss</,
 	);
 	expect(html).toMatch(
 		/class="xp-faint" title="2 of 12 cases got worse; the true loss could be up to 5[^"]*">~ can&#x27;t tell</,
 	);
 	expect(readingOf(kept)).toMatchObject({
 		said: "None of the 12 cases got worse",
-		word: "no loss seen",
+		word: "no loss",
 	});
 	expect(toldOf(kept)).toBe(
-		"facts: no loss seen. Score 0, confidence interval −20 to +20.",
+		"facts: no loss. Score 0, confidence interval −20 to +20.",
 	);
 });
 

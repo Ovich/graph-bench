@@ -32,7 +32,7 @@ const isJudged = (verdict: OverviewVerdict) =>
 	resultOf(verdict).word !== "judging";
 
 /** The words a question that must not get worse reads as having held. */
-const HELD = new Set(["no loss seen", "same", "better"]);
+const HELD = new Set(["no loss", "same", "better"]);
 
 /** What the first question to improve says; nothing before it is judged; brief, without its interval or spread. */
 function aimWordsOf(

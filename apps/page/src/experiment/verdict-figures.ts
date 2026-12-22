@@ -23,7 +23,7 @@ const RESULTS: Record<StandingWord, Result> = {
 	better: { word: "better", mark: "▲", tone: "ok" },
 	worse: { word: "worse", mark: "▼", tone: "err" },
 	same: { word: "same", mark: "=", tone: "plain" },
-	"no loss seen": { word: "no loss seen", mark: "=", tone: "plain" },
+	"no loss seen": { word: "no loss", mark: "=", tone: "plain" },
 	"can't tell": { word: "can't tell", mark: "~", tone: "plain" },
 };
 
@@ -42,11 +42,6 @@ export function resultOf(
 		? TOO_FEW
 		: RESULTS[word];
 }
-
-/** SH3-10: a question not judged yet, in the CLI's words (its show's `can't tell · not judged yet`). */
-export const notJudgedWordsOf = (
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
-): string => `${standingWordOf(verdict)} · ${verdict.standing}`;
 
 /** `12 cases`, `9 cases from 2 conversations` where some share one. */
 export const casesWordsOf = (cases: number, conversations: number): string =>
