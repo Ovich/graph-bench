@@ -19,6 +19,8 @@ const sse = (event: string, data: unknown) =>
 let streamsOpen = false;
 /** T110: the thread waits before `write`, as an interrupted one does. */
 let isInterrupted = false;
+/** T117d: the server refuses a run's start. */
+let isStartRefused = false;
 let streamsAsked = 0;
 
 /** An Agent Server whose runs answer slowly and call nothing: their cost never lands while the test runs. */
@@ -35,6 +37,8 @@ const server = Bun.serve({
 				tasks: [],
 			});
 		if (path.endsWith("/runs/stream")) streamsAsked++;
+		if (path.endsWith("/runs/stream") && isStartRefused)
+			return new Response("no", { status: 500 });
 		if (path.endsWith("/runs/stream") && streamsOpen) {
 			// a run under way: its stream stays open a while, so a run with recording off is not counted yet
 			const opened = new ReadableStream({
@@ -194,4 +198,54 @@ test("T110: a graph's first run under a cap holds nothing, no price known: said 
 		"the spending cap holds nothing for this first run of fresh: it has no price yet";
 	expect((await run()).text).toContain(said);
 	expect((await run()).text).not.toContain(said);
+});
+
+test("T117d: a first run that never started leaves the cap's line to the next one, which says it", async () => {
+	const { records, context } = shopWith({ dollars: 0 });
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({ graphId: "fresh", url, language: "js", state: "up" });
+	setCap(records, 1, "a dollar", new Date().toISOString());
+	const run = () =>
+		runVerb(context, {
+			verb: "run",
+			args: ["fresh"],
+			flags: { background: true },
+			folder: context.folder,
+			inputText: "{}",
+		});
+	const said = "the spending cap holds nothing for this first run of fresh";
+	isStartRefused = true;
+	const refused = await run();
+	isStartRefused = false;
+	expect(refused.exit).not.toBe(3);
+	expect(refused.text).not.toContain(said);
+	expect((await run()).text).toContain(said);
+});
+
+test("T117d: resume --ok: a graph's first run with no cap set is refused without the person's words, next the same line with --ok; with them it goes", async () => {
+	isInterrupted = true;
+	const { records, context } = shopWith({ dollars: 0 });
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({ graphId: "fresh", url, language: "js", state: "up" });
+	expect(spendingOf(records)).toBeUndefined();
+	const resume = (flags: Record<string, string>) =>
+		resumeVerb(context, {
+			verb: "resume",
+			args: ["fresh/thread:t"],
+			flags,
+			folder: context.folder,
+			command: "gbench resume fresh/thread:t",
+		});
+	const asked = streamsAsked;
+	const refused = await resume({});
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("a first run of fresh has no price yet");
+	expect(refused.next[0]).toBe(
+		"gbench resume fresh/thread:t --ok '<their words>'",
+	);
+	expect(streamsAsked).toBe(asked);
+	const went = await resume({ ok: "a stand-in, nothing paid" });
+	expect(went.exit).not.toBe(2);
+	expect(streamsAsked).toBeGreaterThan(asked);
+	isInterrupted = false;
 });

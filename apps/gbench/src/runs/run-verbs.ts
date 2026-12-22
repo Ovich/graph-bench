@@ -476,7 +476,7 @@ function runCapGate(
 	sameRun: string,
 ):
 	| { refused: string; next: string[] }
-	| { hold: RunHold; unpricedFirst?: string } {
+	| { hold: RunHold; unpricedFirst?: UnpricedFirst } {
 	const estimate = runEstimateOf(records, graphId);
 	const isCapped = Boolean(spendingOf(records));
 	if (estimate.isFirst && !unpricedOk?.trim() && !isCapped)
@@ -491,11 +491,20 @@ function runCapGate(
 	const saidKey = `unpriced-first-said:${graphId}`;
 	if (!estimate.isFirst || !isCapped || records.meta.get(saidKey))
 		return { hold };
-	records.meta.set(saidKey, "1");
 	return {
 		hold,
-		unpricedFirst: `the spending cap holds nothing for this first run of ${graphId}: it has no price yet; its cost counts once it is in`,
+		unpricedFirst: {
+			text: `the spending cap holds nothing for this first run of ${graphId}: it has no price yet; its cost counts once it is in`,
+			// T117d: kept as said only once the run started; one that never did leaves it to the next
+			said: () => records.meta.set(saidKey, "1"),
+		},
 	};
+}
+
+/** A graph's first run under a cap, holding nothing (T110): its line, and its mark as said. */
+interface UnpricedFirst {
+	text: string;
+	said(): void;
 }
 
 function runCapRefusal(
@@ -591,13 +600,15 @@ export const runVerb: VerbHandler = async (context, request) => {
 /** A paid run past the cap's gate (T93, T110): `start` gives its hold the run once it started; one that never started holds
  * nothing. A graph's first run, unpriced, holds nothing either: said once (T110). */
 async function heldWhile(
-	gate: { hold: RunHold; unpricedFirst?: string },
+	gate: { hold: RunHold; unpricedFirst?: UnpricedFirst },
 	start: (hold: RunHold) => Promise<VerbAnswer>,
 ): Promise<VerbAnswer> {
 	let isClaimed = false;
+	let isStarted = false;
 	const claim: RunHold = {
 		toRun: (run) => {
 			isClaimed = true;
+			isStarted = true;
 			gate.hold.toRun(run);
 		},
 		release: () => {
@@ -607,9 +618,9 @@ async function heldWhile(
 	};
 	try {
 		const answer = await start(claim);
-		return gate.unpricedFirst && isClaimed
-			? { ...answer, text: `${answer.text}\n${gate.unpricedFirst}` }
-			: answer;
+		if (!gate.unpricedFirst || !isStarted) return answer;
+		gate.unpricedFirst.said();
+		return { ...answer, text: `${answer.text}\n${gate.unpricedFirst.text}` };
 	} finally {
 		if (!isClaimed) gate.hold.release();
 	}
