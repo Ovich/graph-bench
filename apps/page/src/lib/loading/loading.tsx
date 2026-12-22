@@ -9,7 +9,7 @@ const SHOWN_MS = 150;
 /** From this, the wait is long enough to say so. */
 const LONG_MS = 10_000;
 
-export type LoadingStage = "wait" | "shown" | "long";
+type LoadingStage = "wait" | "shown" | "long";
 
 export function loadingAtAfter(elapsedMs: number): LoadingStage {
 	if (elapsedMs < SHOWN_MS) return "wait";
