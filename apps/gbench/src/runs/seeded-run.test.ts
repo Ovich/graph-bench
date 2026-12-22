@@ -93,6 +93,29 @@ test("T124: a seed file's empty namespace, a placeholder that names no run id: e
 	);
 });
 
+test("V4-8: an item of the wrong shape (a string namespace, a part not a string, a key not a string) is named with its number and why", () => {
+	const refusedOf = (items: object[]) =>
+		(seedOfText(JSON.stringify(items), "c") as { refused?: string }).refused;
+	const sound = { namespace: ["documents", "u1"], key: "a", value: {} };
+	expect(
+		refusedOf([sound, { namespace: "documents", key: "a", value: {} }]),
+	).toBe(
+		'--seed item 2: its namespace is a string; give its parts as an array, ["documents", "u1"]',
+	);
+	expect(refusedOf([{ namespace: ["documents", 1], key: "a", value: {} }])).toBe(
+		"--seed item 1: its namespace part 2 is a number; each part is a string",
+	);
+	expect(refusedOf([{ namespace: ["documents"], value: {} }])).toBe(
+		'--seed item 1: it has no key; give it one, or "key": null for a namespace taken empty',
+	);
+	expect(refusedOf([{ namespace: ["documents"], key: 3, value: {} }])).toBe(
+		'--seed item 1: its key is a number; give it a string, or "key": null for a namespace taken empty',
+	);
+	expect(refusedOf(["documents"])).toBe(
+		'--seed item 1: it is a string, not { "namespace": [..], "key": "..", "value": .. }',
+	);
+});
+
 test("m5: a namespace LangGraph's store refuses (a dotted part, an empty one, the reserved root) and a null value: each refused, its form said", () => {
 	const refusedOf = (item: object) =>
 		(seedOfText(JSON.stringify([item]), "c") as { refused?: string }).refused;
