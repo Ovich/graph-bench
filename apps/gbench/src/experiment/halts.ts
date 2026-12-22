@@ -9,7 +9,7 @@ const HALT_KEY = "experiment_halt";
 const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
 
 /** What stopped it, as its line answered: the line, its first answer line, the answer's next line. */
-export interface Halt {
+interface Halt {
 	verb: VerbName;
 	command: string;
 	cause: string;
