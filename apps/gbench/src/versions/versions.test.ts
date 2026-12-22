@@ -282,6 +282,37 @@ describe("a version's server", () => {
 		await Versions.stop(at, "all");
 	}, 60_000);
 
+	test("T69: a version server's hook.json takes store.seed from the caller's checkout, its gbench.json uncommitted; the version's committed dataVersion, declaring another, wins, said", async () => {
+		const { repo, worktree, at } = project("bench-setup");
+		await Versions.pinOriginal(at, "main");
+		const config = JSON.parse(readFileSync(join(repo, "gbench.json"), "utf8"));
+		commit(
+			worktree,
+			{
+				"langgraph.json": JSON.stringify({ graphs: { a: "./graph.ts:a" } }),
+				"gbench.json": JSON.stringify({ ...config, dataVersion: "3" }),
+			},
+			"served",
+		);
+		const seed = [["documents", "{userId}"]];
+		writeFileSync(
+			join(repo, "gbench.json"),
+			JSON.stringify({ ...config, dataVersion: "2", store: { seed } }),
+		);
+		const said: string[] = [];
+		at.say = (line) => said.push(line);
+		added(at, worktree);
+		await Versions.serve(at, "v1", { hook: STAND_IN_HOOK, readyLimitS: 30 });
+		const folder = Versions.captureFolderOf(at.records, "v1");
+		expect(JSON.parse(readFileSync(join(folder, "hook.json"), "utf8"))).toEqual(
+			{ servedGraphs: ["a"], seed, dataVersion: "3" },
+		);
+		expect(said).toContain(
+			`dataVersion "3", v1's committed gbench.json, not this checkout's "2"`,
+		);
+		await Versions.stop(at, "all");
+	}, 60_000);
+
 	test("a server up whose copied file changed since it started is started again on another port, and says which file (T17)", async () => {
 		const { repo, worktree, at } = project("moved");
 		await Versions.pinOriginal(at, "main");

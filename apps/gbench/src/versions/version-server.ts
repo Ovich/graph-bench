@@ -37,9 +37,11 @@ import {
 	VERSIONS_CAPTURE_FOLDER,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
+import { dataVersionAt } from "./data-version";
 import { installText, packagesOnDisk } from "./packages";
 import {
 	type GbenchJson,
+	hookSettingsOf,
 	serveCommandOf,
 	servedEnvFileOf,
 	writeHookSettings,
@@ -307,12 +309,7 @@ async function startServed(
 				`${version.name} not ready: ${lacked} (versions.copy) not found in ${setting.source.from}`,
 				[],
 			);
-		environment = hookedEnvironment(
-			records,
-			version.name,
-			folder,
-			setting.hook,
-		);
+		environment = hookedEnvironment(records, version, folder, setting);
 	} catch (error) {
 		await stopVersion(records, { ...version, copied });
 		throw error;
@@ -507,13 +504,20 @@ function serverEnvironment(): NodeJS.ProcessEnv {
  */
 function hookedEnvironment(
 	records: Records,
-	name: string,
+	{ name, commit }: VersionRecord,
 	folder: string,
-	hook: VersionHook,
+	{ hook, source, say }: ServeSetting,
 ): NodeJS.ProcessEnv {
 	const captureFolder = versionCaptureFolderOf(records, name);
 	mkdirSync(captureFolder, { recursive: true });
-	writeHookSettings(captureFolder, [folder]);
+	// T69: gbench.json is the person's bench setup, read from the caller's checkout, never from the version's alone
+	const { seed } = hookSettingsOf(source.from);
+	const { dataVersion, said } = dataVersionAt(source.from, commit, name);
+	if (said) say(said);
+	writeHookSettings(captureFolder, [folder], {
+		...(seed ? { seed } : {}),
+		...(dataVersion === undefined ? {} : { dataVersion }),
+	});
 	const env = servedEnvFileOf(folder);
 	let nodeOptions: string;
 	try {
