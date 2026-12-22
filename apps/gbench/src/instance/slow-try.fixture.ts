@@ -124,5 +124,7 @@ for (const flags of [{}, { undo: true }] as Record<string, boolean>[]) {
 
 // a second version on the first, its judges asked and never answering: still judging beside the one judged
 await told.next();
-void shop.tryIt(shop.worktree("warmer", "Monday it comes, warm thanks", "sooner"));
+void shop.tryIt(
+	shop.worktree("warmer", "Monday it comes, warm thanks", "sooner"),
+);
 console.log("second");
