@@ -280,6 +280,7 @@ export function AppShell() {
 						<RunPicker
 							reading={!shown.view.runsRead}
 							runs={shown.pickableRuns}
+							runCount={shownRunCount}
 							thread={runState}
 							picked={shown.runName}
 							liveSeq={liveSeq}

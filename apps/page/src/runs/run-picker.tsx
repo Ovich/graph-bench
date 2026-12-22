@@ -94,6 +94,8 @@ export function RunPicker(props: {
 	/** The graph's runs are not read yet: the skeleton's "…", never "no run yet" for a graph that may have runs (experience-fixes#D13, v2-F11). */
 	reading: boolean;
 	runs: RunSummary[];
+	/** How many runs the graph has, as the sidebar says; the list holds the newest of them (T51). */
+	runCount?: number;
 	picked?: string;
 	/** The state view of the run shown: it lists its thread's runs, each with the channels it changed. */
 	thread?: RunStateView;
@@ -215,7 +217,8 @@ export function RunPicker(props: {
 						data-component="graph-runs"
 					>
 						<div className="recst">
-							{shown?.graphId} · {countOf(props.runs.length, "run")}
+							{shown?.graphId} ·{" "}
+							{runCountWordsOf(props.runCount, props.runs.length)}
 						</div>
 						<div className="rrr rrhead" aria-hidden="true">
 							<i />
@@ -255,7 +258,7 @@ export function RunPicker(props: {
 											onClick={() => pick(run.graphId, run.name)}
 										>
 											<i className="rrcheck">{current ? "✓" : ""}</i>
-											<b>{run.name}</b>
+											<b title={run.name}>{run.name}</b>
 											<span className="f">{timeOf(run.startedAt)}</span>
 											{hasCode && <CodeOf code={run.code} />}
 											<span className="r">
@@ -395,6 +398,10 @@ export function RunPicker(props: {
 		</div>
 	);
 }
+
+/** T51: `30 runs, the newest 20 here`: the graph's count, the sidebar's, beside what the list holds. */
+export const runCountWordsOf = (runCount = 0, listed: number): string =>
+	`${countOf(Math.max(runCount, listed), "run")}${runCount > listed ? `, the newest ${listed} here` : ""}`;
 
 /** The branch and commit a run was at; a long branch is cut, never the commit that tells two runs apart. */
 export function CodeOf({ code }: { code?: RunCode }) {

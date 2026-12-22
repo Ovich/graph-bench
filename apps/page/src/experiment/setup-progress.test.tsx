@@ -55,6 +55,26 @@ test("none kept: recording off, then on, each says what to do next", () => {
 	);
 });
 
+test("T51: runs there, none a case: how many and why, never no run kept yet", () => {
+	const [row] = poolAt(0);
+	const on = renderToStaticMarkup(
+		<CasePool
+			pool={[
+				{
+					...(row as NonNullable<typeof row>),
+					unkept: { runs: 20, why: "store capture idle: no hook.json in /a" },
+				},
+			]}
+			now={NOW}
+			recording={{ on: true, since: "2026-12-18T10:16:00.000Z" }}
+		/>,
+	);
+	expect(textOf(on)).toContain(
+		"Recording for 44 min · intake: 20 runs, none kept as a case (store capture idle: no hook.json in /a)",
+	);
+	expect(textOf(on)).not.toContain("no run kept yet");
+});
+
 test("filling: a row a served graph, its count, where from, its tags, stale, when", () => {
 	const three = textOf(shown({ pool: poolAt(3) }));
 	expect(three).toContain(

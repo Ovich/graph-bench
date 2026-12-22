@@ -387,3 +387,25 @@ test("T39: the unnamed-graph advice only for a graph run during this recording t
 	]);
 	project.close();
 });
+
+test("T51: a graph with runs and no case says how many and why, the page's words too", () => {
+	const { records, folder } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	for (const name of ["r1", "r2"])
+		records.runs.create({
+			graphId: "intake",
+			name,
+			runId: name,
+			threadId: "t",
+			startedBy: "graph-bench",
+			byBench: true,
+			worktree: "",
+			commit: "",
+		});
+	expect(poolLines(records)).toContain(
+		"  intake: 2 runs, none kept as a case (its server runs without the capture hook)",
+	);
+});

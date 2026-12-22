@@ -1,8 +1,9 @@
 // The pool as kept (store-capture §3a; CLI decisions 1, 11): per served graph, how many entries are kept (an identical
 // input on an identical seed once), from the app or a graph server, stale against the working tree's `dataVersion`, their
 // tags, and the size of each namespace their seeds hold. Said by `gbench record` and given to the page's overview.
-import type { PoolGraph } from "@graph-bench/contracts";
+import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { Capture } from "../capture";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 
@@ -34,7 +35,13 @@ export function poolGraphsOf(records: Records): PoolGraph[] {
 		}
 		const parents = new Set(pool.map((entry) => entry.parentGraph));
 		const inside = parents.size === 1 ? [...parents][0] : undefined;
-		const lastKept = pool.at(-1)?.startedAt;
+		const lastKept = pool
+			.map(({ keptAt }) => keptAt)
+			.reduce<string | undefined>(
+				(last, at) => (last && last > at ? last : at),
+				undefined,
+			);
+		const runs = pool.length ? 0 : records.runs.countOf(graph);
 		return {
 			graph,
 			kept: pool.length,
@@ -46,8 +53,18 @@ export function poolGraphsOf(records: Records): PoolGraph[] {
 			tags,
 			stale: pool.filter((entry) => entry.stale).length,
 			...(lastKept ? { lastKept } : {}),
+			...(runs ? { unkept: { runs, why: unkeptWhyOf(records, graph) } } : {}),
 		};
 	});
+}
+
+/** T51: why a graph's runs left no case: what its server's hook says, as doctor reads it. */
+function unkeptWhyOf(records: Records, graph: string): string {
+	const capture = Capture.stateOfGraphs(records, (id) => id, [graph]);
+	if (capture.storeIdle) return `store capture idle: ${capture.storeIdle}`;
+	return capture.kind === "off"
+		? "its server runs without the capture hook"
+		: "no invocation of it reached the hook while recording";
 }
 
 /** `documents 12 · profile_writes 0`: each namespace the graph's seeds hold, at its largest. */
@@ -84,7 +101,8 @@ export function poolLines(records: Records): string[] {
 		...Calls.captured.unnamedGraphLines(records),
 		"cases kept, by served graph:",
 		...rows.map((row) => {
-			if (!row.kept) return `  ${row.graph}: none kept`;
+			if (!row.kept)
+				return `  ${row.graph}: ${row.unkept ? unkeptWordsOf(row.unkept) : "none kept"}`;
 			const from = [
 				row.from.app ? `${row.from.app} app` : "",
 				row.from.server ? `${row.from.server} server` : "",

@@ -105,6 +105,17 @@ test("a server's capture is off with no hook, loaded before a call, active after
 	expect(captureOf()).toEqual(["active", "proxy"]);
 });
 
+test("T51: a stopped server says no capture state, as doctor says none: never 'no graph call yet' beside its runs", () => {
+	const { records, hookWrote, captureOf, loaded } = attachedFolder();
+	hookWrote(loaded);
+	records.servers.upsert({
+		url: "http://127.0.0.1:2170",
+		language: "python",
+		state: "cant-reach",
+	});
+	expect(captureOf()).toEqual([undefined, undefined]);
+});
+
 test("a server's attach source is served as the page reads it (field-019#D7); the instance serves no sends (key-per-send#1251)", () => {
 	const { records } = folderWith();
 	records.servers.upsert({

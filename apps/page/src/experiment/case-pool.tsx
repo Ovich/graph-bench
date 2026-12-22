@@ -1,7 +1,11 @@
 // The cases kept, by served graph (store-capture §3a, prototype setup-progress): the pool an experiment chooses from, filling
 // while recording is on. A row a graph: how many kept, from the app or a graph server, its tags by key, how many stale, the
 // last kept. With none kept, what to do next.
-import type { PoolGraph, RecordingSwitch } from "@graph-bench/contracts";
+import {
+	type PoolGraph,
+	type RecordingSwitch,
+	unkeptWordsOf,
+} from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { sinceWords } from "../lib/local-time";
@@ -170,15 +174,23 @@ const columns = (
 ];
 
 /** No case kept yet: recording off, or on with nothing kept; each says what to do. */
-function PoolEmpty(props: { recording?: RecordingSwitch; now: number }) {
+function PoolEmpty(props: {
+	recording?: RecordingSwitch;
+	now: number;
+	pool: readonly PoolGraph[];
+}) {
 	const { recording } = props;
+	// T51: runs there are, none a case: how many, and why, never "no run kept yet"
+	const unkept = props.pool.flatMap(({ graph, unkept }) =>
+		unkept ? [`${graph}: ${unkeptWordsOf(unkept)}`] : [],
+	);
 	return (
 		<div className="xp-empty pool-empty" data-component="PoolEmpty">
 			{recording?.on ? (
 				<>
 					<b>
-						Recording for {sinceWords(recording.since, props.now)} · no run kept
-						yet
+						Recording for {sinceWords(recording.since, props.now)} ·{" "}
+						{unkept.length ? unkept.join(" · ") : "no run kept yet"}
 					</b>
 					<span>
 						Use your app, started through the bench by your agent, or run a
@@ -270,7 +282,7 @@ export function CasePool(props: {
 					rowOf={({ graph }) => ({ testId: `pool-row-${graph}` })}
 				/>
 			) : (
-				<PoolEmpty recording={recording} now={now} />
+				<PoolEmpty recording={recording} now={now} pool={props.pool} />
 			)}
 		</section>
 	);

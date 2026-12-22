@@ -52,6 +52,8 @@ type PoolEntryShown = PoolEntry & {
 	entry: string;
 	parentGraph?: string;
 	startedAt: string;
+	/** T51: when it was kept, its run's end (the invocation started earlier, a run of a minute earlier still). */
+	keptAt: string;
 	notHermetic?: true;
 };
 
@@ -396,10 +398,14 @@ export function poolOf(
 ): PoolEntryShown[] {
 	const rows = database
 		.query<
-			EntryRow & { case_name: string; parent_graph: string | null },
+			EntryRow & {
+				case_name: string;
+				parent_graph: string | null;
+				kept_at: string | null;
+			},
 			[string]
 		>(
-			`SELECT e.*, r.name AS case_name, p.graph_id AS parent_graph FROM entries e
+			`SELECT e.*, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph FROM entries e
 			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
 			LEFT JOIN entries p ON p.entry = e.parent_entry
 			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at`,
@@ -427,6 +433,7 @@ export function poolOf(
 			...(isStale ? { stale: true as const } : {}),
 			...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
 			startedAt: entry.startedAt,
+			keptAt: row.kept_at ?? entry.startedAt,
 			...(entry.notHermetic ? { notHermetic: true as const } : {}),
 		});
 	}

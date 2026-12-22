@@ -142,7 +142,13 @@ export interface PoolGraph {
 	/** Recorded under an older `dataVersion`: never replayed. */
 	stale: number;
 	lastKept?: string;
+	/** T51: none kept while it has runs: how many, and why none became a case. */
+	unkept?: { runs: number; why: string };
 }
+
+/** `20 runs, none kept as a case (store capture idle: no hook.json in C:/app)`: the CLI's line and the page's, one wording. */
+export const unkeptWordsOf = ({ runs, why }: { runs: number; why: string }) =>
+	`${runs} run${runs === 1 ? "" : "s"}, none kept as a case (${why})`;
 
 /** One value of the key an experiment balances its cases on: chosen of those wanted, and how many the pool keeps. */
 export interface BalanceValue {

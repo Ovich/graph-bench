@@ -441,3 +441,19 @@ export default ({ seed }) => { appendFileSync(${JSON.stringify(counter)}, "x"); 
 	expect(Bun.file(counter).size).toBe(2);
 	expect(retagEvents(next)).toHaveLength(1);
 });
+
+test("T51: an entry is kept when its run ends, never when its invocation started a minute before", () => {
+	const { records } = projectWith([
+		invoke("e1", "intake"),
+		item("a", 1),
+		snapshot("e1", ["a"]),
+	]);
+	const run = records.runs.ofRunId(
+		records.entries.get("e1")?.runId ?? "",
+	) as NonNullable<ReturnType<typeof records.runs.ofRunId>>;
+	const ended = new Date(NOW + 60_000).toISOString();
+	records.runs.update(run, { endedAt: ended });
+	const [kept] = records.poolOf("intake");
+	expect(kept?.keptAt).toBe(ended);
+	expect(kept && kept.startedAt < ended).toBe(true);
+});

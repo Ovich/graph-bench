@@ -277,13 +277,16 @@ function serversOf(
 		});
 		servers.set(graph.url, server);
 	}
+	// T51: as doctor, a capture state only for a server that answers: a stopped one's hook says nothing now
 	return [...servers.values()].map((server) => ({
 		...server,
-		...captureFieldsOfServer(
-			records,
-			discovery,
-			server.graphs.map((graph) => graph.graph_id),
-		),
+		...(server.up
+			? captureFieldsOfServer(
+					records,
+					discovery,
+					server.graphs.map((graph) => graph.graph_id),
+				)
+			: {}),
 	}));
 }
 

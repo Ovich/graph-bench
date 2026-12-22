@@ -163,6 +163,11 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+/* T51: a run's name on one line, whole on its tooltip; the heads whole */
+.recruns.here .rrr b,
+.recruns.here .rrhead span {
+	white-space: nowrap;
+}
 .recruns.here .rrr b {
 	overflow: hidden;
 	text-overflow: ellipsis;
