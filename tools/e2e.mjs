@@ -3,12 +3,15 @@
 // key), gbench from source. A name under tests/ or packages/ runs with `bun test`, any other is a Playwright spec of
 // apps/page/e2e; with none, every spec. `cache-tool` runs apart, its stand-in slower. Ports used: base … base+8, all free
 // before. Every wait is bounded; only what this script started is stopped, by its PID. Exits 1 when a test failed or
-// was skipped. Needs, once: bun install; yarn in examples/js-graph; uv sync in examples/py-graph.
+// was skipped, or a process it started outlived it (tools/test-leftovers.mjs). Light by default (T29): Playwright on
+// GBENCH_E2E_WORKERS workers (1), every node it starts capped at GBENCH_TEST_NODE_MB of heap (512; past it, the process
+// fails loudly). Needs, once: bun install; yarn in examples/js-graph; uv sync in examples/py-graph.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, openSync } from "node:fs";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { stopLeftovers } from "./test-leftovers.mjs";
 
 const [basePort, ...asked] = process.argv.slice(2);
 if (!basePort)
@@ -37,6 +40,17 @@ const NEEDS_NO_SERVER = [
 const specs = asked.length ? asked : [...PACED, "cache-tool"];
 const isTest = (name) => /^(tests|packages)[\\/]/.test(name);
 const started = [];
+const startedMs = Date.now();
+const WORKERS = `--workers=${process.env.GBENCH_E2E_WORKERS ?? 1}`;
+// the examples run near 300 MB, the stand-in near 70 MB (T29): a cap over that, never the machine's memory
+const CAPPED = {
+	NODE_OPTIONS: [
+		process.env.NODE_OPTIONS,
+		`--max-old-space-size=${process.env.GBENCH_TEST_NODE_MB ?? 512}`,
+	]
+		.filter(Boolean)
+		.join(" "),
+};
 
 const isHeld = (port) =>
 	new Promise((done) => {
@@ -64,7 +78,7 @@ function start(name, command, args, cwd, env) {
 	const log = openSync(join(logs, `${name}.log`), "w");
 	const child = spawn(command, args, {
 		cwd,
-		env: { ...process.env, ...env },
+		env: { ...process.env, ...CAPPED, ...env },
 		stdio: ["ignore", log, log],
 		windowsHide: true,
 		shell: process.platform === "win32" && command !== process.execPath,
@@ -147,7 +161,7 @@ function run(command, args, env) {
 	} = process.env;
 	const ran = spawnSync(command, args, {
 		cwd: root,
-		env: { ...shell, GBENCH_NO_HUB: "1", ...env },
+		env: { ...shell, GBENCH_NO_HUB: "1", ...CAPPED, ...env },
 		encoding: "utf8",
 		timeout: 1_500_000,
 		maxBuffer: 1e9,
@@ -211,13 +225,7 @@ try {
 			results.push(
 				run(
 					"bunx",
-					[
-						"playwright",
-						"test",
-						...specsOnly,
-						"--reporter=list",
-						"--workers=1",
-					],
+					["playwright", "test", ...specsOnly, "--reporter=list", WORKERS],
 					env,
 				),
 			);
@@ -228,7 +236,7 @@ try {
 		results.push(
 			run(
 				"bunx",
-				["playwright", "test", "cache-tool", "--reporter=list", "--workers=1"],
+				["playwright", "test", "cache-tool", "--reporter=list", WORKERS],
 				servers(base + 5, base + 6),
 			),
 		);
@@ -251,8 +259,9 @@ try {
 			}
 	}
 }
+const left = stopLeftovers(startedMs);
 const sum = (word) => results.reduce((total, each) => total + each[word], 0);
 console.log(
-	`e2e: ${sum("passed")} passed · ${sum("failed")} failed · ${sum("skipped")} skipped · logs ${logs}`,
+	`e2e: ${sum("passed")} passed · ${sum("failed")} failed · ${sum("skipped")} skipped · ${left} left running · logs ${logs}`,
 );
-process.exit(sum("failed") || sum("skipped") || !sum("passed") ? 1 : 0);
+process.exit(left || sum("failed") || sum("skipped") || !sum("passed") ? 1 : 0);

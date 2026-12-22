@@ -19,8 +19,8 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	/* Retry on CI only */
 	retries: process.env.CI ? 2 : 0,
-	/* Opt out of parallel tests on CI. */
-	workers: process.env.CI ? 1 : undefined,
+	/* One worker on CI and by default (T29: a browser per worker); GBENCH_E2E_WORKERS asks for more. */
+	workers: Number(process.env.GBENCH_E2E_WORKERS) || 1,
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
 	// the run line by line, then every skipped test with its reason
 	reporter: [["list"], ["./apps/page/e2e/skipped-reporter.ts"]],
