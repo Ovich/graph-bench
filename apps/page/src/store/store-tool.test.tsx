@@ -80,13 +80,23 @@ test('its facts (SH3-14): its changes by kind, never "of" a count read as the st
 	expect(markup).not.toContain("seed taken");
 });
 
-test("by item: written and missed under their namespace, the reads folded, nothing opened", () => {
+test("by item (D1-1, its prototype): written and missed first, each as namespace › key, the reads folded after them, nothing opened", () => {
 	const markup = toolOf(RUN_STORE);
-	expect(count(markup, 'data-testid="store-namespace"')).toBe(4);
+	expect(markup).not.toContain('data-testid="store-namespace"');
 	expect(count(markup, 'data-testid="store-row"')).toBe(4);
 	expect(markup).toContain('data-kind="missed"');
-	expect(markup).toContain(
-		'aria-expanded="false" data-testid="store-reads"><span aria-hidden="true">▸</span>1 read in documents › u-7f3a',
+	expect(markup).toMatch(
+		/profile_writes › <\/span><span[^>]*>u-7f3a › <\/span><\/i><span class="store-key">bio</,
+	);
+	const fold =
+		'aria-expanded="false" data-testid="store-reads"><span aria-hidden="true">▸</span>1 read in documents › u-7f3a';
+	expect(markup).toContain(fold);
+	expect(markup.indexOf(fold)).toBeGreaterThan(
+		markup.lastIndexOf('data-testid="store-row"'),
+	);
+	// the filter before the pills
+	expect(markup.indexOf('class="dt-q"')).toBeLessThan(
+		markup.indexOf('data-testid="kind-chip-'),
 	);
 	expect(markup).not.toContain('data-testid="store-item"');
 	expect(markup).not.toContain('data-testid="inspector"');

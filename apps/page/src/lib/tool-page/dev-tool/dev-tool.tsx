@@ -36,6 +36,8 @@ export function DevTool(props: {
 	onFilterEnter?: () => void;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
+	/** The filter before `extra`, not after it. */
+	filterFirst?: boolean;
 	className?: string;
 	testId?: string;
 	children: (filter: string) => ReactNode;
@@ -150,6 +152,18 @@ export function DevTool(props: {
 		if (event.key === "y" && row.dataset.value !== undefined)
 			copyText(row.dataset.value);
 	};
+	const filterInput = (
+		<input
+			ref={filterField}
+			className="dt-q"
+			type="search"
+			placeholder={props.placeholder}
+			title="/ filter · j k move · Enter open · Esc close · c copy address · y copy value"
+			aria-label={props.placeholder}
+			value={filter}
+			onChange={(event) => setFilter(event.currentTarget.value)}
+		/>
+	);
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: the tool's keys act on the focused row (US5)
 		<div
@@ -166,17 +180,9 @@ export function DevTool(props: {
 				<div className="facts" data-component={`${props.name}-facts`}>
 					{props.facts}
 				</div>
+				{props.filterFirst && filterInput}
 				{props.extra}
-				<input
-					ref={filterField}
-					className="dt-q"
-					type="search"
-					placeholder={props.placeholder}
-					title="/ filter · j k move · Enter open · Esc close · c copy address · y copy value"
-					aria-label={props.placeholder}
-					value={filter}
-					onChange={(event) => setFilter(event.currentTarget.value)}
-				/>
+				{!props.filterFirst && filterInput}
 			</div>
 			{props.children(filter)}
 		</div>
