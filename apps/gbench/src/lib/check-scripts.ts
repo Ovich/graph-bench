@@ -30,11 +30,14 @@ export interface ScriptInputAsked extends ScriptInput {
 /** How long a script may take on one input. */
 export const SCRIPT_SECONDS_PER_INPUT = 10;
 
+/** The nodes a script is given; `["*"]` read as `"*"`, every node (V1-55). */
 export const nodesIn = (
 	nodes: ScriptInput["nodes"],
 	wanted: NodesWanted,
 ): ScriptInput["nodes"] =>
-	wanted === "*" ? nodes : nodes.filter((each) => wanted.includes(each.node));
+	wanted === "*" || wanted.includes("*")
+		? nodes
+		: nodes.filter((each) => wanted.includes(each.node));
 
 /** What the host is handed to say what the script is, run on nothing. */
 const PROBE = { probe: true } as const;
