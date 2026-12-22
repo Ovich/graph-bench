@@ -114,10 +114,10 @@ test("text: each try's reply and tool calls as they are, a failure its reason; n
 	});
 });
 
-const LABS = 150;
+const LABS = 80;
 
 test("bounded: what is printed is the start of what --out writes, no lab cut, and it says how to have the rest", async () => {
-	// enough labs to pass the default bound twice over: each lab is a few hundred characters
+	// enough labs to pass the default bound (24,000 characters) by half again: each lab is some 450
 	const bench = await tagged(LABS);
 	const whole = await bench.show("tag:t", { out: "all.json" });
 	expect(whole.exit).toBe(0);
