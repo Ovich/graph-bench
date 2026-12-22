@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { ReplayRateLimited } from "../replay";
 import { judgeVerbOf } from "./judge-verb";
 import { shopWith } from "./shop.fixture";
+import { Work } from "./work";
 
 setDefaultTimeout(20_000);
 
@@ -84,4 +85,13 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 	expect(judge.exit).toBe(3);
 	expect(judge.text).toStartWith("nothing to judge yet: rate limited");
 	expect(judge.next).toEqual(["gbench judge"]);
+	// the bench started anew: the records say the original's replays are still to come
+	Work.forget(shop.records);
+	const afterRestart = await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(
+		shop.context,
+	);
+	expect(afterRestart).toMatchObject({
+		exit: 3,
+		text: "nothing to judge yet; run gbench judge again once the experiment's line runs",
+	});
 });

@@ -122,5 +122,9 @@ export const Work = {
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
+	/** As a bench started anew finds the project: nothing under way, no line ended. */
+	forget: (records: Records): void => {
+		projects.delete(records.project.recordsFolder);
+	},
 	handed: (records: Records) => underwayIn(records).handed,
 };

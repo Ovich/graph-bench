@@ -5,11 +5,29 @@ import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import type { ExperimentRecord, Records } from "../records";
 import { givenUpText } from "./scored";
 import { Work } from "./work";
+import { lackingOf } from "./working";
 
 const JUDGE_LINE = "gbench judge";
+
+/** Work still to come, read from the records (no line run since the bench started): replays missing, a version unjudged. */
+const isWorkLeft = (
+	records: Records,
+	experiment: ExperimentRecord,
+): boolean => {
+	const { n, setup } = experiment;
+	const compared = new Set(
+		records.comparisons.of(n).map(({ setup }) => setup.b),
+	);
+	return (
+		lackingOf(records, experiment, setup.versions, setup.replays) > 0 ||
+		setup.versions.some(
+			(name) => !records.versions.get(name)?.original && !compared.has(name),
+		)
+	);
+};
 
 interface JudgeWaits {
 	/** How long one answer is waited for: the judging agent asks again. */
@@ -60,17 +78,22 @@ export const judgeVerbOf =
 			else {
 				const ended = Work.ended(records);
 				// one ended before it began may be an earlier line's: the line it was started beside gets its time
-				if ((ended && ended.at >= began) || now - idleSince >= waits.startMs)
-					return given.length
-						? said(givenUpText(given), ["gbench show"], EXIT.failed)
-						: ended?.exit === EXIT.done || (!ended && !running)
-							? said("nothing left to judge", ["gbench show"], EXIT.done)
-							: // paused, refused, failed or not begun: the judging agent stays for the line run again (T45)
-								said(
-									`nothing to judge yet${ended ? `: ${ended.why}` : ""}; run ${JUDGE_LINE} again once ${ended?.line ?? "the experiment's line"} runs`,
-									[JUDGE_LINE],
-									EXIT.stillRunning,
-								);
+				if ((ended && ended.at >= began) || now - idleSince >= waits.startMs) {
+					if (given.length)
+						return said(givenUpText(given), ["gbench show"], EXIT.failed);
+					// this bench's last line says; with none run since it started, the records (T45)
+					const isDone = ended
+						? ended.exit === EXIT.done
+						: !running || !isWorkLeft(records, running);
+					return isDone
+						? said("nothing left to judge", ["gbench show"], EXIT.done)
+						: // paused, refused, failed or not begun: the judging agent stays for the line run again
+							said(
+								`nothing to judge yet${ended ? `: ${ended.why}` : ""}; run ${JUDGE_LINE} again once ${ended?.line ?? "the experiment's line"} runs`,
+								[JUDGE_LINE],
+								EXIT.stillRunning,
+							);
+				}
 			}
 			if (now - began >= waits.answerMs)
 				return said(

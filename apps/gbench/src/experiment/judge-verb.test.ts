@@ -3,6 +3,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { judgeVerbOf } from "./judge-verb";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
+import { Work } from "./work";
 
 afterEach(() => {
 	setSystemTime();
@@ -84,4 +85,15 @@ test("files no judge answers are handed out three times, ten minutes apart, then
 	expect(after).toMatchObject({ exit: 1, next: ["gbench show"] });
 	expect(after.text).toContain(files[0] as string);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
+});
+
+test("an experiment finished and judged: nothing left to judge, the bench started anew or not (T45)", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const done = await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
+	expect(done.exit).toBe(0);
+	Work.forget(shop.records);
+	expect(
+		await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(shop.context),
+	).toMatchObject({ exit: 0, text: "nothing left to judge" });
 });
