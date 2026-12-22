@@ -150,9 +150,9 @@ export interface CapRefusal {
 /** The models a send names that the price table has no row for, and the person's words when they take them as $0. */
 export interface UnpricedModels {
 	models: readonly string[];
-	/** `--unpriced-ok '<their words>'`: this send goes with those calls unpriced. */
+	/** `--ok '<their words>'`: this send goes with those calls unpriced. */
 	ok?: string;
-	/** The command that sends it, given again with `--unpriced-ok`. */
+	/** The command that sends it, given again with `--ok`. */
 	sendLine?: string;
 }
 
@@ -193,7 +193,7 @@ function unpricedRefusal(
 		refused: `${what} calls ${named}, with no price: it would pass the cap as $0; nothing sent`,
 		next: [
 			priceItText(records, model),
-			`${unpriced.sendLine ?? "the same command"} --unpriced-ok '<their words>'`,
+			`${unpriced.sendLine ?? "the same command"} --ok '<their words>'`,
 		],
 		exit: EXIT.refused,
 	};

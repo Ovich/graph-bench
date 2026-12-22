@@ -115,7 +115,7 @@ test("a send naming a model with no price is refused, naming it, until the perso
 	expect(stopped?.next[0]).toContain('add "house-model-7"');
 	expect(stopped?.next[0]).toContain(join(".graph-bench", "prices.json"));
 	expect(stopped?.next[1]).toBe(
-		"gbench run shop --input-file in.json --unpriced-ok '<their words>'",
+		"gbench run shop --input-file in.json --ok '<their words>'",
 	);
 	expect(
 		capGate(records, 0, "a run", { models, ok: "stub, free" }),

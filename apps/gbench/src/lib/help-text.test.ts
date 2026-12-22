@@ -55,3 +55,37 @@ test("what a file's questions, checks, readers and references look like is in st
 	])
 		expect(text).toContain(said);
 });
+
+test("CLI decision 2: --yes and --unpriced-ok are refused, the line to run instead spelling the yes --ok", () => {
+	expect(parseCommand(["capture", "on", "--yes"])).toEqual({
+		refused:
+			"--yes is now --ok '<their words>': the person's yes, in their words",
+		instead: "gbench capture on --ok '<their words>'",
+	});
+	expect(
+		parseCommand(["run", "shop", "--unpriced-ok", "fine", "--label", "a"]),
+	).toEqual({
+		refused:
+			"--unpriced-ok is now --ok '<their words>': the person's yes, in their words",
+		instead: "gbench run shop --ok '<their words>' --label a",
+	});
+	expect(parseCommand(["resend", "lab", "--ok", "fine"])).toMatchObject({
+		flags: { ok: "fine" },
+	});
+});
+
+test("CLI decision 1: record's first word that is not its own starts the app's command, every word after it the app's", () => {
+	for (const typed of [
+		["record", "--ok", "yes", "npm", "run", "dev", "--port", "3000"],
+		["record", "--ok", "yes", "--", "npm", "run", "dev", "--port", "3000"],
+	])
+		expect(parseCommand(typed)).toMatchObject({
+			args: [],
+			flags: { ok: "yes" },
+			command: ["npm", "run", "dev", "--port", "3000"],
+		});
+	expect(parseCommand(["record", "on", "--ok", "yes"])).toMatchObject({
+		args: ["on"],
+	});
+	expect(parseCommand(["record", "3"])).not.toHaveProperty("command");
+});

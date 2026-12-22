@@ -292,13 +292,12 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench capture [on|off] [--dry-run] [--ok '<their words>'] [--retention <days>]   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
 			"  --dry-run   what on would write, and a fake-key call as the hook would store it; nothing written",
-			"  --ok '<their words>'   answer the question: only with the human's own words (--yes is refused)",
+			"  --ok '<their words>'   answer the question: only with the human's own words",
 			"  --retention <days>   how long the capture files, and the captured calls of no kept run, are kept (default 7); a kept run's calls and store capture go with the run",
 		].join("\n"),
 		flags: {
 			"dry-run": "switch",
 			ok: "text",
-			yes: "switch",
 			retention: "text",
 		},
 	},
@@ -325,7 +324,7 @@ const verbTable: VerbEntry[] = [
 				"  --node <node> --input-file <node input>   run that one node alone on the input you give it, stop after it",
 				"    [--state-file <values>]   the thread's values first, written as a node after which nothing runs",
 				"    [--continue]   run on from the node to the graph's end",
-				"  --unpriced-ok '<their words>'   run it though its last run's calls name a model with no price (they count as $0); without it such a run is refused",
+				"  --ok '<their words>'   run it though its last run's calls name a model with no price (they count as $0), the person's yes in their words; without it such a run is refused",
 			].join("\n") +
 			"\n" +
 			JSON_RULES,
@@ -342,7 +341,7 @@ const verbTable: VerbEntry[] = [
 			continue: "switch",
 			case: "text",
 			"config-file": "text",
-			"unpriced-ok": "text",
+			ok: "text",
 		},
 		onNotFinished: RUN_GOES_ON,
 		answeredBy: "run",
@@ -429,10 +428,10 @@ const verbTable: VerbEntry[] = [
 			"  --dry   on a tag too: what would be sent, what it may cost, or why it would be refused",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
 			"  priced, and held to the project's cap (gbench budget), never part of an experiment; with no cap set, only a lab's original context up to 3 samples in all, and its asks, go",
-			"  --unpriced-ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0); without it such a send is refused",
+			"  --ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0), the person's yes in their words; without it such a send is refused",
 		].join("\n"),
 		flags: {
-			"unpriced-ok": "text",
+			ok: "text",
 			n: "text",
 			budget: "text",
 			why: "text",
@@ -518,6 +517,9 @@ const FLAGS_OF_EVERY_VERB: Record<string, FlagKind> = {
 	pretty: "switch",
 	help: "switch",
 };
+
+/** The person's yes as it was spelled before `--ok` (CLI decision 2). */
+const OLD_CONSENTS = new Set(["yes", "unpriced-ok"]);
 
 export interface ParsedCommand {
 	entry: VerbEntry;
@@ -649,6 +651,14 @@ export function parseCommand(
 			continue;
 		}
 		const name = word.slice(2);
+		// CLI decision 2: one spelling of the person's yes; the old ones refused with the line that says it
+		if (OLD_CONSENTS.has(name)) {
+			const after = rest.slice(at + (name === "yes" ? 1 : 2));
+			return {
+				refused: `--${name} is now --ok '<their words>': the person's yes, in their words`,
+				instead: `${runnableLine([...(verb ? [verb] : []), ...rest.slice(0, at), "--ok"]) ?? `gbench ${verb} --ok`} '<their words>'${after.length ? ` ${runnableLine(after)?.replace(/^gbench /, "") ?? "…"}` : ""}`,
+			};
+		}
 		const kind = kinds[name];
 		if (!kind)
 			return (

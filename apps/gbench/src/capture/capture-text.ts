@@ -30,8 +30,6 @@ export const NOTHING_WRITTEN =
 export const isOkGiven = (flags: Record<string, unknown>): boolean =>
 	typeof flags.ok === "string" && flags.ok.trim() !== "";
 
-/** `--yes` is gone: the one spelling of a consent is `--ok`. */
-export const CAPTURE_ON_LINE = "gbench capture on --ok '<their words>'";
 
 /** The files a plan writes or changes, each with the lines in it. */
 export function planLines(

@@ -21,7 +21,6 @@ import {
 	captureStateOf,
 } from "./capture-state";
 import {
-	CAPTURE_ON_LINE,
 	isOkGiven,
 	NOTHING_WRITTEN,
 	planLines,
@@ -349,12 +348,6 @@ export const Capture = {
 				request,
 				`capture takes on or off, not ${request.args.join(" ")}`,
 				["gbench capture --help"],
-			);
-		if (request.flags.yes === true)
-			return refusal(
-				request,
-				"--yes is now --ok '<their words>': the person's yes, in their words",
-				[CAPTURE_ON_LINE],
 			);
 		const days = retentionDaysGiven(request.flags.retention);
 		if (days === "invalid")

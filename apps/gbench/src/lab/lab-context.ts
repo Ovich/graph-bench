@@ -3,7 +3,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 
 export type LabContext = VerbContext<Records> & {
-	/** `resend --unpriced-ok '<their words>'`: this send's calls of a model with no price go as $0 (FIX4). */
+	/** `resend --ok '<their words>'`: this send's calls of a model with no price go as $0 (FIX4). */
 	unpricedOk?: string;
 };
 

@@ -515,8 +515,8 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const overCap = runCapRefusal(
 		context.records,
 		graphId,
-		typeof request.flags["unpriced-ok"] === "string"
-			? request.flags["unpriced-ok"]
+		typeof request.flags.ok === "string"
+			? request.flags.ok
 			: undefined,
 	);
 	if (overCap) return refused(context, "run", overCap.refused, overCap.next);
