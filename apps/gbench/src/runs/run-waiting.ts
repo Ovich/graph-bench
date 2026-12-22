@@ -6,6 +6,10 @@ export type WaitOutcome =
 	| "success"
 	| "error"
 	| "interrupted"
+	/** Settled without an end read: its server lost it, or the instance stopped while it ran. */
+	| "unknown"
+	/** Its recording stopped while it ran (recording#D4). */
+	| "cut"
 	| "running"
 	| "no-progress"
 	| "unreachable";
@@ -25,6 +29,10 @@ function endedAs(status: RunStatus | undefined): WaitOutcome | undefined {
 			return "error";
 		case "interrupted":
 			return "interrupted";
+		case "unknown":
+			return "unknown";
+		case "cut":
+			return "cut";
 		case "pending":
 		case "running":
 		case undefined:
@@ -59,4 +67,6 @@ export const exitOfWait: Record<WaitOutcome, ExitCode> = {
 	"no-progress": EXIT.noProgress,
 	unreachable: EXIT.serverUnreachable,
 	interrupted: EXIT.interrupted,
+	unknown: EXIT.failed,
+	cut: EXIT.failed,
 };

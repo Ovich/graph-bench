@@ -8,6 +8,8 @@ import { request as httpsRequest } from "node:https";
 
 export interface OpenedEventStream {
 	status: number;
+	/** The run the server made, from `Content-Location` (`…/runs/<id>`), sent before the stream's first byte. */
+	contentLocation?: string;
 	body: ReadableStream<Uint8Array>;
 }
 
@@ -61,8 +63,14 @@ export function openEventStream(
 		const sent = send(
 			url,
 			{ method: init.method, headers: init.headers, agent: false },
-			(response) =>
-				resolve({ status: response.statusCode ?? 0, body: bodyOf(response) }),
+			(response) => {
+				const contentLocation = response.headers["content-location"];
+				resolve({
+					status: response.statusCode ?? 0,
+					...(contentLocation ? { contentLocation } : {}),
+					body: bodyOf(response),
+				});
+			},
 		);
 		const abort = () =>
 			sent.destroy(

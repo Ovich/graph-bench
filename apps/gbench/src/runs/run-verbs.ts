@@ -317,6 +317,14 @@ function waitAnswer(
 					: [gbenchLine("show", address)],
 			};
 		},
+		unknown: () => ({
+			text: `${address}  unknown: ${row?.error ?? "the bench stopped while it ran, and its server cannot say how it ended"}${ran}`,
+			next: [gbenchLine("show", address)],
+		}),
+		cut: () => ({
+			text: `${address}  cut: its recording stopped while it ran; the run went on on its server, nothing after the stop is kept${ran}`,
+			next: [gbenchLine("show", address)],
+		}),
 		running: () => ({
 			text: `${address}  still running${ran}`,
 			next: [gbenchLine("wait", address)],

@@ -281,6 +281,13 @@ async function* streamOf(
 		await response.body.cancel();
 		throw new ServerRefused(path, response.status);
 	}
+	// a queued run sends nothing until a worker takes it; its id is in the headers, so a slow start is never a lost run
+	const runId =
+		init.method === "POST"
+			? /\/runs\/([^/]+)$/.exec(response.contentLocation ?? "")?.[1]
+			: undefined;
+	if (runId)
+		yield { event: "metadata", namespace: [], data: { run_id: runId } };
 	try {
 		for await (const event of serverSentEventsOf(response.body))
 			yield streamPartOf(event);

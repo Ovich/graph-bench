@@ -12,9 +12,14 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
+import { noteProcessFault } from "../lib/process-fault";
 import { graphMarkNow, type Records } from "../records";
 import { REJOIN_PAUSE_MS, REJOINS_MOST, REPLAY_GAP_MS } from "./consts";
-import { interruptWords, THREAD_GONE_WORDS } from "./run-words";
+import {
+	interruptWords,
+	THREAD_GONE_WORDS,
+	THREAD_LOST_WORDS,
+} from "./run-words";
 import {
 	captureThreadHistory,
 	checkpointIdOf,
@@ -208,11 +213,18 @@ export async function runEndingOf(
 	};
 }
 
-function goneEnding(run: FollowedRun): RunEnding & { interrupt?: undefined } {
+/**
+ * A thread the server no longer has: deleted at a run's end that was read to its end; lost (its server restarted) when
+ * the run's end was never read, so how it ended is unknown, never success.
+ */
+function goneEnding(
+	run: FollowedRun,
+	endWasRead: boolean,
+): RunEnding & { interrupt?: undefined } {
 	return {
-		status: "success",
+		status: endWasRead ? "success" : "unknown",
 		threadStatus: "gone",
-		text: `run ${run.graphId}/${run.name} ${THREAD_GONE_WORDS}`,
+		text: `run ${run.graphId}/${run.name} ${endWasRead ? THREAD_GONE_WORDS : THREAD_LOST_WORDS}`,
 	};
 }
 
@@ -251,10 +263,14 @@ export class FollowedRuns {
 	private readonly reading = new Map<string, FollowedRun>();
 	/** The runs a recording's stop cut: their streams are left, their end never written. */
 	private readonly cutRuns = new Set<string>();
+	/** Runs whose server stopped answering past every rejoin: settled when it answers again, never left running. */
+	private readonly leftForServer = new Map<string, FollowedRun>();
 
 	constructor(
 		private readonly records: Records,
 		private readonly now: () => Date,
+		/** How often, how far apart, a dropped stream is joined again before its run waits for its server (D17). */
+		private readonly rejoin = { most: REJOINS_MOST, pauseMs: REJOIN_PAUSE_MS },
 	) {}
 
 	/** Whether the run's stream is read now, or joined again after a drop. */
@@ -284,11 +300,13 @@ export class FollowedRuns {
 			: undefined;
 		let stream: AsyncIterable<StreamPart> = firstStream;
 		this.reading.set(key, run);
+		this.leftForServer.delete(key);
 		try {
 			for (let rejoins = 0; ; rejoins++) {
 				const replay = new ReplayWindow(firstIsRejoin || rejoins > 0, () =>
 					this.now().getTime(),
 				);
+				let endWasRead = false;
 				try {
 					for await (const part of stream) {
 						// recording#D4: a stop cuts the run; nothing after it is kept, the stream is left (the run goes on)
@@ -297,13 +315,22 @@ export class FollowedRuns {
 						reading.take(part);
 						calls?.part(part, replay.arrivedAtMs());
 					}
-				} catch {
+					endWasRead = true;
+				} catch (error) {
+					// a write the records refused (a full disk) is no dropped stream: said, never swallowed
+					if (!isStreamDrop(error)) {
+						noteProcessFault(`run ${key}: the records refused a write`, error);
+						return;
+					}
 					// the stream dropped: its end is read from the thread below, else it is joined again
 				}
 				if (this.cutRuns.has(key)) return;
-				if (await this.end(server, run, reading.error)) return;
-				if (rejoins >= REJOINS_MOST) return; // still running as far as the records know; rejoined at the next start
-				await Bun.sleep(REJOIN_PAUSE_MS);
+				if (await this.end(server, run, reading.error, endWasRead)) return;
+				if (rejoins >= this.rejoin.most) {
+					this.leftForServer.set(key, run);
+					return;
+				}
+				await Bun.sleep(this.rejoin.pauseMs);
 				if (this.cutRuns.has(key)) return;
 				const lastEventId = this.records.runs.get(run)?.lastEventId;
 				stream = RunStream.join(server, run.threadId, run.runId, {
@@ -387,17 +414,28 @@ export class FollowedRuns {
 		});
 	}
 
-	/** Writes the run's end when its thread says it ended (R14); false while the thread is busy or can't be read. */
+	/** The runs left when their server stopped answering, taken once to be settled now that it answers. */
+	takeLeftForServer(): FollowedRun[] {
+		const left = [...this.leftForServer.values()];
+		this.leftForServer.clear();
+		return left;
+	}
+
+	/**
+	 * Writes the run's end when its thread says it ended (R14); false while the thread is busy or can't be read.
+	 * `endWasRead`: the run's stream was read to its end, not dropped nor joined after the instance's restart.
+	 */
 	async end(
 		server: ServerConnection,
 		run: FollowedRun,
 		streamError?: string,
+		endWasRead = false,
 	): Promise<boolean> {
 		const ending = await runEndingOf(server, run, streamError).catch(
 			(error: unknown) =>
-				// D19 (v1-F18, v3-F10): a thread the server no longer has (a stateless run, a restart); kept as far as seen
+				// D19 (v1-F18, v3-F10): a thread the server no longer has (deleted at the run's end, or a restart)
 				error instanceof ServerRefused && error.status === 404
-					? goneEnding(run)
+					? goneEnding(run, endWasRead)
 					: undefined,
 		);
 		if (!ending || ending.status === "running") return false;
@@ -415,6 +453,7 @@ export class FollowedRuns {
 			...(ending.status === "error" && streamError
 				? { error: streamError }
 				: {}),
+			...(ending.status === "unknown" ? { error: THREAD_LOST_WORDS } : {}),
 		});
 		// calls#D17: what still answers when the run ended fails, with the run's error when it failed
 		Calls.follow({ records: this.records }, run).end({
@@ -431,6 +470,11 @@ export class FollowedRuns {
 		});
 		return true;
 	}
+}
+
+/** A stream that dropped (the connection, the server) as opposed to a write of the records that failed. */
+function isStreamDrop(error: unknown): boolean {
+	return !(error instanceof Error && error.name === "SQLiteError");
 }
 
 /**

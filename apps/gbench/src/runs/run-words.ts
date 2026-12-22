@@ -17,6 +17,10 @@ export function interruptWords(
 export const THREAD_GONE_WORDS =
 	"ended: its thread is gone from the server, kept as far as seen";
 
+/** A run whose end was never read and whose thread its server no longer has: restarted mid-run, how it ended unknown. */
+export const THREAD_LOST_WORDS =
+	"lost: its server no longer has its thread (restarted while it ran?); how it ended is unknown";
+
 /** A run whose thread the server no longer has (v3-F10). */
 export function threadGone(run: { threadStatus?: string | null }): boolean {
 	return run.threadStatus === "gone";
