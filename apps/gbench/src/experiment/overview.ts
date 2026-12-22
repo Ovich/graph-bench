@@ -552,8 +552,9 @@ export const Overview = {
 			...(running
 				? [
 						[
-							`experiment exp:${running.n} ${Overview.stateWordOf("running", stage)}: ${stage?.words ?? "nothing under way"}`,
-							...(stage?.halt ? [`stopped: ${stage.halt.cause}`] : []),
+							// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
+							`experiment exp:${running.n} ${Overview.stateWordOf("running", stage)}: ${stage?.halt ? stage.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}`,
+							...(stage?.halt ? [stage.halt.cause] : []),
 							...(stage?.waiting ? [stage.waiting] : []),
 						]
 							.map(shown)
