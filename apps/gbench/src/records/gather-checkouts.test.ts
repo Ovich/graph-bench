@@ -1,4 +1,5 @@
 // T15b: one project a repository and folder, the records earlier builds kept per checkout gathered into it once.
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import {
 	existsSync,
@@ -273,4 +274,52 @@ test("T63: the homes a person loses nothing with go at a start, said once; one w
 		Records.dropEmptyHomes(main, { home }, Versions.dropVersionsFolder),
 	).toEqual([]);
 	expect(Records.takeSaidOnce(homeOf(main))).toBeUndefined();
+});
+
+test("T63: a home holding only the bench's bookkeeping (activity, graphs, servers, meta rows) is empty: removed at a start, said once", () => {
+	const { scratch, main } = scratchRepository();
+	const { benchHome, homeOf } = scratchHome(scratch);
+	const home = join(scratch, "home");
+	const kept = join(scratch, "bookkept");
+	mkdirSync(kept);
+	Records.open(kept, { home, clock }).close();
+	const database = new Database(join(homeOf(kept), "records.sqlite"));
+	const tables = database
+		.query<{ name: string }, []>(
+			"SELECT name FROM sqlite_master WHERE type = 'table'",
+		)
+		.all()
+		.map(({ name }) => name);
+	const at = "2026-12-01T00:00:00Z";
+	for (let seq = 1; seq <= 16; seq++)
+		database.run(
+			"INSERT INTO activity (at, kind, act, text) VALUES (?, 'attach', 0, 'attached')",
+			[at],
+		);
+	database.run(
+		"INSERT INTO servers (url, language, state, since) VALUES ('http://localhost:2024', 'js', 'up', ?)",
+		[at],
+	);
+	database.run(
+		tables.includes("checkout_graphs")
+			? "INSERT INTO checkout_graphs (checkout, graph_id, url, language, state, since) VALUES (?, 'agent', 'http://localhost:2024', 'js', 'up', ?)"
+			: "INSERT INTO graphs (graph_id, url, language, state, since) VALUES (?, 'http://localhost:2024', 'js', 'up', ?)",
+		tables.includes("checkout_graphs") ? [kept, at] : ["agent", at],
+	);
+	database.run(
+		"INSERT OR REPLACE INTO meta (key, value) VALUES ('used:somewhere', ?)",
+		[at],
+	);
+	database.close();
+	writeFileSync(
+		join(benchHome, "instances", `${folderHash(kept)}.json`),
+		JSON.stringify({ folder: kept, port: 1, secret: "s", pid: null }),
+	);
+	expect(
+		Records.dropEmptyHomes(main, { home }, Versions.dropVersionsFolder),
+	).toEqual([`bookkept (${kept})`]);
+	expect(existsSync(homeOf(kept))).toBe(false);
+	expect(Records.takeSaidOnce(homeOf(main))).toBe(
+		`removed 1 empty project home at the bench's start (no run, experiment, lab, spend or capture): bookkept (${kept})`,
+	);
 });
