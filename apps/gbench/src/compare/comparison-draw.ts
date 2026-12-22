@@ -2,7 +2,7 @@
 // side by lot; single graders once, twice in a self-check, in an order by lot), the programmatic checks run, two equal
 // outputs settled as a tie. Writes nothing:
 // the caller records the setup and writes the files.
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import type {
@@ -16,6 +16,7 @@ import type {
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, marksOf } from "./checks";
 import { drawnPairs } from "./drawn-pairs";
+import { handedOutAsOf, replyIdOf } from "./hand-outs";
 import {
 	answersNameOf,
 	answersPathOf,
@@ -149,39 +150,12 @@ const LOWEST_GRADE = 1;
 
 const blindId = () => `p-${randomBytes(4).toString("hex")}`;
 
-/**
- * T143: an item's hand-out, hashed: what its judge reads of it (the question, the case, the lines shown in their order)
- * and the round, a self-check's second grading being another judge's by design.
- */
-export const handedOutAsOf = (
-	{ grader, name, asks, scale }: RubricCriterion,
-	caseName: string,
-	lines: readonly (readonly [string, string])[],
-	isAgain = false,
-): string =>
-	createHash("sha256")
-		.update(
-			JSON.stringify([
-				grader,
-				name,
-				asks,
-				scale ?? null,
-				isAgain,
-				caseName,
-				lines,
-			]),
-		)
-		.digest("hex")
-		.slice(0, 16);
-
 /** The file record of a reading's items whose answers are taken from identical hand-outs (T143): never written. */
 function reusedFileOf(state: DrawState, stem: string) {
 	const path = join(state.asked.folder, `${stem}-reused.txt`);
 	const answers = answersPathOf(path);
 	return { path, answers, from: answersNameOf({ answers }) };
 }
-const replyIdOf = (reading: string, of: string, text: string): string =>
-	`r-${createHash("sha256").update(`${reading}\n${of}\n${text.trim()}`).digest("hex").slice(0, 8)}`;
 
 /** What every file of a draw shares: the folder, the samples by id, the texts read and what was left out. */
 interface DrawState {
