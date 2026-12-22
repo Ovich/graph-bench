@@ -31,7 +31,8 @@ test("Python hook: the same, in the example project's environment", async () => 
 	expect(result.kind).toBe("held");
 	expect(result.record).toContain("[redacted]");
 	expect(result.record).not.toContain("sk-ant");
-});
+	// a Python interpreter's start under a loaded machine takes seconds: the 5 s default flaked
+}, 30_000);
 
 test("a Python self test without an environment is not run, and says why", async () => {
 	expect(await redactionSelfTest("python", hook, undefined)).toEqual({
