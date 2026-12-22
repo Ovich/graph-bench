@@ -147,6 +147,23 @@ test("the version under way says how far its replays are, then its judges; nothi
 	expect(Overview.markOf(shop.records)).not.toBe(mark);
 });
 
+test("T51: a stage of replays under way says the time left, as those in so far took (T47's words)", async () => {
+	const shop = await shopStarted();
+	const said = new Set<string>();
+	shop.ways.onReplay = () => {
+		const words = seen(shop).stage?.words;
+		if (words) said.add(words);
+	};
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	expect(
+		[...said].some((words) =>
+			/^replaying v1 · \d+ of 18 replays, (about \d+ min|under a minute) left$/.test(
+				words,
+			),
+		),
+	).toBe(true);
+});
+
 test("half a question's answers are no result: no mark, no best, until they are all in", async () => {
 	const shop = await shopStarted();
 	const halves = new Set<string>();

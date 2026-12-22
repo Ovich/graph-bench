@@ -660,13 +660,15 @@ function progressText(done: ReplaysDone, startedAt: number): string {
 	const leftMs =
 		((Date.now() - startedAt) / done.sent) *
 		(done.of - isIn - done.lost.length);
-	const left = !done.sent
-		? ""
-		: leftMs < 60_000
-			? ", under a minute left"
-			: `, about ${Math.round(leftMs / 60_000)} min left`;
+	const left = done.sent ? timeLeftWords(leftMs) : "";
 	return `${isIn} of ${plural(done.of, "replay")} in${left}`;
 }
+
+/** `, about 4 min left`, `, under a minute left`: the CLI's progress and the stage both say it so. */
+export const timeLeftWords = (leftMs: number): string =>
+	leftMs < 60_000
+		? ", under a minute left"
+		: `, about ${Math.round(leftMs / 60_000)} min left`;
 
 /** `$0.15 for 19 of 24 replays: 5 reused from other experiments`: every replay asked and not sent is named (T47). */
 export const replaysText = ({

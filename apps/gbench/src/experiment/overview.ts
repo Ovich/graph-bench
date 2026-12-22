@@ -17,6 +17,7 @@ import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
+import { timeLeftWords } from "./replays";
 import { setupsOf } from "./setups";
 import { Work } from "./work";
 
@@ -148,10 +149,13 @@ function stageWordsOf(
 	{ at, done, of, doing }: Standing,
 	version: string,
 	isUnderway: boolean,
+	leftMs?: number,
 ): string {
 	if (!isUnderway && done === of)
 		return at === 3 ? `${version} judged` : `${version} replayed`;
-	const count = `${done} of ${of} ${UNITS[at]}`;
+	// T47, T51: replays say the time left, as those in so far took
+	const left = at !== 3 && leftMs !== undefined ? timeLeftWords(leftMs) : "";
+	const count = `${done} of ${of} ${UNITS[at]}${left}`;
 	const words =
 		at === 3
 			? `judging ${version} · ${count}`
@@ -163,6 +167,21 @@ function stageWordsOf(
 
 /** When each count under way last moved, by records, experiment, version and stage: the page says a line that stalls. */
 const moves = new Map<string, { done: number; at: string }>();
+
+/** When each count under way was first seen and what it was then: its time left is told from how fast it went since. */
+const starts = new Map<string, { at: number; done: number }>();
+
+/** The time left at the pace since the count was first seen; none before it moved. */
+function leftMsOf(key: string, { done, of }: Standing): number | undefined {
+	const now = Date.now();
+	const start = starts.get(key);
+	if (!start || start.done > done) {
+		starts.set(key, { at: now, done });
+		return undefined;
+	}
+	const moved = done - start.done;
+	return moved ? ((now - start.at) / moved) * (of - done) : undefined;
+}
 
 function sinceOf(key: string, done: number): string {
 	const last = moves.get(key);
@@ -186,7 +205,12 @@ function stageOf(
 		done: standing.done,
 		of: standing.of,
 		unit: UNITS[standing.at],
-		words: stageWordsOf(standing, version, isUnderway),
+		words: stageWordsOf(
+			standing,
+			version,
+			isUnderway,
+			isUnderway ? leftMsOf(key, standing) : undefined,
+		),
 		...(isUnderway ? { since: sinceOf(key, standing.done) } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
 			? { nextTry: new Date(nextTry).toISOString() }
