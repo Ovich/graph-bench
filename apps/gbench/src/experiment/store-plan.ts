@@ -6,6 +6,7 @@ import { Calls } from "../calls";
 import type { CasesFound } from "../cases";
 import { storeCaptureLine } from "../lib/store-capture-state";
 import type { Records } from "../records";
+import { Replay } from "../replay";
 import { Versions } from "../versions";
 
 /** The newest runs looked through for those recorded without the hook. */
@@ -38,18 +39,16 @@ export function unservedText(
 }
 
 /**
- * Replays read their seed through the store hook, loaded into every version server: where it can't load, they would read
- * an empty store, and nothing is replayed (CLI decision 12). The bundled-LangGraph half is the version servers' (T7b).
+ * Replays read their seed through the store hook, loaded into every version server: where it can't load (Node before
+ * 22.15, LangGraph bundled), they would read an empty store, and nothing is replayed (CLI decision 12).
  */
-export function emptyStoreRefusal(found: CasesFound): string | undefined {
-	if (!found.cases.some((each) => each.seed?.namespaces.length))
-		return undefined;
-	const line = storeCaptureLine();
-	const why =
-		/^store capture: off \((.+?)(; model calls are still captured)?\)$/.exec(
-			line,
-		)?.[1];
-	return why ? `replays would read an empty store: ${why}` : undefined;
+export function emptyStoreRefusal(
+	found: CasesFound,
+	folder: string,
+): string | undefined {
+	return found.cases.some((each) => each.seed?.namespaces.length)
+		? Replay.hookRefusal(folder)
+		: undefined;
 }
 
 /** What the store means for these cases, told: runs without the hook, unnamed graphs, a step case's unseeded store. */

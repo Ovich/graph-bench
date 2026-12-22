@@ -110,7 +110,7 @@ export function planOf(
 	if (isWorkOnKnown) caseFaults(found, read, recorded, records, folder);
 	if (recorded.cases.length)
 		replayFaults(found, read, recorded, records, tasksOf);
-	const emptyStore = !read.workOn.step && emptyStoreRefusal(recorded);
+	const emptyStore = !read.workOn.step && emptyStoreRefusal(recorded, folder);
 	if (emptyStore) found.at("work_on", emptyStore);
 	const references = referencesOf(found, read, recorded, dirname(path));
 	const tried = triedLines(
