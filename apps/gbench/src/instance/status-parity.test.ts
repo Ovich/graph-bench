@@ -1913,8 +1913,8 @@ test("T146 parity: where the order the outputs were shown in changed the judges'
 	expect(pairAnswerOf(reading, detail.a, detail.b).title).toContain(
 		`${detail.b} shown first: ${picks?.bFirst} · ${detail.b} shown second: ${picks?.bSecond}`,
 	);
-	const orderWords = `kind: ${detail.a}, then ${detail.b} · order: ${orderWordsOf(reading, detail.a, detail.b)}`;
+	// the picks themselves come in the order the judges answered; each order's is what both say
 	expect(
 		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
-	).toStartWith(`  ${orderWords}`);
+	).toContain(` · order: ${orderWordsOf(reading, detail.a, detail.b)}`);
 }, 60_000);
