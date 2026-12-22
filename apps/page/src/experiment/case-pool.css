@@ -2,12 +2,9 @@
 .xp-overview {
 	padding: 18px 20px 60px;
 }
-/* each list as wide as its columns ask, the experiments as on their own page */
+/* both lists under one width, the experiments' as on their own page */
 .xp-overview > section {
 	max-width: 1100px;
-}
-.xp-overview > section.pool {
-	max-width: 1240px;
 }
 .xp-overview > section + section {
 	margin-top: 34px;

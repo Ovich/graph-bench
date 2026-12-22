@@ -7,6 +7,7 @@
 import {
 	type CSSProperties,
 	Fragment,
+	type KeyboardEvent,
 	type ReactNode,
 	useEffect,
 	useLayoutEffect,
@@ -51,8 +52,10 @@ export interface GridRow {
 	isQuiet?: boolean;
 	onOpen?: () => void;
 	href?: string;
-	/** Read under the row once it is pressed; a row with it opens nothing else. */
+	/** Read under the row once it is pressed, closed again by Esc; a row with it opens nothing else. */
 	more?: ReactNode;
+	/** Its name on the page. */
+	component?: string;
 	testId?: string;
 	title?: string;
 	/** Said over several columns, from one to another by their keys, where their cells would be. */
@@ -223,9 +226,26 @@ function Line<Row>(props: {
 	columns: readonly GridColumn<Row>[];
 	children: GridRow;
 }) {
-	const { isShown, isQuiet, onOpen, href, more, testId, title, across } =
-		props.children;
+	const {
+		isShown,
+		isQuiet,
+		onOpen,
+		href,
+		more,
+		component,
+		testId,
+		title,
+		across,
+	} = props.children;
 	const [isOpen, setOpen] = useState(false);
+	const opener = useRef<HTMLButtonElement>(null);
+	// Esc closes what the row opened, from the row or from within, the focus back on the row
+	const closeOnEscape = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || !isOpen) return;
+		event.preventDefault();
+		setOpen(false);
+		opener.current?.focus();
+	};
 	const placeOf = (key?: string) =>
 		props.columns.findIndex((each) => each.key === key);
 	const [from, to] = [placeOf(across?.from), placeOf(across?.to)];
@@ -247,6 +267,7 @@ function Line<Row>(props: {
 	const own = {
 		className: `dg-row${isShown ? " on" : ""}${isQuiet ? " quiet" : ""}`,
 		"data-line": props.name,
+		"data-component": component,
 		"data-testid": testId,
 		title,
 	};
@@ -261,13 +282,20 @@ function Line<Row>(props: {
 			<>
 				<button
 					{...own}
+					ref={opener}
 					type="button"
 					aria-expanded={isOpen}
 					onClick={() => setOpen(!isOpen)}
+					onKeyDown={closeOnEscape}
 				>
 					{cells}
 				</button>
-				{isOpen && <div className="dg-more">{more}</div>}
+				{isOpen && (
+					// biome-ignore lint/a11y/noStaticElementInteractions: Esc pressed within what the row opened closes it
+					<div className="dg-more" onKeyDown={closeOnEscape}>
+						{more}
+					</div>
+				)}
 			</>
 		);
 	if (onOpen)

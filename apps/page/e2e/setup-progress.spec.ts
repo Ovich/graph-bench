@@ -7,14 +7,27 @@ import { expect, test } from "@playwright/test";
 import { poolAt, setupAt } from "../src/experiment/experiment.fixture";
 
 // Setup shown on the page (prototype setup-progress): the experiments overview with the cases kept and an experiment
-// `start --check` checked, at the two sizes that decide, in both themes: nothing goes sideways, and its steps open and
-// close by the keyboard alone, the focus staying on its line. The instance runs under a scratch HOME; its experiments
-// answer is stood in for.
+// `start --check` checked, at the two sizes that decide, in both themes: nothing goes sideways, the two lists end at one
+// right edge, the graphs that hold cases first, and its steps open and close by the keyboard alone (Enter, then Esc), the
+// focus staying on its line. The instance runs under a scratch HOME; its experiments answer is stood in for.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
+
+// scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 const overview: ExperimentsOverview = {
 	experiments: [],
-	pool: poolAt(14),
+	// served with one that holds nothing first: it is listed last
+	pool: [
+		{
+			graph: "empty_one",
+			kept: 0,
+			from: { app: 0, server: 0 },
+			tags: {},
+			stale: 0,
+		},
+		...poolAt(14),
+	],
 	setups: [setupAt(3)],
 };
 
@@ -59,6 +72,10 @@ test("the cases kept and a checked experiment's setup, at 1920 and 1536, light a
 		await expect(page.getByTestId("case-pool")).toBeVisible();
 		await expect(line).toContainText("setup 3 of 4");
 		await expect(steps).toHaveCount(0);
+		await expect(line).toHaveAttribute("data-component", "ExperimentLine");
+		await expect(
+			page.locator('[data-component="CasePoolGrid"] [data-line]'),
+		).toHaveText([/^intake/, /^application/, /^profile_reading/, /^empty_one/]);
 
 		for (const colorScheme of ["light", "dark"] as const)
 			for (const viewport of [
@@ -85,6 +102,28 @@ test("the cases kept and a checked experiment's setup, at 1920 and 1536, light a
 							.map((box) => box.getAttribute("data-component") ?? "overview"),
 					);
 				expect(sideways, at).toEqual([]);
+				// one width: the cases kept end where the experiments do, Last kept at that end
+				const ends = await page.evaluate(() => {
+					const rightOf = (selector: string) =>
+						Math.round(
+							document.querySelector(selector)?.getBoundingClientRect().right ??
+								Number.NaN,
+						);
+					return {
+						experiments: rightOf('[data-component="ProjectList"]'),
+						pool: rightOf('[data-component="CasePoolGrid"]'),
+						lastKept: rightOf(
+							'[data-component="CasePoolGrid"] .dg-head > :last-child',
+						),
+					};
+				});
+				expect(ends.pool, at).toBe(ends.experiments);
+				expect(Math.abs(ends.lastKept - ends.pool), at).toBeLessThanOrEqual(1);
+				await page.keyboard.press("Escape");
+				await expect(steps, at).toHaveCount(0);
+				await expect(line).toBeFocused();
+				await page.keyboard.press("Enter");
+				await expect(steps, at).toBeVisible();
 				await page.keyboard.press("Enter");
 				await expect(steps, at).toHaveCount(0);
 				await expect(line).toBeFocused();

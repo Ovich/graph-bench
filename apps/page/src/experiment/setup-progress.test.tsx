@@ -75,6 +75,20 @@ test("filling: a row a served graph, its count, where from, its tags, stale, whe
 	// a value none carries is faint, never in a shortfall's colour
 	expect(fourteen).toContain('class="pool-value zero"');
 	expect(fourteen).not.toContain("sp-short");
+	// the graphs that hold cases first, whatever order they are served in
+	const served = [
+		{
+			graph: "empty_one",
+			kept: 0,
+			from: { app: 0, server: 0 },
+			tags: {},
+			stale: 0,
+		},
+		...poolAt(3),
+	];
+	expect(textOf(shown({ pool: served }))).toContain(
+		"– 31 min empty_one 0 none kept",
+	);
 });
 
 test("drafted: a line of its own, its goal in ink or its file, setup 1 of 4 and the next step", () => {
@@ -82,7 +96,9 @@ test("drafted: a line of its own, its goal in ink or its file, setup 1 of 4 and 
 	expect(textOf(html)).toContain(
 		"Experiment Best Results Last intake should place every result the CV states, nothing invented setup 1 of 4 next: write its questions 17 min",
 	);
-	expect(html).toContain('data-testid="setup-line"');
+	expect(html).toContain(
+		'data-component="ExperimentLine" data-testid="setup-line"',
+	);
 	expect(html).toContain('aria-expanded="false"');
 	expect(html).not.toContain("pl-ended dg-words");
 	// nothing opens unasked

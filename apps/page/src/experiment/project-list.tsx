@@ -167,10 +167,12 @@ export function ProjectList(props: {
 			rowOf={(line) =>
 				line.kind === "setup"
 					? {
+							component: "ExperimentLine",
 							testId: "setup-line",
 							more: <SetupSteps setup={line.setup} now={now} />,
 						}
 					: {
+							component: "ExperimentLine",
 							testId: `experiment-line-${line.n}`,
 							...props.rowOf(line.project, line.n),
 						}

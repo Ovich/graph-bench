@@ -139,8 +139,9 @@ const columns = (
 		key: "tags",
 		head: "Tags",
 		isRead: true,
+		// the room left over: Stale and Last kept end where the experiments above end
+		fills: true,
 		least: 240,
-		most: 560,
 		cell: ({ tags, kept }) => kept > 0 && <TagLines tags={tags} />,
 	},
 	{
@@ -208,6 +209,10 @@ export function CasePool(props: {
 	const recording = props.recording ?? instance?.recording;
 	const now = props.now ?? Date.now();
 	const grown = useGrowth(props.pool);
+	// the graphs that hold cases first, each side in the order served
+	const pool = props.pool.toSorted(
+		(one, other) => Number(other.kept > 0) - Number(one.kept > 0),
+	);
 	return (
 		<section className="pool" data-component="CasePool" data-testid="case-pool">
 			<h2 className="xp-section">
@@ -222,7 +227,7 @@ export function CasePool(props: {
 					component="CasePoolGrid"
 					label="cases kept"
 					columns={columns(now, grown)}
-					groups={[{ rows: props.pool }]}
+					groups={[{ rows: pool }]}
 					keyOf={({ graph }) => graph}
 					rowOf={({ graph }) => ({ testId: `pool-row-${graph}` })}
 				/>
