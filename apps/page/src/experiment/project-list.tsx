@@ -93,8 +93,6 @@ const listColumns = (now: number): ListColumn[] => [
 	{
 		key: "results",
 		head: "Results",
-		// a stage line whole, on a second line where it must: its waiting files and what to run in view (SH3-2)
-		isRead: true,
 		fills: true,
 		least: 230,
 		most: 480,
