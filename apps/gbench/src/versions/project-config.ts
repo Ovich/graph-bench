@@ -35,7 +35,7 @@ export interface ProjectConfig extends ProjectSettings {
 }
 
 /** The config and the folder it speaks for: what a version serves, relative to the repository's root. */
-export interface ProjectPlace {
+interface ProjectPlace {
 	config: ProjectConfig;
 	/** The folder of the main checkout holding gbench.json, else langgraph.json, else the project's own. */
 	folder: string;
