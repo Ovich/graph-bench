@@ -18,6 +18,7 @@ import type {
 	StoreLine,
 } from "@graph-bench/contracts";
 import { codeWords } from "../lib/code-words";
+import { runIdsOf, seedTemplated } from "./seed-templated";
 
 /** One served-graph invocation as kept: `runId` is the run row it lives on, its own (`entry`) or the server run it joins. */
 export interface EntryRecord {
@@ -171,6 +172,17 @@ interface EntrySeed {
 const itemKeyOf = ({ namespace, key }: Pick<StoreItem, "namespace" | "key">) =>
 	JSON.stringify([namespace, key]);
 
+/** A seed in one word: its namespaces and items, each in a fixed order. */
+const seedHashOf = (seed: EntrySeed) =>
+	sha256(
+		JSON.stringify([
+			seed.namespaces.map((each) => JSON.stringify(each)).sort(),
+			seed.items
+				.map((each) => JSON.stringify([each.namespace, each.key, each.value]))
+				.sort(),
+		]),
+	);
+
 export function entryReadsOf(database: Database) {
 	/** The entries a `WHERE` clause (its order and limit too) gives. */
 	const entriesWhere = (where: string, ...values: string[]): EntryRecord[] =>
@@ -269,23 +281,12 @@ export function entryReadsOf(database: Database) {
 			items: [...byKey.values()],
 		};
 	};
-	/** Two entries with the same input on the same seed are one case: what each is, by hash. */
-	const hashesOf = (entry: EntryRecord) => {
-		const seed = seedOf(entry);
-		return {
-			inputHash: sha256(JSON.stringify(entry.input ?? null)),
-			snapshotHash: sha256(
-				JSON.stringify([
-					seed.namespaces.map((each) => JSON.stringify(each)).sort(),
-					seed.items
-						.map((each) =>
-							JSON.stringify([each.namespace, each.key, each.value]),
-						)
-						.sort(),
-				]),
-			),
-		};
-	};
+	/** Two entries with the same input on the same seed are one case, whatever thread they ran on: the seed hashed with
+	 * the run's own thread and run id named by their placeholders (T89). */
+	const hashesOf = (entry: EntryRecord) => ({
+		inputHash: sha256(JSON.stringify(entry.input ?? null)),
+		snapshotHash: seedHashOf(seedTemplated(seedOf(entry), runIdsOf(entry))),
+	});
 	return {
 		entries: {
 			get,
@@ -381,17 +382,13 @@ export function entryReadsOf(database: Database) {
 	};
 }
 
+type EntryReads = ReturnType<typeof entryReadsOf>;
+
 /**
- * The pool (store-capture §3a): a graph's entries kept with a run that succeeded, none of a replay; an identical input
- * on an identical seed counted once, the oldest kept; stale where its `dataVersion` is not the one asked (none on either
- * side, nothing is checked).
+ * A graph's entries kept with a run that succeeded, none of a replay, one per case: an identical input on an identical
+ * seed counted once, the newest kept, the others its history (T89), each with the one it was counted as; newest first.
  */
-export function poolOf(
-	database: Database,
-	reads: ReturnType<typeof entryReadsOf>,
-	graph: string,
-	dataVersion?: string,
-): PoolEntryShown[] {
+function casesOf(database: Database, reads: EntryReads, graph: string) {
 	const rows = database
 		.query<
 			EntryRow & {
@@ -406,40 +403,97 @@ export function poolOf(
 			`SELECT e.*, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph, r.branch, r.commit_sha FROM entries e
 			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
 			LEFT JOIN entries p ON p.entry = e.parent_entry
-			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at`,
+			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at DESC, e.rowid DESC`,
 		)
 		.all(graph);
-	const seen = new Set<string>();
-	const pool: PoolEntryShown[] = [];
+	const newest = new Map<string, EntryRecord>();
+	const history: { entry: EntryRecord; countedAs: EntryRecord }[] = [];
+	const kept: {
+		row: (typeof rows)[number];
+		entry: EntryRecord;
+		hashes: ReturnType<EntryReads["entries"]["hashesOf"]>;
+	}[] = [];
 	for (const row of rows) {
 		const entry = entryOf(row);
 		const hashes = reads.entries.hashesOf(entry);
 		const same = `${hashes.inputHash}/${hashes.snapshotHash}`;
-		if (seen.has(same)) continue;
-		seen.add(same);
-		const isStale =
-			(dataVersion !== undefined || entry.dataVersion !== undefined) &&
-			dataVersion !== entry.dataVersion;
-		pool.push({
-			case: row.case_name,
-			entry: entry.entry,
-			code: codeWords({
-				commit: row.commit_sha,
-				...(row.branch ? { branch: row.branch } : {}),
-			}),
-			graph,
-			origin: entry.origin,
-			tags: entry.tags ?? [],
-			...(entry.dataVersion ? { dataVersion: entry.dataVersion } : {}),
-			...hashes,
-			...(isStale ? { stale: true as const } : {}),
-			...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
-			startedAt: entry.startedAt,
-			keptAt: row.kept_at ?? entry.startedAt,
-			...(entry.notHermetic ? { notHermetic: true as const } : {}),
-		});
+		const countedAs = newest.get(same);
+		if (countedAs) history.push({ entry, countedAs });
+		else {
+			newest.set(same, entry);
+			kept.push({ row, entry, hashes });
+		}
 	}
-	return pool;
+	return { kept, history };
+}
+
+/** The pool (store-capture §3a): a graph's cases, oldest first; stale where its `dataVersion` is not the one asked (none
+ * on either side, nothing is checked). */
+export function poolOf(
+	database: Database,
+	reads: EntryReads,
+	graph: string,
+	dataVersion?: string,
+): PoolEntryShown[] {
+	return casesOf(database, reads, graph)
+		.kept.reverse()
+		.map(({ row, entry, hashes }) => {
+			const isStale =
+				(dataVersion !== undefined || entry.dataVersion !== undefined) &&
+				dataVersion !== entry.dataVersion;
+			return {
+				case: row.case_name,
+				entry: entry.entry,
+				code: codeWords({
+					commit: row.commit_sha,
+					...(row.branch ? { branch: row.branch } : {}),
+				}),
+				graph,
+				origin: entry.origin,
+				tags: entry.tags ?? [],
+				...(entry.dataVersion ? { dataVersion: entry.dataVersion } : {}),
+				...hashes,
+				...(isStale ? { stale: true as const } : {}),
+				...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
+				startedAt: entry.startedAt,
+				keptAt: row.kept_at ?? entry.startedAt,
+				...(entry.notHermetic ? { notHermetic: true as const } : {}),
+			};
+		});
+}
+
+/** The meta mark of the case hash that names the run's own ids by placeholder (T89): the pool re-hashed once under it. */
+const CASE_HASH_KEY = "case_hash";
+
+/** T89, once per records: how many kept runs were told apart from another's case only by their own thread or run id in
+ * the seed's hash, and are counted as it now; 0 after. */
+export function casesFoldedOnce(database: Database, reads: EntryReads): number {
+	const isFirst =
+		database.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", [
+			CASE_HASH_KEY,
+			"thread-templated",
+		]).changes > 0;
+	if (!isFirst) return 0;
+	const literalHashOf = (entry: EntryRecord) =>
+		seedHashOf(reads.entries.seedOf(entry));
+	const literalsOf = new Map<string, Set<string>>();
+	let folded = 0;
+	for (const { graph_id } of database
+		.query<{ graph_id: string }, []>(
+			"SELECT DISTINCT graph_id FROM entries WHERE replay IS NULL",
+		)
+		.all())
+		for (const { entry, countedAs } of casesOf(database, reads, graph_id)
+			.history) {
+			const literals =
+				literalsOf.get(countedAs.entry) ?? new Set([literalHashOf(countedAs)]);
+			literalsOf.set(countedAs.entry, literals);
+			const literal = literalHashOf(entry);
+			if (literals.has(literal)) continue;
+			literals.add(literal);
+			folded++;
+		}
+	return folded;
 }
 
 export function entryWritesOf(database: Database) {

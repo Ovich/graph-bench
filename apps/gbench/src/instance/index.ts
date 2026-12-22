@@ -788,6 +788,7 @@ function serveStarted(
 		moveLabsAside(verbContext.records);
 	dropUnusedOnDisk(verbContext);
 	recountSeededRuns(verbContext.records);
+	verbContext.records.sayCasesFoldedOnce();
 	let stopping = false;
 	const stopServing = async () => {
 		if (stopping) return;

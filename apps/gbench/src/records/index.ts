@@ -51,6 +51,7 @@ import {
 } from "./copy-before-upgrade";
 import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
 import {
+	casesFoldedOnce,
 	ENTRIES_TABLES,
 	entryReadsOf,
 	entryWritesOf,
@@ -1268,6 +1269,15 @@ function open(folder: string, options: RecordsOptions) {
 		},
 		/** True when this open cleared what was recorded before blocks (the upgrade to schema 8): its files go too (the instance's start). */
 		clearedBeforeBlocks,
+		/** T89, at the instance's start: the pool re-hashed once, one case per input and seed whatever the thread, said once. */
+		sayCasesFoldedOnce: () => {
+			const folded = casesFoldedOnce(database, reads);
+			if (folded)
+				sayOnce(
+					dirname(path),
+					`${folded} recorded run${folded === 1 ? " was" : "s were"} the same case on another thread: counted once`,
+				);
+		},
 		/** The freed space given back to the disk after a purge; false when a reader held the file. */
 		reclaimSpace: () => reclaimSpace(database),
 		/** The blocks no frame references deleted (a purge's sweep, recording-storage#1241); returns how many went. */

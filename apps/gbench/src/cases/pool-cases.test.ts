@@ -5,6 +5,8 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
+import { Records } from "../records";
+import { setupOf } from "../records/recorded-fixture";
 import { Runs } from "../runs";
 import { pooledCases, proposedMix } from ".";
 
@@ -52,13 +54,13 @@ const invoked = (entry: string, userId: string, dataVersion = "4") => [
 	}),
 ];
 
-function poolWith(
+/** The hook's lines read in, as from the process `pid`'s file. */
+function readIn(
+	made: ReturnType<typeof folderWith>,
 	invocations: string[][],
-	tags: Record<string, string[]> = {},
+	pid = 5,
 ) {
-	const made = folderWith();
-	made.records.recordings.start();
-	writeFileSync(made.file(5), `${invocations.flat().join("\n")}\n`);
+	writeFileSync(made.file(pid), `${invocations.flat().join("\n")}\n`);
 	Calls.captured.readNow(made.records, {
 		...made.intake,
 		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
@@ -66,6 +68,15 @@ function poolWith(
 		keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
 			Runs.keepEntry(made.records, made.folder, invoke),
 	});
+}
+
+function poolWith(
+	invocations: string[][],
+	tags: Record<string, string[]> = {},
+) {
+	const made = folderWith();
+	made.records.recordings.start();
+	readIn(made, invocations);
 	for (const [entry, held] of Object.entries(tags))
 		made.records.entries.setTags(entry, held, "h", { program: "p", rule: 2 });
 	return made;
@@ -114,7 +125,7 @@ test("15: tags filter, balance keeps the mix even across the values seen, at mos
 	).toEqual(["r2", "r5"]);
 });
 
-test("15: the same input on the same seed is one entry; a mix with no balance is the oldest first", () => {
+test("15: the same input on the same seed is one entry, the newest kept; a mix with no balance is the oldest first", () => {
 	const { records } = poolWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u1"),
@@ -127,7 +138,7 @@ test("15: the same input on the same seed is one entry; a mix with no balance is
 			{ from: "intake", atMost: 5 },
 			asked,
 		).cases.map(({ sourceRun }) => sourceRun),
-	).toEqual(["r1", "r3"]);
+	).toEqual(["r2", "r3"]);
 	expect(proposedMix([], { atMost: 2 })).toEqual({
 		chosen: [],
 		missing: ["0 of 2"],
@@ -184,4 +195,65 @@ test("16: a chosen case is pinned with its input and seed: the run purged, the c
 		input: { userId: "u1", documentId: "d1" },
 		seed: pinned?.seed,
 	});
+});
+
+/** intake on `thread`, reading the offer it keeps under its own thread: the same input and the same offer each time. */
+const onThread = (entry: string, thread: string, t: number) => [
+	line({
+		type: "invoke",
+		t,
+		entry,
+		root_run_id: entry,
+		thread,
+		graph: "intake",
+		input: { userId: "u1" },
+		configurable: {},
+		dataVersion: "4",
+	}),
+	line({
+		type: "item",
+		hash: `h-${thread}`,
+		namespace: ["profile", "thread", thread],
+		key: "offer",
+		value: { price: 3 },
+	}),
+	line({
+		type: "snapshot",
+		t,
+		entry,
+		namespace: ["profile", "thread", thread],
+		items: [`h-${thread}`],
+	}),
+];
+
+test("T89: the same input and seed on two threads is one case, the newest; an older home re-hashed once, said once; a started experiment keeps its cases", () => {
+	const made = poolWith([onThread("e1", "T1", NOW - 3000)]);
+	const { records } = made;
+	const [pinned] = pooledCases(
+		records,
+		"intake",
+		{ from: "intake" },
+		{ ...asked, isKept: true },
+	).cases;
+	const started = records.experiments.add(
+		"offer?",
+		setupOf([], { cases: { tuning: [pinned?.name as string] } }),
+	);
+	readIn(made, [onThread("e2", "T2", NOW - 2000)], 6);
+	expect(records.poolOf("intake").map((entry) => entry.case)).toEqual(["r2"]);
+	expect(
+		pooledCases(records, "intake", { from: "intake" }, asked).cases.map(
+			({ sourceRun }) => sourceRun,
+		),
+	).toEqual(["r2"]);
+	records.sayCasesFoldedOnce();
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
+		"1 recorded run was the same case on another thread: counted once",
+	);
+	records.sayCasesFoldedOnce();
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
+	expect(records.experiments.get(started.n)?.setup.cases.tuning).toEqual([
+		pinned?.name as string,
+	]);
+	expect(records.cases.get(pinned?.name as string)?.sourceRun).toBe("r1");
 });

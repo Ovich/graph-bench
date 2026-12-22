@@ -114,12 +114,12 @@ test("what the hook resolved is never counted missing, though the record dropped
 	const { records } = poolWithSeedMisses(declared, [
 		invoked(
 			"e1",
-			{},
+			{ n: 1 },
 			{
 				seedResolved: [{ declared, namespace: ["documents", "run-1"] }],
 			},
 		),
-		invoked("e2", {}),
+		invoked("e2", { n: 2 }),
 	]);
 	const found = pooledCases(
 		records,
