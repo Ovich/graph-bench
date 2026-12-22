@@ -359,6 +359,22 @@ test("what judges picked, said as a reader says it: in both orders, swapped, or 
 	expect(told(0.5, true)).toBe(
 		"kind: Judges changed their pick when the two outputs were swapped: v6 in one order, original in the other. Not reliable.",
 	);
+	// T146: each order named as the CLI names it, so the slot the judge favours shows
+	expect(
+		pairAnswerOf(
+			{
+				reading: "kind",
+				grader: "pairwise",
+				bShare: 0.75,
+				ordersDisagree: true,
+				orders: { bFirst: 1, bSecond: 0.5 },
+			},
+			"original",
+			"v6",
+		).title,
+	).toBe(
+		"kind: Order changed the pick: v6 shown first: v6 · v6 shown second: tie. Not reliable.",
+	);
 	const on = (grader: "programmatic" | "yes or no", a: number, b: number) =>
 		pairAnswerOf(
 			{ reading: "rows of 30 words", grader, a, b },

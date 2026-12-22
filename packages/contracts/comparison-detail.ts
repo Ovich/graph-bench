@@ -27,8 +27,66 @@ export interface PairReadingSummary {
 	bShare?: number;
 	/** Pairwise: the judges picked differently with the replies shown one way round and the other. */
 	ordersDisagree?: true;
+	/** Pairwise, asked both ways round: the second version's share of the picks with it shown first, and shown second (T146). */
+	orders?: { bFirst: number; bSecond: number };
 	/** An answer on it is still to come; what is in of it says nothing yet, and is left out. */
 	pending?: true;
+}
+
+/** A share of the picks as who it went to: the second version, the first, or a tie. */
+const pickedOf = (bShare: number, a: string, b: string) =>
+	bShare > 0.5 ? b : bShare < 0.5 ? a : "tie";
+
+/** T146: who the judges picked in each order the outputs were shown in; none unless asked both ways round. */
+export function orderPicksOf(
+	{ orders }: Pick<PairReadingSummary, "orders">,
+	a: string,
+	b: string,
+): { bFirst: string; bSecond: string } | undefined {
+	if (!orders) return undefined;
+	return {
+		bFirst: pickedOf(orders.bFirst, a, b),
+		bSecond: pickedOf(orders.bSecond, a, b),
+	};
+}
+
+/** T146, the CLI's per pair: `v2 first → v2 · v2 second → tie`. */
+export function orderWordsOf(
+	summary: Pick<PairReadingSummary, "orders">,
+	a: string,
+	b: string,
+): string | undefined {
+	const picks = orderPicksOf(summary, a, b);
+	return (
+		picks && `${b} first → ${picks.bFirst} · ${b} second → ${picks.bSecond}`
+	);
+}
+
+/** T146: on one question, the pairs whose answer the order changed, of those asked both ways round. */
+export function orderChangedOf(
+	pairs: readonly PairRow[],
+	reading: string,
+): { changed: number; of: number } {
+	const asked = pairs.flatMap(({ readings }) =>
+		readings.filter((each) => each.reading === reading && each.orders),
+	);
+	return {
+		changed: asked.filter((each) => each.ordersDisagree).length,
+		of: asked.length,
+	};
+}
+
+/** T146, beside a question's A/A line: `order changed the answer on 2 of 12 pairs (the judge picked a side)`; nothing where
+ * it changed none, or none was asked both ways round. */
+export function orderChangedWords({
+	changed,
+	of,
+}: {
+	changed: number;
+	of: number;
+}): string | undefined {
+	if (!changed) return undefined;
+	return `order changed the answer on ${changed} of ${of} pairs (the judge picked a side)`;
 }
 
 export interface PairRow {

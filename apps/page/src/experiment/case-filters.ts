@@ -95,7 +95,8 @@ export function choicesOf(
 			words: `${identifierOf(reading)} differs`,
 		})),
 		{ filter: { checkFails: true }, words: "a check fails" },
-		{ filter: { ordersDisagree: true }, words: "judges disagree" },
+		// T146, W-14: what the split cell's outline means, in its words
+		{ filter: { ordersDisagree: true }, words: "order changed the pick" },
 		{ filter: { unstable: true }, words: "unstable" },
 	];
 	return [
