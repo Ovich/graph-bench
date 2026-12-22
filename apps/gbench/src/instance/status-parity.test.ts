@@ -1775,7 +1775,11 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 		experiments: {
 			n: number;
 			stage?: { words: string };
-			versions: { name: string; stage?: { words: string } }[];
+			versions: {
+				name: string;
+				progress?: unknown;
+				stage?: { words: string };
+			}[];
 		}[];
 	};
 	const experiment = pageRead.experiments.find((each) => each.n === 2);
