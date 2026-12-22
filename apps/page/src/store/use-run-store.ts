@@ -5,11 +5,11 @@ import { useRef } from "react";
 import type { JsonReading } from "../lib/read-json";
 import { useReadJson } from "../lib/use-read-json";
 
-export const storePathOf = (graphId: string, runName: string) =>
+const storePathOf = (graphId: string, runName: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/store`;
 
 /** Whether a run made any store call. */
-export const hasStoreCalls = (reading: JsonReading<StoreView> | undefined) =>
+const hasStoreCalls = (reading: JsonReading<StoreView> | undefined) =>
 	reading !== undefined && "value" in reading && reading.value.ops.length > 0;
 
 export interface RunStore {

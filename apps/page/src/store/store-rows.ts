@@ -13,7 +13,7 @@ import {
 /** What the run did to a row, the chips' words. */
 export type StoreKind = "added" | "edited" | "removed" | "read" | "missed";
 
-export const STORE_KINDS: readonly StoreKind[] = [
+const STORE_KINDS: readonly StoreKind[] = [
 	"added",
 	"edited",
 	"removed",

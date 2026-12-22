@@ -87,7 +87,7 @@ export function valueAt(value: unknown, path: string): unknown {
 export const briefWords = (value: unknown): string => briefOf(value);
 
 /** The words a text gained, as a cell has room for: `"…likes sailing…"`; the text itself when it only lost some. */
-export function newWordsOf(old: string, now: string): string {
+function newWordsOf(old: string, now: string): string {
 	const pieces = wordDiff(old, now);
 	const came = pieces.flatMap((piece, at) =>
 		piece.how === "came" && piece.text.trim() ? [at] : [],

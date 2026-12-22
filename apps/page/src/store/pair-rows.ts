@@ -20,7 +20,7 @@ export interface PairSide {
 	change?: StoreChange["change"];
 }
 
-export type PairGroup = "differ" | "same" | "unchanged";
+type PairGroup = "differ" | "same" | "unchanged";
 
 export interface PairRow {
 	open: string;

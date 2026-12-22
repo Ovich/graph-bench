@@ -11,7 +11,7 @@ const AUDIT = ["audit", USER];
 const BIO =
 	"Ada works on the billing team. She likes hiking and reads on the train.";
 
-export const SEED: StoreItem[] = [
+const SEED: StoreItem[] = [
 	{ namespace: PROFILE, key: "bio", value: { text: BIO, lang: "en" } },
 	{ namespace: PREFS, key: "theme", value: "dark" },
 	{ namespace: PREFS, key: "digest", value: { every: "week", at: "08:00" } },
