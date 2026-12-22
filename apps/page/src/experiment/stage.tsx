@@ -12,9 +12,14 @@ const STALLED_MS = 30_000;
 const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
 	of ? (100 * done) / of : 0;
 
+/** Its count all in, nothing stopping it: done, as the CLI says it ("v1 judged", T123 V2-20). */
+const isAllIn = ({ halt, done = 0, of = 0 }: ExperimentStage) =>
+	!halt && of > 0 && done >= of;
+
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
 function placeOf(stage: ExperimentStage, at: number): string {
 	if (stage.at === STAGES || at < stage.at) return "done";
+	if (at === stage.at && isAllIn(stage)) return "done";
 	if (at > stage.at) return "";
 	return stage.halt ? "halt" : "now";
 }
@@ -40,7 +45,9 @@ function lateWords(stage: ExperimentStage, now: number): string | undefined {
 		);
 		return `next try in ${seconds} s`;
 	}
-	const since = stage.since ? now - Date.parse(stage.since) : 0;
+	// a stage all in is late on nothing
+	const since =
+		stage.since && !isAllIn(stage) ? now - Date.parse(stage.since) : 0;
 	return since > STALLED_MS
 		? `last progress ${Math.round(since / 1000)} s ago`
 		: undefined;

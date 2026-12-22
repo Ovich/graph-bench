@@ -95,6 +95,7 @@ export const experiment: OverviewExperiment = {
 	step: "agent/write",
 	cases: 6,
 	heldBack: 0,
+	heldBackCases: 0,
 	spent: 0.42,
 	questions,
 	versions: [

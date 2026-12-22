@@ -26,6 +26,8 @@ export interface OverviewVerdict {
 	guardrail?: GuardrailState;
 	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */
 	n?: number;
+	/** The cases those conversations hold: where as many as `n`, each is one case, counted as cases (as the CLI's). */
+	cases?: number;
 	moved?: { up: number; down: number };
 	/** T14: the original against itself on it, and whether its result lies inside that (CriterionVerdict's). */
 	spread?: { low: number; high: number };
@@ -124,7 +126,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	final?: string;
 	/** Those worked on and those held back, and how many of them are held back. */
 	cases: number;
+	/** The conversations held back to confirm on (T123): the one count of them every verb says; their cases, `heldBackCases`. */
 	heldBack: number;
+	heldBackCases: number;
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];

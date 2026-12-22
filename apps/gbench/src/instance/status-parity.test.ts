@@ -266,3 +266,36 @@ test("T127 parity: a nested run's origin and call count, and a lab's tries, as t
 	for (const each of tries.filter((one) => one.error))
 		expect(cli.some((line) => line.includes(each.error as string))).toBe(true);
 }, 30_000);
+
+/** The page's experiment panel and stage, loaded by path: gbench's typecheck never takes in the page's DOM files. */
+const pageExperimentAt = (file: string) =>
+	join(import.meta.dir, "..", "..", "..", "page", "src", "experiment", file);
+
+test("T123 parity: those held back, in conversations, as show says them; the stage read from the one object", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { Overview } = await import("../experiment/overview");
+	// two cases a conversation: the count that differs between cases and conversations
+	const shop = shopWith({
+		conversations: 36,
+		threadOf: (n) => `thread-${Math.floor(n / 2)}`,
+	});
+	await shop.judged(shop.start());
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+	const [experiment] = Overview.of(shop.records).experiments;
+	if (!experiment) throw new Error("no experiment");
+	const { heldBackWordsOf } = (await import(
+		pageExperimentAt("version-list.tsx")
+	)) as { heldBackWordsOf: (shown: typeof experiment) => string };
+	const held = `${experiment.heldBack} conversations held back`;
+	expect(heldBackWordsOf(experiment)).toContain(held);
+	expect(shown).toContain(held);
+	// the stage: one object, the instance's, read by show's "now:" line and the page's track; the original's replays all
+	// in read as done (the page's stage.test pins its track to it)
+	expect(experiment.stage?.words).toContain("replayed");
+});

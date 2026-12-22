@@ -258,10 +258,14 @@ export function VersionList(props: {
 	);
 }
 
-/** `6 cases (+6 held back)`: those worked on, the count every result of the panel reads them by. */
-const heldBackWordsOf = ({ cases, heldBack }: OverviewExperiment): string =>
+/** `6 cases (+6 conversations held back)`: those worked on, and those held back counted as every verb counts them (T123). */
+export const heldBackWordsOf = ({
+	cases,
+	heldBack,
+	heldBackCases,
+}: OverviewExperiment): string =>
 	heldBack
-		? `${countOf(cases - heldBack, "case")} (+${heldBack} held back)`
+		? `${countOf(cases - heldBackCases, "case")} (+${countOf(heldBack, "conversation")} held back)`
 		: countOf(cases, "case");
 
 /** The panel: what the experiment asks, its key figures, its versions. */
@@ -298,7 +302,7 @@ export function VersionsPanel(props: {
 					className="xp-link"
 					title={
 						experiment.heldBack
-							? `${experiment.cases - experiment.heldBack} to work on, ${experiment.heldBack} held back for the finish`
+							? `${countOf(experiment.cases - experiment.heldBackCases, "case")} to work on, ${countOf(experiment.heldBack, "conversation")} held back for the finish`
 							: undefined
 					}
 					onClick={() => onAddress(setupAddressOf(experiment.n))}

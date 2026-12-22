@@ -8,12 +8,18 @@ import { type OverviewVerdict, SAME_BAND } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
 import { intervalWordsOf, resultOf, spreadWordsOf } from "./verdict-figures";
 
-/** `5 of 6 cases better`, the way most of them went; none where the counts are not there. */
-function countWordsOf({ n, moved }: OverviewVerdict): string | undefined {
+/** `5 of 6 cases better`, the way most of them went, in what the verdict counts: conversations, cases where each is one
+ * (T123, as the CLI's); none where the counts are not there. */
+function countWordsOf({
+	n,
+	cases,
+	moved,
+}: OverviewVerdict): string | undefined {
 	if (n === undefined || !moved) return undefined;
+	const unit = cases === undefined || cases === n ? "cases" : "conversations";
 	return moved.down > moved.up
-		? `${moved.down} of ${n} cases worse`
-		: `${moved.up} of ${n} cases better`;
+		? `${moved.down} of ${n} ${unit} worse`
+		: `${moved.up} of ${n} ${unit} better`;
 }
 
 /** How sure the result is: settled one way, or not yet. */
