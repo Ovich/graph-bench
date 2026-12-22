@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { ExperimentStage } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StageLine, StageSteps, StageTrack } from "./stage";
+import { HaltWords, StageLine, StageSteps, StageTrack } from "./stage";
 
 const judged: ExperimentStage = {
 	at: 3,
@@ -77,4 +77,20 @@ test("T144: judging under way holds room for its rate and time left from its fir
 			<StageTrack stage={{ ...judging, at: 2, words: "replaying v1" }} />,
 		),
 	).not.toContain("data-room");
+});
+
+test("V5-m3: what stopped a line says who acts next in a plain sentence", () => {
+	const textOf = (who: "agent" | "person") =>
+		renderToStaticMarkup(
+			<HaltWords
+				halt={{ cause: "no key", command: "gbench try v1", who, at: "" }}
+			/>,
+		)
+			.replace(/<[^>]*>/g, " ")
+			.replaceAll(/\s+/g, " ")
+			.trim();
+	expect(textOf("agent")).toBe(
+		"no key Next: your agent fixes this, then runs the line again.",
+	);
+	expect(textOf("person")).toBe("no key Next: your agent waits for your yes.");
 });
