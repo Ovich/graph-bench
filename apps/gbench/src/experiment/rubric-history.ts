@@ -26,7 +26,7 @@ const linesOf = ({ criteria }: Rubric): Map<string, string> =>
 	);
 
 /** A question asked before and now: reworded, or only its reader's or its check's program changed. */
-function whatChanged(
+export function whatChanged(
 	was: RubricCriterion | undefined,
 	is: RubricCriterion,
 ): RubricChange["what"] {

@@ -12,7 +12,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { casesAsked } from "../cases";
-import { Compare } from "../compare";
+import { Compare, type JudgedExperiment } from "../compare";
 import { capGate } from "../cost";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
@@ -56,8 +56,14 @@ import {
 } from "./plan";
 import { atOnceOf, REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
-import { rubricChangesOf, rubricsOf } from "./rubric-history";
-import { judgingAgentBeside, scored, unreadTexts } from "./scored";
+import { rubricsOf } from "./rubric-history";
+import {
+	type Compared,
+	judgingAgentBeside,
+	reaskedLines,
+	scored,
+	unreadTexts,
+} from "./scored";
 import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
@@ -281,44 +287,62 @@ const triedIn = (held: ExperimentRecord | undefined): number =>
 	held ? held.setup.versions.length - 1 + rubricsOf(held.setup).length - 1 : 0;
 
 /**
- * T49: what the file changes of a held experiment's questions, asked again on the replays it keeps: each change, the
- * judgments it asks (two a pair of the newest comparison of each two versions on the cases worked on, as start asks them
- * again, T123; a check's none) and the replays still lacking.
- * The judgments asked before are kept, not counted.
+ * The comparisons start asks: the original against itself, and each version judged and not set aside against the
+ * original and against the version it was built on.
+ */
+function askedByStart(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	judged: JudgedExperiment,
+): { versions: string[]; asked: Compared[] } {
+	const at = Versions.at(context);
+	const original = originalIn(context.records, experiment);
+	const setAside = setAsideIn(experiment);
+	const versions = experiment.setup.versions.filter(
+		(name) =>
+			name !== original &&
+			!setAside.has(name) &&
+			judged.samplesOf(name, false).length,
+	);
+	return {
+		versions,
+		asked: [
+			{ a: original, b: original },
+			...versions.flatMap((version) => {
+				const parent = parentIn(at, experiment, version);
+				return [
+					{ a: original, b: version },
+					...(parent ? [{ a: parent, b: version }] : []),
+				];
+			}),
+		],
+	};
+}
+
+/**
+ * T49, V5-5: what the file changes of a held experiment's questions asks again on the replays it keeps, counted as start
+ * counts it: the same comparisons, judged by the questions of the file as it is now; the replays still lacking.
  */
 function askedAgainLines(
 	context: VerbContext<Records>,
 	held: ExperimentRecord | undefined,
-	{ read }: Plan,
+	{ read, references }: Plan,
 	replays: number,
 ): string[] {
 	if (!held) return [];
 	const { records } = context;
-	const now = rubricOfFile(read, context.clock());
-	const changes = rubricChangesOf(held.setup.rubric, now).filter(
-		({ what }) => what !== "dropped",
-	);
-	if (!changes.length) return [];
-	const pairs = [
-		...new Map(
-			records.comparisons
-				.of(held.n)
-				.filter(({ setup }) => !setup.set)
-				.map(({ setup }) => [
-					[setup.a, setup.b, setup.set].join("\n"),
-					setup.pairs.length,
-				]),
-		).values(),
-	].reduce((sum, each) => sum + each, 0);
+	const asNow = {
+		...held,
+		setup: { ...held.setup, rubric: rubricOfFile(read, context.clock()) },
+	};
+	const judged = judgedOf(records, asNow, references);
 	const lacking = lackingOf(records, held, held.setup.versions, replays);
-	return [...Map.groupBy(changes, ({ what }) => what)].map(([what, alike]) => {
-		const judged = alike.filter(
-			({ name }) =>
-				now.criteria.find((each) => each.name === name)?.grader !==
-				"programmatic",
-		).length;
-		return `  ${what}: ${plural(2 * pairs * judged, "judgment")} asked again, ${plural(lacking, "replay")} (${alike.map(({ name }) => name).join(", ")})`;
-	});
+	return reaskedLines(
+		context,
+		judged,
+		askedByStart(context, asNow, judged).asked,
+		lacking,
+	).map((each) => `  ${each}`);
 }
 
 function dryRun(
@@ -468,7 +492,6 @@ async function started(
 		undo?.(error);
 		throw error;
 	});
-	const at = Versions.at(context);
 	const original = originalIn(records, experiment);
 	// the first run of each case on to the final step, before any other: what is improved may never be seen there
 	const useLines = () => {
@@ -498,22 +521,7 @@ async function started(
 		);
 	const judged = judgedOf(records, experiment, plan.references);
 	const setAside = setAsideIn(experiment);
-	const versions = experiment.setup.versions.filter(
-		(name) =>
-			name !== original &&
-			!setAside.has(name) &&
-			judged.samplesOf(name, false).length,
-	);
-	const asked = [
-		{ a: original, b: original },
-		...versions.flatMap((version) => {
-			const parent = parentIn(at, experiment, version);
-			return [
-				{ a: original, b: version },
-				...(parent ? [{ a: parent, b: version }] : []),
-			];
-		}),
-	];
+	const { versions, asked } = askedByStart(context, experiment, judged);
 	const [selfCheck] = await scored(context, judged, asked, again, ways.wait);
 	offerLabels(records, experiment);
 	const next = versions.at(-1);

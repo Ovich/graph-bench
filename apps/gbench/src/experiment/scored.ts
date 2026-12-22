@@ -8,6 +8,7 @@ import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import { Stopped } from "./replays";
+import { whatChanged } from "./rubric-history";
 import { Work } from "./work";
 
 /**
@@ -43,6 +44,37 @@ export interface Compared {
 	set?: CaseSet;
 }
 
+/**
+ * V5-5: the judgments a change of the questions asks again on the kept replays, by what changed, one line each: the one
+ * count the dry run says (`lacking` the replays still to make), and start, try and finish as they draw them again.
+ */
+export function reaskedLines(
+	{ records }: { records: Records },
+	experiment: JudgedExperiment,
+	asked: readonly Compared[],
+	lacking = 0,
+): string[] {
+	const byWhat = new Map<string, { judgments: number; names: Set<string> }>();
+	for (const each of asked)
+		for (const { was, now, judgments } of Compare.notCountedNow(
+			{ records },
+			experiment,
+			each,
+		)) {
+			const what = Bun.deepEquals(JSON.parse(JSON.stringify(now)), was)
+				? "judged before whole reads"
+				: whatChanged(was, now);
+			const told = byWhat.get(what) ?? { judgments: 0, names: new Set() };
+			told.judgments += judgments;
+			told.names.add(now.name);
+			byWhat.set(what, told);
+		}
+	return [...byWhat].map(
+		([what, { judgments, names }]) =>
+			`${what}: ${plural(judgments, "judgment")} asked again on the kept replays, ${plural(lacking, "replay")} (${[...names].join(", ")})`,
+	);
+}
+
 /** The comparisons asked, drawn as the samples are now and judged whole. */
 export async function scored(
 	{
@@ -55,18 +87,12 @@ export async function scored(
 	againLine: string,
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
-	const before = asked.reduce(
-		(sum, each) => sum + Compare.notCountedNow({ records }, experiment, each),
-		0,
-	);
+	const reasked = reaskedLines({ records }, experiment, asked);
 	const drawn = asked.map((each) =>
 		Compare.drawn({ records }, experiment, each),
 	);
 	// T49, T55: said once, by the line that draws them again
-	if (before)
-		notes?.push(
-			`judgments asked or read otherwise now not counted, asked again on the kept replays: ${before}, 0 replays`,
-		);
+	notes?.push(...reasked);
 	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
 	return await judged(records, drawn, againLine, wait);
 }

@@ -596,7 +596,7 @@ test("a check and a reader edited ask another question: told, then asked again o
 	// T49: the dry run says what the changed reader asks again, on the replays kept
 	const dry = await shop.start({ "dry-run": true });
 	expect(dry.text).toMatch(
-		/\n {2}reader changed: [1-9]\d* judgments asked again, 0 replays \(says when/,
+		/\n {2}reader changed: [1-9]\d* judgments asked again on the kept replays, 0 replays \(says when/,
 	);
 	const [read, files] = await Promise.all([shop.start(), shop.judging()]);
 	expect(read.text).toContain("says when");
@@ -691,7 +691,7 @@ test("T49 item 5: judgments made before whole reads are asked again on the kept 
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.context.notes).toContainEqual(
 		expect.stringMatching(
-			/^judgments asked or read otherwise now not counted, asked again on the kept replays: [1-9]\d*, 0 replays$/,
+			/^judged before whole reads: [1-9]\d* judgments asked again on the kept replays, 0 replays \(/,
 		),
 	);
 	expect(shop.sent).toHaveLength(sent);
@@ -809,7 +809,7 @@ test("T123: after a reader changed, the dry run's judgments asked again are thos
 	shop.context.notes = [];
 	await shop.judged(shop.start());
 	const again = Number(
-		/asked again on the kept replays: (\d+), 0 replays/.exec(
+		/reader changed: (\d+) judgments asked again on the kept replays, 0 replays/.exec(
 			shop.context.notes.join("\n"),
 		)?.[1],
 	);

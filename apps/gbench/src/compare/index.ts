@@ -85,31 +85,30 @@ export const Compare = {
 	/**
 	 * T49, T55: the judges' answers of the comparison of the two that drawing it now does not count, asked again: all of one
 	 * drawn before whole reads, else those on a question asked or read otherwise now (another reader, the default reading).
+	 * By question asked now, with the question as it was asked then; one asked no more is not asked again (V5-5).
 	 */
 	notCountedNow: (
 		context: { records: Records },
 		experiment: Parameters<typeof askedOf>[1],
 		of: Parameters<typeof askedOf>[2],
-	): number => {
+	): { was: RubricCriterion; now: RubricCriterion; judgments: number }[] => {
 		const newest = newestOf(context.records, askedOf(context, experiment, of));
-		if (!newest) return 0;
+		if (!newest) return [];
 		const { criteria, wholeReads } = newest.setup;
-		const asNow = (each: RubricCriterion) =>
-			wholeReads === true &&
-			Bun.deepEquals(
-				JSON.parse(
-					JSON.stringify(
-						experiment.criteria.find(({ name }) => name === each.name) ?? null,
-					),
-				),
-				each,
-			);
-		const otherwise = new Set(
-			criteria.filter((each) => !asNow(each)).map(({ name }) => name),
-		);
-		return context.records.comparisons
+		const judgments = context.records.comparisons
 			.judgements(newest.n)
-			.filter((each) => isByJudge(each) && otherwise.has(each.reading)).length;
+			.filter(isByJudge);
+		return criteria.flatMap((was) => {
+			const now = experiment.criteria.find(({ name }) => name === was.name);
+			if (!now) return [];
+			const asNow =
+				wholeReads === true &&
+				Bun.deepEquals(JSON.parse(JSON.stringify(now)), was);
+			const count = asNow
+				? 0
+				: judgments.filter(({ reading }) => reading === was.name).length;
+			return count ? [{ was, now, judgments: count }] : [];
+		});
 	},
 	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
 	standing: (

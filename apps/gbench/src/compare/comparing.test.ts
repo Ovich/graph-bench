@@ -779,6 +779,15 @@ test("T49: an item still read partly after the last smaller hand-out is never co
 	);
 });
 
+/** The judgments not counted now, all questions together. */
+const judgmentsNotCounted = (
+	...of: Parameters<typeof Compare.notCountedNow>
+): number =>
+	Compare.notCountedNow(...of).reduce(
+		(sum, { judgments }) => sum + judgments,
+		0,
+	);
+
 test("T49 item 5: a comparison judged before whole reads is drawn again on its samples, no earlier judging of them; its answers kept", () => {
 	const bench = benchWith([pairwise]);
 	withEveryCase(bench);
@@ -793,7 +802,7 @@ test("T49 item 5: a comparison judged before whole reads is drawn again on its s
 	const { wholeReads: _, ...before } = first.setup;
 	bench.records.comparisons.refiled(first.n, before);
 	expect(
-		Compare.notCountedNow(bench, bench.experiment, {
+		judgmentsNotCounted(bench, bench.experiment, {
 			a: "original",
 			b: "v2",
 		}),
@@ -804,7 +813,7 @@ test("T49 item 5: a comparison judged before whole reads is drawn again on its s
 	expect(again.setup.judging).toBeUndefined();
 	expect(bench.records.comparisons.judgements(first.n)).toHaveLength(judged);
 	expect(
-		Compare.notCountedNow(bench, bench.experiment, {
+		judgmentsNotCounted(bench, bench.experiment, {
 			a: "original",
 			b: "v2",
 		}),
@@ -826,14 +835,14 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 	const read = { criteria: [{ ...pairwise, reader: "own" }] };
 	const of = { a: "original", b: "v2" };
 	const experiment = { ...bench.experiment, ...read };
-	expect(Compare.notCountedNow(bench, experiment, of)).toBe(12);
+	expect(judgmentsNotCounted(bench, experiment, of)).toBe(12);
 	const again = bench.draw("original", "v2", read);
 	expect(again.n).toBe(first.n + 1);
 	expect(again.setup.criteria[0]?.reader).toBe("own");
 	expect(
 		again.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
 	).toBe(true);
-	expect(Compare.notCountedNow(bench, experiment, of)).toBe(0);
+	expect(judgmentsNotCounted(bench, experiment, of)).toBe(0);
 	// the setup, readable beside the hand-outs
 	expect(
 		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
