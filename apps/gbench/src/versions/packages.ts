@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import type { ProjectLanguage } from "../lib/langgraph-dev-command";
-import { type GbenchJson, servedFolderOf } from "./project-config";
+import { type GbenchJson, NO_INSTALL, servedFolderOf } from "./project-config";
 import { filesInCommit, textInCommit } from "./version-git";
 
 /** The files of one version, each path from its root with `/`. */
@@ -170,6 +170,8 @@ function packagesIn(
 				(!language || LOCKFILES[name]?.language === language) &&
 				files.namesIn(folder).includes(name),
 		);
+	// V1-54: the person says the commit needs no install
+	if (install === NO_INSTALL) return {};
 	const nearest = levels.find((folder) => locksIn(folder).length);
 	const locks = nearest === undefined ? [] : locksIn(nearest);
 	if (install)

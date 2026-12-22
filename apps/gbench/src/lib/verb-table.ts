@@ -158,6 +158,7 @@ const verbTable: VerbEntry[] = [
 			"gbench try <folder> | <version> [--only <case>] [--until replays] [--replays <n>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed, judged against the original and the version it was built on, its verdict. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, nothing sent twice; after another commit it is the next version, so one folder is enough; a second try waits its turn",
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
+			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
 			"  built on: the nearest version in its commit's history; to go on from an older one, git switch -c <branch> <its commit> in the same folder",
 			"  --only <case>   one replay of one case, no judge: a cheap first look",
 			"  --until replays   stop before the judges, to read the outputs first",

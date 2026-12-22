@@ -26,7 +26,8 @@ import { VersionRefused } from "./version-refused";
 /** `gbench.json`, as read; the store capture's keys (store-capture §4, §5): `dataVersion`, `store.seed`, `tags`. */
 export interface GbenchJson extends ProjectSettings {
 	versions: {
-		/** Run each time another commit is put in the bench's copy; none: what its lockfile says (`packages.ts`). */
+		/** Run each time another commit is put in the bench's copy; absent: what its lockfile says (`packages.ts`);
+		 * `"none"` (or `false`): no install at all (V1-54). */
 		install?: string;
 		/** Holds `{port}`; none: the dev command for the project's language. */
 		serve?: string;
@@ -53,7 +54,10 @@ const LANGGRAPH_FILE = "langgraph.json";
 export const HOOK_SETTINGS_FILE = "hook.json";
 
 const EXAMPLE_LINE =
-	'{ "versions": { "install": "<cmd>", "serve": "<cmd with {port}>", "copy": [".env"] } } (every key optional)';
+	'{ "versions": { "install": "<cmd>" or "none", "serve": "<cmd with {port}>", "copy": [".env"] } } (every key optional)';
+
+/** `versions.install` saying a version installs nothing (V1-54). */
+export const NO_INSTALL = "none";
 
 /** The nearest folder from `from` up to the repository's root holding `file`. */
 function nearestHolding(from: string, file: string): string | undefined {
@@ -264,10 +268,11 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 			`${path}: versions.serve is a command holding {port}`,
 			[`fix ${path}: ${EXAMPLE_LINE}`],
 		);
-	if (install !== undefined && typeof install !== "string")
-		throw new VersionRefused(`${path}: versions.install is a command`, [
-			`fix ${path}: ${EXAMPLE_LINE}`,
-		]);
+	if (install !== undefined && install !== false && typeof install !== "string")
+		throw new VersionRefused(
+			`${path}: versions.install is a command, or "none" to install nothing`,
+			[`fix ${path}: ${EXAMPLE_LINE}`],
+		);
 	if (
 		copy !== undefined &&
 		!(Array.isArray(copy) && copy.every((each) => typeof each === "string"))
@@ -318,7 +323,10 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 		...(tags === undefined ? {} : { tags }),
 		versions: {
 			...(serve === undefined ? {} : { serve: serve as string }),
-			...(install === undefined ? {} : { install }),
+			// V1-54: false says what "none" does
+			...(install === undefined
+				? {}
+				: { install: install === false ? NO_INSTALL : (install as string) }),
 			...(copy === undefined ? {} : { copy: copy as string[] }),
 		},
 		...(config.replay === undefined

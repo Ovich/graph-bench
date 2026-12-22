@@ -112,3 +112,10 @@ test("V1-49: start, try and finish name exit 4, a judging agent that never came 
 		);
 	}
 });
+
+test('V1-54: try\'s help names versions.install and "none"', () => {
+	const parsed = parseCommand(["try", "--help"]);
+	expect("entry" in parsed && verbHelpText(parsed.entry)).toContain(
+		'"none" installs nothing',
+	);
+});

@@ -169,6 +169,28 @@ test("gbench.json's install before any lockfile; nothing installed where its cop
 	expect(withVersions({ copy: [".env"] }).install?.command).toBe("npm ci");
 });
 
+test('V1-54: versions.install "none", or false, installs nothing, whatever the lockfile says', () => {
+	const files = {
+		"langgraph.json": JS,
+		"package.json": PACKAGES,
+		"package-lock.json": "{}",
+	};
+	for (const install of ["none", false])
+		expect(
+			needed({
+				...files,
+				"gbench.json": JSON.stringify({ versions: { install } }),
+			}),
+		).toEqual({});
+	// anything else not a command is refused, naming "none"
+	expect(() =>
+		needed({
+			...files,
+			"gbench.json": JSON.stringify({ versions: { install: 1 } }),
+		}),
+	).toThrow('versions.install is a command, or "none" to install nothing');
+});
+
 test("packages and no lockfile: said, with what to write; none needed, or a Python project uv resolves: nothing", () => {
 	expect(needed({ "langgraph.json": JS, "package.json": PACKAGES })).toEqual({
 		lacking: expect.stringContaining(
