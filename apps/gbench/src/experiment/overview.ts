@@ -31,6 +31,7 @@ import {
 	replaysTimedOf,
 	type StageTimed,
 	soFarWords,
+	stageNameOf,
 	stageTimesOf,
 } from "./stage-times";
 import { Work } from "./work";
@@ -274,16 +275,6 @@ function paceWordsOf(
 		replaysStalledWords(inFlight, server) ?? leftWords + inFlightWords(inFlight)
 	);
 }
-
-/** The names the track's boxes carry. */
-const stageNameOf = (at: Standing["at"], version: string): string =>
-	at === 1
-		? "original replays"
-		: at === 2
-			? `${version} replays`
-			: at === 3
-				? "judging"
-				: "held-back check";
 
 function stageOf(
 	records: Records,

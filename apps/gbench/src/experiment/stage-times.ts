@@ -58,6 +58,16 @@ export function judgingTimedOf(
 	};
 }
 
+/** The names the track's boxes carry. */
+export const stageNameOf = (at: StageTimes["at"], version: string): string =>
+	at === 1
+		? "original replays"
+		: at === 2
+			? `${version} replays`
+			: at === 3
+				? "judging"
+				: "held-back check";
+
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /**
