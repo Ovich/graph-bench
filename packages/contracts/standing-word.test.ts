@@ -58,3 +58,20 @@ test("V5-4: why too few cases can't tell, in the one sentence show and the page 
 		"nothing to read on any case",
 	);
 });
+
+test("W-8, W-9: a result inside the original's own spread, plainly, as show and the page both say it", async () => {
+	const { insideSpreadWordsOf } = await import(".");
+	const verdict = {
+		grader: "pairwise" as const,
+		winRate: { value: 0.58, low: 0.45, high: 0.75 },
+		spread: { low: 0.51, high: 0.875 },
+	};
+	expect(insideSpreadWordsOf(verdict)).toBe(
+		"+16 is inside the +2 to +75 the original scores against itself",
+	);
+	expect(
+		insideSpreadWordsOf({ ...verdict, spread: { low: 0.4, high: 0.65 } }),
+	).toBe("+16 is inside the −20 to +30 the original scores against itself");
+	const { spread: _, ...unread } = verdict;
+	expect(insideSpreadWordsOf(unread)).toBeUndefined();
+});
