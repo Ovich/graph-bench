@@ -171,39 +171,44 @@ export function gatherCheckouts<R extends GatheredRecords>(
 		join(copies, `${basename(folder)}-${folderHash(folder).slice(0, 8)}`);
 	const journal = begun ?? beginGather(key, held, benchHome, copyOf);
 	const { kept, dropped } = journal;
-	// records the key took after a gather began and failed (a cap set meanwhile) carried too
-	if (kept !== key && held.includes(key) && !dropped.includes(key))
-		dropped.push(key);
-	for (const folder of dropped) {
-		// T92: carried in the step that moves it, once: the journal says so in the same transaction
-		if (existsSync(databaseAt(folder)) && !journal.carried.includes(folder)) {
-			const [into, from] = [open(kept), open(folder)];
-			try {
-				into.transaction(() => {
-					carrySpend(from, into);
-					journal.carried.push(folder);
-					into.meta.set(GATHER_JOURNAL_KEY, JSON.stringify(journal));
-				});
-			} finally {
-				from.close();
-				into.close();
+	// T109: the journal travels with the kept records, moved last: read from the key's, they are the key's now, and
+	// every step before the move is done; the key is never dropped then, nor anything moved again
+	const moved = kept !== key && journalAt(databaseAt(key))?.kept === kept;
+	if (!moved) {
+		// records the key took after a gather began and failed (a cap set meanwhile) carried too
+		if (kept !== key && held.includes(key) && !dropped.includes(key))
+			dropped.push(key);
+		for (const folder of dropped) {
+			// T92: carried in the step that moves it, once: the journal says so in the same transaction
+			if (existsSync(databaseAt(folder)) && !journal.carried.includes(folder)) {
+				const [into, from] = [open(kept), open(folder)];
+				try {
+					into.transaction(() => {
+						carrySpend(from, into);
+						journal.carried.push(folder);
+						into.meta.set(GATHER_JOURNAL_KEY, JSON.stringify(journal));
+					});
+				} finally {
+					from.close();
+					into.close();
+				}
 			}
+			if (existsSync(databaseAt(folder))) {
+				dropVersionsFolder(join(homeAt(folder), "versions"));
+				moveEntries(homeAt(folder), copyOf(folder));
+			}
+			removeRecords(benchHome, folder, key);
 		}
-		if (existsSync(databaseAt(folder))) {
-			dropVersionsFolder(join(homeAt(folder), "versions"));
-			moveEntries(homeAt(folder), copyOf(folder));
+		if (kept !== key && existsSync(databaseAt(kept))) {
+			// the key's own, copied whole when the gather began, makes room for the kept one
+			removeRecords(benchHome, key, key);
+			moveEntries(homeAt(kept), homeAt(key), copyOf(key));
 		}
-		removeRecords(benchHome, folder, key);
-	}
-	if (kept !== key && existsSync(databaseAt(kept))) {
-		// the key's own, copied whole when the gather began, makes room for the kept one
-		removeRecords(benchHome, key, key);
-		moveEntries(homeAt(kept), homeAt(key), copyOf(key));
 	}
 	for (const folder of [kept, ...dropped])
 		if (folder !== key) retireCaptureFolder(join(homeAt(folder), "capture"));
 	if (kept !== key) {
-		renamePaths(benchHome, kept, key);
+		renamePaths(benchHome, kept, key, copyOf(key));
 		removeRecords(benchHome, kept, key);
 	}
 	writeMeta(
@@ -408,6 +413,14 @@ function moveEntries(from: string, to: string, aside?: string): void {
 	}
 }
 
+/** `name` in `folder`, else `name-2`, `name-3`…: the first nothing holds. */
+function freeNameIn(folder: string, name: string): string {
+	for (let suffix = 1; ; suffix++) {
+		const path = join(folder, suffix === 1 ? name : `${name}-${suffix}`);
+		if (!existsSync(path)) return path;
+	}
+}
+
 /** The database left by a dropped project, and the instance record of one that is no project any more. */
 function removeRecords(benchHome: string, folder: string, key: string): void {
 	for (const file of RECORDS_FILES)
@@ -418,9 +431,15 @@ function removeRecords(benchHome: string, folder: string, key: string): void {
 
 /**
  * The paths the moved records hold under their old home (versions' worktrees, labs, judges' folders) named under the
- * key's, as written and inside JSON; the versions' git worktrees told where they are now.
+ * key's, as written and inside JSON; the versions' git worktrees told where they are now. A judges' folder the key had
+ * is set aside in `aside` first, as `moveEntries` does (T109: Bun's rename throws over a folder on Windows).
  */
-function renamePaths(benchHome: string, kept: string, key: string): void {
+function renamePaths(
+	benchHome: string,
+	kept: string,
+	key: string,
+	aside: string,
+): void {
 	const pairs = ["projects", "judges"].flatMap((where): [string, string][] => {
 		const [from, to] = [kept, key].map((each) =>
 			join(benchHome, where, folderHash(each)),
@@ -431,7 +450,13 @@ function renamePaths(benchHome: string, kept: string, key: string): void {
 		];
 	});
 	const judges = pairs[2] as [string, string];
-	if (existsSync(judges[0])) renameSync(judges[0], judges[1]);
+	if (existsSync(judges[0])) {
+		if (existsSync(judges[1])) {
+			mkdirSync(aside, { recursive: true });
+			renameSync(judges[1], freeNameIn(aside, "judges"));
+		}
+		renameSync(judges[0], judges[1]);
+	}
 	const database = new Database(join(homeOf(benchHome, key), "records.sqlite"));
 	try {
 		const tables = database

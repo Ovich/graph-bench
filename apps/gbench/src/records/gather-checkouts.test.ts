@@ -561,3 +561,83 @@ test("T92: last used reads the log too; a folder the key's home already has set 
 		),
 	).toBe(true);
 });
+
+test("T109: a gather failing at each step after the kept records moved to the key's home, resumed: the key's runs and spend intact, counted once", () => {
+	for (const failingCall of [1, 2]) {
+		const { scratch, main, worktree } = scratchRepository();
+		const { benchHome, homeOf, open, earlier } = scratchHome(scratch);
+		const home = join(scratch, "home");
+		const [two, three] = [worktree("two"), worktree("three")];
+		earlier(main, 1, 1, 1_000_000);
+		earlier(two, 3, 2, 3_000_000);
+		earlier(three, 1, 0.5, 2_000_000);
+		let calls = 0;
+		const gatherWith = (retire: (folder: string) => void) =>
+			Records.gatherCheckouts(
+				main,
+				{ home, clock },
+				carrySpend,
+				retire,
+				Versions.dropVersionsFolder,
+			);
+		// the step after the move: each capture folder retired, the n-th one failing
+		expect(() =>
+			gatherWith((folder) => {
+				if (++calls === failingCall) throw new Error("EBUSY");
+				Recording.retireCaptureFolder(folder);
+			}),
+		).toThrow("EBUSY");
+		expect(gatherWith(Recording.retireCaptureFolder)).toMatchObject({
+			kept: two,
+			dropped: [three, main],
+		});
+		const records = open(main);
+		expect([failingCall, records.runs.countOf("agent")]).toEqual([
+			failingCall,
+			3,
+		]);
+		expect(spendingOf(records)?.spent.total).toBe(3.5);
+		expect(records.labs.get("lab")?.folder).toBe(
+			join(homeOf(main), "labs", "lab"),
+		);
+		expect(records.meta.get("gather_journal")).toBeUndefined();
+		records.close();
+		expect(existsSync(join(homeOf(two), "records.sqlite"))).toBe(false);
+		// the key's own instance record alone
+		expect(readdirSync(join(benchHome, "instances"))).toEqual([
+			`${folderHash(main)}.json`,
+		]);
+		expect(gatherWith(Recording.retireCaptureFolder)).toBeUndefined();
+	}
+});
+
+test("T109: kept and key both holding a judges' folder: the gather completes, the key's set aside in its copy, the kept one's at the key's", () => {
+	const { scratch, main, worktree } = scratchRepository();
+	const { benchHome, homeOf, gather, open, earlier } = scratchHome(scratch);
+	const two = worktree("two");
+	earlier(main, 1, 1, 1_000_000);
+	earlier(two, 3, 2, 2_000_000);
+	const judgesOf = (folder: string) =>
+		join(benchHome, "judges", folderHash(folder));
+	for (const folder of [main, two]) {
+		mkdirSync(judgesOf(folder), { recursive: true });
+		writeFileSync(join(judgesOf(folder), "judge.json"), basename(folder));
+	}
+	expect(gather(main)).toMatchObject({ kept: two, dropped: [main] });
+	const records = open(main);
+	expect(records.runs.countOf("agent")).toBe(3);
+	expect(spendingOf(records)?.spent.total).toBe(3);
+	records.close();
+	expect(readFileSync(join(judgesOf(main), "judge.json"), "utf8")).toBe("two");
+	expect(existsSync(judgesOf(two))).toBe(false);
+	const copies = join(homeOf(main), "checkout-copies");
+	expect(
+		readdirSync(copies).some(
+			(name) =>
+				existsSync(join(copies, name, "judges", "judge.json")) &&
+				readFileSync(join(copies, name, "judges", "judge.json"), "utf8") ===
+					basename(main),
+		),
+	).toBe(true);
+	expect(gather(main)).toBeUndefined();
+});
