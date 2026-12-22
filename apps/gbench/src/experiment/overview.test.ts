@@ -339,3 +339,17 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	]);
 	await shop.judged(trying);
 }, 20_000);
+
+test("V5-m12: bare gbench's experiment line says stopped once: in its state word, the cause after it", async () => {
+	const shop = await shopStarted();
+	Halts.note(shop.records, "try", "gbench try v1", {
+		exit: EXIT.failed,
+		text: "2 judge files and no judging agent asked",
+		next: ["gbench judge"],
+	});
+	const [, line = ""] = Overview.briefLines(shop.records);
+	expect(line).toBe(
+		"experiment exp:1 stopped: original replayed · 2 judge files and no judging agent asked",
+	);
+	expect(line.match(/stopped/g)).toHaveLength(1);
+});
