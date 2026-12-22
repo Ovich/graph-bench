@@ -186,6 +186,24 @@ export function linesByKind(
 	return byKind;
 }
 
+/**
+ * T116d: a verb's text answer that ends with nothing to do (done, no `next:`, `ask:` or `fill:`) points to the bare
+ * `gbench`, the whole status; never bare `gbench` itself, a refusal, or `--json`.
+ */
+export function statusNextOf(
+	answer: Pick<VerbAnswer, "exit">,
+	typed: readonly string[],
+	byKind: Pick<Record<LineKind, string[]>, "next" | "ask" | "fill">,
+): string[] {
+	const [verb] = typed.filter((word) => !word.startsWith("-"));
+	const isBare = verb === undefined || /^https?:\/\//.test(verb);
+	const nothingToDo =
+		!byKind.next.length && !byKind.ask.length && !byKind.fill.length;
+	return answer.exit === EXIT.done && !isBare && nothingToDo
+		? ["gbench"]
+		: byKind.next;
+}
+
 /** Prints the answer's text, then its lines by kind (`linesByKind`); or the envelope with `--json`, and exits with its code. */
 export function printAnswer(given: VerbAnswer, typed: string[]): never {
 	const answer = afterDry(given, typed);
@@ -217,7 +235,8 @@ export function printAnswer(given: VerbAnswer, typed: string[]): never {
 					.join("\n"),
 			);
 		console.log(invoked(printableText(answer.text)));
-		for (const [kind, lines] of Object.entries({ ...told, next }))
+		const shownNext = statusNextOf(answer, typed, { next, ...told });
+		for (const [kind, lines] of Object.entries({ ...told, next: shownNext }))
 			for (const line of lines) console.log(invoked(`${kind}: ${line}`));
 	}
 	process.exit(answer.exit);

@@ -476,6 +476,38 @@ export const Overview = {
 			.findLast((each) => stateOf(records, each).phase === "running");
 		return running && experimentShown(records, running).stage;
 	},
+	/**
+	 * The brief's lines of the experiment side (T116d): `instance: idle` or `instance: busy · exp:3, below`, then the
+	 * running experiment's stage and its judge files waiting, `experiment exp:3 running: judging v2 · 40 of 72 judgments · 4
+	 * judge files waiting`.
+	 */
+	briefLines: (records: Records): string[] => {
+		const running = records.experiments.running();
+		const stage = running && Overview.stageNow(records);
+		const busy = Work.isUnderway(records);
+		const judgeFiles = running
+			? Compare.filesToJudge(records, running.n).length
+			: 0;
+		return [
+			// the stage itself is the experiment's line: said once
+			busy
+				? `instance: busy · ${running ? `exp:${running.n}, below` : Work.doing(records) || "an experiment's line"}`
+				: "instance: idle",
+			...(running
+				? [
+						[
+							`experiment exp:${running.n} running: ${stage?.words ?? "nothing under way"}`,
+							...(stage?.halt ? [`stopped: ${stage.halt.cause}`] : []),
+							...(judgeFiles
+								? [
+										`${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
+									]
+								: []),
+						].join(" · "),
+					]
+				: []),
+		];
+	},
 	/** Changes when what it says may have: the records, or what a line is doing. */
 	markOf: (records: Records): string =>
 		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}`,

@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import { EXIT, type OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
+import { budgetBriefLine } from "../cost";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
@@ -311,3 +312,28 @@ test("T51: a version better only on a question that must not get worse is never 
 	expect(kind?.standing).toBe("better");
 	expect(seen(shop).best).toBeUndefined();
 });
+
+test("T116d: the brief's status lines: the instance idle, the running experiment's stage and judge files waiting, the budget left", async () => {
+	const shop = await shopStarted();
+	expect(Overview.briefLines(shop.records)).toEqual([
+		"instance: idle",
+		"experiment exp:1 running: original replayed",
+	]);
+	expect(budgetBriefLine(shop.records)).toBe("budget: $49.82 left of $50.00");
+	// a version tried, its judges not back yet: the instance busy, the files waiting said
+	const trying = shop.tryIt(shop.worktree("a", SOONER));
+	let waiting: string[] = [];
+	for (
+		let tries = 0;
+		tries < 200 && !waiting.some((each) => each.includes("judge file"));
+		tries++
+	) {
+		await Bun.sleep(10);
+		waiting = Overview.briefLines(shop.records);
+	}
+	expect(waiting).toEqual([
+		"instance: busy · exp:1, below",
+		"experiment exp:1 running: judging v1 · 0 of 72 judgments · 4 judge files waiting: gbench judge",
+	]);
+	await shop.judged(trying);
+}, 20_000);

@@ -20,7 +20,7 @@ import {
 	projectPricesStampOf,
 } from "./price-table";
 
-export { budgetVerb } from "./budget-verb";
+export { budgetBriefLine, budgetVerb } from "./budget-verb";
 export { usageOfCall } from "./call-pricing";
 export {
 	type CostContext,

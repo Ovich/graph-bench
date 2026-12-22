@@ -921,3 +921,35 @@ test("T115: a not-hermetic flag only a missing seed raised goes once the rebuilt
 		"1 app case seeded from their recorded reads\n1 case no longer not hermetic: its read found what the seed rebuilt from the reads holds, no other writer",
 	);
 });
+
+test("T116d: the brief's pool, a line per graph with cases kept, its not hermetic counted; graphs with none folded into one", () => {
+	const { records, folder } = projectWith([
+		invoke("e1", "intake"),
+		item("a", { name: "cv" }),
+		snapshot("e1", ["a"]),
+		read("e1", 1),
+		line({
+			type: "not_hermetic",
+			entry: "e1",
+			node: "read",
+			step: 1,
+			op: "get",
+			namespace: ["documents", "u1"],
+			key: "a",
+		}),
+	]);
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({
+			graphs: {
+				intake: "./a.ts:graph",
+				review: "./b.ts:graph",
+				coach: "./c.ts:graph",
+			},
+		}),
+	);
+	expect(Recording.poolBriefLines(records)).toEqual([
+		"pool intake: 1 kept (1 app) · 1 not hermetic",
+		"pool: none kept for review, coach",
+	]);
+});

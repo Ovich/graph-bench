@@ -7,7 +7,12 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Capture, type CaptureState, captureStateText } from "../capture";
+import {
+	Capture,
+	type CaptureState,
+	captureStateText,
+	hookBuildWords,
+} from "../capture";
 import { gbenchLine, oneLine, pathFromCaller } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
@@ -427,9 +432,11 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const storeIdle = Recording.storeIdleOf(context.records);
 	const text = [
 		...(attachedText ? [attachedText] : []),
-		briefText(servers, (server) =>
-			captureStateText(captures.get(server.url) ?? { kind: "off" }),
-		),
+		// T116d: a hooked server's build, as doctor says it
+		briefText(servers, (server) => {
+			const hook = hooked.get(server.url);
+			return `${captureStateText(captures.get(server.url) ?? { kind: "off" })}${hook ? ` · ${hookBuildWords(hook)}` : ""}`;
+		}),
 		Recording.briefLine(context.records, storeIdle),
 		...clearedOnceLine(context.records),
 		// a first brief says what is there, above, with no last one to compare to (V1-40)

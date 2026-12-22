@@ -5,6 +5,7 @@ import {
 	linesByKind,
 	nextLinesBeyond,
 	plainMarks,
+	statusNextOf,
 } from "./cli-output";
 import { runsAsPrinted } from "./command-lines";
 
@@ -213,4 +214,33 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 		next: ["gbench show intake"],
 	});
 	expect(envelope).not.toHaveProperty("fill");
+});
+
+test("T116d: a verb's answer with nothing to do points to bare gbench; bare gbench, a refusal or a line to act on never", () => {
+	const none = { next: [], ask: [], fill: [] };
+	const done = { exit: EXIT.done };
+	expect(statusNextOf(done, ["budget"], none)).toEqual(["gbench"]);
+	expect(statusNextOf(done, ["show", "agent/r1", "--store"], none)).toEqual([
+		"gbench",
+	]);
+	// bare gbench, with or without a URL, is the status itself
+	expect(statusNextOf(done, [], none)).toEqual([]);
+	expect(statusNextOf(done, ["http://localhost:2391"], none)).toEqual([]);
+	// a refusal says what to type, or nothing
+	expect(statusNextOf({ exit: EXIT.refused }, ["budget", "x"], none)).toEqual(
+		[],
+	);
+	// its own next, or the person's ask, comes first
+	expect(
+		statusNextOf(done, ["run", "agent"], {
+			...none,
+			next: ["gbench wait agent"],
+		}),
+	).toEqual(["gbench wait agent"]);
+	expect(
+		statusNextOf(done, ["budget"], {
+			...none,
+			ask: ["gbench budget 5 --ok '<their words>'"],
+		}),
+	).toEqual([]);
 });

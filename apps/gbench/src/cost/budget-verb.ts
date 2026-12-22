@@ -15,6 +15,14 @@ import { okRefusalOf } from "../lib/verb-table";
 import { type Records, SPENT_ON_DROPPED_KEY } from "../records";
 import { CAP_LINE, setCap, spendingOf } from "./spending-cap";
 
+/** The brief's line (T116d): `budget: $3.20 left of $5.00`, or that none is set and so nothing paid is sent. */
+export function budgetBriefLine(records: Records): string {
+	const spending = spendingOf(records);
+	return spending
+		? `budget: ${moneyText(spending.left)} left of ${moneyText(spending.cap.dollars)}`
+		: `budget: no cap set, nothing paid is sent: ${CAP_LINE}`;
+}
+
 function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 	const spending = spendingOf(context.records);
 	if (!spending)

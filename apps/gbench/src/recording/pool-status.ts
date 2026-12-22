@@ -124,6 +124,57 @@ export function hookErrorsSaid(records: Parameters<typeof hookErrorsOf>[0]) {
 	return errors ? ` · ${hookErrorsText(errors)}` : "";
 }
 
+/** `2 app, 3 seeded`: where a graph's kept cases came from. */
+const fromWords = (row: PoolGraph): string =>
+	[
+		row.from.app ? `${row.from.app} app` : "",
+		row.from.server ? `${row.from.server} server` : "",
+		row.from.seeded ? `${row.from.seeded} seeded` : "",
+	]
+		.filter(Boolean)
+		.join(", ");
+
+/** `lang en 3, fr 2; tier gold 1`: the kept cases' tags, each value counted. */
+const tagWords = (row: PoolGraph): string =>
+	Object.entries(row.tags)
+		.map(
+			([key, values]) =>
+				`${key} ${Object.entries(values)
+					.map(([value, count]) => `${value} ${count}`)
+					.join(", ")}`,
+		)
+		.join("; ");
+
+/** Entries whose root call read what another writer changed meanwhile (store-capture §4). */
+const notHermeticOf = (pool: readonly Pooled[]): number =>
+	pool.filter((entry) => entry.notHermetic).length;
+
+/**
+ * The brief's pool (T116d): a line per served graph with cases kept, `pool intake_js: 5 kept (2 app, 3 seeded) · 1 not
+ * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: none kept for a, b`.
+ */
+export function poolBriefLines(records: Records): string[] {
+	const rows = poolGraphsOf(records);
+	const none = rows.filter((row) => !row.kept).map((row) => row.graph);
+	return [
+		...rows
+			.filter((row) => row.kept)
+			.map((row) => {
+				const notHermetic = notHermeticOf(records.poolOf(row.graph));
+				const tags = tagWords(row);
+				return [
+					`pool ${row.graph}: ${row.kept} kept (${fromWords(row)})`,
+					row.stale ? `${row.stale} stale` : "",
+					notHermetic ? `${notHermetic} not hermetic` : "",
+					tags ? `tags ${tags}` : "",
+				]
+					.filter(Boolean)
+					.join(" · ");
+			}),
+		...(none.length ? [`pool: none kept for ${none.join(", ")}`] : []),
+	];
+}
+
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
@@ -137,25 +188,11 @@ export function poolLines(records: Records): string[] {
 		...rows.flatMap((row) => {
 			if (!row.kept)
 				return `  ${row.graph}: ${row.unkept ? unkeptWordsOf(row.unkept) : "none kept"}`;
-			const from = [
-				row.from.app ? `${row.from.app} app` : "",
-				row.from.server ? `${row.from.server} server` : "",
-				row.from.seeded ? `${row.from.seeded} seeded` : "",
-			]
-				.filter(Boolean)
-				.join(", ");
-			const tags = Object.entries(row.tags)
-				.map(
-					([key, values]) =>
-						`${key} ${Object.entries(values)
-							.map(([value, count]) => `${value} ${count}`)
-							.join(", ")}`,
-				)
-				.join("; ");
+			const from = fromWords(row);
+			const tags = tagWords(row);
 			const pool = records.poolOf(row.graph);
 			const sizes = namespaceSizesOf(records, pool);
-			// entries whose root call read what another writer changed meanwhile (store-capture §4)
-			const notHermetic = pool.filter((entry) => entry.notHermetic).length;
+			const notHermetic = notHermeticOf(pool);
 			const seedMisses = seedMissLines(
 				records,
 				pool.flatMap(({ entry }) => records.entries.get(entry) ?? []),

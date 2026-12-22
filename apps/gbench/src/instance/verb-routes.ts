@@ -2,12 +2,13 @@
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbAnswer, VerbName } from "@graph-bench/contracts";
 import { Capture } from "../capture";
-import { budgetVerb } from "../cost";
+import { budgetBriefLine, budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
 	finishVerbOf,
 	inOwnNumbers,
 	judgeVerbOf,
+	Overview,
 	setAsideVerb,
 	startVerbOf,
 	tryVerbOf,
@@ -19,7 +20,7 @@ import type {
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import { GBENCH_VERSION } from "../lib/version";
-import { recordVerbWith } from "../recording";
+import { Recording, recordVerbWith } from "../recording";
 import { Records } from "../records";
 import { findVerb, Runs, resumeVerb, runVerb, waitVerb } from "../runs";
 import { purgeVerb } from "./purge-verb";
@@ -35,6 +36,13 @@ const isHookedHere = (answer: VerbAnswer): boolean =>
 		({ capture }) => capture?.kind === "loaded" || capture?.kind === "active",
 	) === true;
 
+/** T116d: the rest of the status in one read: the instance, the pool, the running experiment, the budget left. */
+const briefStatusLines = (records: Records): string[] => [
+	...Overview.briefLines(records),
+	...Recording.poolBriefLines(records),
+	budgetBriefLine(records),
+];
+
 /** The brief, its first line gbench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
@@ -46,6 +54,7 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 			`gbench ${GBENCH_VERSION} · ${Capture.storeCaptureHereOf(isHookedHere(answer))}`,
 			...(saidOnce ? [saidOnce] : []),
 			answer.text,
+			...briefStatusLines(context.records),
 		].join("\n"),
 		// the person's Activity: what was read, never the CLI's version line (V2-18)
 		said: "read the bench's brief",

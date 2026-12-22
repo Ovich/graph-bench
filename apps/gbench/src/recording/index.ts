@@ -34,6 +34,7 @@ import { Versions } from "../versions";
 import {
 	hookErrorsOf,
 	hookErrorsSaid,
+	poolBriefLines,
 	poolGraphsOf,
 	poolLines,
 } from "./pool-status";
@@ -453,6 +454,7 @@ export const Recording = {
 	retireCaptureFolder,
 	tagEntries,
 	poolGraphsOf,
+	poolBriefLines,
 	summaries,
 	start,
 	stop,
