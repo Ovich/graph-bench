@@ -17,6 +17,7 @@ import { processIsAlive } from "../lib/process-alive";
 import { sameFolderIn } from "../lib/repository";
 import type { RecordingRecord, Records } from "../records";
 import { VERSIONS_CAPTURE_FOLDER, Versions } from "../versions";
+import { RECORDING_RUNS_MAX } from "./consts";
 
 /**
  * A capture folder's files, by their path inside it with `/`: its own, and each version server's under
@@ -74,6 +75,8 @@ export function captureFilesByPid(folder: string): Map<number, string[]> {
 interface UnservedGraph {
 	graph: string;
 	at?: string;
+	/** When the hook said it, epoch ms. */
+	t: number;
 }
 
 /** The names the app's hooks invoked that no served graph has, written in the window; version servers' aside. */
@@ -96,6 +99,7 @@ function unservedGraphsIn(
 					.map((line) => ({
 						graph: String(line.graph),
 						...(line.at ? { at: line.at } : {}),
+						t: line.t,
 					}));
 			} catch {
 				// a file gone meanwhile, or a last line cut short
@@ -129,20 +133,37 @@ export function unnamedGraphLines(records: Records): string[] {
 	const from = Date.parse(recording.startedAt);
 	const to = recording.endedAt ? Date.parse(recording.endedAt) : Infinity;
 	const within = (epochMs: number) => epochMs >= from && epochMs <= to;
-	// each name once, with the app's frame that invoked it when its hook said one
+	// each name once, with the app's frame that invoked it when its hook said one, and when it last ran
 	const frames = new Map<string, string | undefined>(
 		recording.graphs.map((graph) => [graph, undefined]),
 	);
-	for (const { graph, at } of unservedGraphsIn(
+	const lastRanMs = new Map<string, number>();
+	const ran = (graph: string, epochMs: number) =>
+		lastRanMs.set(graph, Math.max(lastRanMs.get(graph) ?? 0, epochMs));
+	for (const run of records.runs.list({
+		recording: recording.id,
+		limit: RECORDING_RUNS_MAX,
+	}))
+		ran(run.graphId, Date.parse(run.startedAt));
+	for (const { graph, at, t } of unservedGraphsIn(
 		records.project.captureFolder,
 		within,
-	))
+	)) {
 		frames.set(graph, frames.get(graph) ?? at);
+		ran(graph, t);
+	}
+	// T133: a served graph run after a name's last run (the app renamed it since): that name's runs are old ones only
+	const lastServedMs = Math.max(
+		0,
+		...[...lastRanMs].flatMap(([graph, epochMs]) =>
+			served.has(graph) ? [epochMs] : [],
+		),
+	);
 	return [...frames]
 		.filter(([graph]) => !served.has(graph))
 		.map(
 			([graph, at]) =>
-				`a run of graph "${graph}" (not in langgraph.json${at ? `, invoked at ${at}` : ""}): name it, compile({ name: "<its langgraph.json id>" })`,
+				`a run of graph "${graph}" (not in langgraph.json${at ? `, invoked at ${at}` : ""}): name it, compile({ name: "<its langgraph.json id>" })${(lastRanMs.get(graph) ?? 0) < lastServedMs ? " (old runs only)" : ""}`,
 		);
 }
 

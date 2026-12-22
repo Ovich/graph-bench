@@ -15,6 +15,8 @@ export const FRAME_MARGIN_CHARS = 400;
 export const MIN_BLOCK_CHARS = 80;
 /** The most runs of a graph scanned for a thread's earlier turn (graph-bench-state#D8). */
 export const RUNS_ON_THREAD_MAX = 10_000;
+/** The most runs of a recording read for when each graph last ran (T133). */
+export const RECORDING_RUNS_MAX = 10_000;
 /** How often the instance reads the capture hook's files (capture-hook#D6). */
 export const CAPTURE_INTAKE_EVERY_MS = 1_000;
 /** Days a captured call is kept when the folder set no other (capture-hook#D14). */

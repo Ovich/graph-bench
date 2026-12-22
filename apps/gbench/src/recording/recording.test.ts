@@ -431,6 +431,52 @@ test("T39: the unnamed-graph advice only for a graph run during this recording t
 	project.close();
 });
 
+test("T133: a name run only before a served graph's newer runs (a rename since) is said '(old runs only)'; one still run is said plain", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-renamed-"));
+	const main = join(home, "main");
+	mkdirSync(main);
+	writeFileSync(
+		join(main, "langgraph.json"),
+		JSON.stringify({ graphs: { soft_skills: "./s.ts:g" } }),
+	);
+	let now = Date.parse("2026-12-20T10:00:00Z");
+	const project = Records.open(main, { home, clock: () => new Date(now) });
+	const unserved = (graph: string) =>
+		appendFileSync(
+			join(project.project.captureFolder, "7.jsonl"),
+			`${JSON.stringify({ t: now, pid: 7, type: "status", phase: "unserved_graph", graph })}\n`,
+		);
+	mkdirSync(project.project.captureFolder, { recursive: true });
+	project.recordings.start();
+	now += 1000;
+	// before the rename: the app ran it under its old name, and one with no name at all
+	unserved("soft-skills");
+	unserved("undefined");
+	now += 1000;
+	// renamed: the served id runs since
+	project.runs.create({
+		graphId: "soft_skills",
+		name: "r1",
+		threadId: "t1",
+		runId: "run-1",
+		startedBy: "app",
+		byBench: false,
+		worktree: main,
+		commit: "",
+	});
+	now += 1000;
+	// still run after it, so still to name
+	unserved("LangGraph");
+	expect(
+		poolLines(project).filter((each) => each.startsWith("a run of graph")),
+	).toEqual([
+		'a run of graph "soft-skills" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" }) (old runs only)',
+		'a run of graph "undefined" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" }) (old runs only)',
+		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+	]);
+	project.close();
+});
+
 test("T51: a graph with runs and no case says how many and why, the page's words too", () => {
 	const { records, folder } = freshProject();
 	writeFileSync(
