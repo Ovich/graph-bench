@@ -687,6 +687,27 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
+		"T111 R2: hook.json's dataVersion is stamped on a version's server only; elsewhere the checkout's own, here none",
+		async () => {
+			const stamped = async (isVersionServer: boolean) =>
+				linesOf(
+					await runIntakeApp(standIn.url, [], {
+						hookSettings: {
+							servedGraphs: ["intake_js", "profile_reading_js"],
+							dataVersion: "3",
+						},
+						isVersionServer,
+					}),
+					"invoke",
+				)[0]?.dataVersion;
+			expect(await stamped(true)).toBe("3");
+			// examples/js-graph has no gbench.json: none stamped, the bench reads the checkout's
+			expect(await stamped(false)).toBeUndefined();
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"under tsx as under plain Node",
 		async () => {
 			const run = await runIntakeApp(standIn.url, [], { runner: "tsx" });

@@ -13,9 +13,11 @@ import {
 	NOW,
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
+import { pooledCases } from "../cases";
 import { Recording } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { hookErrorsText, Records, runOriginOf } from "../records";
+import { storeOfRecords } from "../replay/replay-once";
 import { Versions } from "../versions";
 import { Runs } from ".";
 
@@ -730,4 +732,89 @@ test("T101: the hooks' errors are never silent: counted with the first one's wor
 		isGone: () => false,
 	});
 	expect(Recording.hookErrorsOf(records)?.count).toBe(2);
+});
+
+test("T111 (review #1): a resend's store view holds its own attempt's ops alone, never the first's", () => {
+	const { records } = projectWith([]);
+	const attempt = (entry: string, t: number, key: string) => {
+		records.entries.add({
+			type: "invoke",
+			t,
+			pid: 5,
+			entry,
+			root_run_id: entry,
+			graph: "intake",
+			input: {},
+			configurable: {},
+			replay: "exp:1/r1/v2/1",
+		} as Parameters<typeof records.entries.add>[0]);
+		records.entries.addStoreCall({
+			type: "store",
+			t: t + 1,
+			pid: 5,
+			entry,
+			node: "n",
+			step: 1,
+			seq: 1,
+			op: "put",
+			namespace: ["drafts"],
+			key,
+			value: 1,
+		} as Parameters<typeof records.entries.addStoreCall>[0]);
+	};
+	attempt("first", NOW - 5000, "from-the-crash");
+	attempt("resent", NOW - 1000, "from-the-resend");
+	expect(
+		storeOfRecords(records)("exp:1/r1/v2/1").map((op) =>
+			op.op === "put" ? op.key : op.op,
+		),
+	).toEqual(["from-the-resend"]);
+});
+
+test("T111 R1: a namespace taken in part, then walked whole by a declaration, is whole: items unioned, its subtree kept", () => {
+	const ab = ["a", "b"];
+	const { records } = projectWith([
+		invoke("e1", "intake"),
+		...["h-1", "h-2"].map((hash) =>
+			line({ type: "item", hash, namespace: ab, key: hash, value: 1 }),
+		),
+		// an undeclared search over ["a"] returned one item of ["a","b"]
+		line({
+			type: "snapshot",
+			entry: "e1",
+			namespace: ab,
+			items: ["h-1"],
+			partial: true,
+		}),
+		// then a touch of the declared ["a","b"] walked it whole
+		line({
+			type: "snapshot",
+			entry: "e1",
+			namespace: ab,
+			items: ["h-1", "h-2"],
+			subtree: true,
+		}),
+	]);
+	const held = records.entries.get("e1");
+	const seed = held && records.entries.seedOf(held);
+	expect(seed?.namespaces).toEqual([ab]);
+	expect(seed?.subtrees).toEqual([ab]);
+	expect(seed?.items.map(({ key }) => key).sort()).toEqual(["h-1", "h-2"]);
+});
+
+test("T111: the T101 rebuild seeds a get that found nothing as absent, a nested graph's too", () => {
+	const { records } = projectWith(clientShape());
+	records.saySeedsFromReadsOnce();
+	const [pooled] = records.poolOf("application");
+	const found = pooledCases(records, "application", { from: "application" }, {
+		dataVersion: undefined,
+		versionName: "the original",
+		isKept: false,
+	} as never);
+	expect(pooled?.entry).toBe("e1");
+	// the nested profile_reading's get of "gone" found nothing: the same get on replay is no miss
+	expect(found.cases[0]?.seed?.absent).toContainEqual({
+		namespace: ["profile", "p1"],
+		key: "gone",
+	});
 });

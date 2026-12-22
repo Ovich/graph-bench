@@ -285,8 +285,9 @@ async function entryBegun(graph, input, options) {
 		...(dropped.length ? { dropped } : {}),
 		...(secretShaped.length ? { secretShaped } : {}),
 		replay,
-		// its own checkout's, hook.json's (the instance's checkout) only when it has none found (T97b)
-		dataVersion: ownDataVersion ?? settings.dataVersion,
+		// a version's server: hook.json's, the bench's choice for it; any other: its own checkout's or none, never the
+		// instance checkout's (T97b, T111 R2): the bench then reads the checkout's
+		dataVersion: STORE_SEEDS ? settings.dataVersion : ownDataVersion,
 		// a root's end is said by its `root_ended` line (T67b)
 		...(parent ? {} : { endSaid: true }),
 		...(!parent && settings.seed?.length

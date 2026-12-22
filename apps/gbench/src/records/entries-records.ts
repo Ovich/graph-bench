@@ -233,8 +233,12 @@ export function entryReadsOf(database: Database) {
 					subtree: each.subtree === 1,
 					whole: each.partial !== 1,
 				});
-			else if (!held.whole)
+			else if (!held.whole) {
+				// taken in part, then whole (a declared walk after an undeclared read): whole wins, items unioned (T111 R1)
 				held.items = [...new Set([...held.items, ...items])];
+				held.whole = each.partial !== 1;
+				held.subtree ||= each.subtree === 1;
+			}
 		}
 		const byKey = new Map<string, SeedItem>();
 		const item = database.query<
@@ -587,14 +591,13 @@ export function entryWritesOf(database: Database) {
 			},
 			addSnapshot: (line: SnapshotLine) => {
 				const namespace = JSON.stringify(line.namespace);
-				// a partial snapshot of a namespace already taken in part by the entry joins it, its items unioned (T94 #1)
-				const held = line.partial
-					? database
-							.query<{ items: string }, [string, string]>(
-								"SELECT items FROM snapshots WHERE entry = ? AND namespace = ? AND partial = 1",
-							)
-							.get(line.entry, namespace)
-					: null;
+				// a snapshot of a namespace the entry took in part joins it, its items unioned (T94 #1); a whole one makes it
+				// whole (T111 R1)
+				const held = database
+					.query<{ items: string }, [string, string]>(
+						"SELECT items FROM snapshots WHERE entry = ? AND namespace = ? AND partial = 1",
+					)
+					.get(line.entry, namespace);
 				if (held) {
 					const items = [
 						...new Set([
@@ -603,8 +606,16 @@ export function entryWritesOf(database: Database) {
 						]),
 					];
 					database.run(
-						"UPDATE snapshots SET items = ? WHERE entry = ? AND namespace = ?",
-						[JSON.stringify(items), line.entry, namespace],
+						`UPDATE snapshots SET items = ?, partial = ?, subtree = COALESCE(?, subtree), large = COALESCE(?, large)
+						WHERE entry = ? AND namespace = ?`,
+						[
+							JSON.stringify(items),
+							line.partial ? 1 : null,
+							line.subtree ? 1 : null,
+							line.large ?? null,
+							line.entry,
+							namespace,
+						],
 					);
 					return;
 				}

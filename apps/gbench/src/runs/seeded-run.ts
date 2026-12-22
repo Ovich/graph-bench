@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { AgentServer, RunStream, Threads } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import { Capture } from "../capture";
 import {
 	type Records,
@@ -194,7 +195,14 @@ async function keepSeededEnd(
 		endedAt: now(),
 		...(end.error ? { error: end.error } : {}),
 	});
-	// T105: a throw fails it at every level, its nested graphs' runs too: none is ever a case
+	// T105: a throw fails it at every level, its nested graphs' runs too: none is ever a case. The capture folder read
+	// first, as the other ends of a run do: a nested invoke line written last is in (T111 R3)
+	if (end.error)
+		try {
+			Calls.captured.readProject(records);
+		} catch {
+			// a file the hook is writing, read half: what is stored so far is read
+		}
 	for (const nested of end.error
 		? records.entries.nestedRunsOf(run.runId)
 		: []) {

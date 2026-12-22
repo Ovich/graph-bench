@@ -26,12 +26,19 @@ interface OpRow {
 
 /** How many root calls were seeded from their reads; 0 after the first call. */
 export function seedsFromReadsOnce(database: Database): number {
-	const isFirst =
-		database.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", [
-			SEEDS_FROM_READS_KEY,
-			"1",
-		]).changes > 0;
-	if (!isFirst) return 0;
+	// the mark and the seeds commit together: a throw leaves neither, and the next start tries again (T111)
+	return database.transaction(() => {
+		const isFirst =
+			database.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", [
+				SEEDS_FROM_READS_KEY,
+				"1",
+			]).changes > 0;
+		return isFirst ? seededFromReads(database) : 0;
+	})();
+}
+
+/** Each root call kept with no snapshot seeded from its reads; how many. */
+function seededFromReads(database: Database): number {
 	const roots = database
 		.query<{ root: string }, []>(
 			`SELECT DISTINCT e.root FROM entries e JOIN store_ops o ON o.entry = e.entry
@@ -50,55 +57,62 @@ export function seedsFromReadsOnce(database: Database): number {
 		`INSERT INTO snapshots (entry, namespace, items, partial, taken_at) VALUES (?, ?, ?, 1, ?)
 		ON CONFLICT (entry, namespace) DO UPDATE SET items = json_insert(items, '$[#]', json_extract(excluded.items, '$[0]'))`,
 	);
+	const takenEmpty = database.query(
+		"INSERT OR IGNORE INTO snapshots (entry, namespace, items, partial, taken_at) VALUES (?, ?, '[]', 1, ?)",
+	);
 	const seeded = new Set<string>();
-	database.transaction(() => {
-		for (const { root } of roots) {
-			const seen = new Set<string>();
-			for (const op of opsOf.all(root)) {
-				const call = JSON.parse(op.call) as { result?: unknown };
-				const touched: {
-					namespace: string[];
-					key: string;
-					item?: StoreItem;
-				}[] =
-					op.op === "get" || op.op === "put" || op.op === "delete"
-						? [
-								{
-									namespace: JSON.parse(op.namespace),
-									key: op.key ?? "",
-									...(op.op === "get" && call.result
-										? { item: call.result as StoreItem }
-										: {}),
-								},
-							]
-						: ((call.result ?? []) as StoreItem[]).map((item) => ({
-								namespace: item.namespace,
-								key: item.key,
-								item,
-							}));
-				for (const { namespace, key, item } of touched) {
-					const address = JSON.stringify([namespace, key]);
-					if (seen.has(address)) continue;
-					seen.add(address);
-					// a write first: the key was absent, as far as the call tree knew
-					if (!item) continue;
-					const hash = itemHashOf(item);
-					addItem.run(
-						hash,
-						JSON.stringify(item.namespace),
-						item.key,
-						JSON.stringify(item.value ?? null),
-					);
-					addSnapshot.run(
-						op.entry,
-						JSON.stringify(namespace),
-						JSON.stringify([hash]),
-						op.at,
-					);
+	for (const { root } of roots) {
+		const seen = new Set<string>();
+		for (const op of opsOf.all(root)) {
+			const call = JSON.parse(op.call) as { result?: unknown };
+			const touched: {
+				namespace: string[];
+				key: string;
+				item?: StoreItem;
+			}[] =
+				op.op === "get" || op.op === "put" || op.op === "delete"
+					? [
+							{
+								namespace: JSON.parse(op.namespace),
+								key: op.key ?? "",
+								...(op.op === "get" && call.result
+									? { item: call.result as StoreItem }
+									: {}),
+							},
+						]
+					: ((call.result ?? []) as StoreItem[]).map((item) => ({
+							namespace: item.namespace,
+							key: item.key,
+							item,
+						}));
+			for (const { namespace, key, item } of touched) {
+				const address = JSON.stringify([namespace, key]);
+				if (seen.has(address)) continue;
+				seen.add(address);
+				// a write first: the key was absent, as far as the call tree knew
+				if (!item && op.op !== "get") continue;
+				if (!item) {
+					// a get that found nothing: its namespace taken in part, empty, the key read as absent (T111)
+					takenEmpty.run(op.entry, JSON.stringify(namespace), op.at);
 					seeded.add(root);
+					continue;
 				}
+				const hash = itemHashOf(item);
+				addItem.run(
+					hash,
+					JSON.stringify(item.namespace),
+					item.key,
+					JSON.stringify(item.value ?? null),
+				);
+				addSnapshot.run(
+					op.entry,
+					JSON.stringify(namespace),
+					JSON.stringify([hash]),
+					op.at,
+				);
+				seeded.add(root);
 			}
 		}
-	})();
+	}
 	return seeded.size;
 }

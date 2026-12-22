@@ -444,8 +444,14 @@ export function storeOfRecords(records: Records): StoreOfReplay {
 		} catch {
 			// a file the hook is writing, read half: what is stored so far is read
 		}
-		return records.entries
-			.ofReplay(replay)
+		const entries = records.entries.ofReplay(replay);
+		// a resend reuses the replay id: its view is its last attempt's root call alone (T111, review #1)
+		const lastRoot = entries
+			.filter(({ entry, root }) => entry === root)
+			.sort((one, other) => one.startedAt.localeCompare(other.startedAt))
+			.at(-1)?.root;
+		return entries
+			.filter(({ root }) => root === lastRoot)
 			.flatMap(({ entry }) => records.entries.storeOps(entry))
 			.sort((one, other) => one.seq - other.seq);
 	};

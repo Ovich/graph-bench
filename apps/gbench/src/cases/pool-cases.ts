@@ -250,13 +250,20 @@ function balanceOf(
  * each get that found nothing; a namespace keyed by its thread or run id by its placeholder (T82). */
 function seedOf(records: Records, entry: EntryRecord): CaseSeed {
 	const { namespaces, subtrees, items } = records.entries.seedOf(entry);
+	// every get of the root call's tree that found a key the tree had not written: a nested graph's too (T111)
+	const written = new Set<string>();
 	const absent = records.entries
-		.storeOps(entry.entry)
-		.flatMap((op) =>
-			op.op === "get" && op.result === null
+		.ofRoot(entry.root)
+		.flatMap(({ entry: each }) => records.entries.storeOps(each))
+		.sort((one, other) => one.seq - other.seq)
+		.flatMap((op) => {
+			if (op.op === "search") return [];
+			const address = JSON.stringify([op.namespace, op.key]);
+			if (op.op !== "get") written.add(address);
+			return op.op === "get" && op.result === null && !written.has(address)
 				? [{ namespace: op.namespace, key: op.key }]
-				: [],
-		);
+				: [];
+		});
 	return seedTemplated(
 		{
 			namespaces,

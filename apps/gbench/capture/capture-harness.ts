@@ -367,6 +367,7 @@ export async function runIntakeApp(
 		runner = "node",
 		captureDir: given,
 		script = "scripts/intake-app.ts",
+		isVersionServer = true,
 	}: {
 		recording?: boolean;
 		hookSettings?: object | null;
@@ -374,6 +375,8 @@ export async function runIntakeApp(
 		runner?: "node" | "tsx";
 		captureDir?: string;
 		script?: string;
+		/** A version's server has GBENCH_STORE_SEEDS set; an app or the instance's own server does not. */
+		isVersionServer?: boolean;
 	} = {},
 ): Promise<IntakeAppRun> {
 	jsExampleInstalled();
@@ -403,7 +406,7 @@ export async function runIntakeApp(
 			ANTHROPIC_API_KEY: FAKE_KEY,
 			ANTHROPIC_BASE_URL: baseUrl,
 			GBENCH_CAPTURE_DIR: captureDir,
-			GBENCH_STORE_SEEDS: seedsDir,
+			...(isVersionServer ? { GBENCH_STORE_SEEDS: seedsDir } : {}),
 			...(runner === "tsx" ? { NODE_OPTIONS: hookImport.join(" ") } : {}),
 		},
 		stdout: "pipe",
