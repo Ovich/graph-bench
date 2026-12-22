@@ -107,7 +107,7 @@ function laggingInstance(lagMs: number): InstanceRecord {
 		},
 	});
 	holders.push(server);
-	return { ...recordOnBoundPort(), port: server.port };
+	return { ...recordOnBoundPort(), port: server.port as number };
 }
 
 test("T38: 14 commands at once against an instance 1.5 s late each reach it; one past the bound is told not started, exit 3", async () => {
