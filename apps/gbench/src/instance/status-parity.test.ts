@@ -1409,6 +1409,9 @@ test("V4-5 parity: the seed's counts, an item taken under a subtree among them, 
 	expect(listed).toContain('  ["profile","thread","conv-2"] 1 item');
 	expect(view.seedNamespaces.reduce((sum, { size }) => sum + size, 0)).toBe(
 		view.seed.length,
+	);
+});
+
 test("V3-10 parity: a run's and a call's cost said alike by show --cost and the page's columns (Calls, Cost, Cache): `< $0.0001` under a hundredth of a cent, two figures above", () => {
 	for (const amount of [0.000005, 0.000014, 0.00003, 0.0001, 0.00015]) {
 		const page = columnDollarsText(amount, columnDecimalsOf([amount]));
