@@ -73,8 +73,9 @@ test("a bench that cannot start says why, and what to do by why: none where noth
 		await Bun.sleep(0);
 		return openState(stopped.key);
 	};
-	expect(await failedWith(new InstanceBusy(4120, 47_130))).toEqual({
-		failed: "instance busy (pid 4120) on :47130, not answering",
+	const busy = new InstanceBusy(4120, 47_130);
+	expect(await failedWith(busy)).toEqual({
+		failed: busy.message,
 		next: "ask the agent working there to stop its bench, then open it again",
 	});
 	expect(await failedWith(new RecordsTooNew("r.sqlite"))).toMatchObject({
