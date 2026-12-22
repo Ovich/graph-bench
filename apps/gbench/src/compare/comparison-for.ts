@@ -6,6 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
+import { versionNumbersOf } from "../experiment/version-numbers";
 import { selfCommand } from "../lib/self-command";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
@@ -239,7 +240,10 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 	mkdirSync(drawn.setup.folder, { recursive: true });
 	writeFileSync(
 		join(drawn.setup.folder, SETUP_FILE),
-		setupText(n, drawn.setup, isWholeGraph(asked)),
+		// T16: the versions as `show` and the page name them, in the experiment's own numbering
+		versionNumbersOf(records, records.experiments.get(experiment.n)).shown(
+			setupText(n, drawn.setup, isWholeGraph(asked)),
+		),
 	);
 	return { ...drawn, setup: { ...drawn.setup, files } };
 }

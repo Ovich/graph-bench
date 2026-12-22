@@ -24,6 +24,7 @@ import {
 	type VersionVerdict,
 	versionLine,
 } from "./verdict";
+import { versionNumbersOf } from "./version-numbers";
 
 /** Beside the file: `experiment.yaml` → `experiment.report.md`; a file kept relative is the project's, never the
  * working folder's (a seeded experiment's). */
@@ -221,11 +222,11 @@ function reportText(
 			: [];
 	const spent = `${moneyText(stateOf(records, experiment).spent)} spent on replays · ${leftText(records)}`;
 	if (!finished) {
-		const [head = "", ...lines] = learntLines(records, experiment);
+		const [, ...lines] = learntLines(records, experiment);
 		return [
 			`# ${read.see}`,
 			"",
-			`${head.split(":")[0]}, worked on ${stepText(read.workOn)}, measured from \`${from}\`.`,
+			`${experimentAddress(experiment.n)}, worked on ${stepText(read.workOn)}, measured from \`${from}\`.`,
 			"",
 			...lines.map((each) => `- ${each.trim().replace(/ {2,}/, ": ")}`),
 			"",
@@ -285,6 +286,8 @@ export function writeReport(
 	finished: Finished | undefined,
 ): string {
 	const path = reportPathOf(records, experiment);
-	writeFileSync(path, reportText(records, experiment, finished));
+	// T16: the versions as `show` and the page name them, in the experiment's own numbering
+	const { shown } = versionNumbersOf(records, experiment);
+	writeFileSync(path, shown(reportText(records, experiment, finished)));
 	return path;
 }
