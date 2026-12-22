@@ -45,6 +45,8 @@ test("the API's refusals, a broken connection and a cancelled run are not", () =
 			"Server error '503 Service Unavailable' for url 'https://search.example'",
 		],
 		["Error", "Request failed with status code 502"],
+		// what is a rate limit is outside too: one detector, isRateLimited
+		["Error", "the model is at capacity"],
 	] as const)
 		expect(of({ name, text }, 200), `${name}: ${text}`).toBe(
 			"a service was down or refused more",

@@ -2,6 +2,7 @@
 // when the model's API or a tool's was down or never answered, a key was missing, or the run was cancelled. Read from the last model
 // call the capture hook saw, then from the error's name and words. The original is replayed on the same cases: what hits
 // both versions alike counts for neither.
+import { isRateLimited } from "../lib/rate-limit";
 import type { CapturedCallRecord } from "../records";
 
 /** What the Agent Server's stream says of a run that raised: the exception's name, when it gives one, and its message. */
@@ -14,10 +15,14 @@ export interface RunError {
 const isRefusal = (status: number): boolean =>
 	[401, 403, 408, 429].includes(status) || status >= 500;
 
+/** A service down, in an error's name or words; one that refused more is `isRateLimited`. */
+const DOWN =
+	/unavailable|bad gateway|gateway time-?out|internal.?server.?error|\b(status|code|error)\W{0,12}(code\W{0,3})?5\d\d\b|^\W*5\d\d\b/i;
+
 /** What no code of the version's can help, in an error's name or words, whoever raised it: the model's API or a tool's. */
-const OUTSIDE: [RegExp, string][] = [
+const OUTSIDE: [Pick<RegExp, "test">, string][] = [
 	[
-		/overload|throttl|exhausted|unavailable|too many requests|rate.?limit|quota|bad gateway|gateway time-?out|internal.?server.?error|\b(status|code|error)\W{0,12}(code\W{0,3})?(429|5\d\d)\b|^\W*(429|5\d\d)\b/i,
+		{ test: (said) => DOWN.test(said) || isRateLimited(undefined, said) },
 		"a service was down or refused more",
 	],
 	[
@@ -46,22 +51,14 @@ export function outsideCauseOf(
 	return OUTSIDE.find(([said]) => said.test(name) || said.test(text))?.[1];
 }
 
-/** A rate or capacity limit, by any provider: no failure, a wait. */
-const LIMITED =
-	/overload|throttl|exhausted|too many requests|rate.?limit|quota|capacity|concurrent requests|\b(429|529)\b/i;
-
 /** The model's API asked for fewer at once: how long it asked to be left alone, when it said (`retry-after`, seconds). */
 export function rateLimitOf(
 	{ name = "", text }: RunError,
 	captured: readonly CapturedCallRecord[],
 ): { retryAfterMs?: number } | undefined {
 	const last = captured.at(-1);
-	const isLimited =
-		last?.status === 429 ||
-		last?.status === 529 ||
-		LIMITED.test(name) ||
-		LIMITED.test(text);
-	if (!isLimited) return undefined;
+	if (!isRateLimited(last?.status, name) && !isRateLimited(undefined, text))
+		return undefined;
 	const seconds = Number(last?.responseHeaders?.["retry-after"]);
 	return seconds > 0 ? { retryAfterMs: seconds * 1000 } : {};
 }

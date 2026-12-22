@@ -7,6 +7,7 @@ import { Cost, capOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
+import { isRateLimited } from "../lib/rate-limit";
 import { benchKeyMissing } from "../lib/send-key";
 import { refused } from "../lib/verb-answers";
 import { type LabRecord, type Records, Records as RecordsOf } from "../records";
@@ -262,8 +263,8 @@ function told(records: Records, variants: ReadonlySet<string>): void {
 
 /** Why the API will answer no other lab now; undefined when only this one failed. */
 function stopOf({ tries }: RoundOutcome): Stop | undefined {
-	const status = tries.find((each) =>
-		[401, 429, 529].includes(each.answer.status),
+	const status = tries.find(
+		({ answer }) => answer.status === 401 || isRateLimited(answer.status),
 	)?.answer.status;
 	return status === undefined
 		? undefined
