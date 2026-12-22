@@ -1,15 +1,17 @@
 // C3 #15: `gbench --stop` ends on what comes next, never the line that starts the bench again.
 import { expect, test } from "bun:test";
 import { EXIT } from "@graph-bench/contracts";
+import type { StopOutcome } from ".";
 import { stopAnswerOf } from "./stop-answer";
 
 test("C3 #15: a stop, a stop of nothing, a stop held by other checkouts: no line that starts the bench again", () => {
-	for (const outcome of [
+	const outcomes: StopOutcome[] = [
 		{ kind: "stopped" },
 		{ kind: "none" },
 		{ kind: "ended", pid: 7 },
 		{ kind: "in-use", by: [{ folder: "/b", why: "an experiment runs" }] },
-	] as const) {
+	];
+	for (const outcome of outcomes) {
 		const answer = stopAnswerOf(outcome, "instance");
 		expect([outcome.kind, answer.next, answer.exit]).toEqual([
 			outcome.kind,
