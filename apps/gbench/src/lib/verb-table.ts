@@ -131,7 +131,7 @@ const verbTable: VerbEntry[] = [
 		verb: "finish",
 		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench finish [<folder> | <version>]   the version confirmed on the conversations held back from the start, and at the final step; the report written beside the experiment's file. It costs money: the version and the original are replayed there. A version confirmed ends the experiment. Beside it, the judging agent: gbench judge",
+			"gbench finish [<folder> | <version>]   the version confirmed on the conversations held back from the start, and at the final step; the report written beside the experiment's file. With a version it costs money: the version and the original are replayed there, and a version confirmed ends the experiment. With none it ends the experiment for free, with what was learnt. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, and once done says the same; each further look at them raises the bar, whatever the version or the questions",
 			"  none held back: new replays of the cases worked on stand in, which proves less",
 			"  with no version   the experiment ends with what was learnt",
