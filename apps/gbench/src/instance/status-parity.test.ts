@@ -736,7 +736,8 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	for (let i = 0; i < 300 && !state; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
-		const comparison = running && shop.records.comparisons.of(running.n).at(-1);
+		if (!running) continue;
+		const comparison = shop.records.comparisons.of(running.n).at(-1);
 		if (
 			comparison?.setup.b === "v1" &&
 			Compare.filesToJudge(shop.records, running.n).length
