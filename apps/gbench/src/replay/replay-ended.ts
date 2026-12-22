@@ -1,7 +1,7 @@
 import type { SampleRecord } from "../records";
 
 /** How a replay ended with no sample that counts, or with one its version's own run failed. */
-export type ReplayEnd =
+type ReplayEnd =
 	/** It cannot be done, said before any spend, with the line to try instead: a refusal, exit 2. */
 	| { kind: "refused" }
 	/** It met no server where its version's was: not the version's doing, and sent again once on its server now. */

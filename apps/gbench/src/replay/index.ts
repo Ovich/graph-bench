@@ -6,7 +6,7 @@ import { estimateSample } from "./replay-estimate";
 import { capturedOfRecords, replayOnce, storeOfRecords } from "./replay-once";
 
 export type { ReplayTarget } from "./replay-check";
-export { type ReplayEnd, ReplayEnded } from "./replay-ended";
+export { ReplayEnded } from "./replay-ended";
 export { SampleFold } from "./sample-fold";
 
 export const Replay = {
