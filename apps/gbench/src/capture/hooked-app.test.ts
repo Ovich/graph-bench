@@ -1,0 +1,59 @@
+// T116a, T117b: whether a hooked app writes a project's capture folder now: a live writer of a file there that is still
+// the process that began it; a pid the system gave to a later program writes nothing.
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { isHookedAppRunning, type ProcessProbe } from "./capture-writers";
+
+// live processes of their own: a verdict is kept per pid for the whole test process
+const [child, reused] = [0, 1].map(() =>
+	Bun.spawn(["bun", "-e", "setInterval(() => {}, 1000)"], {
+		windowsHide: true,
+	}),
+) as [ReturnType<typeof Bun.spawn>, ReturnType<typeof Bun.spawn>];
+afterAll(() => {
+	child.kill();
+	reused.kill();
+});
+
+/** The system as the test says it: each pid started at `startedAt`. */
+const probeStartingAt = (startedAt: number): ProcessProbe => ({
+	listeningPid: () => null,
+	parents: () => new Map(),
+	commandLines: () => new Map(),
+	startedAt: (pids) => new Map(pids.map((pid) => [pid, startedAt])),
+});
+
+/** A capture folder holding one file of `pid`, its first line written at `writtenAt`. */
+function folderWith(pid: number, writtenAt: number): string {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-hooked-"));
+	writeFileSync(
+		join(folder, `${pid}.jsonl`),
+		`${JSON.stringify({ t: writtenAt, pid, type: "status", phase: "load" })}\n`,
+	);
+	return folder;
+}
+
+test("T117b: a live pid that began its capture file is a hooked app running", () => {
+	const now = Date.now();
+	expect(
+		isHookedAppRunning(folderWith(child.pid, now), probeStartingAt(now - 1000)),
+	).toBe(true);
+});
+
+test("T117b: a live pid the system started after the file's first line is a later program: no hooked app running", () => {
+	const now = Date.now();
+	expect(
+		isHookedAppRunning(
+			folderWith(reused.pid, now - 2 * 86_400_000),
+			probeStartingAt(now),
+		),
+	).toBe(false);
+});
+
+test("T117b: no capture file and no record's app: none running", () => {
+	expect(
+		isHookedAppRunning(mkdtempSync(join(tmpdir(), "gbench-hooked-"))),
+	).toBe(false);
+});

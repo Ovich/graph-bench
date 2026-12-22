@@ -32,7 +32,7 @@ import {
 	type CaptureWriter,
 	captureWriterIsGone,
 	hookedPidsIn,
-	livePidsIn,
+	isHookedAppRunning,
 	olderHookLine,
 	type ProcessProbe,
 	serversOfPids,
@@ -367,10 +367,10 @@ export const Capture = {
 	versionHook,
 	/** Why a server of the project at a folder can't load the store hook: replays would read an empty store. */
 	storeHookRefusal,
-	/** T116a: whether a hooked process writes this capture folder now: one that wrote a file, or a `gbench record`'s app. */
+	/** T116a: whether a hooked process writes this capture folder now: one that wrote a file, or a `gbench record`'s app,
+	 * each still the process that began it (T117b). */
 	hookedAppRunning: (captureFolder: string): boolean =>
-		livePidsIn(captureFolder).length > 0 ||
-		recordedAppPids(captureFolder).length > 0,
+		isHookedAppRunning(captureFolder),
 	/** The live processes of the app a `gbench record` of this folder's project runs, by their load marks (T84). */
 	recordedAppPids: (folder: string, home?: string): number[] =>
 		recordedAppPids(captureFolderOf(folder, home)),

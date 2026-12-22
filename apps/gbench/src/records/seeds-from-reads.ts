@@ -5,8 +5,21 @@ import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import type { StoreItem } from "@graph-bench/contracts";
 
-/** The meta mark that the seeds were rebuilt from the reads. */
+/** The meta mark that the seeds were rebuilt from the reads: the roots it seeded, as JSON (T117b; `1` before). */
 const SEEDS_FROM_READS_KEY = "seeds_from_reads";
+
+/** T117b: the root calls the rebuild seeded; none where it ran before it kept them, or not yet. */
+export function rootsSeededFromReads(database: Database): Set<string> {
+	const row = database
+		.query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?")
+		.get(SEEDS_FROM_READS_KEY);
+	try {
+		const roots = JSON.parse(row?.value ?? "[]") as unknown;
+		return new Set(Array.isArray(roots) ? (roots as string[]) : []);
+	} catch {
+		return new Set();
+	}
+}
 
 /** The hook's item hash (store-capture.mjs `writtenItem`), so a rebuilt item is the one a hook would have written. */
 const itemHashOf = ({ namespace, key, value }: StoreItem) =>
@@ -31,14 +44,20 @@ export function seedsFromReadsOnce(database: Database): number {
 		const isFirst =
 			database.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", [
 				SEEDS_FROM_READS_KEY,
-				"1",
+				"[]",
 			]).changes > 0;
-		return isFirst ? seededFromReads(database) : 0;
+		if (!isFirst) return 0;
+		const seeded = seededFromReads(database);
+		database.run("UPDATE meta SET value = ? WHERE key = ?", [
+			JSON.stringify([...seeded]),
+			SEEDS_FROM_READS_KEY,
+		]);
+		return seeded.size;
 	})();
 }
 
-/** Each root call kept with no snapshot seeded from its reads; how many. */
-function seededFromReads(database: Database): number {
+/** Each root call kept with no snapshot seeded from its reads: those seeded. */
+function seededFromReads(database: Database): Set<string> {
 	const roots = database
 		.query<{ root: string }, []>(
 			`SELECT DISTINCT e.root FROM entries e JOIN store_ops o ON o.entry = e.entry
@@ -114,5 +133,5 @@ function seededFromReads(database: Database): number {
 			}
 		}
 	}
-	return seeded.size;
+	return seeded;
 }

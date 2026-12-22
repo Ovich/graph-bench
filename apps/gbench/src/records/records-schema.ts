@@ -193,4 +193,5 @@ CREATE INDEX IF NOT EXISTS captured_calls_by_entry ON captured_calls (entry);
 CREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);
 CREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);
 CREATE INDEX IF NOT EXISTS tries_unpriced ON tries (variant) WHERE status = 'answered' AND cost IS NULL;
+CREATE INDEX IF NOT EXISTS entries_untagged ON entries (started_at) WHERE replay IS NULL AND tags_hash IS NULL;
 `;

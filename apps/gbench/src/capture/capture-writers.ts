@@ -13,7 +13,7 @@ import {
 } from "../lib/process-table";
 import type { HookLoaded } from "./capture-state";
 import { firstLineAtOf } from "./capture-state";
-import { thisBuildsHook } from "./hook-files";
+import { hookLoadsOf, recordOfHookLoad, thisBuildsHook } from "./hook-files";
 
 /** A live capture writer and the attached server it belongs to, or null when it is none of them. */
 export interface CaptureWriter {
@@ -64,6 +64,32 @@ export function captureWriterIsGone(
 		writerVerdicts.set(pid, same);
 	}
 	return !same;
+}
+
+/**
+ * T116a, T117b: a hooked process writes this capture folder now: a writer of a file here, or a `gbench record`'s app by
+ * its load mark, each still the process that began it (a pid the system gave to a later program is none).
+ */
+export function isHookedAppRunning(
+	captureFolder: string,
+	probe: ProcessProbe = systemProbe,
+): boolean {
+	for (const [pid, files] of Calls.captured.filesByPid(captureFolder)) {
+		const file = files.at(-1);
+		if (file && !captureWriterIsGone(pid, file, probe)) return true;
+	}
+	for (const [pid, folder] of hookLoadsOf()) {
+		const mark = recordOfHookLoad(pid, folder);
+		if (mark?.captureFolder !== captureFolder) continue;
+		const started =
+			mark.startedAt === null ? undefined : probe.startedAt?.([pid]);
+		if (
+			!started?.has(pid) ||
+			isSameProcess(pid, mark.startedAt as number, started)
+		)
+			return true;
+	}
+	return false;
 }
 
 /** The live pids that write a capture file in this folder. */
