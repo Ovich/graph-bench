@@ -338,6 +338,17 @@ export function entryReadsOf(database: Database) {
 					.get()?.count ?? 0,
 			/** The entries of a root call: what a new line of it may change. */
 			ofRoot: (root: string): EntryRecord[] => entriesWhere("root = ?", root),
+			/** The entry and every one nested under it: their store calls are its run's, numbered across them (T124, T130). */
+			treeOf: (entry: EntryRecord): string[] => {
+				const children = Map.groupBy(
+					entriesWhere("root = ?", entry.root),
+					(each) => each.parentEntry ?? "",
+				);
+				const tree = [entry.entry];
+				for (const at of tree)
+					for (const child of children.get(at) ?? []) tree.push(child.entry);
+				return tree;
+			},
 			/** The tags an entry was given under this hash and rule, when one was: a duplicate takes them, the program not run. */
 			tagsUnder: (tagsHash: string, rule: number): string[] | undefined => {
 				const row = database

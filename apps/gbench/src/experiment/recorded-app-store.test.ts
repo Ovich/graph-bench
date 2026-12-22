@@ -1,0 +1,160 @@
+// T130: an app's recorded cases carry their store changes, built from their own recorded writes as the hook kept them, so
+// a whole graph's reader reads a recorded run as it reads a replay. On the JS example's app, under the hook, in a test home.
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import {
+	runIntakeApp,
+	type StandIn,
+	startStandIn,
+} from "../../capture/capture-harness";
+import { Calls } from "../calls";
+import { git } from "../lib/git-fixture";
+import type { VerbContext } from "../lib/verb-handler";
+import { Records } from "../records";
+import { Runs } from "../runs";
+import { startVerbOf } from "./start-verb";
+import type { Ways } from "./working";
+
+let standIn: StandIn;
+beforeAll(async () => {
+	standIn = await startStandIn();
+});
+afterAll(() => standIn.stop());
+
+/** A project serving the JS example's two graphs, its records holding what the app's hook wrote. */
+async function appRecorded() {
+	const root = mkdtempSync(join(tmpdir(), "gbench-app-store-"));
+	const folder = join(root, "app");
+	mkdirSync(folder);
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({
+			graphs: {
+				intake_js: "./intake.ts:graph",
+				profile_reading_js: "./profile-reading.ts:graph",
+			},
+		}),
+	);
+	git(folder, "init", "-q", "-b", "main");
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "the app");
+	const clock = () => new Date();
+	const records = Records.open(folder, { home: root, clock });
+	records.recordings.start();
+	// the app run under the hook, writing into the project's capture folder as `gbench record` has it
+	const captureDir = records.project.captureFolder;
+	mkdirSync(captureDir, { recursive: true });
+	writeFileSync(
+		join(captureDir, "hook.json"),
+		JSON.stringify({ servedGraphs: ["intake_js", "profile_reading_js"] }),
+	);
+	writeFileSync(join(captureDir, "recording"), "on\n");
+	const ran = await runIntakeApp(standIn.url, ["invocations=2"], {
+		captureDir,
+		isVersionServer: false,
+	});
+	expect(ran.output.error).toBeUndefined();
+	Calls.captured.readNow(records, {
+		folder: records.project.captureFolder,
+		clock,
+		isGone: () => true,
+		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
+			Runs.keepAppRun(records, folder, call, false),
+		keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
+			Runs.keepEntry(records, folder, invoke),
+	});
+	const ways: Ways = {};
+	const context: VerbContext<Records> = {
+		folder,
+		clock,
+		authHeader: undefined,
+		records,
+	};
+	const start = (
+		typed: string,
+		flags: Record<string, boolean> = {},
+	): Promise<VerbAnswer> =>
+		startVerbOf(ways)(context, {
+			verb: "start",
+			args: [resolve(folder, typed)],
+			typed,
+			flags,
+			folder,
+		} as never);
+	return { folder, records, start };
+}
+
+const filled = (text: string) =>
+	text
+		.replace(
+			'"<fill: what the person wants to see, in their words>"',
+			"Profiles that say only what the notes say",
+		)
+		.replace(
+			'"<fill: a name>": "<fill: which of two is better, a question in plain words>"',
+			"true to the notes: Which profile says only what its note says?",
+		);
+
+test("T130: a recorded app case's reader gets the store changes its run wrote; a run that only wrote back its seed's values is said so, never 'gives nothing'", async () => {
+	const { records, start } = await appRecorded();
+	expect(records.poolOf("profile_reading_js")).toHaveLength(2);
+	await start("profile_reading_js");
+	const path = join(
+		records.project.folder,
+		"experiments",
+		"profile_reading_js.yaml",
+	);
+	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: writes\n`);
+	const readers = join(records.project.recordsFolder, "readers");
+	mkdirSync(readers, { recursive: true });
+	const given = join(records.project.recordsFolder, "writes-given.jsonl");
+	// the reader: the keys its run wrote, from store.changes; nothing when it wrote none
+	writeFileSync(
+		join(readers, "writes.mjs"),
+		`import { appendFileSync } from "node:fs"; export default ({ store }) => { appendFileSync(${JSON.stringify(given)}, JSON.stringify(store?.changes ?? null) + "\\n"); const keys = (store?.changes ?? []).map((change) => change.key); return keys.length ? "wrote " + keys.join(", ") : null; };`,
+	);
+	const dry = await start("experiments/profile_reading_js.yaml", {
+		"dry-run": true,
+	});
+	expect(dry.exit).toBe(EXIT.done);
+	expect(dry.text).not.toContain("reader writes gives nothing");
+	// r2 wrote w-1 back as run 1 left it: no change, said for what it is; its final state is a replay's to check
+	expect(dry.text).toContain(
+		"reader writes: r2 wrote only what its seed already held, on 1 of 2 as recorded; final state checked on replays only (the original's first 2, start stopping there if it gives nothing on them)",
+	);
+	const seen = readFileSync(given, "utf8").trim().split("\n");
+	expect(seen).toHaveLength(2);
+	// profile_reading_js wrote w-1 over the app's own: an edit
+	expect(JSON.parse(seen[0] ?? "null")).toEqual([
+		expect.objectContaining({
+			namespace: ["profile_writes", "u1"],
+			key: "w-1",
+			change: "edit",
+		}),
+	]);
+}, 120_000);
+
+test("T130: a root case's recorded store changes hold what its nested graphs wrote too, as a replay of it shows", async () => {
+	const { records, start } = await appRecorded();
+	await start("intake_js");
+	const path = join(records.project.folder, "experiments", "intake_js.yaml");
+	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: writes\n`);
+	const readers = join(records.project.recordsFolder, "readers");
+	mkdirSync(readers, { recursive: true });
+	const given = join(records.project.recordsFolder, "writes-given.jsonl");
+	writeFileSync(
+		join(readers, "writes.mjs"),
+		`import { appendFileSync } from "node:fs"; export default ({ store }) => { appendFileSync(${JSON.stringify(given)}, JSON.stringify((store?.changes ?? []).map((change) => change.change + " " + change.key)) + "\\n"); return "read"; };`,
+	);
+	await start("experiments/intake_js.yaml", { "dry-run": true });
+	const [first] = readFileSync(given, "utf8").trim().split("\n");
+	// profile_reading_js, nested in it, edited w-1; intake_js itself added w-2 and removed w-0
+	expect(JSON.parse(first ?? "[]").sort()).toEqual([
+		"add w-2",
+		"edit w-1",
+		"remove w-0",
+	]);
+}, 120_000);

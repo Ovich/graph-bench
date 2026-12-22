@@ -674,7 +674,7 @@ test("T70: --dry-run runs a whole graph's reader on every case kept, its store w
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.exit).toBe(EXIT.done);
 	expect(dry.text).toContain(
-		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); the recorded runs keep no final state: it can only be checked on the original's first 2 replays, start stopping there if it gives nothing on them",
+		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only (the original's first 2, start stopping there if it gives nothing on them)",
 	);
 	const calls = readFileSync(given, "utf8").trim().split("\n");
 	expect(calls).toHaveLength(6);

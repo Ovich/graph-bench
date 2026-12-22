@@ -15,23 +15,12 @@ export function runStoreOf(
 			entry,
 			view: storeViewOf(
 				records.entries.seedOf(entry),
-				treeOf(records, entry)
+				records.entries
+					.treeOf(entry)
 					.flatMap((each) => records.entries.storeOps(each))
 					.sort((one, other) => one.seq - other.seq),
 				{ seedTakenAt: entry.startedAt },
 			),
 		}
 	);
-}
-
-/** The entry and the nested ones under it: their calls are the run's, numbered by the hook across them (T124). */
-function treeOf(records: Records, entry: EntryRecord): string[] {
-	const children = Map.groupBy(
-		records.entries.ofRoot(entry.root),
-		(each) => each.parentEntry ?? "",
-	);
-	const tree = [entry.entry];
-	for (const at of tree)
-		for (const child of children.get(at) ?? []) tree.push(child.entry);
-	return tree;
 }

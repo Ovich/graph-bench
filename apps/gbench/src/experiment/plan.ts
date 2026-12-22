@@ -513,11 +513,37 @@ function triedLines(
 		const isFinalUnkept =
 			!read.workOn.step &&
 			!own.some(({ nodes: there }) => there.some((each) => each.isFinalState));
-		if (without.length < own.length || !read.workOn.step)
+		const finalOnReplays = isFinalUnkept
+			? `; final state checked on replays only (the original's first ${FIRST_TRIED}, start stopping there if it gives nothing on them)`
+			: "";
+		if (without.length < own.length || !read.workOn.step) {
+			// T130: a run that wrote only what its seed already held changed nothing: said for what it is, never "gives nothing"
+			const rewroteOnly = new Set(
+				own
+					.filter(
+						({ store }) =>
+							store &&
+							!store.changes.length &&
+							store.ops.some(({ op }) => op === "put" || op === "delete"),
+					)
+					.map(({ caseName }) => caseName),
+			);
+			const rewrote = without.filter((each) => rewroteOnly.has(each.case));
+			const rest = without.filter((each) => !rewroteOnly.has(each.case));
 			return [
 				...size,
-				`${what} ${gives} on ${without.length} of ${own.length} as recorded: ${shortList(without.map((each) => each.case))} (${first.why})${isFinalUnkept ? `; the recorded runs keep no final state: it can only be checked on the original's first ${FIRST_TRIED} replays, start stopping there if it gives nothing on them` : ""}`,
+				...(rest[0]
+					? [
+							`${what} ${gives} on ${rest.length} of ${own.length} as recorded: ${shortList(rest.map((each) => each.case))} (${rest[0].why})${finalOnReplays}`,
+						]
+					: []),
+				...(rewrote.length
+					? [
+							`${what}: ${shortList(rewrote.map((each) => each.case))} wrote only what its seed already held, on ${rewrote.length} of ${own.length} as recorded${finalOnReplays}`,
+						]
+					: []),
 			];
+		}
 		const inside = isAtFinal.has(name) ? ["at the final step"] : [];
 		const under = guardrail ? "must not worsen" : "better";
 		const [line = "", ...rest] =
@@ -574,9 +600,16 @@ function recordedSamples(
 		const isWhole = Cases.isWholeGraph(found);
 		const own = isWhole ? 0 : tasks.findIndex((task) => task.taskId === taskId);
 		if (own < 0 || (isWhole && !run)) return [];
+		// a root's case: its nested graphs' calls too, as a replay of it holds them (T130)
+		const entry = isWhole ? records.entries.get(taskId) : undefined;
 		const store = caseStoreView(
 			found,
-			isWhole ? records.entries.storeOps(taskId) : [],
+			entry
+				? records.entries
+						.treeOf(entry)
+						.flatMap((each) => records.entries.storeOps(each))
+						.sort((one, other) => one.seq - other.seq)
+				: [],
 			{ thread_id: found.thread, run_id: run?.runId },
 		);
 		const last =

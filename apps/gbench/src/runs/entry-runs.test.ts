@@ -1036,3 +1036,105 @@ test("T124: record's pool line names at most 8 namespaces, the rest counted with
 	);
 	expect(poolLines(alone.records).join("\n")).toContain("store [] 1");
 });
+
+test("T130: a key a nested graph wrote before its parent read it is never in the parent's seed, live or rebuilt", () => {
+	const tree = (withSnapshots: boolean) => [
+		invoke("e1", "intake"),
+		invoke("e2", "profile_reading", { parentEntry: "e1", root_run_id: "e1" }),
+		// the nested graph's put, its own item taken first: absent
+		...(withSnapshots
+			? [
+					line({
+						type: "snapshot",
+						entry: "e2",
+						namespace: ["profile", "u1"],
+						items: [],
+						partial: true,
+					}),
+				]
+			: []),
+		line({
+			type: "store",
+			entry: "e2",
+			node: "write",
+			step: 1,
+			seq: 1,
+			op: "put",
+			namespace: ["profile", "u1"],
+			key: "k",
+			value: { v: 1 },
+		}),
+		// then the parent reads what its nested graph wrote
+		line({
+			type: "store",
+			entry: "e1",
+			node: "read",
+			step: 2,
+			seq: 2,
+			op: "get",
+			namespace: ["profile", "u1"],
+			key: "k",
+			result: { namespace: ["profile", "u1"], key: "k", value: { v: 1 } },
+		}),
+	];
+	for (const withSnapshots of [true, false]) {
+		const { records } = projectWith(tree(withSnapshots));
+		if (!withSnapshots) records.saySeedsFromReadsOnce();
+		const root = records.entries.get("e1");
+		const seed = root && records.entries.seedOf(root);
+		expect(seed?.items.filter(({ key }) => key === "k")).toEqual([]);
+	}
+});
+
+test("T130: a plain put then get in one graph: the key is absent from the seed, rebuilt or live, and the put is a change", () => {
+	for (const withSnapshots of [true, false]) {
+		const { records } = projectWith([
+			invoke("e1", "intake"),
+			...(withSnapshots
+				? [
+						line({
+							type: "snapshot",
+							entry: "e1",
+							namespace: ["profile_changes", "t1"],
+							items: [],
+							partial: true,
+						}),
+					]
+				: []),
+			line({
+				type: "store",
+				entry: "e1",
+				node: "write",
+				step: 1,
+				seq: 3,
+				op: "put",
+				namespace: ["profile_changes", "t1"],
+				key: "c",
+				value: { v: 1 },
+			}),
+			line({
+				type: "store",
+				entry: "e1",
+				node: "read",
+				step: 2,
+				seq: 4,
+				op: "get",
+				namespace: ["profile_changes", "t1"],
+				key: "c",
+				result: {
+					namespace: ["profile_changes", "t1"],
+					key: "c",
+					value: { v: 1 },
+				},
+			}),
+		]);
+		if (!withSnapshots) records.saySeedsFromReadsOnce();
+		const root = records.entries.get("e1");
+		const row = root && records.runs.ofRunId(root.runId);
+		const view = row && runStoreOf(records, row)?.view;
+		expect(view?.seed.filter(({ key }) => key === "c")).toEqual([]);
+		expect(view?.changes.map(({ change, key }) => `${change} ${key}`)).toEqual([
+			"add c",
+		]);
+	}
+});
