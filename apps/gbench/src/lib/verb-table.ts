@@ -619,6 +619,11 @@ const FLAGS_OF_EVERY_VERB: Record<string, FlagKind> = {
  * (tests/conventions/retired-flags.test.ts); one verb's (`start --check` before `--dry-run`, CLI decision 3) is handed
  * to that verb, which answers it.
  */
+/** Every verb's name, the bare one's (empty) left out. */
+export const VERB_NAMES: readonly string[] = verbTable.flatMap(({ verb }) =>
+	verb ? [verb] : [],
+);
+
 export const RETIRED_FLAGS: readonly {
 	name: string;
 	takesValue: boolean;

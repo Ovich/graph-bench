@@ -1434,7 +1434,9 @@ test("V3-4 parity: a hooked server's capture line names its hook's build alike i
 			dirname(dirname(context.records.project.recordsFolder)),
 		);
 		const told = doctorText(await doctor(context.folder, { home }));
-		expect(told.split("\n").map((line) => line.trim())).toContain(cli);
+		expect(told.split("\n").map((line) => line.trim())).toContain(
+			cli as string,
+		);
 	} finally {
 		if (saved === undefined) delete process.env.GBENCH_HOME;
 		else process.env.GBENCH_HOME = saved;

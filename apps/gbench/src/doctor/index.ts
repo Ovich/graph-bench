@@ -8,10 +8,10 @@ import {
 	type CaptureState,
 	type CaptureWriter,
 	capturesTheStore,
-	type RedactionResult,
-	serverCaptureText,
 	type OutlivedApp,
 	outlivedAppLine,
+	type RedactionResult,
+	serverCaptureText,
 } from "../capture";
 import { Cost } from "../cost";
 import {
