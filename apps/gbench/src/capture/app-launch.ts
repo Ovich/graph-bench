@@ -133,7 +133,7 @@ export async function recordAppAnswer(
 	say: (line: string) => void,
 ): Promise<VerbAnswer> {
 	const { address, command } = request;
-	// read at run time: the npm build defines process.env.NODE_ENV as "production" (release/npm/pack.ts), which would refuse every app
+	// read at run time: the npm build defines NODE_ENV in process.env as "production" (release/npm/pack.ts), which would refuse every app
 	if (runtimeEnv().NODE_ENV === "production")
 		return refusalAnswer(
 			"record",
