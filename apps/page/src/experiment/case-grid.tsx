@@ -8,6 +8,7 @@ import type {
 	PairRow,
 } from "@graph-bench/contracts";
 import { memo } from "react";
+import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
 import { identifierOf } from "./criterion-name";
 import { pairAnswerOf } from "./pair-answer";
@@ -106,7 +107,9 @@ export const CaseGrid = memo(function CaseGrid(props: {
 		>
 			<div className="xp-case-head">
 				<span className="pid">
-					<code>{name}</code>
+					<code>
+						<UnderscoreBreaks name={name} />
+					</code>
 					{summary?.unstable && <Unstable spread={summary.spread} />}
 				</span>
 				<span className="delta">
