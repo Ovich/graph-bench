@@ -51,6 +51,20 @@ export interface VersionProgress {
 	of: number;
 }
 
+/**
+ * Where an experiment, or one of its versions, stands (T50): one of five stages (0 dry run, 1 the original's replays, 2 a
+ * version's replays, 3 judging, 4 the held-back check; 5 ended), how far, in words. Worked out once by the instance; the
+ * page and the CLI's answers read these words, so they never disagree.
+ */
+export interface ExperimentStage {
+	at: 0 | 1 | 2 | 3 | 4 | 5;
+	done?: number;
+	of?: number;
+	words: string;
+	/** What stopped it where it stands: a refusal, a stop or an error, as its line answered, and that answer's next line. */
+	halt?: { cause: string; next?: string };
+}
+
 export interface OverviewVersion {
 	name: string;
 	original: boolean;
@@ -64,6 +78,8 @@ export interface OverviewVersion {
 	/** What `finish` last found of it. */
 	decided?: Pick<Decision, "kind" | "reason">;
 	progress?: VersionProgress;
+	/** Where it stands; absent for the original and a version never replayed. */
+	stage?: ExperimentStage;
 	/** Set aside: judged no more, never the best; `rubric`, the questions its results are from. */
 	setAside?: { rubric?: number };
 }
@@ -89,6 +105,8 @@ export interface ExperimentLine {
 	};
 	/** What is under way on it now, and on which version, in the version's own words. */
 	doing?: VersionProgress & { on: string };
+	/** Where it stands: its version under way, what stopped it, or how it ended. */
+	stage?: ExperimentStage;
 }
 
 /** An experiment with its versions and comparisons, every result on it. */

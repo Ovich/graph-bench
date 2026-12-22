@@ -25,6 +25,7 @@ import {
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
+import { Overview } from "./overview";
 import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
 import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
@@ -117,7 +118,7 @@ function standsAnswer(
 		(each) => !each.original && !setAside.has(each.name),
 	);
 	const original = originalIn(records, experiment);
-	const doing = Work.doing(records);
+	const stage = phase === "running" ? Overview.stageNow(records) : undefined;
 	const newest = versions.at(-1);
 	return answerOf(
 		context,
@@ -136,7 +137,8 @@ function standsAnswer(
 			...setAsideLines(experiment),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
-			...(phase === "running" && doing ? [`  now: ${doing}`] : []),
+			...(stage ? [`  now: ${stage.words}`] : []),
+			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 		].join("\n"),
 		[
 			newest

@@ -7,6 +7,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Halts } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
@@ -168,6 +169,7 @@ export async function answerVerb(
 		request,
 	).catch((error) => failedAnswer(context, verb, error, command));
 	try {
+		Halts.note(context.records, verb, command, answer);
 		context.records.activity.add({
 			kind: "verb",
 			act: isAct(verb, answer),

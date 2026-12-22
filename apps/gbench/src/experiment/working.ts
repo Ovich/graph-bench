@@ -15,6 +15,7 @@ import type {
 import { ReplayFailed, ReplayRefused } from "../replay";
 import { VersionRefused, Versions } from "../versions";
 import { finalStepOf } from "./final-step";
+import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
 import {
 	atOnceOf,
@@ -58,7 +59,7 @@ export async function working(
 					answerOf(
 						context,
 						kind,
-						`still under way: ${Work.doing(context.records) || "its turn comes after the line before"}; the same line joins it`,
+						`still under way: ${Overview.stageNow(context.records)?.words ?? "its turn comes after the line before"}; the same line joins it`,
 						[line],
 						EXIT.stillRunning,
 						{ stillRunning: true },

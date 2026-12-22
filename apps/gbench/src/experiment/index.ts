@@ -10,6 +10,7 @@ import { casesAsRecorded, replaysOf } from "./replay-pairs";
 import { versionNumbersOf } from "./version-numbers";
 
 export { finishVerbOf } from "./finish-verb";
+export { Halts } from "./halts";
 export { judgeVerbOf } from "./judge-verb";
 export { Overview } from "./overview";
 export { setAsideVerb } from "./set-aside";

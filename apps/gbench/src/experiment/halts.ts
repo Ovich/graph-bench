@@ -1,0 +1,48 @@
+// What last stopped an experiment's line (T50): a refusal, a stop or an error `start`, `try` or `finish` answered, kept in
+// the records until one of them answers again, so the page and `show` say it with its cause after the line is gone and
+// after the bench started again.
+import { EXIT, type VerbAnswer, type VerbName } from "@graph-bench/contracts";
+import type { Records } from "../records";
+
+const HALT_KEY = "experiment_halt";
+
+const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
+
+/** What stopped it, as its line answered: the line, its first answer line, the answer's next line. */
+export interface Halt {
+	verb: VerbName;
+	command: string;
+	cause: string;
+	next?: string;
+	at: string;
+}
+
+const goesOn = (exit: VerbAnswer["exit"]) =>
+	exit === EXIT.done || exit === EXIT.stillRunning;
+
+export const Halts = {
+	/** Each answer of a line's verb: kept when it stopped there, cleared when one went on. */
+	note(
+		records: Records,
+		verb: VerbName,
+		command: string,
+		{ exit, text, next }: Pick<VerbAnswer, "exit" | "text" | "next">,
+	): void {
+		if (!LINE_VERBS.includes(verb)) return;
+		const halt: Halt | undefined = goesOn(exit)
+			? undefined
+			: {
+					verb,
+					command,
+					cause: text.split("\n")[0] ?? "",
+					...(next[0] ? { next: next[0] } : {}),
+					at: new Date().toISOString(),
+				};
+		if (halt || Halts.last(records))
+			records.meta.set(HALT_KEY, halt ? JSON.stringify(halt) : "");
+	},
+	last(records: Pick<Records, "meta">): Halt | undefined {
+		const kept = records.meta.get(HALT_KEY);
+		return kept ? (JSON.parse(kept) as Halt) : undefined;
+	},
+};
