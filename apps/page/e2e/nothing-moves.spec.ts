@@ -241,12 +241,12 @@ for (const viewport of SIZES) {
 			// how far it is, under the version's name and in its row of the list, where that is in sight
 			await expect(
 				page.locator('[data-component="StageLine"]:visible'),
-			).toHaveText("replaying v2 · 0 of 18 replays");
+			).toHaveText("replaying v1 · 0 of 18 replays");
 			// in its row of the list and at the experiment's head, where they are in sight: the same words
 			await expect(
 				page.locator('[data-component="StageTrack"]:visible'),
 			).toHaveText(
-				Array(width > 900 ? 2 : 0).fill("replaying v2 · 0 of 18 replays"),
+				Array(width > 900 ? 2 : 0).fill("replaying v1 · 0 of 18 replays"),
 			);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
