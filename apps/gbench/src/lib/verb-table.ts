@@ -126,7 +126,14 @@ const FILE_FORM = `  person:                        # decided by the person; whe
 const verbTable: VerbEntry[] = [
 	{
 		verb: "start",
-		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
+		// CLI decision 7: no judging agent asked for the files within about 60 s
+		exits: [
+			EXIT.done,
+			EXIT.failed,
+			EXIT.refused,
+			EXIT.stillRunning,
+			EXIT.noProgress,
+		],
 		usage: [
 			"gbench start <file> [--dry-run]   start the experiment a file says: the file checked against what was recorded, every fault at its line; then the original replayed and its judges tried on it. Beside it, the judging agent: gbench judge",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from the cases kept of it, untracked, each value to write a <fill: …>",
@@ -139,7 +146,14 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "try",
-		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
+		// CLI decision 7: no judging agent asked for the files within about 60 s
+		exits: [
+			EXIT.done,
+			EXIT.failed,
+			EXIT.refused,
+			EXIT.stillRunning,
+			EXIT.noProgress,
+		],
 		usage: [
 			"gbench try <folder> | <version> [--only <case>] [--until replays] [--replays <n>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed, judged against the original and the version it was built on, its verdict. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, nothing sent twice; after another commit it is the next version, so one folder is enough; a second try waits its turn",
@@ -154,7 +168,14 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "finish",
-		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
+		// CLI decision 7: no judging agent asked for the files within about 60 s
+		exits: [
+			EXIT.done,
+			EXIT.failed,
+			EXIT.refused,
+			EXIT.stillRunning,
+			EXIT.noProgress,
+		],
 		usage: [
 			"gbench finish [<folder> | <version>]   the version confirmed on the conversations held back from the start, and at the final step; the report written beside the experiment's file. With a version it costs money: the version and the original are replayed there, and a version confirmed ends the experiment. With none it ends the experiment for free, with what was learnt. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, and once done says the same; each further look at them raises the bar, whatever the version or the questions",
