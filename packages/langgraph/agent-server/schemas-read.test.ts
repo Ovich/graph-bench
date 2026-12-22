@@ -4,7 +4,8 @@ import { AgentServer, ServerRefused } from "./index";
 // A server whose schemas take 300 ms, as a JS server inferring an Annotation graph's: each request counted.
 let requests = 0;
 const server = Bun.serve({
-	port: 47891,
+	hostname: "127.0.0.1",
+	port: 0,
 	async fetch() {
 		requests++;
 		await Bun.sleep(300);
@@ -12,7 +13,7 @@ const server = Bun.serve({
 	},
 });
 afterAll(() => server.stop(true));
-const connection = { url: `http://localhost:${server.port}`, headers: {} };
+const connection = { url: `http://127.0.0.1:${server.port}`, headers: {} };
 
 test("readers of one graph's schemas share one request; a short bound gives up without cutting it (T34)", async () => {
 	requests = 0;
