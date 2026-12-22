@@ -64,10 +64,10 @@ test("T139: a replay that reaches the recursion limit says so, names the limit u
 	const error =
 		"GraphRecursionError: Recursion limit of 25 reached without hitting a stop condition.";
 	expect(recursionWords(error, undefined)).toBe(
-		"the replay reached its recursion limit, LangGraph's default 25: the recorded run gave none\nfill: recursionLimit in the config your app invokes the graph with, then record its runs again",
+		"the replay reached its recursion limit, LangGraph's default 25: the recorded run gave none (see the skill's replayable-graphs.md)\nfill: recursionLimit in the config your app invokes the graph with, then record its runs again",
 	);
 	expect(recursionWords(error, 60)).toBe(
-		"the replay reached its recursion limit, 60, the recorded run's\nfill: recursionLimit in the config your app invokes the graph with, then record its runs again",
+		"the replay reached its recursion limit, 60, the recorded run's (see the skill's replayable-graphs.md)\nfill: recursionLimit in the config your app invokes the graph with, then record its runs again",
 	);
 	expect(recursionWords("TypeError: x", 60)).toBeUndefined();
 });

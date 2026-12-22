@@ -2,10 +2,12 @@
 // never sent again. Priced and checked before anything is sent; stopped early when going on would only spend: the version
 // fails every time, the service is down, a model nobody agreed to pay for. A whole graph's case is given its pinned seed
 // as the replay's seed file first, which its version server's hook fills the replay's private store from (store-capture §5).
+
 import { EXIT, type ExitCode } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { plural } from "../lib/plural";
+import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
@@ -590,7 +592,7 @@ export function droppedFunctionWords(
 			(each) => each.endsWith(`.${called}`) || each.endsWith(`.${name}`),
 		);
 	return path
-		? `the replays call ${path}, a function dropped at capture\nfill: ${path} as data in the input your app gives the graph, then record its runs again`
+		? `the replays call ${path}, a function dropped at capture ${REPLAYABLE_GRAPHS_HINT}\nfill: ${path} as data in the input your app gives the graph, then record its runs again`
 		: undefined;
 }
 

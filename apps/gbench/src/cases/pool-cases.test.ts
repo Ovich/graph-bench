@@ -361,7 +361,9 @@ test("T101: a declared prefix the store could not list is said by the dry run: o
 		],
 	]);
 	const found = pooledCases(made.records, "intake", { from: "intake" }, asked);
-	expect(found.told).toContain(unlistable);
+	expect(found.told).toContain(
+		`${unlistable} (see the skill's replayable-graphs.md)`,
+	);
 });
 
 test("T113: the configurable keys left out at capture are named by the dry run and by show --store, never their values", async () => {
@@ -589,7 +591,7 @@ test("T137: a function dropped from the input is said first, a likely blocker: a
 	]);
 	const { told } = pooledCases(records, "intake", { from: "intake" }, asked);
 	expect(told[0]).toBe(
-		"likely blocker: input.handed.frame.endWith was a function: a replay can't call it; pass data instead (r1, r2)",
+		"likely blocker: input.handed.frame.endWith was a function: a replay can't call it; pass data instead (see the skill's replayable-graphs.md) (r1, r2)",
 	);
 });
 
@@ -678,9 +680,9 @@ test("T138: a not-hermetic case names its namespace and the shape: a get after t
 	]);
 	const { told } = pooledCases(records, "intake", { from: "intake" }, asked);
 	expect(told).toContain(
-		'not hermetic: store namespace ["profile_changes","u1"]: a get after the run\'s own put read a value the run didn\'t write (written outside the graph); a replay can\'t reproduce it. Keep the outcome under its own key (r1)',
+		"not hermetic: store namespace [\"profile_changes\",\"u1\"]: a get after the run's own put read a value the run didn't write (written outside the graph); a replay can't reproduce it. Keep the outcome under its own key (see the skill's replayable-graphs.md) (r1)",
 	);
 	expect(told).toContain(
-		'not hermetic: store namespace ["profile_changes","u2"]: a get read a value another writer changed during the run; its replay may read otherwise (r2)',
+		'not hermetic: store namespace ["profile_changes","u2"]: a get read a value another writer changed during the run; its replay may read otherwise (see the skill\'s replayable-graphs.md) (r2)',
 	);
 });

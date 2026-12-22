@@ -2,6 +2,8 @@
 // `{items.0.id}`), `{configurable.<key>}` into its config. The hook's twin is `seedNamespaceOf` in
 // capture/node/replay-store.mjs, both tested on the same cases; one that resolves to nothing takes the default seed, told.
 // A taken seed names the run's own thread and run id by their placeholders (records/seed-templated.ts, T82).
+
+import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import {
 	type CaseSeed,
 	type EntryRecord,
@@ -104,7 +106,7 @@ export function seedMissLines(
 		const isTouched = roots.some((root) =>
 			touchedUnder(records, root, literal),
 		);
-		return said && isTouched ? [said] : [];
+		return said && isTouched ? [`${said} ${REPLAYABLE_GRAPHS_HINT}`] : [];
 	});
 	// T124: a scope these runs' seeds hold nothing under, whatever its placeholders gave: said, never left out silently
 	const emptyLines = declarations.flatMap((declared) => {

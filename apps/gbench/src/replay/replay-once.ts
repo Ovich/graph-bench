@@ -19,6 +19,7 @@ import { Calls } from "../calls";
 import { Cases, enclosingOf } from "../cases";
 import { caseStoreView } from "../compare";
 import { processIsAlive } from "../lib/process-alive";
+import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import type {
 	CapturedCallRecord,
 	CaseParent,
@@ -238,7 +239,7 @@ export function recursionWords(
 	const used = recursionLimit
 		? `${recursionLimit}, the recorded run's`
 		: `LangGraph's default ${DEFAULT_RECURSION_LIMIT}: the recorded run gave none`;
-	return `the replay reached its recursion limit, ${used}\nfill: recursionLimit in the config your app invokes the graph with, then record its runs again`;
+	return `the replay reached its recursion limit, ${used} ${REPLAYABLE_GRAPHS_HINT}\nfill: recursionLimit in the config your app invokes the graph with, then record its runs again`;
 }
 
 const isAt =

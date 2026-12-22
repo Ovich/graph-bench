@@ -8,7 +8,7 @@ test("T137: 'frame.endWith is not a function' is tied to the dropped input.hande
 			"input.handed.frame.endWith",
 		]),
 	).toBe(
-		"the replays call input.handed.frame.endWith, a function dropped at capture\nfill: input.handed.frame.endWith as data in the input your app gives the graph, then record its runs again",
+		"the replays call input.handed.frame.endWith, a function dropped at capture (see the skill's replayable-graphs.md)\nfill: input.handed.frame.endWith as data in the input your app gives the graph, then record its runs again",
 	);
 	// another error, or no such path: nothing said
 	expect(

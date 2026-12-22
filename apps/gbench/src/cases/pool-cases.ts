@@ -8,6 +8,7 @@ import {
 	type StoreItem,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import {
 	type CaseRecord,
 	type CaseSeed,
@@ -410,7 +411,7 @@ function toldOf(
 			.map(([path]) => path);
 		for (const path of functions)
 			tell(
-				`${LIKELY_BLOCKER}${path} was a function: a replay can't call it; pass data instead`,
+				`${LIKELY_BLOCKER}${path} was a function: a replay can't call it; pass data instead ${REPLAYABLE_GRAPHS_HINT}`,
 				pooled.case,
 			);
 		const others = (entry.dropped ?? []).filter(
@@ -482,6 +483,6 @@ function notHermeticWords(records: Records, entry: EntryRecord): string {
 			JSON.stringify(op.namespace) === same,
 	);
 	return isOwnPutFirst
-		? `${at}: a ${flagged.op} after the run's own put read a value the run didn't write (written outside the graph); a replay can't reproduce it. Keep the outcome under its own key`
-		: `${at}: a ${flagged.op} read a value another writer changed during the run; its replay may read otherwise`;
+		? `${at}: a ${flagged.op} after the run's own put read a value the run didn't write (written outside the graph); a replay can't reproduce it. Keep the outcome under its own key ${REPLAYABLE_GRAPHS_HINT}`
+		: `${at}: a ${flagged.op} read a value another writer changed during the run; its replay may read otherwise ${REPLAYABLE_GRAPHS_HINT}`;
 }
