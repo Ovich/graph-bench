@@ -183,7 +183,7 @@ export async function placeCommit(
 	}
 	throw new VersionRefused(
 		`git could not put ${commit.slice(0, 7)} in ${path}: ${said.split("\n").at(-1)}`,
-		[`git -C ${repoRoot} worktree prune`],
+		[`git -C ${repoRoot} worktree remove --force ${path}`],
 	);
 }
 
@@ -321,8 +321,9 @@ export function removeWorktree(repoRoot: string, path: string): void {
 	gitOutput(repoRoot, "worktree", "remove", "--force", path);
 }
 
-/** T59a: a worktree the bench made, gone whole: what git left of it removed, its record in the repository pruned; a
- * folder no repository holds any more removed all the same. */
+/** T59a: a worktree the bench made, gone whole: what git left of it removed, its own record in the repository dropped
+ * (removed again once its folder is gone), never a repo-wide prune that would drop the person's worktrees on an
+ * unmounted drive (T96 #7); a folder no repository holds any more removed all the same. */
 export function removeBenchWorktree(
 	repoRoot: string | undefined,
 	path: string,
@@ -330,7 +331,7 @@ export function removeBenchWorktree(
 	if (repoRoot) removeWorktree(repoRoot, path);
 	else unlinkLinksIn(path);
 	rmSync(path, { recursive: true, force: true, maxRetries: 10 });
-	if (repoRoot) gitOutput(repoRoot, "worktree", "prune");
+	if (repoRoot) gitOutput(repoRoot, "worktree", "remove", "--force", path);
 }
 
 /**
